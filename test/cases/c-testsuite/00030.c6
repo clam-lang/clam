@@ -1,0 +1,27 @@
+// c-testsuite 00030
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0031-relop.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+f()
+{
+	return 100;
+}
+
+int
+main()
+{
+	if (f() > 1000)
+		return 1;
+	if (f() >= 1000)
+		return 1;
+	if (1000 < f())
+		return 1;
+	if (1000 <= f())
+		return 1;
+	if (1000 == f())
+		return 1;
+	if (100 != f())
+		return 1;
+	return 0;
+}

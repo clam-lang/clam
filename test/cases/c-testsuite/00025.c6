@@ -1,0 +1,14 @@
+// c-testsuite 00025
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0025-string.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+extern int strlen(char*);
+
+int
+main()
+{
+	char* p;
+	
+	p = c"hello";
+	return strlen(p) - 5;
+}

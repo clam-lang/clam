@@ -1,0 +1,19 @@
+// c-testsuite 00045
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0046-inits.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+int x = 5;
+long y = 6;
+int* p = &x;
+
+int
+main()
+{
+	if (x != 5) 
+		return 1;
+	if (y != 6)
+		return 2;
+	if (*p != 5)
+		return 3;
+	return 0;
+}

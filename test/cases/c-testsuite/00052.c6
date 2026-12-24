@@ -1,0 +1,14 @@
+// c-testsuite 00052
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0053-struct.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	type T = struct { int x; };
+	{
+		T s;
+		s.x = 0;
+		return s.x;
+	}
+}

@@ -1,0 +1,15 @@
+// c-testsuite 00024
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0024-typedefstruct.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+type s = struct { int x; int y; };
+
+s v;
+
+int
+main()
+{
+	v.x = 1;
+	v.y = 2;
+	return 3 - v.x - v.y;
+}

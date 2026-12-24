@@ -1,0 +1,12 @@
+// c-testsuite 00011
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0011-assign.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	int x;
+	int y;
+	x = y = 0;
+	return x;
+}
