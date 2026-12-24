@@ -3855,7 +3855,7 @@ void f() {
     t:6:9: error: the comma operator is not supported yet
     t:7:13: error: the comma operator is not supported yet
     t:7:27: error: the comma operator is not supported yet
-    t:8:10: error: explicit type arguments must be written after `::`: `f::<int>(x)`
+    t:8:10: error: explicit type arguments must be written after `::`: `max::<...>`
     t:9:3: error: there is no `typedef`: a type must be named with `type`
     |}]
 

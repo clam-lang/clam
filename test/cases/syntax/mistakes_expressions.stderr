@@ -24,7 +24,7 @@ error: a type that is the operand of `sizeof` must be in parentheses
     ┌─ mistakes_expressions.c6:8:20
   8 │      int h = sizeof int;
     │                     ^^^ a type with no parentheses
-error: explicit type arguments must be written after `::`: `f::<int>(x)`
+error: explicit type arguments must be written after `::`: `max::<...>`
     ┌─ mistakes_expressions.c6:9:16
   9 │      int i = max<int>(a, b);
     │                 ^ type arguments with no `::`

@@ -113,10 +113,12 @@ module Make (T : Grammar_intf.TYPES) = struct
     error_at st (span_of st parens) ~label:"a C cast"
       (conversion_macro st ~ty ~operand)
 
-  let type_arguments_without_colons st =
+  let type_arguments_without_colons st ~callee =
     error st ~label:"type arguments with no `::`"
       ~notes:[ "in an expression `<` after a name is always less-than" ]
-      "explicit type arguments must be written after `::`: `f::<int>(x)`"
+      (Printf.sprintf
+         "explicit type arguments must be written after `::`: `%s::<...>`"
+         (spelled st callee))
 
   let string_prefix : Token.kind -> Token.string_prefix option = function
     | Token.String { prefix; text = _ } -> Some prefix
@@ -189,8 +191,9 @@ module Make (T : Grammar_intf.TYPES) = struct
   (* `f<int>(x)`: no expression starts with a type keyword, so the `<` was
      meant to open type arguments. *)
   and misplaced_type_args st lhs =
+    let callee = { first = token_at st lhs; last = position st } in
     let m = open_before st lhs in
-    type_arguments_without_colons st;
+    type_arguments_without_colons st ~callee;
     T.type_args st;
     close st m C.ErrorTree
 
