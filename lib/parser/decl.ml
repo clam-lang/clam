@@ -47,6 +47,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
 
   (* Diagnostics *)
 
+  let expected_function_end st = expected st "`;` or a function body"
+
   let nested_function st =
     error st ~label:"a function body"
       "a function must not be defined inside a function"
@@ -110,7 +112,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         if is_string (nth st 0) then advance st
         else expected st "a string literal";
       expect_closing st Token.RParen opening)
-    else expected st "`(`";
+    else expected_opening st Token.LParen;
     expect_semi st;
     finish st m C.StaticAssert
 
@@ -193,7 +195,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     if at st Token.Lt then type_params st;
     if eat st Token.Eq then ignore (T.type_ st)
     else if type_first (nth st 0) then (
-      expected st "`=`";
+      expected_eq st;
       ignore (T.type_ st));
     expect_semi st;
     finish st m C.TypeDef
@@ -271,7 +273,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       let m = open_ st in
       ignore (T.params st ~variadic:Variadic_unsupported);
       finish st m C.ParamList)
-    else expected st "`(`"
+    else expected_opening st Token.LParen
 
   (* After a function header with no `;` and no `{`: whether the body
      follows with its `{` left out. A statement keyword says so, and so does
@@ -287,10 +289,10 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         nested_function st;
         S.block st
     | _, File_level when body_follows st ~first ->
-        expected st "`;` or a function body";
+        expected_function_end st;
         S.unbraced_block st
     | _, (File_level | Block_level) ->
-        expected st "`;` or a function body";
+        expected_function_end st;
         expect_semi st);
     finish st m C.FnDecl;
     With_semi

@@ -95,6 +95,9 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
       ~notes:[ "write the module expression after each label" ]
       "a case of a module switch must have exactly one label"
 
+  let expected_body_or_binding st = expected st "`{` or `=`"
+  let expected_case st = expected st "`case` or `default`"
+
   (* Names and paths *)
 
   (* What can follow the name of a module or a module type. A keyword before
@@ -328,7 +331,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     switch_condition st;
     if at st Token.LBrace then module_cases st
     else (
-      expected st "`{`";
+      expected_opening st Token.LBrace;
       if case_label_first (nth st 0) then unbraced_cases st);
     finish st m C.MeSwitch
 
@@ -339,7 +342,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
       E.constant_expr st;
       expect_closing st Token.RParen opening)
     else (
-      expected st "`(`";
+      expected_opening st Token.LParen;
       if expr_first (nth st 0) && not (at st Token.LBrace) then
         E.constant_expr st;
       ignore (eat st Token.RParen))
@@ -347,7 +350,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
   and module_cases st =
     let opening = current st in
     advance st;
-    if at st Token.RBrace then expected st "`case` or `default`";
+    if at st Token.RBrace then expected_case st;
     case_list st;
     expect_closing st Token.RBrace opening
 
@@ -391,7 +394,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
 
   and outside_case st =
     let m = open_ st in
-    expected st "`case` or `default`";
+    expected_case st;
     advance st;
     skip_until st ~stop:case_end;
     finish st m C.ErrorTree
@@ -425,11 +428,11 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
         module_type st;
         expect_semi st
     | Token.Ident _ ->
-        expected st "`=`";
+        expected_eq st;
         module_type st;
         expect_semi st
     | _ ->
-        expected st "`{` or `=`";
+        expected_body_or_binding st;
         expect_semi st);
     finish st m C.ModuleTypeDecl
 
@@ -451,10 +454,10 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     | Token.Eq -> binding st ~parameters
     | Token.Semi -> without_body st ~parameters ~ascribed
     | Token.Ident _ | Token.Macro_name _ | Token.Switch ->
-        expected st "`=`";
+        expected_eq st;
         bound_module st
     | _ ->
-        expected st "`{` or `=`";
+        expected_body_or_binding st;
         expect_semi st
 
   let module_ st m =

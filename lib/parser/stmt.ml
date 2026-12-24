@@ -171,7 +171,7 @@ module Make (E : EXPR) (D : DECL) = struct
       for_clauses st;
       expect_closing st Token.RParen opening)
     else (
-      expected st "`(`";
+      expected_opening st Token.LParen;
       if not (at st Token.LBrace || stmt_end (nth st 0)) then for_clauses st;
       ignore (eat st Token.RParen));
     finish st m C.ForHeader
@@ -203,7 +203,7 @@ module Make (E : EXPR) (D : DECL) = struct
       condition st ~declares;
       expect_closing st Token.RParen opening)
     else (
-      expected st "`(`";
+      expected_opening st Token.LParen;
       if expr_first (nth st 0) && not (at st Token.LBrace) then E.expression st;
       ignore (eat st Token.RParen));
     finish st m C.CondHeader
@@ -366,7 +366,7 @@ module Make (E : EXPR) (D : DECL) = struct
     cond_header st ~declares:May_declare;
     if at st Token.LBrace then switch_body st
     else (
-      expected st "`{`";
+      expected_opening st Token.LBrace;
       if at_case_label st then unbraced_switch_body st);
     finish st m C.SwitchStmt
 

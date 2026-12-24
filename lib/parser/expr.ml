@@ -366,7 +366,7 @@ module Make (T : Grammar_intf.TYPES) = struct
       | Expr_operand -> alignof_expression st { first; last = position st });
       expect_closing st Token.RParen opening)
     else (
-      expected st "`(`";
+      expected_opening st Token.LParen;
       if type_first (nth st 0) then
         ignore (T.type_or_expr st ~stop:(fun _ -> true)));
     close st m C.EAlignof
@@ -487,7 +487,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     let m = open_before st lhs in
     if at st Token.Arrow then arrow_operator st;
     advance st;
-    if is_ident (nth st 0) then advance st else expected_name st "a member name";
+    if is_ident (nth st 0) then advance st else expected_member_name st;
     close st m C.EField
 
   (* `x as T`, which the language does not have *)
@@ -526,8 +526,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Token.Dot ->
         let m = open_ st in
         advance st;
-        if is_ident (nth st 0) then advance st
-        else expected_name st "a member name";
+        if is_ident (nth st 0) then advance st else expected_member_name st;
         finish st m C.Designator;
         designators st
     | LBracket ->

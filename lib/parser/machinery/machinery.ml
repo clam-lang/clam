@@ -402,6 +402,11 @@ let expect ?what st k =
   if not (eat st k) then
     expected st (match what with Some w -> w | None -> describe k)
 
+(* The bracket that what follows must be in. *)
+let expected_opening st k = expected st (describe k)
+let expected_member_name st = expected_name st "a member name"
+let expected_eq st = expected st "`=`"
+
 let skip_expected st what =
   let m = open_ st in
   expected st what;

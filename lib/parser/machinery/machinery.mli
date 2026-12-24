@@ -144,6 +144,12 @@ val is_keyword : Token.kind -> bool
 val not_supported_yet : state -> unit
 val expect : ?what:string -> state -> Token.kind -> unit
 val expect_closing : state -> Token.kind -> Token.t -> unit
+
+val expected_opening : state -> Token.kind -> unit
+(** The opening bracket that is missing where a construct must have one. *)
+
+val expected_member_name : state -> unit
+val expected_eq : state -> unit
 val skip_expected : state -> string -> unit
 val skip_expected_name : state -> string -> unit
 

@@ -420,7 +420,7 @@ module Make (E : EXPR) (D : DECL) = struct
       done;
       expect_closing st Token.RBrace opening;
       finish st m C.MemberList)
-    else expected st "`{`"
+    else expected_opening st Token.LBrace
 
   (* A keyword that starts a declaration or a statement is taken to come
      after a `}` that is missing, unless it is a storage class that by its
@@ -481,7 +481,7 @@ module Make (E : EXPR) (D : DECL) = struct
     let m = open_ st in
     (match (declared_name st (Member ty), nth st 0) with
     | Named, _ | Unnamed, Token.Colon -> ()
-    | Unnamed, _ -> expected_name st "a member name");
+    | Unnamed, _ -> expected_member_name st);
     if eat st Token.Colon then E.constant_expr st;
     finish st m C.Field
 
@@ -492,7 +492,7 @@ module Make (E : EXPR) (D : DECL) = struct
         ~emptiness:Not_empty ~close:Token.RBrace ~first:is_ident
         ~what:"an enumerator" enumerator;
       finish st m C.EnumeratorList)
-    else expected st "`{`"
+    else expected_opening st Token.LBrace
 
   and enumerator st =
     let m = open_ st in
@@ -520,7 +520,7 @@ module Make (E : EXPR) (D : DECL) = struct
       ignore (type_or_expr st ~stop:(fun k -> k = Token.RParen));
       expect_closing st Token.RParen opening)
     else (
-      expected st "`(`";
+      expected_opening st Token.LParen;
       if type_first (nth st 0) then
         ignore (type_or_expr st ~stop:(fun _ -> true)))
 
