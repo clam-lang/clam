@@ -6,7 +6,7 @@ One line per test of `tests/single-exec` that has no `.c6` here.
 - 00010: depends on `goto` control flow that has no structured equivalent
 - 00039: depends on a pointer-to-pointer cast (`(int*)p` from `void*`); SPEC leaves those to a `ptr` module with no stated API
 - 00051: unstructured `switch` (case bodies that are not blocks, a `case` inside a nested block) and `goto`
-- 00056: tinycc origin (LGPL 2.1); not translated until the licence question is decided
+- 00056: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
 - 00062: tests only the preprocessor (`#ifdef`)
 - 00063: tests only the preprocessor (`#ifdef`/`#else`)
 - 00066: tests only the preprocessor (a macro that expands to `;`, textual expansion of a function-like macro)
@@ -28,8 +28,8 @@ One line per test of `tests/single-exec` that has no `.c6` here.
 - 00115: tests only the preprocessor (a macro between adjacent string literals)
 - 00122: tests only the preprocessor (empty macro argument)
 - 00129: tests C name spaces (tags, labels, members) with `goto` and `#define s s`; C6 has no tags or jump labels
-- 00131: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00132: tinycc origin (LGPL 2.1); not translated until the licence question is decided
+- 00131: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00132: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
 - 00136: tests only the preprocessor (`#ifdef`/`#undef`)
 - 00137: tests only the preprocessor (stringification)
 - 00138: tests only the preprocessor (a macro passed to a macro)
@@ -42,69 +42,69 @@ One line per test of `tests/single-exec` that has no `.c6` here.
 - 00145: tests only the preprocessor (`#if` short-circuit evaluation)
 - 00152: tests only the preprocessor (`#line`, `__LINE__`)
 - 00153: tests only the preprocessor (macros expanding to member names)
-- 00154: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00156: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00157: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00158: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00159: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00160: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00161: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00162: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00163: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00164: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00165: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00166: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00167: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00168: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00169: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00170: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00171: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00172: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00173: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00174: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00175: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00176: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00177: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00178: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00179: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00180: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00181: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00182: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00183: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00184: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00185: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00186: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00187: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00188: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00189: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00190: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00191: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00192: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00193: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00194: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00195: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00196: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00197: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00198: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00199: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00200: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00201: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00202: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00203: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00204: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00205: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00206: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00207: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00208: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00209: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00210: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00211: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00212: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00213: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00214: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00215: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00216: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00217: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00218: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00219: tinycc origin (LGPL 2.1); not translated until the licence question is decided
-- 00220: tinycc origin (LGPL 2.1); not translated until the licence question is decided
+- 00154: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00156: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00157: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00158: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00159: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00160: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00161: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00162: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00163: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00164: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00165: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00166: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00167: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00168: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00169: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00170: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00171: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00172: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00173: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00174: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00175: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00176: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00177: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00178: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00179: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00180: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00181: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00182: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00183: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00184: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00185: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00186: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00187: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00188: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00189: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00190: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00191: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00192: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00193: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00194: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00195: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00196: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00197: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00198: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00199: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00200: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00201: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00202: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00203: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00204: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00205: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00206: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00207: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00208: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00209: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00210: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00211: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00212: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00213: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00214: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00215: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00216: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00217: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00218: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00219: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
+- 00220: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
