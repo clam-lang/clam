@@ -1,0 +1,3 @@
+module m = a.b.c;
+module n : s.T = f(x.y);
+int after;

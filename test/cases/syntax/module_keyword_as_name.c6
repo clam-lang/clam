@@ -1,0 +1,3 @@
+module switch { int x; }
+module return = other;
+int after;

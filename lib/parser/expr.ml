@@ -263,7 +263,7 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   and postfix st lhs =
     match nth st 0 with
-    | Token.LParen -> postfix st (call st lhs)
+    | Token.LParen -> postfix st (after_call st (call st lhs))
     | LBracket -> postfix st (index st lhs)
     | Dot | QuestionDot | Arrow -> postfix st (member st lhs)
     | As -> postfix st (conversion st lhs)
@@ -426,6 +426,14 @@ module Make (T : Grammar_intf.TYPES) = struct
         ignore (whole st assignment_level));
     finish st args C.ArgList;
     close st m C.ECall
+
+  (* `f(a)::name` *)
+  and after_call st call =
+    if at st Token.ColonColon then (
+      let m = open_before st call in
+      Undecided.application_in_path st;
+      close st m C.ErrorTree)
+    else call
 
   (* `xs[i]`, `xs[a..b]`, `xs[..]` *)
   and index st lhs =

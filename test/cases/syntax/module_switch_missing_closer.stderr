@@ -1,0 +1,7 @@
+error: expected `}`, found `int`
+    ┌─ module_switch_missing_closer.c6:3:1
+  1 │  module os = switch (target::os) {
+    │                                  - unclosed `{`
+  2 │      default: generic;
+  3 │  int after;
+    │  ^^^ expected `}` here

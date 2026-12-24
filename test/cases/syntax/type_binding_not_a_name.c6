@@ -1,0 +1,2 @@
+module m : S<int> { }
+int after;

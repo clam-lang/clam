@@ -1,0 +1,3 @@
+module m : S with type Key = int { }
+module type T = S with type Key = char*;
+int after;

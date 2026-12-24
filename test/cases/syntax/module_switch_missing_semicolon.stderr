@@ -1,0 +1,4 @@
+error: expected `;`, found `default`
+    ┌─ module_switch_missing_semicolon.c6:3:5
+  3 │      default: generic;
+    │      ^^^^^^^ expected `;` here

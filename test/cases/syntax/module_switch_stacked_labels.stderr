@@ -1,0 +1,5 @@
+error: a case of a module switch must be a module expression
+    ┌─ module_switch_stacked_labels.c6:3:5
+  3 │      case target::OS_MACOS: unix;
+    │      ^^^^ not a module expression
+    = a `switch` after `module m =` selects a module: `case target::OS_LINUX: #include "os_linux";`

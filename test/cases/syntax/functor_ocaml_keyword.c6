@@ -1,0 +1,2 @@
+module f = functor (p : S) -> struct end;
+int after;

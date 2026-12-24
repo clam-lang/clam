@@ -91,7 +91,21 @@ module type DECL = sig
   (** After the [(] of [if] or [switch]: a declaration if one can be read, up to
       its [;], or up to the [)] when it is the condition. *)
 
+  val declaration_list : state -> unit
+  (** Declarations up to a [}] or the end of the file: the contents of a file, a
+      module body or a module type. *)
+
   val static_assert : state -> mark -> unit
+
+  val header_name : state -> unit
+  (** At the [<] after a macro invocation: C's [#include <stdio.h>], reported
+      and skipped to the end of its line or a [;]. *)
+end
+
+module type MODULES = sig
+  val module_declaration : state -> mark -> level:level -> unit
+  (** A module, a functor or a module type, at [module], into the declaration's
+      node. *)
 end
 
 module type STMT = sig

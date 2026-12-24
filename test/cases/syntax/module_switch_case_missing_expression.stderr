@@ -1,0 +1,4 @@
+error: expected an expression, found `:`
+    ┌─ module_switch_case_missing_expression.c6:2:10
+  2 │      case : a;
+    │           ^ expected an expression here

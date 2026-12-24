@@ -1,0 +1,4 @@
+error: expected a module name, found `=`
+    ┌─ module_missing_name.c6:1:8
+  1 │  module = other;
+    │         ^ expected a module name here

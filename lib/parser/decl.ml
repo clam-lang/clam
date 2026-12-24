@@ -2,7 +2,7 @@ open Machinery
 open Grammar_intf
 module C = Cst
 
-module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
+module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   (* Whether `auto` is among a declaration's specifiers. *)
   type auto = Auto_seen | No_auto
   type start = C_tag_definition | Other_start
@@ -90,13 +90,6 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
         ]
       "a file must be named by a string literal"
 
-  (* The one place that says a declaration is not parsed yet: `module`. The
-     next step replaces it. *)
-  let unsupported_declaration st m =
-    not_implemented_yet st;
-    skip_item st;
-    finish st m C.ErrorTree
-
   let static_assert st m =
     advance st;
     if at st Token.LParen then (
@@ -111,17 +104,21 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
     expect_semi st;
     finish st m C.StaticAssert
 
-  (* `#include <stdio.h>`: C's header name, skipped to the end of its line. *)
+  (* `#include <stdio.h>`: C's header name, skipped to the end of its line or
+     to a `;`. *)
   let header_name st =
     let m = open_ st in
     c_header_name st;
-    skip_line st ~stop:(fun _ -> false);
+    skip_line st ~stop:(fun k -> k = Token.Semi);
     finish st m C.ErrorTree
 
   (* `#name(args);`. What it expands to is the macro's business. *)
   let macro_decl st m =
     E.macro_invocation st;
-    if at st Token.Lt then header_name st else expect_semi st;
+    if at st Token.Lt then (
+      header_name st;
+      ignore (eat st Token.Semi))
+    else expect_semi st;
     finish st m C.MacroDecl
 
   (* A token of a type that C and this language write the same way. *)
@@ -316,7 +313,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
     | Token.Type, (Attributed | Bare) -> type_def st m
     | Token.Typedef, (Attributed | Bare) -> typedef st m
     | Token.Static_assert, (Attributed | Bare) -> static_assert st m
-    | Token.Module, (Attributed | Bare) -> unsupported_declaration st m
+    | Token.Module, (Attributed | Bare) -> M.module_declaration st m ~level
     | Token.Macro_name _, (Attributed | Bare) when Directive.at_removed st ->
         Directive.line st m
     | Token.Macro_name _, (Attributed | Bare) -> macro_decl st m
@@ -327,6 +324,12 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
     let m = open_ st in
     let attributes = Attrs.attributes st in
     declaration_after_attributes st m ~attributes ~level
+
+  let declaration_list st =
+    while not (at st Token.RBrace || at_eof st) do
+      if declaration_first st then declaration st ~level:File_level
+      else junk st "a declaration"
+    done
 
   (* `T xs[3]`: two names in a row are no expression, so this is a
      declaration with a C array declarator, which is reported. After `T * xs`

@@ -1,0 +1,10 @@
+error: expected a module name, found `switch`
+    ┌─ module_keyword_as_name.c6:1:8
+  1 │  module switch { int x; }
+    │         ^^^^^^ expected a module name here
+    = to use `switch` as a name, write it in backticks, as a raw identifier
+error: expected a module name, found `return`
+    ┌─ module_keyword_as_name.c6:2:8
+  2 │  module return = other;
+    │         ^^^^^^ expected a module name here
+    = to use `return` as a name, write it in backticks, as a raw identifier

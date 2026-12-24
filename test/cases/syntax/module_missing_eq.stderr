@@ -1,0 +1,4 @@
+error: expected `=`, found `other`
+    ┌─ module_missing_eq.c6:1:10
+  1 │  module m other;
+    │           ^^^^^ expected `=` here

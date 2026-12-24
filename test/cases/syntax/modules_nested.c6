@@ -1,0 +1,14 @@
+module outer {
+    module type Ord { type Key; int compare(Key a, Key b); }
+    module ints : Ord<Key = int> {
+        type Key = int;
+        int compare(Key a, Key b) { return a - b; }
+    }
+    module set(elem : Ord) : SetOf<Key = elem::Key> {
+        type Set = struct { elem::Key[] items; };
+        module helpers { bool empty(Set* s) { return s.items.len == 0; } }
+    }
+    module int_set = set(ints);
+    [[deprecated]] module old = int_set;
+}
+int_set::Set global;

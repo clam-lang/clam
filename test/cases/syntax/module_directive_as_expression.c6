@@ -1,0 +1,2 @@
+module m = #if X
+int after;

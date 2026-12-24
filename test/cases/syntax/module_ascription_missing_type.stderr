@@ -1,0 +1,4 @@
+error: expected a module type, found `=`
+    ┌─ module_ascription_missing_type.c6:1:12
+  1 │  module n : = other;
+    │             ^ expected a module type here

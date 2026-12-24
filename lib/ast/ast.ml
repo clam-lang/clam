@@ -20,7 +20,22 @@ let decl_syntax = function
   | Decl_static_assert n -> syntax n
   | Decl_macro n -> syntax n
   | Decl_attr n -> syntax n
+  | Decl_module n -> syntax n
+  | Decl_module_type n -> syntax n
   | Decl_error n -> syntax n
+
+let module_type_syntax = function
+  | Mt_path n -> syntax n
+  | Mt_with n -> syntax n
+  | Mt_body n -> syntax n
+  | Mt_error n -> syntax n
+
+let module_expr_syntax = function
+  | Me_path n -> syntax n
+  | Me_macro n -> syntax n
+  | Me_apply n -> syntax n
+  | Me_switch n -> syntax n
+  | Me_error n -> syntax n
 
 let specifier_syntax = function
   | Spec_basic n -> syntax n
@@ -82,6 +97,8 @@ type category =
   | Expr of expr
   | Stmt of stmt
   | Either of type_or_expr
+  | Module_type of module_type
+  | Module_expr of module_expr
   | Part
 
 let category (n : Node.t) =
@@ -93,6 +110,14 @@ let category (n : Node.t) =
   | Cst.StaticAssert -> Decl (Decl_static_assert (view n))
   | Cst.MacroDecl -> Decl (Decl_macro (view n))
   | Cst.AttrDecl -> Decl (Decl_attr (view n))
+  | Cst.ModuleDecl -> Decl (Decl_module (view n))
+  | Cst.ModuleTypeDecl -> Decl (Decl_module_type (view n))
+  | Cst.MtPath -> Module_type (Mt_path (view n))
+  | Cst.MtWith -> Module_type (Mt_with (view n))
+  | Cst.MtBody -> Module_type (Mt_body (view n))
+  | Cst.MePath -> Module_expr (Me_path (view n))
+  | Cst.MeApply -> Module_expr (Me_apply (view n))
+  | Cst.MeSwitch -> Module_expr (Me_switch (view n))
   | Cst.Type -> Whole_type (view n)
   | Cst.TyBasic -> Specifier (Spec_basic (view n))
   | Cst.TyName -> Specifier (Spec_name (view n))
@@ -143,7 +168,9 @@ let category (n : Node.t) =
   | Cst.Member | Cst.Field | Cst.EnumeratorList | Cst.Enumerator | Cst.ArgList
   | Cst.InitItem | Cst.Designator | Cst.NeutralIndex | Cst.NeutralArgs
   | Cst.MacroArgs | Cst.CondHeader | Cst.CaseClause | Cst.CaseLabel
-  | Cst.ForHeader ->
+  | Cst.ForHeader | Cst.ModuleBody | Cst.FunctorParams | Cst.FunctorParam
+  | Cst.ModuleAscription | Cst.TypeBindings | Cst.TypeBinding | Cst.ModuleArgs
+  | Cst.ModuleCase ->
       Part
 
 let of_kind kind (n : Node.t) =
@@ -156,27 +183,53 @@ let decl n =
   match category n with
   | Error_tree e -> Some (Decl_error e)
   | Decl d -> Some d
-  | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _ | Either _ | Part ->
+  | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _ | Either _
+  | Module_type _ | Module_expr _ | Part ->
+      None
+
+let module_type n =
+  match category n with
+  | Error_tree e -> Some (Mt_error e)
+  | Module_type t -> Some t
+  | Decl _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _ | Either _
+  | Module_expr _ | Part ->
+      None
+
+let module_expr n =
+  match category n with
+  | Error_tree e -> Some (Me_error e)
+  | Module_expr e -> Some e
+  | Expr (Expr_macro m) -> Some (Me_macro m)
+  | Expr
+      ( Expr_lit _ | Expr_path _ | Expr_paren _ | Expr_prefix _ | Expr_postfix _
+      | Expr_binary _ | Expr_assign _ | Expr_cond _ | Expr_call _ | Expr_index _
+      | Expr_field _ | Expr_slice _ | Expr_sizeof _ | Expr_alignof _
+      | Expr_compound _ | Expr_braced _ | Expr_error _ )
+  | Decl _ | Whole_type _ | Specifier _ | Suffix _ | Stmt _ | Either _
+  | Module_type _ | Part ->
       None
 
 let specifier n =
   match category n with
   | Error_tree e -> Some (Spec_error e)
   | Specifier s -> Some s
-  | Decl _ | Whole_type _ | Suffix _ | Expr _ | Stmt _ | Either _ | Part -> None
+  | Decl _ | Whole_type _ | Suffix _ | Expr _ | Stmt _ | Either _
+  | Module_type _ | Module_expr _ | Part ->
+      None
 
 let suffix n =
   match category n with
   | Suffix s -> Some s
   | Error_tree _ | Decl _ | Whole_type _ | Specifier _ | Expr _ | Stmt _
-  | Either _ | Part ->
+  | Either _ | Module_type _ | Module_expr _ | Part ->
       None
 
 let expr n =
   match category n with
   | Error_tree e -> Some (Expr_error e)
   | Expr e -> Some e
-  | Decl _ | Whole_type _ | Specifier _ | Suffix _ | Stmt _ | Either _ | Part ->
+  | Decl _ | Whole_type _ | Specifier _ | Suffix _ | Stmt _ | Either _
+  | Module_type _ | Module_expr _ | Part ->
       None
 
 let stmt n =
@@ -184,7 +237,9 @@ let stmt n =
   | Error_tree e -> Some (Stmt_error e)
   | Decl d -> Some (Stmt_decl d)
   | Stmt s -> Some s
-  | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Either _ | Part -> None
+  | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Either _ | Module_type _
+  | Module_expr _ | Part ->
+      None
 
 (* A declaration or an expression that is not an error: where a node holds
    both, an error tree is neither's. *)
@@ -192,7 +247,7 @@ let decl_written n =
   match category n with
   | Decl d -> Some d
   | Error_tree _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _
-  | Either _ | Part ->
+  | Either _ | Module_type _ | Module_expr _ | Part ->
       None
 
 let operand n =
@@ -201,7 +256,9 @@ let operand n =
   | Whole_type t -> Some (Operand_type t)
   | Expr e -> Some (Operand_expr e)
   | Either e -> Some (Operand_either e)
-  | Decl _ | Specifier _ | Suffix _ | Stmt _ | Part -> None
+  | Decl _ | Specifier _ | Suffix _ | Stmt _ | Module_type _ | Module_expr _
+  | Part ->
+      None
 
 let member_item n =
   match (category n, Node.kind n) with
@@ -209,7 +266,7 @@ let member_item n =
   | Decl (Decl_static_assert s), _ -> Some (Member_static_assert s)
   | Part, Cst.Member -> Some (Member_fields (view n))
   | ( ( Decl _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _
-      | Either _ | Part ),
+      | Either _ | Module_type _ | Module_expr _ | Part ),
       _ ) ->
       None
 
@@ -537,6 +594,77 @@ module Type_or_expr = struct
         Either_call { callee = e; args }
 end
 
+module Module_body = struct
+  let decls n = all_kids decl n
+end
+
+module Functor_param = struct
+  let name = ident
+  let module_type n = first_kid module_type n
+end
+
+module Module_ascription = struct
+  let module_type n = first_kid module_type n
+end
+
+module Module_decl = struct
+  let attributes = attributes
+  let name = ident
+
+  let params n =
+    Option.map (children Cst.FunctorParam) (child Cst.FunctorParams n)
+
+  let ascription n = child Cst.ModuleAscription n
+  let body n = child Cst.ModuleBody n
+  let bound n = first module_expr (after [ Token.Eq ] n)
+
+  let form n =
+    match (params n, body n, bound n) with
+    | None, Some body, _ -> Some (Module_with_body body)
+    | Some params, Some body, _ -> Some (Functor_with_body { params; body })
+    | (Some _ | None), None, Some e -> Some (Module_bound e)
+    | Some params, None, None -> Some (Functor_declared params)
+    | None, None, None -> None
+end
+
+module Module_type_decl = struct
+  let attributes = attributes
+  let name = ident
+  let module_type n = first_kid module_type n
+end
+
+module Mt_path = struct
+  let path n = child Cst.Path n
+end
+
+module Type_binding = struct
+  let name = ident
+  let ty n = child Cst.Type n
+end
+
+module Mt_with = struct
+  let path n = child Cst.Path n
+
+  let bindings n =
+    Option.fold ~none:[] ~some:(children Cst.TypeBinding)
+      (child Cst.TypeBindings n)
+end
+
+module Mt_body = struct
+  let decls n = all_kids decl n
+end
+
+module Me_path = struct
+  let path n = child Cst.Path n
+end
+
+module Me_apply = struct
+  let functor_ n = child Cst.Path n
+
+  let args n =
+    Option.fold ~none:[] ~some:(children Cst.Path) (child Cst.ModuleArgs n)
+end
+
 module Type = struct
   let specifier n =
     let specifiers = all_kids specifier n in
@@ -655,6 +783,16 @@ module Case_label = struct
     | None, None -> None
 end
 
+module Module_case = struct
+  let case = Case_label.case
+  let module_ n = first module_expr (after [ Token.Colon ] n)
+end
+
+module Me_switch = struct
+  let condition n = first_kid expr n
+  let cases = children Cst.ModuleCase
+end
+
 module Case_clause = struct
   let labels = children Cst.CaseLabel
   let body n = all_kids stmt n
@@ -693,7 +831,7 @@ module For_stmt = struct
         | Stmt_while _ | Stmt_do _ | Stmt_for _ | Stmt_break _ | Stmt_continue _
         | Stmt_defer _ | Stmt_fallthrough _ | Stmt_labeled _ | Stmt_error _ )
     | Error_tree _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Either _
-    | Part ->
+    | Module_type _ | Module_expr _ | Part ->
         None
 
   let init n = Option.bind (clauses n) (fun (init, _) -> init_of init)

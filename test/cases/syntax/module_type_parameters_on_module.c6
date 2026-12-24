@@ -1,0 +1,2 @@
+module m<T> { T x; }
+int after;

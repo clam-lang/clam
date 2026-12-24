@@ -1,0 +1,5 @@
+module os = switch (target::os) {
+    case : a;
+    default: b;
+};
+int after;

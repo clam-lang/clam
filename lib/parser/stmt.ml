@@ -8,10 +8,6 @@ module Make (E : EXPR) (D : DECL) = struct
   (* Whether the parentheses of a statement can hold a declaration. *)
   type declares = May_declare | Must_not_declare
 
-  let label_keyword : Token.kind -> bool = function
-    | Token.Case | Default -> true
-    | _ -> false
-
   let loop_or_switch : Token.kind -> bool = function
     | Token.While | Do | For | Switch -> true
     | _ -> false
@@ -108,7 +104,7 @@ module Make (E : EXPR) (D : DECL) = struct
 
   (* `while: for (;;)`: a keyword where a label's name should be. *)
   let keyword_label st k =
-    is_keyword k && (not (label_keyword k)) && nth st 1 = Token.Colon
+    is_keyword k && (not (case_label_first k)) && nth st 1 = Token.Colon
 
   let at_fallthrough_attribute st =
     Attrs.at_attributes st
@@ -132,13 +128,13 @@ module Make (E : EXPR) (D : DECL) = struct
     let found =
       attempt st (fun () ->
           ignore (Attrs.attributes st);
-          if label_keyword (nth st 0) then Some () else None)
+          if case_label_first (nth st 0) then Some () else None)
     in
     rollback st start;
     Option.is_some found
 
   let at_case_label st =
-    label_keyword (nth st 0)
+    case_label_first (nth st 0)
     || (Attrs.at_attributes st && attributes_then_label st)
 
   (* `case e:` or `default:`, after its attributes *)

@@ -1,0 +1,2 @@
+module m : { int x; }
+int after;

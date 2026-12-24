@@ -1,0 +1,3 @@
+module type { type T; }
+module type = S;
+int after;

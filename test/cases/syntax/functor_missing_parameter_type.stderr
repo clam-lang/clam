@@ -1,0 +1,8 @@
+error: a functor parameter must have a module type: `p : S`
+    ┌─ functor_missing_parameter_type.c6:1:11
+  1 │  module f(p) { int x; }
+    │            ^ no module type
+error: a functor parameter must have a module type: `p : S`
+    ┌─ functor_missing_parameter_type.c6:2:11
+  2 │  module g(p, q : S) { }
+    │            ^ no module type

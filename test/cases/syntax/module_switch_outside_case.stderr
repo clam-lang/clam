@@ -1,0 +1,4 @@
+error: expected `case` or `default`, found `generic`
+    ┌─ module_switch_outside_case.c6:2:5
+  2 │      generic;
+    │      ^^^^^^^ expected `case` or `default` here

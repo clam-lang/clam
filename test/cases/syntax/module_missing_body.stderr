@@ -1,0 +1,10 @@
+error: a module must have a body, `{ ... }`, or be bound with `=`
+    ┌─ module_missing_body.c6:1:9
+  1 │  module m;
+    │          ^ no body
+    = only a functor can be declared without its body: `module f(p : S) : T;`
+error: a module must have a body, `{ ... }`, or be bound with `=`
+    ┌─ module_missing_body.c6:2:13
+  2 │  module n : S;
+    │              ^ no body
+    = only a functor can be declared without its body: `module f(p : S) : T;`

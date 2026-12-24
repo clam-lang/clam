@@ -40,6 +40,10 @@ val open_before : state -> mark -> mark
 val close : state -> mark -> Cst.kind -> mark
 val finish : state -> mark -> Cst.kind -> unit
 
+val mark : state -> mark
+(** Where the next event goes: [open_before] it to wrap what is read from here.
+*)
+
 val leaf : state -> Cst.kind -> mark
 (** A node holding just the current token. *)
 
@@ -103,10 +107,6 @@ val expected_name : state -> string -> unit
 
 val is_keyword : Token.kind -> bool
 val not_supported_yet : state -> unit
-
-val not_implemented_yet : state -> unit
-(** For the constructs a later step of the parser adds. *)
-
 val expect : ?what:string -> state -> Token.kind -> unit
 val expect_closing : state -> Token.kind -> Token.t -> unit
 val skip_expected : state -> string -> unit
@@ -133,9 +133,15 @@ val literal_first : Token.kind -> bool
 val expr_first : Token.kind -> bool
 val stmt_end : Token.kind -> bool
 val recovery_keyword : Token.kind -> bool
+val case_label_first : Token.kind -> bool
 val list_recovery : Token.kind -> bool
 
 (** {1 Recovery and lists} *)
+
+val skip_until : state -> stop:(Token.kind -> bool) -> unit
+(** Skip to a token that [stop] holds for and that is not inside brackets opened
+    on the way. A closing bracket whose opening bracket was not skipped ends it
+    too. *)
 
 val skip_to_end : state -> unit
 

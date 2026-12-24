@@ -1,0 +1,5 @@
+int main() {
+    module m = other;
+    module n { int x; }
+    return 0;
+}

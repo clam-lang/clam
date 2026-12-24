@@ -1,0 +1,3 @@
+module os = switch { default: generic; };
+module os2 = switch target::os { default: generic; };
+int after;

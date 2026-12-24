@@ -1,0 +1,2 @@
+module type int { type T; }
+int after;

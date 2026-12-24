@@ -1,0 +1,2 @@
+module f(S p) { int x; }
+int after;

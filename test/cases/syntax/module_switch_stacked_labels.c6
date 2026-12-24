@@ -1,0 +1,6 @@
+module os = switch (target::os) {
+    case target::OS_LINUX:
+    case target::OS_MACOS: unix;
+    default: generic;
+};
+int after;

@@ -15,6 +15,25 @@ type kind =
   | StaticAssert
   | MacroDecl  (** an [EMacro] and [;] where a declaration is expected *)
   | AttrDecl  (** [[[...]];] *)
+  | ModuleDecl
+      (** [module], a name, then [FunctorParams], a [ModuleAscription], and a
+          [ModuleBody], or [=] and a module expression, or [;] alone *)
+  | ModuleTypeDecl
+      (** [module type], a name, then an [MtBody], or [=] and a module type *)
+  | ModuleBody  (** [{ declarations }] *)
+  | FunctorParams
+  | FunctorParam  (** [name : module-type] *)
+  | ModuleAscription  (** [: module-type] *)
+  | MtPath  (** a module type named by a [Path] *)
+  | MtWith  (** [S<N = T>]: a [Path] and [TypeBindings] *)
+  | MtBody  (** [{ declarations }]: a module type written in place *)
+  | TypeBindings
+  | TypeBinding  (** [N = T] *)
+  | MePath  (** a module named by a [Path] *)
+  | MeApply  (** [f(a, b)]: a [Path] and [ModuleArgs] *)
+  | ModuleArgs  (** [(a, b)] of [Path]s *)
+  | MeSwitch  (** [switch (e) { ... }] of [ModuleCase]s *)
+  | ModuleCase  (** [case e:] or [default:], a module expression, [;] *)
   | AttrSpec  (** [[[a, b(c)]]] *)
   | Attr
   | AttrArgs  (** balanced tokens in parentheses *)

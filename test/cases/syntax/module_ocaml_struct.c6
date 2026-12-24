@@ -1,0 +1,2 @@
+module m = struct end;
+int after;

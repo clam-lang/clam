@@ -11,6 +11,19 @@ module Types = struct
   type static_assert = [ `Static_assert ] node
   type macro_decl = [ `Macro_decl ] node
   type attr_decl = [ `Attr_decl ] node
+  type module_decl = [ `Module_decl ] node
+  type module_type_decl = [ `Module_type_decl ] node
+  type module_body = [ `Module_body ] node
+  type functor_param = [ `Functor_param ] node
+  type module_ascription = [ `Module_ascription ] node
+  type mt_path = [ `Mt_path ] node
+  type mt_with = [ `Mt_with ] node
+  type mt_body = [ `Mt_body ] node
+  type type_binding = [ `Type_binding ] node
+  type me_path = [ `Me_path ] node
+  type me_apply = [ `Me_apply ] node
+  type me_switch = [ `Me_switch ] node
+  type module_case = [ `Module_case ] node
   type attr_spec = [ `Attr_spec ] node
   type attr = [ `Attr ] node
   type alignas = [ `Alignas ] node
@@ -79,7 +92,31 @@ module Types = struct
     | Decl_macro of macro_decl
         (** [#name(args);] where a declaration is expected *)
     | Decl_attr of attr_decl
+    | Decl_module of module_decl  (** a module or a functor *)
+    | Decl_module_type of module_type_decl
     | Decl_error of error
+
+  type module_type =
+    | Mt_path of mt_path  (** [m::S] *)
+    | Mt_with of mt_with  (** [S<N = T>] *)
+    | Mt_body of mt_body  (** [{ ... }], written in place *)
+    | Mt_error of error
+
+  type module_expr =
+    | Me_path of me_path  (** [a::b] *)
+    | Me_macro of expr_macro  (** [#include "name"] *)
+    | Me_apply of me_apply  (** [f(a, b)] *)
+    | Me_switch of me_switch  (** [switch (e) { case e: m; }] *)
+    | Me_error of error
+
+  (** The forms of a module declaration. *)
+  type module_form =
+    | Module_with_body of module_body  (** [module m { ... }] *)
+    | Functor_with_body of { params : functor_param list; body : module_body }
+        (** [module f(p : S) { ... }] *)
+    | Functor_declared of functor_param list
+        (** [module f(p : S) : T;], without its body *)
+    | Module_bound of module_expr  (** [module m = e;] *)
 
   (** What a type starts with, under its qualifiers and suffixes. *)
   type specifier =
@@ -254,6 +291,8 @@ module type S = sig
   val text : Token.t -> string
   val decl_syntax : decl -> Cst.Node.t
   val specifier_syntax : specifier -> Cst.Node.t
+  val module_type_syntax : module_type -> Cst.Node.t
+  val module_expr_syntax : module_expr -> Cst.Node.t
   val expr_syntax : expr -> Cst.Node.t
   val stmt_syntax : stmt -> Cst.Node.t
 
@@ -264,6 +303,8 @@ module type S = sig
   val decl : Cst.Node.t -> decl option
   val type_ : Cst.Node.t -> type_ option
   val specifier : Cst.Node.t -> specifier option
+  val module_type : Cst.Node.t -> module_type option
+  val module_expr : Cst.Node.t -> module_expr option
   val suffix : Cst.Node.t -> suffix option
   val expr : Cst.Node.t -> expr option
   val stmt : Cst.Node.t -> stmt option
@@ -360,6 +401,78 @@ module type S = sig
   module Macro_decl : sig
     val attributes : macro_decl -> attr_spec list
     val invocation : macro_decl -> expr_macro option
+  end
+
+  module Module_decl : sig
+    val attributes : module_decl -> attr_spec list
+    val name : module_decl -> Token.t option
+
+    val params : module_decl -> functor_param list option
+    (** [None] when the module is not a functor. *)
+
+    val ascription : module_decl -> module_ascription option
+
+    val form : module_decl -> module_form option
+    (** [None] when the declaration has no body and no module expression and is
+        not a functor. *)
+  end
+
+  module Module_body : sig
+    val decls : module_body -> decl list
+  end
+
+  module Functor_param : sig
+    val name : functor_param -> Token.t option
+    val module_type : functor_param -> module_type option
+  end
+
+  module Module_ascription : sig
+    val module_type : module_ascription -> module_type option
+  end
+
+  module Module_type_decl : sig
+    val attributes : module_type_decl -> attr_spec list
+    val name : module_type_decl -> Token.t option
+
+    val module_type : module_type_decl -> module_type option
+    (** [Mt_body] for [module type S { ... }]. *)
+  end
+
+  module Mt_path : sig
+    val path : mt_path -> path option
+  end
+
+  module Mt_with : sig
+    val path : mt_with -> path option
+    val bindings : mt_with -> type_binding list
+  end
+
+  module Type_binding : sig
+    val name : type_binding -> Token.t option
+    val ty : type_binding -> type_ option
+  end
+
+  module Mt_body : sig
+    val decls : mt_body -> decl list
+  end
+
+  module Me_path : sig
+    val path : me_path -> path option
+  end
+
+  module Me_apply : sig
+    val functor_ : me_apply -> path option
+    val args : me_apply -> path list
+  end
+
+  module Me_switch : sig
+    val condition : me_switch -> expr option
+    val cases : me_switch -> module_case list
+  end
+
+  module Module_case : sig
+    val case : module_case -> case option
+    val module_ : module_case -> module_expr option
   end
 
   module Type : sig

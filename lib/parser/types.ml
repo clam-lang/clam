@@ -370,12 +370,23 @@ module Make (E : EXPR) (D : DECL) = struct
     | Token.LParen, Token.Star -> shape
     | Token.LParen, _ ->
         let params = fn_suffix st in
-        suffixes st ~previous:Not_bracket (join shape params)
+        suffixes st ~previous:Not_bracket
+          (join shape (join params (after_fn_suffix st)))
     | _ when at_qualifier st ->
         ignore (qualifiers st);
         qualifiers_after_suffix st ~previous;
         suffixes st ~previous:Not_bracket Type_only
     | _ -> shape
+
+  (* `f(a)::T` can only be a member of a functor application, and nothing in
+     an expression either. *)
+  and after_fn_suffix st =
+    if at st Token.ColonColon then (
+      commit st;
+      Undecided.application_in_path st;
+      if at st Token.Lt then type_args st;
+      Type_only)
+    else Call_like
 
   and qualifiers_after_suffix st ~previous =
     match previous with

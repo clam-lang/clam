@@ -1,0 +1,5 @@
+module os = switch (target::os) {
+    case target::OS_LINUX: linux_impl
+    default: generic;
+};
+int after;

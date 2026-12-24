@@ -1,0 +1,2 @@
+module f(p : S) = g;
+int after;

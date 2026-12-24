@@ -1,0 +1,4 @@
+error: expected `=`, found `T`
+    ┌─ module_type_missing_eq.c6:1:15
+  1 │  module type S T;
+    │                ^ expected `=` here

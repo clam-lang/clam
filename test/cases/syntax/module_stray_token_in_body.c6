@@ -1,0 +1,6 @@
+module m {
+    int x;
+    + 3;
+    int y;
+}
+int after;

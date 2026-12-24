@@ -108,6 +108,7 @@ let close st (m : mark) kind : mark =
   m
 
 let finish st m kind = ignore (close st m kind)
+let mark st : mark = Dynarray.length st.events
 
 let leaf st kind =
   let m = open_ st in
@@ -227,11 +228,6 @@ let not_supported_yet st =
   error st ~label:"not supported yet"
     (Printf.sprintf "%s is not supported yet" (describe (nth st 0)))
 
-let not_implemented_yet st =
-  error st ~label:"not implemented yet"
-    (Printf.sprintf "%s is not implemented in the parser yet"
-       (describe (nth st 0)))
-
 let eat st k =
   if at st k then (
     advance st;
@@ -335,6 +331,10 @@ let recovery_keyword : Token.kind -> bool = function
       true
   | _ -> false
 
+let case_label_first : Token.kind -> bool = function
+  | Token.Case | Default -> true
+  | _ -> false
+
 let list_recovery : Token.kind -> bool = function
   | Token.RParen | RBracket | LBrace | Eq -> true
   | k -> stmt_end k || recovery_keyword k
@@ -343,6 +343,44 @@ let bracket_nesting : Token.kind -> int = function
   | Token.LParen | LBracket | LBrace -> 1
   | RParen | RBracket | RBrace -> -1
   | _ -> 0
+
+let closer : Token.kind -> Token.kind option = function
+  | Token.LParen -> Some Token.RParen
+  | LBracket -> Some Token.RBracket
+  | LBrace -> Some Token.RBrace
+  | _ -> None
+
+(* The brackets that are open, innermost first, after a closing bracket: one
+   that closes none of them is [None]. A bracket left open inside the one it
+   closes is given up. *)
+let rec close_bracket k = function
+  | [] -> None
+  | expected :: outer ->
+      if k = expected then Some outer else close_bracket k outer
+
+(* Skip to a token that [stop] holds for and that is not inside brackets
+   opened on the way. A closing bracket whose opening bracket was not skipped
+   ends it too. *)
+let skip_until st ~stop =
+  let rec go open_brackets =
+    let k = nth st 0 in
+    match (open_brackets, closer k) with
+    | _, _ when at_eof st -> ()
+    | [], _ when stop k -> ()
+    | _, Some close ->
+        advance st;
+        go (close :: open_brackets)
+    | _, None when bracket_nesting k < 0 -> (
+        match close_bracket k open_brackets with
+        | Some outer ->
+            advance st;
+            go outer
+        | None -> ())
+    | _, None ->
+        advance st;
+        go open_brackets
+  in
+  go []
 
 (* Skip to the next [;] or [}] that is not inside brackets, or to a keyword
    that starts a declaration or statement. *)
@@ -419,12 +457,6 @@ let expect_semi st =
       skip_to_end st;
       finish st m C.ErrorTree);
     ignore (eat st Token.Semi))
-
-let closer : Token.kind -> Token.kind option = function
-  | Token.LParen -> Some Token.RParen
-  | LBracket -> Some Token.RBracket
-  | LBrace -> Some Token.RBrace
-  | _ -> None
 
 (* A bracket and everything up to the bracket that closes it, brackets inside
    it matched by kind. A closing bracket of the wrong kind is reported and

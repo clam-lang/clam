@@ -1,0 +1,4 @@
+module a = f(1);
+module b = f(x + y, z);
+module c = f(&x);
+int after;

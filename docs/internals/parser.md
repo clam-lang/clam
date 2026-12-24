@@ -2,13 +2,13 @@
 
 `Parser.parse_file : Token.t list -> Cst.t * Source.Diagnostic.t list` turns the lexer's tokens into a lossless tree and diagnostics. It is pure, takes `.c6` and `.c6i` files alike, and never raises on bad input. `Parser.Stuck` means a bug in the parser.
 
-This document covers what is implemented: types, declarations, statements, expressions and macro invocations. `module` is reported as not implemented, in one named place (see "Not done").
+This document covers types, declarations, modules, statements, expressions and macro invocations.
 
 ## Layout
 
 - `lib/cst`: the tree. `Green.t` is `{ kind; children }`, a child being a token or a tree. `Node.t` is a green node with its parent. `Dump` prints a tree for tests.
 - `lib/parser/machinery` (library `machinery`): the token cursor, events, diagnostics, backtracking, FIRST and recovery sets, `delimited`, `junk`. No grammar except `path`.
-- `lib/parser`: the grammar. `Attrs` and `Directive` are plain modules. `Types`, `Expr`, `Decl` and `Stmt` need each other, so each is a functor over the others' signatures (`grammar_intf.ml`), and `parser.ml` ties them with `module rec`.
+- `lib/parser`: the grammar. `Attrs`, `Directive` and `Undecided` are plain modules. `Types`, `Expr`, `Decl`, `Stmt` and `Modules` need each other, so each is a functor over the others' signatures (`grammar_intf.ml`), and `parser.ml` ties them with `module rec`.
 - `lib/ast`: typed views over CST nodes.
 
 ## Events and marks
@@ -228,6 +228,54 @@ A declaration is attributes, specifier keywords (`static`, `extern`, `constexpr`
 
 C spellings are recognised where that is cheap and reported with the C6 spelling: `char buf[16]`, `int (*f)(int)`, `int *p, *q`, `struct name { ... }`, `struct name`.
 
+## Modules
+
+`Modules.module_declaration` reads what starts with `module`. `Decl.declaration_list` reads the declarations of a file, a module body and a module type written in place: one grammar for all three, and what is allowed where is checked later.
+
+- `ModuleDecl` is `module`, a name, then `FunctorParams` when it is a functor, a `ModuleAscription`, and one of: a `ModuleBody`; `=`, a module expression and `;`; or `;` alone, for a functor declared without its body.
+- `ModuleTypeDecl` is `module type`, a name, then an `MtBody`, or `=`, a module type and `;`.
+- A module type is `MtPath` (a `Path`), `MtWith` (a `Path` and `TypeBindings`, each `TypeBinding` being `N = type`) or `MtBody` (`{ declarations }`).
+- A module expression is `MePath`, an `EMacro`, `MeApply` (a `Path` and `ModuleArgs`, whose arguments are `Path`s) or `MeSwitch`, which holds `ModuleCase`s: `case e:` or `default:`, a module expression and `;`.
+
+```
+module os : OS = switch (target::os) { case 1: #include "a"; default: f(b); };
+```
+
+is:
+
+```
+ModuleDecl
+  'module'
+  'os'
+  ModuleAscription
+    ':'
+    MtPath
+      Path 'OS'
+  '='
+  MeSwitch
+    'switch' '(' EPath ')' '{'
+    ModuleCase 'case' ELit ':' EMacro ';'
+    ModuleCase
+      'default'
+      ':'
+      MeApply
+        Path 'f'
+        ModuleArgs '(' Path ')'
+      ';'
+    '}'
+  ';'
+```
+
+Rejected, each in a named helper:
+
+- `module m;` and `module m : S;`: the grammar gives no such form. A functor declared without its body must have an ascription, as the grammar requires.
+- A functor bound with `=`, a body after `=`, type parameters on a module, parameters on a module type, a functor with no parameters.
+- A functor argument that is not a module path.
+- `Undecided` holds what `SPEC.md` leaves open: an application as an argument (`f(g(x))`) and an application in a path (`f(a)::T`). The second is recognised after the arguments of a functor application, after a function suffix in a type, and after a call in an expression. In a type it calls `commit`, since `name(args)::` is nothing else either.
+- A `module` in a function body is reported and then read as usual.
+- OCaml's spellings, recognised by shape and not by name, since `functor`, `with`, `sig` and `end` are ordinary identifiers: `= struct`, `name (name :` as a module expression, a name and `type` after a module type, and `.` between the names of a module path. `sig ... end` has no shape of its own and gets the error for a missing `;`.
+- In a module switch, a case that is not a module expression is skipped to the next `case`, `default` or `}`.
+
 ## The AST
 
 `'k Ast.node` is a `Cst.Node.t` with a phantom tag. `Ast.category` classifies every CST kind in one exhaustive match, and the casts (`decl`, `specifier`, `suffix`, `expr`, `stmt`) are built on it. Accessors find children by kind and by the tokens around them and return options or lists, so a broken tree gives `None`, never an exception. `Ast.ty` is the one type that is not a view: it is computed from a `Type` node by `Type.structure`.
@@ -236,7 +284,6 @@ C spellings are recognised where that is cheap and reported with the C6 spelling
 
 Each is one function to replace:
 
-- `Decl.unsupported_declaration`: `module`, and a macro invocation as a module expression.
 - Attributes after a type or a name (`int x [[a]]`). They are parsed before a declaration, a parameter, a member, a statement and after an enumerator's name.
 - Recovery skips to a `;` or `}` without matching brackets first, so a stray `]` or `)` can end a block early.
 

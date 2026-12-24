@@ -1,0 +1,8 @@
+error: expected a module type name, found `{`
+    ┌─ module_type_missing_name.c6:1:13
+  1 │  module type { type T; }
+    │              ^ expected a module type name here
+error: expected a module type name, found `=`
+    ┌─ module_type_missing_name.c6:2:13
+  2 │  module type = S;
+    │              ^ expected a module type name here

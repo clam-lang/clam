@@ -1,0 +1,6 @@
+error: expected `}`, found the end of the file
+    ┌─ module_type_missing_closer.c6:3:1
+  1 │  module type S {
+    │                - unclosed `{`
+  2 │      type T;
+    │              ^ expected `}` here

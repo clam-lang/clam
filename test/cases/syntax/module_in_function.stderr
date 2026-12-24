@@ -1,0 +1,8 @@
+error: a module must not be declared inside a function
+    ┌─ module_in_function.c6:2:5
+  2 │      module m = other;
+    │      ^^^^^^ inside a function
+error: a module must not be declared inside a function
+    ┌─ module_in_function.c6:3:5
+  3 │      module n { int x; }
+    │      ^^^^^^ inside a function

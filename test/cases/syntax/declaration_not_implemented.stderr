@@ -1,4 +1,0 @@
-error: `module` is not implemented in the parser yet
-    ┌─ declaration_not_implemented.c6:1:1
-  1 │  module m = n;
-    │  ^^^^^^ not implemented yet

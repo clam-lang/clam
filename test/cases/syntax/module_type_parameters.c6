@@ -1,0 +1,3 @@
+module type S<T> { T get(); }
+module type R(p : S) { }
+int after;

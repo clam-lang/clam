@@ -1,0 +1,5 @@
+error: a file must be named by a string literal
+    ┌─ module_include_header_name.c6:1:25
+  1 │  module stdio = #include <stdio.h>;
+    │                          ^ a C header name
+    = a header is included as a module: `module stdio = #include "<stdio.h>";`

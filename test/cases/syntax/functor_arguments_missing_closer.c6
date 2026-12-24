@@ -1,0 +1,2 @@
+module m = f(a, b;
+int after;

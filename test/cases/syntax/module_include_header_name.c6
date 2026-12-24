@@ -1,0 +1,2 @@
+module stdio = #include <stdio.h>;
+int after;

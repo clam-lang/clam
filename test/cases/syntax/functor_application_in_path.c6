@@ -1,0 +1,6 @@
+module m = f(a)::inner;
+f(a)::T x;
+int g() {
+    f(a)::T y;
+    return f(a)::size();
+}

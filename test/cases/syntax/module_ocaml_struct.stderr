@@ -1,0 +1,4 @@
+error: the body of a module must be written in braces after its name: `module m { ... }`
+    ┌─ module_ocaml_struct.c6:1:12
+  1 │  module m = struct end;
+    │             ^^^^^^ OCaml's `struct ... end`

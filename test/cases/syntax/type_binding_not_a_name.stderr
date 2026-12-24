@@ -1,0 +1,4 @@
+error: a type binding must be written `name = type`
+    ┌─ type_binding_not_a_name.c6:1:14
+  1 │  module m : S<int> { }
+    │               ^^^ no name

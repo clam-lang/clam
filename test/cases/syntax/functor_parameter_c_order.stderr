@@ -1,0 +1,4 @@
+error: a functor parameter must have a module type: `p : S`
+    ┌─ functor_parameter_c_order.c6:1:12
+  1 │  module f(S p) { int x; }
+    │             ^ no module type

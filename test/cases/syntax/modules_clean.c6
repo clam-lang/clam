@@ -1,0 +1,18 @@
+module stdio = #include "<stdio.h>";
+module both = #include("<a.h>", "b.h");
+module m { int x; type T; int f(); }
+module m2 : S { int x = 1; }
+module f(p : S, q : m::T) : R<K = p::Key, V = Vec<Vec<int>>> { int g() { return 0; } }
+module g(p : S) : T;
+module a = b::c;
+module a2 : S = f(x, y::z);
+module type S { type Key; int compare(Key a, Key b); module inner { int y; } }
+module type A = B;
+module type A2 = m::B<N = int*>;
+module type A3 = { type T; };
+module os : OS = switch (target::os) {
+    case target::OS_LINUX: #include "os_linux";
+    case target::OS_WINDOWS: win::impl;
+    default: f(a);
+};
+module h(p : { type T; }) { module type Q = S; }

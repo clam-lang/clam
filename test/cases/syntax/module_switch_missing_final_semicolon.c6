@@ -1,0 +1,4 @@
+module os = switch (target::os) {
+    default: generic;
+}
+int after;
