@@ -43,6 +43,34 @@ let%expect_test "200 levels of nesting parse cleanly" =
     ];
   [%expect {| |}]
 
+(* Looking ahead for a type that never ends must not be done again from
+   every level: each of these is 20,000 levels that nothing closes. *)
+let%expect_test "what is never closed is looked at once" =
+  let n = 20_000 in
+  List.iter errors
+    [
+      Format.asprintf "void f() { %s" (repeat n "a<");
+      Format.asprintf "void f() { %s" (repeat n "x[");
+      Format.asprintf "void f() { y = %s" (repeat n "(x[");
+      Format.asprintf "void f() { %s" (repeat n "f(");
+      Format.asprintf "void f() { y = %s" (repeat n "sizeof((");
+      Format.asprintf "void f() { y = %s" (repeat n "#m(a[");
+    ];
+  [%expect
+    {|
+    t:1:40012: error: expected an expression, found the end of the file
+    t:1:8200: error: nesting must not be more than 4096 levels deep
+    t:1:40012: error: expected `]`, found the end of the file
+    t:1:6155: error: nesting must not be more than 4096 levels deep
+    t:1:60016: error: expected `)`, found the end of the file
+    t:1:8200: error: nesting must not be more than 4096 levels deep
+    t:1:40012: error: expected `,` or `)`, found the end of the file
+    t:1:16391: error: nesting must not be more than 4096 levels deep
+    t:1:160016: error: expected `)`, found the end of the file
+    t:1:10249: error: nesting must not be more than 4096 levels deep
+    t:1:100016: error: expected `,` or `)`, found the end of the file
+    |}]
+
 (* Wrapping the left operand must not move what was read before it. *)
 let%expect_test "long chains of operators parse cleanly" =
   let n = 50_000 in
