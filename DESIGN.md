@@ -56,15 +56,15 @@ The grammar is context free: the parser never needs to know whether a name is a 
 A structure groups types, functions and constants. A signature describes what a structure exposes. This is the `.h`/`.c` split made into a checked language feature.
 
 ```c
-module type Stack {
-    type t;
-    t new();
-    void push(t* s, int x);
-    int? pop(t* s);
+module type IntStack {
+    type Stack;
+    Stack new();
+    void push(Stack* s, int x);
+    int? pop(Stack* s);
 }
 
-module array_stack : Stack {
-    type t = struct { int[] items; usize len; };
+module array_stack : IntStack {
+    type Stack = struct { int[] items; usize len; };
     ...
 }
 ```
@@ -72,31 +72,38 @@ module array_stack : Stack {
 - Ascribing a signature hides everything not in it.
 - A type left abstract in a signature is abstract to the type checker only. Its size and alignment are still known to the compiler, so it can be held by value.
 
+### Naming
+
+By convention, modules are lower case, including functors and their parameters. Types and module types are capitalised. Functions and variables are lower case. Built-in types and names imported from C keep their own spelling.
+
 ### Functors
 
 A functor is a module parameterised by modules. It is monomorphised at each application.
 
 ```c
 module type Ord {
-    type t;
-    int compare(t a, t b);
+    type Key;
+    int compare(Key a, Key b);
 }
 
-module SortedSet(E : Ord) {
-    type t = struct { E::t[] items; };
-    void insert(t* set, E::t x) { ... E::compare(x, set.items[i]) ... }
+module sorted_set(elem : Ord) {
+    type Set = struct { elem::Key[] items; };
+    void insert(Set* set, elem::Key x) { ... elem::compare(x, set.items[i]) ... }
 }
 
 module int_ord {
-    type t = int;
+    type Key = int;
     int compare(int a, int b) { ... }
 }
 
-module int_set = SortedSet(int_ord);
+module int_set = sorted_set(int_ord);
+
+int_set::Set s;
+int_set::insert(&s, 5);
 ```
 
 - There is no separate system of bounds. The parameter's signature is the bound: the functor body may use exactly what the signature declares, and is checked against it at the definition, not at instantiation.
-- A functor that needs nothing from its element type takes the minimal signature: `module type Any { type t; }`, `module Vec(E : Any) { ... }`.
+- A functor that needs nothing from its element type takes the minimal signature: `module type Any { type Item; }`, `module vec(elem : Any) { ... }`.
 - An application bound to a name is a concrete module and can be exported to C. Symbol names are unspecified for now.
 
 ### Methods
@@ -130,15 +137,15 @@ tcp::connect(addr);
 
 ### Type definitions
 
-`type name = <type>;` is the only way to name a type. Native code has no tags and no `typedef`: `struct point` does not exist, and types share one namespace with functions and variables.
+`type name = <type>;` is the only way to name a type. Native code has no tags and no `typedef`: `struct Point` does not exist, and types share one namespace with functions and variables.
 
 ```c
-type point = struct { int x; int y; };
-type color = enum { RED, GREEN, BLUE };
-type handler = void(request* req)*;
-type meters = int;
+type Point = struct { int x; int y; };
+type Color = enum { RED, GREEN, BLUE };
+type Handler = void(Request* req)*;
+type Meters = int;
 
-type node = struct { int value; node*? next; };   // recursive, no forward declaration
+type Node = struct { int value; Node*? next; };   // recursive, no forward declaration
 ```
 
 `type` is always an alias. It names whatever type the right-hand side denotes and never creates one. Whether two types are the same depends on the kind of type expression:
@@ -147,16 +154,16 @@ type node = struct { int value; node*? next; };   // recursive, no forward decla
 - **Generative**: `struct { ... }`, `union { ... }`, `enum { ... }`, `enum union { ... }`. Each body written in the source is a new type, distinct from every other, whatever its members are.
 
 ```c
-type a = struct { int x; };
-type b = struct { int x; };   // a different type from a
-type c = a;                   // the same type as a
-type p = a*;                  // the same type as c*
+type A = struct { int x; };
+type B = struct { int x; };   // a different type from A
+type C = A;                   // the same type as A
+type P = A*;                  // the same type as C*
 ```
 
 - Functors are applicative: applying the same functor to the same arguments gives the same types. Precisely, a generative type's identity is the position of its body in the source, plus the module arguments of any functors enclosing it.
 - A body can be used without a name, `struct { int x; } p;`. Its type cannot be written anywhere else, so nothing else is assignable to it.
-- A type distinct from its representation is made by sealing a module with a signature that leaves `type t;` abstract.
-- A named struct is emitted to C as `typedef struct point { int x; int y; } point;`.
+- A type distinct from its representation is made by sealing a module with a signature that declares the type without a definition, as `type Stack;` does above.
+- A named struct is emitted to C as `typedef struct Point { int x; int y; } Point;`.
 
 #### Imported C tags
 
@@ -216,9 +223,9 @@ float(double)*? convert = nullptr;                    // nullable
 
 void sort(int[] xs, bool(int a, int b)* less);        // as a parameter
 bool(int)* find_predicate(char[] name);               // as a return type
-void(event* ev)*[] handlers;                          // slice of function pointers
+void(Event* ev)*[] handlers;                          // slice of function pointers
 
-type handler = void(request* req, response* res)*;    // named
+type Handler = void(Request* req, Response* res)*;    // named
 ```
 
 - Parameter names in the type are optional.
@@ -237,23 +244,23 @@ type handler = void(request* req, response* res)*;    // named
 Plain C enums and unions are unchanged. An `enum union` is a tagged union: the body is an ordinary union body, and the compiler adds and maintains the tag. A case with no data has type `void`.
 
 ```c
-type shape = enum union {
+type Shape = enum union {
     float circle;
     struct { float w; float h; } rect;
     void empty;
 };
 
-shape s = { .rect = { 2, 3 } };
-shape e = { .empty = {} };
+Shape s = { .rect = { 2, 3 } };
+Shape e = { .empty = {} };
 ```
 
 is equivalent to this C (exact names depend on the symbol naming scheme):
 
 ```c
-enum shape_tag { shape_circle, shape_rect, shape_empty };
+enum Shape_Tag { Shape_circle, Shape_rect, Shape_empty };
 
-struct shape {
-    enum shape_tag tag;
+struct Shape {
+    enum Shape_Tag tag;
     union {
         float circle;
         struct { float w; float h; } rect;
@@ -264,7 +271,7 @@ struct shape {
 The tag is an enum and follows C23's rules for one: `int`-compatible by default, or a fixed underlying type. As in C23, the fixed type must be an integer type and cannot itself be an enum.
 
 ```c
-type shape = enum union : uint8_t { ... };    // one-byte tag
+type Shape = enum union : uint8_t { ... };    // one-byte tag
 ```
 
 ### Switch
@@ -283,9 +290,9 @@ is equivalent to this C:
 
 ```c
 switch (s.tag) {
-    case shape_circle: { float r = s.circle; area = 3.14159f * r * r; break; }
-    case shape_rect:   { typeof(s.rect) r = s.rect; area = r.w * r.h; break; }
-    case shape_empty:  { area = 0; break; }
+    case Shape_circle: { float r = s.circle; area = 3.14159f * r * r; break; }
+    case Shape_rect:   { typeof(s.rect) r = s.rect; area = r.w * r.h; break; }
+    case Shape_empty:  { area = 0; break; }
 }
 ```
 
@@ -403,7 +410,7 @@ Only built-in macros exist in the first version.
 - User-defined macros. They would be declared with a signature, invoked with `#name` like the built-in ones, and be semantic and hygienic, not token based. How one is implemented (a substitution template as in C3, or code run by the compiler as in Swift) is undecided.
 - A macro for setting the reported source position, as C's `#line` does.
 - Destructuring a struct payload in a switch case: `case rect({w, h}):`.
-- An existing enum as the tag of an enum union: `enum union : shape_kind { ... }`.
+- An existing enum as the tag of an enum union: `enum union : ShapeKind { ... }`.
 
 Nothing in the first version may depend on these. In particular, formatted printing uses C variadics with a compiler-checked format string.
 
@@ -412,8 +419,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 1. Error handling: the result type and its syntax, what an error is (any enum, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
 2. Optionals: the exact narrowing rules (which variables qualify, what `auto q = p` gives after a check), unwrapping by assertion, supplying a default, the empty value for non-pointers, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
 3. Lightweight generic functions inferred at the call site, or functors only.
-4. Whether signatures and functors are lower case like modules. The examples capitalise them for now.
-5. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
-6. Symbol naming scheme for modules and functor applications.
-7. Conversions: the macros for lossy and unsafe conversions, and what a lossy one does when a value does not fit (truncate, trap, or both under different names).
-8. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
+4. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
+5. Symbol naming scheme for modules and functor applications.
+6. Conversions: the macros for lossy and unsafe conversions, and what a lossy one does when a value does not fit (truncate, trap, or both under different names).
+7. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
