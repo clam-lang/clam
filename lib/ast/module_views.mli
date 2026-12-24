@@ -1,0 +1,1 @@
+include Ast_intf.MODULE_VIEWS

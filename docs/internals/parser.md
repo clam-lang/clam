@@ -312,7 +312,9 @@ Rejected, each in a named helper:
 
 ## The AST
 
-`'k Ast.node` is a `Cst.Node.t` with a phantom tag. `Ast.category` classifies every CST kind in one exhaustive match, and the casts (`decl`, `specifier`, `suffix`, `expr`, `stmt`) are built on it. Accessors find children by kind and by the tokens around them and return options or lists, so a broken tree gives `None`, never an exception. `Ast.ty` is the one type that is not a view: it is computed from a `Type` node by `Type.structure`.
+`'k Ast.node` is a `Cst.Node.t` with a phantom tag. `Cast.category` classifies every CST kind in one exhaustive match, and the casts (`decl`, `specifier`, `suffix`, `expr`, `stmt`) are built on it.
+
+`Ast` is the library's one public module, and its interface is `Ast_intf.S`. The code is in the modules it includes: `Cast` (the casts), `Children` (finding a view's children, used by the rest and not exported), and `Decl_views`, `Module_views`, `Type_views`, `Stmt_views` and `Expr_views`, each holding the accessor modules of its part of the language and sealed by its part of `Ast_intf.S`. Accessors find children by kind and by the tokens around them and return options or lists, so a broken tree gives `None`, never an exception. `Ast.ty` is the one type that is not a view: it is computed from a `Type` node by `Type.structure`.
 
 ## Left to later phases
 

@@ -281,11 +281,10 @@ module Types = struct
   type assign_op = Assign  (** [=] *) | Compound of binary_op  (** [+=] *)
 end
 
-module type S = sig
-  include module type of struct
-    include Types
-  end
+open Types
 
+(** The node under a view, and the views of a node. *)
+module type CAST = sig
   val syntax : _ node -> Cst.Node.t
   val span : _ node -> Source.Span.t option
   val text : Token.t -> string
@@ -312,7 +311,10 @@ module type S = sig
   val find_all : (Cst.Node.t -> 'a option) -> Cst.Node.t -> 'a list
   (** Every node under the given one, itself included, that the function views,
       in source order. *)
+end
 
+(** A file, attributes and declarations. *)
+module type DECL_VIEWS = sig
   module File : sig
     val decls : file -> decl list
   end
@@ -402,7 +404,10 @@ module type S = sig
     val attributes : macro_decl -> attr_spec list
     val invocation : macro_decl -> expr_macro option
   end
+end
 
+(** Modules, module types and module expressions. *)
+module type MODULE_VIEWS = sig
   module Module_decl : sig
     val attributes : module_decl -> attr_spec list
     val name : module_decl -> Token.t option
@@ -474,7 +479,10 @@ module type S = sig
     val case : module_case -> case option
     val module_ : module_case -> module_expr option
   end
+end
 
+(** Types and what is read as a type or an expression. *)
+module type TYPE_VIEWS = sig
   module Type : sig
     val specifier : type_ -> specifier option
 
@@ -575,7 +583,10 @@ module type S = sig
   module Neutral_args : sig
     val args : neutral_args -> type_or_expr list
   end
+end
 
+(** Statements. *)
+module type STMT_VIEWS = sig
   module Block : sig
     val attributes : block -> attr_spec list
     val stmts : block -> stmt list
@@ -655,7 +666,10 @@ module type S = sig
     val label : labeled_stmt -> Token.t option
     val body : labeled_stmt -> stmt option
   end
+end
 
+(** Expressions. *)
+module type EXPR_VIEWS = sig
   module Expr_lit : sig
     val tokens : expr_lit -> Token.t list
     (** One token, or several adjacent string literals. *)
@@ -765,4 +779,17 @@ module type S = sig
   module Designator : sig
     val designation : designator -> designation option
   end
+end
+
+module type S = sig
+  include module type of struct
+    include Types
+  end
+
+  include CAST
+  include DECL_VIEWS
+  include MODULE_VIEWS
+  include TYPE_VIEWS
+  include STMT_VIEWS
+  include EXPR_VIEWS
 end
