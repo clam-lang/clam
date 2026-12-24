@@ -1,0 +1,3 @@
+extern int putchar(int c);
+extern int ours(int c);
+extern int count;

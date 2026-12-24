@@ -1,0 +1,7 @@
+int f();
+extern int f();
+extern int g();
+int g();
+extern int h();
+extern int h();
+int f() { return 1; }

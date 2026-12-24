@@ -1,0 +1,12 @@
+error: `f` is declared twice
+    ┌─ extern_and_declared.c6:2:12
+  1 │  int f();
+    │      - first declared here
+  2 │  extern int f();
+    │             ^ declared again here
+error: `g` is declared twice
+    ┌─ extern_and_declared.c6:4:5
+  3 │  extern int g();
+    │             - first declared here
+  4 │  int g();
+    │      ^ declared again here

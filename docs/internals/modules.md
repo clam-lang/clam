@@ -14,6 +14,8 @@ A `Symbol.t` is a module and an index in it. The module is identified by the pat
 
 An entity is `Complete` or `Needs_definition`. A function declared without a body needs one, and so does everything a `.c6i` declares, except with `extern`. What is still owed at the end of the `.c6` is an error.
 
+A name is `extern` in every declaration of it or in none, and in both the `.c6i` and the `.c6`. A module that sees only the `.c6i` would otherwise link against the wrong symbol.
+
 Two definitions of a name are an error, and so are two declarations of one variable. C23 allows `int x; int x;` at file scope as tentative definitions.
 
 ## Errors

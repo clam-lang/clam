@@ -1,0 +1,10 @@
+error: `ours` must be declared `extern` in the module's interface too
+    ┌─ extern_not_in_interface.c6:2:12
+  2 │  extern int ours(int c);
+    │             ^^^^ not `extern` in the interface
+    = modules that see only the interface need to know it is C's
+error: `count` must be declared `extern` in the module's interface too
+    ┌─ extern_not_in_interface.c6:3:12
+  3 │  extern int count;
+    │             ^^^^^ not `extern` in the interface
+    = modules that see only the interface need to know it is C's

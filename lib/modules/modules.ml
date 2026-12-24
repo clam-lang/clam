@@ -59,6 +59,12 @@ let supplied_by_interface name span =
        "`%s` is defined by the module's interface and must not be defined again"
        name)
 
+let extern_not_in_interface name span =
+  Diagnostic.error span ~label:"not `extern` in the interface"
+    ~notes:[ "modules that see only the interface need to know it is C's" ]
+    (Format.asprintf
+       "`%s` must be declared `extern` in the module's interface too" name)
+
 let kind_differs name span ~interface_kind =
   Diagnostic.error span
     ~label:(Format.asprintf "not %a" pp_kind interface_kind)
@@ -133,7 +139,11 @@ let complete name { role; kind; span } (entity : entity) st =
   else
     match (entity.completeness, role) with
     | Complete, Defines -> report (supplied_by_interface name span) st
-    | Needs_definition, (Defines | Declares_extern) ->
+    | Needs_definition, Declares_extern ->
+        st
+        |> report (extern_not_in_interface name span)
+        |> add_entity name (Known { entity with completeness = Complete })
+    | Needs_definition, Defines ->
         add_entity name (Known { entity with completeness = Complete }) st
     | _, Declares | Complete, Declares_extern -> st
 
@@ -141,8 +151,12 @@ let clashes earlier declared =
   earlier.kind <> declared.kind
   ||
   match (earlier.role, declared.role) with
-  | Defines, (Defines | Declares_extern) | Declares_extern, Defines -> true
-  | Declares, _ | _, Declares | Declares_extern, Declares_extern -> false
+  | Defines, (Defines | Declares_extern)
+  | Declares, Declares_extern
+  | Declares_extern, (Declares | Defines) ->
+      true
+  | Declares, (Declares | Defines) | Defines, Declares -> false
+  | Declares_extern, Declares_extern -> false
 
 let record name declared st =
   { st with declared = Names.add name declared st.declared }
