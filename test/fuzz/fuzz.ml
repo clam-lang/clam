@@ -1,25 +1,29 @@
 (* Parses every file given with one change at a time: cut short at each token,
    and with each token left out, written twice, or swapped with the next. No
-   input may make the parser raise or lose a token. With [--cascades N] it
+   input may make the parser raise or lose a token, or make a diagnostic fail
+   to render. With [--cascades N] it
    also prints the changes that add N or more diagnostics, which is how to
    look for one mistake reported several times. *)
 
 type outcome = Parsed of int | Raised of string | Lossy
 
-let rec tokens_of (tree : Cst.t) =
-  List.concat_map
-    (function Cst.Token t -> [ t ] | Cst.Tree t -> tokens_of t)
-    tree.children
+let parse_and_render src tokens =
+  let tree, diagnostics = Parser.parse_file tokens in
+  List.iter
+    (fun d -> ignore (Report.render ~color:false ~file:"fuzz" ~src d))
+    diagnostics;
+  (tree, diagnostics)
 
 let check src =
   let { Lexer.tokens; _ } = Lexer.run src in
-  match Parser.parse_file tokens with
+  match parse_and_render src tokens with
   | exception e -> Raised (Printexc.to_string e)
   | tree, diagnostics ->
       let expected =
         List.filter (fun (t : Token.t) -> t.kind <> Token.Eof) tokens
       in
-      if tokens_of tree = expected then Parsed (List.length diagnostics)
+      if Cst.Tokens.of_tree tree = expected then
+        Parsed (List.length diagnostics)
       else Lossy
 
 let slice src start stop = String.sub src start (stop - start)
@@ -84,6 +88,27 @@ let run args =
     !failures;
   if !failures > 0 then exit 1
 
+(* [--digest] prints for each file a digest of every tree and diagnostic its
+   changes give, to check that a change to the parser changed no result. *)
+let digest files =
+  List.iter
+    (fun file ->
+      let results =
+        List.map
+          (fun (_, _, mutated) ->
+            let tree, diagnostics =
+              Parser.parse_file (Lexer.run mutated).tokens
+            in
+            Cst.Dump.to_string tree
+            :: List.map (fun (d : Source.Diagnostic.t) -> d.message) diagnostics)
+          (mutations (read file))
+      in
+      Printf.printf "%s %s\n"
+        (Digest.to_hex
+           (Digest.string (String.concat "\n" (List.concat results))))
+        file)
+    files
+
 (* [--show KIND LINE COL FILE] prints the changed text, to look at one. *)
 let show kind line col file =
   List.iter
@@ -95,4 +120,5 @@ let () =
   match List.tl (Array.to_list Sys.argv) with
   | [ "--show"; kind; line; col; file ] ->
       show kind (int_of_string line) (int_of_string col) file
+  | "--digest" :: files -> digest files
   | args -> run args

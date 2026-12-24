@@ -6,7 +6,7 @@ This document covers types, declarations, modules, statements, expressions and m
 
 ## Layout
 
-- `lib/cst`: the tree. `Green.t` is `{ kind; children }`, a child being a token or a tree. `Node.t` is a green node with its parent. `Dump` prints a tree for tests.
+- `lib/cst`: the tree. `Green.t` is `{ kind; children }`, a child being a token or a tree. `Node.t` is a green node with its parent. `Dump` prints a tree for tests, and `Tokens.of_tree` gives a tree's tokens in order.
 - `lib/parser/machinery` (library `machinery`): the token cursor, events, diagnostics, backtracking, FIRST and recovery sets, `delimited`, `junk`. No grammar except `path`.
 - `lib/parser`: the grammar. `Attrs`, `Directive` and `Undecided` are plain modules. `Types`, `Expr`, `Decl`, `Stmt` and `Modules` need each other, so each is a functor over the others' signatures (`grammar_intf.ml`), and `parser.ml` ties them with `module rec`.
 - `lib/ast`: typed views over CST nodes.
@@ -58,7 +58,9 @@ Recovery never changes how correct text is parsed. Once an error has been report
 - A struct's member list ends at a keyword that starts a declaration or statement, and a module switch's cases at one that starts a declaration: the `}` is taken to be missing.
 - A declared variable with no name does not read an initializer. In a block, what can only be a type and is followed by `=`, `;` or `,` is a declaration with its name left out.
 
-`test/fuzz/fuzz.exe` is how these were found: it parses every file it is given cut short at each token, and with each token left out, written twice, or swapped with the next, and with `--cascades N` prints the changes that add N or more diagnostics.
+`test/fuzz/fuzz.exe` is how these were found: it parses every file it is given cut short at each token, and with each token left out, written twice, or swapped with the next, renders every diagnostic, and with `--cascades N` prints the changes that add N or more diagnostics. It is not part of `dune runtest`.
+
+`Report.render` gives a related span that touches the primary one as a note: Grace fails an assertion when asked to draw two labels with nothing between them, as for `g(;`.
 
 ## Backtracking
 

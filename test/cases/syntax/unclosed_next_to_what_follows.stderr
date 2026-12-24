@@ -1,0 +1,11 @@
+error: expected `)`, found `;`
+    ┌─ unclosed_next_to_what_follows.c6:3:7
+  3 │      g(;
+    │        ^ expected `)` here
+    = unclosed `(`
+error: expected `]`, found `;`
+    ┌─ unclosed_next_to_what_follows.c6:4:17
+  4 │      int a = xs[1;
+    │                - ^ expected `]` here
+    │                │
+    │                unclosed `[`

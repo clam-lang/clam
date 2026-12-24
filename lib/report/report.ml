@@ -11,6 +11,17 @@ let render ~color ~file ~src (d : Source.Diagnostic.t) =
       (G.Byte_index.of_int start)
       (G.Byte_index.of_int stop)
   in
+  (* Grace cannot draw a label that touches the primary one, so what such a
+     label says is given as a note. *)
+  let apart, touching =
+    match d.location with
+    | At span ->
+        List.partition
+          (fun ((sp : Source.Span.t), _) ->
+            sp.stop < span.start || span.stop < sp.start)
+          d.related
+    | In_file -> ([], [])
+  in
   let labels =
     match d.location with
     | At span ->
@@ -20,7 +31,7 @@ let render ~color ~file ~src (d : Source.Diagnostic.t) =
              (fun (sp, text) ->
                G.Diagnostic.Label.secondary ~range:(range sp)
                  (G.Diagnostic.Message.create text))
-             d.related
+             apart
     | In_file -> []
   in
   let severity =
@@ -32,7 +43,8 @@ let render ~color ~file ~src (d : Source.Diagnostic.t) =
     let notes =
       List.map G.Diagnostic.Message.create
         ((match d.location with At _ -> [] | In_file -> [ "in " ^ file ])
-        @ d.notes)
+        @ d.notes
+        @ List.map (fun (_, text) -> text) touching)
     in
     G.Diagnostic.create ~notes ~labels severity
       (G.Diagnostic.Message.create d.message)

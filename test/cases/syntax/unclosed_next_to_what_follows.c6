@@ -1,0 +1,6 @@
+// The token found is right after the bracket that is not closed.
+void f() {
+    g(;
+    int a = xs[1;
+    h(x);
+}

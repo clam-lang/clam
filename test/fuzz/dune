@@ -3,4 +3,4 @@
 
 (executable
  (name fuzz)
- (libraries source token lexer cst parser))
+ (libraries source token lexer cst parser report))
