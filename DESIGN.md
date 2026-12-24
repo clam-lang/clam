@@ -310,7 +310,8 @@ outer: for (usize i = 0; i < n; i++) {
 - `type T = <type>;` replaces `typedef` and tags (see Type definitions).
 - Coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, `T` to `T?`, adding `const`, any pointer to `void*`, and an array to a slice.
 - There are no implicit numeric conversions. `int` to `long` is written `i as long`, and mixed arithmetic needs both operands converted to one type.
-- `as` performs only safe conversions for now: those where every value of the source type has a value in the target type. Lossy conversions (narrowing, sign change, float to integer) have no spelling yet.
+- `as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy conversion (narrowing, sign change, float to integer) is an error for now. They will be macros, like the unsafe conversions.
+- A numeric literal has no fixed type. It takes the type its context requires, so `long l = 5;` and `float f = 1;` need no conversion. It is an error if the value does not fit.
 - `as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers each get a separate spelling.
 - Conditions accept what C accepts: a pointer, an optional or a number can be used directly in `if`, `while`, `!`, `&&` and `||`.
 - There is no `goto`. `defer` covers cleanup, and named `break` and `continue` cover nested loops. A label can only name a loop or a `switch`.
@@ -414,5 +415,5 @@ Nothing in the first version may depend on these. In particular, formatted print
 4. Whether signatures and functors are lower case like modules. The examples capitalise them for now.
 5. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
 6. Symbol naming scheme for modules and functor applications.
-7. Conversions: how lossy conversions are spelled and what they do when a value does not fit (truncate, trap, or both under different names), and how the unsafe conversions are spelled.
-8. Arithmetic without implicit conversions: how an integer literal gets its type (`long l = 5;`), and whether small integers are still promoted to `int` as in C (`uint8_t + uint8_t`).
+7. Conversions: the macros for lossy and unsafe conversions, and what a lossy one does when a value does not fit (truncate, trap, or both under different names).
+8. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
