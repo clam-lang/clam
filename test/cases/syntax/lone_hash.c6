@@ -1,0 +1,2 @@
+int x = # as(int, y);
+int z = #;

@@ -1,0 +1,40 @@
+error: invalid number `12abc`
+    ┌─ invalid_number.c6:1:9
+  1 │  int a = 12abc;
+    │          ^^^^^ `abc` is not a valid suffix
+error: invalid number `0x`
+    ┌─ invalid_number.c6:2:9
+  2 │  int b = 0x;
+    │          ^^ `0x` must be followed by hexadecimal digits
+error: invalid number `0b`
+    ┌─ invalid_number.c6:3:9
+  3 │  int c = 0b;
+    │          ^^ `0b` must be followed by binary digits
+error: invalid number `0b102`
+    ┌─ invalid_number.c6:4:9
+  4 │  int d = 0b102;
+    │          ^^^^^ a binary constant must hold only the digits `0` and `1`
+error: invalid number `089`
+    ┌─ invalid_number.c6:5:9
+  5 │  int e = 089;
+    │          ^^^ a constant that starts with `0` is octal and must hold only the digits `0` to `7`
+error: invalid number `1_000`
+    ┌─ invalid_number.c6:6:9
+  6 │  int f = 1_000;
+    │          ^^^^^ digits are separated with `'`, as in `1'000`
+error: invalid number `1e`
+    ┌─ invalid_number.c6:7:12
+  7 │  double g = 1e;
+    │             ^^ an exponent must have digits
+error: invalid number `0x1p`
+    ┌─ invalid_number.c6:8:12
+  8 │  double h = 0x1p;
+    │             ^^^^ an exponent must have digits
+error: invalid number `10uu`
+    ┌─ invalid_number.c6:9:14
+  9 │  unsigned i = 10uu;
+    │               ^^^^ `u` is not a valid suffix
+error: invalid number `09`
+    ┌─ invalid_number.c6:10:14
+ 10 │  int[] j = xs[09..];
+    │               ^^ a constant that starts with `0` is octal and must hold only the digits `0` to `7`

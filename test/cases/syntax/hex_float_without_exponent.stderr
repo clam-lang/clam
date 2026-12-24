@@ -1,0 +1,4 @@
+error: invalid number `0x1.8`
+    ┌─ hex_float_without_exponent.c6:1:12
+  1 │  double x = 0x1.8;
+    │             ^^^^^ a hexadecimal floating constant must have an exponent, as in `0x1.8p0`

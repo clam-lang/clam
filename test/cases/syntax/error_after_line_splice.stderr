@@ -1,0 +1,4 @@
+error: unexpected character `$`
+    ┌─ error_after_line_splice.c6:2:7
+  2 │      2 $ \
+    │        ^ 

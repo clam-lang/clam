@@ -1,0 +1,8 @@
+error: the string prefix `cu8` is not supported: whether `c` combines with another prefix is not decided yet
+    ┌─ c_string_with_encoding_prefix.c6:1:11
+  1 │  char* a = cu8"a";
+    │            ^^^ write `c"..."` or `u8"..."`
+error: the string prefix `Lc` is not supported: whether `c` combines with another prefix is not decided yet
+    ┌─ c_string_with_encoding_prefix.c6:2:11
+  2 │  char* b = Lc"b";
+    │            ^^ write `c"..."` or `L"..."`

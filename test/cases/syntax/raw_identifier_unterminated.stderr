@@ -1,0 +1,4 @@
+error: unterminated raw identifier
+    ┌─ raw_identifier_unterminated.c6:1:5
+  1 │  int `type = 1;
+    │      ^^^^^ missing closing backtick

@@ -89,9 +89,15 @@ let show_char s =
     Printf.sprintf "\\x%02X" (Char.code s.[0])
   else s
 
+let unexpected_character_label s =
+  if s = "\\" then Some "a `\\` must be directly followed by a newline"
+  else if String.length s > 1 then
+    Some "a name must be ASCII letters, digits and `_`"
+  else None
+
 let unexpected_character st span s =
   report st
-    (Diagnostic.error span
+    (Diagnostic.error ?label:(unexpected_character_label s) span
        (Printf.sprintf "unexpected character `%s`" (show_char s)))
 
 (* Why a number is wrong, given how much of its start is a valid constant. *)
@@ -106,7 +112,9 @@ let number_problem s ~valid =
   in
   if starts "0x" && valid = 1 then
     "`0x` must be followed by hexadecimal digits"
-  else if starts "0b" && (valid = 1 || rest_starts is_digit) then
+  else if starts "0b" && valid = 1 then
+    "`0b` must be followed by binary digits"
+  else if starts "0b" && rest_starts is_digit then
     "a binary constant must hold only the digits `0` and `1`"
   else if starts "0" && plain_digits && rest_starts is_digit then
     "a constant that starts with `0` is octal and must hold only the digits \

@@ -1,0 +1,10 @@
+(rule
+ (deps
+  (glob_files_rec syntax/*.c6)
+  (glob_files_rec syntax/*.c6i)
+  (glob_files_rec syntax/*.stdout)
+  (glob_files_rec syntax/*.stderr))
+ (action
+  (with-stdout-to
+   rules.inc
+   (run %{exe:../gen/gen.exe} syntax))))

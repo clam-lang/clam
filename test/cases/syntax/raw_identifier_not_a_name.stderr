@@ -1,0 +1,8 @@
+error: a raw identifier must be one name: a letter or `_`, then letters, digits and `_`
+    ┌─ raw_identifier_not_a_name.c6:1:5
+  1 │  int `a b` = 1;
+    │      ^^^^^ 
+error: a raw identifier must be one name: a letter or `_`, then letters, digits and `_`
+    ┌─ raw_identifier_not_a_name.c6:2:5
+  2 │  int `1x` = 2;
+    │      ^^^^ 

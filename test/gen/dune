@@ -1,0 +1,3 @@
+(executables
+ (names gen run_case)
+ (libraries unix))

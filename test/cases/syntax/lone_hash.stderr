@@ -1,0 +1,8 @@
+error: `#` must be directly followed by a macro name, as in `#include`
+    ┌─ lone_hash.c6:1:9
+  1 │  int x = # as(int, y);
+    │          ^ no name follows this `#`
+error: `#` must be directly followed by a macro name, as in `#include`
+    ┌─ lone_hash.c6:2:9
+  2 │  int z = #;
+    │          ^ no name follows this `#`

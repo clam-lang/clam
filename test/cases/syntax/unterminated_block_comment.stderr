@@ -1,0 +1,4 @@
+error: unterminated block comment
+    ┌─ unterminated_block_comment.c6:2:1
+  2 │  /* this comment has no end
+    │  ^^ must be closed with `*/`
