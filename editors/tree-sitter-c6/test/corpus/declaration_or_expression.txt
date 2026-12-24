@@ -1,0 +1,686 @@
+============================================================
+A type, a name, then = ; or , is a declaration
+============================================================
+
+void f() {
+  T * x;
+  foo(a, b) * c;
+  a < b > d;
+  T[4] buf;
+  Vec<int> v = {};
+  R(int)* p;
+  a * b = c;
+  T x, y;
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (var_decl
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (pointer_suffix))
+        (variable
+          (identifier)))
+      (var_decl
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (fn_suffix
+            (param
+              (type
+                (ty_name
+                  (path
+                    (identifier)))))
+            (param
+              (type
+                (ty_name
+                  (path
+                    (identifier))))))
+          (pointer_suffix))
+        (variable
+          (identifier)))
+      (var_decl
+        (type
+          (ty_name
+            (path
+              (identifier))
+            (type_args
+              (type
+                (ty_name
+                  (path
+                    (identifier)))))))
+        (variable
+          (identifier)))
+      (var_decl
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (array_suffix
+            (e_lit
+              (number))))
+        (variable
+          (identifier)))
+      (var_decl
+        (type
+          (ty_name
+            (path
+              (identifier))
+            (type_args
+              (type
+                (ty_basic)))))
+        (variable
+          (identifier)
+          (e_braced)))
+      (var_decl
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (fn_suffix
+            (param
+              (type
+                (ty_basic))))
+          (pointer_suffix))
+        (variable
+          (identifier)))
+      (var_decl
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (pointer_suffix))
+        (variable
+          (identifier)
+          (e_path
+            (path
+              (identifier)))))
+      (var_decl
+        (type
+          (ty_name
+            (path
+              (identifier))))
+        (variable
+          (identifier))
+        (variable
+          (identifier))))))
+
+============================================================
+Anything else is an expression
+============================================================
+
+void f() {
+  T (x);
+  x = 1;
+  f(x);
+  a * b + c;
+  xs[i] = 3;
+  a < b > (c);
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (expr_stmt
+        (e_call
+          (e_path
+            (path
+              (identifier)))
+          (arg_list
+            (e_path
+              (path
+                (identifier))))))
+      (expr_stmt
+        (e_assign
+          (e_path
+            (path
+              (identifier)))
+          (e_lit
+            (number))))
+      (expr_stmt
+        (e_call
+          (e_path
+            (path
+              (identifier)))
+          (arg_list
+            (e_path
+              (path
+                (identifier))))))
+      (expr_stmt
+        (e_binary
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier))))
+          (e_path
+            (path
+              (identifier)))))
+      (expr_stmt
+        (e_assign
+          (e_index
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier))))
+          (e_lit
+            (number))))
+      (expr_stmt
+        (e_binary
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier))))
+          (e_paren
+            (e_path
+              (path
+                (identifier)))))))))
+
+============================================================
+No function is declared in a block
+============================================================
+
+void f() {
+  a * g(c);
+  a * g(1);
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (expr_stmt
+        (e_binary
+          (e_path
+            (path
+              (identifier)))
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list
+              (e_path
+                (path
+                  (identifier)))))))
+      (expr_stmt
+        (e_binary
+          (e_path
+            (path
+              (identifier)))
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list
+              (e_lit
+                (number)))))))))
+
+============================================================
+Keywords that only a declaration starts with
+============================================================
+
+void f() {
+  int x;
+  const T y = 1;
+  static int calls = 0;
+  auto n = 1;
+  type Local = int[4];
+  static_assert(true);
+  struct { int a; } s;
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (var_decl
+        (type
+          (ty_basic))
+        (variable
+          (identifier)))
+      (var_decl
+        (type
+          (qualifier)
+          (ty_name
+            (path
+              (identifier))))
+        (variable
+          (identifier)
+          (e_lit
+            (number))))
+      (var_decl
+        (type
+          (ty_basic))
+        (variable
+          (identifier)
+          (e_lit
+            (number))))
+      (var_decl
+        (variable
+          (identifier)
+          (e_lit
+            (number))))
+      (type_def
+        (identifier)
+        (type
+          (ty_basic)
+          (array_suffix
+            (e_lit
+              (number)))))
+      (static_assert
+        (e_lit
+          (true)))
+      (var_decl
+        (type
+          (ty_struct
+            (member_list
+              (member
+                (type
+                  (ty_basic))
+                (field
+                  (identifier))))))
+        (variable
+          (identifier))))))
+
+============================================================
+Nested type arguments or shifts
+============================================================
+
+void f() {
+  A<B<C>> v;
+  a < b >> c;
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (var_decl
+        (type
+          (ty_name
+            (path
+              (identifier))
+            (type_args
+              (type
+                (ty_name
+                  (path
+                    (identifier))
+                  (type_args
+                    (type
+                      (ty_name
+                        (path
+                          (identifier))))))))))
+        (variable
+          (identifier)))
+      (expr_stmt
+        (e_binary
+          (e_path
+            (path
+              (identifier)))
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier)))))))))
+
+============================================================
+Conditions
+============================================================
+
+void f() {
+  if (a * b) g();
+  if (T* p = g()) use(p);
+  if (a * b = c) g();
+  if (int n = count(xs); n > 0) return;
+  if (T * x; x) g();
+  switch (Shape t = next(s)) { }
+  while (a * b) g();
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (if_stmt
+        (cond_header
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier)))))
+        (expr_stmt
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list))))
+      (if_stmt
+        (cond_header
+          (var_decl
+            (type
+              (ty_name
+                (path
+                  (identifier)))
+              (pointer_suffix))
+            (variable
+              (identifier)
+              (e_call
+                (e_path
+                  (path
+                    (identifier)))
+                (arg_list)))))
+        (expr_stmt
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list
+              (e_path
+                (path
+                  (identifier)))))))
+      (if_stmt
+        (cond_header
+          (var_decl
+            (type
+              (ty_name
+                (path
+                  (identifier)))
+              (pointer_suffix))
+            (variable
+              (identifier)
+              (e_path
+                (path
+                  (identifier))))))
+        (expr_stmt
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list))))
+      (if_stmt
+        (cond_header
+          (var_decl
+            (type
+              (ty_basic))
+            (variable
+              (identifier)
+              (e_call
+                (e_path
+                  (path
+                    (identifier)))
+                (arg_list
+                  (e_path
+                    (path
+                      (identifier)))))))
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number))))
+        (return_stmt))
+      (if_stmt
+        (cond_header
+          (var_decl
+            (type
+              (ty_name
+                (path
+                  (identifier)))
+              (pointer_suffix))
+            (variable
+              (identifier)))
+          (e_path
+            (path
+              (identifier))))
+        (expr_stmt
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list))))
+      (switch_stmt
+        (cond_header
+          (var_decl
+            (type
+              (ty_name
+                (path
+                  (identifier))))
+            (variable
+              (identifier)
+              (e_call
+                (e_path
+                  (path
+                    (identifier)))
+                (arg_list
+                  (e_path
+                    (path
+                      (identifier)))))))))
+      (while_stmt
+        (cond_header
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier)))))
+        (expr_stmt
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list)))))))
+
+============================================================
+For clauses
+============================================================
+
+void f() {
+  for (T * x; ; ) { }
+  for (a * b; ; ) { }
+  for (T* p = head; p; p = p.next) { }
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (for_stmt
+        (for_header
+          (var_decl
+            (type
+              (ty_name
+                (path
+                  (identifier)))
+              (pointer_suffix))
+            (variable
+              (identifier))))
+        (block))
+      (for_stmt
+        (for_header
+          (var_decl
+            (type
+              (ty_name
+                (path
+                  (identifier)))
+              (pointer_suffix))
+            (variable
+              (identifier))))
+        (block))
+      (for_stmt
+        (for_header
+          (var_decl
+            (type
+              (ty_name
+                (path
+                  (identifier)))
+              (pointer_suffix))
+            (variable
+              (identifier)
+              (e_path
+                (path
+                  (identifier)))))
+          (e_path
+            (path
+              (identifier)))
+          (e_assign
+            (e_path
+              (path
+                (identifier)))
+            (e_field
+              (e_path
+                (path
+                  (identifier)))
+              (identifier))))
+        (block)))))
+
+============================================================
+A block or a braced initializer
+============================================================
+
+void f() {
+  {}
+  { {} }
+  x = {};
+  g({ 1 }, { .a = b });
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (block)
+      (block
+        (block))
+      (expr_stmt
+        (e_assign
+          (e_path
+            (path
+              (identifier)))
+          (e_braced)))
+      (expr_stmt
+        (e_call
+          (e_path
+            (path
+              (identifier)))
+          (arg_list
+            (e_braced
+              (init_item
+                (e_lit
+                  (number))))
+            (e_braced
+              (init_item
+                (designator
+                  (identifier))
+                (e_path
+                  (path
+                    (identifier)))))))))))
+
+============================================================
+Labels
+============================================================
+
+void f() {
+  outer: for (;;) { break outer; }
+  again: do { continue again; } while (false);
+  pick: switch (n) { }
+  scan: while (true) { }
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (labeled_stmt
+        (identifier)
+        (for_stmt
+          (for_header
+            (empty_stmt))
+          (block
+            (break_stmt
+              (identifier)))))
+      (labeled_stmt
+        (identifier)
+        (do_stmt
+          (block
+            (continue_stmt
+              (identifier)))
+          (cond_header
+            (e_lit
+              (false)))))
+      (labeled_stmt
+        (identifier)
+        (switch_stmt
+          (cond_header
+            (e_path
+              (path
+                (identifier))))))
+      (labeled_stmt
+        (identifier)
+        (while_stmt
+          (cond_header
+            (e_lit
+              (true)))
+          (block))))))

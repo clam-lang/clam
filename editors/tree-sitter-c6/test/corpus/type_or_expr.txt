@@ -1,0 +1,256 @@
+============================================================
+An operand that is both
+============================================================
+
+auto a = sizeof(x);
+auto b = sizeof(f(x, y[2]));
+auto c = sizeof(m::T[n]);
+auto d = sizeof(f());
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (type_or_expr
+          (path
+            (identifier))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (type_or_expr
+          (path
+            (identifier))
+          (neutral_args
+            (type_or_expr
+              (path
+                (identifier)))
+            (type_or_expr
+              (path
+                (identifier))
+              (neutral_index
+                (e_lit
+                  (number)))))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (type_or_expr
+          (path
+            (identifier)
+            (identifier))
+          (neutral_index
+            (e_path
+              (path
+                (identifier))))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (type_or_expr
+          (path
+            (identifier))
+          (neutral_args))))))
+
+============================================================
+Only a type
+============================================================
+
+auto a = sizeof(f(int));
+auto b = sizeof(f(T x));
+auto c = sizeof(f(T*));
+auto d = sizeof(Vec<int>);
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (fn_suffix
+            (param
+              (type
+                (ty_basic))))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (fn_suffix
+            (param
+              (type
+                (ty_name
+                  (path
+                    (identifier))))
+              (identifier)))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (fn_suffix
+            (param
+              (type
+                (ty_name
+                  (path
+                    (identifier)))
+                (pointer_suffix))))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (type
+          (ty_name
+            (path
+              (identifier))
+            (type_args
+              (type
+                (ty_basic)))))))))
+
+============================================================
+Only an expression
+============================================================
+
+auto a = sizeof(f(1));
+auto b = sizeof(f(a + 1));
+auto c = sizeof(x.y);
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (e_paren
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list
+              (e_lit
+                (number))))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (e_paren
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list
+              (e_binary
+                (e_path
+                  (path
+                    (identifier)))
+                (e_lit
+                  (number)))))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (e_paren
+          (e_field
+            (e_path
+              (path
+                (identifier)))
+            (identifier)))))))
+
+============================================================
+The type is kept where no neutral form covers both
+============================================================
+
+auto a = #f(a < b > (c));
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_macro
+        (macro_name)
+        (macro_args
+          (type
+            (ty_name
+              (path
+                (identifier))
+              (type_args
+                (type
+                  (ty_name
+                    (path
+                      (identifier))))))
+            (fn_suffix
+              (param
+                (type
+                  (ty_name
+                    (path
+                      (identifier))))))))))))
+
+============================================================
+Nested
+============================================================
+
+auto a = sizeof(a[sizeof(b)]);
+auto b = (xs[(i)]);
+auto c = (a[(b[(c)])]);
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_sizeof
+        (type_or_expr
+          (path
+            (identifier))
+          (neutral_index
+            (e_sizeof
+              (type_or_expr
+                (path
+                  (identifier)))))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_paren
+        (e_index
+          (e_path
+            (path
+              (identifier)))
+          (e_paren
+            (e_path
+              (path
+                (identifier))))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_paren
+        (e_index
+          (e_path
+            (path
+              (identifier)))
+          (e_paren
+            (e_index
+              (e_path
+                (path
+                  (identifier)))
+              (e_paren
+                (e_path
+                  (path
+                    (identifier)))))))))))

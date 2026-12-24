@@ -1,0 +1,304 @@
+============================================================
+Modules
+============================================================
+
+module m { int x; type T; int f(); }
+module m2 : S { int x = 1; }
+module a = b::c;
+module a2 : S = f(x, y::z);
+[[deprecated]] module old = a;
+
+------------------------------------------------------------
+
+(file
+  (module_decl
+    (identifier)
+    (module_body
+      (var_decl
+        (type
+          (ty_basic))
+        (variable
+          (identifier)))
+      (type_def
+        (identifier))
+      (fn_decl
+        (type
+          (ty_basic))
+        (identifier)
+        (param_list))))
+  (module_decl
+    (identifier)
+    (module_ascription
+      (mt_path
+        (path
+          (identifier))))
+    (module_body
+      (var_decl
+        (type
+          (ty_basic))
+        (variable
+          (identifier)
+          (e_lit
+            (number))))))
+  (module_decl
+    (identifier)
+    (me_path
+      (path
+        (identifier)
+        (identifier))))
+  (module_decl
+    (identifier)
+    (module_ascription
+      (mt_path
+        (path
+          (identifier))))
+    (me_apply
+      (path
+        (identifier))
+      (module_args
+        (path
+          (identifier))
+        (path
+          (identifier)
+          (identifier)))))
+  (module_decl
+    (attr_spec
+      (attr
+        (identifier)))
+    (identifier)
+    (me_path
+      (path
+        (identifier)))))
+
+============================================================
+Includes
+============================================================
+
+module stdio = #include "<stdio.h>";
+module both = #include("<a.h>", "b.h");
+
+------------------------------------------------------------
+
+(file
+  (module_decl
+    (identifier)
+    (e_macro
+      (macro_name)
+      (e_lit
+        (string
+          (string_content)))))
+  (module_decl
+    (identifier)
+    (e_macro
+      (macro_name)
+      (macro_args
+        (e_lit
+          (string
+            (string_content)))
+        (e_lit
+          (string
+            (string_content)))))))
+
+============================================================
+Functors
+============================================================
+
+module f(p : S, q : m::T) : R<K = p::Key, V = Vec<Vec<int>>> { int g() { return 0; } }
+module g(p : S) : T;
+module h(p : { type T; }) { module type Q = S; }
+
+------------------------------------------------------------
+
+(file
+  (module_decl
+    (identifier)
+    (functor_params
+      (functor_param
+        (identifier)
+        (mt_path
+          (path
+            (identifier))))
+      (functor_param
+        (identifier)
+        (mt_path
+          (path
+            (identifier)
+            (identifier)))))
+    (module_ascription
+      (mt_with
+        (path
+          (identifier))
+        (type_bindings
+          (type_binding
+            (identifier)
+            (type
+              (ty_name
+                (path
+                  (identifier)
+                  (identifier)))))
+          (type_binding
+            (identifier)
+            (type
+              (ty_name
+                (path
+                  (identifier))
+                (type_args
+                  (type
+                    (ty_name
+                      (path
+                        (identifier))
+                      (type_args
+                        (type
+                          (ty_basic))))))))))))
+    (module_body
+      (fn_decl
+        (type
+          (ty_basic))
+        (identifier)
+        (param_list)
+        (block
+          (return_stmt
+            (e_lit
+              (number)))))))
+  (module_decl
+    (identifier)
+    (functor_params
+      (functor_param
+        (identifier)
+        (mt_path
+          (path
+            (identifier)))))
+    (module_ascription
+      (mt_path
+        (path
+          (identifier)))))
+  (module_decl
+    (identifier)
+    (functor_params
+      (functor_param
+        (identifier)
+        (mt_body
+          (type_def
+            (identifier)))))
+    (module_body
+      (module_type_decl
+        (identifier)
+        (mt_path
+          (path
+            (identifier)))))))
+
+============================================================
+Module types
+============================================================
+
+module type S { type Key; int compare(Key a, Key b); module inner { int y; } }
+module type A = B;
+module type A2 = m::B<N = int*>;
+module type A3 = { type T; };
+
+------------------------------------------------------------
+
+(file
+  (module_type_decl
+    (identifier)
+    (mt_body
+      (type_def
+        (identifier))
+      (fn_decl
+        (type
+          (ty_basic))
+        (identifier)
+        (param_list
+          (param
+            (type
+              (ty_name
+                (path
+                  (identifier))))
+            (identifier))
+          (param
+            (type
+              (ty_name
+                (path
+                  (identifier))))
+            (identifier))))
+      (module_decl
+        (identifier)
+        (module_body
+          (var_decl
+            (type
+              (ty_basic))
+            (variable
+              (identifier)))))))
+  (module_type_decl
+    (identifier)
+    (mt_path
+      (path
+        (identifier))))
+  (module_type_decl
+    (identifier)
+    (mt_with
+      (path
+        (identifier)
+        (identifier))
+      (type_bindings
+        (type_binding
+          (identifier)
+          (type
+            (ty_basic)
+            (pointer_suffix))))))
+  (module_type_decl
+    (identifier)
+    (mt_body
+      (type_def
+        (identifier)))))
+
+============================================================
+Module switch
+============================================================
+
+module os : OS = switch (target::os) {
+  case target::OS_LINUX: #include "os_linux";
+  case target::OS_WINDOWS: win::impl;
+  default: f(a);
+};
+
+------------------------------------------------------------
+
+(file
+  (module_decl
+    (identifier)
+    (module_ascription
+      (mt_path
+        (path
+          (identifier))))
+    (me_switch
+      (e_path
+        (path
+          (identifier)
+          (identifier)))
+      (module_case
+        (e_path
+          (path
+            (identifier)
+            (identifier)))
+        (e_macro
+          (macro_name)
+          (e_lit
+            (string
+              (string_content)))))
+      (module_case
+        (e_path
+          (path
+            (identifier)
+            (identifier)))
+        (me_path
+          (path
+            (identifier)
+            (identifier))))
+      (module_case
+        (me_apply
+          (path
+            (identifier))
+          (module_args
+            (path
+              (identifier))))))))

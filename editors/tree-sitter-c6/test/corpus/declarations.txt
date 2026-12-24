@@ -1,0 +1,322 @@
+============================================================
+Type definitions
+============================================================
+
+type Size = unsigned long;
+type Pair<T, U> = struct { T first; U second; };
+type Abstract;
+type Box<T>;
+[[deprecated]] type Old = int;
+
+------------------------------------------------------------
+
+(file
+  (type_def
+    (identifier)
+    (type
+      (ty_basic)))
+  (type_def
+    (identifier)
+    (type_params
+      (type_param
+        (identifier))
+      (type_param
+        (identifier)))
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (ty_name
+                (path
+                  (identifier))))
+            (field
+              (identifier)))
+          (member
+            (type
+              (ty_name
+                (path
+                  (identifier))))
+            (field
+              (identifier)))))))
+  (type_def
+    (identifier))
+  (type_def
+    (identifier)
+    (type_params
+      (type_param
+        (identifier))))
+  (type_def
+    (attr_spec
+      (attr
+        (identifier)))
+    (identifier)
+    (type
+      (ty_basic))))
+
+============================================================
+Variables
+============================================================
+
+int a;
+int* a, b = nullptr, c;
+static thread_local int d = 0;
+extern int e;
+constexpr int f = 3;
+auto g = 1;
+register auto int h;
+alignas(16) char[64] i;
+alignas(T) int j;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (ty_basic))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic)
+      (pointer_suffix))
+    (variable
+      (identifier))
+    (variable
+      (identifier)
+      (e_lit
+        (nullptr)))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic))
+    (variable
+      (identifier)
+      (e_lit
+        (number))))
+  (var_decl
+    (type
+      (ty_basic))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic))
+    (variable
+      (identifier)
+      (e_lit
+        (number))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_lit
+        (number))))
+  (var_decl
+    (type
+      (ty_basic))
+    (variable
+      (identifier)))
+  (var_decl
+    (alignas
+      (e_lit
+        (number)))
+    (type
+      (ty_basic)
+      (array_suffix
+        (e_lit
+          (number))))
+    (variable
+      (identifier)))
+  (var_decl
+    (alignas
+      (type_or_expr
+        (path
+          (identifier))))
+    (type
+      (ty_basic))
+    (variable
+      (identifier))))
+
+============================================================
+Functions
+============================================================
+
+int f();
+int g(int a, char*[] argv) { return a; }
+extern int puts(char* s);
+T id<T>(T x) { return x; }
+void h<T, U>(T, U);
+[[nodiscard]] inline int k([[maybe_unused]] int x);
+int v(void);
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list))
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list
+      (param
+        (type
+          (ty_basic))
+        (identifier))
+      (param
+        (type
+          (ty_basic)
+          (pointer_suffix)
+          (array_suffix))
+        (identifier)))
+    (block
+      (return_stmt
+        (e_path
+          (path
+            (identifier))))))
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list
+      (param
+        (type
+          (ty_basic)
+          (pointer_suffix))
+        (identifier))))
+  (fn_decl
+    (type
+      (ty_name
+        (path
+          (identifier))))
+    (identifier)
+    (type_params
+      (type_param
+        (identifier)))
+    (param_list
+      (param
+        (type
+          (ty_name
+            (path
+              (identifier))))
+        (identifier)))
+    (block
+      (return_stmt
+        (e_path
+          (path
+            (identifier))))))
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (type_params
+      (type_param
+        (identifier))
+      (type_param
+        (identifier)))
+    (param_list
+      (param
+        (type
+          (ty_name
+            (path
+              (identifier)))))
+      (param
+        (type
+          (ty_name
+            (path
+              (identifier)))))))
+  (fn_decl
+    (attr_spec
+      (attr
+        (identifier)))
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list
+      (param
+        (attr_spec
+          (attr
+            (identifier)))
+        (type
+          (ty_basic))
+        (identifier))))
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list
+      (param
+        (type
+          (ty_basic))))))
+
+============================================================
+Static assertions and attributes
+============================================================
+
+static_assert(1 == 1);
+static_assert(a < b, "message");
+[[gnu::flag, deprecated("why", 2), ]];
+[[]] [[a]];
+[[export("add")]] int add(int a, int b);
+
+------------------------------------------------------------
+
+(file
+  (static_assert
+    (e_binary
+      (e_lit
+        (number))
+      (e_lit
+        (number))))
+  (static_assert
+    (e_binary
+      (e_path
+        (path
+          (identifier)))
+      (e_path
+        (path
+          (identifier))))
+    (string
+      (string_content)))
+  (attr_decl
+    (attr_spec
+      (attr
+        (identifier)
+        (identifier))
+      (attr
+        (identifier)
+        (attr_args
+          (e_lit
+            (string
+              (string_content)))
+          (e_lit
+            (number))))))
+  (attr_decl
+    (attr_spec)
+    (attr_spec
+      (attr
+        (identifier))))
+  (fn_decl
+    (attr_spec
+      (attr
+        (identifier)
+        (attr_args
+          (e_lit
+            (string
+              (string_content))))))
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list
+      (param
+        (type
+          (ty_basic))
+        (identifier))
+      (param
+        (type
+          (ty_basic))
+        (identifier)))))

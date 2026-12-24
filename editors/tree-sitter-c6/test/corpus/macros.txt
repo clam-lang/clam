@@ -1,0 +1,171 @@
+============================================================
+Invocation forms
+============================================================
+
+auto a = #line;
+auto b = #embed "logo.png";
+auto c = #as(long, i);
+auto d = #table "data" [0] + #count(a, b).len;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_macro
+        (macro_name))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_macro
+        (macro_name)
+        (e_lit
+          (string
+            (string_content))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_macro
+        (macro_name)
+        (macro_args
+          (type
+            (ty_basic))
+          (type_or_expr
+            (path
+              (identifier)))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_index
+          (e_macro
+            (macro_name)
+            (e_lit
+              (string
+                (string_content))))
+          (e_lit
+            (number)))
+        (e_field
+          (e_macro
+            (macro_name)
+            (macro_args
+              (type_or_expr
+                (path
+                  (identifier)))
+              (type_or_expr
+                (path
+                  (identifier)))))
+          (identifier))))))
+
+============================================================
+Arguments are types or expressions
+============================================================
+
+auto y = #pick(Point, f(i), T*, { 1, 2 }, xs[0..2], a + 1);
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_macro
+        (macro_name)
+        (macro_args
+          (type_or_expr
+            (path
+              (identifier)))
+          (type_or_expr
+            (path
+              (identifier))
+            (neutral_args
+              (type_or_expr
+                (path
+                  (identifier)))))
+          (type
+            (ty_name
+              (path
+                (identifier)))
+            (pointer_suffix))
+          (e_braced
+            (init_item
+              (e_lit
+                (number)))
+            (init_item
+              (e_lit
+                (number))))
+          (e_slice
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number))
+            (e_lit
+              (number)))
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number))))))))
+
+============================================================
+As a declaration and as a statement
+============================================================
+
+#warning "work in progress";
+[[maybe_unused]] #static_check(int, sizeof(long) >= 8);
+void f() {
+  #warning "inside";
+  #f(x).y = 1;
+}
+
+------------------------------------------------------------
+
+(file
+  (macro_decl
+    (e_macro
+      (macro_name)
+      (e_lit
+        (string
+          (string_content)))))
+  (macro_decl
+    (attr_spec
+      (attr
+        (identifier)))
+    (e_macro
+      (macro_name)
+      (macro_args
+        (type
+          (ty_basic))
+        (e_binary
+          (e_sizeof
+            (type
+              (ty_basic)))
+          (e_lit
+            (number))))))
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (expr_stmt
+        (e_macro
+          (macro_name)
+          (e_lit
+            (string
+              (string_content)))))
+      (expr_stmt
+        (e_assign
+          (e_field
+            (e_macro
+              (macro_name)
+              (macro_args
+                (type_or_expr
+                  (path
+                    (identifier)))))
+            (identifier))
+          (e_lit
+            (number)))))))

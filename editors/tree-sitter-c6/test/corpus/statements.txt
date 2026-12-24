@@ -1,0 +1,587 @@
+============================================================
+Blocks, return and empty statements
+============================================================
+
+int f() {
+  ;
+  { int x; { } }
+  return;
+  return x;
+  [[maybe_unused]] int y;
+  [[a]];
+  [[b]] f();
+  [[c]] { }
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (empty_stmt)
+      (block
+        (var_decl
+          (type
+            (ty_basic))
+          (variable
+            (identifier)))
+        (block))
+      (return_stmt)
+      (return_stmt
+        (e_path
+          (path
+            (identifier))))
+      (var_decl
+        (attr_spec
+          (attr
+            (identifier)))
+        (type
+          (ty_basic))
+        (variable
+          (identifier)))
+      (attr_decl
+        (attr_spec
+          (attr
+            (identifier))))
+      (expr_stmt
+        (attr_spec
+          (attr
+            (identifier)))
+        (e_call
+          (e_path
+            (path
+              (identifier)))
+          (arg_list)))
+      (block
+        (attr_spec
+          (attr
+            (identifier)))))))
+
+============================================================
+If and else
+============================================================
+
+void f() {
+  if (a) return;
+  if (a) { g(); } else if (b) h(); else { }
+  if (auto q = find(xs, 1)) use(q);
+  if (x) (y)(z);
+  [[likely]] if (i) g();
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (if_stmt
+        (cond_header
+          (e_path
+            (path
+              (identifier))))
+        (return_stmt))
+      (if_stmt
+        (cond_header
+          (e_path
+            (path
+              (identifier))))
+        (block
+          (expr_stmt
+            (e_call
+              (e_path
+                (path
+                  (identifier)))
+              (arg_list))))
+        (if_stmt
+          (cond_header
+            (e_path
+              (path
+                (identifier))))
+          (expr_stmt
+            (e_call
+              (e_path
+                (path
+                  (identifier)))
+              (arg_list)))
+          (block)))
+      (if_stmt
+        (cond_header
+          (var_decl
+            (variable
+              (identifier)
+              (e_call
+                (e_path
+                  (path
+                    (identifier)))
+                (arg_list
+                  (e_path
+                    (path
+                      (identifier)))
+                  (e_lit
+                    (number)))))))
+        (expr_stmt
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list
+              (e_path
+                (path
+                  (identifier)))))))
+      (if_stmt
+        (cond_header
+          (e_path
+            (path
+              (identifier))))
+        (expr_stmt
+          (e_call
+            (e_paren
+              (e_path
+                (path
+                  (identifier))))
+            (arg_list
+              (e_path
+                (path
+                  (identifier)))))))
+      (if_stmt
+        (attr_spec
+          (attr
+            (identifier)))
+        (cond_header
+          (e_path
+            (path
+              (identifier))))
+        (expr_stmt
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list)))))))
+
+============================================================
+Loops
+============================================================
+
+void f() {
+  while (i < 10) i++;
+  do { i--; } while (i > 0);
+  do i++; while (i < 3);
+  for (size_t j = 0; j < n; j++) t += xs[j];
+  for (int a = 0, b = 1; a < b; a++) { }
+  for (i = 0; i < 3; i++) ;
+  for (;;) break;
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (while_stmt
+        (cond_header
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number))))
+        (expr_stmt
+          (e_postfix
+            (e_path
+              (path
+                (identifier))))))
+      (do_stmt
+        (block
+          (expr_stmt
+            (e_postfix
+              (e_path
+                (path
+                  (identifier))))))
+        (cond_header
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number)))))
+      (do_stmt
+        (expr_stmt
+          (e_postfix
+            (e_path
+              (path
+                (identifier)))))
+        (cond_header
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number)))))
+      (for_stmt
+        (for_header
+          (var_decl
+            (type
+              (ty_name
+                (path
+                  (identifier))))
+            (variable
+              (identifier)
+              (e_lit
+                (number))))
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier))))
+          (e_postfix
+            (e_path
+              (path
+                (identifier)))))
+        (expr_stmt
+          (e_assign
+            (e_path
+              (path
+                (identifier)))
+            (e_index
+              (e_path
+                (path
+                  (identifier)))
+              (e_path
+                (path
+                  (identifier)))))))
+      (for_stmt
+        (for_header
+          (var_decl
+            (type
+              (ty_basic))
+            (variable
+              (identifier)
+              (e_lit
+                (number)))
+            (variable
+              (identifier)
+              (e_lit
+                (number))))
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier))))
+          (e_postfix
+            (e_path
+              (path
+                (identifier)))))
+        (block))
+      (for_stmt
+        (for_header
+          (expr_stmt
+            (e_assign
+              (e_path
+                (path
+                  (identifier)))
+              (e_lit
+                (number))))
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number)))
+          (e_postfix
+            (e_path
+              (path
+                (identifier)))))
+        (empty_stmt))
+      (for_stmt
+        (for_header
+          (empty_stmt))
+        (break_stmt)))))
+
+============================================================
+Jumps and defer
+============================================================
+
+void f() {
+  break;
+  continue;
+  break outer;
+  continue outer;
+  defer free(p);
+  defer { close(fd); }
+  defer if (fd >= 0) close(fd);
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (break_stmt)
+      (continue_stmt)
+      (break_stmt
+        (identifier))
+      (continue_stmt
+        (identifier))
+      (defer_stmt
+        (expr_stmt
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list
+              (e_path
+                (path
+                  (identifier)))))))
+      (defer_stmt
+        (block
+          (expr_stmt
+            (e_call
+              (e_path
+                (path
+                  (identifier)))
+              (arg_list
+                (e_path
+                  (path
+                    (identifier))))))))
+      (defer_stmt
+        (if_stmt
+          (cond_header
+            (e_binary
+              (e_path
+                (path
+                  (identifier)))
+              (e_lit
+                (number))))
+          (expr_stmt
+            (e_call
+              (e_path
+                (path
+                  (identifier)))
+              (arg_list
+                (e_path
+                  (path
+                    (identifier)))))))))))
+
+============================================================
+Switch
+============================================================
+
+void f() {
+  switch (n) {
+    case 0:
+    case 1:
+      int doubled = n * 2;
+      g(doubled);
+      fallthrough;
+    case 2: { h(); break; }
+    [[unlikely]] case 3 + 4: [[likely]] default:
+      [[maybe_unused]] int z;
+  }
+  switch (int k = kind(s); k) { default: }
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (switch_stmt
+        (cond_header
+          (e_path
+            (path
+              (identifier))))
+        (case_clause
+          (case_label
+            (e_lit
+              (number)))
+          (case_label
+            (e_lit
+              (number)))
+          (var_decl
+            (type
+              (ty_basic))
+            (variable
+              (identifier)
+              (e_binary
+                (e_path
+                  (path
+                    (identifier)))
+                (e_lit
+                  (number)))))
+          (expr_stmt
+            (e_call
+              (e_path
+                (path
+                  (identifier)))
+              (arg_list
+                (e_path
+                  (path
+                    (identifier))))))
+          (fallthrough_stmt))
+        (case_clause
+          (case_label
+            (e_lit
+              (number)))
+          (block
+            (expr_stmt
+              (e_call
+                (e_path
+                  (path
+                    (identifier)))
+                (arg_list)))
+            (break_stmt)))
+        (case_clause
+          (case_label
+            (attr_spec
+              (attr
+                (identifier)))
+            (e_binary
+              (e_lit
+                (number))
+              (e_lit
+                (number))))
+          (case_label
+            (attr_spec
+              (attr
+                (identifier))))
+          (var_decl
+            (attr_spec
+              (attr
+                (identifier)))
+            (type
+              (ty_basic))
+            (variable
+              (identifier)))))
+      (switch_stmt
+        (cond_header
+          (var_decl
+            (type
+              (ty_basic))
+            (variable
+              (identifier)
+              (e_call
+                (e_path
+                  (path
+                    (identifier)))
+                (arg_list
+                  (e_path
+                    (path
+                      (identifier)))))))
+          (e_path
+            (path
+              (identifier))))
+        (case_clause
+          (case_label))))))
+
+============================================================
+Switch on an enum union
+============================================================
+
+void f() {
+  switch (s) {
+    case circle(r): area = r;
+    case rect(*r): r.w = 0;
+    case empty: area = 0;
+    case n ? 1 : 2: return;
+  }
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (switch_stmt
+        (cond_header
+          (e_path
+            (path
+              (identifier))))
+        (case_clause
+          (case_label
+            (e_call
+              (e_path
+                (path
+                  (identifier)))
+              (arg_list
+                (e_path
+                  (path
+                    (identifier))))))
+          (expr_stmt
+            (e_assign
+              (e_path
+                (path
+                  (identifier)))
+              (e_path
+                (path
+                  (identifier))))))
+        (case_clause
+          (case_label
+            (e_call
+              (e_path
+                (path
+                  (identifier)))
+              (arg_list
+                (e_prefix
+                  (e_path
+                    (path
+                      (identifier)))))))
+          (expr_stmt
+            (e_assign
+              (e_field
+                (e_path
+                  (path
+                    (identifier)))
+                (identifier))
+              (e_lit
+                (number)))))
+        (case_clause
+          (case_label
+            (e_path
+              (path
+                (identifier))))
+          (expr_stmt
+            (e_assign
+              (e_path
+                (path
+                  (identifier)))
+              (e_lit
+                (number)))))
+        (case_clause
+          (case_label
+            (e_cond
+              (e_path
+                (path
+                  (identifier)))
+              (e_lit
+                (number))
+              (e_lit
+                (number))))
+          (return_stmt))))))

@@ -1,0 +1,88 @@
+module stdio = #include "<stdio.h>";
+// <- keyword
+//     ^ module
+//             ^ keyword.import
+//                      ^ string
+
+type Pair<T> = struct { T first; m::Vec<int> rest; };
+// <- keyword
+//   ^ type.definition
+//        ^ type.definition
+//             ^ keyword
+//                      ^ type
+//                        ^ property
+//                               ^ module
+//                                  ^ type
+//                                      ^ type.builtin
+
+module type Ord { type Key; int compare(Key a, Key b); }
+//          ^ type.definition
+//                     ^ type.definition
+//                              ^ function
+//                                      ^ type
+//                                          ^ variable.parameter
+
+module sorted(key : Ord) : SetOf<Key = key::Key> { }
+//     ^ module
+//            ^ module
+//                  ^ type
+//                         ^ type
+//                               ^ type
+//                                     ^ module
+//                                          ^ type
+
+[[nodiscard]] int add(int count, point* p) {
+// ^ attribute
+//                ^ function
+//                        ^ variable.parameter
+//                               ^ type
+    size_t n = sizeof(p) + count * LIMIT;
+//  ^ type
+//         ^ variable
+//             ^ keyword.operator
+//                    ^ variable.parameter
+//                         ^ variable.parameter
+//                               ^ operator
+//                                 ^ constant
+    a * b;
+//  ^ type
+//      ^ variable
+    a * b + 1;
+//  ^ variable
+//      ^ variable
+    scan: while (true) { break scan; }
+//  ^ label
+//        ^ keyword.repeat
+//               ^ boolean
+//                             ^ label
+    p.x = stdio::printf(c"hi\n", p.len(), n, 'a', 0x1F);
+//    ^ property
+//        ^ module
+//               ^ function.call
+//                      ^ string
+//                          ^ string.escape
+//                                  ^ function.method.call
+//                                        ^ variable
+//                                            ^ character
+//                                                 ^ number
+    Point q = (Point){ .x = 1 };
+//  ^ type
+//             ^ type
+//                      ^ property
+    auto r = alloc::<int>(nullptr) + #as(long, n);
+//  ^ keyword
+//           ^ function.call
+//                   ^ type.builtin
+//                        ^ constant.builtin
+//                                   ^ function.macro
+//                                       ^ type.builtin
+    return q?.x; // done
+//  ^ keyword.return
+//            ^ property
+//               ^ comment
+}
+
+struct libc::stat st;
+//     ^ module
+//           ^ type
+//                ^ variable

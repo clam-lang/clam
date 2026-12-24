@@ -1,0 +1,587 @@
+============================================================
+Basic types and qualifiers
+============================================================
+
+unsigned long long a;
+long double _Complex b;
+const char[] c;
+char* const* d;
+volatile int* restrict e;
+int() const f;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (ty_basic))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (qualifier)
+      (ty_basic)
+      (array_suffix))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic)
+      (pointer_suffix)
+      (qualifier)
+      (pointer_suffix))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (qualifier)
+      (ty_basic)
+      (pointer_suffix)
+      (qualifier))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic)
+      (fn_suffix)
+      (qualifier))
+    (variable
+      (identifier))))
+
+============================================================
+Type names and arguments
+============================================================
+
+Node a;
+m::Vec<int> b;
+m::n::Map<K, V>* c;
+Pair<auto, int[3]> d;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (ty_name
+        (path
+          (identifier))))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_name
+        (path
+          (identifier)
+          (identifier))
+        (type_args
+          (type
+            (ty_basic)))))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_name
+        (path
+          (identifier)
+          (identifier)
+          (identifier))
+        (type_args
+          (type
+            (ty_name
+              (path
+                (identifier))))
+          (type
+            (ty_name
+              (path
+                (identifier))))))
+      (pointer_suffix))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_name
+        (path
+          (identifier))
+        (type_args
+          (auto_arg)
+          (type
+            (ty_basic)
+            (array_suffix
+              (e_lit
+                (number)))))))
+    (variable
+      (identifier))))
+
+============================================================
+Suffixes
+============================================================
+
+Node*? a;
+int[3][4] b;
+int[][3] c;
+int[*] d = { 2, 3 };
+int[n] e;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (ty_name
+        (path
+          (identifier)))
+      (pointer_suffix)
+      (optional_suffix))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic)
+      (array_suffix
+        (e_lit
+          (number)))
+      (array_suffix
+        (e_lit
+          (number))))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic)
+      (array_suffix)
+      (array_suffix
+        (e_lit
+          (number))))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic)
+      (array_suffix))
+    (variable
+      (identifier)
+      (e_braced
+        (init_item
+          (e_lit
+            (number)))
+        (init_item
+          (e_lit
+            (number))))))
+  (var_decl
+    (type
+      (ty_basic)
+      (array_suffix
+        (e_path
+          (path
+            (identifier)))))
+    (variable
+      (identifier))))
+
+============================================================
+Function types
+============================================================
+
+int() a;
+int(int, char*)* b;
+int(char* fmt, ...)* c;
+void(Event* ev)*[] d;
+void([[maybe_unused]] int x)* e;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (ty_basic)
+      (fn_suffix))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic)
+      (fn_suffix
+        (param
+          (type
+            (ty_basic)))
+        (param
+          (type
+            (ty_basic)
+            (pointer_suffix))))
+      (pointer_suffix))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic)
+      (fn_suffix
+        (param
+          (type
+            (ty_basic)
+            (pointer_suffix))
+          (identifier))
+        (variadic))
+      (pointer_suffix))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic)
+      (fn_suffix
+        (param
+          (type
+            (ty_name
+              (path
+                (identifier)))
+            (pointer_suffix))
+          (identifier)))
+      (pointer_suffix)
+      (array_suffix))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_basic)
+      (fn_suffix
+        (param
+          (attr_spec
+            (attr
+              (identifier)))
+          (type
+            (ty_basic))
+          (identifier)))
+      (pointer_suffix))
+    (variable
+      (identifier))))
+
+============================================================
+Struct and union
+============================================================
+
+type P = struct { int x; int y; };
+type U = union { int i; float f; };
+type E = struct {};
+
+------------------------------------------------------------
+
+(file
+  (type_def
+    (identifier)
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (ty_basic))
+            (field
+              (identifier)))
+          (member
+            (type
+              (ty_basic))
+            (field
+              (identifier)))))))
+  (type_def
+    (identifier)
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (ty_basic))
+            (field
+              (identifier)))
+          (member
+            (type
+              (ty_basic))
+            (field
+              (identifier)))))))
+  (type_def
+    (identifier)
+    (type
+      (ty_struct
+        (member_list)))))
+
+============================================================
+Members
+============================================================
+
+type T = struct {
+  unsigned a : 3, b : 5;
+  int : 0;
+  struct { int x; };
+  [[deprecated]] alignas(8) char c;
+  static_assert(n == 4, "int");
+};
+
+------------------------------------------------------------
+
+(file
+  (type_def
+    (identifier)
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (ty_basic))
+            (field
+              (identifier)
+              (e_lit
+                (number)))
+            (field
+              (identifier)
+              (e_lit
+                (number))))
+          (member
+            (type
+              (ty_basic))
+            (field
+              (e_lit
+                (number))))
+          (member
+            (type
+              (ty_struct
+                (member_list
+                  (member
+                    (type
+                      (ty_basic))
+                    (field
+                      (identifier)))))))
+          (member
+            (attr_spec
+              (attr
+                (identifier)))
+            (alignas
+              (e_lit
+                (number)))
+            (type
+              (ty_basic))
+            (field
+              (identifier)))
+          (static_assert
+            (e_binary
+              (e_path
+                (path
+                  (identifier)))
+              (e_lit
+                (number)))
+            (string
+              (string_content))))))))
+
+============================================================
+Enums
+============================================================
+
+type Color = enum : unsigned char { red, green = 2, blue, };
+enum { A, B [[deprecated]] = 1 } e;
+
+------------------------------------------------------------
+
+(file
+  (type_def
+    (identifier)
+    (type
+      (ty_enum
+        (type
+          (ty_basic))
+        (enumerator_list
+          (enumerator
+            (identifier))
+          (enumerator
+            (identifier)
+            (e_lit
+              (number)))
+          (enumerator
+            (identifier))))))
+  (var_decl
+    (type
+      (ty_enum
+        (enumerator_list
+          (enumerator
+            (identifier))
+          (enumerator
+            (identifier)
+            (attr_spec
+              (attr
+                (identifier)))
+            (e_lit
+              (number))))))
+    (variable
+      (identifier))))
+
+============================================================
+Enum union
+============================================================
+
+type Shape = enum union { double circle; struct { double w; double h; } rect; void none; };
+type Tagged = enum union : unsigned char { int a; };
+
+------------------------------------------------------------
+
+(file
+  (type_def
+    (identifier)
+    (type
+      (ty_enum_union
+        (member_list
+          (member
+            (type
+              (ty_basic))
+            (field
+              (identifier)))
+          (member
+            (type
+              (ty_struct
+                (member_list
+                  (member
+                    (type
+                      (ty_basic))
+                    (field
+                      (identifier)))
+                  (member
+                    (type
+                      (ty_basic))
+                    (field
+                      (identifier))))))
+            (field
+              (identifier)))
+          (member
+            (type
+              (ty_basic))
+            (field
+              (identifier)))))))
+  (type_def
+    (identifier)
+    (type
+      (ty_enum_union
+        (type
+          (ty_basic))
+        (member_list
+          (member
+            (type
+              (ty_basic))
+            (field
+              (identifier))))))))
+
+============================================================
+C tags
+============================================================
+
+struct libc::stat a;
+union m::u b;
+enum m::n::e c;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (ty_tag
+        (path
+          (identifier)
+          (identifier))))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_tag
+        (path
+          (identifier)
+          (identifier))))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_tag
+        (path
+          (identifier)
+          (identifier)
+          (identifier))))
+    (variable
+      (identifier))))
+
+============================================================
+Typeof
+============================================================
+
+typeof(head) a;
+typeof(int*) b;
+typeof_unqual(x + 1) c;
+typeof(f(x)) d;
+typeof(f(x)*) e;
+typeof(f(1)) g;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (ty_typeof
+        (type_or_expr
+          (path
+            (identifier)))))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_typeof
+        (type
+          (ty_basic)
+          (pointer_suffix))))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_typeof
+        (e_binary
+          (e_path
+            (path
+              (identifier)))
+          (e_lit
+            (number)))))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_typeof
+        (type_or_expr
+          (path
+            (identifier))
+          (neutral_args
+            (type_or_expr
+              (path
+                (identifier)))))))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_typeof
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (fn_suffix
+            (param
+              (type
+                (ty_name
+                  (path
+                    (identifier))))))
+          (pointer_suffix))))
+    (variable
+      (identifier)))
+  (var_decl
+    (type
+      (ty_typeof
+        (e_call
+          (e_path
+            (path
+              (identifier)))
+          (arg_list
+            (e_lit
+              (number))))))
+    (variable
+      (identifier))))

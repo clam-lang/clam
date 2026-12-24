@@ -1,0 +1,285 @@
+============================================================
+Numbers
+============================================================
+
+auto a = 0x1F + 0b1010 + 017 + 1'000'000u;
+auto b = 1.5e-3 + 0x1.8p0 + .5 + 1. + 1.f + 2e10 + 5UL;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_binary
+            (e_lit
+              (number))
+            (e_lit
+              (number)))
+          (e_lit
+            (number)))
+        (e_lit
+          (number)))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_binary
+            (e_binary
+              (e_binary
+                (e_binary
+                  (e_lit
+                    (number))
+                  (e_lit
+                    (number)))
+                (e_lit
+                  (number)))
+              (e_lit
+                (number)))
+            (e_lit
+              (number)))
+          (e_lit
+            (number)))
+        (e_lit
+          (number))))))
+
+============================================================
+A number before two dots
+============================================================
+
+auto a = xs[1..2];
+auto b = xs[0..];
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_slice
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number))
+        (e_lit
+          (number)))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_slice
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number))))))
+
+============================================================
+Strings and characters
+============================================================
+
+auto a = "a\"b" "two";
+auto b = c"hello\n";
+auto c = { u8"c", u"d", U"e", L"f" };
+auto d = 'a' + '\n' + L'x';
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_lit
+        (string
+          (string_content)
+          (escape_sequence)
+          (string_content))
+        (string
+          (string_content)))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_lit
+        (string
+          (string_content)
+          (escape_sequence)))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_braced
+        (init_item
+          (e_lit
+            (string
+              (string_content))))
+        (init_item
+          (e_lit
+            (string
+              (string_content))))
+        (init_item
+          (e_lit
+            (string
+              (string_content))))
+        (init_item
+          (e_lit
+            (string
+              (string_content)))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_lit
+            (char
+              (character)))
+          (e_lit
+            (char
+              (escape_sequence))))
+        (e_lit
+          (char
+            (character)))))))
+
+============================================================
+Raw identifiers
+============================================================
+
+int `type` = `x`.`module`;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (ty_basic))
+    (variable
+      (identifier)
+      (e_field
+        (e_path
+          (path
+            (identifier)))
+        (identifier)))))
+
+============================================================
+Comments and line splices
+============================================================
+
+// line
+/* block
+   comment */
+int a = 1 + \
+    2; // trailing
+
+------------------------------------------------------------
+
+(file
+  (comment)
+  (comment)
+  (var_decl
+    (type
+      (ty_basic))
+    (variable
+      (identifier)
+      (e_binary
+        (e_lit
+          (number))
+        (e_lit
+          (number)))))
+  (comment))
+
+============================================================
+Question mark then dot
+============================================================
+
+auto a = x?.y;
+auto b = x?.5:y;
+auto c = x ? .5 : y;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_field
+        (e_path
+          (path
+            (identifier)))
+        (identifier))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_cond
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number))
+        (e_path
+          (path
+            (identifier))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_cond
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number))
+        (e_path
+          (path
+            (identifier)))))))
+
+============================================================
+Greater-than tokens
+============================================================
+
+Vec<Vec<int>> a;
+auto b = c >> 1 >= 2;
+void f() { c >>= 1; }
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (ty_name
+        (path
+          (identifier))
+        (type_args
+          (type
+            (ty_name
+              (path
+                (identifier))
+              (type_args
+                (type
+                  (ty_basic))))))))
+    (variable
+      (identifier)))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_path
+            (path
+              (identifier)))
+          (e_lit
+            (number)))
+        (e_lit
+          (number)))))
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (expr_stmt
+        (e_assign
+          (e_path
+            (path
+              (identifier)))
+          (e_lit
+            (number)))))))

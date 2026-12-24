@@ -1,0 +1,781 @@
+============================================================
+Precedence
+============================================================
+
+auto a = 1 + 2 * 3 - 4 / 5 % 6;
+auto b = a <= 1 != a >= 2 && a < 3 || a > 4;
+auto c = a & 1 ^ 2 | 3 << 4;
+auto d = b ? 1 : b ? 2 : 3;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_lit
+            (number))
+          (e_binary
+            (e_lit
+              (number))
+            (e_lit
+              (number))))
+        (e_binary
+          (e_binary
+            (e_lit
+              (number))
+            (e_lit
+              (number)))
+          (e_lit
+            (number))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_binary
+            (e_binary
+              (e_path
+                (path
+                  (identifier)))
+              (e_lit
+                (number)))
+            (e_binary
+              (e_path
+                (path
+                  (identifier)))
+              (e_lit
+                (number))))
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number))))
+        (e_binary
+          (e_path
+            (path
+              (identifier)))
+          (e_lit
+            (number))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number)))
+          (e_lit
+            (number)))
+        (e_binary
+          (e_lit
+            (number))
+          (e_lit
+            (number))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_cond
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number))
+        (e_cond
+          (e_path
+            (path
+              (identifier)))
+          (e_lit
+            (number))
+          (e_lit
+            (number)))))))
+
+============================================================
+Prefix and postfix
+============================================================
+
+auto a = -a + !b - ~a + *p.x + ++a + --a;
+auto b = a++ + (a)--;
+auto c = &a;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_binary
+            (e_binary
+              (e_binary
+                (e_prefix
+                  (e_path
+                    (path
+                      (identifier))))
+                (e_prefix
+                  (e_path
+                    (path
+                      (identifier)))))
+              (e_prefix
+                (e_path
+                  (path
+                    (identifier)))))
+            (e_prefix
+              (e_field
+                (e_path
+                  (path
+                    (identifier)))
+                (identifier))))
+          (e_prefix
+            (e_path
+              (path
+                (identifier)))))
+        (e_prefix
+          (e_path
+            (path
+              (identifier)))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_postfix
+          (e_path
+            (path
+              (identifier))))
+        (e_postfix
+          (e_paren
+            (e_path
+              (path
+                (identifier))))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_prefix
+        (e_path
+          (path
+            (identifier)))))))
+
+============================================================
+Assignment
+============================================================
+
+void f() {
+  a = b = c;
+  a += 1; a <<= 1; a >>= 1;
+  a ? b : c = d;
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (expr_stmt
+        (e_assign
+          (e_path
+            (path
+              (identifier)))
+          (e_assign
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier))))))
+      (expr_stmt
+        (e_assign
+          (e_path
+            (path
+              (identifier)))
+          (e_lit
+            (number))))
+      (expr_stmt
+        (e_assign
+          (e_path
+            (path
+              (identifier)))
+          (e_lit
+            (number))))
+      (expr_stmt
+        (e_assign
+          (e_path
+            (path
+              (identifier)))
+          (e_lit
+            (number))))
+      (expr_stmt
+        (e_assign
+          (e_cond
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier))))
+          (e_path
+            (path
+              (identifier))))))))
+
+============================================================
+Calls, indexes and members
+============================================================
+
+auto a = f(1, g(2))[3].x?.y++;
+auto b = m::f(x);
+auto c = xs[i][j];
+auto d = x.f(a)?.g();
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_postfix
+        (e_field
+          (e_field
+            (e_index
+              (e_call
+                (e_path
+                  (path
+                    (identifier)))
+                (arg_list
+                  (e_lit
+                    (number))
+                  (e_call
+                    (e_path
+                      (path
+                        (identifier)))
+                    (arg_list
+                      (e_lit
+                        (number))))))
+              (e_lit
+                (number)))
+            (identifier))
+          (identifier)))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_call
+        (e_path
+          (path
+            (identifier)
+            (identifier)))
+        (arg_list
+          (e_path
+            (path
+              (identifier)))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_index
+        (e_index
+          (e_path
+            (path
+              (identifier)))
+          (e_path
+            (path
+              (identifier))))
+        (e_path
+          (path
+            (identifier))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_call
+        (e_field
+          (e_call
+            (e_field
+              (e_path
+                (path
+                  (identifier)))
+              (identifier))
+            (arg_list
+              (e_path
+                (path
+                  (identifier)))))
+          (identifier))
+        (arg_list)))))
+
+============================================================
+Explicit type arguments
+============================================================
+
+auto a = alloc::<int, auto>(a);
+auto b = m::map::<Vec<int>>(x);
+auto c = f < T > (x);
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_call
+        (e_path
+          (path
+            (identifier))
+          (type_args
+            (type
+              (ty_basic))
+            (auto_arg)))
+        (arg_list
+          (e_path
+            (path
+              (identifier)))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_call
+        (e_path
+          (path
+            (identifier)
+            (identifier))
+          (type_args
+            (type
+              (ty_name
+                (path
+                  (identifier))
+                (type_args
+                  (type
+                    (ty_basic)))))))
+        (arg_list
+          (e_path
+            (path
+              (identifier)))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_path
+            (path
+              (identifier)))
+          (e_path
+            (path
+              (identifier))))
+        (e_paren
+          (e_path
+            (path
+              (identifier))))))))
+
+============================================================
+Slicing
+============================================================
+
+auto a = xs[1..n];
+auto b = xs[..n];
+auto c = xs[i + 1..];
+auto d = xs[..][0..1];
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_slice
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number))
+        (e_path
+          (path
+            (identifier))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_slice
+        (e_path
+          (path
+            (identifier)))
+        (e_path
+          (path
+            (identifier))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_slice
+        (e_path
+          (path
+            (identifier)))
+        (e_binary
+          (e_path
+            (path
+              (identifier)))
+          (e_lit
+            (number))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_slice
+        (e_slice
+          (e_path
+            (path
+              (identifier))))
+        (e_lit
+          (number))
+        (e_lit
+          (number))))))
+
+============================================================
+Braced initializers
+============================================================
+
+auto a = {};
+P p = { 1, 2, };
+P q = { .x = 1, .y.z = 2, [0] = 3, [1].w = { 4 } };
+void f() { s = { .rect = { 2, 3 } }; return { .x = 1 }.x; }
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_braced)))
+  (var_decl
+    (type
+      (ty_name
+        (path
+          (identifier))))
+    (variable
+      (identifier)
+      (e_braced
+        (init_item
+          (e_lit
+            (number)))
+        (init_item
+          (e_lit
+            (number))))))
+  (var_decl
+    (type
+      (ty_name
+        (path
+          (identifier))))
+    (variable
+      (identifier)
+      (e_braced
+        (init_item
+          (designator
+            (identifier))
+          (e_lit
+            (number)))
+        (init_item
+          (designator
+            (identifier))
+          (designator
+            (identifier))
+          (e_lit
+            (number)))
+        (init_item
+          (designator
+            (e_lit
+              (number)))
+          (e_lit
+            (number)))
+        (init_item
+          (designator
+            (e_lit
+              (number)))
+          (designator
+            (identifier))
+          (e_braced
+            (init_item
+              (e_lit
+                (number))))))))
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (expr_stmt
+        (e_assign
+          (e_path
+            (path
+              (identifier)))
+          (e_braced
+            (init_item
+              (designator
+                (identifier))
+              (e_braced
+                (init_item
+                  (e_lit
+                    (number)))
+                (init_item
+                  (e_lit
+                    (number))))))))
+      (return_stmt
+        (e_field
+          (e_braced
+            (init_item
+              (designator
+                (identifier))
+              (e_lit
+                (number))))
+          (identifier))))))
+
+============================================================
+Compound literals
+============================================================
+
+auto a = (Point){ .x = 1 };
+auto b = (int[]){ 1, 2 }[0];
+auto c = (m::Vec<int>){};
+auto d = (T[2]){ 1, 2 };
+auto e = (T*){ p };
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_compound
+        (type_or_expr
+          (path
+            (identifier)))
+        (e_braced
+          (init_item
+            (designator
+              (identifier))
+            (e_lit
+              (number)))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_index
+        (e_compound
+          (type
+            (ty_basic)
+            (array_suffix))
+          (e_braced
+            (init_item
+              (e_lit
+                (number)))
+            (init_item
+              (e_lit
+                (number)))))
+        (e_lit
+          (number)))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_compound
+        (type
+          (ty_name
+            (path
+              (identifier)
+              (identifier))
+            (type_args
+              (type
+                (ty_basic)))))
+        (e_braced))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_compound
+        (type_or_expr
+          (path
+            (identifier))
+          (neutral_index
+            (e_lit
+              (number))))
+        (e_braced
+          (init_item
+            (e_lit
+              (number)))
+          (init_item
+            (e_lit
+              (number)))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_compound
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (pointer_suffix))
+        (e_braced
+          (init_item
+            (e_path
+              (path
+                (identifier)))))))))
+
+============================================================
+Parentheses that are not casts
+============================================================
+
+auto a = (x)(y);
+auto b = (a) - b;
+auto c = (a) * b;
+auto d = (a) + (b)[0] + (c).m;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_call
+        (e_paren
+          (e_path
+            (path
+              (identifier))))
+        (arg_list
+          (e_path
+            (path
+              (identifier)))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_paren
+          (e_path
+            (path
+              (identifier))))
+        (e_path
+          (path
+            (identifier))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_paren
+          (e_path
+            (path
+              (identifier))))
+        (e_path
+          (path
+            (identifier))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_paren
+            (e_path
+              (path
+                (identifier))))
+          (e_index
+            (e_paren
+              (e_path
+                (path
+                  (identifier))))
+            (e_lit
+              (number))))
+        (e_field
+          (e_paren
+            (e_path
+              (path
+                (identifier))))
+          (identifier))))))
+
+============================================================
+Sizeof and alignof
+============================================================
+
+auto a = sizeof(int*) + sizeof a + sizeof (a) + sizeof(xs[0]);
+auto b = sizeof (*p).x + sizeof (x)[0] + sizeof (T){ 0 }.m + sizeof(a + 1);
+auto c = alignof(Point) + alignof(int[4]);
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_binary
+            (e_sizeof
+              (type
+                (ty_basic)
+                (pointer_suffix)))
+            (e_sizeof
+              (e_path
+                (path
+                  (identifier)))))
+          (e_sizeof
+            (type_or_expr
+              (path
+                (identifier)))))
+        (e_sizeof
+          (type_or_expr
+            (path
+              (identifier))
+            (neutral_index
+              (e_lit
+                (number))))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_binary
+          (e_binary
+            (e_sizeof
+              (e_field
+                (e_paren
+                  (e_prefix
+                    (e_path
+                      (path
+                        (identifier)))))
+                (identifier)))
+            (e_sizeof
+              (e_index
+                (e_paren
+                  (e_path
+                    (path
+                      (identifier))))
+                (e_lit
+                  (number)))))
+          (e_sizeof
+            (e_field
+              (e_compound
+                (type_or_expr
+                  (path
+                    (identifier)))
+                (e_braced
+                  (init_item
+                    (e_lit
+                      (number)))))
+              (identifier))))
+        (e_sizeof
+          (e_paren
+            (e_binary
+              (e_path
+                (path
+                  (identifier)))
+              (e_lit
+                (number))))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_alignof
+          (type_or_expr
+            (path
+              (identifier))))
+        (e_alignof
+          (type
+            (ty_basic)
+            (array_suffix
+              (e_lit
+                (number)))))))))
