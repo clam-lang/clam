@@ -1521,6 +1521,81 @@ let%expect_test "more declaration or expression" =
           '}'
     |}]
 
+let%expect_test "a function is not declared in a block" =
+  parse
+    {xx|void f() {
+  int g(int);
+  int h() { return 1; }
+  T k(U x) { }
+  Node* find(Key);
+}|xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          FnDecl
+            Type
+              TyBasic 'int'
+            'g'
+            ParamList
+              '('
+              Param
+                Type
+                  TyBasic 'int'
+              ')'
+            ';'
+          FnDecl
+            Type
+              TyBasic 'int'
+            'h'
+            ParamList '(' ')'
+            Block
+              '{'
+              ReturnStmt
+                'return'
+                ELit '1'
+                ';'
+              '}'
+          FnDecl
+            Type
+              TyName
+                Path 'T'
+            'k'
+            ParamList
+              '('
+              Param
+                Type
+                  TyName
+                    Path 'U'
+                'x'
+              ')'
+            Block '{' '}'
+          ExprStmt
+            EBinary
+              EPath
+                Path 'Node'
+              '*'
+              ECall
+                EPath
+                  Path 'find'
+                ArgList
+                  '('
+                  EPath
+                    Path 'Key'
+                  ')'
+            ';'
+          '}'
+    t:2:7: error: a function must be declared at module level
+    t:3:7: error: a function must be declared at module level
+    t:4:5: error: a function must be declared at module level
+    |}]
+
 let%expect_test "only the beginning decides" =
   parse
     {xx|void f() {

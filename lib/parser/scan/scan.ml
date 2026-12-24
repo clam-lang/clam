@@ -208,8 +208,19 @@ and param st ~depth position =
 
 let type_ st position = type_at st ~depth:0 position
 
-(* `T xs[3];` is no expression, as two names in a row never are, so it is
-   taken for a declaration and its C declarator is reported. *)
+(* At what follows the name of a function: parameters and then `{`. *)
+let defines_function st position =
+  match kind_at st position with
+  | Token.LParen ->
+      params st ~depth:0 position
+      |> Option.fold ~none:false ~some:(fun { stop; shape = _ } ->
+          kind_at st stop = Token.LBrace)
+  | _ -> false
+
+(* Two more beginnings are no expression, and are taken for declarations so
+   that what is wrong with them is reported as that. `T xs[3];`: two names
+   in a row, and C's array declarator. `T f(U x) {`: a function defined in a
+   block, where a missing `}` before it puts every function after it. *)
 let begins_declaration st position =
   match type_ st position with
   | None -> false
@@ -217,4 +228,8 @@ let begins_declaration st position =
       match (kind_at st stop, kind_at st (stop + 1)) with
       | Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) -> true
       | Token.Ident _, Token.LBracket -> is_ident (kind_at st (stop - 1))
+      | Token.Ident _, Token.LParen -> defines_function st (stop + 1)
+      | Token.Ident _, Token.Lt ->
+          type_args st ~depth:0 (stop + 2)
+          |> Option.fold ~none:false ~some:(defines_function st)
       | _ -> false)

@@ -28,9 +28,14 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
 
   let expected_function_end st = expected st "`;` or a function body"
 
-  let nested_function st =
-    error st ~label:"a function body"
-      "a function must not be defined inside a function"
+  let function_in_block st =
+    error st ~label:"inside a function"
+      ~notes:
+        [
+          "a name declared at module level can be used before its declaration, \
+           so a function needs none ahead of its use";
+        ]
+      "a function must be declared at module level"
 
   let c_pointer_declarator st =
     error st ~label:"a C declarator"
@@ -300,10 +305,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       | Token.Semi, (File_level | Block_level) ->
           advance st;
           With_semi
-      | Token.LBrace, File_level -> function_body st
-      | Token.LBrace, Block_level ->
-          nested_function st;
-          function_body st
+      | Token.LBrace, (File_level | Block_level) -> function_body st
       | _, File_level when body_follows st ~first ->
           expected_function_end st;
           S.unbraced_block st;
@@ -321,6 +323,9 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   let after_type st m ~ty ~level ~place =
     match (nth st 0, nth st 1) with
     | Token.Ident _, (Token.LParen | Token.Lt) ->
+        (match level with
+        | Block_level -> function_in_block st
+        | File_level -> ());
         function_header st;
         function_end st m ~level ~first:ty.first
     | _ -> variables st m ~ty ~level ~place

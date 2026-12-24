@@ -1,4 +1,10 @@
-error: a function must not be defined inside a function
-    ┌─ function_defined_in_condition.c6:2:17
+error: a function must be declared at module level
+    ┌─ function_defined_in_condition.c6:2:13
   2 │      if (int g() { return 1; } x) { }
-    │                  ^ a function body
+    │              ^ inside a function
+    = a name declared at module level can be used before its declaration, so a function needs none ahead of its use
+error: a function must be declared at module level
+    ┌─ function_defined_in_condition.c6:3:13
+  3 │      if (int h(); x) { }
+    │              ^ inside a function
+    = a name declared at module level can be used before its declaration, so a function needs none ahead of its use

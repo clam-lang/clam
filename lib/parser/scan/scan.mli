@@ -22,7 +22,10 @@ val type_ : Machinery.state -> int -> scanned option
 
 val begins_declaration : Machinery.state -> int -> bool
 (** Whether a statement that starts with a name at a position is a declaration:
-    it begins with a type, then a name, then [=], [;] or [,]. *)
+    it begins with a type, then a name, then [=], [;] or [,]. Two beginnings
+    that no expression has are taken for declarations too, to be reported as
+    what they are: C's array declarator after two names in a row, [T xs[3]], and
+    a function definition, [T f(U x) {]. *)
 
 val attributes : Machinery.state -> int -> int option
 (** Where the attribute specifiers that start at a position end, going by their

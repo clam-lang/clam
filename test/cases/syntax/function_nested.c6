@@ -1,4 +1,0 @@
-int f() {
-    int g() { return 1; }
-    return g();
-}

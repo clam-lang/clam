@@ -1,4 +1,0 @@
-error: a function must not be defined inside a function
-    ┌─ function_nested.c6:2:13
-  2 │      int g() { return 1; }
-    │              ^ a function body

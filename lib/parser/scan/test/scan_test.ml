@@ -115,6 +115,9 @@ let%expect_test "function types" =
       "f(a x[3]) y";
       "f(a)(b)* y";
       "f(a";
+      "f(a)::T y";
+      "f(a)::m::T<int>* y";
+      "f(a)::1";
     ];
   [%expect
     {|
@@ -134,6 +137,9 @@ let%expect_test "function types" =
     f(a x[3]) y -> no type
     f(a)(b)* y -> f(a)(b)*, only a type
     f(a -> no type
+    f(a)::T y -> f(a)::T, only a type
+    f(a)::m::T<int>* y -> f(a)::m::T<int>*, only a type
+    f(a)::1 -> f(a)::, only a type
     |}]
 
 let%expect_test "keyword types are skipped by their brackets" =
@@ -207,6 +213,11 @@ let%expect_test "what begins a declaration" =
       "T x)";
       "f(x);";
       "Vec<T>[] = e;";
+      "T f(U x) { }";
+      "T* f<A, B>() { }";
+      "T f(U x);";
+      "T f(1) { }";
+      "f(x) { }";
     ];
   [%expect
     {|
@@ -234,6 +245,11 @@ let%expect_test "what begins a declaration" =
     T x) -> expression
     f(x); -> expression
     Vec<T>[] = e; -> expression
+    T f(U x) { } -> declaration
+    T* f<A, B>() { } -> declaration
+    T f(U x); -> expression
+    T f(1) { } -> expression
+    f(x) { } -> expression
     |}]
 
 let%expect_test "attributes are skipped by their brackets" =
