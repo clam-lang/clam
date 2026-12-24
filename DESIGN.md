@@ -97,7 +97,7 @@ If the function takes a pointer and `x` is a value, its address is taken automat
 
 ### Type definitions
 
-`type name = <type>;` is the only way to name a type. There are no tags and no `typedef`: `struct point` does not exist, and types share one namespace with everything else.
+`type name = <type>;` is the only way to name a type. Native code has no tags and no `typedef`: `struct point` does not exist, and types share one namespace with functions and variables.
 
 ```c
 type point = struct { int x; int y; };
@@ -124,6 +124,20 @@ type p = a*;                  // the same type as c*
 - A body can be used without a name, `struct { int x; } p;`. Its type cannot be written anywhere else, so nothing else is assignable to it.
 - A type distinct from its representation is made by sealing a module with a signature that leaves `type t;` abstract.
 - A named struct is emitted to C as `typedef struct point { int x; int y; } point;`.
+
+#### Imported C tags
+
+Native code cannot declare tags, but C headers do, and a tag can share its name with a function: `struct stat` and `stat()`. So `struct name`, `union name` and `enum name`, with no body, refer to a tag from an imported C header.
+
+```c
+struct stat st;
+stat(path, &st);
+```
+
+- A bare name never refers to a tag. `struct tm` is the only spelling of that type, even when nothing else is called `tm`.
+- An imported typedef such as `FILE` is an ordinary type name.
+- With a module path, the keyword comes first: `struct libc::stat`.
+- As in C, `sizeof(stat)` and `typeof(stat)` refer to the function, and `sizeof(struct stat)` to the struct.
 
 ### Pointers and null
 
