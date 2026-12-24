@@ -294,7 +294,7 @@ type-parameters:
 The grammar does not depend on whether a name is a type.
 
 - A statement in a block is a declaration when it begins with a *type*, then an identifier, then `=`, `;` or `,`. Otherwise it is an expression statement. `T * x;` declares `x`, `foo(a, b) * c;` declares `c` with a function pointer type, and `a < b > c;` declares `c`.
-- Only the beginning decides. What follows is then read as the rest of a declaration, and it is an error if it is not one: `a ? b = c : d;` begins as a declaration of `b` with type `a?` and is an error at the `:`. It is written `(a) ? b = c : d;` or `a ? (b = c) : d;`.
+- Only the beginning decides. What follows is then read as the rest of a declaration, and it is an error if it is not one: `a ? b = c : d;` begins as a declaration of `b` with type `a?` and is an error at the `:`. No valid program is lost, as an assignment is not an expression (section 5).
 - A statement that begins with a token only a declaration can begin with, such as `int`, `const`, `struct`, `type` or `static`, is a declaration.
 - The same rule decides whether the first clause of a `for` and the header of an `if` or `switch` (section 5) hold a declaration.
 - A declared name is never in parentheses. `T (x);` is a call.
@@ -351,6 +351,7 @@ C23 6.5 (expressions) and 6.3 (conversions) apply with the changes below.
 - Implicit conversion between arithmetic types on assignment, initialisation, argument passing and `return`.
 - Implicit conversion from `void*` to another pointer type, from an integer constant to a pointer, and from an array to a pointer.
 - The `->` operator. `.` is used through a pointer, and `->` is an error that names `.`.
+- Assignment as an expression (6.5.17). `=` and the compound assignment operators are not operators. An assignment is a statement (section 5), and one inside an expression is an error.
 - The comma operator and `_Generic`. They are not in the first version and may return.
 
 ### Precedence
@@ -372,9 +373,8 @@ Existing operators keep C23's precedence and associativity, with the cast level 
 | 11 | `&&` | left |
 | 12 | `\|\|` | left |
 | 13 | `?:` | right |
-| 14 | `=` and compound assignment | right |
 
-`..` is not an operator. It appears only between the brackets of a slicing expression, and each bound is an *assignment-expression*. `::` joins the parts of a path and is not an operator either. The comma operator is not in the first version.
+`..` is not an operator. It appears only between the brackets of a slicing expression, and each bound is an *expression*. `::` joins the parts of a path and is not an operator either. The comma operator is not in the first version.
 
 ### Names and paths
 
@@ -498,6 +498,21 @@ C23 6.8 applies with the changes below.
 
 - `goto` (6.8.7.2), and labels as jump targets. A label names only a loop or a `switch`.
 - Falling from one case of a `switch` into the next without saying so.
+
+### Assignment
+
+```
+assignment-statement:
+    assignment ;
+
+assignment:
+    conditional-expression assignment-operator expression
+```
+
+- An *assignment-statement* is a statement. *assignment-operator* is C23's: `=` and the ten compound forms. The operands and the effect are those of C23's assignment expression (6.5.17), and there is no result.
+- An *assignment* without the `;` may also be the first clause of a `for`, in place of the expression, and the last clause.
+- Nowhere else is an assignment allowed. `a = b = c;`, `if (x = y)`, `f(x = 1)` and `int a = b = 1;` are errors.
+- `++` and `--` are expressions, as in C23.
 
 ### `switch`
 
@@ -827,7 +842,7 @@ macro-argument-list:
     macro-argument-list , macro-argument
 
 macro-argument:
-    assignment-expression
+    expression
     type
 ```
 
