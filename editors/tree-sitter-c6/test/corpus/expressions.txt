@@ -167,9 +167,13 @@ Assignment
 ============================================================
 
 void f() {
-  a = b = c;
+  a = b;
   a += 1; a <<= 1; a >>= 1;
   a ? b : c = d;
+  xs[i].x *= f(y) + 1;
+  [[maybe_unused]] a = 1;
+  for (i = 0; i < n; i += 2) { }
+  for (i++; ; i++) { }
 }
 
 ------------------------------------------------------------
@@ -181,54 +185,109 @@ void f() {
     (identifier)
     (param_list)
     (block
-      (expr_stmt
-        (e_assign
+      (assign_stmt
+        (e_path
+          (path
+            (identifier)))
+        (e_path
+          (path
+            (identifier))))
+      (assign_stmt
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number)))
+      (assign_stmt
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number)))
+      (assign_stmt
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number)))
+      (assign_stmt
+        (e_cond
           (e_path
             (path
               (identifier)))
-          (e_assign
-            (e_path
-              (path
-                (identifier)))
-            (e_path
-              (path
-                (identifier))))))
-      (expr_stmt
-        (e_assign
           (e_path
             (path
               (identifier)))
-          (e_lit
-            (number))))
-      (expr_stmt
-        (e_assign
           (e_path
             (path
-              (identifier)))
-          (e_lit
-            (number))))
-      (expr_stmt
-        (e_assign
-          (e_path
-            (path
-              (identifier)))
-          (e_lit
-            (number))))
-      (expr_stmt
-        (e_assign
-          (e_cond
-            (e_path
-              (path
-                (identifier)))
+              (identifier))))
+        (e_path
+          (path
+            (identifier))))
+      (assign_stmt
+        (e_field
+          (e_index
             (e_path
               (path
                 (identifier)))
             (e_path
               (path
                 (identifier))))
-          (e_path
-            (path
-              (identifier))))))))
+          (identifier))
+        (e_binary
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list
+              (e_path
+                (path
+                  (identifier)))))
+          (e_lit
+            (number))))
+      (assign_stmt
+        (attr_spec
+          (attr
+            (identifier)))
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number)))
+      (for_stmt
+        (for_header
+          (assign_stmt
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number)))
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier))))
+          (assign_stmt
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number))))
+        (block))
+      (for_stmt
+        (for_header
+          (expr_stmt
+            (e_postfix
+              (e_path
+                (path
+                  (identifier)))))
+          (e_postfix
+            (e_path
+              (path
+                (identifier)))))
+        (block)))))
 
 ============================================================
 Calls, indexes and members
@@ -505,22 +564,21 @@ void f() { s = { .rect = { 2, 3 } }; return { .x = 1 }.x; }
     (identifier)
     (param_list)
     (block
-      (expr_stmt
-        (e_assign
-          (e_path
-            (path
-              (identifier)))
-          (e_braced
-            (init_item
-              (designator
-                (identifier))
-              (e_braced
-                (init_item
-                  (e_lit
-                    (number)))
-                (init_item
-                  (e_lit
-                    (number))))))))
+      (assign_stmt
+        (e_path
+          (path
+            (identifier)))
+        (e_braced
+          (init_item
+            (designator
+              (identifier))
+            (e_braced
+              (init_item
+                (e_lit
+                  (number)))
+              (init_item
+                (e_lit
+                  (number)))))))
       (return_stmt
         (e_field
           (e_braced
@@ -779,3 +837,39 @@ auto c = alignof(Point) + alignof(int[4]);
             (array_suffix
               (e_lit
                 (number)))))))))
+
+============================================================
+An assignment is not an operand
+:error
+============================================================
+
+void f() { a = b = c; }
+
+------------------------------------------------------------
+
+============================================================
+An assignment is not a condition
+:error
+============================================================
+
+void f() { if (x = y) g(); }
+
+------------------------------------------------------------
+
+============================================================
+An assignment is not an initializer
+:error
+============================================================
+
+int a = b = 1;
+
+------------------------------------------------------------
+
+============================================================
+What begins as a declaration is not an expression
+:error
+============================================================
+
+void f() { a ? b = c : d; }
+
+------------------------------------------------------------

@@ -251,18 +251,17 @@ void f() {
             (e_path
               (path
                 (identifier)))))
-        (expr_stmt
-          (e_assign
+        (assign_stmt
+          (e_path
+            (path
+              (identifier)))
+          (e_index
             (e_path
               (path
                 (identifier)))
-            (e_index
-              (e_path
-                (path
-                  (identifier)))
-              (e_path
-                (path
-                  (identifier)))))))
+            (e_path
+              (path
+                (identifier))))))
       (for_stmt
         (for_header
           (var_decl
@@ -290,13 +289,12 @@ void f() {
         (block))
       (for_stmt
         (for_header
-          (expr_stmt
-            (e_assign
-              (e_path
-                (path
-                  (identifier)))
-              (e_lit
-                (number))))
+          (assign_stmt
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number)))
           (e_binary
             (e_path
               (path
@@ -534,14 +532,13 @@ void f() {
                 (e_path
                   (path
                     (identifier))))))
-          (expr_stmt
-            (e_assign
-              (e_path
-                (path
-                  (identifier)))
-              (e_path
-                (path
-                  (identifier))))))
+          (assign_stmt
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier)))))
         (case_clause
           (case_label
             (e_call
@@ -553,27 +550,25 @@ void f() {
                   (e_path
                     (path
                       (identifier)))))))
-          (expr_stmt
-            (e_assign
-              (e_field
-                (e_path
-                  (path
-                    (identifier)))
-                (identifier))
-              (e_lit
-                (number)))))
+          (assign_stmt
+            (e_field
+              (e_path
+                (path
+                  (identifier)))
+              (identifier))
+            (e_lit
+              (number))))
         (case_clause
           (case_label
             (e_path
               (path
                 (identifier))))
-          (expr_stmt
-            (e_assign
-              (e_path
-                (path
-                  (identifier)))
-              (e_lit
-                (number)))))
+          (assign_stmt
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number))))
         (case_clause
           (case_label
             (e_cond

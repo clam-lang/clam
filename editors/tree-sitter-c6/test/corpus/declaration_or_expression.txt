@@ -146,13 +146,12 @@ void f() {
             (e_path
               (path
                 (identifier))))))
-      (expr_stmt
-        (e_assign
-          (e_path
-            (path
-              (identifier)))
-          (e_lit
-            (number))))
+      (assign_stmt
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number)))
       (expr_stmt
         (e_call
           (e_path
@@ -174,17 +173,16 @@ void f() {
           (e_path
             (path
               (identifier)))))
-      (expr_stmt
-        (e_assign
-          (e_index
-            (e_path
-              (path
-                (identifier)))
-            (e_path
-              (path
-                (identifier))))
-          (e_lit
-            (number))))
+      (assign_stmt
+        (e_index
+          (e_path
+            (path
+              (identifier)))
+          (e_path
+            (path
+              (identifier))))
+        (e_lit
+          (number)))
       (expr_stmt
         (e_binary
           (e_binary
@@ -575,7 +573,7 @@ void f() {
           (e_path
             (path
               (identifier)))
-          (e_assign
+          (assign_stmt
             (e_path
               (path
                 (identifier)))
@@ -609,12 +607,11 @@ void f() {
       (block)
       (block
         (block))
-      (expr_stmt
-        (e_assign
-          (e_path
-            (path
-              (identifier)))
-          (e_braced)))
+      (assign_stmt
+        (e_path
+          (path
+            (identifier)))
+        (e_braced))
       (expr_stmt
         (e_call
           (e_path

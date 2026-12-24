@@ -157,15 +157,14 @@ void f() {
           (e_lit
             (string
               (string_content)))))
-      (expr_stmt
-        (e_assign
-          (e_field
-            (e_macro
-              (macro_name)
-              (macro_args
-                (type_or_expr
-                  (path
-                    (identifier)))))
-            (identifier))
-          (e_lit
-            (number)))))))
+      (assign_stmt
+        (e_field
+          (e_macro
+            (macro_name)
+            (macro_args
+              (type_or_expr
+                (path
+                  (identifier)))))
+          (identifier))
+        (e_lit
+          (number))))))

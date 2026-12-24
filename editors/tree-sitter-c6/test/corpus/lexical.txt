@@ -276,10 +276,9 @@ void f() { c >>= 1; }
     (identifier)
     (param_list)
     (block
-      (expr_stmt
-        (e_assign
-          (e_path
-            (path
-              (identifier)))
-          (e_lit
-            (number)))))))
+      (assign_stmt
+        (e_path
+          (path
+            (identifier)))
+        (e_lit
+          (number))))))
