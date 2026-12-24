@@ -299,3 +299,365 @@ let show src =
   | Some f -> List.iter (fun d -> print_endline (decl_s d)) (File.decls f)
   | None -> print_endline "not a file"
 
+let%expect_test "basic types" =
+  show {xx|void a;
+unsigned long long b;
+bool c;
+long double _Complex d;|xx};
+  [%expect
+    {|
+    (var void a)
+    (var [unsigned long long] b)
+    (var bool c)
+    (var [long double _Complex] d)
+    |}]
+
+let%expect_test "type names and type arguments" =
+  show
+    {xx|Node a;
+m::Vec<int> b;
+Vec<Vec<int>> c;
+m::Map<K, V>* d;
+Pair<auto, int[3]> e;|xx};
+  [%expect
+    {|
+    (var Node a)
+    (var (m::Vec int) b)
+    (var (Vec (Vec int)) c)
+    (var (ptr (m::Map K V)) d)
+    (var (Pair auto (array 3 int)) e)
+    |}]
+
+let%expect_test "suffixes apply left to right" =
+  show
+    {xx|Node*? a;
+Node?* b;
+int[]* c;
+int*[] d;
+void(Event* ev)*[] e;
+int(int)*(char)* f;
+R(P)*? g;|xx};
+  [%expect
+    {|
+    (var (opt (ptr Node)) a)
+    (var (ptr (opt Node)) b)
+    (var (ptr (slice int)) c)
+    (var (slice (ptr int)) d)
+    (var (slice (ptr (fn void (param (ptr Event) ev)))) e)
+    (var (ptr (fn (ptr (fn int (param int))) (param char))) f)
+    (var (opt (ptr (fn R (param P)))) g)
+    |}]
+
+let%expect_test "a run of bracket suffixes reads in C order" =
+  show
+    {xx|int[3][4] a;
+int[][3] b;
+int[3][] c;
+int[2][3][4] d;
+int[3]*[4][5] e;
+int[*][2] f;
+int[n + 1][m] g;|xx};
+  [%expect
+    {|
+    (var (array 3 (array 4 int)) a)
+    (var (slice (array 3 int)) b)
+    (var (array 3 (slice int)) c)
+    (var (array 2 (array 3 (array 4 int))) d)
+    (var (array 4 (array 5 (ptr (array 3 int)))) e)
+    (var (array * (array 2 int)) f)
+    (var (array (+ n 1) (array m int)) g)
+    |}]
+
+let%expect_test "qualifiers" =
+  show
+    {xx|const char* a;
+char const* b;
+char* const c;
+char* const* d;
+const char[] e;
+int[3] const f;
+int[3][4] const g;
+const volatile int h;
+const int const* restrict volatile i;
+T? const j;
+int() const k;|xx};
+  [%expect
+    {|
+    (var (ptr (const char)) a)
+    (var (ptr (const char)) b)
+    (var (const (ptr char)) c)
+    (var (ptr (const (ptr char))) d)
+    (var (slice (const char)) e)
+    (var (const (array 3 int)) f)
+    (var (const (array 3 (array 4 int))) g)
+    (var (const volatile int) h)
+    (var (restrict volatile (ptr (const const int))) i)
+    (var (const (opt T)) j)
+    (var (const (fn int)) k)
+    |}]
+
+let%expect_test "function types" =
+  show
+    {xx|int() a;
+int(int, char*)* b;
+int(char* fmt, ...)* c;
+void([[maybe_unused]] int x)* d;
+int(int(int)* f)* e;|xx};
+  [%expect
+    {|
+    (var (fn int) a)
+    (var (ptr (fn int (param int) (param (ptr char)))) b)
+    (var (ptr (fn int (param (ptr char) fmt) ...)) c)
+    (var (ptr (fn void (param (attrs maybe_unused) int x))) d)
+    (var (ptr (fn int (param (ptr (fn int (param int))) f))) e)
+    |}]
+
+let%expect_test "struct and union" =
+  show
+    {xx|struct { int x; Node*? next; } a;
+union { int i; float f; } b;
+struct {} c;
+type T = struct {
+  unsigned a : 3, b : 5;
+  int : 0;
+  struct { int x; };
+  [[deprecated]] alignas(8) char c;
+  static_assert(n == 4, "int");
+};|xx};
+  [%expect
+    {|
+    (var (struct (member int x) (member (opt (ptr Node)) next)) a)
+    (var (union (member int i) (member float f)) b)
+    (var (struct) c)
+    (type T (struct (member unsigned (: a 3) (: b 5)) (member int (: _ 0)) (member (struct (member int x))) (member (attrs deprecated) (alignas (expr 8)) char c) (static_assert (== n 4) "int")))
+    |}]
+
+let%expect_test "enums and enum unions" =
+  show
+    {xx|type Color = enum { red, green = 2, blue, };
+type Small = enum : unsigned char { a [[deprecated]] = 1 };
+type Shape = enum union { Circle circle; Rect rect; void none; };
+type S = enum union : unsigned char { int a; };|xx};
+  [%expect
+    {|
+    (type Color (enum red (green 2) blue))
+    (type Small (enum (: [unsigned char]) (a (attrs deprecated) 1)))
+    (type Shape (enum-union (member Circle circle) (member Rect rect) (member void none)))
+    (type S (enum-union (: [unsigned char]) (member int a)))
+    |}]
+
+let%expect_test "C tags" =
+  show {xx|struct libc::stat a;
+union m::u* b;
+enum a::b::color c;|xx};
+  [%expect
+    {|
+    (var (tag struct libc::stat) a)
+    (var (ptr (tag union m::u)) b)
+    (var (tag enum a::b::color) c)
+    |}]
+
+let%expect_test "typeof and alignas operands" =
+  show
+    {xx|typeof(int*) a;
+typeof(x) b;
+typeof(m::xs[3][n]) c;
+typeof(x + 1) d;
+typeof_unqual(const T) e;
+alignas(16) alignas(T) int f;|xx};
+  [%expect
+    {|
+    (var (typeof (type (ptr int))) a)
+    (var (typeof (either x)) b)
+    (var (typeof (either m::xs 3 n)) c)
+    (var (typeof (expr (+ x 1))) d)
+    (var (typeof_unqual (type (const T))) e)
+    (var (alignas (expr 16)) (alignas (either T)) int f)
+    |}]
+
+let%expect_test "type definitions" =
+  show
+    {xx|type N = int;
+type Pair<T, U> = struct { T first; U second; };
+type Abstract;
+type Box<T>;
+[[deprecated("old")]] type Old = int*;|xx};
+  [%expect
+    {|
+    (type N int)
+    (type Pair (type-params T U) (struct (member T first) (member U second)))
+    (type Abstract abstract)
+    (type Box (type-params T) abstract)
+    (type (attrs (deprecated "old")) Old (ptr int))
+    |}]
+
+let%expect_test "variables" =
+  show
+    {xx|int a;
+int* a, b = 1, c;
+static thread_local int d = 0;
+extern int e;
+constexpr int f = 3;
+auto g = 1;
+register auto int h;|xx};
+  [%expect
+    {|
+    (var int a)
+    (var (ptr int) a (b 1) c)
+    (var static thread_local int (d 0))
+    (var extern int e)
+    (var constexpr int (f 3))
+    (var auto inferred (g 1))
+    (var register auto int h)
+    |}]
+
+let%expect_test "functions" =
+  show
+    {xx|int f();
+int g(int a, char*[] argv) { return a; }
+extern int puts(char* s);
+T id<T>(T x) { return x; }
+void h<T, U>(T, U);
+[[nodiscard]] inline int k([[maybe_unused]] int x);
+int v(void);|xx};
+  [%expect
+    {|
+    (fn f (params) int)
+    (fn g (params (param int a) (param (slice (ptr char)) argv)) int (block (return a)))
+    (fn extern puts (params (param (ptr char) s)) int)
+    (fn id (type-params T) (params (param T x)) T (block (return x)))
+    (fn h (type-params T U) (params (param T) (param U)) void)
+    (fn (attrs nodiscard) inline k (params (param (attrs maybe_unused) int x)) int)
+    (fn v (params (param void)) int)
+    |}]
+
+let%expect_test "static_assert and attribute declarations" =
+  show
+    {xx|static_assert(1 == 1);
+static_assert(a < b, "message");
+[[gnu::flag, deprecated("why", 2), ]];|xx};
+  [%expect
+    {|
+    (static_assert (== 1 1))
+    (static_assert (< a b) "message")
+    (attribute-declaration (attrs gnu::flag (deprecated "why" , 2)))
+    |}]
+
+let%expect_test "declaration or expression" =
+  show
+    {xx|void f() {
+  T * x;
+  foo(a, b) * c;
+  a < b > c;
+  T (x);
+  x = 1;
+  f(x);
+  a * b + c;
+  xs[i] = 3;
+  T[4] buf;
+  a * b(c);
+}|xx};
+  [%expect
+    {| (fn f (params) void (block (var (ptr T) x) (var (ptr (fn foo (param a) (param b))) c) (var (a b) c) (expr (call T x)) (expr (= x 1)) (expr (call f x)) (expr (+ (* a b) c)) (expr (= (index xs i) 3)) (var (array 4 T) buf) (fn b (params (param c)) (ptr a)))) |}]
+
+let%expect_test "blocks and statements" =
+  show
+    {xx|int f() {
+  ;
+  { int x; { } }
+  return;
+  return x;
+  [[maybe_unused]] int y;
+  [[a]];
+  [[b]] f();
+  [[c]] { }
+}|xx};
+  [%expect
+    {| (fn f (params) int (block (empty) (block (var int x) (block)) (return) (return x) (var (attrs maybe_unused) int y) (attribute-declaration (attrs a)) (expr (call f)) (block (attrs c)))) |}]
+
+let%expect_test "expressions" =
+  show
+    {xx|auto a = 1 + 2 * 3 - 4 / 5 % 6;
+auto b = x << 1 >> 2;
+auto c = x <= y != y >= z;
+auto d = a & b ^ c | d && e || f;
+auto e = c ? x : d ? y : z;
+auto f = -x + !y - ~z + *p + &q + ++i + --j;
+auto g = f(1, g(2))[3].x?.y++;
+auto h = (x)--;
+auto i = alloc::<int, auto>(a);
+auto j = "s" "t";|xx};
+  [%expect
+    {|
+    (var auto inferred (a (- (+ 1 (* 2 3)) (% (/ 4 5) 6))))
+    (var auto inferred (b (>> (<< x 1) 2)))
+    (var auto inferred (c (!= (<= x y) (>= y z))))
+    (var auto inferred (d (|| (&& (| (^ (& a b) c) d) e) f)))
+    (var auto inferred (e (?: c x (?: d y z))))
+    (var auto inferred (f (+ (+ (+ (+ (- (+ (- x) (! y)) (~ z)) (* p)) (& q)) (pre++ i)) (pre-- j))))
+    (var auto inferred (g (post++ (?. (. (index (call f 1 (call g 2)) 3) x) y))))
+    (var auto inferred (h (post-- (paren x))))
+    (var auto inferred (i (call (alloc::<> int auto) a)))
+    (var auto inferred (j "s" "t"))
+    |}]
+
+let%expect_test "assignment" =
+  show
+    {xx|void f() {
+  x = y = 1;
+  x += 1; x -= 1; x *= 2; x /= 2; x %= 2;
+  x <<= 1; x >>= 1; x &= 1; x ^= 1; x |= 1;
+}|xx};
+  [%expect
+    {| (fn f (params) void (block (expr (= x (= y 1))) (expr (+= x 1)) (expr (-= x 1)) (expr (*= x 2)) (expr (/= x 2)) (expr (%= x 2)) (expr (<<= x 1)) (expr (>>= x 1)) (expr (&= x 1)) (expr (^= x 1)) (expr (|= x 1)))) |}]
+
+let%expect_test "braced initializers" =
+  show
+    {xx|auto a = {};
+P p = { 1, 2, };
+P q = { .x = 1, .y.z = 2, [0] = 3, [1].w = { 4 } };|xx};
+  [%expect
+    {|
+    (var auto inferred (a (braced)))
+    (var P (p (braced 1 2)))
+    (var P (q (braced (= .x 1) (= .y .z 2) (= (at 0) 3) (= (at 1) .w (braced 4)))))
+    |}]
+
+let%expect_test "broken code gives missing parts, not exceptions" =
+  show
+    {xx|int = ;
+type = ;
+int f(int, ;
+struct { int : ; } s;
+int[ x;
+auto a = 1 + ;
+auto b = f(;
+int (*fp)(int);
+) junk;
+void g() { if (x) { } ) }|xx};
+  [%expect
+    {|
+    t:1:5: error: expected a variable name, found `=`
+    t:1:7: error: expected an expression, found `;`
+    t:2:6: error: expected a type name, found `=`
+    t:2:8: error: expected a type, found `;`
+    t:3:12: error: expected `)`, found `;`
+    t:4:16: error: expected an expression, found `;`
+    t:5:7: error: expected `]`, found `;`
+    t:6:14: error: expected an expression, found `;`
+    t:7:12: error: expected `)`, found `;`
+    t:8:5: error: a declared name must not be in parentheses
+    t:9:1: error: expected a declaration, found `)`
+    t:10:12: error: `if` is not implemented in the parser yet
+    t:10:23: error: expected a statement, found `)`
+    (var int (? <error>))
+    (type ? ?)
+    (fn f (params (param int)) int)
+    (var (struct (member int (: _ <error>))) s)
+    (var (array x int) ?)
+    (var auto inferred (a (+ 1 <error>)))
+    (var auto inferred (b (call f)))
+    (var int ?)
+    <error>
+    (fn g (params) void (block <error> <error>))
+    |}]
