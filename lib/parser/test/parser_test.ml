@@ -4890,9 +4890,7 @@ let survives src =
   let { Lexer.tokens; _ } = Lexer.run src in
   match Parser.parse_file tokens with
   | exception Parser.Stuck _ -> false
-  | tree, _ ->
-      tokens_of tree
-      = List.filter (fun (t : Token.t) -> t.kind <> Token.Eof) tokens
+  | tree, _ -> Cst.Tokens.lossless tokens tree
 
 let without src (t : Token.t) =
   Format.asprintf "%s%s"

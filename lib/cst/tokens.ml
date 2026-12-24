@@ -6,3 +6,6 @@ let of_tree tree =
       | Green.Tree t -> go acc t)
   in
   List.rev (go [] tree)
+
+let lossless tokens tree =
+  of_tree tree = List.filter (fun (t : Token.t) -> t.kind <> Token.Eof) tokens

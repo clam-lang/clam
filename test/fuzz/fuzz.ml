@@ -19,11 +19,7 @@ let check src =
   match parse_and_render src tokens with
   | exception e -> Raised (Printexc.to_string e)
   | tree, diagnostics ->
-      let expected =
-        List.filter (fun (t : Token.t) -> t.kind <> Token.Eof) tokens
-      in
-      if Cst.Tokens.of_tree tree = expected then
-        Parsed (List.length diagnostics)
+      if Cst.Tokens.lossless tokens tree then Parsed (List.length diagnostics)
       else Lossy
 
 let text src (t : Token.t) = Source.Span.text src t.span
