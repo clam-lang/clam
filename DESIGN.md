@@ -14,14 +14,33 @@ Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the exampl
 
 - No preprocessor and no textual inclusion.
 - No Zig-style comptime where types are values. Generics come from functors.
-- No macros or reflection in the first version (see Deferred).
+- No user-defined macros or reflection in the first version (see Deferred).
 
 ## C compatibility
 
-- C headers are imported directly by the compiler. No bindings step.
+- C headers are imported directly by the compiler, with `#include`. No bindings step.
 - Any non-generic module can be emitted as a C header.
 - A type can appear in an emitted header only if its layout is specified. Layouts that are not specified yet, such as non-pointer optionals, are not ABI safe.
 - Generic modules have no symbols. Only their instantiations do.
+
+### Importing C headers
+
+`#include` takes one header and produces a module.
+
+```c
+module stdio = #include <stdio.h>;
+module mylib = #include "mylib.h";
+
+stdio::printf("hello\n");
+struct stdio::tm* t;
+```
+
+- `<...>` and `"..."` mean what they mean in C. Include paths and macro definitions such as `_GNU_SOURCE` come from the build configuration and are the same for every import in a program.
+- The header is preprocessed and parsed by a real C front end. The module contains everything the preprocessor saw, including what the header itself includes.
+- To import headers that must be included together or in order, write a header that includes them and import that.
+- All imports share one C world. A tag is identified by its name, a function or variable by its name, and an untagged type by where it is declared. `stdio::size_t` and `stdlib::size_t` are the same type.
+- If two imports see the same tag with definitions that are not compatible under C's rules, it is an error.
+- A C macro that expands to a constant becomes a `constexpr` constant. Function-like C macros are not imported; wrap them in a C function.
 
 ## Parsing
 
@@ -285,7 +304,7 @@ Platform-specific code is selected per module:
 module os : OS = switch (target::os) {
     case target::OS_LINUX:   linux_os;
     case target::OS_WINDOWS: windows_os;
-    default:                 [[error("unsupported target")]];
+    default:                 #error "unsupported target";
 };
 ```
 
@@ -294,11 +313,51 @@ module os : OS = switch (target::os) {
 - A `switch` on a constant inside a function is an ordinary switch: every arm is type checked on every target.
 - There is no statement-level compile-time branch. Platform-specific code goes in a selected module.
 
+## Macros
+
+`#name` invokes a macro. A macro is evaluated by the compiler and expands to an expression, a statement, a declaration or a module. The model is Swift's: macros are part of the language, not a text pass before it.
+
+```c
+module stdio = #include <stdio.h>;
+const unsigned char[] logo = #embed "logo.png";
+log(#file, #line, "starting");
+float f = #bitcast(float, bits);
+```
+
+An invocation has one of three forms, so the parser never needs to know which macro it is looking at:
+
+- `#name`: no arguments.
+- `#name` followed by one string literal or header name: that is the single argument.
+- `#name(a, b)`: a parenthesised argument list.
+
+Rules:
+
+- Arguments are parsed with the ordinary grammar, as expressions or types, and checked against the macro's signature. A macro cannot introduce new syntax.
+- An expansion is a complete piece of syntax of the kind its position requires. It is not text and is not rescanned.
+- Line breaks mean nothing. A macro can appear in the middle of an expression.
+- Attributes, `[[...]]`, are the counterpart for annotating a declaration.
+
+Built-in macros:
+
+| Macro | Expands to |
+|---|---|
+| `#include <h>`, `#include "h"` | A module containing the declarations of a C header |
+| `#embed "path"` | The contents of a file, as `const unsigned char[]` |
+| `#error "msg"`, `#warning "msg"` | A compile error or warning if the code is reached by the compiler |
+| `#file`, `#line`, `#func` | The current file name, line number and function name |
+
+The unsafe conversions, such as `#bitcast(T, x)`, will also be macros.
+
+`#line` reads the current line, unlike C's directive of the same name, which sets it. `#define`, `#if`, `#ifdef`, `#pragma` and C's form of `#line` are errors that name the replacement.
+
+Only built-in macros exist in the first version.
+
 ## Deferred
 
 - Compile-time function evaluation beyond `constexpr`.
 - Compile-time reflection over types.
-- Macros. If added, semantic and hygienic as in C3, not token based.
+- User-defined macros. They would be declared with a signature, invoked with `#name` like the built-in ones, and be semantic and hygienic, not token based. How one is implemented (a substitution template as in C3, or code run by the compiler as in Swift) is undecided.
+- A macro for setting the reported source position, as C's `#line` does.
 - Destructuring a struct payload in a switch case: `case rect({w, h}):`.
 - An existing enum as the tag of an enum union: `enum union : shape_kind { ... }`.
 
