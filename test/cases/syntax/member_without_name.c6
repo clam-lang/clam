@@ -5,3 +5,4 @@ type V = union { int; };
 type W = enum union { void; };
 type X = struct { struct { int a; }*; enum { A }; };
 type Ok = struct { struct { int a; }; union { int b; float c; }; int : 3; int d; };
+type Y = struct { const struct { int a; }; };

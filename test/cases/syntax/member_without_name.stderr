@@ -34,3 +34,7 @@ error: expected a member name, found `;`
     ┌─ member_without_name.c6:6:49
   6 │  type X = struct { struct { int a; }*; enum { A }; };
     │                                                  ^ expected a member name here
+error: expected a member name, found `;`
+    ┌─ member_without_name.c6:8:42
+  8 │  type Y = struct { const struct { int a; }; };
+    │                                           ^ expected a member name here
