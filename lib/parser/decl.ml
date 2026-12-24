@@ -92,8 +92,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
           (match replacement with
           | Some written -> Printf.sprintf "write `%s`" written
           | None ->
-              "the name comes first and the whole type after the `=`: `type \
-               Handler = void(int)*;`");
+              "the name comes first and the whole type after the `=`: for \
+               example, `type Handler = void(int)*;`");
         ]
       "there is no `typedef`: a type must be named with `type`"
 

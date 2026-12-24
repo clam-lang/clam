@@ -2,9 +2,9 @@ error: a declared name must not be in parentheses
     ┌─ c_function_pointer_declarator.c6:1:5
   1 │  int (*f)(int);
     │      ^ a C declarator
-    = a pointer to a function is written as a whole type before the name: `int(int)* f`
+    = write `int(int)* f`
 error: a declared name must not be in parentheses
     ┌─ c_function_pointer_declarator.c6:2:12
   2 │  void g(int (*callback)(void* data));
     │             ^ a C declarator
-    = a pointer to a function is written as a whole type before the name: `int(int)* f`
+    = write `int(void* data)* callback`

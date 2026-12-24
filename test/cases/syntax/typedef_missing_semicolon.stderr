@@ -2,4 +2,4 @@ error: there is no `typedef`: a type must be named with `type`
     ┌─ typedef_missing_semicolon.c6:1:1
   1 │  typedef int word
     │  ^^^^^^^ not part of the language
-    = the name comes first and the whole type after the `=`: `type Handler = void(int)*;`
+    = the name comes first and the whole type after the `=`: for example, `type Handler = void(int)*;`

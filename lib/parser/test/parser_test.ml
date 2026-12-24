@@ -3519,7 +3519,7 @@ auto f = (int*) + 1;|xx};
     t:3:17: error: a type that is the operand of `sizeof` must be in parentheses
     t:4:18: error: the operand of `alignof` must be a type
     t:5:18: error: expected `(`, found `x`
-    t:6:10: error: a conversion must be written with the macro `#as`: `#as(int*, +1)`
+    t:6:10: error: a conversion must be written with the macro `#as`: `#as(int*, + 1)`
     |}]
 
 let%expect_test "macro invocations" =

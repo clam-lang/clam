@@ -6,7 +6,7 @@ error: an array's length must be written in the type, before the name: `int[3][4
     ┌─ c_array_declarator.c6:2:9
   2 │  int grid[3][4] = {};
     │          ^^^^^^ a C array declarator
-error: an array's length must be written in the type, before the name: `unsigned long[n+1] sizes`
+error: an array's length must be written in the type, before the name: `unsigned long[n + 1] sizes`
     ┌─ c_array_declarator.c6:3:27
   3 │  static unsigned long sizes[n + 1], count;
     │                            ^^^^^^^ a C array declarator

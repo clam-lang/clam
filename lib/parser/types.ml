@@ -74,12 +74,15 @@ module Make (E : EXPR) (D : DECL) = struct
       "what a qualifier between two bracket suffixes applies to is not decided \
        yet"
 
-  let c_function_pointer_declarator st =
-    error st ~label:"a C declarator"
+  let c_function_pointer_declarator st (opening : Token.t) ~written =
+    error_at st opening.span ~label:"a C declarator"
       ~notes:
         [
-          "a pointer to a function is written as a whole type before the name: \
-           `int(int)* f`";
+          (match written with
+          | Some written -> Printf.sprintf "write %s" written
+          | None ->
+              "a pointer to a function is written as a whole type before the \
+               name: for example, `int (*f)(int)` is written `int(int)* f`");
         ]
       "a declared name must not be in parentheses"
 
@@ -222,6 +225,35 @@ module Make (E : EXPR) (D : DECL) = struct
     | Token.Eq | Semi | Comma | LParen | RParen | LBracket | Colon -> true
     | _ -> false
 
+  (* A name alone with its `*` in parentheses, then parameters: the whole
+     type to write is the type, the parameters and `*`. Anything else in the
+     parentheses is not respelled. *)
+  let function_pointer_type st declaring ~first =
+    match (declaring, nth st 2, nth st 3, nth st 4) with
+    | ( (Variable ty | Parameter ty | Member ty),
+        Token.Ident _,
+        Token.RParen,
+        Token.LParen ) ->
+        Some (ty, { first = first + 4; last = first + 4 })
+    | (Variable _ | Parameter _ | Member _ | Type_name), _, _, _ -> None
+
+  let function_pointer_declarator st declaring =
+    let m = open_ st in
+    let opening = current st in
+    let first = position st in
+    let simple = function_pointer_type st declaring ~first in
+    balanced st;
+    if at st Token.LParen then balanced st;
+    let written =
+      match (simple, previous st) with
+      | Some (ty, params), Some Token.RParen ->
+          let params = spelled st { params with last = position st } in
+          Some (respelled st ~ty ~suffix:(params ^ "*") ~name:(first + 2))
+      | (Some _ | None), _ -> None
+    in
+    c_function_pointer_declarator st opening ~written;
+    finish st m C.ErrorTree
+
   let declared_name st declaring =
     match (nth st 0, nth st 1) with
     | Token.Ident _, _ ->
@@ -230,11 +262,7 @@ module Make (E : EXPR) (D : DECL) = struct
         if at st Token.LBracket then c_array_declarator st declaring ~name;
         Named
     | Token.LParen, Token.Star ->
-        let m = open_ st in
-        c_function_pointer_declarator st;
-        balanced st;
-        if at st Token.LParen then balanced st;
-        finish st m C.ErrorTree;
+        function_pointer_declarator st declaring;
         Named
     | k, follower when is_keyword k && name_follower follower ->
         keyword_as_name st "a name";

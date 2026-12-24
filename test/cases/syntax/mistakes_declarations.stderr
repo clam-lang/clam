@@ -27,7 +27,7 @@ error: a declared name must not be in parentheses
     ┌─ mistakes_declarations.c6:8:5
   8 │  int (*handler)(int);
     │      ^ a C declarator
-    = a pointer to a function is written as a whole type before the name: `int(int)* f`
+    = write `int(int)* handler`
 error: `struct` with a body must not have a tag
     ┌─ mistakes_declarations.c6:9:8
   9 │  struct node { int v; };

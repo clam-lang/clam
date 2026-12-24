@@ -420,27 +420,17 @@ let span_of st { first; last } =
   Span.make st.tokens.(first).span.start
     st.tokens.(max first (last - 1)).span.stop
 
-let is_word_char = function
-  | 'a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '_' | '`' -> true
-  | _ -> false
-
-(* The tokens of a range as they would be written, with a space only between
-   two words and after a comma. *)
+(* The tokens of a range as they are written, with one space wherever the
+   source has something between two of them. *)
 let spelled st { first; last } =
-  let buf = Buffer.create 32 in
-  let ends_with f =
-    Buffer.length buf > 0 && f (Buffer.nth buf (Buffer.length buf - 1))
+  let spell i (t : Token.t) =
+    let text = Token.spelling t.kind in
+    match t.spacing with
+    | Spaced when i > 0 -> " " ^ text
+    | Spaced | Joined -> text
   in
-  let starts_word text = text <> "" && is_word_char text.[0] in
-  let spaced text =
-    ends_with (Char.equal ',') || (ends_with is_word_char && starts_word text)
-  in
-  for i = first to last - 1 do
-    let text = Token.spelling st.tokens.(i).kind in
-    if spaced text then Buffer.add_char buf ' ';
-    Buffer.add_string buf text
-  done;
-  Buffer.contents buf
+  let tokens = Array.sub st.tokens first (max 0 (last - first)) in
+  String.concat "" (Array.to_list (Array.mapi spell tokens))
 
 (* FIRST and recovery sets *)
 

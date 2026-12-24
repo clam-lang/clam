@@ -2,9 +2,9 @@ error: there is no `typedef`: a type must be named with `type`
     ┌─ typedef_declarator.c6:1:1
   1 │  typedef void (*handler)(int);
     │  ^^^^^^^ not part of the language
-    = the name comes first and the whole type after the `=`: `type Handler = void(int)*;`
+    = the name comes first and the whole type after the `=`: for example, `type Handler = void(int)*;`
 error: there is no `typedef`: a type must be named with `type`
     ┌─ typedef_declarator.c6:2:1
   2 │  typedef char buffer[64];
     │  ^^^^^^^ not part of the language
-    = the name comes first and the whole type after the `=`: `type Handler = void(int)*;`
+    = the name comes first and the whole type after the `=`: for example, `type Handler = void(int)*;`
