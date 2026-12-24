@@ -274,7 +274,7 @@ module Make (E : EXPR) (D : DECL) = struct
       let m = open_ st in
       let opening = current st in
       advance st;
-      while not (at st Token.RBrace || at_eof st) do
+      while not (members_end st) do
         if member_first st then member st
         else if Directive.at_removed st then Directive.line st (open_ st)
         else junk st "a member"
@@ -282,6 +282,12 @@ module Make (E : EXPR) (D : DECL) = struct
       expect_closing st Token.RBrace opening;
       finish st m C.MemberList)
     else expected st "`{`"
+
+  (* A keyword that starts a declaration or a statement is taken to come
+     after a `}` that is missing. *)
+  and members_end st =
+    at st Token.RBrace || at_eof st
+    || (recovery_keyword (nth st 0) && not (at st Token.Static_assert))
 
   and member_first st =
     match nth st 0 with
@@ -426,20 +432,27 @@ module Make (E : EXPR) (D : DECL) = struct
       else if at st Token.Ellipsis then (
         variadic_param st ~variadic ~seen;
         go ~seen Type_only)
-      else if type_first (nth st 0) || Attrs.at_attributes st then (
+      else if type_first (nth st 0) || Attrs.at_attributes st then
         let param = param st in
-        if not (at st Token.RParen) then
-          expect ~what:"`,` or `)`" st Token.Comma;
-        go ~seen:Some_params (join shape param))
+        if at st Token.RParen || eat st Token.Comma then
+          go ~seen:Some_params (join shape param)
+        else after_param st ~go:(go ~seen:Some_params) (join shape param)
       else if list_recovery (nth st 0) then shape
       else (
         skip_expected st "a parameter";
-        ignore (eat st Token.Comma);
+        ignore (skip_to_comma st ~close:Token.RParen);
         go ~seen Type_only)
     in
     let shape = go ~seen:No_params Call_like in
     expect_closing st Token.RParen opening;
     shape
+
+  (* A parameter that neither a comma nor the `)` follows. *)
+  and after_param st ~go shape =
+    expected st "`,` or `)`";
+    match skip_to_comma st ~close:Token.RParen with
+    | Resynced -> go shape
+    | Not_resynced -> shape
 
   and variadic_param st ~variadic ~seen =
     (match (variadic, seen) with

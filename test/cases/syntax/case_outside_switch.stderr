@@ -2,11 +2,3 @@ error: `case` must be directly inside the braces of a `switch`
     ┌─ case_outside_switch.c6:2:5
   2 │      case 1: g();
     │      ^^^^ not directly in a `switch`
-error: `default` must be directly inside the braces of a `switch`
-    ┌─ case_outside_switch.c6:3:5
-  3 │      default: h();
-    │      ^^^^^^^ not directly in a `switch`
-error: `case` must be directly inside the braces of a `switch`
-    ┌─ case_outside_switch.c6:4:16
-  4 │      [[likely]] case 2: i();
-    │                 ^^^^ not directly in a `switch`

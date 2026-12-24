@@ -42,10 +42,23 @@ Every token but `Eof` is in the tree, in order. The parser tests check that.
 ## Errors and recovery
 
 - `expected st what` reports at the current token and consumes nothing. A second error at the same token is dropped, so a missing piece that several rules notice is reported once.
-- A missing closing bracket also points at the bracket it should close (`expect_closing`).
-- `junk` wraps the current token and what it starts in an `ErrorTree`. `expect_semi` skips to the next `;` or `}` that is not inside brackets, and stops at a keyword that can only start a declaration or statement.
-- `delimited` parses `open elem, elem close`. After an element with no comma it goes on to the next element, except in `<...>` lists, where a missing `>` is more likely and the list ends. A comma before the closing bracket is accepted unless the caller says otherwise, as arguments do.
-- A node with a missing part still has its kind. A missing expression is an empty `ErrorTree`, so later children keep their place.
+- A node with a missing part still has its kind. A missing expression is an empty `ErrorTree`, so later children keep their place. No postfix operator is applied to a missing operand.
+
+Recovery never changes how correct text is parsed. Once an error has been reported it may use the layout: which line a token is on, and how far it is indented. The rules, each in one helper of `Machinery` unless said otherwise:
+
+- Skipping matches brackets by kind (`skip_to`, `skip_group`). A closing bracket closes the nearest bracket of its kind that was skipped, and the ones left open inside it are given up. A keyword that starts a declaration or statement ends an open parenthesis.
+- `expect_semi`: a `;` missing before a token that starts a line is reported at the end of the line before, and nothing is skipped, so the next line is parsed as written. Otherwise what is in the way is skipped with `skip_to_end`: to a `;` or `}`, a keyword that starts a declaration or statement, or the end of the line.
+- `at_stray_brace`: while skipping, a `}` in the middle of a line whose `{` is on an earlier line is skipped too. It is more likely a slip than the end of the block.
+- `expect_closing`: a missing `)`, `]` or `}` also points at the bracket it should close. When the closing bracket is further on in the line, what is in the way is skipped up to it (`further_on_line`), so `f(a; b)` is one error.
+- `delimited` parses `open elem, elem close`. After an element with no comma, or something that is no element, it skips to the next comma or the closing bracket when one is further on in the line (`skip_to_comma`), and otherwise ends the list. A closing bracket of another kind that closes nothing around it is skipped (`at_stray_closer`). In `<...>` lists a missing `>` is more likely, and the list ends at once. A comma before the closing bracket is accepted unless the caller says otherwise, as arguments do.
+- `junk` wraps a token that starts nothing in an `ErrorTree`, with the rest of its line or its brackets.
+- `Decl.declaration_list`: a run of tokens that start no declaration is reported once. A statement there is taken to be the rest of a function that lost its header or its `{`: it is read as block items for as long as they are indented past the declarations around them, then its `}` (`Stmt.lost_statements`).
+- `Decl.function_end`: after a function header with no `;` and no `{`, a statement keyword or a line indented past the function is read as the body, through its `}`.
+- A `switch` or a module switch with no `{` still reads its cases. A `case` that is not directly in a `switch` is reported once and read with the clauses after it.
+- A struct's member list ends at a keyword that starts a declaration or statement, and a module switch's cases at one that starts a declaration: the `}` is taken to be missing.
+- A declared variable with no name does not read an initializer. In a block, what can only be a type and is followed by `=`, `;` or `,` is a declaration with its name left out.
+
+`test/fuzz/fuzz.exe` is how these were found: it parses every file it is given cut short at each token, and with each token left out, written twice, or swapped with the next, and with `--cascades N` prints the changes that add N or more diagnostics.
 
 ## Backtracking
 
@@ -285,6 +298,5 @@ Rejected, each in a named helper:
 Each is one function to replace:
 
 - Attributes after a type or a name (`int x [[a]]`). They are parsed before a declaration, a parameter, a member, a statement and after an enumerator's name.
-- Recovery skips to a `;` or `}` without matching brackets first, so a stray `]` or `)` can end a block early.
 
 An expression parsed inside a speculative type must be wrapped in `shield`, as the array length is.

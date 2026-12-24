@@ -238,12 +238,6 @@ let expect ?what st k =
   if not (eat st k) then
     expected st (match what with Some w -> w | None -> describe k)
 
-(* A missing closing bracket also points at the bracket it should close. *)
-let expect_closing st k (opening : Token.t) =
-  if not (eat st k) then
-    expected st (describe k)
-      ~related:[ (opening.span, "unclosed " ^ describe opening.kind) ]
-
 let skip_expected st what =
   let m = open_ st in
   expected st what;
@@ -350,52 +344,156 @@ let closer : Token.kind -> Token.kind option = function
   | LBrace -> Some Token.RBrace
   | _ -> None
 
-(* The brackets that are open, innermost first, after a closing bracket: one
-   that closes none of them is [None]. A bracket left open inside the one it
-   closes is given up. *)
+(* Skipping keeps the closing brackets it is waiting for, innermost first. *)
+
+(* What is left open after a closing bracket. One that closes none of the
+   open brackets is [None]. A bracket left open inside the one it closes is
+   given up. *)
 let rec close_bracket k = function
   | [] -> None
   | expected :: outer ->
       if k = expected then Some outer else close_bracket k outer
 
+(* A keyword that starts a declaration or a statement cannot be inside
+   parentheses, so one there shows they were not closed. Square brackets can
+   hold one, as [[[fallthrough]]] does. *)
+let unclosed_before k = function
+  | Token.RParen :: _ -> recovery_keyword k
+  | _ -> false
+
 (* Skip to a token that [stop] holds for and that is not inside brackets
-   opened on the way. A closing bracket whose opening bracket was not skipped
-   ends it too. *)
-let skip_until st ~stop =
-  let rec go open_brackets =
+   opened on the way. *)
+let skip_to st ~(stop : Token.t -> bool) =
+  let rec go open_ =
     let k = nth st 0 in
-    match (open_brackets, closer k) with
+    match (open_, closer k) with
     | _, _ when at_eof st -> ()
-    | [], _ when stop k -> ()
+    | [], _ when stop (current st) -> ()
+    | _, _ when unclosed_before k open_ -> go []
     | _, Some close ->
         advance st;
-        go (close :: open_brackets)
+        go (close :: open_)
     | _, None when bracket_nesting k < 0 -> (
-        match close_bracket k open_brackets with
+        match close_bracket k open_ with
         | Some outer ->
             advance st;
             go outer
-        | None -> ())
+        | None -> outside open_)
     | _, None ->
         advance st;
-        go open_brackets
+        go open_
+  (* A closing bracket whose opening bracket was not skipped. *)
+  and outside open_ =
+    match open_ with
+    | [] ->
+        advance st;
+        go []
+    | _ :: _ -> go []
   in
   go []
 
-(* Skip to the next [;] or [}] that is not inside brackets, or to a keyword
-   that starts a declaration or statement. *)
-let skip_to_end st =
-  let rec go depth =
-    let k = nth st 0 in
-    if
-      at_eof st
-      || (depth = 0 && (stmt_end k || recovery_keyword k || type_only_first k))
-    then ()
-    else (
-      advance st;
-      go (max 0 (depth + bracket_nesting k)))
+let skip_until st ~stop = skip_to st ~stop:(fun t -> stop t.kind)
+
+(* An opening bracket and everything up to the bracket that closes it. A
+   closing bracket of another kind that closes nothing here is left. *)
+let skip_group st =
+  let rec go = function
+    | [] -> ()
+    | open_ when at_eof st || unclosed_before (nth st 0) open_ -> ()
+    | open_ -> (
+        let k = nth st 0 in
+        match (closer k, bracket_nesting k < 0) with
+        | Some close, _ ->
+            advance st;
+            go (close :: open_)
+        | None, true ->
+            Option.iter
+              (fun outer ->
+                advance st;
+                go outer)
+              (close_bracket k open_)
+        | None, false ->
+            advance st;
+            go open_)
   in
-  go 0
+  match closer (nth st 0) with
+  | Some close ->
+      advance st;
+      go [ close ]
+  | None -> ()
+
+let previous_token st = if st.pos = 0 then None else Some st.tokens.(st.pos - 1)
+
+(* Whether the current token starts a line. *)
+let at_line_start st =
+  match previous_token st with
+  | Some previous -> at_eof st || (current st).line > previous.line
+  | None -> false
+
+(* Whether the current token starts a line further to the right than the
+   token at a position does: by its layout, a part of what starts there. *)
+let indented_past st position =
+  at_line_start st
+  && (not (at_eof st))
+  && (current st).col > st.tokens.(position).col
+
+(* The closing brackets of the brackets the current token is inside,
+   innermost first. Only used once an error has been reported, as it reads
+   back to the start of the file. *)
+let enclosing_closers st =
+  let rec go i pending found =
+    if i < 0 then List.rev found
+    else
+      let k = st.tokens.(i).kind in
+      match (closer k, bracket_nesting k < 0) with
+      | Some close, _ -> (
+          match close_bracket close pending with
+          | Some outer -> go (i - 1) outer found
+          | None -> go (i - 1) [] (close :: found))
+      | None, true -> go (i - 1) (k :: pending) found
+      | None, false -> go (i - 1) pending found
+  in
+  go (st.pos - 1) [] []
+
+(* A closing bracket that closes nothing the current token is inside. *)
+let at_stray_closer st =
+  let k = nth st 0 in
+  bracket_nesting k < 0 && not (List.mem k (enclosing_closers st))
+
+(* The [{] that the current token is inside. *)
+let enclosing_brace st =
+  let rec go i depth =
+    if i < 0 then None
+    else
+      match (st.tokens.(i).kind, depth) with
+      | Token.LBrace, 0 -> Some st.tokens.(i)
+      | Token.LBrace, _ -> go (i - 1) (depth - 1)
+      | Token.RBrace, _ -> go (i - 1) (depth + 1)
+      | _ -> go (i - 1) depth
+  in
+  go (st.pos - 1) 0
+
+(* A [}] in the middle of a line, when the brace it would close was opened on
+   an earlier line: more likely a slip than the end of the block. Only used
+   once an error has been reported. *)
+let at_stray_brace st =
+  at st Token.RBrace
+  && (not (at_line_start st))
+  &&
+  match enclosing_brace st with
+  | Some opening -> opening.line < (current st).line
+  | None -> true
+
+(* Where a declaration or statement that has gone wrong ends. *)
+let at_statement_end st = stmt_end (nth st 0) && not (at_stray_brace st)
+
+(* Skip the rest of a declaration or statement: to a [;] or [}] that is not
+   inside brackets, to a keyword that starts a declaration or statement, or
+   to the end of the line, so that what is on the next line is parsed. *)
+let skip_to_end st =
+  let line = (current st).line in
+  skip_to st ~stop:(fun t ->
+      at_statement_end st || recovery_keyword t.kind || t.line > line)
 
 (* The current token and the tokens after it on its line, up to one that
    [stop] holds for. *)
@@ -408,55 +506,105 @@ let skip_line st ~stop =
     advance st
   done
 
-(* Report the current token and skip it in an error tree, with the rest of
-   what it starts: a bracket's contents, or the tokens up to the end of the
-   declaration or statement. *)
-let junk_at st m what =
-  expected st what;
-  let k = nth st 0 in
-  advance st;
-  let rec close_bracket depth =
-    if depth > 0 && not (at_eof st) then (
-      let k = nth st 0 in
+(* Skip the current token in an error tree, with the rest of what it starts: a
+   bracket's contents, or the tokens up to the end of the declaration or
+   statement. *)
+let stray_at st m =
+  (match nth st 0 with
+  | Token.LBrace ->
+      skip_group st;
+      ignore (eat st Token.Semi)
+  | Token.Semi -> advance st
+  | Token.RBrace ->
       advance st;
-      close_bracket (depth + bracket_nesting k))
-  in
-  (match k with
-  | Token.LBrace -> close_bracket 1
-  | Token.Semi | RBrace -> ()
+      ignore (eat st Token.Semi)
   | _ ->
-      close_bracket (bracket_nesting k);
+      advance st;
       skip_to_end st;
       ignore (eat st Token.Semi));
   finish st m C.ErrorTree
 
+let stray st = stray_at st (open_ st)
+
+let junk_at st m what =
+  expected st what;
+  stray_at st m
+
 let junk st what = junk_at st (open_ st) what
 
-(* Skip one declaration or statement that is not parsed: through its [;], or
-   through the [}] of its first block. *)
-let skip_item st =
-  let rec go depth =
-    let k = nth st 0 in
-    if at_eof st || (depth = 0 && k = Token.RBrace) then ()
-    else (
-      advance st;
-      let depth = depth + bracket_nesting k in
-      if depth = 0 && k = Token.RBrace then ignore (eat st Token.Semi)
-      else if not (depth = 0 && k = Token.Semi) then go (max 0 depth))
-  in
-  go 0
+let already_reported st =
+  match st.diagnostics with
+  | { Diagnostic.location = At span; _ } :: _ -> span = (current st).span
+  | _ -> false
 
-(* The [;] that ends a declaration or statement. What is in the way is
-   skipped. *)
-let expect_semi st =
+(* A missing [;] is reported where it belongs: after the last token of the
+   line when the next token starts a line, and otherwise at the token found.
+   [rule] is the message when there is more to say than what was found. *)
+let missing_semi ?rule st =
+  let message =
+    match rule with
+    | Some rule -> rule
+    | None -> Printf.sprintf "expected `;`, found %s" (describe (nth st 0))
+  in
+  let label = "expected `;` here" in
+  match previous_token st with
+  | Some _ when already_reported st -> ()
+  | Some previous when at_line_start st ->
+      error_at st ~label
+        (Span.make previous.span.stop previous.span.stop)
+        message
+  | Some _ | None -> error st ~label message
+
+(* The [;] that ends a declaration or statement. What is in the way on the
+   same line is skipped. *)
+let expect_semi ?rule st =
   if not (eat st Token.Semi) then (
-    expected st "`;`";
-    let k = nth st 0 in
-    if not (stmt_end k || recovery_keyword k || type_only_first k) then (
+    let line_start = at_line_start st in
+    missing_semi ?rule st;
+    if not (line_start || at_statement_end st || recovery_keyword (nth st 0))
+    then (
       let m = open_ st in
       skip_to_end st;
       finish st m C.ErrorTree);
-    ignore (eat st Token.Semi))
+    if not line_start then ignore (eat st Token.Semi))
+
+(* Whether a token that [found] holds for is further on in the line, outside
+   any brackets opened before it. *)
+let further_on_line st ~found =
+  let line = (current st).line in
+  let rec go i open_ =
+    let t = token st i in
+    let k = t.kind in
+    match (open_, closer k) with
+    | _, _ when k = Token.Eof || t.line > line -> false
+    | [], _ when found k -> true
+    | _, _ when recovery_keyword k -> false
+    | _, Some inner -> go (i + 1) (inner :: open_)
+    | _, None when bracket_nesting k < 0 -> (
+        match close_bracket k open_ with
+        | Some outer -> go (i + 1) outer
+        | None -> (not (List.mem k enclosing)) && go (i + 1) [])
+    | _, None -> go (i + 1) open_
+  and enclosing = enclosing_closers st in
+  go 0 []
+
+let recovers_on_line : Token.kind -> bool = function
+  | Token.RParen | RBracket | RBrace -> true
+  | _ -> false
+
+(* A missing closing bracket also points at the bracket it should close. When
+   the bracket is further on in the line, what is in the way is skipped, so
+   that the mistake is reported once. *)
+let expect_closing st k (opening : Token.t) =
+  if not (eat st k) then (
+    expected st (describe k)
+      ~related:[ (opening.span, "unclosed " ^ describe opening.kind) ];
+    if recovers_on_line k && further_on_line st ~found:(fun found -> found = k)
+    then (
+      let m = open_ st in
+      skip_until st ~stop:(fun found -> found = k);
+      finish st m C.ErrorTree;
+      advance st))
 
 (* A bracket and everything up to the bracket that closes it, brackets inside
    it matched by kind. A closing bracket of the wrong kind is reported and
@@ -487,6 +635,22 @@ let balanced st =
       go [ (close, opening) ]
   | None -> ()
 
+(* After an element that no comma follows: when the next comma or the end of
+   the list is further on in the line, what is in the way is skipped and the
+   comma read. *)
+type resync = Resynced | Not_resynced
+
+let skip_to_comma st ~close =
+  let found k = k = Token.Comma || k = close in
+  if further_on_line st ~found then (
+    if not (found (nth st 0)) then (
+      let m = open_ st in
+      skip_until st ~stop:found;
+      finish st m C.ErrorTree);
+    ignore (eat st Token.Comma);
+    Resynced)
+  else Not_resynced
+
 (* A keyword where an element should be, with the list going on after it. *)
 let keyword_element st close_tok =
   is_keyword (nth st 0) && (nth st 1 = Token.Comma || nth st 1 = close_tok)
@@ -510,14 +674,18 @@ let delimited_after_open ?(skip = skip_expected) ?(missing_comma = Next_element)
         go ())
       else (
         expected st ("`,` or " ^ describe close_tok);
-        match missing_comma with Next_element -> go () | End_of_list -> ()))
-    else if list_recovery (nth st 0) && not (keyword_element st close_tok) then
-      ()
+        match missing_comma with
+        | Next_element -> after_resync (skip_to_comma st ~close:close_tok)
+        | End_of_list -> ()))
+    else if
+      list_recovery (nth st 0)
+      && not (keyword_element st close_tok || at_stray_closer st)
+    then ()
     else (
       skip st what;
-      ignore (eat st Token.Comma);
+      ignore (skip_to_comma st ~close:close_tok);
       go ())
-  in
+  and after_resync = function Resynced -> go () | Not_resynced -> () in
   go ();
   expect_closing st close_tok opening
 

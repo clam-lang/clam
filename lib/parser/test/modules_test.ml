@@ -586,7 +586,7 @@ int after;|xx};
         ';'
     t:1:8: error: expected a module name, found `=`
     t:2:10: error: expected `=`, found `b`
-    t:4:1: error: expected `;`, found `module`
+    t:3:13: error: expected `;`, found `module`
     t:4:9: error: a module must have a body, `{ ... }`, or be bound with `=`
     t:5:9: error: a module must not have type parameters
     t:6:12: error: a module with a body must be written without `=`: `module m { ... }`

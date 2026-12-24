@@ -111,4 +111,15 @@ end
 module type STMT = sig
   val block : state -> unit
   (** A compound statement, at the [{]. *)
+
+  val unbraced_block : state -> unit
+  (** The items of a block whose [{] is missing, through its [}]. *)
+
+  val statement_only_first : Token.kind -> bool
+  (** A keyword that starts a statement and no declaration. *)
+
+  val lost_statements : state -> margin:int -> unit
+  (** Statements where a declaration should be, taken to be the rest of a
+      function that lost its header or its [{]: block items for as long as they
+      are indented past the column [margin], then the [}] after them. *)
 end

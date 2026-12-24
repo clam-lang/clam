@@ -456,7 +456,6 @@ void g() { if (x) { } ) }|xx};
   [%expect
     {|
     t:1:5: error: expected a variable name, found `=`
-    t:1:7: error: expected an expression, found `;`
     t:2:6: error: expected a type name, found `=`
     t:2:8: error: expected a type, found `;`
     t:3:12: error: expected `)`, found `;`
@@ -467,7 +466,7 @@ void g() { if (x) { } ) }|xx};
     t:8:5: error: a declared name must not be in parentheses
     t:9:1: error: expected a declaration, found `)`
     t:10:23: error: expected a statement, found `)`
-    (var int (? <error>))
+    (var int ?)
     (type ? ?)
     (fn f (params (param int)) int)
     (var (struct (member int (: _ <error>))) s)

@@ -1,0 +1,6 @@
+; Not part of `dune runtest`: run with
+; `dune exec --root . test/fuzz/fuzz.exe -- FILE...`.
+
+(executable
+ (name fuzz)
+ (libraries source token lexer cst parser))

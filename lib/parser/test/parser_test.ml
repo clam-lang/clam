@@ -2053,116 +2053,118 @@ let%expect_test "what statements reject" =
             'case'
             ELit '1'
             ':'
-          ExprStmt
-            ECall
-              EPath
-                Path 'g'
-              ArgList '(' ')'
-            ';'
-          IfStmt
-            'if'
-            CondHeader
-              '('
-              EPath
-                Path 'x'
-              ')'
-            Block
-              '{'
-              ErrorTree 'default' ':'
-              ExprStmt
-                ECall
-                  EPath
-                    Path 'g'
-                  ArgList '(' ')'
-                ';'
-              '}'
-          SwitchStmt
-            'switch'
-            CondHeader
-              '('
-              EPath
-                Path 'x'
-              ')'
-            '{'
-            ErrorTree
-              ExprStmt
-                ECall
-                  EPath
-                    Path 'g'
-                  ArgList '(' ')'
-                ';'
-            CaseClause
-              CaseLabel
-                'case'
-                ELit '1'
-                ':'
-              ExprStmt
-                ECall
-                  EPath
-                    Path 'h'
-                  ArgList '(' ')'
-                ';'
-            '}'
-          LabeledStmt
-            'out'
-            ':'
             ExprStmt
-              EAssign
+              ECall
+                EPath
+                  Path 'g'
+                ArgList '(' ')'
+              ';'
+            IfStmt
+              'if'
+              CondHeader
+                '('
                 EPath
                   Path 'x'
-                '='
-                ELit '1'
-              ';'
-          ErrorTree 'goto' 'out' ';'
-          ErrorTree '[' '[' 'fallthrough' ']' ']' ';'
-          ErrorTree
-            'else'
-            ExprStmt
-              ECall
+                ')'
+              Block
+                '{'
+                ErrorTree
+                  'default'
+                  ':'
+                  ExprStmt
+                    ECall
+                      EPath
+                        Path 'g'
+                      ArgList '(' ')'
+                    ';'
+                '}'
+            SwitchStmt
+              'switch'
+              CondHeader
+                '('
                 EPath
-                  Path 'g'
-                ArgList '(' ')'
-              ';'
-          IfStmt
-            'if'
-            CondHeader
-              '('
-              VarDecl
-                Type
-                  TyBasic 'int'
-                Variable 'n'
-              ')'
-            Block '{' '}'
-          ForStmt
-            'for'
-            ForHeader
-              '('
-              VarDecl
-                Type
-                  TyBasic 'int'
-                Variable
-                  'i'
+                  Path 'x'
+                ')'
+              '{'
+              ErrorTree
+                ExprStmt
+                  ECall
+                    EPath
+                      Path 'g'
+                    ArgList '(' ')'
+                  ';'
+              CaseClause
+                CaseLabel
+                  'case'
+                  ELit '1'
+                  ':'
+                ExprStmt
+                  ECall
+                    EPath
+                      Path 'h'
+                    ArgList '(' ')'
+                  ';'
+              '}'
+            LabeledStmt
+              'out'
+              ':'
+              ExprStmt
+                EAssign
+                  EPath
+                    Path 'x'
                   '='
-                  ELit '0'
+                  ELit '1'
                 ';'
-              EBinary
-                EPath
-                  Path 'i'
-                '<'
-                EPath
-                  Path 'n'
-              ')'
-            Block '{' '}'
-          DoStmt
-            'do'
-            ExprStmt
-              ECall
-                EPath
-                  Path 'g'
-                ArgList '(' ')'
+            ErrorTree 'goto' 'out' ';'
+            ErrorTree '[' '[' 'fallthrough' ']' ']' ';'
+            ErrorTree
+              'else'
+              ExprStmt
+                ECall
+                  EPath
+                    Path 'g'
+                  ArgList '(' ')'
+                ';'
+            IfStmt
+              'if'
+              CondHeader
+                '('
+                VarDecl
+                  Type
+                    TyBasic 'int'
+                  Variable 'n'
+                ')'
+              Block '{' '}'
+            ForStmt
+              'for'
+              ForHeader
+                '('
+                VarDecl
+                  Type
+                    TyBasic 'int'
+                  Variable
+                    'i'
+                    '='
+                    ELit '0'
+                  ';'
+                EBinary
+                  EPath
+                    Path 'i'
+                  '<'
+                  EPath
+                    Path 'n'
+                ')'
+              Block '{' '}'
+            DoStmt
+              'do'
+              ExprStmt
+                ECall
+                  EPath
+                    Path 'g'
+                  ArgList '(' ')'
+                ';'
+              ErrorTree '(' 'x' ')'
               ';'
-            ErrorTree '(' 'x' ')'
-            ';'
           '}'
     t:2:10: error: the body of a statement must not be a declaration
     t:3:10: error: the condition of `while` must be an expression
@@ -4283,10 +4285,7 @@ int ok;|xx};
             Type
               TyBasic 'int'
             'a'
-          Param
-            Type
-              TyBasic 'int'
-            'b'
+          ErrorTree 'int' 'b'
           ')'
         ';'
       FnDecl
@@ -4308,7 +4307,7 @@ int ok;|xx};
         ';'
     t:1:9: error: expected an expression, found `;`
     t:2:1: error: expected a declaration, found `)`
-    t:4:1: error: expected `;`, found `int`
+    t:3:10: error: expected `;`, found `int`
     t:5:1: error: expected a declaration, found `}`
     t:6:6: error: expected a type name, found `=`
     t:7:8: error: expected `=`, found `int`
@@ -4369,7 +4368,7 @@ int ok;|xx};
         Variable 'ok'
         ';'
     t:2:13: error: expected `)`, found `;`
-    t:4:3: error: expected `;`, found `int`
+    t:3:11: error: expected `;`, found `int`
     t:5:3: error: expected a statement, found `)`
     t:6:7: error: expected an expression, found `;`
     |}]
@@ -4422,10 +4421,7 @@ int(int, ..., int)* u;|xx};
                 Type
                   TyBasic 'int'
                 Field 'x'
-              Member
-                Type
-                  TyBasic 'int'
-                Field 'y'
+                ErrorTree 'int' 'y'
                 ';'
               '}'
         Variable 's'
@@ -4454,7 +4450,7 @@ int(int, ..., int)* u;|xx};
             EnumeratorList
               '{'
               Enumerator 'a'
-              Enumerator 'b'
+              ErrorTree 'b'
               ','
               ErrorTree '3'
               ','

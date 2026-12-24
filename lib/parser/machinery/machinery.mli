@@ -144,6 +144,8 @@ val skip_until : state -> stop:(Token.kind -> bool) -> unit
     too. *)
 
 val skip_to_end : state -> unit
+(** Skip the rest of a declaration or statement: to a [;], a [}], a keyword that
+    starts a declaration or statement, or the end of the line. *)
 
 val skip_line : state -> stop:(Token.kind -> bool) -> unit
 (** Skip the current token and the tokens after it on its line, up to one that
@@ -156,22 +158,40 @@ val junk : state -> string -> unit
 val junk_at : state -> mark -> string -> unit
 (** [junk], into a node already open. *)
 
-val skip_item : state -> unit
-(** Skip one declaration or statement that is not parsed: through its [;], or
-    through the [}] of its first block. *)
+val stray : state -> unit
+(** [junk] with nothing reported: what follows a token that [junk] reported. *)
 
-val expect_semi : state -> unit
+val at_line_start : state -> bool
+(** Whether the current token is the first of its line. *)
+
+val indented_past : state -> int -> bool
+(** Whether the current token starts a line further to the right than the token
+    at a position does. Recovery takes it to belong to what starts there. *)
+
+val expect_semi : ?rule:string -> state -> unit
+(** The [;] that ends a declaration or statement. When it is missing at the end
+    of a line, that is where it is reported, and nothing is skipped. [rule] is
+    the message to give in place of what was found. *)
 
 val balanced : state -> unit
 (** A bracket and everything up to the bracket that closes it. *)
 
 (** What a list does after an element that no comma follows. *)
-type missing_comma = Next_element | End_of_list
+type missing_comma =
+  | Next_element  (** skip to the next comma and go on *)
+  | End_of_list
 
 type emptiness = May_be_empty | Not_empty
 
 (** Whether a comma may come before the closing bracket. *)
 type trailing_comma = Trailing_allowed | Trailing_rejected
+
+type resync = Resynced | Not_resynced
+
+val skip_to_comma : state -> close:Token.kind -> resync
+(** After an element that no comma follows and an error for it: when the next
+    comma or the end of the list is further on in the line, skip to it and read
+    the comma. *)
 
 val delimited :
   ?skip:(state -> string -> unit) ->

@@ -8,7 +8,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   type start = C_tag_definition | Other_start
 
   (* What an attempt at a block-level declaration found. *)
-  type tried = Variables of range | Function
+  type tried = Variables of range | Function of { first : int }
 
   (* Where a declaration is: one in the parentheses of `if` or `switch` can
      end at the `)` instead of a `;`. *)
@@ -19,6 +19,9 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   (* Whether a typedef is a type and then a name, with nothing around the
      name. *)
   type c_form = Plain_form | Declarator_form
+
+  (* What came before in a list of declarations. *)
+  type before = After_declaration | After_stray
 
   let storage_first : Token.kind -> bool = function
     | Token.Static | Extern | Constexpr | Auto | Thread_local | Register
@@ -201,6 +204,12 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     in
     go No_auto
 
+  let initializer_ st =
+    if eat st Token.Eq then (
+      E.expr st;
+      Initialized)
+    else Uninitialized
+
   let variable st ~ty =
     let m = open_ st in
     if at st Token.Star then (
@@ -210,14 +219,12 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         advance st
       done;
       finish st stars C.ErrorTree);
-    (match T.declared_name st ~ty with
-    | Named -> ()
-    | Unnamed -> missing_variable_name st);
     let initialized =
-      if eat st Token.Eq then (
-        E.expr st;
-        Initialized)
-      else Uninitialized
+      match T.declared_name st ~ty with
+      | Named -> initializer_ st
+      | Unnamed ->
+          missing_variable_name st;
+          Uninitialized
     in
     finish st m C.Variable;
     initialized
@@ -240,8 +247,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     let first = variable st ~ty in
     let ended =
       match (place, nth st 0) with
-      | In_header, Token.RParen -> condition_variable st first
-      | (Item | In_header), _ -> more_variables st ~ty
+      | Item, _ | In_header, (Token.Semi | Token.Comma) -> more_variables st ~ty
+      | In_header, _ -> condition_variable st first
     in
     finish st m C.VarDecl;
     ended
@@ -256,13 +263,22 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       finish st m C.ParamList)
     else expected st "`(`"
 
-  let function_end st m ~level =
+  (* After a function header with no `;` and no `{`: whether the body
+     follows with its `{` left out. A statement keyword says so, and so does
+     a line that is indented further than the function. *)
+  let body_follows st ~first =
+    S.statement_only_first (nth st 0) || indented_past st first
+
+  let function_end st m ~level ~first =
     (match (nth st 0, level) with
     | Token.Semi, (File_level | Block_level) -> advance st
     | Token.LBrace, File_level -> S.block st
     | Token.LBrace, Block_level ->
         nested_function st;
         S.block st
+    | _, File_level when body_follows st ~first ->
+        expected st "`;` or a function body";
+        S.unbraced_block st
     | _, (File_level | Block_level) ->
         expected st "`;` or a function body";
         expect_semi st);
@@ -275,7 +291,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     match (nth st 0, nth st 1) with
     | Token.Ident _, (Token.LParen | Token.Lt) ->
         function_header st;
-        function_end st m ~level
+        function_end st m ~level ~first:ty.first
     | _ -> variables st m ~ty ~place
 
   (* `struct name {`, `enum name :`: C's way to declare a tag, which the type
@@ -325,11 +341,45 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     let attributes = Attrs.attributes st in
     declaration_after_attributes st m ~attributes ~level
 
+  (* What cannot start a declaration is reported once, however much of it
+     there is before the next declaration. *)
+  let statement_among_declarations st =
+    expected st "a declaration"
+      ~notes:[ "a statement must be inside a function" ]
+
+  (* Statements here are most likely the rest of a function that lost its
+     header or its `{`, so they are read as the items of a block. *)
+  let statements st ~margin = function
+    | After_declaration ->
+        let m = open_ st in
+        statement_among_declarations st;
+        S.lost_statements st ~margin;
+        finish st m C.ErrorTree
+    | After_stray ->
+        let m = open_ st in
+        S.lost_statements st ~margin;
+        finish st m C.ErrorTree
+
+  let not_a_declaration st ~margin before =
+    match (before, nth st 0) with
+    | (After_declaration | After_stray), k
+      when S.statement_only_first k || k = Token.LBrace ->
+        statements st ~margin before
+    | After_declaration, _ -> junk st "a declaration"
+    | After_stray, _ -> stray st
+
   let declaration_list st =
-    while not (at st Token.RBrace || at_eof st) do
-      if declaration_first st then declaration st ~level:File_level
-      else junk st "a declaration"
-    done
+    let margin = (current st).col in
+    let rec go before =
+      if at st Token.RBrace || at_eof st then ()
+      else if declaration_first st then (
+        declaration st ~level:File_level;
+        go After_declaration)
+      else (
+        not_a_declaration st ~margin before;
+        go After_stray)
+    in
+    go After_declaration
 
   (* `T xs[3]`: two names in a row are no expression, so this is a
      declaration with a C array declarator, which is reported. After `T * xs`
@@ -340,25 +390,33 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   (* A block item that starts with a name is a declaration if it can be read
      as one: a whole type, then a name, then `=`, `;` or `,`, or a function
      header and `;` or a body. Nothing before that point says which it is. *)
-  let attempt_declaration st =
+  let rec attempt_declaration st =
     let first = position st in
     attempt st (fun () ->
-        ignore (T.type_ st);
+        let shape = T.type_ st in
         match (nth st 0, nth st 1) with
         | Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) ->
+            Some (Variables { first; last = position st })
+        | (Token.Eq | Token.Semi | Token.Comma), _ when only_a_type shape ->
             Some (Variables { first; last = position st })
         | Token.Ident _, Token.LBracket when is_ident_before st ->
             Some (Variables { first; last = position st })
         | Token.Ident _, (Token.LParen | Token.Lt) -> (
             function_header st;
             match nth st 0 with
-            | Token.Semi | Token.LBrace -> Some Function
+            | Token.Semi | Token.LBrace -> Some (Function { first })
             | _ -> None)
         | _ -> None)
 
+  (* `Vec<T>[] = e;`: what cannot go on as an expression, so a declaration
+     with its name left out. *)
+  and only_a_type = function
+    | Type_only -> true
+    | Name_like | Call_like -> false
+
   let tried_declaration st m ~place = function
     | Variables ty -> variables st m ~ty ~place
-    | Function -> function_end st m ~level:Block_level
+    | Function { first } -> function_end st m ~level:Block_level ~first
 
   let try_declaration st m =
     match attempt_declaration st with
@@ -385,7 +443,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       match attempt_declaration st with
       | Some (Variables ty) ->
           header_of_ended (variables st m ~ty ~place:In_header)
-      | Some Function | None ->
+      | Some (Function _) | None ->
           rollback st start;
           Header_no_declaration
     in

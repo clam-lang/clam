@@ -8,6 +8,12 @@ module Make (E : EXPR) (D : DECL) = struct
   (* Whether the parentheses of a statement can hold a declaration. *)
   type declares = May_declare | Must_not_declare
 
+  let statement_only_first : Token.kind -> bool = function
+    | Token.Return | If | Switch | While | Do | For | Break | Continue | Goto
+    | Defer | Fallthrough ->
+        true
+    | _ -> false
+
   let loop_or_switch : Token.kind -> bool = function
     | Token.While | Do | For | Switch -> true
     | _ -> false
@@ -148,12 +154,6 @@ module Make (E : EXPR) (D : DECL) = struct
     expect st Token.Colon;
     finish st m C.CaseLabel
 
-  let misplaced_label st m =
-    label_outside_switch st;
-    label_after_attributes st;
-    ignore (eat st Token.Colon);
-    finish st m C.ErrorTree
-
   let for_init_expr st m =
     E.expression st;
     expect st Token.Semi;
@@ -187,7 +187,8 @@ module Make (E : EXPR) (D : DECL) = struct
       expect_closing st Token.RParen opening)
     else (
       expected st "`(`";
-      if not (at st Token.LBrace || stmt_end (nth st 0)) then for_clauses st);
+      if not (at st Token.LBrace || stmt_end (nth st 0)) then for_clauses st;
+      ignore (eat st Token.RParen));
     finish st m C.ForHeader
 
   let declared_in_condition st ~declares declaration =
@@ -218,16 +219,35 @@ module Make (E : EXPR) (D : DECL) = struct
       expect_closing st Token.RParen opening)
     else (
       expected st "`(`";
-      if expr_first (nth st 0) && not (at st Token.LBrace) then E.expression st);
+      if expr_first (nth st 0) && not (at st Token.LBrace) then E.expression st;
+      ignore (eat st Token.RParen));
     finish st m C.CondHeader
 
   let rec block_at st m =
     let opening = current st in
     advance st;
+    block_items st;
+    expect_closing st Token.RBrace opening;
+    finish st m C.Block
+
+  and block_items st =
     while not (at st Token.RBrace || at_eof st) do
       ignore (block_item st)
+    done
+
+  and lost_statements st ~margin =
+    let indented () = (not (at_line_start st)) || (current st).col > margin in
+    ignore (block_item st);
+    while (not (at st Token.RBrace || at_eof st)) && indented () do
+      ignore (block_item st)
     done;
-    expect_closing st Token.RBrace opening;
+    if at st Token.RBrace && at_line_start st && (current st).col >= margin then
+      advance st
+
+  and unbraced_block st =
+    let m = open_ st in
+    block_items st;
+    ignore (eat st Token.RBrace);
     finish st m C.Block
 
   and block_item st =
@@ -356,17 +376,38 @@ module Make (E : EXPR) (D : DECL) = struct
   and switch st m =
     advance st;
     cond_header st ~declares:May_declare;
-    if at st Token.LBrace then switch_body st else expected st "`{`";
+    if at st Token.LBrace then switch_body st
+    else (
+      expected st "`{`";
+      if at_case_label st then unbraced_switch_body st);
     finish st m C.SwitchStmt
 
   (* `case` and `default` appear only here, directly inside the braces. *)
   and switch_body st =
     let opening = current st in
     advance st;
+    case_clauses st;
+    expect_closing st Token.RBrace opening
+
+  (* The clauses of a switch whose `{` is missing. *)
+  and unbraced_switch_body st =
+    case_clauses st;
+    ignore (eat st Token.RBrace)
+
+  and case_clauses st =
     while not (at st Token.RBrace || at_eof st) do
       if at_case_label st then case_clause st else unlabeled_items st
-    done;
-    expect_closing st Token.RBrace opening
+    done
+
+  (* A label that is not directly in a `switch`, read with the clauses after
+     it, so that a `switch` that lost its head is reported once. *)
+  and misplaced_label st m =
+    label_outside_switch st;
+    label_after_attributes st;
+    ignore (eat st Token.Colon);
+    case_body st;
+    case_clauses st;
+    finish st m C.ErrorTree
 
   (* One or more labels, then the block items they share. *)
   and case_clause st =

@@ -1,4 +1,4 @@
 error: expected `;`, found `int`
-    ┌─ module_switch_missing_final_semicolon.c6:4:1
-  4 │  int after;
-    │  ^^^ expected `;` here
+    ┌─ module_switch_missing_final_semicolon.c6:3:2
+  3 │  }
+    │   ^ expected `;` here

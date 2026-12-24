@@ -304,7 +304,10 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     let m = open_ st in
     advance st;
     switch_condition st;
-    if at st Token.LBrace then module_cases st else expected st "`{`";
+    if at st Token.LBrace then module_cases st
+    else (
+      expected st "`{`";
+      if case_label_first (nth st 0) then unbraced_cases st);
     finish st m C.MeSwitch
 
   and switch_condition st =
@@ -316,16 +319,25 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     else (
       expected st "`(`";
       if expr_first (nth st 0) && not (at st Token.LBrace) then
-        E.constant_expr st)
+        E.constant_expr st;
+      ignore (eat st Token.RParen))
 
   and module_cases st =
     let opening = current st in
     advance st;
     if at st Token.RBrace then expected st "`case` or `default`";
+    case_list st;
+    expect_closing st Token.RBrace opening
+
+  (* The cases of a switch whose `{` is missing. *)
+  and unbraced_cases st =
+    case_list st;
+    ignore (eat st Token.RBrace)
+
+  and case_list st =
     while not (cases_end st) do
       if case_label_first (nth st 0) then module_case st else outside_case st
-    done;
-    expect_closing st Token.RBrace opening
+    done
 
   (* A keyword that starts a declaration is taken to come after a `}` that is
      missing. *)

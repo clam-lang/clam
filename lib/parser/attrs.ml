@@ -29,14 +29,16 @@ let attribute_specifier st =
     else if eat st Token.Comma then go ()
     else if attribute_first (nth st 0) then (
       attribute st;
-      if not (at st Token.RBracket) then
-        expect ~what:"`,` or `]`" st Token.Comma;
-      go ())
+      if at st Token.RBracket || eat st Token.Comma then go ()
+      else (
+        expected st "`,` or `]`";
+        after_resync (skip_to_comma st ~close:Token.RBracket)))
     else if list_recovery (nth st 0) then ()
     else (
       skip_expected st "an attribute";
+      ignore (skip_to_comma st ~close:Token.RBracket);
       go ())
-  in
+  and after_resync = function Resynced -> go () | Not_resynced -> () in
   go ();
   expect_closing st Token.RBracket inner;
   expect_closing st Token.RBracket outer;

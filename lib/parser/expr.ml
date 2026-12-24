@@ -247,8 +247,10 @@ module Make (T : Grammar_intf.TYPES) = struct
         advance st;
         ignore (unary st);
         close st m C.EPrefix
-    | _ -> postfix st (primary st)
+    | k when expr_first k -> postfix st (primary st)
+    | _ -> missing st
 
+  (* What [expr_first] holds for and is no prefix operator. *)
   and primary st =
     match nth st 0 with
     | Token.Ident _ -> path_expr st
@@ -258,13 +260,12 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Alignof -> alignof st
     | Macro_name _ -> macro_primary st
     | Generic -> generic_selection st
-    | k when literal_first k -> literal st
-    | _ -> missing st
+    | _ -> literal st
 
   and postfix st lhs =
     match nth st 0 with
     | Token.LParen -> postfix st (after_call st (call st lhs))
-    | LBracket -> postfix st (index st lhs)
+    | LBracket when not (Attrs.at_attributes st) -> postfix st (index st lhs)
     | Dot | QuestionDot | Arrow -> postfix st (member st lhs)
     | As -> postfix st (conversion st lhs)
     | PlusPlus | MinusMinus ->
