@@ -619,6 +619,14 @@ let at_stray_closer st =
   let k = nth st 0 in
   bracket_nesting k < 0 && not (List.mem k (enclosing_closers st))
 
+(* The [)] or []] of a bracket the current token is inside: it belongs to
+   what is around, and is not skipped with what is in the way. A [}] is left
+   to [at_statement_end]. *)
+let at_enclosing_closer st =
+  match nth st 0 with
+  | Token.RParen | RBracket -> not (at_stray_closer st)
+  | _ -> false
+
 (* The [{] that the current token is inside. *)
 let enclosing_brace st =
   let rec go i depth =
@@ -775,7 +783,11 @@ let expect_semi ?rule st =
   if not (eat st Token.Semi) then (
     let line_start = at_line_start st in
     missing_semi ?rule st;
-    if not (line_start || at_statement_end st || recovery_keyword (nth st 0))
+    if
+      not
+        (line_start || at_statement_end st
+        || recovery_keyword (nth st 0)
+        || at_enclosing_closer st)
     then (
       let m = open_ st in
       skip_to_end st;
