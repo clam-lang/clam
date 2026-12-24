@@ -214,6 +214,7 @@ outer: for (usize i = 0; i < n; i++) {
 
 - `type T = <type>;` replaces `typedef`. It is an alias, as `typedef` is.
 - There are no implicit conversions. Conversions are written with `as`.
+- `as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers each get a separate spelling.
 - Untagged unions stay in the language, for interop.
 
 ## Defer
@@ -266,7 +267,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 4. Whether signatures and functors are lower case like modules. The examples capitalise them for now.
 5. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
 6. Symbol naming scheme for modules and functor applications.
-7. Which conversions `as` allows, and whether the unsafe ones get a separate spelling.
+7. Conversions: what `as` does when an integer does not fit the target type or a float is out of range (truncate, trap, or two spellings), and how the unsafe conversions are spelled.
 8. Enum unions: how a `void` case is constructed.
 9. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
 10. Whether `goto` stays.
