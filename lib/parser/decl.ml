@@ -7,7 +7,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   type auto = Auto_seen | No_auto
   type start = C_tag_definition | Other_start
 
-  (* What an attempt at a block-level declaration found. *)
+  (* What a type that starts with a name is followed by: the declared names
+     of variables, whose type is the range, or a function's header. *)
   type tried = Variables of range | Function of { first : int }
 
   (* Where a declaration is: one in the parentheses of `if` or `switch` can
@@ -15,6 +16,18 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   type place = Item | In_header
   type ended = With_semi | At_paren
   type initialized = Initialized | Uninitialized
+
+  (* How the attempt at a declaration went once a declared name was found:
+     read to its end, or stopped by an error at the token [reached]. *)
+  type attempted = Declared of ended | Incomplete of { reached : int }
+
+  (* What the other reading of an incomplete declaration gives: an expression
+     that was read, one that goes wrong further on than the declaration did,
+     or one that does not get as far. *)
+  type other_reading =
+    | Expression_read
+    | Expression_further
+    | Declaration_further
 
   (* Whether a typedef is a type and then a name, with nothing around the
      name. *)
@@ -394,43 +407,99 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   let is_ident_before st =
     match previous st with Some k -> is_ident k | None -> false
 
-  (* A block item that starts with a name is a declaration if it can be read
-     as one: a whole type, then a name, then `=`, `;` or `,`, or a function
-     header and `;` or a body. Nothing before that point says which it is. *)
-  let rec attempt_declaration st =
-    let first = position st in
-    attempt st (fun () ->
-        let shape = T.type_ st in
-        match (nth st 0, nth st 1) with
-        | Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) ->
-            Some (Variables { first; last = position st })
-        | (Token.Eq | Token.Semi | Token.Comma), _ when only_a_type shape ->
-            Some (Variables { first; last = position st })
-        | Token.Ident _, Token.LBracket when is_ident_before st ->
-            Some (Variables { first; last = position st })
-        | Token.Ident _, (Token.LParen | Token.Lt) -> (
-            function_header st;
-            match nth st 0 with
-            | Token.Semi | Token.LBrace -> Some (Function { first })
-            | _ -> None)
-        | _ -> None)
-
-  (* `Vec<T>[] = e;`: what cannot go on as an expression, so a declaration
-     with its name left out. *)
-  and only_a_type = function
+  (* `Vec<T>[] = e;`: what cannot go on as an expression, so it may be a
+     declaration with its name left out. *)
+  let only_a_type = function
     | Type_only -> true
     | Name_like | Call_like -> false
+
+  (* A type that was read for certain declares something, whatever follows
+     it. Otherwise nothing does unless a declared name follows. *)
+  let unless_committed st tried = if reporting st then Some tried else None
+
+  let function_tried st ~first =
+    function_header st;
+    match nth st 0 with
+    | Token.Semi | Token.LBrace -> Some (Function { first })
+    | _ -> unless_committed st (Function { first })
+
+  (* After a type that starts with a name: what it declares, when a declared
+     name follows it. A function is not looked for in the parentheses of `if`
+     and `switch`: `if (x g();` has lost its `)`. *)
+  let tried_after_type st shape ~first ~place =
+    let ty = { first; last = position st } in
+    match (nth st 0, nth st 1, place) with
+    | Token.Ident _, (Token.Eq | Token.Semi | Token.Comma), (Item | In_header)
+      ->
+        Some (Variables ty)
+    | (Token.Eq | Token.Semi | Token.Comma), _, (Item | In_header)
+      when only_a_type shape ->
+        Some (Variables ty)
+    | Token.Ident _, Token.LBracket, (Item | In_header) when is_ident_before st
+      ->
+        Some (Variables ty)
+    | Token.Ident _, (Token.LParen | Token.Lt), Item -> function_tried st ~first
+    | _, _, (Item | In_header) -> unless_committed st (Variables ty)
 
   let tried_declaration st m ~place = function
     | Variables ty -> variables st m ~ty ~place
     | Function { first } -> function_end st m ~level:Block_level ~first
 
-  let try_declaration st m =
-    match attempt_declaration st with
-    | Some tried ->
-        ignore (tried_declaration st m ~place:Item tried);
-        Declaration
-    | None -> Not_declaration
+  (* A declaration that is a condition ends at the `)`. *)
+  let ends_in_place st ended =
+    match ended with
+    | At_paren when not (at st Token.RParen) -> None
+    | With_semi | At_paren -> Some ended
+
+  (* What follows the type, read to its end: the `;`, or the `)` of a
+     condition. `a ? b = c : d;` starts as a declaration of `b` would and is
+     none, so before `commit` an error here leaves the declaration
+     incomplete. A type keyword in an initializer says nothing about what the
+     statement is, so this is shielded. *)
+  let completed st m tried ~place =
+    let rest () = shield st (fun () -> tried_declaration st m ~place tried) in
+    if reporting st then Declared (rest ())
+    else
+      match attempt_at st (fun () -> ends_in_place st (rest ())) with
+      | Succeeded ended -> Declared ended
+      | Stopped_at reached -> Incomplete { reached }
+
+  (* [None] when what follows the type is no declared name. *)
+  let declaration_at_name st m ~place =
+    let first = position st in
+    let shape = T.type_ st in
+    Option.map
+      (fun tried -> completed st m tried ~place)
+      (tried_after_type st shape ~first ~place)
+
+  (* When neither reading parses, the one that gets further is the one whose
+     errors are reported, and the declaration when they get as far. *)
+  let other_reading st ~declared read =
+    match attempt_at st (fun () -> Some (shield st read)) with
+    | Succeeded () -> Expression_read
+    | Stopped_at expressed when expressed > declared -> Expression_further
+    | Stopped_at _ -> Declaration_further
+
+  (* A block item that starts with a name is a declaration if it can be read
+     as one, and otherwise an expression statement, which [otherwise] reads
+     into the same node. *)
+  let try_declaration st m ~otherwise =
+    let start = checkpoint st in
+    let expression () =
+      otherwise ();
+      Not_declaration
+    in
+    match attempt st (fun () -> declaration_at_name st m ~place:Item) with
+    | Some (Declared (With_semi | At_paren)) -> Declaration
+    | Some (Incomplete { reached = declared }) -> (
+        rollback st start;
+        match other_reading st ~declared otherwise with
+        | Expression_read -> Not_declaration
+        | Expression_further -> expression ()
+        | Declaration_further ->
+            ignore (typed_declaration st m ~level:Block_level ~place:Item);
+            Declaration)
+    | None -> expression ()
 
   let header_of_ended = function
     | With_semi -> Header_declaration_then_condition
@@ -438,28 +507,36 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
 
   let typed_first k = type_only_first k || storage_first k || k = Token.Alignas
 
-  (* The same rule as for a block item, in the parentheses of `if` and
-     `switch`, except that what starts with a name and reads as a function
-     declaration is left to be an expression: `if (x g();` has lost its `)`.
-     Nothing is left behind when no declaration starts here. *)
-  let header_declaration st =
-    let start = checkpoint st in
+  let header_typed st =
     let m = open_ st in
-    let attributes = Attrs.attributes st in
-    let name_first () =
-      match attempt_declaration st with
-      | Some (Variables ty) ->
-          header_of_ended (variables st m ~ty ~place:In_header)
-      | Some (Function _) | None ->
-          rollback st start;
-          Header_no_declaration
+    ignore (Attrs.attributes st);
+    header_of_ended (typed_declaration st m ~level:Block_level ~place:In_header)
+
+  (* The same rule as for a block item, in the parentheses of `if` and
+     `switch`, where the expression ends at the `)`. Nothing is left behind
+     when no declaration starts here. *)
+  let header_at_name st =
+    let start = checkpoint st in
+    let declaration () = declaration_at_name st (open_ st) ~place:In_header in
+    let condition () =
+      E.expression st;
+      if not (at st Token.RParen) then expected st "`)`"
     in
-    match (nth st 0, attributes) with
-    | Token.Ident _, (Attributed | Bare) -> name_first ()
-    | k, (Attributed | Bare) when typed_first k ->
-        header_of_ended
-          (typed_declaration st m ~level:Block_level ~place:In_header)
-    | _, (Attributed | Bare) ->
+    match attempt st declaration with
+    | Some (Declared ended) -> header_of_ended ended
+    | Some (Incomplete { reached = declared }) -> (
         rollback st start;
-        Header_no_declaration
+        match other_reading st ~declared condition with
+        | Expression_read ->
+            rollback st start;
+            Header_no_declaration
+        | Expression_further -> Header_no_declaration
+        | Declaration_further -> header_typed st)
+    | None -> Header_no_declaration
+
+  let header_declaration st =
+    match nth st 0 with
+    | Token.Ident _ -> header_at_name st
+    | k when typed_first k || Attrs.at_attributes st -> header_typed st
+    | _ -> Header_no_declaration
 end

@@ -1451,6 +1451,87 @@ let%expect_test "more declaration or expression" =
           '}'
     |}]
 
+let%expect_test "what starts as a declaration and is an expression" =
+  parse
+    {xx|void f() {
+  a < b > (c);
+  a ? b = c : d;
+  if (a ? b = c : d) {}
+}|xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          ExprStmt
+            EBinary
+              EBinary
+                EPath
+                  Path 'a'
+                '<'
+                EPath
+                  Path 'b'
+              '>'
+              EParen
+                '('
+                EPath
+                  Path 'c'
+                ')'
+            ';'
+          ExprStmt
+            ECond
+              EPath
+                Path 'a'
+              '?'
+              EAssign
+                EPath
+                  Path 'b'
+                '='
+                EPath
+                  Path 'c'
+              ':'
+              EPath
+                Path 'd'
+            ';'
+          IfStmt
+            'if'
+            CondHeader
+              '('
+              ECond
+                EPath
+                  Path 'a'
+                '?'
+                EAssign
+                  EPath
+                    Path 'b'
+                  '='
+                  EPath
+                    Path 'c'
+                ':'
+                EPath
+                  Path 'd'
+              ')'
+            Block '{' '}'
+          '}'
+    |}];
+  errors
+    {xx|void f() {
+  check(lo < x, hi > (y));
+  f(a < b, c > (d));
+  a < b >= c;
+  if (a < b >= c) {}
+  switch (a ? b = c : d) { default: }
+  for (a ? b = c : d;;) {}
+  while (a ? b = c : d) {}
+  x = a ? b = c : d;
+}|xx};
+  [%expect {| |}]
+
 let%expect_test "blocks and statements" =
   parse
     {xx|int f() {

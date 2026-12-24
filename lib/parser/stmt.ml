@@ -163,10 +163,9 @@ module Make (E : EXPR) (D : DECL) = struct
     let m = open_ st in
     match nth st 0 with
     | Token.Semi -> empty st m
-    | Token.Ident _ -> (
-        match D.try_declaration st m with
-        | Declaration -> ()
-        | Not_declaration -> for_init_expr st m)
+    | Token.Ident _ ->
+        let otherwise () = for_init_expr st m in
+        ignore (D.try_declaration st m ~otherwise)
     | k when D.declaration_only_first k ->
         D.declaration_after_attributes st m ~attributes:Bare ~level:Block_level
     | _ -> for_init_expr st m
@@ -299,11 +298,9 @@ module Make (E : EXPR) (D : DECL) = struct
     else declaration_or_expression st m
 
   and declaration_or_expression st m =
-    match D.try_declaration st m with
+    match D.try_declaration st m ~otherwise:(fun () -> expr_stmt st m) with
     | Declaration -> Declaration_item
-    | Not_declaration ->
-        expr_stmt st m;
-        Statement_item
+    | Not_declaration -> Statement_item
 
   and keyword_item st m =
     match nth st 0 with

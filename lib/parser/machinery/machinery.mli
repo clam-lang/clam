@@ -64,6 +64,18 @@ val attempt : state -> (unit -> 'a option) -> 'a option
 (** Run a parser speculatively. It is rolled back, leaving no events and no
     diagnostics, when it returns [None] or reports an error. *)
 
+(** How an attempt ended: with its result, or at the position of the token it
+    had reached when it was rolled back. *)
+type 'a attempted = Succeeded of 'a | Stopped_at of int
+
+val attempt_at : state -> (unit -> 'a option) -> 'a attempted
+(** [attempt], saying how far a failed attempt read. When two readings both
+    fail, the one that read further is the one to report. *)
+
+val reporting : state -> bool
+(** Whether an error is reported and does not end an attempt: outside one, and
+    inside one after [commit]. *)
+
 val commit : state -> unit
 (** Called inside an attempt once what has been read can be nothing else. From
     here to the end of the attempt errors are reported instead of ending it. A

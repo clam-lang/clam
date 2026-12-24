@@ -84,8 +84,10 @@ module type DECL = sig
   val declaration_after_attributes :
     state -> mark -> attributes:attributes -> level:level -> unit
 
-  val try_declaration : state -> mark -> declared
-  (** At a name that starts a block item: a declaration if it can be one. *)
+  val try_declaration : state -> mark -> otherwise:(unit -> unit) -> declared
+  (** At a name that starts a block item: a declaration if it can be one, and
+      otherwise what [otherwise] reads, an expression statement in the same
+      node. *)
 
   val header_declaration : state -> header
   (** After the [(] of [if] or [switch]: a declaration if one can be read, up to

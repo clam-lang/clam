@@ -3,8 +3,9 @@ module C = Cst
 
 exception Stuck of string
 
-(* Raised by [error] inside an attempt and caught by that attempt. *)
-exception Backtrack
+(* Raised by [error] inside an attempt and caught by that attempt, with the
+   position of the token the attempt had reached. *)
+exception Backtrack of int
 
 type event =
   | Open of C.kind
@@ -23,7 +24,7 @@ type rule = Bracketed_expr | Index_or_bound
 
 type memo =
   | Parsed of { children : C.child list; stop : int }
-  | Failed  (** it reports an error *)
+  | Failed of { reached : int }  (** it reports an error, at this token *)
 
 type speculation =
   | Reporting
@@ -273,16 +274,29 @@ let with_speculation st speculation f =
   st.speculation <- speculation;
   Fun.protect ~finally:(fun () -> st.speculation <- saved) f
 
-let attempt st f =
+type 'a attempted = Succeeded of 'a | Stopped_at of int
+
+let attempt_at st f =
   let cp = checkpoint st in
   match with_speculation st Speculating f with
-  | Some _ as result -> result
+  | Some result -> Succeeded result
   | None ->
+      let reached = st.pos in
       rollback st cp;
-      None
-  | exception Backtrack ->
+      Stopped_at reached
+  | exception Backtrack reached ->
       rollback st cp;
-      None
+      Stopped_at reached
+
+let attempt st f =
+  match attempt_at st f with
+  | Succeeded result -> Some result
+  | Stopped_at _ -> None
+
+let reporting st =
+  match st.speculation with
+  | Reporting -> true
+  | Speculating | Shielded -> false
 
 let commit st =
   match st.speculation with
@@ -318,17 +332,18 @@ let speculate st key f =
   let before = st.diagnostics in
   match shield st f with
   | () -> if st.diagnostics == before then remember st key ~first ~from
-  | exception Backtrack ->
-      Hashtbl.replace st.memo key Failed;
-      raise Backtrack
+  | exception Backtrack reached ->
+      Hashtbl.replace st.memo key (Failed { reached });
+      raise (Backtrack reached)
 
 let memoised st rule f =
   let key = (st.pos, rule) in
   match (Hashtbl.find_opt st.memo key, st.speculation) with
   | Some (Parsed { children; stop }), (Reporting | Speculating | Shielded) ->
       replay st children ~stop
-  | Some Failed, (Speculating | Shielded) -> raise Backtrack
-  | (Some Failed | None), Reporting -> f ()
+  | Some (Failed { reached }), (Speculating | Shielded) ->
+      raise (Backtrack reached)
+  | (Some (Failed _) | None), Reporting -> f ()
   | None, (Speculating | Shielded) -> speculate st key f
 
 (* Errors *)
@@ -341,7 +356,7 @@ let describe : Token.kind -> string = function
 
 let error_at ?label ?notes ?related st span message =
   match st.speculation with
-  | Speculating | Shielded -> raise Backtrack
+  | Speculating | Shielded -> raise (Backtrack st.pos)
   | Reporting -> (
       match st.diagnostics with
       | { Diagnostic.location = At sp; _ } :: _ when sp = span -> ()
