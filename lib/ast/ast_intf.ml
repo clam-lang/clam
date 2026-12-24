@@ -27,7 +27,7 @@ module Types = struct
   type attr_spec = [ `Attr_spec ] node
   type attr = [ `Attr ] node
   type alignas = [ `Alignas ] node
-  type type_ = [ `Type ] node
+  type ty = [ `Type ] node
   type ty_basic = [ `Ty_basic ] node
   type ty_name = [ `Ty_name ] node
   type path = [ `Path ] node
@@ -84,7 +84,7 @@ module Types = struct
   type designator = [ `Designator ] node
 
   type decl =
-    | Decl_type of type_def
+    | Decl_ty of type_def
     | Decl_var of var_decl
     | Decl_fn of fn_decl
         (** a declaration, or a definition when it has a body *)
@@ -129,8 +129,8 @@ module Types = struct
     | Spec_typeof of ty_typeof
     | Spec_error of error
 
-  (** A suffix as it is written. {!ty} gives what the suffixes of a type build.
-  *)
+  (** A suffix as it is written. {!ty_structure} gives what the suffixes of a
+      type build. *)
   type suffix =
     | Suffix_pointer of pointer_suffix
     | Suffix_optional of optional_suffix
@@ -168,22 +168,26 @@ module Types = struct
   (** A type's structure, outermost first. The suffixes of a type apply left to
       right, except that a run of adjacent bracket suffixes reads in C order:
       [int[3][4]] is an array of 3 arrays of 4 [int]. *)
-  type ty =
+  type ty_structure =
     | Ty_specifier of specifier
-    | Ty_qualified of { qualifiers : Token.t list; ty : ty }
+    | Ty_qualified of { qualifiers : Token.t list; ty : ty_structure }
         (** [const], [volatile] and [restrict] on [ty] *)
-    | Ty_pointer of { suffix : pointer_suffix; pointee : ty }
-    | Ty_optional of { suffix : optional_suffix; inner : ty }
-    | Ty_array of { suffix : array_suffix; length : array_length; elem : ty }
-    | Ty_slice of { suffix : array_suffix; elem : ty }
-    | Ty_function of { suffix : fn_suffix; result : ty }
+    | Ty_pointer of { suffix : pointer_suffix; pointee : ty_structure }
+    | Ty_optional of { suffix : optional_suffix; inner : ty_structure }
+    | Ty_array of {
+        suffix : array_suffix;
+        length : array_length;
+        elem : ty_structure;
+      }
+    | Ty_slice of { suffix : array_suffix; elem : ty_structure }
+    | Ty_function of { suffix : fn_suffix; result : ty_structure }
 
-  type type_arg = Arg_type of type_ | Arg_auto of Token.t
+  type type_arg = Arg_ty of ty | Arg_auto of Token.t
 
   (** The operand of [typeof], [alignas], [sizeof] and [alignof], the type of a
       compound literal, and a macro argument. *)
   type operand =
-    | Operand_type of type_
+    | Operand_ty of ty
     | Operand_expr of expr
     | Operand_either of type_or_expr
         (** a path, perhaps indexed or called with arguments of the same form:
@@ -195,11 +199,11 @@ module Types = struct
     | Group_args of neutral_args  (** [(a, b)] *)
 
   (** A {!type_or_expr} read as a type. Groups apply left to right, except that
-      a run of adjacent brackets reads in C order, as in {!ty}. *)
-  type either_type =
+      a run of adjacent brackets reads in C order, as in {!ty_structure}. *)
+  type either_ty =
     | Either_name of path
-    | Either_array of { length : expr option; elem : either_type }
-    | Either_function of { result : either_type; params : either_type list }
+    | Either_array of { length : expr option; elem : either_ty }
+    | Either_function of { result : either_ty; params : either_ty list }
 
   (** A {!type_or_expr} read as an expression. *)
   type either_expr =
@@ -301,7 +305,7 @@ module type S = sig
 
   val file : Cst.Node.t -> file option
   val decl : Cst.Node.t -> decl option
-  val type_ : Cst.Node.t -> type_ option
+  val ty : Cst.Node.t -> ty option
   val specifier : Cst.Node.t -> specifier option
   val module_type : Cst.Node.t -> module_type option
   val module_expr : Cst.Node.t -> module_expr option
@@ -344,7 +348,7 @@ module type S = sig
     val name : type_def -> Token.t option
     val type_params : type_def -> type_param list
 
-    val ty : type_def -> type_ option
+    val ty : type_def -> ty option
     (** [None] for an abstract type, [type N;]. *)
   end
 
@@ -361,7 +365,7 @@ module type S = sig
 
     val alignas : var_decl -> alignas list
 
-    val ty : var_decl -> type_ option
+    val ty : var_decl -> ty option
     (** [None] when the type is inferred, as in C23's [auto x = 1;]. *)
 
     val variables : var_decl -> variable list
@@ -376,7 +380,7 @@ module type S = sig
     val attributes : fn_decl -> attr_spec list
     val specifiers : fn_decl -> Token.t list
     val alignas : fn_decl -> alignas list
-    val result : fn_decl -> type_ option
+    val result : fn_decl -> ty option
     val name : fn_decl -> Token.t option
     val type_params : fn_decl -> type_param list
     val params : fn_decl -> param list
@@ -389,7 +393,7 @@ module type S = sig
 
   module Param : sig
     val attributes : param -> attr_spec list
-    val ty : param -> type_ option
+    val ty : param -> ty option
     val name : param -> Token.t option
   end
 
@@ -449,7 +453,7 @@ module type S = sig
 
   module Type_binding : sig
     val name : type_binding -> Token.t option
-    val ty : type_binding -> type_ option
+    val ty : type_binding -> ty option
   end
 
   module Mt_body : sig
@@ -476,12 +480,12 @@ module type S = sig
   end
 
   module Type : sig
-    val specifier : type_ -> specifier option
+    val specifier : ty -> specifier option
 
-    val suffixes : type_ -> suffix list
+    val suffixes : ty -> suffix list
     (** In source order. *)
 
-    val structure : type_ -> ty option
+    val structure : ty -> ty_structure option
     (** What the type is. [None] when it has no specifier. *)
   end
 
@@ -506,7 +510,7 @@ module type S = sig
   module Member : sig
     val attributes : member -> attr_spec list
     val alignas : member -> alignas list
-    val ty : member -> type_ option
+    val ty : member -> ty option
 
     val fields : member -> field list
     (** Empty for an anonymous struct or union member. *)
@@ -520,7 +524,7 @@ module type S = sig
   end
 
   module Ty_enum : sig
-    val underlying : ty_enum -> type_ option
+    val underlying : ty_enum -> ty option
     val enumerators : ty_enum -> enumerator list
   end
 
@@ -531,7 +535,7 @@ module type S = sig
   end
 
   module Ty_enum_union : sig
-    val underlying : ty_enum_union -> type_ option
+    val underlying : ty_enum_union -> ty option
     val members : ty_enum_union -> member_item list
   end
 
@@ -560,7 +564,7 @@ module type S = sig
     val groups : type_or_expr -> neutral_group list
     (** In source order. *)
 
-    val as_type : type_or_expr -> either_type option
+    val as_ty : type_or_expr -> either_ty option
     (** [f(x)[3]] as an array of 3 functions that take an [x] and return an [f].
         [None] when the path is missing. *)
 
@@ -738,10 +742,10 @@ module type S = sig
 
   module Expr_compound : sig
     val ty : expr_compound -> operand option
-    (** [Operand_type], or [Operand_either] for [(T){ ... }] and
-        [(T[2]){ ... }]. Only a type is meaningful here: the parser cannot tell
-        which a name is, so this returns the tree as it is, and name resolution
-        rejects an operand that is not a type. *)
+    (** [Operand_ty], or [Operand_either] for [(T){ ... }] and [(T[2]){ ... }].
+        Only a type is meaningful here: the parser cannot tell which a name is,
+        so this returns the tree as it is, and name resolution rejects an
+        operand that is not a type. *)
 
     val initializer_ : expr_compound -> expr_braced option
   end

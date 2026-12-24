@@ -52,10 +52,10 @@ module type EXPR = sig
 end
 
 module type TYPES = sig
-  val type_ : state -> shape
+  val ty : state -> shape
   (** A whole type. Reports an error and reads nothing when none starts here. *)
 
-  val try_type : state -> stop:(Token.kind -> bool) -> shape option
+  val try_ty : state -> stop:(Token.kind -> bool) -> shape option
   (** Attempt a type that must be followed by a [stop] token. [None] leaves the
       parser where it was. *)
 
@@ -65,7 +65,7 @@ module type TYPES = sig
       both. *)
 
   val neutral : state -> unit
-  (** A [TypeOrExpr], at a name that [try_type] read as [Name_like] or
+  (** A [TypeOrExpr], at a name that [try_ty] read as [Name_like] or
       [Call_like]. *)
 
   val type_args : state -> unit

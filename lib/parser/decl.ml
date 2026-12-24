@@ -187,10 +187,10 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Named -> ()
     | Unnamed -> expected_name st "a type name");
     if at st Token.Lt then type_params st;
-    if eat st Token.Eq then ignore (T.type_ st)
+    if eat st Token.Eq then ignore (T.ty st)
     else if type_first (nth st 0) then (
       expected_eq st;
-      ignore (T.type_ st));
+      ignore (T.ty st));
     expect_semi st;
     finish st m C.TypeDef
 
@@ -302,7 +302,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
 
   (* After the type: `name(` or `name<` starts a function, and anything else
      is a list of variables. *)
-  let after_type st m ~ty ~level ~place =
+  let after_ty st m ~ty ~level ~place =
     match (nth st 0, nth st 1) with
     | Token.Ident _, (Token.LParen | Token.Lt) ->
         function_header st;
@@ -327,14 +327,14 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     let first = position st in
     (match (auto, nth st 0, nth st 1) with
     | Auto_seen, Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) -> ()
-    | (Auto_seen | No_auto), _, _ -> ignore (T.type_ st));
+    | (Auto_seen | No_auto), _, _ -> ignore (T.ty st));
     match (start, nth st 0) with
     | C_tag_definition, Token.Semi ->
         advance st;
         finish st m C.VarDecl;
         With_semi
     | (C_tag_definition | Other_start), _ ->
-        after_type st m ~ty:{ first; last = position st } ~level ~place
+        after_ty st m ~ty:{ first; last = position st } ~level ~place
 
   let declaration_after_attributes st m ~attributes ~level =
     match (nth st 0, attributes) with
@@ -407,9 +407,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
 
   (* `Vec<T>[] = e;`: what cannot go on as an expression, so it may be a
      declaration with its name left out. *)
-  let only_a_type = function
-    | Type_only -> true
-    | Name_like | Call_like -> false
+  let only_a_ty = function Type_only -> true | Name_like | Call_like -> false
 
   (* A type that was read for certain declares something, whatever follows
      it. Otherwise nothing does unless a declared name follows. *)
@@ -424,14 +422,14 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   (* After a type that starts with a name: what it declares, when a declared
      name follows it. A function is not looked for in the parentheses of `if`
      and `switch`: `if (x g();` has lost its `)`. *)
-  let tried_after_type st shape ~first ~place =
+  let tried_after_ty st shape ~first ~place =
     let ty = { first; last = position st } in
     match (nth st 0, nth st 1, place) with
     | Token.Ident _, (Token.Eq | Token.Semi | Token.Comma), (Item | In_header)
       ->
         Some (Variables ty)
     | (Token.Eq | Token.Semi | Token.Comma), _, (Item | In_header)
-      when only_a_type shape ->
+      when only_a_ty shape ->
         Some (Variables ty)
     | Token.Ident _, Token.LBracket, (Item | In_header) when is_ident_before st
       ->
@@ -465,10 +463,10 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   (* [None] when what follows the type is no declared name. *)
   let declaration_at_name st m ~place =
     let first = position st in
-    let shape = T.type_ st in
+    let shape = T.ty st in
     Option.map
       (fun tried -> completed st m tried ~place)
-      (tried_after_type st shape ~first ~place)
+      (tried_after_ty st shape ~first ~place)
 
   (* [read] reads the expression and says whether it ends where it must.
      When neither reading parses, the one that gets further is the one whose

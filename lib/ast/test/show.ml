@@ -68,22 +68,23 @@ let attrs_s specs =
   | [] -> ""
   | attrs -> form "attrs" (List.map attr_s attrs)
 
-let rec ty_s = function
+let rec ty_structure_s = function
   | Ty_specifier s -> specifier_s s
-  | Ty_qualified { qualifiers; ty } -> form (words qualifiers) [ ty_s ty ]
-  | Ty_pointer { pointee; suffix = _ } -> form "ptr" [ ty_s pointee ]
-  | Ty_optional { inner; suffix = _ } -> form "opt" [ ty_s inner ]
+  | Ty_qualified { qualifiers; ty } ->
+      form (words qualifiers) [ ty_structure_s ty ]
+  | Ty_pointer { pointee; suffix = _ } -> form "ptr" [ ty_structure_s pointee ]
+  | Ty_optional { inner; suffix = _ } -> form "opt" [ ty_structure_s inner ]
   | Ty_array { length; elem; suffix = _ } ->
-      form "array" [ length_s length; ty_s elem ]
-  | Ty_slice { elem; suffix = _ } -> form "slice" [ ty_s elem ]
+      form "array" [ length_s length; ty_structure_s elem ]
+  | Ty_slice { elem; suffix = _ } -> form "slice" [ ty_structure_s elem ]
   | Ty_function { suffix; result } ->
       form "fn"
-        (ty_s result
+        (ty_structure_s result
         :: (List.map param_s (Fn_suffix.params suffix)
            @ [ Option.fold ~none:"" ~some:text (Fn_suffix.variadic suffix) ]))
 
 and length_s = function Length e -> expr_s e | Length_inferred -> "*"
-and type_s t = opt ty_s (Type.structure t)
+and ty_s t = opt ty_structure_s (Type.structure t)
 
 and specifier_s = function
   | Spec_basic b -> (
@@ -104,13 +105,13 @@ and specifier_s = function
   | Spec_enum e ->
       form "enum"
         (Option.fold ~none:""
-           ~some:(fun t -> form ":" [ type_s t ])
+           ~some:(fun t -> form ":" [ ty_s t ])
            (Ty_enum.underlying e)
         :: List.map enumerator_s (Ty_enum.enumerators e))
   | Spec_enum_union e ->
       form "enum-union"
         (Option.fold ~none:""
-           ~some:(fun t -> form ":" [ type_s t ])
+           ~some:(fun t -> form ":" [ ty_s t ])
            (Ty_enum_union.underlying e)
         :: List.map member_s (Ty_enum_union.members e))
   | Spec_tag t ->
@@ -132,15 +133,15 @@ and specifier_s = function
         [ opt operand_s (Ty_typeof.operand t) ]
   | Spec_error _ -> "<error>"
 
-and type_arg_s = function Arg_type t -> type_s t | Arg_auto _ -> "auto"
+and type_arg_s = function Arg_ty t -> ty_s t | Arg_auto _ -> "auto"
 
 and operand_s = function
-  | Operand_type t -> form "type" [ type_s t ]
+  | Operand_ty t -> form "type" [ ty_s t ]
   | Operand_expr e -> form "expr" [ expr_s e ]
   | Operand_either e ->
       form "either"
         [
-          form "type" [ opt either_type_s (Type_or_expr.as_type e) ];
+          form "type" [ opt either_type_s (Type_or_expr.as_ty e) ];
           form "expr" [ opt either_expr_s (Type_or_expr.as_expr e) ];
         ]
 
@@ -164,7 +165,7 @@ and member_s = function
   | Member_fields m ->
       form "member"
         ((attrs_s (Member.attributes m) :: List.map alignas_s (Member.alignas m))
-        @ (opt type_s (Member.ty m) :: List.map field_s (Member.fields m)))
+        @ (opt ty_s (Member.ty m) :: List.map field_s (Member.fields m)))
   | Member_static_assert s -> static_assert_s s
   | Member_error _ -> "<error>"
 
@@ -185,7 +186,7 @@ and param_s p =
   form "param"
     [
       attrs_s (Param.attributes p);
-      opt type_s (Param.ty p);
+      opt ty_s (Param.ty p);
       Option.fold ~none:"" ~some:text (Param.name p);
     ]
 
@@ -289,20 +290,20 @@ let variable_s v =
   | None -> tok (Variable.name v)
 
 let rec decl_s = function
-  | Decl_type t ->
+  | Decl_ty t ->
       form "type"
         [
           attrs_s (Type_def.attributes t);
           tok (Type_def.name t);
           type_params_s (Type_def.type_params t);
-          Option.fold ~none:"abstract" ~some:type_s (Type_def.ty t);
+          Option.fold ~none:"abstract" ~some:ty_s (Type_def.ty t);
         ]
   | Decl_var v ->
       form "var"
         (attrs_s (Var_decl.attributes v)
          :: words (Var_decl.specifiers v)
          :: List.map alignas_s (Var_decl.alignas v)
-        @ Option.fold ~none:"inferred" ~some:type_s (Var_decl.ty v)
+        @ Option.fold ~none:"inferred" ~some:ty_s (Var_decl.ty v)
           :: List.map variable_s (Var_decl.variables v))
   | Decl_fn f ->
       form "fn"
@@ -314,7 +315,7 @@ let rec decl_s = function
           form "params"
             (List.map param_s (Fn_decl.params f)
             @ [ Option.fold ~none:"" ~some:text (Fn_decl.variadic f) ]);
-          opt type_s (Fn_decl.result f);
+          opt ty_s (Fn_decl.result f);
           Option.fold ~none:"" ~some:block_s (Fn_decl.body f);
         ]
   | Decl_static_assert s -> static_assert_s s
@@ -374,7 +375,7 @@ and module_type_s = function
         :: List.map
              (fun b ->
                form "="
-                 [ tok (Type_binding.name b); opt type_s (Type_binding.ty b) ])
+                 [ tok (Type_binding.name b); opt ty_s (Type_binding.ty b) ])
              (Mt_with.bindings w))
   | Mt_body b -> form "in-place" (List.map decl_s (Mt_body.decls b))
   | Mt_error _ -> "<error>"
