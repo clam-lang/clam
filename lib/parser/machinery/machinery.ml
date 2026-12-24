@@ -697,9 +697,11 @@ let overflow st =
     nested_too_deeply st;
     st.overflowed <- true)
 
+(* The operands beside one that was too deep are as deep, so the mistake is
+   the same one until the level above the deepest is left. *)
 let leave st =
   st.depth <- st.depth - 1;
-  st.overflowed <- false;
+  if st.depth < max_depth - 1 then st.overflowed <- false;
   if st.depth < st.floor then refuel st
 
 (* [too_deep] must skip what it is at. *)
@@ -713,13 +715,27 @@ let nested st ~too_deep f =
 
 let element_end k = k = Token.Comma || stmt_end k || bracket_nesting k < 0
 
+(* Up to the end of an element. A `:` ends it too, unless a `?` skipped on
+   the way is waiting for it. *)
+let rec skip_operand st ~conditionals =
+  skip_until st ~stop:(fun k ->
+      element_end k || k = Token.Question || k = Token.Colon);
+  match nth st 0 with
+  | Token.Question ->
+      advance st;
+      skip_operand st ~conditionals:(conditionals + 1)
+  | Token.Colon when conditionals > 0 ->
+      advance st;
+      skip_operand st ~conditionals:(conditionals - 1)
+  | _ -> ()
+
 (* Skip an element of a list or an operand in an error tree: its brackets, if
-   it starts with one, and what follows up to a comma, a closing bracket or
-   the end of the statement. *)
+   it starts with one, and what follows up to a comma, a closing bracket, a
+   `:` that belongs to what is around it, or the end of the statement. *)
 let skip_element st =
   let m = open_ st in
   skip_group st;
-  skip_until st ~stop:element_end;
+  skip_operand st ~conditionals:0;
   close st m C.ErrorTree
 
 let already_reported st =

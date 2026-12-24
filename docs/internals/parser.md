@@ -97,7 +97,7 @@ So each bracketed expression is parsed at most once per rule during attempts and
 
 ### Nesting
 
-`nested st ~too_deep f` counts levels: it is around `Expr.unary`, the right operand of an assignment and of `?:`, `Types.type_`, `Types.neutral`, `Stmt.block_item`, `Decl.declaration` and `Modules.module_expr`, the rules that contain themselves. Past 4096 levels it reports "nesting must not be more than 4096 levels deep" and runs `too_deep`, which skips what is there (`skip_element`, or `stray` for a statement or declaration). It is reported once until a level is left. An `else if` chain counts a level for each `if`, since the tree nests that way.
+`nested st ~too_deep f` counts levels: it is around `Expr.unary`, the right operand of an assignment, the middle and right operands of `?:`, `Types.type_`, `Types.neutral`, `Stmt.block_item`, `Decl.declaration` and `Modules.module_expr`, the rules that contain themselves. Past 4096 levels it reports "nesting must not be more than 4096 levels deep" and runs `too_deep`, which skips what is there (`skip_element`, or `stray` for a statement or declaration). It is reported once until the level above the deepest is left, since the operands beside the one that was too deep are as deep. The skip ends at a `:` that no skipped `?` is waiting for, so the `?:` around it still finds its `:`. An `else if` chain counts a level for each `if`, since the tree nests that way.
 
 OCaml 5 grows the stack on the heap, and three million nested parentheses parsed without overflowing before the limit was added. The limit is there so that this does not depend on the stack's size, and so that later phases get a tree of bounded depth.
 

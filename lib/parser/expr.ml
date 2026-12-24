@@ -226,10 +226,13 @@ module Make (T : Grammar_intf.TYPES) = struct
   and conditional st lhs =
     let m = open_before st lhs in
     advance st;
-    ignore (expression_at st);
+    ignore (middle_operand st);
     expect st Token.Colon;
     ignore (right_operand st conditional_level);
     close st m C.ECond
+
+  and middle_operand st =
+    nested st ~too_deep:(fun () -> skip_element st) (fun () -> expression_at st)
 
   and assignment st lhs ~width =
     let m = open_before st lhs in
