@@ -1,6 +1,7 @@
 // Every kind of token, with no mistake in it.
 /* A block
    comment. */
+module stdio = #include "<stdio.h>";
 type Pair<T> = struct { T first; T second; };
 
 int main(int argc, char*[] argv) {
