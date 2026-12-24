@@ -435,7 +435,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
      and `while`. *)
   let header_declares st =
     match nth st 0 with
-    | Token.Ident _ -> Scan.begins_declaration st (position st)
+    | Token.Ident _ -> Lookahead.begins_declaration st (position st)
     | k -> typed_first k || Attrs.at_attributes st
 
   let header_declaration st =

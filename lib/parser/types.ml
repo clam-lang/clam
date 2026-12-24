@@ -638,7 +638,7 @@ module Make (E : EXPR) (D : DECL) = struct
   (* An operand that starts with a name is a type when a type and then a
      [stop] token are there, and an expression otherwise. *)
   and name_operand st ~stop =
-    match Scan.type_before st (position st) ~stop with
+    match Lookahead.type_before st (position st) ~stop with
     | Some { shape = Type_only; stop = _ } ->
         type_ st;
         Type_operand

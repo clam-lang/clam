@@ -1,8 +1,8 @@
 (library
- (name scan_test)
+ (name lookahead_test)
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx token lexer machinery scan)
+ (libraries stdx token lexer machinery lookahead)
  (preprocess
   (pps ppx_expect)))

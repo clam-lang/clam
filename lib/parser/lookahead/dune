@@ -1,5 +1,5 @@
 (library
- (name scan)
+ (name lookahead)
  (flags
   (:standard -open Stdx))
  (libraries stdx token machinery))

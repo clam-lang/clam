@@ -107,7 +107,7 @@ module Make (E : EXPR) (D : DECL) = struct
   (* Attributes can come before a label or before a statement, so they are
      looked past. *)
   let at_case_label st =
-    match Scan.attributes st (position st) with
+    match Lookahead.attributes st (position st) with
     | Some after -> case_label_first (kind_at st after)
     | None -> false
 
@@ -130,7 +130,7 @@ module Make (E : EXPR) (D : DECL) = struct
      and is read once, as what it is. *)
   let declares st =
     match nth st 0 with
-    | Token.Ident _ -> Scan.begins_declaration st (position st)
+    | Token.Ident _ -> Lookahead.begins_declaration st (position st)
     | k -> D.declaration_only_first k
 
   let for_init st =

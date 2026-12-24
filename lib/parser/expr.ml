@@ -342,7 +342,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   (* `sizeof (x)[0]`: a postfix operator after parentheses that hold what
      could be a type or an expression makes it an expression. *)
   and parenthesised_start st =
-    match Scan.type_before st (position st + 1) ~stop:closes_paren with
+    match Lookahead.type_before st (position st + 1) ~stop:closes_paren with
     | Some { shape = Name_like | Call_like; stop } ->
         postfix_first (kind_at st (stop + 1))
     | Some { shape = Type_only; stop = _ } | None -> false
@@ -407,7 +407,7 @@ module Make (T : Grammar_intf.TYPES) = struct
      also an expression is a type only before `{`, and before what only a C
      cast would have after it. *)
   and paren_name st =
-    match Scan.type_before st (position st + 1) ~stop:closes_paren with
+    match Lookahead.type_before st (position st + 1) ~stop:closes_paren with
     | Some { shape = Type_only; stop = _ } -> paren_type st
     | Some { shape = Name_like | Call_like; stop } ->
         let after = kind_at st (stop + 1) in

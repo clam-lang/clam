@@ -52,7 +52,7 @@ module type TYPES = sig
       both. *)
 
   val neutral : state -> unit
-  (** A [TypeOrExpr], at a name where [Scan.type_] finds a type that is
+  (** A [TypeOrExpr], at a name where [Lookahead.type_] finds a type that is
       [Name_like] or [Call_like]. *)
 
   val type_args : state -> unit

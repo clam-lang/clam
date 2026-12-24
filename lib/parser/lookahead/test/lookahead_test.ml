@@ -2,7 +2,7 @@ open Machinery
 
 let state src = make (Lexer.run src).tokens
 
-let pp_shape ppf (shape : Scan.shape) =
+let pp_shape ppf (shape : Lookahead.shape) =
   Format.pp_print_string ppf
     (match shape with
     | Type_only -> "only a type"
@@ -13,7 +13,7 @@ let pp_shape ppf (shape : Scan.shape) =
 let types =
   List.iter @@ fun src ->
   let st = state src in
-  match Scan.type_ st 0 with
+  match Lookahead.type_ st 0 with
   | Some { stop; shape } ->
       Format.printf "%s -> %s, %a@." src
         (spelled st { first = 0; last = stop })
@@ -23,7 +23,7 @@ let types =
 let statements =
   List.iter @@ fun src ->
   Format.printf "%s -> %s@." src
-    (if Scan.begins_declaration (state src) 0 then "declaration"
+    (if Lookahead.begins_declaration (state src) 0 then "declaration"
      else "expression")
 
 let%expect_test "names, paths and type arguments" =
@@ -256,7 +256,7 @@ let%expect_test "attributes are skipped by their brackets" =
   [ "[[a]] x"; "[[a]] [[b(1, [2])]] x"; "x"; "[[a] x"; "[a] x" ]
   |> List.iter (fun src ->
       let st = state src in
-      match Scan.attributes st 0 with
+      match Lookahead.attributes st 0 with
       | Some stop ->
           Format.printf "%s -> %a@." src pp_described (kind_at st stop)
       | None -> Format.printf "%s -> not closed@." src);
@@ -277,7 +277,7 @@ let%expect_test "nesting" =
   [ closed 300; closed 5000; nest 100_000 ]
   |> List.iter (fun src ->
       print_endline
-        (match Scan.type_ (state src) 0 with
+        (match Lookahead.type_ (state src) 0 with
         | Some _ -> "a type"
         | None -> "no type"));
   [%expect {|
