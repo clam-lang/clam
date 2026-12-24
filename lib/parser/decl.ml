@@ -3,7 +3,6 @@ open Grammar_intf
 module C = Cst
 
 module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
-  (* Whether `auto` is among a declaration's specifiers. *)
   type auto = Auto_seen | No_auto
   type start = C_tag_definition | Other_start
 
@@ -32,8 +31,6 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   (* Whether a typedef is a type and then a name, with nothing around the
      name. *)
   type c_form = Plain_form | Declarator_form
-
-  (* What came before in a list of declarations. *)
   type before = After_declaration | After_stray
 
   let declaration_only_first : Token.kind -> bool = function
@@ -44,8 +41,6 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     match nth st 0 with
     | Token.Ident _ | Macro_name _ -> true
     | k -> declaration_only_first k || Attrs.at_attributes st
-
-  (* Diagnostics *)
 
   let expected_function_end st = expected st "`;` or a function body"
 
@@ -142,7 +137,6 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Token.Ident _ | ColonColon | Star | Const | Volatile | Restrict -> true
     | k -> basic_type_keyword k
 
-  (* Skip to the `;` that ends a typedef. *)
   let rec skip_typedef st form =
     match nth st 0 with
     | Token.Semi | RBrace | Eof -> form
@@ -265,7 +259,6 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     finish st m C.VarDecl;
     ended
 
-  (* `name<T>(params)`, at the name *)
   let function_header st =
     advance st;
     if at st Token.Lt then type_params st;

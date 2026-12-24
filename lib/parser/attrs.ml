@@ -29,7 +29,6 @@ let prefixed_name st =
     expected st "an attribute name";
     C.Attr)
 
-(* `name`, `prefix::name`, either with balanced tokens in parentheses. *)
 let attribute st =
   let m = open_ st in
   let kind =

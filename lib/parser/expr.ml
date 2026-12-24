@@ -63,8 +63,6 @@ module Make (T : Grammar_intf.TYPES) = struct
     else expected st "an expression";
     close st m C.ErrorTree
 
-  (* Diagnostics *)
-
   let mixed_string_prefixes st =
     error st ~label:"a different prefix"
       "whether adjacent string literals with different prefixes are \
@@ -158,7 +156,6 @@ module Make (T : Grammar_intf.TYPES) = struct
         true
     | k -> literal_first k
 
-  (* `a::b`, and `a::b::<T>` with explicit type arguments. *)
   let path_expr st =
     let m = open_ st in
     path st;
@@ -311,7 +308,6 @@ module Make (T : Grammar_intf.TYPES) = struct
     let stop k = k = Token.Comma || k = Token.RParen in
     ignore (T.type_or_expr st ~stop)
 
-  (* `sizeof(T)`, `sizeof(x)`, `sizeof e` *)
   and sizeof st =
     let m = open_ st in
     advance st;
@@ -354,7 +350,6 @@ module Make (T : Grammar_intf.TYPES) = struct
         Expr_operand
     | (Type_operand | Neutral_operand) as operand -> operand
 
-  (* `alignof(T)` *)
   and alignof st =
     let m = open_ st in
     advance st;
@@ -429,7 +424,6 @@ module Make (T : Grammar_intf.TYPES) = struct
     advance st;
     after_paren_type st m ~first
 
-  (* After `(T)` where `T` is read as a type. *)
   and after_paren_type st m ~first =
     let parens = { first; last = position st } in
     if at st Token.LBrace then compound_literal st m
@@ -465,7 +459,6 @@ module Make (T : Grammar_intf.TYPES) = struct
       close st m C.ErrorTree)
     else call
 
-  (* `xs[i]`, `xs[a..b]`, `xs[..]` *)
   and index st lhs =
     let m = open_before st lhs in
     let opening = current st in
@@ -502,7 +495,6 @@ module Make (T : Grammar_intf.TYPES) = struct
     as_operator st keyword ~ty:{ first; last = position st } ~operand;
     close st m C.ErrorTree
 
-  (* `{ 1, 2 }`, `{ .x = 1, [0] = 2 }` *)
   and braced st =
     let m = open_ st in
     delimited st ~trailing_comma:Trailing_allowed ~close:Token.RBrace

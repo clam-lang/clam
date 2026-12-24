@@ -1,6 +1,5 @@
 open Cmdliner
 
-(* Every diagnostic of the phases that run on a source text. *)
 let front_end src =
   let lexed = Lexer.run src in
   let _tree, parse_diagnostics = Parser.parse_file lexed.tokens in

@@ -18,7 +18,6 @@ let lexeme_span lexbuf =
 let from start lexbuf = Span.make start (Lexing.lexeme_end lexbuf)
 let text st (span : Span.t) = String.sub st.src span.start (span.stop - span.start)
 
-(* Give back the last [n] characters of the lexeme. *)
 let retreat lexbuf n =
   let p = lexbuf.Lexing.lex_curr_p in
   lexbuf.Lexing.lex_curr_pos <- lexbuf.Lexing.lex_curr_pos - n;

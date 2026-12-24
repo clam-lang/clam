@@ -145,8 +145,6 @@ let advance_n st n =
     advance st
   done
 
-(* Events *)
-
 let open_ st : mark =
   let m = Dynarray.length st.events in
   emit st (Open C.ErrorTree);
@@ -266,8 +264,6 @@ let token_at st (m : mark) =
   done;
   st.pos - !tokens
 
-(* Backtracking *)
-
 let checkpoint st =
   {
     saved_pos = st.pos;
@@ -336,8 +332,6 @@ let shield st f =
   | Speculating -> with_speculation st Shielded f
   | Shielded | Reporting -> f ()
 
-(* Memoising *)
-
 let replay st children ~stop =
   emit st (Splice { children; tokens = stop - st.pos });
   st.pos <- stop;
@@ -373,8 +367,6 @@ let memoised st rule f =
       raise (Backtrack reached)
   | (Some (Failed _) | None), Reporting -> f ()
   | None, (Speculating | Shielded) -> speculate st key f
-
-(* Errors *)
 
 let describe : Token.kind -> string = function
   | Token.Eof -> "the end of the file"
@@ -449,8 +441,6 @@ let skip_expected_name st what =
   advance st;
   finish st m C.ErrorTree
 
-(* Token text *)
-
 let span_of st { first; last } =
   Span.make st.tokens.(first).span.start
     st.tokens.(max first (last - 1)).span.stop
@@ -466,8 +456,6 @@ let spelled st { first; last } =
   in
   let tokens = Array.sub st.tokens first (max 0 (last - first)) in
   String.concat "" (Array.to_list (Array.mapi spell tokens))
-
-(* FIRST and recovery sets *)
 
 let is_ident : Token.kind -> bool = function
   | Token.Ident _ -> true
@@ -625,7 +613,6 @@ let skip_group st =
 
 let previous_token st = if st.pos = 0 then None else Some st.tokens.(st.pos - 1)
 
-(* Whether the current token starts a line. *)
 let at_line_start st =
   match previous_token st with
   | Some previous -> at_eof st || (current st).line > previous.line
@@ -675,7 +662,6 @@ let at_enclosing_closer st =
   | Token.RParen | RBracket -> not (at_stray_closer st)
   | _ -> false
 
-(* The [{] that the current token is inside. *)
 let enclosing_brace st =
   let rec go i depth =
     if i < 0 then None
@@ -746,9 +732,6 @@ let junk_at st m what =
   stray_at st m
 
 let junk st what = junk_at st (open_ st) what
-
-(* Nesting *)
-
 let max_depth = 4096
 
 let nested_too_deeply st =
@@ -986,8 +969,6 @@ let delimited ?skip ?missing_comma ?trailing_comma ?(emptiness = May_be_empty)
   | May_be_empty -> ());
   delimited_after_open ?skip ?missing_comma ?trailing_comma st ~opening ~close
     ~first ~what elem
-
-(* Shared grammar *)
 
 (* [name], [m::name]. A [::] that no name follows is left alone. *)
 let path st =

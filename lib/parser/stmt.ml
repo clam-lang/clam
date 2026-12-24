@@ -4,8 +4,6 @@ module C = Cst
 
 module Make (E : EXPR) (D : DECL) = struct
   type item = Declaration_item | Statement_item
-
-  (* Whether the parentheses of a statement can hold a declaration. *)
   type declares = May_declare | Must_not_declare
 
   let statement_only_first : Token.kind -> bool = function
@@ -17,8 +15,6 @@ module Make (E : EXPR) (D : DECL) = struct
   let loop_or_switch : Token.kind -> bool = function
     | Token.While | Do | For | Switch -> true
     | _ -> false
-
-  (* Diagnostics *)
 
   let declaration_as_body st span =
     error_at st span ~label:"a declaration with no block around it"
@@ -69,8 +65,6 @@ module Make (E : EXPR) (D : DECL) = struct
   let else_without_if st =
     error st ~label:"no `if` before it" "`else` must follow the body of an `if`"
 
-  (* Statements with no statement inside them *)
-
   let empty st m =
     advance st;
     finish st m C.EmptyStmt
@@ -86,7 +80,6 @@ module Make (E : EXPR) (D : DECL) = struct
     expect_semi st;
     finish st m C.ExprStmt
 
-  (* `break;`, `break label;`, and the same for `continue` *)
   let jump st m kind =
     advance st;
     if is_ident (nth st 0) then advance st
@@ -125,7 +118,6 @@ module Make (E : EXPR) (D : DECL) = struct
     case_label_first (nth st 0)
     || (Attrs.at_attributes st && attributes_then_label st)
 
-  (* `case e:` or `default:`, after its attributes *)
   let label_after_attributes st =
     if eat st Token.Case then E.expression st else advance st
 
@@ -162,7 +154,6 @@ module Make (E : EXPR) (D : DECL) = struct
     expect st Token.Semi;
     if not (clause_end st) then E.expression st
 
-  (* `(init; condition; step)` *)
   let for_header st =
     let m = open_ st in
     if at st Token.LParen then (
@@ -377,7 +368,6 @@ module Make (E : EXPR) (D : DECL) = struct
     case_clauses st;
     expect_closing st Token.RBrace opening
 
-  (* The clauses of a switch whose `{` is missing. *)
   and unbraced_switch_body st =
     case_clauses st;
     ignore (eat st Token.RBrace)

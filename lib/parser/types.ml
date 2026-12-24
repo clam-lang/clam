@@ -7,8 +7,6 @@ module Make (E : EXPR) (D : DECL) = struct
      suffix matters. *)
   type previous = Bracket | Not_bracket
   type seen = No_params | Some_params
-
-  (* Whether the first brackets of a C array declarator hold a length. *)
   type length = Sized | Unsized
 
   let join a b =
@@ -18,8 +16,6 @@ module Make (E : EXPR) (D : DECL) = struct
         Type_only
     | Call_like, (Name_like | Call_like) | Name_like, Call_like -> Call_like
     | Name_like, Name_like -> Name_like
-
-  (* Diagnostics *)
 
   let native_tag st ~keyword =
     let name = Token.spelling (nth st 0) in
@@ -436,7 +432,6 @@ module Make (E : EXPR) (D : DECL) = struct
     | Token.Alignas | Static_assert -> true
     | k -> type_first k || storage_first k || Attrs.at_attributes st
 
-  (* `static int x;` among members *)
   and storage_class st =
     let m = open_ st in
     storage_class_on_member st;
@@ -476,7 +471,6 @@ module Make (E : EXPR) (D : DECL) = struct
       field st ~ty
     done
 
-  (* `name`, `name : width`, or `: width` alone *)
   and field st ~ty =
     let m = open_ st in
     (match (declared_name st (Member ty), nth st 0) with
@@ -561,7 +555,6 @@ module Make (E : EXPR) (D : DECL) = struct
     | Bracket -> if at st Token.LBracket then qualifier_in_array_run st
     | Not_bracket -> ()
 
-  (* `[]`, `[*]` or `[length]` *)
   and array_suffix st =
     let m = open_ st in
     let opening = current st in

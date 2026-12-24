@@ -6,8 +6,6 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
   type parameters = Functor | Not_functor
   type ascribed = Ascribed | Unascribed
 
-  (* Diagnostics *)
-
   let module_in_function st =
     error st ~label:"inside a function"
       "a module must not be declared inside a function"
@@ -98,8 +96,6 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
   let expected_body_or_binding st = expected st "`{` or `=`"
   let expected_case st = expected st "`case` or `default`"
 
-  (* Names and paths *)
-
   (* What can follow the name of a module or a module type. A keyword before
      one of these was meant as a name. *)
   let name_follower : Token.kind -> bool = function
@@ -131,8 +127,6 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     advance st;
     D.declaration_list st;
     expect_closing st Token.RBrace opening
-
-  (* Module types *)
 
   let type_binding st =
     let m = open_ st in
@@ -235,8 +229,6 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
       functor_param;
     finish st m C.FunctorParams
 
-  (* Module expressions *)
-
   let module_expr_first : Token.kind -> bool = function
     | Token.Ident _ | Macro_name _ | Switch -> true
     | _ -> false
@@ -307,7 +299,6 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     | LBrace -> body_in_binding st
     | _ -> expected st "a module expression"
 
-  (* `module m = { ... };` *)
   and body_in_binding st =
     let m = open_ st in
     body_after_eq st;
@@ -324,7 +315,6 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
       module_expr st;
       expect_semi st)
 
-  (* `switch (e) { case e: module-expression; ... }` *)
   and module_switch st =
     let m = open_ st in
     advance st;
@@ -354,7 +344,6 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     case_list st;
     expect_closing st Token.RBrace opening
 
-  (* The cases of a switch whose `{` is missing. *)
   and unbraced_cases st =
     case_list st;
     ignore (eat st Token.RBrace)
@@ -398,8 +387,6 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     advance st;
     skip_until st ~stop:case_end;
     finish st m C.ErrorTree
-
-  (* Declarations *)
 
   let module_body st =
     let m = open_ st in

@@ -30,7 +30,6 @@ let scan (st : Scan.state) =
   in
   List.rev (loop None [])
 
-(* A place in the source and the line it is on. *)
 type cursor = { offset : int; line : int; line_start : int }
 
 let rec advance src cursor target =
@@ -44,7 +43,6 @@ let rec advance src cursor target =
     in
     advance src cursor target
 
-(* Tokens with their spans, lines and columns in the source. *)
 let place src splice scanned =
   let step (cursor, placed) { kind; span; spacing } =
     let span = Splice.span splice span in

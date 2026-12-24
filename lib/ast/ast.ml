@@ -321,8 +321,6 @@ let keyword_class k =
       None
 
 let is_qualifier k = keyword_class k = Some Token.Type_qualifier
-
-(* The keywords of a declaration before its type. *)
 let is_specifier k = keyword_class k = Some Token.Storage_specifier
 
 let type_arg c =
@@ -680,7 +678,6 @@ module Type = struct
 
   let suffixes n = all_kids suffix n
 
-  (* A suffix with the qualifiers written after it. *)
   type level = { suffix : suffix; qualifiers : Token.t list }
 
   let qualify qualifiers ty =
