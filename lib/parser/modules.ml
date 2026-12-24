@@ -40,9 +40,10 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
   let malformed_type_binding st ~label =
     error st ~label "a type binding must be written `name = type`"
 
-  let functor_parameter_without_type st =
-    error st ~label:"no module type"
-      "a functor parameter must have a module type: `p : S`"
+  let functor_parameter_without_type st parameter ~written =
+    error_at st (span_of st parameter) ~label:"no module type"
+      ~notes:(List.map (Printf.sprintf "write `%s`") (Option.to_list written))
+      "a functor parameter must be a name, `:` and a module type"
 
   let argument_not_a_module_path st argument =
     error_at st (span_of st argument) ~label:"not a module path"
@@ -188,19 +189,30 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     | Token.Comma | RParen -> true
     | k -> stmt_end k
 
+  (* `S p`, C's order: the name is the second of two names. *)
+  let c_order st ~first =
+    if is_ident (nth st 0) && argument_end (nth st 1) then
+      Some
+        (Printf.sprintf "%s : %s"
+           (spelled st { first = first + 1; last = first + 2 })
+           (spelled st { first; last = first + 1 }))
+    else None
+
   (* `p` alone, or C's order, `S p` *)
-  let untyped_param st =
-    functor_parameter_without_type st;
+  let untyped_param st ~first =
+    let written = c_order st ~first in
     if not (argument_end (nth st 0)) then (
       let m = open_ st in
       skip_until st ~stop:argument_end;
-      finish st m C.ErrorTree)
+      finish st m C.ErrorTree);
+    functor_parameter_without_type st { first; last = position st } ~written
 
   let functor_param st =
     let m = open_ st in
+    let first = position st in
     if is_ident (nth st 0) then advance st
     else skip_expected_name st "a functor parameter";
-    if eat st Token.Colon then module_type st else untyped_param st;
+    if eat st Token.Colon then module_type st else untyped_param st ~first;
     finish st m C.FunctorParam
 
   (* `int : S`: a keyword that was meant as a parameter's name. *)

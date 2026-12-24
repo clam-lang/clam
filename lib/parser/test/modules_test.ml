@@ -658,8 +658,8 @@ int after;|xx};
           TyBasic 'int'
         Variable 'after'
         ';'
-    t:1:11: error: a functor parameter must have a module type: `p : S`
-    t:2:12: error: a functor parameter must have a module type: `p : S`
+    t:1:10: error: a functor parameter must be a name, `:` and a module type
+    t:2:10: error: a functor parameter must be a name, `:` and a module type
     t:3:10: error: expected a functor parameter, found `)`
     t:4:16: error: a functor declared without its body must have a module type: `module f(p : S) : T;`
     t:5:17: error: a functor must have a body: `module f(p : S) { ... }`

@@ -2,10 +2,10 @@ error: a module with a body must be written without `=`: `module m { ... }`
     ┌─ mistakes_modules.c6:2:12
   2 │  module m = { int x; };
     │             ^ a body after `=`
-error: a functor parameter must have a module type: `p : S`
-    ┌─ mistakes_modules.c6:3:11
+error: a functor parameter must be a name, `:` and a module type
+    ┌─ mistakes_modules.c6:3:10
   3 │  module f(p) { }
-    │            ^ no module type
+    │           ^ no module type
 error: a functor must have a body: `module f(p : S) { ... }`
     ┌─ mistakes_modules.c6:4:17
   4 │  module g(p : S) = h;
