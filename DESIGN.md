@@ -9,6 +9,7 @@ Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the exampl
 - An OCaml-style module system: structures, signatures, functors.
 - Fix the well-known problems: null, untagged unions, NUL-terminated strings, cleanup, error handling.
 - Borrow from Zig and C3 where they have already solved something.
+- Separate, modular compilation: a module is compiled on its own, against the interfaces of the modules it includes.
 
 ## Non-goals
 
@@ -167,6 +168,7 @@ swap(&x, &y);
 - **Inferred.** Type arguments are found by matching argument types against parameter types. They are written explicitly only when that does not determine them.
 - **Operations are passed in.** A function that needs to compare or hash takes the operation as an argument, `void sort<T>(T[] xs, bool(T* a, T* b)* less);`, or is written as a functor.
 - **Compiled per use.** Each distinct set of type arguments is compiled separately. `Vec<int>` is the same type wherever it is written.
+- **Declared in the interface, defined in the implementation.** A `.c6i` contains only the declaration, `void swap<T>(T* a, T* b);`, never code. The compiler must be able to see the body wherever the function is used, from the source or from a compiled form of the module. This and functors are the two exceptions to compiling against interfaces alone.
 - **Not exported to C as such.** A generic function has no symbol. A use with concrete types, such as `Vec<int>` or a non-generic function that calls `swap`, can be exported.
 
 ### Built-in type constructors
