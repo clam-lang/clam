@@ -14,7 +14,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   (* Where a declaration is: one in the parentheses of `if` or `switch` can
      end at the `)` instead of a `;`. *)
   type place = Item | In_header
-  type ended = With_semi | At_paren
+  type ended = With_semi | With_body | At_paren
   type initialized = Initialized | Uninitialized
 
   (* How the attempt at a declaration went once a declared name was found:
@@ -281,21 +281,31 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   let body_follows st ~first =
     S.statement_only_first (nth st 0) || indented_past st first
 
+  let function_body st =
+    S.block st;
+    With_body
+
   let function_end st m ~level ~first =
-    (match (nth st 0, level) with
-    | Token.Semi, (File_level | Block_level) -> advance st
-    | Token.LBrace, File_level -> S.block st
-    | Token.LBrace, Block_level ->
-        nested_function st;
-        S.block st
-    | _, File_level when body_follows st ~first ->
-        expected_function_end st;
-        S.unbraced_block st
-    | _, (File_level | Block_level) ->
-        expected_function_end st;
-        expect_semi st);
+    let ended =
+      match (nth st 0, level) with
+      | Token.Semi, (File_level | Block_level) ->
+          advance st;
+          With_semi
+      | Token.LBrace, File_level -> function_body st
+      | Token.LBrace, Block_level ->
+          nested_function st;
+          function_body st
+      | _, File_level when body_follows st ~first ->
+          expected_function_end st;
+          S.unbraced_block st;
+          With_body
+      | _, (File_level | Block_level) ->
+          expected_function_end st;
+          expect_semi st;
+          With_semi
+    in
     finish st m C.FnDecl;
-    With_semi
+    ended
 
   (* After the type: `name(` or `name<` starts a function, and anything else
      is a list of variables. *)
@@ -444,7 +454,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   let ends_in_place st ended =
     match ended with
     | At_paren when not (at st Token.RParen) -> None
-    | With_semi | At_paren -> Some ended
+    | With_semi | With_body | At_paren -> Some ended
 
   (* What follows the type, read to its end: the `;`, or the `)` of a
      condition. `a ? b = c : d;` starts as a declaration of `b` would and is
@@ -487,7 +497,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       Not_declaration
     in
     match attempt st (fun () -> declaration_at_name st m ~place:Item) with
-    | Some (Declared (With_semi | At_paren)) -> Declaration
+    | Some (Declared (With_semi | With_body | At_paren)) -> Declaration
     | Some (Incomplete { reached = declared }) -> (
         rollback st start;
         let statement () =
@@ -502,8 +512,10 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
             Declaration)
     | None -> expression ()
 
+  (* A function with a body in a header has been reported, and the condition
+     is read after it as after a declaration. *)
   let header_of_ended = function
-    | With_semi -> Header_declaration_then_condition
+    | With_semi | With_body -> Header_declaration_then_condition
     | At_paren -> Header_declaration_alone
 
   let typed_first k = type_only_first k || storage_first k || k = Token.Alignas
