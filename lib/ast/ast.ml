@@ -261,13 +261,15 @@ let operand n =
       None
 
 let member_item n =
-  match (category n, Node.kind n) with
-  | Error_tree e, _ -> Some (Member_error e)
-  | Decl (Decl_static_assert s), _ -> Some (Member_static_assert s)
-  | Part, Cst.Member -> Some (Member_fields (view n))
-  | ( ( Decl _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _
-      | Either _ | Module_type _ | Module_expr _ | Part ),
-      _ ) ->
+  match category n with
+  | Error_tree e -> Some (Member_error e)
+  | Decl (Decl_static_assert s) -> Some (Member_static_assert s)
+  | Part -> of_kind Cst.Member n |> Option.map (fun m -> Member_fields m)
+  | Decl
+      ( Decl_type _ | Decl_var _ | Decl_fn _ | Decl_macro _ | Decl_attr _
+      | Decl_module _ | Decl_module_type _ | Decl_error _ )
+  | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _ | Either _
+  | Module_type _ | Module_expr _ ->
       None
 
 (* Children. Slots are found by kind, and by the tokens around them, so a
@@ -667,7 +669,7 @@ module Type = struct
     in
     match List.find_opt written specifiers with
     | Some _ as s -> s
-    | None -> List.nth_opt specifiers 0
+    | None -> ( match specifiers with first :: _ -> Some first | [] -> None)
 
   let suffixes n = all_kids suffix n
 

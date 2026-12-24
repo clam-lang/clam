@@ -1,14 +1,21 @@
 (* A case that runs this long is taken to loop forever. *)
 let timeout = 15.
 
+type arguments = {
+  c6c : string;
+  file : string;
+  id : string;
+  keep : string list;
+}
+
 (* [run_case C6C FILE ID KEEP...] runs [C6C parse FILE] from FILE's directory
    and leaves its output in [ID.stdout.actual] and [ID.stderr.actual]. An
    empty output file is removed unless its extension is in KEEP, so that a
    case with no expected file passes only when there is no output. *)
 let () =
-  let c6c, file, id, keep =
+  let { c6c; file; id; keep } =
     match Sys.args with
-    | c6c :: file :: id :: keep -> (c6c, file, id, keep)
+    | c6c :: file :: id :: keep -> { c6c; file; id; keep }
     | _ -> invalid_arg "run_case: C6C FILE ID KEEP..."
   in
   let stdout_file = Format.asprintf "%s.stdout.actual" id

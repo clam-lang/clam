@@ -11,7 +11,7 @@ let equal a b =
   match (a.parent, b.parent) with
   | Some p, Some q -> p.green == q.green && a.index = b.index
   | None, None -> true
-  | _ -> false
+  | Some _, None | None, Some _ -> false
 
 let element parent index = function
   | Green.Tree green -> Node { green; parent = Some parent; index }
@@ -80,7 +80,7 @@ let span n =
   match (edge_token Fun.id n.green, edge_token List.rev n.green) with
   | Some (a : Token.t), Some (b : Token.t) ->
       Some (Source.Span.make a.span.start b.span.stop)
-  | _ -> None
+  | Some _, None | None, (Some _ | None) -> None
 
 let contains (sp : Source.Span.t) offset =
   sp.start <= offset && offset < sp.stop
@@ -95,7 +95,7 @@ let rec token_at_offset n offset =
                ~some:(fun sp -> contains sp offset)
                (span c) ->
           token_at_offset c offset
-      | _ -> None)
+      | Node _ | Token _ -> None)
   in
   match in_node with
   | Some _ -> in_node
@@ -103,7 +103,7 @@ let rec token_at_offset n offset =
       kids
       |> List.find_map (function
         | Token t when contains t.token.span offset -> Some t
-        | _ -> None)
+        | Token _ | Node _ -> None)
 
 let rec covering n (sp : Source.Span.t) =
   let inside c =
