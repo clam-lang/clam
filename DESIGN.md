@@ -165,7 +165,7 @@ struct Shape {
 };
 ```
 
-The tag is an enum and follows C23's rules for one: `int`-compatible by default, or a fixed underlying type.
+The tag is an enum and follows C23's rules for one: `int`-compatible by default, or a fixed underlying type. As in C23, the fixed type must be an integer type and cannot itself be an enum.
 
 ```c
 enum union Shape : uint8_t { ... };    // one-byte tag
