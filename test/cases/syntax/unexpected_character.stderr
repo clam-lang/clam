@@ -1,16 +1,16 @@
 error: unexpected character `$`
     ┌─ unexpected_character.c6:1:11
-  1 │  int a = 1 $ 2;
+  1 │  int a = 1 $;
     │            ^ 
 error: unexpected character `@`
     ┌─ unexpected_character.c6:2:11
-  2 │  int b = 3 @ 4;
+  2 │  int b = 3 @;
     │            ^ 
 error: unexpected character `\`
     ┌─ unexpected_character.c6:3:11
-  3 │  int c = 5 \ 6;
+  3 │  int c = 5 \;
     │            ^ a `\` must be directly followed by a newline
 error: unexpected character `π`
-    ┌─ unexpected_character.c6:4:5
-  4 │  int π = 3;
-    │      ^ a name must be ASCII letters, digits and `_`
+    ┌─ unexpected_character.c6:4:11
+  4 │  int d = 3 π;
+    │            ^ a name must be ASCII letters, digits and `_`

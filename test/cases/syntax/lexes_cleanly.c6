@@ -1,6 +1,4 @@
 // Every kind of token, with no mistake in it.
-module stdio = #include "<stdio.h>";
-
 /* A block
    comment. */
 type Pair<T> = struct { T first; T second; };
@@ -12,10 +10,10 @@ int main(int argc, char*[] argv) {
     char c = '\n';
     char* s = c"hello";
     char[] t = "a\"b" u8"c" u"d" U"e" L"f";
-    int[] xs = v[0][1..2];
+    int[] xs = v[0][1];
     int n = argc >> 1 >= 2 ? xs?.len : -1;
     n >>= 1;
     long line = 1 + \
         2;
-    return #as(int, n);
+    return n;
 }

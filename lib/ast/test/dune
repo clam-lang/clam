@@ -1,0 +1,6 @@
+(library
+ (name ast_test)
+ (inline_tests)
+ (libraries source token lexer cst parser ast)
+ (preprocess
+  (pps ppx_expect)))

@@ -1,0 +1,460 @@
+module Types = struct
+  type 'k node = 'k View.t
+  type file = [ `File ] node
+  type error = [ `Error ] node
+  type type_def = [ `Type_def ] node
+  type var_decl = [ `Var_decl ] node
+  type variable = [ `Variable ] node
+  type fn_decl = [ `Fn_decl ] node
+  type type_param = [ `Type_param ] node
+  type param = [ `Param ] node
+  type static_assert = [ `Static_assert ] node
+  type attr_decl = [ `Attr_decl ] node
+  type attr_spec = [ `Attr_spec ] node
+  type attr = [ `Attr ] node
+  type alignas = [ `Alignas ] node
+  type type_ = [ `Type ] node
+  type ty_basic = [ `Ty_basic ] node
+  type ty_name = [ `Ty_name ] node
+  type path = [ `Path ] node
+  type ty_struct = [ `Ty_struct ] node
+  type ty_enum = [ `Ty_enum ] node
+  type ty_enum_union = [ `Ty_enum_union ] node
+  type ty_tag = [ `Ty_tag ] node
+  type ty_typeof = [ `Ty_typeof ] node
+  type member = [ `Member ] node
+  type field = [ `Field ] node
+  type enumerator = [ `Enumerator ] node
+  type pointer_suffix = [ `Pointer_suffix ] node
+  type optional_suffix = [ `Optional_suffix ] node
+  type array_suffix = [ `Array_suffix ] node
+  type fn_suffix = [ `Fn_suffix ] node
+  type type_or_expr = [ `Type_or_expr ] node
+  type block = [ `Block ] node
+  type return_stmt = [ `Return_stmt ] node
+  type expr_stmt = [ `Expr_stmt ] node
+  type empty_stmt = [ `Empty_stmt ] node
+  type expr_lit = [ `Expr_lit ] node
+  type expr_path = [ `Expr_path ] node
+  type expr_paren = [ `Expr_paren ] node
+  type expr_prefix = [ `Expr_prefix ] node
+  type expr_postfix = [ `Expr_postfix ] node
+  type expr_binary = [ `Expr_binary ] node
+  type expr_assign = [ `Expr_assign ] node
+  type expr_cond = [ `Expr_cond ] node
+  type expr_call = [ `Expr_call ] node
+  type expr_index = [ `Expr_index ] node
+  type expr_field = [ `Expr_field ] node
+  type expr_braced = [ `Expr_braced ] node
+  type init_item = [ `Init_item ] node
+  type designator = [ `Designator ] node
+
+  type decl =
+    | Decl_type of type_def
+    | Decl_var of var_decl
+    | Decl_fn of fn_decl
+        (** a declaration, or a definition when it has a body *)
+    | Decl_static_assert of static_assert
+    | Decl_attr of attr_decl
+    | Decl_error of error
+
+  (** What a type starts with, under its qualifiers and suffixes. *)
+  type specifier =
+    | Spec_basic of ty_basic  (** [void], [unsigned long] *)
+    | Spec_name of ty_name  (** [m::Vec<int>] *)
+    | Spec_struct of ty_struct  (** [struct { ... }] or [union { ... }] *)
+    | Spec_enum of ty_enum
+    | Spec_enum_union of ty_enum_union
+    | Spec_tag of ty_tag  (** [struct m::name] *)
+    | Spec_typeof of ty_typeof
+    | Spec_error of error
+
+  (** A suffix as it is written. {!ty} gives what the suffixes of a type build.
+  *)
+  type suffix =
+    | Suffix_pointer of pointer_suffix
+    | Suffix_optional of optional_suffix
+    | Suffix_array of array_suffix
+    | Suffix_fn of fn_suffix
+
+  type expr =
+    | Expr_lit of expr_lit
+    | Expr_path of expr_path
+    | Expr_paren of expr_paren
+    | Expr_prefix of expr_prefix
+    | Expr_postfix of expr_postfix
+    | Expr_binary of expr_binary
+    | Expr_assign of expr_assign
+    | Expr_cond of expr_cond
+    | Expr_call of expr_call
+    | Expr_index of expr_index
+    | Expr_field of expr_field
+    | Expr_braced of expr_braced
+    | Expr_error of error
+
+  (** What is between an array suffix's brackets. *)
+  type bracket =
+    | Slice  (** [[]] *)
+    | Inferred  (** [[*]]: the length is the initializer's *)
+    | Fixed of expr  (** [[N]] *)
+
+  type array_length = Length of expr | Length_inferred
+
+  (** A type's structure, outermost first. The suffixes of a type apply left to
+      right, except that a run of adjacent bracket suffixes reads in C order:
+      [int[3][4]] is an array of 3 arrays of 4 [int]. *)
+  type ty =
+    | Ty_specifier of specifier
+    | Ty_qualified of { qualifiers : Token.t list; ty : ty }
+        (** [const], [volatile] and [restrict] on [ty] *)
+    | Ty_pointer of { suffix : pointer_suffix; pointee : ty }
+    | Ty_optional of { suffix : optional_suffix; inner : ty }
+    | Ty_array of { suffix : array_suffix; length : array_length; elem : ty }
+    | Ty_slice of { suffix : array_suffix; elem : ty }
+    | Ty_function of { suffix : fn_suffix; result : ty }
+
+  type type_arg = Arg_type of type_ | Arg_auto of Token.t
+
+  (** The operand of [typeof] and [alignas]. *)
+  type operand =
+    | Operand_type of type_
+    | Operand_expr of expr
+    | Operand_either of type_or_expr
+        (** a path, or a path that is indexed: name resolution decides *)
+
+  type stmt =
+    | Stmt_decl of decl
+    | Stmt_block of block
+    | Stmt_return of return_stmt
+    | Stmt_expr of expr_stmt
+    | Stmt_empty of empty_stmt
+    | Stmt_error of error
+
+  type member_item =
+    | Member_fields of member
+    | Member_static_assert of static_assert
+    | Member_error of error
+
+  type struct_kind = Struct | Union
+  type tag_kind = Tag_struct | Tag_union | Tag_enum
+  type typeof_kind = Typeof | Typeof_unqual
+  type designation = Designate_member of Token.t | Designate_index of expr
+  type member_access = Access  (** [.] *) | Optional_access  (** [?.] *)
+
+  type prefix_op =
+    | Pre_increment
+    | Pre_decrement
+    | Address_of
+    | Dereference
+    | Plus
+    | Negate
+    | Bit_not
+    | Not
+
+  type postfix_op = Post_increment | Post_decrement
+
+  type binary_op =
+    | Mul
+    | Div
+    | Rem
+    | Add
+    | Sub
+    | Shl
+    | Shr
+    | Lt
+    | Gt
+    | Le
+    | Ge
+    | Eq
+    | Ne
+    | Bit_and
+    | Bit_xor
+    | Bit_or
+    | And
+    | Or
+
+  type assign_op = Assign  (** [=] *) | Compound of binary_op  (** [+=] *)
+end
+
+module type S = sig
+  include module type of struct
+    include Types
+  end
+
+  val syntax : _ node -> Cst.Node.t
+  val span : _ node -> Source.Span.t option
+  val text : Token.t -> string
+  val decl_syntax : decl -> Cst.Node.t
+  val specifier_syntax : specifier -> Cst.Node.t
+  val expr_syntax : expr -> Cst.Node.t
+  val stmt_syntax : stmt -> Cst.Node.t
+  val file : Cst.Node.t -> file option
+  val decl : Cst.Node.t -> decl option
+  val type_ : Cst.Node.t -> type_ option
+  val specifier : Cst.Node.t -> specifier option
+  val suffix : Cst.Node.t -> suffix option
+  val expr : Cst.Node.t -> expr option
+  val stmt : Cst.Node.t -> stmt option
+
+  val find_all : (Cst.Node.t -> 'a option) -> Cst.Node.t -> 'a list
+  (** Every node under the given one, itself included, that the function views,
+      in source order. *)
+
+  module File : sig
+    val decls : file -> decl list
+  end
+
+  module Attr_spec : sig
+    val attrs : attr_spec -> attr list
+  end
+
+  module Attr : sig
+    val prefix : attr -> Token.t option
+    (** [gnu] in [gnu::packed] *)
+
+    val name : attr -> Token.t option
+
+    val arguments : attr -> Token.t list option
+    (** The tokens between the parentheses, when there are parentheses. *)
+  end
+
+  module Attr_decl : sig
+    val attributes : attr_decl -> attr_spec list
+  end
+
+  module Alignas : sig
+    val operand : alignas -> operand option
+  end
+
+  module Type_def : sig
+    val attributes : type_def -> attr_spec list
+    val name : type_def -> Token.t option
+    val type_params : type_def -> type_param list
+
+    val ty : type_def -> type_ option
+    (** [None] for an abstract type, [type N;]. *)
+  end
+
+  module Type_param : sig
+    val name : type_param -> Token.t option
+  end
+
+  module Var_decl : sig
+    val attributes : var_decl -> attr_spec list
+
+    val specifiers : var_decl -> Token.t list
+    (** [static], [extern], [constexpr], [auto] and the other C23 storage-class
+        and function specifiers, as written. *)
+
+    val alignas : var_decl -> alignas list
+
+    val ty : var_decl -> type_ option
+    (** [None] when the type is inferred, as in C23's [auto x = 1;]. *)
+
+    val variables : var_decl -> variable list
+  end
+
+  module Variable : sig
+    val name : variable -> Token.t option
+    val initializer_ : variable -> expr option
+  end
+
+  module Fn_decl : sig
+    val attributes : fn_decl -> attr_spec list
+    val specifiers : fn_decl -> Token.t list
+    val alignas : fn_decl -> alignas list
+    val result : fn_decl -> type_ option
+    val name : fn_decl -> Token.t option
+    val type_params : fn_decl -> type_param list
+    val params : fn_decl -> param list
+
+    val variadic : fn_decl -> Token.t option
+    (** The [...], which is reported as not supported yet. *)
+
+    val body : fn_decl -> block option
+  end
+
+  module Param : sig
+    val attributes : param -> attr_spec list
+    val ty : param -> type_ option
+    val name : param -> Token.t option
+  end
+
+  module Static_assert : sig
+    val condition : static_assert -> expr option
+    val message : static_assert -> Token.t option
+  end
+
+  module Type : sig
+    val specifier : type_ -> specifier option
+
+    val suffixes : type_ -> suffix list
+    (** In source order. *)
+
+    val structure : type_ -> ty option
+    (** What the type is. [None] when it has no specifier. *)
+  end
+
+  module Ty_basic : sig
+    val keywords : ty_basic -> Token.t list
+  end
+
+  module Path : sig
+    val segments : path -> Token.t list
+  end
+
+  module Ty_name : sig
+    val path : ty_name -> path option
+    val args : ty_name -> type_arg list
+  end
+
+  module Ty_struct : sig
+    val kind : ty_struct -> struct_kind option
+    val members : ty_struct -> member_item list
+  end
+
+  module Member : sig
+    val attributes : member -> attr_spec list
+    val alignas : member -> alignas list
+    val ty : member -> type_ option
+
+    val fields : member -> field list
+    (** Empty for an anonymous struct or union member. *)
+  end
+
+  module Field : sig
+    val name : field -> Token.t option
+    (** [None] for an unnamed bit-field. *)
+
+    val width : field -> expr option
+  end
+
+  module Ty_enum : sig
+    val underlying : ty_enum -> type_ option
+    val enumerators : ty_enum -> enumerator list
+  end
+
+  module Enumerator : sig
+    val name : enumerator -> Token.t option
+    val attributes : enumerator -> attr_spec list
+    val value : enumerator -> expr option
+  end
+
+  module Ty_enum_union : sig
+    val underlying : ty_enum_union -> type_ option
+    val members : ty_enum_union -> member_item list
+  end
+
+  module Ty_tag : sig
+    val kind : ty_tag -> tag_kind option
+    val path : ty_tag -> path option
+  end
+
+  module Ty_typeof : sig
+    val kind : ty_typeof -> typeof_kind option
+    val operand : ty_typeof -> operand option
+  end
+
+  module Array_suffix : sig
+    val bracket : array_suffix -> bracket
+  end
+
+  module Fn_suffix : sig
+    val params : fn_suffix -> param list
+    val variadic : fn_suffix -> Token.t option
+  end
+
+  module Type_or_expr : sig
+    val path : type_or_expr -> path option
+
+    val indices : type_or_expr -> expr list
+    (** As a type these are array lengths, in C order; as an expression they
+        index the path, left to right. *)
+  end
+
+  module Block : sig
+    val attributes : block -> attr_spec list
+    val stmts : block -> stmt list
+  end
+
+  module Return_stmt : sig
+    val value : return_stmt -> expr option
+  end
+
+  module Expr_stmt : sig
+    val expr : expr_stmt -> expr option
+  end
+
+  module Expr_lit : sig
+    val tokens : expr_lit -> Token.t list
+    (** One token, or several adjacent string literals. *)
+  end
+
+  module Expr_path : sig
+    val path : expr_path -> path option
+
+    val type_args : expr_path -> type_arg list option
+    (** [f::<int, auto>]: [None] when there is no [::<]. *)
+  end
+
+  module Expr_paren : sig
+    val inner : expr_paren -> expr option
+  end
+
+  module Expr_prefix : sig
+    val op : expr_prefix -> prefix_op option
+    val operand : expr_prefix -> expr option
+  end
+
+  module Expr_postfix : sig
+    val op : expr_postfix -> postfix_op option
+    val operand : expr_postfix -> expr option
+  end
+
+  module Expr_binary : sig
+    val lhs : expr_binary -> expr option
+    val op : expr_binary -> binary_op option
+    val rhs : expr_binary -> expr option
+  end
+
+  module Expr_assign : sig
+    val target : expr_assign -> expr option
+    val op : expr_assign -> assign_op option
+    val value : expr_assign -> expr option
+  end
+
+  module Expr_cond : sig
+    val condition : expr_cond -> expr option
+    val then_ : expr_cond -> expr option
+    val else_ : expr_cond -> expr option
+  end
+
+  module Expr_call : sig
+    val callee : expr_call -> expr option
+    val args : expr_call -> expr list
+  end
+
+  module Expr_index : sig
+    val base : expr_index -> expr option
+    val index : expr_index -> expr option
+  end
+
+  module Expr_field : sig
+    val base : expr_field -> expr option
+    val access : expr_field -> member_access option
+    val name : expr_field -> Token.t option
+  end
+
+  module Expr_braced : sig
+    val items : expr_braced -> init_item list
+  end
+
+  module Init_item : sig
+    val designators : init_item -> designator list
+    val value : init_item -> expr option
+  end
+
+  module Designator : sig
+    val designation : designator -> designation option
+  end
+end

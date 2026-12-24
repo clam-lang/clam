@@ -1,0 +1,474 @@
+open Machinery
+open Grammar_intf
+module C = Cst
+
+module Make (E : EXPR) (D : DECL) = struct
+  (* Bracket suffixes read in C order within a run, so what comes before a
+     suffix matters. *)
+  type previous = Bracket | Not_bracket
+  type seen = No_params | Some_params
+
+  let join a b =
+    match (a, b) with
+    | Type_only, (Type_only | Name_like | Call_like)
+    | (Name_like | Call_like), Type_only ->
+        Type_only
+    | Call_like, (Name_like | Call_like) | Name_like, Call_like -> Call_like
+    | Name_like, Name_like -> Name_like
+
+  (* Diagnostics *)
+
+  let native_tag st ~keyword =
+    let name = Token.spelling (nth st 0) in
+    error st ~label:"a tag"
+      ~notes:
+        [
+          Printf.sprintf "a type is named with `type`: `type %s = %s { ... };`"
+            name keyword;
+        ]
+      (Printf.sprintf "`%s` with a body must not have a tag" keyword)
+
+  let tag_without_module st ~keyword =
+    let name = Token.spelling (nth st 0) in
+    error st ~label:"a tag with no module"
+      ~notes:
+        [
+          Printf.sprintf
+            "`%s %s` can only refer to a tag from a C header: to use a type \
+             named with `type`, write `%s` alone"
+            keyword name name;
+        ]
+      (Printf.sprintf
+         "a tag must be qualified by the module of its C header: `%s m::%s`"
+         keyword name)
+
+  let tag_with_body st =
+    error st ~label:"a body" "a tag from a C header must not be given a body"
+
+  let qualifier_in_array_run st =
+    error st ~label:"after a qualifier"
+      ~notes:[ "write the qualifier after the last bracket" ]
+      "what a qualifier between two bracket suffixes applies to is not decided \
+       yet"
+
+  let c_function_pointer_declarator st =
+    error st ~label:"a C declarator"
+      ~notes:
+        [
+          "a pointer to a function is written as a whole type before the name: \
+           `int(int)* f`";
+        ]
+      "a declared name must not be in parentheses"
+
+  let c_array_declarator st ~ty ~name =
+    let first = position st in
+    let m = open_ st in
+    while at st Token.LBracket do
+      balanced st
+    done;
+    finish st m C.ErrorTree;
+    let brackets = { first; last = position st } in
+    error_at st (span_of st brackets) ~label:"a C array declarator"
+      (Printf.sprintf
+         "an array's length must be written in the type, before the name: \
+          `%s%s %s`"
+         (spelled st ty) (spelled st brackets)
+         (spelled st { first = name; last = name + 1 }))
+
+  let variadic_not_last st =
+    error st ~label:"after `...`" "`...` must be the last parameter"
+
+  let variadic_alone st =
+    error st ~label:"no parameter before it"
+      "`...` must come after at least one parameter"
+
+  let variadic_definition st =
+    error st ~label:"not supported yet"
+      ~notes:[ "a variadic function from a C header can still be called" ]
+      "a function with `...` in its parameter list cannot be declared yet"
+
+  let call_or_function_type st =
+    error st ~label:"a call or a function type"
+      "whether a name followed by parentheses is a call or a function type \
+       here is not decided yet"
+
+  (* `_Atomic`, `_Atomic(T)`, `_BitInt(N)` *)
+  let unsupported_with_argument st =
+    let m = open_ st in
+    not_supported_yet st;
+    advance st;
+    if at st Token.LParen then balanced st;
+    finish st m C.ErrorTree
+
+  let keyword_as_name st what =
+    let m = open_ st in
+    expected_name st what;
+    advance st;
+    finish st m C.ErrorTree
+
+  let at_qualifier st =
+    match nth st 0 with
+    | Token.Const | Volatile | Restrict -> true
+    | Atomic -> nth st 1 <> Token.LParen
+    | _ -> false
+
+  (* What can follow a declared name. A keyword before one of these was meant
+     as a name. *)
+  let name_follower : Token.kind -> bool = function
+    | Token.Eq | Semi | Comma | LParen | RParen | LBracket | Colon -> true
+    | _ -> false
+
+  let declared_name st ~ty =
+    match (nth st 0, nth st 1) with
+    | Token.Ident _, _ ->
+        let name = position st in
+        advance st;
+        if at st Token.LBracket then c_array_declarator st ~ty ~name;
+        Named
+    | Token.LParen, Token.Star ->
+        let m = open_ st in
+        c_function_pointer_declarator st;
+        balanced st;
+        if at st Token.LParen then balanced st;
+        finish st m C.ErrorTree;
+        Named
+    | k, follower when is_keyword k && name_follower follower ->
+        keyword_as_name st "a name";
+        Named
+    | _ -> Unnamed
+
+  let rec type_ st =
+    let m = open_ st in
+    let before = qualifiers st in
+    let specifier = specifier st in
+    let after = qualifiers st in
+    let shape =
+      suffixes st ~previous:Not_bracket (join before (join specifier after))
+    in
+    finish st m C.Type;
+    shape
+
+  and qualifiers st =
+    if at_qualifier st then (
+      commit st;
+      while at_qualifier st do
+        qualifier st
+      done;
+      Type_only)
+    else Name_like
+
+  and qualifier st =
+    match nth st 0 with
+    | Token.Atomic -> unsupported_with_argument st
+    | _ -> advance st
+
+  and specifier st =
+    match nth st 0 with
+    | Token.Ident _ -> name st
+    | Struct | Union -> keyword_specifier st struct_or_union
+    | Enum -> keyword_specifier st enum
+    | Typeof | Typeof_unqual -> keyword_specifier st typeof
+    | Atomic | Bitint -> keyword_specifier st unsupported_with_argument
+    | k when basic_type_keyword k -> keyword_specifier st basic
+    | _ ->
+        expected st "a type";
+        Type_only
+
+  (* A specifier that starts with a keyword can only be a type. *)
+  and keyword_specifier st parse =
+    commit st;
+    parse st;
+    Type_only
+
+  and basic st =
+    let m = open_ st in
+    while basic_type_keyword (nth st 0) do
+      advance st
+    done;
+    finish st m C.TyBasic
+
+  and name st =
+    let m = open_ st in
+    path st;
+    let shape =
+      if at st Token.Lt then (
+        type_args st;
+        Type_only)
+      else Name_like
+    in
+    finish st m C.TyName;
+    shape
+
+  and type_args st =
+    let m = open_ st in
+    delimited st ~missing_comma:End_of_list ~close:Token.Gt
+      ~first:(fun k -> k = Token.Auto || type_first k)
+      ~what:"a type argument" type_arg;
+    finish st m C.TypeArgs
+
+  and type_arg st =
+    if at st Token.Auto then ignore (leaf st C.AutoArg) else ignore (type_ st)
+
+  and struct_or_union st =
+    let m = open_ st in
+    let keyword = Token.to_string (nth st 0) in
+    advance st;
+    tagged st m ~keyword ~body:member_list ~kind:C.TyStruct
+
+  and enum st =
+    let m = open_ st in
+    advance st;
+    if eat st Token.Union then
+      tagged st m ~keyword:"enum union" ~kind:C.TyEnumUnion ~body:(fun st ->
+          enum_base st;
+          member_list st)
+    else
+      tagged st m ~keyword:"enum" ~kind:C.TyEnum ~body:(fun st ->
+          enum_base st;
+          enumerator_list st)
+
+  (* After `struct`, `union`, `enum` or `enum union`: a body, or a tag from a C
+     header, `m::name`. *)
+  and tagged st m ~keyword ~body ~kind =
+    match (nth st 0, nth st 1) with
+    | Token.Ident _, Token.ColonColon -> tag st m
+    | Token.Ident _, (Token.LBrace | Token.Colon) ->
+        native_tag st ~keyword;
+        advance st;
+        body st;
+        finish st m kind
+    | Token.Ident _, _ ->
+        tag_without_module st ~keyword;
+        advance st;
+        finish st m C.TyTag
+    | _ ->
+        body st;
+        finish st m kind
+
+  and tag st m =
+    path st;
+    if at st Token.LBrace then (
+      let body = open_ st in
+      tag_with_body st;
+      balanced st;
+      finish st body C.ErrorTree);
+    finish st m C.TyTag
+
+  and enum_base st = if eat st Token.Colon then ignore (type_ st)
+
+  and member_list st =
+    if at st Token.LBrace then (
+      let m = open_ st in
+      let opening = current st in
+      advance st;
+      while not (at st Token.RBrace || at_eof st) do
+        if member_first st then member st else junk st "a member"
+      done;
+      expect_closing st Token.RBrace opening;
+      finish st m C.MemberList)
+    else expected st "`{`"
+
+  and member_first st =
+    match nth st 0 with
+    | Token.Alignas | Static_assert -> true
+    | k -> type_first k || Attrs.at_attributes st
+
+  and member st =
+    let m = open_ st in
+    if at st Token.Static_assert then D.static_assert st m
+    else (
+      ignore (Attrs.attributes st);
+      while at st Token.Alignas do
+        alignas st
+      done;
+      let first = position st in
+      ignore (type_ st);
+      let ty = { first; last = position st } in
+      if not (at st Token.Semi) then fields st ~ty;
+      expect_semi st;
+      finish st m C.Member)
+
+  and fields st ~ty =
+    field st ~ty;
+    while eat st Token.Comma do
+      field st ~ty
+    done
+
+  (* `name`, `name : width`, or `: width` alone *)
+  and field st ~ty =
+    let m = open_ st in
+    (match (declared_name st ~ty, nth st 0) with
+    | Named, _ | Unnamed, Token.Colon -> ()
+    | Unnamed, _ -> expected_name st "a member name");
+    if eat st Token.Colon then E.constant_expr st;
+    finish st m C.Field
+
+  and enumerator_list st =
+    if at st Token.LBrace then (
+      let m = open_ st in
+      delimited st ~skip:skip_expected_name ~close:Token.RBrace ~first:is_ident
+        ~what:"an enumerator" enumerator;
+      finish st m C.EnumeratorList)
+    else expected st "`{`"
+
+  and enumerator st =
+    let m = open_ st in
+    advance st;
+    ignore (Attrs.attributes st);
+    if eat st Token.Eq then E.constant_expr st;
+    finish st m C.Enumerator
+
+  and typeof st =
+    let m = open_ st in
+    advance st;
+    parenthesised_operand st;
+    finish st m C.TyTypeof
+
+  and alignas st =
+    let m = open_ st in
+    advance st;
+    parenthesised_operand st;
+    finish st m C.Alignas
+
+  and parenthesised_operand st =
+    if at st Token.LParen then (
+      let opening = current st in
+      advance st;
+      type_or_expr st ~stop:(fun k -> k = Token.RParen);
+      expect_closing st Token.RParen opening)
+    else expected st "`(`"
+
+  and suffixes st ~previous shape =
+    match (nth st 0, nth st 1) with
+    | Token.Star, _ ->
+        ignore (leaf st C.PointerSuffix);
+        suffixes st ~previous:Not_bracket Type_only
+    | Token.Question, _ ->
+        ignore (leaf st C.OptionalSuffix);
+        suffixes st ~previous:Not_bracket Type_only
+    | Token.LBracket, _ ->
+        let length = array_suffix st in
+        suffixes st ~previous:Bracket (join shape length)
+    | Token.LParen, Token.Star -> shape
+    | Token.LParen, _ ->
+        let params = fn_suffix st in
+        suffixes st ~previous:Not_bracket (join shape params)
+    | _ when at_qualifier st ->
+        ignore (qualifiers st);
+        qualifiers_after_suffix st ~previous;
+        suffixes st ~previous:Not_bracket Type_only
+    | _ -> shape
+
+  and qualifiers_after_suffix st ~previous =
+    match previous with
+    | Bracket -> if at st Token.LBracket then qualifier_in_array_run st
+    | Not_bracket -> ()
+
+  (* `[]`, `[*]` or `[length]` *)
+  and array_suffix st =
+    let m = open_ st in
+    let opening = current st in
+    advance st;
+    let shape =
+      match (nth st 0, nth st 1) with
+      | Token.RBracket, _ -> Type_only
+      | Token.Star, Token.RBracket ->
+          advance st;
+          Type_only
+      | _ ->
+          shield st (fun () -> E.expr st);
+          Name_like
+    in
+    expect_closing st Token.RBracket opening;
+    finish st m C.ArraySuffix;
+    shape
+
+  and fn_suffix st =
+    let m = open_ st in
+    let shape = params st ~variadic:Variadic_allowed in
+    finish st m C.FnSuffix;
+    shape
+
+  and params st ~variadic =
+    let opening = current st in
+    advance st;
+    let rec go ~seen shape =
+      if at st Token.RParen || at_eof st then shape
+      else if at st Token.Ellipsis then (
+        variadic_param st ~variadic ~seen;
+        go ~seen Type_only)
+      else if type_first (nth st 0) || Attrs.at_attributes st then (
+        let param = param st in
+        if not (at st Token.RParen) then
+          expect ~what:"`,` or `)`" st Token.Comma;
+        go ~seen:Some_params (join shape param))
+      else if list_recovery (nth st 0) then shape
+      else (
+        skip_expected st "a parameter";
+        ignore (eat st Token.Comma);
+        go ~seen Type_only)
+    in
+    let shape = go ~seen:No_params Call_like in
+    expect_closing st Token.RParen opening;
+    shape
+
+  and variadic_param st ~variadic ~seen =
+    (match (variadic, seen) with
+    | Variadic_unsupported, (No_params | Some_params) -> variadic_definition st
+    | Variadic_allowed, No_params -> variadic_alone st
+    | Variadic_allowed, Some_params -> ());
+    ignore (leaf st C.Variadic);
+    if not (at st Token.RParen) then (
+      variadic_not_last st;
+      ignore (eat st Token.Comma))
+
+  (* A parameter that is a bare type keeps the type's shape, as it could be an
+     argument of a call. *)
+  and param st =
+    let m = open_ st in
+    let attributes = Attrs.attributes st in
+    let first = position st in
+    let shape = type_ st in
+    let named = declared_name st ~ty:{ first; last = position st } in
+    finish st m C.Param;
+    match (attributes, named) with
+    | Attributed, (Named | Unnamed) | Bare, Named -> Type_only
+    | Bare, Unnamed -> shape
+
+  and try_type st ~stop =
+    attempt st (fun () ->
+        let shape = type_ st in
+        if stop (nth st 0) then Some shape else None)
+
+  (* A path, then `[e]` any number of times: one node that is a type or an
+     expression. *)
+  and neutral st =
+    let m = open_ st in
+    path st;
+    while at st Token.LBracket do
+      let opening = current st in
+      advance st;
+      E.expr st;
+      expect_closing st Token.RBracket opening
+    done;
+    finish st m C.TypeOrExpr
+
+  and type_or_expr st ~stop =
+    if type_only_first (nth st 0) then ignore (type_ st)
+    else if is_ident (nth st 0) then name_operand st ~stop
+    else E.expr st
+
+  (* An operand that starts with a name: tried as a type first. *)
+  and name_operand st ~stop =
+    let start = checkpoint st in
+    match try_type st ~stop with
+    | Some Type_only -> ()
+    | Some Name_like ->
+        rollback st start;
+        neutral st
+    | Some Call_like ->
+        rollback st start;
+        call_or_function_type st;
+        E.expr st
+    | None -> E.expr st
+end

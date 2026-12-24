@@ -1,10 +1,12 @@
 type kind =
   | File
-  | ErrorTree  (** tokens the parser could not place, or a construct it rejected *)
+  | ErrorTree
+      (** tokens the parser could not place, or a construct it rejected *)
   | TypeDef  (** [type N<T> = T;] or the abstract [type N;] *)
   | VarDecl  (** specifiers, a [Type] unless it is inferred, then [Variable]s *)
   | Variable  (** [name] or [name = initializer] *)
-  | FnDecl  (** a function declaration, or a definition when it ends in a [Block] *)
+  | FnDecl
+      (** a function declaration, or a definition when it ends in a [Block] *)
   | TypeParams
   | TypeParam
   | ParamList
@@ -16,7 +18,9 @@ type kind =
   | Attr
   | AttrArgs  (** balanced tokens in parentheses *)
   | Alignas
-  | Type  (** a whole type: qualifier tokens, a specifier node, then suffix nodes and qualifier tokens in source order *)
+  | Type
+      (** a whole type: qualifier tokens, a specifier node, then suffix nodes
+          and qualifier tokens in source order *)
   | TyBasic  (** a run of keywords: [void], [unsigned long] *)
   | TyName  (** a [Path] and its [TypeArgs] *)
   | Path
@@ -29,14 +33,17 @@ type kind =
   | TyTypeof
   | MemberList
   | Member
-  | Field  (** a member's name and bit-field width, either of which can be missing *)
+  | Field
+      (** a member's name and bit-field width, either of which can be missing *)
   | EnumeratorList
   | Enumerator
   | PointerSuffix
   | OptionalSuffix
   | ArraySuffix
   | FnSuffix
-  | TypeOrExpr  (** a [Path], then [[e]] any number of times: a type or an expression, which name resolution decides *)
+  | TypeOrExpr
+      (** a [Path], then [[e]] any number of times: a type or an expression,
+          which name resolution decides *)
   | Block
   | ReturnStmt
   | ExprStmt

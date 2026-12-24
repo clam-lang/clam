@@ -31,6 +31,7 @@ type checkpoint = {
 }
 
 type range = { first : int; last : int }
+type missing_comma = Next_element | End_of_list
 
 let max_fuel = 256
 
@@ -251,6 +252,12 @@ let skip_expected st what =
   advance st;
   finish st m C.ErrorTree
 
+let skip_expected_name st what =
+  let m = open_ st in
+  expected_name st what;
+  advance st;
+  finish st m C.ErrorTree
+
 (* Token text *)
 
 let span_of st { first; last } =
@@ -353,8 +360,7 @@ let skip_to_end st =
 (* Report the current token and skip it in an error tree, with the rest of
    what it starts: a bracket's contents, or the tokens up to the end of the
    declaration or statement. *)
-let junk st what =
-  let m = open_ st in
+let junk_at st m what =
   expected st what;
   let k = nth st 0 in
   advance st;
@@ -372,6 +378,22 @@ let junk st what =
       skip_to_end st;
       ignore (eat st Token.Semi));
   finish st m C.ErrorTree
+
+let junk st what = junk_at st (open_ st) what
+
+(* Skip one declaration or statement that is not parsed: through its [;], or
+   through the [}] of its first block. *)
+let skip_item st =
+  let rec go depth =
+    let k = nth st 0 in
+    if at_eof st || (depth = 0 && k = Token.RBrace) then ()
+    else (
+      advance st;
+      let depth = depth + bracket_nesting k in
+      if depth = 0 && k = Token.RBrace then ignore (eat st Token.Semi)
+      else if not (depth = 0 && k = Token.Semi) then go (max 0 depth))
+  in
+  go 0
 
 (* The [;] that ends a declaration or statement. What is in the way is
    skipped. *)
@@ -404,28 +426,29 @@ let balanced st =
   go 1
 
 (* [elem* close] with commas between elements, after the opening bracket. *)
-let delimited_after_open st ~opening ~close:close_tok ~first ~what elem =
+let delimited_after_open ?(skip = skip_expected) ?(missing_comma = Next_element)
+    st ~opening ~close:close_tok ~first ~what elem =
   let rec go () =
     if at st close_tok || at_eof st then ()
     else if first (nth st 0) then (
       elem st;
-      if not (at st close_tok) then
-        expect ~what:("`,` or " ^ describe close_tok) st Token.Comma;
-      go ())
+      if at st close_tok || eat st Token.Comma then go ()
+      else (
+        expected st ("`,` or " ^ describe close_tok);
+        match missing_comma with Next_element -> go () | End_of_list -> ()))
     else if list_recovery (nth st 0) then ()
     else (
-      skip_expected st what;
+      skip st what;
       ignore (eat st Token.Comma);
       go ())
   in
   go ();
   expect_closing st close_tok opening
 
-(* [open elem* close] with commas between elements. *)
-let delimited st ~close ~first ~what elem =
+let delimited ?skip ?missing_comma st ~close ~first ~what elem =
   let opening = current st in
   advance st;
-  delimited_after_open st ~opening ~close ~first ~what elem
+  delimited_after_open ?skip ?missing_comma st ~opening ~close ~first ~what elem
 
 (* Shared grammar *)
 

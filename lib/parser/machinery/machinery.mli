@@ -101,6 +101,7 @@ val not_implemented_yet : state -> unit
 val expect : ?what:string -> state -> Token.kind -> unit
 val expect_closing : state -> Token.kind -> Token.t -> unit
 val skip_expected : state -> string -> unit
+val skip_expected_name : state -> string -> unit
 
 (** {1 Token text} *)
 
@@ -128,26 +129,35 @@ val list_recovery : Token.kind -> bool
 (** {1 Recovery and lists} *)
 
 val skip_to_end : state -> unit
+
 val junk : state -> string -> unit
+(** Report the current token and skip it in an error tree, with the rest of what
+    it starts. *)
+
+val junk_at : state -> mark -> string -> unit
+(** [junk], into a node already open. *)
+
+val skip_item : state -> unit
+(** Skip one declaration or statement that is not parsed: through its [;], or
+    through the [}] of its first block. *)
+
 val expect_semi : state -> unit
 val balanced : state -> unit
 
-val delimited_after_open :
-  state ->
-  opening:Token.t ->
-  close:Token.kind ->
-  first:(Token.kind -> bool) ->
-  what:string ->
-  (state -> unit) ->
-  unit
+(** What a list does after an element that no comma follows. *)
+type missing_comma = Next_element | End_of_list
 
 val delimited :
+  ?skip:(state -> string -> unit) ->
+  ?missing_comma:missing_comma ->
   state ->
   close:Token.kind ->
   first:(Token.kind -> bool) ->
   what:string ->
   (state -> unit) ->
   unit
+(** [open elem, elem close], at the opening bracket. What cannot start an
+    element is reported by [skip], which is [skip_expected] unless given. *)
 
 (** {1 Shared grammar} *)
 

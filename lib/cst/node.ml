@@ -73,9 +73,7 @@ let prev_sibling n = if n.index = 0 then None else sibling n (-1)
 
 let rec edge_token pick (g : Green.t) =
   List.find_map
-    (function
-      | Green.Token t -> Some t
-      | Green.Tree t -> edge_token pick t)
+    (function Green.Token t -> Some t | Green.Tree t -> edge_token pick t)
     (pick g.children)
 
 let span n =

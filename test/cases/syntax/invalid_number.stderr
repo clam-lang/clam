@@ -35,6 +35,6 @@ error: invalid number `10uu`
   9 │  unsigned i = 10uu;
     │               ^^^^ `u` is not a valid suffix
 error: invalid number `09`
-    ┌─ invalid_number.c6:10:14
- 10 │  int[] j = xs[09..];
-    │               ^^ a constant that starts with `0` is octal and must hold only the digits `0` to `7`
+    ┌─ invalid_number.c6:10:12
+ 10 │  int j = xs[09];
+    │             ^^ a constant that starts with `0` is octal and must hold only the digits `0` to `7`

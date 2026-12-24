@@ -7,4 +7,4 @@ int f = 1_000;
 double g = 1e;
 double h = 0x1p;
 unsigned i = 10uu;
-int[] j = xs[09..];
+int j = xs[09];

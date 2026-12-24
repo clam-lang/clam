@@ -1,2 +1,3 @@
-char[] s = "oops;
+char[] s = "oops
+;
 int x = 1;

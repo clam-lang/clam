@@ -1,0 +1,202 @@
+open Machinery
+open Grammar_intf
+module C = Cst
+
+module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
+  (* Whether `auto` is among a declaration's specifiers. *)
+  type auto = Auto_seen | No_auto
+
+  (* What an attempt at a block-level declaration found. *)
+  type tried = Variables of range | Function
+
+  let storage_first : Token.kind -> bool = function
+    | Token.Static | Extern | Constexpr | Auto | Thread_local | Register
+    | Inline | Noreturn ->
+        true
+    | _ -> false
+
+  let declaration_only_first : Token.kind -> bool = function
+    | Token.Alignas | Type | Static_assert | Module -> true
+    | k -> type_only_first k || storage_first k
+
+  let declaration_first st =
+    match nth st 0 with
+    | Token.Ident _ | Macro_name _ -> true
+    | k -> declaration_only_first k || Attrs.at_attributes st
+
+  (* Diagnostics *)
+
+  let nested_function st =
+    error st ~label:"a function body"
+      "a function must not be defined inside a function"
+
+  let c_pointer_declarator st =
+    error st ~label:"a C declarator"
+      ~notes:[ "`int* a, b;` declares two pointers" ]
+      "`*` must be written in the type: every name in a declaration has the \
+       type written before the first"
+
+  (* The one place that says a declaration is not parsed yet: `module` and
+     macro invocations. The next step replaces it. *)
+  let unsupported_declaration st m =
+    not_implemented_yet st;
+    skip_item st;
+    finish st m C.ErrorTree
+
+  let static_assert st m =
+    advance st;
+    if at st Token.LParen then (
+      let opening = current st in
+      advance st;
+      E.constant_expr st;
+      if eat st Token.Comma then
+        if is_string (nth st 0) then advance st
+        else expected st "a string literal";
+      expect_closing st Token.RParen opening)
+    else expected st "`(`";
+    expect_semi st;
+    finish st m C.StaticAssert
+
+  let type_params st =
+    let m = open_ st in
+    delimited st ~skip:skip_expected_name ~missing_comma:End_of_list
+      ~close:Token.Gt ~first:is_ident ~what:"a type parameter" (fun st ->
+        ignore (leaf st C.TypeParam));
+    finish st m C.TypeParams
+
+  let type_def st m =
+    advance st;
+    let name = position st in
+    (match T.declared_name st ~ty:{ first = name; last = name } with
+    | Named -> ()
+    | Unnamed -> expected_name st "a type name");
+    if at st Token.Lt then type_params st;
+    if eat st Token.Eq then ignore (T.type_ st)
+    else if type_first (nth st 0) then (
+      expected st "`=`";
+      ignore (T.type_ st));
+    expect_semi st;
+    finish st m C.TypeDef
+
+  let specifiers st =
+    let rec go auto =
+      match nth st 0 with
+      | Token.Auto ->
+          advance st;
+          go Auto_seen
+      | Token.Alignas ->
+          T.alignas st;
+          go auto
+      | k when storage_first k ->
+          advance st;
+          go auto
+      | _ -> auto
+    in
+    go No_auto
+
+  let variable st ~ty =
+    let m = open_ st in
+    if at st Token.Star then (
+      let stars = open_ st in
+      c_pointer_declarator st;
+      while at st Token.Star do
+        advance st
+      done;
+      finish st stars C.ErrorTree);
+    (match T.declared_name st ~ty with
+    | Named -> ()
+    | Unnamed -> expected_name st "a variable name");
+    if eat st Token.Eq then E.expr st;
+    finish st m C.Variable
+
+  let variables st m ~ty =
+    variable st ~ty;
+    while eat st Token.Comma do
+      variable st ~ty
+    done;
+    expect_semi st;
+    finish st m C.VarDecl
+
+  (* `name<T>(params)`, at the name *)
+  let function_header st =
+    advance st;
+    if at st Token.Lt then type_params st;
+    if at st Token.LParen then (
+      let m = open_ st in
+      ignore (T.params st ~variadic:Variadic_unsupported);
+      finish st m C.ParamList)
+    else expected st "`(`"
+
+  let function_end st m ~level =
+    (match (nth st 0, level) with
+    | Token.Semi, (File_level | Block_level) -> advance st
+    | Token.LBrace, File_level -> S.block st
+    | Token.LBrace, Block_level ->
+        nested_function st;
+        S.block st
+    | _, (File_level | Block_level) ->
+        expected st "`;` or a function body";
+        expect_semi st);
+    finish st m C.FnDecl
+
+  (* After the type: `name(` or `name<` starts a function, and anything else
+     is a list of variables. *)
+  let after_type st m ~ty ~level =
+    match (nth st 0, nth st 1) with
+    | Token.Ident _, (Token.LParen | Token.Lt) ->
+        function_header st;
+        function_end st m ~level
+    | _ -> variables st m ~ty
+
+  (* C23's `auto x = e;` has no type. *)
+  let typed_declaration st m ~level =
+    let auto = specifiers st in
+    let first = position st in
+    (match (auto, nth st 0, nth st 1) with
+    | Auto_seen, Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) -> ()
+    | (Auto_seen | No_auto), _, _ -> ignore (T.type_ st));
+    after_type st m ~ty:{ first; last = position st } ~level
+
+  let declaration_after_attributes st m ~attributes ~level =
+    match (nth st 0, attributes) with
+    | Token.Semi, Attributed ->
+        advance st;
+        finish st m C.AttrDecl
+    | Token.Type, (Attributed | Bare) -> type_def st m
+    | Token.Static_assert, (Attributed | Bare) -> static_assert st m
+    | (Token.Module | Token.Macro_name _), (Attributed | Bare) ->
+        unsupported_declaration st m
+    | _, (Attributed | Bare) -> typed_declaration st m ~level
+
+  let declaration st ~level =
+    let m = open_ st in
+    let attributes = Attrs.attributes st in
+    declaration_after_attributes st m ~attributes ~level
+
+  (* A block item that starts with a name is a declaration if it can be read
+     as one: a whole type, then a name, then `=`, `;` or `,`, or a function
+     header and `;` or a body. Nothing before that point says which it is. *)
+  let try_declaration st m =
+    let first = position st in
+    let tried =
+      attempt st (fun () ->
+          ignore (T.type_ st);
+          match (nth st 0, nth st 1) with
+          | Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) ->
+              Some (Variables { first; last = position st })
+          | Token.Ident _, (Token.LParen | Token.Lt) -> (
+              function_header st;
+              match nth st 0 with
+              | Token.Semi | Token.LBrace -> Some Function
+              | _ -> None)
+          | _ -> None)
+    in
+    match tried with
+    | Some (Variables ty) ->
+        variables st m ~ty;
+        Declaration
+    | Some Function ->
+        function_end st m ~level:Block_level;
+        Declaration
+    | None -> Not_declaration
+end
