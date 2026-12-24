@@ -1,0 +1,1 @@
+[[nodiscard, 3]] int f();

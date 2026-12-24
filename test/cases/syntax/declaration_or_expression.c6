@@ -1,0 +1,15 @@
+void f() {
+    T * x;
+    foo(a, b) * c;
+    a < b > d;
+    T (x);
+    x = 1;
+    f(x);
+    a * b + c;
+    xs[i] = 3;
+    T[4] buf;
+    Vec<int> v = {};
+    R(int)* p;
+    a * g(c);
+    a * g(1);
+}

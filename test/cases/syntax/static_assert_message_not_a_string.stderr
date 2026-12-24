@@ -1,0 +1,4 @@
+error: expected a string literal, found `2`
+    ┌─ static_assert_message_not_a_string.c6:1:23
+  1 │  static_assert(1 == 1, 2);
+    │                        ^ expected a string literal here

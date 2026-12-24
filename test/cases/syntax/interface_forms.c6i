@@ -1,0 +1,7 @@
+type Abstract;
+type Box<T>;
+type Size = unsigned long;
+int add(int a, int b);
+T id<T>(T x);
+extern int counter;
+int[4] table;

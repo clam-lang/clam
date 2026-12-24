@@ -1,0 +1,2 @@
+int n = sizeof(int);
+int m = #as(int, n);

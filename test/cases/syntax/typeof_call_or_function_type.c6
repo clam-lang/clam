@@ -1,0 +1,3 @@
+typeof(f(x)) y;
+typeof(f(x)*) z;
+typeof(f(1)) w;

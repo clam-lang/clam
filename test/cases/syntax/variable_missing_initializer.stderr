@@ -1,0 +1,4 @@
+error: expected an expression, found `;`
+    ┌─ variable_missing_initializer.c6:1:9
+  1 │  int x = ;
+    │          ^ expected an expression here

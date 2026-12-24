@@ -1,0 +1,5 @@
+error: `enum union` with a body must not have a tag
+    ┌─ enum_union_tag.c6:1:12
+  1 │  enum union shape { int circle; void none; } s;
+    │             ^^^^^ a tag
+    = a type is named with `type`: `type shape = enum union { ... };`

@@ -1,0 +1,4 @@
+void f() {
+    int xs[3];
+    T ys[3];
+}

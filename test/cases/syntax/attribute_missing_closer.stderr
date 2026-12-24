@@ -1,0 +1,6 @@
+error: expected `]`, found `int`
+    ┌─ attribute_missing_closer.c6:1:14
+  1 │  [[nodiscard] int f();
+    │  -            ^^^ expected `]` here
+    │  │
+    │  unclosed `[`

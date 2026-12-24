@@ -1,0 +1,8 @@
+error: expected a parameter, found `3`
+    ┌─ function_param_not_a_type.c6:1:14
+  1 │  int f(int a, 3, int b);
+    │               ^ expected a parameter here
+error: expected a parameter, found `,`
+    ┌─ function_param_not_a_type.c6:2:7
+  2 │  int g(, int a);
+    │        ^ expected a parameter here

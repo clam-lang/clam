@@ -1,0 +1,6 @@
+int = 1;
+type P = struct { int x int y; };
+int f(int a int b) { return a + ; }
+struct stat s;
+char buf[16];
+int ok;

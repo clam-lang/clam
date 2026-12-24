@@ -1,0 +1,3 @@
+char buf[4096];
+int grid[3][4] = {};
+static unsigned long sizes[n + 1], count;

@@ -1,0 +1,4 @@
+error: an array's length must be written in the type, before the name: `int[] xs`
+    ┌─ function_param_c_array.c6:1:15
+  1 │  int sum(int xs[], int n);
+    │                ^^ a C array declarator

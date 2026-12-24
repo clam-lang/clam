@@ -1,0 +1,2 @@
+type Box<int> = int;
+type Two<T, 3> = T;

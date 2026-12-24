@@ -1,0 +1,1 @@
+type E = enum { default, other };

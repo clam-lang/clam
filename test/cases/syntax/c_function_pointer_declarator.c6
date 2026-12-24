@@ -1,0 +1,2 @@
+int (*f)(int);
+void g(int (*callback)(void* data));

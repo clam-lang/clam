@@ -1,0 +1,12 @@
+error: an array's length must be written in the type, before the name: `char[4096] buf`
+    ┌─ c_array_declarator.c6:1:9
+  1 │  char buf[4096];
+    │          ^^^^^^ a C array declarator
+error: an array's length must be written in the type, before the name: `int[3][4] grid`
+    ┌─ c_array_declarator.c6:2:9
+  2 │  int grid[3][4] = {};
+    │          ^^^^^^ a C array declarator
+error: an array's length must be written in the type, before the name: `unsigned long[n+1] sizes`
+    ┌─ c_array_declarator.c6:3:27
+  3 │  static unsigned long sizes[n + 1], count;
+    │                            ^^^^^^^ a C array declarator

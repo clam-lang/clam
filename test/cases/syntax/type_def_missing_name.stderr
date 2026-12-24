@@ -1,0 +1,4 @@
+error: expected a type name, found `=`
+    ┌─ type_def_missing_name.c6:1:6
+  1 │  type = int;
+    │       ^ expected a type name here

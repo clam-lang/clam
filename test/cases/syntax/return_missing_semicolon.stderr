@@ -1,0 +1,4 @@
+error: expected `;`, found `}`
+    ┌─ return_missing_semicolon.c6:1:20
+  1 │  int f() { return 0 }
+    │                     ^ expected `;` here

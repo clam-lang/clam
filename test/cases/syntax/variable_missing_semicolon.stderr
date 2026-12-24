@@ -1,0 +1,4 @@
+error: expected `;`, found `int`
+    ┌─ variable_missing_semicolon.c6:2:1
+  2 │  int y = 2;
+    │  ^^^ expected `;` here

@@ -1,0 +1,2 @@
+type P = struct;
+type U = union;

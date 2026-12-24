@@ -1,0 +1,4 @@
+error: expected a type, found `;`
+    ┌─ type_def_missing_type.c6:1:10
+  1 │  type N = ;
+    │           ^ expected a type here

@@ -1,0 +1,2 @@
+type E = enum;
+type F = enum : int;

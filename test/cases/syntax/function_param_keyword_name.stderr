@@ -1,0 +1,5 @@
+error: expected a name, found `default`
+    ┌─ function_param_keyword_name.c6:1:11
+  1 │  int f(int default);
+    │            ^^^^^^^ expected a name here
+    = to use `default` as a name, write it in backticks, as a raw identifier

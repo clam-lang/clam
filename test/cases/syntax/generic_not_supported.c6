@@ -1,0 +1,1 @@
+int x = _Generic(y, int: 1, default: 2);

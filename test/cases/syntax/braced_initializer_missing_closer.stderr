@@ -1,0 +1,4 @@
+error: expected `,` or `}`, found `;`
+    ┌─ braced_initializer_missing_closer.c6:1:18
+  1 │  int[2] a = { 1, 2;
+    │                   ^ expected `,` or `}` here

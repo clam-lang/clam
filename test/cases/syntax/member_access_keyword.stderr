@@ -1,0 +1,9 @@
+error: expected a member name, found `default`
+    ┌─ member_access_keyword.c6:1:11
+  1 │  int x = p.default;
+    │            ^^^^^^^ expected a member name here
+    = to use `default` as a name, write it in backticks, as a raw identifier
+error: expected a member name, found `;`
+    ┌─ member_access_keyword.c6:2:11
+  2 │  int y = p.;
+    │            ^ expected a member name here

@@ -1,0 +1,4 @@
+error: `_Generic` is not supported yet
+    ┌─ generic_not_supported.c6:1:9
+  1 │  int x = _Generic(y, int: 1, default: 2);
+    │          ^^^^^^^^ not supported yet

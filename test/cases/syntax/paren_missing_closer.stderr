@@ -1,0 +1,6 @@
+error: expected `)`, found `;`
+    ┌─ paren_missing_closer.c6:1:15
+  1 │  int x = (1 + 2;
+    │          -     ^ expected `)` here
+    │          │
+    │          unclosed `(`

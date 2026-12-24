@@ -1,0 +1,2 @@
+type Pair<T, U = struct { T a; U b; };
+int ok;

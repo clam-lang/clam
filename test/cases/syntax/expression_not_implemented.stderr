@@ -1,0 +1,8 @@
+error: `sizeof` is not implemented in the parser yet
+    ┌─ expression_not_implemented.c6:1:9
+  1 │  int n = sizeof(int);
+    │          ^^^^^^ not implemented yet
+error: `#as` is not implemented in the parser yet
+    ┌─ expression_not_implemented.c6:2:9
+  2 │  int m = #as(int, n);
+    │          ^^^ not implemented yet

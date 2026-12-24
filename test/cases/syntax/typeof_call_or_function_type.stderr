@@ -1,0 +1,4 @@
+error: whether a name followed by parentheses is a call or a function type here is not decided yet
+    ┌─ typeof_call_or_function_type.c6:1:8
+  1 │  typeof(f(x)) y;
+    │         ^ a call or a function type

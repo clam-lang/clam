@@ -1,0 +1,4 @@
+error: expected a type argument, found `3`
+    ┌─ type_arg_not_a_type.c6:1:5
+  1 │  Vec<3> v;
+    │      ^ expected a type argument here

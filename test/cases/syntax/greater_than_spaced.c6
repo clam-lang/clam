@@ -1,0 +1,2 @@
+bool b = x > = 1;
+int c = x > > 1;

@@ -1,0 +1,1 @@
+enum union shape { int circle; void none; } s;

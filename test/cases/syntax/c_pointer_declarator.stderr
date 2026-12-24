@@ -1,0 +1,10 @@
+error: `*` must be written in the type: every name in a declaration has the type written before the first
+    ┌─ c_pointer_declarator.c6:1:9
+  1 │  int *p, *q;
+    │          ^ a C declarator
+    = `int* a, b;` declares two pointers
+error: `*` must be written in the type: every name in a declaration has the type written before the first
+    ┌─ c_pointer_declarator.c6:2:10
+  2 │  char* a, **b;
+    │           ^ a C declarator
+    = `int* a, b;` declares two pointers

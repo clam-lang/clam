@@ -1,0 +1,2 @@
+int printf(char* fmt, ...);
+int log(char* fmt, ...) { return 0; }

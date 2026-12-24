@@ -1,0 +1,4 @@
+error: expected an attribute, found `3`
+    ┌─ attribute_stray_token.c6:1:14
+  1 │  [[nodiscard, 3]] int f();
+    │               ^ expected an attribute here

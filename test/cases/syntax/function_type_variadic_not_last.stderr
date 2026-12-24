@@ -1,0 +1,4 @@
+error: `...` must be the last parameter
+    ┌─ function_type_variadic_not_last.c6:1:19
+  1 │  int(char* fmt, ..., int n)* f;
+    │                    ^ after `...`

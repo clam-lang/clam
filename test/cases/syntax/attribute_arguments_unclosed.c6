@@ -1,0 +1,1 @@
+[[deprecated("x"]] int f();

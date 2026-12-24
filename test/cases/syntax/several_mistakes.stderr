@@ -1,0 +1,25 @@
+error: expected a variable name, found `=`
+    ┌─ several_mistakes.c6:1:5
+  1 │  int = 1;
+    │      ^ expected a variable name here
+error: expected `;`, found `int`
+    ┌─ several_mistakes.c6:2:25
+  2 │  type P = struct { int x int y; };
+    │                          ^^^ expected `;` here
+error: expected `,` or `)`, found `int`
+    ┌─ several_mistakes.c6:3:13
+  3 │  int f(int a int b) { return a + ; }
+    │              ^^^ expected `,` or `)` here
+error: expected an expression, found `;`
+    ┌─ several_mistakes.c6:3:33
+  3 │  int f(int a int b) { return a + ; }
+    │                                  ^ expected an expression here
+error: a tag must be qualified by the module of its C header: `struct m::stat`
+    ┌─ several_mistakes.c6:4:8
+  4 │  struct stat s;
+    │         ^^^^ a tag with no module
+    = `struct stat` can only refer to a tag from a C header: to use a type named with `type`, write `stat` alone
+error: an array's length must be written in the type, before the name: `char[16] buf`
+    ┌─ several_mistakes.c6:5:9
+  5 │  char buf[16];
+    │          ^^^^ a C array declarator

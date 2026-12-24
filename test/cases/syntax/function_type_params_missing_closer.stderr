@@ -1,0 +1,4 @@
+error: expected `,` or `>`, found `(`
+    ┌─ function_type_params_missing_closer.c6:1:7
+  1 │  T id<T(T x);
+    │        ^ expected `,` or `>` here

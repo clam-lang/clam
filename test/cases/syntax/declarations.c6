@@ -1,0 +1,23 @@
+type Pair<T, U> = struct { T first; U second; };
+static_assert(1 + 1 == 2, "arithmetic");
+[[maybe_unused]];
+extern int errno_value;
+constexpr int limit = 10;
+alignas(16) char[64] buffer;
+int* a, b = nullptr, c;
+
+[[nodiscard]] int add(int a, int b) { return a + b; }
+T id<T>(T x) { return x; }
+extern int puts(char* s);
+void nothing(void);
+
+int main(int argc, char*[] argv) {
+    static int calls = 0;
+    auto n = add(argc, 1);
+    Pair<int, char*> p = { .first = n, .second = argv[0] };
+    type Local = int[4];
+    Local xs = { 1, 2, 3, 4 };
+    { int inner = xs[0]; inner += 1; }
+    ;
+    return p.first >> 1 >= 2 ? xs[1] : -1;
+}

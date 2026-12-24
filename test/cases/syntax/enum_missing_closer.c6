@@ -1,0 +1,2 @@
+type E = enum { a, b;
+int ok;

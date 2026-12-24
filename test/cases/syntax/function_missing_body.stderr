@@ -1,0 +1,4 @@
+error: expected `;` or a function body, found `=`
+    ┌─ function_missing_body.c6:1:9
+  1 │  int f() = 0;
+    │          ^ expected `;` or a function body here

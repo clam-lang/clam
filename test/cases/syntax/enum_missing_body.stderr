@@ -1,0 +1,8 @@
+error: expected `{`, found `;`
+    ┌─ enum_missing_body.c6:1:14
+  1 │  type E = enum;
+    │               ^ expected `{` here
+error: expected `{`, found `;`
+    ┌─ enum_missing_body.c6:2:20
+  2 │  type F = enum : int;
+    │                     ^ expected `{` here

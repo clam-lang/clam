@@ -1,0 +1,4 @@
+error: expected `,` or `)`, found `;`
+    ┌─ function_missing_closer.c6:1:19
+  1 │  int f(int a, int b;
+    │                    ^ expected `,` or `)` here

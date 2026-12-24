@@ -1,0 +1,2 @@
+struct point { int x; int y; };
+union number { int i; float f; } n;
