@@ -8,6 +8,9 @@ exception Backtrack
 
 type event =
   | Open of C.kind
+  | Wrap of { kind : C.kind; wraps : int }
+      (** an [Open] that takes effect earlier, before the event at [wraps] or
+          before that event's wrappers *)
   | Close
   | Advance
   | Splice of { children : C.child list; tokens : int }
@@ -32,6 +35,8 @@ type state = {
   mutable pos : int;
   mutable fuel : int;
   events : event Dynarray.t;
+  wrappers : int option Dynarray.t;
+      (** for each event, the [Wrap] that opens just before it *)
   mutable diagnostics : Diagnostic.t list;
   mutable speculation : speculation;
   mutable depth : int;
@@ -69,6 +74,7 @@ let make tokens =
     pos = 0;
     fuel = max_fuel;
     events = Dynarray.create ();
+    wrappers = Dynarray.create ();
     diagnostics = [];
     speculation = Reporting;
     depth = 0;
@@ -105,9 +111,17 @@ let joined st k kind =
   let t = token st k in
   t.kind = kind && match t.spacing with Joined -> true | Spaced -> false
 
+let emit st event =
+  Dynarray.add_last st.events event;
+  Dynarray.add_last st.wrappers None
+
+let truncate st length =
+  Dynarray.truncate st.events length;
+  Dynarray.truncate st.wrappers length
+
 let advance st =
   if not (at_eof st) then (
-    Dynarray.add_last st.events Advance;
+    emit st Advance;
     st.pos <- st.pos + 1;
     refuel st)
 
@@ -120,21 +134,41 @@ let advance_n st n =
 
 let open_ st : mark =
   let m = Dynarray.length st.events in
-  Dynarray.add_last st.events (Open C.ErrorTree);
+  emit st (Open C.ErrorTree);
   m
 
+(* The wrapper of the event at [i]. One that a rollback removed is seen for
+   what it is, as the event in its place does not wrap [i]. *)
+let wrapper st i =
+  match Dynarray.get st.wrappers i with
+  | Some w when w < Dynarray.length st.events -> (
+      match Dynarray.get st.events w with
+      | Wrap { wraps; kind = _ } when wraps = i -> Some w
+      | Wrap _ | Open _ | Close | Advance | Splice _ -> None)
+  | Some _ | None -> None
+
+(* The event that the next wrapper of the event at [i] goes on: [i], or the
+   last of the wrappers it has. *)
+let rec outermost st i =
+  match wrapper st i with Some w -> outermost st w | None -> i
+
+(* No event moves: the new node's [Wrap] is appended, and the event it goes on
+   is told where. *)
 let open_before st (m : mark) : mark =
   let n = Dynarray.length st.events in
-  Dynarray.add_last st.events Close;
-  for i = n - 1 downto m do
-    Dynarray.set st.events (i + 1) (Dynarray.get st.events i)
-  done;
-  Dynarray.set st.events m (Open C.ErrorTree);
-  m
+  if m = n then open_ st
+  else
+    let wraps = outermost st m in
+    emit st (Wrap { kind = C.ErrorTree; wraps });
+    Dynarray.set st.wrappers wraps (Some n);
+    n
 
 let close st (m : mark) kind : mark =
-  Dynarray.set st.events m (Open kind);
-  Dynarray.add_last st.events Close;
+  (match Dynarray.get st.events m with
+  | Open _ -> Dynarray.set st.events m (Open kind)
+  | Wrap { wraps; kind = _ } -> Dynarray.set st.events m (Wrap { kind; wraps })
+  | Close | Advance | Splice _ -> invalid_arg "Machinery.close: not a node");
+  emit st Close;
   m
 
 let finish st m kind = ignore (close st m kind)
@@ -154,21 +188,41 @@ let children_from st ~from ~first =
     | (kind, children) :: rest -> stack := (kind, child :: children) :: rest
     | [] -> top := child :: !top
   in
-  for i = from to Dynarray.length st.events - 1 do
-    match Dynarray.get st.events i with
-    | Open kind -> stack := (kind, []) :: !stack
-    | Close -> (
-        match !stack with
-        | (kind, children) :: rest ->
-            stack := rest;
-            push (C.Tree { C.kind; children = List.rev children })
-        | [] -> ())
+  let open_node kind = stack := (kind, []) :: !stack in
+  let close_node () =
+    match !stack with
+    | (kind, children) :: rest ->
+        stack := rest;
+        push (C.Tree { C.kind; children = List.rev children })
+    | [] -> ()
+  in
+  (* The wrappers of an event open before it, the last one first. *)
+  let rec open_wrappers i =
+    match wrapper st i with
+    | None -> ()
+    | Some w -> (
+        open_wrappers w;
+        match Dynarray.get st.events w with
+        | Wrap { kind; wraps = _ } -> open_node kind
+        | Open _ | Close | Advance | Splice _ -> ())
+  in
+  let replay = function
+    | Open kind -> open_node kind
+    | Wrap _ -> ()
+    | Close -> close_node ()
     | Advance ->
         push (C.Token st.tokens.(!pos));
         incr pos
     | Splice { children; tokens } ->
         List.iter push children;
         pos := !pos + tokens
+  in
+  for i = from to Dynarray.length st.events - 1 do
+    match Dynarray.get st.events i with
+    | Wrap _ -> ()
+    | (Open _ | Close | Advance | Splice _) as event ->
+        open_wrappers i;
+        replay event
   done;
   List.rev !top
 
@@ -177,14 +231,22 @@ let build st =
   | [ C.Tree tree ] -> tree
   | _ -> { C.kind = C.File; children = [] }
 
+(* The event a node starts at: for a wrapper, the one it was put on. *)
+let rec start st (m : mark) =
+  if m < Dynarray.length st.events then
+    match Dynarray.get st.events m with
+    | Wrap { wraps; kind = _ } -> start st wraps
+    | Open _ | Close | Advance | Splice _ -> m
+  else m
+
 (* The position of the first token read after a mark. *)
 let token_at st (m : mark) =
   let tokens = ref 0 in
-  for i = m to Dynarray.length st.events - 1 do
+  for i = start st m to Dynarray.length st.events - 1 do
     match Dynarray.get st.events i with
     | Advance -> incr tokens
     | Splice { tokens = n; children = _ } -> tokens := !tokens + n
-    | Open _ | Close -> ()
+    | Open _ | Wrap _ | Close -> ()
   done;
   st.pos - !tokens
 
@@ -201,7 +263,7 @@ let checkpoint st =
 
 let rollback st cp =
   st.pos <- cp.saved_pos;
-  Dynarray.truncate st.events cp.saved_events;
+  truncate st cp.saved_events;
   st.diagnostics <- cp.saved_diagnostics;
   st.fuel <- cp.saved_fuel;
   st.overflowed <- cp.saved_overflowed
@@ -235,7 +297,7 @@ let shield st f =
 (* Memoising *)
 
 let replay st children ~stop =
-  Dynarray.add_last st.events (Splice { children; tokens = stop - st.pos });
+  emit st (Splice { children; tokens = stop - st.pos });
   st.pos <- stop;
   refuel st
 
@@ -244,7 +306,7 @@ let replay st children ~stop =
 let remember st key ~first ~from =
   let children = children_from st ~from ~first in
   let stop = st.pos in
-  Dynarray.truncate st.events from;
+  truncate st from;
   st.pos <- first;
   replay st children ~stop;
   Hashtbl.replace st.memo key (Parsed { children; stop })

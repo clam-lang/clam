@@ -36,6 +36,17 @@ let%expect_test "200 levels of nesting parse cleanly" =
     ];
   [%expect {| |}]
 
+(* Wrapping the left operand must not move what was read before it. *)
+let%expect_test "long chains of operators parse cleanly" =
+  let n = 50_000 in
+  List.iter errors
+    [
+      "int a = " ^ repeat n "x + " ^ "1;";
+      "int a = x" ^ repeat n ".y[0](1)" ^ ";";
+      "int a = f(" ^ repeat n "x, " ^ "1);";
+    ];
+  [%expect {| |}]
+
 let%expect_test "a mistake at the bottom of a deep nest is reported once" =
   let n = 200 in
   List.iter errors

@@ -15,7 +15,7 @@ This document covers types, declarations, modules, statements, expressions and m
 
 The grammar does not build trees. It appends events to a list: `Open kind`, `Close`, `Advance` (the next token) and `Splice` (nodes built earlier, see "Memoising"). `build` replays the list into a green tree.
 
-`open_ st` appends an `Open` and returns a mark, its index. `close st m kind` sets the kind at the mark and appends `Close`. `open_before st m` inserts an `Open` before an earlier mark, which is how a node gets a parent after it is parsed: `a + b` parses `a`, then wraps it.
+`open_ st` appends an `Open` and returns a mark, its index. `close st m kind` sets the kind at the mark and appends `Close`. `open_before st m` opens a node before an earlier mark, which is how a node gets a parent after it is parsed: `a + b` parses `a`, then wraps it. No event moves for it: a `Wrap` event is appended, and the event at the mark records that the `Wrap` opens just before it (`state.wrappers`). `build` opens an event's wrappers before the event, the last one first, and passes over the `Wrap` where it lies. So a chain of binary operators costs time linear in its length. A wrapper lost to a rollback is told from one that is there by the event it names (`Machinery.wrapper`).
 
 `nth st k` looks ahead and burns fuel. `advance` consumes a token and refills it. Looking 256 times without consuming raises `Stuck`, so a loop that makes no progress fails at once. Leaving a level of nesting (see "Nesting") for the first time since a token was consumed refills it too: a deep nest that ends in an error looks at the same token at every level on the way out, and a loop cannot leave the same level twice.
 
@@ -317,5 +317,3 @@ Each is one function to replace:
 - Attributes after a type or a name (`int x [[a]]`). They are parsed before a declaration, a parameter, a member, a statement and after an enumerator's name.
 
 An expression parsed inside a speculative type must be wrapped in `shield` or `memoised`, as the array length is.
-
-`open_before` moves every event after the mark, so a chain of n binary operators (`a + b + c + ...`) costs time quadratic in n: 20,000 terms take about five seconds.
