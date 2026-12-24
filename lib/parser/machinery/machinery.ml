@@ -841,6 +841,17 @@ let skip_to_comma st ~close =
     Resynced)
   else Not_resynced
 
+(* After what is no element, when no comma is further on in its line: the
+   rest of the line is no element either. *)
+let skip_rest_of_line st =
+  let stop (t : Token.t) = list_recovery t.kind || t.kind = Token.Comma in
+  match previous_token st with
+  | Some junk when not (at_eof st || stop (current st)) ->
+      let m = open_ st in
+      skip_to st ~stop:(fun t -> t.line > junk.line || stop t);
+      finish st m C.ErrorTree
+  | Some _ | None -> ()
+
 (* A keyword where an element should be, with the list going on after it. *)
 let keyword_element st close_tok =
   is_keyword (nth st 0) && (nth st 1 = Token.Comma || nth st 1 = close_tok)
@@ -873,9 +884,13 @@ let delimited_after_open ?(skip = skip_expected) ?(missing_comma = Next_element)
     then ()
     else (
       skip st what;
-      ignore (skip_to_comma st ~close:close_tok);
+      after_junk (skip_to_comma st ~close:close_tok);
       go ())
-  and after_resync = function Resynced -> go () | Not_resynced -> () in
+  and after_resync = function Resynced -> go () | Not_resynced -> ()
+  and after_junk = function
+    | Resynced -> ()
+    | Not_resynced -> skip_rest_of_line st
+  in
   go ();
   expect_closing st close_tok opening
 

@@ -1,0 +1,7 @@
+// A line that holds no element of the list is reported once.
+int[] xs = {
+    1,
+    % % %
+    2,
+};
+int ok = 1;

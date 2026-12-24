@@ -171,11 +171,15 @@ module Make (E : EXPR) (D : DECL) = struct
         D.declaration_after_attributes st m ~attributes:Bare ~level:Block_level
     | _ -> for_init_expr st m
 
+  (* A clause can be empty, and none starts with the `{` of the body. *)
+  let clause_end st =
+    at st Token.Semi || at st Token.RParen || at st Token.LBrace
+
   let for_clauses st =
     for_init st;
-    if not (at st Token.Semi || at st Token.RParen) then E.expression st;
+    if not (clause_end st) then E.expression st;
     expect st Token.Semi;
-    if not (at st Token.RParen || at st Token.LBrace) then E.expression st
+    if not (clause_end st) then E.expression st
 
   (* `(init; condition; step)` *)
   let for_header st =

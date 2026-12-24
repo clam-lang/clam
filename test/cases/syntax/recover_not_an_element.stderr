@@ -1,0 +1,4 @@
+error: expected an initializer, found `%`
+    ┌─ recover_not_an_element.c6:4:5
+  4 │      % % %
+    │      ^ expected an initializer here

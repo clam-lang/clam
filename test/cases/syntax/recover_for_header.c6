@@ -1,0 +1,6 @@
+// The body is not read as a clause of the header.
+void f(int n) {
+    for (int i = 0; i < n i++) { g(i); }
+    for (i = 0 { h(); }
+    int ok = 1;
+}
