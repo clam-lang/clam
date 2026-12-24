@@ -102,27 +102,27 @@ If the function takes a pointer and `x` is a value, its address is taken automat
 
 ### Function pointers
 
-A function `bool is_even(int x)` has the function type `bool(int)`: return type, then parameter types. A function pointer is a postfix `*` on that type.
+A function pointer type is written as the return type followed by the parameter types. A function `bool is_even(int x)` has a pointer of type `bool(int)`. The type is a pointer already, as with Rust's `fn`; there is no `*`.
 
 ```c
 bool is_even(int x) { ... }
 void log_error(char[] msg, int code) { ... }
 
-bool(int)* pred = is_even;
-void(char[] msg, int code)* on_error = log_error;
-float(double)*? convert = nullptr;                    // nullable
+bool(int) pred = is_even;
+void(char[] msg, int code) on_error = log_error;
+float(double)? convert = nullptr;                     // nullable
 
-void sort(int[] xs, bool(int a, int b)* less);        // as a parameter
-bool(int)* find_predicate(char[] name);               // as a return type
-void(Event* ev)*[] handlers;                          // slice of function pointers
+void sort(int[] xs, bool(int a, int b) less);         // as a parameter
+bool(int) find_predicate(char[] name);                // as a return type
+void(Event* ev)[] handlers;                           // slice of function pointers
 
-type Handler = void(Request* req, Response* res)*;    // named
+type Handler = void(Request* req, Response* res);     // named
 ```
 
 - Parameter names in the type are optional.
 - A function's name used as a value is a pointer to it.
-- A function type without the `*` is not a value type, as in C. It has no size and cannot be the type of a variable, parameter, field or return value. It only appears as what a function pointer points to.
-- `foo(a, b) * c;` is a declaration under the declaration-wins rule.
+- There is no separate function type, so a function pointer cannot be dereferenced, only called.
+- A C typedef of a function type, `typedef int cmp(int, int);`, has no equivalent. Imported uses of `cmp*` become `int(int, int)`.
 
 ### Slices and strings
 
