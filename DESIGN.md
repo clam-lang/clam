@@ -183,6 +183,8 @@ stat(path, &st);
 
 `T?` is allowed for any `T`. It is a wrapper type, like Rust's `Option<T>`, so it nests: `T??` is a different type from `T?`.
 
+An optional is unwrapped by flow narrowing, so that idiomatic C works: after a check such as `if (p == nullptr) return;`, a local variable or parameter can be used as its non-optional type. The exact rules are not designed yet.
+
 The only layout guarantee is that `T*?` has the same layout as `T*`, with null as the empty value. The same holds for function pointers. The layout of any other optional is unspecified for now, so it is not ABI safe and cannot appear in a declaration exported to C.
 
 ### Function pointers
@@ -387,7 +389,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 ## Open questions
 
 1. Error handling: the result type and its syntax, what an error is (any enum, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
-2. Optionals: how one is checked and unwrapped, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
+2. Optionals: the exact narrowing rules (which variables qualify, what `auto q = p` gives after a check), unwrapping by assertion, supplying a default, the empty value for non-pointers, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
 3. Lightweight generic functions inferred at the call site, or functors only.
 4. Whether signatures and functors are lower case like modules. The examples capitalise them for now.
 5. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
