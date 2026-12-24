@@ -1,0 +1,6 @@
+(library
+ (name lexer_test)
+ (inline_tests)
+ (libraries source token lexer)
+ (preprocess
+  (pps ppx_expect)))
