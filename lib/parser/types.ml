@@ -48,8 +48,21 @@ module Make (E : EXPR) (D : DECL) = struct
   (* `enum union m::name`: C has no enum unions, so no header declares one. *)
   let enum_union_tag st =
     let m = open_ st in
-    error st ~label:"a tag" "`enum union` must be followed by its body";
+    let first = position st in
     path st;
+    let last = position st in
+    error_at st
+      (span_of st { first; last })
+      ~label:"a tag"
+      ~notes:
+        [
+          Printf.sprintf
+            "an enum union is named with `type`: `type %s = enum union { ... \
+             };`"
+            (spelled st { first = last - 1; last });
+        ]
+      "`enum union` must not have a tag: C has no enum unions, so no C header \
+       declares one";
     finish st m C.ErrorTree
 
   let qualifier_in_array_run st =

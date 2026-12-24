@@ -1,8 +1,10 @@
-error: `enum union` must be followed by its body
+error: `enum union` must not have a tag: C has no enum unions, so no C header declares one
     ┌─ enum_union_c_tag.c6:1:12
   1 │  enum union m::shape s;
-    │             ^ a tag
-error: `enum union` must be followed by its body
+    │             ^^^^^^^^ a tag
+    = an enum union is named with `type`: `type shape = enum union { ... };`
+error: `enum union` must not have a tag: C has no enum unions, so no C header declares one
     ┌─ enum_union_c_tag.c6:2:12
   2 │  enum union m::shape { int a; } t;
-    │             ^ a tag
+    │             ^^^^^^^^ a tag
+    = an enum union is named with `type`: `type shape = enum union { ... };`
