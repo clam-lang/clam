@@ -1,0 +1,4 @@
+// A run of what starts no declaration is reported once.
++ - 1 2 3;
+) ] ;
+int ok = 1;

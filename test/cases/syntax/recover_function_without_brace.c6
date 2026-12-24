@@ -1,0 +1,6 @@
+// The body is read although its `{` is missing.
+int f(int x)
+    int y = x + 1;
+    return y;
+}
+int ok = 1;

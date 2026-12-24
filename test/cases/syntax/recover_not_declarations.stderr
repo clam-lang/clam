@@ -1,0 +1,4 @@
+error: expected a declaration, found `+`
+    ┌─ recover_not_declarations.c6:2:1
+  2 │  + - 1 2 3;
+    │  ^ expected a declaration here

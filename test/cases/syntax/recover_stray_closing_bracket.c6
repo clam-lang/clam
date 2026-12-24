@@ -1,0 +1,6 @@
+// A closing bracket that closes nothing is skipped.
+int a = f(1, ], 2);
+void g() {
+    h(1 } 2);
+    int ok = 1;
+}

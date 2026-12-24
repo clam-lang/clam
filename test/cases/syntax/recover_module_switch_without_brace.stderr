@@ -1,0 +1,4 @@
+error: expected `{`, found `case`
+    ┌─ recover_module_switch_without_brace.c6:2:5
+  2 │      case 1: linux;
+    │      ^^^^ expected `{` here

@@ -1,0 +1,5 @@
+// What is between a mistake and the closing bracket on its line is skipped.
+int a = #as(int; x);
+int b = f(1 2 3, 4);
+int c = xs[1 2];
+int ok = 1;

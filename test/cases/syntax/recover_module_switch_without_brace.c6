@@ -1,0 +1,5 @@
+module os = switch (target::os)
+    case 1: linux;
+    default: generic;
+};
+int ok = 1;

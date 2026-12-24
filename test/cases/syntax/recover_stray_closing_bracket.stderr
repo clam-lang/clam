@@ -1,0 +1,8 @@
+error: expected an argument, found `]`
+    ┌─ recover_stray_closing_bracket.c6:2:14
+  2 │  int a = f(1, ], 2);
+    │               ^ expected an argument here
+error: expected `,` or `)`, found `}`
+    ┌─ recover_stray_closing_bracket.c6:4:9
+  4 │      h(1 } 2);
+    │          ^ expected `,` or `)` here
