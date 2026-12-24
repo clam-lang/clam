@@ -327,11 +327,19 @@ Types, functions, variables, enumeration constants and type parameters share the
 - With *type-parameters*, the function is generic (section 7).
 - In a function whose return type is `void`, `return;` means `return {};`, and reaching the end of the body returns `{}`.
 - A function type or an array type written as a parameter type is not adjusted to a pointer (6.7.7.4). An array parameter is passed by value, and a parameter cannot have a function type.
+- In a function with any other return type, the end of the body must not be reachable, or it is an error. Reaching the end of a function named `main` that returns `int` returns 0, as in C23 (5.1.2.3.4).
+- The end of a statement is taken to be reachable, except for a `return`, a loop whose controlling expression is missing or is a constant expression that is true, when no `break` leaves it, and an `if` with an `else` when neither branch's end is reachable. The end of a block is reachable when the end of each of its statements is.
 - `main` is the program's entry point and has the C symbol `main` (section 9).
 
 ### `extern`
 
 `extern` on a function declaration with no body, or on a variable declaration with no initializer, declares a function or variable defined outside the program's native code, under exactly that name as a C symbol. It is not used for anything declared by an imported header.
+
+A module must not declare a name with `extern` and also declare or define it without. A name that a module's `.c6i` declares must be `extern` in both files or in neither.
+
+### Redeclaration
+
+A module must not declare a variable twice in one file: `int x; int x;`, which C23 allows as tentative definitions (6.9.3), is an error. A function may be declared again, with the same type, and is defined once.
 
 ### Attributes
 
@@ -347,7 +355,8 @@ C23 6.5 (expressions) and 6.3 (conversions) apply with the changes below.
 ### Removed
 
 - The cast operator (6.5.5). A conversion is written with the `#as` macro.
-- The usual arithmetic conversions (6.3.1.8) between operands of different types. Both operands of a binary arithmetic operator have the same type. **Unspecified**: whether the integer promotions (6.3.1.1) still apply to operands narrower than `int`.
+- The usual arithmetic conversions (6.3.1.8) between operands of different types. Both operands of a binary arithmetic operator have the same type.
+- The integer promotion (6.3.1.1) of `bool`. An operand of an arithmetic, bitwise or shift operator, of `++` or `--`, or of a compound assignment must not have type `bool`: `true + true` is an error, written with `#as(int, ...)`. **Unspecified**: whether the promotions still apply to the other types narrower than `int`.
 - Implicit conversion between arithmetic types on assignment, initialisation, argument passing and `return`.
 - Implicit conversion from `void*` to another pointer type, from an integer constant to a pointer, and from an array to a pointer.
 - The `->` operator. `.` is used through a pointer, and `->` is an error that names `.`.
@@ -434,7 +443,7 @@ A coercion is a conversion the compiler inserts. These are all of them:
 - A numeric literal with no suffix has no type of its own. It takes the type its context requires, which may be any arithmetic type: `long l = 5;`, `float f = 1;`. If the value does not fit that type, it is an error.
 - A numeric literal with a suffix has the type C23 gives it (6.4.4): `1.0f` is a `float` and `5UL` an `unsigned long`. It does not take another type from context.
 - A character constant behaves as an unsuffixed integer literal with the character's value: `char c = 'a';` and `int ch = 'a';` are both valid.
-- Where the context does not require a type, an unsuffixed integer literal or a character constant is an `int` and an unsuffixed floating literal is a `double`: `auto x = 5;`, `while (1)`, `1 < 2`. It is an error if the value does not fit.
+- Where the context does not require a type, an unsuffixed numeric literal has the type C23 gives it (6.4.4): an integer literal is an `int` if its value fits and otherwise a wider type, starting with `long`, and a floating literal is a `double`. A character constant is an `int`. Examples are `auto x = 5;`, `while (1)` and `1 < 2`. **Unspecified**: the type when two such literals are operands of one operator and C23 gives them different types, as in `1 < 3000000000`.
 - `"hello"` has type `const char[]`. It is a slice of 5 elements with static storage duration, and no NUL follows it.
 - `c"hello"` has type `const char*` and points to the 6 bytes of a C23 string literal, including the terminating NUL.
 - A string literal with an encoding prefix is likewise a slice with static storage duration and no terminator. `u8"..."` has type `const char8_t[]`, `u"..."` `const char16_t[]`, `U"..."` `const char32_t[]` and `L"..."` `const wchar_t[]`.
@@ -461,12 +470,23 @@ The operators `<`, `>`, `<=`, `>=`, `==`, `!=`, `!`, `&&` and `||` give a `bool`
 
 The controlling expression of `if`, `while`, `do`, `for` and `?:`, and the operands of `!`, `&&` and `||`, may have arithmetic, pointer or optional type. An optional is true when it holds a value.
 
+### Evaluation order
+
+Operands and arguments are evaluated from left to right, where C23 leaves the order open (6.5.1). A compound assignment reads its target before it evaluates its right side.
+
 ### Checks
 
-A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast.
+A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast. In Debug and ReleaseSafe these are checked:
 
-- In Debug and ReleaseSafe, signed integer overflow and an index or slice bound that is out of range (see Indexing and slicing) stop the program.
-- In ReleaseFast neither is checked, and the behaviour is undefined, as C23 has it for signed overflow and for an index outside an array.
+- signed integer overflow, which includes dividing the smallest value of a type by -1, and the remainder of that division;
+- division by zero, and the remainder of it, for integers;
+- a shift by a negative count or by one not less than the width of the type;
+- a left shift of a signed operand that is negative, or whose result does not fit;
+- an index or slice bound that is out of range (see Indexing and slicing).
+
+A failed check writes its reason to standard error and calls `abort`.
+
+- In ReleaseFast none is checked, and the behaviour is undefined, as C23 has it.
 - Unsigned arithmetic wraps in every mode, as in C23.
 
 ### Member access
@@ -483,7 +503,7 @@ postfix-expression: in addition to C23
     postfix-expression [ expression(opt) .. expression(opt) ]
 ```
 
-- `xs[i]` is checked on a slice and on an array: `i` must be less than `xs.len`, or than `N` for a `T[N]`. Indexing a pointer is not checked. **Unspecified**: what a failed check does.
+- `xs[i]` is checked on a slice and on an array: `i` must be less than `xs.len`, or than `N` for a `T[N]`. Indexing a pointer is not checked.
 - `xs[a..b]` is the slice of the elements from index `a` up to but not including `b`, and has type `T[]`. It is checked: `a` must not be greater than `b`, nor `b` than the length.
 - A missing first bound is 0, and a missing second bound is the length. `xs[..]` is the whole of `xs`.
 - An array `T[N]` is sliced the same way, with `N` as the length. A pointer cannot be sliced.
@@ -953,7 +973,7 @@ Declarations in a header are imported after macro expansion. A macro definition 
 
 ### `main`
 
-A function named `main` at the top level of the program's root module is the entry point. It has the C symbol `main` without `[[export]]`, and one of the two types C23 allows (5.1.2.3.2). **Unspecified**: how the type of the `argv` parameter is written, and which module is the root.
+A function named `main` at the top level of the program's root module is the entry point. It has the C symbol `main` without `[[export]]`, and one of the two types C23 allows (5.1.2.3.2). The root module is the file given to the compiler to build. **Unspecified**: how the type of the `argv` parameter is written.
 
 ## 10. Conditional compilation
 
@@ -1012,7 +1032,7 @@ C interoperation:
 
 - Importing declarations that use flexible array members, variable-length arrays, `_Atomic` or `_BitInt`.
 - Whether a variable may be exported.
-- The type of `main`'s `argv`, and which module is the root.
+- The type of `main`'s `argv`.
 
 Conditional compilation:
 
@@ -1031,8 +1051,6 @@ C23 features not in the first version, to be decided later (bit-fields, `volatil
 
 Semantics inherited from C by default:
 
-- What a failed check does besides stopping the program.
-- Whether operations that are undefined in C other than signed overflow and an index out of bounds are checked, such as division by zero.
 - Strict aliasing.
 - Reading an uninitialised variable.
 
@@ -1047,4 +1065,4 @@ Open questions carried from `DESIGN.md`:
 - Optionals: narrowing rules, unwrapping by assertion, defaults, and the empty value for a non-pointer optional.
 - A NUL-terminated slice type.
 - Lossy numeric conversions.
-- Integer promotion.
+- Integer promotion of types other than `bool`, and the common type of two literals that have no context.

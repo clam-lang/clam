@@ -442,11 +442,15 @@ outer: for (size_t i = 0; i < n; i++) {
 - There are no implicit numeric conversions. `int` to `long` is written `#as(long, i)`, and mixed arithmetic needs both operands converted to one type.
 - `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy conversion (narrowing, sign change, float to integer) is an error for now. How they are spelled is open.
 - A numeric literal has no fixed type. It takes the type its context requires, so `long l = 5;` and `float f = 1;` need no conversion. It is an error if the value does not fit.
-- Where the context requires no type, as in `auto x = 5;` or `while (1)`, an integer literal is an `int` and a floating literal a `double`, as in C.
+- Where the context requires no type, as in `auto x = 5;` or `while (1)`, a literal has the type C gives it: an integer literal is an `int`, or a `long` if it does not fit, and a floating literal is a `double`.
 - A suffix fixes the type, as in C: `1.0f` is a `float` and `5UL` an `unsigned long`.
 - A character constant adapts the same way as an unsuffixed integer literal: `char c = 'a';` and `int ch = 'a';` both work. It is not an `int` as in C.
 - `#as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers are functions in a library module, `ptr`, as in Rust: `int* p = ptr::cast(raw);`.
 - `.` reaches a member through a pointer, through any number of levels: `p.x`, and `pp.x` for a `Point**`. There is no `->`; writing it is an error that names `.`.
+- Arithmetic on `bool` is an error, since `true + true` needs a conversion that C makes silently. It is written with `#as(int, b)`.
+- Operands and arguments are evaluated from left to right. C leaves the order open, so the same program can behave differently with another compiler.
+- Control must not be able to reach the end of a function that must return a value. The rule looks only at the shape of the body, and at whether a loop's condition is a constant that is true, as in `while (true)` with no `break`. `main` is the exception: it returns 0 there, as in C.
+- `int x; int x;` at module level is an error, though C allows it as a tentative definition. So is declaring a name `extern` and also defining it in the same module.
 - Comparisons, `!`, `&&` and `||` give a `bool`, not an `int` as in C, since an `int` does not convert to `bool` implicitly and `return a < b;` should work in a function that returns `bool`.
 - Conditions accept what C accepts: a pointer, an optional or a number can be used directly in `if`, `while`, `!`, `&&` and `||`.
 - `if` and `switch` can declare a variable in their condition, as in C2y (N3356): `if (int n = read(fd, buf); n > 0)` and `if (FILE*? f = open(path))`.
@@ -458,7 +462,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.c6i` leaves it out.
 - `extern` declares a C symbol that has no header, such as a function written in assembly: `extern void context_switch(void* from, void* to);`. It is not needed for anything that comes from an `#include`. It works for variables too, such as a symbol defined by a linker script: `extern char __bss_start;`.
 - The initialiser of a module-level variable must be a constant expression, as in C. No code runs before `main` to initialise globals.
-- `main` is a special case: it is the program's entry point and is exported under that name without an attribute.
+- `main` is a special case: it is the program's entry point and is exported under that name without an attribute. The program's root module is the file given to the compiler to build.
 
 ## Defer
 
@@ -472,11 +476,13 @@ Not designed yet. The working assumption is result-style error handling: errors 
 
 There are three, as in Zig:
 
-| Mode | Signed overflow | Bounds checks | Optimised |
-|---|---|---|---|
-| Debug | stops the program | kept | no |
-| ReleaseSafe | stops the program | kept | yes |
-| ReleaseFast | undefined, as in C | removed | yes |
+| Mode | Checks | Optimised |
+|---|---|---|
+| Debug | kept | no |
+| ReleaseSafe | kept | yes |
+| ReleaseFast | removed, and the operation is undefined, as in C | yes |
+
+The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, and an index out of bounds. One that fails writes the reason to standard error and calls `abort`, which stops the program the same way on every target.
 
 A program that never fails a check behaves the same in all three. Unsigned arithmetic wraps in every mode, as in C.
 
@@ -569,7 +575,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 2. Optionals: the exact narrowing rules (which variables qualify, what `auto q = p` gives after a check), unwrapping by assertion, supplying a default, the empty value for non-pointers.
 3. Whether to add a NUL-terminated slice type, as in Zig, so that a string known to be terminated can be passed to C without copying. Until then the `cstr` module copies.
 4. Lossy numeric conversions: how they are spelled and what they do when a value does not fit (truncate, trap, or both under different names). Ordinary C such as `fgetc` and `printf("%.*s")` needs them. The safe ones are `#as`; the lossy ones are likely to be built-in macros beside `#bitcast`, such as `#trunc(T, x)`.
-5. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`).
+5. Whether small integers other than `bool` are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and the type of an expression whose only operands are literals of different types (`1 < 3000000000`).
 6. Zero initialisation: what `= {}`, static storage and `calloc` mean for a type with no all-zero value, such as `T*` or `T[]`.
-7. Checks: what a failed check does besides stopping the program, which other undefined operations are checked (division by zero, a shift that is too long), and whether part of a program can choose its own mode, as with Zig's `@setRuntimeSafety`.
+7. Checks: whether a failed one reports its position in the source, and whether part of a program can choose its own mode, as with Zig's `@setRuntimeSafety`.
 8. The prelude: it is a module opened everywhere, as OCaml's `Stdlib` is. What it contains besides the predeclared types is open.
