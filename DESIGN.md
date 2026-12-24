@@ -201,6 +201,16 @@ switch (s.tag) {
 - Consecutive case labels with no body between them share one body: `case 1: case 2: ...`. Cases that bind payloads cannot be grouped this way.
 - A switch over an enum or enum union must cover every case or have a `default`.
 - Payload bindings are copies, like any other C binding.
+- An explicit `break` in a case exits the switch, as in C. To leave an enclosing loop, name it, as in C2y's named loops (N3355):
+
+```c
+outer: for (usize i = 0; i < n; i++) {
+    switch (xs[i]) {
+        case 0:  break outer;
+        default: total += xs[i];
+    }
+}
+```
 
 ## Other changes from C
 
@@ -255,11 +265,10 @@ Nothing in the first version may depend on these. In particular, formatted print
 2. Optionals: how one is checked and unwrapped, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
 3. Lightweight generic functions inferred at the call site, or functors only.
 4. The module path separator, `.` or `::`, and whether signatures and functors are lower case too. The examples in this document still use capitalised names and `.`.
-5. What an explicit `break` inside a switch case means.
-6. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
-7. Symbol naming scheme for modules and functor applications.
-8. Which conversions `as` allows, and whether the unsafe ones get a separate spelling.
-9. Enum unions: how a `void` case is constructed, and whether the tag can be an existing enum type (for C structs that already have a kind field and a union).
-10. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
-11. Whether `goto` stays.
-12. Mutability default: C's `const` opt-in, or immutable by default, and the keyword.
+5. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
+6. Symbol naming scheme for modules and functor applications.
+7. Which conversions `as` allows, and whether the unsafe ones get a separate spelling.
+8. Enum unions: how a `void` case is constructed, and whether the tag can be an existing enum type (for C structs that already have a kind field and a union).
+9. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
+10. Whether `goto` stays.
+11. Mutability default: C's `const` opt-in, or immutable by default, and the keyword.
