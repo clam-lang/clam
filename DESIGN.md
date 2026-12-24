@@ -44,7 +44,7 @@ module type Stack {
     int? pop(t* s);
 }
 
-module ArrayStack : Stack {
+module array_stack : Stack {
     type t = struct { int[] items; usize len; };
     ...
 }
@@ -64,16 +64,16 @@ module type Ord {
 }
 
 module SortedSet(E : Ord) {
-    type t = struct { E.t[] items; };
-    void insert(t* set, E.t x) { ... E.compare(x, set.items[i]) ... }
+    type t = struct { E::t[] items; };
+    void insert(t* set, E::t x) { ... E::compare(x, set.items[i]) ... }
 }
 
-module IntOrd {
+module int_ord {
     type t = int;
     int compare(int a, int b) { ... }
 }
 
-module IntSet = SortedSet(IntOrd);
+module int_set = SortedSet(int_ord);
 ```
 
 - There is no separate system of bounds. The parameter's signature is the bound: the functor body may use exactly what the signature declares, and is checked against it at the definition, not at instantiation.
@@ -82,14 +82,15 @@ module IntSet = SortedSet(IntOrd);
 
 ### Methods
 
-`x.f(a)` is sugar for `M.f(x, a)`, where `M` is the module that defines the type of `x`. There is no other dispatch and no separate method namespace.
+`x.f(a)` is sugar for `m::f(x, a)`, where `m` is the module that defines the type of `x`. There is no other dispatch and no separate method namespace.
 
-If the function takes a pointer and `x` is a value, its address is taken automatically, as in Go: `stack.push(1)` is `Stack.push(&stack, 1)`. `x` must be addressable.
+If the function takes a pointer and `x` is a value, its address is taken automatically, as in Go: `s.push(1)` is `array_stack::push(&s, 1)`. `x` must be addressable.
 
 ### Files
 
+- Module paths are written with `::`, as in `net::tcp::connect(addr)`. `.` is only for fields and method calls, so a local variable never hides a module.
 - `foo.c6` is the module `foo`. Its contents are the module body, with no `module` wrapper. Module names are lower case.
-- A directory is a module whose members are the modules inside it: `net/tcp.c6` is `tcp` inside `net`.
+- A directory is a module whose members are the modules inside it: `net/tcp.c6` is `net::tcp`.
 - `foo.c6i`, if present, is that module's signature. Its contents are implicitly a module type, as with OCaml's `.mli`.
 
 ## Types
@@ -226,19 +227,19 @@ The direction is Zig's: a function that can fail returns an error union, and `tr
 ## Compile time
 
 - Constant evaluation is C23 `constexpr`.
-- The target and build flags are exposed as constants in a built-in `Target` module, resolved before anything else.
+- The target and build flags are exposed as constants in a built-in `target` module, resolved before anything else.
 
 ### Conditional compilation
 
-`[[cfg(expr)]]` on a declaration, statement, member or enumerator removes it when `expr` is false. `expr` is a `constexpr` bool that may only refer to `Target`.
+`[[cfg(expr)]]` on a declaration, statement, member or enumerator removes it when `expr` is false. `expr` is a `constexpr` bool that may only refer to `target`.
 
 Platform-specific code is selected per module:
 
 ```c
-module Os : OS = switch (Target.os) {
-    case Os.Linux:   LinuxOs;
-    case Os.Windows: WindowsOs;
-    default:         [[error("unsupported target")]];
+module os : OS = switch (target::os) {
+    case target::OS_LINUX:   linux_os;
+    case target::OS_WINDOWS: windows_os;
+    default:                 [[error("unsupported target")]];
 };
 ```
 
@@ -262,7 +263,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 1. Error handling details: the syntax of the error union type, whether an error is any enum or a member of a global set as in Zig, the C layout, and whether to take `catch` and `errdefer`.
 2. Optionals: how one is checked and unwrapped, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
 3. Lightweight generic functions inferred at the call site, or functors only.
-4. The module path separator, `.` or `::`, and whether signatures and functors are lower case too. The examples in this document still use capitalised names and `.`.
+4. Whether signatures and functors are lower case like modules. The examples capitalise them for now.
 5. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
 6. Symbol naming scheme for modules and functor applications.
 7. Which conversions `as` allows, and whether the unsafe ones get a separate spelling.
