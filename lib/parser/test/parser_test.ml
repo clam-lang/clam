@@ -21,6 +21,25 @@ let parse src =
         (fun d -> print_endline (Source.Diagnostic.render ~file:"t" ~src d))
         (lex_diagnostics @ diagnostics)
 
+let%expect_test "a function that returns an integer" =
+  parse "int main() { return 0; }";
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'int'
+        'main'
+        ParamList '(' ')'
+        Block
+          '{'
+          ReturnStmt
+            'return'
+            ELit '0'
+            ';'
+          '}'
+    |}]
+
 let%expect_test "basic types" =
   parse
     {xx|void a;
@@ -2211,7 +2230,8 @@ int f(int n, ...);|xx};
         ';'
       VarDecl
         Type
-          ErrorTree '_BitInt' '(' '7' ')'
+          TyBasic
+            ErrorTree '_BitInt' '(' '7' ')'
         Variable 'c'
         ';'
       VarDecl
@@ -2728,8 +2748,11 @@ int(int, ..., int)* u;|xx};
         ';'
       VarDecl
         Type
-          TyTypeof 'typeof'
-        Variable 'z'
+          TyTypeof
+            'typeof'
+            TypeOrExpr
+              Path 'z'
+        Variable
         ';'
       VarDecl
         Type
@@ -2781,6 +2804,7 @@ int(int, ..., int)* u;|xx};
     t:6:7: error: expected `]`, found `x`
     t:7:10: error: expected `,` or `)`, found `;`
     t:8:8: error: expected `(`, found `z`
+    t:8:9: error: expected a variable name, found `;`
     t:9:14: error: what a qualifier between two bracket suffixes applies to is not decided yet
     t:10:5: error: `...` must come after at least one parameter
     t:11:13: error: `...` must be the last parameter

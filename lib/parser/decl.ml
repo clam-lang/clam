@@ -5,6 +5,7 @@ module C = Cst
 module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
   (* Whether `auto` is among a declaration's specifiers. *)
   type auto = Auto_seen | No_auto
+  type start = C_tag_definition | Other_start
 
   (* What an attempt at a block-level declaration found. *)
   type tried = Variables of range | Function
@@ -36,6 +37,19 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
       "`*` must be written in the type: every name in a declaration has the \
        type written before the first"
 
+  (* After `int (x)` the type is the function type `int(x)`, and no name
+     follows. *)
+  let missing_variable_name st =
+    match previous st with
+    | Some Token.RParen ->
+        expected st "a variable name"
+          ~notes:
+            [
+              "a declared name must not be in parentheses: what comes \
+               before                this is a function type";
+            ]
+    | Some _ | None -> expected_name st "a variable name"
+
   (* The one place that says a declaration is not parsed yet: `module` and
      macro invocations. The next step replaces it. *)
   let unsupported_declaration st m =
@@ -60,8 +74,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
   let type_params st =
     let m = open_ st in
     delimited st ~skip:skip_expected_name ~missing_comma:End_of_list
-      ~close:Token.Gt ~first:is_ident ~what:"a type parameter" (fun st ->
-        ignore (leaf st C.TypeParam));
+      ~emptiness:Not_empty ~close:Token.Gt ~first:is_ident
+      ~what:"a type parameter" (fun st -> ignore (leaf st C.TypeParam));
     finish st m C.TypeParams
 
   let type_def st m =
@@ -105,7 +119,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
       finish st stars C.ErrorTree);
     (match T.declared_name st ~ty with
     | Named -> ()
-    | Unnamed -> expected_name st "a variable name");
+    | Unnamed -> missing_variable_name st);
     if eat st Token.Eq then E.expr st;
     finish st m C.Variable
 
@@ -148,14 +162,31 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
         function_end st m ~level
     | _ -> variables st m ~ty
 
-  (* C23's `auto x = e;` has no type. *)
+  (* `struct name {`, `enum name :`: C's way to declare a tag, which the type
+     parser reports. *)
+  let at_c_tag_definition st =
+    match (nth st 0, nth st 1, nth st 2) with
+    | ( (Token.Struct | Token.Union | Token.Enum),
+        Token.Ident _,
+        (Token.LBrace | Token.Colon) ) ->
+        C_tag_definition
+    | _ -> Other_start
+
+  (* C23's `auto x = e;` has no type. A C tag definition needs no name after
+     it, as it has been reported. *)
   let typed_declaration st m ~level =
     let auto = specifiers st in
+    let start = at_c_tag_definition st in
     let first = position st in
     (match (auto, nth st 0, nth st 1) with
     | Auto_seen, Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) -> ()
     | (Auto_seen | No_auto), _, _ -> ignore (T.type_ st));
-    after_type st m ~ty:{ first; last = position st } ~level
+    match (start, nth st 0) with
+    | C_tag_definition, Token.Semi ->
+        advance st;
+        finish st m C.VarDecl
+    | (C_tag_definition | Other_start), _ ->
+        after_type st m ~ty:{ first; last = position st } ~level
 
   let declaration_after_attributes st m ~attributes ~level =
     match (nth st 0, attributes) with
@@ -173,6 +204,12 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
     let attributes = Attrs.attributes st in
     declaration_after_attributes st m ~attributes ~level
 
+  (* `T xs[3]`: two names in a row are no expression, so this is a
+     declaration with a C array declarator, which is reported. After `T * xs`
+     it could be an expression. *)
+  let is_ident_before st =
+    match previous st with Some k -> is_ident k | None -> false
+
   (* A block item that starts with a name is a declaration if it can be read
      as one: a whole type, then a name, then `=`, `;` or `,`, or a function
      header and `;` or a body. Nothing before that point says which it is. *)
@@ -183,6 +220,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
           ignore (T.type_ st);
           match (nth st 0, nth st 1) with
           | Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) ->
+              Some (Variables { first; last = position st })
+          | Token.Ident _, Token.LBracket when is_ident_before st ->
               Some (Variables { first; last = position st })
           | Token.Ident _, (Token.LParen | Token.Lt) -> (
               function_header st;

@@ -32,6 +32,7 @@ type checkpoint = {
 
 type range = { first : int; last : int }
 type missing_comma = Next_element | End_of_list
+type emptiness = May_be_empty | Not_empty
 
 let max_fuel = 256
 
@@ -64,6 +65,7 @@ let nth st k =
   (token st k).kind
 
 let current st = st.tokens.(st.pos)
+let previous st = if st.pos = 0 then None else Some st.tokens.(st.pos - 1).kind
 let position st = st.pos
 let at st k = nth st 0 = k
 let at_eof st = at st Token.Eof
@@ -200,8 +202,9 @@ let error_at ?label ?notes ?related st span message =
 let error ?label ?notes ?related st message =
   error_at ?label ?notes ?related st (current st).span message
 
-let expected ?notes st what =
-  error ?notes st
+let expected ?notes ?related st what =
+  error ?notes ?related st
+    ~label:(Printf.sprintf "expected %s here" what)
     (Printf.sprintf "expected %s, found %s" what (describe (nth st 0)))
 
 let is_keyword (k : Token.kind) = Token.keyword (Token.to_string k) = Some k
@@ -241,10 +244,8 @@ let expect ?what st k =
 (* A missing closing bracket also points at the bracket it should close. *)
 let expect_closing st k (opening : Token.t) =
   if not (eat st k) then
-    error st
+    expected st (describe k)
       ~related:[ (opening.span, "unclosed " ^ describe opening.kind) ]
-      (Printf.sprintf "expected %s, found %s" (describe k)
-         (describe (nth st 0)))
 
 let skip_expected st what =
   let m = open_ st in
@@ -407,23 +408,40 @@ let expect_semi st =
       finish st m C.ErrorTree);
     ignore (eat st Token.Semi))
 
-(* A bracket and everything up to the bracket that closes it. *)
+let closer : Token.kind -> Token.kind option = function
+  | Token.LParen -> Some Token.RParen
+  | LBracket -> Some Token.RBracket
+  | LBrace -> Some Token.RBrace
+  | _ -> None
+
+(* A bracket and everything up to the bracket that closes it, brackets inside
+   it matched by kind. A closing bracket of the wrong kind is reported and
+   left. *)
 let balanced st =
-  let opening = current st in
-  let rec go depth =
-    if depth > 0 then (
-      if at_eof st then
-        error st
-          ~related:[ (opening.span, "unclosed " ^ describe opening.kind) ]
-          (Printf.sprintf "expected the closing bracket, found %s"
-             (describe (nth st 0)))
-      else
+  let rec go = function
+    | [] -> ()
+    | (close, opening) :: outer as stack -> (
         let k = nth st 0 in
-        advance st;
-        go (depth + bracket_nesting k))
+        match closer k with
+        | _ when k = close ->
+            advance st;
+            go outer
+        | Some inner ->
+            let opening = current st in
+            advance st;
+            go ((inner, opening) :: stack)
+        | None when at_eof st || bracket_nesting k < 0 ->
+            expect_closing st close opening
+        | None ->
+            advance st;
+            go stack)
   in
-  advance st;
-  go 1
+  match closer (nth st 0) with
+  | Some close ->
+      let opening = current st in
+      advance st;
+      go [ (close, opening) ]
+  | None -> ()
 
 (* A keyword where an element should be, with the list going on after it. *)
 let keyword_element st close_tok =
@@ -450,9 +468,13 @@ let delimited_after_open ?(skip = skip_expected) ?(missing_comma = Next_element)
   go ();
   expect_closing st close_tok opening
 
-let delimited ?skip ?missing_comma st ~close ~first ~what elem =
+let delimited ?skip ?missing_comma ?(emptiness = May_be_empty) st ~close ~first
+    ~what elem =
   let opening = current st in
   advance st;
+  (match emptiness with
+  | Not_empty -> if at st close then expected st what
+  | May_be_empty -> ());
   delimited_after_open ?skip ?missing_comma st ~opening ~close ~first ~what elem
 
 (* Shared grammar *)

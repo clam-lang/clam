@@ -106,6 +106,8 @@ module Make (E : EXPR) (D : DECL) = struct
     advance st;
     finish st m C.ErrorTree
 
+  let basic_first k = basic_type_keyword k || k = Token.Bitint
+
   let at_qualifier st =
     match nth st 0 with
     | Token.Const | Volatile | Restrict -> true
@@ -168,8 +170,8 @@ module Make (E : EXPR) (D : DECL) = struct
     | Struct | Union -> keyword_specifier st struct_or_union
     | Enum -> keyword_specifier st enum
     | Typeof | Typeof_unqual -> keyword_specifier st typeof
-    | Atomic | Bitint -> keyword_specifier st unsupported_with_argument
-    | k when basic_type_keyword k -> keyword_specifier st basic
+    | Atomic -> keyword_specifier st unsupported_with_argument
+    | k when basic_first k -> keyword_specifier st basic
     | _ ->
         expected st "a type";
         Type_only
@@ -180,10 +182,11 @@ module Make (E : EXPR) (D : DECL) = struct
     parse st;
     Type_only
 
+  (* A run of arithmetic type keywords. `_BitInt(N)` is one of them in C23. *)
   and basic st =
     let m = open_ st in
-    while basic_type_keyword (nth st 0) do
-      advance st
+    while basic_first (nth st 0) do
+      if at st Token.Bitint then unsupported_with_argument st else advance st
     done;
     finish st m C.TyBasic
 
@@ -201,7 +204,7 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and type_args st =
     let m = open_ st in
-    delimited st ~missing_comma:End_of_list ~close:Token.Gt
+    delimited st ~missing_comma:End_of_list ~emptiness:Not_empty ~close:Token.Gt
       ~first:(fun k -> k = Token.Auto || type_first k)
       ~what:"a type argument" type_arg;
     finish st m C.TypeArgs
@@ -336,7 +339,9 @@ module Make (E : EXPR) (D : DECL) = struct
       advance st;
       type_or_expr st ~stop:(fun k -> k = Token.RParen);
       expect_closing st Token.RParen opening)
-    else expected st "`(`"
+    else (
+      expected st "`(`";
+      if type_first (nth st 0) then type_or_expr st ~stop:(fun _ -> true))
 
   and suffixes st ~previous shape =
     match (nth st 0, nth st 1) with

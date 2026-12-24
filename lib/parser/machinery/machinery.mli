@@ -18,6 +18,10 @@ val nth : state -> int -> Token.kind
 (** The kind of the token [k] places ahead. Burns fuel. *)
 
 val current : state -> Token.t
+
+val previous : state -> Token.kind option
+(** The token before the current one. *)
+
 val at : state -> Token.kind -> bool
 val at_eof : state -> bool
 
@@ -87,7 +91,12 @@ val error_at :
   string ->
   unit
 
-val expected : ?notes:string list -> state -> string -> unit
+val expected :
+  ?notes:string list ->
+  ?related:(Source.Span.t * string) list ->
+  state ->
+  string ->
+  unit
 
 val expected_name : state -> string -> unit
 (** [expected], with a note about raw identifiers when a keyword is found. *)
@@ -142,14 +151,19 @@ val skip_item : state -> unit
     through the [}] of its first block. *)
 
 val expect_semi : state -> unit
+
 val balanced : state -> unit
+(** A bracket and everything up to the bracket that closes it. *)
 
 (** What a list does after an element that no comma follows. *)
 type missing_comma = Next_element | End_of_list
 
+type emptiness = May_be_empty | Not_empty
+
 val delimited :
   ?skip:(state -> string -> unit) ->
   ?missing_comma:missing_comma ->
+  ?emptiness:emptiness ->
   state ->
   close:Token.kind ->
   first:(Token.kind -> bool) ->
