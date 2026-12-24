@@ -1,0 +1,63 @@
+# Notes for agents
+
+C6 (a placeholder name) is a successor to C23 with an OCaml-style module system. The compiler is written in OCaml. `DESIGN.md` holds the decisions and their rationale and is the source of truth. `SPEC.md` is the language as a delta against C23; where the two disagree, `SPEC.md` has a bug. Where both are silent, the default is C23 for the core language and OCaml for the module system. `examples/` holds sample programs, which can lag behind the documents.
+
+Most of what follows is taken from `~/dream`, an earlier compiler by the same author. Look there for a worked example of the layout, the CST and the test setup.
+
+## Language decisions
+
+- Language decisions belong to the user. Ask, with options and a recommendation, one question at a time, and record the answer in `DESIGN.md` and then `SPEC.md`.
+- A point marked **Unspecified** in `SPEC.md` is undecided. Never fill one in by guessing. In the compiler, reject the construct with a diagnostic that says it is not decided.
+- C text keeps its C meaning or is rejected. It never silently means something else.
+- Don't ask what C23 or OCaml already answers. Apply it, record it, and say that you did.
+
+## Build and test
+
+The build is not set up yet. The first implementation task creates `dune-project`, `flake.nix` and `.envrc`, following `~/dream`. Once they exist:
+
+- `nix develop -c dune build`, `nix develop -c dune runtest`, then `dune promote` to accept new expect output, and `dune fmt`.
+- `dune runtest` must finish in under 30 seconds. A slower run is a bug to find and fix, not a reason to raise a timeout. Run it with a timeout of about a minute.
+- New files must be `git add`ed before the flake sees them.
+
+## Code
+
+- Every module gets an `.mli`, except modules that only define datatypes, `_intf` modules, generated lexers, tests and executables.
+- Don't write a large type twice. Put the types in `foo_intf.ml` as `module Types = struct ... end` plus `module type S = sig include module type of struct include Types end ... end`; then `foo.mli` is `include Foo_intf.S` and `foo.ml` starts with `include Foo_intf.Types`. Types of a line or two can just be repeated in the `.mli`.
+- Each library under `lib/` is small and does one thing: `source`, `token`, `lexer`, `cst`, `parser`, `ast`, `resolve`, and so on.
+- **Hard constraint:** compiling a module reads only its own `.c6` and `.c6i` and the interfaces of the modules it includes. The two exceptions are the ones `DESIGN.md` names, generic functions and functors, whose bodies are read from source or a compiled form. Don't make a phase depend on another module's bodies or on the program's root.
+- Phases are pure: they take values and return a result plus diagnostics, and never raise on bad user input. Only the driver does I/O.
+- The lexer and parser don't share state.
+- The parser builds a lossless CST. The AST is typed views over CST nodes, and accessors return options or lists so broken code never raises.
+- The grammar is context free (`DESIGN.md`, "Parsing"). The parser never asks whether a name is a type. Where the spec says name resolution decides, the tree carries both readings.
+- Don't identify things by strings. A definition is a symbol with an id, compared by id. Strings are for text shown to people.
+- Match on your own variants exhaustively, without a `_ ->` arm where you can, so a new constructor is a compile error wherever it needs a decision. FIRST and recovery sets over token kinds are the exception.
+- Use a `bool` only for something with exactly two states. Prefer a labelled argument or a two-constructor variant to a bare `true` at a call site.
+- Prefer pattern matching to `fst`/`snd`. Name results with records, not tuples of three or more.
+- Prefer typed errors to string errors when code will inspect them.
+- Represent "absent" with an option or a variant, never a sentinel.
+- Put code needed by more than one library in a shared library; don't copy it.
+
+## Structure
+
+- **Avoid special cases.** Don't make one type, function or name behave differently by checking for it. A special case usually hides a missing general rule. If there isn't one, stop and ask; the answer is a language decision.
+- One level of abstraction per function. A function that dispatches on a variant keeps each arm to a line or two; anything longer calls a helper named after the construct.
+- The second time some logic is written, factor it out. Each diagnostic message is built in one named helper, so the same mistake reads the same everywhere.
+- Mutable state changes only inside a scoped helper, never by setting and resetting by hand. Scopes are immutable values.
+- An internal invariant violation raises. Never fall back to a default silently.
+- Don't decide control flow by counting diagnostics; have the step return a variant.
+
+## Tests
+
+- Unit tests are ppx_expect tests next to each library. Golden output is reviewed by eye before promoting.
+- Test helpers print every diagnostic from every phase they run, so an empty expect block means there were none.
+- End-to-end cases live in `test/cases/<category>/` as `name.c6`, with the expected output in `name.stdout` and `name.stderr`, each only when non-empty. A case that needs several files is a directory. Categories so far: `syntax`, `resolve`.
+- Each new feature gets cases, and so does every diagnostic.
+- For every program a feature should accept there are many it should reject, so most of a feature's cases are programs that must not compile. Every "error that names the replacement" in `SPEC.md` gets a case.
+- A diagnostic has a short label on the span and, where it helps, a note or a related span. A message that states a rule says "must".
+
+## Process
+
+- Do each change in its own git worktree on its own branch, under `.claude/worktrees/<name>`. Such a worktree sits inside the main checkout, so pass `--root .` to every dune command there.
+- Commit as you go, one change per commit. Don't sweep unrelated files into a commit.
+- Never push or open a pull request unless the user asks.
+- `docs/internals/` records how the compiler works, one document per phase. Read a phase's document before changing it, and update it in the same commit when you change how it works.
