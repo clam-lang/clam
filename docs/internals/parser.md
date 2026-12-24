@@ -6,7 +6,8 @@ This document covers types, declarations, modules, statements, expressions and m
 
 ## Layout
 
-- `lib/cst`: the tree. `Green.t` is `{ kind; children }`, a child being a token or a tree. `Node.t` is a green node with its parent. `Dump` prints a tree for tests, and `Tokens.of_tree` gives a tree's tokens in order.
+- `lib/stdx`: the project's additions to the standard modules (`List.fold`, `Option.and_then`, `String.take`, `String.drop`, `String.slice`, `Sys.args`), opened in every library by its `dune` file.
+- `lib/cst`: the tree. `Green.t` is `{ kind; children }`, a child being a token or a tree. `Node.t` is a green node with its parent. `Dump` prints a tree for tests, `Tokens.of_tree` gives a tree's tokens in order, and `Tokens.lossless` says whether a tree holds every token it was parsed from.
 - `lib/parser/machinery` (library `machinery`): the token cursor, events, diagnostics, backtracking, FIRST and recovery sets, `delimited`, `junk`. No grammar except `path`.
 - `lib/parser`: the grammar. `Attrs`, `Directive` and `Undecided` are plain modules. `Types`, `Expr`, `Decl`, `Stmt` and `Modules` need each other, so each is a functor over the others' signatures (`grammar_intf.ml`), and `parser.ml` ties them with `module rec`.
 - `lib/ast`: typed views over CST nodes.
