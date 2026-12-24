@@ -61,3 +61,4 @@ The build is not set up yet. The first implementation task creates `dune-project
 - Commit as you go, one change per commit. Don't sweep unrelated files into a commit.
 - Never push or open a pull request unless the user asks.
 - `docs/internals/` records how the compiler works, one document per phase. Read a phase's document before changing it, and update it in the same commit when you change how it works.
+- `editors/tree-sitter-c6` is kept in sync with the compiler's grammar, always. A change to what the parser accepts also changes `grammar.js`, its tests and the generated `src/parser.c`, on the same branch, and `test/accept.sh` must pass.
