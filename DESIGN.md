@@ -25,19 +25,19 @@ Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the exampl
 
 ### Importing C headers
 
-`#include` takes one header and produces a module.
+`#include` takes one or more headers and produces a module. With several, they are preprocessed together in the order given, as one translation unit.
 
 ```c
 module stdio = #include <stdio.h>;
 module mylib = #include "mylib.h";
+module x11 = #include(<X11/Xlib.h>, <X11/Xutil.h>);
 
 stdio::printf("hello\n");
 struct stdio::tm* t;
 ```
 
 - `<...>` and `"..."` mean what they mean in C. Include paths and macro definitions such as `_GNU_SOURCE` come from the build configuration and are the same for every import in a program.
-- The header is preprocessed and parsed by a real C front end. The module contains everything the preprocessor saw, including what the header itself includes.
-- To import headers that must be included together or in order, write a header that includes them and import that.
+- The headers are preprocessed and parsed by a real C front end. The module contains everything the preprocessor saw, including what the headers themselves include.
 - All imports share one C world. A tag is identified by its name, a function or variable by its name, and an untagged type by where it is declared. `stdio::size_t` and `stdlib::size_t` are the same type.
 - If two imports see the same tag with definitions that are not compatible under C's rules, it is an error.
 - A C macro that expands to a constant becomes a `constexpr` constant. Function-like C macros are not imported; wrap them in a C function.
@@ -315,6 +315,8 @@ module os : OS = switch (target::os) {
 
 ## Macros
 
+This section is a sketch; the details are not settled.
+
 `#name` invokes a macro. A macro is evaluated by the compiler and expands to an expression, a statement, a declaration or a module. The model is Swift's: macros are part of the language, not a text pass before it.
 
 ```c
@@ -328,7 +330,7 @@ An invocation has one of three forms, so the parser never needs to know which ma
 
 - `#name`: no arguments.
 - `#name` followed by one string literal or header name: that is the single argument.
-- `#name(a, b)`: a parenthesised argument list.
+- `#name(a, b)`: a parenthesised argument list. More than one argument always needs this form.
 
 Rules:
 
@@ -341,7 +343,7 @@ Built-in macros:
 
 | Macro | Expands to |
 |---|---|
-| `#include <h>`, `#include "h"` | A module containing the declarations of a C header |
+| `#include <h>`, `#include(<a>, "b")` | A module containing the declarations of one or more C headers |
 | `#embed "path"` | The contents of a file, as `const unsigned char[]` |
 | `#error "msg"`, `#warning "msg"` | A compile error or warning if the code is reached by the compiler |
 | `#file`, `#line`, `#func` | The current file name, line number and function name |
