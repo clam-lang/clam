@@ -45,8 +45,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
         expected st "a variable name"
           ~notes:
             [
-              "a declared name must not be in parentheses: what comes \
-               before                this is a function type";
+              "a declared name must not be in parentheses: what comes before \
+               this is a function type";
             ]
     | Some _ | None -> expected_name st "a variable name"
 
