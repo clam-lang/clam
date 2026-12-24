@@ -218,17 +218,14 @@ let is_specifier : Token.kind -> bool = function
       true
   | _ -> false
 
-let type_args n =
-  List.filter_map
-    (fun c ->
-      match Node.kind c with
-      | Cst.Type -> Some (Arg_type (view c))
-      | Cst.AutoArg ->
-          Option.map
-            (fun (t : Node.token) -> Arg_auto t.token)
-            (List.nth_opt (Node.tokens c) 0)
-      | _ -> None)
-    (Node.child_nodes (syntax n))
+let type_arg c =
+  match type_ c with
+  | Some t -> Some (Arg_type t)
+  | None ->
+      Option.bind (of_kind Cst.AutoArg c) (fun auto ->
+          Option.map (fun t -> Arg_auto t) (kid_token (fun _ -> true) auto))
+
+let type_args n = all_kids type_arg n
 
 let type_params n =
   match child Cst.TypeParams n with
@@ -444,7 +441,12 @@ end
 module Type = struct
   let specifier n =
     let specifiers = all_kids specifier n in
-    let written = function Spec_error _ -> false | _ -> true in
+    let written = function
+      | Spec_error _ -> false
+      | Spec_basic _ | Spec_name _ | Spec_struct _ | Spec_enum _
+      | Spec_enum_union _ | Spec_tag _ | Spec_typeof _ ->
+          true
+    in
     match List.find_opt written specifiers with
     | Some _ as s -> s
     | None -> List.nth_opt specifiers 0
