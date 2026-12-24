@@ -313,8 +313,10 @@ type Handler = void(Request* req, Response* res)*;    // named
 - `T[]` is a pointer and a length, read as `xs.ptr` and `xs.len`. Indexing is bounds checked.
 - `xs[a..b]` is the slice from index `a` up to but not including `b`.
 - An array type is written `T[N]`, with the size in the type: `char[4096] buf;`, not C's `char buf[4096];`. An array coerces to a slice.
-- String literals are `const char[]`. They are still NUL-terminated in storage, so passing a literal to C is free.
-- Converting an arbitrary slice to `char*` for C is explicit.
+- A string literal, `"hello"`, is a `const char[]`. It is not NUL-terminated.
+- A C string literal, `c"hello"`, is a `const char*` to NUL-terminated bytes, for passing to C: `stdio::fopen(path, c"r")`. The prefix follows C's own `u8"..."` and `L"..."`, and Rust's `c"..."`.
+- There is no conversion from a slice to a pointer. `xs.ptr` is explicit, and nothing promises a terminator after a slice.
+- Converting an arbitrary `const char[]` to a C string needs a copy to add the terminator. A library module, `cstr`, will provide that and the reverse.
 
 ### Enum unions
 
@@ -497,6 +499,6 @@ Nothing in the first version may depend on these. In particular, formatted print
 
 1. Error handling: the result type and its syntax, what an error is (any enum, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
 2. Optionals: the exact narrowing rules (which variables qualify, what `auto q = p` gives after a check), unwrapping by assertion, supplying a default, the empty value for non-pointers, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
-3. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
+3. Whether to add a NUL-terminated slice type, as in Zig, so that a string known to be terminated can be passed to C without copying. Until then the `cstr` module copies.
 4. Lossy numeric conversions: how they are spelled and what they do when a value does not fit (truncate, trap, or both under different names). Ordinary C such as `fgetc` and `printf("%.*s")` needs them.
 5. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
