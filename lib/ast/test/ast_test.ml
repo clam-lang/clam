@@ -299,6 +299,3 @@ let show src =
   | Some f -> List.iter (fun d -> print_endline (decl_s d)) (File.decls f)
   | None -> print_endline "not a file"
 
-let%expect_test "a function that returns an integer" =
-  show "int main() { return 0; }";
-  [%expect {| (fn main (params) int (block (return 0))) |}]

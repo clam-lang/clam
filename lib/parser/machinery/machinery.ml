@@ -425,6 +425,10 @@ let balanced st =
   advance st;
   go 1
 
+(* A keyword where an element should be, with the list going on after it. *)
+let keyword_element st close_tok =
+  is_keyword (nth st 0) && (nth st 1 = Token.Comma || nth st 1 = close_tok)
+
 (* [elem* close] with commas between elements, after the opening bracket. *)
 let delimited_after_open ?(skip = skip_expected) ?(missing_comma = Next_element)
     st ~opening ~close:close_tok ~first ~what elem =
@@ -436,7 +440,8 @@ let delimited_after_open ?(skip = skip_expected) ?(missing_comma = Next_element)
       else (
         expected st ("`,` or " ^ describe close_tok);
         match missing_comma with Next_element -> go () | End_of_list -> ()))
-    else if list_recovery (nth st 0) then ()
+    else if list_recovery (nth st 0) && not (keyword_element st close_tok) then
+      ()
     else (
       skip st what;
       ignore (eat st Token.Comma);
