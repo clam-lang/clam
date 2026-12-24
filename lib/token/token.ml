@@ -262,3 +262,5 @@ let eof ~line ~col offset =
     col;
     spacing = Spaced;
   }
+
+let name t = match t.kind with Ident (Name name) -> Some name | _ -> None

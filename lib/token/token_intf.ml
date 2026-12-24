@@ -175,6 +175,10 @@ module type S = sig
   val pp_kind : Format.formatter -> kind -> unit
   (** Prints what [to_string] gives. *)
 
+  val name : t -> string option
+  (** The name an [Ident] holds. [None] for a malformed one, which has been
+      reported, and for any other token. *)
+
   val spell_name : string -> string
   (** A name as it is written: in backticks, as a raw identifier, when it is a
       keyword. *)

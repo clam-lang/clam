@@ -20,6 +20,10 @@ val error :
   string ->
   t
 
+val not_implemented : Span.t -> string -> t
+(** A construct of the language that the compiler does not handle yet. The text
+    names it, with its verb: ["type definitions are"]. *)
+
 val file_error : string -> t
 
 val warning :

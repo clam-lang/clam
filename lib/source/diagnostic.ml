@@ -16,6 +16,9 @@ let make severity ?label ?(notes = []) ?(related = []) span message =
 let error = make Error
 let warning = make Warning
 
+let not_implemented span what =
+  error span (Format.asprintf "%s not implemented yet" what)
+
 let file_error message =
   {
     severity = Error;

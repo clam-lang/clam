@@ -8,3 +8,5 @@ val drop : int -> string -> string
 
 val slice : start:int -> stop:int -> string -> string
 (** The characters from [start] up to [stop], which is not included. *)
+
+module Map : Stdlib.Map.S with type key = string
