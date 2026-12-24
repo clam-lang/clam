@@ -13,6 +13,7 @@ type kind =
   | Param
   | Variadic  (** [...] at the end of a parameter list *)
   | StaticAssert
+  | MacroDecl  (** an [EMacro] and [;] where a declaration is expected *)
   | AttrDecl  (** [[[...]];] *)
   | AttrSpec  (** [[[a, b(c)]]] *)
   | Attr
@@ -68,6 +69,8 @@ type kind =
   | EAlignof
   | ECompound  (** [(T){ ... }]: a [Type] or [TypeOrExpr], then an [EBraced] *)
   | EField
+  | EMacro  (** [#name], [#name "string"] or [#name(a, T)] *)
+  | MacroArgs  (** each a [Type], a [TypeOrExpr] or an expression *)
   | EBraced
   | InitItem  (** [Designator]s and [=], then a value *)
   | Designator

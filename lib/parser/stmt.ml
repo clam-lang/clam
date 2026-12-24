@@ -57,6 +57,8 @@ module Make (E : EXPR) (D : DECL) = struct
     | Token.Return, (Attributed | Bare) -> return_ st m
     | k, (Attributed | Bare) when D.declaration_only_first k ->
         D.declaration_after_attributes st m ~attributes ~level:Block_level
+    | Token.Macro_name _, (Attributed | Bare) when Directive.at_removed st ->
+        Directive.line st m
     | k, (Attributed | Bare) when statement_keyword k ->
         unsupported_statement st m
     | k, (Attributed | Bare) when expr_first k -> expr_stmt st m

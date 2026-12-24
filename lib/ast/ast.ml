@@ -18,6 +18,7 @@ let decl_syntax = function
   | Decl_var n -> syntax n
   | Decl_fn n -> syntax n
   | Decl_static_assert n -> syntax n
+  | Decl_macro n -> syntax n
   | Decl_attr n -> syntax n
   | Decl_error n -> syntax n
 
@@ -47,6 +48,7 @@ let expr_syntax = function
   | Expr_sizeof n -> syntax n
   | Expr_alignof n -> syntax n
   | Expr_compound n -> syntax n
+  | Expr_macro n -> syntax n
   | Expr_braced n -> syntax n
   | Expr_error n -> syntax n
 
@@ -79,6 +81,7 @@ let category (n : Node.t) =
   | Cst.VarDecl -> Decl (Decl_var (view n))
   | Cst.FnDecl -> Decl (Decl_fn (view n))
   | Cst.StaticAssert -> Decl (Decl_static_assert (view n))
+  | Cst.MacroDecl -> Decl (Decl_macro (view n))
   | Cst.AttrDecl -> Decl (Decl_attr (view n))
   | Cst.Type -> Whole_type (view n)
   | Cst.TyBasic -> Specifier (Spec_basic (view n))
@@ -112,12 +115,14 @@ let category (n : Node.t) =
   | Cst.ESizeof -> Expr (Expr_sizeof (view n))
   | Cst.EAlignof -> Expr (Expr_alignof (view n))
   | Cst.ECompound -> Expr (Expr_compound (view n))
+  | Cst.EMacro -> Expr (Expr_macro (view n))
   | Cst.EBraced -> Expr (Expr_braced (view n))
   | Cst.File | Cst.Variable | Cst.TypeParams | Cst.TypeParam | Cst.ParamList
   | Cst.Param | Cst.Variadic | Cst.AttrSpec | Cst.Attr | Cst.AttrArgs
   | Cst.Alignas | Cst.Path | Cst.TypeArgs | Cst.AutoArg | Cst.MemberList
   | Cst.Member | Cst.Field | Cst.EnumeratorList | Cst.Enumerator | Cst.ArgList
-  | Cst.InitItem | Cst.Designator | Cst.NeutralIndex | Cst.NeutralArgs ->
+  | Cst.InitItem | Cst.Designator | Cst.NeutralIndex | Cst.NeutralArgs
+  | Cst.MacroArgs ->
       Part
 
 let of_kind kind (n : Node.t) =
@@ -736,6 +741,21 @@ end
 module Expr_compound = struct
   let ty n = first_kid operand n
   let initializer_ n = child Cst.EBraced n
+end
+
+module Expr_macro = struct
+  let name n = kid_token (function Token.Macro_name _ -> true | _ -> false) n
+
+  let arguments n =
+    match (child Cst.MacroArgs n, child Cst.ELit n) with
+    | Some args, _ -> Arguments (all_kids operand args)
+    | None, Some string -> String_argument string
+    | None, None -> No_arguments
+end
+
+module Macro_decl = struct
+  let attributes = attributes
+  let invocation n = child Cst.EMacro n
 end
 
 module Expr_braced = struct

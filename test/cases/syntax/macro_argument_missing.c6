@@ -1,0 +1,3 @@
+int a = #as(int, );
+int b = #as(, x);
+int ok = #f();

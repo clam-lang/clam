@@ -1,0 +1,15 @@
+error: `#ifndef` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_ifndef.c6:1:1
+  1 │  #ifndef HEADER_H
+    │  ^^^^^^^ a preprocessor directive
+    = code for one target goes in a module of its own, chosen with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
+error: `#define` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_ifndef.c6:2:1
+  2 │  #define HEADER_H
+    │  ^^^^^^^ a preprocessor directive
+    = a constant is declared with `constexpr`, and code is shared by a function or a generic function
+error: `#endif` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_ifndef.c6:4:1
+  4 │  #endif
+    │  ^^^^^^ a preprocessor directive
+    = code for one target goes in a module of its own, chosen with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`

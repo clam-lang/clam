@@ -139,6 +139,10 @@ val list_recovery : Token.kind -> bool
 
 val skip_to_end : state -> unit
 
+val skip_line : state -> stop:(Token.kind -> bool) -> unit
+(** Skip the current token and the tokens after it on its line, up to one that
+    [stop] holds for. *)
+
 val junk : state -> string -> unit
 (** Report the current token and skip it in an error tree, with the rest of what
     it starts. *)
@@ -160,9 +164,13 @@ type missing_comma = Next_element | End_of_list
 
 type emptiness = May_be_empty | Not_empty
 
+(** Whether a comma may come before the closing bracket. *)
+type trailing_comma = Trailing_allowed | Trailing_rejected
+
 val delimited :
   ?skip:(state -> string -> unit) ->
   ?missing_comma:missing_comma ->
+  ?trailing_comma:trailing_comma ->
   ?emptiness:emptiness ->
   state ->
   close:Token.kind ->

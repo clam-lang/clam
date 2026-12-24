@@ -1,0 +1,3 @@
+#line 42 "generated.c"
+int a = #line;
+int b = #line + 1;

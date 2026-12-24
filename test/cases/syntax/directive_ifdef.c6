@@ -1,0 +1,5 @@
+void f() {
+#ifdef DEBUG
+    log(c"here");
+#endif
+}

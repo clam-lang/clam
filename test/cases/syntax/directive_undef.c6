@@ -1,0 +1,2 @@
+#undef MAX
+int ok;

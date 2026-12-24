@@ -9,6 +9,7 @@ module Types = struct
   type type_param = [ `Type_param ] node
   type param = [ `Param ] node
   type static_assert = [ `Static_assert ] node
+  type macro_decl = [ `Macro_decl ] node
   type attr_decl = [ `Attr_decl ] node
   type attr_spec = [ `Attr_spec ] node
   type attr = [ `Attr ] node
@@ -51,6 +52,7 @@ module Types = struct
   type expr_sizeof = [ `Expr_sizeof ] node
   type expr_alignof = [ `Expr_alignof ] node
   type expr_compound = [ `Expr_compound ] node
+  type expr_macro = [ `Expr_macro ] node
   type expr_braced = [ `Expr_braced ] node
   type init_item = [ `Init_item ] node
   type designator = [ `Designator ] node
@@ -61,6 +63,8 @@ module Types = struct
     | Decl_fn of fn_decl
         (** a declaration, or a definition when it has a body *)
     | Decl_static_assert of static_assert
+    | Decl_macro of macro_decl
+        (** [#name(args);] where a declaration is expected *)
     | Decl_attr of attr_decl
     | Decl_error of error
 
@@ -99,6 +103,7 @@ module Types = struct
     | Expr_sizeof of expr_sizeof
     | Expr_alignof of expr_alignof
     | Expr_compound of expr_compound
+    | Expr_macro of expr_macro
     | Expr_braced of expr_braced
     | Expr_error of error
 
@@ -151,6 +156,11 @@ module Types = struct
     | Either_path of path
     | Either_index of { base : either_expr; index : expr option }
     | Either_call of { callee : either_expr; args : either_expr list }
+
+  type macro_arguments =
+    | No_arguments  (** [#name] *)
+    | String_argument of expr_lit  (** [#name "string"] *)
+    | Arguments of operand list  (** [#name(a, T)] *)
 
   type stmt =
     | Stmt_decl of decl
@@ -313,6 +323,11 @@ module type S = sig
   module Static_assert : sig
     val condition : static_assert -> expr option
     val message : static_assert -> Token.t option
+  end
+
+  module Macro_decl : sig
+    val attributes : macro_decl -> attr_spec list
+    val invocation : macro_decl -> expr_macro option
   end
 
   module Type : sig
@@ -515,6 +530,13 @@ module type S = sig
         [(T[2]){ ... }]. *)
 
     val initializer_ : expr_compound -> expr_braced option
+  end
+
+  module Expr_macro : sig
+    val name : expr_macro -> Token.t option
+    (** The [#name] token. *)
+
+    val arguments : expr_macro -> macro_arguments
   end
 
   module Expr_braced : sig

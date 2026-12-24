@@ -1,0 +1,7 @@
+type T = struct {
+#ifdef WIDE
+    long v;
+#else
+    int v;
+#endif
+};

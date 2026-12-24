@@ -1,0 +1,5 @@
+error: `#line` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_line.c6:1:1
+  1 │  #line 42 "generated.c"
+    │  ^^^^^ a preprocessor directive
+    = `#line` with no argument is the current line number, which cannot be set

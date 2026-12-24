@@ -1,0 +1,4 @@
+error: expected `,` or `)`, found `;`
+    ┌─ macro_args_missing_closer.c6:1:19
+  1 │  int a = #as(int, x;
+    │                    ^ expected `,` or `)` here

@@ -255,8 +255,17 @@ and expr_s = function
           opt operand_s (Expr_compound.ty c);
           opt (fun b -> expr_s (Expr_braced b)) (Expr_compound.initializer_ c);
         ]
+  | Expr_macro m -> macro_s m
   | Expr_braced b -> form "braced" (List.map init_item_s (Expr_braced.items b))
   | Expr_error _ -> "<error>"
+
+and macro_s m =
+  form
+    (tok (Expr_macro.name m))
+    (match Expr_macro.arguments m with
+    | No_arguments -> []
+    | String_argument s -> [ expr_s (Expr_lit s) ]
+    | Arguments args -> List.map operand_s args)
 
 and init_item_s i =
   match Init_item.designators i with
@@ -309,6 +318,12 @@ let rec decl_s = function
           Option.fold ~none:"" ~some:block_s (Fn_decl.body f);
         ]
   | Decl_static_assert s -> static_assert_s s
+  | Decl_macro m ->
+      form "macro-declaration"
+        [
+          attrs_s (Macro_decl.attributes m);
+          opt macro_s (Macro_decl.invocation m);
+        ]
   | Decl_attr a ->
       form "attribute-declaration" [ attrs_s (Attr_decl.attributes a) ]
   | Decl_error _ -> "<error>"
@@ -672,6 +687,24 @@ typeof(f(1)) w;|xx};
     (var (typeof (either (type (fn f x)) (expr (call f x)))) y)
     (var (typeof (type (ptr (fn f (param x))))) z)
     (var (typeof (expr (call f 1))) w)
+    |}]
+
+let%expect_test "macro invocations" =
+  show
+    {xx|#error "unsupported";
+[[a]] #check(int, 1 + 2);
+auto a = #as(long, n) + #line - #bitcast(float, bits[0]);
+auto b = #embed "logo" "png";
+auto c = #embed("a")[0] + #sizeof_like(f(x), T*, { 1 });
+void f() { #warning "todo"; log(#file, #func); #trace(); }|xx};
+  [%expect
+    {|
+    (macro-declaration (#error "unsupported"))
+    (macro-declaration (attrs a) (#check (type int) (expr (+ 1 2))))
+    (var auto inferred (a (- (+ (#as (type long) (either (type n) (expr n))) (#line)) (#bitcast (type float) (either (type (array 0 bits)) (expr (index bits 0)))))))
+    (var auto inferred (b (#embed "logo" "png")))
+    (var auto inferred (c (+ (index (#embed (expr "a")) 0) (#sizeof_like (either (type (fn f x)) (expr (call f x))) (type (ptr T)) (expr (braced 1))))))
+    (fn f (params) void (block (expr (#warning "todo")) (expr (call log (#file) (#func))) (expr (#trace))))
     |}]
 
 let%expect_test "assignment" =

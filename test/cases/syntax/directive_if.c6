@@ -1,0 +1,4 @@
+#if defined(__linux__) && VERSION > 2
+int a;
+#endif
+int ok;

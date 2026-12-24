@@ -1,0 +1,8 @@
+error: expected a macro argument, found `)`
+    ┌─ macro_argument_missing.c6:1:18
+  1 │  int a = #as(int, );
+    │                   ^ expected a macro argument here
+error: expected a macro argument, found `,`
+    ┌─ macro_argument_missing.c6:2:13
+  2 │  int b = #as(, x);
+    │              ^ expected a macro argument here

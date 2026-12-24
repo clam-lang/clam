@@ -1,0 +1,11 @@
+int f() {
+#if A
+    return 1;
+#elif B
+    return 2;
+#elifdef C
+    return 3;
+#elifndef D
+    return 4;
+#endif
+}

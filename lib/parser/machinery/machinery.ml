@@ -33,6 +33,7 @@ type checkpoint = {
 type range = { first : int; last : int }
 type missing_comma = Next_element | End_of_list
 type emptiness = May_be_empty | Not_empty
+type trailing_comma = Trailing_allowed | Trailing_rejected
 
 let max_fuel = 256
 
@@ -358,6 +359,17 @@ let skip_to_end st =
   in
   go 0
 
+(* The current token and the tokens after it on its line, up to one that
+   [stop] holds for. *)
+let skip_line st ~stop =
+  let line = (current st).line in
+  advance st;
+  while
+    (not (at_eof st)) && (current st).line = line && not (stop (nth st 0))
+  do
+    advance st
+  done
+
 (* Report the current token and skip it in an error tree, with the rest of
    what it starts: a bracket's contents, or the tokens up to the end of the
    declaration or statement. *)
@@ -449,12 +461,21 @@ let keyword_element st close_tok =
 
 (* [elem* close] with commas between elements, after the opening bracket. *)
 let delimited_after_open ?(skip = skip_expected) ?(missing_comma = Next_element)
-    st ~opening ~close:close_tok ~first ~what elem =
+    ?(trailing_comma = Trailing_allowed) st ~opening ~close:close_tok ~first
+    ~what elem =
+  let after_comma () =
+    match trailing_comma with
+    | Trailing_rejected -> if at st close_tok then expected st what
+    | Trailing_allowed -> ()
+  in
   let rec go () =
     if at st close_tok || at_eof st then ()
     else if first (nth st 0) then (
       elem st;
-      if at st close_tok || eat st Token.Comma then go ()
+      if at st close_tok then ()
+      else if eat st Token.Comma then (
+        after_comma ();
+        go ())
       else (
         expected st ("`,` or " ^ describe close_tok);
         match missing_comma with Next_element -> go () | End_of_list -> ()))
@@ -468,14 +489,15 @@ let delimited_after_open ?(skip = skip_expected) ?(missing_comma = Next_element)
   go ();
   expect_closing st close_tok opening
 
-let delimited ?skip ?missing_comma ?(emptiness = May_be_empty) st ~close ~first
-    ~what elem =
+let delimited ?skip ?missing_comma ?trailing_comma ?(emptiness = May_be_empty)
+    st ~close ~first ~what elem =
   let opening = current st in
   advance st;
   (match emptiness with
   | Not_empty -> if at st close then expected st what
   | May_be_empty -> ());
-  delimited_after_open ?skip ?missing_comma st ~opening ~close ~first ~what elem
+  delimited_after_open ?skip ?missing_comma ?trailing_comma st ~opening ~close
+    ~first ~what elem
 
 (* Shared grammar *)
 

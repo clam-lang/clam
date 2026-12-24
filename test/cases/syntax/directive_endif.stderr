@@ -1,0 +1,5 @@
+error: `#endif` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_endif.c6:2:1
+  2 │  #endif
+    │  ^^^^^^ a preprocessor directive
+    = code for one target goes in a module of its own, chosen with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`

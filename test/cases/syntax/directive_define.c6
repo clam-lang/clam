@@ -1,0 +1,3 @@
+#define MAX 16
+#define SQUARE(x) ((x) * (x))
+constexpr int max = 16;

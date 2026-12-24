@@ -26,6 +26,9 @@ module type EXPR = sig
 
   val constant_expr : state -> unit
   (** A conditional-expression. *)
+
+  val macro_invocation : state -> unit
+  (** [#name], [#name "string"] or [#name(a, T)], at the macro name. *)
 end
 
 module type TYPES = sig

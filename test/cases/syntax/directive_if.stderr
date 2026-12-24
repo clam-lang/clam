@@ -1,0 +1,10 @@
+error: `#if` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_if.c6:1:1
+  1 │  #if defined(__linux__) && VERSION > 2
+    │  ^^^ a preprocessor directive
+    = code for one target goes in a module of its own, chosen with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
+error: `#endif` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_if.c6:3:1
+  3 │  #endif
+    │  ^^^^^^ a preprocessor directive
+    = code for one target goes in a module of its own, chosen with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`

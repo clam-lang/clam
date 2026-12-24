@@ -1,0 +1,5 @@
+error: `#undef` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_undef.c6:1:1
+  1 │  #undef MAX
+    │  ^^^^^^ a preprocessor directive
+    = a name is in scope in the module or block that declares it, and is never removed

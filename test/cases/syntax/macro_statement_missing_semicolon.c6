@@ -1,0 +1,5 @@
+void f() {
+    #warning "todo"
+    g();
+    #trace(1)
+}

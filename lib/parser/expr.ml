@@ -42,15 +42,6 @@ module Make (T : Grammar_intf.TYPES) = struct
         Some (Assignment { width = 1 })
     | _ -> None
 
-  (* The one place that says an expression form is not parsed yet: macro
-     invocations. The next step replaces it. *)
-  let unsupported_expression st =
-    let m = open_ st in
-    not_implemented_yet st;
-    advance st;
-    if at st Token.LParen then balanced st;
-    close st m C.ErrorTree
-
   let generic_selection st =
     let m = open_ st in
     not_supported_yet st;
@@ -195,7 +186,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     | LBrace -> braced st
     | Sizeof -> sizeof st
     | Alignof -> alignof st
-    | Macro_name _ -> unsupported_expression st
+    | Macro_name _ -> macro_primary st
     | Generic -> generic_selection st
     | k when literal_first k -> literal st
     | _ -> missing st
@@ -210,6 +201,31 @@ module Make (T : Grammar_intf.TYPES) = struct
         advance st;
         postfix st (close st m C.EPostfix)
     | _ -> lhs
+
+  and macro_primary st =
+    if Directive.at_removed st then Directive.in_expression st else macro st
+
+  (* `#name`, `#name "string"`, `#name(a, T)`. A string or a `(` after the
+     name always belongs to it. *)
+  and macro st =
+    let m = open_ st in
+    advance st;
+    (match nth st 0 with
+    | Token.String _ -> ignore (literal st)
+    | Token.LParen -> macro_args st
+    | _ -> ());
+    close st m C.EMacro
+
+  and macro_args st =
+    let m = open_ st in
+    delimited st ~trailing_comma:Trailing_rejected ~close:Token.RParen
+      ~first:(fun k -> expr_first k || type_first k)
+      ~what:"a macro argument" macro_arg;
+    finish st m C.MacroArgs
+
+  and macro_arg st =
+    let stop k = k = Token.Comma || k = Token.RParen in
+    ignore (T.type_or_expr st ~stop)
 
   (* `sizeof(T)`, `sizeof(x)`, `sizeof e` *)
   and sizeof st =
@@ -319,8 +335,9 @@ module Make (T : Grammar_intf.TYPES) = struct
   and call st lhs =
     let m = open_before st lhs in
     let args = open_ st in
-    delimited st ~close:Token.RParen ~first:expr_first ~what:"an argument"
-      (fun st -> ignore (whole st assignment_level));
+    delimited st ~trailing_comma:Trailing_rejected ~close:Token.RParen
+      ~first:expr_first ~what:"an argument" (fun st ->
+        ignore (whole st assignment_level));
     finish st args C.ArgList;
     close st m C.ECall
 
@@ -383,6 +400,7 @@ module Make (T : Grammar_intf.TYPES) = struct
         designators st
     | _ -> ()
 
+  let macro_invocation st = ignore (macro st)
   let expr st = ignore (whole st assignment_level)
   let constant_expr st = ignore (whole st conditional_level)
 end

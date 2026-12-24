@@ -1,0 +1,8 @@
+error: expected `;`, found `int`
+    ┌─ macro_declaration_missing_semicolon.c6:2:1
+  2 │  int ok;
+    │  ^^^ expected `;` here
+error: expected `;`, found `int`
+    ┌─ macro_declaration_missing_semicolon.c6:4:1
+  4 │  int also_ok;
+    │  ^^^ expected `;` here

@@ -1,0 +1,3 @@
+int a = #if 1;
+int b = 1 + #pragma once;
+int ok = #line;

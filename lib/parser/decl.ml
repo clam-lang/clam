@@ -50,8 +50,17 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
             ]
     | Some _ | None -> expected_name st "a variable name"
 
-  (* The one place that says a declaration is not parsed yet: `module` and
-     macro invocations. The next step replaces it. *)
+  let c_header_name st =
+    error st ~label:"a C header name"
+      ~notes:
+        [
+          "a header is included as a module: `module stdio = #include \
+           \"<stdio.h>\";`";
+        ]
+      "a file must be named by a string literal"
+
+  (* The one place that says a declaration is not parsed yet: `module`. The
+     next step replaces it. *)
   let unsupported_declaration st m =
     not_implemented_yet st;
     skip_item st;
@@ -70,6 +79,19 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
     else expected st "`(`";
     expect_semi st;
     finish st m C.StaticAssert
+
+  (* `#include <stdio.h>`: C's header name, skipped to the end of its line. *)
+  let header_name st =
+    let m = open_ st in
+    c_header_name st;
+    skip_line st ~stop:(fun _ -> false);
+    finish st m C.ErrorTree
+
+  (* `#name(args);`. What it expands to is the macro's business. *)
+  let macro_decl st m =
+    E.macro_invocation st;
+    if at st Token.Lt then header_name st else expect_semi st;
+    finish st m C.MacroDecl
 
   let type_params st =
     let m = open_ st in
@@ -195,8 +217,10 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
         finish st m C.AttrDecl
     | Token.Type, (Attributed | Bare) -> type_def st m
     | Token.Static_assert, (Attributed | Bare) -> static_assert st m
-    | (Token.Module | Token.Macro_name _), (Attributed | Bare) ->
-        unsupported_declaration st m
+    | Token.Module, (Attributed | Bare) -> unsupported_declaration st m
+    | Token.Macro_name _, (Attributed | Bare) when Directive.at_removed st ->
+        Directive.line st m
+    | Token.Macro_name _, (Attributed | Bare) -> macro_decl st m
     | _, (Attributed | Bare) -> typed_declaration st m ~level
 
   let declaration st ~level =

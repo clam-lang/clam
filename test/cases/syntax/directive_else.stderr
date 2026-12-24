@@ -1,0 +1,15 @@
+error: `#ifdef` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_else.c6:2:1
+  2 │  #ifdef WIDE
+    │  ^^^^^^ a preprocessor directive
+    = code for one target goes in a module of its own, chosen with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
+error: `#else` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_else.c6:4:1
+  4 │  #else
+    │  ^^^^^ a preprocessor directive
+    = code for one target goes in a module of its own, chosen with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
+error: `#endif` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_else.c6:6:1
+  6 │  #endif
+    │  ^^^^^^ a preprocessor directive
+    = code for one target goes in a module of its own, chosen with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`

@@ -1,0 +1,4 @@
+#error "not ported"
+int ok;
+#include "stdio.h"
+int also_ok;

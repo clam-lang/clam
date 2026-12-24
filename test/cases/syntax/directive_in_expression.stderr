@@ -1,0 +1,10 @@
+error: `#if` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_in_expression.c6:1:9
+  1 │  int a = #if 1;
+    │          ^^^ a preprocessor directive
+    = code for one target goes in a module of its own, chosen with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
+error: `#pragma` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_in_expression.c6:2:13
+  2 │  int b = 1 + #pragma once;
+    │              ^^^^^^^ a preprocessor directive
+    = a declaration is annotated with an attribute, `[[...]]`, and a file needs no `#pragma once`, as a module is included by name

@@ -1,0 +1,8 @@
+error: expected `;`, found `g`
+    ┌─ macro_statement_missing_semicolon.c6:3:5
+  3 │      g();
+    │      ^ expected `;` here
+error: expected `;`, found `}`
+    ┌─ macro_statement_missing_semicolon.c6:5:1
+  5 │  }
+    │  ^ expected `;` here

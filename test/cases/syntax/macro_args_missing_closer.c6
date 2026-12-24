@@ -1,0 +1,2 @@
+int a = #as(int, x;
+int ok;

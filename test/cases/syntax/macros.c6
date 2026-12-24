@@ -1,0 +1,15 @@
+// Macro invocations, with no mistake in it.
+#warning "work in progress";
+[[maybe_unused]] #static_check(int, sizeof(long) >= 8);
+
+const unsigned char[] logo = #embed "logo.png";
+
+long f(int i, unsigned bits, Point* p) {
+    #warning "inside a function";
+    log(#file, #line, #func, "starting");
+    float x = #bitcast(float, bits);
+    long n = #as(long, i) + #as(long, p.x) * 2;
+    int[] xs = #make(int[], 4);
+    auto y = #pick(Point, f(i), T*, { 1, 2 }, xs[0..2]);
+    return #as(long, #line) + #table "data" [0] + #count(a, b).len;
+}

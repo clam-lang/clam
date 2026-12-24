@@ -275,7 +275,9 @@ module Make (E : EXPR) (D : DECL) = struct
       let opening = current st in
       advance st;
       while not (at st Token.RBrace || at_eof st) do
-        if member_first st then member st else junk st "a member"
+        if member_first st then member st
+        else if Directive.at_removed st then Directive.line st (open_ st)
+        else junk st "a member"
       done;
       expect_closing st Token.RBrace opening;
       finish st m C.MemberList)
@@ -484,7 +486,8 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and neutral_args st =
     let m = open_ st in
-    delimited st ~close:Token.RParen ~first:is_ident ~what:"an argument" neutral;
+    delimited st ~trailing_comma:Trailing_rejected ~close:Token.RParen
+      ~first:is_ident ~what:"an argument" neutral;
     finish st m C.NeutralArgs
 
   and type_or_expr st ~stop =

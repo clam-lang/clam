@@ -2,7 +2,7 @@
 
 `Parser.parse_file : Token.t list -> Cst.t * Source.Diagnostic.t list` turns the lexer's tokens into a lossless tree and diagnostics. It is pure, takes `.c6` and `.c6i` files alike, and never raises on bad input. `Parser.Stuck` means a bug in the parser.
 
-This document covers what is implemented: types, declarations, blocks and expressions. Statements other than `return` and expression statements, macro invocations and `module` are reported as not implemented, each in one named place (see "Not done").
+This document covers what is implemented: types, declarations, blocks and expressions. Statements other than `return` and expression statements, and `module`, are reported as not implemented, each in one named place (see "Not done").
 
 ## Layout
 
@@ -44,7 +44,7 @@ Every token but `Eof` is in the tree, in order. The parser tests check that.
 - `expected st what` reports at the current token and consumes nothing. A second error at the same token is dropped, so a missing piece that several rules notice is reported once.
 - A missing closing bracket also points at the bracket it should close (`expect_closing`).
 - `junk` wraps the current token and what it starts in an `ErrorTree`. `expect_semi` skips to the next `;` or `}` that is not inside brackets, and stops at a keyword that can only start a declaration or statement.
-- `delimited` parses `open elem, elem close`. After an element with no comma it goes on to the next element, except in `<...>` lists, where a missing `>` is more likely and the list ends.
+- `delimited` parses `open elem, elem close`. After an element with no comma it goes on to the next element, except in `<...>` lists, where a missing `>` is more likely and the list ends. A comma before the closing bracket is accepted unless the caller says otherwise, as arguments do.
 - A node with a missing part still has its kind. A missing expression is an empty `ErrorTree`, so later children keep their place.
 
 ## Backtracking
@@ -111,6 +111,35 @@ Where both fit, the type is tried first, so a macro argument or operand `a < b >
 - A braced initializer is a primary expression, so it parses wherever an expression does. Whether its type is known there is checked later.
 - A run of adjacent string literals with one prefix is one `ELit`. A run with different prefixes is reported as not decided.
 
+## Macro invocations
+
+An invocation is `EMacro`: the `#name` token, then nothing, an `ELit` (a string, or a run of them), or `MacroArgs`. A string literal or a `(` after the name always belongs to it. Each argument is read with `type_or_expr`, so it is a `Type`, an expression or a `TypeOrExpr`. `#as(int, x)` is:
+
+```
+EMacro
+  '#as'
+  MacroArgs
+    '('
+    Type
+      TyBasic 'int'
+    ','
+    TypeOrExpr
+      Path 'x'
+    ')'
+```
+
+- In an expression it is a primary expression, so `#embed("a")[0]` indexes it.
+- At the start of a statement it starts an expression statement, which ends in `;`.
+- At file level it is a `MacroDecl`: the invocation, then `;`.
+
+The `;` is a judgement call to confirm with the language owner. The spec says an invocation may appear wherever the kind of syntax it expands to may appear, and shows none as a statement or a declaration. Requiring `;` keeps the parse independent of which macro is named: `#f(x);` is the same tree whether `#f` expands to a statement or to an expression. Without it, `#f (x).y;` would depend on what `#f` is.
+
+The parser does not know the built-in macros. `Directive` is the one place a macro's name is looked at: `#define`, `#undef`, `#if`, `#ifdef`, `#ifndef`, `#elif`, `#elifdef`, `#elifndef`, `#else`, `#endif` and `#pragma` are reported with what replaces them, wherever a macro can appear and also among a struct's members.
+
+- A directive has no terminator. Where a declaration, a statement or a member starts, the rest of its line is skipped, using the tokens' `line`. Inside an expression the skip also stops before a `;`. A directive continued with a backslash is skipped only to the end of its first line.
+- `#line` is a macro. It is reported as C's directive only when a number follows it, which no expression allows. `#line "f.c"` is a valid invocation form and is left to the phase that knows `#line` takes no argument.
+- `#name <` at file level is reported as a C header name, since a file is named by a string literal, and the line is skipped.
+
 ## Joining `>`
 
 The lexer gives `>` as single tokens with `spacing`. In a type, each `>` closes one argument list, so `Vec<Vec<int>>` needs nothing special. In an expression `Expr.gt_operator` looks at the tokens after a `>`: a joined `>` makes `>>`, a joined `=` makes `>=`, and both make `>>=`. The operator's tokens stay separate children of the `EBinary` or `EAssign` node. `Ast.Expr_binary.op` reads them back as `Shr` or `Ge`. `x > = 1` is an error.
@@ -162,8 +191,8 @@ C spellings are recognised where that is cheap and reported with the C6 spelling
 Each is one function to replace:
 
 - `Stmt.unsupported_statement`: `if`, `switch`, loops, `break`, `continue`, `defer`, `fallthrough`, labels.
-- `Expr.unsupported_expression`: macro invocations. `Types.type_or_expr` is the parser a macro argument needs. The errors for `->`, `as`, casts and the comma operator are not there either.
-- `Decl.unsupported_declaration`: `module` and macro invocations as declarations.
+- The errors for `->`, `as`, casts and the comma operator.
+- `Decl.unsupported_declaration`: `module`, and a macro invocation as a module expression.
 - The errors that name a replacement for `typedef`, `goto` and `[[fallthrough]]`.
 - Attributes after a type or a name (`int x [[a]]`). They are parsed before a declaration, a parameter, a member, a statement and after an enumerator's name.
 - Recovery skips to a `;` or `}` without matching brackets first, so a stray `]` or `)` can end a block early.

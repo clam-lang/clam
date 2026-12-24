@@ -1,0 +1,4 @@
+error: expected `,` or `)`, found `x`
+    ┌─ macro_argument_missing_comma.c6:1:17
+  1 │  int a = #as(int x);
+    │                  ^ expected `,` or `)` here

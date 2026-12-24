@@ -2807,6 +2807,186 @@ auto f = (int*) + 1;|xx};
     t:6:10: error: expected an expression, found a type in parentheses
     |}]
 
+let%expect_test "macro invocations" =
+  parse
+    {xx|#error "unsupported";
+[[a]] #check(int, x);
+auto a = #as(long, n) + #line;
+auto b = #embed "logo" "png";
+void f() { #warning "todo"; log(#file, #func)[#idx()]; }|xx};
+  [%expect
+    {|
+    File
+      MacroDecl
+        EMacro
+          '#error'
+          ELit '"unsupported"'
+        ';'
+      MacroDecl
+        AttrSpec
+          '['
+          '['
+          Attr 'a'
+          ']'
+          ']'
+        EMacro
+          '#check'
+          MacroArgs
+            '('
+            Type
+              TyBasic 'int'
+            ','
+            TypeOrExpr
+              Path 'x'
+            ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'a'
+          '='
+          EBinary
+            EMacro
+              '#as'
+              MacroArgs
+                '('
+                Type
+                  TyBasic 'long'
+                ','
+                TypeOrExpr
+                  Path 'n'
+                ')'
+            '+'
+            EMacro '#line'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'b'
+          '='
+          EMacro
+            '#embed'
+            ELit '"logo"' '"png"'
+        ';'
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          ExprStmt
+            EMacro
+              '#warning'
+              ELit '"todo"'
+            ';'
+          ExprStmt
+            EIndex
+              ECall
+                EPath
+                  Path 'log'
+                ArgList
+                  '('
+                  EMacro '#file'
+                  ','
+                  EMacro '#func'
+                  ')'
+              '['
+              EMacro
+                '#idx'
+                MacroArgs '(' ')'
+              ']'
+            ';'
+          '}'
+    |}]
+
+let%expect_test "preprocessor directives" =
+  parse
+    {xx|#ifndef GUARD_H
+#define GUARD_H 1
+#pragma once
+struct {
+#ifdef X
+  int a;
+#else
+  int b;
+#endif
+} s;
+#line 10 "f.c"
+int f() {
+#if defined(A) && B
+  return #line;
+#elif C
+  return #undef + 1;
+#endif
+}
+#undef GUARD_H
+#endif|xx};
+  [%expect
+    {|
+    File
+      ErrorTree '#ifndef' 'GUARD_H'
+      ErrorTree '#define' 'GUARD_H' '1'
+      ErrorTree '#pragma' 'once'
+      VarDecl
+        Type
+          TyStruct
+            'struct'
+            MemberList
+              '{'
+              ErrorTree '#ifdef' 'X'
+              Member
+                Type
+                  TyBasic 'int'
+                Field 'a'
+                ';'
+              ErrorTree '#else'
+              Member
+                Type
+                  TyBasic 'int'
+                Field 'b'
+                ';'
+              ErrorTree '#endif'
+              '}'
+        Variable 's'
+        ';'
+      ErrorTree '#line' '10' '"f.c"'
+      FnDecl
+        Type
+          TyBasic 'int'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          ErrorTree '#if' 'defined' '(' 'A' ')' '&&' 'B'
+          ReturnStmt
+            'return'
+            EMacro '#line'
+            ';'
+          ErrorTree '#elif' 'C'
+          ReturnStmt
+            'return'
+            ErrorTree '#undef' '+' '1'
+            ';'
+          ErrorTree '#endif'
+          '}'
+      ErrorTree '#undef' 'GUARD_H'
+      ErrorTree '#endif'
+    t:1:1: error: `#ifndef` is a preprocessor directive, and there is no preprocessor
+    t:2:1: error: `#define` is a preprocessor directive, and there is no preprocessor
+    t:3:1: error: `#pragma` is a preprocessor directive, and there is no preprocessor
+    t:5:1: error: `#ifdef` is a preprocessor directive, and there is no preprocessor
+    t:7:1: error: `#else` is a preprocessor directive, and there is no preprocessor
+    t:9:1: error: `#endif` is a preprocessor directive, and there is no preprocessor
+    t:11:1: error: `#line` is a preprocessor directive, and there is no preprocessor
+    t:13:1: error: `#if` is a preprocessor directive, and there is no preprocessor
+    t:15:1: error: `#elif` is a preprocessor directive, and there is no preprocessor
+    t:16:10: error: `#undef` is a preprocessor directive, and there is no preprocessor
+    t:17:1: error: `#endif` is a preprocessor directive, and there is no preprocessor
+    t:19:1: error: `#undef` is a preprocessor directive, and there is no preprocessor
+    t:20:1: error: `#endif` is a preprocessor directive, and there is no preprocessor
+    |}]
+
 let%expect_test "greater-than tokens are joined in expressions only" =
   parse
     {xx|Vec<Vec<int>> a = x >> 1;
@@ -2956,7 +3136,14 @@ int c;|xx};
     {|
     File
       ErrorTree 'module' 'm' '=' 'n' ';'
-      ErrorTree '#foo' '(' '1' ')' ';'
+      MacroDecl
+        EMacro
+          '#foo'
+          MacroArgs
+            '('
+            ELit '1'
+            ')'
+        ';'
       VarDecl
         Type
           TyBasic 'int'
@@ -2976,7 +3163,16 @@ int c;|xx};
         Variable
           'b'
           '='
-          ErrorTree '#as' '(' 'int' ',' 'x' ')'
+          EMacro
+            '#as'
+            MacroArgs
+              '('
+              Type
+                TyBasic 'int'
+              ','
+              TypeOrExpr
+                Path 'x'
+              ')'
         ';'
       FnDecl
         Type
@@ -2994,8 +3190,6 @@ int c;|xx};
         Variable 'c'
         ';'
     t:1:1: error: `module` is not implemented in the parser yet
-    t:2:1: error: `#foo` is not implemented in the parser yet
-    t:4:9: error: `#as` is not implemented in the parser yet
     t:5:12: error: `if` is not implemented in the parser yet
     t:5:31: error: `while` is not implemented in the parser yet
     |}]
@@ -3691,7 +3885,18 @@ module m = n; int s = sizeof(int) + #as(int, x) + _Generic(x, int: 1);|xx};
     char[] s = "a" "b" u8"c";
     typeof(f(x, y[2])) t = 1..2;
     return f({ 1, 2 }, (m::Vec<int>){});
-}|xx};
+}
+#error "unsupported";
+[[a]] #check(int, x);
+int g() {
+    #warning "todo";
+    auto b = #embed "logo" + #as(long, n) + #line - #sizeof_like(f(x), T*, { 1 });
+#ifdef X
+    return #file[0];
+#endif
+}
+#define N 1
+#pragma once|xx};
   ]
 
 let survives src =
@@ -3719,5 +3924,5 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
     programs;
   [%expect {|
     1313 inputs, 0 failed
-    613 inputs, 0 failed
+    903 inputs, 0 failed
     |}]

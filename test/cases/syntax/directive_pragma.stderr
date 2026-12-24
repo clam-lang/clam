@@ -1,0 +1,10 @@
+error: `#pragma` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_pragma.c6:1:1
+  1 │  #pragma once
+    │  ^^^^^^^ a preprocessor directive
+    = a declaration is annotated with an attribute, `[[...]]`, and a file needs no `#pragma once`, as a module is included by name
+error: `#pragma` is a preprocessor directive, and there is no preprocessor
+    ┌─ directive_pragma.c6:2:1
+  2 │  #pragma pack(push, 1)
+    │  ^^^^^^^ a preprocessor directive
+    = a declaration is annotated with an attribute, `[[...]]`, and a file needs no `#pragma once`, as a module is included by name
