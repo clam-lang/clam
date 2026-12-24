@@ -48,7 +48,10 @@ struct stdio::tm* t;
 - The headers are preprocessed and parsed by a real C front end. The module contains everything the preprocessor saw, including what the headers themselves include.
 - All imports share one C world. A tag is identified by its name, a function or variable by its name, and an untagged type by where it is declared. `stdio::size_t` and `stdlib::size_t` are the same type. This differs from Zig, where each `@cImport` produces its own unrelated copies, so a value from one import cannot be passed to a function from another.
 - If two imports see the same tag with definitions that are not compatible under C's rules, it is an error. This can happen when a header's contents depend on what was included before it. In C the same situation is undefined behaviour.
-- A C macro that expands to a constant becomes a `constexpr` constant. Function-like C macros are not imported; wrap them in a C function.
+- Declarations in the header are already macro-expanded by the time they are imported. Macro definitions are different: they are not declarations, so each one is imported by parsing its body as a C expression.
+  - If the body is a constant expression, the macro becomes a `constexpr` constant: `EOF`, `O_RDONLY`.
+  - If it is some other expression, the name stands for that expression, evaluated at each use: `stdout`, and `errno`, which can also be assigned to.
+  - Macros with parameters, and macros whose body is not an expression, are not imported. Wrap them in a C function.
 
 ## Parsing
 
@@ -73,7 +76,7 @@ module type IntStack {
 }
 
 module array_stack : IntStack {
-    type Stack = struct { int[] items; usize len; };
+    type Stack = struct { int[] items; size_t len; };
     ...
 }
 ```
@@ -114,6 +117,7 @@ int_set::insert(&s, 5);
 - There is no separate system of bounds. The parameter's signature is the bound: the functor body may use exactly what the signature declares, and is checked against it at the definition, not at instantiation.
 - A functor is for a parameter that comes with operations. Code that is generic over a bare type uses a type parameter instead (see Generics).
 - An application bound to a name is a concrete module.
+- A file is always a plain module, never a functor. A functor is declared inside one, as OCaml's `Set.Make` is: `coll::sorted_map(word_ord)`.
 
 ### Methods
 
@@ -157,7 +161,7 @@ The reason for the split: a parameter belongs on the module when a group of func
 
 ```c
 module vec {
-    type Vec<T> = struct { T[] items; usize len; };
+    type Vec<T> = struct { T[] items; size_t len; };
 
     void push<T>(Vec<T>* v, T x) { ... }
     T? pop<T>(Vec<T>* v) { ... }
@@ -250,6 +254,21 @@ void log(char[] msg) { ... return; }    // return; is return {};
 - `void*` is the exception. It stays C's untyped pointer, which cannot be dereferenced, and is not a pointer to the empty struct.
 - A zero-size value takes no space in a struct or union and cannot be passed to or returned from C by value.
 
+### Struct values
+
+A braced initializer can be used as a value wherever the type is known from context: an initializer, an assignment, a `return`, or an argument to a parameter of known type.
+
+```c
+return { .end = {} };
+p = { .x = 1, .y = 2 };
+```
+
+Where the type is not known, it is written first, as in C: `(Point){ .x = 1, .y = 2 }`.
+
+### Predeclared types
+
+The sized integer types have their C names and need no include: `size_t`, `ptrdiff_t`, `intptr_t`, `uintptr_t`, and `int8_t` to `uint64_t`. They are the same types as the ones C headers declare.
+
 ### Pointers and null
 
 - `T*` is never null. `T*?` may be null and must be checked before dereference.
@@ -291,7 +310,9 @@ type Handler = void(Request* req, Response* res)*;    // named
 
 ### Slices and strings
 
-- `T[]` is a pointer and a length. Indexing is bounds checked.
+- `T[]` is a pointer and a length, read as `xs.ptr` and `xs.len`. Indexing is bounds checked.
+- `xs[a..b]` is the slice from index `a` up to but not including `b`.
+- An array type is written `T[N]`, with the size in the type: `char[4096] buf;`, not C's `char buf[4096];`. An array coerces to a slice.
 - String literals are `const char[]`. They are still NUL-terminated in storage, so passing a literal to C is free.
 - Converting an arbitrary slice to `char*` for C is explicit.
 
@@ -360,7 +381,7 @@ switch (s.tag) {
 - An explicit `break` in a case exits the switch, as in C. To leave an enclosing loop, name it, as in C2y's named loops (N3355):
 
 ```c
-outer: for (usize i = 0; i < n; i++) {
+outer: for (size_t i = 0; i < n; i++) {
     switch (xs[i]) {
         case 0:  break outer;
         default: total += xs[i];
@@ -373,9 +394,9 @@ outer: for (usize i = 0; i < n; i++) {
 - `type T = <type>;` replaces `typedef` and tags (see Type definitions).
 - Coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, `T` to `T?`, adding `const`, any pointer to `void*`, and an array to a slice.
 - There are no implicit numeric conversions. `int` to `long` is written `i as long`, and mixed arithmetic needs both operands converted to one type.
-- `as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy conversion (narrowing, sign change, float to integer) is an error for now. They will be macros, like the unsafe conversions.
+- `as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy conversion (narrowing, sign change, float to integer) is an error for now. How they are spelled is open.
 - A numeric literal has no fixed type. It takes the type its context requires, so `long l = 5;` and `float f = 1;` need no conversion. It is an error if the value does not fit.
-- `as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers each get a separate spelling.
+- `as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers are functions in a library module, `ptr`, as in Rust: `int* p = ptr::cast(raw);`.
 - Conditions accept what C accepts: a pointer, an optional or a number can be used directly in `if`, `while`, `!`, `&&` and `||`.
 - There is no `goto`. `defer` covers cleanup, and named `break` and `continue` cover nested loops. A label can only name a loop or a `switch`.
 - Untagged unions stay in the language, for interop.
@@ -383,6 +404,7 @@ outer: for (usize i = 0; i < n; i++) {
 - `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.c6i` leaves it out.
 - `extern` declares a C symbol that has no header, such as a function written in assembly: `extern void context_switch(void* from, void* to);`. It is not needed for anything that comes from an `#include`.
 - The initialiser of a module-level variable must be a constant expression, as in C. No code runs before `main` to initialise globals.
+- `main` is a special case: it is the program's entry point and is exported under that name without an attribute.
 
 ## Defer
 
@@ -452,7 +474,7 @@ Built-in macros:
 | `#error "msg"`, `#warning "msg"` | A compile error or warning if the code is reached by the compiler |
 | `#file`, `#line`, `#func` | The current file name, line number and function name |
 
-The unsafe conversions, such as `#bitcast(T, x)`, will also be macros.
+Reinterpreting the bits of a value, `#bitcast(T, x)`, will also be a macro. Pointer conversions are functions in the `ptr` module.
 
 `#line` reads the current line, unlike C's directive of the same name, which sets it. `#define`, `#if`, `#ifdef`, `#pragma` and C's form of `#line` are errors that name the replacement.
 
@@ -476,5 +498,5 @@ Nothing in the first version may depend on these. In particular, formatted print
 1. Error handling: the result type and its syntax, what an error is (any enum, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
 2. Optionals: the exact narrowing rules (which variables qualify, what `auto q = p` gives after a check), unwrapping by assertion, supplying a default, the empty value for non-pointers, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
 3. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
-4. Conversions: the macros for lossy and unsafe conversions, and what a lossy one does when a value does not fit (truncate, trap, or both under different names).
+4. Lossy numeric conversions: how they are spelled and what they do when a value does not fit (truncate, trap, or both under different names). Ordinary C such as `fgetc` and `printf("%.*s")` needs them.
 5. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
