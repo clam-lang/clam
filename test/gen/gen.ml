@@ -3,21 +3,23 @@ let nonempty path = Sys.file_exists path && (Unix.stat path).st_size > 0
 (* [input] is the file given to c6c, [base] is the path the expected output
    has, without its extension, and [deps] are the other files the case reads.
 *)
-let rule ~id ~base ~input ~deps =
+let rule ~command ~id ~base ~input ~deps =
   let pp_keep ppf ext =
     if nonempty (Format.asprintf "%s%s" base ext) then
       Format.fprintf ppf " %s" ext
   in
   Format.printf
     "(rule (alias runtest) (deps %%{bin:c6c}%s) (action (progn (run \
-     %%{exe:../../gen/run_case.exe} %%{bin:c6c} %%{dep:../%s} %s%a%a) (diff? \
-     ../%s.stdout %s.stdout.actual) (diff? ../%s.stderr %s.stderr.actual))))\n"
-    deps input id pp_keep ".stdout" pp_keep ".stderr" base id base id
+     %%{exe:../../gen/run_case.exe} %%{bin:c6c} %s %%{dep:../%s} %s%a%a) \
+     (diff? ../%s.stdout %s.stdout.actual) (diff? ../%s.stderr \
+     %s.stderr.actual))))\n"
+    deps command input id pp_keep ".stdout" pp_keep ".stderr" base id base id
 
 (* A case is [dir/name.c6], with [name.c6i] as its interface when that exists;
    [dir/name.c6i] alone; or a directory [dir/name/] holding [main.c6] and the
    files it uses. *)
-let case dir f =
+let case ~command dir f =
+  let rule = rule ~command in
   let path = Filename.concat dir f in
   let name = Filename.remove_extension f in
   let base = Filename.concat dir name in
@@ -51,16 +53,19 @@ let rec example tree rel =
   else if Filename.check_suffix rel ".c6" || Filename.check_suffix rel ".c6i"
   then
     let id = rel |> String.split_on_char '/' |> String.concat "." in
-    rule
+    rule ~command:"parse"
       ~id:(Format.asprintf "examples.%s" id)
       ~base:(Filename.concat "examples" id)
       ~input:path ~deps:""
+
+(* The c6c command that a category's cases run. *)
+let command = function "resolve" -> "resolve" | _ -> "parse"
 
 (* [gen CASES... --examples TREE...] *)
 let rec cases = function
   | "--examples" :: trees -> List.iter (fun tree -> example tree "") trees
   | dir :: rest ->
-      List.iter (case dir) (entries dir);
+      List.iter (case ~command:(command dir) dir) (entries dir);
       cases rest
   | [] -> ()
 

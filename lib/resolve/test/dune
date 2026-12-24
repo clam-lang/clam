@@ -1,0 +1,8 @@
+(library
+ (name resolve_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source token lexer cst parser ast symbol modules resolve)
+ (preprocess
+  (pps ppx_expect)))

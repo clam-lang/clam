@@ -1,0 +1,4 @@
+error: module `math` has nothing named `hidden`
+    ┌─ main.c6:3:27
+  3 │  int main() { return math::hidden(1); }
+    │                            ^^^^^^ not found

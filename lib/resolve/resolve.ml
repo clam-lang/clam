@@ -1,0 +1,346 @@
+open Ast
+module Diagnostic = Source.Diagnostic
+module Span = Source.Span
+module Names = String.Map
+
+(* Within one file, where a name starts identifies it. *)
+module Offsets = Map.Make (Int)
+
+type t = { definitions : Symbol.t Offsets.t; uses : Symbol.t Offsets.t }
+
+type state = {
+  module_ : Modules.t;
+  mutable next_index : int;
+  mutable resolved : t;
+  mutable diagnostics : Diagnostic.t list;  (** the last one first *)
+}
+
+type scope = {
+  locals : Symbol.t Names.t;
+  block : Span.t Names.t;  (** those the innermost block declares *)
+}
+(** What a function's names stand for at one point of it. *)
+
+let outside_functions = { locals = Names.empty; block = Names.empty }
+let enter scope = { scope with block = Names.empty }
+let report st diagnostic = st.diagnostics <- diagnostic :: st.diagnostics
+
+let not_implemented st node what =
+  span node
+  |> Option.iter (fun span -> report st (Diagnostic.not_implemented span what))
+
+let not_implemented_expr st expr what =
+  Cst.Node.span (expr_syntax expr)
+  |> Option.iter (fun span -> report st (Diagnostic.not_implemented span what))
+
+(* Diagnostics *)
+
+let declared_twice name span ~earlier =
+  Diagnostic.error span ~label:"declared again here"
+    ~related:[ (earlier, "first declared here") ]
+    (Format.asprintf "`%s` is declared twice" name)
+
+let not_declared name span =
+  Diagnostic.error span ~label:"not declared"
+    (Format.asprintf "nothing named `%s` is in scope" name)
+
+let not_in_module name span ~module_name =
+  Diagnostic.error span ~label:"not found"
+    (Format.asprintf "module `%s` has nothing named `%s`" module_name name)
+
+let no_module name span =
+  Diagnostic.error span ~label:"not a module"
+    (Format.asprintf "no module named `%s` is in scope" name)
+
+let no_module_in name span ~module_name =
+  Diagnostic.error span ~label:"not found"
+    (Format.asprintf "module `%s` has no module `%s`" module_name name)
+
+(* Definitions and uses *)
+
+let next_symbol st name =
+  let index = st.next_index in
+  st.next_index <- index + 1;
+  Symbol.make (Modules.id st.module_) ~index name
+
+let define st (span : Span.t) symbol =
+  let definitions = Offsets.add span.start symbol st.resolved.definitions in
+  st.resolved <- { st.resolved with definitions }
+
+let record_use st (span : Span.t) symbol =
+  let uses = Offsets.add span.start symbol st.resolved.uses in
+  st.resolved <- { st.resolved with uses }
+
+let bind_name st scope name span =
+  Names.find_opt name scope.block
+  |> Option.iter (fun earlier -> report st (declared_twice name span ~earlier));
+  let symbol = next_symbol st name in
+  define st span symbol;
+  {
+    locals = Names.add name symbol scope.locals;
+    block = Names.add name span scope.block;
+  }
+
+let bind st scope (token : Token.t option) =
+  match token with
+  | None -> scope
+  | Some token -> (
+      match Token.name token with
+      | None -> scope
+      | Some name -> bind_name st scope name token.span)
+
+(* Paths *)
+
+let use_entity st span ~missing = function
+  | Some (Modules.Known (entity : Modules.entity)) ->
+      record_use st span entity.symbol
+  | Some Modules.Unknown -> ()
+  | None -> report st missing
+
+(* The name a path ends with, in the module the rest of it names. *)
+let rec member st module_ ~module_name ~start (token : Token.t) rest =
+  match (Token.name token, rest) with
+  | None, _ -> ()
+  | Some name, [] ->
+      Modules.find name module_
+      |> use_entity st start
+           ~missing:(not_in_module name token.span ~module_name)
+  | Some name, next :: rest ->
+      Modules.find_module name module_
+      |> through st name ~start next rest
+           ~missing:(no_module_in name token.span ~module_name)
+
+and through st module_name ~start next rest ~missing = function
+  | Some (Modules.Known module_) ->
+      member st module_ ~module_name ~start next rest
+  | Some Modules.Unknown -> ()
+  | None -> report st missing
+
+let unqualified st scope name span =
+  match Names.find_opt name scope.locals with
+  | Some symbol -> record_use st span symbol
+  | None ->
+      Modules.find name st.module_
+      |> use_entity st span ~missing:(not_declared name span)
+
+let path st scope p =
+  match Path.segments p with
+  | [] -> ()
+  | first :: rest -> (
+      match (Token.name first, rest) with
+      | None, _ -> ()
+      | Some name, [] -> unqualified st scope name first.span
+      | Some name, next :: rest ->
+          Modules.find_module name st.module_
+          |> through st name ~start:first.span next rest
+               ~missing:(no_module name first.span))
+
+(* Expressions *)
+
+let rec expr st scope e =
+  let sub = Option.iter (expr st scope) in
+  match e with
+  | Expr_lit _ | Expr_error _ -> ()
+  | Expr_path p -> expr_path st scope p
+  | Expr_paren e -> sub (Expr_paren.inner e)
+  | Expr_prefix e -> sub (Expr_prefix.operand e)
+  | Expr_postfix e -> sub (Expr_postfix.operand e)
+  | Expr_binary e ->
+      sub (Expr_binary.lhs e);
+      sub (Expr_binary.rhs e)
+  | Expr_cond e ->
+      sub (Expr_cond.condition e);
+      sub (Expr_cond.then_ e);
+      sub (Expr_cond.else_ e)
+  | Expr_call e ->
+      sub (Expr_call.callee e);
+      List.iter (expr st scope) (Expr_call.args e)
+  | Expr_index e ->
+      sub (Expr_index.base e);
+      sub (Expr_index.index e)
+  | Expr_field e -> sub (Expr_field.base e)
+  | Expr_slice e ->
+      sub (Expr_slice.base e);
+      sub (Expr_slice.low e);
+      sub (Expr_slice.high e)
+  | Expr_sizeof _ -> not_implemented_expr st e "`sizeof` is"
+  | Expr_alignof _ -> not_implemented_expr st e "`alignof` is"
+  | Expr_compound _ -> not_implemented_expr st e "compound literals are"
+  | Expr_macro _ -> not_implemented_expr st e "macros in expressions are"
+  | Expr_braced _ -> not_implemented_expr st e "braced initializers are"
+
+and expr_path st scope p =
+  match Expr_path.type_args p with
+  | Some _ -> not_implemented st p "type arguments are"
+  | None -> Option.iter (path st scope) (Expr_path.path p)
+
+let expr_opt st scope = Option.iter (expr st scope)
+
+(* Types *)
+
+let specifier st = function
+  | Spec_basic _ | Spec_error _ -> ()
+  | Spec_name t -> not_implemented st t "named types are"
+  | Spec_struct t -> not_implemented st t "structs and unions are"
+  | Spec_enum t -> not_implemented st t "enums are"
+  | Spec_enum_union t -> not_implemented st t "enum unions are"
+  | Spec_tag t -> not_implemented st t "C tags are"
+  | Spec_typeof t -> not_implemented st t "`typeof` is"
+
+let rec ty st = function
+  | Ty_specifier s -> specifier st s
+  | Ty_qualified { ty = inner; _ } -> ty st inner
+  | Ty_pointer { suffix; _ } -> not_implemented st suffix "pointers are"
+  | Ty_optional { suffix; _ } -> not_implemented st suffix "optionals are"
+  | Ty_array { suffix; _ } -> not_implemented st suffix "arrays are"
+  | Ty_slice { suffix; _ } -> not_implemented st suffix "slices are"
+  | Ty_function { suffix; _ } -> not_implemented st suffix "function types are"
+
+let type_ st t = Option.iter (ty st) (Type.structure t)
+
+(* Statements *)
+
+let local_specifier st (token : Token.t) =
+  report st
+    (Diagnostic.not_implemented token.span
+       (Format.asprintf "`%a` in a function is" Token.pp_kind token.kind))
+
+(* As in C23, a variable is in scope in its own initializer. *)
+let variable st scope v =
+  let scope = bind st scope (Variable.name v) in
+  expr_opt st scope (Variable.initializer_ v);
+  scope
+
+let local_variables st scope decl =
+  List.iter (local_specifier st) (Var_decl.specifiers decl);
+  Option.iter (type_ st) (Var_decl.ty decl);
+  Var_decl.variables decl |> List.fold ~init:scope (variable st)
+
+(* A declaration that is not a variable declares nothing the slice knows. *)
+let local_declaration st scope = function
+  | Decl_var decl -> local_variables st scope decl
+  | Decl_type decl ->
+      not_implemented st decl "type definitions are";
+      scope
+  | Decl_static_assert decl ->
+      not_implemented st decl "`static_assert` is";
+      scope
+  | Decl_macro decl ->
+      not_implemented st decl "macros that expand to declarations are";
+      scope
+  | Decl_fn _ | Decl_module _ | Decl_module_type _ | Decl_attr _ | Decl_error _
+    ->
+      scope
+
+(* The scope a header's condition and the statements under it are in. *)
+let header st scope h =
+  let scope =
+    Cond_header.declaration h
+    |> Option.fold ~none:(enter scope)
+         ~some:(local_declaration st (enter scope))
+  in
+  expr_opt st scope (Cond_header.condition h);
+  scope
+
+let header_opt st scope h =
+  Option.fold ~none:(enter scope) ~some:(header st scope) h
+
+(* The scope after a statement, which only a declaration changes. *)
+let rec stmt st scope s =
+  match s with
+  | Stmt_decl decl -> local_declaration st scope decl
+  | Stmt_block _ | Stmt_return _ | Stmt_expr _ | Stmt_assign _ | Stmt_empty _
+  | Stmt_if _ | Stmt_switch _ | Stmt_while _ | Stmt_do _ | Stmt_for _
+  | Stmt_break _ | Stmt_continue _ | Stmt_defer _ | Stmt_fallthrough _
+  | Stmt_labeled _ | Stmt_error _ ->
+      closed_stmt st scope s;
+      scope
+
+(* A statement whose declarations are not seen after it. *)
+and closed_stmt st scope = function
+  | Stmt_decl decl -> ignore (local_declaration st (enter scope) decl)
+  | Stmt_block b -> stmts st (enter scope) (Block.stmts b)
+  | Stmt_return s -> expr_opt st scope (Return_stmt.value s)
+  | Stmt_expr s -> expr_opt st scope (Expr_stmt.expr s)
+  | Stmt_assign s ->
+      expr_opt st scope (Assign_stmt.target s);
+      expr_opt st scope (Assign_stmt.value s)
+  | Stmt_if s ->
+      let scope = header_opt st scope (If_stmt.header s) in
+      Option.iter (closed_stmt st scope) (If_stmt.then_ s);
+      Option.iter (closed_stmt st scope) (If_stmt.else_ s)
+  | Stmt_while s ->
+      let scope = header_opt st scope (While_stmt.header s) in
+      Option.iter (closed_stmt st scope) (While_stmt.body s)
+  | Stmt_switch s -> not_implemented st s "`switch` is"
+  | Stmt_do s -> not_implemented st s "`do` is"
+  | Stmt_for s -> not_implemented st s "`for` is"
+  | Stmt_break s -> not_implemented st s "`break` is"
+  | Stmt_continue s -> not_implemented st s "`continue` is"
+  | Stmt_defer s -> not_implemented st s "`defer` is"
+  | Stmt_fallthrough s -> not_implemented st s "`fallthrough` is"
+  | Stmt_labeled s -> not_implemented st s "named loops are"
+  | Stmt_empty _ | Stmt_error _ -> ()
+
+and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
+
+(* Declarations *)
+
+let param st scope p =
+  Option.iter (type_ st) (Param.ty p);
+  bind st scope (Param.name p)
+
+(* The parameters are in the same block as the body, as in C23. *)
+let function_ st decl =
+  Option.iter (type_ st) (Fn_decl.result decl);
+  let scope =
+    Fn_decl.params decl |> List.fold ~init:outside_functions (param st)
+  in
+  Option.iter
+    (fun body -> stmts st scope (Block.stmts body))
+    (Fn_decl.body decl)
+
+let module_variables st decl =
+  Option.iter (type_ st) (Var_decl.ty decl);
+  Var_decl.variables decl
+  |> List.iter (fun v ->
+      expr_opt st outside_functions (Variable.initializer_ v))
+
+(* [Modules] has reported what it does not handle. *)
+let declaration st = function
+  | Decl_fn decl when List.is_empty (Fn_decl.type_params decl) ->
+      function_ st decl
+  | Decl_var decl -> module_variables st decl
+  | Decl_fn _ | Decl_type _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
+  | Decl_module _ | Decl_module_type _ | Decl_error _ ->
+      ()
+
+let run module_ file =
+  let st =
+    {
+      module_;
+      next_index = Modules.next_index module_;
+      resolved = { definitions = Offsets.empty; uses = Offsets.empty };
+      diagnostics = [];
+    }
+  in
+  List.iter (declaration st) (File.decls file);
+  (st.resolved, List.rev st.diagnostics)
+
+let definition (token : Token.t) t =
+  Offsets.find_opt token.span.start t.definitions
+
+let use p t =
+  Option.bind (span p) (fun span -> Offsets.find_opt span.start t.uses)
+
+let pp ppf t =
+  let entries what symbols =
+    Offsets.bindings symbols
+    |> List.map (fun (offset, symbol) -> (offset, what, symbol))
+  in
+  entries "defines" t.definitions @ entries "uses" t.uses
+  |> List.sort (fun (a, _, _) (b, _, _) -> Int.compare a b)
+  |> List.iter (fun (offset, what, symbol) ->
+      Format.fprintf ppf "%d %s %s:%a@." offset what
+        (Symbol.Module_id.name (Symbol.module_ symbol))
+        Symbol.pp symbol)

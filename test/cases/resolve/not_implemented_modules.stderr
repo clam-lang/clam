@@ -1,0 +1,48 @@
+error: nested modules are not implemented yet
+    ┌─ not_implemented_modules.c6:1:1
+  1 │  module nested { int f(); }
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: functors are not implemented yet
+    ┌─ not_implemented_modules.c6:2:1
+  2 │  module functor(p : S) { }
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: module aliases are not implemented yet
+    ┌─ not_implemented_modules.c6:3:1
+  3 │  module alias = nested;
+    │  ^^^^^^^^^^^^^^^^^^^^^^ 
+error: functor applications are not implemented yet
+    ┌─ not_implemented_modules.c6:4:1
+  4 │  module applied = functor(nested);
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: module switches are not implemented yet
+    ┌─ not_implemented_modules.c6:5:1
+  5 │  module chosen = switch (1) { default: nested; };
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: module types are not implemented yet
+    ┌─ not_implemented_modules.c6:6:1
+  6 │  module sealed : S = nested;
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: this macro as a module is not implemented yet
+    ┌─ not_implemented_modules.c6:7:1
+  7 │  module failed = #error "no";
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: module types are not implemented yet
+    ┌─ not_implemented_modules.c6:8:1
+  8 │  module type S { }
+    │  ^^^^^^^^^^^^^^^^^ 
+error: type definitions are not implemented yet
+    ┌─ not_implemented_modules.c6:9:1
+  9 │  type T = int;
+    │  ^^^^^^^^^^^^^ 
+error: generic functions are not implemented yet
+    ┌─ not_implemented_modules.c6:10:11
+ 10 │  void swap<A>(A* a, A* b) { }
+    │            ^ 
+error: `static_assert` is not implemented yet
+    ┌─ not_implemented_modules.c6:11:1
+ 11 │  static_assert(1);
+    │  ^^^^^^^^^^^^^^^^^ 
+error: `constexpr` at module level is not implemented yet
+    ┌─ not_implemented_modules.c6:12:1
+ 12 │  constexpr int limit = 3;
+    │  ^^^^^^^^^ 

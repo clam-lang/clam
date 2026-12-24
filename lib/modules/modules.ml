@@ -1,0 +1,349 @@
+include Modules_intf.Types
+open Ast
+module Diagnostic = Source.Diagnostic
+module Module_id = Symbol.Module_id
+module Names = String.Map
+
+type t = {
+  id : Module_id.t;
+  entities : entity entry Names.t;
+  modules : t entry Names.t;
+  next_index : int;
+}
+
+let id m = m.id
+let find name m = Names.find_opt name m.entities
+let find_module name m = Names.find_opt name m.modules
+let next_index m = m.next_index
+
+type file_kind = Interface | Implementation
+
+(* What a declaration does for its name. *)
+type role =
+  | Declares
+  | Defines
+  | Declares_extern  (** the definition is a C symbol's *)
+
+type declared = { role : role; kind : entity_kind; span : Source.Span.t }
+
+type state = {
+  module_ : t;
+  file_kind : file_kind;
+  declared : declared Names.t;  (** by this file, so far *)
+  declared_modules : Source.Span.t Names.t;
+  diagnostics : Diagnostic.t list;  (** the last one first *)
+}
+
+let report diagnostic st =
+  { st with diagnostics = diagnostic :: st.diagnostics }
+
+let not_implemented span what = report (Diagnostic.not_implemented span what)
+
+let not_implemented_node node what st =
+  match span node with Some span -> not_implemented span what st | None -> st
+
+let pp_kind ppf = function
+  | Function -> Format.pp_print_string ppf "a function"
+  | Variable -> Format.pp_print_string ppf "a variable"
+
+(* Diagnostics *)
+
+let declared_twice name span ~earlier =
+  Diagnostic.error span ~label:"declared again here"
+    ~related:[ (earlier, "first declared here") ]
+    (Format.asprintf "`%s` is declared twice" name)
+
+let supplied_by_interface name span =
+  Diagnostic.error span ~label:"defined again here"
+    (Format.asprintf
+       "`%s` is defined by the module's interface and must not be defined again"
+       name)
+
+let kind_differs name span ~interface_kind =
+  Diagnostic.error span
+    ~label:(Format.asprintf "not %a" pp_kind interface_kind)
+    (Format.asprintf "`%s` must be %a, as the module's interface declares it"
+       name pp_kind interface_kind)
+
+let never_defined name span =
+  Diagnostic.error span ~label:"has no definition"
+    ~notes:[ "a function defined in C is declared with `extern`" ]
+    (Format.asprintf "`%s` is declared but not defined" name)
+
+let interface_not_satisfied name kind =
+  Diagnostic.file_error
+    (Format.asprintf
+       "the module must define `%s`, %a that its interface declares" name
+       pp_kind kind)
+
+let body_in_interface span =
+  Diagnostic.error span ~label:"defined here"
+    ~notes:[ "define it in the `.c6` file" ]
+    "an interface must not define a function"
+
+let module_not_found name span =
+  Diagnostic.error span ~label:"not found"
+    (Format.asprintf "there is no `%s.c6i` or `%s.c6`" name name)
+
+let include_cycle ids span =
+  Diagnostic.error span ~label:"closes the cycle"
+    ~notes:[ ids |> List.map Module_id.name |> String.concat " includes " ]
+    "includes must not form a cycle"
+
+let source_extension extension span =
+  Diagnostic.error span ~label:"has an extension"
+    (Format.asprintf "a module must be included without its extension, `%s`"
+       extension)
+
+let several_modules span =
+  Diagnostic.error span ~label:"more than one name"
+    "only C headers can be included together"
+
+let malformed_include span =
+  Diagnostic.error span ~label:"not a plain string"
+    "`#include` must be given the name of a module or a header as a string"
+
+(* Functions and variables *)
+
+let add_entity name entry st =
+  let module_ = st.module_ in
+  {
+    st with
+    module_ = { module_ with entities = Names.add name entry module_.entities };
+  }
+
+let completeness_of = function
+  | Declares -> Needs_definition
+  | Defines | Declares_extern -> Complete
+
+let add_new name { role; kind; _ } st =
+  let module_ = st.module_ in
+  let symbol = Symbol.make module_.id ~index:module_.next_index name in
+  { st with module_ = { module_ with next_index = module_.next_index + 1 } }
+  |> add_entity name
+       (Known { symbol; kind; completeness = completeness_of role })
+
+(* The interface's symbol stays the entity's, so that the module and those that
+   include it agree on what the name is. *)
+let complete name { role; kind; span } (entity : entity) st =
+  if entity.kind <> kind then
+    st
+    |> report (kind_differs name span ~interface_kind:entity.kind)
+    |> add_entity name (Known { entity with completeness = Complete })
+  else
+    match (entity.completeness, role) with
+    | Complete, Defines -> report (supplied_by_interface name span) st
+    | Needs_definition, (Defines | Declares_extern) ->
+        add_entity name (Known { entity with completeness = Complete }) st
+    | _, Declares | Complete, Declares_extern -> st
+
+let clashes earlier declared =
+  earlier.kind <> declared.kind
+  ||
+  match (earlier.role, declared.role) with
+  | Defines, (Defines | Declares_extern) | Declares_extern, Defines -> true
+  | Declares, _ | _, Declares | Declares_extern, Declares_extern -> false
+
+let record name declared st =
+  { st with declared = Names.add name declared st.declared }
+
+let declare name declared st =
+  match (Names.find_opt name st.declared, find name st.module_) with
+  | Some earlier, _ when clashes earlier declared ->
+      report (declared_twice name declared.span ~earlier:earlier.span) st
+  | _, Some Unknown -> st
+  | _, Some (Known entity) ->
+      st |> complete name declared entity |> record name declared
+  | _, None -> st |> add_new name declared |> record name declared
+
+(* A name as it is declared. [None] when it is missing or malformed, which the
+   parser or the lexer has reported. *)
+let declared_name (token : Token.t option) =
+  match token with
+  | None -> None
+  | Some token ->
+      Token.name token |> Option.map (fun name -> (name, token.span))
+
+let declare_token token ~kind ~role st =
+  match declared_name token with
+  | Some (name, span) -> declare name { role; kind; span } st
+  | None -> st
+
+let is_extern (token : Token.t) =
+  match token.kind with Extern -> true | _ -> false
+
+let specifiers tokens st =
+  tokens
+  |> List.filter (fun token -> not (is_extern token))
+  |> List.fold ~init:st (fun st (token : Token.t) ->
+      not_implemented token.span
+        (Format.asprintf "`%a` at module level is" Token.pp_kind token.kind)
+        st)
+
+(* A body in an interface is reported, and the function is then taken to be
+   declared there. *)
+let function_role decl file_kind ~extern =
+  match (Fn_decl.body decl, file_kind, extern) with
+  | Some _, Implementation, _ -> Defines
+  | _, _, true -> Declares_extern
+  | None, _, false | Some _, Interface, false -> Declares
+
+let interface_body decl st =
+  match (st.file_kind, Option.bind (Fn_decl.body decl) span) with
+  | Interface, Some span -> report (body_in_interface span) st
+  | Interface, None | Implementation, _ -> st
+
+let add_unknown token st =
+  match declared_name token with
+  | Some (name, _) -> add_entity name Unknown st
+  | None -> st
+
+let function_ decl st =
+  let written = Fn_decl.specifiers decl in
+  let name = Fn_decl.name decl in
+  match Fn_decl.type_params decl with
+  | param :: _ ->
+      st
+      |> not_implemented_node param "generic functions are"
+      |> add_unknown name
+  | [] ->
+      let extern = List.exists is_extern written in
+      let role = function_role decl st.file_kind ~extern in
+      st |> specifiers written |> interface_body decl
+      |> declare_token name ~kind:Function ~role
+
+let variable_role st ~extern =
+  match (extern, st.file_kind) with
+  | true, _ -> Declares_extern
+  | false, Interface -> Declares
+  | false, Implementation -> Defines
+
+let variables decl st =
+  let written = Var_decl.specifiers decl in
+  let role = variable_role st ~extern:(List.exists is_extern written) in
+  Var_decl.variables decl
+  |> List.fold ~init:(specifiers written st) (fun st variable ->
+      declare_token (Variable.name variable) ~kind:Variable ~role st)
+
+(* Modules *)
+
+let add_module token entry st =
+  match declared_name token with
+  | None -> st
+  | Some (name, span) -> (
+      let bound = find_module name st.module_ in
+      match (Names.find_opt name st.declared_modules, bound) with
+      | Some earlier, _ -> report (declared_twice name span ~earlier) st
+      | None, Some _ -> report (supplied_by_interface name span) st
+      | None, None ->
+          let module_ = st.module_ in
+          let modules = Names.add name entry module_.modules in
+          {
+            st with
+            module_ = { module_ with modules };
+            declared_modules = Names.add name span st.declared_modules;
+          })
+
+(* The module an [#include] denotes, or what is wrong with it. *)
+let included include_ macro span =
+  match Include.of_macro macro with
+  | Module name -> (
+      match include_ name with
+      | Included m -> Ok m
+      | Not_found -> Error (module_not_found name span)
+      | Cycle ids -> Error (include_cycle ids span))
+  | System_module _ ->
+      Error (Diagnostic.not_implemented span "include paths are")
+  | C_headers -> Error (Diagnostic.not_implemented span "C headers are")
+  | Source_extension extension -> Error (source_extension extension span)
+  | Several_modules -> Error (several_modules span)
+  | Malformed -> Error (malformed_include span)
+
+let bind_include include_ macro name st =
+  match span macro with
+  | None -> add_module name Unknown st
+  | Some span -> (
+      match included include_ macro span with
+      | Ok m -> add_module name (Known m) st
+      | Error diagnostic -> st |> report diagnostic |> add_module name Unknown)
+
+let module_not_implemented decl what st =
+  st
+  |> not_implemented_node decl what
+  |> add_module (Module_decl.name decl) Unknown
+
+let module_expr include_ decl expr st =
+  match expr with
+  | Me_macro macro when Include.is_include macro ->
+      bind_include include_ macro (Module_decl.name decl) st
+  | Me_macro _ -> module_not_implemented decl "this macro as a module is" st
+  | Me_path _ -> module_not_implemented decl "module aliases are" st
+  | Me_apply _ -> module_not_implemented decl "functor applications are" st
+  | Me_switch _ -> module_not_implemented decl "module switches are" st
+  | Me_error _ -> add_module (Module_decl.name decl) Unknown st
+
+let module_ include_ decl st =
+  match (Module_decl.ascription decl, Module_decl.form decl) with
+  | _, Some (Module_with_body _) ->
+      module_not_implemented decl "nested modules are" st
+  | _, Some (Functor_with_body _ | Functor_declared _) ->
+      module_not_implemented decl "functors are" st
+  | Some _, Some (Module_bound _) ->
+      module_not_implemented decl "module types are" st
+  | None, Some (Module_bound expr) -> module_expr include_ decl expr st
+  | _, None -> add_module (Module_decl.name decl) Unknown st
+
+let declaration include_ st = function
+  | Decl_fn decl -> function_ decl st
+  | Decl_var decl -> variables decl st
+  | Decl_module decl -> module_ include_ decl st
+  | Decl_type decl ->
+      st
+      |> not_implemented_node decl "type definitions are"
+      |> add_unknown (Type_def.name decl)
+  | Decl_module_type decl -> not_implemented_node decl "module types are" st
+  | Decl_static_assert decl -> not_implemented_node decl "`static_assert` is" st
+  | Decl_macro decl ->
+      not_implemented_node decl "macros that expand to declarations are" st
+  | Decl_attr _ | Decl_error _ -> st
+
+(* A file *)
+
+let empty id =
+  { id; entities = Names.empty; modules = Names.empty; next_index = 0 }
+
+let owes_definition name st =
+  match find name st.module_ with
+  | Some (Known { completeness = Needs_definition; _ }) -> true
+  | Some (Known { completeness = Complete; _ } | Unknown) | None -> false
+
+(* A function declared without a body is completed by its definition in
+   whichever order the two come. *)
+let definitions_owed st =
+  Names.fold
+    (fun name (entry : entity entry) st ->
+      match (entry, Names.find_opt name st.declared) with
+      | Known { kind; _ }, None when owes_definition name st ->
+          report (interface_not_satisfied name kind) st
+      | Known _, Some { span; _ } when owes_definition name st ->
+          report (never_defined name span) st
+      | (Known _ | Unknown), _ -> st)
+    st.module_.entities st
+
+let read id file_kind ~interface ~include_ file =
+  {
+    module_ = Option.value interface ~default:(empty id);
+    file_kind;
+    declared = Names.empty;
+    declared_modules = Names.empty;
+    diagnostics = [];
+  }
+  |> fun st -> File.decls file |> List.fold ~init:st (declaration include_)
+
+let result st = (st.module_, List.rev st.diagnostics)
+
+let of_interface id ~include_ file =
+  read id Interface ~interface:None ~include_ file |> result
+
+let of_implementation id ~interface ~include_ file =
+  read id Implementation ~interface ~include_ file |> definitions_owed |> result

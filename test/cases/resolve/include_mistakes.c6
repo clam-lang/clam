@@ -1,0 +1,10 @@
+module missing = #include "no_such_file";
+module extension = #include "scopes.c6";
+module interface = #include "scopes.c6i";
+module two = #include("scopes", "stdio.h");
+module number = #include(1);
+module utf = #include u8"scopes";
+module system = #include "<std/io>";
+module header = #include "<stdio.h>";
+
+int f() { return missing::x + extension::x + header::printf(1); }

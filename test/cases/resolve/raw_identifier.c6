@@ -1,0 +1,2 @@
+int `return`(int `if`) { return `if`; }
+int f() { return `return`(1) + `while`; }

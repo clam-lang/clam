@@ -1,0 +1,5 @@
+int before(int a);
+int never(int a);
+extern int in_c(int a);
+int use() { return before(1) + never(2) + in_c(3); }
+int before(int a) { return a; }

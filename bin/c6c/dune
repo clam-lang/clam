@@ -4,4 +4,4 @@
  (package c6)
  (flags
   (:standard -open Stdx))
- (libraries stdx cmdliner source lexer parser report))
+ (libraries stdx cmdliner source lexer parser report driver))

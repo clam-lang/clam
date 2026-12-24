@@ -1,0 +1,1 @@
+int helper(int a) { return not_reported_here; }

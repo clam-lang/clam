@@ -1,0 +1,32 @@
+error: there is no `no_such_file.c6i` or `no_such_file.c6`
+    ┌─ include_mistakes.c6:1:18
+  1 │  module missing = #include "no_such_file";
+    │                   ^^^^^^^^^^^^^^^^^^^^^^^ not found
+error: a module must be included without its extension, `.c6`
+    ┌─ include_mistakes.c6:2:20
+  2 │  module extension = #include "scopes.c6";
+    │                     ^^^^^^^^^^^^^^^^^^^^ has an extension
+error: a module must be included without its extension, `.c6i`
+    ┌─ include_mistakes.c6:3:20
+  3 │  module interface = #include "scopes.c6i";
+    │                     ^^^^^^^^^^^^^^^^^^^^^ has an extension
+error: only C headers can be included together
+    ┌─ include_mistakes.c6:4:14
+  4 │  module two = #include("scopes", "stdio.h");
+    │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ more than one name
+error: `#include` must be given the name of a module or a header as a string
+    ┌─ include_mistakes.c6:5:17
+  5 │  module number = #include(1);
+    │                  ^^^^^^^^^^^ not a plain string
+error: `#include` must be given the name of a module or a header as a string
+    ┌─ include_mistakes.c6:6:14
+  6 │  module utf = #include u8"scopes";
+    │               ^^^^^^^^^^^^^^^^^^^ not a plain string
+error: include paths are not implemented yet
+    ┌─ include_mistakes.c6:7:17
+  7 │  module system = #include "<std/io>";
+    │                  ^^^^^^^^^^^^^^^^^^^ 
+error: C headers are not implemented yet
+    ┌─ include_mistakes.c6:8:17
+  8 │  module header = #include "<stdio.h>";
+    │                  ^^^^^^^^^^^^^^^^^^^^ 

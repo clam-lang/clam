@@ -1,0 +1,5 @@
+(library
+ (name driver)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx unix source lexer parser cst ast symbol modules resolve))

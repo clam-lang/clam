@@ -1,0 +1,5 @@
+error: includes must not form a cycle
+    ┌─ b.c6:1:12
+  1 │  module a = #include "a";
+    │             ^^^^^^^^^^^^ closes the cycle
+    = a includes b includes a

@@ -1,0 +1,16 @@
+module Module_id = Module_id
+
+type t = { module_ : Module_id.t; index : int; name : string }
+
+let make module_ ~index name = { module_; index; name }
+let module_ s = s.module_
+let index s = s.index
+let name s = s.name
+
+let compare a b =
+  match Module_id.compare a.module_ b.module_ with
+  | 0 -> Int.compare a.index b.index
+  | order -> order
+
+let equal a b = compare a b = 0
+let pp ppf s = Format.fprintf ppf "%s#%d" s.name s.index

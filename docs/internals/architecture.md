@@ -1,6 +1,6 @@
 # Architecture
 
-The plan for the whole compiler. Only the phases up to the AST exist so far.
+The plan for the whole compiler. The phases up to `resolve` exist so far, the last two for the first slice only.
 
 ```
 source -> lex -> parse -> CST/AST

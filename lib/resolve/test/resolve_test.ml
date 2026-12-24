@@ -1,0 +1,87 @@
+module Module_id = Symbol.Module_id
+
+let print_diagnostics =
+  List.iter (fun d -> print_endline (Source.Diagnostic.to_string d))
+
+let parse src =
+  let lexed = Lexer.run src in
+  let tree, diagnostics = Parser.parse_file lexed.tokens in
+  print_diagnostics (lexed.diagnostics @ diagnostics);
+  Option.get (Ast.file (Cst.Node.root tree))
+
+let elaborate elaborate_file src =
+  let m, diagnostics = elaborate_file (parse src) in
+  print_diagnostics diagnostics;
+  m
+
+(* Resolve [src] as the module [main]. [included] are the [.c6i] files it can
+   include, by name. *)
+let show ?interface ?(included = []) src =
+  let include_ name =
+    match List.assoc_opt name included with
+    | None -> Modules.Not_found
+    | Some src ->
+        let id = Module_id.of_path name in
+        Modules.Included
+          (elaborate
+             (Modules.of_interface id ~include_:(fun _ -> Not_found))
+             src)
+  in
+  let id = Module_id.of_path "main" in
+  let interface =
+    interface |> Option.map (elaborate (Modules.of_interface id ~include_))
+  in
+  let file = parse src in
+  let m, diagnostics = Modules.of_implementation id ~interface ~include_ file in
+  print_diagnostics diagnostics;
+  let resolved, diagnostics = Resolve.run m file in
+  print_diagnostics diagnostics;
+  Format.printf "%a" Resolve.pp resolved
+
+let%expect_test "a name is the innermost definition of it" =
+  show "int x; int f(int a) { int x = a; { int x = x; } return x; }";
+  [%expect
+    {|
+    17 defines main:a#2
+    26 defines main:x#3
+    30 uses main:a#2
+    39 defines main:x#4
+    43 uses main:x#4
+    55 uses main:x#3
+    |}]
+
+let%expect_test "a function can be used before it is declared" =
+  show "int f() { return g(); } int g() { return 1; }";
+  [%expect {| 17 uses main:g#1 |}]
+
+let%expect_test "a path is the symbol of the module it leads to" =
+  show
+    ~included:[ ("m", "int a; int g(int x);") ]
+    {|module m = #include "m"; int f() { return m::g(m::a); }|};
+  [%expect {|
+    42 uses m:g#1
+    47 uses m:a#0
+    |}]
+
+let%expect_test "what the interface declares keeps its symbol" =
+  show ~interface:"int b(); int a();"
+    "int hidden() { return b(); } int a() { return hidden(); } int b() { \
+     return a(); }";
+  [%expect
+    {|
+    22 uses main:b#0
+    46 uses main:hidden#2
+    75 uses main:a#1
+    |}]
+
+let%expect_test "a variable of a header is in scope in both branches" =
+  show "int f(int a) { if (int n = a; n) return n; else return n; }";
+  [%expect
+    {|
+    10 defines main:a#1
+    23 defines main:n#2
+    27 uses main:a#1
+    30 uses main:n#2
+    40 uses main:n#2
+    55 uses main:n#2
+    |}]

@@ -4,6 +4,10 @@
   (glob_files_rec syntax/*.c6i)
   (glob_files_rec syntax/*.stdout)
   (glob_files_rec syntax/*.stderr)
+  (glob_files_rec resolve/*.c6)
+  (glob_files_rec resolve/*.c6i)
+  (glob_files_rec resolve/*.stdout)
+  (glob_files_rec resolve/*.stderr)
   (glob_files_rec c-testsuite/*.c6)
   (glob_files_rec c-testsuite/*.stdout)
   (glob_files_rec c-testsuite/*.stderr)
@@ -13,4 +17,10 @@
  (action
   (with-stdout-to
    rules.inc
-   (run %{exe:../gen/gen.exe} syntax c-testsuite --examples ../../examples))))
+   (run
+    %{exe:../gen/gen.exe}
+    syntax
+    resolve
+    c-testsuite
+    --examples
+    ../../examples))))

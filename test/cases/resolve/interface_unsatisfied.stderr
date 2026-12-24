@@ -1,0 +1,4 @@
+error: the module must define `also_missing`, a variable that its interface declares
+    = in interface_unsatisfied.c6
+error: the module must define `missing`, a function that its interface declares
+    = in interface_unsatisfied.c6

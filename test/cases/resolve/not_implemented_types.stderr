@@ -1,0 +1,48 @@
+error: named types are not implemented yet
+    ┌─ not_implemented_types.c6:1:1
+  1 │  T a;
+    │  ^ 
+error: pointers are not implemented yet
+    ┌─ not_implemented_types.c6:2:4
+  2 │  int* b;
+    │     ^ 
+error: optionals are not implemented yet
+    ┌─ not_implemented_types.c6:3:4
+  3 │  int? c;
+    │     ^ 
+error: arrays are not implemented yet
+    ┌─ not_implemented_types.c6:4:4
+  4 │  int[3] d;
+    │     ^^^ 
+error: slices are not implemented yet
+    ┌─ not_implemented_types.c6:5:4
+  5 │  int[] e;
+    │     ^^ 
+error: structs and unions are not implemented yet
+    ┌─ not_implemented_types.c6:6:1
+  6 │  struct { int x; } f;
+    │  ^^^^^^^^^^^^^^^^^ 
+error: structs and unions are not implemented yet
+    ┌─ not_implemented_types.c6:7:1
+  7 │  union { int x; } g;
+    │  ^^^^^^^^^^^^^^^^ 
+error: enums are not implemented yet
+    ┌─ not_implemented_types.c6:8:1
+  8 │  enum { RED } h;
+    │  ^^^^^^^^^^^^ 
+error: enum unions are not implemented yet
+    ┌─ not_implemented_types.c6:9:1
+  9 │  enum union { int x; } i;
+    │  ^^^^^^^^^^^^^^^^^^^^^ 
+error: `typeof` is not implemented yet
+    ┌─ not_implemented_types.c6:10:1
+ 10 │  typeof(a) j;
+    │  ^^^^^^^^^ 
+error: pointers are not implemented yet
+    ┌─ not_implemented_types.c6:11:9
+ 11 │  int(int)* k;
+    │          ^ 
+error: C tags are not implemented yet
+    ┌─ not_implemented_types.c6:12:1
+ 12 │  struct m::t l;
+    │  ^^^^^^^^^^^ 

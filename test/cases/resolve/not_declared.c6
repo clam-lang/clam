@@ -1,0 +1,8 @@
+int f(int a) {
+    if (a) { int inner = 1; }
+    if (int h = a; h) h = 1;
+    int first = second;
+    int second = 1;
+    missing(a, inner, h);
+    return nowhere::f + a;
+}

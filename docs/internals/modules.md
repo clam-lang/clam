@@ -1,0 +1,25 @@
+# Modules
+
+`Modules` turns the declarations of a file into a `Modules.t`: the functions, variables and modules its top level names, each with its symbol. It is pure. The driver passes it a function from the name in an `#include` to the module, and that function says when there is no such file or when the include would close a cycle.
+
+- `of_interface` reads a `.c6i`. `of_implementation` reads a `.c6`, starting from the module its interface gave, if it has one.
+- Function bodies are not read. The driver uses `of_implementation` for an included module with no `.c6i`, and no error in its bodies is reported there.
+- A `Modules.t` has no links to a syntax tree.
+
+## Symbols
+
+A `Symbol.t` is a module and an index in it. The module is identified by the path of its file with links followed and no extension. Indexes are given in the order names are declared, the interface first. A function the interface declares keeps that symbol when the `.c6` defines it, so the module and those that include it agree without the second reading the `.c6`. `Resolve` numbers a module's locals after its top level.
+
+## Definitions owed
+
+An entity is `Complete` or `Needs_definition`. A function declared without a body needs one, and so does everything a `.c6i` declares, except with `extern`. What is still owed at the end of the `.c6` is an error.
+
+Two definitions of a name are an error, and so are two declarations of one variable. C23 allows `int x; int x;` at file scope as tentative definitions.
+
+## Errors
+
+A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error.
+
+## Not implemented
+
+Everything the first slice leaves out (`architecture.md`, "Order of work") is reported by `Diagnostic.not_implemented`. Attributes are not looked at, here or in `Resolve`.

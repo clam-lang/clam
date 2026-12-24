@@ -1,0 +1,8 @@
+error: `f` must be a function, as the module's interface declares it
+    ┌─ interface_kind_differs.c6:1:5
+  1 │  int f = 1;
+    │      ^ not a function
+error: `v` must be a variable, as the module's interface declares it
+    ┌─ interface_kind_differs.c6:2:5
+  2 │  int v() { return 1; }
+    │      ^ not a variable

@@ -1,0 +1,24 @@
+error: `sizeof` is not implemented yet
+    ┌─ not_implemented_expressions.c6:2:9
+  2 │      a = sizeof(a);
+    │          ^^^^^^^^^ 
+error: `alignof` is not implemented yet
+    ┌─ not_implemented_expressions.c6:3:9
+  3 │      a = alignof(int);
+    │          ^^^^^^^^^^^^ 
+error: compound literals are not implemented yet
+    ┌─ not_implemented_expressions.c6:4:9
+  4 │      a = (int){ 1 };
+    │          ^^^^^^^^^^ 
+error: macros in expressions are not implemented yet
+    ┌─ not_implemented_expressions.c6:5:9
+  5 │      a = #line;
+    │          ^^^^^ 
+error: type arguments are not implemented yet
+    ┌─ not_implemented_expressions.c6:6:9
+  6 │      a = f::<int>(a);
+    │          ^^^^^^^^ 
+error: braced initializers are not implemented yet
+    ┌─ not_implemented_expressions.c6:7:13
+  7 │      int b = { 1 };
+    │              ^^^^^ 

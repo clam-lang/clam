@@ -1,0 +1,4 @@
+error: `f` is defined by the module's interface and must not be defined again
+    ┌─ interface_extern_defined.c6:1:5
+  1 │  int f(int a) { return a; }
+    │      ^ defined again here

@@ -1,0 +1,4 @@
+module a = #include "a";
+module b = #include "b";
+
+int main() { return a::f() + b::f() + a::base::g(); }

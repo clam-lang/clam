@@ -1,0 +1,6 @@
+error: `twice` is declared twice
+    ┌─ math.c6:2:5
+  1 │  int twice(int a) { return a; }
+    │      ----- first declared here
+  2 │  int twice(int a) { return a; }
+    │      ^^^^^ declared again here

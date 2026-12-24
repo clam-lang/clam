@@ -1,0 +1,5 @@
+error: an interface must not define a function
+    ┌─ interface_with_body.c6i:1:14
+  1 │  int f(int a) { return a; }
+    │               ^^^^^^^^^^^^^ defined here
+    = define it in the `.c6` file

@@ -1,0 +1,14 @@
+module nested { int f(); }
+module functor(p : S) { }
+module alias = nested;
+module applied = functor(nested);
+module chosen = switch (1) { default: nested; };
+module sealed : S = nested;
+module failed = #error "no";
+module type S { }
+type T = int;
+void swap<A>(A* a, A* b) { }
+static_assert(1);
+constexpr int limit = 3;
+
+int f() { return nested::f() + limit + T + swap(1, 2); }

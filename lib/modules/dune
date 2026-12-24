@@ -1,0 +1,5 @@
+(library
+ (name modules)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source token cst ast symbol))

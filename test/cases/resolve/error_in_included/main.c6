@@ -1,0 +1,3 @@
+module math = #include "math";
+
+int main() { return math::twice(1); }

@@ -1,0 +1,38 @@
+error: `a` is declared twice
+    ┌─ declared_twice.c6:1:18
+  1 │  int f(int a, int a) {
+    │            -      ^ declared again here
+    │            │
+    │            first declared here
+error: `b` is declared twice
+    ┌─ declared_twice.c6:3:10
+  2 │      int b;
+    │          - first declared here
+  3 │      bool b;
+    │           ^ declared again here
+error: `a` is declared twice
+    ┌─ declared_twice.c6:4:9
+  1 │  int f(int a, int a) {
+    │                   - first declared here
+    ·  
+  4 │      int a = 1;
+    │          ^ declared again here
+error: `g` is declared twice
+    ┌─ declared_twice.c6:9:5
+  8 │  int g() { return 1; }
+    │      - first declared here
+  9 │  int g() { return 2; }
+    │      ^ declared again here
+error: `g` is declared twice
+    ┌─ declared_twice.c6:10:5
+  8 │  int g() { return 1; }
+    │      - first declared here
+  9 │  int g() { return 2; }
+ 10 │  int g;
+    │      ^ declared again here
+error: `h` is declared twice
+    ┌─ declared_twice.c6:13:5
+ 12 │  int h;
+    │      - first declared here
+ 13 │  int h;
+    │      ^ declared again here

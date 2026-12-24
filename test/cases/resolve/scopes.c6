@@ -1,0 +1,14 @@
+int x = 1;
+
+int f(int a) {
+    int y = x;
+    int x = x;
+    { int a = y; int y = a; x = y; }
+    if (int b = a; b) return b;
+    else return b + a;
+}
+
+int g(int x) {
+    while (x) { int x = 2; }
+    return x;
+}
