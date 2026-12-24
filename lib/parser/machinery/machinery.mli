@@ -47,8 +47,6 @@ val mark : state -> mark
 val leaf : state -> Cst.kind -> mark
 (** A node holding just the current token. *)
 
-val attach : state -> Cst.t -> unit
-
 (** {1 Backtracking} *)
 
 type checkpoint
@@ -71,6 +69,28 @@ val commit : state -> unit
 val shield : state -> (unit -> 'a) -> 'a
 (** Run a parser that [commit] must not reach: an expression inside a type that
     is being attempted, where a type keyword says nothing about the attempt. *)
+
+(** What a memoised parser is asked for at a token position. *)
+type rule = Bracketed_expr | Index_or_bound
+
+val memoised : state -> rule -> (unit -> unit) -> unit
+(** Run a parser whose result depends only on where it starts. What it read
+    during an attempt is kept, and given back when the same rule is asked for at
+    the same token, so that text read as a type and then again as an expression
+    is not parsed twice at every level of nesting. Only a result with no error
+    is kept; an error is remembered as ending an attempt. *)
+
+(** {1 Nesting} *)
+
+val nested : state -> too_deep:(unit -> 'a) -> (unit -> 'a) -> 'a
+(** Run a parser that can contain itself, one level deeper. Past the deepest
+    level allowed an error is reported and [too_deep] is run in its place; it
+    must skip what the parser was at. *)
+
+val skip_element : state -> mark
+(** Skip an operand or an element of a list in an error tree: its brackets, and
+    what follows up to a comma, a closing bracket or the end of the statement.
+*)
 
 (** {1 Diagnostics} *)
 

@@ -6,8 +6,21 @@ exception Stuck of string
 (* Raised by [error] inside an attempt and caught by that attempt. *)
 exception Backtrack
 
-type event = Open of C.kind | Close | Advance | Attach of C.t
+type event =
+  | Open of C.kind
+  | Close
+  | Advance
+  | Splice of { children : C.child list; tokens : int }
+      (** nodes built earlier, and how many tokens they hold *)
+
 type mark = int
+
+(* What a memoised parser is asked for at a token position. *)
+type rule = Bracketed_expr | Index_or_bound
+
+type memo =
+  | Parsed of { children : C.child list; stop : int }
+  | Failed  (** it reports an error *)
 
 type speculation =
   | Reporting
@@ -21,6 +34,12 @@ type state = {
   events : event Dynarray.t;
   mutable diagnostics : Diagnostic.t list;
   mutable speculation : speculation;
+  mutable depth : int;
+  mutable overflowed : bool;
+      (** too deep, and reported: said once until a level is left *)
+  mutable floor : int;
+      (** the lowest [depth] since a token was last consumed *)
+  memo : (int * rule, memo) Hashtbl.t;
 }
 
 type checkpoint = {
@@ -28,6 +47,7 @@ type checkpoint = {
   saved_events : int;
   saved_diagnostics : Diagnostic.t list;
   saved_fuel : int;
+  saved_overflowed : bool;
 }
 
 type range = { first : int; last : int }
@@ -51,11 +71,21 @@ let make tokens =
     events = Dynarray.create ();
     diagnostics = [];
     speculation = Reporting;
+    depth = 0;
+    overflowed = false;
+    floor = 0;
+    memo = Hashtbl.create 16;
   }
 
 let diagnostics st = List.rev st.diagnostics
 
-(* Lookahead burns fuel; consuming a token refills it. *)
+(* Lookahead burns fuel; consuming a token refills it. So does leaving a level
+   of nesting for the first time since a token was consumed: a deep nest that
+   ends in an error looks at the same token at every level on the way out. *)
+
+let refuel st =
+  st.fuel <- max_fuel;
+  st.floor <- st.depth
 
 let token st k = st.tokens.(min (st.pos + k) (Array.length st.tokens - 1))
 
@@ -79,7 +109,7 @@ let advance st =
   if not (at_eof st) then (
     Dynarray.add_last st.events Advance;
     st.pos <- st.pos + 1;
-    st.fuel <- max_fuel)
+    refuel st)
 
 let advance_n st n =
   for _ = 1 to n do
@@ -115,31 +145,37 @@ let leaf st kind =
   advance st;
   close st m kind
 
-let attach st tree = Dynarray.add_last st.events (Attach tree)
-
-let build st =
-  let stack = ref [] and pos = ref 0 and result = ref None in
+(* The nodes and tokens that the events from [from] on make, the first of
+   their tokens being at the position [first]. *)
+let children_from st ~from ~first =
+  let stack = ref [] and pos = ref first and top = ref [] in
   let push child =
     match !stack with
     | (kind, children) :: rest -> stack := (kind, child :: children) :: rest
-    | [] -> ()
+    | [] -> top := child :: !top
   in
-  Dynarray.iter
-    (function
-      | Open kind -> stack := (kind, []) :: !stack
-      | Close -> (
-          match !stack with
-          | (kind, children) :: rest ->
-              let tree = { C.kind; children = List.rev children } in
-              stack := rest;
-              if rest = [] then result := Some tree else push (C.Tree tree)
-          | [] -> ())
-      | Advance ->
-          push (C.Token st.tokens.(!pos));
-          incr pos
-      | Attach tree -> push (C.Tree tree))
-    st.events;
-  Option.value !result ~default:{ C.kind = C.File; children = [] }
+  for i = from to Dynarray.length st.events - 1 do
+    match Dynarray.get st.events i with
+    | Open kind -> stack := (kind, []) :: !stack
+    | Close -> (
+        match !stack with
+        | (kind, children) :: rest ->
+            stack := rest;
+            push (C.Tree { C.kind; children = List.rev children })
+        | [] -> ())
+    | Advance ->
+        push (C.Token st.tokens.(!pos));
+        incr pos
+    | Splice { children; tokens } ->
+        List.iter push children;
+        pos := !pos + tokens
+  done;
+  List.rev !top
+
+let build st =
+  match children_from st ~from:0 ~first:0 with
+  | [ C.Tree tree ] -> tree
+  | _ -> { C.kind = C.File; children = [] }
 
 (* Backtracking *)
 
@@ -149,13 +185,15 @@ let checkpoint st =
     saved_events = Dynarray.length st.events;
     saved_diagnostics = st.diagnostics;
     saved_fuel = st.fuel;
+    saved_overflowed = st.overflowed;
   }
 
 let rollback st cp =
   st.pos <- cp.saved_pos;
   Dynarray.truncate st.events cp.saved_events;
   st.diagnostics <- cp.saved_diagnostics;
-  st.fuel <- cp.saved_fuel
+  st.fuel <- cp.saved_fuel;
+  st.overflowed <- cp.saved_overflowed
 
 let with_speculation st speculation f =
   let saved = st.speculation in
@@ -182,6 +220,43 @@ let shield st f =
   match st.speculation with
   | Speculating -> with_speculation st Shielded f
   | Shielded | Reporting -> f ()
+
+(* Memoising *)
+
+let replay st children ~stop =
+  Dynarray.add_last st.events (Splice { children; tokens = stop - st.pos });
+  st.pos <- stop;
+  refuel st
+
+(* The events of what was just parsed are built into nodes, which take their
+   place, so that keeping what is nested costs nothing more. *)
+let remember st key ~first ~from =
+  let children = children_from st ~from ~first in
+  let stop = st.pos in
+  Dynarray.truncate st.events from;
+  st.pos <- first;
+  replay st children ~stop;
+  Hashtbl.replace st.memo key (Parsed { children; stop })
+
+(* Shielded, so that an error always ends it and the result holds wherever
+   it is asked for again. An attempt inside it can still commit and report. *)
+let speculate st key f =
+  let first = st.pos and from = Dynarray.length st.events in
+  let before = st.diagnostics in
+  match shield st f with
+  | () -> if st.diagnostics == before then remember st key ~first ~from
+  | exception Backtrack ->
+      Hashtbl.replace st.memo key Failed;
+      raise Backtrack
+
+let memoised st rule f =
+  let key = (st.pos, rule) in
+  match (Hashtbl.find_opt st.memo key, st.speculation) with
+  | Some (Parsed { children; stop }), (Reporting | Speculating | Shielded) ->
+      replay st children ~stop
+  | Some Failed, (Speculating | Shielded) -> raise Backtrack
+  | (Some Failed | None), Reporting -> f ()
+  | None, (Speculating | Shielded) -> speculate st key f
 
 (* Errors *)
 
@@ -532,6 +607,45 @@ let junk_at st m what =
 
 let junk st what = junk_at st (open_ st) what
 
+(* Nesting *)
+
+let max_depth = 4096
+
+let nested_too_deeply st =
+  error st ~label:"nested too deeply"
+    (Printf.sprintf "nesting must not be more than %d levels deep" max_depth)
+
+(* Whatever else is too deep before a level is left is one mistake. *)
+let overflow st =
+  if not st.overflowed then (
+    nested_too_deeply st;
+    st.overflowed <- true)
+
+let leave st =
+  st.depth <- st.depth - 1;
+  st.overflowed <- false;
+  if st.depth < st.floor then refuel st
+
+(* [too_deep] must skip what it is at. *)
+let nested st ~too_deep f =
+  if st.depth >= max_depth then (
+    overflow st;
+    too_deep ())
+  else (
+    st.depth <- st.depth + 1;
+    Fun.protect ~finally:(fun () -> leave st) f)
+
+let element_end k = k = Token.Comma || stmt_end k || bracket_nesting k < 0
+
+(* Skip an element of a list or an operand in an error tree: its brackets, if
+   it starts with one, and what follows up to a comma, a closing bracket or
+   the end of the statement. *)
+let skip_element st =
+  let m = open_ st in
+  skip_group st;
+  skip_until st ~stop:element_end;
+  close st m C.ErrorTree
+
 let already_reported st =
   match st.diagnostics with
   | { Diagnostic.location = At span; _ } :: _ -> span = (current st).span
@@ -583,9 +697,9 @@ let further_on_line st ~found =
     | _, None when bracket_nesting k < 0 -> (
         match close_bracket k open_ with
         | Some outer -> go (i + 1) outer
-        | None -> (not (List.mem k enclosing)) && go (i + 1) [])
+        | None -> (not (List.mem k (Lazy.force enclosing))) && go (i + 1) [])
     | _, None -> go (i + 1) open_
-  and enclosing = enclosing_closers st in
+  and enclosing = lazy (enclosing_closers st) in
   go 0 []
 
 let recovers_on_line : Token.kind -> bool = function

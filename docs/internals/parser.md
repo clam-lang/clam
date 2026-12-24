@@ -13,11 +13,11 @@ This document covers types, declarations, modules, statements, expressions and m
 
 ## Events and marks
 
-The grammar does not build trees. It appends events to a list: `Open kind`, `Close`, `Advance` (the next token) and `Attach tree`. `build` replays the list into a green tree.
+The grammar does not build trees. It appends events to a list: `Open kind`, `Close`, `Advance` (the next token) and `Splice` (nodes built earlier, see "Memoising"). `build` replays the list into a green tree.
 
 `open_ st` appends an `Open` and returns a mark, its index. `close st m kind` sets the kind at the mark and appends `Close`. `open_before st m` inserts an `Open` before an earlier mark, which is how a node gets a parent after it is parsed: `a + b` parses `a`, then wraps it.
 
-`nth st k` looks ahead and burns fuel. `advance` consumes a token and refills it. Looking 256 times without consuming raises `Stuck`, so a loop that makes no progress fails at once.
+`nth st k` looks ahead and burns fuel. `advance` consumes a token and refills it. Looking 256 times without consuming raises `Stuck`, so a loop that makes no progress fails at once. Leaving a level of nesting (see "Nesting") for the first time since a token was consumed refills it too: a deep nest that ends in an error looks at the same token at every level on the way out, and a loop cannot leave the same level twice.
 
 For `int main() { return 0; }` the events build:
 
@@ -69,21 +69,36 @@ The grammar is context free but not LR(1): the whole type comes before the decla
 - `checkpoint st` saves the token position, the length of the event list, the diagnostics and the fuel. `rollback st cp` restores them.
 - `attempt st f` runs `f`, which returns an option. If `f` returns `None`, or reports an error, everything it did is rolled back and `attempt` returns `None`. Inside an attempt `error` raises an exception that the attempt catches, so no diagnostic and no event of a failed attempt survives. `lib/parser/machinery/test` tests this.
 - `commit st` is called inside an attempt once what was read can be nothing else. From there errors are reported and the attempt goes on. The type parser calls it at a keyword that only a type has (`int`, `const`, `struct`, `typeof`). So `Vec<int v;` reports the missing `>` as a declaration would, instead of failing as an expression.
-- `shield st f` runs `f` so that `commit` does not reach the enclosing attempt. The type parser uses it for an array length, which is an expression: a type keyword inside it (in `sizeof(int)`) says nothing about whether the statement is a declaration.
+- `shield st f` runs `f` so that `commit` does not reach the enclosing attempt. `memoised` uses it for the expression between brackets: a type keyword inside an array length (in `sizeof(int)`) says nothing about whether the statement is a declaration.
 
 ### Every use
 
 1. `Decl.try_declaration`: a block item that starts with a name. A declaration is attempted: a whole type, then a name, then `=`, `;` or `,`; or a name, `(` or `<`, a whole parameter list, and `;` or `{`. If that fails the item is an expression statement. Reason: "a statement that can be parsed as a declaration is a declaration" (`SPEC.md` section 3), and nothing before the declared name says which it is. So `T * x;`, `foo(a, b) * c;` and `a < b > c;` are declarations, and `T (x);`, `x = 1;`, `a * b + c;` are expressions. `a * b(c);` declares a function `b`, and `a * b(1);` is an expression, because the parameter list is part of the attempt.
 2. `Types.try_type`, used by `Types.type_or_expr`: an operand of `typeof`, `alignas`, `sizeof` or `alignof` that starts with a name. A type followed by `)` is attempted. Reason: the operand is a type or an expression and a name starts both. When the type could also be an expression, it is rolled back and read again as a `TypeOrExpr`.
 3. `Expr.paren_name`: `(` then a name, where an expression is expected. A type followed by `)` is attempted with `try_type`. Reason: `(T){ 1 }` and `(Vec<int>){}` are compound literals and `(x)` is an expression, and only what is after the `)` says which. If the type is not also an expression (`(T*)`), it stays. If it is (`(T)`, `(T[2])`, `(f(x))`), it is rolled back and read as a `TypeOrExpr` before `{` or before what only a C cast could have after it, and as an expression otherwise.
-4. `Expr.sizeof_parenthesised`: `sizeof (`. The parenthesised operand is read with `type_or_expr`. If a postfix operator follows an operand that can be an expression, or `{` follows, the parentheses were only the start of the operand (`sizeof (x)[0]`, `sizeof (T){ 0 }.m`), so it is rolled back and read as a unary expression. Reason: C23 gives `sizeof unary-expression` and `sizeof ( type-name )`, and they differ only after the `)`.
-
+4. `Expr.sizeof_parenthesised`: `sizeof (`. The parenthesised operand is read with `type_or_expr`. If a postfix operator or `{` follows, the parentheses were only the start of the operand (`sizeof (x)[0]`, `sizeof (T){ 0 }.m`). Reason: C23 gives `sizeof unary-expression` and `sizeof ( type-name )`, and they differ only after the `)`. A type before `{` and an expression are wrapped where they are, as an `ECompound` or an `EParen`, with `open_before`. Only a `TypeOrExpr` before a postfix operator is rolled back and read again, as a parenthesised expression.
 5. `Decl.header_declaration`: what follows the `(` of `if`, `switch` and `while` when it starts with a name. The attempt is the one of use 1. Reason: the same rule applies in a condition, so `if (a * b)` is an expression and `if (T* p = f())` is a declaration, and only the name and the `=` after the type say which. What reads as a function declaration is not taken here, so `if (x g();` reports its missing `)`. When nothing is declared, the node opened for the declaration is rolled back too.
 6. `Stmt.attributes_then_label`: `[[` directly inside a `switch`. The attributes are read and rolled back, to see whether `case` or `default` follows. Reason: attributes come before a label and before a statement, and a label ends the case clause before it while a statement goes into it.
 
-Uses 3 and 4 read some tokens twice, so parentheses nested inside brackets inside parentheses cost time exponential in the depth.
-
 Nothing else backtracks. A block item or an operand that starts with a token only a type or declaration can start (`int`, `const`, `struct`, `type`, `static`, ...) is parsed directly. At file level everything is a declaration.
+
+### Memoising
+
+Uses 1 to 5 read a type and then read the same tokens again as an expression or a `TypeOrExpr`. A type reaches an expression through its brackets (`T[n]`), and that expression can hold parentheses that start the same thing over, so without care `(a[(a[(a[0])])])` is read twice at every level: time exponential in the depth.
+
+`memoised st rule f` is around every expression between square brackets: an array length (`Types.array_suffix`), the index of a `TypeOrExpr` (`Types.neutral_index`), both with the rule `Bracketed_expr`, and an index or the first bound of a slice (`Expr.index_or_bound`, `Index_or_bound`). The two rules differ in what `..` after the expression means, so they are kept apart.
+
+- Inside an attempt, `f` runs shielded, and what it did is remembered for its rule and token position. If it reported nothing, its events are built into nodes at once and replaced by one `Splice` event, so an enclosing memoised expression does not copy them again. If it raised, it is remembered as failing.
+- Asked again for the same rule at the same position, the nodes are spliced in and the tokens skipped. A remembered failure ends an attempt at once. Outside an attempt a failure is run again, so that its errors are reported.
+- Outside an attempt nothing is remembered: that reading is not repeated.
+
+So each bracketed expression is parsed at most once per rule during attempts and once for good. `lib/parser/test/nesting_test.ml` parses 200 levels of each nested form. `test/fuzz/fuzz.exe --digest` prints a digest of every tree and diagnostic over the changed inputs, which is how it was checked that memoising changes no result.
+
+### Nesting
+
+`nested st ~too_deep f` counts levels: it is around `Expr.unary`, the right operand of an assignment and of `?:`, `Types.type_`, `Types.neutral`, `Stmt.block_item`, `Decl.declaration` and `Modules.module_expr`, the rules that contain themselves. Past 4096 levels it reports "nesting must not be more than 4096 levels deep" and runs `too_deep`, which skips what is there (`skip_element`, or `stray` for a statement or declaration). It is reported once until a level is left. An `else if` chain counts a level for each `if`, since the tree nests that way.
+
+OCaml 5 grows the stack on the heap, and three million nested parentheses parsed without overflowing before the limit was added. The limit is there so that this does not depend on the stack's size, and so that later phases get a tree of bounded depth.
 
 ## Type or expression
 
@@ -301,4 +316,6 @@ Each is one function to replace:
 
 - Attributes after a type or a name (`int x [[a]]`). They are parsed before a declaration, a parameter, a member, a statement and after an enumerator's name.
 
-An expression parsed inside a speculative type must be wrapped in `shield`, as the array length is.
+An expression parsed inside a speculative type must be wrapped in `shield` or `memoised`, as the array length is.
+
+`open_before` moves every event after the mark, so a chain of n binary operators (`a + b + c + ...`) costs time quadratic in n: 20,000 terms take about five seconds.

@@ -4771,6 +4771,28 @@ void h() {
 }
 typedef unsigned long word;
 typedef struct node { int v; } node_t;|xx};
+    {xx|module stdio = #include "<stdio.h>";
+module both = #include("<a.h>", "b.h");
+module m { int x; type T; int f(); module inner { int y = 1; } }
+module m2 : S { int x = 1; }
+module f(p : S, q : m::T) : R<K = p::Key, V = Vec<Vec<int>>> { int g() { return 0; } }
+module g(p : S) : T;
+module a = b::c;
+module a2 : S = f(x, y::z);
+module type S { type Key; int compare(Key a, Key b); module inner { int y; } }
+module type A = B;
+module type A2 = m::B<N = int*>;
+module type A3 = { type T; };
+module os : OS = switch (target::os) {
+    case target::OS_LINUX: #include "os_linux";
+    case target::OS_WINDOWS: win::impl;
+    default: f(a);
+};
+module h(p : { type T; }) { module type Q = S; }
+module bad = f(g(x)); module bad2 = f(a)::T; module n = struct end
+module F (X : S) = struct end
+module type T = sig end; module p = a.b; module q : S with type t = int = r;
+int after() { module nested { } return 0; }|xx};
   ]
 
 let survives src =
@@ -4796,7 +4818,9 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
         (List.length failed);
       List.iter (fun s -> print_endline ("FAILED: " ^ s)) failed)
     programs;
-  [%expect {|
+  [%expect
+    {|
     1313 inputs, 0 failed
     2027 inputs, 0 failed
+    1214 inputs, 0 failed
     |}]

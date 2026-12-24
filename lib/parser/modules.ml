@@ -273,6 +273,11 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     if at st Token.Lt then D.header_name st
 
   let rec module_expr st =
+    nested st
+      ~too_deep:(fun () -> ignore (skip_element st))
+      (fun () -> module_expr_at st)
+
+  and module_expr_at st =
     match nth st 0 with
     | Token.Ident _ when at_ocaml_functor st -> rejected_to_end st ocaml_functor
     | Token.Ident _ -> path_or_application st

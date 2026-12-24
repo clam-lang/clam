@@ -251,6 +251,13 @@ module Make (E : EXPR) (D : DECL) = struct
     finish st m C.Block
 
   and block_item st =
+    nested st
+      ~too_deep:(fun () ->
+        stray st;
+        Statement_item)
+      (fun () -> item_with_attributes st)
+
+  and item_with_attributes st =
     if at_fallthrough_attribute st then (
       c_fallthrough st;
       Statement_item)

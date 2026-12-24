@@ -152,13 +152,6 @@ module Make (T : Grammar_intf.TYPES) = struct
         true
     | k -> literal_first k
 
-  (* After `sizeof (operand)`: whether the parentheses were only the start of
-     the operand, as in `sizeof (x)[0]` and `sizeof (T){ 0 }`. *)
-  let operand_continues operand k =
-    match operand with
-    | Type_operand -> k = Token.LBrace
-    | Neutral_operand | Expr_operand -> k = Token.LBrace || postfix_first k
-
   (* `a::b`, and `a::b::<T>` with explicit type arguments. *)
   let path_expr st =
     let m = open_ st in
@@ -231,16 +224,24 @@ module Make (T : Grammar_intf.TYPES) = struct
     advance st;
     ignore (expression_at st);
     expect st Token.Colon;
-    ignore (expr_at st conditional_level);
+    ignore (right_operand st conditional_level);
     close st m C.ECond
 
   and assignment st lhs ~width =
     let m = open_before st lhs in
     advance_n st width;
-    ignore (expr_at st assignment_level);
+    ignore (right_operand st assignment_level);
     close st m C.EAssign
 
+  (* The operand that makes `a = b = c` and `a ? b : c ? d : e` nest to the
+     right. *)
+  and right_operand st level =
+    nested st ~too_deep:(fun () -> skip_element st) (fun () -> expr_at st level)
+
   and unary st =
+    nested st ~too_deep:(fun () -> skip_element st) (fun () -> operand st)
+
+  and operand st =
     match nth st 0 with
     | Token.PlusPlus | MinusMinus | Amp | Star | Plus | Minus | Tilde | Bang ->
         let m = open_ st in
@@ -311,18 +312,26 @@ module Make (T : Grammar_intf.TYPES) = struct
     | _ -> ignore (unary st));
     close st m C.ESizeof
 
-  (* The parenthesised operand is read first. If what follows shows the
-     parentheses were only the start of an expression, it is read again as
-     one. *)
+  (* The parenthesised operand is read first. What follows can show that the
+     parentheses were only the start of the operand, as in `sizeof (T){ 0 }`
+     and `sizeof (x)[0]`: then they are made its first node. Only a name that
+     was read as a type or an expression is read again, as an expression. *)
   and sizeof_parenthesised st =
     let start = checkpoint st in
+    let parens = mark st in
     let opening = current st in
     advance st;
     let operand = T.type_or_expr st ~stop:(fun k -> k = Token.RParen) in
     expect_closing st Token.RParen opening;
-    if operand_continues operand (nth st 0) then (
-      rollback st start;
-      ignore (unary st))
+    match (operand, nth st 0) with
+    | (Type_operand | Neutral_operand), Token.LBrace ->
+        ignore (postfix st (compound_literal st (open_before st parens)))
+    | Neutral_operand, k when postfix_first k ->
+        rollback st start;
+        ignore (postfix st (paren_expr st))
+    | Expr_operand, k when k = Token.LBrace || postfix_first k ->
+        ignore (postfix st (close st (open_before st parens) C.EParen))
+    | (Type_operand | Neutral_operand | Expr_operand), _ -> ()
 
   (* `alignof(T)` *)
   and alignof st =
@@ -447,8 +456,9 @@ module Make (T : Grammar_intf.TYPES) = struct
     close st m kind
 
   and index_or_bound st =
-    let e = expr_at st assignment_level in
-    if at st Token.Comma then ignore (comma st e)
+    memoised st Index_or_bound (fun () ->
+        let e = expr_at st assignment_level in
+        if at st Token.Comma then ignore (comma st e))
 
   and slice_end st =
     if not (at st Token.RBracket) then ignore (expr_at st assignment_level);

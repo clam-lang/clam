@@ -142,6 +142,13 @@ module Make (E : EXPR) (D : DECL) = struct
     | _ -> Unnamed
 
   let rec type_ st =
+    nested st
+      ~too_deep:(fun () ->
+        ignore (skip_element st);
+        Type_only)
+      (fun () -> qualified_type st)
+
+  and qualified_type st =
     let m = open_ st in
     let before = qualifiers st in
     let specifier = specifier st in
@@ -411,7 +418,7 @@ module Make (E : EXPR) (D : DECL) = struct
           advance st;
           Type_only
       | _ ->
-          shield st (fun () -> E.expr st);
+          memoised st Bracketed_expr (fun () -> E.expr st);
           Name_like
     in
     expect_closing st Token.RBracket opening;
@@ -485,6 +492,11 @@ module Make (E : EXPR) (D : DECL) = struct
   (* A path, then `[e]` and `(a, b)` groups whose arguments are of the same
      form: one node that is a type or an expression. *)
   and neutral st =
+    nested st
+      ~too_deep:(fun () -> ignore (skip_element st))
+      (fun () -> neutral_at st)
+
+  and neutral_at st =
     let m = open_ st in
     path st;
     neutral_groups st;
@@ -504,7 +516,7 @@ module Make (E : EXPR) (D : DECL) = struct
     let m = open_ st in
     let opening = current st in
     advance st;
-    E.expr st;
+    memoised st Bracketed_expr (fun () -> E.expr st);
     expect_closing st Token.RBracket opening;
     finish st m C.NeutralIndex
 
