@@ -1,0 +1,11 @@
+error: a declaration that is a condition must have an initializer
+    ┌─ while_declaration_without_initializer.c6:2:17
+  2 │      while (int n) g();
+    │                  ^ no initializer
+    = `if (int n = f())` tests `n`, and `if (int n = f(); n > 0)` tests what follows the `;`
+error: expected `)`, found `x`
+    ┌─ while_declaration_without_initializer.c6:3:14
+  3 │      while (T x) g();
+    │            -  ^ expected `)` here
+    │            │
+    │            unclosed `(`

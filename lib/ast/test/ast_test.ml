@@ -288,6 +288,8 @@ let%expect_test "if, loops and jumps" =
   if (T*? p = h()) use(p);
   if (a * b) return { .x = 1 };
   while (i < n) i++;
+  while (int c = next(); c != end) use(c);
+  while (T*? p = next()) use(p);
   do { i--; } while (i);
   for (int i = 0, j = 1; i < n; i++) continue;
   for (i = 0; ; ) break;
@@ -299,7 +301,7 @@ let%expect_test "if, loops and jumps" =
   [[likely]] if (x) ;
 }|xx};
   [%expect
-    {| (fn f (params) void (block (if (header a) (expr (call b)) (if (header c) (block (expr (call d))) (expr (call e)))) (if (header (var int (n (call g))) (> n 0)) (return)) (if (header (var (opt (ptr T)) (p (call h)))) (expr (call use p))) (if (header (* a b)) (return (braced (= .x 1)))) (while (header (< i n)) (expr (post++ i))) (do (block (expr (post-- i))) (header i)) (for (var int (i 0) (j 1)) (< i n) (post++ i) (continue)) (for (= i 0) _ _ (break)) (for _ _ _ (empty)) (for (var (ptr T) (p xs)) p (= p (. p next)) (block)) (label outer (while (header 1) (block (label inner (for _ _ _ (block (break outer) (continue inner))))))) (defer (expr (call free p))) (defer (block (expr (call close fd)))) (attributed (attrs likely) (if (header x) (empty))))) |}]
+    {| (fn f (params) void (block (if (header a) (expr (call b)) (if (header c) (block (expr (call d))) (expr (call e)))) (if (header (var int (n (call g))) (> n 0)) (return)) (if (header (var (opt (ptr T)) (p (call h)))) (expr (call use p))) (if (header (* a b)) (return (braced (= .x 1)))) (while (header (< i n)) (expr (post++ i))) (while (header (var int (c (call next))) (!= c end)) (expr (call use c))) (while (header (var (opt (ptr T)) (p (call next)))) (expr (call use p))) (do (block (expr (post-- i))) (header i)) (for (var int (i 0) (j 1)) (< i n) (post++ i) (continue)) (for (= i 0) _ _ (break)) (for _ _ _ (empty)) (for (var (ptr T) (p xs)) p (= p (. p next)) (block)) (label outer (while (header 1) (block (label inner (for _ _ _ (block (break outer) (continue inner))))))) (defer (expr (call free p))) (defer (block (expr (call close fd)))) (attributed (attrs likely) (if (header x) (empty))))) |}]
 
 let%expect_test "switch" =
   show

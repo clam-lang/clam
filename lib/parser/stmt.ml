@@ -21,13 +21,15 @@ module Make (E : EXPR) (D : DECL) = struct
       ~notes:[ "write it in a block: `{ ... }`" ]
       "the body of a statement must not be a declaration"
 
-  let declaration_in_while st span =
+  let declaration_in_do_while st span =
     error_at st span ~label:"a declaration"
       ~notes:
         [
-          "`if`, `switch` and `for` can declare a variable in their parentheses";
+          "the condition comes after the body, where the variable would not be \
+           in scope";
+          "`while (...) { }` can declare a variable in its parentheses";
         ]
-      "the condition of `while` must be an expression"
+      "the condition of `do`-`while` must be an expression"
 
   let label_outside_switch st =
     error st ~label:"not directly in a `switch`"
@@ -178,11 +180,11 @@ module Make (E : EXPR) (D : DECL) = struct
   let declared_in_condition st ~declares declaration =
     match (declares, declaration) with
     | Must_not_declare, Some declaration ->
-        declaration_in_while st (span_of st declaration)
+        declaration_in_do_while st (span_of st declaration)
     | Must_not_declare, None | May_declare, (Some _ | None) -> ()
 
-  (* What is in the parentheses of `if`, `switch` and `while`: C2y's
-     selection-header. The tokens of the declaration, when there is one. *)
+  (* What is in the parentheses of `if`, `switch`, `while` and the `while` of
+     a `do`: C2y's selection-header. The tokens of the declaration, when there is one. *)
   let condition st =
     let first = position st in
     match D.header_declaration st with
@@ -195,7 +197,7 @@ module Make (E : EXPR) (D : DECL) = struct
         E.expression st;
         Some declaration
 
-  (* A declaration in a `while` is reported after the `)`, so that an error
+  (* A declaration after a `do` is reported after the `)`, so that an error
      where the declaration ends and the `)` should be is reported once. *)
   let cond_header st ~declares =
     let m = open_ st in
@@ -326,7 +328,7 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and while_ st m =
     advance st;
-    cond_header st ~declares:Must_not_declare;
+    cond_header st ~declares:May_declare;
     statement st;
     finish st m C.WhileStmt
 

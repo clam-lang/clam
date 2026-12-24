@@ -1,0 +1,5 @@
+void f() {
+    while (int c = next(), c != end) use(c);
+    while (int c = next(), d) use(c);
+    g();
+}

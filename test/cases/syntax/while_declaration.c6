@@ -1,5 +1,0 @@
-void f() {
-    while (int n = g()) h();
-    while (T*? p = next()) h();
-    do { } while (int m = g());
-}

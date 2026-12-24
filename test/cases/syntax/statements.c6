@@ -13,6 +13,10 @@ int f(int[] xs, Node*? head, Shape s) {
 
     int i = 0;
     while (i < 10) i++;
+    while (int c = next(); c != end) use(c);
+    while (Node*? p = pop(xs)) use(p);
+    while (auto q = find(xs, 1)) { use(q); }
+    scan: while (T* p = g(); p) { continue scan; }
     do { i--; } while (i > 0);
     do i++; while (i < 3);
     for (size_t j = 0; j < xs.len; j++) total += xs[j];

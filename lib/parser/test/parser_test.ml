@@ -1676,7 +1676,6 @@ let%expect_test "only the beginning decides" =
     t:6:21: error: expected `)`, found `:`
     t:7:18: error: expected `;`, found `:`
     t:8:20: error: expected `)`, found `:`
-    t:8:10: error: the condition of `while` must be an expression
     t:9:13: error: an assignment must be a statement of its own, not part of an expression
     |}]
 
@@ -2218,11 +2217,107 @@ let%expect_test "switch" =
           '}'
     |}]
 
+let%expect_test "a declaration in a while" =
+  parse
+    {xx|void f() {
+  while (int c = next(); c != end) use(c);
+  while (T*? p = next()) use(p);
+}|xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          WhileStmt
+            'while'
+            CondHeader
+              '('
+              VarDecl
+                Type
+                  TyBasic 'int'
+                Variable
+                  'c'
+                  '='
+                  ECall
+                    EPath
+                      Path 'next'
+                    ArgList '(' ')'
+                ';'
+              EBinary
+                EPath
+                  Path 'c'
+                '!='
+                EPath
+                  Path 'end'
+              ')'
+            ExprStmt
+              ECall
+                EPath
+                  Path 'use'
+                ArgList
+                  '('
+                  EPath
+                    Path 'c'
+                  ')'
+              ';'
+          WhileStmt
+            'while'
+            CondHeader
+              '('
+              VarDecl
+                Type
+                  TyName
+                    Path 'T'
+                  PointerSuffix '*'
+                  OptionalSuffix '?'
+                Variable
+                  'p'
+                  '='
+                  ECall
+                    EPath
+                      Path 'next'
+                    ArgList '(' ')'
+              ')'
+            ExprStmt
+              ECall
+                EPath
+                  Path 'use'
+                ArgList
+                  '('
+                  EPath
+                    Path 'p'
+                  ')'
+              ';'
+          '}'
+    |}];
+  errors
+    {xx|void f() {
+  while (int c = next(), c != end) { }
+  while (int c = next();) { }
+  while (int c) { }
+  while (T x) { }
+  do { } while (int c = next(); c != end);
+}|xx};
+  [%expect
+    {|
+    t:2:28: error: expected `;`, found `!=`
+    t:3:3: error: expected an expression, found `while`
+    t:3:25: error: expected an expression, found `)`
+    t:4:15: error: a declaration that is a condition must have an initializer
+    t:5:12: error: expected `)`, found `x`
+    t:6:17: error: the condition of `do`-`while` must be an expression
+    |}]
+
 let%expect_test "what statements reject" =
   parse
     {xx|void f() {
   if (x) int y = 1;
-  while (int n = g()) { }
+  do { } while (int n = g());
   case 1: g();
   if (x) { default: g(); }
   switch (x) { g(); case 1: h(); }
@@ -2259,7 +2354,9 @@ let%expect_test "what statements reject" =
                 '='
                 ELit '1'
               ';'
-          WhileStmt
+          DoStmt
+            'do'
+            Block '{' '}'
             'while'
             CondHeader
               '('
@@ -2274,7 +2371,7 @@ let%expect_test "what statements reject" =
                       Path 'g'
                     ArgList '(' ')'
               ')'
-            Block '{' '}'
+            ';'
           ErrorTree
             'case'
             ELit '1'
@@ -2399,7 +2496,7 @@ let%expect_test "what statements reject" =
               ';'
           '}'
     t:2:10: error: the body of a statement must not be a declaration
-    t:3:10: error: the condition of `while` must be an expression
+    t:3:17: error: the condition of `do`-`while` must be an expression
     t:4:3: error: `case` must be directly inside the braces of a `switch`
     t:5:12: error: `default` must be directly inside the braces of a `switch`
     t:6:16: error: a statement in a `switch` must come after a `case` or `default` label

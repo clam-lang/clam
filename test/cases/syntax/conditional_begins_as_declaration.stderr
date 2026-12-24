@@ -28,11 +28,6 @@ error: expected `;`, found `:`
     │                     ^ expected `;` here
     = this begins as a declaration of `b` with the type `a ?`
     = an assignment must be a statement of its own, so this is not a conditional expression either
-error: the condition of `while` must be an expression
-    ┌─ conditional_begins_as_declaration.c6:7:12
-  7 │      while (a ? b = c : d) {}
-    │             ^^^^^^^^^ a declaration
-    = `if`, `switch` and `for` can declare a variable in their parentheses
 error: expected `)`, found `:`
     ┌─ conditional_begins_as_declaration.c6:7:22
   7 │      while (a ? b = c : d) {}

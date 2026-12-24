@@ -1,0 +1,6 @@
+void f() {
+    do { } while (int m = g());
+    do { } while (int c = next(); c != end);
+    do { } while (a ? b = c : d);
+    do { } while (m > 0);
+}
