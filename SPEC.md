@@ -1019,8 +1019,8 @@ C23 features not in the first version, to be decided later (bit-fields, `volatil
 
 Semantics inherited from C by default:
 
-- Signed integer overflow: undefined as in C, wrapping, or a trap.
-- What a failed bounds check does, and whether a build mode may leave checks out.
+- Signed integer overflow in a release build: undefined as in C, wrapping, or a trap. In a debug build it traps.
+- What a failed bounds check does, and whether a release build leaves the check out.
 - Strict aliasing.
 - Reading an uninitialised variable.
 

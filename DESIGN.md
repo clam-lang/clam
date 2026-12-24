@@ -557,5 +557,5 @@ Nothing in the first version may depend on these. In particular, formatted print
 4. Lossy numeric conversions: how they are spelled and what they do when a value does not fit (truncate, trap, or both under different names). Ordinary C such as `fgetc` and `printf("%.*s")` needs them. The safe ones are `#as`; the lossy ones are likely to be built-in macros beside `#bitcast`, such as `#trunc(T, x)`.
 5. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
 6. Zero initialisation: what `= {}`, static storage and `calloc` mean for a type with no all-zero value, such as `T*` or `T[]`.
-7. Checks: what a failed check does, and whether there are build modes like Zig's ReleaseSafe and ReleaseFast that keep or drop them.
+7. Checks: there are debug and release builds, as in Rust and Zig, and in a debug build signed integer overflow traps. Open: what overflow does in a release build (Rust wraps, Zig's ReleaseSafe traps, its ReleaseFast leaves it undefined), whether a release build keeps bounds checks (Rust and ReleaseSafe do, ReleaseFast does not), and what a failed check does besides stopping the program.
 8. The prelude: it is a module opened everywhere, as OCaml's `Stdlib` is. What it contains besides the predeclared types is open.
