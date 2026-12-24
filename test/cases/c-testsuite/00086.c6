@@ -1,0 +1,15 @@
+// c-testsuite 00086
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0089-short.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	short x;
+	
+	x = 0;
+	x = x + 1;
+	if (x != 1)
+		return 1;
+	return 0;
+}

@@ -1,0 +1,15 @@
+// c-testsuite 00100
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0103-voidparm.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+foo()
+{
+	return 0;
+}
+
+int
+main()
+{
+	return foo();
+}

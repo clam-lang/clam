@@ -1,0 +1,35 @@
+// c-testsuite 00089
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0092-fptr.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+zero()
+{
+	return 0;
+}
+
+type S = struct
+{
+	int()* zerofunc;
+};
+S s = { &zero };
+
+S*
+anon()
+{
+	return &s;
+}
+
+type fty = S*()*;
+
+fty
+go()
+{
+	return &anon;
+}
+
+int
+main()
+{
+	return go()().zerofunc();
+}

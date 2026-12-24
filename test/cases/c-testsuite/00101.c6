@@ -1,0 +1,14 @@
+// c-testsuite 00101
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0104-qbebug.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+  int c;
+  c = 0;
+  do
+    ;
+  while (0);
+  return c;
+}

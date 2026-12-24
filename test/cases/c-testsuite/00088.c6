@@ -1,0 +1,14 @@
+// c-testsuite 00088
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0091-fptr.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+int()*? fptr = nullptr;
+
+
+int
+main()
+{
+	if (fptr)
+		return 1;
+	return 0;
+}

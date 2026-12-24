@@ -1,0 +1,10 @@
+// c-testsuite 00094
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0097-extern.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+extern int x;
+
+int main()
+{
+	return 0;
+}
