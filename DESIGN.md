@@ -106,7 +106,7 @@ If the function takes a pointer and `x` is a value, its address is taken automat
 `T?` is allowed for any `T`, and its layout is specified.
 
 - Pointers and function pointers: the same representation as the C pointer. Null is the empty value.
-- Everything else: `struct { bool has_value; T value; }`.
+- Everything else: `struct { T value; bool has_value; }`, the layout C++ implementations use for `std::optional<T>`. This includes an optional of an optional, such as `T*??`.
 
 No other spare bit patterns are used, so the layout can always be written in C.
 
