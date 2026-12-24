@@ -9,6 +9,7 @@ Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the exampl
 - An OCaml-style module system: structures, signatures, functors.
 - Fix the well-known problems: null, untagged unions, NUL-terminated strings, cleanup, error handling.
 - Borrow from Zig and C3 where they have already solved something.
+- Where this document is silent, the default is C23 for the core language and OCaml for the module system.
 - Separate, modular compilation: a module is compiled on its own, against the interfaces of the modules it includes.
 
 ## Non-goals
@@ -36,15 +37,15 @@ int connect(Addr* addr) { ... }
 For C headers, `#include` takes one or more headers and produces a module. With several, they are preprocessed together in the order given, as one translation unit.
 
 ```c
-module stdio = #include <stdio.h>;
+module stdio = #include "<stdio.h>";
 module mylib = #include "mylib.h";
-module x11 = #include(<X11/Xlib.h>, <X11/Xutil.h>);
+module x11 = #include("<X11/Xlib.h>", "<X11/Xutil.h>");
 
 stdio::printf("hello\n");
 struct stdio::tm* t;
 ```
 
-- `<...>` and `"..."` mean what they mean in C. Include paths and macro definitions such as `_GNU_SOURCE` come from the build configuration and are the same for every import in a program.
+- A header is named by a string literal, because a macro argument is ordinary syntax. Angle brackets go inside the string: `"<stdio.h>"` means what `<stdio.h>` means in C, and `"mylib.h"` what `"mylib.h"` means. Include paths and macro definitions such as `_GNU_SOURCE` come from the build configuration and are the same for every import in a program.
 - The headers are preprocessed and parsed by a real C front end. The module contains everything the preprocessor saw, including what the headers themselves include.
 - All imports share one C world. A tag is identified by its name, a function or variable by its name, and an untagged type by where it is declared. `stdio::size_t` and `stdlib::size_t` are the same type. This differs from Zig, where each `@cImport` produces its own unrelated copies, so a value from one import cannot be passed to a function from another.
 - If two imports see the same tag with definitions that are not compatible under C's rules, it is an error. This can happen when a header's contents depend on what was included before it. In C the same situation is undefined behaviour.
@@ -52,14 +53,18 @@ struct stdio::tm* t;
   - If the body is a constant expression, the macro becomes a `constexpr` constant: `EOF`, `O_RDONLY`.
   - If it is some other expression, the name stands for that expression, evaluated at each use: `stdout`, and `errno`, which can also be assigned to.
   - Macros with parameters, and macros whose body is not an expression, are not imported. Wrap them in a C function.
+- A C name spelled like a keyword is written in backticks, as in Swift: ``ev.`type` ``. Any name can be written this way.
 
 ## Parsing
 
 The grammar is context free: the parser never needs to know whether a name is a type.
 
 - A statement that can parse as a declaration is a declaration. `T * x;` always declares `x`.
-- Declarators cannot be parenthesised. `T (x);` is always a call.
-- There is no C cast syntax. Conversions are written `x as T`.
+- There are no declarators. A declaration is a type written whole, then a name: `int* p`, `char[4096] buf`, `bool(int)* pred`. The `*` belongs to the type, not the name.
+- One declaration can declare several variables, and all of them have the written type: `int* a, b;` is two `int*`, unlike C.
+- A declared name is never in parentheses. `T (x);` is always a call.
+- There is no C cast syntax and no conversion operator. A conversion is written `#as(T, x)`, a built-in macro, as Zig's `@as` is. Its type is one macro argument, so there is no question of where it ends.
+- Type suffixes stay postfix, `T*`, `T?`, `T[]`. Prefix forms (`*T`, `?T`, `[]T`) would be easier to parse, but declarations would no longer read as C, and with `type name` order that matters more.
 - The operand of `sizeof` is parsed as type-or-expression and resolved during name resolution.
 - `<` opens a type argument list only where a type is expected, or after `::`. In `Vec<Vec<int>>` the `>>` closes two lists.
 
@@ -82,6 +87,9 @@ module array_stack : IntStack {
 ```
 
 - Ascribing a signature hides everything not in it.
+- A struct body in a module type gives each module ascribed to it its own type, as in OCaml. Unlike OCaml the module does not write the body again.
+- Matching a module against a signature, and scoping, follow OCaml: order does not matter, extra declarations are hidden, and a nested module sees the names of the modules around it.
+- A signature can give a type with its definition, `type Point = struct { int x; int y; };`, so that users see its members, as in an OCaml `.mli`.
 - A type left abstract in a signature is abstract to the type checker only. Its size and alignment are still known to the compiler, so it can be held by value.
 
 ### Naming
@@ -115,8 +123,13 @@ int_set::insert(&s, 5);
 ```
 
 - There is no separate system of bounds. The parameter's signature is the bound: the functor body may use exactly what the signature declares, and is checked against it at the definition, not at instantiation.
+- A functor can have a signature on its result, with the parameters in scope: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`. This is how a functor hides its representation.
+- `SetOf<Key = elem::Key>` is `SetOf` with its abstract type `Key` made equal to `elem::Key`. It does the job of OCaml's `with type`, in the syntax of Rust's `Iterator<Item = u32>`.
+- A module type can be written by name, refined as above, or in place as `{ ... }`, which is OCaml's `sig ... end`.
+- In a `.c6i` a functor is declared by its header and its module type, with no body: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The definition in the `.c6` need not repeat the module type.
 - A functor is for a parameter that comes with operations. Code that is generic over a bare type uses a type parameter instead (see Generics).
-- An application bound to a name is a concrete module.
+- An application bound to a name is a concrete module. For now an application must be bound, and its arguments are module names; `sorted_set(int_ord)::Set` and `f(g(x))` are not accepted. Whether to relax this will be decided during implementation.
+- A module or module type can be given another name: `module tcp = net::tcp;`, `module type Stack = IntStack;`. Like `type`, this is only an alias.
 - A file is always a plain module, never a functor. A functor is declared inside one, as OCaml's `Set.Make` is: `coll::sorted_map(word_ord)`.
 
 ### Methods
@@ -125,24 +138,35 @@ int_set::insert(&s, 5);
 
 If the function takes a pointer and `x` is a value, its address is taken automatically, as in Go: `s.push(1)` is `array_stack::push(&s, 1)`. `x` must be addressable.
 
+If `x` is already a pointer it is passed as it is, and extra pointer levels are dereferenced. The module is the one where the type's body is written, whatever name the type is used under, so an alias in another module adds no methods. Built-in arithmetic types have no methods.
+
+A member is found first: if `x` has a member `f`, `x.f(a)` calls the member, as in C, and the module function is written `m::f(x, a)`.
+
+Unlike Go, a pointer is never dereferenced into a by-value parameter, because that copies the value silently: with `Vec* x` and `len(Vec v)`, `x.len()` is an error and is written `(*x).len()`.
+
 ### Files and includes
 
 A file `tcp.c6` is a module. Its contents are the module body, with no `module` wrapper. `tcp.c6i`, if present, is its signature: its contents are implicitly a module type, as with OCaml's `.mli`. Without one, the whole file is the interface.
+
+Unlike an `.mli`, the interface is part of the module, so nothing is defined twice. A type defined in `tcp.c6i` is in scope in `tcp.c6` and is not repeated there. `tcp.c6` supplies what the interface leaves open: the definition of each abstract type and the body of each function, plus anything private. This gets what C gets from a `.c` including its own `.h`, but checked. The interface must stand alone: it cannot use names that only `tcp.c6` declares.
+
+An interface can also hold constants (`constexpr int MAX_CONN = 64;`), variables (`int verbosity;`, defined in the `.c6`) and module bindings (`module tcp = #include "net/tcp";`, which is how a module with an interface exposes `net::tcp`). The rule is the same throughout: what the interface defines in full is not repeated, and what it only declares is completed in the `.c6`.
 
 A module in another file is brought in with `#include`, named without an extension:
 
 ```c
 module tcp = #include "tcp";
-module io  = #include <std/io>;
+module io  = #include "<std/io>";
 
 tcp::connect(addr);
 ```
 
-- The name resolves to `tcp.c6i` if it exists, otherwise `tcp.c6`. Writing either extension is an error. A name with an extension, such as `<stdio.h>`, is a C header.
-- The search is C's: a quoted name is looked up relative to the including file, an angled one through the paths in the build configuration.
+- The name resolves to `tcp.c6i` if it exists, otherwise `tcp.c6`. Writing either extension is an error. A name with an extension, such as `"<stdio.h>"`, is a C header.
+- The search is C's: a plain name is looked up relative to the including file, and may start with `./`; a name in angle brackets, `"<std/io>"`, through the paths in the build configuration.
 - A module is identified by its resolved file. Including it from several places gives the same module, with the same types, and it is compiled once.
 - There is no global module tree and no other way to refer to a module in another file. Directories do not nest by themselves: `net.c6` containing `module tcp = #include "net/tcp";` is what makes `net::tcp` exist.
 - Module paths are written with `::`. `.` is only for fields and method calls, so a local variable never hides a module. Module names are lower case.
+- Modules and module types each have their own name space, as in OCaml, so a module `string` and a variable `string` can coexist. Types still share a name space with functions and variables. There is no real choice: C does the same for typedef names, so imported headers rely on it, and it is what makes `sizeof(x)`, `typeof(x)` and a macro argument unambiguous when the operand can be either a type or an expression.
 - Includes cannot form a cycle.
 - A functor's body must be available wherever it is applied, so a library that exports a functor ships its source or a compiled form of it, not only a `.c6i`.
 
@@ -178,7 +202,8 @@ swap(&x, &y);
 - **A type parameter is opaque.** Inside the definition a `T` can be stored, copied, passed, pointed to and measured with `sizeof`. Nothing else: no arithmetic, comparison, field access or method calls.
 - **Checked once.** Because the body cannot depend on what `T` is, it is type checked at the definition, and no error can appear only at some use.
 - **Inferred.** Type arguments are found by matching argument types against parameter types, and from the type the result is used as: `int* p = alloc(a);`. They are written explicitly only when neither determines them.
-- **Explicit type arguments follow Rust.** Where a type is expected they are written plainly, `Vec<int>`. In an expression, `<` after a name is always less-than, so type arguments need `::` first: `alloc::<int>(a)`.
+- **Explicit type arguments follow Rust.** Where a type is expected they are written plainly, `Vec<int>`. In an expression, `<` after a name is always less-than, so type arguments need `::` first: `alloc::<int>(a)`. The list is complete or absent; `auto` stands for one to infer, `map::<int, auto>(&v, f)`, as C23's `auto` already means "infer this type".
+- **Exact matching to start.** Inference does not look through coercions: an `int[4]` does not match a `T[]` parameter, so it is `fill(arr[..], 0)` or `fill::<int>(arr, 0)`. An untyped literal takes the type the other arguments fix. This is the simplest rule and will be loosened if it turns out to be a nuisance.
 - **Operations are passed in.** A function that needs to compare or hash takes the operation as an argument, `void sort<T>(T[] xs, bool(T* a, T* b)* less);`, or is written as a functor.
 - **Compiled per use.** Each distinct set of type arguments is compiled separately. `Vec<int>` is the same type wherever it is written.
 - **Declared in the interface, defined in the implementation.** A `.c6i` contains only the declaration, `void swap<T>(T* a, T* b);`, never code. The compiler must be able to see the body wherever the function is used, from the source or from a compiled form of the module. This and functors are the two exceptions to compiling against interfaces alone.
@@ -208,7 +233,7 @@ type Meters = int;
 type Node = struct { int value; Node*? next; };   // recursive, no forward declaration
 ```
 
-`type` is always an alias. It names whatever type the right-hand side denotes and never creates one. Whether two types are the same depends on the kind of type expression:
+`type` is always an alias. It names whatever type the right-hand side denotes and never creates one. This is an axiom: replacing an alias with the type it names never changes what a program means. Whether two types are the same depends on the kind of type expression:
 
 - **Structural**: `T*`, `T[]`, `T[4]`, `T?`, `R(A)*`, `const T`. Two of these are the same type when their parts are the same.
 - **Generative**: `struct { ... }`, `union { ... }`, `enum { ... }`, `enum union { ... }`. Each body written in the source is a new type, distinct from every other, whatever its members are.
@@ -227,23 +252,23 @@ type P = A*;                  // the same type as C*
 
 #### Imported C tags
 
-Native code cannot declare tags, but C headers do, and a tag can share its name with a function: `struct stat` and `stat()`. So `struct name`, `union name` and `enum name`, with no body, refer to a tag from an imported C header.
+Native code cannot declare tags, but C headers do, and a tag can share its name with a function: `struct stat` and `stat()`. So `struct m::name`, `union m::name` and `enum m::name`, with no body, refer to a tag in the imported module `m`.
 
 ```c
-struct stat st;
-stat(path, &st);
+struct libc::stat st;
+libc::stat(path, &st);
 ```
 
-- A bare name never refers to a tag. `struct tm` is the only spelling of that type, even when nothing else is called `tm`.
+- A name without the keyword never refers to a tag. `struct libc::tm` is the only spelling of that type, even when nothing else is called `tm`.
 - An imported typedef such as `FILE` is an ordinary type name.
-- With a module path, the keyword comes first: `struct libc::stat`.
-- As in C, `sizeof(stat)` and `typeof(stat)` refer to the function, and `sizeof(struct stat)` to the struct.
+- The module path is required, as for every other name from a header, and the keyword comes first: `struct libc::stat`. A bare `struct stat` is an error; it would be the one name resolved without a path.
+- As in C, `typeof(libc::stat)` refers to the function, and `sizeof(struct libc::stat)` to the struct.
 
 ### Empty structs and `void`
 
 `struct {}` is allowed. It has size 0 and one value, written `{}`.
 
-`void` is not special: it is the predeclared `type void = struct {};`.
+`void` is not a special type: it is the empty struct, as if predeclared by `type void = struct {};`. It stays a keyword, so it cannot be redefined.
 
 ```c
 void nothing = {};
@@ -267,7 +292,7 @@ Where the type is not known, it is written first, as in C: `(Point){ .x = 1, .y 
 
 ### Predeclared types
 
-The sized integer types have their C names and need no include: `size_t`, `ptrdiff_t`, `intptr_t`, `uintptr_t`, and `int8_t` to `uint64_t`. They are the same types as the ones C headers declare.
+The sized integer types have their C names and need no include: `size_t`, `ptrdiff_t`, `intptr_t`, `uintptr_t`, `int8_t` to `uint64_t`, and the character types `char8_t`, `char16_t`, `char32_t` and `wchar_t`. They are the same types as the ones C headers declare. They are ordinary names and can be shadowed, as in Rust and Go. They come from a prelude module whose names are in scope in every module (see Open questions).
 
 ### Pointers and null
 
@@ -278,11 +303,13 @@ The sized integer types have their C names and need no include: `size_t`, `ptrdi
 
 ### Optionals
 
-`T?` is allowed for any `T`. It is a wrapper type, like Rust's `Option<T>`, so it nests: `T??` is a different type from `T?`.
+`T?` is allowed for any `T` that has a size. It is a wrapper type, like Rust's `Option<T>`, so it nests: `T??` is a different type from `T?`.
 
 An optional is unwrapped by flow narrowing, so that idiomatic C works: after a check such as `if (p == nullptr) return;`, a local variable or parameter can be used as its non-optional type. The exact rules are not designed yet.
 
-The only layout guarantee is that `T*?` has the same layout as `T*`, with null as the empty value. The same holds for function pointers. The layout of any other optional is unspecified for now, so it is not ABI safe and cannot appear in a declaration exported to C.
+`x?.m` is optional access: empty if `x` is empty, otherwise the member, as in Swift and C#. If the member is already optional the result is flattened, so it is `U?`, not `U??`. `x?.f(a)` does the same for a method call, and does not call `f` when `x` is empty.
+
+The only layout guarantees are that `T*?` has the same layout as `T*`, with null as the empty value, and that `T[]?` has the same layout as `T[]`, with a null `ptr` as the empty value, as in Zig. The same holds for function pointers. The layout of any other optional is unspecified for now, so it is not ABI safe and cannot appear in a declaration exported to C.
 
 ### Function pointers
 
@@ -311,10 +338,16 @@ type Handler = void(Request* req, Response* res)*;    // named
 ### Slices and strings
 
 - `T[]` is a pointer and a length, read as `xs.ptr` and `xs.len`. Indexing is bounds checked.
-- `xs[a..b]` is the slice from index `a` up to but not including `b`.
+- Access is checked wherever the length is known: indexing a slice or an array, and taking a slice. Indexing a raw pointer is not.
+- A slice has the layout of the C struct `struct { T* ptr; size_t len; }`, so it is ABI safe. `xs.ptr` is a `T*` and is never null, even for an empty slice. A slice that may be absent is `T[]?`.
+- A braced list where a slice is expected is a slice literal: `int[] xs = { 1, 2, 3 };`, `sum({ 1, 2, 3 })`. It makes an unnamed array with the lifetime of a C compound literal: static at module level, the enclosing block inside a function. Braces for a slice are always elements; a slice is built from a pointer and a length by a library function.
+- `xs[a..b]` is the slice from index `a` up to but not including `b`. Either bound can be left out: `xs[a..]`, `xs[..b]`, `xs[..]`. An array is sliced the same way; a raw pointer cannot be. A `.` followed by another `.` does not continue a number, so `xs[1..2]` is `1`, `..`, `2`.
 - An array type is written `T[N]`, with the size in the type: `char[4096] buf;`, not C's `char buf[4096];`. An array coerces to a slice.
+- `T[*]` takes the length from the initializer, as in C3: `int[*] a = { 1, 2, 3 };` is an `int[3]`.
+- Adjacent brackets are in C's order, outermost first: `int[3][4]` is 3 arrays of 4 `int`, and `m[2][3]` is in bounds. `[]` follows the same rule: `int[][3]` is a slice of `int[3]`.
 - A string literal, `"hello"`, is a `const char[]`. It is not NUL-terminated.
 - A C string literal, `c"hello"`, is a `const char*` to NUL-terminated bytes, for passing to C: `stdio::fopen(path, c"r")`. The prefix follows C's own `u8"..."` and `L"..."`, and Rust's `c"..."`.
+- C's other prefixes, `u8`, `u`, `U` and `L`, are kept. Each is a slice with no terminator, like the plain literal: `const char8_t[]`, `const char16_t[]`, `const char32_t[]` and `const wchar_t[]`. Whether `c` combines with them is not decided.
 - Arrays, slices and pointers are three different things. An array does not decay to a pointer as in C; it coerces only to a slice. A C parameter declared `int a[]` is imported as the pointer it really is.
 - A fixed-size array is a value, like a struct: it can be assigned, passed and returned whole, and doing so copies it. C has no way to declare an array parameter or result by value, so an exported function cannot take or return one directly.
 - There is no conversion from a slice to a pointer. `xs.ptr` is explicit, and nothing promises a terminator after a slice.
@@ -349,6 +382,8 @@ struct Shape {
 };
 ```
 
+An enum union is safe, as a Rust enum is: the only way to read a case is to `switch` on the value. There is no `s.rect` and no tag member.
+
 The tag is an enum and follows C23's rules for one: `int`-compatible by default, or a fixed underlying type. As in C23, the fixed type must be an integer type and cannot itself be an enum.
 
 ```c
@@ -378,10 +413,11 @@ switch (s.tag) {
 ```
 
 - There is no implicit fallthrough, for any switch, including over integers.
+- A case label sits directly inside the switch braces, never inside a nested statement, so Duff's device cannot be written.
 - `fallthrough;` as the last statement of a case continues into the next case, as in Go. It cannot fall into a case that binds a payload.
 - Consecutive case labels with no body between them share one body: `case 1: case 2: ...`. Cases that bind payloads cannot be grouped this way.
 - A switch over an enum or enum union must cover every case or have a `default`.
-- Payload bindings are copies, like any other C binding.
+- Payload bindings are copies, like any other C binding. `case rect(*r):` binds `r` as a pointer to the payload instead, as Zig's `|*r|` does, so `r.w = 3;` changes the value switched on.
 - An explicit `break` in a case exits the switch, as in C. To leave an enclosing loop, name it, as in C2y's named loops (N3355):
 
 ```c
@@ -396,17 +432,24 @@ outer: for (size_t i = 0; i < n; i++) {
 ## Other changes from C
 
 - `type T = <type>;` replaces `typedef` and tags (see Type definitions).
-- Coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, `T` to `T?`, adding `const`, any pointer to `void*`, and an array to a slice.
-- There are no implicit numeric conversions. `int` to `long` is written `i as long`, and mixed arithmetic needs both operands converted to one type.
-- `as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy conversion (narrowing, sign change, float to integer) is an error for now. How they are spelled is open.
+- C23's standard attributes are kept, except `[[fallthrough]]`, which is an error that names the `fallthrough;` statement.
+- `typedef` and `goto` stay reserved. Using one is an error that names the replacement.
+- Coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, `T` to `T?`, adding `const`, any pointer to `void*`, and an array to a slice. They apply to an initializer, an assignment, an argument, a `return` and the parts of a braced initializer, and they chain: an `int[4]` can be passed as a `const int[]?`.
+- There are no implicit numeric conversions. `int` to `long` is written `#as(long, i)`, and mixed arithmetic needs both operands converted to one type.
+- `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy conversion (narrowing, sign change, float to integer) is an error for now. How they are spelled is open.
 - A numeric literal has no fixed type. It takes the type its context requires, so `long l = 5;` and `float f = 1;` need no conversion. It is an error if the value does not fit.
-- `as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers are functions in a library module, `ptr`, as in Rust: `int* p = ptr::cast(raw);`.
+- A suffix fixes the type, as in C: `1.0f` is a `float` and `5UL` an `unsigned long`.
+- A character constant adapts the same way as an unsuffixed integer literal: `char c = 'a';` and `int ch = 'a';` both work. It is not an `int` as in C.
+- `#as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers are functions in a library module, `ptr`, as in Rust: `int* p = ptr::cast(raw);`.
+- `.` reaches a member through a pointer, through any number of levels: `p.x`, and `pp.x` for a `Point**`. There is no `->`; writing it is an error that names `.`.
 - Conditions accept what C accepts: a pointer, an optional or a number can be used directly in `if`, `while`, `!`, `&&` and `||`.
+- `if` and `switch` can declare a variable in their condition, as in C2y (N3356): `if (int n = read(fd, buf); n > 0)` and `if (FILE*? f = open(path))`.
 - There is no `goto`. `defer` covers cleanup, and named `break` and `continue` cover nested loops. A label can only name a loop or a `switch`.
 - Untagged unions stay in the language, for interop.
-- `const` is unchanged: everything is mutable unless declared `const`.
+- Bit-fields, `volatile`, `restrict` and `alignas` are kept as in C23.
+- `const` is unchanged: everything is mutable unless declared `const`. It is placed as in C: `const char*` or `char const*` is a pointer to `const char`, and `char* const` is a `const` pointer.
 - `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.c6i` leaves it out.
-- `extern` declares a C symbol that has no header, such as a function written in assembly: `extern void context_switch(void* from, void* to);`. It is not needed for anything that comes from an `#include`.
+- `extern` declares a C symbol that has no header, such as a function written in assembly: `extern void context_switch(void* from, void* to);`. It is not needed for anything that comes from an `#include`. It works for variables too, such as a symbol defined by a linker script: `extern char __bss_start;`.
 - The initialiser of a module-level variable must be a constant expression, as in C. No code runs before `main` to initialise globals.
 - `main` is a special case: it is the program's entry point and is exported under that name without an attribute.
 
@@ -424,8 +467,6 @@ Not designed yet. The working assumption is result-style error handling: errors 
 - The target and build flags are exposed as constants in a built-in `target` module, resolved before anything else.
 
 ### Conditional compilation
-
-`[[cfg(expr)]]` on a declaration, statement, member or enumerator removes it when `expr` is false. `expr` is a `constexpr` bool that may only refer to `target`.
 
 Platform-specific code is selected per module:
 
@@ -446,19 +487,20 @@ module os : OS = switch (target::os) {
 
 This section is a sketch; the details are not settled.
 
-`#name` invokes a macro. A macro is evaluated by the compiler and expands to an expression, a statement, a declaration or a module. The model is Swift's: macros are part of the language, not a text pass before it.
+`#name` invokes a macro. It is one token, with no space after the `#`. A macro is evaluated by the compiler and expands to an expression, a statement, a declaration or a module. The model is Swift's: macros are part of the language, not a text pass before it.
 
 ```c
-module stdio = #include <stdio.h>;
+module stdio = #include "<stdio.h>";
 const unsigned char[] logo = #embed "logo.png";
 log(#file, #line, "starting");
 float f = #bitcast(float, bits);
+long n = #as(long, i);
 ```
 
 An invocation has one of three forms, so the parser never needs to know which macro it is looking at:
 
 - `#name`: no arguments.
-- `#name` followed by one string literal or header name: that is the single argument.
+- `#name` followed by one string literal: that is the single argument.
 - `#name(a, b)`: a parenthesised argument list. More than one argument always needs this form.
 
 Rules:
@@ -472,13 +514,14 @@ Built-in macros:
 
 | Macro | Expands to |
 |---|---|
-| `#include "name"`, `#include <name>` | A native module |
-| `#include <h.h>`, `#include(<a.h>, "b.h")` | A module containing the declarations of one or more C headers |
+| `#include "name"`, `#include "<name>"` | A native module |
+| `#include "<h.h>"`, `#include("<a.h>", "b.h")` | A module containing the declarations of one or more C headers |
 | `#embed "path"` | The contents of a file, as `const unsigned char[]` |
 | `#error "msg"`, `#warning "msg"` | A compile error or warning if the code is reached by the compiler |
 | `#file`, `#line`, `#func` | The current file name, line number and function name |
+| `#as(T, x)` | `x` converted to `T`, for conversions that lose nothing |
 
-Reinterpreting the bits of a value, `#bitcast(T, x)`, will also be a macro. Pointer conversions are functions in the `ptr` module.
+Reinterpreting the bits of a value, `#bitcast(T, x)`, will also be a macro. As with Zig's `@bitCast`, the two types must have the same size and neither may be a pointer. Pointer conversions are functions in the `ptr` module.
 
 `#line` reads the current line, unlike C's directive of the same name, which sets it. `#define`, `#if`, `#ifdef`, `#pragma` and C's form of `#line` are errors that name the replacement.
 
@@ -494,13 +537,19 @@ Only built-in macros exist in the first version.
 - A macro for setting the reported source position, as C's `#line` does.
 - Destructuring a struct payload in a switch case: `case rect({w, h}):`.
 - An existing enum as the tag of an enum union: `enum union : ShapeKind { ... }`.
+- C23 features the first version rejects, to be decided later: `_Atomic`, `_Generic`, `_BitInt`, variadic function definitions, flexible array members, variable-length arrays and the comma operator.
+- An `as` operator, `x as T`, as a shorter spelling of `#as(T, x)`. `as` is reserved for it. It needs a rule for where the type ends; the candidate is Rust's precedence (tighter than `*`, looser than unary) with a suffixed type in parentheses, `x as (int?)`.
+- Conditional compilation below the level of a module. An attribute, `[[cfg(expr)]]`, was in an earlier draft and has been removed; a built-in macro may do this instead.
 
 Nothing in the first version may depend on these. In particular, formatted printing uses C variadics with a compiler-checked format string.
 
 ## Open questions
 
 1. Error handling: the result type and its syntax, what an error is (any enum, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
-2. Optionals: the exact narrowing rules (which variables qualify, what `auto q = p` gives after a check), unwrapping by assertion, supplying a default, the empty value for non-pointers, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
+2. Optionals: the exact narrowing rules (which variables qualify, what `auto q = p` gives after a check), unwrapping by assertion, supplying a default, the empty value for non-pointers.
 3. Whether to add a NUL-terminated slice type, as in Zig, so that a string known to be terminated can be passed to C without copying. Until then the `cstr` module copies.
-4. Lossy numeric conversions: how they are spelled and what they do when a value does not fit (truncate, trap, or both under different names). Ordinary C such as `fgetc` and `printf("%.*s")` needs them.
+4. Lossy numeric conversions: how they are spelled and what they do when a value does not fit (truncate, trap, or both under different names). Ordinary C such as `fgetc` and `printf("%.*s")` needs them. The safe ones are `#as`; the lossy ones are likely to be built-in macros beside `#bitcast`, such as `#trunc(T, x)`.
 5. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
+6. Zero initialisation: what `= {}`, static storage and `calloc` mean for a type with no all-zero value, such as `T*` or `T[]`.
+7. Checks: what a failed check does, and whether there are build modes like Zig's ReleaseSafe and ReleaseFast that keep or drop them.
+8. The prelude: it is a module opened everywhere, as OCaml's `Stdlib` is. What it contains besides the predeclared types is open.

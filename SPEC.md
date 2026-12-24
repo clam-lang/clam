@@ -1,6 +1,6 @@
 # C6 specification
 
-Status: skeleton. Nothing below is written yet except the conventions and the list of unspecified points.
+Status: first draft of all ten sections.
 
 ## Conventions
 
@@ -12,50 +12,997 @@ Status: skeleton. Nothing below is written yet except the conventions and the li
 
 ## Outline
 
-1. Lexical elements: keywords added and removed, `::`, `..`, `#name`, string prefixes, header names.
+1. Lexical elements: keywords added and removed, `::`, `..`, `#name`, string prefixes, raw identifiers.
 2. Types: predeclared types, pointers and optionals, arrays, slices, function pointers, structs and `void`, enums, enum unions, type identity.
 3. Declarations: `type`, variables, functions, type parameters, `extern`, attributes, `constexpr`.
-4. Expressions: precedence table, `as`, coercions, literals, struct values, slicing, method calls, type arguments.
+4. Expressions: precedence table, `#as`, coercions, literals, struct values, slicing, method calls, type arguments.
 5. Statements: `switch`, `fallthrough`, named loops, `defer`, declarations in conditions.
 6. Modules: files and interfaces, `#include`, module types, matching a module against a module type, functors, name resolution.
 7. Generics: type parameters, inference, instantiation.
 8. Macros: invocation forms, built-in macros.
 9. C interoperation: importing headers, tags, macros in headers, `[[export]]`, `main`.
-10. Conditional compilation: `[[cfg]]`, the `target` module, module selection.
+10. Conditional compilation: the `target` module, module selection.
+
+## 1. Lexical elements
+
+C23 6.4 applies with the changes below.
+
+### Removed
+
+- Translation phase 4 and everything that exists only for it: preprocessing directives, macro replacement, the *preprocessing-token* category and *pp-number*. Source text is divided directly into tokens. A backslash at the end of a line still splices it to the next, as in C23 (translation phase 2).
+- The keywords `typedef` and `goto` appear in no grammar rule. They stay reserved, and using one is an error that names its replacement.
+- *header-name* (6.4.7). A file is named by a string literal (section 6).
+- The punctuator `##` (and its digraph `%:%:`), which has no use without the preprocessor.
+
+### Changed
+
+- `#` does not start a directive and its position on a line means nothing. `#` begins a *macro-name* token, which starts a macro invocation (section 8).
+- `void` stays a keyword. It denotes the empty struct type (section 2).
+- A *floating-constant* does not include a final `.` that is immediately followed by another `.`. `1..2` is the three tokens `1`, `..` and `2`.
+- An unprefixed string literal is not NUL-terminated. The types of string literals are given in section 4.
+- Where a type argument list is open, a `>>` token closes two lists, as if it were two `>` tokens (section 7).
+- `::` is already a punctuator in C23, where it appears only in attributes. It is also used in module paths (section 6) and before explicit type arguments in expressions (section 4).
+
+### Added
+
+Keywords:
+
+```
+keyword: one of, in addition to C23
+    defer  fallthrough  module  type
+```
+
+`as` is reserved for a possible conversion operator. Using it is an error that names `#as`.
+
+Punctuators:
+
+```
+punctuator: one of, in addition to C23
+    ..  ?.
+```
+
+`?.` is not a token when a digit follows it, so `a?.5:b` keeps its C23 meaning.
+
+Macro names:
+
+```
+macro-name:
+    # identifier
+    # keyword
+```
+
+No white space may separate the `#` from the name. The form with a keyword exists so that `#if` and `#else` are tokens; no macro has such a name (section 8).
+
+Raw identifiers:
+
+```
+identifier: in addition to C23
+    ` identifier `
+    ` keyword `
+```
+
+A raw identifier is an identifier with the spelling between the backticks, and is never a keyword. `` `x` `` and `x` are the same identifier. It is how a name imported from a C header is written when it is spelled like a keyword, such as a struct member called `type`.
+String literals:
+
+```
+string-literal:
+    encoding-prefix(opt) " s-char-sequence(opt) "
+    c " s-char-sequence(opt) "
+```
+
+The second form is a C string literal. The C23 prefixes `u8`, `u`, `U` and `L` are kept. **Unspecified**: whether `c` combines with an *encoding-prefix*, and whether adjacent string literals are concatenated when their prefixes differ.
+
+## 2. Types
+
+C23 6.2.5 (types) and 6.7.3 (type specifiers) apply with the changes below. C23 writes a type as specifiers plus a declarator wrapped around the declared name. Here a type is written whole, before the name.
+
+### Removed
+
+- Declarators (6.7.7) and type names built from abstract declarators (6.7.8). `char buf[4096]`, `int (*f)(int)` and `int *p, q` are not valid.
+- Tags in native code. `struct name { ... }` does not declare anything, and `struct name` refers only to a tag from a C header (section 9).
+- `typedef`. A type is named with `type` (section 3).
+- Incomplete array types. `T[]` is a slice.
+- Conversion of an array to a pointer to its first element (6.3.2.1).
+- `(void)` as an empty parameter list.
+- Compatible and composite types (6.2.7) for native types. Two types are either the same or different (see Type identity).
+
+### Grammar
+
+```
+type:
+    type-specifier
+    const type
+    type const
+    type *
+    type ?
+    type [ ]
+    type [ constant-expression ]
+    type [ * ]
+    type ( parameter-type-list(opt) )
+
+type-specifier:
+    void
+    a C23 arithmetic type, such as unsigned long
+    type-name
+    struct-or-union { member-declaration-list(opt) }
+    enum enum-type-specifier(opt) { enumerator-list ,(opt) }
+    enum union enum-type-specifier(opt) { member-declaration-list }
+    struct-or-union tag-name
+    enum tag-name
+    typeof-specifier
+
+parameter-type-list:
+    parameter-type
+    parameter-type-list , parameter-type
+    parameter-type-list , ...
+
+parameter-type:
+    type identifier(opt)
+```
+
+- *type-name* is a possibly qualified name with optional type arguments (sections 6 and 7). *tag-name* is given in section 9. *enum-type-specifier* and *typeof-specifier* are C23's.
+- The postfix forms apply left to right: `void(Event* ev)*[]` is a slice of pointers to functions, and `Node*?` is an optional pointer. A run of adjacent `[N]` and `[]` suffixes is the exception and reads as in C, outermost first: `int[3][4]` is an array of 3 arrays of 4 `int`, `int[][3]` is a slice of `int[3]`, and `int[3][]` is an array of 3 slices.
+- `const` is placed as in C. Before or after a *type-specifier* it qualifies that type: `const char*` and `char const*` are pointers to `const char`, and `const char[]` is a slice of `const char`. After a `*`, `[]`, `[N]` or `?` it qualifies that level: `char* const` is a `const` pointer to `char`, and `char* const*` is a pointer to one.
+
+### Predeclared types
+
+- `void` is the empty struct type (see Structs and `void`).
+- `size_t`, `ptrdiff_t`, `intptr_t`, `uintptr_t`, `int8_t` to `uint64_t`, and the character types `char8_t`, `char16_t`, `char32_t` and `wchar_t` are declared in every module without an include. Each is the same type as the one C's headers declare.
+- These type names are not keywords. They are declared in the prelude, whose names are in a scope that encloses every module, and a declaration in a module or block may shadow one. **Unspecified**: what else the prelude declares and how it is defined.
+
+### Pointers
+
+- A value of type `T*` is never null. C23's null pointer conversions (6.3.2.3) do not apply to it.
+- `T*?` is a pointer that may be null. It has the representation of the C pointer type `T*`, with the null pointer as the empty value.
+- `nullptr` is the only null pointer constant. `0` and `(void*)0` are not.
+- `void*` is C's pointer to `void`: it cannot be dereferenced, and it is not a pointer to the empty struct.
+
+### Optionals
+
+- `T?` is an optional `T`. It holds either a value of type `T` or nothing.
+- `T` may be any type that has a size, including another optional. `T??` and `T?` are different types.
+- When `T` is a pointer or function pointer type, `T?` has the size, alignment and representation of `T`.
+- When `T` is a slice type, `T?` has the layout of `T`, and the empty value is the one whose `ptr` is null.
+- **Unspecified**: the size, alignment and representation of any other optional, and how its empty value is written.
+- **Unspecified**: what zero initialisation (`= {}`, static storage with no initializer, memory from `calloc`) means for a type with no all-zero value, such as `T*` or `T[]`.
+- **Unspecified**: the rules under which a `T?` is used as a `T` after a check.
+
+### Arrays
+
+- `T[N]` is an array of `N` elements of type `T`. `N` is an integer constant expression.
+- An array is a value. It can be assigned, passed as an argument and returned, and each of these copies it.
+- An array converts implicitly only to a slice (section 4).
+- `T[*]` is an array whose length is the number of elements in its initializer: `int[*] a = { 1, 2, 3 };` declares an `int[3]`. It is valid only as the type of a declaration that has an initializer.
+
+### Slices
+
+- `T[]` is a slice: a pointer to the first of a run of `T` and the number of elements. For a slice `xs` these are `xs.ptr` and `xs.len`.
+- Indexing a slice checks the index against `xs.len`.
+- A slice does not convert to a pointer, and nothing follows its last element.
+- A slice has the layout of the C struct `struct { T* ptr; size_t len; }`. `xs.len` has type `size_t`.
+- `xs.ptr` has type `T*` and is never null. An empty slice has a pointer that must not be dereferenced.
+- A braced initializer whose expected type is `T[]` is a list of elements. It creates an unnamed array of that many `T` and yields a slice of the whole of it. The array has the storage duration of a C23 compound literal (6.5.3.6): static outside any function, otherwise automatic in the enclosing block. `{}` yields an empty slice.
+- A slice is made from a pointer and a length by a library function, not by a braced initializer.
+
+### Function types and function pointers
+
+- `R(P1, P2)` is the type of a function that takes `P1` and `P2` and returns `R`. `R()` takes no parameters. A parameter name in a function type has no meaning.
+- A function type is not the type of any value. It has no size, and it appears only as the type a function pointer points to.
+- `R(P1, P2)*` is a pointer to such a function, and is never null. `R(P1, P2)*?` may be null and has the representation of the C function pointer.
+
+### Structs and `void`
+
+- A struct or union type is written `struct { ... }` or `union { ... }`, with no tag. Each member is declared as a type followed by a name.
+- `struct {}` is valid. It has size 0 and exactly one value, written `{}`.
+- `void` denotes one empty struct type, as if every module contained `type void = struct {};`. It is a complete object type: `sizeof(void)` is 0, and a variable, member or parameter may have type `void`.
+- A member of size 0 takes no space in its struct or union.
+- A value of size 0 cannot be passed to or returned from a C function by value.
+
+### Enums
+
+Enumerations are C23's, with or without a fixed underlying type, but are written without a tag.
+
+### Enum unions
+
+- `enum union { ... }` is a tagged union. Its body is a union body. Each member is a case.
+- A case that carries no data is declared with type `void`.
+- The type has the layout of a C struct whose first member is the tag and whose second is an anonymous union of the cases, in the order written.
+- The tag has an enumerated type with one enumerator for each case, in the order written, numbered as C23 numbers enumerators with no initializer.
+- With no *enum-type-specifier* the tag type is compatible with `int`. With one, it has that underlying type, which must be an integer type and not an enumeration.
+- The tag always identifies the case that was last stored.
+- A case is read only by a `switch` that binds it (section 5). `.` does not apply to an enum union, and the tag is not a member. A case is stored by assigning a whole value, as in `s = { .rect = { 2, 3 } };`.
+- A payload is modified in place through a pointer binding, `case rect(*r):` (section 5).
+
+### Type identity
+
+`type` (section 3) gives a name to a type and never creates one. Replacing a name with the type it stands for never changes the meaning of a program. Whether two types are the same depends on how each is written.
+
+- Structural: `T*`, `T?`, `T[]`, `T[N]`, `R(P)*` and `const T`. Two of these are the same type when they have the same form and their parts are the same.
+- Generative: `struct { ... }`, `union { ... }`, `enum { ... }` and `enum union { ... }`. Each body in the source is a type different from every other, whatever its members.
+
+The identity of a generative type is the position of its body in the source, together with the module arguments of every functor that encloses it, the type arguments of the definition it belongs to, and, for a body in a module type, the module ascribed to it. Applying one functor to the same arguments twice therefore gives the same types.
+
+A body used without a name, as in `struct { int x; } p;`, has a type that cannot be written anywhere else.
+
+The identity of a type imported from C is given in section 9.
+
+## 3. Declarations
+
+C23 6.7 applies with the changes below.
+
+### Removed
+
+- `typedef`, tags and declarators (section 2).
+- `static` on anything but a local variable. It does not control visibility; a module's interface does (section 6).
+- Linkage (6.2.2). Whether a native entity can be used from another module is decided by the module's interface, and whether it has a C symbol is decided by `[[export]]` and `extern` (section 9).
+- Tentative definitions (6.9.2).
+- The requirement that an entity is declared before it is used, for declarations at module level. **Unspecified**: name resolution (see the list at the end).
+
+### Grammar
+
+```
+declaration:
+    type-definition
+    variable-declaration
+    function-declaration
+    function-definition
+    module-declaration
+    static_assert-declaration
+    attribute-declaration
+
+type-definition:
+    attribute-specifier-sequence(opt) type identifier type-parameters(opt) = type ;
+    attribute-specifier-sequence(opt) type identifier type-parameters(opt) ;
+
+variable-declaration:
+    attribute-specifier-sequence(opt) storage-class-specifiers(opt) type variable-list ;
+
+variable-list:
+    variable
+    variable-list , variable
+
+variable:
+    identifier
+    identifier = initializer
+
+function-declaration:
+    attribute-specifier-sequence(opt) extern(opt) function-header ;
+
+function-definition:
+    attribute-specifier-sequence(opt) function-header compound-statement
+
+function-header:
+    type identifier type-parameters(opt) ( parameter-list(opt) )
+
+parameter-list:
+    parameter-declaration
+    parameter-list , parameter-declaration
+
+parameter-declaration:
+    attribute-specifier-sequence(opt) type identifier(opt)
+
+type-parameters:
+    < identifier-list >
+```
+
+- *module-declaration* is given in section 6. *initializer*, *static_assert-declaration*, *attribute-declaration* and *attribute-specifier-sequence* are C23's.
+- Every name in a *variable-list* has the type written before the list. `int* a, b;` declares two variables of type `int*`, where C declares a pointer and an `int`.
+- A function definition cannot be variadic in the first version: a *parameter-list* does not end in `...`. A variadic function imported from C can still be called.
+
+### Declaration or expression
+
+The grammar does not depend on whether a name is a type.
+
+- A statement that can be parsed as a declaration is a declaration. `T * x;` declares `x`, and `foo(a, b) * c;` declares `c` with a function pointer type.
+- A declared name is never in parentheses. `T (x);` is a call.
+
+### Name spaces
+
+Types, functions, variables, enumeration constants and type parameters share the name space of ordinary identifiers (6.2.3). The tag name space holds only tags imported from C (section 9). Modules have a name space of their own, and so do module types (section 6).
+
+### Type definitions
+
+- `type N = T;` makes `N` a name for the type `T`. It is the only way to name a type. `N` and `T` are the same type (section 2).
+- `N` is in scope in `T`, so a type may refer to itself: `type Node = struct { int value; Node*? next; };`.
+- With *type-parameters*, `N` is a generic type (section 7).
+- The form without `= T` declares an abstract type. It is valid only in a module type or a `.c6i` file (section 6).
+
+### Variables
+
+- A variable is declared by its type, then its name, then an optional initializer.
+- `static` is valid only on a variable declared in a block, where it means what it means in C23.
+- `constexpr` and `auto` are C23's.
+- The initializer of a variable declared at module level is a constant expression. No code runs before `main`.
+- A braced initializer takes its meaning from the declared type (section 4).
+
+### Functions
+
+- A function is declared by its return type, its name and its parameters.
+- A function with no parameters is written `f()`. `f(void)` declares one parameter of type `void` and is an error where C23 would read it as no parameters.
+- With *type-parameters*, the function is generic (section 7).
+- In a function whose return type is `void`, `return;` means `return {};`, and reaching the end of the body returns `{}`.
+- A function type or an array type written as a parameter type is not adjusted to a pointer (6.7.7.4). An array parameter is passed by value, and a parameter cannot have a function type.
+- `main` is the program's entry point and has the C symbol `main` (section 9).
+
+### `extern`
+
+`extern` on a function declaration with no body, or on a variable declaration with no initializer, declares a function or variable defined outside the program's native code, under exactly that name as a C symbol. It is not used for anything declared by an imported header.
+
+### Attributes
+
+Attribute syntax is C23's (6.7.13). One attribute is added: `[[export("name")]]` (section 9). Attributes appear where C23 allows them. The C23 standard attributes `deprecated`, `nodiscard`, `maybe_unused`, `noreturn`, `unsequenced` and `reproducible` are kept. `[[fallthrough]]` is an error that names the `fallthrough;` statement (section 5).
+### `constexpr`
+
+Constant expressions and `constexpr` are C23's (6.6, 6.7.2). Nothing else is evaluated at compile time.
+
+## 4. Expressions
+
+C23 6.5 (expressions) and 6.3 (conversions) apply with the changes below.
+
+### Removed
+
+- The cast operator (6.5.5). A conversion is written with the `#as` macro.
+- The usual arithmetic conversions (6.3.1.8) between operands of different types. Both operands of a binary arithmetic operator have the same type. **Unspecified**: whether the integer promotions (6.3.1.1) still apply to operands narrower than `int`.
+- Implicit conversion between arithmetic types on assignment, initialisation, argument passing and `return`.
+- Implicit conversion from `void*` to another pointer type, from an integer constant to a pointer, and from an array to a pointer.
+- The `->` operator. `.` is used through a pointer, and `->` is an error that names `.`.
+- The comma operator and `_Generic`. They are not in the first version and may return.
+
+### Precedence
+
+Existing operators keep C23's precedence and associativity, with the cast level removed:
+
+| Level | Operators | Associativity |
+|---|---|---|
+| 1 | postfix: `()` `[]` `.` `?.` `++` `--`, compound literal | left |
+| 2 | prefix: `++` `--` `&` `*` `+` `-` `~` `!` `sizeof` `alignof` | right |
+| 3 | `*` `/` `%` | left |
+| 4 | `+` `-` | left |
+| 5 | `<<` `>>` | left |
+| 6 | `<` `>` `<=` `>=` | left |
+| 7 | `==` `!=` | left |
+| 8 | `&` | left |
+| 9 | `^` | left |
+| 10 | `\|` | left |
+| 11 | `&&` | left |
+| 12 | `\|\|` | left |
+| 13 | `?:` | right |
+| 14 | `=` and compound assignment | right |
+
+`..` is not an operator. It appears only between the brackets of a slicing expression, and each bound is an *assignment-expression*. `::` joins the parts of a path and is not an operator either. The comma operator is not in the first version.
+
+### Names and paths
+
+```
+path:
+    identifier
+    path :: identifier
+
+primary-expression: in addition to C23
+    path
+    path :: < type-list >
+    braced-initializer
+    macro-invocation
+
+type-list:
+    type-argument
+    type-list , type-argument
+
+type-argument:
+    type
+    auto
+```
+
+- A *path* names an entity in a module (section 6).
+- `path::<T, U>` gives explicit type arguments to a generic function (section 7). In an expression, `<` directly after a name is always the less-than operator.
+- A function's name used as a value is a pointer to the function.
+- *macro-invocation* is given in section 8.
+- The operand of `sizeof` and `typeof` is parsed as either a type or an expression, and which it is is settled when its names are resolved. A path never refers to a tag: `typeof(libc::stat)` refers to the function `stat`, and `sizeof(struct libc::stat)` to the struct.
+
+### Conversions
+
+`#as(T, x)` converts `x` to type `T`. It is a built-in macro (section 8); there is no conversion operator.
+
+- It is valid when every value of the type of `x` has a value in `T`, or when `x` coerces to `T`.
+- Any other conversion is an error. **Unspecified**: how a lossy numeric conversion (narrowing, change of sign, floating to integer) is written, and what it does with a value that does not fit.
+- `#as` does not convert one pointer type to another, remove `const`, or convert between integers and pointers. Those are library functions (the `ptr` module).
+
+### Coercions
+
+A coercion is a conversion the compiler inserts. These are all of them:
+
+| From | To |
+|---|---|
+| `T*` | `T*?` |
+| `T` | `T?` |
+| `T` | `const T`, at any level of a pointer or slice type where C23 allows it |
+| any object pointer type | `void*` |
+| `T[N]` | `T[]` |
+
+- `nullptr` has type `nullptr_t` and converts to any optional pointer or optional function pointer type.
+- A coercion is applied to an initializer, the right operand of an assignment, an argument, the operand of `return`, and a member or element of a braced initializer, when the type required there differs from the type of the expression.
+- Coercions chain: any number may be applied in a row. `int[4]` coerces to `const int[]`, and `int` to `int??`.
+- **Unspecified**: how the empty value of an optional that is not a pointer is written.
+
+### Literals
+
+- A numeric literal with no suffix has no type of its own. It takes the type its context requires, which may be any arithmetic type: `long l = 5;`, `float f = 1;`. If the value does not fit that type, it is an error.
+- A numeric literal with a suffix has the type C23 gives it (6.4.4): `1.0f` is a `float` and `5UL` an `unsigned long`. It does not take another type from context.
+- A character constant behaves as an unsuffixed integer literal with the character's value: `char c = 'a';` and `int ch = 'a';` are both valid.
+- **Unspecified**: the type of an unsuffixed numeric literal or a character constant whose context does not require one (`auto x = 5;`).
+- `"hello"` has type `const char[]`. It is a slice of 5 elements with static storage duration, and no NUL follows it.
+- `c"hello"` has type `const char*` and points to the 6 bytes of a C23 string literal, including the terminating NUL.
+- A string literal with an encoding prefix is likewise a slice with static storage duration and no terminator. `u8"..."` has type `const char8_t[]`, `u"..."` `const char16_t[]`, `U"..."` `const char32_t[]` and `L"..."` `const wchar_t[]`.
+
+### Braced initializers
+
+A braced initializer is an expression where its type is known from context: as an initializer, the right side of an assignment, the operand of `return`, or an argument for a parameter whose type is known. Its meaning follows the type:
+
+| Type | Meaning |
+|---|---|
+| struct, union | members, as in C23 |
+| `T[N]` | elements, as in C23 |
+| `T[]` | elements of an unnamed array (section 2) |
+| enum union | exactly one designated case: `{ .rect = { 2, 3 } }` |
+| empty struct, `void` | `{}` |
+
+Where the type is not known it is written first, as a C23 compound literal: `(Point){ .x = 1, .y = 2 }`. **Unspecified**: exactly when the type counts as known.
+
+### Conditions
+
+The controlling expression of `if`, `while`, `do`, `for` and `?:`, and the operands of `!`, `&&` and `||`, may have arithmetic, pointer or optional type. An optional is true when it holds a value.
+
+### Member access
+
+- `x.m` is the member `m` of the struct or union `x`. For a slice, `x.ptr` and `x.len` are its parts.
+- If `x` is a pointer, `.` applies to what it points to, through any number of levels: with `Point** pp`, `pp.x` is `(**pp).x`. An optional pointer is not dereferenced this way.
+- `x?.m`, where `x` is an optional, is empty when `x` is empty and otherwise holds `x.m` for the value in `x`. If `m` has type `M`, `x?.m` has type `M?`, except that when `M` is itself an optional `U?` the result is flattened and has type `U?`.
+- `x?.f(a)` is the same for a method call: it is empty when `x` is empty, and `f` is not called; otherwise it holds the result of the call on the value in `x`, flattened in the same way.
+
+### Indexing and slicing
+
+```
+postfix-expression: in addition to C23
+    postfix-expression [ expression(opt) .. expression(opt) ]
+```
+
+- `xs[i]` is checked on a slice and on an array: `i` must be less than `xs.len`, or than `N` for a `T[N]`. Indexing a pointer is not checked. **Unspecified**: what a failed check does.
+- `xs[a..b]` is the slice of the elements from index `a` up to but not including `b`, and has type `T[]`. It is checked: `a` must not be greater than `b`, nor `b` than the length.
+- A missing first bound is 0, and a missing second bound is the length. `xs[..]` is the whole of `xs`.
+- An array `T[N]` is sliced the same way, with `N` as the length. A pointer cannot be sliced.
+
+### Method calls
+
+`x.f(a)` means `m::f(x, a)`, where `m` is the module that defines the type of `x`.
+
+- `m` is found from the type of `x` with every pointer level removed.
+- If the first parameter of `f` is a pointer `T*` and `x` has type `T`, the call is `m::f(&x, a)`, and `x` must be an lvalue.
+- If `x` has more pointer levels than the first parameter, it is dereferenced down to the parameter's type, provided that type is still a pointer: with `Vec** x`, `x.push(1)` is `vec::push(*x, 1)`.
+- A pointer is never dereferenced to a parameter passed by value. With `Vec* x` and `size_t len(Vec v)`, `x.len()` is an error and is written `(*x).len()`.
+- An optional pointer is not dereferenced.
+- For `T[]`, `T*` and `T?`, `m` is a library module for that type constructor: `xs.reverse()` is `slice::reverse(xs)`.
+- Nothing else is searched. There is no dynamic dispatch and no separate name space for methods.
+- A member is found first. If `x` has a member `f`, `x.f(a)` calls that member as in C23, and is an error if the member cannot be called. The function `m::f` is then reached only by its path.
+- `m` depends on the type and never on the name used for it. For a struct, union, enum or enum union it is the module that contains the body, or the applied module when the body is inside a functor. For an abstract type it is the module that was sealed. An arithmetic type has no `m`, so it has no method calls.
+
+## 5. Statements
+
+C23 6.8 applies with the changes below.
+
+### Removed
+
+- `goto` (6.8.7.2), and labels as jump targets. A label names only a loop or a `switch`.
+- Falling from one case of a `switch` into the next without saying so.
+
+### `switch`
+
+```
+switch-statement:
+    switch ( expression ) { case-clause-list(opt) }
+
+case-clause-list:
+    case-clause
+    case-clause-list case-clause
+
+case-clause:
+    case-label-list block-item-list(opt)
+
+case-label-list:
+    case-label
+    case-label-list case-label
+
+case-label:
+    attribute-specifier-sequence(opt) case expression :
+    attribute-specifier-sequence(opt) default :
+```
+
+- The body of a case is its *block-item-list*. It is a block: a name declared in it is in scope only there. When control reaches the end of the body, the `switch` is left.
+- Several labels before one body share that body.
+- When the operand has integer or enumerated type, each `case` expression is an integer constant expression, as in C23.
+- A `switch` whose operand has an enumerated type or an enum union type must have a case for every enumerator or case, or a `default`.
+- `break;` in a case body leaves the `switch`, as in C23.
+- A `case` or `default` label appears only directly inside the braces of its `switch`, never inside a nested statement.
+
+#### Enum unions
+
+When the operand has an enum union type, the expression of each `case` label has one of these forms, where the first identifier names a case of that type:
+
+```
+identifier
+identifier ( identifier )
+identifier ( * identifier )
+```
+
+- `case c:` selects the case `c` and binds nothing.
+- `case c(x):` also declares `x` in the body, with the type of the payload of `c`, initialised with a copy of the payload.
+- `case c(*x):` declares `x` as a pointer to the payload inside the operand. The operand must be an lvalue.
+- A label that binds cannot share a body with another label.
+- The case name is looked up among the cases of the operand's type, not in the enclosing scope.
+
+With `Shape s` as in section 2,
+
+```c
+switch (s) {
+    case circle(r): area = 3.14159f * r * r;
+    case rect(*r):  r.w = 0;
+    case empty:     area = 0;
+}
+```
+
+reads the tag of `s` once and runs the body of the case it identifies.
+
+### `fallthrough`
+
+```
+fallthrough-statement:
+    fallthrough ;
+```
+
+`fallthrough;` is valid only as the last statement of a case body that is followed by another case. Control continues at the start of the next case's body. The next case must not bind a payload.
+
+### Named loops
+
+```
+labeled-statement:
+    identifier : iteration-statement
+    identifier : switch-statement
+
+jump-statement: in addition to C23
+    break identifier ;
+    continue identifier ;
+```
+
+- `break L;` leaves the enclosing loop or `switch` labeled `L`.
+- `continue L;` continues the enclosing loop labeled `L`. `L` must label a loop.
+- These follow C2y's named loops (N3355).
+
+### `defer`
+
+```
+defer-statement:
+    defer statement
+```
+
+`defer` follows the C defer technical specification (ISO/IEC TS 25755).
+
+- The deferred statement runs when the enclosing block is left, however it is left: by reaching its end, or by `break`, `continue` or `return`.
+- The deferred statements of one block run in the reverse of the order in which their `defer` statements were executed.
+- A deferred statement reads variables when it runs, not when the `defer` was executed.
+- Control cannot leave a deferred statement by `break`, `continue` or `return`.
+
+### `return`
+
+In a function whose return type is `void`, `return;` means `return {};` (section 3). The operand of `return` may be a braced initializer (section 4).
+
+### Declarations in conditions
+
+`for` keeps C23's declaration in its first clause. `if` and `switch` take C2y's declaration forms (N3356):
+
+```
+selection-header:
+    expression
+    declaration expression
+    simple-declaration
+```
+
+- In `if (int n = read(fd, buf); n > 0)`, the declaration is followed by the condition.
+- In `if (FILE*? f = open(path))`, the declared variable is the condition.
+- The variable is in scope until the end of the statement, including any `else`.
+- `while` does not take a declaration.
+
+## 6. Modules
+
+C23 has no modules. This section replaces translation units and linkage (5.1.1.1, 6.2.2) and the `#include` directive (6.10.3).
+
+### Grammar
+
+```
+module-declaration:
+    module identifier module-ascription(opt) { declaration-list(opt) }
+    module identifier ( functor-parameter-list ) module-ascription(opt) { declaration-list(opt) }
+    module identifier ( functor-parameter-list ) module-ascription ;
+    module identifier module-ascription(opt) = module-expression ;
+    module type identifier { declaration-list(opt) }
+    module type identifier = module-type ;
+
+module-ascription:
+    : module-type
+
+module-type:
+    module-type-path
+    module-type-path < type-binding-list >
+    { declaration-list(opt) }
+
+type-binding-list:
+    type-binding
+    type-binding-list , type-binding
+
+type-binding:
+    identifier = type
+
+functor-parameter-list:
+    functor-parameter
+    functor-parameter-list , functor-parameter
+
+functor-parameter:
+    identifier : module-type
+
+module-expression:
+    module-path
+    macro-invocation
+    module-path ( module-argument-list )
+    module-switch
+
+module-argument-list:
+    module-path
+    module-argument-list , module-path
+
+module-path:
+    identifier
+    module-path :: identifier
+
+module-type-path:
+    identifier
+    module-path :: identifier
+```
+
+- The forms of *module-declaration* declare a module, a functor, a functor without its body, a module bound to a *module-expression*, a module type, and a module type bound to a *module-type*.
+- `module a = b::c;` and `module type A = B;` are aliases. The new name denotes the same module or module type, and replacing it with the path never changes the meaning of a program.
+- *module-switch* is given in section 10.
+- A functor application appears only as the *module-expression* of a module binding, and each argument is a *module-path*. Whether to allow an application inside a path or as an argument is to be decided during implementation.
+- Modules are in one name space and module types in another, both separate from ordinary identifiers. A module, a module type and a variable may have the same name. A module is named only before `::` or in a *module-expression*, and a module type only in a *module-ascription*, a *functor-parameter* or a `module type` declaration.
+
+### Files
+
+- A file `name.c6` is a module. Its contents are the module's *declaration-list*, with no `module` wrapper.
+- A file `name.c6i`, if present beside it, is the module's interface. Its contents are the body of a module type, and the module is ascribed that type.
+- The interface is part of the module. Every type the `.c6i` defines is in scope in the `.c6` and is not written again there. The `.c6` defines each type the `.c6i` declares abstract and each function it declares, and may declare more, which is private.
+- A function defined in the `.c6` must have the same type as its declaration in the `.c6i`.
+- The `.c6i` cannot name anything that is declared only in the `.c6`.
+- With no `.c6i`, everything in the `.c6` file is visible to other modules.
+- A file is never a functor. A functor is declared inside a module.
+- Any *declaration* may appear at the top level of a `.c6` file. A function may be declared there without a body, as in C23, if the module also defines it.
+- The top level of a `.c6i` file holds what a module type may hold (see Module types).
+
+### `#include`
+
+`#include "name"`, where `name` has no extension, is a *module-expression* that denotes the module in another file.
+
+- `"name"` is looked up relative to the directory of the including file, and may start with `./`. `"<name>"` is looked up through the include paths of the build configuration.
+- The module is seen through `name.c6i` if that file exists, and otherwise through `name.c6`.
+- A name ending in `.c6` or `.c6i` is an error. A name with any other extension is a C header (section 9).
+- A module is identified by the file it resolves to. Every include of that file denotes the same module, with the same types, and the module is compiled once.
+- Includes must not form a cycle.
+- This is the only way to refer to a module in another file. A directory is not a module: `net::tcp` exists only if `net.c6` contains `module tcp = #include "net/tcp";`.
+
+### Module types
+
+A module type lists declarations that a module must provide. It is written in one of three ways, anywhere a module type is expected:
+
+- A path names a declared module type.
+- `{ ... }` is a module type written in place.
+- `S<N = T>` is the module type `S` with its abstract type `N` defined as `T`. `N` must be declared abstract in `S`. Several types are given as `S<N1 = T1, N2 = T2>`.
+
+In a module type:
+
+- `type N;` declares an abstract type. `type N = T;` declares a type together with its definition, which users of the module can see. A function is declared without a body.
+- A module type contains declarations only, never function bodies.
+- A `constexpr` declaration with its value defines a constant that users of the module can see.
+- A variable declared with no initializer is a variable that users can read and assign. The module defines it.
+- A module binding, such as `module tcp = #include "net/tcp";`, makes that module a member that users can name.
+- In a `.c6i`, what the interface defines in full (a type with its definition, a constant, a module binding) is not written again in the `.c6`. What it only declares (an abstract type, a function, a variable) is defined there.
+- The same holds for every module type: what it defines in full is supplied to each module ascribed to it and is not written again there.
+- A struct, union, enum or enum union body in a module type gives each ascribed module its own type, different from that of every other module ascribed to the same module type, as in OCaml.
+
+### Ascription
+
+`module m : S { ... }` and `module m : S = ...;` check the module against the module type `S` and give `m` that type.
+
+- Outside `m`, only what `S` declares can be named. Everything else in the module is hidden.
+- A type that `S` declares abstract is, outside `m`, a type different from every other type, including the type it is defined as inside `m`. This is how a type distinct from its representation is made.
+- An abstract type is complete. Its size and alignment are known, and a value of it can be declared, copied, passed and returned.
+- The check follows OCaml. For each declaration in `S`, `m` must provide an entity of the same name and kind:
+  - for an abstract type, a type with the same number of type parameters;
+  - for a function or a variable, a definition with the same type;
+  - for a functor, a functor with the same parameters whose result matches the declared module type;
+  - for a nested module with a module type, a module that matches it.
+- A type with its definition, a constant and a module binding in `S` are supplied by `S` and are not checked.
+- The order of declarations does not matter, and `m` may declare more than `S` lists.
+
+### Functors
+
+`module f(p : S) { ... }` declares a functor: a module with module parameters.
+
+- The body is checked once, where the functor is declared. Inside it, `p` is a module of type `S`, and the body can use only what `S` declares.
+- `f(a)` applies the functor. `a` is checked against `S`. The result is a module, compiled separately for each distinct list of arguments.
+- Applying one functor to the same arguments always gives the same module, with the same types (section 2).
+- A functor may have a *module-ascription*, which is the module type of every application. The functor's parameters are in scope in it: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`.
+- In a module type, and so in a `.c6i`, a functor is declared without its body and must have a *module-ascription*: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The module defines it. The definition may leave the ascription out, in which case it is the one declared; if it is written, it must be the same module type.
+- The body of a functor must be available wherever it is applied, as source or in a compiled form.
+
+### Name resolution
+
+- An entity in a module is named by a path, `m::n::name`. `.` is never used for this.
+- A name is private to its module when the module's interface leaves it out.
+- Declarations at module level can be used before they appear (section 3). In a block, a name is in scope from its declaration to the end of the block, as in C23.
+- A name is looked up in the innermost scope first: the block, then the function with its parameters and type parameters, then the module, then each module around it, then the prelude. A nested module sees the names of the modules around it, as in OCaml.
+- The prelude is a module whose names are in scope everywhere, as OCaml's `Stdlib` is.
+- A type may refer to itself only through a pointer, slice or function pointer, as in C23. A constant whose value depends on itself, and a module alias that leads back to itself, are errors.
+- **Unspecified**: what the prelude contains besides the predeclared types.
+
+### Separate compilation
+
+A module is compiled using only the interfaces of the modules it includes. The two exceptions are generic functions and functors, whose bodies must be available where they are used.
+
+## 7. Generics
+
+C23 has no generics. `_Generic` is a separate matter (see the list at the end).
+
+### Type parameters
+
+A function definition, function declaration or type definition may have *type-parameters* after its name (section 3): `void swap<T>(T* a, T* b)`, `type Vec<T> = struct { T[] items; size_t len; };`.
+
+- Inside the definition a type parameter `T` is a type that has a size and is otherwise opaque. A value of type `T` can be declared, initialised from another `T`, assigned, passed and returned. `T` can be used to form other types, such as `T*`, `T[]`, `T?` and `Vec<T>`, and can be the operand of `sizeof`.
+- Nothing else applies to a value of type `T`: no arithmetic, no comparison, no member access and no method call.
+- The definition is checked once, where it is written. No error can arise from the body at a use.
+- A function that needs an operation on `T` takes it as a parameter, or is written in a functor (section 6).
+
+### Type arguments
+
+```
+type-name:
+    path
+    path < type-list >
+
+generic-function-name:
+    path :: < type-list >
+```
+
+- Where a type is expected, type arguments follow the name directly: `Vec<int>`. `<` opens a type argument list only there and after `::`.
+- In an expression they follow `::`: `alloc::<int>(a)`.
+- A `>>` token closes two open type argument lists (section 1).
+- A type argument may be any type that has a size.
+
+### Inference
+
+- The type arguments of a call may be left out. They are found by matching the type of each argument against the type of its parameter, and by matching the function's return type against the type required where the call appears: `int* p = alloc(a);`.
+- They are written explicitly only when neither determines them. If they are neither written nor determined, it is an error.
+- Type arguments are written for all of the type parameters or for none. In a written list, `auto` in place of a type means that argument is inferred: `map::<int, auto>(&v, widen)`.
+- Matching is exact. An argument whose type mentions a type parameter must have exactly the parameter's type once the type arguments are filled in; no coercion is applied to it. `fill(arr, 0)` with `int[4] arr` and a parameter `T[]` is an error, and is written `fill(arr[..], 0)` or `fill::<int>(arr, 0)`.
+- A literal with no type of its own does not determine a type parameter. It takes the type the other arguments determine: in `v.push(1)` with `Vec<int> v`, `T` is `int` and `1` is an `int`.
+- With type arguments written in full, arguments are passed as to any other function, coercions included.
+
+### Instantiation
+
+- Each distinct list of type arguments gives a separate instance, compiled separately.
+- `Vec<int>` is the same type wherever it is written (section 2).
+- A `.c6i` declares a generic function by its header alone. Its body must be available wherever the function is used, as source or in a compiled form (section 6).
+- A generic function has no C symbol and cannot be exported (section 9).
+
+## 8. Macros
+
+This section replaces C23 6.10 (preprocessing directives). There is no preprocessor. A macro invocation is part of the grammar and is expanded by the compiler.
+
+### Removed
+
+- Every preprocessing directive. `#define`, `#undef`, `#if`, `#ifdef`, `#ifndef`, `#elif`, `#else`, `#endif`, `#pragma` and C23's form of `#line` are errors that name the replacement.
+- The predefined macro names (6.10.10), such as `__FILE__` and `__LINE__`.
+
+### Invocation
+
+```
+macro-invocation:
+    macro-name
+    macro-name string-literal
+    macro-name ( macro-argument-list(opt) )
+
+macro-argument-list:
+    macro-argument
+    macro-argument-list , macro-argument
+
+macro-argument:
+    assignment-expression
+    type
+```
+
+- A *string-literal* or a `(` that directly follows a *macro-name* is always its argument or the start of its argument list. Which form is used does not depend on which macro is named.
+- The form with a *string-literal* passes that one argument. More than one argument needs the parenthesised form.
+- Arguments are parsed with the ordinary grammar and checked against what the macro accepts. A macro cannot add syntax.
+- An invocation may appear wherever the kind of syntax it expands to may appear: an expression, a statement, a declaration or a *module-expression*. Line breaks have no meaning.
+- The expansion is a complete piece of syntax of that kind. It is not text and is not scanned again.
+- Only the built-in macros exist.
+
+### Built-in macros
+
+| Macro | Expands to |
+|---|---|
+| `#include "name"`, `#include "<name>"` | A *module-expression*: the native module in that file (section 6) |
+| `#include "h.h"`, `#include("<a.h>", "b.h")` | A *module-expression*: a module of the declarations of one or more C headers (section 9) |
+| `#embed "path"` | An expression of type `const unsigned char[]`: the contents of the file |
+| `#error "msg"` | Nothing. It is an error if the compiler reaches it. |
+| `#warning "msg"` | Nothing. The compiler reports the message if it reaches it. |
+| `#file` | A string literal: the name of the current source file |
+| `#line` | An integer literal: the current line number |
+| `#func` | A string literal: the name of the enclosing function |
+| `#as(T, x)` | An expression of type `T`: `x` converted to `T` (section 4) |
+| `#bitcast(T, x)` | An expression of type `T` with the same bits as `x` |
+
+- The compiler reaches an invocation unless it is in an arm of a *module-switch* that is not selected (section 10).
+- The file named by `#embed` is looked up as a `#include` name is (section 6). The parameters of C23's `#embed` are not available.
+- `#bitcast(T, x)` requires `T` and the type of `x` to have the same size, or it is an error. Neither may be a pointer, slice or function pointer type; those conversions are functions in the `ptr` module.
+
+## 9. C interoperation
+
+Native code has C's representation of arithmetic types, pointers, structs, unions and enums, and C's calling convention. This section gives what is added to reach C code and to be reached from it.
+
+### Importing headers
+
+`#include` with one or more names that have an extension is a *module-expression* that denotes a module of C declarations (section 8).
+
+- The headers are preprocessed and parsed as C23, together and in the order given, as one translation unit.
+- Include paths and macro definitions come from the build configuration and are the same for every import in a program.
+- The module contains every declaration the translation unit contains, including those from headers that the named headers include.
+- All imports share one set of C entities. A tag is identified by its name, a function or object by its name, and a type with no tag by the place of its declaration. `stdio::size_t` and `stdlib::size_t` are the same type.
+- If two imports give one tag definitions that are not compatible under C23 6.2.7, it is an error.
+
+### Imported declarations
+
+| C declaration | Imported as |
+|---|---|
+| a typedef name | a type name |
+| a pointer type `T*` | `T*?`, or `T*` if the header marks it non-null, as with `_Nonnull` |
+| a function pointer type | an optional function pointer, on the same rule |
+| a parameter declared as an array, `int a[]` | the pointer type it is adjusted to |
+| any other array type `T[N]` | `T[N]` |
+| a parameter list `(void)` | `()` |
+| a return type `void` | `void` |
+
+- An imported function is called directly, with C's calling convention. A function declared with `...` may be called with variable arguments.
+- **Unspecified**: how a declaration is imported when it uses a C23 feature that is not in the first version: a flexible array member, a variable-length array, `_Atomic` or `_BitInt`.
+
+### Tags
+
+```
+tag-name:
+    module-path :: identifier
+```
+
+- `struct m::name`, `union m::name` and `enum m::name`, with no body, name the type with that tag in the imported module `m`. The keyword comes before the path: `struct libc::stat`. The path is required; `struct stat` is an error.
+- A name without the keyword never refers to a tag. `struct libc::tm` is the only way to write that type, even if nothing else is called `tm`.
+- `typeof(libc::stat)` refers to the function `stat`, and `sizeof(struct libc::stat)` to the struct.
+
+### Macros in headers
+
+Declarations in a header are imported after macro expansion. A macro definition is imported by parsing its replacement list as a C expression:
+
+- If it is an object-like macro whose replacement is a constant expression, it is imported as a `constexpr` constant: `EOF`, `O_RDONLY`.
+- If it is an object-like macro whose replacement is another expression, its name stands for that expression, evaluated at each use. It can be assigned to if the expression is an lvalue: `stdout`, `errno`.
+- A function-like macro, and a macro whose replacement is not an expression, is not imported.
+
+### `[[export]]`
+
+`[[export("name")]]` on a function definition gives the function the C symbol `name` and C's calling convention, so that C code can call it.
+
+- Every other native function and variable has a symbol chosen by the implementation, which C code cannot rely on.
+- A generic function and a functor cannot be exported. A function that uses one instance of them can.
+- Each type in the declaration of an exported function must have a specified layout. An optional that is not a pointer, function pointer or slice does not.
+- An exported function cannot take or return an array by value, or a value of size 0.
+- **Unspecified**: whether a variable may be exported.
+
+### `main`
+
+A function named `main` at the top level of the program's root module is the entry point. It has the C symbol `main` without `[[export]]`, and one of the two types C23 allows (5.1.2.3.2). **Unspecified**: how the type of the `argv` parameter is written, and which module is the root.
+
+## 10. Conditional compilation
+
+This section replaces C23's conditional inclusion (6.10.2).
+
+### The `target` module
+
+`target` is a built-in module of `constexpr` constants that describe the target and the build flags. It is available in every module without an include, and is resolved before anything else. `DESIGN.md` uses `target::os`, `target::OS_LINUX` and `target::OS_WINDOWS`. **Unspecified**: the full contents of `target`.
+
+### Module selection
+
+```
+module-switch:
+    switch ( constant-expression ) { module-case-list }
+
+module-case-list:
+    module-case
+    module-case-list module-case
+
+module-case:
+    case constant-expression : module-expression ;
+    default : module-expression ;
+```
+
+A *module-switch* is a *module-expression* (section 6): `module os : OS = switch (target::os) { ... };`.
+
+- The controlling expression and the `case` expressions are evaluated at compile time. The `module-expression` of the matching case, or of `default` if none matches, is the module denoted. If none matches and there is no `default`, it is an error.
+- Only the selected *module-expression* is resolved and type checked. The others may refer to things that do not exist for this target, and a `#error` in one of them has no effect.
+- If the binding has a *module-ascription*, the selected module is checked against it, so users cannot depend on anything specific to one target.
+- **Unspecified**: whether the controlling expression may refer to constants other than members of `target`.
+
+### What is not conditional
+
+A `switch` statement in a function is an ordinary statement even when its operand is a constant: every case is type checked for every target. There is no compile-time branch below the level of a module. Code specific to a target goes in a selected module.
 
 ## Unspecified
 
+Lexical:
+
+- Whether `c` combines with `u8`, `u`, `U` or `L`, and concatenation of string literals with different prefixes.
+
+Types:
+
+- Zero initialisation of a type with no all-zero value, such as `T*` or `T[]`.
+- The layout of an optional that is not a pointer or a slice.
+
+Modules:
+
+- Whether a functor application may be used without binding it, or as an argument (to be decided during implementation).
+
+Generics:
+
+- Whether inference should look through coercions (exact matching is the starting rule).
+
+C interoperation:
+
+- Importing declarations that use flexible array members, variable-length arrays, `_Atomic` or `_BitInt`.
+- Whether a variable may be exported.
+- The type of `main`'s `argv`, and which module is the root.
+
+Conditional compilation:
+
+- The contents of `target`.
+- Whether a module switch may depend on constants other than `target`.
+
 Syntax:
 
-- Operator precedence and associativity of `as`, `..`, `::` and postfix `?`.
-- What may appear at the top level of a `.c6` file and of a `.c6i` file.
-- Where attributes may appear.
 
-C23 features not yet kept or dropped:
+C23 features not in the first version, to be decided later (bit-fields, `volatile`, `restrict` and `alignas` are kept as in C23):
 
 - Variadic function definitions (`...`, `va_list`).
-- Bit-fields, flexible array members, variable-length arrays.
-- `volatile`, `restrict`, `_Atomic`, `alignas`, `_Generic`, `_BitInt`.
+- Flexible array members and variable-length arrays.
+- `_Atomic`, `_Generic`, `_BitInt`.
 - The comma operator.
 
 Semantics inherited from C by default:
 
 - Signed integer overflow: undefined as in C, wrapping, or a trap.
-- What a failed bounds check does.
+- What a failed bounds check does, and whether a build mode may leave checks out.
 - Strict aliasing.
 - Reading an uninitialised variable.
 
 Rules stated loosely in `DESIGN.md`:
 
-- How a module is checked against a module type.
-- Name resolution, given that declarations are order independent.
 - Exactly when the type of a braced initializer is known from context.
-- Which namespace modules and module types live in.
 
 Open questions carried from `DESIGN.md`:
 
+- The contents of the prelude.
 - Error handling.
-- Optionals: narrowing rules, unwrapping by assertion, defaults, the empty value for a non-pointer optional, and `x as T ? a : b`.
+- Optionals: narrowing rules, unwrapping by assertion, defaults, and the empty value for a non-pointer optional.
 - A NUL-terminated slice type.
 - Lossy numeric conversions.
 - Integer promotion, and the type of a literal with no context.
