@@ -1533,3 +1533,1416 @@ let%expect_test "blocks and statements" =
           '}'
     |}]
 
+let%expect_test "literals" =
+  parse
+    {xx|auto a = 1, b = 1.5, c = 'x', d = "s" "t", e = true, f = false, g = nullptr, h = c"z";|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        'auto'
+        Variable
+          'a'
+          '='
+          ELit '1'
+        ','
+        Variable
+          'b'
+          '='
+          ELit '1.5'
+        ','
+        Variable
+          'c'
+          '='
+          ELit ''x''
+        ','
+        Variable
+          'd'
+          '='
+          ELit '"s"' '"t"'
+        ','
+        Variable
+          'e'
+          '='
+          ELit 'true'
+        ','
+        Variable
+          'f'
+          '='
+          ELit 'false'
+        ','
+        Variable
+          'g'
+          '='
+          ELit 'nullptr'
+        ','
+        Variable
+          'h'
+          '='
+          ELit 'c"z"'
+        ';'
+    |}]
+
+let%expect_test "operators and precedence" =
+  parse
+    {xx|auto a = 1 + 2 * 3 - 4 / 5 % 6;
+auto b = x << 1 >> 2;
+auto c = x < y == y > z;
+auto d = x <= y != y >= z;
+auto e = a & b ^ c | d && e || f;
+auto g = c ? x : d ? y : z;
+auto h = -x + !y - ~z + *p + &q;
+auto i = ++x + --y;|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        'auto'
+        Variable
+          'a'
+          '='
+          EBinary
+            EBinary
+              ELit '1'
+              '+'
+              EBinary
+                ELit '2'
+                '*'
+                ELit '3'
+            '-'
+            EBinary
+              EBinary
+                ELit '4'
+                '/'
+                ELit '5'
+              '%'
+              ELit '6'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'b'
+          '='
+          EBinary
+            EBinary
+              EPath
+                Path 'x'
+              '<<'
+              ELit '1'
+            '>'
+            '>'
+            ELit '2'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'c'
+          '='
+          EBinary
+            EBinary
+              EPath
+                Path 'x'
+              '<'
+              EPath
+                Path 'y'
+            '=='
+            EBinary
+              EPath
+                Path 'y'
+              '>'
+              EPath
+                Path 'z'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'd'
+          '='
+          EBinary
+            EBinary
+              EPath
+                Path 'x'
+              '<='
+              EPath
+                Path 'y'
+            '!='
+            EBinary
+              EPath
+                Path 'y'
+              '>'
+              '='
+              EPath
+                Path 'z'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'e'
+          '='
+          EBinary
+            EBinary
+              EBinary
+                EBinary
+                  EBinary
+                    EPath
+                      Path 'a'
+                    '&'
+                    EPath
+                      Path 'b'
+                  '^'
+                  EPath
+                    Path 'c'
+                '|'
+                EPath
+                  Path 'd'
+              '&&'
+              EPath
+                Path 'e'
+            '||'
+            EPath
+              Path 'f'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'g'
+          '='
+          ECond
+            EPath
+              Path 'c'
+            '?'
+            EPath
+              Path 'x'
+            ':'
+            ECond
+              EPath
+                Path 'd'
+              '?'
+              EPath
+                Path 'y'
+              ':'
+              EPath
+                Path 'z'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'h'
+          '='
+          EBinary
+            EBinary
+              EBinary
+                EBinary
+                  EPrefix
+                    '-'
+                    EPath
+                      Path 'x'
+                  '+'
+                  EPrefix
+                    '!'
+                    EPath
+                      Path 'y'
+                '-'
+                EPrefix
+                  '~'
+                  EPath
+                    Path 'z'
+              '+'
+              EPrefix
+                '*'
+                EPath
+                  Path 'p'
+            '+'
+            EPrefix
+              '&'
+              EPath
+                Path 'q'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'i'
+          '='
+          EBinary
+            EPrefix
+              '++'
+              EPath
+                Path 'x'
+            '+'
+            EPrefix
+              '--'
+              EPath
+                Path 'y'
+        ';'
+    |}]
+
+let%expect_test "assignment" =
+  parse
+    {xx|void f() {
+  x = y = 1;
+  x += 1; x -= 1; x *= 2; x /= 2; x %= 2;
+  x <<= 1; x >>= 1; x &= 1; x ^= 1; x |= 1;
+  x >> = 1;
+}|xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '='
+              EAssign
+                EPath
+                  Path 'y'
+                '='
+                ELit '1'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '+='
+              ELit '1'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '-='
+              ELit '1'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '*='
+              ELit '2'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '/='
+              ELit '2'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '%='
+              ELit '2'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '<<='
+              ELit '1'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '>'
+              '>'
+              '='
+              ELit '1'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '&='
+              ELit '1'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '^='
+              ELit '1'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '|='
+              ELit '1'
+            ';'
+          ExprStmt
+            EAssign
+              EBinary
+                EPath
+                  Path 'x'
+                '>'
+                '>'
+                ErrorTree
+              '='
+              ELit '1'
+            ';'
+          '}'
+    t:5:8: error: expected an expression, found `=`
+    |}]
+
+let%expect_test "postfix expressions" =
+  parse
+    {xx|auto a = f(1, g(2))[3].x?.y++;
+auto b = (x)--;
+auto c = m::f(x);
+auto d = alloc::<int, auto>(a);
+auto e = xs[i][j];|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        'auto'
+        Variable
+          'a'
+          '='
+          EPostfix
+            EField
+              EField
+                EIndex
+                  ECall
+                    EPath
+                      Path 'f'
+                    ArgList
+                      '('
+                      ELit '1'
+                      ','
+                      ECall
+                        EPath
+                          Path 'g'
+                        ArgList
+                          '('
+                          ELit '2'
+                          ')'
+                      ')'
+                  '['
+                  ELit '3'
+                  ']'
+                '.'
+                'x'
+              '?.'
+              'y'
+            '++'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'b'
+          '='
+          EPostfix
+            EParen
+              '('
+              EPath
+                Path 'x'
+              ')'
+            '--'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'c'
+          '='
+          ECall
+            EPath
+              Path 'm' '::' 'f'
+            ArgList
+              '('
+              EPath
+                Path 'x'
+              ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'd'
+          '='
+          ECall
+            EPath
+              Path 'alloc'
+              '::'
+              TypeArgs
+                '<'
+                Type
+                  TyBasic 'int'
+                ','
+                AutoArg 'auto'
+                '>'
+            ArgList
+              '('
+              EPath
+                Path 'a'
+              ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'e'
+          '='
+          EIndex
+            EIndex
+              EPath
+                Path 'xs'
+              '['
+              EPath
+                Path 'i'
+              ']'
+            '['
+            EPath
+              Path 'j'
+            ']'
+        ';'
+    |}]
+
+let%expect_test "braced initializers" =
+  parse
+    {xx|auto a = {};
+P p = { 1, 2, };
+P q = { .x = 1, .y.z = 2, [0] = 3, [1].w = { 4 } };
+auto r = f({ 1 }, { .a = b });|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        'auto'
+        Variable
+          'a'
+          '='
+          EBraced '{' '}'
+        ';'
+      VarDecl
+        Type
+          TyName
+            Path 'P'
+        Variable
+          'p'
+          '='
+          EBraced
+            '{'
+            InitItem
+              ELit '1'
+            ','
+            InitItem
+              ELit '2'
+            ','
+            '}'
+        ';'
+      VarDecl
+        Type
+          TyName
+            Path 'P'
+        Variable
+          'q'
+          '='
+          EBraced
+            '{'
+            InitItem
+              Designator '.' 'x'
+              '='
+              ELit '1'
+            ','
+            InitItem
+              Designator '.' 'y'
+              Designator '.' 'z'
+              '='
+              ELit '2'
+            ','
+            InitItem
+              Designator
+                '['
+                ELit '0'
+                ']'
+              '='
+              ELit '3'
+            ','
+            InitItem
+              Designator
+                '['
+                ELit '1'
+                ']'
+              Designator '.' 'w'
+              '='
+              EBraced
+                '{'
+                InitItem
+                  ELit '4'
+                '}'
+            '}'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'r'
+          '='
+          ECall
+            EPath
+              Path 'f'
+            ArgList
+              '('
+              EBraced
+                '{'
+                InitItem
+                  ELit '1'
+                '}'
+              ','
+              EBraced
+                '{'
+                InitItem
+                  Designator '.' 'a'
+                  '='
+                  EPath
+                    Path 'b'
+                '}'
+              ')'
+        ';'
+    |}]
+
+let%expect_test "greater-than tokens are joined in expressions only" =
+  parse
+    {xx|Vec<Vec<int>> a = x >> 1;
+bool b = x >= 1;
+bool c = x > = 1;
+bool d = x > > 1;|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        Type
+          TyName
+            Path 'Vec'
+            TypeArgs
+              '<'
+              Type
+                TyName
+                  Path 'Vec'
+                  TypeArgs
+                    '<'
+                    Type
+                      TyBasic 'int'
+                    '>'
+              '>'
+        Variable
+          'a'
+          '='
+          EBinary
+            EPath
+              Path 'x'
+            '>'
+            '>'
+            ELit '1'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'bool'
+        Variable
+          'b'
+          '='
+          EBinary
+            EPath
+              Path 'x'
+            '>'
+            '='
+            ELit '1'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'bool'
+        Variable
+          'c'
+          '='
+          EAssign
+            EBinary
+              EPath
+                Path 'x'
+              '>'
+              ErrorTree
+            '='
+            ELit '1'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'bool'
+        Variable
+          'd'
+          '='
+          EBinary
+            EBinary
+              EPath
+                Path 'x'
+              '>'
+              ErrorTree
+            '>'
+            ELit '1'
+        ';'
+    t:3:14: error: expected an expression, found `=`
+    t:4:14: error: expected an expression, found `>`
+    |}]
+
+let%expect_test "not supported yet" =
+  parse
+    {xx|_Atomic int a;
+_Atomic(int) b;
+_BitInt(7) c;
+int d = _Generic(x, int: 1);
+int f(int n, ...);|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        Type
+          ErrorTree '_Atomic'
+          TyBasic 'int'
+        Variable 'a'
+        ';'
+      VarDecl
+        Type
+          ErrorTree '_Atomic' '(' 'int' ')'
+        Variable 'b'
+        ';'
+      VarDecl
+        Type
+          ErrorTree '_BitInt' '(' '7' ')'
+        Variable 'c'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable
+          'd'
+          '='
+          ErrorTree '_Generic' '(' 'x' ',' 'int' ':' '1' ')'
+        ';'
+      FnDecl
+        Type
+          TyBasic 'int'
+        'f'
+        ParamList
+          '('
+          Param
+            Type
+              TyBasic 'int'
+            'n'
+          ','
+          Variadic '...'
+          ')'
+        ';'
+    t:1:1: error: `_Atomic` is not supported yet
+    t:2:1: error: `_Atomic` is not supported yet
+    t:3:1: error: `_BitInt` is not supported yet
+    t:4:9: error: `_Generic` is not supported yet
+    t:5:14: error: a function with `...` in its parameter list cannot be declared yet
+    |}]
+
+let%expect_test "not implemented yet" =
+  parse
+    {xx|module m = n;
+#foo(1);
+int a = sizeof(int);
+int b = #as(int, x);
+void f() { if (x) { return; } while (1) x++; }
+int c;|xx};
+  [%expect
+    {|
+    File
+      ErrorTree 'module' 'm' '=' 'n' ';'
+      ErrorTree '#foo' '(' '1' ')' ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable
+          'a'
+          '='
+          ErrorTree 'sizeof' '(' 'int' ')'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable
+          'b'
+          '='
+          ErrorTree '#as' '(' 'int' ',' 'x' ')'
+        ';'
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          ErrorTree 'if' '(' 'x' ')' '{' 'return' ';' '}'
+          ErrorTree 'while' '(' '1' ')' 'x' '++' ';'
+          '}'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable 'c'
+        ';'
+    t:1:1: error: `module` is not implemented in the parser yet
+    t:2:1: error: `#foo` is not implemented in the parser yet
+    t:3:9: error: `sizeof` is not implemented in the parser yet
+    t:4:9: error: `#as` is not implemented in the parser yet
+    t:5:12: error: `if` is not implemented in the parser yet
+    t:5:31: error: `while` is not implemented in the parser yet
+    |}]
+
+let%expect_test "C declarators are reported" =
+  parse
+    {xx|char buf[4096];
+int (*fp)(int);
+int *p, *q;
+int m[3][4] = { 0 };
+void f(int xs[], char (*g)(void));
+type T = struct { int a[2]; int (*cb)(); };|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        Type
+          TyBasic 'char'
+        Variable
+          'buf'
+          ErrorTree '[' '4096' ']'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable
+          ErrorTree '(' '*' 'fp' ')' '(' 'int' ')'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+          PointerSuffix '*'
+        Variable 'p'
+        ','
+        Variable
+          ErrorTree '*'
+          'q'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable
+          'm'
+          ErrorTree '[' '3' ']' '[' '4' ']'
+          '='
+          EBraced
+            '{'
+            InitItem
+              ELit '0'
+            '}'
+        ';'
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList
+          '('
+          Param
+            Type
+              TyBasic 'int'
+            'xs'
+            ErrorTree '[' ']'
+          ','
+          Param
+            Type
+              TyBasic 'char'
+            ErrorTree '(' '*' 'g' ')' '(' 'void' ')'
+          ')'
+        ';'
+      TypeDef
+        'type'
+        'T'
+        '='
+        Type
+          TyStruct
+            'struct'
+            MemberList
+              '{'
+              Member
+                Type
+                  TyBasic 'int'
+                Field
+                  'a'
+                  ErrorTree '[' '2' ']'
+                ';'
+              Member
+                Type
+                  TyBasic 'int'
+                Field
+                  ErrorTree '(' '*' 'cb' ')' '(' ')'
+                ';'
+              '}'
+        ';'
+    t:1:9: error: an array's length must be written in the type, before the name: `char[4096] buf`
+    t:2:5: error: a declared name must not be in parentheses
+    t:3:9: error: `*` must be written in the type: every name in a declaration has the type written before the first
+    t:4:6: error: an array's length must be written in the type, before the name: `int[3][4] m`
+    t:5:14: error: an array's length must be written in the type, before the name: `int[] xs`
+    t:5:23: error: a declared name must not be in parentheses
+    t:6:24: error: an array's length must be written in the type, before the name: `int[2] a`
+    t:6:33: error: a declared name must not be in parentheses
+    |}]
+
+let%expect_test "tags in native code are reported" =
+  parse
+    {xx|struct stat a;
+struct point { int x; } b;
+enum color { red } c;
+struct m::s { int x; } d;
+enum union u { int a; } e;|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        Type
+          TyTag 'struct' 'stat'
+        Variable 'a'
+        ';'
+      VarDecl
+        Type
+          TyStruct
+            'struct'
+            'point'
+            MemberList
+              '{'
+              Member
+                Type
+                  TyBasic 'int'
+                Field 'x'
+                ';'
+              '}'
+        Variable 'b'
+        ';'
+      VarDecl
+        Type
+          TyEnum
+            'enum'
+            'color'
+            EnumeratorList
+              '{'
+              Enumerator 'red'
+              '}'
+        Variable 'c'
+        ';'
+      VarDecl
+        Type
+          TyTag
+            'struct'
+            Path 'm' '::' 's'
+            ErrorTree '{' 'int' 'x' ';' '}'
+        Variable 'd'
+        ';'
+      VarDecl
+        Type
+          TyEnumUnion
+            'enum'
+            'union'
+            'u'
+            MemberList
+              '{'
+              Member
+                Type
+                  TyBasic 'int'
+                Field 'a'
+                ';'
+              '}'
+        Variable 'e'
+        ';'
+    t:1:8: error: a tag must be qualified by the module of its C header: `struct m::stat`
+    t:2:8: error: `struct` with a body must not have a tag
+    t:3:6: error: `enum` with a body must not have a tag
+    t:4:13: error: a tag from a C header must not be given a body
+    t:5:12: error: `enum union` with a body must not have a tag
+    |}]
+
+let%expect_test "recovery at file level" =
+  parse
+    {xx|int x = ;
+) junk here;
+int y = 2
+int z = 3;
+}
+type = int;
+type N int;
+int f(int a int b);
+int g(int a, ;
+int ok;|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable
+          'x'
+          '='
+          ErrorTree
+        ';'
+      ErrorTree ')' 'junk' 'here' ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable
+          'y'
+          '='
+          ELit '2'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable
+          'z'
+          '='
+          ELit '3'
+        ';'
+      ErrorTree '}'
+      TypeDef
+        'type'
+        '='
+        Type
+          TyBasic 'int'
+        ';'
+      TypeDef
+        'type'
+        'N'
+        Type
+          TyBasic 'int'
+        ';'
+      FnDecl
+        Type
+          TyBasic 'int'
+        'f'
+        ParamList
+          '('
+          Param
+            Type
+              TyBasic 'int'
+            'a'
+          Param
+            Type
+              TyBasic 'int'
+            'b'
+          ')'
+        ';'
+      FnDecl
+        Type
+          TyBasic 'int'
+        'g'
+        ParamList
+          '('
+          Param
+            Type
+              TyBasic 'int'
+            'a'
+          ','
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable 'ok'
+        ';'
+    t:1:9: error: expected an expression, found `;`
+    t:2:1: error: expected a declaration, found `)`
+    t:4:1: error: expected `;`, found `int`
+    t:5:1: error: expected a declaration, found `}`
+    t:6:6: error: expected a type name, found `=`
+    t:7:8: error: expected `=`, found `int`
+    t:8:13: error: expected `,` or `)`, found `int`
+    t:9:14: error: expected `)`, found `;`
+    |}]
+
+let%expect_test "recovery in a block" =
+  parse
+    {xx|void f() {
+  int x = (1;
+  return 2
+  int y;
+  ) ;
+  x = ;
+}
+int ok;|xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          VarDecl
+            Type
+              TyBasic 'int'
+            Variable
+              'x'
+              '='
+              EParen
+                '('
+                ELit '1'
+            ';'
+          ReturnStmt
+            'return'
+            ELit '2'
+          VarDecl
+            Type
+              TyBasic 'int'
+            Variable 'y'
+            ';'
+          ErrorTree ')' ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '='
+              ErrorTree
+            ';'
+          '}'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable 'ok'
+        ';'
+    t:2:13: error: expected `)`, found `;`
+    t:4:3: error: expected `;`, found `int`
+    t:5:3: error: expected a statement, found `)`
+    t:6:7: error: expected an expression, found `;`
+    |}]
+
+let%expect_test "recovery in types" =
+  parse
+    {xx|Vec<int v;
+Vec<int,> w;
+struct { int x int y; } s;
+struct { int; float } t;
+enum { a b, 3, c } e;
+int[3 x;
+int(int y;
+typeof z;
+int[3] const [4] q;
+int(...)* r;
+int(int, ..., int)* u;|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        Type
+          TyName
+            Path 'Vec'
+            TypeArgs
+              '<'
+              Type
+                TyBasic 'int'
+        Variable 'v'
+        ';'
+      VarDecl
+        Type
+          TyName
+            Path 'Vec'
+            TypeArgs
+              '<'
+              Type
+                TyBasic 'int'
+              ','
+              '>'
+        Variable 'w'
+        ';'
+      VarDecl
+        Type
+          TyStruct
+            'struct'
+            MemberList
+              '{'
+              Member
+                Type
+                  TyBasic 'int'
+                Field 'x'
+              Member
+                Type
+                  TyBasic 'int'
+                Field 'y'
+                ';'
+              '}'
+        Variable 's'
+        ';'
+      VarDecl
+        Type
+          TyStruct
+            'struct'
+            MemberList
+              '{'
+              Member
+                Type
+                  TyBasic 'int'
+                ';'
+              Member
+                Type
+                  TyBasic 'float'
+                Field
+              '}'
+        Variable 't'
+        ';'
+      VarDecl
+        Type
+          TyEnum
+            'enum'
+            EnumeratorList
+              '{'
+              Enumerator 'a'
+              Enumerator 'b'
+              ','
+              ErrorTree '3'
+              ','
+              Enumerator 'c'
+              '}'
+        Variable 'e'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+          ArraySuffix
+            '['
+            ELit '3'
+        Variable 'x'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+          FnSuffix
+            '('
+            Param
+              Type
+                TyBasic 'int'
+              'y'
+        Variable
+        ';'
+      VarDecl
+        Type
+          TyTypeof 'typeof'
+        Variable 'z'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+          ArraySuffix
+            '['
+            ELit '3'
+            ']'
+          'const'
+          ArraySuffix
+            '['
+            ELit '4'
+            ']'
+        Variable 'q'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+          FnSuffix
+            '('
+            Variadic '...'
+            ')'
+          PointerSuffix '*'
+        Variable 'r'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+          FnSuffix
+            '('
+            Param
+              Type
+                TyBasic 'int'
+            ','
+            Variadic '...'
+            ','
+            Param
+              Type
+                TyBasic 'int'
+            ')'
+          PointerSuffix '*'
+        Variable 'u'
+        ';'
+    t:1:9: error: expected `,` or `>`, found `v`
+    t:3:16: error: expected `;`, found `int`
+    t:4:21: error: expected a member name, found `}`
+    t:5:10: error: expected `,` or `}`, found `b`
+    t:5:13: error: expected an enumerator, found `3`
+    t:6:7: error: expected `]`, found `x`
+    t:7:10: error: expected `,` or `)`, found `;`
+    t:8:8: error: expected `(`, found `z`
+    t:9:14: error: what a qualifier between two bracket suffixes applies to is not decided yet
+    t:10:5: error: `...` must come after at least one parameter
+    t:11:13: error: `...` must be the last parameter
+    |}]
+
+let%expect_test "keywords in place of names" =
+  parse
+    {xx|int return = 1;
+type struct = int;
+int f(int case);
+type T = struct { int if; };
+type E = enum { for };
+T g<int>(T x);|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable
+          ErrorTree 'return'
+          '='
+          ELit '1'
+        ';'
+      TypeDef
+        'type'
+        ErrorTree 'struct'
+        '='
+        Type
+          TyBasic 'int'
+        ';'
+      FnDecl
+        Type
+          TyBasic 'int'
+        'f'
+        ParamList
+          '('
+          Param
+            Type
+              TyBasic 'int'
+            ErrorTree 'case'
+          ')'
+        ';'
+      TypeDef
+        'type'
+        'T'
+        '='
+        Type
+          TyStruct
+            'struct'
+            MemberList
+              '{'
+              Member
+                Type
+                  TyBasic 'int'
+                Field
+                  ErrorTree 'if'
+                ';'
+              '}'
+        ';'
+      TypeDef
+        'type'
+        'E'
+        '='
+        Type
+          TyEnum
+            'enum'
+            EnumeratorList
+              '{'
+              ErrorTree 'for'
+              '}'
+        ';'
+      FnDecl
+        Type
+          TyName
+            Path 'T'
+        'g'
+        TypeParams
+          '<'
+          ErrorTree 'int'
+          '>'
+        ParamList
+          '('
+          Param
+            Type
+              TyName
+                Path 'T'
+            'x'
+          ')'
+        ';'
+    t:1:5: error: expected a name, found `return`
+    t:2:6: error: expected a name, found `struct`
+    t:3:11: error: expected a name, found `case`
+    t:4:23: error: expected a name, found `if`
+    t:5:17: error: expected an enumerator, found `for`
+    t:6:5: error: expected a type parameter, found `int`
+    |}]
+
+let%expect_test "an empty file" =
+  parse {xx||xx};
+  [%expect {| File |}]
+
+let%expect_test "end of file inside constructs" =
+  parse {xx|int f(int a, |xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'int'
+        'f'
+        ParamList
+          '('
+          Param
+            Type
+              TyBasic 'int'
+            'a'
+          ','
+    t:1:14: error: expected `)`, found the end of the file
+    |}]
+
+let%expect_test "end of file inside a block" =
+  parse {xx|int f() { return (1 + |xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'int'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          ReturnStmt
+            'return'
+            EParen
+              '('
+              EBinary
+                ELit '1'
+                '+'
+                ErrorTree
+    t:1:23: error: expected an expression, found the end of the file
+    |}]
+
+let%expect_test "end of file inside a struct" =
+  parse {xx|type T = struct { int a; |xx};
+  [%expect
+    {|
+    File
+      TypeDef
+        'type'
+        'T'
+        '='
+        Type
+          TyStruct
+            'struct'
+            MemberList
+              '{'
+              Member
+                Type
+                  TyBasic 'int'
+                Field 'a'
+                ';'
+    t:1:26: error: expected `}`, found the end of the file
+    |}]
