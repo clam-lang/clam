@@ -238,12 +238,11 @@ let%expect_test "a lone #" =
   dump {xx|# include # 1 #"x" ## #|xx};
   [%expect
     {|
-    1:2 include 1 "x" EOF
-    error 0..1: `#` must be directly followed by a macro name, as in `#include`
+    1:0 #include 1 "x" EOF
+    error 0..1: `#` must be directly followed by the macro name: `#include`
     error 10..11: `#` must be directly followed by a macro name, as in `#include`
     error 14..15: `#` must be directly followed by a macro name, as in `#include`
-    error 19..20: `#` must be directly followed by a macro name, as in `#include`
-    error 20..21: `#` must be directly followed by a macro name, as in `#include`
+    error 19..21: `##` joins tokens in the preprocessor, and there is no preprocessor
     error 22..23: `#` must be directly followed by a macro name, as in `#include`
     |}]
 

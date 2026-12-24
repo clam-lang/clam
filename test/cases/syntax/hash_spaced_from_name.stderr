@@ -1,0 +1,13 @@
+error: `#` must be directly followed by the macro name: `#include`
+    ┌─ hash_spaced_from_name.c6:1:1
+  1 │  # include "x";
+    │  ^ white space after this `#`
+error: `#` must be directly followed by the macro name: `#define`
+    ┌─ hash_spaced_from_name.c6:2:1
+  2 │  #  define A 1
+    │  ^ white space after this `#`
+error: `#define` is a preprocessor directive, and there is no preprocessor
+    ┌─ hash_spaced_from_name.c6:2:1
+  2 │  #  define A 1
+    │  ^^^^^^^^^ a preprocessor directive
+    = a constant is declared with `constexpr`, and code is shared by a function or a generic function

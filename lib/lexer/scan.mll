@@ -68,6 +68,17 @@ let lone_hash st span =
     (Diagnostic.error ~label:"no name follows this `#`" span
        "`#` must be directly followed by a macro name, as in `#include`")
 
+let spaced_hash st span name =
+  report st
+    (Diagnostic.error ~label:"white space after this `#`" span
+       (Printf.sprintf
+          "`#` must be directly followed by the macro name: `#%s`" name))
+
+let token_paste st span =
+  report st
+    (Diagnostic.error ~label:"a preprocessor operator" span
+       "`##` joins tokens in the preprocessor, and there is no preprocessor")
+
 let empty_raw st span =
   report st
     (Diagnostic.error ~label:"must hold a name between the backticks" span
@@ -232,6 +243,11 @@ and token st = parse
   | '`' { Tok (Token.Ident (raw st (Lexing.lexeme_start lexbuf) lexbuf)) }
   | hash (name as s) { Tok (Token.Macro_name (Name s)) }
   | hash '`' { Tok (Token.Macro_name (raw st (Lexing.lexeme_end lexbuf - 1) lexbuf)) }
+  | hash hash { token_paste st (lexeme_span lexbuf); Skip }
+  | (hash as h) [' ' '\t']+ (name as s)
+      { let start = Lexing.lexeme_start lexbuf in
+        spaced_hash st (Span.make start (start + String.length h)) s;
+        Tok (Token.Macro_name (Name s)) }
   | hash { lone_hash st (lexeme_span lexbuf); Skip }
   | "?."
       { (* [a?.5:b] keeps its C meaning. *)
