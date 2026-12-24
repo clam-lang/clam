@@ -1,0 +1,167 @@
+module Types = struct
+  type string_prefix =
+    | Plain  (** ["..."] *)
+    | C_string  (** [c"..."] *)
+    | Utf8  (** [u8"..."] *)
+    | Utf16  (** [u"..."] *)
+    | Utf32  (** [U"..."] *)
+    | Wide  (** [L"..."] *)
+
+  type kind =
+    | Ident of string  (** a name, without the backticks of a raw identifier *)
+    | Int_const of string  (** as written, with its prefix and suffix *)
+    | Float_const of string  (** as written, with its suffix *)
+    | Char_const of string  (** as written, with its prefix and quotes *)
+    | String of { prefix : string_prefix; text : string }
+        (** [text] is what is written between the quotes, escapes not decoded *)
+    | Macro_name of string  (** [#name], without the [#] *)
+    | Alignas
+    | Alignof
+    | Auto
+    | Bool
+    | Break
+    | Case
+    | Char
+    | Const
+    | Constexpr
+    | Continue
+    | Default
+    | Do
+    | Double
+    | Else
+    | Enum
+    | Extern
+    | False
+    | Float
+    | For
+    | Goto
+    | If
+    | Inline
+    | Int
+    | Long
+    | Nullptr
+    | Register
+    | Restrict
+    | Return
+    | Short
+    | Signed
+    | Sizeof
+    | Static
+    | Static_assert
+    | Struct
+    | Switch
+    | Thread_local
+    | True
+    | Typedef
+    | Typeof
+    | Typeof_unqual
+    | Union
+    | Unsigned
+    | Void
+    | Volatile
+    | While
+    | Atomic
+    | Bitint
+    | Complex
+    | Decimal128
+    | Decimal32
+    | Decimal64
+    | Generic
+    | Imaginary
+    | Noreturn
+    | Defer
+    | Fallthrough
+    | Module
+    | Type
+    | As
+    | LBracket
+    | RBracket
+    | LParen
+    | RParen
+    | LBrace
+    | RBrace
+    | Dot
+    | DotDot
+    | Ellipsis
+    | Arrow
+    | PlusPlus
+    | MinusMinus
+    | Amp
+    | Star
+    | Plus
+    | Minus
+    | Tilde
+    | Bang
+    | Slash
+    | Percent
+    | Shl
+    | Lt
+    | Gt
+        (** [>>], [>=] and [>>=] are not tokens: they are [Gt] and [Eq] tokens
+            that are [Joined] *)
+    | Le
+    | EqEq
+    | Ne
+    | Caret
+    | Bar
+    | AmpAmp
+    | BarBar
+    | Question
+    | QuestionDot
+    | Colon
+    | ColonColon
+    | Semi
+    | Eq
+    | StarEq
+    | SlashEq
+    | PercentEq
+    | PlusEq
+    | MinusEq
+    | ShlEq
+    | AmpEq
+    | CaretEq
+    | BarEq
+    | Comma
+    | Eof
+
+  (** Whether a token starts where the one before it ends. *)
+  type spacing =
+    | Joined
+    | Spaced  (** white space or a comment comes first, or nothing does *)
+
+  type t = {
+    kind : kind;
+    span : Source.Span.t;
+    line : int;  (** from 1 *)
+    col : int;  (** in bytes, from 0 *)
+    spacing : spacing;
+  }
+end
+
+module type S = sig
+  include module type of struct
+    include Types
+  end
+
+  val to_string : kind -> string
+  (** A token's text; for a name, the name itself, without the backticks of a
+      raw identifier. *)
+
+  val spell_name : string -> string
+  (** A name as it is written: in backticks, as a raw identifier, when it is a
+      keyword. *)
+
+  val spelling : kind -> string
+  (** How a token is written: [to_string], except that a name that is a keyword
+      is in backticks, as a raw identifier: [`type`]. *)
+
+  val keyword : string -> kind option
+  (** The keyword a word is, by any of its C23 spellings: [_Bool] is [Bool]. *)
+
+  val is_keyword_name : kind -> bool
+  (** Whether a token is a name spelled as a keyword, which only a raw
+      identifier can be: [`type`]. *)
+
+  val prefix_to_string : string_prefix -> string
+  val eof : line:int -> col:int -> int -> t
+end
