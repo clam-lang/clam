@@ -10,15 +10,16 @@ type replacement =
 
 let removed st =
   match (nth st 0, nth st 1) with
-  | Token.Macro_name "define", _ -> Some Constants_and_functions
-  | Token.Macro_name "undef", _ -> Some Scopes
+  | Token.Macro_name (Name "define"), _ -> Some Constants_and_functions
+  | Token.Macro_name (Name "undef"), _ -> Some Scopes
   | ( Token.Macro_name
-        ( "if" | "ifdef" | "ifndef" | "elif" | "elifdef" | "elifndef" | "else"
-        | "endif" ),
+        (Name
+           ( "if" | "ifdef" | "ifndef" | "elif" | "elifdef" | "elifndef"
+           | "else" | "endif" )),
       _ ) ->
       Some Module_selection
-  | Token.Macro_name "pragma", _ -> Some Attributes
-  | Token.Macro_name "line", Token.Int_const _ -> Some Line_macro
+  | Token.Macro_name (Name "pragma"), _ -> Some Attributes
+  | Token.Macro_name (Name "line"), Token.Int_const _ -> Some Line_macro
   | _ -> None
 
 let at_removed st = Option.is_some (removed st)

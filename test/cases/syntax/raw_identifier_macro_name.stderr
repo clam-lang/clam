@@ -1,0 +1,8 @@
+error: empty raw identifier
+    ┌─ raw_identifier_macro_name.c6:1:2
+  1 │  #``(1);
+    │   ^^ must hold a name between the backticks
+error: a raw identifier must be one name: a letter or `_`, then letters, digits and `_`
+    ┌─ raw_identifier_macro_name.c6:2:2
+  2 │  #`a b`(1);
+    │   ^^^^^ 

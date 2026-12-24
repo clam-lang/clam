@@ -1,0 +1,17 @@
+error: there is no `typedef`: a type must be named with `type`
+    ┌─ raw_identifier_empty_in_message.c6:1:1
+  1 │  typedef unsigned `` x;
+    │  ^^^^^^^ not part of the language
+    = write `type x = unsigned ``;`
+error: empty raw identifier
+    ┌─ raw_identifier_empty_in_message.c6:1:18
+  1 │  typedef unsigned `` x;
+    │                   ^^ must hold a name between the backticks
+error: a conversion must be written with the macro `#as`: `#as(T, ``)`
+    ┌─ raw_identifier_empty_in_message.c6:2:16
+  2 │  void f() { x = (T) ``; }
+    │                 ^^^ a C cast
+error: empty raw identifier
+    ┌─ raw_identifier_empty_in_message.c6:2:20
+  2 │  void f() { x = (T) ``; }
+    │                     ^^ must hold a name between the backticks

@@ -7,14 +7,21 @@ module Types = struct
     | Utf32  (** [U"..."] *)
     | Wide  (** [L"..."] *)
 
+  (** What is written where a name goes. *)
+  type name =
+    | Name of string  (** without the backticks of a raw identifier *)
+    | Malformed of string
+        (** a raw identifier that holds no name, as it is written; the lexer has
+            reported it *)
+
   type kind =
-    | Ident of string  (** a name, without the backticks of a raw identifier *)
+    | Ident of name
     | Int_const of string  (** as written, with its prefix and suffix *)
     | Float_const of string  (** as written, with its suffix *)
     | Char_const of string  (** as written, with its prefix and quotes *)
     | String of { prefix : string_prefix; text : string }
         (** [text] is what is written between the quotes, escapes not decoded *)
-    | Macro_name of string  (** [#name], without the [#] *)
+    | Macro_name of name  (** [#name], without the [#] *)
     | Alignas
     | Alignof
     | Auto
@@ -145,7 +152,7 @@ module type S = sig
 
   val to_string : kind -> string
   (** A token's text; for a name, the name itself, without the backticks of a
-      raw identifier. *)
+      raw identifier. A malformed raw identifier is given as it is written. *)
 
   val spell_name : string -> string
   (** A name as it is written: in backticks, as a raw identifier, when it is a

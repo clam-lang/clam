@@ -9,10 +9,12 @@ let prefix_to_string = function
   | Wide -> "L"
 
 let text ~name = function
-  | Ident s -> name s
+  | Ident (Name s) -> name s
+  | Ident (Malformed written) -> written
   | Int_const s | Float_const s | Char_const s -> s
   | String { prefix; text } -> prefix_to_string prefix ^ "\"" ^ text ^ "\""
-  | Macro_name s -> "#" ^ s
+  | Macro_name (Name s) -> "#" ^ s
+  | Macro_name (Malformed written) -> "#" ^ written
   | Alignas -> "alignas"
   | Alignof -> "alignof"
   | Auto -> "auto"
@@ -203,7 +205,8 @@ let keyword_table =
 let keyword s = Hashtbl.find_opt keyword_table s
 
 let is_keyword_name = function
-  | Ident s -> Option.is_some (keyword s)
+  | Ident (Name s) -> Option.is_some (keyword s)
+  | Ident (Malformed _)
   | Int_const _ | Float_const _ | Char_const _ | String _ | Macro_name _
   | Alignas | Alignof | Auto | Bool | Break | Case | Char | Const | Constexpr
   | Continue | Default | Do | Double | Else | Enum | Extern | False | Float

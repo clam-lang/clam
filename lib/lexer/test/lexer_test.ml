@@ -80,7 +80,7 @@ let%expect_test "raw identifiers that are not names" =
   dump {xx|a `` b `a b` c `1x` d `é` e|xx};
   [%expect
     {|
-    1:0 a  b a b c 1x d é e EOF
+    1:0 a `` b `a b` c `1x` d `é` e EOF
     error 2..4: empty raw identifier
     error 7..12: a raw identifier must be one name: a letter or `_`, then letters, digits and `_`
     error 15..19: a raw identifier must be one name: a letter or `_`, then letters, digits and `_`
@@ -88,15 +88,19 @@ let%expect_test "raw identifiers that are not names" =
     |}]
 
 let%expect_test "unterminated raw identifiers" =
-  dump "a `type\nb `\nc `x";
+  dump "a `type\nb `\nc `x\n#`\n#``";
   [%expect
     {|
     1:0 a `type`
-    2:0 b
-    3:0 c x EOF
+    2:0 b `
+    3:0 c x
+    4:0 #`
+    5:0 #`` EOF
     error 2..7: unterminated raw identifier
     error 10..11: unterminated raw identifier
     error 14..16: unterminated raw identifier
+    error 18..19: unterminated raw identifier
+    error 21..23: empty raw identifier
     |}]
 
 let%expect_test "integer constants" =

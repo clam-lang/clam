@@ -1,0 +1,2 @@
+typedef unsigned `` x;
+void f() { x = (T) ``; }

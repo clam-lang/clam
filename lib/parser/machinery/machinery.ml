@@ -335,7 +335,8 @@ let memoised st rule f =
 
 let describe : Token.kind -> string = function
   | Token.Eof -> "the end of the file"
-  | Token.Ident s as k when Token.is_keyword_name k -> "the name `" ^ s ^ "`"
+  | Token.Ident (Name s) as k when Token.is_keyword_name k ->
+      "the name `" ^ s ^ "`"
   | k -> "`" ^ Token.to_string k ^ "`"
 
 let error_at ?label ?notes ?related st span message =
@@ -412,14 +413,16 @@ let is_word_char = function
    two words and after a comma. *)
 let spelled st { first; last } =
   let buf = Buffer.create 32 in
+  let ends_with f =
+    Buffer.length buf > 0 && f (Buffer.nth buf (Buffer.length buf - 1))
+  in
+  let starts_word text = text <> "" && is_word_char text.[0] in
   let spaced text =
-    match Buffer.nth buf (Buffer.length buf - 1) with
-    | ',' -> true
-    | c -> is_word_char c && is_word_char text.[0]
+    ends_with (Char.equal ',') || (ends_with is_word_char && starts_word text)
   in
   for i = first to last - 1 do
     let text = Token.spelling st.tokens.(i).kind in
-    if Buffer.length buf > 0 && spaced text then Buffer.add_char buf ' ';
+    if spaced text then Buffer.add_char buf ' ';
     Buffer.add_string buf text
   done;
   Buffer.contents buf

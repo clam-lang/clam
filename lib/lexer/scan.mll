@@ -133,7 +133,7 @@ let invalid_number st span s ~label =
     (Diagnostic.error ~label span (Printf.sprintf "invalid number `%s`" s))
 
 let ident s =
-  match Token.keyword s with Some keyword -> keyword | None -> Token.Ident s
+  match Token.keyword s with Some keyword -> keyword | None -> Token.Ident (Name s)
 }
 
 let digit = ['0'-'9']
@@ -223,7 +223,7 @@ and token st = parse
       { Tok (char st (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf) lexbuf) }
   | name as s { Tok (ident s) }
   | '`' { Tok (Token.Ident (raw st (Lexing.lexeme_start lexbuf) lexbuf)) }
-  | hash (name as s) { Tok (Token.Macro_name s) }
+  | hash (name as s) { Tok (Token.Macro_name (Name s)) }
   | hash '`' { Tok (Token.Macro_name (raw st (Lexing.lexeme_end lexbuf - 1) lexbuf)) }
   | hash { lone_hash st (lexeme_span lexbuf); Skip }
   | "?."
@@ -305,13 +305,16 @@ and char st start body = parse
         Token.Char_const (text st (from start lexbuf)) }
 
 and raw st start = parse
-  | (name as s) '`' { s }
+  | (name as s) '`' { Token.Name s }
   | '`'
       { empty_raw st (from start lexbuf);
-        "" }
-  | ([^ '`' '\n']* as s) '`'
+        Token.Malformed (text st (from start lexbuf)) }
+  | [^ '`' '\n']* '`'
       { malformed_raw st (from start lexbuf);
-        s }
-  | name? as s
+        Token.Malformed (text st (from start lexbuf)) }
+  | name as s
       { unterminated_raw st (from start lexbuf);
-        s }
+        Token.Name s }
+  | ""
+      { unterminated_raw st (from start lexbuf);
+        Token.Malformed (text st (from start lexbuf)) }
