@@ -1,0 +1,7 @@
+; `dune build` with no target builds the installed executable, c6c; the tests
+; and their generated rules are built by `dune runtest`.
+
+(alias
+ (name default)
+ (deps
+  (alias_rec install)))
