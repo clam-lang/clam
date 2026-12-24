@@ -5,7 +5,7 @@ Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the exampl
 ## Goals
 
 - An evolution of C23: same expressions, statements, types, layout and calling convention.
-- ABI compatible with C in both directions. Not a source superset.
+- ABI compatible with C. Calling C is direct; being called from C is explicit. Not a source superset.
 - An OCaml-style module system: structures, signatures, functors.
 - Fix the well-known problems: null, untagged unions, NUL-terminated strings, cleanup, error handling.
 - Borrow from Zig and C3 where they have already solved something.
@@ -20,9 +20,16 @@ Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the exampl
 ## C compatibility
 
 - C headers are imported directly by the compiler, with `#include`. No bindings step.
-- Any non-generic module can be emitted as a C header.
-- A type can appear in an emitted header only if its layout is specified. Layouts that are not specified yet, such as non-pointer optionals, are not ABI safe.
-- Generic modules have no symbols. Only their instantiations do.
+- Nothing is visible to C unless it is exported. A function is exported by giving it a C name, and is then an ordinary C function with that symbol:
+
+```c
+[[export("mylib_connect")]]
+int connect(Addr* addr) { ... }
+```
+
+- Every other symbol is mangled. The scheme is an implementation detail and not meant to be used from C.
+- Exposing a library to C means writing exported wrapper functions, as in Rust. Generic functions and functors cannot be exported; a wrapper that uses a concrete instance can.
+- A type can appear in an exported declaration only if its layout is specified. Layouts that are not specified yet, such as non-pointer optionals, are not ABI safe.
 
 ### Importing C headers
 
@@ -106,7 +113,7 @@ int_set::insert(&s, 5);
 
 - There is no separate system of bounds. The parameter's signature is the bound: the functor body may use exactly what the signature declares, and is checked against it at the definition, not at instantiation.
 - A functor is for a parameter that comes with operations. Code that is generic over a bare type uses a type parameter instead (see Generics).
-- An application bound to a name is a concrete module and can be exported to C. Symbol names are unspecified for now.
+- An application bound to a name is a concrete module.
 
 ### Methods
 
@@ -171,7 +178,6 @@ swap(&x, &y);
 - **Operations are passed in.** A function that needs to compare or hash takes the operation as an argument, `void sort<T>(T[] xs, bool(T* a, T* b)* less);`, or is written as a functor.
 - **Compiled per use.** Each distinct set of type arguments is compiled separately. `Vec<int>` is the same type wherever it is written.
 - **Declared in the interface, defined in the implementation.** A `.c6i` contains only the declaration, `void swap<T>(T* a, T* b);`, never code. The compiler must be able to see the body wherever the function is used, from the source or from a compiled form of the module. This and functors are the two exceptions to compiling against interfaces alone.
-- **Not exported to C as such.** A generic function has no symbol. A use with concrete types, such as `Vec<int>` or a non-generic function that calls `swap`, can be exported.
 
 ### Built-in type constructors
 
@@ -213,7 +219,7 @@ type P = A*;                  // the same type as C*
 - Functors are applicative: applying the same functor to the same arguments gives the same types. Precisely, a generative type's identity is the position of its body in the source, plus the module arguments of any functors enclosing it and the type arguments of the definition it belongs to.
 - A body can be used without a name, `struct { int x; } p;`. Its type cannot be written anywhere else, so nothing else is assignable to it.
 - A type distinct from its representation is made by sealing a module with a signature that declares the type without a definition, as `type Stack;` does above.
-- A named struct is emitted to C as `typedef struct Point { int x; int y; } Point;`.
+- In C, a named struct corresponds to `typedef struct Point { int x; int y; } Point;`.
 
 #### Imported C tags
 
@@ -304,7 +310,7 @@ Shape s = { .rect = { 2, 3 } };
 Shape e = { .empty = {} };
 ```
 
-is equivalent to this C (exact names depend on the symbol naming scheme):
+is equivalent to this C (the names are illustrative):
 
 ```c
 enum Shape_Tag { Shape_circle, Shape_rect, Shape_empty };
@@ -470,6 +476,5 @@ Nothing in the first version may depend on these. In particular, formatted print
 1. Error handling: the result type and its syntax, what an error is (any enum, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
 2. Optionals: the exact narrowing rules (which variables qualify, what `auto q = p` gives after a check), unwrapping by assertion, supplying a default, the empty value for non-pointers, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
 3. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
-4. Symbol naming scheme for modules and functor applications.
-5. Conversions: the macros for lossy and unsafe conversions, and what a lossy one does when a value does not fit (truncate, trap, or both under different names).
-6. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
+4. Conversions: the macros for lossy and unsafe conversions, and what a lossy one does when a value does not fit (truncate, trap, or both under different names).
+5. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
