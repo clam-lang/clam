@@ -316,6 +316,7 @@ type Handler = void(Request* req, Response* res)*;    // named
 - A string literal, `"hello"`, is a `const char[]`. It is not NUL-terminated.
 - A C string literal, `c"hello"`, is a `const char*` to NUL-terminated bytes, for passing to C: `stdio::fopen(path, c"r")`. The prefix follows C's own `u8"..."` and `L"..."`, and Rust's `c"..."`.
 - Arrays, slices and pointers are three different things. An array does not decay to a pointer as in C; it coerces only to a slice. A C parameter declared `int a[]` is imported as the pointer it really is.
+- A fixed-size array is a value, like a struct: it can be assigned, passed and returned whole, and doing so copies it. C has no way to declare an array parameter or result by value, so an exported function cannot take or return one directly.
 - There is no conversion from a slice to a pointer. `xs.ptr` is explicit, and nothing promises a terminator after a slice.
 - Converting an arbitrary `const char[]` to a C string needs a copy to add the terminator. A library module, `cstr`, will provide that and the reverse.
 
@@ -503,4 +504,3 @@ Nothing in the first version may depend on these. In particular, formatted print
 3. Whether to add a NUL-terminated slice type, as in Zig, so that a string known to be terminated can be passed to C without copying. Until then the `cstr` module copies.
 4. Lossy numeric conversions: how they are spelled and what they do when a value does not fit (truncate, trap, or both under different names). Ordinary C such as `fgetc` and `printf("%.*s")` needs them.
 5. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
-6. Whether an array `T[N]` is a value that can be assigned, passed and returned whole, which C does not allow.
