@@ -224,7 +224,7 @@ outer: for (usize i = 0; i < n; i++) {
 
 ## Error handling
 
-The direction is Zig's: a function that can fail returns an error union, and `try` propagates the error to the caller. Deferred statements run on propagation. The details are open (see Open questions).
+Not designed yet. The working assumption is result-style error handling: errors are values, a function that can fail says so in its return type, and there is a short form for propagating an error to the caller, which runs deferred statements. Zig's error union with `try` is the leading candidate.
 
 ## Compile time
 
@@ -262,7 +262,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 
 ## Open questions
 
-1. Error handling details: the syntax of the error union type, whether an error is any enum or a member of a global set as in Zig, the C layout, and whether to take `catch` and `errdefer`.
+1. Error handling: the result type and its syntax, what an error is (any enum, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
 2. Optionals: how one is checked and unwrapped, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
 3. Lightweight generic functions inferred at the call site, or functors only.
 4. Whether signatures and functors are lower case like modules. The examples capitalise them for now.
