@@ -210,9 +210,9 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
 
   let functor_params st =
     let m = open_ st in
-    delimited st ~skip:not_a_functor_param ~trailing_comma:Trailing_rejected
-      ~emptiness:Not_empty ~close:Token.RParen ~first:is_ident
-      ~what:"a functor parameter" functor_param;
+    delimited st ~skip:not_a_functor_param ~emptiness:Not_empty
+      ~close:Token.RParen ~first:is_ident ~what:"a functor parameter"
+      functor_param;
     finish st m C.FunctorParams
 
   (* Module expressions *)

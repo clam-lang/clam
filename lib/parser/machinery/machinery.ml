@@ -886,17 +886,21 @@ let skip_rest_of_line st =
       finish st m C.ErrorTree
   | Some _ | None -> ()
 
+(* After a comma in a list that has an element after every comma: the closing
+   bracket there is reported, as the comma before it is a trailing one. *)
+let element_after_comma st ~close ~what = if at st close then expected st what
+
 (* A keyword where an element should be, with the list going on after it. *)
 let keyword_element st close_tok =
   is_keyword (nth st 0) && (nth st 1 = Token.Comma || nth st 1 = close_tok)
 
 (* [elem* close] with commas between elements, after the opening bracket. *)
 let delimited_after_open ?(skip = skip_expected) ?(missing_comma = Next_element)
-    ?(trailing_comma = Trailing_allowed) st ~opening ~close:close_tok ~first
+    ?(trailing_comma = Trailing_rejected) st ~opening ~close:close_tok ~first
     ~what elem =
   let after_comma () =
     match trailing_comma with
-    | Trailing_rejected -> if at st close_tok then expected st what
+    | Trailing_rejected -> element_after_comma st ~close:close_tok ~what
     | Trailing_allowed -> ()
   in
   let rec go () =

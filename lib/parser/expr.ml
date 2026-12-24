@@ -298,7 +298,7 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   and macro_args st =
     let m = open_ st in
-    delimited st ~trailing_comma:Trailing_rejected ~close:Token.RParen
+    delimited st ~close:Token.RParen
       ~first:(fun k -> expr_first k || type_first k)
       ~what:"a macro argument" macro_arg;
     finish st m C.MacroArgs
@@ -448,9 +448,8 @@ module Make (T : Grammar_intf.TYPES) = struct
   and call st lhs =
     let m = open_before st lhs in
     let args = open_ st in
-    delimited st ~trailing_comma:Trailing_rejected ~close:Token.RParen
-      ~first:expr_first ~what:"an argument" (fun st ->
-        ignore (whole st assignment_level));
+    delimited st ~close:Token.RParen ~first:expr_first ~what:"an argument"
+      (fun st -> ignore (whole st assignment_level));
     finish st args C.ArgList;
     close st m C.ECall
 
@@ -502,8 +501,8 @@ module Make (T : Grammar_intf.TYPES) = struct
   (* `{ 1, 2 }`, `{ .x = 1, [0] = 2 }` *)
   and braced st =
     let m = open_ st in
-    delimited st ~close:Token.RBrace ~first:init_item_first
-      ~what:"an initializer" init_item;
+    delimited st ~trailing_comma:Trailing_allowed ~close:Token.RBrace
+      ~first:init_item_first ~what:"an initializer" init_item;
     close st m C.EBraced
 
   and init_item_first k =

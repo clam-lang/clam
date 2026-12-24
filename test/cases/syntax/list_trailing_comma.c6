@@ -1,0 +1,11 @@
+int f(int x,) {}
+type N<T,> = int;
+int g<T,>(T x);
+Vec<int,> v;
+int(int,)* p;
+module m : S<K = int,> {}
+void h() {
+    x = f::<int,>(y);
+    y = #m(a,);
+    z = sizeof(T(a,));
+}

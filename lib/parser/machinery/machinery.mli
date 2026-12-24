@@ -218,8 +218,13 @@ type missing_comma =
 
 type emptiness = May_be_empty | Not_empty
 
-(** Whether a comma may come before the closing bracket. *)
+(** Whether a comma may come before the closing bracket. It may not unless the
+    caller says so, as C23 does for enumerators and braced initializers. *)
 type trailing_comma = Trailing_allowed | Trailing_rejected
+
+val element_after_comma : state -> close:Token.kind -> what:string -> unit
+(** After a comma in a list that has an element after every comma: report the
+    closing bracket if it is what follows. [delimited] does this itself. *)
 
 type resync = Resynced | Not_resynced
 

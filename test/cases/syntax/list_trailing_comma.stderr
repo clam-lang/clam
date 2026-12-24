@@ -1,0 +1,36 @@
+error: expected a parameter, found `)`
+    ┌─ list_trailing_comma.c6:1:13
+  1 │  int f(int x,) {}
+    │              ^ expected a parameter here
+error: expected a type parameter, found `>`
+    ┌─ list_trailing_comma.c6:2:10
+  2 │  type N<T,> = int;
+    │           ^ expected a type parameter here
+error: expected a type parameter, found `>`
+    ┌─ list_trailing_comma.c6:3:9
+  3 │  int g<T,>(T x);
+    │          ^ expected a type parameter here
+error: expected a type argument, found `>`
+    ┌─ list_trailing_comma.c6:4:9
+  4 │  Vec<int,> v;
+    │          ^ expected a type argument here
+error: expected a parameter, found `)`
+    ┌─ list_trailing_comma.c6:5:9
+  5 │  int(int,)* p;
+    │          ^ expected a parameter here
+error: expected a type binding, found `>`
+    ┌─ list_trailing_comma.c6:6:22
+  6 │  module m : S<K = int,> {}
+    │                       ^ expected a type binding here
+error: expected a type argument, found `>`
+    ┌─ list_trailing_comma.c6:8:17
+  8 │      x = f::<int,>(y);
+    │                  ^ expected a type argument here
+error: expected a macro argument, found `)`
+    ┌─ list_trailing_comma.c6:9:14
+  9 │      y = #m(a,);
+    │               ^ expected a macro argument here
+error: expected an argument, found `)`
+    ┌─ list_trailing_comma.c6:10:20
+ 10 │      z = sizeof(T(a,));
+    │                     ^ expected an argument here

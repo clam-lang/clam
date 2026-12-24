@@ -334,8 +334,8 @@ module Make (E : EXPR) (D : DECL) = struct
   and enumerator_list st =
     if at st Token.LBrace then (
       let m = open_ st in
-      delimited st ~skip:skip_expected_name ~close:Token.RBrace ~first:is_ident
-        ~what:"an enumerator" enumerator;
+      delimited st ~skip:skip_expected_name ~trailing_comma:Trailing_allowed
+        ~close:Token.RBrace ~first:is_ident ~what:"an enumerator" enumerator;
       finish st m C.EnumeratorList)
     else expected st "`{`"
 
@@ -441,8 +441,10 @@ module Make (E : EXPR) (D : DECL) = struct
         go ~seen Type_only)
       else if type_first (nth st 0) || Attrs.at_attributes st then
         let param = param st in
-        if at st Token.RParen || eat st Token.Comma then
-          go ~seen:Some_params (join shape param)
+        if at st Token.RParen then go ~seen:Some_params (join shape param)
+        else if eat st Token.Comma then (
+          element_after_comma st ~close:Token.RParen ~what:"a parameter";
+          go ~seen:Some_params (join shape param))
         else after_param st ~go:(go ~seen:Some_params) (join shape param)
       else if list_recovery (nth st 0) then shape
       else (
@@ -522,8 +524,7 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and neutral_args st =
     let m = open_ st in
-    delimited st ~trailing_comma:Trailing_rejected ~close:Token.RParen
-      ~first:is_ident ~what:"an argument" neutral;
+    delimited st ~close:Token.RParen ~first:is_ident ~what:"an argument" neutral;
     finish st m C.NeutralArgs
 
   and type_or_expr st ~stop =
