@@ -20,7 +20,7 @@ The architecture is not yours to design. It is the one in `~/dream`, an earlier 
 
 | From | Do | Notes |
 |---|---|---|
-| `dune-project`, `dune`, `flake.nix`, `.envrc` | Adapt | Name the project `c6`. Keep OCaml >= 5.2 (the parser uses `Dynarray`), dune 3.16, `ppx_expect`, `ocamlformat`, `ocaml-lsp`. Drop everything about wasm, ninja, menhir, cmdliner, linol, eio, grace and `DREAM_*`. `.gitignore` and `.ocamlformat` are already here. |
+| `dune-project`, `dune`, `flake.nix`, `.envrc` | Adapt | Name the project `c6`. Keep OCaml >= 5.2 (the parser uses `Dynarray`), dune 3.16, `ppx_expect`, `ocamlformat`, `ocaml-lsp`. Keep `grace` (diagnostic rendering) and `cmdliner` if the driver uses it. Drop everything about wasm, ninja, menhir, linol, eio and `DREAM_*`. `.gitignore` and `.ocamlformat` are already here. |
 | `lib/source` (`Span`, `Diagnostic`, `File`) | Copy | Use as it is. |
 | `lib/token` (`token_intf.ml`, `token.ml`, `token.mli`) | Adapt | Keep the `_intf` pattern, `keyword`, `spelling` and the raw-identifier helpers (C6 has backtick identifiers too). Replace the token kinds. Drop the layout tokens (`Open`, `Sep`, `Close`, `Dotchain`) and `first_on_line`. |
 | `lib/lexer` (`scan.mll`, `lexer.ml`) | Adapt | Keep the shape: an ocamllex scanner with a small state record for diagnostics and comment spans, and `Lexer.run : string -> result`. Comments are skipped and their spans recorded; they are not tokens. Rewrite the rules for C6. |
@@ -30,9 +30,11 @@ The architecture is not yours to design. It is the one in `~/dream`, an earlier 
 | `lib/parser/grammar` (the Menhir cross-check) | Don't take | C6's declaration-or-expression rule is not LR(1). Say in your report whether a cross-check looks feasible later. |
 | `lib/ast` (`view.ml`, `view.mli`, `ast_intf.ml`, `ast.ml`) | Copy the pattern | `'k View.t` is a private `Cst.Node.t` with a phantom tag. `Ast_intf.Types` declares one tagged node type per construct and the sums (`item`, `ty`, `expr`, ...). `ast.ml` has one module per construct whose accessors return options or lists, so broken code never raises. Write C6's constructs in that pattern. |
 | `lib/lexer/test`, `lib/parser/test`, `lib/ast/test` | Copy the helpers | ppx_expect inline tests. The lexer test prints tokens; the parser test prints the CST dump, checks the tree holds every token (`LOSSY: tokens missing`), and prints every rendered diagnostic; the AST test prints an s-expression built only through the AST accessors. |
-| `lib/report`, `bin/`, `test/cases` and its generator | Not in this task | Tests here are expect tests only. |
+| `lib/report` | Copy | Renders a `Source.Diagnostic.t` with grace. This is the format of every `.stderr` file. |
+| `bin/dream`, `bin/dreamc` | Write a small one | One executable, `c6c`, with `c6c parse FILE`: read the file, lex and parse it, print every diagnostic to stderr through `Report` with colour off, exit 2 if there was an error and 0 otherwise. It is the only code that does I/O. |
+| `test/gen/gen.ml`, `test/gen/run_case.ml`, `test/cases/dune`, `test/cases/check/dune` | Adapt | The golden-case machinery: `gen.exe` writes one dune rule per case into `rules.inc` in `_build`, `test/cases/check/dune` pulls it in with `dynamic_include`, and each rule runs `run_case.exe` and `diff?`s the output against the expected files. The case directories have no `dune` files, which is what avoids a dependency cycle. Keep the timeout. Drop the module cache (`warm_cache`, `std-cache`), the standard library dependency, and everything about `.wit`, `.invoke`, `.host.dr`, wasm and `wasmtime`. |
 
-Keep each library small, with the dependency order `source`, `token`, `lexer`, `cst`, `parser`, `ast`.
+Keep each library small, with the dependency order `source`, `token`, `lexer`, `cst`, `parser`, `ast`, then `report` and the driver.
 
 ## What C6 needs that Dream's parser does not have
 
@@ -80,15 +82,28 @@ Build a thin slice end to end before widening any layer, and commit at each step
 
 1. Build setup: `nix develop -c dune build` and `dune runtest` pass on an empty project.
 2. `source`, `token`, `lexer`, with lexer tests for every token rule in `SPEC.md` section 1.
-3. `cst` and the parser machinery, then one function with a `return` of an integer, through to an AST test.
-4. Types, then declarations, then expressions, then statements, then modules, then macro invocations.
-5. Recovery: a file with several mistakes reports each one, and the parser never raises `Stuck` on any test input.
+3. `report`, `c6c parse` and the case runner, with the first few `test/cases/syntax` cases for lexer errors, so that compile-fail cases accumulate from here on.
+4. `cst` and the parser machinery, then one function with a `return` of an integer, through to an AST test.
+5. Types, then declarations, then expressions, then statements, then modules, then macro invocations.
+6. Recovery: a file with several mistakes reports each one, and the parser never raises `Stuck` on any test input.
 
 ## Tests
 
-- ppx_expect tests beside each library, as in `~/dream`. Review golden output by eye before promoting.
-- Every construct in the grammar gets a parser test and an AST test.
-- Every error above gets a test, and so does every rule in "Where C habits will mislead you". Most tests of a rule are inputs that must be rejected.
+There are two kinds, as in `~/dream`.
+
+Expect tests, beside each library, show the shape of what is accepted:
+
+- ppx_expect, with the helpers copied from `~/dream`. Review golden output by eye before promoting.
+- Every construct in the grammar gets a parser test (the CST dump) and an AST test.
+
+Compile-fail cases show what is rejected and how the error reads. Write a lot of them:
+
+- A case is `test/cases/syntax/name.c6` with the expected diagnostics beside it in `name.stderr`, exactly as `c6c parse` prints them. `~/dream/test/cases/syntax` has 90 such pairs to imitate: small files, one mistake or one family of mistakes each, named after the mistake.
+- To add one, write the `.c6` file, run `dune runtest`, then `dune promote`, and read the promoted `.stderr` before committing it. If the message is unclear to someone who made that mistake, fix the message, not the test.
+- A case with no `.stderr` file must produce no diagnostics. Keep a few of these, including `examples/wordcount` if it parses.
+- Every diagnostic the lexer and parser can produce has at least one case. So does every entry under "Errors that name a replacement" and "Rejected for now", every rule under "Where C habits will mislead you" (the C spelling, rejected), and every construct marked **Unspecified** that the parser refuses.
+- For each construct, write the ways it can be broken: a missing closer, a missing name, a keyword in place of a name, the C spelling of it, a stray token inside it. Check that one mistake gives one diagnostic and that the parser recovers to report the next.
+- When a case's output becomes empty, promotion leaves an empty file; delete it (`find test/cases -name '*.stderr' -size 0 -delete`).
 - `examples/wordcount` parses, or the report says exactly where it does not and why.
 - `dune runtest` finishes in under 30 seconds.
 
@@ -102,7 +117,7 @@ Build a thin slice end to end before widening any layer, and commit at each step
 
 ## Report back
 
-- What parses, with the tests that show it, and the output of the last `dune runtest`.
+- What parses, with the tests that show it, the number of compile-fail cases, and the output of the last `dune runtest`.
 - What you copied from `~/dream` unchanged, what you adapted, and what you wrote new.
 - Every place the spec was unclear or wrong, with section and example.
 - Every place `examples/wordcount` does not match the spec.
