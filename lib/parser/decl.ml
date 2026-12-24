@@ -310,13 +310,13 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         function_end st m ~level ~first:ty.first
     | _ -> variables st m ~ty ~place
 
-  (* `struct name {`, `enum name :`: C's way to declare a tag, which the type
-     parser reports. *)
+  (* `struct name {`, `enum name :`, `struct name;`: C's ways to declare a
+     tag, which the type parser reports. *)
   let at_c_tag_definition st =
     match (nth st 0, nth st 1, nth st 2) with
     | ( (Token.Struct | Token.Union | Token.Enum),
         Token.Ident _,
-        (Token.LBrace | Token.Colon) ) ->
+        (Token.LBrace | Token.Colon | Token.Semi) ) ->
         C_tag_definition
     | _ -> Other_start
 

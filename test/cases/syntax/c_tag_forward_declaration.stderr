@@ -1,0 +1,10 @@
+error: a tag must be qualified by the module of its C header: `struct m::foo`
+    ┌─ c_tag_forward_declaration.c6:1:8
+  1 │  struct foo;
+    │         ^^^ a tag with no module
+    = `struct foo` can only refer to a tag from a C header: to use a type named with `type`, write `foo` alone
+error: a tag must be qualified by the module of its C header: `enum m::color`
+    ┌─ c_tag_forward_declaration.c6:2:6
+  2 │  enum color;
+    │       ^^^^^ a tag with no module
+    = `enum color` can only refer to a tag from a C header: to use a type named with `type`, write `color` alone
