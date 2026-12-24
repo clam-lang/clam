@@ -1,0 +1,67 @@
+module stdio = #include "<stdio.h>";
+module ctype = #include "<ctype.h>";
+module string = #include "<string.h>";
+module coll = #include "collections";
+
+module word_ord {
+    type Key = const char[];
+
+    int compare(const char[] a, const char[] b) {
+        size_t n = a.len < b.len ? a.len : b.len;
+        int c = string::memcmp(a.ptr, b.ptr, n);
+        if (c != 0) return c;
+        if (a.len < b.len) return -1;
+        if (a.len > b.len) return 1;
+        return 0;
+    }
+}
+
+module counts = coll::sorted_map(word_ord);
+
+type Token = enum union {
+    const char[] word;
+    void end;
+};
+
+type Scanner = struct { const char[] text; size_t pos; };
+
+Token next(Scanner* s) {
+    while (s.pos < s.text.len && !ctype::isalpha(#as(int, s.text[s.pos]))) s.pos++;
+    if (s.pos == s.text.len) return { .end = {} };
+    size_t start = s.pos;
+    while (s.pos < s.text.len && ctype::isalpha(#as(int, s.text[s.pos]))) s.pos++;
+    return { .word = s.text[start..s.pos] };
+}
+
+int main(int argc, char** argv) {
+    if (argc < 2) return 2;
+
+    stdio::FILE*? f = stdio::fopen(argv[1], c"r");
+    if (!f) return 1;
+    defer stdio::fclose(f);
+
+    char[65536] buf;
+    char[] text = buf;
+    size_t n = stdio::fread(text.ptr, 1, text.len, f);
+
+    counts::Map<size_t> seen = {};
+    Scanner s = { .text = text[0..n], .pos = 0 };
+
+    scan: while (true) {
+        switch (s.next()) {
+            case word(w):
+                size_t*? slot = seen.find(w);
+                if (slot) (*slot)++;
+                else if (!seen.insert(w, 1)) return 1;
+            case end:
+                break scan;
+        }
+    }
+
+    for (size_t i = 0; i < seen.len; i++) {
+        const char[] w = seen.entries[i].k;
+        stdio::fwrite(w.ptr, 1, w.len, stdio::stdout);
+        stdio::printf(c" %zu\n", seen.entries[i].v);
+    }
+    return 0;
+}
