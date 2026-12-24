@@ -17,6 +17,14 @@ source -> lex -> parse -> CST/AST
 - `modules` comes before `resolve` because resolving `counts::Map` needs the contents of `coll::sorted_map(word_ord)`, and a module switch needs `target::os` evaluated.
 - Backends are pluggable and take monomorphised Core. The first emits C; LLVM is the eventual one. Core does not depend on C: it states what an operation does and does not inherit C's undefined behaviour.
 
+## Core
+
+Core is structured: blocks, `if`, `loop`, `switch` and `break` to a named block, with mutable locals whose address can be taken. C6 has no `goto`, so this expresses every function. The LLVM backend will emit locals as stack slots and leave SSA to `mem2reg`.
+
+- `lower` removes sugar: `for` and `while` become `loop`, method calls become calls, and coercions and bounds checks are explicit.
+- `defer` bodies are copied to each exit from their scope, innermost first, after a return value is computed. Which ones run at an exit is known from the source. If the copies get too big, exits can share one copy and switch on a saved destination.
+- There is no control-flow graph. If something needs one (our own optimiser, a native backend, coroutines, lifetime analysis), it is built from Core after `mono`.
+
 ## Order of work
 
 A thin slice goes through every phase to a running program first. Features are then added one at a time, each through every phase and with end-to-end cases.
