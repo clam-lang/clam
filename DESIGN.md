@@ -13,7 +13,7 @@ Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the exampl
 ## Non-goals
 
 - No preprocessor and no textual inclusion.
-- No Zig-style comptime where types are values. Generics come from functors.
+- No Zig-style comptime where types are values. Generics come from type parameters and functors.
 - No user-defined macros or reflection in the first version (see Deferred).
 
 ## C compatibility
@@ -103,7 +103,7 @@ int_set::insert(&s, 5);
 ```
 
 - There is no separate system of bounds. The parameter's signature is the bound: the functor body may use exactly what the signature declares, and is checked against it at the definition, not at instantiation.
-- A functor that needs nothing from its element type takes the minimal signature: `module type Any { type Item; }`, `module vec(elem : Any) { ... }`.
+- A functor is for a parameter that comes with operations. Code that is generic over a bare type uses a type parameter instead (see Generics).
 - An application bound to a name is a concrete module and can be exported to C. Symbol names are unspecified for now.
 
 ### Methods
@@ -133,6 +133,52 @@ tcp::connect(addr);
 - Includes cannot form a cycle.
 - A functor's body must be available wherever it is applied, so a library that exports a functor ships its source or a compiled form of it, not only a `.c6i`.
 
+## Generics
+
+There are two kinds of generic code, split by whether the code needs operations on the type.
+
+| Needs | Mechanism | Parameter lives on |
+|---|---|---|
+| Nothing: the type is only stored, copied and passed around | Type parameter | The function or type definition |
+| Operations on the type, such as comparison | Functor with a module type | The module |
+
+The reason for the split: a parameter belongs on the module when a group of functions must agree on it. A sorted set's `insert` and `find` have to use the same ordering, and a functor fixes it once. A bare type has nothing to disagree about, so each function can take it independently.
+
+### Type parameters
+
+```c
+module vec {
+    type Vec<T> = struct { T[] items; usize len; };
+
+    void push<T>(Vec<T>* v, T x) { ... }
+    T? pop<T>(Vec<T>* v) { ... }
+    Vec<B> map<A, B>(Vec<A>* v, B(A)* f) { ... }
+}
+
+void swap<T>(T* a, T* b) { T tmp = *a; *a = *b; *b = tmp; }
+
+vec::Vec<int> v;
+v.push(1);            // vec::push(&v, 1), with T inferred as int
+swap(&x, &y);
+```
+
+- **A type parameter is opaque.** Inside the definition a `T` can be stored, copied, passed, pointed to and measured with `sizeof`. Nothing else: no arithmetic, comparison, field access or method calls.
+- **Checked once.** Because the body cannot depend on what `T` is, it is type checked at the definition, and no error can appear only at some use.
+- **Inferred.** Type arguments are found by matching argument types against parameter types. They are written explicitly only when that does not determine them.
+- **Operations are passed in.** A function that needs to compare or hash takes the operation as an argument, `void sort<T>(T[] xs, bool(T* a, T* b)* less);`, or is written as a functor.
+- **Compiled per use.** Each distinct set of type arguments is compiled separately. `Vec<int>` is the same type wherever it is written.
+- **Not exported to C as such.** A generic function has no symbol. A use with concrete types, such as `Vec<int>` or a non-generic function that calls `swap`, can be exported.
+
+### Built-in type constructors
+
+The operations on `T[]`, `T*` and `T?` are generic functions in ordinary library modules, and the method sugar resolves to them:
+
+```c
+int[] xs = ...;
+xs.reverse();         // slice::reverse(xs)
+xs.fill(0);           // slice::fill(xs, 0)
+```
+
 ## Types
 
 ### Type definitions
@@ -160,7 +206,7 @@ type C = A;                   // the same type as A
 type P = A*;                  // the same type as C*
 ```
 
-- Functors are applicative: applying the same functor to the same arguments gives the same types. Precisely, a generative type's identity is the position of its body in the source, plus the module arguments of any functors enclosing it.
+- Functors are applicative: applying the same functor to the same arguments gives the same types. Precisely, a generative type's identity is the position of its body in the source, plus the module arguments of any functors enclosing it and the type arguments of the definition it belongs to.
 - A body can be used without a name, `struct { int x; } p;`. Its type cannot be written anywhere else, so nothing else is assignable to it.
 - A type distinct from its representation is made by sealing a module with a signature that declares the type without a definition, as `type Stack;` does above.
 - A named struct is emitted to C as `typedef struct Point { int x; int y; } Point;`.
@@ -407,6 +453,7 @@ Only built-in macros exist in the first version.
 - Compile-time function evaluation beyond `constexpr`.
 - Compile-time reflection over types.
 - Something like OCaml's `open`, to use a module's names unqualified.
+- Implicit module arguments, where the compiler finds the module for a functor or function by its module type (`xs.sort()` finding the ordering for `int`). Until then, functors are applied explicitly.
 - User-defined macros. They would be declared with a signature, invoked with `#name` like the built-in ones, and be semantic and hygienic, not token based. How one is implemented (a substitution template as in C3, or code run by the compiler as in Swift) is undecided.
 - A macro for setting the reported source position, as C's `#line` does.
 - Destructuring a struct payload in a switch case: `case rect({w, h}):`.
@@ -418,7 +465,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 
 1. Error handling: the result type and its syntax, what an error is (any enum, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
 2. Optionals: the exact narrowing rules (which variables qualify, what `auto q = p` gives after a check), unwrapping by assertion, supplying a default, the empty value for non-pointers, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
-3. Lightweight generic functions inferred at the call site, or functors only.
+3. Type parameter syntax. `<T>` is used for now. At a declaration and in a type it parses cleanly, but explicit type arguments on a call, `f<T>(x)`, are ambiguous with comparisons.
 4. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
 5. Symbol naming scheme for modules and functor applications.
 6. Conversions: the macros for lossy and unsafe conversions, and what a lossy one does when a value does not fit (truncate, trap, or both under different names).
