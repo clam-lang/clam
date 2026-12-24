@@ -43,6 +43,10 @@ let expr_syntax = function
   | Expr_call n -> syntax n
   | Expr_index n -> syntax n
   | Expr_field n -> syntax n
+  | Expr_slice n -> syntax n
+  | Expr_sizeof n -> syntax n
+  | Expr_alignof n -> syntax n
+  | Expr_compound n -> syntax n
   | Expr_braced n -> syntax n
   | Expr_error n -> syntax n
 
@@ -104,12 +108,16 @@ let category (n : Node.t) =
   | Cst.ECall -> Expr (Expr_call (view n))
   | Cst.EIndex -> Expr (Expr_index (view n))
   | Cst.EField -> Expr (Expr_field (view n))
+  | Cst.ESlice -> Expr (Expr_slice (view n))
+  | Cst.ESizeof -> Expr (Expr_sizeof (view n))
+  | Cst.EAlignof -> Expr (Expr_alignof (view n))
+  | Cst.ECompound -> Expr (Expr_compound (view n))
   | Cst.EBraced -> Expr (Expr_braced (view n))
   | Cst.File | Cst.Variable | Cst.TypeParams | Cst.TypeParam | Cst.ParamList
   | Cst.Param | Cst.Variadic | Cst.AttrSpec | Cst.Attr | Cst.AttrArgs
   | Cst.Alignas | Cst.Path | Cst.TypeArgs | Cst.AutoArg | Cst.MemberList
   | Cst.Member | Cst.Field | Cst.EnumeratorList | Cst.Enumerator | Cst.ArgList
-  | Cst.InitItem | Cst.Designator ->
+  | Cst.InitItem | Cst.Designator | Cst.NeutralIndex | Cst.NeutralArgs ->
       Part
 
 let of_kind kind (n : Node.t) =
@@ -198,6 +206,10 @@ let kid_token pred n =
   List.find_map
     (fun (t : Node.token) -> if pred t.token.kind then Some t.token else None)
     (Node.tokens (syntax n))
+
+let rec take_until ks = function
+  | [] -> []
+  | c :: rest -> if is_tok ks c then [] else c :: take_until ks rest
 
 let after ks n = drop_through ks (kids n)
 let is_ident = function Token.Ident _ -> true | _ -> false
@@ -433,9 +445,58 @@ module Fn_suffix = struct
   let variadic = variadic
 end
 
+module Neutral_index = struct
+  let expr n = first_kid expr n
+end
+
+module Neutral_args = struct
+  let args = children Cst.TypeOrExpr
+end
+
 module Type_or_expr = struct
   let path n = child Cst.Path n
-  let indices n = all_kids expr n
+
+  let group c =
+    match of_kind Cst.NeutralIndex c with
+    | Some index -> Some (Group_index index)
+    | None ->
+        Option.map (fun args -> Group_args args) (of_kind Cst.NeutralArgs c)
+
+  let groups n = all_kids group n
+
+  (* A run of adjacent brackets, and the groups after it. *)
+  let rec index_run = function
+    | Group_index i :: rest ->
+        let run, rest = index_run rest in
+        (i :: run, rest)
+    | (Group_args _ :: _ | []) as rest -> ([], rest)
+
+  let rec as_type n =
+    Option.map (fun p -> apply_type (Either_name p) (groups n)) (path n)
+
+  (* As for a type's suffixes: left to right, a run of brackets in C order. *)
+  and apply_type ty = function
+    | [] -> ty
+    | Group_index _ :: _ as groups ->
+        let run, rest = index_run groups in
+        let array i elem =
+          Either_array { length = Neutral_index.expr i; elem }
+        in
+        apply_type (List.fold_right array run ty) rest
+    | Group_args args :: rest ->
+        let params = List.filter_map as_type (Neutral_args.args args) in
+        apply_type (Either_function { result = ty; params }) rest
+
+  let rec as_expr n =
+    Option.map
+      (fun p -> List.fold_left apply_expr (Either_path p) (groups n))
+      (path n)
+
+  and apply_expr e = function
+    | Group_index i -> Either_index { base = e; index = Neutral_index.expr i }
+    | Group_args args ->
+        let args = List.filter_map as_expr (Neutral_args.args args) in
+        Either_call { callee = e; args }
 end
 
 module Type = struct
@@ -653,6 +714,28 @@ module Expr_field = struct
       (Node.tokens (syntax n))
 
   let name = ident
+end
+
+module Expr_slice = struct
+  let base n = first expr (take_until [ Token.LBracket ] (kids n))
+
+  let low n =
+    first expr (take_until [ Token.DotDot ] (after [ Token.LBracket ] n))
+
+  let high n = first expr (after [ Token.DotDot ] n)
+end
+
+module Expr_sizeof = struct
+  let operand n = first_kid operand n
+end
+
+module Expr_alignof = struct
+  let operand n = first_kid operand n
+end
+
+module Expr_compound = struct
+  let ty n = first_kid operand n
+  let initializer_ n = child Cst.EBraced n
 end
 
 module Expr_braced = struct

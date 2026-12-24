@@ -1,0 +1,14 @@
+error: `..` must be between the brackets of a slicing expression
+    ┌─ range_outside_slice.c6:2:10
+  2 │  int b = 1..2;
+    │           ^^ not in a slicing expression
+    = a slice is written `xs[a..b]`, with either bound optional
+error: `..` must be between the brackets of a slicing expression
+    ┌─ range_outside_slice.c6:4:8
+  4 │      g(0..n);
+    │         ^^ not in a slicing expression
+    = a slice is written `xs[a..b]`, with either bound optional
+error: expected an argument, found `..`
+    ┌─ range_outside_slice.c6:5:14
+  5 │      for_each(..);
+    │               ^^ expected an argument here

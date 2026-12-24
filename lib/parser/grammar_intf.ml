@@ -7,6 +7,12 @@ type shape =
   | Call_like
       (** a path with [(a, b)] somewhere after it: a function type, or a call *)
 
+(** What [type_or_expr] read. *)
+type operand =
+  | Type_operand  (** a [Type] *)
+  | Neutral_operand  (** a [TypeOrExpr] *)
+  | Expr_operand
+
 type variadic = Variadic_allowed | Variadic_unsupported
 type level = File_level | Block_level
 type attributes = Attributed | Bare
@@ -30,10 +36,14 @@ module type TYPES = sig
   (** Attempt a type that must be followed by a [stop] token. [None] leaves the
       parser where it was. *)
 
-  val type_or_expr : state -> stop:(Token.kind -> bool) -> unit
-  (** The operand of [typeof], [alignas], and later [sizeof] and a macro
+  val type_or_expr : state -> stop:(Token.kind -> bool) -> operand
+  (** The operand of [typeof], [alignas], [sizeof] and [alignof], and a macro
       argument: a [Type], an expression, or a [TypeOrExpr] where it could be
       both. *)
+
+  val neutral : state -> unit
+  (** A [TypeOrExpr], at a name that [try_type] read as [Name_like] or
+      [Call_like]. *)
 
   val type_args : state -> unit
   (** [<T, auto>], at the [<]. *)

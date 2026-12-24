@@ -1,0 +1,3 @@
+int a = sizeof;
+int b = sizeof();
+int ok;

@@ -42,8 +42,10 @@ type kind =
   | ArraySuffix
   | FnSuffix
   | TypeOrExpr
-      (** a [Path], then [[e]] any number of times: a type or an expression,
-          which name resolution decides *)
+      (** a [Path], then [NeutralIndex] and [NeutralArgs] groups: a type or an
+          expression, which name resolution decides *)
+  | NeutralIndex  (** [[e]]: an array length, or an index *)
+  | NeutralArgs  (** [(a, b)] of [TypeOrExpr]s: parameter types, or arguments *)
   | Block
   | ReturnStmt
   | ExprStmt
@@ -59,6 +61,12 @@ type kind =
   | ECall
   | ArgList
   | EIndex
+  | ESlice  (** [xs[a..b]], either bound optional *)
+  | ESizeof
+      (** [sizeof], then an expression, or parentheses around a [Type] or a
+          [TypeOrExpr] *)
+  | EAlignof
+  | ECompound  (** [(T){ ... }]: a [Type] or [TypeOrExpr], then an [EBraced] *)
   | EField
   | EBraced
   | InitItem  (** [Designator]s and [=], then a value *)

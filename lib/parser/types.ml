@@ -94,11 +94,6 @@ module Make (E : EXPR) (D : DECL) = struct
       ~notes:[ "a variadic function from a C header can still be called" ]
       "a function with `...` in its parameter list cannot be declared yet"
 
-  let call_or_function_type st =
-    error st ~label:"a call or a function type"
-      "whether a name followed by parentheses is a call or a function type \
-       here is not decided yet"
-
   (* `_Atomic`, `_Atomic(T)`, `_BitInt(N)` *)
   let unsupported_with_argument st =
     let m = open_ st in
@@ -352,11 +347,12 @@ module Make (E : EXPR) (D : DECL) = struct
     if at st Token.LParen then (
       let opening = current st in
       advance st;
-      type_or_expr st ~stop:(fun k -> k = Token.RParen);
+      ignore (type_or_expr st ~stop:(fun k -> k = Token.RParen));
       expect_closing st Token.RParen opening)
     else (
       expected st "`(`";
-      if type_first (nth st 0) then type_or_expr st ~stop:(fun _ -> true))
+      if type_first (nth st 0) then
+        ignore (type_or_expr st ~stop:(fun _ -> true)))
 
   and suffixes st ~previous shape =
     match (nth st 0, nth st 1) with
@@ -460,35 +456,56 @@ module Make (E : EXPR) (D : DECL) = struct
         let shape = type_ st in
         if stop (nth st 0) then Some shape else None)
 
-  (* A path, then `[e]` any number of times: one node that is a type or an
-     expression. *)
+  (* A path, then `[e]` and `(a, b)` groups whose arguments are of the same
+     form: one node that is a type or an expression. *)
   and neutral st =
     let m = open_ st in
     path st;
-    while at st Token.LBracket do
-      let opening = current st in
-      advance st;
-      E.expr st;
-      expect_closing st Token.RBracket opening
-    done;
+    neutral_groups st;
     finish st m C.TypeOrExpr
 
+  and neutral_groups st =
+    match nth st 0 with
+    | Token.LBracket ->
+        neutral_index st;
+        neutral_groups st
+    | Token.LParen ->
+        neutral_args st;
+        neutral_groups st
+    | _ -> ()
+
+  and neutral_index st =
+    let m = open_ st in
+    let opening = current st in
+    advance st;
+    E.expr st;
+    expect_closing st Token.RBracket opening;
+    finish st m C.NeutralIndex
+
+  and neutral_args st =
+    let m = open_ st in
+    delimited st ~close:Token.RParen ~first:is_ident ~what:"an argument" neutral;
+    finish st m C.NeutralArgs
+
   and type_or_expr st ~stop =
-    if type_only_first (nth st 0) then ignore (type_ st)
+    if type_only_first (nth st 0) then (
+      ignore (type_ st);
+      Type_operand)
     else if is_ident (nth st 0) then name_operand st ~stop
-    else E.expr st
+    else (
+      E.expr st;
+      Expr_operand)
 
   (* An operand that starts with a name: tried as a type first. *)
   and name_operand st ~stop =
     let start = checkpoint st in
     match try_type st ~stop with
-    | Some Type_only -> ()
-    | Some Name_like ->
+    | Some Type_only -> Type_operand
+    | Some (Name_like | Call_like) ->
         rollback st start;
-        neutral st
-    | Some Call_like ->
-        rollback st start;
-        call_or_function_type st;
-        E.expr st
-    | None -> E.expr st
+        neutral st;
+        Neutral_operand
+    | None ->
+        E.expr st;
+        Expr_operand
 end

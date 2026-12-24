@@ -1,0 +1,6 @@
+int[] a = xs[1..2];
+int b = 1..2;
+void f() {
+    g(0..n);
+    for_each(..);
+}

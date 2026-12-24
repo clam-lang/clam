@@ -1,0 +1,8 @@
+error: a type that is the operand of `sizeof` must be in parentheses
+    ┌─ sizeof_type_without_parens.c6:1:16
+  1 │  int a = sizeof int;
+    │                 ^^^ a type with no parentheses
+error: a type that is the operand of `sizeof` must be in parentheses
+    ┌─ sizeof_type_without_parens.c6:2:16
+  2 │  int b = sizeof const char*;
+    │                 ^^^^^ a type with no parentheses

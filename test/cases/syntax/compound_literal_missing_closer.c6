@@ -1,0 +1,2 @@
+Point p = (Point){ .x = 1;
+int ok;

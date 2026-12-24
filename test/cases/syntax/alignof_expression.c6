@@ -1,0 +1,3 @@
+int a = alignof(1 + 2);
+int b = alignof(x.y);
+int ok = alignof(T) + alignof(int[4]);

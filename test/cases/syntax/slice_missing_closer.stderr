@@ -1,0 +1,10 @@
+error: expected `]`, found `;`
+    ┌─ slice_missing_closer.c6:1:18
+  1 │  int[] a = xs[1..2;
+    │              -    ^ expected `]` here
+    │              │
+    │              unclosed `[`
+error: expected an expression, found `;`
+    ┌─ slice_missing_closer.c6:2:16
+  2 │  int[] b = xs[..;
+    │                 ^ expected an expression here

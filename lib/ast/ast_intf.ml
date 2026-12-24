@@ -30,6 +30,8 @@ module Types = struct
   type array_suffix = [ `Array_suffix ] node
   type fn_suffix = [ `Fn_suffix ] node
   type type_or_expr = [ `Type_or_expr ] node
+  type neutral_index = [ `Neutral_index ] node
+  type neutral_args = [ `Neutral_args ] node
   type block = [ `Block ] node
   type return_stmt = [ `Return_stmt ] node
   type expr_stmt = [ `Expr_stmt ] node
@@ -45,6 +47,10 @@ module Types = struct
   type expr_call = [ `Expr_call ] node
   type expr_index = [ `Expr_index ] node
   type expr_field = [ `Expr_field ] node
+  type expr_slice = [ `Expr_slice ] node
+  type expr_sizeof = [ `Expr_sizeof ] node
+  type expr_alignof = [ `Expr_alignof ] node
+  type expr_compound = [ `Expr_compound ] node
   type expr_braced = [ `Expr_braced ] node
   type init_item = [ `Init_item ] node
   type designator = [ `Designator ] node
@@ -89,6 +95,10 @@ module Types = struct
     | Expr_call of expr_call
     | Expr_index of expr_index
     | Expr_field of expr_field
+    | Expr_slice of expr_slice
+    | Expr_sizeof of expr_sizeof
+    | Expr_alignof of expr_alignof
+    | Expr_compound of expr_compound
     | Expr_braced of expr_braced
     | Expr_error of error
 
@@ -115,12 +125,32 @@ module Types = struct
 
   type type_arg = Arg_type of type_ | Arg_auto of Token.t
 
-  (** The operand of [typeof] and [alignas]. *)
+  (** The operand of [typeof], [alignas], [sizeof] and [alignof], the type of a
+      compound literal, and a macro argument. *)
   type operand =
     | Operand_type of type_
     | Operand_expr of expr
     | Operand_either of type_or_expr
-        (** a path, or a path that is indexed: name resolution decides *)
+        (** a path, perhaps indexed or called with arguments of the same form:
+            name resolution decides *)
+
+  (** What follows the path of a {!type_or_expr}. *)
+  type neutral_group =
+    | Group_index of neutral_index  (** [[e]] *)
+    | Group_args of neutral_args  (** [(a, b)] *)
+
+  (** A {!type_or_expr} read as a type. Groups apply left to right, except that
+      a run of adjacent brackets reads in C order, as in {!ty}. *)
+  type either_type =
+    | Either_name of path
+    | Either_array of { length : expr option; elem : either_type }
+    | Either_function of { result : either_type; params : either_type list }
+
+  (** A {!type_or_expr} read as an expression. *)
+  type either_expr =
+    | Either_path of path
+    | Either_index of { base : either_expr; index : expr option }
+    | Either_call of { callee : either_expr; args : either_expr list }
 
   type stmt =
     | Stmt_decl of decl
@@ -367,9 +397,23 @@ module type S = sig
   module Type_or_expr : sig
     val path : type_or_expr -> path option
 
-    val indices : type_or_expr -> expr list
-    (** As a type these are array lengths, in C order; as an expression they
-        index the path, left to right. *)
+    val groups : type_or_expr -> neutral_group list
+    (** In source order. *)
+
+    val as_type : type_or_expr -> either_type option
+    (** [f(x)[3]] as an array of 3 functions that take an [x] and return an [f].
+        [None] when the path is missing. *)
+
+    val as_expr : type_or_expr -> either_expr option
+    (** [f(x)[3]] as the call [f(x)], indexed. *)
+  end
+
+  module Neutral_index : sig
+    val expr : neutral_index -> expr option
+  end
+
+  module Neutral_args : sig
+    val args : neutral_args -> type_or_expr list
   end
 
   module Block : sig
@@ -443,6 +487,34 @@ module type S = sig
     val base : expr_field -> expr option
     val access : expr_field -> member_access option
     val name : expr_field -> Token.t option
+  end
+
+  module Expr_slice : sig
+    val base : expr_slice -> expr option
+
+    val low : expr_slice -> expr option
+    (** [None] in [xs[..b]]. *)
+
+    val high : expr_slice -> expr option
+    (** [None] in [xs[a..]]. *)
+  end
+
+  module Expr_sizeof : sig
+    val operand : expr_sizeof -> operand option
+    (** [sizeof e] and [sizeof (x)[0]] have an expression. [sizeof(x)] is
+        [Operand_either]. *)
+  end
+
+  module Expr_alignof : sig
+    val operand : expr_alignof -> operand option
+  end
+
+  module Expr_compound : sig
+    val ty : expr_compound -> operand option
+    (** [Operand_type], or [Operand_either] for [(T){ ... }] and
+        [(T[2]){ ... }]. *)
+
+    val initializer_ : expr_compound -> expr_braced option
   end
 
   module Expr_braced : sig

@@ -1,0 +1,8 @@
+error: expected an expression, found `;`
+    ┌─ sizeof_missing_operand.c6:1:15
+  1 │  int a = sizeof;
+    │                ^ expected an expression here
+error: expected an expression, found `)`
+    ┌─ sizeof_missing_operand.c6:2:16
+  2 │  int b = sizeof();
+    │                 ^ expected an expression here

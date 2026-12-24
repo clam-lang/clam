@@ -139,8 +139,24 @@ and operand_s = function
   | Operand_expr e -> form "expr" [ expr_s e ]
   | Operand_either e ->
       form "either"
-        (opt path_s (Type_or_expr.path e)
-        :: List.map expr_s (Type_or_expr.indices e))
+        [
+          form "type" [ opt either_type_s (Type_or_expr.as_type e) ];
+          form "expr" [ opt either_expr_s (Type_or_expr.as_expr e) ];
+        ]
+
+and either_type_s = function
+  | Either_name p -> path_s p
+  | Either_array { length; elem } ->
+      form "array" [ opt expr_s length; either_type_s elem ]
+  | Either_function { result; params } ->
+      form "fn" (either_type_s result :: List.map either_type_s params)
+
+and either_expr_s = function
+  | Either_path p -> path_s p
+  | Either_index { base; index } ->
+      form "index" [ either_expr_s base; opt expr_s index ]
+  | Either_call { callee; args } ->
+      form "call" (either_expr_s callee :: List.map either_expr_s args)
 
 and alignas_s a = form "alignas" [ opt operand_s (Alignas.operand a) ]
 
@@ -224,6 +240,21 @@ and expr_s = function
         | Some Optional_access -> "?."
         | None -> "?")
         [ opt expr_s (Expr_field.base f); tok (Expr_field.name f) ]
+  | Expr_slice s ->
+      form "slice"
+        [
+          opt expr_s (Expr_slice.base s);
+          Option.fold ~none:"_" ~some:expr_s (Expr_slice.low s);
+          Option.fold ~none:"_" ~some:expr_s (Expr_slice.high s);
+        ]
+  | Expr_sizeof s -> form "sizeof" [ opt operand_s (Expr_sizeof.operand s) ]
+  | Expr_alignof a -> form "alignof" [ opt operand_s (Expr_alignof.operand a) ]
+  | Expr_compound c ->
+      form "compound"
+        [
+          opt operand_s (Expr_compound.ty c);
+          opt (fun b -> expr_s (Expr_braced b)) (Expr_compound.initializer_ c);
+        ]
   | Expr_braced b -> form "braced" (List.map init_item_s (Expr_braced.items b))
   | Expr_error _ -> "<error>"
 
@@ -472,11 +503,11 @@ alignas(16) alignas(T) int f;|xx};
   [%expect
     {|
     (var (typeof (type (ptr int))) a)
-    (var (typeof (either x)) b)
-    (var (typeof (either m::xs 3 n)) c)
+    (var (typeof (either (type x) (expr x))) b)
+    (var (typeof (either (type (array 3 (array n m::xs))) (expr (index (index m::xs 3) n)))) c)
     (var (typeof (expr (+ x 1))) d)
     (var (typeof_unqual (type (const T))) e)
-    (var (alignas (expr 16)) (alignas (either T)) int f)
+    (var (alignas (expr 16)) (alignas (either (type T) (expr T))) int f)
     |}]
 
 let%expect_test "type definitions" =
@@ -603,6 +634,44 @@ auto j = "s" "t";|xx};
     (var auto inferred (h (post-- (paren x))))
     (var auto inferred (i (call (alloc::<> int auto) a)))
     (var auto inferred (j "s" "t"))
+    |}]
+
+let%expect_test "sizeof, alignof, slices and compound literals" =
+  show
+    {xx|auto a = sizeof(int*) + sizeof x.y + sizeof (x)[0];
+auto b = alignof(T[4]);
+auto c = xs[1..n] + xs[..n] + xs[1..] + xs[..];
+auto d = (Point){ .x = 1 }.x;
+auto e = (int[]){ 1, 2 };|xx};
+  [%expect
+    {|
+    (var auto inferred (a (+ (+ (sizeof (type (ptr int))) (sizeof (expr (. x y)))) (sizeof (expr (index (paren x) 0))))))
+    (var auto inferred (b (alignof (either (type (array 4 T)) (expr (index T 4))))))
+    (var auto inferred (c (+ (+ (+ (slice xs 1 n) (slice xs _ n)) (slice xs 1 _)) (slice xs _ _))))
+    (var auto inferred (d (. (compound (either (type Point) (expr Point)) (braced (= .x 1))) x)))
+    (var auto inferred (e (compound (type (slice int)) (braced 1 2))))
+    |}]
+
+let%expect_test "an operand that is a type or an expression has both views" =
+  show
+    {xx|auto a = sizeof(x);
+auto b = sizeof(m::x[2][3]);
+auto c = sizeof(f(x, g(y)));
+auto d = sizeof(f(x)[3][4](y));
+auto e = (f()){};
+typeof(f(x)) y;
+typeof(f(x)*) z;
+typeof(f(1)) w;|xx};
+  [%expect
+    {|
+    (var auto inferred (a (sizeof (either (type x) (expr x)))))
+    (var auto inferred (b (sizeof (either (type (array 2 (array 3 m::x))) (expr (index (index m::x 2) 3))))))
+    (var auto inferred (c (sizeof (either (type (fn f x (fn g y))) (expr (call f x (call g y)))))))
+    (var auto inferred (d (sizeof (either (type (fn (array 3 (array 4 (fn f x))) y)) (expr (call (index (index (call f x) 3) 4) y))))))
+    (var auto inferred (e (compound (either (type (fn f)) (expr (call f))) (braced))))
+    (var (typeof (either (type (fn f x)) (expr (call f x)))) y)
+    (var (typeof (type (ptr (fn f (param x))))) z)
+    (var (typeof (expr (call f 1))) w)
     |}]
 
 let%expect_test "assignment" =

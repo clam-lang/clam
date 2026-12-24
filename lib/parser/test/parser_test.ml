@@ -704,9 +704,10 @@ typeof(f(1)) g;|xx};
             '('
             TypeOrExpr
               Path 'm' '::' 'xs'
-              '['
-              ELit '3'
-              ']'
+              NeutralIndex
+                '['
+                ELit '3'
+                ']'
             ')'
         Variable 'c'
         ';'
@@ -2126,6 +2127,686 @@ auto r = f({ 1 }, { .a = b });|xx};
         ';'
     |}]
 
+let%expect_test "sizeof and alignof" =
+  parse
+    {xx|auto a = sizeof(int*);
+auto b = sizeof(x);
+auto c = sizeof x + 1;
+auto d = sizeof (x)[0];
+auto e = sizeof(a + b) * 2;
+auto f = sizeof (T){ 0 }.m;
+auto g = sizeof sizeof(x);
+auto h = alignof(T[4]) + alignof(struct { int a; });|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        'auto'
+        Variable
+          'a'
+          '='
+          ESizeof
+            'sizeof'
+            '('
+            Type
+              TyBasic 'int'
+              PointerSuffix '*'
+            ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'b'
+          '='
+          ESizeof
+            'sizeof'
+            '('
+            TypeOrExpr
+              Path 'x'
+            ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'c'
+          '='
+          EBinary
+            ESizeof
+              'sizeof'
+              EPath
+                Path 'x'
+            '+'
+            ELit '1'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'd'
+          '='
+          ESizeof
+            'sizeof'
+            EIndex
+              EParen
+                '('
+                EPath
+                  Path 'x'
+                ')'
+              '['
+              ELit '0'
+              ']'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'e'
+          '='
+          EBinary
+            ESizeof
+              'sizeof'
+              '('
+              EBinary
+                EPath
+                  Path 'a'
+                '+'
+                EPath
+                  Path 'b'
+              ')'
+            '*'
+            ELit '2'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'f'
+          '='
+          ESizeof
+            'sizeof'
+            EField
+              ECompound
+                '('
+                TypeOrExpr
+                  Path 'T'
+                ')'
+                EBraced
+                  '{'
+                  InitItem
+                    ELit '0'
+                  '}'
+              '.'
+              'm'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'g'
+          '='
+          ESizeof
+            'sizeof'
+            ESizeof
+              'sizeof'
+              '('
+              TypeOrExpr
+                Path 'x'
+              ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'h'
+          '='
+          EBinary
+            EAlignof
+              'alignof'
+              '('
+              TypeOrExpr
+                Path 'T'
+                NeutralIndex
+                  '['
+                  ELit '4'
+                  ']'
+              ')'
+            '+'
+            EAlignof
+              'alignof'
+              '('
+              Type
+                TyStruct
+                  'struct'
+                  MemberList
+                    '{'
+                    Member
+                      Type
+                        TyBasic 'int'
+                      Field 'a'
+                      ';'
+                    '}'
+              ')'
+        ';'
+    |}]
+
+let%expect_test "an operand that is a type or an expression" =
+  parse
+    {xx|auto a = sizeof(m::x[2](y, z(w))[3]);
+auto b = sizeof(f());
+auto c = sizeof(f(int));
+auto d = sizeof(f(T x));
+auto e = sizeof(f(1));
+auto f = sizeof(f(a + 1));
+auto g = sizeof(f(T*));|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        'auto'
+        Variable
+          'a'
+          '='
+          ESizeof
+            'sizeof'
+            '('
+            TypeOrExpr
+              Path 'm' '::' 'x'
+              NeutralIndex
+                '['
+                ELit '2'
+                ']'
+              NeutralArgs
+                '('
+                TypeOrExpr
+                  Path 'y'
+                ','
+                TypeOrExpr
+                  Path 'z'
+                  NeutralArgs
+                    '('
+                    TypeOrExpr
+                      Path 'w'
+                    ')'
+                ')'
+              NeutralIndex
+                '['
+                ELit '3'
+                ']'
+            ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'b'
+          '='
+          ESizeof
+            'sizeof'
+            '('
+            TypeOrExpr
+              Path 'f'
+              NeutralArgs '(' ')'
+            ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'c'
+          '='
+          ESizeof
+            'sizeof'
+            '('
+            Type
+              TyName
+                Path 'f'
+              FnSuffix
+                '('
+                Param
+                  Type
+                    TyBasic 'int'
+                ')'
+            ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'd'
+          '='
+          ESizeof
+            'sizeof'
+            '('
+            Type
+              TyName
+                Path 'f'
+              FnSuffix
+                '('
+                Param
+                  Type
+                    TyName
+                      Path 'T'
+                  'x'
+                ')'
+            ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'e'
+          '='
+          ESizeof
+            'sizeof'
+            '('
+            ECall
+              EPath
+                Path 'f'
+              ArgList
+                '('
+                ELit '1'
+                ')'
+            ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'f'
+          '='
+          ESizeof
+            'sizeof'
+            '('
+            ECall
+              EPath
+                Path 'f'
+              ArgList
+                '('
+                EBinary
+                  EPath
+                    Path 'a'
+                  '+'
+                  ELit '1'
+                ')'
+            ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'g'
+          '='
+          ESizeof
+            'sizeof'
+            '('
+            Type
+              TyName
+                Path 'f'
+              FnSuffix
+                '('
+                Param
+                  Type
+                    TyName
+                      Path 'T'
+                    PointerSuffix '*'
+                ')'
+            ')'
+        ';'
+    |}]
+
+let%expect_test "slicing" =
+  parse
+    {xx|auto a = xs[1..n];
+auto b = xs[..n];
+auto c = xs[f(1)..];
+auto d = xs[..][0];
+auto e = xs[c ? 1 : 2..n + 1];|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        'auto'
+        Variable
+          'a'
+          '='
+          ESlice
+            EPath
+              Path 'xs'
+            '['
+            ELit '1'
+            '..'
+            EPath
+              Path 'n'
+            ']'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'b'
+          '='
+          ESlice
+            EPath
+              Path 'xs'
+            '['
+            '..'
+            EPath
+              Path 'n'
+            ']'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'c'
+          '='
+          ESlice
+            EPath
+              Path 'xs'
+            '['
+            ECall
+              EPath
+                Path 'f'
+              ArgList
+                '('
+                ELit '1'
+                ')'
+            '..'
+            ']'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'd'
+          '='
+          EIndex
+            ESlice
+              EPath
+                Path 'xs'
+              '['
+              '..'
+              ']'
+            '['
+            ELit '0'
+            ']'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'e'
+          '='
+          ESlice
+            EPath
+              Path 'xs'
+            '['
+            ECond
+              EPath
+                Path 'c'
+              '?'
+              ELit '1'
+              ':'
+              ELit '2'
+            '..'
+            EBinary
+              EPath
+                Path 'n'
+              '+'
+              ELit '1'
+            ']'
+        ';'
+    |}]
+
+let%expect_test "compound literals" =
+  parse
+    {xx|auto a = (Point){ .x = 1 };
+auto b = (int[]){ 1, 2 };
+auto c = (T[2]){ 1, 2 }[0];
+auto d = (struct { int x; }){ 1 }.x;
+auto e = (x) + (y)(z) - (w)[0];
+auto f = (m::Vec<int>){};
+auto g = &(f(x)){};|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        'auto'
+        Variable
+          'a'
+          '='
+          ECompound
+            '('
+            TypeOrExpr
+              Path 'Point'
+            ')'
+            EBraced
+              '{'
+              InitItem
+                Designator '.' 'x'
+                '='
+                ELit '1'
+              '}'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'b'
+          '='
+          ECompound
+            '('
+            Type
+              TyBasic 'int'
+              ArraySuffix '[' ']'
+            ')'
+            EBraced
+              '{'
+              InitItem
+                ELit '1'
+              ','
+              InitItem
+                ELit '2'
+              '}'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'c'
+          '='
+          EIndex
+            ECompound
+              '('
+              TypeOrExpr
+                Path 'T'
+                NeutralIndex
+                  '['
+                  ELit '2'
+                  ']'
+              ')'
+              EBraced
+                '{'
+                InitItem
+                  ELit '1'
+                ','
+                InitItem
+                  ELit '2'
+                '}'
+            '['
+            ELit '0'
+            ']'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'd'
+          '='
+          EField
+            ECompound
+              '('
+              Type
+                TyStruct
+                  'struct'
+                  MemberList
+                    '{'
+                    Member
+                      Type
+                        TyBasic 'int'
+                      Field 'x'
+                      ';'
+                    '}'
+              ')'
+              EBraced
+                '{'
+                InitItem
+                  ELit '1'
+                '}'
+            '.'
+            'x'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'e'
+          '='
+          EBinary
+            EBinary
+              EParen
+                '('
+                EPath
+                  Path 'x'
+                ')'
+              '+'
+              ECall
+                EParen
+                  '('
+                  EPath
+                    Path 'y'
+                  ')'
+                ArgList
+                  '('
+                  EPath
+                    Path 'z'
+                  ')'
+            '-'
+            EIndex
+              EParen
+                '('
+                EPath
+                  Path 'w'
+                ')'
+              '['
+              ELit '0'
+              ']'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'f'
+          '='
+          ECompound
+            '('
+            Type
+              TyName
+                Path 'm' '::' 'Vec'
+                TypeArgs
+                  '<'
+                  Type
+                    TyBasic 'int'
+                  '>'
+            ')'
+            EBraced '{' '}'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'g'
+          '='
+          EPrefix
+            '&'
+            ECompound
+              '('
+              TypeOrExpr
+                Path 'f'
+                NeutralArgs
+                  '('
+                  TypeOrExpr
+                    Path 'x'
+                  ')'
+              ')'
+              EBraced '{' '}'
+        ';'
+    |}]
+
+let%expect_test "what expressions reject" =
+  parse
+    {xx|auto a = "a" u8"b" "c";
+auto b = 1..2;
+auto c = sizeof int;
+auto d = alignof(1 + 2);
+auto e = alignof x;
+auto f = (int*) + 1;|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        'auto'
+        Variable
+          'a'
+          '='
+          ELit '"a"' 'u8"b"' '"c"'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'b'
+          '='
+          ErrorTree
+            ELit '1'
+            '..'
+            ELit '2'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'c'
+          '='
+          ESizeof
+            'sizeof'
+            Type
+              TyBasic 'int'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'd'
+          '='
+          EAlignof
+            'alignof'
+            '('
+            EBinary
+              ELit '1'
+              '+'
+              ELit '2'
+            ')'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'e'
+          '='
+          EAlignof
+            'alignof'
+            TypeOrExpr
+              Path 'x'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'f'
+          '='
+          EBinary
+            ErrorTree
+              '('
+              Type
+                TyBasic 'int'
+                PointerSuffix '*'
+              ')'
+            '+'
+            ELit '1'
+        ';'
+    t:1:14: error: whether adjacent string literals with different prefixes are concatenated is not decided yet
+    t:2:11: error: `..` must be between the brackets of a slicing expression
+    t:3:17: error: a type that is the operand of `sizeof` must be in parentheses
+    t:4:18: error: the operand of `alignof` must be a type
+    t:5:18: error: expected `(`, found `x`
+    t:6:10: error: expected an expression, found a type in parentheses
+    |}]
+
 let%expect_test "greater-than tokens are joined in expressions only" =
   parse
     {xx|Vec<Vec<int>> a = x >> 1;
@@ -2282,7 +2963,12 @@ int c;|xx};
         Variable
           'a'
           '='
-          ErrorTree 'sizeof' '(' 'int' ')'
+          ESizeof
+            'sizeof'
+            '('
+            Type
+              TyBasic 'int'
+            ')'
         ';'
       VarDecl
         Type
@@ -2309,7 +2995,6 @@ int c;|xx};
         ';'
     t:1:1: error: `module` is not implemented in the parser yet
     t:2:1: error: `#foo` is not implemented in the parser yet
-    t:3:9: error: `sizeof` is not implemented in the parser yet
     t:4:9: error: `#as` is not implemented in the parser yet
     t:5:12: error: `if` is not implemented in the parser yet
     t:5:31: error: `while` is not implemented in the parser yet
@@ -2998,6 +3683,15 @@ int main(int argc, char*[] argv) {
 }
 char buf[16]; int (*f)(int); struct point { int x; }; _Atomic(int) a;
 module m = n; int s = sizeof(int) + #as(int, x) + _Generic(x, int: 1);|xx};
+    {xx|int main() {
+    auto a = sizeof(int*) + sizeof x.y + sizeof (x)[0] + sizeof(f(x, g(y))[2]);
+    auto b = alignof(T[4]) + alignof(struct { int a; });
+    auto c = xs[1..n][..n][1..][..] + (Point){ .x = 1 }.x + (int[]){ 1, 2 }[0];
+    auto d = (x) + (y)(z) - (w)[0] + (T[2]){ 1, 2 }[0] + (f(x)){}.y;
+    char[] s = "a" "b" u8"c";
+    typeof(f(x, y[2])) t = 1..2;
+    return f({ 1, 2 }, (m::Vec<int>){});
+}|xx};
   ]
 
 let survives src =
@@ -3023,4 +3717,7 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
         (List.length failed);
       List.iter (fun s -> print_endline ("FAILED: " ^ s)) failed)
     programs;
-  [%expect {| 1313 inputs, 0 failed |}]
+  [%expect {|
+    1313 inputs, 0 failed
+    613 inputs, 0 failed
+    |}]

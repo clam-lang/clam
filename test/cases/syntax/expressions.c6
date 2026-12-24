@@ -1,0 +1,29 @@
+// Every form of expression, with no mistake in it.
+type Point = struct { int x; int y; };
+
+int f(int[] xs, Point* p, Point?* q) {
+    int a = 1 + 2 * 3 - 4 / 5 % 6;
+    a = a << 1 >> 2;
+    bool b = a <= 1 != a >= 2 && a < 3 || a > 4;
+    a = a & 1 ^ 2 | 3;
+    a = b ? 1 : b ? 2 : 3;
+    a = -a + !b - ~a + *p.x + ++a + --a;
+    a++;
+    a--;
+    a += 1; a -= 1; a *= 2; a /= 2; a %= 2;
+    a <<= 1; a >>= 1; a &= 1; a ^= 1; a |= 1;
+    int*? r = &a;
+    size_t n = sizeof(int*) + sizeof(Point) + sizeof a + sizeof (a) + sizeof(xs[0]);
+    n = sizeof(f(xs, p)) + sizeof (*p).x + alignof(Point) + alignof(int[4]);
+    int[] ys = xs[1..n];
+    ys = xs[..n];
+    ys = xs[1..];
+    ys = xs[..][0..1];
+    Point c = (Point){ .x = 1, .y = 2 };
+    int d = (int[]){ 1, 2, 3 }[0] + (Point){ 1, 2 }.x + (a) + (g)(a) - (a);
+    c = { .x = xs[0], .y = q?.y };
+    char[] s = "one" "two"
+        "three";
+    char* t = c"one" c"two";
+    return g::<int, auto>(a, { 1, 2 }, (m::Vec<int>){}) + f(xs, &c, nullptr);
+}

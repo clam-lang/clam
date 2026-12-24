@@ -1,0 +1,4 @@
+char[] a = "one" "two";
+char[] b = "one" u8"two" "three";
+char* c = c"one" "two";
+int ok = 1;

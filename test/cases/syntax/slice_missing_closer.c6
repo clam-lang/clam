@@ -1,0 +1,3 @@
+int[] a = xs[1..2;
+int[] b = xs[..;
+int ok;

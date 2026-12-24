@@ -2,7 +2,7 @@
 
 `Parser.parse_file : Token.t list -> Cst.t * Source.Diagnostic.t list` turns the lexer's tokens into a lossless tree and diagnostics. It is pure, takes `.c6` and `.c6i` files alike, and never raises on bad input. `Parser.Stuck` means a bug in the parser.
 
-This document covers what is implemented: types, declarations, blocks, and a small expression parser. Statements other than `return` and expression statements, `sizeof`, `alignof`, macro invocations and `module` are reported as not implemented, each in one named place (see "Not done").
+This document covers what is implemented: types, declarations, blocks and expressions. Statements other than `return` and expression statements, macro invocations and `module` are reported as not implemented, each in one named place (see "Not done").
 
 ## Layout
 
@@ -54,12 +54,16 @@ The grammar is context free but not LR(1): the whole type comes before the decla
 - `checkpoint st` saves the token position, the length of the event list, the diagnostics and the fuel. `rollback st cp` restores them.
 - `attempt st f` runs `f`, which returns an option. If `f` returns `None`, or reports an error, everything it did is rolled back and `attempt` returns `None`. Inside an attempt `error` raises an exception that the attempt catches, so no diagnostic and no event of a failed attempt survives. `lib/parser/machinery/test` tests this.
 - `commit st` is called inside an attempt once what was read can be nothing else. From there errors are reported and the attempt goes on. The type parser calls it at a keyword that only a type has (`int`, `const`, `struct`, `typeof`). So `Vec<int v;` reports the missing `>` as a declaration would, instead of failing as an expression.
-- `shield st f` runs `f` so that `commit` does not reach the enclosing attempt. The type parser uses it for an array length, which is an expression: a type keyword inside it (in `sizeof(int)`, later) says nothing about whether the statement is a declaration.
+- `shield st f` runs `f` so that `commit` does not reach the enclosing attempt. The type parser uses it for an array length, which is an expression: a type keyword inside it (in `sizeof(int)`) says nothing about whether the statement is a declaration.
 
 ### Every use
 
 1. `Decl.try_declaration`: a block item that starts with a name. A declaration is attempted: a whole type, then a name, then `=`, `;` or `,`; or a name, `(` or `<`, a whole parameter list, and `;` or `{`. If that fails the item is an expression statement. Reason: "a statement that can be parsed as a declaration is a declaration" (`SPEC.md` section 3), and nothing before the declared name says which it is. So `T * x;`, `foo(a, b) * c;` and `a < b > c;` are declarations, and `T (x);`, `x = 1;`, `a * b + c;` are expressions. `a * b(c);` declares a function `b`, and `a * b(1);` is an expression, because the parameter list is part of the attempt.
-2. `Types.try_type`, used by `Types.type_or_expr`: an operand of `typeof` or `alignas` that starts with a name. A type followed by `)` is attempted. Reason: the operand is a type or an expression and a name starts both.
+2. `Types.try_type`, used by `Types.type_or_expr`: an operand of `typeof`, `alignas`, `sizeof` or `alignof` that starts with a name. A type followed by `)` is attempted. Reason: the operand is a type or an expression and a name starts both. When the type could also be an expression, it is rolled back and read again as a `TypeOrExpr`.
+3. `Expr.paren_name`: `(` then a name, where an expression is expected. A type followed by `)` is attempted with `try_type`. Reason: `(T){ 1 }` and `(Vec<int>){}` are compound literals and `(x)` is an expression, and only what is after the `)` says which. If the type is not also an expression (`(T*)`), it stays. If it is (`(T)`, `(T[2])`, `(f(x))`), it is rolled back and read as a `TypeOrExpr` before `{` and as an expression otherwise.
+4. `Expr.sizeof_parenthesised`: `sizeof (`. The parenthesised operand is read with `type_or_expr`. If a postfix operator follows an operand that can be an expression, or `{` follows, the parentheses were only the start of the operand (`sizeof (x)[0]`, `sizeof (T){ 0 }.m`), so it is rolled back and read as a unary expression. Reason: C23 gives `sizeof unary-expression` and `sizeof ( type-name )`, and they differ only after the `)`.
+
+Uses 3 and 4 read some tokens twice, so parentheses nested inside brackets inside parentheses cost time exponential in the depth.
 
 Nothing else backtracks. A block item or an operand that starts with a token only a type or declaration can start (`int`, `const`, `struct`, `type`, `static`, ...) is parsed directly. At file level everything is a declaration.
 
@@ -71,7 +75,41 @@ Nothing else backtracks. A block item or an operand that starts with a token onl
 - `Name_like`: a path, then `[e]` any number of times. Also an expression.
 - `Call_like`: as `Name_like` but with `(a, b)` somewhere. A function type, or a call.
 
-`type_or_expr st ~stop` emits a `Type` node for `Type_only`, an expression when no type fits, and for `Name_like` rolls back and emits one `TypeOrExpr` node: a `Path`, then `[e]` groups. The AST gives it as `Operand_either` and name resolution decides. `Call_like` is rejected as not decided: the handoff says `R(P)` is a type, but `sizeof(f(x))` is also C for the size of a call's result.
+`type_or_expr st ~stop` emits a `Type` node for `Type_only` and an expression when no type fits. For `Name_like` and `Call_like` it rolls back and emits one `TypeOrExpr` node: a `Path`, then `NeutralIndex` (`[e]`) and `NeutralArgs` (`(a, b)`) groups, where each argument is again a `TypeOrExpr`. So `sizeof(f(x, y[2]))` is:
+
+```
+ESizeof
+  'sizeof'
+  '('
+  TypeOrExpr
+    Path 'f'
+    NeutralArgs
+      '('
+      TypeOrExpr
+        Path 'x'
+      ','
+      TypeOrExpr
+        Path 'y'
+        NeutralIndex '[' ELit ']'
+      ')'
+  ')'
+```
+
+The AST gives it as `Operand_either`. `Type_or_expr.as_type` reads it as a type (a function that takes an `x` and a `y[2]` and returns an `f`) and `Type_or_expr.as_expr` as an expression (a call), and name resolution picks one. Anything only a type has (`f(int)`, `f(T x)`, `f(T*)`) makes the operand a `Type`; anything only an expression has (`f(1)`, `f(a + 1)`) makes it an expression.
+
+This is a judgement call to confirm with the language owner. The spec says the operand "is parsed as either a type or an expression, and which it is is settled when its names are resolved", and the handoff lists `R(P)` among the forms that are only types. Carrying both readings follows `AGENTS.md`.
+
+Where both fit, the type is tried first, so a macro argument or operand `a < b > (c)` is the type `a<b>(c)`.
+
+## Expressions
+
+`Expr` is a precedence climber over C23's levels, without the cast level. `E.expr` is an assignment-expression.
+
+- `sizeof` takes a unary expression or a parenthesised `type_or_expr` (`ESizeof`). `alignof` takes a parenthesised `type_or_expr`, and an operand that can only be an expression is an error, as C23 gives `alignof` a type.
+- `xs[i]` is `EIndex` and `xs[a..b]` is `ESlice`, with either bound missing. `..` anywhere else is reported by `Expr.whole`, which every expression that is not an operand of another goes through.
+- A compound literal is `ECompound`: `(`, a `Type` or `TypeOrExpr`, `)`, then an `EBraced`. A parenthesised type that is only a type and has no `{` after it is an error.
+- A braced initializer is a primary expression, so it parses wherever an expression does. Whether its type is known there is checked later.
+- A run of adjacent string literals with one prefix is one `ELit`. A run with different prefixes is reported as not decided.
 
 ## Joining `>`
 
@@ -124,7 +162,7 @@ C spellings are recognised where that is cheap and reported with the C6 spelling
 Each is one function to replace:
 
 - `Stmt.unsupported_statement`: `if`, `switch`, loops, `break`, `continue`, `defer`, `fallthrough`, labels.
-- `Expr.unsupported_expression`: `sizeof`, `alignof`, macro invocations. `Types.type_or_expr` is the operand parser `sizeof` and macro arguments need. Slicing (`a[i..j]`), compound literals and the errors for `->`, `as` and casts are not there either.
+- `Expr.unsupported_expression`: macro invocations. `Types.type_or_expr` is the parser a macro argument needs. The errors for `->`, `as`, casts and the comma operator are not there either.
 - `Decl.unsupported_declaration`: `module` and macro invocations as declarations.
 - The errors that name a replacement for `typedef`, `goto` and `[[fallthrough]]`.
 - Attributes after a type or a name (`int x [[a]]`). They are parsed before a declaration, a parameter, a member, a statement and after an enumerator's name.

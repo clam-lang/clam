@@ -9,8 +9,9 @@ int main(int argc, char*[] argv) {
     double d = 1.5e-3 + 0x1.8p0 + .5 + 1.;
     char c = '\n';
     char* s = c"hello";
-    char[] t = "a\"b" u8"c" u"d" U"e" L"f";
-    int[] xs = v[0][1];
+    char[] t = "a\"b";
+    auto u = { u8"c", u"d", U"e", L"f" };
+    int[] xs = v[0][1..2];
     int n = argc >> 1 >= 2 ? xs?.len : -1;
     n >>= 1;
     long line = 1 + \

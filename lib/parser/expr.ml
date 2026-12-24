@@ -1,9 +1,9 @@
 open Machinery
 module C = Cst
 
-(* A deliberately small expression parser: what initializers, array lengths,
-   enumerator values, bit-field widths and `return` need. *)
 module Make (T : Grammar_intf.TYPES) = struct
+  open Grammar_intf
+
   type infix =
     | Binary of { width : int; level : int }
         (** [width] tokens make the operator; a higher [level] binds tighter *)
@@ -42,8 +42,8 @@ module Make (T : Grammar_intf.TYPES) = struct
         Some (Assignment { width = 1 })
     | _ -> None
 
-  (* The one place that says an expression form is not parsed yet: `sizeof`,
-     `alignof` and macro invocations. The next step replaces it. *)
+  (* The one place that says an expression form is not parsed yet: macro
+     invocations. The next step replaces it. *)
   let unsupported_expression st =
     let m = open_ st in
     not_implemented_yet st;
@@ -63,15 +63,66 @@ module Make (T : Grammar_intf.TYPES) = struct
     expected st "an expression";
     close st m C.ErrorTree
 
-  (* Adjacent string literals are one literal. *)
+  (* Diagnostics *)
+
+  let mixed_string_prefixes st =
+    error st ~label:"a different prefix"
+      "whether adjacent string literals with different prefixes are \
+       concatenated is not decided yet"
+
+  let range_outside_slice st =
+    error st ~label:"not in a slicing expression"
+      ~notes:[ "a slice is written `xs[a..b]`, with either bound optional" ]
+      "`..` must be between the brackets of a slicing expression"
+
+  let sizeof_bare_type st =
+    error st ~label:"a type with no parentheses"
+      "a type that is the operand of `sizeof` must be in parentheses"
+
+  let alignof_expression st operand =
+    error_at st (span_of st operand) ~label:"an expression"
+      "the operand of `alignof` must be a type"
+
+  let parenthesised_type st parens =
+    error_at st (span_of st parens) ~label:"a type"
+      ~notes:[ "a compound literal is written `(T){ ... }`" ]
+      "expected an expression, found a type in parentheses"
+
+  let string_prefix : Token.kind -> Token.string_prefix option = function
+    | Token.String { prefix; text = _ } -> Some prefix
+    | _ -> None
+
+  (* Adjacent string literals with one prefix are one literal. *)
+  let rec string_run st prefix =
+    advance st;
+    match string_prefix (nth st 0) with
+    | Some next when next = prefix -> string_run st prefix
+    | Some _ ->
+        mixed_string_prefixes st;
+        while is_string (nth st 0) do
+          advance st
+        done
+    | None -> ()
+
   let literal st =
     let m = open_ st in
-    if is_string (nth st 0) then
-      while is_string (nth st 0) do
-        advance st
-      done
-    else advance st;
+    (match string_prefix (nth st 0) with
+    | Some prefix -> string_run st prefix
+    | None -> advance st);
     close st m C.ELit
+
+  (* What goes on a postfix expression. *)
+  let postfix_first : Token.kind -> bool = function
+    | Token.LParen | LBracket | Dot | QuestionDot | PlusPlus | MinusMinus ->
+        true
+    | _ -> false
+
+  (* After `sizeof (operand)`: whether the parentheses were only the start of
+     the operand, as in `sizeof (x)[0]` and `sizeof (T){ 0 }`. *)
+  let operand_continues operand k =
+    match operand with
+    | Type_operand -> k = Token.LBrace
+    | Neutral_operand | Expr_operand -> k = Token.LBrace || postfix_first k
 
   (* `a::b`, and `a::b::<T>` with explicit type arguments. *)
   let path_expr st =
@@ -83,6 +134,20 @@ module Make (T : Grammar_intf.TYPES) = struct
     close st m C.EPath
 
   let rec expr_at st level = infix_loop st (unary st) level
+
+  (* An expression that is not an operand of another: `..` after it belongs
+     to nothing. A bound of a slice is read with [expr_at]. *)
+  and whole st level =
+    let e = expr_at st level in
+    if at st Token.DotDot then stray_range st e else e
+
+  and stray_range st lhs =
+    let m = open_before st lhs in
+    range_outside_slice st;
+    advance st;
+    if expr_first (nth st 0) then ignore (expr_at st assignment_level);
+    let e = close st m C.ErrorTree in
+    if at st Token.DotDot then stray_range st e else e
 
   and infix_loop st lhs level =
     match infix st with
@@ -103,7 +168,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   and conditional st lhs =
     let m = open_before st lhs in
     advance st;
-    ignore (expr_at st assignment_level);
+    ignore (whole st assignment_level);
     expect st Token.Colon;
     ignore (expr_at st conditional_level);
     close st m C.ECond
@@ -128,7 +193,9 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Token.Ident _ -> path_expr st
     | LParen -> paren st
     | LBrace -> braced st
-    | Sizeof | Alignof | Macro_name _ -> unsupported_expression st
+    | Sizeof -> sizeof st
+    | Alignof -> alignof st
+    | Macro_name _ -> unsupported_expression st
     | Generic -> generic_selection st
     | k when literal_first k -> literal st
     | _ -> missing st
@@ -144,29 +211,132 @@ module Make (T : Grammar_intf.TYPES) = struct
         postfix st (close st m C.EPostfix)
     | _ -> lhs
 
+  (* `sizeof(T)`, `sizeof(x)`, `sizeof e` *)
+  and sizeof st =
+    let m = open_ st in
+    advance st;
+    (match nth st 0 with
+    | Token.LParen -> sizeof_parenthesised st
+    | k when type_only_first k ->
+        sizeof_bare_type st;
+        ignore (T.type_ st)
+    | _ -> ignore (unary st));
+    close st m C.ESizeof
+
+  (* The parenthesised operand is read first. If what follows shows the
+     parentheses were only the start of an expression, it is read again as
+     one. *)
+  and sizeof_parenthesised st =
+    let start = checkpoint st in
+    let opening = current st in
+    advance st;
+    let operand = T.type_or_expr st ~stop:(fun k -> k = Token.RParen) in
+    expect_closing st Token.RParen opening;
+    if operand_continues operand (nth st 0) then (
+      rollback st start;
+      ignore (unary st))
+
+  (* `alignof(T)` *)
+  and alignof st =
+    let m = open_ st in
+    advance st;
+    if at st Token.LParen then (
+      let opening = current st in
+      advance st;
+      let first = position st in
+      (match T.type_or_expr st ~stop:(fun k -> k = Token.RParen) with
+      | Type_operand | Neutral_operand -> ()
+      | Expr_operand -> alignof_expression st { first; last = position st });
+      expect_closing st Token.RParen opening)
+    else (
+      expected st "`(`";
+      if type_first (nth st 0) then
+        ignore (T.type_or_expr st ~stop:(fun _ -> true)));
+    close st m C.EAlignof
+
+  (* `(e)`, or the type of a compound literal, `(T){ ... }` *)
   and paren st =
+    match nth st 1 with
+    | Token.Ident _ -> paren_name st
+    | k when type_only_first k -> paren_type st
+    | _ -> paren_expr st
+
+  and paren_expr st =
     let m = open_ st in
     let opening = current st in
     advance st;
-    ignore (expr_at st assignment_level);
+    ignore (whole st assignment_level);
     expect_closing st Token.RParen opening;
     close st m C.EParen
+
+  (* `(int)`, `(const T)`: what is in the parentheses starts as only a type
+     can. *)
+  and paren_type st =
+    let first = position st in
+    let m = open_ st in
+    let opening = current st in
+    advance st;
+    ignore (T.type_ st);
+    expect_closing st Token.RParen opening;
+    after_paren_type st m ~first
+
+  (* What is in the parentheses starts with a name. It is tried as a type. A
+     type that is also an expression is one only before `{`. *)
+  and paren_name st =
+    let start = checkpoint st in
+    let first = position st in
+    let m = open_ st in
+    advance st;
+    match T.try_type st ~stop:(fun k -> k = Token.RParen) with
+    | Some Type_only ->
+        advance st;
+        after_paren_type st m ~first
+    | Some (Name_like | Call_like) when nth st 1 = Token.LBrace ->
+        rollback st start;
+        paren_neutral st
+    | Some (Name_like | Call_like) | None ->
+        rollback st start;
+        paren_expr st
+
+  and paren_neutral st =
+    let m = open_ st in
+    advance st;
+    T.neutral st;
+    advance st;
+    compound_literal st m
+
+  (* After `(T)` where `T` is only a type. *)
+  and after_paren_type st m ~first =
+    if at st Token.LBrace then compound_literal st m
+    else (
+      parenthesised_type st { first; last = position st };
+      close st m C.ErrorTree)
+
+  and compound_literal st m =
+    ignore (braced st);
+    close st m C.ECompound
 
   and call st lhs =
     let m = open_before st lhs in
     let args = open_ st in
     delimited st ~close:Token.RParen ~first:expr_first ~what:"an argument"
-      (fun st -> ignore (expr_at st assignment_level));
+      (fun st -> ignore (whole st assignment_level));
     finish st args C.ArgList;
     close st m C.ECall
 
+  (* `xs[i]`, `xs[a..b]`, `xs[..]` *)
   and index st lhs =
     let m = open_before st lhs in
     let opening = current st in
     advance st;
-    ignore (expr_at st assignment_level);
+    if not (at st Token.DotDot) then ignore (expr_at st assignment_level);
+    let kind = if eat st Token.DotDot then slice_end st else C.EIndex in
     expect_closing st Token.RBracket opening;
-    close st m C.EIndex
+    close st m kind
+
+  and slice_end st =
+    if not (at st Token.RBracket) then ignore (expr_at st assignment_level);
+    C.ESlice
 
   and member st lhs =
     let m = open_before st lhs in
@@ -191,7 +361,7 @@ module Make (T : Grammar_intf.TYPES) = struct
         designators st;
         expect st Token.Eq
     | _ -> ());
-    ignore (expr_at st assignment_level);
+    ignore (whole st assignment_level);
     finish st m C.InitItem
 
   and designators st =
@@ -207,12 +377,12 @@ module Make (T : Grammar_intf.TYPES) = struct
         let m = open_ st in
         let opening = current st in
         advance st;
-        ignore (expr_at st conditional_level);
+        ignore (whole st conditional_level);
         expect_closing st Token.RBracket opening;
         finish st m C.Designator;
         designators st
     | _ -> ()
 
-  let expr st = ignore (expr_at st assignment_level)
-  let constant_expr st = ignore (expr_at st conditional_level)
+  let expr st = ignore (whole st assignment_level)
+  let constant_expr st = ignore (whole st conditional_level)
 end

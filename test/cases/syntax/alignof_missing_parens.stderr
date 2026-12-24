@@ -1,0 +1,4 @@
+error: expected `(`, found `int`
+    ┌─ alignof_missing_parens.c6:1:17
+  1 │  int a = alignof int;
+    │                  ^^^ expected `(` here

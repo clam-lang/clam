@@ -1,0 +1,8 @@
+error: whether adjacent string literals with different prefixes are concatenated is not decided yet
+    ┌─ string_prefixes_differ.c6:2:18
+  2 │  char[] b = "one" u8"two" "three";
+    │                   ^^^^^^^ a different prefix
+error: whether adjacent string literals with different prefixes are concatenated is not decided yet
+    ┌─ string_prefixes_differ.c6:3:18
+  3 │  char* c = c"one" "two";
+    │                   ^^^^^ a different prefix
