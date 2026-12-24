@@ -541,10 +541,9 @@ let list_recovery : Token.kind -> bool = function
   | Token.RParen | RBracket | LBrace | Eq -> true
   | k -> stmt_end k || recovery_keyword k
 
-let bracket_nesting : Token.kind -> int = function
-  | Token.LParen | LBracket | LBrace -> 1
-  | RParen | RBracket | RBrace -> -1
-  | _ -> 0
+let closing_bracket : Token.kind -> bool = function
+  | Token.RParen | RBracket | RBrace -> true
+  | _ -> false
 
 let closer : Token.kind -> Token.kind option = function
   | Token.LParen -> Some Token.RParen
@@ -581,7 +580,7 @@ let skip_to st ~(stop : Token.t -> bool) =
     | _, Some close ->
         advance st;
         go (close :: open_)
-    | _, None when bracket_nesting k < 0 -> (
+    | _, None when closing_bracket k -> (
         match close_bracket k open_ with
         | Some outer ->
             advance st;
@@ -610,7 +609,7 @@ let skip_group st =
     | open_ when at_eof st || unclosed_before (nth st 0) open_ -> ()
     | open_ -> (
         let k = nth st 0 in
-        match (closer k, bracket_nesting k < 0) with
+        match (closer k, closing_bracket k) with
         | Some close, _ ->
             advance st;
             go (close :: open_)
@@ -657,7 +656,7 @@ let enclosing_closers st =
     if i < 0 then List.rev found
     else
       let k = st.tokens.(i).kind in
-      match (closer k, bracket_nesting k < 0) with
+      match (closer k, closing_bracket k) with
       | Some close, _ -> (
           match close_bracket close pending with
           | Some outer -> go (i - 1) outer found
@@ -670,7 +669,7 @@ let enclosing_closers st =
 (* A closing bracket that closes nothing the current token is inside. *)
 let at_stray_closer st =
   let k = nth st 0 in
-  bracket_nesting k < 0 && not (List.mem k (enclosing_closers st))
+  closing_bracket k && not (List.mem k (enclosing_closers st))
 
 (* The [)] or []] of a bracket the current token is inside: it belongs to
    what is around, and is not skipped with what is in the way. A [}] is left
@@ -778,7 +777,7 @@ let nested st ~too_deep f =
     st.depth <- st.depth + 1;
     Fun.protect ~finally:(fun () -> leave st) f)
 
-let element_end k = k = Token.Comma || stmt_end k || bracket_nesting k < 0
+let element_end k = k = Token.Comma || stmt_end k || closing_bracket k
 
 (* Up to the end of an element. A `:` ends it too, unless a `?` skipped on
    the way is waiting for it. *)
@@ -850,7 +849,7 @@ let further_on_line st ~found =
     | [], _ when found k -> true
     | _, _ when recovery_keyword k -> false
     | _, Some inner -> go (i + 1) (inner :: open_)
-    | _, None when bracket_nesting k < 0 -> (
+    | _, None when closing_bracket k -> (
         match close_bracket k open_ with
         | Some outer -> go (i + 1) outer
         | None -> (not (List.mem k (Lazy.force enclosing))) && go (i + 1) [])
@@ -895,7 +894,7 @@ let balanced st =
             let opening = current st in
             advance st;
             go ((inner, opening) :: stack)
-        | None when at_eof st || bracket_nesting k < 0 ->
+        | None when at_eof st || closing_bracket k ->
             expect_closing st close opening
         | None ->
             advance st;
