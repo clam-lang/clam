@@ -1,6 +1,7 @@
 int f(int a) {
     static int s;
-    type U = int;
+    type U;
+    type V<T> = T;
     defer a = 1;
     return a;
 }

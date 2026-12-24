@@ -1,0 +1,35 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+type T = int;
+
+int main() {
+    T n = 1;
+    type T = struct { int v; T*? next; };
+    T a = { 2 };
+    T b = { 3, &a };
+    print(n); print(a.v); print(b.v);
+    if (b.next == &a) print(4);
+    {
+        type T = bool;
+        T yes = true;
+        if (yes) print(5);
+    }
+    struct { int inner; } s = { 6 };
+    print(s.inner);
+    type Empty = struct {};
+    Empty e = {};
+    e = {};
+    print(7);
+}

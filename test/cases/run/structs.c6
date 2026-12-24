@@ -1,0 +1,52 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+type Point = struct { int x; int y; };
+type Line = struct { Point from; Point to; bool dashed; };
+
+Point origin;
+Line unit = { .to = { .x = 1 }, .dashed = true };
+
+Point make(int x, int y) { return { x, y }; }
+Point swapped(Point p) { int x = p.x; p.x = p.y; p.y = x; return p; }
+int sum(Line l) { return l.from.x + l.from.y + l.to.x + l.to.y; }
+
+int main() {
+    print(origin.x + origin.y);
+    print(unit.to.x);
+    print(unit.to.y);
+    if (unit.dashed) print(100);
+    Point p = { 3, 4 };
+    Point q = p;
+    q.x = 30;
+    print(p.x); print(q.x); print(q.y);
+    q = swapped(q);
+    print(q.x); print(q.y);
+    print(swapped(make(5, 6)).x);
+    Line l = { p, .to = make(7, 8) };
+    print(sum(l));
+    print(sum({ { 1, 2 }, { 3, 4 }, false }));
+    l.to.y += 100;
+    l.from = l.to;
+    print(l.from.y);
+    print(l.from.x++ + l.from.x);
+    p = { p.y, p.x };
+    print(p.x); print(p.y);
+    print((Point){ .y = 9, .x = 1 }.y);
+    auto r = true ? p : q;
+    r.x = 77;
+    print(p.x); print(r.x);
+    Line zero = {};
+    print(sum(zero));
+}

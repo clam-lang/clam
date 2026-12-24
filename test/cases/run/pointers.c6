@@ -1,0 +1,81 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+type Node = struct { int value; Node*? next; };
+type Pair = struct { int a; int b; };
+
+int count = 10;
+int* where = &count;
+Pair both = { 1, 2 };
+int* inner = &both.b;
+void* untyped = &both;
+
+void add(int* n, int by) { *n += by; }
+Pair* pick(Pair* a, Pair* b, bool first) { return first ? a : b; }
+int is_null(void*? p) { if (p) return 0; return 1; }
+
+int main() {
+    int n = 1;
+    int* p = &n;
+    *p = 5;
+    print(n);
+    add(&n, 3);
+    add(p, 1);
+    print(*p);
+    int** pp = &p;
+    **pp = 42;
+    print(n);
+    *where = 11;
+    print(count);
+    *inner = 20;
+    print(both.b);
+
+    Pair x = { 1, 2 };
+    Pair y = { 3, 4 };
+    pick(&x, &y, false).a = 30;
+    print(y.a);
+    Pair* q = &x;
+    Pair** qq = &q;
+    qq.b = 9;
+    print(x.b);
+    (*qq).a++;
+    print(x.a);
+    ++qq.a;
+    print(q.a);
+    *q = y;
+    print(x.a);
+    int* field = &q.b;
+    *field = 8;
+    print(x.b);
+
+    Node last = { 2 };
+    Node first = { 1, &last };
+    if (first.next) print(200);
+    if (!last.next) print(201);
+    if (first.next == &last) print(202);
+    if (last.next == nullptr) print(203);
+    if (first.next != nullptr && p == &n) print(204);
+    print(is_null(nullptr));
+    print(is_null(&n));
+    Node*? none = nullptr;
+    none = &first;
+    if (none != &first) print(205);
+    while (none) { none = nullptr; print(206); }
+    void* raw = &n;
+    if (raw == p) print(207);
+    auto null = nullptr;
+    if (null == nullptr) print(208);
+    if (Node*? found = first.next) print(209);
+    return 0;
+}

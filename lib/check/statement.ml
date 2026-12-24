@@ -35,14 +35,24 @@ let inferred_local st v =
 let variables st decl =
   match (Var_decl.ty decl, Var_decl.variables decl) with
   | Some written, variables ->
-      let ty, diagnostics = Interface.Type_syntax.value written in
-      List.iter (report st) diagnostics;
+      let ty = value_type st written in
       List.filter_map (local st ty) variables
   | None, variables ->
       (match variables with
       | _ :: second :: _ -> report_at st second Errors.inferred_several
       | [] | [ _ ] -> ());
       List.filter_map (inferred_local st) variables
+
+let local_type st decl =
+  List.iter (report st)
+    (Interface.Annotation.attributes (Type_def.attributes decl));
+  match
+    ( Option.bind (Type_def.name decl) (fun token ->
+          Resolve.definition token st.resolved),
+      Type_def.ty decl )
+  with
+  | Some symbol, Some written -> define_type st symbol written
+  | _ -> ()
 
 let locals st = function
   | Decl_var decl ->
@@ -51,12 +61,20 @@ let locals st = function
       List.iter (report st)
         (Interface.Annotation.alignas (Var_decl.alignas decl));
       variables st decl
-  | Decl_type _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
+  | Decl_type decl ->
+      local_type st decl;
+      []
+  | Decl_fn _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
   | Decl_module _ | Decl_module_type _ | Decl_error _ ->
       []
 
-let variable_condition ({ symbol; ty; _ } : Typed.local) =
-  typed (Variable symbol) ty
+let variable_condition st h ({ symbol; ty; _ } : Typed.local) =
+  match ty with
+  | Struct _ ->
+      report_at st h (fun span -> Errors.not_a_condition span ty);
+      invalid
+  | Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Error ->
+      typed (Load (Variable symbol)) ty
 
 (* With no condition written, the declared variable is the condition. *)
 let header st h : Typed.header =
@@ -65,7 +83,7 @@ let header st h : Typed.header =
   in
   let condition =
     match (Cond_header.condition h, List.rev declared) with
-    | None, last :: _ -> variable_condition last
+    | None, last :: _ -> variable_condition st h last
     | e, _ -> Expression.condition st e
   in
   { declared; condition }
@@ -89,7 +107,7 @@ let assign st written target ty op value : Typed.stmt list =
       ]
   | Compound op ->
       let ({ ty; _ } : Typed.expr) =
-        Expression.arithmetic st written (Variable target) ty
+        Expression.arithmetic st written (Load target) ty
       in
       let value = Expression.sub st ~expected:ty value in
       [ Assign { target; op = Some (compound_operator op); value } ]
@@ -109,7 +127,7 @@ let assignment st s =
 let return st s ~(result : Ty.t) : Typed.stmt =
   match (Return_stmt.value s, result) with
   | None, (Void | Error) -> Return None
-  | None, (Int | Bool) ->
+  | None, (Int | Bool | Pointer _ | Optional _ | Nullptr | Struct _) ->
       span s
       |> Option.iter (fun span ->
           report st (Errors.return_without_value span result));
@@ -117,7 +135,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
   | Some e, Void ->
       ignore (reject st e Errors.return_with_value);
       Return None
-  | Some e, (Int | Bool | Error) ->
+  | Some e, (Int | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error)
+    ->
       Return (Some (Expression.expr st ~expected:result e))
 
 (* Those of a declaration are its own, which [locals] reports. *)
@@ -304,9 +323,21 @@ and for_ st context ~name s : Typed.stmt =
   let body = stmt_opt st (inside label ~name Loop context) (For_stmt.body s) in
   For { label; init; condition; step; body }
 
+(* The enum unions that a `switch` can also be on are to come. *)
+and switchable st h (header : Typed.header) : Typed.header =
+  match header.condition.ty with
+  | Int | Bool | Error -> header
+  | (Void | Pointer _ | Optional _ | Nullptr | Struct _) as ty ->
+      h
+      |> Option.iter (fun h ->
+          report_at st h (fun span -> Errors.not_switchable span ty));
+      { header with condition = invalid }
+
 and switch st context ~name s : Typed.stmt =
   let label = new_label st in
-  let header = header_opt st (Switch_stmt.header s) in
+  let header =
+    header_opt st (Switch_stmt.header s) |> switchable st (Switch_stmt.header s)
+  in
   let clauses = Switch_stmt.clauses s in
   let cases =
     clauses

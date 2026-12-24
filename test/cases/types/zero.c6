@@ -1,0 +1,18 @@
+type P = struct { int* p; };
+type Q = struct { P inner; int n; };
+type R = struct { P*? p; int*? q; };
+int* a;
+P b;
+Q c;
+R d;
+int*? e;
+int n;
+Q f = { .n = 1 };
+Q g = { { &n } };
+
+void h() {
+    int* p;
+    Q q;
+    p = &n;
+    q.inner.p = p;
+}

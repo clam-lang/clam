@@ -1,0 +1,40 @@
+type P = struct { int x; int y; };
+type Q = struct { int x; int y; };
+type Same = P;
+type L = struct { P from; int* to; };
+void nothing() {}
+
+void f(int n, P p, Q q, L l, P* r) {
+    p = q;
+    Same same = p;
+    p.z = 1;
+    r.z = 1;
+    n.x = 1;
+    nothing().x;
+    l.from = r;
+    l.from = *r;
+    p == p;
+    p + p;
+    -p;
+    p++;
+    p += p;
+    if (p) {}
+    if (P t = p) {}
+    p ? 1 : 2;
+    !p;
+    switch (p) {}
+    p = 1;
+    n = p;
+    P;
+    P();
+    n = P + 1;
+    &P;
+    P = p;
+    (*r).x = true;
+    f(1, p, p, l, r);
+    r?.x;
+}
+P get() {}
+P no_value() { return; }
+int member() { get().x = 1; return get().x; }
+P* address() { return &get(); }

@@ -3,7 +3,6 @@ int b = 10L;
 int c = '\x41';
 int d = 1.5;
 int e = "text";
-int g = nullptr;
 
 void f() {
     if (5u) {}

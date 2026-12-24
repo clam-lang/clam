@@ -1,4 +1,4 @@
-type checked = { values : Interface.t; typed : Typed.t }
+type checked = { interface : Interface.t; typed : Typed.t }
 
 let printed (result, diagnostics) =
   diagnostics
@@ -21,7 +21,11 @@ let check src =
       file
     |> printed
   in
-  let values = Interface.read names ~declared:Interface.empty file |> printed in
+  let interface =
+    Interface.read names Implementation ~declared:Interface.empty
+      ~included:Interface.empty file
+    |> printed
+  in
   let resolved = Resolve.run names file |> printed in
-  let typed = Check.run names ~resolved ~values file |> printed in
-  { values; typed }
+  let typed = Check.run names ~resolved ~interface file |> printed in
+  { interface; typed }

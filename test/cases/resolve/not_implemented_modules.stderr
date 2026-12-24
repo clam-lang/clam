@@ -30,19 +30,23 @@ error: module types are not implemented yet
     ┌─ not_implemented_modules.c6:8:1
   8 │  module type S { }
     │  ^^^^^^^^^^^^^^^^^ 
-error: type definitions are not implemented yet
-    ┌─ not_implemented_modules.c6:9:1
-  9 │  type T = int;
-    │  ^^^^^^^^^^^^^ 
+error: generic types are not implemented yet
+    ┌─ not_implemented_modules.c6:9:8
+  9 │  type T<A> = A;
+    │         ^ 
+error: abstract types are not implemented yet
+    ┌─ not_implemented_modules.c6:10:1
+ 10 │  type U;
+    │  ^^^^^^^ 
 error: generic functions are not implemented yet
-    ┌─ not_implemented_modules.c6:10:11
- 10 │  void swap<A>(A* a, A* b) { }
+    ┌─ not_implemented_modules.c6:11:11
+ 11 │  void swap<A>(A* a, A* b) { }
     │            ^ 
 error: `static_assert` is not implemented yet
-    ┌─ not_implemented_modules.c6:11:1
- 11 │  static_assert(1);
+    ┌─ not_implemented_modules.c6:12:1
+ 12 │  static_assert(1);
     │  ^^^^^^^^^^^^^^^^^ 
 error: `constexpr` at module level is not implemented yet
-    ┌─ not_implemented_modules.c6:12:1
- 12 │  constexpr int limit = 3;
+    ┌─ not_implemented_modules.c6:13:1
+ 13 │  constexpr int limit = 3;
     │  ^^^^^^^^^ 

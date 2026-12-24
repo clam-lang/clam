@@ -1,9 +1,10 @@
 # Resolve
 
-`Resolve.run` takes a module's own `Modules.t` and its `.c6`, and records which symbol each path in an expression stands for and which symbol each local variable and parameter has. Both are looked up by the offset a name starts at, which is unique in a file.
+`Resolve.run` takes a module's own `Modules.t` and its `.c6`, and records which symbol each path in a function body stands for, in an expression or a type, and which symbol each local variable, local type and parameter has. Both are looked up by the offset a name starts at, which is unique in a file.
 
 - A path of one name is looked up in the function's scopes, then in the module. In a longer path every name but the last is a module.
 - A scope is an immutable value. A statement gives the scope after it, and only a declaration changes it.
+- Types and values share one namespace, so a local variable hides a type of the same name. A type is in scope in its own definition. The types in declarations at the top level are looked up by `Interface`, not here.
 - As in C23, a variable is in scope in its own initializer unless its type is inferred from it, and the parameters are in the same block as the function's body.
 - Members and methods need types, and are left to the checker, as is what a `break` or `continue` names. A name in a `case` label is resolved here, which has to change when a `switch` can be on an enum union.
 

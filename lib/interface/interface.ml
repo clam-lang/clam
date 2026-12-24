@@ -1,17 +1,25 @@
 include Interface_intf.Types
 open Ast
-module Type_syntax = Type_syntax
+module Elaborate = Elaborate
 module Annotation = Annotation
 module Diagnostic = Source.Diagnostic
 
-type state = {
-  module_ : Modules.t;
-  values : t;
-  diagnostics : Diagnostic.t list;  (** the last one first *)
-}
+let empty =
+  {
+    values = Symbol.Map.empty;
+    types = Symbol.Map.empty;
+    structs = Symbol.Struct_id.Map.empty;
+  }
 
-let empty = Symbol.Map.empty
-let union a b = Symbol.Map.union (fun _ value _ -> Some value) a b
+let union a b =
+  let first _ a _ = Some a in
+  {
+    values = Symbol.Map.union first a.values b.values;
+    types = Symbol.Map.union first a.types b.types;
+    structs = Symbol.Struct_id.Map.union first a.structs b.structs;
+  }
+
+(* Diagnostics *)
 
 let pp_kind ppf = function
   | Function signature -> Ty.pp_signature ppf signature
@@ -22,8 +30,99 @@ let type_differs name span ~earlier =
     ~label:(Format.asprintf "declared as `%a` before" pp_kind earlier)
     (Format.asprintf "every declaration of `%s` must give it the same type" name)
 
-let report diagnostics st =
-  { st with diagnostics = List.rev_append diagnostics st.diagnostics }
+let not_a_type span =
+  Diagnostic.error span ~label:"not a type" "expected the name of a type"
+
+let defined_as_itself span =
+  Diagnostic.error span ~label:"the type being defined"
+    "a type must not be defined as itself"
+
+(* Types *)
+
+type definition = { name : string; written : type_ }
+
+(** How far the definition of a type is. *)
+type progress = Waiting of definition | Being_defined | Defined of Ty.t
+
+type types = { module_ : Modules.t; mutable progress : progress Symbol.Map.t }
+
+let set types symbol progress =
+  types.progress <- Symbol.Map.add symbol progress types.progress
+
+let define types elaborate symbol { name; written } =
+  set types symbol Being_defined;
+  let ty = Elaborate.definition elaborate ~name written in
+  set types symbol (Defined ty);
+  ty
+
+let type_of types elaborate span symbol : Ty.t =
+  match Symbol.Map.find_opt symbol types.progress with
+  | Some (Defined ty) -> ty
+  | Some (Waiting definition) -> define types elaborate symbol definition
+  | Some Being_defined ->
+      Elaborate.report elaborate (defined_as_itself span);
+      Error
+  | None -> failwith "a type with no definition"
+
+let named types elaborate path : Ty.t =
+  match (Modules.lookup path types.module_, span path) with
+  | Error diagnostic, _ ->
+      Elaborate.report elaborate diagnostic;
+      Error
+  | Ok (Some { kind = Type; symbol; _ }), Some span ->
+      type_of types elaborate span symbol
+  | Ok (Some { kind = Function | Variable; _ }), Some span ->
+      Elaborate.report elaborate (not_a_type span);
+      Error
+  | Ok _, _ -> Error
+
+(* The module's symbol for a name that a file declares. [None] when the
+   declaration has been reported. *)
+let declared_symbol module_ (token : Token.t option) =
+  match Option.bind token Token.name with
+  | None -> None
+  | Some name -> (
+      match Modules.find name module_ with
+      | Some (Known entity) -> Some (entity, name)
+      | Some Unknown | None -> None)
+
+(* A type that is defined twice has been reported, and the first counts. *)
+let add_definition types decl =
+  match
+    (declared_symbol types.module_ (Type_def.name decl), Type_def.ty decl)
+  with
+  | Some ({ symbol; kind = Type; _ }, name), Some written
+    when not (Symbol.Map.mem symbol types.progress) ->
+      set types symbol (Waiting { name; written })
+  | _ -> ()
+
+let define_waiting types elaborate =
+  types.progress
+  |> Symbol.Map.iter (fun symbol -> function
+    | Waiting _ -> (
+        (* An earlier one may have needed this one. *)
+        match Symbol.Map.find symbol types.progress with
+        | Waiting definition ->
+            ignore (define types elaborate symbol definition)
+        | Being_defined | Defined _ -> ())
+    | Being_defined | Defined _ -> ())
+
+let defined types =
+  types.progress
+  |> Symbol.Map.filter_map (fun _ -> function
+    | Defined ty -> Some ty
+    | Waiting _ | Being_defined -> None)
+
+(* Functions and variables *)
+
+type state = {
+  module_ : Modules.t;
+  elaborate : Elaborate.t;
+  mutable values : value Symbol.Map.t;
+}
+
+let report st diagnostics =
+  List.iter (Elaborate.report st.elaborate) diagnostics
 
 (* What stands for two declarations that differ, so that neither the body of the
    function nor its uses are reported for the difference again. *)
@@ -42,25 +141,19 @@ let agree a b =
   | Variable a, Variable b -> Ty.agrees a b
   | Function _, Variable _ | Variable _, Function _ -> true
 
-let add_symbol symbol span value st =
+let add_symbol st symbol span value =
+  let set value = st.values <- Symbol.Map.add symbol value st.values in
   match Symbol.Map.find_opt symbol st.values with
-  | Some earlier when agree earlier.kind value.kind -> st
+  | None -> set value
+  | Some earlier when agree earlier.kind value.kind -> ()
   | Some earlier ->
-      let kind = reconcile earlier.kind value.kind in
-      { st with values = Symbol.Map.add symbol { earlier with kind } st.values }
-      |> report [ type_differs (Symbol.name symbol) span ~earlier:earlier.kind ]
-  | None -> { st with values = Symbol.Map.add symbol value st.values }
+      report st [ type_differs (Symbol.name symbol) span ~earlier:earlier.kind ];
+      set { earlier with kind = reconcile earlier.kind value.kind }
 
-let add (token : Token.t option) value st =
-  match token with
-  | None -> st
-  | Some token -> (
-      match
-        Option.bind (Token.name token) (fun name ->
-            Modules.find name st.module_)
-      with
-      | Some (Known entity) -> add_symbol entity.symbol token.span value st
-      | Some Unknown | None -> st)
+let add st (token : Token.t option) value =
+  match (token, declared_symbol st.module_ token) with
+  | Some token, Some ({ symbol; _ }, _) -> add_symbol st symbol token.span value
+  | _ -> ()
 
 let linkage specifiers =
   let is_extern (token : Token.t) =
@@ -68,62 +161,72 @@ let linkage specifiers =
   in
   if List.exists is_extern specifiers then C_symbol else Native
 
-let missing = (Ty.Error, [])
-
-let signature decl =
-  let result, result_diagnostics =
-    Option.fold ~none:missing ~some:Type_syntax.result (Fn_decl.result decl)
+let function_ st decl =
+  let elaborated elaborate = Option.fold ~none:Ty.Error ~some:elaborate in
+  report st (Annotation.attributes (Fn_decl.attributes decl));
+  report st (Annotation.alignas (Fn_decl.alignas decl));
+  let param p =
+    report st (Annotation.attributes (Param.attributes p));
+    elaborated (Elaborate.value st.elaborate) (Param.ty p)
   in
-  let params, param_diagnostics =
-    Fn_decl.params decl
-    |> List.map (fun p ->
-        Option.fold ~none:missing ~some:Type_syntax.value (Param.ty p))
-    |> List.split
+  let result =
+    elaborated (Elaborate.result st.elaborate) (Fn_decl.result decl)
   in
-  ({ Ty.params; result }, result_diagnostics @ List.concat param_diagnostics)
+  let params = List.map param (Fn_decl.params decl) in
+  add st (Fn_decl.name decl)
+    {
+      kind = Function { params; result };
+      linkage = linkage (Fn_decl.specifiers decl);
+    }
 
-let param_attributes p = Annotation.attributes (Param.attributes p)
-
-let function_ decl st =
-  let signature, diagnostics = signature decl in
-  let linkage = linkage (Fn_decl.specifiers decl) in
-  st
-  |> report (Annotation.attributes (Fn_decl.attributes decl))
-  |> report (Annotation.alignas (Fn_decl.alignas decl))
-  |> report (List.concat_map param_attributes (Fn_decl.params decl))
-  |> report diagnostics
-  |> add (Fn_decl.name decl) { kind = Function signature; linkage }
-
-let variables decl st =
-  let ty, diagnostics =
-    Option.fold ~none:missing ~some:Type_syntax.value (Var_decl.ty decl)
+let variables st decl =
+  report st (Annotation.attributes (Var_decl.attributes decl));
+  report st (Annotation.alignas (Var_decl.alignas decl));
+  let ty =
+    Var_decl.ty decl
+    |> Option.fold ~none:Ty.Error ~some:(Elaborate.value st.elaborate)
   in
   let linkage = linkage (Var_decl.specifiers decl) in
   Var_decl.variables decl
-  |> List.fold
-       ~init:
-         (st
-         |> report (Annotation.attributes (Var_decl.attributes decl))
-         |> report (Annotation.alignas (Var_decl.alignas decl))
-         |> report diagnostics)
-       (fun st v -> add (Variable.name v) { kind = Variable ty; linkage } st)
+  |> List.iter (fun v ->
+      add st (Variable.name v) { kind = Variable ty; linkage })
 
 (* [Modules] has reported the declarations it does not handle. *)
 let declaration st = function
   | Decl_fn decl when List.is_empty (Fn_decl.type_params decl) ->
-      function_ decl st
-  | Decl_var decl -> variables decl st
+      function_ st decl
+  | Decl_var decl -> variables st decl
   | Decl_attr decl ->
-      report (Annotation.attributes (Attr_decl.attributes decl)) st
+      report st (Annotation.attributes (Attr_decl.attributes decl))
   | Decl_fn _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
   | Decl_module _ | Decl_module_type _ | Decl_error _ ->
-      st
+      ()
 
-let read module_ ~declared file =
-  let st =
-    File.decls file
-    |> List.fold
-         ~init:{ module_; values = declared; diagnostics = [] }
-         declaration
+let read module_ origin ~declared ~included file =
+  let known = union declared included in
+  let types : types =
+    { module_; progress = Symbol.Map.map (fun ty -> Defined ty) known.types }
   in
-  (st.values, List.rev st.diagnostics)
+  let elaborate =
+    Elaborate.create (Modules.id module_) origin ~structs:known.structs
+      ~name:(named types)
+  in
+  let decls = File.decls file in
+  decls
+  |> List.iter (function
+    | Decl_type decl ->
+        List.iter
+          (Elaborate.report elaborate)
+          (Annotation.attributes (Type_def.attributes decl));
+        add_definition types decl
+    | _ -> ());
+  define_waiting types elaborate;
+  let st = { module_; elaborate; values = declared.values } in
+  List.iter (declaration st) decls;
+  Elaborate.finish elaborate;
+  ( {
+      values = st.values;
+      types = defined types;
+      structs = Elaborate.structs elaborate;
+    },
+    Elaborate.diagnostics elaborate )

@@ -2,7 +2,12 @@
     backends. Expressions have no effects, except that evaluating one can fail a
     check. Everything else is a statement, in the order it happens. *)
 
-type ty = Int32 | Bool
+type ty =
+  | Int32
+  | Bool
+  | Pointer of ty  (** may be null; the checker has kept nulls away *)
+  | Void_pointer
+  | Struct of Symbol.Struct_id.t
 
 type local = { index : int; name : string; ty : ty }
 (** [index] is unique in a function; [name] is for people. *)
@@ -11,23 +16,40 @@ type global =
   | Native of Symbol.t
   | C_symbol of string  (** a function or variable of that name in C *)
 
-type constant = Int32_value of int | Bool_value of bool
+type member = { index : int; name : string }
+(** Of a struct, by its place among the members; the name is for people. *)
+
+type constant =
+  | Int32_value of int
+  | Bool_value of bool
+  | Null
+  | Address of { global : global; members : member list }
+      (** the outermost member first *)
+  | Struct_value of constant list
 
 type expr =
   | Constant of constant
-  | Local of local
-  | Global of global
+  | Load of place  (** the value there *)
+  | Address_of of place
+  | Member_of of expr * member
+  | Make_struct of Symbol.Struct_id.t * expr list
+      (** a value for each member *)
+  | Cast of ty * expr  (** from a pointer to another pointer type *)
   | Arith of Operator.arith * expr * expr
       (** on [Int32]. What C23 leaves undefined for the operator is a failed
           check. *)
   | Bit_not of expr
   | Compare of Operator.compare * expr * expr
-  | Is_nonzero of expr  (** of an [Int32], as a [Bool] *)
+  | Is_nonzero of expr  (** of an [Int32] or a pointer, as a [Bool] *)
   | Not of expr  (** of a [Bool] *)
   | Select of { condition : expr; then_ : expr; else_ : expr }
       (** evaluates only the one it selects *)
 
-type place = Local_place of local | Global_place of global
+and place =
+  | Local of local
+  | Global of global
+  | Deref of expr
+  | Member of place * member
 
 (** Names a loop or a block, for [Break]. Unique in a function. *)
 type label = Label of int
@@ -62,13 +84,16 @@ type fn = {
   body : stmt list;  (** with a [result], its end is never reached *)
 }
 
-type variable = { symbol : Symbol.t; value : constant }
+type variable = { symbol : Symbol.t; ty : ty; value : constant }
+type struct_ = { id : Symbol.Struct_id.t; members : ty list }
 
 type import =
   | Import_function of global * signature
   | Import_variable of global * ty
 
 type t = {
+  structs : struct_ list;
+      (** each after those that its members have in them by value *)
   imports : import list;
       (** every function and variable the module uses or defines, declared *)
   variables : variable list;

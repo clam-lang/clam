@@ -15,8 +15,12 @@ val value : State.t -> Ast.expr option -> Typed.expr
 val condition : State.t -> Ast.expr option -> Typed.expr
 (** Something used as true or false. *)
 
-val target : State.t -> Ast.expr -> (Symbol.t * Ty.t) option
-(** The variable that an expression names, to be changed. *)
+val target : State.t -> Ast.expr -> (Typed.place * Ty.t) option
+(** The place that an expression names, to be changed. *)
+
+val zero_at : State.t -> Source.Span.t -> Ty.t -> Typed.expr
+(** The value for zero initialization, reported at the span when the type has
+    none. *)
 
 val arithmetic : State.t -> Ast.expr -> Typed.desc -> Ty.t -> Typed.expr
 (** Give an expression the type of its operands, if there is arithmetic on it.

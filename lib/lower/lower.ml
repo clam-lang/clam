@@ -1,24 +1,35 @@
 module Symbols = Symbol.Map
 
+type values = Interface.value Symbols.t
+
 type state = {
-  values : Interface.t;
+  values : values;
   mutable next : int;  (** the next index of a local or a label *)
   mutable locals : Core.local Symbols.t;
-  mutable used : Interface.t;  (** the top-level names used so far *)
+  mutable used : values;  (** the top-level names used so far *)
 }
 
 type lowered = { before : Core.stmt list; value : Core.expr }
 (** An expression's effects, then its value. *)
 
-let ty : Ty.t -> Core.ty = function
+type lowered_place = { setup : Core.stmt list; place : Core.place }
+(** The effects of finding a place, then the place. *)
+
+let rec ty : Ty.t -> Core.ty = function
   | Int -> Int32
   | Bool -> Bool
+  | Pointer Void | Nullptr -> Void_pointer
+  | Pointer pointee -> Pointer (ty pointee)
+  | Optional (Pointer _ as pointer) -> ty pointer
+  | Optional _ -> failwith "an optional that is not a pointer"
+  | Struct id -> Struct id
   | Void -> failwith "a value of type void"
   | Error -> failwith "a type that was reported reached Lower"
 
 let result_ty : Ty.t -> Core.ty option = function
   | Void -> None
-  | (Int | Bool | Error) as t -> Some (ty t)
+  | (Int | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error) as t ->
+      Some (ty t)
 
 let fresh st =
   let index = st.next in
@@ -45,18 +56,21 @@ let global st symbol =
       st.used <- Symbols.add symbol value st.used;
       global_of symbol value
 
-let place st symbol : Core.place =
+let variable_place st symbol : Core.place =
   match Symbols.find_opt symbol st.locals with
-  | Some local -> Local_place local
-  | None -> Global_place (global st symbol)
+  | Some local -> Local local
+  | None -> Global (global st symbol)
 
-let read : Core.place -> Core.expr = function
-  | Local_place local -> Local local
-  | Global_place global -> Global global
+let member ({ index; name } : Typed.member) : Core.member = { index; name }
 
-let constant : Typed.constant -> Core.constant = function
+let rec constant st : Typed.constant -> Core.constant = function
   | Int_value n -> Int32_value n
   | Bool_value b -> Bool_value b
+  | Null_value -> Null
+  | Address { variable; members } ->
+      let global = global st variable in
+      Address { global; members = List.map member members }
+  | Struct_value values -> Struct_value (List.map (constant st) values)
 
 (* Expressions *)
 
@@ -70,7 +84,7 @@ let hold st ty { before; value } =
       let local = temporary st ty in
       {
         before = before @ [ Core.Declare (local, Some value) ];
-        value = Local local;
+        value = Load (Local local);
       }
 
 (* Expressions evaluated one after another: a value is held when a later one
@@ -87,13 +101,25 @@ let in_order st operands =
 
 let truth : Typed.expr -> Core.expr -> Core.expr =
  fun typed value ->
-  match typed.ty with Int -> Is_nonzero value | Bool | Void | Error -> value
+  match typed.ty with
+  | Int | Pointer _ | Optional _ | Nullptr -> Is_nonzero value
+  | Bool | Void | Struct _ | Error -> value
 
 let rec expr st (e : Typed.expr) =
   match e.desc with
   | Int n -> pure (Constant (Int32_value n))
   | Bool b -> pure (Constant (Bool_value b))
-  | Variable symbol -> pure (read (place st symbol))
+  | Null -> pure (Constant Null)
+  | Load p ->
+      let { setup; place } = place st p in
+      { before = setup; value = Load place }
+  | Address_of p ->
+      let { setup; place } = place st p in
+      { before = setup; value = Address_of place }
+  | Member_of { value; member = m } ->
+      map (expr st value) (fun value -> Core.Member_of (value, member m))
+  | Members members -> make_struct st e.ty members
+  | Coerce operand -> map (expr st operand) (coerce operand.ty e.ty)
   | Negate operand ->
       map (expr st operand) (fun value ->
           Core.Arith (Sub, Constant (Int32_value 0), value))
@@ -111,14 +137,59 @@ let rec expr st (e : Typed.expr) =
   | Conditional { condition = c; then_; else_ } ->
       select st (ty e.ty) (condition st c) ~then_:(expr st then_)
         ~else_:(expr st else_)
-  | Step { variable; direction; value } -> step st e.ty variable direction value
+  | Step { target; direction; value } -> step st e.ty target direction value
   | Call { callee; args } ->
       let result = temporary st (ty e.ty) in
       {
         before = call st ~result:(Some result) callee args;
-        value = Local result;
+        value = Load (Local result);
       }
   | Invalid -> failwith "an expression that was reported reached Lower"
+
+and place st : Typed.place -> lowered_place = function
+  | Variable symbol -> { setup = []; place = variable_place st symbol }
+  | Deref pointer ->
+      let { before; value } = expr st pointer in
+      { setup = before; place = Deref value }
+  | Member (outer, m) ->
+      let { setup; place } = place st outer in
+      { setup; place = Member (place, member m) }
+
+(* A place that later effects do not move: the pointer that leads to it, if
+   there is one, is held. *)
+and held_place st : Typed.place -> lowered_place = function
+  | Variable symbol -> { setup = []; place = variable_place st symbol }
+  | Deref pointer ->
+      let { before; value } = expr st pointer |> hold st (operand_ty pointer) in
+      { setup = before; place = Deref value }
+  | Member (outer, m) ->
+      let { setup; place } = held_place st outer in
+      { setup; place = Member (place, member m) }
+
+(* Optional pointers are pointers here, and a null is of every type. *)
+and coerce from into (value : Core.expr) : Core.expr =
+  match value with
+  | Constant Null -> value
+  | _ when ty from = ty into -> value
+  | _ -> Cast (ty into, value)
+
+(* The values are evaluated in the order written, and put in that of the
+   members. *)
+and make_struct st t members =
+  let before, values =
+    members |> List.map (fun (_, e) -> (operand_ty e, expr st e)) |> in_order st
+  in
+  let by_index ((a : Typed.member), _) ((b : Typed.member), _) =
+    Int.compare a.index b.index
+  in
+  let values =
+    List.map2 (fun (member, _) value -> (member, value)) members values
+    |> List.sort by_index
+    |> List.map (fun (_, value) -> value)
+  in
+  match t with
+  | Struct id -> { before; value = Make_struct (id, values) }
+  | _ -> failwith "members of what is not a struct"
 
 and map { before; value } (f : Core.expr -> Core.expr) =
   { before; value = f value }
@@ -142,7 +213,7 @@ and select st ty condition ~then_ ~else_ =
   | _ ->
       let result = temporary st ty in
       let side { before; value } =
-        before @ [ Core.Assign (Local_place result, value) ]
+        before @ [ Core.Assign (Local result, value) ]
       in
       let choose =
         Core.If
@@ -154,11 +225,11 @@ and select st ty condition ~then_ ~else_ =
       in
       {
         before = condition.before @ [ Declare (result, None); choose ];
-        value = Local result;
+        value = Load (Local result);
       }
 
-and step st t variable direction value =
-  let place = place st variable in
+and step st t target direction value =
+  let { setup; place } = held_place st target in
   let op : Operator.arith = match direction with Up -> Add | Down -> Sub in
   let change by_place =
     Core.Assign (place, Arith (op, by_place, Constant (Int32_value 1)))
@@ -167,10 +238,12 @@ and step st t variable direction value =
   match value with
   | Before ->
       {
-        before = [ Declare (kept, Some (read place)); change (Local kept) ];
-        value = Local kept;
+        before =
+          setup
+          @ [ Declare (kept, Some (Load place)); change (Load (Local kept)) ];
+        value = Load (Local kept);
       }
-  | After -> { before = [ change (read place) ]; value = read place }
+  | After -> { before = setup @ [ change (Load place) ]; value = Load place }
 
 and call st ~result callee args : Core.stmt list =
   let before, args =
@@ -196,7 +269,7 @@ let rec effects st (e : Typed.expr) : Core.stmt list =
   | _ -> (
       let { before; value } = expr st e in
       match value with
-      | Constant _ | Local _ | Global _ -> before
+      | Constant _ | Load (Local _ | Global _) -> before
       | _ -> before @ [ Discard value ])
 
 (* Statements *)
@@ -209,8 +282,7 @@ let local st ({ symbol; ty; initializer_ } : Typed.local) : Core.stmt list =
   | None -> [ Declare (local, None) ]
   | Some e ->
       let { before; value } = expr st e in
-      (Core.Declare (local, None) :: before)
-      @ [ Assign (Local_place local, value) ]
+      (Core.Declare (local, None) :: before) @ [ Assign (Local local, value) ]
 
 let header_with value_of st ({ declared; condition } : Typed.header) =
   let declared = List.concat_map (local st) declared in
@@ -222,18 +294,24 @@ let header = header_with condition
 (* A `switch` is on the value itself. *)
 let switched = header_with expr
 
+(* The place is found before the right side is evaluated. *)
 let assign st target op (value : Typed.expr) : Core.stmt list =
-  let place = place st target in
   match op with
   | None ->
-      let { before; value } = expr st value in
-      before @ [ Assign (place, value) ]
-  | Some op ->
-      let old : Typed.expr = { desc = Variable target; ty = value.ty } in
-      let { before; value } =
-        binary st old value (fun a b -> Core.Arith (op, a, b))
+      let right = expr st value in
+      let { setup; place } =
+        if List.is_empty right.before then place st target
+        else held_place st target
       in
-      before @ [ Assign (place, value) ]
+      setup @ right.before @ [ Assign (place, right.value) ]
+  | Some op -> (
+      let { setup; place } = held_place st target in
+      let t = operand_ty value in
+      let old = pure (Core.Load place) in
+      match in_order st [ (t, old); (t, expr st value) ] with
+      | before, [ old; value ] ->
+          setup @ before @ [ Assign (place, Arith (op, old, value)) ]
+      | _ -> failwith "two operands became another number")
 
 (* Where `break` and `continue` lead. *)
 
@@ -349,7 +427,7 @@ and switch st exits label h clauses : Core.stmt =
         value;
         cases =
           clauses
-          |> List.map (fun (entry, cases, _) -> (constants cases, entry))
+          |> List.map (fun (entry, cases, _) -> (constants st cases, entry))
           |> List.filter (fun (constants, _) -> not (List.is_empty constants));
         default = default_of leave clauses;
       }
@@ -363,10 +441,10 @@ and clause_body st exits leave body ending : Core.stmt list =
   | Leaves -> [ body; Break leave ]
   | Falls_through -> [ body ]
 
-and constants cases =
+and constants st cases =
   cases
   |> List.filter_map (function
-    | Typed.Value value -> Some (constant value)
+    | Typed.Value value -> Some (constant st value)
     | Default -> None)
 
 and default_of leave clauses =
@@ -390,9 +468,36 @@ let function_ st ({ symbol; params; result; body } : Typed.fn) : Core.fn =
   let body = stmts st Labels.empty body in
   { symbol; params; result = result_ty result; body }
 
-let variable st ({ symbol; value } : Typed.variable) : Core.variable =
+let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =
   ignore (global st symbol);
-  { symbol; value = constant value }
+  { symbol; ty = ty t; value = constant st value }
+
+module Struct_id = Symbol.Struct_id
+
+(* A struct in C is defined before one that has it in it. *)
+let in_dependency_order (structs : Core.struct_ Struct_id.Map.t) =
+  let rec visit (seen, sorted) id =
+    if Struct_id.Map.mem id seen then (seen, sorted)
+    else
+      let struct_ = Struct_id.Map.find id structs in
+      let seen, sorted =
+        struct_.members
+        |> List.fold ~init:(Struct_id.Map.add id () seen, sorted) visit_member
+      in
+      (seen, struct_ :: sorted)
+  and visit_member visited : Core.ty -> _ = function
+    | Struct id -> visit visited id
+    | Int32 | Bool | Pointer _ | Void_pointer -> visited
+  in
+  let _, sorted =
+    Struct_id.Map.fold
+      (fun id _ visited -> visit visited id)
+      structs (Struct_id.Map.empty, [])
+  in
+  List.rev sorted
+
+let struct_ id (fields : Ty.field list) : Core.struct_ =
+  { id; members = List.map (fun (field : Ty.field) -> ty field.ty) fields }
 
 let import symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
@@ -402,14 +507,21 @@ let import symbol (value : Interface.value) : Core.import =
       Import_function
         (global, { params = List.map ty params; result = result_ty result })
 
-let run ~values ({ functions; variables } : Typed.t) : Core.t =
+let run ~(interface : Interface.t) ({ functions; variables; structs } : Typed.t)
+    : Core.t =
   let st =
-    { values; next = 0; locals = Symbols.empty; used = Interface.empty }
+    {
+      values = interface.values;
+      next = 0;
+      locals = Symbols.empty;
+      used = Symbols.empty;
+    }
   in
+  let structs = Struct_id.Map.mapi struct_ structs |> in_dependency_order in
   let variables = List.map (variable st) variables in
   let functions = List.map (function_ st) functions in
   let imports =
     Symbols.bindings st.used
     |> List.map (fun (symbol, value) -> import symbol value)
   in
-  { imports; variables; functions }
+  { structs; imports; variables; functions }

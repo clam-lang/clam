@@ -1,0 +1,39 @@
+type P = struct { int x; int y; };
+type L = struct { P from; bool to; };
+type R = struct { int* p; int n; };
+type N = struct { R inner; };
+void take(P p) {}
+
+void f(int n, int* pointer) {
+    P a = { 1, 2, 3 };
+    P b = { true, 2 };
+    P c = { .z = 1 };
+    P d = { .x = 1, .x = 2 };
+    P e = { .y = 1, 2 };
+    P g = { 1, .x = 2 };
+    L h = { 1, 2, true };
+    L i = { .from.x = 1 };
+    P j = { [0] = 1 };
+    int k = { 1 };
+    int* l = {};
+    R m = {};
+    R o = { .n = 1 };
+    R q = { pointer };
+    N r = { .inner = { .n = 1 } };
+    N s = {};
+    auto t = { 1, 2 };
+    take({ 1, true });
+    a = { 5 };
+    a == { 1, 2 };
+    P u = { missing, 1, true };
+    (int){ 1 };
+    (nowhere){ 1 };
+    (n){ 1 };
+    (P){ .x = true };
+    (P[2]){};
+    (P){ 1 }.x = 2;
+    P* v = &(P){ 1 };
+    int w = (P){ 1 };
+}
+
+P bad() { return { 1, 2, 3 }; }

@@ -1,0 +1,123 @@
+error: there must not be more values than `P` has members
+    ┌─ braced.c6:8:19
+  8 │      P a = { 1, 2, 3 };
+    │                    ^ no member left for this
+error: expected a value of type `int`
+    ┌─ braced.c6:9:13
+  9 │      P b = { true, 2 };
+    │              ^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: `P` has no member `z`
+    ┌─ braced.c6:10:14
+ 10 │      P c = { .z = 1 };
+    │               ^ not a member
+error: giving a member a second value is not implemented yet
+    ┌─ braced.c6:11:21
+ 11 │      P d = { .x = 1, .x = 2 };
+    │                      ^^^^^^ 
+error: there must not be more values than `P` has members
+    ┌─ braced.c6:12:21
+ 12 │      P e = { .y = 1, 2 };
+    │                      ^ no member left for this
+error: giving a member a second value is not implemented yet
+    ┌─ braced.c6:13:16
+ 13 │      P g = { 1, .x = 2 };
+    │                 ^^^^^^ 
+error: leaving out the braces around the members of a struct is not implemented yet
+    ┌─ braced.c6:14:13
+ 14 │      L h = { 1, 2, true };
+    │              ^ 
+error: nested designators are not implemented yet
+    ┌─ braced.c6:15:13
+ 15 │      L i = { .from.x = 1 };
+    │              ^^^^^^^^^^^ 
+error: arrays are not implemented yet
+    ┌─ braced.c6:16:13
+ 16 │      P j = { [0] = 1 };
+    │              ^^^ 
+error: a braced initializer for `int` is not implemented yet
+    ┌─ braced.c6:17:13
+ 17 │      int k = { 1 };
+    │              ^^^^^ 
+error: a braced initializer for `int*` is not implemented yet
+    ┌─ braced.c6:18:14
+ 18 │      int* l = {};
+    │               ^^ 
+error: zero initialization of `int*` is not supported: the language has not decided this yet
+    ┌─ braced.c6:19:11
+ 19 │      R m = {};
+    │            ^^ 
+    = a pointer in it is never null, so it has no zero value
+error: zero initialization of `int*` is not supported: the language has not decided this yet
+    ┌─ braced.c6:20:11
+ 20 │      R o = { .n = 1 };
+    │            ^^^^^^^^^^ 
+    = a pointer in it is never null, so it has no zero value
+error: zero initialization of `int*` is not supported: the language has not decided this yet
+    ┌─ braced.c6:22:22
+ 22 │      N r = { .inner = { .n = 1 } };
+    │                       ^^^^^^^^^^ 
+    = a pointer in it is never null, so it has no zero value
+error: zero initialization of `R` is not supported: the language has not decided this yet
+    ┌─ braced.c6:23:11
+ 23 │      N s = {};
+    │            ^^ 
+    = a pointer in it is never null, so it has no zero value
+error: a braced initializer where no type is required is not supported: the language has not decided this yet
+    ┌─ braced.c6:24:14
+ 24 │      auto t = { 1, 2 };
+    │               ^^^^^^^^ 
+error: expected a value of type `int`
+    ┌─ braced.c6:25:15
+ 25 │      take({ 1, true });
+    │                ^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: a braced initializer where no type is required is not supported: the language has not decided this yet
+    ┌─ braced.c6:27:10
+ 27 │      a == { 1, 2 };
+    │           ^^^^^^^^ 
+error: nothing named `missing` is in scope
+    ┌─ braced.c6:28:13
+ 28 │      P u = { missing, 1, true };
+    │              ^^^^^^^ not declared
+error: there must not be more values than `P` has members
+    ┌─ braced.c6:28:25
+ 28 │      P u = { missing, 1, true };
+    │                          ^^^^ no member left for this
+error: a braced initializer for `int` is not implemented yet
+    ┌─ braced.c6:29:10
+ 29 │      (int){ 1 };
+    │           ^^^^^ 
+error: nothing named `nowhere` is in scope
+    ┌─ braced.c6:30:6
+ 30 │      (nowhere){ 1 };
+    │       ^^^^^^^ not declared
+error: expected the name of a type
+    ┌─ braced.c6:31:6
+ 31 │      (n){ 1 };
+    │       ^ not a type
+error: expected a value of type `int`
+    ┌─ braced.c6:32:15
+ 32 │      (P){ .x = true };
+    │                ^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: arrays are not implemented yet
+    ┌─ braced.c6:33:6
+ 33 │      (P[2]){};
+    │       ^^^^ 
+error: only a variable, a member or what a pointer points to can be assigned to
+    ┌─ braced.c6:34:5
+ 34 │      (P){ 1 }.x = 2;
+    │      ^^^^^^^^^^ cannot be assigned to
+error: changing or pointing to a compound literal is not implemented yet
+    ┌─ braced.c6:35:13
+ 35 │      P* v = &(P){ 1 };
+    │              ^^^^^^^^ 
+error: expected a value of type `int`
+    ┌─ braced.c6:36:13
+ 36 │      int w = (P){ 1 };
+    │              ^^^^^^^^ has type `P`
+error: there must not be more values than `P` has members
+    ┌─ braced.c6:39:26
+ 39 │  P bad() { return { 1, 2, 3 }; }
+    │                           ^ no member left for this

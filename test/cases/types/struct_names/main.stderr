@@ -1,0 +1,29 @@
+error: expected a value of type `a::P`
+    ┌─ main.c6:7:14
+  7 │      a::P q = p;
+    │               ^ has type `main::P`
+error: module `a` has nothing named `missing`
+    ┌─ main.c6:9:8
+  9 │      a::missing s;
+    │         ^^^^^^^ not found
+error: no module named `b` is in scope
+    ┌─ main.c6:10:5
+ 10 │      b::P t;
+    │      ^ not a module
+error: expected the name of a type
+    ┌─ main.c6:11:5
+ 11 │      a::f u;
+    │      ^^^^ not a type
+error: module `a` has nothing named `hidden`
+    ┌─ main.c6:12:8
+ 12 │      a::hidden v;
+    │         ^^^^^^ not found
+error: both operands of `==` must have the same type
+    ┌─ main.c6:14:12
+ 14 │      return p == q;
+    │             ^^^^^^ `main::P` and `a::P`
+error: expected a value of type `int`
+    ┌─ main.c6:14:12
+ 14 │      return p == q;
+    │             ^^^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`

@@ -40,22 +40,6 @@ let declared_twice name span ~earlier =
     ~related:[ (earlier, "first declared here") ]
     (Format.asprintf "`%s` is declared twice" name)
 
-let not_declared name span =
-  Diagnostic.error span ~label:"not declared"
-    (Format.asprintf "nothing named `%s` is in scope" name)
-
-let not_in_module name span ~module_name =
-  Diagnostic.error span ~label:"not found"
-    (Format.asprintf "module `%s` has nothing named `%s`" module_name name)
-
-let no_module name span =
-  Diagnostic.error span ~label:"not a module"
-    (Format.asprintf "no module named `%s` is in scope" name)
-
-let no_module_in name span ~module_name =
-  Diagnostic.error span ~label:"not found"
-    (Format.asprintf "module `%s` has no module `%s`" module_name name)
-
 (* Definitions and uses *)
 
 let next_symbol st name =
@@ -91,49 +75,50 @@ let bind st scope (token : Token.t option) =
 
 (* Paths *)
 
-let use_entity st span ~missing = function
-  | Some (Modules.Known (entity : Modules.entity)) ->
-      record_use st span entity.symbol
-  | Some Modules.Unknown -> ()
-  | None -> report st missing
+let in_module st p =
+  match (Modules.lookup p st.module_, span p) with
+  | Ok (Some entity), Some span -> record_use st span entity.symbol
+  | Ok _, _ -> ()
+  | Error diagnostic, _ -> report st diagnostic
 
-(* The name a path ends with, in the module the rest of it names. *)
-let rec member st module_ ~module_name ~start (token : Token.t) rest =
-  match (Token.name token, rest) with
-  | None, _ -> ()
-  | Some name, [] ->
-      Modules.find name module_
-      |> use_entity st start
-           ~missing:(not_in_module name token.span ~module_name)
-  | Some name, next :: rest ->
-      Modules.find_module name module_
-      |> through st name ~start next rest
-           ~missing:(no_module_in name token.span ~module_name)
-
-and through st module_name ~start next rest ~missing = function
-  | Some (Modules.Known module_) ->
-      member st module_ ~module_name ~start next rest
-  | Some Modules.Unknown -> ()
-  | None -> report st missing
-
-let unqualified st scope name span =
-  match Names.find_opt name scope.locals with
-  | Some symbol -> record_use st span symbol
-  | None ->
-      Modules.find name st.module_
-      |> use_entity st span ~missing:(not_declared name span)
-
+(* A path of one name can be a local's. *)
 let path st scope p =
-  match Path.segments p with
-  | [] -> ()
-  | first :: rest -> (
-      match (Token.name first, rest) with
-      | None, _ -> ()
-      | Some name, [] -> unqualified st scope name first.span
-      | Some name, next :: rest ->
-          Modules.find_module name st.module_
-          |> through st name ~start:first.span next rest
-               ~missing:(no_module name first.span))
+  let local =
+    match Path.segments p with
+    | [ token ] ->
+        Token.name token
+        |> Option.and_then (fun name -> Names.find_opt name scope.locals)
+    | _ -> None
+  in
+  match (local, span p) with
+  | Some symbol, Some span -> record_use st span symbol
+  | _ -> in_module st p
+
+(* Types: only the names in them. [Interface.Elaborate] reports what a type
+   must not be. *)
+
+let rec ty st scope = function
+  | Ty_specifier (Spec_name name) ->
+      Option.iter (path st scope) (Ty_name.path name)
+  | Ty_specifier (Spec_struct s) ->
+      List.iter (member st scope) (Ty_struct.members s)
+  | Ty_specifier
+      ( Spec_basic _ | Spec_enum _ | Spec_enum_union _ | Spec_tag _
+      | Spec_typeof _ | Spec_error _ ) ->
+      ()
+  | Ty_qualified { ty = inner; _ }
+  | Ty_pointer { pointee = inner; _ }
+  | Ty_optional { inner; _ }
+  | Ty_array { elem = inner; _ }
+  | Ty_slice { elem = inner; _ }
+  | Ty_function { result = inner; _ } ->
+      ty st scope inner
+
+and member st scope = function
+  | Member_fields m -> Option.iter (type_ st scope) (Member.ty m)
+  | Member_static_assert _ | Member_error _ -> ()
+
+and type_ st scope t = Option.iter (ty st scope) (Type.structure t)
 
 (* Expressions *)
 
@@ -165,9 +150,20 @@ let rec expr st scope e =
       sub (Expr_slice.high e)
   | Expr_sizeof _ -> not_implemented_expr st e "`sizeof` is"
   | Expr_alignof _ -> not_implemented_expr st e "`alignof` is"
-  | Expr_compound _ -> not_implemented_expr st e "compound literals are"
+  | Expr_compound e ->
+      Option.iter (operand st scope) (Expr_compound.ty e);
+      Option.iter (braced st scope) (Expr_compound.initializer_ e)
   | Expr_macro _ -> not_implemented_expr st e "macros in expressions are"
-  | Expr_braced _ -> not_implemented_expr st e "braced initializers are"
+  | Expr_braced e -> braced st scope e
+
+and braced st scope e =
+  Expr_braced.items e
+  |> List.iter (fun item -> Option.iter (expr st scope) (Init_item.value item))
+
+and operand st scope = function
+  | Operand_type t -> type_ st scope t
+  | Operand_either e -> Option.iter (path st scope) (Type_or_expr.path e)
+  | Operand_expr e -> expr st scope e
 
 and expr_path st scope p =
   match Expr_path.type_args p with
@@ -195,6 +191,7 @@ let variable st scope v =
   scope
 
 let local_variables st scope decl =
+  Option.iter (type_ st scope) (Var_decl.ty decl);
   let is_auto (token : Token.t) =
     match token.kind with Auto -> true | _ -> false
   in
@@ -206,12 +203,24 @@ let local_variables st scope decl =
   in
   Var_decl.variables decl |> List.fold ~init:scope (variable st)
 
-(* A declaration that is not a variable declares nothing the slice knows. *)
+(* A type is in scope in its own definition. *)
+let local_type st scope decl =
+  match (Type_def.type_params decl, Type_def.ty decl) with
+  | param :: _, _ ->
+      not_implemented st param "generic types are";
+      scope
+  | [], None ->
+      not_implemented st decl "abstract types are";
+      scope
+  | [], Some ty ->
+      let scope = bind st scope (Type_def.name decl) in
+      type_ st scope ty;
+      scope
+
+(* A declaration that is not a variable or a type declares nothing that is known here. *)
 let local_declaration st scope = function
   | Decl_var decl -> local_variables st scope decl
-  | Decl_type decl ->
-      not_implemented st decl "type definitions are";
-      scope
+  | Decl_type decl -> local_type st scope decl
   | Decl_static_assert decl ->
       not_implemented st decl "`static_assert` is";
       scope

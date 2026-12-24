@@ -1,0 +1,3 @@
+type P = struct { int x; };
+void f();
+P made();

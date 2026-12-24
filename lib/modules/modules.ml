@@ -45,6 +45,7 @@ let not_implemented_node node what st =
 let pp_kind ppf = function
   | Function -> Format.pp_print_string ppf "a function"
   | Variable -> Format.pp_print_string ppf "a variable"
+  | Type -> Format.pp_print_string ppf "a type"
 
 (* Diagnostics *)
 
@@ -109,7 +110,59 @@ let malformed_include span =
   Diagnostic.error span ~label:"not a plain string"
     "`#include` must be given the name of a module or a header as a string"
 
-(* Functions and variables *)
+(* Paths *)
+
+let not_declared name span =
+  Diagnostic.error span ~label:"not declared"
+    (Format.asprintf "nothing named `%s` is in scope" name)
+
+let not_in_module name span ~module_name =
+  Diagnostic.error span ~label:"not found"
+    (Format.asprintf "module `%s` has nothing named `%s`" module_name name)
+
+let no_module name span =
+  Diagnostic.error span ~label:"not a module"
+    (Format.asprintf "no module named `%s` is in scope" name)
+
+let no_module_in name span ~module_name =
+  Diagnostic.error span ~label:"not found"
+    (Format.asprintf "module `%s` has no module `%s`" module_name name)
+
+let entry_or_missing missing = function
+  | Some (Known entity) -> Ok (Some entity)
+  | Some Unknown -> Ok None
+  | None -> Error missing
+
+(* The name a path ends with, in the module the rest of it names. *)
+let rec member module_ ~module_name (token : Token.t) rest =
+  match (Token.name token, rest) with
+  | None, _ -> Ok None
+  | Some name, [] ->
+      find name module_
+      |> entry_or_missing (not_in_module name token.span ~module_name)
+  | Some name, next :: rest ->
+      find_module name module_
+      |> through name next rest
+           ~missing:(no_module_in name token.span ~module_name)
+
+and through module_name next rest ~missing = function
+  | Some (Known module_) -> member module_ ~module_name next rest
+  | Some Unknown -> Ok None
+  | None -> Error missing
+
+let lookup path module_ =
+  match Path.segments path with
+  | [] -> Ok None
+  | first :: rest -> (
+      match (Token.name first, rest) with
+      | None, _ -> Ok None
+      | Some name, [] ->
+          find name module_ |> entry_or_missing (not_declared name first.span)
+      | Some name, next :: rest ->
+          find_module name module_
+          |> through name next rest ~missing:(no_module name first.span))
+
+(* Functions, variables and types *)
 
 let add_entity name entry st =
   let module_ = st.module_ in
@@ -239,6 +292,15 @@ let variables decl st =
   |> List.fold ~init:(specifiers written st) (fun st variable ->
       declare_token (Variable.name variable) ~kind:Variable ~role st)
 
+let type_ decl st =
+  let name = Type_def.name decl in
+  match (Type_def.type_params decl, Type_def.ty decl) with
+  | param :: _, _ ->
+      st |> not_implemented_node param "generic types are" |> add_unknown name
+  | [], None ->
+      st |> not_implemented_node decl "abstract types are" |> add_unknown name
+  | [], Some _ -> declare_token name ~kind:Type ~role:Defines st
+
 (* Modules *)
 
 let add_module token entry st =
@@ -311,10 +373,7 @@ let declaration include_ st = function
   | Decl_fn decl -> function_ decl st
   | Decl_var decl -> variables decl st
   | Decl_module decl -> module_ include_ decl st
-  | Decl_type decl ->
-      st
-      |> not_implemented_node decl "type definitions are"
-      |> add_unknown (Type_def.name decl)
+  | Decl_type decl -> type_ decl st
   | Decl_module_type decl -> not_implemented_node decl "module types are" st
   | Decl_static_assert decl -> not_implemented_node decl "`static_assert` is" st
   | Decl_macro decl ->

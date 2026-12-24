@@ -1,0 +1,8 @@
+type Hidden = struct { Point p; Hidden*? next; };
+
+Hidden hidden = { { 1, 1 } };
+Point shared = { 100, 1 };
+
+Point make(int x, int y) { return { x, y }; }
+int sum(Point p) { return p.x + p.y; }
+void grow(Box* b) { b.corner.x += hidden.p.x; b.cell.value *= 2; }

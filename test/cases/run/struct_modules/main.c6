@@ -1,0 +1,36 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+module shape = #include "shape";
+module cell = #include "cell";
+
+type Point = struct { int x; int y; };
+type Mine = shape::Point;
+
+int main() {
+    shape::Point p = shape::make(1, 2);
+    Mine q = p;
+    q.y = 20;
+    print(shape::sum(q));
+    Point own = { p.x, q.y };
+    print(own.y);
+    shape::Box b = { q, .cell = { .value = 7 } };
+    shape::grow(&b);
+    print(b.corner.x);
+    print(b.cell.value);
+    cell::Cell c = b.cell;
+    print(cell::read(&c));
+    shape::shared.x = 9;
+    print(shape::sum(shape::shared));
+}

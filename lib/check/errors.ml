@@ -1,21 +1,127 @@
 module Diagnostic = Source.Diagnostic
 
-let conversion_note ~expected ~found =
+(* Two types for one message: with their modules when the names are the same. *)
+let pair a b =
+  let text = Format.asprintf "%a" Ty.pp in
+  if String.equal (text a) (text b) then
+    ( Format.asprintf "%a" Ty.pp_qualified a,
+      Format.asprintf "%a" Ty.pp_qualified b )
+  else (text a, text b)
+
+let use_nullptr = "the null pointer is written `nullptr`"
+
+let may_be_null =
+  "it may be null, and how a check makes it usable is not decided yet"
+
+let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   match (expected, found) with
-  | Ty.Int, Ty.Bool -> [ "write the conversion: `#as(int, ...)`" ]
-  | Ty.Bool, Ty.Int -> [ "compare it: `... != 0`" ]
-  | (Ty.Int | Bool | Void | Error), _ -> []
+  | Int, Bool -> [ "write the conversion: `#as(int, ...)`" ]
+  | Bool, Int -> [ "compare it: `... != 0`" ]
+  | (Pointer _ | Optional _), Int -> [ use_nullptr ]
+  | Pointer _, Optional _ -> [ may_be_null ]
+  | Pointer _, Nullptr -> [ "a pointer that may be null is a `T*?`" ]
+  | Struct a, Struct b
+    when Option.is_none (Ty.Struct_id.name a)
+         && Option.is_none (Ty.Struct_id.name b) ->
+      [ "each `struct { ... }` that is written is a type of its own" ]
+  | (Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Error), _
+    ->
+      []
 
 let mismatch span ~expected ~found =
+  let expected_text, found_text = pair expected found in
   Diagnostic.error span
-    ~label:(Format.asprintf "has type `%a`" Ty.pp found)
+    ~label:(Format.asprintf "has type `%s`" found_text)
     ~notes:(conversion_note ~expected ~found)
-    (Format.asprintf "expected a value of type `%a`" Ty.pp expected)
+    (Format.asprintf "expected a value of type `%s`" expected_text)
+
+let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
+  match (lhs, rhs) with
+  | (Pointer _ | Optional _), Int | Int, (Pointer _ | Optional _) ->
+      [ use_nullptr ]
+  | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
+  | (Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Error), _
+    ->
+      []
 
 let operands_differ span ~operator ~lhs ~rhs =
+  let lhs_text, rhs_text = pair lhs rhs in
   Diagnostic.error span
-    ~label:(Format.asprintf "`%a` and `%a`" Ty.pp lhs Ty.pp rhs)
+    ~label:(Format.asprintf "`%s` and `%s`" lhs_text rhs_text)
+    ~notes:(operands_note ~lhs ~rhs)
     (Format.asprintf "both operands of `%s` must have the same type" operator)
+
+let no_arithmetic span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "arithmetic on `%a`" Ty.pp ty)
+    "the operands of an arithmetic operator must be numbers"
+
+let not_comparable span ~operator ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "compares two `%a`" Ty.pp ty)
+    (Format.asprintf "the operands of `%s` must not be structs" operator)
+
+let not_a_condition span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
+    "a condition must be a number, a `bool` or a pointer"
+
+let not_switchable span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
+    "a `switch` must be on an integer or a `bool`"
+
+let type_as_value span =
+  Diagnostic.error span ~label:"a type" "expected a value"
+
+(* Pointers and members *)
+
+let not_a_pointer span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
+    "only a pointer can be dereferenced"
+
+let void_pointer span =
+  Diagnostic.error span ~label:"has type `void*`"
+    "a `void*` must not be dereferenced"
+
+let optional_pointer span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
+    ~notes:[ may_be_null ] "a pointer that may be null must not be dereferenced"
+
+let no_address span =
+  Diagnostic.error span ~label:"has no address"
+    "`&` must be applied to a variable, a member or what a pointer points to"
+
+let no_members span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
+    "only a struct has members"
+
+let no_member span ~name ty =
+  Diagnostic.error span ~label:"not a member"
+    (Format.asprintf "`%a` has no member `%s`" Ty.pp ty name)
+
+(* Braced initializers *)
+
+let braced_scalar span ty =
+  Diagnostic.not_implemented span
+    (Format.asprintf "a braced initializer for `%a` is" Ty.pp ty)
+
+let braced_unknown span =
+  Diagnostic.not_decided span
+    "a braced initializer where no type is required is"
+
+let too_many_members span ty =
+  Diagnostic.error span ~label:"no member left for this"
+    (Format.asprintf "there must not be more values than `%a` has members" Ty.pp
+       ty)
+
+let no_zero span ty =
+  Diagnostic.not_decided span
+    ~notes:[ "a pointer in it is never null, so it has no zero value" ]
+    (Format.asprintf "zero initialization of `%a` is" Ty.pp ty)
 
 let arithmetic_on_bool span =
   Diagnostic.error span ~label:"arithmetic on `bool`"
@@ -45,8 +151,8 @@ let argument_count span ~signature ~found =
        (match signature.params with [ _ ] -> "" | _ -> "s"))
 
 let not_a_variable span =
-  Diagnostic.error span ~label:"not a variable"
-    "only a variable can be assigned to"
+  Diagnostic.error span ~label:"cannot be assigned to"
+    "only a variable, a member or what a pointer points to can be assigned to"
 
 let return_without_value span result =
   Diagnostic.error span ~label:"no value"

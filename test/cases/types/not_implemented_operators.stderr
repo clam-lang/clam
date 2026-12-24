@@ -1,20 +1,8 @@
-error: pointers are not implemented yet
-    ┌─ not_implemented_operators.c6:2:9
-  2 │      n = *n;
-    │          ^^ 
-error: pointers are not implemented yet
-    ┌─ not_implemented_operators.c6:3:9
-  3 │      if (&n) {}
-    │          ^^ 
 error: indexing is not implemented yet
-    ┌─ not_implemented_operators.c6:4:9
-  4 │      n = n[0];
+    ┌─ not_implemented_operators.c6:2:9
+  2 │      n = n[0];
     │          ^^^^ 
-error: member access is not implemented yet
-    ┌─ not_implemented_operators.c6:5:9
-  5 │      n = n.x;
-    │          ^^^ 
 error: slicing is not implemented yet
-    ┌─ not_implemented_operators.c6:6:9
-  6 │      n = n[0..1];
+    ┌─ not_implemented_operators.c6:3:9
+  3 │      n = n[0..1];
     │          ^^^^^^^ 

@@ -438,7 +438,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - `type T = <type>;` replaces `typedef` and tags (see Type definitions).
 - C23's standard attributes are kept, except `[[fallthrough]]`, which is an error that names the `fallthrough;` statement.
 - `typedef` and `goto` stay reserved. Using one is an error that names the replacement.
-- Coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, `T` to `T?`, adding `const`, any pointer to `void*`, and an array to a slice. They apply to an initializer, an assignment, an argument, a `return` and the parts of a braced initializer, and they chain: an `int[4]` can be passed as a `const int[]?`.
+- Coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, `T` to `T?`, adding `const`, any pointer to `void*`, and an array to a slice. They apply to an initializer, an assignment, an argument, a `return` and the parts of a braced initializer, and they chain: an `int[4]` can be passed as a `const int[]?`. As in C, pointers compared with `==` or `!=`, or selected by `?:`, may differ in type when one coerces to the other.
 - There are no implicit numeric conversions. `int` to `long` is written `#as(long, i)`, and mixed arithmetic needs both operands converted to one type.
 - `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy conversion (narrowing, sign change, float to integer) is an error for now. How they are spelled is open.
 - A numeric literal has no fixed type. It takes the type its context requires, so `long l = 5;` and `float f = 1;` need no conversion. It is an error if the value does not fit.

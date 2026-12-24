@@ -1,0 +1,33 @@
+type A = A;
+type B = C;
+type C = B*;
+type D = struct { D inner; };
+type E = struct { F f; };
+type F = struct { int n; E e; };
+type G = struct { G* pointer; int x; bool x; };
+type H = missing;
+type I = f;
+type J = struct { void v; struct { int a; }; int bits : 3; };
+type K = struct { int*? p; int? q; };
+type L<T> = struct { T t; };
+type M;
+type O = N;
+type N = int;
+O fine = 1;
+f wrong;
+void f(E e) { e.f.n = 1; e.f.e.f.n = 1; }
+
+void g(int n) {
+    type A = A*;
+    type B = struct { B b; };
+    type C = struct { C* next; };
+    type C = int;
+    type D<T> = T;
+    n x;
+    type n = int;
+    g y;
+    { type P = int; }
+    P z;
+    struct { int a; } first = { 1 };
+    struct { int a; } second = first;
+}

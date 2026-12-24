@@ -1,17 +1,39 @@
 (** Types. *)
 
+module Struct_id = Symbol.Struct_id
+
 type t =
   | Int
   | Bool
   | Void
+  | Pointer of t  (** never null; to [Void], C's untyped pointer *)
+  | Optional of t
+  | Nullptr  (** the type of [nullptr] *)
+  | Struct of Struct_id.t
   | Error  (** of something that has been reported; it agrees with any type *)
 
 type signature = { params : t list; result : t }
+type field = { name : string; ty : t }
+
+type structs = field list Struct_id.Map.t
+(** The members of structs, in order. A member that a [t] has the index of is
+    found here. *)
 
 val agrees : t -> t -> bool
 
+val coerces : from:t -> into:t -> bool
+(** Whether a value converts without being asked to. Not true of types that
+    agree, which need no conversion. *)
+
 val reconcile : t -> t -> t
 (** What two types that should be one stand for: [Error] when they differ. *)
+
+val holds_by_value : structs -> Struct_id.t -> t -> bool
+(** Whether a value of the type has one of the struct in it. *)
+
+val has_zero : structs -> t -> bool
+(** Whether the type has a value for zero initialisation. A pointer that is
+    never null has none. *)
 
 val has_unknown_params : signature -> bool
 (** Whether the type of a parameter was reported, as in `f(void)`. The number of
@@ -19,6 +41,9 @@ val has_unknown_params : signature -> bool
 
 val signatures_agree : signature -> signature -> bool
 val pp : Format.formatter -> t -> unit
+
+val pp_qualified : Format.formatter -> t -> unit
+(** With the module that each struct is from. *)
 
 val pp_signature : Format.formatter -> signature -> unit
 (** As the language writes a function type: [int(int, bool)]. *)

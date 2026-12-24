@@ -1,12 +1,25 @@
-let pp_constant ppf : Typed.constant -> unit = function
+let rec pp_constant ppf : Typed.constant -> unit = function
   | Int_value n -> Format.pp_print_int ppf n
   | Bool_value b -> Format.pp_print_bool ppf b
+  | Null_value -> Format.pp_print_string ppf "null"
+  | Address { variable; members } ->
+      let pp_member ppf (member : Typed.member) =
+        Format.fprintf ppf ".%s" member.name
+      in
+      Format.fprintf ppf "&%a%a" Symbol.pp variable
+        (Format.pp_print_list ~pp_sep:(fun _ () -> ()) pp_member)
+        members
+  | Struct_value values ->
+      let pp_sep ppf () = Format.pp_print_string ppf ", " in
+      Format.fprintf ppf "{%a}"
+        (Format.pp_print_list ~pp_sep pp_constant)
+        values
 
 (* Check [src] and print the value of each variable of the module. *)
 let show src =
   let { Front_end.typed; _ } = Front_end.check src in
   typed.variables
-  |> List.iter (fun ({ symbol; value } : Typed.variable) ->
+  |> List.iter (fun ({ symbol; value; _ } : Typed.variable) ->
       Format.printf "%a = %a@." Symbol.pp symbol pp_constant value)
 
 let%expect_test "integer literals and character constants" =
@@ -89,4 +102,22 @@ let%expect_test "an operand with an error is reported once" =
     error 8..15: nothing named `missing` is in scope
     error 23..30: nothing named `missing` is in scope
     error 48..56: the operands of an arithmetic operator must not be `bool`
+    |}]
+
+let%expect_test "structs and addresses" =
+  show
+    "type P = struct { int x; int y; }; type L = struct { P from; P*? to; }; P \
+     a = { .y = 2 }; L b = { { 1, 2 }, &a }; L c; int* d = &b.from.y; void* e \
+     = &(*&a).x; P*? f = nullptr; bool h = !&a; L i = { .to = &c.from, .from = \
+     (P){ 3 } };";
+  [%expect
+    {|
+    a#2 = {0, 2}
+    b#3 = {{1, 2}, &a#2}
+    c#4 = {{0, 0}, null}
+    d#5 = &b#3.from.y
+    e#6 = &a#2.x
+    f#7 = null
+    h#8 = false
+    i#9 = {{3, 0}, &c#4.from}
     |}]

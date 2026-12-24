@@ -24,6 +24,10 @@ val not_implemented : Span.t -> string -> t
 (** A construct of the language that the compiler does not handle yet. The text
     names it, with its verb: ["type definitions are"]. *)
 
+val not_decided : ?notes:string list -> Span.t -> string -> t
+(** A construct whose meaning the language has not settled. The text names it,
+    with its verb, as for {!not_implemented}. *)
+
 val file_error : string -> t
 
 val warning :

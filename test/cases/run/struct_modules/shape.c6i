@@ -1,0 +1,9 @@
+module cell = #include "cell";
+
+type Point = struct { int x; int y; };
+type Box = struct { Point corner; cell::Cell cell; };
+
+Point make(int x, int y);
+int sum(Point p);
+void grow(Box* b);
+Point shared;

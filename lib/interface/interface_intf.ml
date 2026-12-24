@@ -6,8 +6,13 @@ module Types = struct
   type kind = Function of Ty.signature | Variable of Ty.t
   type value = { kind : kind; linkage : linkage }
 
-  type t = value Symbol.Map.t
-  (** What each function and variable at a module's top level is. *)
+  type t = {
+    values : value Symbol.Map.t;  (** the functions and variables *)
+    types : Ty.t Symbol.Map.t;  (** what each named type stands for *)
+    structs : Ty.structs;
+  }
+  (** What the names at a module's top level are, and the members of the structs
+      in them. *)
 end
 
 module type S = sig
@@ -15,7 +20,7 @@ module type S = sig
     include Types
   end
 
-  module Type_syntax = Type_syntax
+  module Elaborate = Elaborate
   module Annotation = Annotation
 
   val empty : t
@@ -23,8 +28,17 @@ module type S = sig
   val union : t -> t -> t
   (** Of different modules, or of a module and its own interface. *)
 
-  val read : Modules.t -> declared:t -> Ast.file -> t * Source.Diagnostic.t list
+  val read :
+    Modules.t ->
+    Symbol.Struct_id.origin ->
+    declared:t ->
+    included:t ->
+    Ast.file ->
+    t * Source.Diagnostic.t list
   (** The types of what a file declares. [declared] is what the module's
       interface has given, which the file must agree with; it is part of the
-      result. *)
+      result. [included] is that of the modules the file includes. *)
+
+  val not_a_type : Source.Span.t -> Source.Diagnostic.t
+  val defined_as_itself : Source.Span.t -> Source.Diagnostic.t
 end

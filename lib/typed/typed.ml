@@ -7,12 +7,22 @@ type direction = Up | Down
 *)
 type step_value = Before | After
 
+type member = { index : int; name : string }
+(** Of a struct, by its place among the members. *)
+
 type expr = { desc : desc; ty : Ty.t }
 
 and desc =
   | Int of int
   | Bool of bool
-  | Variable of Symbol.t
+  | Null
+  | Load of place  (** the value a place has *)
+  | Address_of of place
+  | Member_of of { value : expr; member : member }
+      (** of a struct that is not in a place *)
+  | Members of (member * expr) list
+      (** a struct, with every member once, in the order of evaluation *)
+  | Coerce of expr  (** to the type of the whole *)
   | Call of { callee : Symbol.t; args : expr list }
   | Negate of expr
   | Bit_not of expr
@@ -22,8 +32,11 @@ and desc =
   | And of expr * expr
   | Or of expr * expr
   | Conditional of { condition : expr; then_ : expr; else_ : expr }
-  | Step of { variable : Symbol.t; direction : direction; value : step_value }
+  | Step of { target : place; direction : direction; value : step_value }
   | Invalid  (** what was here has been reported *)
+
+(** What can be assigned to and pointed to: an lvalue. *)
+and place = Variable of Symbol.t | Deref of expr | Member of place * member
 
 (** Names a loop or a `switch`, unique in a function. *)
 type label = Label of int
@@ -33,7 +46,7 @@ type local = { symbol : Symbol.t; ty : Ty.t; initializer_ : expr option }
 type stmt =
   | Local of local
   | Assign of {
-      target : Symbol.t;
+      target : place;
       op : Operator.arith option;  (** [Some Add] for [+=] *)
       value : expr;
     }
@@ -66,7 +79,14 @@ and case = Value of constant | Default
 (** Where the end of a clause's body leads. *)
 and ending = Leaves | Falls_through
 
-and constant = Int_value of int | Bool_value of bool
+and constant =
+  | Int_value of int
+  | Bool_value of bool
+  | Null_value
+  | Address of { variable : Symbol.t; members : member list }
+      (** of a module's variable, or of a member inside it, the outermost first
+      *)
+  | Struct_value of constant list
 
 type param = { symbol : Symbol.t option; ty : Ty.t }
 (** [symbol] is [None] for a parameter with no name. *)
@@ -78,5 +98,10 @@ type fn = {
   body : stmt list;
 }
 
-type variable = { symbol : Symbol.t; value : constant }
-type t = { functions : fn list; variables : variable list }
+type variable = { symbol : Symbol.t; ty : Ty.t; value : constant }
+
+type t = {
+  functions : fn list;
+  variables : variable list;
+  structs : Ty.structs;  (** every struct a type here can name *)
+}

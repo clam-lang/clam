@@ -1,0 +1,59 @@
+type P = struct { int x; };
+
+void f(int n, int* p, int*? q, void* v, bool b, P s, P*? maybe) {
+    p = q;
+    p = nullptr;
+    p = 0;
+    q = 0;
+    q = p;
+    v = q;
+    v = p;
+    p = v;
+    p = &b;
+    p = &1;
+    p = &(n + 1);
+    p = &f;
+    *n = 1;
+    *q = 1;
+    *v = 1;
+    n = *v;
+    maybe.x = 1;
+    p.x = 1;
+    &n = p;
+    p + 1;
+    p++;
+    p += 1;
+    q - q;
+    -p;
+    p < p;
+    nullptr + nullptr;
+    nullptr = p;
+    b = p;
+    n = p;
+}
+
+void g(int n, int* p, int*? q, bool* b, void* v, void*? u) {
+    p == q;
+    p == v;
+    q == nullptr;
+    q == u;
+    p == nullptr;
+    p == 0;
+    q != 0;
+    p == b;
+    p == n;
+    n ? p : q;
+    n ? p : b;
+    n ? p : nullptr;
+    n ? q : nullptr;
+    if (p) {}
+    while (!q && b || u) {}
+    switch (p) { case 1: }
+    v = &p;
+    u = &p;
+    u = q;
+}
+
+int* no_value() { return; }
+int*? no_end() {}
+int* wrong() { return nullptr; }

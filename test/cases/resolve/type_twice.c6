@@ -1,0 +1,5 @@
+type A = int;
+type A = bool;
+type f = int;
+void f() {}
+A a = true;

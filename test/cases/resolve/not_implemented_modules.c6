@@ -6,7 +6,8 @@ module chosen = switch (1) { default: nested; };
 module sealed : S = nested;
 module failed = #error "no";
 module type S { }
-type T = int;
+type T<A> = A;
+type U;
 void swap<A>(A* a, A* b) { }
 static_assert(1);
 constexpr int limit = 3;

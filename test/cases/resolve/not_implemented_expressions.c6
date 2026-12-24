@@ -1,9 +1,7 @@
 int f(int a) {
     a = sizeof(a);
     a = alignof(int);
-    a = (int){ 1 };
     a = #line;
     a = f::<int>(a);
-    int b = { 1 };
-    return b;
+    return a;
 }

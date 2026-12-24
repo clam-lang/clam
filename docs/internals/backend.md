@@ -4,7 +4,7 @@
 
 `C_backend.emit` writes a module as C23 for a debug build. The other two modes are not implemented.
 
-- A name in a module becomes `c6_<module>_<hash>_<name>`, where the hash is of the absolute path of the module's file. The C therefore differs between checkouts. An `extern` name is written as it is.
+- A name in a module becomes `c6_<module>_<hash>_<name>`, where the hash is of the absolute path of the module's file. The C therefore differs between checkouts. An `extern` name is written as it is. A struct's tag ends in the offset of its body instead, with an `i` or an `m` for the file it is in, so every module that uses the struct gives it the same tag. A member is known by its index.
 - Arithmetic that is checked calls a function such as `c6_add`, defined at the top of every file (`Prelude.text`). It calls `c6_fail` when the check fails, which is in a file of its own (`Prelude.runtime`), because its C headers could conflict with a program's `extern` declarations.
 - When both operands of an operator fail a check, C decides which one is reported.
 - The program's C `main` is generated and calls the root module's.

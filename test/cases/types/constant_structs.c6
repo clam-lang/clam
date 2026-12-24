@@ -1,0 +1,14 @@
+type P = struct { int x; int*? p; };
+int n = 1;
+P a = { 1, &n };
+P b = { n, nullptr };
+P c = a;
+P d = { 1 / 0 };
+int*? e = a.p;
+int* f = &a.x;
+int g = (P){ 1 }.x;
+int* h = &*&n;
+bool i = &n == &n;
+P*? j = &c;
+int k() { return 1; }
+P l = { k() };

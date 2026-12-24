@@ -1,6 +1,6 @@
 (* The whole C of one module, with what every module starts with. *)
 let%expect_test "a module" =
-  let { Front_end.values; typed } =
+  let { Front_end.interface; typed } =
     Front_end.check
       {|extern int putchar(int c);
 int count = -2147483647 - 1;
@@ -11,7 +11,7 @@ int f(int int_, bool b) {
     return count << 1;
 }|}
   in
-  print_string (C_backend.emit (Lower.run ~values typed));
+  print_string (C_backend.emit (Lower.run ~interface typed));
   [%expect
     {|
     [[noreturn]] extern void c6_fail(const char* reason);
@@ -75,9 +75,12 @@ int f(int int_, bool b) {
 
 (* What [emit] adds after the part that every module starts with. *)
 let show src =
-  let { Front_end.values; typed } = Front_end.check src in
-  let c = C_backend.emit (Lower.run ~values typed) in
-  let empty = C_backend.emit { imports = []; variables = []; functions = [] } in
+  let { Front_end.interface; typed } = Front_end.check src in
+  let c = C_backend.emit (Lower.run ~interface typed) in
+  let empty =
+    C_backend.emit
+      { structs = []; imports = []; variables = []; functions = [] }
+  in
   print_string (String.drop (String.length (String.trim empty)) c)
 
 let%expect_test "switch and continue" =

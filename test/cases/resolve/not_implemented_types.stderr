@@ -1,52 +1,40 @@
-error: named types are not implemented yet
-    ┌─ not_implemented_types.c6:1:1
-  1 │  T a;
-    │  ^ 
-error: pointers are not implemented yet
-    ┌─ not_implemented_types.c6:2:4
-  2 │  int* b;
-    │     ^ 
-error: optionals are not implemented yet
-    ┌─ not_implemented_types.c6:3:4
-  3 │  int? c;
+error: optionals of anything but a pointer are not implemented yet
+    ┌─ not_implemented_types.c6:1:4
+  1 │  int? c;
     │     ^ 
 error: arrays are not implemented yet
-    ┌─ not_implemented_types.c6:4:4
-  4 │  int[3] d;
+    ┌─ not_implemented_types.c6:2:4
+  2 │  int[3] d;
     │     ^^^ 
 error: slices are not implemented yet
-    ┌─ not_implemented_types.c6:5:4
-  5 │  int[] e;
+    ┌─ not_implemented_types.c6:3:4
+  3 │  int[] e;
     │     ^^ 
-error: structs and unions are not implemented yet
-    ┌─ not_implemented_types.c6:6:1
-  6 │  struct { int x; } f;
-    │  ^^^^^^^^^^^^^^^^^ 
-error: structs and unions are not implemented yet
-    ┌─ not_implemented_types.c6:7:1
-  7 │  union { int x; } g;
+error: unions are not implemented yet
+    ┌─ not_implemented_types.c6:4:1
+  4 │  union { int x; } g;
     │  ^^^^^^^^^^^^^^^^ 
 error: enums are not implemented yet
-    ┌─ not_implemented_types.c6:8:1
-  8 │  enum { RED } h;
+    ┌─ not_implemented_types.c6:5:1
+  5 │  enum { RED } h;
     │  ^^^^^^^^^^^^ 
 error: enum unions are not implemented yet
-    ┌─ not_implemented_types.c6:9:1
-  9 │  enum union { int x; } i;
+    ┌─ not_implemented_types.c6:6:1
+  6 │  enum union { int x; } i;
     │  ^^^^^^^^^^^^^^^^^^^^^ 
 error: `typeof` is not implemented yet
-    ┌─ not_implemented_types.c6:10:1
- 10 │  typeof(a) j;
+    ┌─ not_implemented_types.c6:7:1
+  7 │  typeof(c) j;
     │  ^^^^^^^^^ 
-error: pointers are not implemented yet
-    ┌─ not_implemented_types.c6:11:9
- 11 │  int(int)* k;
-    │          ^ 
+error: function types are not implemented yet
+    ┌─ not_implemented_types.c6:8:4
+  8 │  int(int)* k;
+    │     ^^^^^ 
 error: C tags are not implemented yet
-    ┌─ not_implemented_types.c6:12:1
- 12 │  struct m::t l;
+    ┌─ not_implemented_types.c6:9:1
+  9 │  struct m::t l;
     │  ^^^^^^^^^^^ 
 error: type qualifiers are not implemented yet
-    ┌─ not_implemented_types.c6:13:1
- 13 │  const int n;
+    ┌─ not_implemented_types.c6:10:1
+ 10 │  const int n;
     │  ^^^^^^^^^ 

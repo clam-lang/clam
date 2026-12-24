@@ -39,8 +39,26 @@ let holds (op : Operator.compare) order =
   | Eq -> order = 0
   | Ne -> order <> 0
 
-let int_of = function Int_value n -> n | Bool_value b -> Bool.to_int b
-let truth value = int_of value <> 0
+let truth = function
+  | Int_value n -> n <> 0
+  | Bool_value b -> b
+  | Null_value -> false
+  | Address _ -> true
+  | Struct_value _ -> failwith "a struct as a condition"
+
+let int_of = function
+  | Int_value n -> n
+  | Bool_value b -> Bool.to_int b
+  | Null_value | Address _ | Struct_value _ ->
+      failwith "arithmetic on what is not a number"
+
+(* Whether two addresses are equal is left to the program. *)
+let compare_constants op a b =
+  match (a, b) with
+  | (Int_value _ | Bool_value _), (Int_value _ | Bool_value _) ->
+      Ok (Bool_value (holds op (Int.compare (int_of a) (int_of b))))
+  | (Int_value _ | Bool_value _ | Null_value | Address _ | Struct_value _), _ ->
+      Error Not_constant
 
 let rec eval (e : expr) =
   match e.desc with
@@ -55,7 +73,7 @@ let rec eval (e : expr) =
   | Compare (op, a, b) ->
       let* a = eval a in
       let* b = eval b in
-      Ok (Bool_value (holds op (Int.compare (int_of a) (int_of b))))
+      compare_constants op a b
   | Not e ->
       let* value = eval e in
       Ok (Bool_value (not (truth value)))
@@ -68,8 +86,36 @@ let rec eval (e : expr) =
   | Conditional { condition; then_; else_ } ->
       let* value = eval condition in
       eval (if truth value then then_ else else_)
-  | Variable _ | Call _ | Step _ -> Error Not_constant
+  | Null -> Ok Null_value
+  | Address_of place -> address place
+  | Coerce e -> eval e
+  | Members members -> struct_value members
+  | Load _ | Member_of _ | Call _ | Step _ -> Error Not_constant
   | Invalid -> Error Already_reported
+
+and address = function
+  | Variable variable -> Ok (Address { variable; members = [] })
+  | Deref pointer -> eval pointer
+  | Member (place, member) -> (
+      let* base = address place in
+      match base with
+      | Address { variable; members } ->
+          Ok (Address { variable; members = members @ [ member ] })
+      | Int_value _ | Bool_value _ | Null_value | Struct_value _ ->
+          Error Not_constant)
+
+and struct_value members =
+  let* values =
+    members
+    |> List.fold ~init:(Ok []) (fun values ((member : member), e) ->
+        let* values = values in
+        let* value = eval e in
+        Ok ((member.index, value) :: values))
+  in
+  let in_order (a, _) (b, _) = Int.compare a b in
+  Ok
+    (Struct_value
+       (List.sort in_order values |> List.map (fun (_, value) -> value)))
 
 and unary f e =
   let* value = eval e in

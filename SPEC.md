@@ -470,6 +470,8 @@ Where the type is not known it is written first, as a C23 compound literal: `(Po
 
 The operators `<`, `>`, `<=`, `>=`, `==`, `!=`, `!`, `&&` and `||` give a `bool`, not C's `int`. `int n = a < b;` is therefore an error, written `int n = #as(int, a < b);`.
 
+As C23 has it for pointers (6.5.10, 6.5.16), the operands of `==` and `!=`, and the second and third of `?:`, may have different pointer types when one coerces to the type of the other, which is then the type of both. **Unspecified**: the type of `c ? p : nullptr` when `p` is a `T*`, as neither coerces to the other.
+
 ### Conditions
 
 The controlling expression of `if`, `while`, `do`, `for` and `?:`, and the operands of `!`, `&&` and `||`, may have arithmetic, pointer or optional type. An optional is true when it holds a value.
@@ -1062,6 +1064,7 @@ Semantics inherited from C by default:
 Rules stated loosely in `DESIGN.md`:
 
 - Exactly when the type of a braced initializer is known from context.
+- The type of `c ? p : nullptr` when `p` is a `T*`.
 
 Open questions carried from `DESIGN.md`:
 

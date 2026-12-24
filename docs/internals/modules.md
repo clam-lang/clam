@@ -1,6 +1,6 @@
 # Modules
 
-`Modules` turns the declarations of a file into a `Modules.t`: the functions, variables and modules its top level names, each with its symbol. It is pure. The driver passes it a function from the name in an `#include` to the module, and that function says when there is no such file or when the include would close a cycle.
+`Modules` turns the declarations of a file into a `Modules.t`: the functions, variables, types and modules its top level names, each with its symbol. It is pure. The driver passes it a function from the name in an `#include` to the module, and that function says when there is no such file or when the include would close a cycle.
 
 - `of_interface` reads a `.c6i`. `of_implementation` reads a `.c6`, starting from the module its interface gave, if it has one.
 - Function bodies are not read. The driver uses `of_implementation` for an included module with no `.c6i`, and no error in its bodies is reported there.
@@ -24,4 +24,4 @@ A name whose declaration was reported, such as a module whose file is not found,
 
 ## Not implemented
 
-Everything the first slice leaves out (`architecture.md`, "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.
+What is still to come (`architecture.md`, "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.

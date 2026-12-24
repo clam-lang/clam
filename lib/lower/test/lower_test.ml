@@ -1,6 +1,6 @@
 let show src =
-  let { Front_end.values; typed } = Front_end.check src in
-  Format.printf "%a" Core_text.pp (Lower.run ~values typed)
+  let { Front_end.interface; typed } = Front_end.check src in
+  Format.printf "%a" Core_text.pp (Lower.run ~interface typed)
 
 let%expect_test "a value is held when a later operand has effects" =
   show "int f(int a) { return a + a++; }";
@@ -201,6 +201,38 @@ let%expect_test "switch" =
         block
           break L1
         break L1
+    |}]
+
+let%expect_test "structs and pointers" =
+  show
+    "type A = struct { B*? next; int n; }; type B = struct { A a; bool b; }; \
+     extern B g(); int f(B* p, void* v) { p.a.n = f(p, v); p.a.n += f(p, p); \
+     *p = { .b = g().b, .a = { p, 1 } }; if (p.a.next) {} return p.a.n++; }";
+  [%expect
+    {|
+    A {B*, int32}
+    B {A, bool}
+    import extern:g: B()
+    import f#3: int32(B*, void*)
+    int32 f#3(B* p.0, void* v.1)
+      B* tmp.3 = p.0
+      int32 tmp.2 = f#3(p.0, v.1)
+      (*tmp.3).a.n = tmp.2
+      B* tmp.4 = p.0
+      int32 tmp.6 = (*tmp.4).a.n
+      int32 tmp.5 = f#3(p.0, cast(void*, p.0))
+      (*tmp.4).a.n = (tmp.6 + tmp.5)
+      B* tmp.8 = p.0
+      B tmp.7 = extern:g()
+      (*tmp.8) = B{A{p.0, 1}, tmp.7.b}
+      block
+        if nonzero((*p.0).a.next)
+          block
+        else
+      B* tmp.9 = p.0
+      int32 tmp.10 = (*tmp.9).a.n
+      (*tmp.9).a.n = (tmp.10 + 1)
+      return tmp.10
     |}]
 
 let%expect_test "main returns 0 at its end" =

@@ -1,0 +1,45 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+type Pair = struct { int a; int b; };
+
+Pair x = { 1, 2 };
+Pair y = { 3, 4 };
+Pair* current = &x;
+
+int move() { current = &y; return 50; }
+Pair* at(int n) { print(n); return current; }
+int say(int n) { print(n); return n; }
+
+int main() {
+    current.a = move();
+    print(x.a); print(y.a);
+    current = &x;
+    current.b += move();
+    print(x.b); print(y.b);
+    current = &x;
+    at(1000).a = say(1001);
+    print(at(1002).a + say(1003));
+    at(1004).a++;
+    print(x.a);
+    current = &x;
+    print(current.a + move() + current.a);
+    Pair p = { .b = say(1005), .a = say(1006) };
+    print(p.a); print(p.b);
+    int i = 1;
+    int* q = &i;
+    print(i + (*q)++ + i);
+    bool chosen = q == &i && current.a > 0;
+    print(chosen ? say(1007) : say(1008));
+}

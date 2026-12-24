@@ -1,5 +1,5 @@
 module Types = struct
-  type entity_kind = Function | Variable
+  type entity_kind = Function | Variable | Type
 
   (** Whether a definition is still owed for what is declared. *)
   type completeness = Complete | Needs_definition
@@ -34,6 +34,10 @@ module type S = sig
   val id : t -> Symbol.Module_id.t
   val find : string -> t -> entity entry option
   val find_module : string -> t -> t entry option
+
+  val lookup : Ast.path -> t -> (entity option, Source.Diagnostic.t) result
+  (** What a path stands for at the top level of the module, every name but the
+      last being a module. [None] when that has been reported. *)
 
   val next_index : t -> int
   (** The first index that no symbol of the module's top level has. *)

@@ -12,7 +12,7 @@ type failure = string
 
 exception Failed of failure
 
-type interface = { names : Modules.t; values : Interface.t }
+type interface = { names : Modules.t; types : Interface.t }
 (** A module as those that include it see it. *)
 
 type state = {
@@ -21,6 +21,12 @@ type state = {
   mutable files : string Ids.t;
       (** the path of each included module, without its extension *)
 }
+
+let included_types st =
+  Ids.fold
+    (fun _ (interface : interface) types ->
+      Interface.union interface.types types)
+    st.interfaces Interface.empty
 
 type parsed = {
   path : string;
@@ -53,6 +59,9 @@ let finish st { path; text; parse_diagnostics; _ } diagnostics =
 
 let implementation_of base = Format.asprintf "%s.c6" base
 let interface_of base = Format.asprintf "%s.c6i" base
+
+let origin_of path : Symbol.Struct_id.origin =
+  if Filename.check_suffix path ".c6i" then Interface else Implementation
 
 (* The module of a file, by the path without the extension. *)
 let id_of path =
@@ -100,11 +109,12 @@ and read_interface st ~including id path =
       Modules.of_interface id ~include_ parsed.file
     else Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
-  let values, type_diagnostics =
-    Interface.read names ~declared:Interface.empty parsed.file
+  let types, type_diagnostics =
+    Interface.read names (origin_of path) ~declared:Interface.empty
+      ~included:(included_types st) parsed.file
   in
   finish st parsed (name_diagnostics @ type_diagnostics);
-  let interface = { names; values } in
+  let interface = { names; types } in
   st.interfaces <- Ids.add id interface st.interfaces;
   interface
 
@@ -120,15 +130,9 @@ type resolved = {
   parsed : parsed;
   names : Modules.t;
   uses : Resolve.t;
-  values : Interface.t;  (** its own and those of the modules read so far *)
+  types : Interface.t;  (** its own and those of the modules read so far *)
   diagnostics : Source.Diagnostic.t list;
 }
-
-let included_values st =
-  Ids.fold
-    (fun _ (interface : interface) values ->
-      Interface.union interface.values values)
-    st.interfaces Interface.empty
 
 let require_implementation path =
   if not (Filename.check_suffix path ".c6") then
@@ -147,18 +151,19 @@ let resolve_module st path =
   in
   let declared =
     Option.fold ~none:Interface.empty
-      ~some:(fun (i : interface) -> i.values)
+      ~some:(fun (i : interface) -> i.types)
       interface
   in
-  let own_values, type_diagnostics =
-    Interface.read names ~declared parsed.file
+  let included = included_types st in
+  let types, type_diagnostics =
+    Interface.read names Implementation ~declared ~included parsed.file
   in
   let uses, use_diagnostics = Resolve.run names parsed.file in
   {
     parsed;
     names;
     uses;
-    values = Interface.union own_values (included_values st);
+    types = Interface.union types included;
     diagnostics = name_diagnostics @ type_diagnostics @ use_diagnostics;
   }
 
@@ -167,7 +172,7 @@ type checked = { module_ : resolved; typed : Typed.t }
 let check_module st path =
   let module_ = resolve_module st path in
   let typed, diagnostics =
-    Check.run module_.names ~resolved:module_.uses ~values:module_.values
+    Check.run module_.names ~resolved:module_.uses ~interface:module_.types
       module_.parsed.file
   in
   finish st module_.parsed (module_.diagnostics @ diagnostics);
@@ -205,7 +210,7 @@ let check path =
   Some ()
 
 let generate { module_; typed } =
-  Lower.run ~values:module_.values typed |> C_backend.emit
+  Lower.run ~interface:module_.types typed |> C_backend.emit
 
 (* The program *)
 
@@ -234,11 +239,11 @@ let entry_error st (parsed : parsed) message =
   None
 
 (* The symbol of the program's `main`. Which types it may have besides
-   `int()` waits for pointers. *)
-let entry_point st { module_ = { names; values; parsed; _ }; _ } =
+   `int()` waits for arrays. *)
+let entry_point st { module_ = { names; types; parsed; _ }; _ } =
   match Modules.find "main" names with
   | Some (Known { symbol; _ }) -> (
-      match Symbol.Map.find_opt symbol values with
+      match Symbol.Map.find_opt symbol types.values with
       | Some { kind = Function { params = []; result = Int }; linkage = Native }
         ->
           Some symbol

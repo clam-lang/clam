@@ -12,7 +12,7 @@ let top_level (st : State.t) module_ (token : Token.t option) =
   | Some name -> (
       match Modules.find name module_ with
       | Some (Known { symbol; _ }) ->
-          Symbols.find_opt symbol st.values
+          Symbols.find_opt symbol st.interface.values
           |> Option.map (fun (value : Interface.value) -> (symbol, value.kind))
       | Some Unknown | None -> None)
 
@@ -27,7 +27,7 @@ let ending st name ~(result : Ty.t) body : Typed.stmt list =
   | Void | Error -> []
   | Int when String.equal name "main" ->
       [ Return (Some (typed (Int 0) result)) ]
-  | Int | Bool ->
+  | Int | Bool | Pointer _ | Optional _ | Nullptr | Struct _ ->
       closing_brace body
       |> Option.iter (fun span ->
           report st (Errors.end_without_return span result));
@@ -47,28 +47,27 @@ let function_ st module_ decl : Typed.fn option =
       Some { symbol; params; result; body = body st symbol ~result block }
   | _ -> None
 
-let zero (ty : Ty.t) : Typed.constant =
-  match ty with Bool -> Bool_value false | Int | Void | Error -> Int_value 0
-
-let constant st e value =
+let constant st span value =
   match Constant.eval value with
   | Ok constant -> Some constant
   | Error error ->
-      Cst.Node.span (expr_syntax e)
-      |> Option.and_then (fun span -> Errors.not_constant span error)
-      |> Option.iter (report st);
+      Errors.not_constant span error |> Option.iter (report st);
       None
 
 (* As in C, a module's variable with no initializer is zero. *)
 let variable st module_ v : Typed.variable option =
-  match top_level st module_ (Variable.name v) with
-  | Some (symbol, Variable ty) ->
-      Option.fold
-        ~none:(Some (zero ty))
-        ~some:(fun e -> constant st e (Expression.expr st ~expected:ty e))
-        (Variable.initializer_ v)
-      |> Option.map (fun value -> { Typed.symbol; value })
-  | Some (_, Function _) | None -> None
+  match (top_level st module_ (Variable.name v), Variable.initializer_ v) with
+  | Some (symbol, Variable ty), None ->
+      span v
+      |> Option.and_then (fun span ->
+          constant st span (Expression.zero_at st span ty))
+      |> Option.map (fun value -> { Typed.symbol; ty; value })
+  | Some (symbol, Variable ty), Some e ->
+      let value = Expression.expr st ~expected:ty e in
+      Cst.Node.span (expr_syntax e)
+      |> Option.and_then (fun span -> constant st span value)
+      |> Option.map (fun value -> { Typed.symbol; ty; value })
+  | Some (_, Function _), _ | None, _ -> None
 
 let is_extern (token : Token.t) =
   match token.kind with Extern -> true | _ -> false
@@ -77,16 +76,8 @@ let variables st module_ decl =
   if List.exists is_extern (Var_decl.specifiers decl) then []
   else List.filter_map (variable st module_) (Var_decl.variables decl)
 
-let run module_ ~resolved ~values file =
-  let st =
-    {
-      resolved;
-      values;
-      locals = Symbols.empty;
-      next_label = 0;
-      diagnostics = [];
-    }
-  in
+let run module_ ~resolved ~interface file =
+  let st = create module_ ~resolved ~interface in
   let decls = File.decls file in
   let variables =
     decls
@@ -100,4 +91,4 @@ let run module_ ~resolved ~values file =
       | Decl_fn decl -> function_ st module_ decl
       | _ -> None)
   in
-  ({ Typed.functions; variables }, List.rev st.diagnostics)
+  ({ Typed.functions; variables; structs = structs st }, diagnostics st)

@@ -1,4 +1,5 @@
 module Module_id = Module_id
+module Struct_id = Struct_id
 
 type t = { module_ : Module_id.t; index : int; name : string }
 

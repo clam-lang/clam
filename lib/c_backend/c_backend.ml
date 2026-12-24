@@ -4,24 +4,42 @@ open Core
    symbol the program uses. *)
 
 (* The module's path tells apart two modules whose files have one name. *)
-let pp_native ppf symbol =
-  let id = Symbol.module_ symbol in
+let pp_module ppf id =
   let hash = Symbol.Module_id.path id |> Digest.string |> Digest.to_hex in
-  Format.fprintf ppf "c6_%s_%s_%s"
+  Format.fprintf ppf "%s_%s"
     (String.map
        (function ('a' .. 'z' | 'A' .. 'Z' | '0' .. '9') as c -> c | _ -> '_')
        (Symbol.Module_id.name id))
-    (String.take 8 hash) (Symbol.name symbol)
+    (String.take 8 hash)
+
+let pp_native ppf symbol =
+  Format.fprintf ppf "c6_%a_%s" pp_module (Symbol.module_ symbol)
+    (Symbol.name symbol)
+
+(* A struct's name says where its body is, which every module that uses it
+   agrees on. *)
+let pp_struct ppf id =
+  let open Symbol.Struct_id in
+  Format.fprintf ppf "struct c6_%a_%s%d" pp_module (module_ id)
+    (match origin id with Interface -> "i" | Implementation -> "m")
+    (start id)
 
 let pp_global ppf = function
   | Native symbol -> pp_native ppf symbol
   | C_symbol name -> Format.pp_print_string ppf name
 
-let pp_local ppf { index; name; _ } = Format.fprintf ppf "c6_%d_%s" index name
-let pp_label ppf (Label index) = Format.fprintf ppf "c6_end_%d" index
+let pp_local ppf ({ index; name; _ } : local) =
+  Format.fprintf ppf "c6_%d_%s" index name
 
-let pp_ty ppf ty =
-  Format.pp_print_string ppf (match ty with Int32 -> "int" | Bool -> "bool")
+let pp_label ppf (Label index) = Format.fprintf ppf "c6_end_%d" index
+let pp_member ppf ({ index; _ } : member) = Format.fprintf ppf "c6_%d" index
+
+let rec pp_ty ppf = function
+  | Int32 -> Format.pp_print_string ppf "int"
+  | Bool -> Format.pp_print_string ppf "bool"
+  | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
+  | Void_pointer -> Format.pp_print_string ppf "void*"
+  | Struct id -> pp_struct ppf id
 
 let pp_result ppf = function
   | Some ty -> pp_ty ppf ty
@@ -32,12 +50,18 @@ let pp_commas pp ppf list =
   Format.pp_print_list ~pp_sep pp ppf list
 
 (* C has no negative constants, so its smallest `int` is written as a sum. *)
-let pp_constant ppf = function
+let rec pp_constant ppf = function
   | Bool_value b -> Format.pp_print_bool ppf b
   | Int32_value n when n = -0x8000_0000 ->
       Format.pp_print_string ppf "(-2147483647 - 1)"
   | Int32_value n when n < 0 -> Format.fprintf ppf "(%d)" n
   | Int32_value n -> Format.pp_print_int ppf n
+  | Null -> Format.pp_print_string ppf "((void*)0)"
+  | Address { global; members } ->
+      let pp_members ppf = List.iter (Format.fprintf ppf ".%a" pp_member) in
+      Format.fprintf ppf "(&%a%a)" pp_global global pp_members members
+  | Struct_value values ->
+      Format.fprintf ppf "{%a}" (pp_commas pp_constant) values
 
 type spelling = Infix of string | Helper of string
 
@@ -54,8 +78,13 @@ let spelling (op : Operator.arith) =
 
 let rec pp_expr ppf = function
   | Constant constant -> pp_constant ppf constant
-  | Local local -> pp_local ppf local
-  | Global global -> pp_global ppf global
+  | Load place -> pp_place ppf place
+  | Address_of place -> Format.fprintf ppf "(&%a)" pp_place place
+  | Member_of (e, member) ->
+      Format.fprintf ppf "%a.%a" pp_expr e pp_member member
+  | Make_struct (id, values) ->
+      Format.fprintf ppf "(%a){%a}" pp_struct id (pp_commas pp_expr) values
+  | Cast (ty, e) -> Format.fprintf ppf "((%a)%a)" pp_ty ty pp_expr e
   | Arith (op, a, b) -> pp_arith ppf (spelling op) a b
   | Bit_not e -> Format.fprintf ppf "(~%a)" pp_expr e
   | Compare (op, a, b) ->
@@ -67,14 +96,17 @@ let rec pp_expr ppf = function
       Format.fprintf ppf "(%a ? %a : %a)" pp_expr condition pp_expr then_
         pp_expr else_
 
+and pp_place ppf : place -> unit = function
+  | Local local -> pp_local ppf local
+  | Global global -> pp_global ppf global
+  | Deref e -> Format.fprintf ppf "(*%a)" pp_expr e
+  | Member (place, member) ->
+      Format.fprintf ppf "%a.%a" pp_place place pp_member member
+
 and pp_arith ppf spelling a b =
   match spelling with
   | Infix text -> Format.fprintf ppf "(%a %s %a)" pp_expr a text pp_expr b
   | Helper name -> Format.fprintf ppf "%s(%a, %a)" name pp_expr a pp_expr b
-
-let pp_place ppf = function
-  | Local_place local -> pp_local ppf local
-  | Global_place global -> pp_global ppf global
 
 let pp_declaration ppf (local : local) =
   Format.fprintf ppf "%a %a" pp_ty local.ty pp_local local
@@ -131,9 +163,18 @@ let pp_import ppf = function
   | Import_variable (global, ty) ->
       Format.fprintf ppf "extern %a %a;@," pp_ty ty pp_global global
 
-let pp_variable ppf ({ symbol; value } : variable) =
-  let ty = match value with Int32_value _ -> Int32 | Bool_value _ -> Bool in
+let pp_variable ppf ({ symbol; ty; value } : variable) =
   Format.fprintf ppf "%a %a = %a;@," pp_ty ty pp_native symbol pp_constant value
+
+(* The names of the members are not kept: a member is known by its place. *)
+let pp_struct_declaration ppf ({ id; _ } : struct_) =
+  Format.fprintf ppf "%a;@," pp_struct id
+
+let pp_struct_definition ppf { id; members } =
+  let pp_members ppf =
+    List.iteri (fun index ty -> Format.fprintf ppf " %a c6_%d;" pp_ty ty index)
+  in
+  Format.fprintf ppf "%a {%a };@," pp_struct id pp_members members
 
 let pp_function ppf { symbol; params; result; body } =
   Format.fprintf ppf "@,%a %a(%a) %a@," pp_result result pp_native symbol
@@ -142,12 +183,16 @@ let pp_function ppf { symbol; params; result; body } =
 let pp_all pp ppf list = List.iter (pp ppf) list
 
 (* The margin is out of reach, so that lines break only where asked. *)
-let emit { imports; variables; functions } =
+let emit { structs; imports; variables; functions } =
   let buffer = Buffer.create 1024 in
   let ppf = Format.formatter_of_buffer buffer in
   Format.pp_set_geometry ppf ~max_indent:100_000 ~margin:100_001;
-  Format.fprintf ppf "%s@.@[<v>%a%a%a@]@." Prelude.text (pp_all pp_import)
-    imports (pp_all pp_variable) variables (pp_all pp_function) functions;
+  Format.fprintf ppf "%s@.@[<v>%a%a%a%a%a@]@." Prelude.text
+    (pp_all pp_struct_declaration)
+    structs
+    (pp_all pp_struct_definition)
+    structs (pp_all pp_import) imports (pp_all pp_variable) variables
+    (pp_all pp_function) functions;
   Buffer.contents buffer
 
 let runtime = Prelude.runtime

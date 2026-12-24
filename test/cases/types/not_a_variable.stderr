@@ -1,31 +1,31 @@
-error: only a variable can be assigned to
+error: only a variable, a member or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:2:5
   2 │      f = 1;
-    │      ^ not a variable
-error: only a variable can be assigned to
+    │      ^ cannot be assigned to
+error: only a variable, a member or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:3:5
   3 │      1 = n;
-    │      ^ not a variable
-error: only a variable can be assigned to
+    │      ^ cannot be assigned to
+error: only a variable, a member or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:4:5
   4 │      n + 1 = n;
-    │      ^^^^^ not a variable
-error: only a variable can be assigned to
+    │      ^^^^^ cannot be assigned to
+error: only a variable, a member or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:5:5
   5 │      f(1) = 2;
-    │      ^^^^ not a variable
-error: only a variable can be assigned to
+    │      ^^^^ cannot be assigned to
+error: only a variable, a member or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:7:5
   7 │      f(1)++;
-    │      ^^^^ not a variable
-error: only a variable can be assigned to
+    │      ^^^^ cannot be assigned to
+error: only a variable, a member or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:8:7
   8 │      ++1;
-    │        ^ not a variable
-error: only a variable can be assigned to
+    │        ^ cannot be assigned to
+error: only a variable, a member or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:9:5
   9 │      n++ ++;
-    │      ^^^ not a variable
+    │      ^^^ cannot be assigned to
 error: function pointers are not implemented yet
     ┌─ not_a_variable.c6:10:9
  10 │      n = f;

@@ -1,0 +1,15 @@
+module a = #include "a";
+type P = struct { int x; };
+type Alias = a::P;
+
+int main() {
+    P p = { 1 };
+    a::P q = p;
+    Alias r = q;
+    a::missing s;
+    b::P t;
+    a::f u;
+    a::hidden v;
+    q = a::made();
+    return p == q;
+}

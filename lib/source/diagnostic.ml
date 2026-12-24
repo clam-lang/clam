@@ -19,6 +19,11 @@ let warning = make Warning
 let not_implemented span what =
   error span (Format.asprintf "%s not implemented yet" what)
 
+let not_decided ?notes span what =
+  error ?notes span
+    (Format.asprintf "%s not supported: the language has not decided this yet"
+       what)
+
 let file_error message =
   {
     severity = Error;

@@ -1,25 +1,81 @@
 module Diagnostic = Source.Diagnostic
 module Symbols = Symbol.Map
+module Elaborate = Interface.Elaborate
+
+type local_type = Being_defined | Defined of Ty.t
 
 type t = {
   resolved : Resolve.t;
-  values : Interface.t;
-  mutable locals : Ty.t Symbols.t;  (** of every function checked so far *)
+  interface : Interface.t;
+  elaborate : Elaborate.t;
+  mutable locals : Ty.t Symbols.t;
+  mutable local_types : local_type Symbols.t;
   mutable next_label : int;
-  mutable diagnostics : Diagnostic.t list;  (** the last one first *)
 }
+
+let report st = Elaborate.report st.elaborate
+let diagnostics st = Elaborate.diagnostics st.elaborate
+let structs st = Elaborate.structs st.elaborate
+
+(* A path with no symbol has been reported. *)
+let named st path : Ty.t =
+  let reported diagnostic : Ty.t =
+    Ast.span path |> Option.iter (fun span -> report st (diagnostic span));
+    Error
+  in
+  match Resolve.use path st.resolved with
+  | None -> Error
+  | Some symbol -> (
+      match
+        ( Symbols.find_opt symbol st.local_types,
+          Symbols.find_opt symbol st.interface.types )
+      with
+      | Some (Defined ty), _ | None, Some ty -> ty
+      | Some Being_defined, _ -> reported Interface.defined_as_itself
+      | None, None -> reported Interface.not_a_type)
+
+let create module_ ~resolved ~interface =
+  let rec st =
+    lazy
+      {
+        resolved;
+        interface;
+        elaborate =
+          Elaborate.create (Modules.id module_) Implementation
+            ~structs:interface.structs ~name:(fun _ path ->
+              named (Lazy.force st) path);
+        locals = Symbols.empty;
+        local_types = Symbols.empty;
+        next_label = 0;
+      }
+  in
+  Lazy.force st
+
+let value_type st written =
+  let ty = Elaborate.value st.elaborate written in
+  Elaborate.finish st.elaborate;
+  ty
+
+let value_type_named st path = Elaborate.value_named st.elaborate path
+
+let define_type st symbol written =
+  let set progress =
+    st.local_types <- Symbols.add symbol progress st.local_types
+  in
+  set Being_defined;
+  let name = Symbol.name symbol in
+  set (Defined (Elaborate.definition st.elaborate ~name written));
+  Elaborate.finish st.elaborate
 
 let new_label st =
   let label = st.next_label in
   st.next_label <- label + 1;
   Typed.Label label
 
-let report st diagnostic = st.diagnostics <- diagnostic :: st.diagnostics
 let invalid : Typed.expr = { desc = Invalid; ty = Error }
 let typed desc ty : Typed.expr = { desc; ty }
 
-(* Report about an expression, and give what stands for it. A node with no
-   token is a missing one, which the parser has reported. *)
+(* A node with no token is a missing one, which the parser has reported. *)
 let reject st e diagnostic =
   Cst.Node.span (Ast.expr_syntax e)
   |> Option.iter (fun span -> report st (diagnostic span));

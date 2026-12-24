@@ -7,6 +7,25 @@ val mismatch : Source.Span.t -> expected:Ty.t -> found:Ty.t -> Diagnostic.t
 val operands_differ :
   Source.Span.t -> operator:string -> lhs:Ty.t -> rhs:Ty.t -> Diagnostic.t
 
+val no_arithmetic : Source.Span.t -> Ty.t -> Diagnostic.t
+val not_comparable : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
+val not_a_condition : Source.Span.t -> Ty.t -> Diagnostic.t
+val not_switchable : Source.Span.t -> Ty.t -> Diagnostic.t
+val type_as_value : Source.Span.t -> Diagnostic.t
+val not_a_pointer : Source.Span.t -> Ty.t -> Diagnostic.t
+val void_pointer : Source.Span.t -> Diagnostic.t
+val optional_pointer : Source.Span.t -> Ty.t -> Diagnostic.t
+val no_address : Source.Span.t -> Diagnostic.t
+val no_members : Source.Span.t -> Ty.t -> Diagnostic.t
+val no_member : Source.Span.t -> name:string -> Ty.t -> Diagnostic.t
+val braced_scalar : Source.Span.t -> Ty.t -> Diagnostic.t
+val braced_unknown : Source.Span.t -> Diagnostic.t
+val too_many_members : Source.Span.t -> Ty.t -> Diagnostic.t
+
+val no_zero : Source.Span.t -> Ty.t -> Diagnostic.t
+(** Undecided: what zero initialization means for a pointer that is never null.
+*)
+
 val arithmetic_on_bool : Source.Span.t -> Diagnostic.t
 val does_not_fit : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_a_value : Source.Span.t -> Diagnostic.t

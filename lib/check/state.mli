@@ -3,21 +3,39 @@
 module Diagnostic = Source.Diagnostic
 module Symbols = Symbol.Map
 
+(** A type that a `type` in a function names. *)
+type local_type = Being_defined | Defined of Ty.t
+
 type t = {
   resolved : Resolve.t;
-  values : Interface.t;
+  interface : Interface.t;
+  elaborate : Interface.Elaborate.t;
   mutable locals : Ty.t Symbols.t;  (** of every function checked so far *)
+  mutable local_types : local_type Symbols.t;
   mutable next_label : int;
-  mutable diagnostics : Diagnostic.t list;  (** the last one first *)
 }
 
-val report : t -> Diagnostic.t -> unit
+val create : Modules.t -> resolved:Resolve.t -> interface:Interface.t -> t
 val new_label : t -> Typed.label
-val typed : Typed.desc -> Ty.t -> Typed.expr
+
+val structs : t -> Ty.structs
+(** Those of the interface and those met in functions so far. *)
+
+val value_type : t -> Ast.type_ -> Ty.t
+(** The type of a variable. *)
+
+val value_type_named : t -> Ast.path -> Ty.t
+
+val define_type : t -> Symbol.t -> Ast.type_ -> unit
+(** A `type` in a function. *)
+
+val report : t -> Diagnostic.t -> unit
+val diagnostics : t -> Diagnostic.t list
 
 val invalid : Typed.expr
-(** What stands for an expression that was reported. *)
+(** What stands for an expression that has been reported. *)
+
+val typed : Typed.desc -> Ty.t -> Typed.expr
 
 val reject : t -> Ast.expr -> (Source.Span.t -> Diagnostic.t) -> Typed.expr
-(** Report about an expression, and give [invalid]. A node with no token is a
-    missing one, which the parser has reported. *)
+(** Report about an expression, and give {!invalid}. *)

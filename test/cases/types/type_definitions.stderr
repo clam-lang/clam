@@ -1,0 +1,103 @@
+error: a type must not be defined as itself
+    ┌─ type_definitions.c6:1:10
+  1 │  type A = A;
+    │           ^ the type being defined
+error: a type must not be defined as itself
+    ┌─ type_definitions.c6:3:10
+  3 │  type C = B*;
+    │           ^ the type being defined
+error: a struct must not contain itself
+    ┌─ type_definitions.c6:4:21
+  4 │  type D = struct { D inner; };
+    │                      ^^^^^ has the struct in it
+    = a pointer to it has a fixed size: `T*` or `T*?`
+error: a struct must not contain itself
+    ┌─ type_definitions.c6:6:28
+  6 │  type F = struct { int n; E e; };
+    │                             ^ has the struct in it
+    = a pointer to it has a fixed size: `T*` or `T*?`
+error: the member `x` is declared twice
+    ┌─ type_definitions.c6:7:43
+  7 │  type G = struct { G* pointer; int x; bool x; };
+    │                                    -       ^ declared again here
+    │                                    │
+    │                                    first declared here
+error: nothing named `missing` is in scope
+    ┌─ type_definitions.c6:8:10
+  8 │  type H = missing;
+    │           ^^^^^^^ not declared
+error: expected the name of a type
+    ┌─ type_definitions.c6:9:10
+  9 │  type I = f;
+    │           ^ not a type
+error: values of type `void` are not implemented yet
+    ┌─ type_definitions.c6:10:19
+ 10 │  type J = struct { void v; struct { int a; }; int bits : 3; };
+    │                    ^^^^ 
+error: anonymous members are not implemented yet
+    ┌─ type_definitions.c6:10:27
+ 10 │  type J = struct { void v; struct { int a; }; int bits : 3; };
+    │                            ^^^^^^^^^^^^^^^^^^ 
+error: bit-fields are not implemented yet
+    ┌─ type_definitions.c6:10:50
+ 10 │  type J = struct { void v; struct { int a; }; int bits : 3; };
+    │                                                   ^^^^^^^^ 
+error: optionals of anything but a pointer are not implemented yet
+    ┌─ type_definitions.c6:11:31
+ 11 │  type K = struct { int*? p; int? q; };
+    │                                ^ 
+error: generic types are not implemented yet
+    ┌─ type_definitions.c6:12:8
+ 12 │  type L<T> = struct { T t; };
+    │         ^ 
+error: abstract types are not implemented yet
+    ┌─ type_definitions.c6:13:1
+ 13 │  type M;
+    │  ^^^^^^^ 
+error: expected the name of a type
+    ┌─ type_definitions.c6:17:1
+ 17 │  f wrong;
+    │  ^ not a type
+error: a type must not be defined as itself
+    ┌─ type_definitions.c6:21:14
+ 21 │      type A = A*;
+    │               ^ the type being defined
+error: a struct must not contain itself
+    ┌─ type_definitions.c6:22:25
+ 22 │      type B = struct { B b; };
+    │                          ^ has the struct in it
+    = a pointer to it has a fixed size: `T*` or `T*?`
+error: `C` is declared twice
+    ┌─ type_definitions.c6:24:10
+ 23 │      type C = struct { C* next; };
+    │           - first declared here
+ 24 │      type C = int;
+    │           ^ declared again here
+error: generic types are not implemented yet
+    ┌─ type_definitions.c6:25:12
+ 25 │      type D<T> = T;
+    │             ^ 
+error: expected the name of a type
+    ┌─ type_definitions.c6:26:5
+ 26 │      n x;
+    │      ^ not a type
+error: `n` is declared twice
+    ┌─ type_definitions.c6:27:10
+ 20 │  void g(int n) {
+    │             - first declared here
+    ·  
+ 27 │      type n = int;
+    │           ^ declared again here
+error: expected the name of a type
+    ┌─ type_definitions.c6:28:5
+ 28 │      g y;
+    │      ^ not a type
+error: nothing named `P` is in scope
+    ┌─ type_definitions.c6:30:5
+ 30 │      P z;
+    │      ^ not declared
+error: expected a value of type `type_definitions::struct { ... }`
+    ┌─ type_definitions.c6:32:32
+ 32 │      struct { int a; } second = first;
+    │                                 ^^^^^ has type `type_definitions::struct { ... }`
+    = each `struct { ... }` that is written is a type of its own
