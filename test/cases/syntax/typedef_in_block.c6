@@ -1,0 +1,4 @@
+void f() {
+    typedef int local;
+    local x = 1;
+}

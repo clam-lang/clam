@@ -1,0 +1,6 @@
+void f() {
+    T a = (T)x;
+    T b = (T)1;
+    m::T c = (m::T)"s";
+    T d = (T)!x + (T)~y + (T)sizeof(int);
+}

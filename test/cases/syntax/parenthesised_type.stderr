@@ -3,8 +3,7 @@ error: expected an expression, found a type in parentheses
   1 │  int a = (int);
     │          ^^^^^ a type
     = a compound literal is written `(T){ ... }`
-error: expected an expression, found a type in parentheses
+error: a conversion must be written with the macro `#as`: `#as(T*, +1)`
     ┌─ parenthesised_type.c6:2:9
   2 │  int b = (T*) + 1;
-    │          ^^^^ a type
-    = a compound literal is written `(T){ ... }`
+    │          ^^^^ a C cast

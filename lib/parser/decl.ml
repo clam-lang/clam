@@ -16,6 +16,10 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
   type ended = With_semi | At_paren
   type initialized = Initialized | Uninitialized
 
+  (* Whether a typedef is a type and then a name, with nothing around the
+     name. *)
+  type c_form = Plain_form | Declarator_form
+
   let storage_first : Token.kind -> bool = function
     | Token.Static | Extern | Constexpr | Auto | Thread_local | Register
     | Inline | Noreturn ->
@@ -23,7 +27,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
     | _ -> false
 
   let declaration_only_first : Token.kind -> bool = function
-    | Token.Alignas | Type | Static_assert | Module -> true
+    | Token.Alignas | Type | Static_assert | Module | Typedef -> true
     | k -> type_only_first k || storage_first k
 
   let declaration_first st =
@@ -64,6 +68,18 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
            what follows the `;`";
         ]
       "a declaration that is a condition must have an initializer"
+
+  let typedef_removed st span ~replacement =
+    error_at st span ~label:"not part of the language"
+      ~notes:
+        [
+          (match replacement with
+          | Some written -> Printf.sprintf "write `%s`" written
+          | None ->
+              "the name comes first and the whole type after the `=`: `type \
+               Handler = void(int)*;`");
+        ]
+      "there is no `typedef`: a type must be named with `type`"
 
   let c_header_name st =
     error st ~label:"a C header name"
@@ -107,6 +123,49 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
     E.macro_invocation st;
     if at st Token.Lt then header_name st else expect_semi st;
     finish st m C.MacroDecl
+
+  (* A token of a type that C and this language write the same way. *)
+  let plain_type_token : Token.kind -> bool = function
+    | Token.Ident _ | ColonColon | Star | Const | Volatile | Restrict -> true
+    | k -> basic_type_keyword k
+
+  (* Skip to the `;` that ends a typedef. *)
+  let rec skip_typedef st form =
+    match nth st 0 with
+    | Token.Semi | RBrace | Eof -> form
+    | LParen | LBracket | LBrace ->
+        balanced st;
+        skip_typedef st Declarator_form
+    | k when plain_type_token k ->
+        advance st;
+        skip_typedef st form
+    | _ ->
+        advance st;
+        skip_typedef st Declarator_form
+
+  (* `typedef unsigned long word;` is `type word = unsigned long;`. Nothing is
+     suggested for one that runs over a line, which may have lost its `;`. *)
+  let typedef_replacement st form ~(keyword : Token.t) { first; last } =
+    match (form, previous st) with
+    | Plain_form, Some (Token.Ident _)
+      when last - first >= 2 && (current st).line = keyword.line ->
+        Some
+          (Printf.sprintf "type %s = %s;"
+             (spelled st { first = last - 1; last })
+             (spelled st { first; last = last - 1 }))
+    | (Plain_form | Declarator_form), _ -> None
+
+  let typedef st m =
+    let keyword = current st in
+    advance st;
+    let first = position st in
+    let form = skip_typedef st Plain_form in
+    let replacement =
+      typedef_replacement st form ~keyword { first; last = position st }
+    in
+    typedef_removed st keyword.span ~replacement;
+    ignore (eat st Token.Semi);
+    finish st m C.ErrorTree
 
   let type_params st =
     let m = open_ st in
@@ -255,6 +314,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
         advance st;
         finish st m C.AttrDecl
     | Token.Type, (Attributed | Bare) -> type_def st m
+    | Token.Typedef, (Attributed | Bare) -> typedef st m
     | Token.Static_assert, (Attributed | Bare) -> static_assert st m
     | Token.Module, (Attributed | Bare) -> unsupported_declaration st m
     | Token.Macro_name _, (Attributed | Bare) when Directive.at_removed st ->

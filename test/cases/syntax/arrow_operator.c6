@@ -1,0 +1,5 @@
+int f(Node* p) {
+    int a = p->value;
+    p->next->value = 1;
+    return p->size();
+}

@@ -1,0 +1,5 @@
+int f() {
+    int a = max<int>(1, 2);
+    int b = max::<int>(1, 2);
+    return alloc<unsigned char>(n) + a < b;
+}

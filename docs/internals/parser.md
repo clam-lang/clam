@@ -60,7 +60,7 @@ The grammar is context free but not LR(1): the whole type comes before the decla
 
 1. `Decl.try_declaration`: a block item that starts with a name. A declaration is attempted: a whole type, then a name, then `=`, `;` or `,`; or a name, `(` or `<`, a whole parameter list, and `;` or `{`. If that fails the item is an expression statement. Reason: "a statement that can be parsed as a declaration is a declaration" (`SPEC.md` section 3), and nothing before the declared name says which it is. So `T * x;`, `foo(a, b) * c;` and `a < b > c;` are declarations, and `T (x);`, `x = 1;`, `a * b + c;` are expressions. `a * b(c);` declares a function `b`, and `a * b(1);` is an expression, because the parameter list is part of the attempt.
 2. `Types.try_type`, used by `Types.type_or_expr`: an operand of `typeof`, `alignas`, `sizeof` or `alignof` that starts with a name. A type followed by `)` is attempted. Reason: the operand is a type or an expression and a name starts both. When the type could also be an expression, it is rolled back and read again as a `TypeOrExpr`.
-3. `Expr.paren_name`: `(` then a name, where an expression is expected. A type followed by `)` is attempted with `try_type`. Reason: `(T){ 1 }` and `(Vec<int>){}` are compound literals and `(x)` is an expression, and only what is after the `)` says which. If the type is not also an expression (`(T*)`), it stays. If it is (`(T)`, `(T[2])`, `(f(x))`), it is rolled back and read as a `TypeOrExpr` before `{` and as an expression otherwise.
+3. `Expr.paren_name`: `(` then a name, where an expression is expected. A type followed by `)` is attempted with `try_type`. Reason: `(T){ 1 }` and `(Vec<int>){}` are compound literals and `(x)` is an expression, and only what is after the `)` says which. If the type is not also an expression (`(T*)`), it stays. If it is (`(T)`, `(T[2])`, `(f(x))`), it is rolled back and read as a `TypeOrExpr` before `{` or before what only a C cast could have after it, and as an expression otherwise.
 4. `Expr.sizeof_parenthesised`: `sizeof (`. The parenthesised operand is read with `type_or_expr`. If a postfix operator follows an operand that can be an expression, or `{` follows, the parentheses were only the start of the operand (`sizeof (x)[0]`, `sizeof (T){ 0 }.m`), so it is rolled back and read as a unary expression. Reason: C23 gives `sizeof unary-expression` and `sizeof ( type-name )`, and they differ only after the `)`.
 
 5. `Decl.header_declaration`: what follows the `(` of `if`, `switch` and `while` when it starts with a name. The attempt is the one of use 1. Reason: the same rule applies in a condition, so `if (a * b)` is an expression and `if (T* p = f())` is a declaration, and only the name and the `=` after the type say which. What reads as a function declaration is not taken here, so `if (x g();` reports its missing `)`. When nothing is declared, the node opened for the declaration is rolled back too.
@@ -113,6 +113,18 @@ Where both fit, the type is tried first, so a macro argument or operand `a < b >
 - A compound literal is `ECompound`: `(`, a `Type` or `TypeOrExpr`, `)`, then an `EBraced`. A parenthesised type that is only a type and has no `{` after it is an error.
 - A braced initializer is a primary expression, so it parses wherever an expression does. Whether its type is known there is checked later.
 - A run of adjacent string literals with one prefix is one `ELit`. A run with different prefixes is reported as not decided.
+- `E.expression` is C23's expression, used where a comma would be the comma operator: an expression statement, `return`, parentheses, an index, a condition, a `for` clause, a `case` label. A comma there is reported as not supported yet.
+
+### C spellings
+
+Each is reported with what to write, and read far enough that the next mistake is still found:
+
+- `p->x` is read as `p.x`, with the `->` left in the `EField`, so `Expr_field.access` is `None`.
+- `x as T` is read as an operand, `as` and a type, in an error tree.
+- A cast is `(`, a type, `)` and then an operand. After a type that is only a type (`(int)x`, `(T*)p`) anything that starts an expression is the operand. After a type that could be an expression (`(T)`), only what cannot go on from an operand makes it a cast: a name, a literal, `!`, `~`, `sizeof`, `alignof`, a macro. So `(T)x` and `(T)1` are casts, and `(x)(y)`, `(a) - b` and `(a) * b` keep their C meaning as expressions: a call, a subtraction, a multiplication. `(T)-1` and `(T)(x)` are therefore not reported here.
+- `f<int>(x)`: `<` then a keyword that only a type starts with is reported as type arguments with no `::`. With a named type, `f<T>(x)` is two comparisons.
+- `typedef`, at file level and in a block, is skipped to its `;`. When it is a plain type and a name on one line, the note gives the `type` definition to write.
+- `_Generic` is reported as not supported yet.
 
 ## Statements
 
@@ -224,9 +236,7 @@ C spellings are recognised where that is cheap and reported with the C6 spelling
 
 Each is one function to replace:
 
-- The errors for `->`, `as`, casts and the comma operator.
 - `Decl.unsupported_declaration`: `module`, and a macro invocation as a module expression.
-- The error that names a replacement for `typedef`.
 - Attributes after a type or a name (`int x [[a]]`). They are parsed before a declaration, a parameter, a member, a statement and after an enumerator's name.
 - Recovery skips to a `;` or `}` without matching brackets first, so a stray `]` or `)` can end a block early.
 

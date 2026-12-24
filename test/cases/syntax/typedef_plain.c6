@@ -1,0 +1,4 @@
+typedef unsigned long word;
+typedef const char* str;
+typedef m::T alias;
+type ok = unsigned long;

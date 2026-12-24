@@ -1,0 +1,10 @@
+error: explicit type arguments must be written after `::`: `f::<int>(x)`
+    ┌─ type_arguments_without_colons.c6:2:16
+  2 │      int a = max<int>(1, 2);
+    │                 ^ type arguments with no `::`
+    = in an expression `<` after a name is always less-than
+error: explicit type arguments must be written after `::`: `f::<int>(x)`
+    ┌─ type_arguments_without_colons.c6:4:17
+  4 │      return alloc<unsigned char>(n) + a < b;
+    │                  ^ type arguments with no `::`
+    = in an expression `<` after a name is always less-than

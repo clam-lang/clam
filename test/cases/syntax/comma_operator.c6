@@ -1,0 +1,8 @@
+int f() {
+    a = 1, b = 2;
+    for (i = 0, j = 0; i < n; i++, j++) { }
+    int c = (a, b);
+    if (a, b) g();
+    xs[a, b] = 1;
+    return a, b;
+}

@@ -1,0 +1,5 @@
+void f() {
+    long a = x as long;
+    T* b = p as T*;
+    int c = (a + b) as int;
+}

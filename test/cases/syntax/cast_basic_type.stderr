@@ -1,0 +1,16 @@
+error: a conversion must be written with the macro `#as`: `#as(int, x)`
+    ┌─ cast_basic_type.c6:2:13
+  2 │      int a = (int)x;
+    │              ^^^^^ a C cast
+error: a conversion must be written with the macro `#as`: `#as(unsigned long, -1)`
+    ┌─ cast_basic_type.c6:3:14
+  3 │      long b = (unsigned long)-1;
+    │               ^^^^^^^^^^^^^^^ a C cast
+error: a conversion must be written with the macro `#as`: `#as(char*, p)`
+    ┌─ cast_basic_type.c6:4:15
+  4 │      char* c = (char*)p;
+    │                ^^^^^^^ a C cast
+error: a conversion must be written with the macro `#as`: `#as(float, (a+1))`
+    ┌─ cast_basic_type.c6:5:15
+  5 │      float d = (float)(a + 1) / 2;
+    │                ^^^^^^^ a C cast

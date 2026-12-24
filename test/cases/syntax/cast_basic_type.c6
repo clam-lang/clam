@@ -1,0 +1,6 @@
+void f() {
+    int a = (int)x;
+    long b = (unsigned long)-1;
+    char* c = (char*)p;
+    float d = (float)(a + 1) / 2;
+}

@@ -1,0 +1,8 @@
+// A name in parentheses is an expression unless only a cast could follow.
+int f() {
+    int a = (x)(y);
+    int b = (a) - b;
+    int c = (a) * b;
+    int d = (a) + (b)[0] + (c).m;
+    return (a)++;
+}

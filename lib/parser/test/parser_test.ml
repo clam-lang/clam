@@ -3435,22 +3435,22 @@ auto f = (int*) + 1;|xx};
         Variable
           'f'
           '='
-          EBinary
-            ErrorTree
-              '('
-              Type
-                TyBasic 'int'
-                PointerSuffix '*'
-              ')'
-            '+'
-            ELit '1'
+          ErrorTree
+            '('
+            Type
+              TyBasic 'int'
+              PointerSuffix '*'
+            ')'
+            EPrefix
+              '+'
+              ELit '1'
         ';'
     t:1:14: error: whether adjacent string literals with different prefixes are concatenated is not decided yet
     t:2:11: error: `..` must be between the brackets of a slicing expression
     t:3:17: error: a type that is the operand of `sizeof` must be in parentheses
     t:4:18: error: the operand of `alignof` must be a type
     t:5:18: error: expected `(`, found `x`
-    t:6:10: error: expected an expression, found a type in parentheses
+    t:6:10: error: a conversion must be written with the macro `#as`: `#as(int*, +1)`
     |}]
 
 let%expect_test "macro invocations" =
@@ -3631,6 +3631,307 @@ int f() {
     t:17:1: error: `#endif` is a preprocessor directive, and there is no preprocessor
     t:19:1: error: `#undef` is a preprocessor directive, and there is no preprocessor
     t:20:1: error: `#endif` is a preprocessor directive, and there is no preprocessor
+    |}]
+
+let%expect_test "C spellings that name their replacement" =
+  parse
+    {xx|typedef unsigned long word;
+typedef struct node { int v; } node_t;
+void f() {
+  p->x = (int)y + (T)z + (T*)q;
+  a = b as long;
+  c = (d, e);
+  for (i = 0, j = 0; ; i++, j++) { }
+  n = max<int>(a, b);
+  typedef int local;
+}|xx};
+  [%expect
+    {|
+    File
+      ErrorTree 'typedef' 'unsigned' 'long' 'word' ';'
+      ErrorTree 'typedef' 'struct' 'node' '{' 'int' 'v' ';' '}' 'node_t' ';'
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          ExprStmt
+            EAssign
+              EField
+                EPath
+                  Path 'p'
+                '->'
+                'x'
+              '='
+              EBinary
+                EBinary
+                  ErrorTree
+                    '('
+                    Type
+                      TyBasic 'int'
+                    ')'
+                    EPath
+                      Path 'y'
+                  '+'
+                  ErrorTree
+                    '('
+                    TypeOrExpr
+                      Path 'T'
+                    ')'
+                    EPath
+                      Path 'z'
+                '+'
+                ErrorTree
+                  '('
+                  Type
+                    TyName
+                      Path 'T'
+                    PointerSuffix '*'
+                  ')'
+                  EPath
+                    Path 'q'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'a'
+              '='
+              ErrorTree
+                EPath
+                  Path 'b'
+                'as'
+                Type
+                  TyBasic 'long'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'c'
+              '='
+              EParen
+                '('
+                ErrorTree
+                  EPath
+                    Path 'd'
+                  ','
+                  EPath
+                    Path 'e'
+                ')'
+            ';'
+          ForStmt
+            'for'
+            ForHeader
+              '('
+              ExprStmt
+                ErrorTree
+                  EAssign
+                    EPath
+                      Path 'i'
+                    '='
+                    ELit '0'
+                  ','
+                  EAssign
+                    EPath
+                      Path 'j'
+                    '='
+                    ELit '0'
+                ';'
+              ';'
+              ErrorTree
+                EPostfix
+                  EPath
+                    Path 'i'
+                  '++'
+                ','
+                EPostfix
+                  EPath
+                    Path 'j'
+                  '++'
+              ')'
+            Block '{' '}'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'n'
+              '='
+              ECall
+                ErrorTree
+                  EPath
+                    Path 'max'
+                  TypeArgs
+                    '<'
+                    Type
+                      TyBasic 'int'
+                    '>'
+                ArgList
+                  '('
+                  EPath
+                    Path 'a'
+                  ','
+                  EPath
+                    Path 'b'
+                  ')'
+            ';'
+          ErrorTree 'typedef' 'int' 'local' ';'
+          '}'
+    t:1:1: error: there is no `typedef`: a type must be named with `type`
+    t:2:1: error: there is no `typedef`: a type must be named with `type`
+    t:4:4: error: `->` must be written `.`
+    t:4:10: error: a conversion must be written with the macro `#as`: `#as(int, y)`
+    t:4:19: error: a conversion must be written with the macro `#as`: `#as(T, z)`
+    t:4:26: error: a conversion must be written with the macro `#as`: `#as(T*, q)`
+    t:5:9: error: a conversion must be written with the macro `#as`: `#as(T, x)`
+    t:6:9: error: the comma operator is not supported yet
+    t:7:13: error: the comma operator is not supported yet
+    t:7:27: error: the comma operator is not supported yet
+    t:8:10: error: explicit type arguments must be written after `::`: `f::<int>(x)`
+    t:9:3: error: there is no `typedef`: a type must be named with `type`
+    |}]
+
+let%expect_test "parentheses that are not casts" =
+  parse
+    {xx|auto a = (x)(y) + (a) - b + (a) * b + (a)[0] + (a).b + (a)++;
+auto b = (T)x;
+auto c = (T)1 + (T)"s" + (m::T)!x + (f(x))~y;|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        'auto'
+        Variable
+          'a'
+          '='
+          EBinary
+            EBinary
+              EBinary
+                EBinary
+                  EBinary
+                    EBinary
+                      ECall
+                        EParen
+                          '('
+                          EPath
+                            Path 'x'
+                          ')'
+                        ArgList
+                          '('
+                          EPath
+                            Path 'y'
+                          ')'
+                      '+'
+                      EParen
+                        '('
+                        EPath
+                          Path 'a'
+                        ')'
+                    '-'
+                    EPath
+                      Path 'b'
+                  '+'
+                  EBinary
+                    EParen
+                      '('
+                      EPath
+                        Path 'a'
+                      ')'
+                    '*'
+                    EPath
+                      Path 'b'
+                '+'
+                EIndex
+                  EParen
+                    '('
+                    EPath
+                      Path 'a'
+                    ')'
+                  '['
+                  ELit '0'
+                  ']'
+              '+'
+              EField
+                EParen
+                  '('
+                  EPath
+                    Path 'a'
+                  ')'
+                '.'
+                'b'
+            '+'
+            EPostfix
+              EParen
+                '('
+                EPath
+                  Path 'a'
+                ')'
+              '++'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'b'
+          '='
+          ErrorTree
+            '('
+            TypeOrExpr
+              Path 'T'
+            ')'
+            EPath
+              Path 'x'
+        ';'
+      VarDecl
+        'auto'
+        Variable
+          'c'
+          '='
+          EBinary
+            EBinary
+              EBinary
+                ErrorTree
+                  '('
+                  TypeOrExpr
+                    Path 'T'
+                  ')'
+                  ELit '1'
+                '+'
+                ErrorTree
+                  '('
+                  TypeOrExpr
+                    Path 'T'
+                  ')'
+                  ELit '"s"'
+              '+'
+              ErrorTree
+                '('
+                TypeOrExpr
+                  Path 'm' '::' 'T'
+                ')'
+                EPrefix
+                  '!'
+                  EPath
+                    Path 'x'
+            '+'
+            ErrorTree
+              '('
+              TypeOrExpr
+                Path 'f'
+                NeutralArgs
+                  '('
+                  TypeOrExpr
+                    Path 'x'
+                  ')'
+              ')'
+              EPrefix
+                '~'
+                EPath
+                  Path 'y'
+        ';'
+    t:2:10: error: a conversion must be written with the macro `#as`: `#as(T, x)`
+    t:3:10: error: a conversion must be written with the macro `#as`: `#as(T, 1)`
+    t:3:17: error: a conversion must be written with the macro `#as`: `#as(T, "s")`
+    t:3:26: error: a conversion must be written with the macro `#as`: `#as(m::T, !x)`
+    t:3:37: error: a conversion must be written with the macro `#as`: `#as(f(x), ~y)`
     |}]
 
 let%expect_test "greater-than tokens are joined in expressions only" =
@@ -4579,7 +4880,11 @@ void h() {
     }
     L: switch (int k = kind(); k) { }
     goto out; [[fallthrough]]; else g(); out: x = 1;
-}|xx};
+    p->x = (int)y + (T)z + (T*)q + (b as long) + (d, e) + max<int>(a, b);
+    for (i = 0, j = 0; ; i++, j++) { typedef int local; }
+}
+typedef unsigned long word;
+typedef struct node { int v; } node_t;|xx};
   ]
 
 let survives src =
@@ -4607,5 +4912,5 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
     programs;
   [%expect {|
     1313 inputs, 0 failed
-    1748 inputs, 0 failed
+    2027 inputs, 0 failed
     |}]

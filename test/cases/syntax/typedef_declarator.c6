@@ -1,0 +1,3 @@
+typedef void (*handler)(int);
+typedef char buffer[64];
+int ok;

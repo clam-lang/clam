@@ -1,0 +1,6 @@
+void f() {
+    T* a = (T*)p;
+    const T* b = (const T*)&x;
+    Vec<int> c = (Vec<int>)v;
+    T? d = (T?)*q;
+}

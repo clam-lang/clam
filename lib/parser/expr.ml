@@ -88,6 +88,32 @@ module Make (T : Grammar_intf.TYPES) = struct
       ~notes:[ "a compound literal is written `(T){ ... }`" ]
       "expected an expression, found a type in parentheses"
 
+  let arrow_operator st =
+    error st ~label:"not an operator"
+      ~notes:[ "`.` reaches a member through a pointer" ]
+      "`->` must be written `.`"
+
+  let as_operator st =
+    error st ~label:"not an operator"
+      "a conversion must be written with the macro `#as`: `#as(T, x)`"
+
+  let comma_operator st =
+    error st ~label:"the comma operator"
+      ~notes:[ "write the expressions as separate statements" ]
+      "the comma operator is not supported yet"
+
+  let c_cast st ~parens ~operand =
+    let ty = { first = parens.first + 1; last = parens.last - 1 } in
+    error_at st (span_of st parens) ~label:"a C cast"
+      (Printf.sprintf
+         "a conversion must be written with the macro `#as`: `#as(%s, %s)`"
+         (spelled st ty) (spelled st operand))
+
+  let type_arguments_without_colons st =
+    error st ~label:"type arguments with no `::`"
+      ~notes:[ "in an expression `<` after a name is always less-than" ]
+      "explicit type arguments must be written after `::`: `f::<int>(x)`"
+
   let string_prefix : Token.kind -> Token.string_prefix option = function
     | Token.String { prefix; text = _ } -> Some prefix
     | _ -> None
@@ -113,9 +139,18 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   (* What goes on a postfix expression. *)
   let postfix_first : Token.kind -> bool = function
-    | Token.LParen | LBracket | Dot | QuestionDot | PlusPlus | MinusMinus ->
+    | Token.LParen | LBracket | Dot | QuestionDot | Arrow | PlusPlus
+    | MinusMinus | As ->
         true
     | _ -> false
+
+  (* What starts an operand and cannot go on from one: after `(T)` it shows a
+     C cast, where `(T) - x` and `(T)(x)` are a subtraction and a call. *)
+  let operand_only_first : Token.kind -> bool = function
+    | Token.Ident _ | Bang | Tilde | Sizeof | Alignof | Generic | Macro_name _
+      ->
+        true
+    | k -> literal_first k
 
   (* After `sizeof (operand)`: whether the parentheses were only the start of
      the operand, as in `sizeof (x)[0]` and `sizeof (T){ 0 }`. *)
@@ -150,6 +185,19 @@ module Make (T : Grammar_intf.TYPES) = struct
     if at st Token.DotDot then stray_range st e else e
 
   and infix_loop st lhs level =
+    if at st Token.Lt && type_only_first (nth st 1) then
+      infix_loop st (postfix st (misplaced_type_args st lhs)) level
+    else infix_operator st lhs level
+
+  (* `f<int>(x)`: no expression starts with a type keyword, so the `<` was
+     meant to open type arguments. *)
+  and misplaced_type_args st lhs =
+    let m = open_before st lhs in
+    type_arguments_without_colons st;
+    T.type_args st;
+    close st m C.ErrorTree
+
+  and infix_operator st lhs level =
     match infix st with
     | Some (Binary b) when b.level >= level ->
         infix_loop st (binary_expr st lhs ~width:b.width ~level:b.level) level
@@ -158,6 +206,19 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Some (Assignment a) when assignment_level >= level ->
         infix_loop st (assignment st lhs ~width:a.width) level
     | Some (Binary _ | Conditional | Assignment _) | None -> lhs
+
+  (* C23's expression. A comma after it would be the comma operator. *)
+  and expression_at st =
+    let e = whole st assignment_level in
+    if at st Token.Comma then comma st e else e
+
+  and comma st lhs =
+    let m = open_before st lhs in
+    comma_operator st;
+    while eat st Token.Comma do
+      ignore (whole st assignment_level)
+    done;
+    close st m C.ErrorTree
 
   and binary_expr st lhs ~width ~level =
     let m = open_before st lhs in
@@ -168,7 +229,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   and conditional st lhs =
     let m = open_before st lhs in
     advance st;
-    ignore (whole st assignment_level);
+    ignore (expression_at st);
     expect st Token.Colon;
     ignore (expr_at st conditional_level);
     close st m C.ECond
@@ -204,7 +265,8 @@ module Make (T : Grammar_intf.TYPES) = struct
     match nth st 0 with
     | Token.LParen -> postfix st (call st lhs)
     | LBracket -> postfix st (index st lhs)
-    | Dot | QuestionDot -> postfix st (member st lhs)
+    | Dot | QuestionDot | Arrow -> postfix st (member st lhs)
+    | As -> postfix st (conversion st lhs)
     | PlusPlus | MinusMinus ->
         let m = open_before st lhs in
         advance st;
@@ -290,7 +352,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     let m = open_ st in
     let opening = current st in
     advance st;
-    ignore (whole st assignment_level);
+    ignore (expression_at st);
     expect_closing st Token.RParen opening;
     close st m C.EParen
 
@@ -302,11 +364,15 @@ module Make (T : Grammar_intf.TYPES) = struct
     let opening = current st in
     advance st;
     ignore (T.type_ st);
-    expect_closing st Token.RParen opening;
-    after_paren_type st m ~first
+    if eat st Token.RParen then after_paren_type st m ~first
+    else (
+      expect_closing st Token.RParen opening;
+      if at st Token.LBrace then compound_literal st m
+      else close st m C.ErrorTree)
 
   (* What is in the parentheses starts with a name. It is tried as a type. A
-     type that is also an expression is one only before `{`. *)
+     type that is also an expression is one only before `{`, and before what
+     only a C cast would have after it. *)
   and paren_name st =
     let start = checkpoint st in
     let first = position st in
@@ -316,7 +382,8 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Some Type_only ->
         advance st;
         after_paren_type st m ~first
-    | Some (Name_like | Call_like) when nth st 1 = Token.LBrace ->
+    | Some (Name_like | Call_like)
+      when nth st 1 = Token.LBrace || operand_only_first (nth st 1) ->
         rollback st start;
         paren_neutral st
     | Some (Name_like | Call_like) | None ->
@@ -324,18 +391,28 @@ module Make (T : Grammar_intf.TYPES) = struct
         paren_expr st
 
   and paren_neutral st =
+    let first = position st in
     let m = open_ st in
     advance st;
     T.neutral st;
     advance st;
-    compound_literal st m
+    after_paren_type st m ~first
 
-  (* After `(T)` where `T` is only a type. *)
+  (* After `(T)` where `T` is read as a type. *)
   and after_paren_type st m ~first =
+    let parens = { first; last = position st } in
     if at st Token.LBrace then compound_literal st m
+    else if expr_first (nth st 0) then cast st m ~parens
     else (
-      parenthesised_type st { first; last = position st };
+      parenthesised_type st parens;
       close st m C.ErrorTree)
+
+  (* `(int)x`: C's cast, reported with its operand. *)
+  and cast st m ~parens =
+    let first = position st in
+    ignore (unary st);
+    c_cast st ~parens ~operand:{ first; last = position st };
+    close st m C.ErrorTree
 
   and compound_literal st m =
     ignore (braced st);
@@ -355,10 +432,14 @@ module Make (T : Grammar_intf.TYPES) = struct
     let m = open_before st lhs in
     let opening = current st in
     advance st;
-    if not (at st Token.DotDot) then ignore (expr_at st assignment_level);
+    if not (at st Token.DotDot) then index_or_bound st;
     let kind = if eat st Token.DotDot then slice_end st else C.EIndex in
     expect_closing st Token.RBracket opening;
     close st m kind
+
+  and index_or_bound st =
+    let e = expr_at st assignment_level in
+    if at st Token.Comma then ignore (comma st e)
 
   and slice_end st =
     if not (at st Token.RBracket) then ignore (expr_at st assignment_level);
@@ -366,9 +447,18 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   and member st lhs =
     let m = open_before st lhs in
+    if at st Token.Arrow then arrow_operator st;
     advance st;
     if is_ident (nth st 0) then advance st else expected_name st "a member name";
     close st m C.EField
+
+  (* `x as T`, which the language does not have *)
+  and conversion st lhs =
+    let m = open_before st lhs in
+    as_operator st;
+    advance st;
+    if type_first (nth st 0) then ignore (T.type_ st);
+    close st m C.ErrorTree
 
   (* `{ 1, 2 }`, `{ .x = 1, [0] = 2 }` *)
   and braced st =
@@ -411,6 +501,6 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   let macro_invocation st = ignore (macro st)
   let expr st = ignore (whole st assignment_level)
-  let expression = expr
+  let expression st = ignore (expression_at st)
   let constant_expr st = ignore (whole st conditional_level)
 end

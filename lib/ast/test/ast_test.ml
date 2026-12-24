@@ -806,6 +806,28 @@ void f() { #warning "todo"; log(#file, #func); #trace(); }|xx};
     (fn f (params) void (block (expr (#warning "todo")) (expr (call log (#file) (#func))) (expr (#trace))))
     |}]
 
+let%expect_test "C spellings are errors, not other expressions" =
+  show
+    {xx|auto a = p->x + (int)y + (T)z;
+auto b = c as long;
+auto d = (e, f);
+auto g = (x)(y) + (a) - b;
+typedef int word;|xx};
+  [%expect
+    {|
+    t:1:11: error: `->` must be written `.`
+    t:1:17: error: a conversion must be written with the macro `#as`: `#as(int, y)`
+    t:1:26: error: a conversion must be written with the macro `#as`: `#as(T, z)`
+    t:2:12: error: a conversion must be written with the macro `#as`: `#as(T, x)`
+    t:3:12: error: the comma operator is not supported yet
+    t:5:1: error: there is no `typedef`: a type must be named with `type`
+    (var auto inferred (a (+ (+ (? p x) <error>) <error>)))
+    (var auto inferred (b <error>))
+    (var auto inferred (d (paren <error>)))
+    (var auto inferred (g (- (+ (call (paren x) y) (paren a)) b)))
+    <error>
+    |}]
+
 let%expect_test "assignment" =
   show
     {xx|void f() {
