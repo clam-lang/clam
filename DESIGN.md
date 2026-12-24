@@ -20,7 +20,7 @@ Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the exampl
 
 - C headers are imported directly by the compiler. No bindings step.
 - Any non-generic module can be emitted as a C header.
-- Every type has a layout expressible in C, so emitted headers need no opaque blobs.
+- A type can appear in an emitted header only if its layout is specified. Layouts that are not specified yet, such as non-pointer optionals, are not ABI safe.
 - Generic modules have no symbols. Only their instantiations do.
 
 ## Parsing
@@ -103,12 +103,9 @@ If the function takes a pointer and `x` is a value, its address is taken automat
 
 ### Optionals
 
-`T?` is allowed for any `T`, and its layout is specified.
+`T?` is allowed for any `T`. It is a wrapper type, like Rust's `Option<T>`, so it nests: `T??` is a different type from `T?`.
 
-- Pointers and function pointers: the same representation as the C pointer. Null is the empty value.
-- Everything else: `struct { T value; bool has_value; }`, the layout C++ implementations use for `std::optional<T>`. This includes an optional of an optional, such as `T*??`.
-
-No other spare bit patterns are used, so the layout can always be written in C.
+The only layout guarantee is that `T*?` has the same layout as `T*`, with null as the empty value. The same holds for function pointers. The layout of any other optional is unspecified for now, so it is not ABI safe and cannot appear in a declaration exported to C.
 
 ### Function pointers
 
