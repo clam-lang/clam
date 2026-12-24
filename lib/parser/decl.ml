@@ -81,7 +81,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       ~notes:
         [
           (match replacement with
-          | Some written -> Printf.sprintf "write `%s`" written
+          | Some written -> Format.asprintf "write `%s`" written
           | None ->
               "the name comes first and the whole type after the `=`: for \
                example, `type Handler = void(int)*;`");
@@ -157,9 +157,10 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Plain_form, Some (Token.Ident _)
       when last - first >= 2 && (current st).line = keyword.line ->
         Some
-          (Printf.sprintf "type %s = %s;"
-             (spelled st { first = last - 1; last })
-             (spelled st { first; last = last - 1 }))
+          (Format.asprintf "type %a = %a;" (pp_spelled st)
+             { first = last - 1; last }
+             (pp_spelled st)
+             { first; last = last - 1 })
     | (Plain_form | Declarator_form), _ -> None
 
   let typedef st m =

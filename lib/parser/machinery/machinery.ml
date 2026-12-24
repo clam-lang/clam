@@ -112,7 +112,7 @@ let token st k =
 
 let nth st k =
   if st.fuel = 0 then
-    raise (Stuck (Printf.sprintf "parser made no progress at token %d" st.pos));
+    raise (Stuck (Format.asprintf "parser made no progress at token %d" st.pos));
   st.fuel <- st.fuel - 1;
   (token st k).kind
 
@@ -368,11 +368,13 @@ let memoised st rule f =
   | (Some (Failed _) | None), Reporting -> f ()
   | None, (Speculating | Shielded) -> speculate st key f
 
-let describe : Token.kind -> string = function
-  | Token.Eof -> "the end of the file"
+let pp_described ppf : Token.kind -> unit = function
+  | Token.Eof -> Format.pp_print_string ppf "the end of the file"
   | Token.Ident (Name s) as k when Token.is_keyword_name k ->
-      "the name `" ^ s ^ "`"
-  | k -> "`" ^ Token.to_string k ^ "`"
+      Format.fprintf ppf "the name `%s`" s
+  | k -> Format.fprintf ppf "`%a`" Token.pp_kind k
+
+let describe = Format.asprintf "%a" pp_described
 
 (* A second error about the same tokens is dropped, so a missing piece that
    several rules notice is reported once. *)
@@ -392,8 +394,8 @@ let error ?label ?notes ?related st message =
 
 let expected ?notes ?related st what =
   error ?notes ?related st
-    ~label:(Printf.sprintf "expected %s here" what)
-    (Printf.sprintf "expected %s, found %s" what (describe (nth st 0)))
+    ~label:(Format.asprintf "expected %s here" what)
+    (Format.asprintf "expected %s, found %a" what pp_described (nth st 0))
 
 let is_keyword = Token.is_keyword
 
@@ -401,9 +403,9 @@ let is_keyword = Token.is_keyword
 let raw_identifier_note (k : Token.kind) =
   if is_keyword k then
     [
-      Printf.sprintf
-        "to use %s as a name, write it in backticks, as a raw identifier"
-        (describe k);
+      Format.asprintf
+        "to use %a as a name, write it in backticks, as a raw identifier"
+        pp_described k;
     ]
   else []
 
@@ -412,7 +414,7 @@ let expected_name st what =
 
 let not_supported_yet st =
   error st ~label:"not supported yet"
-    (Printf.sprintf "%s is not supported yet" (describe (nth st 0)))
+    (Format.asprintf "%a is not supported yet" pp_described (nth st 0))
 
 let eat st k =
   if at st k then (
@@ -447,15 +449,16 @@ let span_of st { first; last } =
 
 (* The tokens of a range as they are written, with one space wherever the
    source has something between two of them. *)
-let spelled st { first; last } =
-  let spell i (t : Token.t) =
-    let text = Token.spelling t.kind in
-    match t.spacing with
-    | Spaced when i > 0 -> " " ^ text
-    | Spaced | Joined -> text
-  in
-  Array.sub st.tokens first (max 0 (last - first))
-  |> Array.mapi spell |> Array.to_list |> String.concat ""
+let pp_spelled st ppf { first; last } =
+  for i = first to last - 1 do
+    let t = st.tokens.(i) in
+    (match t.spacing with
+    | Spaced when i > first -> Format.pp_print_char ppf ' '
+    | Spaced | Joined -> ());
+    Token.pp_spelling ppf t.kind
+  done
+
+let spelled st = Format.asprintf "%a" (pp_spelled st)
 
 let is_ident : Token.kind -> bool = function
   | Token.Ident _ -> true
@@ -735,7 +738,7 @@ let max_depth = 4096
 
 let nested_too_deeply st =
   error st ~label:"nested too deeply"
-    (Printf.sprintf "nesting must not be more than %d levels deep" max_depth)
+    (Format.asprintf "nesting must not be more than %d levels deep" max_depth)
 
 (* Whatever else is too deep before a level is left is one mistake. *)
 let overflow st =
@@ -792,7 +795,7 @@ let missing_semi ?rule st =
   let message =
     match rule with
     | Some rule -> rule
-    | None -> Printf.sprintf "expected `;`, found %s" (describe (nth st 0))
+    | None -> Format.asprintf "expected `;`, found %a" pp_described (nth st 0)
   in
   let label = "expected `;` here" in
   match previous_token st with
@@ -849,7 +852,10 @@ let recovers_on_line : Token.kind -> bool = function
 let expect_closing st k (opening : Token.t) =
   if not (eat st k) then (
     expected st (describe k)
-      ~related:[ (opening.span, "unclosed " ^ describe opening.kind) ];
+      ~related:
+        [
+          (opening.span, Format.asprintf "unclosed %a" pp_described opening.kind);
+        ];
     if recovers_on_line k && further_on_line st ~found:(fun found -> found = k)
     then (
       let m = open_ st in
@@ -939,7 +945,7 @@ let delimited_after_open ?(skip = skip_expected) ?(missing_comma = Next_element)
         after_comma ();
         go ())
       else (
-        expected st ("`,` or " ^ describe close_tok);
+        expected st (Format.asprintf "`,` or %a" pp_described close_tok);
         match missing_comma with
         | Next_element -> after_resync (skip_to_comma st ~close:close_tok)
         | End_of_list -> ()))

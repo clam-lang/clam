@@ -111,7 +111,12 @@ val skip_element : state -> mark
 
 (** {1 Diagnostics} *)
 
+val pp_described : Format.formatter -> Token.kind -> unit
+(** A token as a message names it: in backticks, or as [the name] and the name
+    when it is spelled as a keyword, or as the end of the file. *)
+
 val describe : Token.kind -> string
+(** What [pp_described] prints. *)
 
 val error :
   ?label:string ->
@@ -162,7 +167,13 @@ type range = { first : int; last : int }
 
 val position : state -> int
 val span_of : state -> range -> Source.Span.t
+
+val pp_spelled : state -> Format.formatter -> range -> unit
+(** The tokens of a range as they are written, with one space wherever the
+    source has something between two of them. *)
+
 val spelled : state -> range -> string
+(** What [pp_spelled] prints. *)
 
 (** {1 FIRST and recovery sets} *)
 

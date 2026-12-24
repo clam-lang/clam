@@ -92,10 +92,10 @@ module Make (T : Grammar_intf.TYPES) = struct
       "`->` must be written `.`"
 
   let conversion_macro st ~ty ~operand =
-    Printf.sprintf
-      "a conversion must be written with the macro `#as`: `#as(%s, %s)`"
+    Format.asprintf
+      "a conversion must be written with the macro `#as`: `#as(%s, %a)`"
       (if ty.first = ty.last then "T" else spelled st ty)
-      (spelled st operand)
+      (pp_spelled st) operand
 
   let as_operator st (keyword : Token.t) ~ty ~operand =
     error_at st keyword.span ~label:"not an operator"
@@ -114,9 +114,9 @@ module Make (T : Grammar_intf.TYPES) = struct
   let type_arguments_without_colons st ~callee =
     error st ~label:"type arguments with no `::`"
       ~notes:[ "in an expression `<` after a name is always less-than" ]
-      (Printf.sprintf
-         "explicit type arguments must be written after `::`: `%s::<...>`"
-         (spelled st callee))
+      (Format.asprintf
+         "explicit type arguments must be written after `::`: `%a::<...>`"
+         (pp_spelled st) callee)
 
   let string_prefix : Token.kind -> Token.string_prefix option = function
     | Token.String { prefix; text = _ } -> Some prefix

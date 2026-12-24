@@ -1,7 +1,9 @@
 open Show
 
 let repeat n s = String.concat "" (List.init n (fun _ -> s))
-let nest n ~before ~after core = repeat n before ^ core ^ repeat n after
+
+let nest n ~before ~after core =
+  Format.asprintf "%s%s%s" (repeat n before) core (repeat n after)
 
 (* Text that is read as a type and then again as an expression must not be
    read twice at every level, or 200 levels would never finish. *)
@@ -9,31 +11,35 @@ let%expect_test "200 levels of nesting parse cleanly" =
   let n = 200 in
   List.iter errors
     [
-      "int a = " ^ nest n ~before:"(" ~after:")" "x" ^ ";";
-      "int a = " ^ nest n ~before:"xs[" ~after:"]" "0" ^ ";";
-      "int a = " ^ nest n ~before:"(xs[" ~after:"])" "0" ^ ";";
-      "int a = " ^ nest n ~before:"(xs[1.." ~after:"])" "0" ^ ";";
-      "int a = sizeof" ^ nest n ~before:"(" ~after:")" "x" ^ ";";
-      "int a = " ^ nest n ~before:"sizeof (xs[" ~after:"])[0]" "0" ^ ";";
-      "int a = " ^ nest n ~before:"sizeof (T[" ~after:"]){ 0 }" "1" ^ ";";
-      "int a = " ^ nest n ~before:"#m((xs[" ~after:"]))" "0" ^ ";";
-      "int a = " ^ nest n ~before:"(f(xs[" ~after:"]))" "0" ^ ";";
-      "int a = " ^ nest n ~before:"{ " ~after:" }" "0" ^ ";";
-      nest n ~before:"Vec<" ~after:">" "int" ^ " v;";
-      nest n ~before:"int(" ~after:")" "int" ^ "* f;";
+      Format.asprintf "int a = %s;" (nest n ~before:"(" ~after:")" "x");
+      Format.asprintf "int a = %s;" (nest n ~before:"xs[" ~after:"]" "0");
+      Format.asprintf "int a = %s;" (nest n ~before:"(xs[" ~after:"])" "0");
+      Format.asprintf "int a = %s;" (nest n ~before:"(xs[1.." ~after:"])" "0");
+      Format.asprintf "int a = sizeof%s;" (nest n ~before:"(" ~after:")" "x");
+      Format.asprintf "int a = %s;"
+        (nest n ~before:"sizeof (xs[" ~after:"])[0]" "0");
+      Format.asprintf "int a = %s;"
+        (nest n ~before:"sizeof (T[" ~after:"]){ 0 }" "1");
+      Format.asprintf "int a = %s;" (nest n ~before:"#m((xs[" ~after:"]))" "0");
+      Format.asprintf "int a = %s;" (nest n ~before:"(f(xs[" ~after:"]))" "0");
+      Format.asprintf "int a = %s;" (nest n ~before:"{ " ~after:" }" "0");
+      Format.asprintf "%s v;" (nest n ~before:"Vec<" ~after:">" "int");
+      Format.asprintf "%s* f;" (nest n ~before:"int(" ~after:")" "int");
       nest n ~before:"struct { " ~after:" } s;" "int x;";
-      "void f() " ^ nest n ~before:"{" ~after:"}" "g();";
-      "void f() { " ^ nest n ~before:"if (x) " ~after:"" "g();" ^ " }";
-      "void f() { x = " ^ nest n ~before:"a ? " ~after:" : c" "b" ^ "; }";
-      "void f() { " ^ nest n ~before:"T[(xs[" ~after:"])]" "1" ^ " x; }";
-      "void f() { " ^ nest n ~before:"xs[(ys[" ~after:"])]" "1" ^ " = 0; }";
-      "void f() { if ("
-      ^ nest n ~before:"T[(xs[" ~after:"])]" "1"
-      ^ " x = 0) {} }";
+      Format.asprintf "void f() %s" (nest n ~before:"{" ~after:"}" "g();");
+      Format.asprintf "void f() { %s }"
+        (nest n ~before:"if (x) " ~after:"" "g();");
+      Format.asprintf "void f() { x = %s; }"
+        (nest n ~before:"a ? " ~after:" : c" "b");
+      Format.asprintf "void f() { %s x; }"
+        (nest n ~before:"T[(xs[" ~after:"])]" "1");
+      Format.asprintf "void f() { %s = 0; }"
+        (nest n ~before:"xs[(ys[" ~after:"])]" "1");
+      Format.asprintf "void f() { if (%s x = 0) {} }"
+        (nest n ~before:"T[(xs[" ~after:"])]" "1");
       nest n ~before:"module m { " ~after:" }" "int x;";
-      "module m = "
-      ^ nest n ~before:"switch (x) { case a: " ~after:"; }" "b"
-      ^ ";";
+      Format.asprintf "module m = %s;"
+        (nest n ~before:"switch (x) { case a: " ~after:"; }" "b");
     ];
   [%expect {| |}]
 
@@ -42,9 +48,9 @@ let%expect_test "long chains of operators parse cleanly" =
   let n = 50_000 in
   List.iter errors
     [
-      "int a = " ^ repeat n "x + " ^ "1;";
-      "int a = x" ^ repeat n ".y[0](1)" ^ ";";
-      "int a = f(" ^ repeat n "x, " ^ "1);";
+      Format.asprintf "int a = %s1;" (repeat n "x + ");
+      Format.asprintf "int a = x%s;" (repeat n ".y[0](1)");
+      Format.asprintf "int a = f(%s1);" (repeat n "x, ");
     ];
   [%expect {| |}]
 
@@ -52,12 +58,12 @@ let%expect_test "a mistake at the bottom of a deep nest is reported once" =
   let n = 200 in
   List.iter errors
     [
-      "int a = " ^ repeat n "(xs[" ^ "0;";
-      "int a = " ^ nest n ~before:"(xs[" ~after:"])" "+" ^ ";";
-      "void f() " ^ repeat n "{ ";
-      "void f() { x = " ^ repeat 23 "a ? " ^ "; }";
-      "void f() { x = " ^ repeat 40 "a ? " ^ "b; }";
-      "void f() { x = " ^ repeat n "a ? " ^ "b; }";
+      Format.asprintf "int a = %s0;" (repeat n "(xs[");
+      Format.asprintf "int a = %s;" (nest n ~before:"(xs[" ~after:"])" "+");
+      Format.asprintf "void f() %s" (repeat n "{ ");
+      Format.asprintf "void f() { x = %s; }" (repeat 23 "a ? ");
+      Format.asprintf "void f() { x = %sb; }" (repeat 40 "a ? ");
+      Format.asprintf "void f() { x = %sb; }" (repeat n "a ? ");
     ];
   [%expect
     {|
@@ -73,16 +79,17 @@ let%expect_test "nesting past the limit is reported, once" =
   let n = 5000 in
   List.iter errors
     [
-      "int a = " ^ nest n ~before:"(" ~after:")" "x" ^ ";";
-      "int a = " ^ repeat n "!" ^ "x;";
-      "int a = " ^ repeat n "x ? y : " ^ "z;";
-      "void f() { " ^ repeat n "x = " ^ "0; }";
-      "int a = " ^ nest n ~before:"(xs[" ~after:"])" "0" ^ ";";
-      nest n ~before:"Vec<" ~after:">" "int" ^ " v;";
-      "void f() " ^ nest n ~before:"{" ~after:"}" "g();";
-      "void f() { " ^ repeat n "if (x) " ^ "g(); }";
+      Format.asprintf "int a = %s;" (nest n ~before:"(" ~after:")" "x");
+      Format.asprintf "int a = %sx;" (repeat n "!");
+      Format.asprintf "int a = %sz;" (repeat n "x ? y : ");
+      Format.asprintf "void f() { %s0; }" (repeat n "x = ");
+      Format.asprintf "int a = %s;" (nest n ~before:"(xs[" ~after:"])" "0");
+      Format.asprintf "%s v;" (nest n ~before:"Vec<" ~after:">" "int");
+      Format.asprintf "void f() %s" (nest n ~before:"{" ~after:"}" "g();");
+      Format.asprintf "void f() { %sg(); }" (repeat n "if (x) ");
       nest n ~before:"module m { " ~after:" }" "int x;";
-      "void f() { x = " ^ nest 20_000 ~before:"a ? " ~after:" : c" "b" ^ "; }";
+      Format.asprintf "void f() { x = %s; }"
+        (nest 20_000 ~before:"a ? " ~after:" : c" "b");
     ];
   [%expect
     {|

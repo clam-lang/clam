@@ -98,35 +98,30 @@ let kind_name = function
   | InitItem -> "InitItem"
   | Designator -> "Designator"
 
-let token_text (t : Token.t) = "'" ^ Token.spelling t.kind ^ "'"
+let pp_kind ppf kind = Format.pp_print_string ppf (kind_name kind)
 
-let to_string tree =
-  let buf = Buffer.create 256 in
+let pp_token ppf (t : Token.t) =
+  Format.fprintf ppf "'%a'" Token.pp_spelling t.kind
+
+let pp ppf tree =
   let all_tokens =
     List.for_all (function Token _ -> true | Tree _ -> false)
   in
   let rec go indent tree =
-    Buffer.add_string buf (String.make indent ' ');
-    Buffer.add_string buf (kind_name tree.kind);
+    Format.fprintf ppf "%*s%a" indent "" pp_kind tree.kind;
     if all_tokens tree.children then (
-      List.iter
-        (function
-          | Token t ->
-              Buffer.add_char buf ' ';
-              Buffer.add_string buf (token_text t)
-          | Tree _ -> ())
-        tree.children;
-      Buffer.add_char buf '\n')
+      tree.children
+      |> List.iter (function
+        | Token t -> Format.fprintf ppf " %a" pp_token t
+        | Tree _ -> ());
+      Format.pp_print_char ppf '\n')
     else (
-      Buffer.add_char buf '\n';
-      List.iter
-        (function
-          | Token t ->
-              Buffer.add_string buf (String.make (indent + 2) ' ');
-              Buffer.add_string buf (token_text t);
-              Buffer.add_char buf '\n'
-          | Tree t -> go (indent + 2) t)
-        tree.children)
+      Format.pp_print_char ppf '\n';
+      tree.children
+      |> List.iter (function
+        | Token t -> Format.fprintf ppf "%*s%a\n" (indent + 2) "" pp_token t
+        | Tree t -> go (indent + 2) t))
   in
-  go 0 tree;
-  Buffer.contents buf
+  go 0 tree
+
+let to_string = Format.asprintf "%a" pp

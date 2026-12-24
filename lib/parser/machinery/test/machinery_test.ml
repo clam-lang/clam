@@ -5,10 +5,9 @@ let state src = make (Lexer.run src).tokens
 (* Close the tree and print it, the next token and every diagnostic. *)
 let show st m =
   finish st m Cst.File;
-  print_string (Cst.Dump.to_string (build st));
-  print_endline ("next: " ^ describe (nth st 0));
-  diagnostics st
-  |> List.iter (fun d -> print_endline (Source.Diagnostic.to_string d))
+  Format.printf "%a" Cst.Dump.pp (build st);
+  Format.printf "next: %a@." pp_described (nth st 0);
+  diagnostics st |> List.iter (Format.printf "%a@." Source.Diagnostic.pp)
 
 let name st =
   let m = open_ st in
@@ -230,7 +229,7 @@ let%expect_test "a rolled-back attempt leaves the fuel as it was" =
     nested st ~too_deep:ignore ignore;
     looks_left st
   in
-  Printf.printf "%d %d\n"
+  Format.printf "%d %d@."
     (looks_after ~attempted:false)
     (looks_after ~attempted:true);
   [%expect {| 255 255 |}]

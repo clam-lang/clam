@@ -8,7 +8,7 @@ let errors src =
     Lexer.run src
   in
   match Parser.parse_file tokens with
-  | exception Parser.Stuck msg -> print_endline ("STUCK: " ^ msg)
+  | exception Parser.Stuck msg -> Format.printf "STUCK: %s@." msg
   | tree, diagnostics ->
       let expected =
         List.filter (fun (t : Token.t) -> t.kind <> Token.Eof) tokens
@@ -23,7 +23,7 @@ let parse src =
     Lexer.run src
   in
   match Parser.parse_file tokens with
-  | exception Parser.Stuck msg -> print_endline ("STUCK: " ^ msg)
+  | exception Parser.Stuck msg -> Format.printf "STUCK: %s@." msg
   | tree, diagnostics ->
       print_string (C.Dump.to_string tree);
       let expected =

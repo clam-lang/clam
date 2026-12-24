@@ -172,6 +172,9 @@ module type S = sig
   (** A token's text; for a name, the name itself, without the backticks of a
       raw identifier. A malformed raw identifier is given as it is written. *)
 
+  val pp_kind : Format.formatter -> kind -> unit
+  (** Prints what [to_string] gives. *)
+
   val spell_name : string -> string
   (** A name as it is written: in backticks, as a raw identifier, when it is a
       keyword. *)
@@ -179,6 +182,9 @@ module type S = sig
   val spelling : kind -> string
   (** How a token is written: [to_string], except that a name that is a keyword
       is in backticks, as a raw identifier: [`type`]. *)
+
+  val pp_spelling : Format.formatter -> kind -> unit
+  (** Prints what [spelling] gives. *)
 
   val keyword : string -> kind option
   (** The keyword a word is, by any of its C23 spellings: [_Bool] is [Bool]. *)
@@ -194,5 +200,6 @@ module type S = sig
       identifier can be: [`type`]. *)
 
   val prefix_to_string : string_prefix -> string
+  val pp_string_prefix : Format.formatter -> string_prefix -> unit
   val eof : line:int -> col:int -> int -> t
 end

@@ -41,7 +41,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
   let functor_parameter_without_type st parameter ~written =
     error_at st (span_of st parameter) ~label:"no module type"
       ~notes:
-        (written |> Option.to_list |> List.map (Printf.sprintf "write `%s`"))
+        (written |> Option.to_list |> List.map (Format.asprintf "write `%s`"))
       "a functor parameter must be a name, `:` and a module type"
 
   let argument_not_a_module_path st argument =
@@ -196,9 +196,10 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
   let c_order st ~first =
     if is_ident (nth st 0) && argument_end (nth st 1) then
       Some
-        (Printf.sprintf "%s : %s"
-           (spelled st { first = first + 1; last = first + 2 })
-           (spelled st { first; last = first + 1 }))
+        (Format.asprintf "%a : %a" (pp_spelled st)
+           { first = first + 1; last = first + 2 }
+           (pp_spelled st)
+           { first; last = first + 1 })
     else None
 
   (* `p` alone, or C's order, `S p` *)

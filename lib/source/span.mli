@@ -5,4 +5,7 @@ val make : int -> int -> t
 val text : string -> t -> string
 (** The part of a source text that a span covers. *)
 
+val pp : Format.formatter -> t -> unit
+(** [start..stop]. *)
+
 val to_string : t -> string

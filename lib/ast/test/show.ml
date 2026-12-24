@@ -13,7 +13,8 @@ let opt f = function Some x -> f x | None -> "?"
 let words ts = ts |> List.map text |> String.concat " "
 
 let form head parts =
-  "(" ^ String.concat " " (head :: List.filter (( <> ) "") parts) ^ ")"
+  head :: List.filter (( <> ) "") parts
+  |> String.concat " " |> Format.asprintf "(%s)"
 
 let path_s p = Path.segments p |> List.map text |> String.concat "::"
 
@@ -37,7 +38,9 @@ let binary_op_s = function
   | And -> "&&"
   | Or -> "||"
 
-let assign_op_s = function Assign -> "=" | Compound op -> binary_op_s op ^ "="
+let assign_op_s = function
+  | Assign -> "="
+  | Compound op -> Format.asprintf "%s=" (binary_op_s op)
 
 let prefix_op_s = function
   | Pre_increment -> "pre++"
@@ -56,7 +59,7 @@ let postfix_op_s = function
 let attr_s a =
   let name =
     match Attr.prefix a with
-    | Some p -> text p ^ "::" ^ tok (Attr.name a)
+    | Some p -> Format.asprintf "%s::%s" (text p) (tok (Attr.name a))
     | None -> tok (Attr.name a)
   in
   match Attr.arguments a with
@@ -89,7 +92,7 @@ and specifier_s = function
   | Spec_basic b -> (
       match Ty_basic.keywords b with
       | [ k ] -> text k
-      | ks -> "[" ^ words ks ^ "]")
+      | ks -> Format.asprintf "[%s]" (words ks))
   | Spec_name n -> (
       match Ty_name.args n with
       | [] -> opt path_s (Ty_name.path n)
@@ -201,7 +204,8 @@ and expr_s = function
   | Expr_path p -> (
       let path = opt path_s (Expr_path.path p) in
       match Expr_path.type_args p with
-      | Some args -> form (path ^ "::<>") (List.map type_arg_s args)
+      | Some args ->
+          form (Format.asprintf "%s::<>" path) (List.map type_arg_s args)
       | None -> path)
   | Expr_paren p -> form "paren" [ opt expr_s (Expr_paren.inner p) ]
   | Expr_prefix p ->
@@ -275,7 +279,7 @@ and init_item_s i =
 
 and designator_s d =
   match Designator.designation d with
-  | Some (Designate_member name) -> "." ^ text name
+  | Some (Designate_member name) -> Format.asprintf ".%s" (text name)
   | Some (Designate_index e) -> form "at" [ expr_s e ]
   | None -> "?"
 

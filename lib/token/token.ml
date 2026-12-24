@@ -8,13 +8,17 @@ let prefix_to_string = function
   | Utf32 -> "U"
   | Wide -> "L"
 
+let pp_string_prefix ppf prefix =
+  Format.pp_print_string ppf (prefix_to_string prefix)
+
 let text ~name = function
   | Ident (Name s) -> name s
   | Ident (Malformed written) -> written
   | Int_const s | Float_const s | Char_const s -> s
-  | String { prefix; text } -> prefix_to_string prefix ^ "\"" ^ text ^ "\""
-  | Macro_name (Name s) -> "#" ^ s
-  | Macro_name (Malformed written) -> "#" ^ written
+  | String { prefix; text } ->
+      Format.asprintf "%a\"%s\"" pp_string_prefix prefix text
+  | Macro_name (Name written | Malformed written) ->
+      Format.asprintf "#%s" written
   | Alignas -> "alignas"
   | Alignof -> "alignof"
   | Auto -> "auto"
@@ -123,6 +127,7 @@ let text ~name = function
   | Eof -> "EOF"
 
 let to_string = text ~name:Fun.id
+let pp_kind ppf kind = Format.pp_print_string ppf (to_string kind)
 
 let keywords =
   [
@@ -241,8 +246,11 @@ let is_keyword_name = function
       | Punctuator_token | End_token ->
           false)
 
-let spell_name s = if Option.is_some (keyword s) then "`" ^ s ^ "`" else s
+let spell_name s =
+  if Option.is_some (keyword s) then Format.asprintf "`%s`" s else s
+
 let spelling = text ~name:spell_name
+let pp_spelling ppf kind = Format.pp_print_string ppf (spelling kind)
 
 let eof ~line ~col offset =
   {

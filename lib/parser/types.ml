@@ -18,28 +18,28 @@ module Make (E : EXPR) (D : DECL) = struct
     | Name_like, Name_like -> Name_like
 
   let native_tag st ~keyword =
-    let name = Token.spelling (nth st 0) in
+    let name = nth st 0 in
     error st ~label:"a tag"
       ~notes:
         [
-          Printf.sprintf "a type is named with `type`: `type %s = %s { ... };`"
-            name keyword;
+          Format.asprintf "a type is named with `type`: `type %a = %s { ... };`"
+            Token.pp_spelling name keyword;
         ]
-      (Printf.sprintf "`%s` with a body must not have a tag" keyword)
+      (Format.asprintf "`%s` with a body must not have a tag" keyword)
 
   let tag_without_module st ~keyword =
-    let name = Token.spelling (nth st 0) in
+    let name = nth st 0 in
     error st ~label:"a tag with no module"
       ~notes:
         [
-          Printf.sprintf
-            "`%s %s` can only refer to a tag from a C header: to use a type \
-             named with `type`, write `%s` alone"
-            keyword name name;
+          Format.asprintf
+            "`%s %a` can only refer to a tag from a C header: to use a type \
+             named with `type`, write `%a` alone"
+            keyword Token.pp_spelling name Token.pp_spelling name;
         ]
-      (Printf.sprintf
-         "a tag must be qualified by the module of its C header: `%s m::%s`"
-         keyword name)
+      (Format.asprintf
+         "a tag must be qualified by the module of its C header: `%s m::%a`"
+         keyword Token.pp_spelling name)
 
   let tag_with_body st =
     error st ~label:"a body" "a tag from a C header must not be given a body"
@@ -55,10 +55,11 @@ module Make (E : EXPR) (D : DECL) = struct
       ~label:"a tag"
       ~notes:
         [
-          Printf.sprintf
-            "an enum union is named with `type`: `type %s = enum union { ... \
+          Format.asprintf
+            "an enum union is named with `type`: `type %a = enum union { ... \
              };`"
-            (spelled st { first = last - 1; last });
+            (pp_spelled st)
+            { first = last - 1; last };
         ]
       "`enum union` must not have a tag: C has no enum unions, so no C header \
        declares one";
@@ -75,7 +76,7 @@ module Make (E : EXPR) (D : DECL) = struct
       ~notes:
         [
           (match written with
-          | Some written -> Printf.sprintf "write %s" written
+          | Some written -> Format.asprintf "write %s" written
           | None ->
               "a pointer to a function is written as a whole type before the \
                name: for example, `int (*f)(int)` is written `int(int)* f`");
@@ -84,8 +85,8 @@ module Make (E : EXPR) (D : DECL) = struct
 
   (* `int[3] xs`, from the tokens of `int xs[3]` *)
   let respelled st ~ty ~suffix ~name =
-    Printf.sprintf "`%s%s %s`" (spelled st ty) suffix
-      (spelled st { first = name; last = name + 1 })
+    Format.asprintf "`%a%s %a`" (pp_spelled st) ty suffix (pp_spelled st)
+      { first = name; last = name + 1 }
 
   let c_array_declarator_error st ~brackets ?notes message =
     error_at st (span_of st brackets) ~label:"a C array declarator" ?notes
@@ -93,12 +94,12 @@ module Make (E : EXPR) (D : DECL) = struct
 
   let sized_array_declarator st ~brackets ~ty ~name =
     c_array_declarator_error st ~brackets
-      (Printf.sprintf
+      (Format.asprintf
          "an array's length must be written in the type, before the name: %s"
          (respelled st ~ty ~suffix:(spelled st brackets) ~name))
 
   let pointer_parameter_note st ~ty ~name =
-    Printf.sprintf
+    Format.asprintf
       "%s is the pointer that C makes of a parameter declared as an array"
       (respelled st ~ty ~suffix:"*" ~name)
 
@@ -108,19 +109,19 @@ module Make (E : EXPR) (D : DECL) = struct
     c_array_declarator_error st ~brackets
       ~notes:
         [
-          Printf.sprintf "%s is an array, which is passed by value"
+          Format.asprintf "%s is an array, which is passed by value"
             (respelled st ~ty ~suffix:(spelled st brackets) ~name);
           pointer_parameter_note st ~ty ~name;
         ]
       "an array's length must be written in the type, before the name"
 
   let slice_note st ~ty ~name =
-    Printf.sprintf "%s is a slice: a pointer and a length"
+    Format.asprintf "%s is a slice: a pointer and a length"
       (respelled st ~ty ~suffix:"[]" ~name)
 
   let array_of_initializer st ~brackets ~ty ~name =
     c_array_declarator_error st ~brackets
-      (Printf.sprintf
+      (Format.asprintf
          "an array that takes its length from its initializer must be written \
           with `[*]` in the type, before the name: %s"
          (respelled st ~ty ~suffix:"[*]" ~name))
@@ -129,7 +130,7 @@ module Make (E : EXPR) (D : DECL) = struct
     c_array_declarator_error st ~brackets
       ~notes:
         [
-          Printf.sprintf
+          Format.asprintf
             "%s is an array that takes its length from its initializer"
             (respelled st ~ty ~suffix:"[*]" ~name);
           slice_note st ~ty ~name;
@@ -150,7 +151,7 @@ module Make (E : EXPR) (D : DECL) = struct
     error_at st (span_of st brackets) ~label:"a flexible array member"
       ~notes:
         [
-          Printf.sprintf
+          Format.asprintf
             "%s is a slice, a pointer and a length, and not storage at the end \
              of the struct"
             (respelled st ~ty ~suffix:"[]" ~name);
@@ -183,7 +184,8 @@ module Make (E : EXPR) (D : DECL) = struct
 
   let storage_class_on_member st =
     error st ~label:"a storage class"
-      (Printf.sprintf "a member must not be declared %s" (describe (nth st 0)))
+      (Format.asprintf "a member must not be declared %a" pp_described
+         (nth st 0))
 
   let variadic_not_last st =
     error st ~label:"after `...`" "`...` must be the last parameter"
@@ -241,8 +243,11 @@ module Make (E : EXPR) (D : DECL) = struct
     let written =
       match (simple, previous st) with
       | Some (ty, params), Some Token.RParen ->
-          let params = spelled st { params with last = position st } in
-          Some (respelled st ~ty ~suffix:(params ^ "*") ~name:(first + 2))
+          let suffix =
+            Format.asprintf "%a*" (pp_spelled st)
+              { params with last = position st }
+          in
+          Some (respelled st ~ty ~suffix ~name:(first + 2))
       | (Some _ | None), _ -> None
     in
     c_function_pointer_declarator st opening ~written;

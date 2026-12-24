@@ -40,13 +40,19 @@ let shift by d =
     related = List.map (fun (sp, text) -> (move sp, text)) d.related;
   }
 
-let severity_to_string = function Error -> "error" | Warning -> "warning"
+let pp_severity ppf severity =
+  Format.pp_print_string ppf
+    (match severity with Error -> "error" | Warning -> "warning")
 
-let to_string d =
-  let where =
-    match d.location with In_file -> "file" | At sp -> Span.to_string sp
-  in
-  Printf.sprintf "%s %s: %s" (severity_to_string d.severity) where d.message
+let pp_location ppf = function
+  | In_file -> Format.pp_print_string ppf "file"
+  | At span -> Span.pp ppf span
+
+let pp ppf d =
+  Format.fprintf ppf "%a %a: %s" pp_severity d.severity pp_location d.location
+    d.message
+
+let to_string = Format.asprintf "%a" pp
 
 let line_col src offset =
   let line = ref 1 and line_start = ref 0 in
@@ -58,11 +64,11 @@ let line_col src offset =
   (!line, offset - !line_start + 1)
 
 let render ~file ~src d =
-  let where =
-    match d.location with
-    | In_file -> file
-    | At sp ->
-        let line, col = line_col src sp.start in
-        Printf.sprintf "%s:%d:%d" file line col
+  let pp_where ppf = function
+    | In_file -> Format.pp_print_string ppf file
+    | At (span : Span.t) ->
+        let line, col = line_col src span.start in
+        Format.fprintf ppf "%s:%d:%d" file line col
   in
-  Printf.sprintf "%s: %s: %s" where (severity_to_string d.severity) d.message
+  Format.asprintf "%a: %a: %s" pp_where d.location pp_severity d.severity
+    d.message

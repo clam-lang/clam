@@ -55,9 +55,9 @@ let undecided_prefix st span prefix =
   let other = prefix |> String.split_on_char 'c' |> String.concat "" in
   report st
     (Diagnostic.error
-       ~label:(Printf.sprintf "write `c\"...\"` or `%s\"...\"`" other)
+       ~label:(Format.asprintf "write `c\"...\"` or `%s\"...\"`" other)
        span
-       (Printf.sprintf
+       (Format.asprintf
           "the string prefix `%s` is not supported: whether `c` combines with \
            another prefix is not decided yet"
           prefix))
@@ -70,7 +70,7 @@ let lone_hash st span =
 let spaced_hash st span name =
   report st
     (Diagnostic.error ~label:"white space after this `#`" span
-       (Printf.sprintf
+       (Format.asprintf
           "`#` must be directly followed by the macro name: `#%s`" name))
 
 let token_paste st span =
@@ -96,7 +96,7 @@ let unterminated_raw st span =
 
 let show_char s =
   if String.length s = 1 && (s.[0] < ' ' || s.[0] > '~') then
-    Printf.sprintf "\\x%02X" (Char.code s.[0])
+    Format.asprintf "\\x%02X" (Char.code s.[0])
   else s
 
 let unexpected_character_label s =
@@ -108,7 +108,7 @@ let unexpected_character_label s =
 let unexpected_character st span s =
   report st
     (Diagnostic.error ?label:(unexpected_character_label s) span
-       (Printf.sprintf "unexpected character `%s`" (show_char s)))
+       (Format.asprintf "unexpected character `%s`" (show_char s)))
 
 (* Why a number is wrong, given how much of its start is a valid constant,
    and how much of that is not its suffix. *)
@@ -135,7 +135,7 @@ let number_problem s ~valid ~body =
   else if List.mem rest [ "e"; "E"; "p"; "P" ] then
     "an exponent must have digits"
   else
-    Printf.sprintf "`%s` is not a valid suffix"
+    Format.asprintf "`%s` is not a valid suffix"
       (String.drop body s)
 
 let hex_float_problem =
@@ -143,7 +143,7 @@ let hex_float_problem =
 
 let invalid_number st span s ~label =
   report st
-    (Diagnostic.error ~label span (Printf.sprintf "invalid number `%s`" s))
+    (Diagnostic.error ~label span (Format.asprintf "invalid number `%s`" s))
 
 let ident s =
   match Token.keyword s with Some keyword -> keyword | None -> Token.Ident (Name s)

@@ -44,9 +44,9 @@ let replacement_note = function
 let removed_directive st replacement =
   error st ~label:"a preprocessor directive"
     ~notes:[ replacement_note replacement ]
-    (Printf.sprintf
-       "%s is a preprocessor directive, and there is no preprocessor"
-       (describe (nth st 0)))
+    (Format.asprintf
+       "%a is a preprocessor directive, and there is no preprocessor"
+       pp_described (nth st 0))
 
 let report st = Option.iter (removed_directive st) (removed st)
 

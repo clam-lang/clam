@@ -1,26 +1,24 @@
 let dump_with ~joined_mark src =
   let { Lexer.tokens; diagnostics; comments } = Lexer.run src in
-  let buf = Buffer.create 64 in
+  let pp_joined ppf : Token.spacing -> unit = function
+    | Joined -> Format.pp_print_string ppf joined_mark
+    | Spaced -> ()
+  in
   let last_line = ref 0 in
-  List.iter
-    (fun (t : Token.t) ->
+  tokens
+  |> List.iteri (fun i (t : Token.t) ->
       if t.line <> !last_line then (
-        if Buffer.length buf > 0 then Buffer.add_char buf '\n';
-        Buffer.add_string buf (Printf.sprintf "%d:%d " t.line t.col);
+        if i > 0 then Format.printf "\n";
+        Format.printf "%d:%d " t.line t.col;
         last_line := t.line)
-      else Buffer.add_char buf ' ';
-      Buffer.add_string buf
-        (match t.spacing with Joined -> joined_mark | Spaced -> "");
-      Buffer.add_string buf (Token.spelling t.kind))
-    tokens;
-  print_endline (Buffer.contents buf);
-  List.iter
-    (fun (sp : Source.Span.t) ->
-      Printf.printf "comment %s: %s\n" (Source.Span.to_string sp)
-        (Source.Span.text src sp))
-    comments;
-  diagnostics
-  |> List.iter (fun d -> print_endline (Source.Diagnostic.to_string d))
+      else Format.printf " ";
+      Format.printf "%a%a" pp_joined t.spacing Token.pp_spelling t.kind);
+  Format.printf "@.";
+  comments
+  |> List.iter (fun span ->
+      Format.printf "comment %a: %s@." Source.Span.pp span
+        (Source.Span.text src span));
+  diagnostics |> List.iter (Format.printf "%a@." Source.Diagnostic.pp)
 
 (* Each line starts with the line and column of its first token. *)
 let dump = dump_with ~joined_mark:""

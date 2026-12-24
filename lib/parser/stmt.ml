@@ -31,8 +31,8 @@ module Make (E : EXPR) (D : DECL) = struct
 
   let label_outside_switch st =
     error st ~label:"not directly in a `switch`"
-      (Printf.sprintf "%s must be directly inside the braces of a `switch`"
-         (describe (nth st 0)))
+      (Format.asprintf "%a must be directly inside the braces of a `switch`"
+         pp_described (nth st 0))
 
   let statement_before_label st =
     error st ~label:"before the first label"

@@ -39,6 +39,16 @@ val sort_by_position : t list -> t list
 val shift : int -> t -> t
 (** Move a diagnostic's spans forward by an offset. *)
 
+val pp_severity : Format.formatter -> severity -> unit
+
+val pp : Format.formatter -> t -> unit
+(** The severity, the span as offsets and the message, on one line. *)
+
 val to_string : t -> string
+(** What [pp] prints. *)
+
 val line_col : string -> int -> int * int
+(** The line and column, both from 1, of an offset in a source text. *)
+
 val render : file:string -> src:string -> t -> string
+(** [file:line:col: severity: message], with no label or note. *)

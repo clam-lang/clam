@@ -42,16 +42,17 @@ let mutations src =
   in
   let each kind f = List.map (fun t -> (kind, t, f t)) tokens in
   each "prefix" (upto src)
-  @ each "delete" (fun t -> upto src t ^ from src t)
+  @ each "delete" (fun t -> Format.asprintf "%s%s" (upto src t) (from src t))
   @ each "duplicate" (fun t ->
-      upto src t ^ text src t ^ " " ^ text src t ^ from src t)
+      Format.asprintf "%s%s %s%s" (upto src t) (text src t) (text src t)
+        (from src t))
   @ List.map
       (fun ((a : Token.t), (b : Token.t)) ->
         ( "swap",
           a,
-          upto src a ^ text src b
-          ^ String.slice ~start:a.span.stop ~stop:b.span.start src
-          ^ text src a ^ from src b ))
+          Format.asprintf "%s%s%s%s%s" (upto src a) (text src b)
+            (String.slice ~start:a.span.stop ~stop:b.span.start src)
+            (text src a) (from src b) ))
       (pairs tokens)
 
 let read file = In_channel.with_open_bin file In_channel.input_all
@@ -65,7 +66,7 @@ let run args =
   let inputs = ref 0 and failures = ref 0 in
   let fail file kind (t : Token.t) what =
     incr failures;
-    Printf.printf "%s: %s at %d:%d: %s\n" file kind t.line (t.col + 1) what
+    Format.printf "%s: %s at %d:%d: %s@." file kind t.line (t.col + 1) what
   in
   files
   |> List.iter (fun file ->
@@ -75,13 +76,13 @@ let run args =
       |> List.iter (fun (kind, t, mutated) ->
           incr inputs;
           match (check mutated, cascades) with
-          | Raised e, _ -> fail file kind t ("raised " ^ e)
+          | Raised e, _ -> fail file kind t (Format.asprintf "raised %s" e)
           | Lossy, _ -> fail file kind t "lost tokens"
           | Parsed n, Some limit when n - base >= limit ->
-              Printf.printf "%s: %s at %d:%d: %d diagnostics more\n" file kind
+              Format.printf "%s: %s at %d:%d: %d diagnostics more@." file kind
                 t.line (t.col + 1) (n - base)
           | Parsed _, (Some _ | None) -> ()));
-  Printf.printf "%d files, %d inputs, %d failed\n" (List.length files) !inputs
+  Format.printf "%d files, %d inputs, %d failed@." (List.length files) !inputs
     !failures;
   if !failures > 0 then exit 1
 
@@ -99,7 +100,7 @@ let digest files =
        read file |> mutations |> List.concat_map result |> String.concat "\n"
        |> Digest.string |> Digest.to_hex
      in
-     Printf.printf "%s %s\n" digest file
+     Format.printf "%s %s@." digest file
 
 (* [--show KIND LINE COL FILE] prints the changed text, to look at one. *)
 let show kind line col file =

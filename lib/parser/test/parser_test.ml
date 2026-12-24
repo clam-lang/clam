@@ -4895,19 +4895,22 @@ let survives src =
       = List.filter (fun (t : Token.t) -> t.kind <> Token.Eof) tokens
 
 let without src (t : Token.t) =
-  String.sub src 0 t.span.start
-  ^ String.sub src t.span.stop (String.length src - t.span.stop)
+  Format.asprintf "%s%s"
+    (String.take t.span.start src)
+    (String.drop t.span.stop src)
 
 let%expect_test "no prefix of a program and no missing token stops the parser" =
   List.iter
     (fun src ->
-      let prefixes = List.init (String.length src + 1) (String.sub src 0) in
+      let prefixes =
+        List.init (String.length src + 1) (fun n -> String.take n src)
+      in
       let holes = List.map (without src) (Lexer.run src).tokens in
       let inputs = prefixes @ holes in
       let failed = List.filter (fun s -> not (survives s)) inputs in
-      Printf.printf "%d inputs, %d failed\n" (List.length inputs)
+      Format.printf "%d inputs, %d failed@." (List.length inputs)
         (List.length failed);
-      List.iter (fun s -> print_endline ("FAILED: " ^ s)) failed)
+      List.iter (Format.printf "FAILED: %s@.") failed)
     programs;
   [%expect
     {|

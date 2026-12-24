@@ -11,7 +11,7 @@ let is_error (d : Source.Diagnostic.t) =
 let parse path =
   match In_channel.with_open_bin path In_channel.input_all with
   | exception Sys_error message ->
-      prerr_endline ("c6c: " ^ message);
+      Format.eprintf "c6c: %s@." message;
       2
   | src ->
       let file = Filename.basename path in

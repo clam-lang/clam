@@ -39,7 +39,9 @@ let render ~color ~file ~src (d : Source.Diagnostic.t) =
   in
   let diagnostic =
     let where =
-      match d.location with At _ -> [] | In_file -> [ "in " ^ file ]
+      match d.location with
+      | At _ -> []
+      | In_file -> [ Format.asprintf "in %s" file ]
     in
     let notes =
       [ where; d.notes; List.map (fun (_, text) -> text) touching ]
