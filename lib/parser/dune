@@ -2,4 +2,4 @@
  (name parser)
  (flags
   (:standard -open Stdx))
- (libraries stdx source token cst machinery))
+ (libraries stdx source token cst machinery scan))

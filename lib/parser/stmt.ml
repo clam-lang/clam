@@ -133,16 +133,19 @@ module Make (E : EXPR) (D : DECL) = struct
     expect st Token.Semi;
     finish st m C.ExprStmt
 
+  (* A statement that starts with a name is a declaration by how it begins,
+     and is read once, as what it is. *)
+  let declares st =
+    match nth st 0 with
+    | Token.Ident _ -> Scan.begins_declaration st (position st)
+    | k -> D.declaration_only_first k
+
   let for_init st =
     let m = open_ st in
-    match nth st 0 with
-    | Token.Semi -> empty st m
-    | Token.Ident _ ->
-        let otherwise () = for_init_expr st m in
-        ignore (D.try_declaration st m ~otherwise)
-    | k when D.declaration_only_first k ->
-        D.declaration_after_attributes st m ~attributes:Bare ~level:Block_level
-    | _ -> for_init_expr st m
+    if at st Token.Semi then empty st m
+    else if declares st then
+      D.declaration_after_attributes st m ~attributes:Bare ~level:Block_level
+    else for_init_expr st m
 
   (* A clause can be empty, and none starts with the `{` of the body. *)
   let clause_end st =
@@ -168,31 +171,35 @@ module Make (E : EXPR) (D : DECL) = struct
     finish st m C.ForHeader
 
   let declared_in_condition st ~declares declaration =
-    match declares with
-    | May_declare -> ()
-    | Must_not_declare -> declaration_in_while st (span_of st declaration)
+    match (declares, declaration) with
+    | Must_not_declare, Some declaration ->
+        declaration_in_while st (span_of st declaration)
+    | Must_not_declare, None | May_declare, (Some _ | None) -> ()
 
   (* What is in the parentheses of `if`, `switch` and `while`: C2y's
-     selection-header. *)
-  let condition st ~declares =
+     selection-header. The tokens of the declaration, when there is one. *)
+  let condition st =
     let first = position st in
-    let declared () =
-      declared_in_condition st ~declares { first; last = position st }
-    in
     match D.header_declaration st with
-    | Header_no_declaration -> E.expression st
-    | Header_declaration_alone -> declared ()
+    | Header_no_declaration ->
+        E.expression st;
+        None
+    | Header_declaration_alone -> Some { first; last = position st }
     | Header_declaration_then_condition ->
-        declared ();
-        E.expression st
+        let declaration = { first; last = position st } in
+        E.expression st;
+        Some declaration
 
+  (* A declaration in a `while` is reported after the `)`, so that an error
+     where the declaration ends and the `)` should be is reported once. *)
   let cond_header st ~declares =
     let m = open_ st in
     if at st Token.LParen then (
       let opening = current st in
       advance st;
-      condition st ~declares;
-      expect_closing st Token.RParen opening)
+      let declaration = condition st in
+      expect_closing st Token.RParen opening;
+      declared_in_condition st ~declares declaration)
     else (
       expected_opening st Token.LParen;
       if expr_first (nth st 0) && not (at st Token.LBrace) then E.expression st;
@@ -243,7 +250,7 @@ module Make (E : EXPR) (D : DECL) = struct
     | Token.Semi, Bare ->
         empty st m;
         Statement_item
-    | Token.Ident _, (Attributed | Bare) -> name_item st m
+    | Token.Ident _, (Attributed | Bare) -> name_item st m ~attributes
     | k, (Attributed | Bare) when keyword_label st k ->
         expected_name st "a label";
         labeled st m;
@@ -260,16 +267,14 @@ module Make (E : EXPR) (D : DECL) = struct
     Declaration_item
 
   (* A name starts a label, a declaration or an expression. *)
-  and name_item st m =
+  and name_item st m ~attributes =
     if nth st 1 = Token.Colon then (
       labeled st m;
       Statement_item)
-    else declaration_or_expression st m
-
-  and declaration_or_expression st m =
-    match D.try_declaration st m ~otherwise:(fun () -> expr_stmt st m) with
-    | Declaration -> Declaration_item
-    | Not_declaration -> Statement_item
+    else if declares st then declaration st m ~attributes
+    else (
+      expr_stmt st m;
+      Statement_item)
 
   and keyword_item st m =
     match nth st 0 with

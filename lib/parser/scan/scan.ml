@@ -152,10 +152,23 @@ and suffixes st ~depth ({ stop; shape } as scanned) =
       suffixes st ~depth (only_a_type (stop + 1))
   | Token.LBracket, _ -> suffix st ~depth ~shape (array_suffix st stop)
   | Token.LParen, Token.Star -> Some scanned
-  | Token.LParen, _ -> suffix st ~depth ~shape (params st ~depth stop)
+  | Token.LParen, _ ->
+      params st ~depth stop
+      |> Option.and_then (application_member st ~depth)
+      |> suffix st ~depth ~shape
   | _ when at_qualifier st stop ->
       suffixes st ~depth (only_a_type (qualifiers_end st stop))
   | _ -> Some scanned
+
+(* `f(a)::T` after a function suffix is a member of a functor application,
+   which only a type could be. The parser reports it as not decided. *)
+and application_member st ~depth ({ stop; shape = _ } as params) =
+  match (kind_at st stop, kind_at st (stop + 1)) with
+  | Token.ColonColon, Token.Ident _ ->
+      name st ~depth (stop + 1)
+      |> Option.map (fun { stop; shape = _ } -> only_a_type stop)
+  | Token.ColonColon, _ -> Some (only_a_type (stop + 1))
+  | _ -> Some params
 
 and suffix st ~depth ~shape = function
   | None -> None

@@ -1,8 +1,4 @@
 error: expected a variable name, found `=`
-    ┌─ recover_variable_name_missing.c6:2:16
-  2 │      Vec<int>[] = make();
-    │                 ^ expected a variable name here
-error: expected a variable name, found `=`
-    ┌─ recover_variable_name_missing.c6:3:10
-  3 │      int* = nullptr;
+    ┌─ recover_variable_name_missing.c6:2:10
+  2 │      int* = nullptr;
     │           ^ expected a variable name here

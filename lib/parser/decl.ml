@@ -6,27 +6,11 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   type auto = Auto_seen | No_auto
   type start = C_tag_definition | Other_start
 
-  (* What a type that starts with a name is followed by: the declared names
-     of variables, whose type is the range, or a function's header. *)
-  type tried = Variables of range | Function of { first : int }
-
   (* Where a declaration is: one in the parentheses of `if` or `switch` can
      end at the `)` instead of a `;`. *)
   type place = Item | In_header
   type ended = With_semi | With_body | At_paren
   type initialized = Initialized | Uninitialized
-
-  (* How the attempt at a declaration went once a declared name was found:
-     read to its end, or stopped by an error at the token [reached]. *)
-  type attempted = Declared of ended | Incomplete of { reached : int }
-
-  (* What the other reading of an incomplete declaration gives: an expression
-     that was read, one that goes wrong further on than the declaration did,
-     or one that does not get as far. *)
-  type other_reading =
-    | Expression_read
-    | Expression_further
-    | Declaration_further
 
   (* Whether a typedef is a type and then a name, with nothing around the
      name. *)
@@ -75,6 +59,22 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
            what follows the `;`";
         ]
       "a declaration that is a condition must have an initializer"
+
+  let conditional_as_declaration st ~ty ~place =
+    let condition = { ty with last = ty.last - 1 }
+    and rest = { first = ty.last; last = position st } in
+    expected st
+      (match place with Item -> "`;`" | In_header -> "`)`")
+      ~notes:
+        [
+          Format.asprintf
+            "this begins as a declaration of `%a` with the type `%a`"
+            Token.pp_spelling (kind_at st ty.last) (pp_spelled st) ty;
+          Format.asprintf
+            "a conditional expression that begins a statement or a condition \
+             must have its first operand in parentheses: `(%a) ? %a : ...`"
+            (pp_spelled st) condition (pp_spelled st) rest;
+        ]
 
   let typedef_removed st span ~replacement =
     error_at st span ~label:"not part of the language"
@@ -250,8 +250,23 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Uninitialized -> condition_without_initializer st);
     At_paren
 
-  let variables st m ~ty ~place =
+  (* `a ? b = c : d` begins as a declaration of `b` with the type `a?`,
+     and its `:` is where that goes wrong. *)
+  let conditional_meant st ~ty =
+    at st Token.Colon && ty.last > ty.first
+    && is_ident (kind_at st ty.first)
+    && kind_at st (ty.last - 1) = Token.Question
+
+  let after_first_variable st ~ty ~level ~place =
+    match level with
+    | Block_level ->
+        if conditional_meant st ~ty then
+          conditional_as_declaration st ~ty ~place
+    | File_level -> ()
+
+  let variables st m ~ty ~level ~place =
     let first = variable st ~ty in
+    after_first_variable st ~ty ~level ~place;
     let ended =
       match (place, nth st 0) with
       | Item, _ | In_header, (Token.Semi | Token.Comma) -> more_variables st ~ty
@@ -308,7 +323,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Token.Ident _, (Token.LParen | Token.Lt) ->
         function_header st;
         function_end st m ~level ~first:ty.first
-    | _ -> variables st m ~ty ~place
+    | _ -> variables st m ~ty ~level ~place
 
   (* `struct name {`, `enum name :`, `struct name;`: C's ways to declare a
      tag, which the type parser reports. *)
@@ -398,111 +413,6 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     in
     go After_declaration
 
-  (* `T xs[3]`: two names in a row are no expression, so this is a
-     declaration with a C array declarator, which is reported. After `T * xs`
-     it could be an expression. *)
-  let is_ident_before st =
-    match previous st with Some k -> is_ident k | None -> false
-
-  (* `Vec<T>[] = e;`: what cannot go on as an expression, so it may be a
-     declaration with its name left out. *)
-  let only_a_type = function
-    | Type_only -> true
-    | Name_like | Call_like -> false
-
-  (* A type that was read for certain declares something, whatever follows
-     it. Otherwise nothing does unless a declared name follows. *)
-  let unless_committed st tried = if reporting st then Some tried else None
-
-  let function_tried st ~first =
-    function_header st;
-    match nth st 0 with
-    | Token.Semi | Token.LBrace -> Some (Function { first })
-    | _ -> unless_committed st (Function { first })
-
-  (* After a type that starts with a name: what it declares, when a declared
-     name follows it. A function is not looked for in the parentheses of `if`
-     and `switch`: `if (x g();` has lost its `)`. *)
-  let tried_after_type st shape ~first ~place =
-    let ty = { first; last = position st } in
-    match (nth st 0, nth st 1, place) with
-    | Token.Ident _, (Token.Eq | Token.Semi | Token.Comma), (Item | In_header)
-      ->
-        Some (Variables ty)
-    | (Token.Eq | Token.Semi | Token.Comma), _, (Item | In_header)
-      when only_a_type shape ->
-        Some (Variables ty)
-    | Token.Ident _, Token.LBracket, (Item | In_header) when is_ident_before st
-      ->
-        Some (Variables ty)
-    | Token.Ident _, (Token.LParen | Token.Lt), Item -> function_tried st ~first
-    | _, _, (Item | In_header) -> unless_committed st (Variables ty)
-
-  let tried_declaration st m ~place = function
-    | Variables ty -> variables st m ~ty ~place
-    | Function { first } -> function_end st m ~level:Block_level ~first
-
-  (* A declaration that is a condition ends at the `)`. *)
-  let ends_in_place st ended =
-    match ended with
-    | At_paren when not (at st Token.RParen) -> None
-    | With_semi | With_body | At_paren -> Some ended
-
-  (* What follows the type, read to its end: the `;`, or the `)` of a
-     condition. `a ? b = c : d;` starts as a declaration of `b` would and is
-     none, so before `commit` an error here leaves the declaration
-     incomplete. A type keyword in an initializer says nothing about what the
-     statement is, so this is shielded. *)
-  let completed st m tried ~place =
-    let rest () = shield st (fun () -> tried_declaration st m ~place tried) in
-    if reporting st then Declared (rest ())
-    else
-      match attempt_at st (fun () -> ends_in_place st (rest ())) with
-      | Succeeded ended -> Declared ended
-      | Stopped_at reached -> Incomplete { reached }
-
-  (* [None] when what follows the type is no declared name. *)
-  let declaration_at_name st m ~place =
-    let first = position st in
-    let shape = T.type_ st in
-    tried_after_type st shape ~first ~place
-    |> Option.map (fun tried -> completed st m tried ~place)
-
-  (* [read] reads the expression and says whether it ends where it must.
-     When neither reading parses, the one that gets further is the one whose
-     errors are reported, and the declaration when they get as far. *)
-  let other_reading st ~declared read =
-    let complete () = if shield st read then Some () else None in
-    match attempt_at st complete with
-    | Succeeded () -> Expression_read
-    | Stopped_at expressed when expressed > declared -> Expression_further
-    | Stopped_at _ -> Declaration_further
-
-  (* A block item that starts with a name is a declaration if it can be read
-     as one, and otherwise an expression statement, which [otherwise] reads
-     into the same node. *)
-  let try_declaration st m ~otherwise =
-    let start = checkpoint st in
-    let expression () =
-      otherwise ();
-      Not_declaration
-    in
-    match attempt st (fun () -> declaration_at_name st m ~place:Item) with
-    | Some (Declared (With_semi | With_body | At_paren)) -> Declaration
-    | Some (Incomplete { reached = declared }) -> (
-        rollback st start;
-        let statement () =
-          otherwise ();
-          true
-        in
-        match other_reading st ~declared statement with
-        | Expression_read -> Not_declaration
-        | Expression_further -> expression ()
-        | Declaration_further ->
-            ignore (typed_declaration st m ~level:Block_level ~place:Item);
-            Declaration)
-    | None -> expression ()
-
   (* A function with a body in a header has been reported, and the condition
      is read after it as after a declaration. *)
   let header_of_ended = function
@@ -516,31 +426,13 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     ignore (Attrs.attributes st);
     header_of_ended (typed_declaration st m ~level:Block_level ~place:In_header)
 
-  (* The same rule as for a block item, in the parentheses of `if` and
-     `switch`, where the expression ends at the `)`. Nothing is left behind
-     when no declaration starts here. *)
-  let header_at_name st =
-    let start = checkpoint st in
-    let declaration () = declaration_at_name st (open_ st) ~place:In_header in
-    let condition () =
-      E.expression st;
-      at st Token.RParen
-    in
-    match attempt st declaration with
-    | Some (Declared ended) -> header_of_ended ended
-    | Some (Incomplete { reached = declared }) -> (
-        rollback st start;
-        match other_reading st ~declared condition with
-        | Expression_read ->
-            rollback st start;
-            Header_no_declaration
-        | Expression_further -> Header_no_declaration
-        | Declaration_further -> header_typed st)
-    | None -> Header_no_declaration
+  (* The same rule as for a block item, in the parentheses of `if`, `switch`
+     and `while`. *)
+  let header_declares st =
+    match nth st 0 with
+    | Token.Ident _ -> Scan.begins_declaration st (position st)
+    | k -> typed_first k || Attrs.at_attributes st
 
   let header_declaration st =
-    match nth st 0 with
-    | Token.Ident _ -> header_at_name st
-    | k when typed_first k || Attrs.at_attributes st -> header_typed st
-    | _ -> Header_no_declaration
+    if header_declares st then header_typed st else Header_no_declaration
 end

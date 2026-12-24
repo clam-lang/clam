@@ -12,4 +12,14 @@ void f() {
     R(int)* p;
     a * g(c);
     a * g(1);
+    a < b && c > e;
+    a < b > c + 1;
+    Node* find(Key);
+    (a) ? b = c : e;
+    if (T* p = h()) {}
+    if (T n = h(); n > 0) {}
+    if (a * b) {}
+    switch (T k = h()) { default: }
+    for (T i = 0; i < n; i++) {}
+    for (i = 0; i < n; i++) {}
 }

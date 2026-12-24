@@ -3,10 +3,11 @@ void f() {
     Vec<T> = 3;
     Vec<T>[] = e;
     a * b = c d;
-    a ? b = c : d
+    T x, 2;
 }
 void g() {
     if (T x = 1 2) {}
-    if (a ? b = c : d e) {}
+    for (T x = 1 2;;) {}
     Vec<int> = 3;
+    Vec<int v;
 }

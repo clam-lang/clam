@@ -263,7 +263,7 @@ let%expect_test "declaration or expression" =
   a * b(c);
 }|xx};
   [%expect
-    {| (fn f (params) void (block (var (ptr T) x) (var (ptr (fn foo (param a) (param b))) c) (var (a b) c) (expr (call T x)) (expr (= x 1)) (expr (call f x)) (expr (+ (* a b) c)) (expr (= (index xs i) 3)) (var (array 4 T) buf) (fn b (params (param c)) (ptr a)))) |}]
+    {| (fn f (params) void (block (var (ptr T) x) (var (ptr (fn foo (param a) (param b))) c) (var (a b) c) (expr (call T x)) (expr (= x 1)) (expr (call f x)) (expr (+ (* a b) c)) (expr (= (index xs i) 3)) (var (array 4 T) buf) (expr (* a (call b c))))) |}]
 
 let%expect_test "blocks and statements" =
   show

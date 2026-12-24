@@ -1,0 +1,13 @@
+void f() {
+    a ? b = c : d;
+    xs[i] ? b = c : d;
+    if (a ? b = c : d) {}
+    switch (a ? b = c : d) { default: }
+    for (a ? b = c : d;;) {}
+    while (a ? b = c : d) {}
+    (a) ? b = c : d;
+    a ? (b = c) : d;
+    a ? b : c;
+    x = a ? b = c : d;
+    if ((a) ? b = c : d) {}
+}

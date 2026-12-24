@@ -1,5 +1,4 @@
 void f() {
-    Vec<int>[] = make();
     int* = nullptr;
     int ok = 1;
 }

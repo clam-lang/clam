@@ -1274,6 +1274,10 @@ let%expect_test "more declaration or expression" =
   p[i](x);
   T? o;
   a < b;
+  a < b && c > d;
+  Node* find(Key);
+  (a) ? b = c : d;
+  a ? (b = c) : d;
   xs[sizeof_int] = 3;
   int x;
   const T y = 1;
@@ -1293,19 +1297,19 @@ let%expect_test "more declaration or expression" =
         ParamList '(' ')'
         Block
           '{'
-          FnDecl
-            Type
-              TyName
+          ExprStmt
+            EBinary
+              EPath
                 Path 'a'
-              PointerSuffix '*'
-            'b'
-            ParamList
-              '('
-              Param
-                Type
-                  TyName
+              '*'
+              ECall
+                EPath
+                  Path 'b'
+                ArgList
+                  '('
+                  EPath
                     Path 'c'
-              ')'
+                  ')'
             ';'
           ExprStmt
             EBinary
@@ -1382,6 +1386,72 @@ let%expect_test "more declaration or expression" =
                 Path 'b'
             ';'
           ExprStmt
+            EBinary
+              EBinary
+                EPath
+                  Path 'a'
+                '<'
+                EPath
+                  Path 'b'
+              '&&'
+              EBinary
+                EPath
+                  Path 'c'
+                '>'
+                EPath
+                  Path 'd'
+            ';'
+          ExprStmt
+            EBinary
+              EPath
+                Path 'Node'
+              '*'
+              ECall
+                EPath
+                  Path 'find'
+                ArgList
+                  '('
+                  EPath
+                    Path 'Key'
+                  ')'
+            ';'
+          ExprStmt
+            ECond
+              EParen
+                '('
+                EPath
+                  Path 'a'
+                ')'
+              '?'
+              EAssign
+                EPath
+                  Path 'b'
+                '='
+                EPath
+                  Path 'c'
+              ':'
+              EPath
+                Path 'd'
+            ';'
+          ExprStmt
+            ECond
+              EPath
+                Path 'a'
+              '?'
+              EParen
+                '('
+                EAssign
+                  EPath
+                    Path 'b'
+                  '='
+                  EPath
+                    Path 'c'
+                ')'
+              ':'
+              EPath
+                Path 'd'
+            ';'
+          ExprStmt
             EAssign
               EIndex
                 EPath
@@ -1451,7 +1521,7 @@ let%expect_test "more declaration or expression" =
           '}'
     |}]
 
-let%expect_test "what starts as a declaration and is an expression" =
+let%expect_test "only the beginning decides" =
   parse
     {xx|void f() {
   a < b > (c);
@@ -1483,41 +1553,38 @@ let%expect_test "what starts as a declaration and is an expression" =
                   Path 'c'
                 ')'
             ';'
-          ExprStmt
-            ECond
-              EPath
+          VarDecl
+            Type
+              TyName
                 Path 'a'
-              '?'
-              EAssign
-                EPath
-                  Path 'b'
-                '='
-                EPath
-                  Path 'c'
-              ':'
+              OptionalSuffix '?'
+            Variable
+              'b'
+              '='
               EPath
-                Path 'd'
+                Path 'c'
+            ErrorTree ':' 'd'
             ';'
           IfStmt
             'if'
             CondHeader
               '('
-              ECond
-                EPath
-                  Path 'a'
-                '?'
-                EAssign
-                  EPath
-                    Path 'b'
+              VarDecl
+                Type
+                  TyName
+                    Path 'a'
+                  OptionalSuffix '?'
+                Variable
+                  'b'
                   '='
                   EPath
                     Path 'c'
-                ':'
-                EPath
-                  Path 'd'
+              ErrorTree ':' 'd'
               ')'
             Block '{' '}'
           '}'
+    t:3:13: error: expected `;`, found `:`
+    t:4:17: error: expected `)`, found `:`
     |}];
   errors
     {xx|void f() {
@@ -1530,7 +1597,13 @@ let%expect_test "what starts as a declaration and is an expression" =
   while (a ? b = c : d) {}
   x = a ? b = c : d;
 }|xx};
-  [%expect {| |}]
+  [%expect
+    {|
+    t:6:21: error: expected `)`, found `:`
+    t:7:18: error: expected `;`, found `:`
+    t:8:20: error: expected `)`, found `:`
+    t:8:10: error: the condition of `while` must be an expression
+    |}]
 
 let%expect_test "blocks and statements" =
   parse
