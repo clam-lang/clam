@@ -434,7 +434,7 @@ A coercion is a conversion the compiler inserts. These are all of them:
 - A numeric literal with no suffix has no type of its own. It takes the type its context requires, which may be any arithmetic type: `long l = 5;`, `float f = 1;`. If the value does not fit that type, it is an error.
 - A numeric literal with a suffix has the type C23 gives it (6.4.4): `1.0f` is a `float` and `5UL` an `unsigned long`. It does not take another type from context.
 - A character constant behaves as an unsuffixed integer literal with the character's value: `char c = 'a';` and `int ch = 'a';` are both valid.
-- **Unspecified**: the type of an unsuffixed numeric literal or a character constant whose context does not require one (`auto x = 5;`).
+- Where the context does not require a type, an unsuffixed integer literal or a character constant is an `int` and an unsuffixed floating literal is a `double`: `auto x = 5;`, `while (1)`, `1 < 2`. It is an error if the value does not fit.
 - `"hello"` has type `const char[]`. It is a slice of 5 elements with static storage duration, and no NUL follows it.
 - `c"hello"` has type `const char*` and points to the 6 bytes of a C23 string literal, including the terminating NUL.
 - A string literal with an encoding prefix is likewise a slice with static storage duration and no terminator. `u8"..."` has type `const char8_t[]`, `u"..."` `const char16_t[]`, `U"..."` `const char32_t[]` and `L"..."` `const wchar_t[]`.
@@ -1047,4 +1047,4 @@ Open questions carried from `DESIGN.md`:
 - Optionals: narrowing rules, unwrapping by assertion, defaults, and the empty value for a non-pointer optional.
 - A NUL-terminated slice type.
 - Lossy numeric conversions.
-- Integer promotion, and the type of a literal with no context.
+- Integer promotion.
