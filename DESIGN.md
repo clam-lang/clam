@@ -235,6 +235,7 @@ module Os : OS = switch (Target.os) {
 - Compile-time function evaluation beyond `constexpr`.
 - Compile-time reflection over types.
 - Macros. If added, semantic and hygienic as in C3, not token based.
+- Destructuring a struct payload in a switch case: `case rect({w, h}):`.
 
 Nothing in the first version may depend on these. In particular, formatted printing uses C variadics with a compiler-checked format string.
 
