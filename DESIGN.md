@@ -58,7 +58,7 @@ A structure groups types, functions and constants. A signature describes what a 
 ```c
 module type Stack {
     type t;
-    t new(void);
+    t new();
     void push(t* s, int x);
     int? pop(t* s);
 }
@@ -172,6 +172,21 @@ stat(path, &st);
 - With a module path, the keyword comes first: `struct libc::stat`.
 - As in C, `sizeof(stat)` and `typeof(stat)` refer to the function, and `sizeof(struct stat)` to the struct.
 
+### Empty structs and `void`
+
+`struct {}` is allowed. It has size 0 and one value, written `{}`.
+
+`void` is not special: it is the predeclared `type void = struct {};`.
+
+```c
+void nothing = {};
+void log(char[] msg) { ... return; }    // return; is return {};
+```
+
+- A function with no parameters is written `f()`, as in C23. `f(void)` is an error, since it would mean one parameter of type `void`.
+- `void*` is the exception. It stays C's untyped pointer, which cannot be dereferenced, and is not a pointer to the empty struct.
+- A zero-size value takes no space in a struct or union and cannot be passed to or returned from C by value.
+
 ### Pointers and null
 
 - `T*` is never null. `T*?` may be null and must be checked before dereference.
@@ -229,6 +244,7 @@ type shape = enum union {
 };
 
 shape s = { .rect = { 2, 3 } };
+shape e = { .empty = {} };
 ```
 
 is equivalent to this C (exact names depend on the symbol naming scheme):
@@ -399,5 +415,4 @@ Nothing in the first version may depend on these. In particular, formatted print
 5. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
 6. Symbol naming scheme for modules and functor applications.
 7. Conversions: how lossy conversions are spelled and what they do when a value does not fit (truncate, trap, or both under different names), and how the unsafe conversions are spelled.
-8. Enum unions: how a `void` case is constructed.
-9. Arithmetic without implicit conversions: how an integer literal gets its type (`long l = 5;`), and whether small integers are still promoted to `int` as in C (`uint8_t + uint8_t`).
+8. Arithmetic without implicit conversions: how an integer literal gets its type (`long l = 5;`), and whether small integers are still promoted to `int` as in C (`uint8_t + uint8_t`).
