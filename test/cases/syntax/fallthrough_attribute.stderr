@@ -1,4 +1,16 @@
 error: falling into the next case must be written as the statement `fallthrough;`
-    ┌─ fallthrough_attribute.c6:5:13
+    ┌─ fallthrough_attribute.c6:5:15
   5 │              [[fallthrough]];
-    │              ^^^^^^^^^^^^^^^ an attribute
+    │                ^^^^^^^^^^^ an attribute
+error: falling into the next case must be written as the statement `fallthrough;`
+    ┌─ fallthrough_attribute.c6:6:11
+  6 │          [[fallthrough]] case 3:
+    │            ^^^^^^^^^^^ an attribute
+error: falling into the next case must be written as the statement `fallthrough;`
+    ┌─ fallthrough_attribute.c6:8:15
+  8 │              [[fallthrough, likely]];
+    │                ^^^^^^^^^^^ an attribute
+error: falling into the next case must be written as the statement `fallthrough;`
+    ┌─ fallthrough_attribute.c6:9:20
+  9 │              [[gnu::fallthrough]];
+    │                     ^^^^^^^^^^^ an attribute

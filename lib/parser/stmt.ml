@@ -62,11 +62,6 @@ module Make (E : EXPR) (D : DECL) = struct
         ]
       "there is no `goto`: write a labeled `break` or `continue`, or `defer`"
 
-  let fallthrough_attribute st attribute =
-    error_at st (span_of st attribute) ~label:"an attribute"
-      "falling into the next case must be written as the statement \
-       `fallthrough;`"
-
   let else_without_if st =
     error st ~label:"no `if` before it" "`else` must follow the body of an `if`"
 
@@ -112,32 +107,15 @@ module Make (E : EXPR) (D : DECL) = struct
   let keyword_label st k =
     is_keyword k && (not (case_label_first k)) && nth st 1 = Token.Colon
 
-  let at_fallthrough_attribute st =
-    Attrs.at_attributes st
-    && nth st 2 = Token.Fallthrough
-    && nth st 3 = Token.RBracket
-    && nth st 4 = Token.RBracket
-
-  (* `[[fallthrough]];`, C23's spelling *)
-  let c_fallthrough st =
-    let m = open_ st in
-    let first = position st in
-    advance_n st 5;
-    fallthrough_attribute st { first; last = position st };
-    ignore (eat st Token.Semi);
-    finish st m C.ErrorTree
-
   (* Attributes can come before a label or before a statement, so they are
-     looked past and then read again. *)
+     looked past and then read again, where what is wrong with them is
+     reported. *)
   let attributes_then_label st =
     let start = checkpoint st in
-    let found =
-      attempt st (fun () ->
-          ignore (Attrs.attributes st);
-          if case_label_first (nth st 0) then Some () else None)
-    in
+    ignore (Attrs.attributes st);
+    let found = case_label_first (nth st 0) in
     rollback st start;
-    Option.is_some found
+    found
 
   let at_case_label st =
     case_label_first (nth st 0)
@@ -261,13 +239,9 @@ module Make (E : EXPR) (D : DECL) = struct
       (fun () -> item_with_attributes st)
 
   and item_with_attributes st =
-    if at_fallthrough_attribute st then (
-      c_fallthrough st;
-      Statement_item)
-    else
-      let m = open_ st in
-      let attributes = Attrs.attributes st in
-      item st m ~attributes
+    let m = open_ st in
+    let attributes = Attrs.attributes st in
+    item st m ~attributes
 
   and item st m ~attributes =
     match (nth st 0, attributes) with

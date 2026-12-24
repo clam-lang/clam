@@ -2197,7 +2197,14 @@ let%expect_test "what statements reject" =
                   ELit '1'
                 ';'
             ErrorTree 'goto' 'out' ';'
-            ErrorTree '[' '[' 'fallthrough' ']' ']' ';'
+            AttrDecl
+              AttrSpec
+                '['
+                '['
+                ErrorTree 'fallthrough'
+                ']'
+                ']'
+              ';'
             ErrorTree
               'else'
               ExprStmt
@@ -2254,7 +2261,7 @@ let%expect_test "what statements reject" =
     t:6:16: error: a statement in a `switch` must come after a `case` or `default` label
     t:7:3: error: a label must name a loop or a `switch`
     t:8:3: error: there is no `goto`: write a labeled `break` or `continue`, or `defer`
-    t:9:3: error: falling into the next case must be written as the statement `fallthrough;`
+    t:9:5: error: falling into the next case must be written as the statement `fallthrough;`
     t:10:3: error: `else` must follow the body of an `if`
     t:11:12: error: a declaration that is a condition must have an initializer
     t:12:24: error: expected `;`, found `)`

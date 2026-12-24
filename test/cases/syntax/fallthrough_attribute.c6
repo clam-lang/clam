@@ -3,6 +3,10 @@ void f() {
         case 1:
             g();
             [[fallthrough]];
+        [[fallthrough]] case 3:
+            g();
+            [[fallthrough, likely]];
+            [[gnu::fallthrough]];
         case 2:
             h();
             fallthrough;
