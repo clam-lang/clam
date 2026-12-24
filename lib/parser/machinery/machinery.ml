@@ -103,7 +103,12 @@ let refuel st =
   st.fuel <- max_fuel;
   st.floor <- st.depth
 
-let token st k = st.tokens.(min (st.pos + k) (Array.length st.tokens - 1))
+(* The file ends with one end-of-file token, which is never consumed, so
+   looking past it sees it again. *)
+let token st k =
+  let last = Array.length st.tokens - 1 in
+  if st.pos > last then invalid_arg "Machinery.token: past the end of the file";
+  st.tokens.(min (st.pos + k) last)
 
 let nth st k =
   if st.fuel = 0 then

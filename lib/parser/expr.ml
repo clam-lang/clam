@@ -271,7 +271,8 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Alignof -> alignof st
     | Macro_name _ -> macro_primary st
     | Generic -> generic_selection st
-    | _ -> literal st
+    | k when literal_first k -> literal st
+    | _ -> invalid_arg "Expr.primary: not at the start of an expression"
 
   and postfix st lhs =
     match nth st 0 with
