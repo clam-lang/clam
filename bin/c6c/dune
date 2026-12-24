@@ -1,0 +1,5 @@
+(executable
+ (name main)
+ (public_name c6c)
+ (package c6)
+ (libraries cmdliner source lexer report))

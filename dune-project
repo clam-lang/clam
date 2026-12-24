@@ -4,7 +4,6 @@
 
 (package
  (name c6)
- (allow_empty)
  (synopsis "A successor to C23 with an OCaml-style module system")
  (depends
   (ocaml
