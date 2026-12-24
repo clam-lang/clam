@@ -41,7 +41,7 @@ Every token but `Eof` is in the tree, in order. The parser tests check that.
 
 ## Errors and recovery
 
-- `expected st what` reports at the current token and consumes nothing. A second error at the same token is dropped, so a missing piece that several rules notice is reported once.
+- `expected st what` reports at the current token and consumes nothing. Each error is about a token or a range of tokens (`Machinery.reported`), and a second error about the same one is dropped, so a missing piece that several rules notice is reported once. A `;` missing at the end of a line is about the token found on the next line and is shown at the end of the line, so it is dropped after another error at that token, and no step asks what has been reported.
 - A node with a missing part still has its kind. A missing expression is an empty `ErrorTree`, so later children keep their place. No postfix operator is applied to a missing operand.
 
 Recovery never changes how correct text is parsed. Once an error has been reported it may use the layout: which line a token is on, and how far it is indented. The rules, each in one helper of `Machinery` unless said otherwise:
@@ -67,10 +67,10 @@ Recovery never changes how correct text is parsed. Once an error has been report
 
 The grammar is context free but not LR(1): the whole type comes before the declared name, so `T[4] buf;` and `xs[4] = 1;` differ only after the brackets.
 
-- `checkpoint st` saves the token position, the length of the event list, the diagnostics and the fuel. `rollback st cp` restores them.
+- `checkpoint st` saves everything a parser changes as it reads: the token position, the length of the event list, the diagnostics, the fuel, the level of nesting the fuel was last refilled at (`floor`), and whether nesting too deep has been reported. `rollback st cp` restores them. The depth of nesting is not saved: `nested` restores it itself.
 - `attempt_at st f` is `attempt` that also says which token a failed attempt had reached (`Stopped_at`), for choosing between two readings that both fail. `reporting st` says whether `commit` was reached.
 - `attempt st f` runs `f`, which returns an option. If `f` returns `None`, or reports an error, everything it did is rolled back and `attempt` returns `None`. Inside an attempt `error` raises an exception that the attempt catches, so no diagnostic and no event of a failed attempt survives. `lib/parser/machinery/test` tests this.
-- `commit st` is called inside an attempt once what was read can be nothing else. From there errors are reported and the attempt goes on. The type parser calls it at a keyword that only a type has (`int`, `const`, `struct`, `typeof`). So `Vec<int v;` reports the missing `>` as a declaration would, instead of failing as an expression.
+- `commit st` is called inside an attempt once what was read can be nothing else. From there an error does what it did outside the attempt: it is reported and the attempt goes on, or, when the attempt is inside another attempt or a shield, it still ends the attempt. So nothing is ever reported inside a speculation, and `memoised` can keep whatever it read without an error. The type parser calls it at a keyword that only a type has (`int`, `const`, `struct`, `typeof`). So `Vec<int v;` reports the missing `>` as a declaration would, instead of failing as an expression.
 - `shield st f` runs `f` so that `commit` does not reach the enclosing attempt. `memoised` uses it for the expression between brackets: a type keyword inside an array length (in `sizeof(int)`) says nothing about whether the statement is a declaration.
 
 ### Every use

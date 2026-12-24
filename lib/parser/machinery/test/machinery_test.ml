@@ -184,3 +184,54 @@ let%expect_test "rollback restores a checkpoint" =
       Path 'a'
     next: `b`
     |}]
+
+let%expect_test "commit in an inner attempt goes back to the outer one" =
+  let st = state "a b c" in
+  let m = open_ st in
+  ignore
+    (attempt st (fun () ->
+         name st;
+         ignore
+           (attempt st (fun () ->
+                name st;
+                commit st;
+                expected st "a comma";
+                Some ()));
+         Some ()));
+  show st m;
+  [%expect {|
+    File
+      Path 'a'
+    next: `b`
+    |}]
+
+(* How many more times the next token can be looked at. *)
+let looks_left st =
+  let rec go n =
+    match nth st 0 with _ -> go (n + 1) | exception Stuck _ -> n
+  in
+  go 0
+
+let two_levels st f =
+  let level f = nested st ~too_deep:(fun () -> None) f in
+  level (fun () -> level f)
+
+(* Leaving a level of nesting refills the fuel only below the level a token
+   was last consumed at, and an attempt that is rolled back consumed none. *)
+let%expect_test "a rolled-back attempt leaves the fuel as it was" =
+  let looks_after ~attempted =
+    let st = state "a b c" in
+    ignore (nth st 0);
+    if attempted then
+      ignore
+        (attempt st (fun () ->
+             two_levels st (fun () ->
+                 advance st;
+                 None)));
+    nested st ~too_deep:ignore ignore;
+    looks_left st
+  in
+  Printf.printf "%d %d\n"
+    (looks_after ~attempted:false)
+    (looks_after ~attempted:true);
+  [%expect {| 255 255 |}]

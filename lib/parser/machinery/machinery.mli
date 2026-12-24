@@ -55,8 +55,9 @@ val token_at : state -> mark -> int
 type checkpoint
 
 val checkpoint : state -> checkpoint
-(** The token position, the length of the event list, the diagnostics and the
-    fuel. *)
+(** Everything a parser changes as it reads: the token position, the length of
+    the event list, the diagnostics, the fuel, the level of nesting the fuel was
+    last refilled at, and whether nesting too deep has been reported. *)
 
 val rollback : state -> checkpoint -> unit
 
@@ -78,8 +79,9 @@ val reporting : state -> bool
 
 val commit : state -> unit
 (** Called inside an attempt once what has been read can be nothing else. From
-    here to the end of the attempt errors are reported instead of ending it. A
-    [None] result still rolls back. *)
+    here to the end of the attempt an error does what it did outside the
+    attempt: it is reported, or, in an attempt inside another, it ends the
+    attempt as before. A [None] result still rolls back. *)
 
 val shield : state -> (unit -> 'a) -> 'a
 (** Run a parser that [commit] must not reach: an expression inside a type that

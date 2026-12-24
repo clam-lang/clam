@@ -31,6 +31,10 @@ type speculation =
   | Speculating  (** in an attempt: an error ends it *)
   | Shielded  (** in an attempt that [commit] must not reach *)
 
+(* An error and the token or tokens it is about, which is not always where it
+   is shown. *)
+type reported = { about : Span.t; diagnostic : Diagnostic.t }
+
 type state = {
   tokens : Token.t array;
   mutable pos : int;
@@ -38,8 +42,10 @@ type state = {
   events : event Dynarray.t;
   wrappers : int option Dynarray.t;
       (** for each event, the [Wrap] that opens just before it *)
-  mutable diagnostics : Diagnostic.t list;
+  mutable diagnostics : reported list;
   mutable speculation : speculation;
+  mutable enclosing : speculation;
+      (** in an attempt, what holds outside it, which [commit] goes back to *)
   mutable depth : int;
   mutable overflowed : bool;
       (** too deep, and reported: said once until a level is left *)
@@ -51,9 +57,10 @@ type state = {
 type checkpoint = {
   saved_pos : int;
   saved_events : int;
-  saved_diagnostics : Diagnostic.t list;
+  saved_diagnostics : reported list;
   saved_fuel : int;
   saved_overflowed : bool;
+  saved_floor : int;
 }
 
 type range = { first : int; last : int }
@@ -78,13 +85,15 @@ let make tokens =
     wrappers = Dynarray.create ();
     diagnostics = [];
     speculation = Reporting;
+    enclosing = Reporting;
     depth = 0;
     overflowed = false;
     floor = 0;
     memo = Hashtbl.create 16;
   }
 
-let diagnostics st = List.rev st.diagnostics
+let diagnostics st =
+  List.rev_map (fun reported -> reported.diagnostic) st.diagnostics
 
 (* Lookahead burns fuel; consuming a token refills it. So does leaving a level
    of nesting for the first time since a token was consumed: a deep nest that
@@ -195,7 +204,7 @@ let children_from st ~from ~first =
     | (kind, children) :: rest ->
         stack := rest;
         push (C.Tree { C.kind; children = List.rev children })
-    | [] -> ()
+    | [] -> invalid_arg "Machinery.children_from: a Close with no node open"
   in
   (* The wrappers of an event open before it, the last one first. *)
   let rec open_wrappers i =
@@ -230,7 +239,8 @@ let children_from st ~from ~first =
 let build st =
   match children_from st ~from:0 ~first:0 with
   | [ C.Tree tree ] -> tree
-  | _ -> { C.kind = C.File; children = [] }
+  | [] | [ C.Token _ ] | _ :: _ :: _ ->
+      invalid_arg "Machinery.build: the events do not make one tree"
 
 (* The event a node starts at: for a wrapper, the one it was put on. *)
 let rec start st (m : mark) =
@@ -260,6 +270,7 @@ let checkpoint st =
     saved_diagnostics = st.diagnostics;
     saved_fuel = st.fuel;
     saved_overflowed = st.overflowed;
+    saved_floor = st.floor;
   }
 
 let rollback st cp =
@@ -267,18 +278,30 @@ let rollback st cp =
   truncate st cp.saved_events;
   st.diagnostics <- cp.saved_diagnostics;
   st.fuel <- cp.saved_fuel;
-  st.overflowed <- cp.saved_overflowed
+  st.overflowed <- cp.saved_overflowed;
+  st.floor <- cp.saved_floor
 
 let with_speculation st speculation f =
   let saved = st.speculation in
   st.speculation <- speculation;
   Fun.protect ~finally:(fun () -> st.speculation <- saved) f
 
+(* An attempt remembers what held outside it. *)
+let speculating st f =
+  let outside = st.speculation and before = st.enclosing in
+  let restore () =
+    st.speculation <- outside;
+    st.enclosing <- before
+  in
+  st.enclosing <- outside;
+  st.speculation <- Speculating;
+  Fun.protect ~finally:restore f
+
 type 'a attempted = Succeeded of 'a | Stopped_at of int
 
 let attempt_at st f =
   let cp = checkpoint st in
-  match with_speculation st Speculating f with
+  match speculating st f with
   | Some result -> Succeeded result
   | None ->
       let reached = st.pos in
@@ -300,7 +323,7 @@ let reporting st =
 
 let commit st =
   match st.speculation with
-  | Speculating -> st.speculation <- Reporting
+  | Speculating -> st.speculation <- st.enclosing
   | Shielded | Reporting -> ()
 
 let shield st f =
@@ -326,12 +349,12 @@ let remember st key ~first ~from =
   Hashtbl.replace st.memo key (Parsed { children; stop })
 
 (* Shielded, so that an error always ends it and the result holds wherever
-   it is asked for again. An attempt inside it can still commit and report. *)
+   it is asked for again: [commit] in an attempt inside it goes back to the
+   shield, so nothing is reported in here. *)
 let speculate st key f =
   let first = st.pos and from = Dynarray.length st.events in
-  let before = st.diagnostics in
   match shield st f with
-  | () -> if st.diagnostics == before then remember st key ~first ~from
+  | () -> remember st key ~first ~from
   | exception Backtrack reached ->
       Hashtbl.replace st.memo key (Failed { reached });
       raise (Backtrack reached)
@@ -354,16 +377,18 @@ let describe : Token.kind -> string = function
       "the name `" ^ s ^ "`"
   | k -> "`" ^ Token.to_string k ^ "`"
 
-let error_at ?label ?notes ?related st span message =
+(* A second error about the same tokens is dropped, so a missing piece that
+   several rules notice is reported once. *)
+let report st ~about diagnostic =
   match st.speculation with
   | Speculating | Shielded -> raise (Backtrack st.pos)
   | Reporting -> (
       match st.diagnostics with
-      | { Diagnostic.location = At sp; _ } :: _ when sp = span -> ()
-      | _ ->
-          st.diagnostics <-
-            Diagnostic.error ?label ?notes ?related span message
-            :: st.diagnostics)
+      | { about = last; diagnostic = _ } :: _ when last = about -> ()
+      | _ -> st.diagnostics <- { about; diagnostic } :: st.diagnostics)
+
+let error_at ?label ?notes ?related st span message =
+  report st ~about:span (Diagnostic.error ?label ?notes ?related span message)
 
 let error ?label ?notes ?related st message =
   error_at ?label ?notes ?related st (current st).span message
@@ -772,14 +797,10 @@ let skip_element st =
   skip_operand st ~conditionals:0;
   close st m C.ErrorTree
 
-let already_reported st =
-  match st.diagnostics with
-  | { Diagnostic.location = At span; _ } :: _ -> span = (current st).span
-  | _ -> false
-
-(* A missing [;] is reported where it belongs: after the last token of the
-   line when the next token starts a line, and otherwise at the token found.
-   [rule] is the message when there is more to say than what was found. *)
+(* A missing [;] is about the token found in its place, and is shown where it
+   belongs: after the last token of the line when the next token starts a
+   line, and otherwise at the token found. [rule] is the message when there
+   is more to say than what was found. *)
 let missing_semi ?rule st =
   let message =
     match rule with
@@ -788,11 +809,10 @@ let missing_semi ?rule st =
   in
   let label = "expected `;` here" in
   match previous_token st with
-  | Some _ when already_reported st -> ()
   | Some previous when at_line_start st ->
-      error_at st ~label
-        (Span.make previous.span.stop previous.span.stop)
-        message
+      let line_end = Span.make previous.span.stop previous.span.stop in
+      report st ~about:(current st).span
+        (Diagnostic.error ~label line_end message)
   | Some _ | None -> error st ~label message
 
 (* The [;] that ends a declaration or statement. What is in the way on the
