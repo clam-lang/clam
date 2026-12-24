@@ -100,6 +100,15 @@ If the function takes a pointer and `x` is a value, its address is taken automat
 - Pointers in imported C headers are `T*?` unless the header says otherwise, e.g. `_Nonnull`.
 - `nullptr` is the only null constant.
 
+### Optionals
+
+`T?` is allowed for any `T`, and its layout is specified.
+
+- Pointers and function pointers: the same representation as the C pointer. Null is the empty value.
+- Everything else: `struct { bool has_value; T value; }`.
+
+No other spare bit patterns are used, so the layout can always be written in C.
+
 ### Function pointers
 
 A function pointer type is written as the return type followed by the parameter types. A function `bool is_even(int x)` has a pointer of type `bool(int)`. The type is a pointer already, as with Rust's `fn`; there is no `*`.
@@ -242,7 +251,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 ## Open questions
 
 1. Error handling details: the syntax of the error union type, whether an error is any enum or a member of a global set as in Zig, the C layout, and whether to take `catch` and `errdefer`.
-2. Is `T?` allowed for non-pointer `T`, and what is its layout.
+2. Optionals: how one is checked and unwrapped, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
 3. Lightweight generic functions inferred at the call site, or functors only.
 4. How a file name maps to a module name, and how directories nest.
 5. What an explicit `break` inside a switch case means.
