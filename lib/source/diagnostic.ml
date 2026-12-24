@@ -29,7 +29,7 @@ let file_error message =
 let start d = match d.location with In_file -> 0 | At sp -> sp.start
 
 let sort_by_position ds =
-  List.stable_sort (fun a b -> compare (start a) (start b)) ds
+  List.stable_sort (fun a b -> Int.compare (start a) (start b)) ds
 
 let shift by d =
   let move (sp : Span.t) = Span.make (sp.start + by) (sp.stop + by) in

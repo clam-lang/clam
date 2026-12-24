@@ -26,6 +26,14 @@ type memo =
   | Parsed of { children : C.child list; stop : int }
   | Failed of { reached : int }  (** it reports an error, at this token *)
 
+module Positions = Hashtbl.Make (Int)
+
+(* What each rule gave, by the position of the token it was asked for at. *)
+type memos = {
+  bracketed_exprs : memo Positions.t;
+  indexes_or_bounds : memo Positions.t;
+}
+
 type speculation =
   | Reporting
   | Speculating  (** in an attempt: an error ends it *)
@@ -51,7 +59,7 @@ type state = {
       (** too deep, and reported: said once until a level is left *)
   mutable floor : int;
       (** the lowest [depth] since a token was last consumed *)
-  memo : (int * rule, memo) Hashtbl.t;
+  memo : memos;
 }
 
 type checkpoint = {
@@ -89,7 +97,11 @@ let make tokens =
     depth = 0;
     overflowed = false;
     floor = 0;
-    memo = Hashtbl.create 16;
+    memo =
+      {
+        bracketed_exprs = Positions.create 16;
+        indexes_or_bounds = Positions.create 16;
+      };
   }
 
 let diagnostics st =
@@ -339,34 +351,38 @@ let replay st children ~stop =
 
 (* The events of what was just parsed are built into nodes, which take their
    place, so that keeping what is nested costs nothing more. *)
-let remember st key ~first ~from =
+let remember st memo ~first ~from =
   let children = children_from st ~from ~first in
   let stop = st.pos in
   truncate st from;
   st.pos <- first;
   replay st children ~stop;
-  Hashtbl.replace st.memo key (Parsed { children; stop })
+  Positions.replace memo first (Parsed { children; stop })
 
 (* Shielded, so that an error always ends it and the result holds wherever
    it is asked for again: [commit] in an attempt inside it goes back to the
    shield, so nothing is reported in here. *)
-let speculate st key f =
+let speculate st memo f =
   let first = st.pos and from = Dynarray.length st.events in
   match shield st f with
-  | () -> remember st key ~first ~from
+  | () -> remember st memo ~first ~from
   | exception Backtrack reached ->
-      Hashtbl.replace st.memo key (Failed { reached });
+      Positions.replace memo first (Failed { reached });
       raise (Backtrack reached)
 
+let memo_of st = function
+  | Bracketed_expr -> st.memo.bracketed_exprs
+  | Index_or_bound -> st.memo.indexes_or_bounds
+
 let memoised st rule f =
-  let key = (st.pos, rule) in
-  match (Hashtbl.find_opt st.memo key, st.speculation) with
+  let memo = memo_of st rule in
+  match (Positions.find_opt memo st.pos, st.speculation) with
   | Some (Parsed { children; stop }), (Reporting | Speculating | Shielded) ->
       replay st children ~stop
   | Some (Failed { reached }), (Speculating | Shielded) ->
       raise (Backtrack reached)
   | (Some (Failed _) | None), Reporting -> f ()
-  | None, (Speculating | Shielded) -> speculate st key f
+  | None, (Speculating | Shielded) -> speculate st memo f
 
 let pp_described ppf : Token.kind -> unit = function
   | Token.Eof -> Format.pp_print_string ppf "the end of the file"
@@ -383,7 +399,7 @@ let report st ~about diagnostic =
   | Speculating | Shielded -> raise (Backtrack st.pos)
   | Reporting -> (
       match st.diagnostics with
-      | { about = last; diagnostic = _ } :: _ when last = about -> ()
+      | { about = last; diagnostic = _ } :: _ when Span.equal last about -> ()
       | _ -> st.diagnostics <- { about; diagnostic } :: st.diagnostics)
 
 let error_at ?label ?notes ?related st span message =

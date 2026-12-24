@@ -202,11 +202,13 @@ let alternative_spellings =
     ("_Thread_local", Thread_local);
   ]
 
+module Spellings = Hashtbl.Make (String)
+
 let keyword_table =
   [ List.map (fun k -> (to_string k, k)) keywords; alternative_spellings ]
-  |> List.concat |> List.to_seq |> Hashtbl.of_seq
+  |> List.concat |> List.to_seq |> Spellings.of_seq
 
-let keyword s = Hashtbl.find_opt keyword_table s
+let keyword s = Spellings.find_opt keyword_table s
 
 let classify = function
   | Ident _ -> Name_token

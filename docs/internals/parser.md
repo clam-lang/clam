@@ -88,7 +88,7 @@ Nothing else backtracks. A block item or an operand that starts with a token onl
 
 Uses 1 to 5 read a type and then read the same tokens again as an expression or a `TypeOrExpr`. A type reaches an expression through its brackets (`T[n]`), and that expression can hold parentheses that start the same thing over, so without care `(a[(a[(a[0])])])` is read twice at every level: time exponential in the depth.
 
-`memoised st rule f` is around every expression between square brackets: an array length (`Types.array_suffix`), the index of a `TypeOrExpr` (`Types.neutral_index`), both with the rule `Bracketed_expr`, and an index or the first bound of a slice (`Expr.index_or_bound`, `Index_or_bound`). The two rules differ in what `..` after the expression means, so they are kept apart.
+`memoised st rule f` is around every expression between square brackets: an array length (`Types.array_suffix`), the index of a `TypeOrExpr` (`Types.neutral_index`), both with the rule `Bracketed_expr`, and an index or the first bound of a slice (`Expr.index_or_bound`, `Index_or_bound`). The two rules differ in what `..` after the expression means, so they are kept apart: each has its own table, keyed by token position.
 
 - Inside an attempt, `f` runs shielded, and what it did is remembered for its rule and token position. If it reported nothing, its events are built into nodes at once and replaced by one `Splice` event, so an enclosing memoised expression does not copy them again. If it raised, it is remembered as failing.
 - Asked again for the same rule at the same position, the nodes are spliced in and the tokens skipped. A remembered failure ends an attempt at once. Outside an attempt a failure is run again, so that its errors are reported.

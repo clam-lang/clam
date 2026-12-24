@@ -39,7 +39,7 @@ let case dir f =
     let deps = Format.asprintf " (glob_files_rec ../%s/*.{c6,c6i})" path in
     rule ~id:(id f) ~base ~input:(Format.asprintf "%s.c6" base) ~deps
 
-let entries dir = Sys.readdir dir |> Array.to_list |> List.sort compare
+let entries dir = Sys.readdir dir |> Array.to_list |> List.sort String.compare
 
 (* Every source file under [tree] is a case that must print nothing. If one
    does, what it prints is expected in [examples/], next to the cases, so that
