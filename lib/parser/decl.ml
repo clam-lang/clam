@@ -36,11 +36,13 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   (* What came before in a list of declarations. *)
   type before = After_declaration | After_stray
 
-  let storage_first : Token.kind -> bool = function
-    | Token.Static | Extern | Constexpr | Auto | Thread_local | Register
-    | Inline | Noreturn ->
-        true
-    | _ -> false
+  let storage_first k =
+    match Token.classify k with
+    | Keyword_token Storage_specifier -> true
+    | Keyword_token (Type_qualifier | Other_keyword)
+    | Name_token | Constant_token | Macro_token | Punctuator_token | End_token
+      ->
+        false
 
   let declaration_only_first : Token.kind -> bool = function
     | Token.Alignas | Type | Static_assert | Module | Typedef -> true

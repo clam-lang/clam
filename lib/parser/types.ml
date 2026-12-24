@@ -205,12 +205,6 @@ module Make (E : EXPR) (D : DECL) = struct
     if at st Token.LParen then balanced st;
     finish st m C.ErrorTree
 
-  let keyword_as_name st what =
-    let m = open_ st in
-    expected_name st what;
-    advance st;
-    finish st m C.ErrorTree
-
   let basic_first k = basic_type_keyword k || k = Token.Bitint
 
   let at_qualifier st =
@@ -265,7 +259,7 @@ module Make (E : EXPR) (D : DECL) = struct
         function_pointer_declarator st declaring;
         Named
     | k, follower when is_keyword k && name_follower follower ->
-        keyword_as_name st "a name";
+        skip_expected_name st "a name";
         Named
     | _ -> Unnamed
 

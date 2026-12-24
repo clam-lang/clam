@@ -204,24 +204,43 @@ let keyword_table =
 
 let keyword s = Hashtbl.find_opt keyword_table s
 
+let classify = function
+  | Ident _ -> Name_token
+  | Int_const _ | Float_const _ | Char_const _ | String _ -> Constant_token
+  | Macro_name _ -> Macro_token
+  | Static | Extern | Constexpr | Auto | Thread_local | Register | Inline
+  | Noreturn ->
+      Keyword_token Storage_specifier
+  | Const | Volatile | Restrict -> Keyword_token Type_qualifier
+  | Alignas | Alignof | Bool | Break | Case | Char | Continue | Default | Do
+  | Double | Else | Enum | False | Float | For | Goto | If | Int | Long
+  | Nullptr | Return | Short | Signed | Sizeof | Static_assert | Struct | Switch
+  | True | Typedef | Typeof | Typeof_unqual | Union | Unsigned | Void | While
+  | Atomic | Bitint | Complex | Decimal128 | Decimal32 | Decimal64 | Generic
+  | Imaginary | Defer | Fallthrough | Module | Type | As ->
+      Keyword_token Other_keyword
+  | LBracket | RBracket | LParen | RParen | LBrace | RBrace | Dot | DotDot
+  | Ellipsis | Arrow | PlusPlus | MinusMinus | Amp | Star | Plus | Minus | Tilde
+  | Bang | Slash | Percent | Shl | Lt | Gt | Le | EqEq | Ne | Caret | Bar
+  | AmpAmp | BarBar | Question | QuestionDot | Colon | ColonColon | Semi | Eq
+  | StarEq | SlashEq | PercentEq | PlusEq | MinusEq | ShlEq | AmpEq | CaretEq
+  | BarEq | Comma ->
+      Punctuator_token
+  | Eof -> End_token
+
+let is_keyword k =
+  match classify k with
+  | Keyword_token (Storage_specifier | Type_qualifier | Other_keyword) -> true
+  | Name_token | Constant_token | Macro_token | Punctuator_token | End_token ->
+      false
+
 let is_keyword_name = function
   | Ident (Name s) -> Option.is_some (keyword s)
-  | Ident (Malformed _)
-  | Int_const _ | Float_const _ | Char_const _ | String _ | Macro_name _
-  | Alignas | Alignof | Auto | Bool | Break | Case | Char | Const | Constexpr
-  | Continue | Default | Do | Double | Else | Enum | Extern | False | Float
-  | For | Goto | If | Inline | Int | Long | Nullptr | Register | Restrict
-  | Return | Short | Signed | Sizeof | Static | Static_assert | Struct | Switch
-  | Thread_local | True | Typedef | Typeof | Typeof_unqual | Union | Unsigned
-  | Void | Volatile | While | Atomic | Bitint | Complex | Decimal128 | Decimal32
-  | Decimal64 | Generic | Imaginary | Noreturn | Defer | Fallthrough | Module
-  | Type | As | LBracket | RBracket | LParen | RParen | LBrace | RBrace | Dot
-  | DotDot | Ellipsis | Arrow | PlusPlus | MinusMinus | Amp | Star | Plus
-  | Minus | Tilde | Bang | Slash | Percent | Shl | Lt | Gt | Le | EqEq | Ne
-  | Caret | Bar | AmpAmp | BarBar | Question | QuestionDot | Colon | ColonColon
-  | Semi | Eq | StarEq | SlashEq | PercentEq | PlusEq | MinusEq | ShlEq | AmpEq
-  | CaretEq | BarEq | Comma | Eof ->
-      false
+  | k -> (
+      match classify k with
+      | Name_token | Constant_token | Macro_token | Keyword_token _
+      | Punctuator_token | End_token ->
+          false)
 
 let spell_name s = if Option.is_some (keyword s) then "`" ^ s ^ "`" else s
 let spelling = text ~name:spell_name

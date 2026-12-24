@@ -373,7 +373,7 @@ let expected ?notes ?related st what =
     ~label:(Printf.sprintf "expected %s here" what)
     (Printf.sprintf "expected %s, found %s" what (describe (nth st 0)))
 
-let is_keyword (k : Token.kind) = Token.keyword (Token.to_string k) = Some k
+let is_keyword = Token.is_keyword
 
 (* Where a name was expected and a keyword found, how to make it a name. *)
 let raw_identifier_note (k : Token.kind) =

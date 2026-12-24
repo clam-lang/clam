@@ -314,16 +314,16 @@ let nth_expr i n = List.nth_opt (all_kids expr n) i
 let stmt_attributes s =
   List.filter_map (of_kind Cst.AttrSpec) (Node.child_nodes (stmt_syntax s))
 
-let is_qualifier : Token.kind -> bool = function
-  | Token.Const | Volatile | Restrict -> true
-  | _ -> false
+let keyword_class k =
+  match Token.classify k with
+  | Keyword_token keyword -> Some keyword
+  | Name_token | Constant_token | Macro_token | Punctuator_token | End_token ->
+      None
+
+let is_qualifier k = keyword_class k = Some Token.Type_qualifier
 
 (* The keywords of a declaration before its type. *)
-let is_specifier : Token.kind -> bool = function
-  | Token.Static | Extern | Constexpr | Auto | Thread_local | Register | Inline
-  | Noreturn ->
-      true
-  | _ -> false
+let is_specifier k = keyword_class k = Some Token.Storage_specifier
 
 let type_arg c =
   match type_ c with

@@ -131,6 +131,24 @@ module Types = struct
     | Comma
     | Eof
 
+  type keyword_class =
+    | Storage_specifier
+        (** a keyword of a declaration that comes before its type: [static],
+            [extern], [constexpr], [auto], [thread_local], [register], [inline],
+            [_Noreturn] *)
+    | Type_qualifier  (** [const], [volatile], [restrict] *)
+    | Other_keyword
+
+  (** What a token is, for the questions that do not depend on which one of its
+      class it is. *)
+  type token_class =
+    | Name_token
+    | Constant_token  (** a number, a character constant or a string *)
+    | Macro_token
+    | Keyword_token of keyword_class
+    | Punctuator_token
+    | End_token
+
   (** Whether a token starts where the one before it ends. *)
   type spacing =
     | Joined
@@ -164,6 +182,12 @@ module type S = sig
 
   val keyword : string -> kind option
   (** The keyword a word is, by any of its C23 spellings: [_Bool] is [Bool]. *)
+
+  val classify : kind -> token_class
+  (** Every kind has a class: a new kind is a compile error here until it is
+      given one. *)
+
+  val is_keyword : kind -> bool
 
   val is_keyword_name : kind -> bool
   (** Whether a token is a name spelled as a keyword, which only a raw
