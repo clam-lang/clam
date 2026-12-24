@@ -225,7 +225,9 @@ module Make (E : EXPR) (D : DECL) = struct
     let m = open_ st in
     let keyword = Token.to_string (nth st 0) in
     advance st;
-    tagged st m ~keyword ~body:member_list ~kind:C.TyStruct
+    tagged st m ~keyword
+      ~body:(member_list ~emptiness:May_be_empty)
+      ~kind:C.TyStruct
 
   and enum st =
     let m = open_ st in
@@ -239,7 +241,7 @@ module Make (E : EXPR) (D : DECL) = struct
   and enum_union st m =
     let body st =
       enum_base st;
-      member_list st
+      member_list st ~emptiness:Not_empty
     in
     if is_ident (nth st 0) && nth st 1 = Token.ColonColon then (
       enum_union_tag st;
@@ -276,11 +278,14 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and enum_base st = if eat st Token.Colon then ignore (type_ st)
 
-  and member_list st =
+  and member_list ~emptiness st =
     if at st Token.LBrace then (
       let m = open_ st in
       let opening = current st in
       advance st;
+      (match emptiness with
+      | Not_empty -> if at st Token.RBrace then expected st "a member"
+      | May_be_empty -> ());
       while not (members_end st) do
         if member_first st then member st
         else if Directive.at_removed st then Directive.line st (open_ st)
@@ -344,7 +349,8 @@ module Make (E : EXPR) (D : DECL) = struct
     if at st Token.LBrace then (
       let m = open_ st in
       delimited st ~skip:skip_expected_name ~trailing_comma:Trailing_allowed
-        ~close:Token.RBrace ~first:is_ident ~what:"an enumerator" enumerator;
+        ~emptiness:Not_empty ~close:Token.RBrace ~first:is_ident
+        ~what:"an enumerator" enumerator;
       finish st m C.EnumeratorList)
     else expected st "`{`"
 

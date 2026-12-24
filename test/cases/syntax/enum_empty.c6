@@ -1,0 +1,5 @@
+type E = enum { };
+type U = enum union { };
+enum : int { } e;
+type S = struct {};
+type V = union {};
