@@ -294,6 +294,7 @@ outer: for (usize i = 0; i < n; i++) {
 - `as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers each get a separate spelling.
 - Untagged unions stay in the language, for interop.
 - `const` is unchanged: everything is mutable unless declared `const`.
+- `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.c6i` leaves it out.
 
 ## Defer
 
@@ -393,4 +394,4 @@ Nothing in the first version may depend on these. In particular, formatted print
 8. Enum unions: how a `void` case is constructed.
 9. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
 10. Whether `goto` stays.
-11. What `static` means on a declaration in a module.
+11. Whether `extern` declarations exist, for C symbols that have no header.
