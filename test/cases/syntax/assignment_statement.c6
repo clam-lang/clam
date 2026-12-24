@@ -1,0 +1,16 @@
+void f() {
+    x = 1;
+    x += 1;
+    x >>= 1;
+    *p = 2;
+    xs[i] = 3;
+    s.m = 4;
+    a ? b : c = d;
+    p = { .x = 1 };
+    x = a ? b : c;
+    for (i = 0; i < n; i += 1) {}
+    for (i = 0; i < n; i++) {}
+    for (;; i = next(i)) {}
+    if (x) y = 1; else y = 2;
+    defer x = 0;
+}

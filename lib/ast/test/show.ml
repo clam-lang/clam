@@ -220,10 +220,6 @@ and expr_s = function
       form
         (opt binary_op_s (Expr_binary.op b))
         [ opt expr_s (Expr_binary.lhs b); opt expr_s (Expr_binary.rhs b) ]
-  | Expr_assign a ->
-      form
-        (opt assign_op_s (Expr_assign.op a))
-        [ opt expr_s (Expr_assign.target a); opt expr_s (Expr_assign.value a) ]
   | Expr_cond c ->
       form "?:"
         [
@@ -418,6 +414,7 @@ and bare_stmt_s = function
   | Stmt_return r ->
       form "return" [ Option.fold ~none:"" ~some:expr_s (Return_stmt.value r) ]
   | Stmt_expr e -> form "expr" [ opt expr_s (Expr_stmt.expr e) ]
+  | Stmt_assign a -> assign_s a
   | Stmt_empty _ -> "(empty)"
   | Stmt_if i ->
       form "if"
@@ -440,7 +437,7 @@ and bare_stmt_s = function
         [
           opt for_init_s (For_stmt.init f);
           Option.fold ~none:"_" ~some:expr_s (For_stmt.condition f);
-          Option.fold ~none:"_" ~some:expr_s (For_stmt.step f);
+          Option.fold ~none:"_" ~some:for_step_s (For_stmt.step f);
           opt stmt_s (For_stmt.body f);
         ]
   | Stmt_break b ->
@@ -474,10 +471,20 @@ and label_s l =
   | Some Default -> form "default" [ attrs ]
   | None -> "?"
 
+and assign_s a =
+  form
+    (opt assign_op_s (Assign_stmt.op a))
+    [ opt expr_s (Assign_stmt.target a); opt expr_s (Assign_stmt.value a) ]
+
 and for_init_s = function
   | For_declaration d -> decl_s d
   | For_expr e -> expr_s e
+  | For_assign a -> assign_s a
   | For_nothing -> "_"
+
+and for_step_s = function
+  | Step_expr e -> expr_s e
+  | Step_assign a -> assign_s a
 
 let show src =
   match file (Cst.Node.root (parse src)) with

@@ -40,20 +40,6 @@ let binary_op : Token.kind list -> binary_op option = function
   | [ BarBar ] -> Some Or
   | _ -> None
 
-let assign_op : Token.kind list -> assign_op option = function
-  | [ Token.Eq ] -> Some Assign
-  | [ StarEq ] -> Some (Compound Mul)
-  | [ SlashEq ] -> Some (Compound Div)
-  | [ PercentEq ] -> Some (Compound Rem)
-  | [ PlusEq ] -> Some (Compound Add)
-  | [ MinusEq ] -> Some (Compound Sub)
-  | [ ShlEq ] -> Some (Compound Shl)
-  | [ Gt; Gt; Eq ] -> Some (Compound Shr)
-  | [ AmpEq ] -> Some (Compound Bit_and)
-  | [ CaretEq ] -> Some (Compound Bit_xor)
-  | [ BarEq ] -> Some (Compound Bit_or)
-  | _ -> None
-
 let prefix_op : Token.kind list -> prefix_op option = function
   | [ Token.PlusPlus ] -> Some Pre_increment
   | [ MinusMinus ] -> Some Pre_decrement
@@ -84,12 +70,6 @@ module Expr_binary = struct
   let lhs = nth_expr 0
   let op n = binary_op (operator n)
   let rhs = nth_expr 1
-end
-
-module Expr_assign = struct
-  let target = nth_expr 0
-  let op n = assign_op (operator n)
-  let value = nth_expr 1
 end
 
 module Expr_cond = struct

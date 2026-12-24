@@ -54,7 +54,6 @@ let expr_syntax = function
   | Expr_prefix n -> syntax n
   | Expr_postfix n -> syntax n
   | Expr_binary n -> syntax n
-  | Expr_assign n -> syntax n
   | Expr_cond n -> syntax n
   | Expr_call n -> syntax n
   | Expr_index n -> syntax n
@@ -72,6 +71,7 @@ let stmt_syntax = function
   | Stmt_block n -> syntax n
   | Stmt_return n -> syntax n
   | Stmt_expr n -> syntax n
+  | Stmt_assign n -> syntax n
   | Stmt_empty n -> syntax n
   | Stmt_if n -> syntax n
   | Stmt_switch n -> syntax n
@@ -134,6 +134,7 @@ let category (n : Node.t) =
   | Cst.Block -> Stmt (Stmt_block (view n))
   | Cst.ReturnStmt -> Stmt (Stmt_return (view n))
   | Cst.ExprStmt -> Stmt (Stmt_expr (view n))
+  | Cst.AssignStmt -> Stmt (Stmt_assign (view n))
   | Cst.EmptyStmt -> Stmt (Stmt_empty (view n))
   | Cst.IfStmt -> Stmt (Stmt_if (view n))
   | Cst.SwitchStmt -> Stmt (Stmt_switch (view n))
@@ -151,7 +152,6 @@ let category (n : Node.t) =
   | Cst.EPrefix -> Expr (Expr_prefix (view n))
   | Cst.EPostfix -> Expr (Expr_postfix (view n))
   | Cst.EBinary -> Expr (Expr_binary (view n))
-  | Cst.EAssign -> Expr (Expr_assign (view n))
   | Cst.ECond -> Expr (Expr_cond (view n))
   | Cst.ECall -> Expr (Expr_call (view n))
   | Cst.EIndex -> Expr (Expr_index (view n))
@@ -202,9 +202,9 @@ let module_expr n =
   | Expr (Expr_macro m) -> Some (Me_macro m)
   | Expr
       ( Expr_lit _ | Expr_path _ | Expr_paren _ | Expr_prefix _ | Expr_postfix _
-      | Expr_binary _ | Expr_assign _ | Expr_cond _ | Expr_call _ | Expr_index _
-      | Expr_field _ | Expr_slice _ | Expr_sizeof _ | Expr_alignof _
-      | Expr_compound _ | Expr_braced _ | Expr_error _ )
+      | Expr_binary _ | Expr_cond _ | Expr_call _ | Expr_index _ | Expr_field _
+      | Expr_slice _ | Expr_sizeof _ | Expr_alignof _ | Expr_compound _
+      | Expr_braced _ | Expr_error _ )
   | Decl _ | Whole_type _ | Specifier _ | Suffix _ | Stmt _ | Either _
   | Module_type _ | Part ->
       None

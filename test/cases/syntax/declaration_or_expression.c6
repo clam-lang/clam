@@ -15,7 +15,7 @@ void f() {
     a < b && c > e;
     a < b > c + 1;
     Node* find(Key);
-    (a) ? b = c : e;
+    (a) ? b : e;
     if (T* p = h()) {}
     if (T n = h(); n > 0) {}
     if (a * b) {}

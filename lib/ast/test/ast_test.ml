@@ -263,7 +263,7 @@ let%expect_test "declaration or expression" =
   a * b(c);
 }|xx};
   [%expect
-    {| (fn f (params) void (block (var (ptr T) x) (var (ptr (fn foo (param a) (param b))) c) (var (a b) c) (expr (call T x)) (expr (= x 1)) (expr (call f x)) (expr (+ (* a b) c)) (expr (= (index xs i) 3)) (var (array 4 T) buf) (expr (* a (call b c))))) |}]
+    {| (fn f (params) void (block (var (ptr T) x) (var (ptr (fn foo (param a) (param b))) c) (var (a b) c) (expr (call T x)) (= x 1) (expr (call f x)) (expr (+ (* a b) c)) (= (index xs i) 3) (var (array 4 T) buf) (expr (* a (call b c))))) |}]
 
 let%expect_test "blocks and statements" =
   show
@@ -313,7 +313,7 @@ let%expect_test "switch" =
   L: switch (int k = kind(); k) { }
 }|xx};
   [%expect
-    {| (fn f (params) void (block (switch (header s) (clause (case (call circle r)) (expr (= area (* r r)))) (clause (case (call rect (* r))) (expr (= (. r w) 0)) (fallthrough)) (clause (case 1) (case 2) (default (attrs a)) (var int (x 1)) (expr (call g x)) (break)) (clause (case (attrs b) empty) (block))) (label L (switch (header (var int (k (call kind))) k))))) |}]
+    {| (fn f (params) void (block (switch (header s) (clause (case (call circle r)) (= area (* r r))) (clause (case (call rect (* r))) (= (. r w) 0) (fallthrough)) (clause (case 1) (case 2) (default (attrs a)) (var int (x 1)) (expr (call g x)) (break)) (clause (case (attrs b) empty) (block))) (label L (switch (header (var int (k (call kind))) k))))) |}]
 
 let%expect_test "expressions" =
   show
@@ -422,12 +422,14 @@ typedef int word;|xx};
 let%expect_test "assignment" =
   show
     {xx|void f() {
-  x = y = 1;
+  x = y;
   x += 1; x -= 1; x *= 2; x /= 2; x %= 2;
   x <<= 1; x >>= 1; x &= 1; x ^= 1; x |= 1;
+  for (i = 0; i < n; i += 1) {}
+  for (g(); i < n; i++) {}
 }|xx};
   [%expect
-    {| (fn f (params) void (block (expr (= x (= y 1))) (expr (+= x 1)) (expr (-= x 1)) (expr (*= x 2)) (expr (/= x 2)) (expr (%= x 2)) (expr (<<= x 1)) (expr (>>= x 1)) (expr (&= x 1)) (expr (^= x 1)) (expr (|= x 1)))) |}]
+    {| (fn f (params) void (block (= x y) (+= x 1) (-= x 1) (*= x 2) (/= x 2) (%= x 2) (<<= x 1) (>>= x 1) (&= x 1) (^= x 1) (|= x 1) (for (= i 0) (< i n) (+= i 1) (block)) (for (call g) (< i n) (post++ i) (block)))) |}]
 
 let%expect_test "braced initializers" =
   show

@@ -101,6 +101,10 @@ module Make (T : Grammar_intf.TYPES) = struct
     error_at st keyword.span ~label:"not an operator"
       (conversion_macro st ~ty ~operand)
 
+  let assignment_in_expression st =
+    error st ~label:"an assignment"
+      "an assignment must be a statement of its own, not part of an expression"
+
   let comma_operator st =
     error st ~label:"the comma operator"
       ~notes:[ "write the expressions as separate statements" ]
@@ -202,8 +206,8 @@ module Make (T : Grammar_intf.TYPES) = struct
         infix_loop st (binary_expr st lhs ~width:b.width ~level:b.level) level
     | Some Conditional when conditional_level >= level ->
         infix_loop st (conditional st lhs) level
-    | Some (Assignment a) when assignment_level >= level ->
-        infix_loop st (assignment st lhs ~width:a.width) level
+    | Some (Assignment _) when assignment_level >= level ->
+        infix_loop st (misplaced_assignment st lhs) level
     | Some (Binary _ | Conditional | Assignment _) | None -> lhs
 
   (* C23's expression. A comma after it would be the comma operator. *)
@@ -215,7 +219,8 @@ module Make (T : Grammar_intf.TYPES) = struct
     let m = open_before st lhs in
     comma_operator st;
     while eat st Token.Comma do
-      ignore (whole st assignment_level)
+      ignore (whole st conditional_level);
+      assignments st
     done;
     close st m C.ErrorTree
 
@@ -236,14 +241,25 @@ module Make (T : Grammar_intf.TYPES) = struct
   and middle_operand st =
     nested st ~too_deep:(fun () -> skip_element st) (fun () -> expression_at st)
 
-  and assignment st lhs ~width =
+  (* `a = b` where an expression must be. It is reported once however many
+     assignments are chained, as in `a = b = c`. After a comma that was
+     reported, as in `i = 0, j = 0`, [assignments] reads them and reports
+     nothing more. *)
+  and misplaced_assignment st lhs =
     let m = open_before st lhs in
-    advance_n st width;
-    ignore (right_operand st assignment_level);
-    close st m C.EAssign
+    assignment_in_expression st;
+    assignments st;
+    close st m C.ErrorTree
 
-  (* The operand that makes `a = b = c` and `a ? b : c ? d : e` nest to the
-     right. *)
+  and assignments st =
+    match infix st with
+    | Some (Assignment { width }) ->
+        advance_n st width;
+        ignore (right_operand st conditional_level);
+        assignments st
+    | Some (Binary _ | Conditional) | None -> ()
+
+  (* The operand that makes `a ? b : c ? d : e` nest to the right. *)
   and right_operand st level =
     nested st ~too_deep:(fun () -> skip_element st) (fun () -> expr_at st level)
 
@@ -535,5 +551,19 @@ module Make (T : Grammar_intf.TYPES) = struct
   let macro_invocation st = ignore (macro st)
   let expr st = ignore (whole st assignment_level)
   let expression st = ignore (expression_at st)
+
+  (* The target is read as a conditional-expression, which stops before an
+     assignment operator. *)
+  let expression_or_assignment st =
+    let target = whole st conditional_level in
+    match infix st with
+    | Some (Assignment { width }) ->
+        advance_n st width;
+        ignore (expression_at st);
+        Assignment_read
+    | Some (Binary _ | Conditional) | None ->
+        if at st Token.Comma then ignore (comma st target);
+        Expression_read
+
   let constant_expr st = ignore (whole st conditional_level)
 end

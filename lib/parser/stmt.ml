@@ -75,10 +75,14 @@ module Make (E : EXPR) (D : DECL) = struct
     expect_semi st;
     finish st m C.ReturnStmt
 
+  let statement_kind = function
+    | Assignment_read -> C.AssignStmt
+    | Expression_read -> C.ExprStmt
+
   let expr_stmt st m =
-    E.expression st;
+    let kind = statement_kind (E.expression_or_assignment st) in
     expect_semi st;
-    finish st m C.ExprStmt
+    finish st m kind
 
   let jump st m kind =
     advance st;
@@ -122,9 +126,17 @@ module Make (E : EXPR) (D : DECL) = struct
     finish st m C.CaseLabel
 
   let for_init_expr st m =
-    E.expression st;
+    let kind = statement_kind (E.expression_or_assignment st) in
     expect st Token.Semi;
-    finish st m C.ExprStmt
+    finish st m kind
+
+  (* The last clause of a `for`. An assignment there is a node of its own,
+     with no `;`. *)
+  let for_step st =
+    let start = mark st in
+    match E.expression_or_assignment st with
+    | Assignment_read -> finish st (open_before st start) C.AssignStmt
+    | Expression_read -> ()
 
   (* A statement that starts with a name is a declaration by how it begins,
      and is read once, as what it is. *)
@@ -148,7 +160,7 @@ module Make (E : EXPR) (D : DECL) = struct
     for_init st;
     if not (clause_end st) then E.expression st;
     expect st Token.Semi;
-    if not (clause_end st) then E.expression st
+    if not (clause_end st) then for_step st
 
   let for_header st =
     let m = open_ st in

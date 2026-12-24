@@ -16,6 +16,33 @@ module Expr_stmt = struct
   let expr n = first_kid expr n
 end
 
+let assign_op : Token.kind list -> assign_op option = function
+  | [ Token.Eq ] -> Some Assign
+  | [ StarEq ] -> Some (Compound Mul)
+  | [ SlashEq ] -> Some (Compound Div)
+  | [ PercentEq ] -> Some (Compound Rem)
+  | [ PlusEq ] -> Some (Compound Add)
+  | [ MinusEq ] -> Some (Compound Sub)
+  | [ ShlEq ] -> Some (Compound Shl)
+  | [ Gt; Gt; Eq ] -> Some (Compound Shr)
+  | [ AmpEq ] -> Some (Compound Bit_and)
+  | [ CaretEq ] -> Some (Compound Bit_xor)
+  | [ BarEq ] -> Some (Compound Bit_or)
+  | _ -> None
+
+module Assign_stmt = struct
+  let target = nth_expr 0
+
+  (* The tokens directly in the node are the operator and the `;`. *)
+  let op n =
+    syntax n |> Node.tokens
+    |> List.map (fun (t : Node.token) -> t.token.kind)
+    |> List.filter (fun k -> k <> Token.Semi)
+    |> assign_op
+
+  let value = nth_expr 1
+end
+
 module Cond_header = struct
   let declaration n = first_kid decl_written n
   let condition n = first_kid expr n
@@ -64,6 +91,7 @@ module For_stmt = struct
     match category c with
     | Decl d -> Some (For_declaration d)
     | Stmt (Stmt_expr e) -> Option.map (fun e -> For_expr e) (Expr_stmt.expr e)
+    | Stmt (Stmt_assign a) -> Some (For_assign a)
     | Stmt (Stmt_empty _) -> Some For_nothing
     | Stmt
         ( Stmt_decl _ | Stmt_block _ | Stmt_return _ | Stmt_if _ | Stmt_switch _
@@ -80,10 +108,15 @@ module For_stmt = struct
     |> Option.and_then (fun (_, rest) ->
         rest |> take_until [ Token.Semi ] |> first expr)
 
+  let step_of c =
+    match expr c with
+    | Some e -> Some (Step_expr e)
+    | None -> of_kind Cst.AssignStmt c |> Option.map (fun a -> Step_assign a)
+
   let step n =
     clauses n
     |> Option.and_then (fun (_, rest) ->
-        rest |> drop_through [ Token.Semi ] |> first expr)
+        rest |> drop_through [ Token.Semi ] |> first step_of)
 
   let body n = first_kid stmt n
 end

@@ -66,8 +66,6 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       "a declaration that is a condition must have an initializer"
 
   let conditional_as_declaration st ~ty ~place =
-    let condition = { ty with last = ty.last - 1 }
-    and rest = { first = ty.last; last = position st } in
     expected st
       (match place with Item -> "`;`" | In_header -> "`)`")
       ~notes:
@@ -75,10 +73,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
           Format.asprintf
             "this begins as a declaration of `%a` with the type `%a`"
             Token.pp_spelling (kind_at st ty.last) (pp_spelled st) ty;
-          Format.asprintf
-            "a conditional expression that begins a statement or a condition \
-             must have its first operand in parentheses: `(%a) ? %a : ...`"
-            (pp_spelled st) condition (pp_spelled st) rest;
+          "an assignment must be a statement of its own, so this is not a \
+           conditional expression either";
         ]
 
   let typedef_removed st span ~replacement =

@@ -26,10 +26,18 @@ type header =
       (** [T*? p = g()]: the variable is the condition *)
   | Header_no_declaration
 
+(** What an expression statement or a clause of a [for] held. *)
+type expressed = Assignment_read | Expression_read
+
 module type EXPR = sig
   val expr : state -> unit
-  (** An assignment-expression, which is any expression, as there is no comma
-      operator. *)
+  (** Any expression. There is no comma operator, and an assignment is a
+      statement, so one here is reported. *)
+
+  val expression_or_assignment : state -> expressed
+  (** What an expression statement and the first and last clauses of a [for]
+      hold: an expression, or a target, an assignment operator and a value, read
+      into the node the caller has open. *)
 
   val expression : state -> unit
   (** C23's expression: where a comma would be the comma operator and not a

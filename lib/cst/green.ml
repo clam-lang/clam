@@ -69,6 +69,9 @@ type kind =
   | Block
   | ReturnStmt
   | ExprStmt
+  | AssignStmt
+      (** a target, an assignment operator and a value, then [;] unless it is
+          the last clause of a [for] *)
   | EmptyStmt
   | IfStmt
       (** [if], a [CondHeader], a statement, then [else] and a statement *)
@@ -95,7 +98,6 @@ type kind =
   | EPrefix
   | EPostfix
   | EBinary  (** the operator is one to three tokens: [>] [>] is [>>] *)
-  | EAssign
   | ECond
   | ECall
   | ArgList

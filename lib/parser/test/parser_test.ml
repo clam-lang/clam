@@ -1174,12 +1174,11 @@ let%expect_test "declaration or expression" =
                   Path 'x'
                 ')'
             ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '='
-              ELit '1'
+          AssignStmt
+            EPath
+              Path 'x'
+            '='
+            ELit '1'
             ';'
           ExprStmt
             ECall
@@ -1203,17 +1202,16 @@ let%expect_test "declaration or expression" =
               EPath
                 Path 'c'
             ';'
-          ExprStmt
-            EAssign
-              EIndex
-                EPath
-                  Path 'xs'
-                '['
-                EPath
-                  Path 'i'
-                ']'
-              '='
-              ELit '3'
+          AssignStmt
+            EIndex
+              EPath
+                Path 'xs'
+              '['
+              EPath
+                Path 'i'
+              ']'
+            '='
+            ELit '3'
             ';'
           VarDecl
             Type
@@ -1423,7 +1421,7 @@ let%expect_test "more declaration or expression" =
                   Path 'a'
                 ')'
               '?'
-              EAssign
+              ErrorTree
                 EPath
                   Path 'b'
                 '='
@@ -1440,7 +1438,7 @@ let%expect_test "more declaration or expression" =
               '?'
               EParen
                 '('
-                EAssign
+                ErrorTree
                   EPath
                     Path 'b'
                   '='
@@ -1451,17 +1449,16 @@ let%expect_test "more declaration or expression" =
               EPath
                 Path 'd'
             ';'
-          ExprStmt
-            EAssign
-              EIndex
-                EPath
-                  Path 'xs'
-                '['
-                EPath
-                  Path 'sizeof_int'
-                ']'
-              '='
-              ELit '3'
+          AssignStmt
+            EIndex
+              EPath
+                Path 'xs'
+              '['
+              EPath
+                Path 'sizeof_int'
+              ']'
+            '='
+            ELit '3'
             ';'
           VarDecl
             Type
@@ -1519,6 +1516,8 @@ let%expect_test "more declaration or expression" =
               ELit '2'
             ';'
           '}'
+    t:12:11: error: an assignment must be a statement of its own, not part of an expression
+    t:13:10: error: an assignment must be a statement of its own, not part of an expression
     |}]
 
 let%expect_test "a function is not declared in a block" =
@@ -1678,6 +1677,7 @@ let%expect_test "only the beginning decides" =
     t:7:18: error: expected `;`, found `:`
     t:8:20: error: expected `)`, found `:`
     t:8:10: error: the condition of `while` must be an expression
+    t:9:13: error: an assignment must be a statement of its own, not part of an expression
     |}]
 
 let%expect_test "blocks and statements" =
@@ -1957,12 +1957,11 @@ let%expect_test "loops" =
             'for'
             ForHeader
               '('
-              ExprStmt
-                EAssign
-                  EPath
-                    Path 'i'
-                  '='
-                  ELit '0'
+              AssignStmt
+                EPath
+                  Path 'i'
+                '='
+                ELit '0'
                 ';'
               ';'
               ')'
@@ -1993,7 +1992,7 @@ let%expect_test "loops" =
               EPath
                 Path 'p'
               ';'
-              EAssign
+              AssignStmt
                 EPath
                   Path 'p'
                 '='
@@ -2133,17 +2132,16 @@ let%expect_test "switch" =
                       Path 'r'
                     ')'
                 ':'
-              ExprStmt
-                EAssign
+              AssignStmt
+                EPath
+                  Path 'area'
+                '='
+                EBinary
                   EPath
-                    Path 'area'
-                  '='
-                  EBinary
-                    EPath
-                      Path 'r'
-                    '*'
-                    EPath
-                      Path 'r'
+                    Path 'r'
+                  '*'
+                  EPath
+                    Path 'r'
                 ';'
             CaseClause
               CaseLabel
@@ -2159,15 +2157,14 @@ let%expect_test "switch" =
                         Path 'r'
                     ')'
                 ':'
-              ExprStmt
-                EAssign
-                  EField
-                    EPath
-                      Path 'r'
-                    '.'
-                    'w'
-                  '='
-                  ELit '0'
+              AssignStmt
+                EField
+                  EPath
+                    Path 'r'
+                  '.'
+                  'w'
+                '='
+                ELit '0'
                 ';'
               FallthroughStmt 'fallthrough' ';'
             CaseClause
@@ -2337,12 +2334,11 @@ let%expect_test "what statements reject" =
             LabeledStmt
               'out'
               ':'
-              ExprStmt
-                EAssign
-                  EPath
-                    Path 'x'
-                  '='
-                  ELit '1'
+              AssignStmt
+                EPath
+                  Path 'x'
+                '='
+                ELit '1'
                 ';'
             ErrorTree 'goto' 'out' ';'
             AttrDecl
@@ -2677,101 +2673,90 @@ let%expect_test "assignment" =
         ParamList '(' ')'
         Block
           '{'
-          ExprStmt
-            EAssign
+          AssignStmt
+            EPath
+              Path 'x'
+            '='
+            ErrorTree
               EPath
-                Path 'x'
+                Path 'y'
               '='
-              EAssign
-                EPath
-                  Path 'y'
-                '='
-                ELit '1'
-            ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '+='
               ELit '1'
             ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '-='
-              ELit '1'
+          AssignStmt
+            EPath
+              Path 'x'
+            '+='
+            ELit '1'
             ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '*='
-              ELit '2'
+          AssignStmt
+            EPath
+              Path 'x'
+            '-='
+            ELit '1'
             ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '/='
-              ELit '2'
+          AssignStmt
+            EPath
+              Path 'x'
+            '*='
+            ELit '2'
             ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '%='
-              ELit '2'
+          AssignStmt
+            EPath
+              Path 'x'
+            '/='
+            ELit '2'
             ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '<<='
-              ELit '1'
+          AssignStmt
+            EPath
+              Path 'x'
+            '%='
+            ELit '2'
             ';'
-          ExprStmt
-            EAssign
+          AssignStmt
+            EPath
+              Path 'x'
+            '<<='
+            ELit '1'
+            ';'
+          AssignStmt
+            EPath
+              Path 'x'
+            '>'
+            '>'
+            '='
+            ELit '1'
+            ';'
+          AssignStmt
+            EPath
+              Path 'x'
+            '&='
+            ELit '1'
+            ';'
+          AssignStmt
+            EPath
+              Path 'x'
+            '^='
+            ELit '1'
+            ';'
+          AssignStmt
+            EPath
+              Path 'x'
+            '|='
+            ELit '1'
+            ';'
+          AssignStmt
+            EBinary
               EPath
                 Path 'x'
               '>'
               '>'
-              '='
-              ELit '1'
-            ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '&='
-              ELit '1'
-            ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '^='
-              ELit '1'
-            ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '|='
-              ELit '1'
-            ';'
-          ExprStmt
-            EAssign
-              EBinary
-                EPath
-                  Path 'x'
-                '>'
-                '>'
-                ErrorTree
-              '='
-              ELit '1'
+              ErrorTree
+            '='
+            ELit '1'
             ';'
           '}'
+    t:2:9: error: an assignment must be a statement of its own, not part of an expression
     t:5:8: error: expected an expression, found `=`
     |}]
 
@@ -3874,86 +3859,81 @@ void f() {
         ParamList '(' ')'
         Block
           '{'
-          ExprStmt
-            EAssign
-              EField
-                EPath
-                  Path 'p'
-                '->'
-                'x'
-              '='
+          AssignStmt
+            EField
+              EPath
+                Path 'p'
+              '->'
+              'x'
+            '='
+            EBinary
               EBinary
-                EBinary
-                  ErrorTree
-                    '('
-                    Type
-                      TyBasic 'int'
-                    ')'
-                    EPath
-                      Path 'y'
-                  '+'
-                  ErrorTree
-                    '('
-                    TypeOrExpr
-                      Path 'T'
-                    ')'
-                    EPath
-                      Path 'z'
-                '+'
                 ErrorTree
                   '('
                   Type
-                    TyName
-                      Path 'T'
-                    PointerSuffix '*'
+                    TyBasic 'int'
                   ')'
                   EPath
-                    Path 'q'
+                    Path 'y'
+                '+'
+                ErrorTree
+                  '('
+                  TypeOrExpr
+                    Path 'T'
+                  ')'
+                  EPath
+                    Path 'z'
+              '+'
+              ErrorTree
+                '('
+                Type
+                  TyName
+                    Path 'T'
+                  PointerSuffix '*'
+                ')'
+                EPath
+                  Path 'q'
             ';'
-          ExprStmt
-            EAssign
+          AssignStmt
+            EPath
+              Path 'a'
+            '='
+            ErrorTree
               EPath
-                Path 'a'
-              '='
+                Path 'b'
+              'as'
+              Type
+                TyBasic 'long'
+            ';'
+          AssignStmt
+            EPath
+              Path 'c'
+            '='
+            EParen
+              '('
               ErrorTree
                 EPath
-                  Path 'b'
-                'as'
-                Type
-                  TyBasic 'long'
-            ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'c'
-              '='
-              EParen
-                '('
-                ErrorTree
-                  EPath
-                    Path 'd'
-                  ','
-                  EPath
-                    Path 'e'
-                ')'
+                  Path 'd'
+                ','
+                EPath
+                  Path 'e'
+              ')'
             ';'
           ForStmt
             'for'
             ForHeader
               '('
-              ExprStmt
+              AssignStmt
+                EPath
+                  Path 'i'
+                '='
                 ErrorTree
-                  EAssign
-                    EPath
-                      Path 'i'
-                    '='
-                    ELit '0'
+                  ELit '0'
                   ','
-                  EAssign
-                    EPath
-                      Path 'j'
-                    '='
-                    ELit '0'
+                  EPath
+                    Path 'j'
+                  '='
+                  ELit '0'
                 ';'
               ';'
               ErrorTree
@@ -3968,28 +3948,27 @@ void f() {
                   '++'
               ')'
             Block '{' '}'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'n'
-              '='
-              ECall
-                ErrorTree
-                  EPath
-                    Path 'max'
-                  TypeArgs
-                    '<'
-                    Type
-                      TyBasic 'int'
-                    '>'
-                ArgList
-                  '('
-                  EPath
-                    Path 'a'
-                  ','
-                  EPath
-                    Path 'b'
-                  ')'
+          AssignStmt
+            EPath
+              Path 'n'
+            '='
+            ECall
+              ErrorTree
+                EPath
+                  Path 'max'
+                TypeArgs
+                  '<'
+                  Type
+                    TyBasic 'int'
+                  '>'
+              ArgList
+                '('
+                EPath
+                  Path 'a'
+                ','
+                EPath
+                  Path 'b'
+                ')'
             ';'
           ErrorTree 'typedef' 'int' 'local' ';'
           '}'
@@ -4204,7 +4183,7 @@ bool d = x > > 1;|xx};
         Variable
           'c'
           '='
-          EAssign
+          ErrorTree
             EBinary
               EPath
                 Path 'x'
@@ -4590,12 +4569,11 @@ int ok;|xx};
             Variable 'y'
             ';'
           ErrorTree ')' ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '='
-              ErrorTree
+          AssignStmt
+            EPath
+              Path 'x'
+            '='
+            ErrorTree
             ';'
           '}'
       VarDecl
@@ -5119,93 +5097,87 @@ void g() {
         ParamList '(' ')'
         Block
           '{'
-          ExprStmt
-            EAssign
-              ECond
-                EPath
-                  Path 'a'
-                '?'
-                EPath
-                  Path 'b'
-                ':'
-                EPath
-                  Path 'c'
-              '='
+          AssignStmt
+            ECond
               EPath
-                Path 'd'
-            ';'
-          ExprStmt
-            EAssign
-              EBinary
-                EPath
-                  Path 'a'
-                '+'
-                EPath
-                  Path 'b'
-              '='
+                Path 'a'
+              '?'
+              EPath
+                Path 'b'
+              ':'
               EPath
                 Path 'c'
+            '='
+            EPath
+              Path 'd'
             ';'
-          ExprStmt
-            EAssign
+          AssignStmt
+            EBinary
               EPath
-                Path 'x'
-              '='
-              EBinary
-                EParen
-                  '('
-                  EPath
-                    Path 'T'
-                  ')'
-                '-'
-                ELit '1'
+                Path 'a'
+              '+'
+              EPath
+                Path 'b'
+            '='
+            EPath
+              Path 'c'
             ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '='
-              ECall
-                EParen
-                  '('
-                  EPath
-                    Path 'T'
-                  ')'
-                ArgList
-                  '('
-                  EPath
-                    Path 'y'
-                  ')'
-            ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '='
-              EBinary
-                EParen
-                  '('
-                  EPath
-                    Path 'T'
-                  ')'
-                '*'
+          AssignStmt
+            EPath
+              Path 'x'
+            '='
+            EBinary
+              EParen
+                '('
                 EPath
-                  Path 'p'
+                  Path 'T'
+                ')'
+              '-'
+              ELit '1'
             ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'x'
-              '='
-              EBinary
-                EParen
-                  '('
-                  EPath
-                    Path 'T'
-                  ')'
-                '&'
+          AssignStmt
+            EPath
+              Path 'x'
+            '='
+            ECall
+              EParen
+                '('
+                EPath
+                  Path 'T'
+                ')'
+              ArgList
+                '('
                 EPath
                   Path 'y'
+                ')'
+            ';'
+          AssignStmt
+            EPath
+              Path 'x'
+            '='
+            EBinary
+              EParen
+                '('
+                EPath
+                  Path 'T'
+                ')'
+              '*'
+              EPath
+                Path 'p'
+            ';'
+          AssignStmt
+            EPath
+              Path 'x'
+            '='
+            EBinary
+              EParen
+                '('
+                EPath
+                  Path 'T'
+                ')'
+              '&'
+              EPath
+                Path 'y'
             ';'
           ExprStmt
             EMacro
@@ -5230,31 +5202,30 @@ void g() {
                     ')'
                 ')'
             ';'
-          ExprStmt
-            EAssign
-              EPath
-                Path 'n'
-              '='
-              ESizeof
-                'sizeof'
-                '('
-                Type
-                  TyName
-                    Path 'a'
-                    TypeArgs
-                      '<'
-                      Type
-                        TyName
-                          Path 'b'
-                      '>'
-                  FnSuffix
-                    '('
-                    Param
-                      Type
-                        TyName
-                          Path 'c'
-                    ')'
-                ')'
+          AssignStmt
+            EPath
+              Path 'n'
+            '='
+            ESizeof
+              'sizeof'
+              '('
+              Type
+                TyName
+                  Path 'a'
+                  TypeArgs
+                    '<'
+                    Type
+                      TyName
+                        Path 'b'
+                    '>'
+                FnSuffix
+                  '('
+                  Param
+                    Type
+                      TyName
+                        Path 'c'
+                  ')'
+              ')'
             ';'
           '}'
     |}]

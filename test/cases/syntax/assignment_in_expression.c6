@@ -1,0 +1,18 @@
+void f() {
+    x = y = 0;
+    x += y -= 1;
+    int a = b = 1;
+    if (x = 1) {}
+    while ((c = next()) != end) {}
+    g(x = 1, y);
+    xs[i = 0] = 1;
+    return x = 1;
+}
+
+void g() {
+    (a) ? b = c : d;
+    a ? (b = c) : d;
+    x = a ? b = c : d;
+    for (; i = n; ) {}
+    P p = { .x = y = 1 };
+}

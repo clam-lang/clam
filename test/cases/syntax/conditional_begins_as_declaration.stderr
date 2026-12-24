@@ -3,31 +3,31 @@ error: expected `;`, found `:`
   2 │      a ? b = c : d;
     │                ^ expected `;` here
     = this begins as a declaration of `b` with the type `a ?`
-    = a conditional expression that begins a statement or a condition must have its first operand in parentheses: `(a) ? b = c : ...`
+    = an assignment must be a statement of its own, so this is not a conditional expression either
 error: expected `;`, found `:`
     ┌─ conditional_begins_as_declaration.c6:3:19
   3 │      xs[i] ? b = c : d;
     │                    ^ expected `;` here
     = this begins as a declaration of `b` with the type `xs[i] ?`
-    = a conditional expression that begins a statement or a condition must have its first operand in parentheses: `(xs[i]) ? b = c : ...`
+    = an assignment must be a statement of its own, so this is not a conditional expression either
 error: expected `)`, found `:`
     ┌─ conditional_begins_as_declaration.c6:4:19
   4 │      if (a ? b = c : d) {}
     │                    ^ expected `)` here
     = this begins as a declaration of `b` with the type `a ?`
-    = a conditional expression that begins a statement or a condition must have its first operand in parentheses: `(a) ? b = c : ...`
+    = an assignment must be a statement of its own, so this is not a conditional expression either
 error: expected `)`, found `:`
     ┌─ conditional_begins_as_declaration.c6:5:23
   5 │      switch (a ? b = c : d) { default: }
     │                        ^ expected `)` here
     = this begins as a declaration of `b` with the type `a ?`
-    = a conditional expression that begins a statement or a condition must have its first operand in parentheses: `(a) ? b = c : ...`
+    = an assignment must be a statement of its own, so this is not a conditional expression either
 error: expected `;`, found `:`
     ┌─ conditional_begins_as_declaration.c6:6:20
   6 │      for (a ? b = c : d;;) {}
     │                     ^ expected `;` here
     = this begins as a declaration of `b` with the type `a ?`
-    = a conditional expression that begins a statement or a condition must have its first operand in parentheses: `(a) ? b = c : ...`
+    = an assignment must be a statement of its own, so this is not a conditional expression either
 error: the condition of `while` must be an expression
     ┌─ conditional_begins_as_declaration.c6:7:12
   7 │      while (a ? b = c : d) {}
@@ -38,4 +38,4 @@ error: expected `)`, found `:`
   7 │      while (a ? b = c : d) {}
     │                       ^ expected `)` here
     = this begins as a declaration of `b` with the type `a ?`
-    = a conditional expression that begins a statement or a condition must have its first operand in parentheses: `(a) ? b = c : ...`
+    = an assignment must be a statement of its own, so this is not a conditional expression either

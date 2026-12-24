@@ -99,7 +99,7 @@ A block item or an operand that starts with a token only a type or declaration c
 
 ## Nesting
 
-`nested st ~too_deep f` counts levels: it is around `Expr.unary`, the right operand of an assignment, the middle and right operands of `?:`, `Types.type_`, `Types.neutral`, `Stmt.block_item`, `Decl.declaration` and `Modules.module_expr`, the rules that contain themselves. Past 4096 levels it reports "nesting must not be more than 4096 levels deep" and runs `too_deep`, which skips what is there (`skip_element`, or `stray` for a statement or declaration). It is reported once until the level above the deepest is left, since the operands beside the one that was too deep are as deep. The skip ends at a `:` that no skipped `?` is waiting for, so the `?:` around it still finds its `:`. An `else if` chain counts a level for each `if`, since the tree nests that way.
+`nested st ~too_deep f` counts levels: it is around `Expr.unary`, the middle and right operands of `?:`, `Types.type_`, `Types.neutral`, `Stmt.block_item`, `Decl.declaration` and `Modules.module_expr`, the rules that contain themselves. Past 4096 levels it reports "nesting must not be more than 4096 levels deep" and runs `too_deep`, which skips what is there (`skip_element`, or `stray` for a statement or declaration). It is reported once until the level above the deepest is left, since the operands beside the one that was too deep are as deep. The skip ends at a `:` that no skipped `?` is waiting for, so the `?:` around it still finds its `:`. An `else if` chain counts a level for each `if`, since the tree nests that way.
 
 OCaml 5 grows the stack on the heap, and three million nested parentheses parsed without overflowing before the limit was added. The limit is there so that this does not depend on the stack's size, and so that later phases get a tree of bounded depth.
 
@@ -139,7 +139,7 @@ Where both fit, the type wins, so a macro argument or operand `a < b > (c)` is t
 
 ## Expressions
 
-`Expr` is a precedence climber over C23's levels, without the cast level. `E.expr` is an assignment-expression.
+`Expr` is a precedence climber over C23's levels, without the cast level. `E.expr` is any expression. Assignment is not an operator: `E.expression_or_assignment` reads the target as a conditional-expression and, when an assignment operator follows, the operator and the value. `Stmt` calls it for an expression statement and for the first and last clauses of a `for`, and closes an `AssignStmt` in place of an `ExprStmt`. An assignment operator met anywhere else is reported once by `Expr.misplaced_assignment`, which reads the whole chain into an `ErrorTree` so that nothing follows from it (`assignment_in_expression.c6`).
 
 - `sizeof` takes a unary expression or a parenthesised `type_or_expr` (`ESizeof`). A comma after an expression operand, `sizeof(a, b)`, is reported as the comma operator. `alignof` takes a parenthesised `type_or_expr`, and an operand that can only be an expression is an error, as C23 gives `alignof` a type.
 - `xs[i]` is `EIndex` and `xs[a..b]` is `ESlice`, with either bound missing. `..` anywhere else is reported by `Expr.whole`, which every expression that is not an operand of another goes through.
@@ -164,7 +164,7 @@ Each is reported with what to write, and read far enough that the next mistake i
 `Stmt.block_item` reads attributes, then a declaration or a statement. A name starts a label when `:` follows it, and otherwise a declaration or an expression statement, by how it begins (use 1 under "Looking ahead"). `Stmt.statement` is the body of `if`, `else`, a loop, `defer` or a label: it is a block item, and a declaration there is reported, as C23 does not allow one without a block.
 
 - `if`, `switch`, `while` and `do` hold a `CondHeader`: the parentheses, with a declaration, a condition, or both (C2y's selection header). `if (int n = f(); n > 0)` has a `VarDecl` ending in `;` and then an expression. `if (T*? p = g())` has only a `VarDecl`, with no `;`; it declares one variable, which must have an initializer. `while` and `do` read the same header and report a declaration in it.
-- `for` holds a `ForHeader`: the first clause is always a node (a declaration, an `ExprStmt` or an `EmptyStmt`, each with its `;`), then the condition, `;` and the step.
+- `for` holds a `ForHeader`: the first clause is always a node (a declaration, an `ExprStmt`, an `AssignStmt` or an `EmptyStmt`, each with its `;`), then the condition, `;` and the step. The step is an expression or an `AssignStmt` that has no `;`.
 - `switch` holds `CaseClause`s directly in its braces. A clause is one or more `CaseLabel`s and then the block items they share. A label is attributes, then `case expression :` or `default :`. `case rect(*r):` is a call with a dereferenced argument as far as the parser goes. A `case` or `default` reached as a block item is somewhere else, and is reported. A block item before the first label is reported once.
 - A `LabeledStmt` is `name :` and a loop or a `switch`. A label on anything else is reported and what follows is read as a block item.
 - `break` and `continue` take an optional label. `defer` takes a statement. `fallthrough;` is `FallthroughStmt`.
@@ -330,7 +330,8 @@ Each is a choice the documents do not make, to confirm with the language owner. 
 
 - `int f(void);` parses, with `void` as the type of one unnamed parameter.
 - A variadic function declared without a body is rejected as not supported yet (`function_variadic_not_supported.c6`).
-- `a ? b : c = d` and `a + b = c` parse as assignments. Whether the left side can be assigned to is for a later phase.
+- `a ? b : c = d;` and `a + b = c;` parse as assignment statements. Whether the left side can be assigned to is for a later phase.
+- After a comma that was reported as the comma operator, assignments are read without a second error, so `i = 0, j = 0` is one error (`comma_operator.c6`).
 - `(T)-1`, `(T)(x)`, `(T)*p` and `(T)&y` keep their meaning as C expressions: a subtraction, a call, a multiplication and a bitwise and.
 - Where an operand of `sizeof` or a macro argument reads as a type and as an expression, and no neutral form covers it, the type is kept: `#f(a < b > (c))`.
 - `int() const k;` parses: a qualifier may follow any suffix.

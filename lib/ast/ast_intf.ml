@@ -49,6 +49,7 @@ module Types = struct
   type block = [ `Block ] node
   type return_stmt = [ `Return_stmt ] node
   type expr_stmt = [ `Expr_stmt ] node
+  type assign_stmt = [ `Assign_stmt ] node
   type empty_stmt = [ `Empty_stmt ] node
   type if_stmt = [ `If_stmt ] node
   type cond_header = [ `Cond_header ] node
@@ -69,7 +70,6 @@ module Types = struct
   type expr_prefix = [ `Expr_prefix ] node
   type expr_postfix = [ `Expr_postfix ] node
   type expr_binary = [ `Expr_binary ] node
-  type expr_assign = [ `Expr_assign ] node
   type expr_cond = [ `Expr_cond ] node
   type expr_call = [ `Expr_call ] node
   type expr_index = [ `Expr_index ] node
@@ -144,7 +144,6 @@ module Types = struct
     | Expr_prefix of expr_prefix
     | Expr_postfix of expr_postfix
     | Expr_binary of expr_binary
-    | Expr_assign of expr_assign
     | Expr_cond of expr_cond
     | Expr_call of expr_call
     | Expr_index of expr_index
@@ -217,6 +216,7 @@ module Types = struct
     | Stmt_block of block
     | Stmt_return of return_stmt
     | Stmt_expr of expr_stmt
+    | Stmt_assign of assign_stmt
     | Stmt_empty of empty_stmt
     | Stmt_if of if_stmt
     | Stmt_switch of switch_stmt
@@ -233,7 +233,14 @@ module Types = struct
   type case = Case of expr  (** [case e:] *) | Default  (** [default:] *)
 
   (** The first clause of a [for]. *)
-  type for_init = For_declaration of decl | For_expr of expr | For_nothing
+  type for_init =
+    | For_declaration of decl
+    | For_expr of expr
+    | For_assign of assign_stmt
+    | For_nothing
+
+  (** The last clause of a [for]. *)
+  type for_step = Step_expr of expr | Step_assign of assign_stmt
 
   type member_item =
     | Member_fields of member
@@ -601,6 +608,12 @@ module type STMT_VIEWS = sig
     (** A macro invocation that expands to a statement is one of these too. *)
   end
 
+  module Assign_stmt : sig
+    val target : assign_stmt -> expr option
+    val op : assign_stmt -> assign_op option
+    val value : assign_stmt -> expr option
+  end
+
   module Cond_header : sig
     val declaration : cond_header -> decl option
     (** [int n = f();] in [if (int n = f(); n > 0)], and [T*? p = g()] in
@@ -646,7 +659,7 @@ module type STMT_VIEWS = sig
   module For_stmt : sig
     val init : for_stmt -> for_init option
     val condition : for_stmt -> expr option
-    val step : for_stmt -> expr option
+    val step : for_stmt -> for_step option
     val body : for_stmt -> stmt option
   end
 
@@ -700,12 +713,6 @@ module type EXPR_VIEWS = sig
     val lhs : expr_binary -> expr option
     val op : expr_binary -> binary_op option
     val rhs : expr_binary -> expr option
-  end
-
-  module Expr_assign : sig
-    val target : expr_assign -> expr option
-    val op : expr_assign -> assign_op option
-    val value : expr_assign -> expr option
   end
 
   module Expr_cond : sig
