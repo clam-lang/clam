@@ -45,6 +45,8 @@ type reported = { about : Span.t; diagnostic : Diagnostic.t }
 
 type state = {
   tokens : Token.t array;
+  closings : int option array;
+      (** for each opening bracket, the bracket that closes it *)
   mutable pos : int;
   mutable fuel : int;
   events : event Dynarray.t;
@@ -78,6 +80,48 @@ type trailing_comma = Trailing_allowed | Trailing_rejected
 
 let max_fuel = 256
 
+type bracket = Round | Square | Curly
+type side = Opening of bracket | Closing of bracket
+
+let side : Token.kind -> side option = function
+  | Token.LParen -> Some (Opening Round)
+  | RParen -> Some (Closing Round)
+  | LBracket -> Some (Opening Square)
+  | RBracket -> Some (Closing Square)
+  | LBrace -> Some (Opening Curly)
+  | RBrace -> Some (Closing Curly)
+  | _ -> None
+
+(* A closing bracket closes the nearest open bracket of its kind, and the
+   brackets left open inside that one are given up, as they are when
+   skipping. Each kind has its own stack, so this is linear in the tokens. *)
+let closings tokens =
+  let closings = Array.make (Array.length tokens) None in
+  let round = Stack.create ()
+  and square = Stack.create ()
+  and curly = Stack.create () in
+  let open_ = function Round -> round | Square -> square | Curly -> curly in
+  let rec give_up ~after stack =
+    match Stack.top_opt stack with
+    | Some inner when inner > after ->
+        ignore (Stack.pop stack);
+        give_up ~after stack
+    | Some _ | None -> ()
+  in
+  let close bracket position =
+    Stack.pop_opt (open_ bracket)
+    |> Option.iter (fun opening ->
+        closings.(opening) <- Some position;
+        List.iter (give_up ~after:opening) [ round; square; curly ])
+  in
+  tokens
+  |> Array.iteri (fun position (t : Token.t) ->
+      match side t.kind with
+      | Some (Opening bracket) -> Stack.push position (open_ bracket)
+      | Some (Closing bracket) -> close bracket position
+      | None -> ());
+  closings
+
 let make tokens =
   let tokens =
     match List.rev tokens with
@@ -85,8 +129,10 @@ let make tokens =
     | last :: _ -> tokens @ [ Token.eof ~line:1 ~col:0 last.span.stop ]
     | [] -> [ Token.eof ~line:1 ~col:0 0 ]
   in
+  let tokens = Array.of_list tokens in
   {
-    tokens = Array.of_list tokens;
+    tokens;
+    closings = closings tokens;
     pos = 0;
     fuel = max_fuel;
     events = Dynarray.create ();
@@ -127,6 +173,14 @@ let nth st k =
     raise (Stuck (Format.asprintf "parser made no progress at token %d" st.pos));
   st.fuel <- st.fuel - 1;
   (token st k).kind
+
+(* Looking at a position burns no fuel: a scan that reads nothing ends by
+   itself. *)
+let kind_at st position =
+  st.tokens.(min position (Array.length st.tokens - 1)).kind
+
+let closing st position =
+  if position < Array.length st.closings then st.closings.(position) else None
 
 let current st = st.tokens.(st.pos)
 let previous st = if st.pos = 0 then None else Some st.tokens.(st.pos - 1).kind

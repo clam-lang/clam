@@ -33,6 +33,20 @@ val advance : state -> unit
 val advance_n : state -> int -> unit
 val eat : state -> Token.kind -> bool
 
+(** {1 Looking ahead}
+
+    By position, for a scan that reads nothing. It burns no fuel, as it ends by
+    itself. *)
+
+val kind_at : state -> int -> Token.kind
+(** The kind of the token at a position, and the end of the file for a position
+    past it. *)
+
+val closing : state -> int -> int option
+(** The position of the bracket that closes the opening bracket at a position. A
+    closing bracket closes the nearest open bracket of its kind, and the
+    brackets left open inside that one are closed by nothing. *)
+
 (** {1 Tree events} *)
 
 val open_ : state -> mark
@@ -98,6 +112,9 @@ val memoised : state -> rule -> (unit -> unit) -> unit
     is kept; an error is remembered as ending an attempt. *)
 
 (** {1 Nesting} *)
+
+val max_depth : int
+(** How many levels of nesting are allowed. *)
 
 val nested : state -> too_deep:(unit -> 'a) -> (unit -> 'a) -> 'a
 (** Run a parser that can contain itself, one level deeper. Past the deepest

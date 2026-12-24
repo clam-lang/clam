@@ -1,0 +1,5 @@
+(library
+ (name scan)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx token machinery))
