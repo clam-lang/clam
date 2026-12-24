@@ -292,8 +292,11 @@ outer: for (usize i = 0; i < n; i++) {
 ## Other changes from C
 
 - `type T = <type>;` replaces `typedef` and tags (see Type definitions).
-- There are no implicit conversions. Conversions are written with `as`.
+- Coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, `T` to `T?`, adding `const`, any pointer to `void*`, and an array to a slice.
+- There are no implicit numeric conversions. `int` to `long` is written `i as long`, and mixed arithmetic needs both operands converted to one type.
+- `as` performs only safe conversions for now: those where every value of the source type has a value in the target type. Lossy conversions (narrowing, sign change, float to integer) have no spelling yet.
 - `as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers each get a separate spelling.
+- Conditions accept what C accepts: a pointer, an optional or a number can be used directly in `if`, `while`, `!`, `&&` and `||`.
 - Untagged unions stay in the language, for interop.
 - `const` is unchanged: everything is mutable unless declared `const`.
 - `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.c6i` leaves it out.
@@ -394,7 +397,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 4. Whether signatures and functors are lower case like modules. The examples capitalise them for now.
 5. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
 6. Symbol naming scheme for modules and functor applications.
-7. Conversions: what `as` does when an integer does not fit the target type or a float is out of range (truncate, trap, or two spellings), and how the unsafe conversions are spelled.
+7. Conversions: how lossy conversions are spelled and what they do when a value does not fit (truncate, trap, or both under different names), and how the unsafe conversions are spelled.
 8. Enum unions: how a `void` case is constructed.
-9. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
+9. Arithmetic without implicit conversions: how an integer literal gets its type (`long l = 5;`), and whether small integers are still promoted to `int` as in C (`uint8_t + uint8_t`).
 10. Whether `goto` stays.
