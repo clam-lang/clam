@@ -1,0 +1,18 @@
+error: expected a module name, found `int`
+    ┌─ module_name_keyword.c6:1:8
+  1 │  module int { }
+    │         ^^^ expected a module name here
+    = to use `int` as a name, write it in backticks, as a raw identifier
+error: expected a module type name, found `if`
+    ┌─ module_name_keyword.c6:2:13
+  2 │  module type if = S;
+    │              ^^ expected a module type name here
+    = to use `if` as a name, write it in backticks, as a raw identifier
+error: expected a module name, found `{`
+    ┌─ module_name_keyword.c6:3:8
+  3 │  module { }
+    │         ^ expected a module name here
+error: expected a module type name, found `=`
+    ┌─ module_name_keyword.c6:4:13
+  4 │  module type = S;
+    │              ^ expected a module type name here

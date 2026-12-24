@@ -1,0 +1,8 @@
+error: expected a module type, found `1`
+    ┌─ module_type_not_a_module_type.c6:1:12
+  1 │  module m : 1 { }
+    │             ^ expected a module type here
+error: expected a type binding, found `1`
+    ┌─ module_type_not_a_module_type.c6:2:14
+  2 │  module n : S<1> { }
+    │               ^ expected a type binding here

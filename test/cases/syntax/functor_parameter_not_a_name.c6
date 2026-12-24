@@ -1,0 +1,3 @@
+module f(1 : S) { }
+module g(int : S) { }
+int after;

@@ -467,10 +467,12 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       (fun tried -> completed st m tried ~place)
       (tried_after_type st shape ~first ~place)
 
-  (* When neither reading parses, the one that gets further is the one whose
+  (* [read] reads the expression and says whether it ends where it must.
+     When neither reading parses, the one that gets further is the one whose
      errors are reported, and the declaration when they get as far. *)
   let other_reading st ~declared read =
-    match attempt_at st (fun () -> Some (shield st read)) with
+    let complete () = if shield st read then Some () else None in
+    match attempt_at st complete with
     | Succeeded () -> Expression_read
     | Stopped_at expressed when expressed > declared -> Expression_further
     | Stopped_at _ -> Declaration_further
@@ -488,7 +490,11 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Some (Declared (With_semi | At_paren)) -> Declaration
     | Some (Incomplete { reached = declared }) -> (
         rollback st start;
-        match other_reading st ~declared otherwise with
+        let statement () =
+          otherwise ();
+          true
+        in
+        match other_reading st ~declared statement with
         | Expression_read -> Not_declaration
         | Expression_further -> expression ()
         | Declaration_further ->
@@ -515,7 +521,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     let declaration () = declaration_at_name st (open_ st) ~place:In_header in
     let condition () =
       E.expression st;
-      if not (at st Token.RParen) then expected st "`)`"
+      at st Token.RParen
     in
     match attempt st declaration with
     | Some (Declared ended) -> header_of_ended ended

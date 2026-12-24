@@ -1,0 +1,4 @@
+module int { }
+module type if = S;
+module { }
+module type = S;
