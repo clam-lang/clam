@@ -3,8 +3,11 @@
   (glob_files_rec syntax/*.c6)
   (glob_files_rec syntax/*.c6i)
   (glob_files_rec syntax/*.stdout)
-  (glob_files_rec syntax/*.stderr))
+  (glob_files_rec syntax/*.stderr)
+  (glob_files_rec examples/*.stdout)
+  (glob_files_rec examples/*.stderr)
+  (source_tree ../../examples))
  (action
   (with-stdout-to
    rules.inc
-   (run %{exe:../gen/gen.exe} syntax))))
+   (run %{exe:../gen/gen.exe} syntax --examples ../../examples))))
