@@ -543,6 +543,7 @@ Only built-in macros exist in the first version.
 - Destructuring a struct payload in a switch case: `case rect({w, h}):`.
 - An existing enum as the tag of an enum union: `enum union : ShapeKind { ... }`.
 - C23 features the first version rejects, to be decided later: `_Atomic`, `_Generic`, `_BitInt`, variadic function definitions, flexible array members, variable-length arrays and the comma operator.
+- An easy way to make a distinct type that is held by value, such as a `Fd` that is an `int` underneath but does not mix with one. An abstract type is used only behind a pointer, and a struct with one member works but is clumsy.
 - An `as` operator, `x as T`, as a shorter spelling of `#as(T, x)`. `as` is reserved for it. It needs a rule for where the type ends; the candidate is Rust's precedence (tighter than `*`, looser than unary) with a suffixed type in parentheses, `x as (int?)`.
 - Conditional compilation below the level of a module. An attribute, `[[cfg(expr)]]`, was in an earlier draft and has been removed; a built-in macro may do this instead.
 
