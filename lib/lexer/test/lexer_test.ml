@@ -17,7 +17,7 @@ let dump_with ~joined_mark src =
   List.iter
     (fun (sp : Source.Span.t) ->
       Printf.printf "comment %s: %s\n" (Source.Span.to_string sp)
-        (String.sub src sp.start (sp.stop - sp.start)))
+        (Source.Span.text src sp))
     comments;
   List.iter (fun d -> print_endline (Source.Diagnostic.to_string d)) diagnostics
 

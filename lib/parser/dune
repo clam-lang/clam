@@ -1,3 +1,5 @@
 (library
  (name parser)
- (libraries source token cst machinery))
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source token cst machinery))

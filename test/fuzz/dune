@@ -3,4 +3,6 @@
 
 (executable
  (name fuzz)
- (libraries source token lexer cst parser report))
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source token lexer cst parser report))

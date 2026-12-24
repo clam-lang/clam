@@ -56,4 +56,4 @@ let rec cases = function
       cases rest
   | [] -> ()
 
-let () = cases (List.tl (Array.to_list Sys.argv))
+let () = cases Sys.args

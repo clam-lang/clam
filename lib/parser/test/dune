@@ -1,6 +1,8 @@
 (library
  (name parser_test)
  (inline_tests)
- (libraries source token lexer cst parser)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source token lexer cst parser)
  (preprocess
   (pps ppx_expect)))

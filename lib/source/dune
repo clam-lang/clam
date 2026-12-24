@@ -1,2 +1,5 @@
 (library
- (name source))
+ (name source)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx))

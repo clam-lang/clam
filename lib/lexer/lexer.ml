@@ -51,7 +51,7 @@ let place src splice scanned =
     (cursor, { Token.kind; span; line = cursor.line; col; spacing } :: placed)
   in
   let start = { offset = 0; line = 1; line_start = 0 } in
-  let _, placed = List.fold_left step (start, []) scanned in
+  let _, placed = scanned |> List.fold ~init:(start, []) step in
   List.rev placed
 
 let relocate splice (d : Diagnostic.t) =

@@ -1,6 +1,8 @@
 (library
  (name lexer_test)
  (inline_tests)
- (libraries source token lexer)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source token lexer)
  (preprocess
   (pps ppx_expect)))

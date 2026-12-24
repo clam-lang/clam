@@ -1,6 +1,8 @@
 (library
  (name machinery_test)
  (inline_tests)
- (libraries source token lexer cst machinery)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source token lexer cst machinery)
  (preprocess
   (pps ppx_expect)))

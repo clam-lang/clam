@@ -9,7 +9,7 @@ let text (t : Token.t) = Token.to_string t.kind
 let find_all f n =
   let rec go acc n =
     let acc = match f n with Some x -> x :: acc | None -> acc in
-    List.fold_left go acc (Node.child_nodes n)
+    Node.child_nodes n |> List.fold ~init:acc go
   in
   List.rev (go [] n)
 
@@ -581,9 +581,9 @@ module Type_or_expr = struct
         apply_type (Either_function { result = ty; params }) rest
 
   let rec as_expr n =
-    Option.map
-      (fun p -> List.fold_left apply_expr (Either_path p) (groups n))
-      (path n)
+    path n
+    |> Option.map (fun p ->
+        groups n |> List.fold ~init:(Either_path p) apply_expr)
 
   and apply_expr e = function
     | Group_index i -> Either_index { base = e; index = Neutral_index.expr i }
@@ -702,7 +702,7 @@ module Type = struct
           | Some suffix -> (base, { suffix; qualifiers = [] } :: levels)
           | None -> (base, levels))
     in
-    let base, levels = List.fold_left step ([], []) (kids n) in
+    let base, levels = kids n |> List.fold ~init:([], []) step in
     (base, List.rev levels)
 
   let array (suffix : array_suffix) elem =

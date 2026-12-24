@@ -16,7 +16,7 @@ let lexeme_span lexbuf =
   Span.make (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf)
 
 let from start lexbuf = Span.make start (Lexing.lexeme_end lexbuf)
-let text st (span : Span.t) = String.sub st.src span.start (span.stop - span.start)
+let text st span = Span.text st.src span
 
 let retreat lexbuf n =
   let p = lexbuf.Lexing.lex_curr_p in
@@ -113,13 +113,13 @@ let unexpected_character st span s =
 (* Why a number is wrong, given how much of its start is a valid constant,
    and how much of that is not its suffix. *)
 let number_problem s ~valid ~body =
-  let rest = String.sub s valid (String.length s - valid) in
+  let rest = String.drop valid s in
   let starts prefix =
     String.starts_with ~prefix (String.lowercase_ascii s)
   in
   let rest_starts f = rest <> "" && f rest.[0] in
   let plain_digits =
-    String.for_all (fun c -> is_digit c || c = '\'') (String.sub s 0 valid)
+    String.for_all (fun c -> is_digit c || c = '\'') (String.take valid s)
   in
   if starts "0x" && valid = 1 then
     "`0x` must be followed by hexadecimal digits"
@@ -136,7 +136,7 @@ let number_problem s ~valid ~body =
     "an exponent must have digits"
   else
     Printf.sprintf "`%s` is not a valid suffix"
-      (String.sub s body (String.length s - body))
+      (String.drop body s)
 
 let hex_float_problem =
   "a hexadecimal floating constant must have an exponent, as in `0x1.8p0`"
@@ -207,7 +207,7 @@ and token st = parse
            part of the constant. *)
         if String.ends_with ~suffix:"." s && next_char st lexbuf = Some '.' then begin
           retreat lexbuf 1;
-          let digits = String.sub s 0 (String.length s - 1) in
+          let digits = String.take (String.length s - 1) s in
           let valid = number_prefix (Lexing.from_string digits) in
           let body = number_body (Lexing.from_string digits) in
           if valid < String.length digits then

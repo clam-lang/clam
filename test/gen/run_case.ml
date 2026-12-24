@@ -7,8 +7,8 @@ let timeout = 15.
    case with no expected file passes only when there is no output. *)
 let () =
   let c6c, file, id, keep =
-    match Array.to_list Sys.argv with
-    | _ :: c6c :: file :: id :: keep -> (c6c, file, id, keep)
+    match Sys.args with
+    | c6c :: file :: id :: keep -> (c6c, file, id, keep)
     | _ -> invalid_arg "run_case: C6C FILE ID KEEP..."
   in
   let stdout_file = id ^ ".stdout.actual"

@@ -1,3 +1,5 @@
 (library
  (name report)
- (libraries source grace grace.ansi_renderer))
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source grace grace.ansi_renderer))

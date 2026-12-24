@@ -26,10 +26,9 @@ let check src =
         Parsed (List.length diagnostics)
       else Lossy
 
-let slice src start stop = String.sub src start (stop - start)
-let text src (t : Token.t) = slice src t.span.start t.span.stop
-let upto src (t : Token.t) = String.sub src 0 t.span.start
-let from src (t : Token.t) = slice src t.span.stop (String.length src)
+let text src (t : Token.t) = Source.Span.text src t.span
+let upto src (t : Token.t) = String.take t.span.start src
+let from src (t : Token.t) = String.drop t.span.stop src
 
 let rec pairs = function
   | a :: (b :: _ as rest) -> (a, b) :: pairs rest
@@ -51,7 +50,7 @@ let mutations src =
         ( "swap",
           a,
           upto src a ^ text src b
-          ^ slice src a.span.stop b.span.start
+          ^ String.slice ~start:a.span.stop ~stop:b.span.start src
           ^ text src a ^ from src b ))
       (pairs tokens)
 
@@ -117,7 +116,7 @@ let show kind line col file =
     (mutations (read file))
 
 let () =
-  match List.tl (Array.to_list Sys.argv) with
+  match Sys.args with
   | [ "--show"; kind; line; col; file ] ->
       show kind (int_of_string line) (int_of_string col) file
   | "--digest" :: files -> digest files

@@ -1,3 +1,5 @@
 (library
  (name token)
- (libraries source))
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source))

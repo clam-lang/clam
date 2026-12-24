@@ -1,8 +1,8 @@
 let of_tree tree =
   let rec go acc (tree : Green.t) =
-    List.fold_left
-      (fun acc -> function
-        | Green.Token t -> t :: acc | Green.Tree t -> go acc t)
-      acc tree.children
+    tree.children
+    |> List.fold ~init:acc (fun acc -> function
+      | Green.Token t -> t :: acc
+      | Green.Tree t -> go acc t)
   in
   List.rev (go [] tree)
