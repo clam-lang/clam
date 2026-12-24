@@ -51,6 +51,7 @@ The grammar is context free: the parser never needs to know whether a name is a 
 - Declarators cannot be parenthesised. `T (x);` is always a call.
 - There is no C cast syntax. Conversions are written `x as T`.
 - The operand of `sizeof` is parsed as type-or-expression and resolved during name resolution.
+- `<` opens a type argument list only where a type is expected, or after `::`. In `Vec<Vec<int>>` the `>>` closes two lists.
 
 ## Modules
 
@@ -165,7 +166,8 @@ swap(&x, &y);
 
 - **A type parameter is opaque.** Inside the definition a `T` can be stored, copied, passed, pointed to and measured with `sizeof`. Nothing else: no arithmetic, comparison, field access or method calls.
 - **Checked once.** Because the body cannot depend on what `T` is, it is type checked at the definition, and no error can appear only at some use.
-- **Inferred.** Type arguments are found by matching argument types against parameter types. They are written explicitly only when that does not determine them.
+- **Inferred.** Type arguments are found by matching argument types against parameter types, and from the type the result is used as: `int* p = alloc(a);`. They are written explicitly only when neither determines them.
+- **Explicit type arguments follow Rust.** Where a type is expected they are written plainly, `Vec<int>`. In an expression, `<` after a name is always less-than, so type arguments need `::` first: `alloc::<int>(a)`.
 - **Operations are passed in.** A function that needs to compare or hash takes the operation as an argument, `void sort<T>(T[] xs, bool(T* a, T* b)* less);`, or is written as a functor.
 - **Compiled per use.** Each distinct set of type arguments is compiled separately. `Vec<int>` is the same type wherever it is written.
 - **Declared in the interface, defined in the implementation.** A `.c6i` contains only the declaration, `void swap<T>(T* a, T* b);`, never code. The compiler must be able to see the body wherever the function is used, from the source or from a compiled form of the module. This and functors are the two exceptions to compiling against interfaces alone.
@@ -467,8 +469,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 
 1. Error handling: the result type and its syntax, what an error is (any enum, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
 2. Optionals: the exact narrowing rules (which variables qualify, what `auto q = p` gives after a check), unwrapping by assertion, supplying a default, the empty value for non-pointers, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
-3. Type parameter syntax. `<T>` is used for now. At a declaration and in a type it parses cleanly, but explicit type arguments on a call, `f<T>(x)`, are ambiguous with comparisons.
-4. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
-5. Symbol naming scheme for modules and functor applications.
-6. Conversions: the macros for lossy and unsafe conversions, and what a lossy one does when a value does not fit (truncate, trap, or both under different names).
-7. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
+3. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
+4. Symbol naming scheme for modules and functor applications.
+5. Conversions: the macros for lossy and unsafe conversions, and what a lossy one does when a value does not fit (truncate, trap, or both under different names).
+6. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
