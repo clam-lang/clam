@@ -130,41 +130,49 @@ type Handler = void(Request* req, Response* res)*;    // named
 - String literals are `const char[]`. They are still NUL-terminated in storage, so passing a literal to C is free.
 - Converting an arbitrary slice to `char*` for C is explicit.
 
-### Enums with payloads
+### Enum unions
 
-Plain C enums are unchanged. An enum whose cases carry data is a tagged union, laid out as a C struct of a tag followed by a union.
+Plain C enums and unions are unchanged. An `enum union` is a tagged union: the body is an ordinary union body, and the compiler adds and maintains the tag. A case with no data has type `void`.
 
 ```c
-enum Shape {
-    Circle(float radius),
-    Rect(float w, float h),
-    Empty,
-}
+enum union Shape {
+    float circle;
+    struct { float w; float h; } rect;
+    void empty;
+};
+
+Shape s = { .rect = { 2, 3 } };
 ```
 
 is equivalent to this C (exact names depend on the symbol naming scheme):
 
 ```c
-enum Shape_Tag { Shape_Circle, Shape_Rect, Shape_Empty };
+enum Shape_Tag { Shape_circle, Shape_rect, Shape_empty };
 
 struct Shape {
     enum Shape_Tag tag;
     union {
-        struct { float radius; } Circle;
-        struct { float w; float h; } Rect;
+        float circle;
+        struct { float w; float h; } rect;
     };
 };
 ```
 
+The tag is an enum and follows C23's rules for one: `int`-compatible by default, or a fixed underlying type.
+
+```c
+enum union Shape : uint8_t { ... };    // one-byte tag
+```
+
 ### Switch
 
-`switch` keeps C's syntax with two changes: each case breaks automatically at the end of its body, and a case can bind the payload of an enum.
+`switch` keeps C's syntax with two changes: each case breaks automatically at the end of its body, and a case can bind the payload of an enum union.
 
 ```c
 switch (s) {
-    case Circle(r):  area = 3.14159f * r * r;
-    case Rect(w, h): area = w * h;
-    case Empty:      area = 0;
+    case circle(r): area = 3.14159f * r * r;
+    case rect(r):   area = r.w * r.h;
+    case empty:     area = 0;
 }
 ```
 
@@ -172,16 +180,16 @@ is equivalent to this C:
 
 ```c
 switch (s.tag) {
-    case Shape_Circle: { float r = s.Circle.radius; area = 3.14159f * r * r; break; }
-    case Shape_Rect:   { float w = s.Rect.w; float h = s.Rect.h; area = w * h; break; }
-    case Shape_Empty:  { area = 0; break; }
+    case Shape_circle: { float r = s.circle; area = 3.14159f * r * r; break; }
+    case Shape_rect:   { typeof(s.rect) r = s.rect; area = r.w * r.h; break; }
+    case Shape_empty:  { area = 0; break; }
 }
 ```
 
 - There is no implicit fallthrough, for any switch, including over integers.
 - `fallthrough;` as the last statement of a case continues into the next case, as in Go. It cannot fall into a case that binds a payload.
 - Consecutive case labels with no body between them share one body: `case 1: case 2: ...`. Cases that bind payloads cannot be grouped this way.
-- A switch over an enum must cover every case or have a `default`.
+- A switch over an enum or enum union must cover every case or have a `default`.
 - Payload bindings are copies, like any other C binding.
 
 ## Other changes from C
@@ -240,7 +248,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 6. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
 7. Symbol naming scheme for modules and functor applications.
 8. Which conversions `as` allows, and whether the unsafe ones get a separate spelling.
-9. Declaration syntax for enums with payloads. The current one does not look like C.
+9. Enum unions: how a `void` case is constructed, and whether the tag can be an existing enum type (for C structs that already have a kind field and a union).
 10. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
 11. Whether `goto` stays.
 12. Mutability default: C's `const` opt-in, or immutable by default, and the keyword.
