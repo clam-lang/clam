@@ -9,6 +9,9 @@ val sub : State.t -> expected:Ty.t -> Ast.expr option -> Typed.expr
 val infer : State.t -> Ast.expr option -> Typed.expr
 (** An expression with nothing around it that requires a type. *)
 
+val value : State.t -> Ast.expr option -> Typed.expr
+(** The same, where a `void` is an error. *)
+
 val condition : State.t -> Ast.expr option -> Typed.expr
 (** Something used as true or false. *)
 

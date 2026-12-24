@@ -54,6 +54,10 @@ let read : Core.place -> Core.expr = function
   | Local_place local -> Local local
   | Global_place global -> Global global
 
+let constant : Typed.constant -> Core.constant = function
+  | Int_value n -> Int32_value n
+  | Bool_value b -> Bool_value b
+
 (* Expressions *)
 
 let pure value = { before = []; value }
@@ -208,10 +212,15 @@ let local st ({ symbol; ty; initializer_ } : Typed.local) : Core.stmt list =
       (Core.Declare (local, None) :: before)
       @ [ Assign (Local_place local, value) ]
 
-let header st ({ declared; condition = c } : Typed.header) =
+let header_with value_of st ({ declared; condition } : Typed.header) =
   let declared = List.concat_map (local st) declared in
-  let { before; value } = condition st c in
+  let { before; value } = value_of st condition in
   (declared @ before, value)
+
+let header = header_with condition
+
+(* A `switch` is on the value itself. *)
+let switched = header_with expr
 
 let assign st target op (value : Typed.expr) : Core.stmt list =
   let place = place st target in
@@ -226,7 +235,45 @@ let assign st target op (value : Typed.expr) : Core.stmt list =
       in
       before @ [ Assign (place, value) ]
 
-let rec stmt st : Typed.stmt -> Core.stmt list = function
+(* Where `break` and `continue` lead. *)
+
+module Labels = Map.Make (Int)
+
+type exits = { leave : Core.label; continue : Core.label option }
+(** [continue] is [None] for a `switch`. *)
+
+let new_label st = Core.Label (fresh st)
+
+let find (Typed.Label label) exits =
+  match Labels.find_opt label exits with
+  | Some found -> found
+  | None -> failwith "a label that is not around its use"
+
+let add (Typed.Label label) found exits = Labels.add label found exits
+
+let continue label exits =
+  match (find label exits).continue with
+  | Some label -> label
+  | None -> failwith "a `continue` of a `switch`"
+
+let rec breaks label body = List.exists (stmt_breaks label) body
+
+and stmt_breaks label : Core.stmt -> bool = function
+  | Break target -> target = label
+  | Switch { cases; default; _ } ->
+      default = label || List.exists (fun (_, target) -> target = label) cases
+  | If { then_; else_; _ } -> breaks label then_ || breaks label else_
+  | Loop { body; _ } | Labeled (_, body) | Block body -> breaks label body
+  | Declare _ | Assign _ | Call _ | Discard _ | Return _ -> false
+
+(* A block that can be left early, if anything in it does so. *)
+let labeled label body : Core.stmt list =
+  if breaks label body then [ Labeled (label, body) ] else body
+
+let leave_unless label condition : Core.stmt =
+  If { condition; then_ = []; else_ = [ Break label ] }
+
+let rec stmt st exits : Typed.stmt -> Core.stmt list = function
   | Local l -> local st l
   | Assign { target; op; value } -> assign st target op value
   | Expr e -> effects st e
@@ -234,22 +281,101 @@ let rec stmt st : Typed.stmt -> Core.stmt list = function
   | Return (Some e) ->
       let { before; value } = expr st e in
       before @ [ Return (Some value) ]
-  | Block body -> [ Block (stmts st body) ]
+  | Block body -> [ Block (stmts st exits body) ]
   | If { header = h; then_; else_ } ->
       let before, condition = header st h in
-      let then_ = stmts st then_ in
-      let else_ = stmts st else_ in
+      let then_ = stmts st exits then_ in
+      let else_ = stmts st exits else_ in
       [ Block (before @ [ If { condition; then_; else_ } ]) ]
-  | While { header = h; body } -> [ while_ st h body ]
+  | While { label; header = h; body } ->
+      let before leave =
+        let before, condition = header st h in
+        before @ [ leave_unless leave condition ]
+      in
+      [ loop st exits label ~before ~body ~after:(fun _ -> []) ]
+  | Do { label; body; condition = c } ->
+      let after leave =
+        let { before; value } = condition st c in
+        before @ [ leave_unless leave value ]
+      in
+      [ loop st exits label ~before:(fun _ -> []) ~body ~after ]
+  | For { label; init; condition = c; step; body } ->
+      let init = stmts st exits init in
+      let before leave =
+        match c with
+        | None -> []
+        | Some c ->
+            let { before; value } = condition st c in
+            before @ [ leave_unless leave value ]
+      in
+      let after _ = stmts st exits step in
+      [ Block (init @ [ loop st exits label ~before ~body ~after ]) ]
+  | Switch { label; header = h; clauses } -> [ switch st exits label h clauses ]
+  | Break label -> [ Break (find label exits).leave ]
+  | Continue label -> [ Break (continue label exits) ]
   | Invalid_stmt -> failwith "a statement that was reported reached Lower"
 
-and while_ st h body : Core.stmt =
-  let label = Core.Label (fresh st) in
-  let before, condition = header st h in
-  let leave = Core.If { condition; then_ = []; else_ = [ Break label ] } in
-  Loop { label; body = before @ (leave :: stmts st body) }
+and stmts st exits list = List.concat_map (stmt st exits) list
 
-and stmts st list = List.concat_map (stmt st) list
+(* [before] and [after] are what each iteration does around the body, given the
+   label that leaves the loop. A `continue` leaves the body alone. *)
+and loop st exits label ~before ~body ~after : Core.stmt =
+  let leave = new_label st in
+  let continue = new_label st in
+  let before = before leave in
+  let exits = add label { leave; continue = Some continue } exits in
+  let body = labeled continue (stmts st exits body) in
+  Loop { label = leave; body = before @ body @ after leave }
+
+(* Each clause has a block around the ones before it and the [Switch], and its
+   body comes after that block:
+   {v
+     leave: { second: { first: { switch ... } body of first; break leave } body of second }
+   v} *)
+and switch st exits label h clauses : Core.stmt =
+  let leave = new_label st in
+  let exits = add label { leave; continue = None } exits in
+  let before, value = switched st h in
+  let clauses =
+    List.map
+      (fun ({ cases; body; ending } : Typed.clause) ->
+        let entry = new_label st in
+        (entry, cases, clause_body st exits leave body ending))
+      clauses
+  in
+  let dispatch : Core.stmt =
+    Switch
+      {
+        value;
+        cases =
+          clauses
+          |> List.map (fun (entry, cases, _) -> (constants cases, entry))
+          |> List.filter (fun (constants, _) -> not (List.is_empty constants));
+        default = default_of leave clauses;
+      }
+  in
+  let enter inner (entry, _, body) = Core.Labeled (entry, inner) :: body in
+  Labeled (leave, before @ List.fold ~init:[ dispatch ] enter clauses)
+
+and clause_body st exits leave body ending : Core.stmt list =
+  let body = Core.Block (stmts st exits body) in
+  match (ending : Typed.ending) with
+  | Leaves -> [ body; Break leave ]
+  | Falls_through -> [ body ]
+
+and constants cases =
+  cases
+  |> List.filter_map (function
+    | Typed.Value value -> Some (constant value)
+    | Default -> None)
+
+and default_of leave clauses =
+  let has_default (_, cases, _) =
+    List.exists (function Typed.Default -> true | Value _ -> false) cases
+  in
+  match List.find_opt has_default clauses with
+  | Some (entry, _, _) -> entry
+  | None -> leave
 
 (* Declarations *)
 
@@ -261,12 +387,8 @@ let param st ({ symbol; ty = t } : Typed.param) =
 let function_ st ({ symbol; params; result; body } : Typed.fn) : Core.fn =
   ignore (global st symbol);
   let params = List.map (param st) params in
-  let body = stmts st body in
+  let body = stmts st Labels.empty body in
   { symbol; params; result = result_ty result; body }
-
-let constant : Typed.constant -> Core.constant = function
-  | Int_value n -> Int32_value n
-  | Bool_value b -> Bool_value b
 
 let variable st ({ symbol; value } : Typed.variable) : Core.variable =
   ignore (global st symbol);

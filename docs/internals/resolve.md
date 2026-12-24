@@ -4,7 +4,7 @@
 
 - A path of one name is looked up in the function's scopes, then in the module. In a longer path every name but the last is a module.
 - A scope is an immutable value. A statement gives the scope after it, and only a declaration changes it.
-- As in C23, a variable is in scope in its own initializer, and the parameters are in the same block as the function's body.
-- Members, methods and the names in `case` labels need types. They are left to the checker.
+- As in C23, a variable is in scope in its own initializer unless its type is inferred from it, and the parameters are in the same block as the function's body.
+- Members and methods need types, and are left to the checker, as is what a `break` or `continue` names. A name in a `case` label is resolved here, which has to change when a `switch` can be on an enum union.
 
 `c6c resolve FILE` runs the phases up to here, and the cases in `test/cases/resolve/` run it.

@@ -1,0 +1,13 @@
+void f(int n) {
+    break;
+    continue;
+    if (n) { break; }
+    switch (n) { case 1: continue; }
+    while (n) { break missing; continue missing; }
+    first: while (n) {}
+    while (n) { break first; }
+    chosen: switch (n) {
+        case 1: while (n) { continue chosen; }
+        case 2: break chosen;
+    }
+}

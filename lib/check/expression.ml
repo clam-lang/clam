@@ -248,8 +248,10 @@ and typed_literal st e l =
       reject st e (fun span ->
           Diagnostic.not_implemented span "this kind of literal is")
 
-(* Something used as true or false. *)
-and condition st e =
+(* Something used as true or false, which is any value for now. *)
+and condition st e = value st e
+
+and value st e =
   let value = infer st e in
   match (value.ty, e) with
   | Void, Some e -> reject st e Errors.not_a_value

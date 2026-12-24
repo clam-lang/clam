@@ -5,8 +5,14 @@ type t = {
   resolved : Resolve.t;
   values : Interface.t;
   mutable locals : Ty.t Symbols.t;  (** of every function checked so far *)
+  mutable next_label : int;
   mutable diagnostics : Diagnostic.t list;  (** the last one first *)
 }
+
+let new_label st =
+  let label = st.next_label in
+  st.next_label <- label + 1;
+  Typed.Label label
 
 let report st diagnostic = st.diagnostics <- diagnostic :: st.diagnostics
 let invalid : Typed.expr = { desc = Invalid; ty = Error }

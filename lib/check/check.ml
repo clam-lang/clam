@@ -78,7 +78,15 @@ let variables st module_ decl =
   else List.filter_map (variable st module_) (Var_decl.variables decl)
 
 let run module_ ~resolved ~values file =
-  let st = { resolved; values; locals = Symbols.empty; diagnostics = [] } in
+  let st =
+    {
+      resolved;
+      values;
+      locals = Symbols.empty;
+      next_label = 0;
+      diagnostics = [];
+    }
+  in
   let decls = File.decls file in
   let variables =
     decls

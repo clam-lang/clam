@@ -1,0 +1,26 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+int x = 5;
+
+int main() {
+    auto n = 40 + 2;
+    print(n);
+    auto x = x + 1;
+    print(x);
+    auto big = x > 3;
+    if (big) print(1);
+    for (auto i = 0; i < 2; i++) print(i);
+    if (auto y = x * 2; y > 1) print(y);
+}

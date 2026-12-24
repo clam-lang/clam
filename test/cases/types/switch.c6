@@ -1,0 +1,19 @@
+void nothing() {}
+
+void f(int n, bool b) {
+    switch (nothing()) {}
+    switch (n) { case true: }
+    switch (b) { case 2: case 1: case true: }
+    switch (n) { case n: case f(n, b): case 1 / 0: }
+    switch (n) {
+        case 1:
+        case 2:
+        case 1:
+        default:
+        case 3 - 1:
+        default:
+    }
+    switch (n) { case missing: }
+    switch (n) { case 1: int x = 1; case 2: x = 2; }
+    switch (n) { [[maybe_unused]] case 1: }
+}

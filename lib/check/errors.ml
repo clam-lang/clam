@@ -69,13 +69,60 @@ let undefined_label : Constant.undefined -> string = function
   | Shift_count -> "shifts by a count out of range"
   | Shift_of_negative -> "shifts a negative number left"
 
-let not_constant span (error : Constant.error) =
+let inferred_without_initializer span =
+  Diagnostic.error span ~label:"no initializer"
+    "a variable declared with `auto` must have an initializer"
+
+let inferred_several span =
+  Diagnostic.error span ~label:"a second variable"
+    "a declaration with `auto` must declare one variable"
+
+let nothing_to_leave span =
+  Diagnostic.error span ~label:"nothing to leave"
+    "`break` must be inside a loop or a `switch`"
+
+let nothing_to_continue span =
+  Diagnostic.error span ~label:"no loop to continue"
+    "`continue` must be inside a loop"
+
+let no_such_label span name =
+  Diagnostic.error span ~label:"not a label around this"
+    (Format.asprintf "no loop or `switch` around this is labeled `%s`" name)
+
+let continue_of_switch span name =
+  Diagnostic.error span ~label:"labels a `switch`"
+    (Format.asprintf "`continue %s;` must name a loop" name)
+
+let label_twice span name ~earlier =
+  Diagnostic.error span ~label:"used again here"
+    ~related:[ (earlier, "first used here") ]
+    (Format.asprintf "the label `%s` is used twice in one function" name)
+
+let misplaced_fallthrough span =
+  Diagnostic.error span ~label:"not at the end of a case"
+    "`fallthrough;` must be the last statement of a case that another case \
+     follows"
+
+let case_twice span ~earlier =
+  Diagnostic.error span ~label:"the same value again"
+    ~related:[ (earlier, "first used here") ]
+    "each `case` of a `switch` must have a different value"
+
+let default_twice span ~earlier =
+  Diagnostic.error span ~label:"a second `default`"
+    ~related:[ (earlier, "the first one") ]
+    "a `switch` must have at most one `default`"
+
+let must_be_constant what span (error : Constant.error) =
   let because label =
     Some
       (Diagnostic.error span ~label
-         "the initializer of a module's variable must be a constant expression")
+         (Format.asprintf "%s must be a constant expression" what))
   in
   match error with
   | Not_constant -> because "not constant"
   | Undefined undefined -> because (undefined_label undefined)
   | Already_reported -> None
+
+let not_constant = must_be_constant "the initializer of a module's variable"
+let case_not_constant = must_be_constant "the value of a `case`"

@@ -183,14 +183,27 @@ let local_specifier st (token : Token.t) =
     (Diagnostic.not_implemented token.span
        (Format.asprintf "`%a` in a function is" Token.pp_kind token.kind))
 
-(* As in C23, a variable is in scope in its own initializer. *)
+(* As in C23, a variable is in scope in its own initializer, unless its type is
+   inferred from it. *)
+let inferred_variable st scope v =
+  expr_opt st scope (Variable.initializer_ v);
+  bind st scope (Variable.name v)
+
 let variable st scope v =
   let scope = bind st scope (Variable.name v) in
   expr_opt st scope (Variable.initializer_ v);
   scope
 
 let local_variables st scope decl =
-  List.iter (local_specifier st) (Var_decl.specifiers decl);
+  let is_auto (token : Token.t) =
+    match token.kind with Auto -> true | _ -> false
+  in
+  Var_decl.specifiers decl
+  |> List.filter (fun token -> not (is_auto token))
+  |> List.iter (local_specifier st);
+  let variable =
+    match Var_decl.ty decl with Some _ -> variable | None -> inferred_variable
+  in
   Var_decl.variables decl |> List.fold ~init:scope (variable st)
 
 (* A declaration that is not a variable declares nothing the slice knows. *)
@@ -239,9 +252,7 @@ and closed_stmt st scope = function
   | Stmt_block b -> stmts st (enter scope) (Block.stmts b)
   | Stmt_return s -> expr_opt st scope (Return_stmt.value s)
   | Stmt_expr s -> expr_opt st scope (Expr_stmt.expr s)
-  | Stmt_assign s ->
-      expr_opt st scope (Assign_stmt.target s);
-      expr_opt st scope (Assign_stmt.value s)
+  | Stmt_assign s -> assignment st scope s
   | Stmt_if s ->
       let scope = header_opt st scope (If_stmt.header s) in
       Option.iter (closed_stmt st scope) (If_stmt.then_ s);
@@ -249,15 +260,52 @@ and closed_stmt st scope = function
   | Stmt_while s ->
       let scope = header_opt st scope (While_stmt.header s) in
       Option.iter (closed_stmt st scope) (While_stmt.body s)
-  | Stmt_switch s -> not_implemented st s "`switch` is"
-  | Stmt_do s -> not_implemented st s "`do` is"
-  | Stmt_for s -> not_implemented st s "`for` is"
-  | Stmt_break s -> not_implemented st s "`break` is"
-  | Stmt_continue s -> not_implemented st s "`continue` is"
+  | Stmt_do s ->
+      Option.iter (closed_stmt st scope) (Do_stmt.body s);
+      ignore (header_opt st scope (Do_stmt.header s))
+  | Stmt_for s -> for_ st scope s
+  | Stmt_switch s ->
+      let scope = header_opt st scope (Switch_stmt.header s) in
+      List.iter (case_clause st scope) (Switch_stmt.clauses s)
+  | Stmt_labeled s -> Option.iter (closed_stmt st scope) (Labeled_stmt.body s)
   | Stmt_defer s -> not_implemented st s "`defer` is"
-  | Stmt_fallthrough s -> not_implemented st s "`fallthrough` is"
-  | Stmt_labeled s -> not_implemented st s "named loops are"
+  (* [Check] finds what a label names, which is not an ordinary name. *)
+  | Stmt_break _ | Stmt_continue _ | Stmt_fallthrough _ -> ()
   | Stmt_empty _ | Stmt_error _ -> ()
+
+and assignment st scope s =
+  expr_opt st scope (Assign_stmt.target s);
+  expr_opt st scope (Assign_stmt.value s)
+
+and for_ st scope s =
+  let scope = enter scope in
+  let scope =
+    match For_stmt.init s with
+    | Some (For_declaration decl) -> local_declaration st scope decl
+    | Some (For_expr e) ->
+        expr st scope e;
+        scope
+    | Some (For_assign s) ->
+        assignment st scope s;
+        scope
+    | Some For_nothing | None -> scope
+  in
+  expr_opt st scope (For_stmt.condition s);
+  (match For_stmt.step s with
+  | Some (Step_expr e) -> expr st scope e
+  | Some (Step_assign s) -> assignment st scope s
+  | None -> ());
+  Option.iter (closed_stmt st scope) (For_stmt.body s)
+
+(* The value of a `case` is an ordinary expression while a `switch` is only on
+   an `int` or a `bool`. *)
+and case_clause st scope clause =
+  Case_clause.labels clause
+  |> List.iter (fun label ->
+      match Case_label.case label with
+      | Some (Case e) -> expr st scope e
+      | Some Default | None -> ());
+  stmts st (enter scope) (Case_clause.body clause)
 
 and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 

@@ -1,0 +1,10 @@
+int f(int a) {
+    for (int i = i; i < a; i++) { int i = 1; }
+    i = 1;
+    do { int d = 1; } while (d);
+    switch (int s = a; s) { case 1: int c = s; case 2: c = 1; }
+    s = 1;
+    auto x = x;
+    int a = 1;
+    return x;
+}

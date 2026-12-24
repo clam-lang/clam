@@ -316,7 +316,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 
 - A variable is declared by its type, then its name, then an optional initializer.
 - `static` is valid only on a variable declared in a block, where it means what it means in C23.
-- `constexpr` and `auto` are C23's.
+- `constexpr` and `auto` are C23's. A declaration with no type but `auto` declares one variable, which has an initializer and is not in scope in it.
 - The initializer of a variable declared at module level is a constant expression. No code runs before `main`.
 - A braced initializer takes its meaning from the declared type (section 4).
 
@@ -328,7 +328,11 @@ Types, functions, variables, enumeration constants and type parameters share the
 - In a function whose return type is `void`, `return;` means `return {};`, and reaching the end of the body returns `{}`.
 - A function type or an array type written as a parameter type is not adjusted to a pointer (6.7.7.4). An array parameter is passed by value, and a parameter cannot have a function type.
 - In a function with any other return type, the end of the body must not be reachable, or it is an error. Reaching the end of a function named `main` that returns `int` returns 0, as in C23 (5.1.2.3.4).
-- The end of a statement is taken to be reachable, except for a `return`, a loop whose controlling expression is missing or is a constant expression that is true, when no `break` leaves it, and an `if` with an `else` when neither branch's end is reachable. The end of a block is reachable when the end of each of its statements is.
+- The end of a block is reachable when the end of each of its statements is. The end of a statement is taken to be reachable, except for:
+  - `return`, `break` and `continue`;
+  - a loop whose controlling expression is missing or is a constant expression that is true, when no `break` leaves it;
+  - an `if` with an `else`, when neither branch's end is reachable;
+  - a `switch` with a `default`, when no `break` leaves it and the end of no case body is reachable, not counting a body that ends in `fallthrough`.
 - `main` is the program's entry point and has the C symbol `main` (section 9).
 
 ### `extern`
@@ -627,6 +631,7 @@ jump-statement: in addition to C23
 - `break L;` leaves the enclosing loop or `switch` labeled `L`.
 - `continue L;` continues the enclosing loop labeled `L`. `L` must label a loop.
 - These follow C2y's named loops (N3355).
+- As in C23 (6.8.2), a label is used once in a function.
 
 ### `defer`
 

@@ -1,0 +1,12 @@
+error: the label `a` is used twice in one function
+    ┌─ label_twice.c6:3:5
+  2 │      a: while (n) {}
+    │      - first used here
+  3 │      a: while (n) { b: for (;;) { b: do {} while (n); } }
+    │      ^ used again here
+error: the label `b` is used twice in one function
+    ┌─ label_twice.c6:3:34
+  3 │      a: while (n) { b: for (;;) { b: do {} while (n); } }
+    │                     -             ^ used again here
+    │                     │
+    │                     first used here

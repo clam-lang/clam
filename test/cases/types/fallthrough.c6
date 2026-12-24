@@ -1,0 +1,11 @@
+void f(int n) {
+    fallthrough;
+    switch (n) {
+        case 1: fallthrough;
+        case 2: fallthrough; n = 1;
+        case 3: { fallthrough; }
+        case 4: if (n) fallthrough;
+        case 5: fallthrough;
+    }
+    switch (n) { case 1: while (n) { fallthrough; } case 2: }
+}

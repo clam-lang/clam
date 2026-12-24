@@ -1,0 +1,41 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+int main() {
+    outer: for (int i = 0; i < 4; i++) {
+        inner: for (int j = 0; j < 4; j++) {
+            if (j == 2) continue outer;
+            if (i == 3) break outer;
+            if (j == 1) continue inner;
+            print(i * 10 + j);
+        }
+        print(-1);
+    }
+    int n = 0;
+    count: while (true) {
+        n++;
+        switch (n) {
+            case 1: continue;
+            case 5: break count;
+            case 3: break;
+            default: print(n);
+        }
+        print(100 + n);
+    }
+    chosen: switch (n) {
+        case 5:
+            while (true) { print(n); break chosen; }
+            print(-2);
+    }
+}

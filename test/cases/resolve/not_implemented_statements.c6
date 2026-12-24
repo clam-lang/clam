@@ -1,11 +1,6 @@
 int f(int a) {
     static int s;
-    auto t = 1;
     type U = int;
-    switch (a) { case 1: }
-    do { } while (a);
-    for (;;) { }
-    outer: while (a) { break; continue; }
     defer a = 1;
     return a;
 }

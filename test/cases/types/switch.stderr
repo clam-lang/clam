@@ -1,0 +1,64 @@
+error: a value of type `void` must not be used
+    ┌─ switch.c6:4:13
+  4 │      switch (nothing()) {}
+    │              ^^^^^^^^^ has type `void`
+error: expected a value of type `int`
+    ┌─ switch.c6:5:23
+  5 │      switch (n) { case true: }
+    │                        ^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: the value of a literal must fit its type, `bool`
+    ┌─ switch.c6:6:23
+  6 │      switch (b) { case 2: case 1: case true: }
+    │                        ^ does not fit
+error: each `case` of a `switch` must have a different value
+    ┌─ switch.c6:6:34
+  6 │      switch (b) { case 2: case 1: case true: }
+    │                           ------- ^^^^^^^^^^ the same value again
+    │                           │
+    │                           first used here
+error: the value of a `case` must be a constant expression
+    ┌─ switch.c6:7:23
+  7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
+    │                        ^ not constant
+error: expected a value of type `int`
+    ┌─ switch.c6:7:31
+  7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
+    │                                ^^^^^^^ has type `void`
+error: the value of a `case` must be a constant expression
+    ┌─ switch.c6:7:45
+  7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
+    │                                              ^^^^^ divides by zero
+error: each `case` of a `switch` must have a different value
+    ┌─ switch.c6:11:9
+  9 │          case 1:
+    │          ------- first used here
+ 10 │          case 2:
+ 11 │          case 1:
+    │          ^^^^^^^ the same value again
+error: each `case` of a `switch` must have a different value
+    ┌─ switch.c6:13:9
+ 10 │          case 2:
+    │          ------- first used here
+    ·  
+ 13 │          case 3 - 1:
+    │          ^^^^^^^^^^^ the same value again
+error: a `switch` must have at most one `default`
+    ┌─ switch.c6:14:9
+ 12 │          default:
+    │          -------- the first one
+ 13 │          case 3 - 1:
+ 14 │          default:
+    │          ^^^^^^^^ a second `default`
+error: nothing named `missing` is in scope
+    ┌─ switch.c6:16:23
+ 16 │      switch (n) { case missing: }
+    │                        ^^^^^^^ not declared
+error: nothing named `x` is in scope
+    ┌─ switch.c6:17:45
+ 17 │      switch (n) { case 1: int x = 1; case 2: x = 2; }
+    │                                              ^ not declared
+error: attributes are not implemented yet
+    ┌─ switch.c6:18:18
+ 18 │      switch (n) { [[maybe_unused]] case 1: }
+    │                   ^^^^^^^^^^^^^^^^ 

@@ -68,8 +68,61 @@ int f(int int_, bool b) {
             }
         }
         c6_end_2:;
-        int c6_3_tmp = putchar((c6_1_b ? 1 : 2));
+        int c6_4_tmp = putchar((c6_1_b ? 1 : 2));
         return c6_shl(c6_main_fad58de7_count, 1);
+    }
+    |}]
+
+(* What [emit] adds after the part that every module starts with. *)
+let show src =
+  let { Front_end.values; typed } = Front_end.check src in
+  let c = C_backend.emit (Lower.run ~values typed) in
+  let empty = C_backend.emit { imports = []; variables = []; functions = [] } in
+  print_string (String.drop (String.length (String.trim empty)) c)
+
+let%expect_test "switch and continue" =
+  show
+    "void f(int n) { while (n) { switch (n) { case 1: case -2: continue; \
+     default: n = 0; } n = 1; } }";
+  [%expect
+    {|
+    extern void c6_main_fad58de7_f(int);
+
+    void c6_main_fad58de7_f(int c6_0_n) {
+        while (true) {
+            if ((c6_0_n != 0)) {
+            } else {
+                goto c6_end_1;
+            }
+            {
+                {
+                    {
+                        {
+                            {
+                                switch (c6_0_n) {
+                                    case 1: case (-2): goto c6_end_4;
+                                    default: goto c6_end_5;
+                                }
+                            }
+                            c6_end_4:;
+                            {
+                                goto c6_end_2;
+                            }
+                            goto c6_end_3;
+                        }
+                        c6_end_5:;
+                        {
+                            c6_0_n = 0;
+                        }
+                        goto c6_end_3;
+                    }
+                    c6_end_3:;
+                    c6_0_n = 1;
+                }
+            }
+            c6_end_2:;
+        }
+        c6_end_1:;
     }
     |}]
 

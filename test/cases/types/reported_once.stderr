@@ -31,11 +31,7 @@ error: nothing named `missing` is in scope
     ┌─ reported_once.c6:8:12
   8 │      while (missing) {}
     │             ^^^^^^^ not declared
-error: `switch` is not implemented yet
+error: `defer` is not implemented yet
     ┌─ reported_once.c6:12:5
- 12 │      switch (n) { default: return n; }
-    │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
-error: `for` is not implemented yet
-    ┌─ reported_once.c6:16:5
- 16 │      for (;;) {}
-    │      ^^^^^^^^^^^ 
+ 12 │      defer n = 1;
+    │      ^^^^^^^^^^^^ 

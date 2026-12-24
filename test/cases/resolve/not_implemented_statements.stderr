@@ -2,31 +2,11 @@ error: `static` in a function is not implemented yet
     ┌─ not_implemented_statements.c6:2:5
   2 │      static int s;
     │      ^^^^^^ 
-error: `auto` in a function is not implemented yet
-    ┌─ not_implemented_statements.c6:3:5
-  3 │      auto t = 1;
-    │      ^^^^ 
 error: type definitions are not implemented yet
-    ┌─ not_implemented_statements.c6:4:5
-  4 │      type U = int;
+    ┌─ not_implemented_statements.c6:3:5
+  3 │      type U = int;
     │      ^^^^^^^^^^^^^ 
-error: `switch` is not implemented yet
-    ┌─ not_implemented_statements.c6:5:5
-  5 │      switch (a) { case 1: }
-    │      ^^^^^^^^^^^^^^^^^^^^^^ 
-error: `do` is not implemented yet
-    ┌─ not_implemented_statements.c6:6:5
-  6 │      do { } while (a);
-    │      ^^^^^^^^^^^^^^^^^ 
-error: `for` is not implemented yet
-    ┌─ not_implemented_statements.c6:7:5
-  7 │      for (;;) { }
-    │      ^^^^^^^^^^^^ 
-error: named loops are not implemented yet
-    ┌─ not_implemented_statements.c6:8:5
-  8 │      outer: while (a) { break; continue; }
-    │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
 error: `defer` is not implemented yet
-    ┌─ not_implemented_statements.c6:9:5
-  9 │      defer a = 1;
+    ┌─ not_implemented_statements.c6:4:5
+  4 │      defer a = 1;
     │      ^^^^^^^^^^^^ 

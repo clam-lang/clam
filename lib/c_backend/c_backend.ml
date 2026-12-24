@@ -93,10 +93,26 @@ let rec pp_stmt ppf = function
         pp_block else_
   | Loop { label; body } ->
       Format.fprintf ppf "while (true) %a@,%a:;" pp_block body pp_label label
-  | Break label -> Format.fprintf ppf "goto %a;" pp_label label
+  | Labeled (label, body) ->
+      Format.fprintf ppf "%a@,%a:;" pp_block body pp_label label
+  | Break label -> pp_break ppf label
+  | Switch { value; cases; default } -> pp_switch ppf value cases default
   | Block body -> pp_block ppf body
   | Return None -> Format.pp_print_string ppf "return;"
   | Return (Some e) -> Format.fprintf ppf "return %a;" pp_expr e
+
+and pp_break ppf label = Format.fprintf ppf "goto %a;" pp_label label
+
+and pp_switch ppf value cases default =
+  let pp_constants ppf =
+    List.iter (Format.fprintf ppf "case %a: " pp_constant)
+  in
+  let pp_case ppf (constants, label) =
+    Format.fprintf ppf "@;<0 4>%a%a" pp_constants constants pp_break label
+  in
+  Format.fprintf ppf "switch (%a) {%a@;<0 4>default: %a@,}" pp_expr value
+    (fun ppf -> List.iter (pp_case ppf))
+    cases pp_break default
 
 and pp_call ppf result callee args =
   let pp_result ppf = Option.iter (Format.fprintf ppf "%a = " pp_declaration) in

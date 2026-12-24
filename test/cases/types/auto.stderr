@@ -1,0 +1,30 @@
+error: a variable declared with `auto` must have an initializer
+    ┌─ auto.c6:4:10
+  4 │      auto a;
+    │           ^ no initializer
+error: a value of type `void` must not be used
+    ┌─ auto.c6:5:14
+  5 │      auto b = nothing();
+    │               ^^^^^^^^^ has type `void`
+error: a declaration with `auto` must declare one variable
+    ┌─ auto.c6:6:17
+  6 │      auto c = 1, d = 2;
+    │                  ^^^^^ a second variable
+error: nothing named `e` is in scope
+    ┌─ auto.c6:7:14
+  7 │      auto e = e;
+    │               ^ not declared
+error: literals that do not fit `int` are not implemented yet
+    ┌─ auto.c6:8:14
+  8 │      auto g = 3000000000;
+    │               ^^^^^^^^^^ 
+error: expected a value of type `int`
+    ┌─ auto.c6:10:9
+ 10 │      h = true;
+    │          ^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `bool`
+    ┌─ auto.c6:14:9
+ 14 │      i = n;
+    │          ^ has type `int`
+    = compare it: `... != 0`

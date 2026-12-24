@@ -29,7 +29,7 @@ Core is structured: blocks, `if`, `loop`, `switch` and `break` to a named block,
 
 A thin slice goes through every phase to a running program first. Features are then added one at a time, each through every phase and with end-to-end cases.
 
-1. The slice: functions, `int` and `bool`, locals, `if`, `while`, calls, `extern`, two files joined by `#include` with a `.c6i` for one of them, and the C backend.
+1. The slice: functions, `int` and `bool`, locals, statements except `defer`, calls, `extern`, two files joined by `#include` with a `.c6i` for one of them, and the C backend.
 2. Structs and pointers.
 3. Abstract types.
 4. C headers.

@@ -62,6 +62,16 @@ let rec pp_stmt ppf = function
       Format.fprintf ppf "loop %a%a" pp_label label pp_body body
   | Break label -> Format.fprintf ppf "break %a" pp_label label
   | Block body -> Format.fprintf ppf "block%a" pp_body body
+  | Labeled (label, body) ->
+      Format.fprintf ppf "block %a%a" pp_label label pp_body body
+  | Switch { value; cases; default } ->
+      let pp_case ppf (constants, label) =
+        Format.fprintf ppf "@;<0 2>%a: break %a" (pp_commas pp_constant)
+          constants pp_label label
+      in
+      Format.fprintf ppf "switch %a%a@;<0 2>default: break %a" pp_expr value
+        (Format.pp_print_list ~pp_sep:(fun _ () -> ()) pp_case)
+        cases pp_label default
   | Return None -> Format.pp_print_string ppf "return"
   | Return (Some e) -> Format.fprintf ppf "return %a" pp_expr e
 

@@ -29,7 +29,7 @@ type expr =
 
 type place = Local_place of local | Global_place of global
 
-(** Names a loop, for [Break]. Unique in a function. *)
+(** Names a loop or a block, for [Break]. Unique in a function. *)
 type label = Label of int
 
 type stmt =
@@ -41,7 +41,15 @@ type stmt =
   | Discard of expr
   | If of { condition : expr; then_ : stmt list; else_ : stmt list }
   | Loop of { label : label; body : stmt list }  (** until a [Break] *)
-  | Break of label
+  | Labeled of label * stmt list  (** a block that a [Break] can leave *)
+  | Break of label  (** leaves what it names, which is around it *)
+  | Switch of {
+      value : expr;
+      cases : (constant list * label) list;
+      default : label;
+    }
+      (** the [Break] of the case that [value] equals, or of [default]. The
+          constants are different. *)
   | Block of stmt list
   | Return of expr option
 

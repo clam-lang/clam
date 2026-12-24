@@ -1,0 +1,24 @@
+error: `fallthrough;` must be the last statement of a case that another case follows
+    ┌─ fallthrough.c6:2:5
+  2 │      fallthrough;
+    │      ^^^^^^^^^^^^ not at the end of a case
+error: `fallthrough;` must be the last statement of a case that another case follows
+    ┌─ fallthrough.c6:5:17
+  5 │          case 2: fallthrough; n = 1;
+    │                  ^^^^^^^^^^^^ not at the end of a case
+error: `fallthrough;` must be the last statement of a case that another case follows
+    ┌─ fallthrough.c6:6:19
+  6 │          case 3: { fallthrough; }
+    │                    ^^^^^^^^^^^^ not at the end of a case
+error: `fallthrough;` must be the last statement of a case that another case follows
+    ┌─ fallthrough.c6:7:24
+  7 │          case 4: if (n) fallthrough;
+    │                         ^^^^^^^^^^^^ not at the end of a case
+error: `fallthrough;` must be the last statement of a case that another case follows
+    ┌─ fallthrough.c6:8:17
+  8 │          case 5: fallthrough;
+    │                  ^^^^^^^^^^^^ not at the end of a case
+error: `fallthrough;` must be the last statement of a case that another case follows
+    ┌─ fallthrough.c6:10:38
+ 10 │      switch (n) { case 1: while (n) { fallthrough; } case 2: }
+    │                                       ^^^^^^^^^^^^ not at the end of a case

@@ -1,0 +1,35 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+int calls = 0;
+int limit() { calls++; return 3; }
+
+int main() {
+    for (int i = 0; i < limit(); i++) print(i);
+    print(calls);
+    int n = 5;
+    for (n = 1; n < 100; n *= 3) {}
+    print(n);
+    for (;;) { if (n-- < 80) break; }
+    print(n);
+    for (int i = 0; i < 6; ++i) {
+        if (i == 1) continue;
+        if (i == 4) break;
+        int j = i + 100;
+        print(j);
+    }
+    int i = 7;
+    for (n = 0; ; ) { n++; if (n < 5) continue; break; }
+    print(n + i);
+}

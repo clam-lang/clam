@@ -13,4 +13,5 @@ Every declaration of a name must have the same type. The parts that differ becom
 - An expression is checked against a type (`expr`) or its type is found (`infer`).
 - A literal, or arithmetic on nothing but literals, is *untyped* (`is_untyped`). It takes the type its context requires, or the other operand's. With neither it is an `int`, and a literal that needs a wider type is not implemented.
 - `Constant.eval` evaluates the initializer of a module's variable. It rejects what a check would stop at run time.
+- `Statement` gives each loop and `switch` a `Typed.label`, and finds the one that each `break` and `continue` means. `fallthrough;` becomes the `ending` of its clause.
 - `Flow` decides whether the end of a body can be reached. A `return 0` is added to a function named `main` that returns `int`. This applies in every module, since a module is compiled without knowing whether it is the root.

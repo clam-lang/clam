@@ -9,9 +9,5 @@ int f(int n) {
 }
 
 int g(int n) {
-    switch (n) { default: return n; }
-}
-
-int h(int n) {
-    for (;;) {}
+    defer n = 1;
 }

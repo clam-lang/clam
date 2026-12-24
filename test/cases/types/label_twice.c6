@@ -1,0 +1,6 @@
+void f(int n) {
+    a: while (n) {}
+    a: while (n) { b: for (;;) { b: do {} while (n); } }
+}
+
+void g(int n) { a: while (n) break a; }

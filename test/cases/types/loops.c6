@@ -1,0 +1,13 @@
+void f(int n) {
+    for (int i = true; i < n; i++) {}
+    for (int i = 0; i < true; i++) {}
+    for (bool b = false; ; b++) {}
+    for (n = true; ; n = false) {}
+    for (; g(); g()) {}
+    do {} while (g());
+    for (int i = 0; ; ) {}
+    i = 1;
+    do { int inner = 1; } while (inner);
+}
+
+void g() {}

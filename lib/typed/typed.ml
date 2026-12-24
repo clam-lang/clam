@@ -25,6 +25,9 @@ and desc =
   | Step of { variable : Symbol.t; direction : direction; value : step_value }
   | Invalid  (** what was here has been reported *)
 
+(** Names a loop or a `switch`, unique in a function. *)
+type label = Label of int
+
 type local = { symbol : Symbol.t; ty : Ty.t; initializer_ : expr option }
 
 type stmt =
@@ -38,12 +41,32 @@ type stmt =
   | Return of expr option
   | Block of stmt list
   | If of { header : header; then_ : stmt list; else_ : stmt list }
-  | While of { header : header; body : stmt list }
+  | While of { label : label; header : header; body : stmt list }
+  | Do of { label : label; body : stmt list; condition : expr }
+  | For of {
+      label : label;
+      init : stmt list;
+      condition : expr option;
+      step : stmt list;
+      body : stmt list;
+    }
+  | Switch of { label : label; header : header; clauses : clause list }
+      (** on the header's condition, which is any value here *)
+  | Break of label
+  | Continue of label
   | Invalid_stmt  (** what was here has been reported *)
 
 and header = { declared : local list; condition : expr }
 
-type constant = Int_value of int | Bool_value of bool
+and clause = { cases : case list; body : stmt list; ending : ending }
+(** The statements that one or more labels share. *)
+
+and case = Value of constant | Default
+
+(** Where the end of a clause's body leads. *)
+and ending = Leaves | Falls_through
+
+and constant = Int_value of int | Bool_value of bool
 
 type param = { symbol : Symbol.t option; ty : Ty.t }
 (** [symbol] is [None] for a parameter with no name. *)

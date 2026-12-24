@@ -65,15 +65,15 @@ let%expect_test "a condition is evaluated on each iteration" =
     import f#0: void(int32)
     void f#0(int32 n.0)
       loop L1
-        int32 m.2
-        int32 tmp.3 = n.0
-        n.0 = (tmp.3 - 1)
-        m.2 = tmp.3
-        if (m.2 > 1)
+        int32 m.3
+        int32 tmp.4 = n.0
+        n.0 = (tmp.4 - 1)
+        m.3 = tmp.4
+        if (m.3 > 1)
         else
           break L1
         block
-          m.2 = 0
+          m.3 = 0
     |}]
 
 let%expect_test "an int as a condition is compared with zero" =
@@ -131,6 +131,76 @@ let%expect_test "extern keeps the name" =
     int32 f#2()
       int32 tmp.0 = extern:putchar(extern:errno)
       return tmp.0
+    |}]
+
+let%expect_test "continue leaves the body, and the step still runs" =
+  show
+    "void f(int n) { for (int i = 0; i < n; i++) { if (i) continue; f(i); } }";
+  [%expect
+    {|
+    import f#0: void(int32)
+    void f#0(int32 n.0)
+      block
+        int32 i.1
+        i.1 = 0
+        loop L2
+          if (i.1 < n.0)
+          else
+            break L2
+          block L3
+            block
+              block
+                if nonzero(i.1)
+                  break L3
+                else
+              f#0(i.1)
+          int32 tmp.4 = i.1
+          i.1 = (tmp.4 + 1)
+    |}]
+
+let%expect_test "do tests its condition after the body" =
+  show "void f(int n) { do { if (n) break; } while (n--); }";
+  [%expect
+    {|
+    import f#0: void(int32)
+    void f#0(int32 n.0)
+      loop L1
+        block
+          block
+            if nonzero(n.0)
+              break L1
+            else
+        int32 tmp.3 = n.0
+        n.0 = (tmp.3 - 1)
+        if nonzero(tmp.3)
+        else
+          break L1
+    |}]
+
+let%expect_test "switch" =
+  show
+    "void f(int n) { switch (n) { case 1: case 2: f(1); fallthrough; default: \
+     f(2); case 3: break; } }";
+  [%expect
+    {|
+    import f#0: void(int32)
+    void f#0(int32 n.0)
+      block L1
+        block L4
+          block L3
+            block L2
+              switch n.0
+                1, 2: break L2
+                3: break L4
+                default: break L3
+            block
+              f#0(1)
+          block
+            f#0(2)
+          break L1
+        block
+          break L1
+        break L1
     |}]
 
 let%expect_test "main returns 0 at its end" =
