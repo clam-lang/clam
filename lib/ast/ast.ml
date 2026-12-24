@@ -14,7 +14,7 @@ let find_all f n =
   List.rev (go [] n)
 
 let decl_syntax = function
-  | Decl_ty n -> syntax n
+  | Decl_type n -> syntax n
   | Decl_var n -> syntax n
   | Decl_fn n -> syntax n
   | Decl_static_assert n -> syntax n
@@ -91,7 +91,7 @@ let stmt_syntax = function
 type category =
   | Error_tree of error
   | Decl of decl
-  | Whole_ty of ty
+  | Whole_type of type_
   | Specifier of specifier
   | Suffix of suffix
   | Expr of expr
@@ -104,7 +104,7 @@ type category =
 let category (n : Node.t) =
   match Node.kind n with
   | Cst.ErrorTree -> Error_tree (view n)
-  | Cst.TypeDef -> Decl (Decl_ty (view n))
+  | Cst.TypeDef -> Decl (Decl_type (view n))
   | Cst.VarDecl -> Decl (Decl_var (view n))
   | Cst.FnDecl -> Decl (Decl_fn (view n))
   | Cst.StaticAssert -> Decl (Decl_static_assert (view n))
@@ -118,7 +118,7 @@ let category (n : Node.t) =
   | Cst.MePath -> Module_expr (Me_path (view n))
   | Cst.MeApply -> Module_expr (Me_apply (view n))
   | Cst.MeSwitch -> Module_expr (Me_switch (view n))
-  | Cst.Type -> Whole_ty (view n)
+  | Cst.Type -> Whole_type (view n)
   | Cst.TyBasic -> Specifier (Spec_basic (view n))
   | Cst.TyName -> Specifier (Spec_name (view n))
   | Cst.TyStruct -> Specifier (Spec_struct (view n))
@@ -177,13 +177,13 @@ let of_kind kind (n : Node.t) =
   if Node.kind n = kind then Some (view n) else None
 
 let file = of_kind Cst.File
-let ty = of_kind Cst.Type
+let type_ = of_kind Cst.Type
 
 let decl n =
   match category n with
   | Error_tree e -> Some (Decl_error e)
   | Decl d -> Some d
-  | Whole_ty _ | Specifier _ | Suffix _ | Expr _ | Stmt _ | Either _
+  | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _ | Either _
   | Module_type _ | Module_expr _ | Part ->
       None
 
@@ -191,7 +191,7 @@ let module_type n =
   match category n with
   | Error_tree e -> Some (Mt_error e)
   | Module_type t -> Some t
-  | Decl _ | Whole_ty _ | Specifier _ | Suffix _ | Expr _ | Stmt _ | Either _
+  | Decl _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _ | Either _
   | Module_expr _ | Part ->
       None
 
@@ -205,7 +205,7 @@ let module_expr n =
       | Expr_binary _ | Expr_assign _ | Expr_cond _ | Expr_call _ | Expr_index _
       | Expr_field _ | Expr_slice _ | Expr_sizeof _ | Expr_alignof _
       | Expr_compound _ | Expr_braced _ | Expr_error _ )
-  | Decl _ | Whole_ty _ | Specifier _ | Suffix _ | Stmt _ | Either _
+  | Decl _ | Whole_type _ | Specifier _ | Suffix _ | Stmt _ | Either _
   | Module_type _ | Part ->
       None
 
@@ -213,14 +213,14 @@ let specifier n =
   match category n with
   | Error_tree e -> Some (Spec_error e)
   | Specifier s -> Some s
-  | Decl _ | Whole_ty _ | Suffix _ | Expr _ | Stmt _ | Either _ | Module_type _
-  | Module_expr _ | Part ->
+  | Decl _ | Whole_type _ | Suffix _ | Expr _ | Stmt _ | Either _
+  | Module_type _ | Module_expr _ | Part ->
       None
 
 let suffix n =
   match category n with
   | Suffix s -> Some s
-  | Error_tree _ | Decl _ | Whole_ty _ | Specifier _ | Expr _ | Stmt _
+  | Error_tree _ | Decl _ | Whole_type _ | Specifier _ | Expr _ | Stmt _
   | Either _ | Module_type _ | Module_expr _ | Part ->
       None
 
@@ -228,7 +228,7 @@ let expr n =
   match category n with
   | Error_tree e -> Some (Expr_error e)
   | Expr e -> Some e
-  | Decl _ | Whole_ty _ | Specifier _ | Suffix _ | Stmt _ | Either _
+  | Decl _ | Whole_type _ | Specifier _ | Suffix _ | Stmt _ | Either _
   | Module_type _ | Module_expr _ | Part ->
       None
 
@@ -237,7 +237,7 @@ let stmt n =
   | Error_tree e -> Some (Stmt_error e)
   | Decl d -> Some (Stmt_decl d)
   | Stmt s -> Some s
-  | Whole_ty _ | Specifier _ | Suffix _ | Expr _ | Either _ | Module_type _
+  | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Either _ | Module_type _
   | Module_expr _ | Part ->
       None
 
@@ -246,14 +246,14 @@ let stmt n =
 let decl_written n =
   match category n with
   | Decl d -> Some d
-  | Error_tree _ | Whole_ty _ | Specifier _ | Suffix _ | Expr _ | Stmt _
+  | Error_tree _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _
   | Either _ | Module_type _ | Module_expr _ | Part ->
       None
 
 let operand n =
   match category n with
   | Error_tree e -> Some (Operand_expr (Expr_error e))
-  | Whole_ty t -> Some (Operand_ty t)
+  | Whole_type t -> Some (Operand_type t)
   | Expr e -> Some (Operand_expr e)
   | Either e -> Some (Operand_either e)
   | Decl _ | Specifier _ | Suffix _ | Stmt _ | Module_type _ | Module_expr _
@@ -265,7 +265,7 @@ let member_item n =
   | Error_tree e, _ -> Some (Member_error e)
   | Decl (Decl_static_assert s), _ -> Some (Member_static_assert s)
   | Part, Cst.Member -> Some (Member_fields (view n))
-  | ( ( Decl _ | Whole_ty _ | Specifier _ | Suffix _ | Expr _ | Stmt _
+  | ( ( Decl _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _
       | Either _ | Module_type _ | Module_expr _ | Part ),
       _ ) ->
       None
@@ -324,8 +324,8 @@ let is_qualifier k = keyword_class k = Some Token.Type_qualifier
 let is_specifier k = keyword_class k = Some Token.Storage_specifier
 
 let type_arg c =
-  match ty c with
-  | Some t -> Some (Arg_ty t)
+  match type_ c with
+  | Some t -> Some (Arg_type t)
   | None ->
       Option.bind (of_kind Cst.AutoArg c) (fun auto ->
           Option.map (fun t -> Arg_auto t) (kid_token (fun _ -> true) auto))
@@ -564,21 +564,21 @@ module Type_or_expr = struct
         (i :: run, rest)
     | (Group_args _ :: _ | []) as rest -> ([], rest)
 
-  let rec as_ty n =
-    Option.map (fun p -> apply_ty (Either_name p) (groups n)) (path n)
+  let rec as_type n =
+    Option.map (fun p -> apply_type (Either_name p) (groups n)) (path n)
 
   (* As for a type's suffixes: left to right, a run of brackets in C order. *)
-  and apply_ty ty = function
+  and apply_type ty = function
     | [] -> ty
     | Group_index _ :: _ as groups ->
         let run, rest = index_run groups in
         let array i elem =
           Either_array { length = Neutral_index.expr i; elem }
         in
-        apply_ty (List.fold_right array run ty) rest
+        apply_type (List.fold_right array run ty) rest
     | Group_args args :: rest ->
-        let params = List.filter_map as_ty (Neutral_args.args args) in
-        apply_ty (Either_function { result = ty; params }) rest
+        let params = List.filter_map as_type (Neutral_args.args args) in
+        apply_type (Either_function { result = ty; params }) rest
 
   let rec as_expr n =
     Option.map
@@ -834,7 +834,7 @@ module For_stmt = struct
         ( Stmt_decl _ | Stmt_block _ | Stmt_return _ | Stmt_if _ | Stmt_switch _
         | Stmt_while _ | Stmt_do _ | Stmt_for _ | Stmt_break _ | Stmt_continue _
         | Stmt_defer _ | Stmt_fallthrough _ | Stmt_labeled _ | Stmt_error _ )
-    | Error_tree _ | Whole_ty _ | Specifier _ | Suffix _ | Expr _ | Either _
+    | Error_tree _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Either _
     | Module_type _ | Module_expr _ | Part ->
         None
 

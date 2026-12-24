@@ -222,7 +222,7 @@ module Make (E : EXPR) (D : DECL) = struct
   (* A name alone with its `*` in parentheses, then parameters: the whole
      type to write is the type, the parameters and `*`. Anything else in the
      parentheses is not respelled. *)
-  let function_pointer_ty st declaring ~first =
+  let function_pointer_type st declaring ~first =
     match (declaring, nth st 2, nth st 3, nth st 4) with
     | ( (Variable ty | Parameter ty | Member ty),
         Token.Ident _,
@@ -235,7 +235,7 @@ module Make (E : EXPR) (D : DECL) = struct
     let m = open_ st in
     let opening = current st in
     let first = position st in
-    let simple = function_pointer_ty st declaring ~first in
+    let simple = function_pointer_type st declaring ~first in
     balanced st;
     if at st Token.LParen then balanced st;
     let written =
@@ -263,14 +263,14 @@ module Make (E : EXPR) (D : DECL) = struct
         Named
     | _ -> Unnamed
 
-  let rec ty st =
+  let rec type_ st =
     nested st
       ~too_deep:(fun () ->
         ignore (skip_element st);
         Type_only)
-      (fun () -> qualified_ty st)
+      (fun () -> qualified_type st)
 
-  and qualified_ty st =
+  and qualified_type st =
     let m = open_ st in
     let before = qualifiers st in
     let specifier = specifier st in
@@ -341,7 +341,7 @@ module Make (E : EXPR) (D : DECL) = struct
     finish st m C.TypeArgs
 
   and type_arg st =
-    if at st Token.Auto then ignore (leaf st C.AutoArg) else ignore (ty st)
+    if at st Token.Auto then ignore (leaf st C.AutoArg) else ignore (type_ st)
 
   and struct_or_union st =
     let m = open_ st in
@@ -398,7 +398,7 @@ module Make (E : EXPR) (D : DECL) = struct
       finish st body C.ErrorTree);
     finish st m C.TyTag
 
-  and enum_base st = if eat st Token.Colon then ignore (ty st)
+  and enum_base st = if eat st Token.Colon then ignore (type_ st)
 
   and member_list ~emptiness st =
     if at st Token.LBrace then (
@@ -451,7 +451,7 @@ module Make (E : EXPR) (D : DECL) = struct
       done;
       let specifier = nth st 0 in
       let first = position st in
-      ignore (ty st);
+      ignore (type_ st);
       let ty = { first; last = position st } in
       if not (at st Token.Semi && anonymous_member st ~specifier) then
         fields st ~ty;
@@ -627,16 +627,16 @@ module Make (E : EXPR) (D : DECL) = struct
     let m = open_ st in
     let attributes = Attrs.attributes st in
     let first = position st in
-    let shape = ty st in
+    let shape = type_ st in
     let named = declared_name st (Parameter { first; last = position st }) in
     finish st m C.Param;
     match (attributes, named) with
     | Attributed, (Named | Unnamed) | Bare, Named -> Type_only
     | Bare, Unnamed -> shape
 
-  and try_ty st ~stop =
+  and try_type st ~stop =
     attempt st (fun () ->
-        let shape = ty st in
+        let shape = type_ st in
         if stop (nth st 0) then Some shape else None)
 
   (* A path, then `[e]` and `(a, b)` groups whose arguments are of the same
@@ -677,7 +677,7 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and type_or_expr st ~stop =
     if type_only_first (nth st 0) then (
-      ignore (ty st);
+      ignore (type_ st);
       Type_operand)
     else if is_ident (nth st 0) then name_operand st ~stop
     else (
@@ -687,7 +687,7 @@ module Make (E : EXPR) (D : DECL) = struct
   (* An operand that starts with a name: tried as a type first. *)
   and name_operand st ~stop =
     let start = checkpoint st in
-    match try_ty st ~stop with
+    match try_type st ~stop with
     | Some Type_only -> Type_operand
     | Some (Name_like | Call_like) ->
         rollback st start;

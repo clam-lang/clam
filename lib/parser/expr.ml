@@ -73,7 +73,7 @@ module Make (T : Grammar_intf.TYPES) = struct
       ~notes:[ "a slice is written `xs[a..b]`, with either bound optional" ]
       "`..` must be between the brackets of a slicing expression"
 
-  let sizeof_bare_ty st =
+  let sizeof_bare_type st =
     error st ~label:"a type with no parentheses"
       "a type that is the operand of `sizeof` must be in parentheses"
 
@@ -81,7 +81,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     error_at st (span_of st operand) ~label:"an expression"
       "the operand of `alignof` must be a type"
 
-  let parenthesised_ty st parens =
+  let parenthesised_type st parens =
     error_at st (span_of st parens) ~label:"a type"
       ~notes:[ "a compound literal is written `(T){ ... }`" ]
       "expected an expression, found a type in parentheses"
@@ -314,8 +314,8 @@ module Make (T : Grammar_intf.TYPES) = struct
     (match nth st 0 with
     | Token.LParen -> sizeof_parenthesised st
     | k when type_only_first k ->
-        sizeof_bare_ty st;
-        ignore (T.ty st)
+        sizeof_bare_type st;
+        ignore (T.type_ st)
     | _ -> ignore (unary st));
     close st m C.ESizeof
 
@@ -371,7 +371,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   and paren st =
     match nth st 1 with
     | Token.Ident _ -> paren_name st
-    | k when type_only_first k -> paren_ty st
+    | k when type_only_first k -> paren_type st
     | _ -> paren_expr st
 
   and paren_expr st =
@@ -384,13 +384,13 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   (* `(int)`, `(const T)`: what is in the parentheses starts as only a type
      can. *)
-  and paren_ty st =
+  and paren_type st =
     let first = position st in
     let m = open_ st in
     let opening = current st in
     advance st;
-    ignore (T.ty st);
-    if eat st Token.RParen then after_paren_ty st m ~first
+    ignore (T.type_ st);
+    if eat st Token.RParen then after_paren_type st m ~first
     else (
       expect_closing st Token.RParen opening;
       if at st Token.LBrace then compound_literal st m
@@ -404,10 +404,10 @@ module Make (T : Grammar_intf.TYPES) = struct
     let first = position st in
     let m = open_ st in
     advance st;
-    match T.try_ty st ~stop:(fun k -> k = Token.RParen) with
+    match T.try_type st ~stop:(fun k -> k = Token.RParen) with
     | Some Type_only ->
         advance st;
-        after_paren_ty st m ~first
+        after_paren_type st m ~first
     | Some (Name_like | Call_like)
       when nth st 1 = Token.LBrace || operand_only_first (nth st 1) ->
         rollback st start;
@@ -422,14 +422,14 @@ module Make (T : Grammar_intf.TYPES) = struct
     advance st;
     T.neutral st;
     advance st;
-    after_paren_ty st m ~first
+    after_paren_type st m ~first
 
-  and after_paren_ty st m ~first =
+  and after_paren_type st m ~first =
     let parens = { first; last = position st } in
     if at st Token.LBrace then compound_literal st m
     else if expr_first (nth st 0) then cast st m ~parens
     else (
-      parenthesised_ty st parens;
+      parenthesised_type st parens;
       close st m C.ErrorTree)
 
   (* `(int)x`: C's cast, reported with its operand. *)
@@ -491,7 +491,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     let keyword = current st in
     advance st;
     let first = position st in
-    if type_first (nth st 0) then ignore (T.ty st);
+    if type_first (nth st 0) then ignore (T.type_ st);
     as_operator st keyword ~ty:{ first; last = position st } ~operand;
     close st m C.ErrorTree
 
