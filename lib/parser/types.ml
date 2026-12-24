@@ -309,12 +309,21 @@ module Make (E : EXPR) (D : DECL) = struct
       while at st Token.Alignas do
         alignas st
       done;
+      let specifier = nth st 0 in
       let first = position st in
       ignore (type_ st);
       let ty = { first; last = position st } in
-      if not (at st Token.Semi) then fields st ~ty;
+      if not (at st Token.Semi && anonymous_member st ~specifier) then
+        fields st ~ty;
       expect_semi st;
       finish st m C.Member)
+
+  (* C23's anonymous structure or union: a member whose type is a `struct` or
+     `union` body and nothing else needs no name. *)
+  and anonymous_member st ~specifier =
+    match (specifier, previous st) with
+    | (Token.Struct | Token.Union), Some Token.RBrace -> true
+    | _ -> false
 
   and fields st ~ty =
     field st ~ty;

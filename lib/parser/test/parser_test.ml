@@ -4516,6 +4516,7 @@ int(int, ..., int)* u;|xx};
               Member
                 Type
                   TyBasic 'int'
+                Field
                 ';'
               Member
                 Type
@@ -4611,6 +4612,7 @@ int(int, ..., int)* u;|xx};
     t:1:9: error: expected `,` or `>`, found `v`
     t:2:9: error: expected a type argument, found `>`
     t:3:16: error: expected `;`, found `int`
+    t:4:13: error: expected a member name, found `;`
     t:4:21: error: expected a member name, found `}`
     t:5:10: error: expected `,` or `}`, found `b`
     t:5:13: error: expected an enumerator, found `3`
