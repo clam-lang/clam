@@ -9,14 +9,6 @@ module Make (E : EXPR) (D : DECL) = struct
   type seen = No_params | Some_params
   type length = Sized | Unsized
 
-  let join a b =
-    match (a, b) with
-    | Type_only, (Type_only | Name_like | Call_like)
-    | (Name_like | Call_like), Type_only ->
-        Type_only
-    | Call_like, (Name_like | Call_like) | Name_like, Call_like -> Call_like
-    | Name_like, Name_like -> Name_like
-
   let native_tag st ~keyword =
     let name = nth st 0 in
     error st ~label:"a tag"
@@ -270,30 +262,21 @@ module Make (E : EXPR) (D : DECL) = struct
 
   let rec type_ st =
     nested st
-      ~too_deep:(fun () ->
-        ignore (skip_element st);
-        Type_only)
+      ~too_deep:(fun () -> ignore (skip_element st))
       (fun () -> qualified_type st)
 
   and qualified_type st =
     let m = open_ st in
-    let before = qualifiers st in
-    let specifier = specifier st in
-    let after = qualifiers st in
-    let shape =
-      suffixes st ~previous:Not_bracket (join before (join specifier after))
-    in
-    finish st m C.Type;
-    shape
+    qualifiers st;
+    specifier st;
+    qualifiers st;
+    suffixes st ~previous:Not_bracket;
+    finish st m C.Type
 
   and qualifiers st =
-    if at_qualifier st then (
-      commit st;
-      while at_qualifier st do
-        qualifier st
-      done;
-      Type_only)
-    else Name_like
+    while at_qualifier st do
+      qualifier st
+    done
 
   and qualifier st =
     match nth st 0 with
@@ -303,20 +286,12 @@ module Make (E : EXPR) (D : DECL) = struct
   and specifier st =
     match nth st 0 with
     | Token.Ident _ -> name st
-    | Struct | Union -> keyword_specifier st struct_or_union
-    | Enum -> keyword_specifier st enum
-    | Typeof | Typeof_unqual -> keyword_specifier st typeof
-    | Atomic -> keyword_specifier st unsupported_with_argument
-    | k when basic_first k -> keyword_specifier st basic
-    | _ ->
-        expected st "a type";
-        Type_only
-
-  (* A specifier that starts with a keyword can only be a type. *)
-  and keyword_specifier st parse =
-    commit st;
-    parse st;
-    Type_only
+    | Struct | Union -> struct_or_union st
+    | Enum -> enum st
+    | Typeof | Typeof_unqual -> typeof st
+    | Atomic -> unsupported_with_argument st
+    | k when basic_first k -> basic st
+    | _ -> expected st "a type"
 
   (* A run of arithmetic type keywords. `_BitInt(N)` is one of them in C23. *)
   and basic st =
@@ -329,14 +304,8 @@ module Make (E : EXPR) (D : DECL) = struct
   and name st =
     let m = open_ st in
     path st;
-    let shape =
-      if at st Token.Lt then (
-        type_args st;
-        Type_only)
-      else Name_like
-    in
-    finish st m C.TyName;
-    shape
+    if at st Token.Lt then type_args st;
+    finish st m C.TyName
 
   and type_args st =
     let m = open_ st in
@@ -346,7 +315,7 @@ module Make (E : EXPR) (D : DECL) = struct
     finish st m C.TypeArgs
 
   and type_arg st =
-    if at st Token.Auto then ignore (leaf st C.AutoArg) else ignore (type_ st)
+    if at st Token.Auto then ignore (leaf st C.AutoArg) else type_ st
 
   and struct_or_union st =
     let m = open_ st in
@@ -403,7 +372,7 @@ module Make (E : EXPR) (D : DECL) = struct
       finish st body C.ErrorTree);
     finish st m C.TyTag
 
-  and enum_base st = if eat st Token.Colon then ignore (type_ st)
+  and enum_base st = if eat st Token.Colon then type_ st
 
   and member_list ~emptiness st =
     if at st Token.LBrace then (
@@ -456,7 +425,7 @@ module Make (E : EXPR) (D : DECL) = struct
       done;
       let specifier = nth st 0 in
       let first = position st in
-      ignore (type_ st);
+      type_ st;
       let ty = { first; last = position st } in
       if not (at st Token.Semi && anonymous_member st ~specifier) then
         fields st ~ty;
@@ -523,37 +492,33 @@ module Make (E : EXPR) (D : DECL) = struct
       if type_first (nth st 0) then
         ignore (type_or_expr st ~stop:(fun _ -> true)))
 
-  and suffixes st ~previous shape =
+  and suffixes st ~previous =
     match (nth st 0, nth st 1) with
     | Token.Star, _ ->
         ignore (leaf st C.PointerSuffix);
-        suffixes st ~previous:Not_bracket Type_only
+        suffixes st ~previous:Not_bracket
     | Token.Question, _ ->
         ignore (leaf st C.OptionalSuffix);
-        suffixes st ~previous:Not_bracket Type_only
-    | Token.LBracket, _ ->
-        let length = array_suffix st in
-        suffixes st ~previous:Bracket (join shape length)
-    | Token.LParen, Token.Star -> shape
-    | Token.LParen, _ ->
-        let params = fn_suffix st in
         suffixes st ~previous:Not_bracket
-          (join shape (join params (after_fn_suffix st)))
+    | Token.LBracket, _ ->
+        array_suffix st;
+        suffixes st ~previous:Bracket
+    | Token.LParen, Token.Star -> ()
+    | Token.LParen, _ ->
+        fn_suffix st;
+        after_fn_suffix st;
+        suffixes st ~previous:Not_bracket
     | _ when at_qualifier st ->
-        ignore (qualifiers st);
+        qualifiers st;
         qualifiers_after_suffix st ~previous;
-        suffixes st ~previous:Not_bracket Type_only
-    | _ -> shape
+        suffixes st ~previous:Not_bracket
+    | _ -> ()
 
-  (* `f(a)::T` can only be a member of a functor application, and nothing in
-     an expression either. *)
+  (* `f(a)::T` can only be a member of a functor application. *)
   and after_fn_suffix st =
     if at st Token.ColonColon then (
-      commit st;
       Undecided.application_in_path st;
-      if at st Token.Lt then type_args st;
-      Type_only)
-    else Call_like
+      if at st Token.Lt then type_args st)
 
   and qualifiers_after_suffix st ~previous =
     match previous with
@@ -564,57 +529,48 @@ module Make (E : EXPR) (D : DECL) = struct
     let m = open_ st in
     let opening = current st in
     advance st;
-    let shape =
-      match (nth st 0, nth st 1) with
-      | Token.RBracket, _ -> Type_only
-      | Token.Star, Token.RBracket ->
-          advance st;
-          Type_only
-      | _ ->
-          memoised st Bracketed_expr (fun () -> E.expr st);
-          Name_like
-    in
+    (match (nth st 0, nth st 1) with
+    | Token.RBracket, _ -> ()
+    | Token.Star, Token.RBracket -> advance st
+    | _ -> E.expr st);
     expect_closing st Token.RBracket opening;
-    finish st m C.ArraySuffix;
-    shape
+    finish st m C.ArraySuffix
 
   and fn_suffix st =
     let m = open_ st in
-    let shape = params st ~variadic:Variadic_allowed in
-    finish st m C.FnSuffix;
-    shape
+    params st ~variadic:Variadic_allowed;
+    finish st m C.FnSuffix
 
   and params st ~variadic =
     let opening = current st in
     advance st;
-    let rec go ~seen shape =
-      if at st Token.RParen || at_eof st then shape
+    let rec go ~seen =
+      if at st Token.RParen || at_eof st then ()
       else if at st Token.Ellipsis then (
         variadic_param st ~variadic ~seen;
-        go ~seen Type_only)
-      else if type_first (nth st 0) || Attrs.at_attributes st then
-        let param = param st in
-        if at st Token.RParen then go ~seen:Some_params (join shape param)
+        go ~seen)
+      else if type_first (nth st 0) || Attrs.at_attributes st then (
+        param st;
+        if at st Token.RParen then ()
         else if eat st Token.Comma then (
           element_after_comma st ~close:Token.RParen ~what:"a parameter";
-          go ~seen:Some_params (join shape param))
-        else after_param st ~go:(go ~seen:Some_params) (join shape param)
-      else if list_recovery (nth st 0) then shape
+          go ~seen:Some_params)
+        else after_param st ~go:(fun () -> go ~seen:Some_params))
+      else if list_recovery (nth st 0) then ()
       else (
         skip_expected st "a parameter";
         ignore (skip_to_comma st ~close:Token.RParen);
-        go ~seen Type_only)
+        go ~seen)
     in
-    let shape = go ~seen:No_params Call_like in
-    expect_closing st Token.RParen opening;
-    shape
+    go ~seen:No_params;
+    expect_closing st Token.RParen opening
 
   (* A parameter that neither a comma nor the `)` follows. *)
-  and after_param st ~go shape =
+  and after_param st ~go =
     expected st "`,` or `)`";
     match skip_to_comma st ~close:Token.RParen with
-    | Resynced -> go shape
-    | Not_resynced -> shape
+    | Resynced -> go ()
+    | Not_resynced -> ()
 
   and variadic_param st ~variadic ~seen =
     (match (variadic, seen) with
@@ -626,18 +582,13 @@ module Make (E : EXPR) (D : DECL) = struct
       variadic_not_last st;
       ignore (eat st Token.Comma))
 
-  (* A parameter that is a bare type keeps the type's shape, as it could be an
-     argument of a call. *)
   and param st =
     let m = open_ st in
-    let attributes = Attrs.attributes st in
+    ignore (Attrs.attributes st);
     let first = position st in
-    let shape = type_ st in
-    let named = declared_name st (Parameter { first; last = position st }) in
-    finish st m C.Param;
-    match (attributes, named) with
-    | Attributed, (Named | Unnamed) | Bare, Named -> Type_only
-    | Bare, Unnamed -> shape
+    type_ st;
+    ignore (declared_name st (Parameter { first; last = position st }));
+    finish st m C.Param
 
   (* A path, then `[e]` and `(a, b)` groups whose arguments are of the same
      form: one node that is a type or an expression. *)
@@ -666,7 +617,7 @@ module Make (E : EXPR) (D : DECL) = struct
     let m = open_ st in
     let opening = current st in
     advance st;
-    memoised st Bracketed_expr (fun () -> E.expr st);
+    E.expr st;
     expect_closing st Token.RBracket opening;
     finish st m C.NeutralIndex
 
@@ -677,7 +628,7 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and type_or_expr st ~stop =
     if type_only_first (nth st 0) then (
-      ignore (type_ st);
+      type_ st;
       Type_operand)
     else if is_ident (nth st 0) then name_operand st ~stop
     else (
@@ -689,7 +640,7 @@ module Make (E : EXPR) (D : DECL) = struct
   and name_operand st ~stop =
     match Scan.type_before st (position st) ~stop with
     | Some { shape = Type_only; stop = _ } ->
-        ignore (type_ st);
+        type_ st;
         Type_operand
     | Some { shape = Name_like | Call_like; stop = _ } ->
         neutral st;

@@ -1,5 +1,5 @@
 (** The parser's machinery: the token cursor, the event list a tree is built
-    from, diagnostics, backtracking, and the sets and loops the grammar shares.
+    from, diagnostics, and the sets and loops the grammar shares.
     [docs/internals/parser.md] explains it. *)
 
 exception Stuck of string
@@ -63,53 +63,6 @@ val leaf : state -> Cst.kind -> mark
 
 val token_at : state -> mark -> int
 (** The position of the first token read after a mark. *)
-
-(** {1 Backtracking} *)
-
-type checkpoint
-
-val checkpoint : state -> checkpoint
-(** Everything a parser changes as it reads: the token position, the length of
-    the event list, the diagnostics, the fuel, the level of nesting the fuel was
-    last refilled at, and whether nesting too deep has been reported. *)
-
-val rollback : state -> checkpoint -> unit
-
-val attempt : state -> (unit -> 'a option) -> 'a option
-(** Run a parser speculatively. It is rolled back, leaving no events and no
-    diagnostics, when it returns [None] or reports an error. *)
-
-(** How an attempt ended: with its result, or at the position of the token it
-    had reached when it was rolled back. *)
-type 'a attempted = Succeeded of 'a | Stopped_at of int
-
-val attempt_at : state -> (unit -> 'a option) -> 'a attempted
-(** [attempt], saying how far a failed attempt read. When two readings both
-    fail, the one that read further is the one to report. *)
-
-val reporting : state -> bool
-(** Whether an error is reported and does not end an attempt: outside one, and
-    inside one after [commit]. *)
-
-val commit : state -> unit
-(** Called inside an attempt once what has been read can be nothing else. From
-    here to the end of the attempt an error does what it did outside the
-    attempt: it is reported, or, in an attempt inside another, it ends the
-    attempt as before. A [None] result still rolls back. *)
-
-val shield : state -> (unit -> 'a) -> 'a
-(** Run a parser that [commit] must not reach: an expression inside a type that
-    is being attempted, where a type keyword says nothing about the attempt. *)
-
-(** What a memoised parser is asked for at a token position. *)
-type rule = Bracketed_expr | Index_or_bound
-
-val memoised : state -> rule -> (unit -> unit) -> unit
-(** Run a parser whose result depends only on where it starts. What it read
-    during an attempt is kept, and given back when the same rule is asked for at
-    the same token, so that text read as a type and then again as an expression
-    is not parsed twice at every level of nesting. Only a result with no error
-    is kept; an error is remembered as ending an attempt. *)
 
 (** {1 Nesting} *)
 

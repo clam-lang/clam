@@ -3,10 +3,6 @@ module C = Cst
 
 exception Stuck of string
 
-(* Raised by [error] inside an attempt and caught by that attempt, with the
-   position of the token the attempt had reached. *)
-exception Backtrack of int
-
 type event =
   | Open of C.kind option  (** [None] until the node is closed *)
   | Wrap of { kind : C.kind option; wraps : int }
@@ -14,30 +10,8 @@ type event =
           before that event's wrappers *)
   | Close
   | Advance
-  | Splice of { children : C.child list; tokens : int }
-      (** nodes built earlier, and how many tokens they hold *)
 
 type mark = int
-
-(* What a memoised parser is asked for at a token position. *)
-type rule = Bracketed_expr | Index_or_bound
-
-type memo =
-  | Parsed of { children : C.child list; stop : int }
-  | Failed of { reached : int }  (** it reports an error, at this token *)
-
-module Positions = Hashtbl.Make (Int)
-
-(* What each rule gave, by the position of the token it was asked for at. *)
-type memos = {
-  bracketed_exprs : memo Positions.t;
-  indexes_or_bounds : memo Positions.t;
-}
-
-type speculation =
-  | Reporting
-  | Speculating  (** in an attempt: an error ends it *)
-  | Shielded  (** in an attempt that [commit] must not reach *)
 
 (* An error and the token or tokens it is about, which is not always where it
    is shown. *)
@@ -53,24 +27,10 @@ type state = {
   wrappers : int option Dynarray.t;
       (** for each event, the [Wrap] that opens just before it *)
   mutable diagnostics : reported list;
-  mutable speculation : speculation;
-  mutable enclosing : speculation;
-      (** in an attempt, what holds outside it, which [commit] goes back to *)
   mutable depth : int;
   mutable overflowed : bool;
       (** too deep, and reported: said once until a level is left *)
-  mutable floor : int;
-      (** the lowest [depth] since a token was last consumed *)
-  memo : memos;
-}
-
-type checkpoint = {
-  saved_pos : int;
-  saved_events : int;
-  saved_diagnostics : reported list;
-  saved_fuel : int;
-  saved_overflowed : bool;
-  saved_floor : int;
+  mutable floor : int;  (** the lowest [depth] since a token was last consumed *)
 }
 
 type range = { first : int; last : int }
@@ -138,16 +98,9 @@ let make tokens =
     events = Dynarray.create ();
     wrappers = Dynarray.create ();
     diagnostics = [];
-    speculation = Reporting;
-    enclosing = Reporting;
     depth = 0;
     overflowed = false;
     floor = 0;
-    memo =
-      {
-        bracketed_exprs = Positions.create 16;
-        indexes_or_bounds = Positions.create 16;
-      };
   }
 
 let diagnostics st =
@@ -196,10 +149,6 @@ let emit st event =
   Dynarray.add_last st.events event;
   Dynarray.add_last st.wrappers None
 
-let truncate st length =
-  Dynarray.truncate st.events length;
-  Dynarray.truncate st.wrappers length
-
 let advance st =
   if not (at_eof st) then (
     emit st Advance;
@@ -216,15 +165,7 @@ let open_ st : mark =
   emit st (Open None);
   m
 
-(* The wrapper of the event at [i]. One that a rollback removed is seen for
-   what it is, as the event in its place does not wrap [i]. *)
-let wrapper st i =
-  match Dynarray.get st.wrappers i with
-  | Some w when w < Dynarray.length st.events -> (
-      match Dynarray.get st.events w with
-      | Wrap { wraps; kind = _ } when wraps = i -> Some w
-      | Wrap _ | Open _ | Close | Advance | Splice _ -> None)
-  | Some _ | None -> None
+let wrapper st i = Dynarray.get st.wrappers i
 
 (* The event that the next wrapper of the event at [i] goes on: [i], or the
    last of the wrappers it has. *)
@@ -247,7 +188,7 @@ let close st (m : mark) kind : mark =
   | Open _ -> Dynarray.set st.events m (Open (Some kind))
   | Wrap { wraps; kind = _ } ->
       Dynarray.set st.events m (Wrap { kind = Some kind; wraps })
-  | Close | Advance | Splice _ -> invalid_arg "Machinery.close: not a node");
+  | Close | Advance -> invalid_arg "Machinery.close: not a node");
   emit st Close;
   m
 
@@ -259,10 +200,8 @@ let leaf st kind =
   advance st;
   close st m kind
 
-(* The nodes and tokens that the events from [from] on make, the first of
-   their tokens being at the position [first]. *)
-let children_from st ~from ~first =
-  let stack = ref [] and pos = ref first and top = ref [] in
+let build st =
+  let stack = ref [] and pos = ref 0 and top = ref [] in
   let push child =
     match !stack with
     | (kind, children) :: rest -> stack := (kind, child :: children) :: rest
@@ -270,14 +209,14 @@ let children_from st ~from ~first =
   in
   let open_node = function
     | Some kind -> stack := (kind, []) :: !stack
-    | None -> invalid_arg "Machinery.children_from: a node was not closed"
+    | None -> invalid_arg "Machinery.build: a node was not closed"
   in
   let close_node () =
     match !stack with
     | (kind, children) :: rest ->
         stack := rest;
         push (C.Tree { C.kind; children = List.rev children })
-    | [] -> invalid_arg "Machinery.children_from: a Close with no node open"
+    | [] -> invalid_arg "Machinery.build: a Close with no node open"
   in
   (* The wrappers of an event open before it, the last one first. *)
   let rec open_wrappers i =
@@ -287,7 +226,7 @@ let children_from st ~from ~first =
         open_wrappers w;
         match Dynarray.get st.events w with
         | Wrap { kind; wraps = _ } -> open_node kind
-        | Open _ | Close | Advance | Splice _ -> ())
+        | Open _ | Close | Advance -> ())
   in
   let replay = function
     | Open kind -> open_node kind
@@ -296,21 +235,15 @@ let children_from st ~from ~first =
     | Advance ->
         push (C.Token st.tokens.(!pos));
         incr pos
-    | Splice { children; tokens } ->
-        List.iter push children;
-        pos := !pos + tokens
   in
-  for i = from to Dynarray.length st.events - 1 do
-    match Dynarray.get st.events i with
-    | Wrap _ -> ()
-    | (Open _ | Close | Advance | Splice _) as event ->
-        open_wrappers i;
-        replay event
-  done;
-  List.rev !top
-
-let build st =
-  match children_from st ~from:0 ~first:0 with
+  st.events
+  |> Dynarray.iteri (fun i event ->
+      match event with
+      | Wrap _ -> ()
+      | Open _ | Close | Advance ->
+          open_wrappers i;
+          replay event);
+  match !top with
   | [ C.Tree tree ] -> tree
   | [] | [ C.Token _ ] | _ :: _ :: _ ->
       invalid_arg "Machinery.build: the events do not make one tree"
@@ -320,7 +253,7 @@ let rec start st (m : mark) =
   if m < Dynarray.length st.events then
     match Dynarray.get st.events m with
     | Wrap { wraps; kind = _ } -> start st wraps
-    | Open _ | Close | Advance | Splice _ -> m
+    | Open _ | Close | Advance -> m
   else m
 
 (* The position of the first token read after a mark. *)
@@ -329,118 +262,9 @@ let token_at st (m : mark) =
   for i = start st m to Dynarray.length st.events - 1 do
     match Dynarray.get st.events i with
     | Advance -> incr tokens
-    | Splice { tokens = n; children = _ } -> tokens := !tokens + n
     | Open _ | Wrap _ | Close -> ()
   done;
   st.pos - !tokens
-
-let checkpoint st =
-  {
-    saved_pos = st.pos;
-    saved_events = Dynarray.length st.events;
-    saved_diagnostics = st.diagnostics;
-    saved_fuel = st.fuel;
-    saved_overflowed = st.overflowed;
-    saved_floor = st.floor;
-  }
-
-let rollback st cp =
-  st.pos <- cp.saved_pos;
-  truncate st cp.saved_events;
-  st.diagnostics <- cp.saved_diagnostics;
-  st.fuel <- cp.saved_fuel;
-  st.overflowed <- cp.saved_overflowed;
-  st.floor <- cp.saved_floor
-
-let with_speculation st speculation f =
-  let saved = st.speculation in
-  st.speculation <- speculation;
-  Fun.protect ~finally:(fun () -> st.speculation <- saved) f
-
-(* An attempt remembers what held outside it. *)
-let speculating st f =
-  let outside = st.speculation and before = st.enclosing in
-  let restore () =
-    st.speculation <- outside;
-    st.enclosing <- before
-  in
-  st.enclosing <- outside;
-  st.speculation <- Speculating;
-  Fun.protect ~finally:restore f
-
-type 'a attempted = Succeeded of 'a | Stopped_at of int
-
-let attempt_at st f =
-  let cp = checkpoint st in
-  match speculating st f with
-  | Some result -> Succeeded result
-  | None ->
-      let reached = st.pos in
-      rollback st cp;
-      Stopped_at reached
-  | exception Backtrack reached ->
-      rollback st cp;
-      Stopped_at reached
-
-let attempt st f =
-  match attempt_at st f with
-  | Succeeded result -> Some result
-  | Stopped_at _ -> None
-
-let reporting st =
-  match st.speculation with
-  | Reporting -> true
-  | Speculating | Shielded -> false
-
-let commit st =
-  match st.speculation with
-  | Speculating -> st.speculation <- st.enclosing
-  | Shielded | Reporting -> ()
-
-let shield st f =
-  match st.speculation with
-  | Speculating -> with_speculation st Shielded f
-  | Shielded | Reporting -> f ()
-
-let replay st children ~stop =
-  emit st (Splice { children; tokens = stop - st.pos });
-  st.pos <- stop;
-  refuel st
-
-(* The events of what was just parsed are built into nodes, which take their
-   place, so that keeping what is nested costs nothing more. *)
-let remember st memo ~first ~from =
-  let children = children_from st ~from ~first in
-  let stop = st.pos in
-  truncate st from;
-  st.pos <- first;
-  replay st children ~stop;
-  Positions.replace memo first (Parsed { children; stop })
-
-(* Shielded, so that an error always ends it and the result holds wherever
-   it is asked for again: [commit] in an attempt inside it goes back to the
-   shield, so nothing is reported in here. *)
-let speculate st memo f =
-  let first = st.pos and from = Dynarray.length st.events in
-  match shield st f with
-  | () -> remember st memo ~first ~from
-  | exception Backtrack reached ->
-      Positions.replace memo first (Failed { reached });
-      raise (Backtrack reached)
-
-let memo_of st = function
-  | Bracketed_expr -> st.memo.bracketed_exprs
-  | Index_or_bound -> st.memo.indexes_or_bounds
-
-let memoised st rule f =
-  let memo = memo_of st rule in
-  match (Positions.find_opt memo st.pos, st.speculation) with
-  | Some (Parsed { children; stop }), (Reporting | Speculating | Shielded) ->
-      replay st children ~stop
-  | Some (Failed { reached }), (Speculating | Shielded) ->
-      raise (Backtrack reached)
-  | (Some (Failed _) | None), Reporting -> f ()
-  | None, (Speculating | Shielded) -> speculate st memo f
 
 let pp_described ppf : Token.kind -> unit = function
   | Token.Eof -> Format.pp_print_string ppf "the end of the file"
@@ -453,12 +277,9 @@ let describe = Format.asprintf "%a" pp_described
 (* A second error about the same tokens is dropped, so a missing piece that
    several rules notice is reported once. *)
 let report st ~about diagnostic =
-  match st.speculation with
-  | Speculating | Shielded -> raise (Backtrack st.pos)
-  | Reporting -> (
-      match st.diagnostics with
-      | { about = last; diagnostic = _ } :: _ when Span.equal last about -> ()
-      | _ -> st.diagnostics <- { about; diagnostic } :: st.diagnostics)
+  match st.diagnostics with
+  | { about = last; diagnostic = _ } :: _ when Span.equal last about -> ()
+  | _ -> st.diagnostics <- { about; diagnostic } :: st.diagnostics
 
 let error_at ?label ?notes ?related st span message =
   report st ~about:span (Diagnostic.error ?label ?notes ?related span message)

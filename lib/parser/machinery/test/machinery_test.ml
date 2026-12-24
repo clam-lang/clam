@@ -2,205 +2,40 @@ open Machinery
 
 let state src = make (Lexer.run src).tokens
 
-(* Close the tree and print it, the next token and every diagnostic. *)
-let show st m =
-  finish st m Cst.File;
-  Format.printf "%a" Cst.Dump.pp (build st);
-  Format.printf "next: %a@." pp_described (nth st 0);
-  diagnostics st |> List.iter (Format.printf "%a@." Source.Diagnostic.pp)
+(* Each opening bracket of a text, with the position of what closes it. *)
+let closings src =
+  let st = state src in
+  (Lexer.run src).tokens
+  |> List.iteri (fun position (t : Token.t) ->
+      match (t.kind, closing st position) with
+      | (Token.LParen | LBracket | LBrace), Some close ->
+          Format.printf "%a at %d closes at %d@." pp_described t.kind position
+            close
+      | (Token.LParen | LBracket | LBrace), None ->
+          Format.printf "%a at %d is not closed@." pp_described t.kind position
+      | _ -> ());
+  print_newline ()
 
-let name st =
-  let m = open_ st in
-  advance st;
-  finish st m Cst.Path
-
-let%expect_test "an attempt that returns None leaves nothing" =
-  let st = state "a b c" in
-  let m = open_ st in
-  let result =
-    attempt st (fun () ->
-        name st;
-        name st;
-        None)
-  in
-  print_endline (if Option.is_none result then "rolled back" else "kept");
-  show st m;
-  [%expect {|
-    rolled back
-    File
-    next: `a`
-    |}]
-
-let%expect_test "an attempt that reports an error leaves nothing" =
-  let st = state "a b c" in
-  let m = open_ st in
-  let result =
-    attempt st (fun () ->
-        name st;
-        expected st "a comma";
-        print_endline "not reached";
-        Some ())
-  in
-  print_endline (if Option.is_none result then "rolled back" else "kept");
-  show st m;
-  [%expect {|
-    rolled back
-    File
-    next: `a`
-    |}]
-
-let%expect_test "an attempt that succeeds keeps what it read" =
-  let st = state "a b c" in
-  let m = open_ st in
-  ignore
-    (attempt st (fun () ->
-         name st;
-         Some ()));
-  show st m;
-  [%expect {|
-    File
-      Path 'a'
-    next: `b`
-    |}]
-
-let%expect_test "what came before an attempt stays" =
-  let st = state "a b c" in
-  let m = open_ st in
-  name st;
-  expected st "a comma";
-  ignore
-    (attempt st (fun () ->
-         name st;
-         None));
-  show st m;
+let%expect_test "a closing bracket closes the nearest open bracket of its kind"
+    =
+  List.iter closings [ "( [ ] { } )"; "( [ )"; "{ ( [ } ] )"; ") ( ]"; "[[a]]" ];
   [%expect
     {|
-    File
-      Path 'a'
-    next: `b`
-    error 2..3: expected a comma, found `b`
-    |}]
+    `(` at 0 closes at 5
+    `[` at 1 closes at 2
+    `{` at 3 closes at 4
 
-let%expect_test "after commit an error is reported and the attempt goes on" =
-  let st = state "a b c" in
-  let m = open_ st in
-  ignore
-    (attempt st (fun () ->
-         name st;
-         commit st;
-         expected st "a comma";
-         name st;
-         Some ()));
-  show st m;
-  [%expect
-    {|
-    File
-      Path 'a'
-      Path 'b'
-    next: `c`
-    error 2..3: expected a comma, found `b`
-    |}]
+    `(` at 0 closes at 2
+    `[` at 1 is not closed
 
-let%expect_test "a committed attempt that returns None is still rolled back" =
-  let st = state "a b c" in
-  let m = open_ st in
-  ignore
-    (attempt st (fun () ->
-         name st;
-         commit st;
-         expected st "a comma";
-         None));
-  show st m;
-  [%expect {|
-    File
-    next: `a`
-    |}]
+    `{` at 0 closes at 3
+    `(` at 1 is not closed
+    `[` at 2 is not closed
 
-let%expect_test "commit does not reach out of a shield" =
-  let st = state "a b c" in
-  let m = open_ st in
-  ignore
-    (attempt st (fun () ->
-         name st;
-         shield st (fun () -> commit st);
-         expected st "a comma";
-         Some ()));
-  show st m;
-  [%expect {|
-    File
-    next: `a`
-    |}]
+    `(` at 1 is not closed
 
-let%expect_test "an inner attempt fails alone" =
-  let st = state "a b c" in
-  let m = open_ st in
-  ignore
-    (attempt st (fun () ->
-         name st;
-         ignore
-           (attempt st (fun () ->
-                name st;
-                expected st "a comma";
-                Some ()));
-         Some ()));
-  show st m;
-  [%expect {|
-    File
-      Path 'a'
-    next: `b`
-    |}]
-
-let%expect_test "an inner commit ends with the inner attempt" =
-  let st = state "a b c" in
-  let m = open_ st in
-  ignore
-    (attempt st (fun () ->
-         ignore
-           (attempt st (fun () ->
-                name st;
-                commit st;
-                Some ()));
-         expected st "a comma";
-         Some ()));
-  show st m;
-  [%expect {|
-    File
-    next: `a`
-    |}]
-
-let%expect_test "rollback restores a checkpoint" =
-  let st = state "a b c" in
-  let m = open_ st in
-  name st;
-  let cp = checkpoint st in
-  name st;
-  expected st "a comma";
-  rollback st cp;
-  show st m;
-  [%expect {|
-    File
-      Path 'a'
-    next: `b`
-    |}]
-
-let%expect_test "commit in an inner attempt goes back to the outer one" =
-  let st = state "a b c" in
-  let m = open_ st in
-  ignore
-    (attempt st (fun () ->
-         name st;
-         ignore
-           (attempt st (fun () ->
-                name st;
-                commit st;
-                expected st "a comma";
-                Some ()));
-         Some ()));
-  show st m;
-  [%expect {|
-    File
-      Path 'a'
-    next: `b`
+    `[` at 0 closes at 4
+    `[` at 1 closes at 3
     |}]
 
 (* How many more times the next token can be looked at. *)
@@ -210,26 +45,11 @@ let looks_left st =
   in
   go 0
 
-let two_levels st f =
-  let level f = nested st ~too_deep:(fun () -> None) f in
-  level (fun () -> level f)
-
-(* Leaving a level of nesting refills the fuel only below the level a token
-   was last consumed at, and an attempt that is rolled back consumed none. *)
-let%expect_test "a rolled-back attempt leaves the fuel as it was" =
-  let looks_after ~attempted =
-    let st = state "a b c" in
-    ignore (nth st 0);
-    if attempted then
-      ignore
-        (attempt st (fun () ->
-             two_levels st (fun () ->
-                 advance st;
-                 None)));
-    nested st ~too_deep:ignore ignore;
-    looks_left st
-  in
-  Format.printf "%d %d@."
-    (looks_after ~attempted:false)
-    (looks_after ~attempted:true);
-  [%expect {| 255 255 |}]
+let%expect_test "looking at a position burns no fuel" =
+  let st = state "a b c" in
+  for position = 0 to 1000 do
+    ignore (kind_at st position)
+  done;
+  Format.printf "%d looks left, and past the end is %a@." (looks_left st)
+    pp_described (kind_at st 1000);
+  [%expect {| 256 looks left, and past the end is the end of the file |}]

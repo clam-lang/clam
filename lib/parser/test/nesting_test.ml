@@ -5,8 +5,8 @@ let repeat n s = String.concat "" (List.init n (fun _ -> s))
 let nest n ~before ~after core =
   Format.asprintf "%s%s%s" (repeat n before) core (repeat n after)
 
-(* Text that is read as a type and then again as an expression must not be
-   read twice at every level, or 200 levels would never finish. *)
+(* What could be a type or an expression is looked at ahead at every level,
+   which must not make a deep nest slow. *)
 let%expect_test "200 levels of nesting parse cleanly" =
   let n = 200 in
   List.iter errors

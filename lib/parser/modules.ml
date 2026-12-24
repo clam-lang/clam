@@ -132,7 +132,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
   let type_binding st =
     let m = open_ st in
     advance st;
-    if eat st Token.Eq then ignore (T.type_ st)
+    if eat st Token.Eq then T.type_ st
     else malformed_type_binding st ~label:"no `=`";
     finish st m C.TypeBinding
 
@@ -140,7 +140,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
   let unnamed_type_binding st =
     let m = open_ st in
     malformed_type_binding st ~label:"no name";
-    ignore (T.type_ st);
+    T.type_ st;
     finish st m C.ErrorTree
 
   let not_a_type_binding st what =

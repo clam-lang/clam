@@ -1,7 +1,5 @@
 open Machinery
 
-type shape = Scan.shape = Type_only | Name_like | Call_like
-
 (** What [type_or_expr] read. *)
 type operand =
   | Type_operand  (** a [Type] *)
@@ -45,7 +43,7 @@ module type EXPR = sig
 end
 
 module type TYPES = sig
-  val type_ : state -> shape
+  val type_ : state -> unit
   (** A whole type. Reports an error and reads nothing when none starts here. *)
 
   val type_or_expr : state -> stop:(Token.kind -> bool) -> operand
@@ -60,7 +58,7 @@ module type TYPES = sig
   val type_args : state -> unit
   (** [<T, auto>], at the [<]. *)
 
-  val params : state -> variadic:variadic -> shape
+  val params : state -> variadic:variadic -> unit
   (** [(T a, U)], at the [(], into the node the caller has open. *)
 
   val alignas : state -> unit

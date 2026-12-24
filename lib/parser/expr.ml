@@ -317,7 +317,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Token.LParen -> sizeof_parenthesised st
     | k when type_only_first k ->
         sizeof_bare_type st;
-        ignore (T.type_ st)
+        T.type_ st
     | _ -> ignore (unary st));
     close st m C.ESizeof
 
@@ -396,7 +396,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     let m = open_ st in
     let opening = current st in
     advance st;
-    ignore (T.type_ st);
+    T.type_ st;
     if eat st Token.RParen then after_paren_type st m ~first
     else (
       expect_closing st Token.RParen opening;
@@ -470,7 +470,6 @@ module Make (T : Grammar_intf.TYPES) = struct
     close st m kind
 
   and index_or_bound st =
-    memoised st Index_or_bound @@ fun () ->
     let e = expr_at st assignment_level in
     if at st Token.Comma then ignore (comma st e)
 
@@ -492,7 +491,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     let keyword = current st in
     advance st;
     let first = position st in
-    if type_first (nth st 0) then ignore (T.type_ st);
+    if type_first (nth st 0) then T.type_ st;
     as_operator st keyword ~ty:{ first; last = position st } ~operand;
     close st m C.ErrorTree
 

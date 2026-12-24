@@ -193,10 +193,10 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Named -> ()
     | Unnamed -> expected_name st "a type name");
     if at st Token.Lt then type_params st;
-    if eat st Token.Eq then ignore (T.type_ st)
+    if eat st Token.Eq then T.type_ st
     else if type_first (nth st 0) then (
       expected_eq st;
-      ignore (T.type_ st));
+      T.type_ st);
     expect_semi st;
     finish st m C.TypeDef
 
@@ -285,7 +285,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     if at st Token.Lt then type_params st;
     if at st Token.LParen then (
       let m = open_ st in
-      ignore (T.params st ~variadic:Variadic_unsupported);
+      T.params st ~variadic:Variadic_unsupported;
       finish st m C.ParamList)
     else expected_opening st Token.LParen
 
@@ -348,7 +348,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     let first = position st in
     (match (auto, nth st 0, nth st 1) with
     | Auto_seen, Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) -> ()
-    | (Auto_seen | No_auto), _, _ -> ignore (T.type_ st));
+    | (Auto_seen | No_auto), _, _ -> T.type_ st);
     match (start, nth st 0) with
     | C_tag_definition, Token.Semi ->
         advance st;
