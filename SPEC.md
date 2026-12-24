@@ -749,7 +749,7 @@ In a module type:
 
 - Outside `m`, only what `S` declares can be named. Everything else in the module is hidden.
 - A type that `S` declares abstract is, outside `m`, a type different from every other type, including the type it is defined as inside `m`. This is how a type distinct from its representation is made.
-- An abstract type is complete. Its size and alignment are known, and a value of it can be declared, copied, passed and returned.
+- Outside `m`, a type that `S` declares abstract is an incomplete type (C23 6.2.5). A pointer to it can be formed, copied and passed. It has no size, so it cannot be the type of a variable or member, the element type of an array or slice, the `T` of `T?`, a type argument, or the operand of `sizeof`, and a pointer to it cannot be dereferenced or used in pointer arithmetic. As in C23, a function may be declared with it as a parameter or return type, as `compare` is in `Ord`, but such a function cannot be defined or called where the type is incomplete. The same holds for a type that a `.c6i` declares abstract, outside its module.
 - The check follows OCaml. For each declaration in `S`, `m` must provide an entity of the same name and kind:
   - for an abstract type, a type with the same number of type parameters;
   - for a function or a variable, a definition with the same type;
@@ -763,7 +763,8 @@ In a module type:
 `module f(p : S) { ... }` declares a functor: a module with module parameters.
 
 - The body is checked once, where the functor is declared. Inside it, `p` is a module of type `S`, and the body can use only what `S` declares.
-- `f(a)` applies the functor. `a` is checked against `S`. The result is a module, compiled separately for each distinct list of arguments.
+- A type that `S` declares abstract is complete inside the body, as `p::Key`: a value of it can be declared, copied, passed and returned.
+- `f(a)` applies the functor. `a` is checked against `S`, and must provide a complete type for each type that `S` declares abstract. The result is a module, compiled separately for each distinct list of arguments.
 - Applying one functor to the same arguments always gives the same module, with the same types (section 2).
 - A functor may have a *module-ascription*, which is the module type of every application. The functor's parameters are in scope in it: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`.
 - In a module type, and so in a `.c6i`, a functor is declared without its body and must have a *module-ascription*: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The module defines it. The definition may leave the ascription out, in which case it is the one declared; if it is written, it must be the same module type.
@@ -810,7 +811,7 @@ generic-function-name:
 - Where a type is expected, type arguments follow the name directly: `Vec<int>`. `<` opens a type argument list only there and after `::`.
 - In an expression they follow `::`: `alloc::<int>(a)`.
 - A `>>` token closes two open type argument lists (section 1).
-- A type argument may be any type that has a size.
+- A type argument may be any type that has a size. An abstract type has none outside its module (section 6), so with `Stack` abstract `Vec<Stack>` is an error and `Vec<Stack*>` is not.
 
 ### Inference
 

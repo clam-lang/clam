@@ -78,7 +78,7 @@ A structure groups types, functions and constants. A signature describes what a 
 ```c
 module type IntStack {
     type Stack;
-    Stack new();
+    Stack* new();
     void push(Stack* s, int x);
     int? pop(Stack* s);
 }
@@ -93,7 +93,8 @@ module array_stack : IntStack {
 - A struct body in a module type gives each module ascribed to it its own type, as in OCaml. Unlike OCaml the module does not write the body again.
 - Matching a module against a signature, and scoping, follow OCaml: order does not matter, extra declarations are hidden, and a nested module sees the names of the modules around it.
 - A signature can give a type with its definition, `type Point = struct { int x; int y; };`, so that users see its members, as in an OCaml `.mli`.
-- A type left abstract in a signature is abstract to the type checker only. Its size and alignment are still known to the compiler, so it can be held by value.
+- A type left abstract in a signature is an incomplete type outside the module, as `struct Stack;` is in C: it can be used only behind a pointer. Its size is not in the interface, so a module compiles against the `.c6i` alone, and changing a private representation does not recompile the modules that use it. A type that users hold by value is given with its definition.
+- The exception is an abstract type of a functor parameter, such as `Key` in `sorted_set(elem : Ord)` below. It is complete inside the functor, because the functor is compiled for each application, where the type is known. The argument must supply a complete type for it, which is checked at the application.
 
 ### Naming
 
@@ -250,7 +251,7 @@ type P = A*;                  // the same type as C*
 
 - Functors are applicative: applying the same functor to the same arguments gives the same types. Precisely, a generative type's identity is the position of its body in the source, plus the module arguments of any functors enclosing it and the type arguments of the definition it belongs to.
 - A body can be used without a name, `struct { int x; } p;`. Its type cannot be written anywhere else, so nothing else is assignable to it.
-- A type distinct from its representation is made by sealing a module with a signature that declares the type without a definition, as `type Stack;` does above.
+- A type distinct from its representation is made by sealing a module with a signature that declares the type without a definition, as `type Stack;` does above. Such a type is used behind a pointer. For one held by value, a struct with one member does the job: `type Fd = struct { int raw; };`.
 - In C, a named struct corresponds to `typedef struct Point { int x; int y; } Point;`.
 
 #### Imported C tags
