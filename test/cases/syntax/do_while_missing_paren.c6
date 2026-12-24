@@ -1,0 +1,4 @@
+void f() {
+    do { g(); } while x;
+    h();
+}

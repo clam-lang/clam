@@ -8,7 +8,7 @@ This document covers what is implemented: types, declarations, statements, expre
 
 - `lib/cst`: the tree. `Green.t` is `{ kind; children }`, a child being a token or a tree. `Node.t` is a green node with its parent. `Dump` prints a tree for tests.
 - `lib/parser/machinery` (library `machinery`): the token cursor, events, diagnostics, backtracking, FIRST and recovery sets, `delimited`, `junk`. No grammar except `path`.
-- `lib/parser`: the grammar. `Attrs` is a plain module. `Types`, `Expr`, `Decl` and `Stmt` need each other, so each is a functor over the others' signatures (`grammar_intf.ml`), and `parser.ml` ties them with `module rec`.
+- `lib/parser`: the grammar. `Attrs` and `Directive` are plain modules. `Types`, `Expr`, `Decl` and `Stmt` need each other, so each is a functor over the others' signatures (`grammar_intf.ml`), and `parser.ml` ties them with `module rec`.
 - `lib/ast`: typed views over CST nodes.
 
 ## Events and marks

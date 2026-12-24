@@ -1,0 +1,5 @@
+type T = struct {
+    int a;
+    #pad(4);
+    int b;
+};

@@ -1,0 +1,10 @@
+error: expected a label, found `while`
+    ┌─ label_keyword.c6:2:5
+  2 │      while: for (;;) { break while; }
+    │      ^^^^^ expected a label here
+    = to use `while` as a name, write it in backticks, as a raw identifier
+error: expected a label, found `while`
+    ┌─ label_keyword.c6:2:29
+  2 │      while: for (;;) { break while; }
+    │                              ^^^^^ expected a label here
+    = to use `while` as a name, write it in backticks, as a raw identifier

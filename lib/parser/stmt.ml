@@ -88,7 +88,9 @@ module Make (E : EXPR) (D : DECL) = struct
   (* `break;`, `break label;`, and the same for `continue` *)
   let jump st m kind =
     advance st;
-    if is_ident (nth st 0) then advance st;
+    if is_ident (nth st 0) then advance st
+    else if is_keyword (nth st 0) && nth st 1 = Token.Semi then
+      skip_expected_name st "a label";
     expect_semi st;
     finish st m kind
 
@@ -103,6 +105,10 @@ module Make (E : EXPR) (D : DECL) = struct
     if is_ident (nth st 0) then advance st;
     expect_semi st;
     finish st m C.ErrorTree
+
+  (* `while: for (;;)`: a keyword where a label's name should be. *)
+  let keyword_label st k =
+    is_keyword k && (not (label_keyword k)) && nth st 1 = Token.Colon
 
   let at_fallthrough_attribute st =
     Attrs.at_attributes st
@@ -243,6 +249,10 @@ module Make (E : EXPR) (D : DECL) = struct
         empty st m;
         Statement_item
     | Token.Ident _, (Attributed | Bare) -> name_item st m
+    | k, (Attributed | Bare) when keyword_label st k ->
+        expected_name st "a label";
+        labeled st m;
+        Statement_item
     | Token.Semi, Attributed -> declaration st m ~attributes
     | k, (Attributed | Bare) when D.declaration_only_first k ->
         declaration st m ~attributes

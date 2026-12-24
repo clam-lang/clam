@@ -1,0 +1,4 @@
+error: expected `(`, found `x`
+    ┌─ do_while_missing_paren.c6:2:23
+  2 │      do { g(); } while x;
+    │                        ^ expected `(` here
