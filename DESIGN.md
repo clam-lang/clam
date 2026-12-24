@@ -295,6 +295,8 @@ outer: for (usize i = 0; i < n; i++) {
 - Untagged unions stay in the language, for interop.
 - `const` is unchanged: everything is mutable unless declared `const`.
 - `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.c6i` leaves it out.
+- `extern` declares a C symbol that has no header, such as a function written in assembly: `extern void context_switch(void* from, void* to);`. It is not needed for anything that comes from an `#include`.
+- The initialiser of a module-level variable must be a constant expression, as in C. No code runs before `main` to initialise globals.
 
 ## Defer
 
@@ -394,4 +396,3 @@ Nothing in the first version may depend on these. In particular, formatted print
 8. Enum unions: how a `void` case is constructed.
 9. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
 10. Whether `goto` stays.
-11. Whether `extern` declarations exist, for C symbols that have no header.
