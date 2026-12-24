@@ -1,0 +1,12 @@
+// c-testsuite 00125
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0131-hello.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+module stdio = #include "<stdio.h>";
+
+int
+main()
+{
+	stdio::printf(c"hello world\n");
+	return 0;
+}

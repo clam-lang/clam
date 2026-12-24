@@ -1,0 +1,16 @@
+// c-testsuite 00149
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0164-struct.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+type S = struct { int a; int b; };
+S* s = &(S) { 1, 2 };
+
+int
+main()
+{
+	if(s.a != 1)
+		return 1;
+	if(s.b != 2)
+		return 2;
+	return 0;
+}

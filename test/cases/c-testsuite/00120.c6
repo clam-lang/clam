@@ -1,0 +1,14 @@
+// c-testsuite 00120
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0124-enumstruct.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+struct {
+	enum { X } x;
+} s;
+
+
+int
+main()
+{
+	return X;
+}

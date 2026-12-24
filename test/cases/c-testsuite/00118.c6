@@ -1,0 +1,10 @@
+// c-testsuite 00118
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0122-localinit.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	struct { int x; } s = { 0 };
+	return s.x;
+}

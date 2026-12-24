@@ -1,0 +1,9 @@
+// c-testsuite 00112
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0115-null-comparision.c
+// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	return c"abc" == nullptr;
+}
