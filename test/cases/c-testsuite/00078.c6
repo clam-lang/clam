@@ -13,7 +13,7 @@ main()
 {
 	char s = 1;
 	int[1000] v;
-	int f1(char*);
+	// The original declares f1 again here; a function is not declared in a block.
 
 	if (f1(&s) != 2)
 		return 1;
