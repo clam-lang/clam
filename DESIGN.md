@@ -446,6 +446,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - A character constant adapts the same way as an unsuffixed integer literal: `char c = 'a';` and `int ch = 'a';` both work. It is not an `int` as in C.
 - `#as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers are functions in a library module, `ptr`, as in Rust: `int* p = ptr::cast(raw);`.
 - `.` reaches a member through a pointer, through any number of levels: `p.x`, and `pp.x` for a `Point**`. There is no `->`; writing it is an error that names `.`.
+- Comparisons, `!`, `&&` and `||` give a `bool`, not an `int` as in C, since an `int` does not convert to `bool` implicitly and `return a < b;` should work in a function that returns `bool`.
 - Conditions accept what C accepts: a pointer, an optional or a number can be used directly in `if`, `while`, `!`, `&&` and `||`.
 - `if` and `switch` can declare a variable in their condition, as in C2y (N3356): `if (int n = read(fd, buf); n > 0)` and `if (FILE*? f = open(path))`.
 - `while` takes a declaration the same way: `while (int c = next(); c != end)` and `while (T*? p = next())`. Assignment is a statement, so the value that C assigns inside the condition needs somewhere to go. The declaration is evaluated before each iteration, as the condition is, and the variable is a new one each time. `do ... while (e);` does not take one: its condition comes after the body, where the variable would not be in scope.

@@ -453,6 +453,10 @@ A braced initializer is an expression where its type is known from context: as a
 
 Where the type is not known it is written first, as a C23 compound literal: `(Point){ .x = 1, .y = 2 }`. **Unspecified**: exactly when the type counts as known.
 
+### Comparisons and logical operators
+
+The operators `<`, `>`, `<=`, `>=`, `==`, `!=`, `!`, `&&` and `||` give a `bool`, not C's `int`. `int n = a < b;` is therefore an error, written `int n = #as(int, a < b);`.
+
 ### Conditions
 
 The controlling expression of `if`, `while`, `do`, `for` and `?:`, and the operands of `!`, `&&` and `||`, may have arithmetic, pointer or optional type. An optional is true when it holds a value.
