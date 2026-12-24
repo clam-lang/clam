@@ -1,0 +1,12 @@
+// Mistakes of different kinds in one file; each must be reported once.
+module io = #include <stdio.h>;
+type Buffer = struct { char data[64]; size_t len; };
+module cache(key : Ord) = make(key);
+int total(Buffer* b, int n) {
+    int sum = 0
+    for (int i = 0; i < n; i++) sum += b->len;
+    if (sum > 10) return (int)sum;
+    else return sum as int
+}
+module type Sink { void write(char[] s) }
+int ok = 1;

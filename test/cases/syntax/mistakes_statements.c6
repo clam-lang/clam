@@ -1,0 +1,12 @@
+// One mistake in each statement but the last; each must be reported once.
+int f(int n) {
+    if n > 0 { g(); }
+    while (n) n--
+    for (int i = 0; i < n) { }
+    goto done;
+    case 1: g();
+    switch (n) { g(); case 1: break; }
+    do { n++; } (n < 3);
+    else g();
+    return n;
+}

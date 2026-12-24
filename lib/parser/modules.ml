@@ -344,12 +344,14 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
       if case_label_first (nth st 0) then module_case st else outside_case st
     done
 
-  (* A keyword that starts a declaration is taken to come after a `}` that is
-     missing. *)
+  (* A keyword that starts a declaration and a line is taken to come after a
+     `}` that is missing. *)
   and cases_end st =
     let k = nth st 0 in
     k = Token.RBrace || at_eof st
-    || ((type_only_first k || recovery_keyword k) && not (case_label_first k))
+    || at_line_start st
+       && (type_only_first k || recovery_keyword k)
+       && not (case_label_first k)
 
   and module_case st =
     let m = open_ st in

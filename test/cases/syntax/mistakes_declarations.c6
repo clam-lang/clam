@@ -1,0 +1,10 @@
+// One mistake on each line but the last; each must be reported once.
+type Point = struct { int x; int y };
+int count = ;
+typedef unsigned long word;
+char buf[16];
+int add(int a, int b) { return a + b }
+static int = 3;
+int (*handler)(int);
+struct node { int v; };
+int ok = 1;

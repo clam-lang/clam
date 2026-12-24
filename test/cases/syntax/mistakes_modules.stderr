@@ -1,0 +1,41 @@
+error: a module with a body must be written without `=`: `module m { ... }`
+    ┌─ mistakes_modules.c6:2:12
+  2 │  module m = { int x; };
+    │             ^ a body after `=`
+error: a functor parameter must have a module type: `p : S`
+    ┌─ mistakes_modules.c6:3:11
+  3 │  module f(p) { }
+    │            ^ no module type
+error: a functor must have a body: `module f(p : S) { ... }`
+    ┌─ mistakes_modules.c6:4:17
+  4 │  module g(p : S) = h;
+    │                  ^ a functor bound with `=`
+error: a module type must not have parameters
+    ┌─ mistakes_modules.c6:5:14
+  5 │  module type T(p : S) { }
+    │               ^ parameters
+    = a functor takes modules: `module f(p : S) { ... }`
+    = an abstract type of a module type is defined where the module type is used: `S<N = T>`
+error: the names of a module path must be separated by `::`
+    ┌─ mistakes_modules.c6:6:13
+  6 │  module a = b.c;
+    │              ^ not `::`
+    = `.` reaches a member of a value
+error: a module must have a body, `{ ... }`, or be bound with `=`
+    ┌─ mistakes_modules.c6:7:13
+  7 │  module n : S;
+    │              ^ no body
+    = only a functor can be declared without its body: `module f(p : S) : T;`
+error: expected `case` or `default`, found `int`
+    ┌─ mistakes_modules.c6:8:37
+  8 │  module os = switch (x) { case 1: a; int y; default: b; };
+    │                                      ^^^ expected `case` or `default` here
+error: whether a functor application may be an argument is not decided yet
+    ┌─ mistakes_modules.c6:9:14
+  9 │  module k = f(g(x));
+    │               ^^^^ a functor application
+    = bind the application first: `module m = f(a);`
+error: a module must not be declared inside a function
+    ┌─ mistakes_modules.c6:10:12
+ 10 │  void h() { module inner { } }
+    │             ^^^^^^ inside a function

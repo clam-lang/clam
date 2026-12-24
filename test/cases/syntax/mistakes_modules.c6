@@ -1,0 +1,11 @@
+// One mistake in each declaration but the last; each must be reported once.
+module m = { int x; };
+module f(p) { }
+module g(p : S) = h;
+module type T(p : S) { }
+module a = b.c;
+module n : S;
+module os = switch (x) { case 1: a; int y; default: b; };
+module k = f(g(x));
+void h() { module inner { } }
+module ok = a::b;

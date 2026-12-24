@@ -1,0 +1,35 @@
+error: expected `;`, found `}`
+    ┌─ mistakes_declarations.c6:2:36
+  2 │  type Point = struct { int x; int y };
+    │                                     ^ expected `;` here
+error: expected an expression, found `;`
+    ┌─ mistakes_declarations.c6:3:13
+  3 │  int count = ;
+    │              ^ expected an expression here
+error: there is no `typedef`: a type must be named with `type`
+    ┌─ mistakes_declarations.c6:4:1
+  4 │  typedef unsigned long word;
+    │  ^^^^^^^ not part of the language
+    = write `type word = unsigned long;`
+error: an array's length must be written in the type, before the name: `char[16] buf`
+    ┌─ mistakes_declarations.c6:5:9
+  5 │  char buf[16];
+    │          ^^^^ a C array declarator
+error: expected `;`, found `}`
+    ┌─ mistakes_declarations.c6:6:38
+  6 │  int add(int a, int b) { return a + b }
+    │                                       ^ expected `;` here
+error: expected a variable name, found `=`
+    ┌─ mistakes_declarations.c6:7:12
+  7 │  static int = 3;
+    │             ^ expected a variable name here
+error: a declared name must not be in parentheses
+    ┌─ mistakes_declarations.c6:8:5
+  8 │  int (*handler)(int);
+    │      ^ a C declarator
+    = a pointer to a function is written as a whole type before the name: `int(int)* f`
+error: `struct` with a body must not have a tag
+    ┌─ mistakes_declarations.c6:9:8
+  9 │  struct node { int v; };
+    │         ^^^^ a tag
+    = a type is named with `type`: `type node = struct { ... };`

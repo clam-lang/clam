@@ -1,0 +1,34 @@
+error: expected `(`, found `n`
+    ┌─ mistakes_statements.c6:3:8
+  3 │      if n > 0 { g(); }
+    │         ^ expected `(` here
+error: expected `;`, found `for`
+    ┌─ mistakes_statements.c6:4:18
+  4 │      while (n) n--
+    │                   ^ expected `;` here
+error: expected `;`, found `)`
+    ┌─ mistakes_statements.c6:5:26
+  5 │      for (int i = 0; i < n) { }
+    │                           ^ expected `;` here
+error: there is no `goto`: write a labeled `break` or `continue`, or `defer`
+    ┌─ mistakes_statements.c6:6:5
+  6 │      goto done;
+    │      ^^^^ not part of the language
+    = label a loop or a `switch`, as in `outer: while (...)`, then leave it with `break outer;` or start its next iteration with `continue outer;`
+    = code that must run when a block is left is written `defer statement`
+error: `case` must be directly inside the braces of a `switch`
+    ┌─ mistakes_statements.c6:7:5
+  7 │      case 1: g();
+    │      ^^^^ not directly in a `switch`
+error: a statement in a `switch` must come after a `case` or `default` label
+    ┌─ mistakes_statements.c6:8:18
+  8 │      switch (n) { g(); case 1: break; }
+    │                   ^ before the first label
+error: expected `while`, found `(`
+    ┌─ mistakes_statements.c6:9:17
+  9 │      do { n++; } (n < 3);
+    │                  ^ expected `while` here
+error: `else` must follow the body of an `if`
+    ┌─ mistakes_statements.c6:10:5
+ 10 │      else g();
+    │      ^^^^ no `if` before it

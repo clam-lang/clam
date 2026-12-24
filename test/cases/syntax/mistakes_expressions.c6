@@ -1,0 +1,13 @@
+// One mistake in each declaration but the last; each must be reported once.
+void f() {
+    int a = p->x;
+    long b = (long)a;
+    int c = a as int;
+    int d = (a, b);
+    int e = g(a, );
+    int h = sizeof int;
+    int i = max<int>(a, b);
+    int j = a + * ;
+    int k = xs[1..2] .. 3;
+    int ok = a + b;
+}

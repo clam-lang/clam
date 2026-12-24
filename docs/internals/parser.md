@@ -55,7 +55,7 @@ Recovery never changes how correct text is parsed. Once an error has been report
 - `Decl.declaration_list`: a run of tokens that start no declaration is reported once. A statement there is taken to be the rest of a function that lost its header or its `{`: it is read as block items for as long as they are indented past the declarations around them, then its `}` (`Stmt.lost_statements`).
 - `Decl.function_end`: after a function header with no `;` and no `{`, a statement keyword or a line indented past the function is read as the body, through its `}`.
 - A `switch` or a module switch with no `{` still reads its cases. A `case` that is not directly in a `switch` is reported once and read with the clauses after it.
-- A struct's member list ends at a keyword that starts a declaration or statement, and a module switch's cases at one that starts a declaration: the `}` is taken to be missing.
+- A struct's member list ends at a keyword that starts a declaration or statement, and a module switch's cases at one that starts a declaration and a line: the `}` is taken to be missing.
 - A declared variable with no name does not read an initializer. In a block, what can only be a type and is followed by `=`, `;` or `,` is a declaration with its name left out.
 
 `test/fuzz/fuzz.exe` is how these were found: it parses every file it is given cut short at each token, and with each token left out, written twice, or swapped with the next, renders every diagnostic, and with `--cascades N` prints the changes that add N or more diagnostics. It is not part of `dune runtest`.

@@ -1,0 +1,38 @@
+error: a file must be named by a string literal
+    ┌─ mistakes_mixed.c6:2:22
+  2 │  module io = #include <stdio.h>;
+    │                       ^ a C header name
+    = a header is included as a module: `module stdio = #include "<stdio.h>";`
+error: an array's length must be written in the type, before the name: `char[64] data`
+    ┌─ mistakes_mixed.c6:3:33
+  3 │  type Buffer = struct { char data[64]; size_t len; };
+    │                                  ^^^^ a C array declarator
+error: a functor must have a body: `module f(p : S) { ... }`
+    ┌─ mistakes_mixed.c6:4:25
+  4 │  module cache(key : Ord) = make(key);
+    │                          ^ a functor bound with `=`
+error: expected `;`, found `for`
+    ┌─ mistakes_mixed.c6:6:16
+  6 │      int sum = 0
+    │                 ^ expected `;` here
+error: `->` must be written `.`
+    ┌─ mistakes_mixed.c6:7:41
+  7 │      for (int i = 0; i < n; i++) sum += b->len;
+    │                                          ^^ not an operator
+    = `.` reaches a member through a pointer
+error: a conversion must be written with the macro `#as`: `#as(int, sum)`
+    ┌─ mistakes_mixed.c6:8:26
+  8 │      if (sum > 10) return (int)sum;
+    │                           ^^^^^ a C cast
+error: a conversion must be written with the macro `#as`: `#as(int, sum)`
+    ┌─ mistakes_mixed.c6:9:21
+  9 │      else return sum as int
+    │                      ^^ not an operator
+error: expected `;`, found `}`
+    ┌─ mistakes_mixed.c6:9:27
+  9 │      else return sum as int
+    │                            ^ expected `;` here
+error: expected `;` or a function body, found `}`
+    ┌─ mistakes_mixed.c6:11:41
+ 11 │  module type Sink { void write(char[] s) }
+    │                                          ^ expected `;` or a function body here
