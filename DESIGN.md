@@ -88,7 +88,8 @@ If the function takes a pointer and `x` is a value, its address is taken automat
 
 ### Files
 
-- `foo.c6` is a module. Its contents are the module body, with no `module` wrapper.
+- `foo.c6` is the module `foo`. Its contents are the module body, with no `module` wrapper. Module names are lower case.
+- A directory is a module whose members are the modules inside it: `net/tcp.c6` is `tcp` inside `net`.
 - `foo.c6i`, if present, is that module's signature. Its contents are implicitly a module type, as with OCaml's `.mli`.
 
 ## Types
@@ -253,7 +254,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 1. Error handling details: the syntax of the error union type, whether an error is any enum or a member of a global set as in Zig, the C layout, and whether to take `catch` and `errdefer`.
 2. Optionals: how one is checked and unwrapped, and whether `?` after a type following `as` is the optional or the conditional operator (`x as T ? a : b`).
 3. Lightweight generic functions inferred at the call site, or functors only.
-4. How a file name maps to a module name, and how directories nest.
+4. The module path separator, `.` or `::`, and whether signatures and functors are lower case too. The examples in this document still use capitalised names and `.`.
 5. What an explicit `break` inside a switch case means.
 6. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
 7. Symbol naming scheme for modules and functor applications.
