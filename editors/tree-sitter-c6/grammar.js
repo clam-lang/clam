@@ -7,7 +7,6 @@
 // @ts-check
 
 const PREC = {
-  assign: 1,
   cond: 2,
   logical_or: 3,
   logical_and: 4,
@@ -48,6 +47,14 @@ const KEYWORDS = [
   'void', 'volatile', 'while', '_Alignas', '_Alignof', '_Bool', '_Complex', '_Decimal128',
   '_Decimal32', '_Decimal64', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local',
 ];
+
+const ASSIGNMENT_OPERATORS = ['=', '*=', '/=', '%=', '+=', '-=', '<<=', '>>=', '&=', '^=', '|='];
+const assignment = ($) =>
+  seq(
+    field('left', $._expression),
+    field('operator', choice(...ASSIGNMENT_OPERATORS)),
+    field('right', $._expression),
+  );
 
 const DEC = /[0-9]('?[0-9])*/;
 const HEX = /[0-9a-fA-F]('?[0-9a-fA-F])*/;
@@ -289,7 +296,7 @@ module.exports = grammar({
     // 4. Expressions
 
     _expression: ($) =>
-      choice($._postfix_operand, $.e_prefix, $.e_sizeof, $.e_alignof, $.e_binary, $.e_cond, $.e_assign),
+      choice($._postfix_operand, $.e_prefix, $.e_sizeof, $.e_alignof, $.e_binary, $.e_cond),
 
     _postfix_operand: ($) =>
       choice(
@@ -394,16 +401,6 @@ module.exports = grammar({
         ),
       ),
 
-    e_assign: ($) =>
-      prec.right(
-        PREC.assign,
-        seq(
-          field('left', $._expression),
-          field('operator', choice('=', '*=', '/=', '%=', '+=', '-=', '<<=', '>>=', '&=', '^=', '|=')),
-          field('right', $._expression),
-        ),
-      ),
-
     // 5. Statements
 
     // At the start of a statement `{` is a block, not a braced initializer.
@@ -419,6 +416,7 @@ module.exports = grammar({
         alias($._attributed_block, $.block),
         $.return_stmt,
         $.expr_stmt,
+        $.assign_stmt,
         $.empty_stmt,
         $.if_stmt,
         $.switch_stmt,
@@ -434,6 +432,9 @@ module.exports = grammar({
 
     return_stmt: ($) => seq(optional($._attrs), 'return', optional($._expression), ';'),
     expr_stmt: ($) => seq(optional($._attrs), $._expression, ';'),
+    // Assignment is a statement, never an expression (SPEC.md section 5).
+    assign_stmt: ($) => seq(optional($._attrs), assignment($), ';'),
+    _for_step_assignment: ($) => assignment($),
     empty_stmt: (_) => ';',
 
     if_stmt: ($) =>
@@ -469,10 +470,10 @@ module.exports = grammar({
     for_header: ($) =>
       seq(
         '(',
-        choice($.var_decl, $.expr_stmt, $.empty_stmt),
+        choice($.var_decl, $.expr_stmt, $.assign_stmt, $.empty_stmt),
         optional(field('condition', $._expression)),
         ';',
-        optional(field('step', $._expression)),
+        optional(field('step', choice($._expression, alias($._for_step_assignment, $.assign_stmt)))),
         ')',
       ),
 
