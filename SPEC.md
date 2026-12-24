@@ -296,7 +296,7 @@ The grammar does not depend on whether a name is a type.
 - A statement in a block is a declaration when it begins with a *type*, then an identifier, then `=`, `;` or `,`. Otherwise it is an expression statement. `T * x;` declares `x`, `foo(a, b) * c;` declares `c` with a function pointer type, and `a < b > c;` declares `c`.
 - Only the beginning decides. What follows is then read as the rest of a declaration, and it is an error if it is not one: `a ? b = c : d;` begins as a declaration of `b` with type `a?` and is an error at the `:`. No valid program is lost, as an assignment is not an expression (section 5).
 - A statement that begins with a token only a declaration can begin with, such as `int`, `const`, `struct`, `type` or `static`, is a declaration.
-- The same rule decides whether the first clause of a `for` and the header of an `if` or `switch` (section 5) hold a declaration.
+- The same rule decides whether the first clause of a `for` and the header of an `if`, `switch` or `while` (section 5) hold a declaration.
 - A declared name is never in parentheses. `T (x);` is a call.
 - A function is not declared or defined in a block, where C23 allows a declaration. `a * b(c);` is an expression.
 - At module level every item is a declaration.
@@ -512,13 +512,13 @@ assignment:
 - An *assignment-statement* is a statement. *assignment-operator* is C23's: `=` and the ten compound forms. The operands and the effect are those of C23's assignment expression (6.5.17), and there is no result.
 - An *assignment* without the `;` may also be the first clause of a `for`, in place of the expression, and the last clause.
 - Nowhere else is an assignment allowed. `a = b = c;`, `if (x = y)`, `f(x = 1)` and `int a = b = 1;` are errors.
-- `++` and `--` are expressions, as in C23.
+- `++` and `--` are expressions, as in C23. That assignment is a statement does not change them: `xs[i++]` and `*p++` are valid.
 
 ### `switch`
 
 ```
 switch-statement:
-    switch ( expression ) { case-clause-list(opt) }
+    switch ( selection-header ) { case-clause-list(opt) }
 
 case-clause-list:
     case-clause
@@ -616,9 +616,16 @@ In a function whose return type is `void`, `return;` means `return {};` (section
 
 ### Declarations in conditions
 
-`for` keeps C23's declaration in its first clause. `if` and `switch` take C2y's declaration forms (N3356):
+`for` keeps C23's declaration in its first clause. `if` and `switch` take C2y's declaration forms (N3356), and `while` takes them too:
 
 ```
+selection-statement: in place of C23's `if` forms
+    if ( selection-header ) secondary-block
+    if ( selection-header ) secondary-block else secondary-block
+
+iteration-statement: in place of C23's `while` form
+    while ( selection-header ) secondary-block
+
 selection-header:
     expression
     declaration expression
@@ -629,7 +636,8 @@ selection-header:
 - In `if (FILE*? f = open(path))`, the declared variable is the condition.
 - The variable is in scope until the end of the statement, including any `else`.
 - Whether the parentheses begin with a declaration is decided as for a statement in a block (section 3): a *type*, then an identifier, then `=`, `;` or `,`. So `if (T x)` is an expression, and an error.
-- `while` does not take a declaration.
+- In a `while`, the declaration is evaluated before each iteration, as the condition is: `while (int c = next(); c != end)` calls `next` before each test. The variable is in scope in the condition and the body, and is a new variable each iteration. In `while (T*? p = next())`, the declared variable is the condition, as for `if`.
+- `do` ... `while` does not take a declaration: its header is C23's `( expression )`. The condition comes after the body, where a variable declared in it would not be in scope.
 
 ## 6. Modules
 
