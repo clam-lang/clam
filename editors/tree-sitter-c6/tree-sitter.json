@@ -1,0 +1,25 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "c6",
+      "camelcase": "C6",
+      "scope": "source.c6",
+      "path": ".",
+      "file-types": [
+        "c6",
+        "c6i"
+      ],
+      "highlights": "queries/highlights.scm",
+      "locals": "queries/locals.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "C6 grammar for tree-sitter",
+    "links": {
+      "repository": "https://example.invalid/c6"
+    }
+  }
+}
