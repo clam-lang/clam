@@ -1,0 +1,7 @@
+(** Statements, and the declarations among them. *)
+
+val bind : State.t -> Token.t option -> Ty.t -> Symbol.t option
+(** Give a variable or a parameter its type. [None] when it has no name. *)
+
+val body : State.t -> result:Ty.t -> Ast.block -> Typed.stmt list
+(** The statements of a function that returns [result]. *)
