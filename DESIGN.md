@@ -216,6 +216,7 @@ outer: for (usize i = 0; i < n; i++) {
 - There are no implicit conversions. Conversions are written with `as`.
 - `as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers each get a separate spelling.
 - Untagged unions stay in the language, for interop.
+- `const` is unchanged: everything is mutable unless declared `const`.
 
 ## Defer
 
@@ -271,4 +272,3 @@ Nothing in the first version may depend on these. In particular, formatted print
 8. Enum unions: how a `void` case is constructed.
 9. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
 10. Whether `goto` stays.
-11. Mutability default: C's `const` opt-in, or immutable by default, and the keyword.
