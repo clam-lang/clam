@@ -253,6 +253,7 @@ module Os : OS = switch (Target.os) {
 - Compile-time reflection over types.
 - Macros. If added, semantic and hygienic as in C3, not token based.
 - Destructuring a struct payload in a switch case: `case rect({w, h}):`.
+- An existing enum as the tag of an enum union: `enum union Shape : ShapeKind`.
 
 Nothing in the first version may depend on these. In particular, formatted printing uses C variadics with a compiler-checked format string.
 
@@ -265,7 +266,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 5. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
 6. Symbol naming scheme for modules and functor applications.
 7. Which conversions `as` allows, and whether the unsafe ones get a separate spelling.
-8. Enum unions: how a `void` case is constructed, and whether the tag can be an existing enum type (for C structs that already have a kind field and a union).
+8. Enum unions: how a `void` case is constructed.
 9. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
 10. Whether `goto` stays.
 11. Mutability default: C's `const` opt-in, or immutable by default, and the keyword.
