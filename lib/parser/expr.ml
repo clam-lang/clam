@@ -156,6 +156,8 @@ module Make (T : Grammar_intf.TYPES) = struct
         true
     | k -> literal_first k
 
+  let closes_paren k = k = Token.RParen
+
   let path_expr st =
     let m = open_ st in
     path st;
@@ -319,26 +321,31 @@ module Make (T : Grammar_intf.TYPES) = struct
     | _ -> ignore (unary st));
     close st m C.ESizeof
 
-  (* The parenthesised operand is read first. What follows can show that the
-     parentheses were only the start of the operand, as in `sizeof (T){ 0 }`
-     and `sizeof (x)[0]`: then they are made its first node. Only a name that
-     was read as a type or an expression is read again, as an expression. *)
+  (* What follows the parenthesised operand can show that the parentheses
+     were only the start of the operand, as in `sizeof (T){ 0 }` and
+     `sizeof (x)[0]`: then they are made its first node. *)
   and sizeof_parenthesised st =
-    let start = checkpoint st in
-    let parens = mark st in
-    let opening = current st in
-    advance st;
-    let operand = sizeof_operand st in
-    expect_closing st Token.RParen opening;
-    match (operand, nth st 0) with
-    | (Type_operand | Neutral_operand), Token.LBrace ->
-        ignore (postfix st (compound_literal st (open_before st parens)))
-    | Neutral_operand, k when postfix_first k ->
-        rollback st start;
-        ignore (postfix st (paren_expr st))
-    | Expr_operand, k when k = Token.LBrace || postfix_first k ->
-        ignore (postfix st (close st (open_before st parens) C.EParen))
-    | (Type_operand | Neutral_operand | Expr_operand), _ -> ()
+    if parenthesised_start st then ignore (postfix st (paren_expr st))
+    else
+      let parens = mark st in
+      let opening = current st in
+      advance st;
+      let operand = sizeof_operand st in
+      expect_closing st Token.RParen opening;
+      match (operand, nth st 0) with
+      | (Type_operand | Neutral_operand), Token.LBrace ->
+          ignore (postfix st (compound_literal st (open_before st parens)))
+      | Expr_operand, k when k = Token.LBrace || postfix_first k ->
+          ignore (postfix st (close st (open_before st parens) C.EParen))
+      | (Type_operand | Neutral_operand | Expr_operand), _ -> ()
+
+  (* `sizeof (x)[0]`: a postfix operator after parentheses that hold what
+     could be a type or an expression makes it an expression. *)
+  and parenthesised_start st =
+    match Scan.type_before st (position st + 1) ~stop:closes_paren with
+    | Some { shape = Name_like | Call_like; stop } ->
+        postfix_first (kind_at st (stop + 1))
+    | Some { shape = Type_only; stop = _ } | None -> false
 
   (* `sizeof(a, b)`: a comma after an expression would be the comma
      operator. *)
@@ -396,32 +403,26 @@ module Make (T : Grammar_intf.TYPES) = struct
       if at st Token.LBrace then compound_literal st m
       else close st m C.ErrorTree)
 
-  (* What is in the parentheses starts with a name. It is tried as a type. A
-     type that is also an expression is one only before `{`, and before what
-     only a C cast would have after it. *)
+  (* What is in the parentheses starts with a name. A type there that is
+     also an expression is a type only before `{`, and before what only a C
+     cast would have after it. *)
   and paren_name st =
-    let start = checkpoint st in
-    let first = position st in
-    let m = open_ st in
-    advance st;
-    match T.try_type st ~stop:(fun k -> k = Token.RParen) with
-    | Some Type_only ->
-        advance st;
-        after_paren_type st m ~first
-    | Some (Name_like | Call_like)
-      when nth st 1 = Token.LBrace || operand_only_first (nth st 1) ->
-        rollback st start;
-        paren_neutral st
-    | Some (Name_like | Call_like) | None ->
-        rollback st start;
-        paren_expr st
+    match Scan.type_before st (position st + 1) ~stop:closes_paren with
+    | Some { shape = Type_only; stop = _ } -> paren_type st
+    | Some { shape = Name_like | Call_like; stop } ->
+        let after = kind_at st (stop + 1) in
+        if after = Token.LBrace || operand_only_first after then
+          paren_neutral st
+        else paren_expr st
+    | None -> paren_expr st
 
   and paren_neutral st =
     let first = position st in
     let m = open_ st in
+    let opening = current st in
     advance st;
     T.neutral st;
-    advance st;
+    expect_closing st Token.RParen opening;
     after_paren_type st m ~first
 
   and after_paren_type st m ~first =

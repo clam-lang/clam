@@ -208,6 +208,11 @@ and param st ~depth position =
 
 let type_ st position = type_at st ~depth:0 position
 
+let type_before st position ~stop =
+  match type_ st position with
+  | Some scanned when stop (kind_at st scanned.stop) -> Some scanned
+  | Some _ | None -> None
+
 (* At what follows the name of a function: parameters and then `{`. *)
 let defines_function st position =
   match kind_at st position with

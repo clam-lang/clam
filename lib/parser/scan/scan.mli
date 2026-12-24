@@ -20,6 +20,10 @@ val type_ : Machinery.state -> int -> scanned option
     brackets, in a [struct], [union] or [enum] body and in the parentheses of
     [typeof] is skipped to the closing bracket and not checked. *)
 
+val type_before :
+  Machinery.state -> int -> stop:(Token.kind -> bool) -> scanned option
+(** [type_], when a token that [stop] holds for follows the type. *)
+
 val begins_declaration : Machinery.state -> int -> bool
 (** Whether a statement that starts with a name at a position is a declaration:
     it begins with a type, then a name, then [=], [;] or [,]. Two beginnings

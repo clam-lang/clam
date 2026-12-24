@@ -1,11 +1,6 @@
 open Machinery
 
-(** How much of a type's text could also be read as an expression. *)
-type shape =
-  | Type_only  (** [T*], [const T], [Vec<int>], [unsigned]: only a type *)
-  | Name_like  (** a path, then [[e]] any number of times *)
-  | Call_like
-      (** a path with [(a, b)] somewhere after it: a function type, or a call *)
+type shape = Scan.shape = Type_only | Name_like | Call_like
 
 (** What [type_or_expr] read. *)
 type operand =
@@ -53,18 +48,14 @@ module type TYPES = sig
   val type_ : state -> shape
   (** A whole type. Reports an error and reads nothing when none starts here. *)
 
-  val try_type : state -> stop:(Token.kind -> bool) -> shape option
-  (** Attempt a type that must be followed by a [stop] token. [None] leaves the
-      parser where it was. *)
-
   val type_or_expr : state -> stop:(Token.kind -> bool) -> operand
   (** The operand of [typeof], [alignas], [sizeof] and [alignof], and a macro
       argument: a [Type], an expression, or a [TypeOrExpr] where it could be
       both. *)
 
   val neutral : state -> unit
-  (** A [TypeOrExpr], at a name that [try_type] read as [Name_like] or
-      [Call_like]. *)
+  (** A [TypeOrExpr], at a name where [Scan.type_] finds a type that is
+      [Name_like] or [Call_like]. *)
 
   val type_args : state -> unit
   (** [<T, auto>], at the [<]. *)

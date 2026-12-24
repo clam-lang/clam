@@ -105,18 +105,11 @@ module Make (E : EXPR) (D : DECL) = struct
     is_keyword k && (not (case_label_first k)) && nth st 1 = Token.Colon
 
   (* Attributes can come before a label or before a statement, so they are
-     looked past and then read again, where what is wrong with them is
-     reported. *)
-  let attributes_then_label st =
-    let start = checkpoint st in
-    ignore (Attrs.attributes st);
-    let found = case_label_first (nth st 0) in
-    rollback st start;
-    found
-
+     looked past. *)
   let at_case_label st =
-    case_label_first (nth st 0)
-    || (Attrs.at_attributes st && attributes_then_label st)
+    match Scan.attributes st (position st) with
+    | Some after -> case_label_first (kind_at st after)
+    | None -> false
 
   let label_after_attributes st =
     if eat st Token.Case then E.expression st else advance st

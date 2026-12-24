@@ -639,11 +639,6 @@ module Make (E : EXPR) (D : DECL) = struct
     | Attributed, (Named | Unnamed) | Bare, Named -> Type_only
     | Bare, Unnamed -> shape
 
-  and try_type st ~stop =
-    attempt st @@ fun () ->
-    let shape = type_ st in
-    if stop (nth st 0) then Some shape else None
-
   (* A path, then `[e]` and `(a, b)` groups whose arguments are of the same
      form: one node that is a type or an expression. *)
   and neutral st =
@@ -689,13 +684,14 @@ module Make (E : EXPR) (D : DECL) = struct
       E.expr st;
       Expr_operand)
 
-  (* An operand that starts with a name: tried as a type first. *)
+  (* An operand that starts with a name is a type when a type and then a
+     [stop] token are there, and an expression otherwise. *)
   and name_operand st ~stop =
-    let start = checkpoint st in
-    match try_type st ~stop with
-    | Some Type_only -> Type_operand
-    | Some (Name_like | Call_like) ->
-        rollback st start;
+    match Scan.type_before st (position st) ~stop with
+    | Some { shape = Type_only; stop = _ } ->
+        ignore (type_ st);
+        Type_operand
+    | Some { shape = Name_like | Call_like; stop = _ } ->
         neutral st;
         Neutral_operand
     | None ->
