@@ -580,3 +580,104 @@ void f() {
               (e_lit
                 (number))))
           (return_stmt))))))
+
+============================================================
+A declaration in a while
+============================================================
+
+void f() {
+  while (int c = next(); c != end) use(c);
+  while (T*? p = next()) use(p);
+  do { } while (c != end);
+}
+
+------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (while_stmt
+        (cond_header
+          (var_decl
+            (type
+              (ty_basic))
+            (variable
+              (identifier)
+              (e_call
+                (e_path
+                  (path
+                    (identifier)))
+                (arg_list))))
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier)))))
+        (expr_stmt
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list
+              (e_path
+                (path
+                  (identifier)))))))
+      (while_stmt
+        (cond_header
+          (var_decl
+            (type
+              (ty_name
+                (path
+                  (identifier)))
+              (pointer_suffix)
+              (optional_suffix))
+            (variable
+              (identifier)
+              (e_call
+                (e_path
+                  (path
+                    (identifier)))
+                (arg_list)))))
+        (expr_stmt
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list
+              (e_path
+                (path
+                  (identifier)))))))
+      (do_stmt
+        (block)
+        (cond_header
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_path
+              (path
+                (identifier)))))))))
+
+============================================================
+A do-while does not take a declaration
+:error
+============================================================
+
+void f() { do { } while (int c = next()); }
+
+------------------------------------------------------------
+
+============================================================
+A do-while does not take a declaration and a condition
+:error
+============================================================
+
+void f() { do { } while (int c = next(); c != end); }
+
+------------------------------------------------------------

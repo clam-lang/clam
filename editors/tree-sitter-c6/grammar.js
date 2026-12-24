@@ -465,7 +465,9 @@ module.exports = grammar({
       seq(optional($._attrs), choice(seq('case', field('value', $._expression)), 'default'), ':'),
 
     while_stmt: ($) => seq(optional($._attrs), 'while', $.cond_header, field('body', $._statement)),
-    do_stmt: ($) => seq(optional($._attrs), 'do', field('body', $._statement), 'while', $.cond_header, ';'),
+    do_stmt: ($) =>
+      seq(optional($._attrs), 'do', field('body', $._statement), 'while', alias($._do_header, $.cond_header), ';'),
+    _do_header: ($) => seq('(', field('condition', $._expression), ')'),
     for_stmt: ($) => seq(optional($._attrs), 'for', $.for_header, field('body', $._statement)),
     for_header: ($) =>
       seq(
