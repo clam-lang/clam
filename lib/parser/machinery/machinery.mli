@@ -47,6 +47,9 @@ val mark : state -> mark
 val leaf : state -> Cst.kind -> mark
 (** A node holding just the current token. *)
 
+val token_at : state -> mark -> int
+(** The position of the first token read after a mark. *)
+
 (** {1 Backtracking} *)
 
 type checkpoint

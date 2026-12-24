@@ -409,7 +409,7 @@ typedef int word;|xx};
     t:1:11: error: `->` must be written `.`
     t:1:17: error: a conversion must be written with the macro `#as`: `#as(int, y)`
     t:1:26: error: a conversion must be written with the macro `#as`: `#as(T, z)`
-    t:2:12: error: a conversion must be written with the macro `#as`: `#as(T, x)`
+    t:2:12: error: a conversion must be written with the macro `#as`: `#as(long, c)`
     t:3:12: error: the comma operator is not supported yet
     t:5:1: error: there is no `typedef`: a type must be named with `type`
     (var auto inferred (a (+ (+ (? p x) <error>) <error>)))

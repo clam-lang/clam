@@ -115,13 +115,17 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     skip_line st ~stop:(fun k -> k = Token.Semi);
     finish st m C.ErrorTree
 
+  let macro_declaration_end st =
+    expect_semi st
+      ~rule:"a macro invocation used as a declaration must end with `;`"
+
   (* `#name(args);`. What it expands to is the macro's business. *)
   let macro_decl st m =
     E.macro_invocation st;
     if at st Token.Lt then (
       header_name st;
       ignore (eat st Token.Semi))
-    else expect_semi st;
+    else macro_declaration_end st;
     finish st m C.MacroDecl
 
   (* A token of a type that C and this language write the same way. *)

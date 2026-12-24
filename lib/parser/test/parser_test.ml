@@ -3763,7 +3763,7 @@ void f() {
     t:4:10: error: a conversion must be written with the macro `#as`: `#as(int, y)`
     t:4:19: error: a conversion must be written with the macro `#as`: `#as(T, z)`
     t:4:26: error: a conversion must be written with the macro `#as`: `#as(T*, q)`
-    t:5:9: error: a conversion must be written with the macro `#as`: `#as(T, x)`
+    t:5:9: error: a conversion must be written with the macro `#as`: `#as(long, b)`
     t:6:9: error: the comma operator is not supported yet
     t:7:13: error: the comma operator is not supported yet
     t:7:27: error: the comma operator is not supported yet

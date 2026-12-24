@@ -1,0 +1,3 @@
+int a = sizeof(x, y);
+int b = sizeof(x, y, z)[0];
+int ok = sizeof(x) + sizeof(T[4]) + sizeof (x)[0] + sizeof (T){ 0 } + sizeof (xs[0]).len;

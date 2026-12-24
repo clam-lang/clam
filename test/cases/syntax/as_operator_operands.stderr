@@ -1,0 +1,16 @@
+error: a conversion must be written with the macro `#as`: `#as(size_t, xs[i].len)`
+    ┌─ as_operator_operands.c6:2:24
+  2 │      auto a = xs[i].len as size_t;
+    │                         ^^ not an operator
+error: a conversion must be written with the macro `#as`: `#as(unsigned long, x)`
+    ┌─ as_operator_operands.c6:3:17
+  3 │      auto b = -x as unsigned long + 1;
+    │                  ^^ not an operator
+error: a conversion must be written with the macro `#as`: `#as(m::Vec<int>*, g(x, y))`
+    ┌─ as_operator_operands.c6:4:22
+  4 │      auto c = g(x, y) as m::Vec<int>*;
+    │                       ^^ not an operator
+error: a conversion must be written with the macro `#as`: `#as(T, x)`
+    ┌─ as_operator_operands.c6:5:16
+  5 │      auto d = x as;
+    │                 ^^ not an operator

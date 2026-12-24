@@ -93,9 +93,15 @@ module Make (T : Grammar_intf.TYPES) = struct
       ~notes:[ "`.` reaches a member through a pointer" ]
       "`->` must be written `.`"
 
-  let as_operator st =
-    error st ~label:"not an operator"
-      "a conversion must be written with the macro `#as`: `#as(T, x)`"
+  let conversion_macro st ~ty ~operand =
+    Printf.sprintf
+      "a conversion must be written with the macro `#as`: `#as(%s, %s)`"
+      (if ty.first = ty.last then "T" else spelled st ty)
+      (spelled st operand)
+
+  let as_operator st (keyword : Token.t) ~ty ~operand =
+    error_at st keyword.span ~label:"not an operator"
+      (conversion_macro st ~ty ~operand)
 
   let comma_operator st =
     error st ~label:"the comma operator"
@@ -105,9 +111,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   let c_cast st ~parens ~operand =
     let ty = { first = parens.first + 1; last = parens.last - 1 } in
     error_at st (span_of st parens) ~label:"a C cast"
-      (Printf.sprintf
-         "a conversion must be written with the macro `#as`: `#as(%s, %s)`"
-         (spelled st ty) (spelled st operand))
+      (conversion_macro st ~ty ~operand)
 
   let type_arguments_without_colons st =
     error st ~label:"type arguments with no `::`"
@@ -321,7 +325,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     let parens = mark st in
     let opening = current st in
     advance st;
-    let operand = T.type_or_expr st ~stop:(fun k -> k = Token.RParen) in
+    let operand = sizeof_operand st in
     expect_closing st Token.RParen opening;
     match (operand, nth st 0) with
     | (Type_operand | Neutral_operand), Token.LBrace ->
@@ -332,6 +336,16 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Expr_operand, k when k = Token.LBrace || postfix_first k ->
         ignore (postfix st (close st (open_before st parens) C.EParen))
     | (Type_operand | Neutral_operand | Expr_operand), _ -> ()
+
+  (* `sizeof(a, b)`: a comma after an expression would be the comma
+     operator. *)
+  and sizeof_operand st =
+    let lhs = mark st in
+    match T.type_or_expr st ~stop:(fun k -> k = Token.RParen) with
+    | Expr_operand ->
+        if at st Token.Comma then ignore (comma st lhs);
+        Expr_operand
+    | (Type_operand | Neutral_operand) as operand -> operand
 
   (* `alignof(T)` *)
   and alignof st =
@@ -473,10 +487,13 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   (* `x as T`, which the language does not have *)
   and conversion st lhs =
+    let operand = { first = token_at st lhs; last = position st } in
     let m = open_before st lhs in
-    as_operator st;
+    let keyword = current st in
     advance st;
+    let first = position st in
     if type_first (nth st 0) then ignore (T.type_ st);
+    as_operator st keyword ~ty:{ first; last = position st } ~operand;
     close st m C.ErrorTree
 
   (* `{ 1, 2 }`, `{ .x = 1, [0] = 2 }` *)

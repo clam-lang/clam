@@ -177,6 +177,17 @@ let build st =
   | [ C.Tree tree ] -> tree
   | _ -> { C.kind = C.File; children = [] }
 
+(* The position of the first token read after a mark. *)
+let token_at st (m : mark) =
+  let tokens = ref 0 in
+  for i = m to Dynarray.length st.events - 1 do
+    match Dynarray.get st.events i with
+    | Advance -> incr tokens
+    | Splice { tokens = n; children = _ } -> tokens := !tokens + n
+    | Open _ | Close -> ()
+  done;
+  st.pos - !tokens
+
 (* Backtracking *)
 
 let checkpoint st =
@@ -336,14 +347,17 @@ let is_word_char = function
   | _ -> false
 
 (* The tokens of a range as they would be written, with a space only between
-   two words. *)
+   two words and after a comma. *)
 let spelled st { first; last } =
   let buf = Buffer.create 32 in
+  let spaced text =
+    match Buffer.nth buf (Buffer.length buf - 1) with
+    | ',' -> true
+    | c -> is_word_char c && is_word_char text.[0]
+  in
   for i = first to last - 1 do
     let text = Token.spelling st.tokens.(i).kind in
-    let n = Buffer.length buf in
-    if n > 0 && is_word_char (Buffer.nth buf (n - 1)) && is_word_char text.[0]
-    then Buffer.add_char buf ' ';
+    if Buffer.length buf > 0 && spaced text then Buffer.add_char buf ' ';
     Buffer.add_string buf text
   done;
   Buffer.contents buf

@@ -1,0 +1,6 @@
+void f() {
+    auto a = xs[i].len as size_t;
+    auto b = -x as unsigned long + 1;
+    auto c = g(x, y) as m::Vec<int>*;
+    auto d = x as;
+}

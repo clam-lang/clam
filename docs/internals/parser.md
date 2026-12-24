@@ -138,7 +138,7 @@ Where both fit, the type is tried first, so a macro argument or operand `a < b >
 
 `Expr` is a precedence climber over C23's levels, without the cast level. `E.expr` is an assignment-expression.
 
-- `sizeof` takes a unary expression or a parenthesised `type_or_expr` (`ESizeof`). `alignof` takes a parenthesised `type_or_expr`, and an operand that can only be an expression is an error, as C23 gives `alignof` a type.
+- `sizeof` takes a unary expression or a parenthesised `type_or_expr` (`ESizeof`). A comma after an expression operand, `sizeof(a, b)`, is reported as the comma operator. `alignof` takes a parenthesised `type_or_expr`, and an operand that can only be an expression is an error, as C23 gives `alignof` a type.
 - `xs[i]` is `EIndex` and `xs[a..b]` is `ESlice`, with either bound missing. `..` anywhere else is reported by `Expr.whole`, which every expression that is not an operand of another goes through.
 - A compound literal is `ECompound`: `(`, a `Type` or `TypeOrExpr`, `)`, then an `EBraced`. A parenthesised type that is only a type and has no `{` after it is an error.
 - A braced initializer is a primary expression, so it parses wherever an expression does. Whether its type is known there is checked later.
@@ -150,7 +150,7 @@ Where both fit, the type is tried first, so a macro argument or operand `a < b >
 Each is reported with what to write, and read far enough that the next mistake is still found:
 
 - `p->x` is read as `p.x`, with the `->` left in the `EField`, so `Expr_field.access` is `None`.
-- `x as T` is read as an operand, `as` and a type, in an error tree.
+- `x as T` is read as an operand, `as` and a type, in an error tree. The message spells the conversion with what was written, `#as(T, x)`, as the one for a cast does (`Expr.conversion_macro`).
 - A cast is `(`, a type, `)` and then an operand. After a type that is only a type (`(int)x`, `(T*)p`) anything that starts an expression is the operand. After a type that could be an expression (`(T)`), only what cannot go on from an operand makes it a cast: a name, a literal, `!`, `~`, `sizeof`, `alignof`, a macro. So `(T)x` and `(T)1` are casts, and `(x)(y)`, `(a) - b` and `(a) * b` keep their C meaning as expressions: a call, a subtraction, a multiplication. `(T)-1` and `(T)(x)` are therefore not reported here.
 - `f<int>(x)`: `<` then a keyword that only a type starts with is reported as type arguments with no `::`. With a named type, `f<T>(x)` is two comparisons.
 - `typedef`, at file level and in a block, is skipped to its `;`. When it is a plain type and a name on one line, the note gives the `type` definition to write.
@@ -206,7 +206,7 @@ EMacro
 
 - In an expression it is a primary expression, so `#embed("a")[0]` indexes it.
 - At the start of a statement it starts an expression statement, which ends in `;`.
-- At file level it is a `MacroDecl`: the invocation, then `;`.
+- At file level it is a `MacroDecl`: the invocation, then `;`. A missing `;` is reported at the end of the invocation, with the rule that a macro invocation used as a declaration must end with `;`.
 
 The `;` is a judgement call to confirm with the language owner. The spec says an invocation may appear wherever the kind of syntax it expands to may appear, and shows none as a statement or a declaration. Requiring `;` keeps the parse independent of which macro is named: `#f(x);` is the same tree whether `#f` expands to a statement or to an expression. Without it, `#f (x).y;` would depend on what `#f` is.
 
