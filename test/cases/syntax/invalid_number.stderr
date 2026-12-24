@@ -33,7 +33,7 @@ error: invalid number `0x1p`
 error: invalid number `10uu`
     ┌─ invalid_number.c6:9:14
   9 │  unsigned i = 10uu;
-    │               ^^^^ `u` is not a valid suffix
+    │               ^^^^ `uu` is not a valid suffix
 error: invalid number `09`
     ┌─ invalid_number.c6:10:12
  10 │  int j = xs[09];

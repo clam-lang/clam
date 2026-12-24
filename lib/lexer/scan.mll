@@ -100,8 +100,9 @@ let unexpected_character st span s =
     (Diagnostic.error ?label:(unexpected_character_label s) span
        (Printf.sprintf "unexpected character `%s`" (show_char s)))
 
-(* Why a number is wrong, given how much of its start is a valid constant. *)
-let number_problem s ~valid =
+(* Why a number is wrong, given how much of its start is a valid constant,
+   and how much of that is not its suffix. *)
+let number_problem s ~valid ~body =
   let rest = String.sub s valid (String.length s - valid) in
   let starts prefix =
     String.starts_with ~prefix (String.lowercase_ascii s)
@@ -123,7 +124,9 @@ let number_problem s ~valid =
     "digits are separated with `'`, as in `1'000`"
   else if List.mem rest [ "e"; "E"; "p"; "P" ] then
     "an exponent must have digits"
-  else Printf.sprintf "`%s` is not a valid suffix" rest
+  else
+    Printf.sprintf "`%s` is not a valid suffix"
+      (String.sub s body (String.length s - body))
 
 let hex_float_problem =
   "a hexadecimal floating constant must have an exponent, as in `0x1.8p0`"
@@ -161,6 +164,7 @@ let hex_float = hex_prefix (hex_fraction | hseq) bin_exponent
 let dec_suffix = ['f' 'l' 'F' 'L'] | "df" | "dd" | "dl" | "DF" | "DD" | "DL"
 let floating = dec_float dec_suffix? | hex_float ['f' 'l' 'F' 'L']?
 let number = integer | floating
+let unsuffixed = decimal | octal | hexadecimal | binary | dec_float | hex_float
 let encoding = "u8" | 'u' | 'U' | 'L'
 let hash = '#' | "%:"
 let utf8_tail = ['\x80'-'\xBF']
@@ -195,9 +199,10 @@ and token st = parse
           retreat lexbuf 1;
           let digits = String.sub s 0 (String.length s - 1) in
           let valid = number_prefix (Lexing.from_string digits) in
+          let body = number_body (Lexing.from_string digits) in
           if valid < String.length digits then
             invalid_number st (lexeme_span lexbuf) digits
-              ~label:(number_problem digits ~valid);
+              ~label:(number_problem digits ~valid ~body);
           Tok (Token.Int_const digits)
         end
         else Tok (Token.Float_const s) }
@@ -206,7 +211,9 @@ and token st = parse
         Tok (Token.Float_const s) }
   | number ident_char+ as s
       { let valid = number_prefix (Lexing.from_string s) in
-        invalid_number st (lexeme_span lexbuf) s ~label:(number_problem s ~valid);
+        let body = number_body (Lexing.from_string s) in
+        invalid_number st (lexeme_span lexbuf) s
+          ~label:(number_problem s ~valid ~body);
         Tok (Token.Int_const s) }
   | '"' { Tok (string st Token.Plain (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf) lexbuf) }
   | "c\"" { Tok (string st Token.C_string (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf) lexbuf) }
@@ -284,6 +291,11 @@ and token st = parse
 (* The length of the longest valid constant a number starts with. *)
 and number_prefix = parse
   | number { Lexing.lexeme_end lexbuf }
+  | "" { 0 }
+
+(* The length of a number's digits, without its suffix. *)
+and number_body = parse
+  | unsuffixed { Lexing.lexeme_end lexbuf }
   | "" { 0 }
 
 and string st prefix start body = parse
