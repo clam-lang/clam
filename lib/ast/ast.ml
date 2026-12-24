@@ -716,24 +716,31 @@ module Type = struct
 
   (* A run of adjacent bracket suffixes, which ends after one that has
      qualifiers, and the levels after it. *)
+  type array_run = {
+    arrays : array_suffix list;
+    run_qualifiers : Token.t list;
+    after : level list;
+  }
+
   let rec array_run = function
     | { suffix = Suffix_array a; qualifiers = [] } :: rest ->
-        let run, qualifiers, rest = array_run rest in
-        (a :: run, qualifiers, rest)
-    | { suffix = Suffix_array a; qualifiers = _ :: _ as qualifiers } :: rest ->
-        ([ a ], qualifiers, rest)
+        let run = array_run rest in
+        { run with arrays = a :: run.arrays }
+    | { suffix = Suffix_array a; qualifiers = _ :: _ as run_qualifiers }
+      :: after ->
+        { arrays = [ a ]; run_qualifiers; after }
     | ( []
       | { suffix = Suffix_pointer _ | Suffix_optional _ | Suffix_fn _; _ } :: _
-        ) as rest ->
-        ([], [], rest)
+        ) as after ->
+        { arrays = []; run_qualifiers = []; after }
 
   (* Suffixes apply left to right, except that a run of brackets is in C
      order: the first bracket of the run is the outermost array. *)
   let rec apply ty = function
     | [] -> ty
     | { suffix = Suffix_array _; _ } :: _ as levels ->
-        let run, qualifiers, rest = array_run levels in
-        apply (qualify qualifiers (List.fold_right array run ty)) rest
+        let { arrays; run_qualifiers; after } = array_run levels in
+        apply (qualify run_qualifiers (List.fold_right array arrays ty)) after
     | { suffix = Suffix_pointer suffix; qualifiers } :: rest ->
         apply (qualify qualifiers (Ty_pointer { suffix; pointee = ty })) rest
     | { suffix = Suffix_optional suffix; qualifiers } :: rest ->
