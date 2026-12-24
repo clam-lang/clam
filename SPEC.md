@@ -293,8 +293,13 @@ type-parameters:
 
 The grammar does not depend on whether a name is a type.
 
-- A statement that can be parsed as a declaration is a declaration. `T * x;` declares `x`, and `foo(a, b) * c;` declares `c` with a function pointer type.
+- A statement in a block is a declaration when it begins with a *type*, then an identifier, then `=`, `;` or `,`. Otherwise it is an expression statement. `T * x;` declares `x`, `foo(a, b) * c;` declares `c` with a function pointer type, and `a < b > c;` declares `c`.
+- Only the beginning decides. What follows is then read as the rest of a declaration, and it is an error if it is not one: `a ? b = c : d;` begins as a declaration of `b` with type `a?` and is an error at the `:`. It is written `(a) ? b = c : d;` or `a ? (b = c) : d;`.
+- A statement that begins with a token only a declaration can begin with, such as `int`, `const`, `struct`, `type` or `static`, is a declaration.
+- The same rule decides whether the first clause of a `for` and the header of an `if` or `switch` (section 5) hold a declaration.
 - A declared name is never in parentheses. `T (x);` is a call.
+- A function is not declared or defined in a block, where C23 allows a declaration. `a * b(c);` is an expression.
+- At module level every item is a declaration.
 
 ### Name spaces
 
@@ -317,7 +322,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 
 ### Functions
 
-- A function is declared by its return type, its name and its parameters.
+- A function is declared by its return type, its name and its parameters. It is declared at module level or in a module type, never in a block.
 - A function with no parameters is written `f()`. `f(void)` declares one parameter of type `void` and is an error where C23 would read it as no parameters.
 - With *type-parameters*, the function is generic (section 7).
 - In a function whose return type is `void`, `return;` means `return {};`, and reaching the end of the body returns `{}`.

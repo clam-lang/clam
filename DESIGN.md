@@ -59,7 +59,8 @@ struct stdio::tm* t;
 
 The grammar is context free: the parser never needs to know whether a name is a type.
 
-- A statement that can parse as a declaration is a declaration. `T * x;` always declares `x`.
+- A statement is a declaration when it begins with a type, then a name, then `=`, `;` or `,`. Otherwise it is an expression. `T * x;` always declares `x`. Only the beginning decides, so a statement is never read twice, and what it is can be told from its first few tokens. C# has the same kind of rule. The cost is that `a ? b = c : d;` begins like a declaration of `b` and is an error; it is written `(a) ? b = c : d;`.
+- A function is not declared in a block. Module-level names can be used before they are declared, so there is nothing to declare ahead, and it keeps `(` out of the rule above: `a * b(c);` is always an expression.
 - There are no declarators. A declaration is a type written whole, then a name: `int* p`, `char[4096] buf`, `bool(int)* pred`. The `*` belongs to the type, not the name.
 - One declaration can declare several variables, and all of them have the written type: `int* a, b;` is two `int*`, unlike C.
 - A declared name is never in parentheses. `T (x);` is always a call.
