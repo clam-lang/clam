@@ -1,0 +1,8 @@
+type S = struct { static int x; };
+type T = struct {
+    int a;
+    extern int b;
+};
+type U = struct {
+    int a;
+static int after;

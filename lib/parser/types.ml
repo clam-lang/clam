@@ -185,6 +185,10 @@ module Make (E : EXPR) (D : DECL) = struct
     | Member ty, Unsized -> flexible_array_member st ~brackets ~ty ~name
     | Type_name, (Sized | Unsized) -> array_declarator_on_type_name st ~brackets
 
+  let storage_class_on_member st =
+    error st ~label:"a storage class"
+      (Printf.sprintf "a member must not be declared %s" (describe (nth st 0)))
+
   let variadic_not_last st =
     error st ~label:"after `...`" "`...` must be the last parameter"
 
@@ -408,7 +412,8 @@ module Make (E : EXPR) (D : DECL) = struct
       (match emptiness with
       | Not_empty -> if at st Token.RBrace then expected st "a member"
       | May_be_empty -> ());
-      while not (members_end st) do
+      let first = position st in
+      while not (members_end st ~first) do
         if member_first st then member st
         else if Directive.at_removed st then Directive.line st (open_ st)
         else junk st "a member"
@@ -418,21 +423,34 @@ module Make (E : EXPR) (D : DECL) = struct
     else expected st "`{`"
 
   (* A keyword that starts a declaration or a statement is taken to come
-     after a `}` that is missing. *)
-  and members_end st =
+     after a `}` that is missing, unless it is a storage class that by its
+     layout goes with the members, the first of which is at [first]. *)
+  and members_end st ~first =
     at st Token.RBrace || at_eof st
-    || (recovery_keyword (nth st 0) && not (at st Token.Static_assert))
+    || recovery_keyword (nth st 0)
+       && (not (at st Token.Static_assert))
+       && not (storage_first (nth st 0) && continues_from st first)
 
   and member_first st =
     match nth st 0 with
     | Token.Alignas | Static_assert -> true
-    | k -> type_first k || Attrs.at_attributes st
+    | k -> type_first k || storage_first k || Attrs.at_attributes st
+
+  (* `static int x;` among members *)
+  and storage_class st =
+    let m = open_ st in
+    storage_class_on_member st;
+    while storage_first (nth st 0) do
+      advance st
+    done;
+    finish st m C.ErrorTree
 
   and member st =
     let m = open_ st in
     if at st Token.Static_assert then D.static_assert st m
     else (
       ignore (Attrs.attributes st);
+      if storage_first (nth st 0) then storage_class st;
       while at st Token.Alignas do
         alignas st
       done;

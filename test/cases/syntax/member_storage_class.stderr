@@ -1,0 +1,15 @@
+error: a member must not be declared `static`
+    ┌─ member_storage_class.c6:1:19
+  1 │  type S = struct { static int x; };
+    │                    ^^^^^^ a storage class
+error: a member must not be declared `extern`
+    ┌─ member_storage_class.c6:4:5
+  4 │      extern int b;
+    │      ^^^^^^ a storage class
+error: expected `}`, found `static`
+    ┌─ member_storage_class.c6:8:1
+  6 │  type U = struct {
+    │                  - unclosed `{`
+  7 │      int a;
+  8 │  static int after;
+    │  ^^^^^^ expected `}` here

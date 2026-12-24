@@ -452,6 +452,13 @@ let qualifier_first : Token.kind -> bool = function
   | Token.Const | Volatile | Restrict | Atomic -> true
   | _ -> false
 
+let storage_first k =
+  match Token.classify k with
+  | Keyword_token Storage_specifier -> true
+  | Keyword_token (Type_qualifier | Other_keyword)
+  | Name_token | Constant_token | Macro_token | Punctuator_token | End_token ->
+      false
+
 (* What starts a type and nothing else. *)
 let type_only_first : Token.kind -> bool = function
   | Token.Struct | Union | Enum | Typeof | Typeof_unqual | Bitint -> true
@@ -595,6 +602,12 @@ let indented_past st position =
   at_line_start st
   && (not (at_eof st))
   && (current st).col > st.tokens.(position).col
+
+(* Whether the current token is on the line of the token before it, or starts
+   a line at least as far to the right as the token at a position does: by
+   its layout, it goes with what starts there. *)
+let continues_from st position =
+  (not (at_line_start st)) || (current st).col >= st.tokens.(position).col
 
 (* The closing brackets of the brackets the current token is inside,
    innermost first. Only used once an error has been reported, as it reads

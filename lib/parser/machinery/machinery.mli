@@ -162,6 +162,10 @@ val is_ident : Token.kind -> bool
 val is_string : Token.kind -> bool
 val basic_type_keyword : Token.kind -> bool
 val qualifier_first : Token.kind -> bool
+
+val storage_first : Token.kind -> bool
+(** A keyword of a declaration that comes before its type, as [static]. *)
+
 val type_only_first : Token.kind -> bool
 val type_first : Token.kind -> bool
 val literal_first : Token.kind -> bool
@@ -202,6 +206,11 @@ val at_line_start : state -> bool
 val indented_past : state -> int -> bool
 (** Whether the current token starts a line further to the right than the token
     at a position does. Recovery takes it to belong to what starts there. *)
+
+val continues_from : state -> int -> bool
+(** Whether the current token is on the line of the token before it, or starts a
+    line at least as far to the right as the token at a position does. Recovery
+    takes it to go with what starts there. *)
 
 val expect_semi : ?rule:string -> state -> unit
 (** The [;] that ends a declaration or statement. When it is missing at the end
