@@ -95,6 +95,36 @@ If the function takes a pointer and `x` is a value, its address is taken automat
 
 ## Types
 
+### Type definitions
+
+`type name = <type>;` is the only way to name a type. There are no tags and no `typedef`: `struct point` does not exist, and types share one namespace with everything else.
+
+```c
+type point = struct { int x; int y; };
+type color = enum { RED, GREEN, BLUE };
+type handler = void(request* req)*;
+type meters = int;
+
+type node = struct { int value; node*? next; };   // recursive, no forward declaration
+```
+
+`type` is always an alias. It names whatever type the right-hand side denotes and never creates one. Whether two types are the same depends on the kind of type expression:
+
+- **Structural**: `T*`, `T[]`, `T[4]`, `T?`, `R(A)*`, `const T`. Two of these are the same type when their parts are the same.
+- **Generative**: `struct { ... }`, `union { ... }`, `enum { ... }`, `enum union { ... }`. Each body written in the source is a new type, distinct from every other, whatever its members are.
+
+```c
+type a = struct { int x; };
+type b = struct { int x; };   // a different type from a
+type c = a;                   // the same type as a
+type p = a*;                  // the same type as c*
+```
+
+- Functors are applicative: applying the same functor to the same arguments gives the same types. Precisely, a generative type's identity is the position of its body in the source, plus the module arguments of any functors enclosing it.
+- A body can be used without a name, `struct { int x; } p;`. Its type cannot be written anywhere else, so nothing else is assignable to it.
+- A type distinct from its representation is made by sealing a module with a signature that leaves `type t;` abstract.
+- A named struct is emitted to C as `typedef struct point { int x; int y; } point;`.
+
 ### Pointers and null
 
 - `T*` is never null. `T*?` may be null and must be checked before dereference.
@@ -122,9 +152,9 @@ float(double)*? convert = nullptr;                    // nullable
 
 void sort(int[] xs, bool(int a, int b)* less);        // as a parameter
 bool(int)* find_predicate(char[] name);               // as a return type
-void(Event* ev)*[] handlers;                          // slice of function pointers
+void(event* ev)*[] handlers;                          // slice of function pointers
 
-type Handler = void(Request* req, Response* res)*;    // named
+type handler = void(request* req, response* res)*;    // named
 ```
 
 - Parameter names in the type are optional.
@@ -143,22 +173,22 @@ type Handler = void(Request* req, Response* res)*;    // named
 Plain C enums and unions are unchanged. An `enum union` is a tagged union: the body is an ordinary union body, and the compiler adds and maintains the tag. A case with no data has type `void`.
 
 ```c
-enum union Shape {
+type shape = enum union {
     float circle;
     struct { float w; float h; } rect;
     void empty;
 };
 
-Shape s = { .rect = { 2, 3 } };
+shape s = { .rect = { 2, 3 } };
 ```
 
 is equivalent to this C (exact names depend on the symbol naming scheme):
 
 ```c
-enum Shape_Tag { Shape_circle, Shape_rect, Shape_empty };
+enum shape_tag { shape_circle, shape_rect, shape_empty };
 
-struct Shape {
-    enum Shape_Tag tag;
+struct shape {
+    enum shape_tag tag;
     union {
         float circle;
         struct { float w; float h; } rect;
@@ -169,7 +199,7 @@ struct Shape {
 The tag is an enum and follows C23's rules for one: `int`-compatible by default, or a fixed underlying type. As in C23, the fixed type must be an integer type and cannot itself be an enum.
 
 ```c
-enum union Shape : uint8_t { ... };    // one-byte tag
+type shape = enum union : uint8_t { ... };    // one-byte tag
 ```
 
 ### Switch
@@ -188,9 +218,9 @@ is equivalent to this C:
 
 ```c
 switch (s.tag) {
-    case Shape_circle: { float r = s.circle; area = 3.14159f * r * r; break; }
-    case Shape_rect:   { typeof(s.rect) r = s.rect; area = r.w * r.h; break; }
-    case Shape_empty:  { area = 0; break; }
+    case shape_circle: { float r = s.circle; area = 3.14159f * r * r; break; }
+    case shape_rect:   { typeof(s.rect) r = s.rect; area = r.w * r.h; break; }
+    case shape_empty:  { area = 0; break; }
 }
 ```
 
@@ -212,7 +242,7 @@ outer: for (usize i = 0; i < n; i++) {
 
 ## Other changes from C
 
-- `type T = <type>;` replaces `typedef`. It is an alias, as `typedef` is.
+- `type T = <type>;` replaces `typedef` and tags (see Type definitions).
 - There are no implicit conversions. Conversions are written with `as`.
 - `as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers each get a separate spelling.
 - Untagged unions stay in the language, for interop.
@@ -256,7 +286,7 @@ module os : OS = switch (target::os) {
 - Compile-time reflection over types.
 - Macros. If added, semantic and hygienic as in C3, not token based.
 - Destructuring a struct payload in a switch case: `case rect({w, h}):`.
-- An existing enum as the tag of an enum union: `enum union Shape : ShapeKind`.
+- An existing enum as the tag of an enum union: `enum union : shape_kind { ... }`.
 
 Nothing in the first version may depend on these. In particular, formatted printing uses C variadics with a compiler-checked format string.
 
