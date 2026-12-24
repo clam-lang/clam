@@ -1,0 +1,2 @@
+enum union m::shape s;
+enum union m::shape { int a; } t;

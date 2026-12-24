@@ -2970,3 +2970,57 @@ let%expect_test "end of file inside a struct" =
                 ';'
     t:1:26: error: expected `}`, found the end of the file
     |}]
+
+(* Recovery: no input may make the parser raise, lose a token or stop. Every
+   prefix of each program is parsed, and the program with each one of its
+   tokens left out. *)
+
+let programs =
+  [
+    {xx|type Node = struct { int value; Node*? next; };
+type Shape = enum union { double circle; struct { double w, h; } rect; };
+type Color = enum : unsigned char { red, green = 2, blue, };
+[[nodiscard]] static int(char* fmt, ...)* printer = nullptr;
+struct libc::stat st;
+typeof(head) other;
+alignas(16) char[64] buffer;
+static_assert(1 + 1 == 2, "arithmetic");
+T id<T, U>(T x, Vec<Vec<U>> ys) { return x; }
+int main(int argc, char*[] argv) {
+    static int calls = 0;
+    auto n = add(argc, 1) >> 2 >= 3 ? xs[1].a?.b : -1;
+    Pair<int, char*> p = { .first = n, [0].y = { 1, 2 } };
+    T * x; foo(a, b) * c; a < b > d; T (x); xs[i] = 3; a * g(c);
+    { int inner = xs[0]; inner >>= 1; }
+    [[maybe_unused]] type Local = int[4][*];
+    if (x) { return; } while (1) x++;
+    return alloc::<int, auto>(p.first);
+}
+char buf[16]; int (*f)(int); struct point { int x; }; _Atomic(int) a;
+module m = n; int s = sizeof(int) + #as(int, x) + _Generic(x, int: 1);|xx};
+  ]
+
+let survives src =
+  let { Lexer.tokens; _ } = Lexer.run src in
+  match Parser.parse_file tokens with
+  | exception Parser.Stuck _ -> false
+  | tree, _ ->
+      tokens_of tree
+      = List.filter (fun (t : Token.t) -> t.kind <> Token.Eof) tokens
+
+let without src (t : Token.t) =
+  String.sub src 0 t.span.start
+  ^ String.sub src t.span.stop (String.length src - t.span.stop)
+
+let%expect_test "no prefix of a program and no missing token stops the parser" =
+  List.iter
+    (fun src ->
+      let prefixes = List.init (String.length src + 1) (String.sub src 0) in
+      let holes = List.map (without src) (Lexer.run src).tokens in
+      let inputs = prefixes @ holes in
+      let failed = List.filter (fun s -> not (survives s)) inputs in
+      Printf.printf "%d inputs, %d failed\n" (List.length inputs)
+        (List.length failed);
+      List.iter (fun s -> print_endline ("FAILED: " ^ s)) failed)
+    programs;
+  [%expect {| 1313 inputs, 0 failed |}]

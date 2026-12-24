@@ -45,6 +45,13 @@ module Make (E : EXPR) (D : DECL) = struct
   let tag_with_body st =
     error st ~label:"a body" "a tag from a C header must not be given a body"
 
+  (* `enum union m::name`: C has no enum unions, so no header declares one. *)
+  let enum_union_tag st =
+    let m = open_ st in
+    error st ~label:"a tag" "`enum union` must be followed by its body";
+    path st;
+    finish st m C.ErrorTree
+
   let qualifier_in_array_run st =
     error st ~label:"after a qualifier"
       ~notes:[ "write the qualifier after the last bracket" ]
@@ -221,14 +228,22 @@ module Make (E : EXPR) (D : DECL) = struct
   and enum st =
     let m = open_ st in
     advance st;
-    if eat st Token.Union then
-      tagged st m ~keyword:"enum union" ~kind:C.TyEnumUnion ~body:(fun st ->
-          enum_base st;
-          member_list st)
+    if eat st Token.Union then enum_union st m
     else
       tagged st m ~keyword:"enum" ~kind:C.TyEnum ~body:(fun st ->
           enum_base st;
           enumerator_list st)
+
+  and enum_union st m =
+    let body st =
+      enum_base st;
+      member_list st
+    in
+    if is_ident (nth st 0) && nth st 1 = Token.ColonColon then (
+      enum_union_tag st;
+      if at st Token.LBrace || at st Token.Colon then body st;
+      finish st m C.TyEnumUnion)
+    else tagged st m ~keyword:"enum union" ~kind:C.TyEnumUnion ~body
 
   (* After `struct`, `union`, `enum` or `enum union`: a body, or a tag from a C
      header, `m::name`. *)
