@@ -25,7 +25,7 @@ Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the exampl
 
 ### Importing C headers
 
-`#include` takes one or more headers and produces a module. With several, they are preprocessed together in the order given, as one translation unit.
+For C headers, `#include` takes one or more headers and produces a module. With several, they are preprocessed together in the order given, as one translation unit.
 
 ```c
 module stdio = #include <stdio.h>;
@@ -105,12 +105,25 @@ module int_set = SortedSet(int_ord);
 
 If the function takes a pointer and `x` is a value, its address is taken automatically, as in Go: `s.push(1)` is `array_stack::push(&s, 1)`. `x` must be addressable.
 
-### Files
+### Files and includes
 
-- Module paths are written with `::`, as in `net::tcp::connect(addr)`. `.` is only for fields and method calls, so a local variable never hides a module.
-- `foo.c6` is the module `foo`. Its contents are the module body, with no `module` wrapper. Module names are lower case.
-- A directory is a module whose members are the modules inside it: `net/tcp.c6` is `net::tcp`.
-- `foo.c6i`, if present, is that module's signature. Its contents are implicitly a module type, as with OCaml's `.mli`.
+A file `tcp.c6` is a module. Its contents are the module body, with no `module` wrapper. `tcp.c6i`, if present, is its signature: its contents are implicitly a module type, as with OCaml's `.mli`. Without one, the whole file is the interface.
+
+A module in another file is brought in with `#include`, named without an extension:
+
+```c
+module tcp = #include "tcp";
+module io  = #include <std/io>;
+
+tcp::connect(addr);
+```
+
+- The name resolves to `tcp.c6i` if it exists, otherwise `tcp.c6`. Writing either extension is an error. A name with an extension, such as `<stdio.h>`, is a C header.
+- The search is C's: a quoted name is looked up relative to the including file, an angled one through the paths in the build configuration.
+- A module is identified by its resolved file. Including it from several places gives the same module, with the same types, and it is compiled once.
+- There is no global module tree and no other way to refer to a module in another file. Directories do not nest by themselves: `net.c6` containing `module tcp = #include "net/tcp";` is what makes `net::tcp` exist.
+- Module paths are written with `::`. `.` is only for fields and method calls, so a local variable never hides a module. Module names are lower case.
+- A functor's body must be available wherever it is applied, so a library that exports a functor ships its source or a compiled form of it, not only a `.c6i`.
 
 ## Types
 
@@ -302,8 +315,8 @@ Platform-specific code is selected per module:
 
 ```c
 module os : OS = switch (target::os) {
-    case target::OS_LINUX:   linux_os;
-    case target::OS_WINDOWS: windows_os;
+    case target::OS_LINUX:   #include "os_linux";
+    case target::OS_WINDOWS: #include "os_windows";
     default:                 #error "unsupported target";
 };
 ```
@@ -343,7 +356,8 @@ Built-in macros:
 
 | Macro | Expands to |
 |---|---|
-| `#include <h>`, `#include(<a>, "b")` | A module containing the declarations of one or more C headers |
+| `#include "name"`, `#include <name>` | A native module |
+| `#include <h.h>`, `#include(<a.h>, "b.h")` | A module containing the declarations of one or more C headers |
 | `#embed "path"` | The contents of a file, as `const unsigned char[]` |
 | `#error "msg"`, `#warning "msg"` | A compile error or warning if the code is reached by the compiler |
 | `#file`, `#line`, `#func` | The current file name, line number and function name |
@@ -377,3 +391,4 @@ Nothing in the first version may depend on these. In particular, formatted print
 8. Enum unions: how a `void` case is constructed.
 9. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
 10. Whether `goto` stays.
+11. Modules: whether there is something like OCaml's `open` to use a module's names unqualified, what `static` means, and whether modules may include each other in a cycle.
