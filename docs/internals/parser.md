@@ -8,15 +8,16 @@ This document covers types, declarations, modules, statements, expressions and m
 
 - `lib/stdx`: the project's additions to the standard modules (`List.fold`, `Option.and_then`, `String.take`, `String.drop`, `String.slice`, `Sys.args`), opened in every library by its `dune` file.
 - `lib/cst`: the tree. `Green.t` is `{ kind; children }`, a child being a token or a tree. `Node.t` is a green node with its parent. `Dump` prints a tree for tests, `Tokens.of_tree` gives a tree's tokens in order, and `Tokens.lossless` says whether a tree holds every token it was parsed from.
-- `lib/parser/machinery` (library `machinery`): the token cursor, events, diagnostics, backtracking, FIRST and recovery sets, `delimited`, `junk`. No grammar except `path`.
+- `lib/parser/machinery` (library `machinery`): the token cursor, events, diagnostics, the brackets matched, FIRST and recovery sets, `delimited`, `junk`. No grammar except `path`.
+- `lib/parser/lookahead` (library `lookahead`): where a type ends and whether a statement begins as a declaration, found without reading (see "Looking ahead").
 - `lib/parser`: the grammar. `Attrs`, `Directive` and `Undecided` are plain modules. `Types`, `Expr`, `Decl`, `Stmt` and `Modules` need each other, so each is a functor over the others' signatures (`grammar_intf.ml`), and `parser.ml` ties them with `module rec`.
 - `lib/ast`: typed views over CST nodes.
 
 ## Events and marks
 
-The grammar does not build trees. It appends events to a list: `Open kind`, `Close`, `Advance` (the next token) and `Splice` (nodes built earlier, see "Memoising"). `build` replays the list into a green tree.
+The grammar does not build trees. It appends events to a list: `Open kind`, `Close` and `Advance` (the next token). `build` replays the list into a green tree.
 
-`open_ st` appends an `Open` with no kind and returns a mark, its index. `close st m kind` sets the kind at the mark and appends `Close`. A node that is never closed has no kind, and building it raises. `open_before st m` opens a node before an earlier mark, which is how a node gets a parent after it is parsed: `a + b` parses `a`, then wraps it. No event moves for it: a `Wrap` event is appended, and the event at the mark records that the `Wrap` opens just before it (`state.wrappers`). `build` opens an event's wrappers before the event, the last one first, and passes over the `Wrap` where it lies. So a chain of binary operators costs time linear in its length. A wrapper lost to a rollback is told from one that is there by the event it names (`Machinery.wrapper`).
+`open_ st` appends an `Open` with no kind and returns a mark, its index. `close st m kind` sets the kind at the mark and appends `Close`. A node that is never closed has no kind, and building it raises. `open_before st m` opens a node before an earlier mark, which is how a node gets a parent after it is parsed: `a + b` parses `a`, then wraps it. No event moves for it: a `Wrap` event is appended, and the event at the mark records that the `Wrap` opens just before it (`state.wrappers`). `build` opens an event's wrappers before the event, the last one first, and passes over the `Wrap` where it lies. So a chain of binary operators costs time linear in its length.
 
 `nth st k` looks ahead and burns fuel. `advance` consumes a token and refills it. Looking 256 times without consuming raises `Stuck`, so a loop that makes no progress fails at once. Leaving a level of nesting (see "Nesting") for the first time since a token was consumed refills it too: a deep nest that ends in an error looks at the same token at every level on the way out, and a loop cannot leave the same level twice.
 
@@ -58,46 +59,45 @@ Recovery never changes how correct text is parsed. Once an error has been report
 - No clause of a `for` header starts with `{`, so a header that lost its `)` does not take the body for a clause.
 - A `switch` or a module switch with no `{` still reads its cases. A `case` that is not directly in a `switch` is reported once and read with the clauses after it.
 - A struct's member list ends at a keyword that starts a declaration or statement (but a storage class such as `static` that is on the line of the member before it, or starts a line no further left than the first member, is reported as a storage class on a member, which is then read), and a module switch's cases at one that starts a declaration and a line: the `}` is taken to be missing.
-- A declared variable with no name does not read an initializer. In a block, what can only be a type and is followed by `=`, `;` or `,` is a declaration with its name left out only when it is no expression either (use 1 under "Backtracking").
+- A declared variable with no name does not read an initializer.
+- Two beginnings of a block item that no expression has are taken for declarations, so that they are reported as what they are (`Lookahead.begins_declaration`): two names in a row and then `[`, which is C's array declarator (`T xs[3];`), and a type, a name, parameters and `{`, which is a function defined in a block. A `}` left out of a function puts every function after it in a block, and each is then one error.
 
 `test/fuzz/fuzz.exe` is how these were found: it parses every file it is given cut short at each token, and with each token left out, written twice, or swapped with the next, renders every diagnostic, and with `--cascades N` prints the changes that add N or more diagnostics. It is not part of `dune runtest`.
 
 `Report.render` gives a related span that touches the primary one as a note: Grace fails an assertion when asked to draw two labels with nothing between them, as for `g(;`.
 
-## Backtracking
+## Looking ahead
 
-The grammar is context free but not LR(1): the whole type comes before the declared name, so `T[4] buf;` and `xs[4] = 1;` differ only after the brackets.
+The grammar is context free but not LR(1): the whole type comes before the declared name, so `T[4] buf;` and `xs[4] = 1;` differ only after the brackets. The parser does not backtrack. Where a name could start a type or an expression, `Lookahead` looks at the tokens ahead, and the parser then reads what is there once, as what it is. A statement is never read twice, and every error comes from that one reading.
 
-- `checkpoint st` saves everything a parser changes as it reads: the token position, the length of the event list, the diagnostics, the fuel, the level of nesting the fuel was last refilled at (`floor`), and whether nesting too deep has been reported. `rollback st cp` restores them. The depth of nesting is not saved: `nested` restores it itself.
-- `attempt_at st f` is `attempt` that also says which token a failed attempt had reached (`Stopped_at`), for choosing between two readings that both fail. `reporting st` says whether `commit` was reached.
-- `attempt st f` runs `f`, which returns an option. If `f` returns `None`, or reports an error, everything it did is rolled back and `attempt` returns `None`. Inside an attempt `error` raises an exception that the attempt catches, so no diagnostic and no event of a failed attempt survives. `lib/parser/machinery/test` tests this.
-- `commit st` is called inside an attempt once what was read can be nothing else. From there an error does what it did outside the attempt: it is reported and the attempt goes on, or, when the attempt is inside another attempt or a shield, it still ends the attempt. So nothing is ever reported inside a speculation, and `memoised` can keep whatever it read without an error. The type parser calls it at a keyword that only a type has (`int`, `const`, `struct`, `typeof`). So `Vec<int v;` reports the missing `>` as a declaration would, instead of failing as an expression.
-- `shield st f` runs `f` so that `commit` does not reach the enclosing attempt. `memoised` uses it for the expression between brackets: a type keyword inside an array length (in `sizeof(int)`) says nothing about whether the statement is a declaration.
+`Lookahead.type_ st position` finds the type that starts at a position: where it ends, and its shape (see "Type or expression"). It appends no event, reports nothing and burns no fuel (`Machinery.kind_at`). What it accepts is what `Types.type_` reads without an error:
+
+- qualifiers, then a path with `<...>` type arguments, each of them a type or `auto`, or a specifier that starts with a keyword;
+- then any run of `*`, `?`, `[...]`, `(...)` and qualifiers. The parentheses hold parameters: attributes, a type and a name or none, with `...` last. `(` before `*` ends the type, as it starts C's function pointer declarator. `::` after the parentheses goes on with a path (`f(a)::T`), which the parser reports as not decided.
+
+What it skips without checking, going by the brackets alone (`Machinery.closing`):
+
+- What is between `[` and `]`. An array length is an expression, and the scan reads no expressions. It only looks for `..` directly inside the brackets, which makes them a slice (`xs[a..b]`) and no type.
+- After `struct`, `union`, `enum` and `enum union`: a tag, the type an enum is based on, and a body in braces, each of which may be missing. Which of them may come together is for the parser.
+- The parentheses of `typeof`, `typeof_unqual`, `_Atomic` and `_BitInt`, and of attributes.
+
+A type that starts with one of those keywords is a type whatever the scan finds, since no expression starts with one. The scan only has to find where such a type ends when it is a type argument or a parameter.
+
+`Machinery.closing` gives the bracket that closes an opening bracket. `Machinery.make` finds them all in one pass: a closing bracket closes the nearest open bracket of its kind, and the brackets left open inside that one are closed by nothing. So skipping a group costs one step, however much is in it, and a scan is linear in the tokens it looks at. Scans start at a statement, after `(` and at an operand, and no scan starts inside what another one looked at, only inside what it skipped. `lib/parser/test/nesting_test.ml` parses 20,000 levels of each form that never closes.
+
+A type inside a type counts a level, as in the parser, and past the limit (see "Nesting") there is no type, so the scan uses a bounded amount of stack.
 
 ### Every use
 
-1. `Decl.try_declaration`: a block item that starts with a name. A declaration is attempted in two steps. First a whole type and then a declared name: a name before `=`, `;` or `,`, or a name, `(` or `<`, a whole parameter list, and `;` or `{`. If that fails the item is an expression statement. Then the rest of the declaration, to its `;` (`Decl.completed`): `a ? b = c : d;` starts as a declaration of `b` with the type `a?` would, and only the `:` shows it is none. So the whole declaration is read inside the attempt, and an error anywhere in it leaves it incomplete, unless `commit` was reached, when it is a declaration and its errors are reported. An incomplete declaration is rolled back and the item is attempted as an expression statement. If that parses, it stays. If neither parses, the reading that got further is read again for its errors, and the declaration when both got as far (`Decl.other_reading`): `T x = 1 2;` is reported as a declaration, and `a ? b = c : d` with no `;` as an expression. A type that can only be a type and has `=`, `;` or `,` after it (`Vec<T>[] = e;`) counts as a declaration with its name left out, which is always incomplete, so it is one only when the expression fails too. A statement is read at most three times, and no statement is inside another's attempt, since an initializer holds no statements and a function body in a block is an error before it is read. Reason: "a statement that can be parsed as a declaration is a declaration" (`SPEC.md` section 3), and nothing before the declared name says which it is. So `T * x;`, `foo(a, b) * c;` and `a < b > c;` are declarations, and `T (x);`, `x = 1;`, `a * b + c;` are expressions. `a * b(c);` declares a function `b`, and `a * b(1);` is an expression, because the parameter list is part of the attempt.
-2. `Types.try_type`, used by `Types.type_or_expr`: an operand of `typeof`, `alignas`, `sizeof` or `alignof` that starts with a name. A type followed by `)` is attempted. Reason: the operand is a type or an expression and a name starts both. When the type could also be an expression, it is rolled back and read again as a `TypeOrExpr`.
-3. `Expr.paren_name`: `(` then a name, where an expression is expected. A type followed by `)` is attempted with `try_type`. Reason: `(T){ 1 }` and `(Vec<int>){}` are compound literals and `(x)` is an expression, and only what is after the `)` says which. If the type is not also an expression (`(T*)`), it stays. If it is (`(T)`, `(T[2])`, `(f(x))`), it is rolled back and read as a `TypeOrExpr` before `{` or before what only a C cast could have after it, and as an expression otherwise.
-4. `Expr.sizeof_parenthesised`: `sizeof (`. The parenthesised operand is read with `type_or_expr`. If a postfix operator or `{` follows, the parentheses were only the start of the operand (`sizeof (x)[0]`, `sizeof (T){ 0 }.m`). Reason: C23 gives `sizeof unary-expression` and `sizeof ( type-name )`, and they differ only after the `)`. A type before `{` and an expression are wrapped where they are, as an `ECompound` or an `EParen`, with `open_before`. Only a `TypeOrExpr` before a postfix operator is rolled back and read again, as a parenthesised expression.
-5. `Decl.header_declaration`: what follows the `(` of `if`, `switch` and `while` when it starts with a name. The attempt is the one of use 1, and the declaration must reach its `;` or the `)` of the header. Reason: the same rule applies in a condition, so `if (a * b)` and `if (a ? b = c : d)` are expressions and `if (T* p = f())` is a declaration. What reads as a function declaration is not taken here, so `if (x g();` reports its missing `)`. When nothing is declared, nothing is left behind and the caller reads the condition.
-6. `Stmt.attributes_then_label`: `[[` directly inside a `switch`. The attributes are read and rolled back with `checkpoint` and `rollback`, not in an attempt, to see whether `case` or `default` follows. Reason: attributes come before a label and before a statement, and a label ends the case clause before it while a statement goes into it. What is wrong with the attributes is reported when they are read for good.
+1. `Lookahead.begins_declaration`: a block item that starts with a name (`Stmt.declares`), the first clause of a `for`, and what follows the `(` of `if`, `switch` and `while` (`Decl.header_declaration`). It is a declaration when it begins with a type, then a name, then `=`, `;` or `,` (`SPEC.md` section 3). So `T * x;`, `foo(a, b) * c;` and `a < b > c;` are declarations, and `T (x);`, `x = 1;`, `a * b + c;`, `a * b(c);` and `a < b && c > d;` are expressions. Only the beginning decides: `a ? b = c : d;` is a declaration of `b` with the type `a?`, and the `:` is an error. That error has a note that gives the conditional expression with its first operand in parentheses (`Decl.conditional_as_declaration`), whenever a declaration in a block has a type that starts with a name and ends with `?`, and a `:` where it should end.
+2. `Lookahead.type_before` in `Types.name_operand`: an operand of `typeof`, `alignas`, `sizeof` or `alignof`, or a macro argument, that starts with a name. When a type is there and what follows it ends the operand, the operand is a `Type` if only a type has that shape and a `TypeOrExpr` if an expression has it too. Otherwise it is an expression.
+3. `Expr.paren_name`: `(` then a name, where an expression is expected. `(T){ 1 }` and `(Vec<int>){}` are compound literals and `(x)` is an expression. A type before the `)` that only a type could be (`(T*)`) is read as a type. One that an expression could be too (`(T)`, `(T[2])`, `(f(x))`) is read as a `TypeOrExpr` before `{` and before what only a C cast could have after it, and as an expression otherwise.
+4. `Expr.parenthesised_start`: `sizeof (`. C23 gives `sizeof unary-expression` and `sizeof ( type-name )`, and they differ only after the `)`. When the parentheses hold what could be a type or an expression and a postfix operator follows (`sizeof (x)[0]`), the operand is an expression that starts with the parentheses. Otherwise the parenthesised operand is read as in use 2, and a `{` or a postfix operator after it makes the parentheses its first node, with `open_before`.
+5. `Lookahead.attributes` in `Stmt.at_case_label`: `[[` directly inside a `switch`. Attributes come before a label and before a statement, and a label ends the case clause before it while a statement goes into it, so the attributes are looked past by their brackets.
 
-Nothing else backtracks. A block item or an operand that starts with a token only a type or declaration can start (`int`, `const`, `struct`, `type`, `static`, ...) is parsed directly. At file level everything is a declaration.
+A block item or an operand that starts with a token only a type or declaration can start (`int`, `const`, `struct`, `type`, `static`, ...) is read as that with no looking ahead. At file level everything is a declaration.
 
-### Memoising
-
-Uses 1 to 5 read a type and then read the same tokens again as an expression or a `TypeOrExpr`. A type reaches an expression through its brackets (`T[n]`), and that expression can hold parentheses that start the same thing over, so without care `(a[(a[(a[0])])])` is read twice at every level: time exponential in the depth.
-
-`memoised st rule f` is around every expression between square brackets: an array length (`Types.array_suffix`), the index of a `TypeOrExpr` (`Types.neutral_index`), both with the rule `Bracketed_expr`, and an index or the first bound of a slice (`Expr.index_or_bound`, `Index_or_bound`). The two rules differ in what `..` after the expression means, so they are kept apart: each has its own table, keyed by token position.
-
-- Inside an attempt, `f` runs shielded, and what it did is remembered for its rule and token position. If it reported nothing, its events are built into nodes at once and replaced by one `Splice` event, so an enclosing memoised expression does not copy them again. If it raised, it is remembered as failing.
-- Asked again for the same rule at the same position, the nodes are spliced in and the tokens skipped. A remembered failure ends an attempt at once. Outside an attempt a failure is run again, so that its errors are reported.
-- Outside an attempt nothing is remembered: that reading is not repeated.
-
-So each bracketed expression is parsed at most once per rule during attempts and once for good. `lib/parser/test/nesting_test.ml` parses 200 levels of each nested form. `test/fuzz/fuzz.exe --digest` prints a digest of every tree and diagnostic over the changed inputs, which is how it was checked that memoising changes no result.
-
-### Nesting
+## Nesting
 
 `nested st ~too_deep f` counts levels: it is around `Expr.unary`, the right operand of an assignment, the middle and right operands of `?:`, `Types.type_`, `Types.neutral`, `Stmt.block_item`, `Decl.declaration` and `Modules.module_expr`, the rules that contain themselves. Past 4096 levels it reports "nesting must not be more than 4096 levels deep" and runs `too_deep`, which skips what is there (`skip_element`, or `stray` for a statement or declaration). It is reported once until the level above the deepest is left, since the operands beside the one that was too deep are as deep. The skip ends at a `:` that no skipped `?` is waiting for, so the `?:` around it still finds its `:`. An `else if` chain counts a level for each `if`, since the tree nests that way.
 
@@ -105,13 +105,13 @@ OCaml 5 grows the stack on the heap, and three million nested parentheses parsed
 
 ## Type or expression
 
-`Types.type_` returns the type's shape:
+`Lookahead.type_` gives the shape of the type it finds:
 
 - `Type_only`: it has a qualifier, a keyword, type arguments, `*`, `?`, `[]`, `[*]` or a named parameter. Nothing but a type.
 - `Name_like`: a path, then `[e]` any number of times. Also an expression.
 - `Call_like`: as `Name_like` but with `(a, b)` somewhere. A function type, or a call.
 
-`type_or_expr st ~stop` emits a `Type` node for `Type_only` and an expression when no type fits. For `Name_like` and `Call_like` it rolls back and emits one `TypeOrExpr` node: a `Path`, then `NeutralIndex` (`[e]`) and `NeutralArgs` (`(a, b)`) groups, where each argument is again a `TypeOrExpr`. So `sizeof(f(x, y[2]))` is:
+`type_or_expr st ~stop` reads a `Type` node for `Type_only` and an expression when no type is there. For `Name_like` and `Call_like` it reads one `TypeOrExpr` node: a `Path`, then `NeutralIndex` (`[e]`) and `NeutralArgs` (`(a, b)`) groups, where each argument is again a `TypeOrExpr`. So `sizeof(f(x, y[2]))` is:
 
 ```
 ESizeof
@@ -135,7 +135,7 @@ The AST gives it as `Operand_either`. `Type_or_expr.as_type` reads it as a type 
 
 This is a judgement call to confirm with the language owner. The spec says the operand "is parsed as either a type or an expression, and which it is is settled when its names are resolved", and the handoff lists `R(P)` among the forms that are only types. Carrying both readings follows `AGENTS.md`.
 
-Where both fit, the type is tried first, so a macro argument or operand `a < b > (c)` is the type `a<b>(c)`.
+Where both fit, the type wins, so a macro argument or operand `a < b > (c)` is the type `a<b>(c)`. The length of an array is not checked by the scan, so an operand with a mistake between its brackets (`sizeof(xs[0 0])`) is a `TypeOrExpr` with the error inside it.
 
 ## Expressions
 
@@ -161,7 +161,7 @@ Each is reported with what to write, and read far enough that the next mistake i
 
 ## Statements
 
-`Stmt.block_item` reads attributes, then a declaration or a statement. A name starts a label when `:` follows it, and otherwise goes through `Decl.try_declaration`. `Stmt.statement` is the body of `if`, `else`, a loop, `defer` or a label: it is a block item, and a declaration there is reported, as C23 does not allow one without a block.
+`Stmt.block_item` reads attributes, then a declaration or a statement. A name starts a label when `:` follows it, and otherwise a declaration or an expression statement, by how it begins (use 1 under "Looking ahead"). `Stmt.statement` is the body of `if`, `else`, a loop, `defer` or a label: it is a block item, and a declaration there is reported, as C23 does not allow one without a block.
 
 - `if`, `switch`, `while` and `do` hold a `CondHeader`: the parentheses, with a declaration, a condition, or both (C2y's selection header). `if (int n = f(); n > 0)` has a `VarDecl` ending in `;` and then an expression. `if (T*? p = g())` has only a `VarDecl`, with no `;`; it declares one variable, which must have an initializer. `while` and `do` read the same header and report a declaration in it.
 - `for` holds a `ForHeader`: the first clause is always a node (a declaration, an `ExprStmt` or an `EmptyStmt`, each with its `;`), then the condition, `;` and the step.
@@ -257,7 +257,7 @@ A qualifier after the last bracket of a run applies to the whole run. A qualifie
 
 ## Declarations
 
-A declaration is attributes, specifier keywords (`static`, `extern`, `constexpr`, `auto`, `thread_local`, `register`, `inline`, `_Noreturn`, `alignas(...)`), a type, then a name. `name(` or `name<` starts a function (`FnDecl`, with a `Block` when it is a definition). Anything else is a list of variables (`VarDecl`). With `auto` and a name followed by `=`, `;` or `,` there is no type: C23's `auto x = 1;`.
+A declaration is attributes, specifier keywords (`static`, `extern`, `constexpr`, `auto`, `thread_local`, `register`, `inline`, `_Noreturn`, `alignas(...)`), a type, then a name. `name(` or `name<` starts a function (`FnDecl`, with a `Block` when it is a definition). In a block a function is still read, declared or defined, and reported once: it must be declared at module level (`Decl.function_in_block`). That is for a type that starts with a keyword, and for a definition. `Node* find(Key);` in a block is an expression statement, as `(` after the name does not begin a declaration. Anything else is a list of variables (`VarDecl`). With `auto` and a name followed by `=`, `;` or `,` there is no type: C23's `auto x = 1;`.
 
 `.c6` and `.c6i` share the grammar: a function with no body, a variable with no initializer and `type N;` all parse, and a later phase says where each is allowed.
 
@@ -306,7 +306,7 @@ Rejected, each in a named helper:
 - `module m;` and `module m : S;`: the grammar gives no such form. A functor declared without its body must have an ascription, as the grammar requires.
 - A functor bound with `=`, a body after `=`, type parameters on a module, parameters on a module type, a functor with no parameters.
 - A functor argument that is not a module path.
-- `Undecided` holds what `SPEC.md` leaves open: an application as an argument (`f(g(x))`) and an application in a path (`f(a)::T`). The second is recognised after the arguments of a functor application, after a function suffix in a type, and after a call in an expression. In a type it calls `commit`, since `name(args)::` is nothing else either.
+- `Undecided` holds what `SPEC.md` leaves open: an application as an argument (`f(g(x))`) and an application in a path (`f(a)::T`). The second is recognised after the arguments of a functor application, after a function suffix in a type, and after a call in an expression. `Lookahead.type_` takes it for part of the type, since `name(args)::` is nothing else either.
 - A `module` in a function body is reported and then read as usual.
 - OCaml's spellings, recognised by shape and not by name, since `functor`, `with`, `sig` and `end` are ordinary identifiers: `= struct`, `name (name :` as a module expression, a name and `type` after a module type, and `.` between the names of a module path. `sig ... end` has no shape of its own and gets the error for a missing `;`.
 - In a module switch, a case that is not a module expression is skipped to the next `case`, `default` or `}`.
@@ -342,7 +342,11 @@ Each is a choice the documents do not make, to confirm with the language owner. 
 - `[[gnu::fallthrough]]` is reported as `[[fallthrough]]` is.
 - `struct foo;` is reported once as C's forward declaration (`c_tag_forward_declaration.c6`).
 - OCaml's `sig ... end` gets no message of its own (`module_type_ocaml_sig.c6`).
-- When a block item that starts with a name parses neither as a declaration nor as an expression, the errors of the reading that gets further are reported, and the declaration's when they get as far (`declaration_or_expression_neither.c6`).
+- The parentheses of `while` are read as those of `if` and `switch`, and a declaration there is then reported. So `while (a ? b = c : d)` is an error, as `if (a ? b = c : d)` is, though `SPEC.md` names only `for`, `if` and `switch` (`conditional_begins_as_declaration.c6`).
+- In the parentheses of `if` and `switch` the name is followed by `=`, `;` or `,`, as in a block. `if (T x)` is an expression and an error.
+- Attributes before a block item do not make it a declaration: `[[a]] x = 1;` is an expression statement.
+- `T xs[3];` and `T f(U x) { ... }` in a block are read as declarations, to be reported as C's array declarator and as a function in a block. Neither is an expression, so no program changes its meaning (`block_c_array_declarator.c6`, `function_in_block.c6`).
+- A statement that is broken is reported as what its beginning makes it. `Vec<int v;` and `Vec<T>[] = e;` do not begin with a type and then a name, so they are reported as expressions (`declaration_begun_then_broken.c6`).
 - A storage class on a member is reported, and whether the member is read after it goes by the layout (`member_storage_class.c6`).
 - `x = a ## b;` gets two errors: the lexer reports `##` and drops it, and the parser then sees `a b` (`token_paste.c6`). `#  define A 1` gets two as well, one for the space and one for the directive (`hash_spaced_from_name.c6`).
 - A raw identifier that holds no name keeps its text as written, and an unterminated one that starts with a name keeps the name (`raw_identifier_empty_in_message.c6`).
@@ -353,5 +357,3 @@ Each is a choice the documents do not make, to confirm with the language owner. 
 Each is one function to replace:
 
 - Attributes after a type or a name (`int x [[a]]`). They are parsed before a declaration, a parameter, a member, a statement and after an enumerator's name.
-
-An expression parsed inside a speculative type must be wrapped in `shield` or `memoised`, as the array length is.
