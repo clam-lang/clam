@@ -8,8 +8,8 @@ exception Stuck of string
 exception Backtrack of int
 
 type event =
-  | Open of C.kind
-  | Wrap of { kind : C.kind; wraps : int }
+  | Open of C.kind option  (** [None] until the node is closed *)
+  | Wrap of { kind : C.kind option; wraps : int }
       (** an [Open] that takes effect earlier, before the event at [wraps] or
           before that event's wrappers *)
   | Close
@@ -159,7 +159,7 @@ let advance_n st n =
 
 let open_ st : mark =
   let m = Dynarray.length st.events in
-  emit st (Open C.ErrorTree);
+  emit st (Open None);
   m
 
 (* The wrapper of the event at [i]. One that a rollback removed is seen for
@@ -184,14 +184,15 @@ let open_before st (m : mark) : mark =
   if m = n then open_ st
   else
     let wraps = outermost st m in
-    emit st (Wrap { kind = C.ErrorTree; wraps });
+    emit st (Wrap { kind = None; wraps });
     Dynarray.set st.wrappers wraps (Some n);
     n
 
 let close st (m : mark) kind : mark =
   (match Dynarray.get st.events m with
-  | Open _ -> Dynarray.set st.events m (Open kind)
-  | Wrap { wraps; kind = _ } -> Dynarray.set st.events m (Wrap { kind; wraps })
+  | Open _ -> Dynarray.set st.events m (Open (Some kind))
+  | Wrap { wraps; kind = _ } ->
+      Dynarray.set st.events m (Wrap { kind = Some kind; wraps })
   | Close | Advance | Splice _ -> invalid_arg "Machinery.close: not a node");
   emit st Close;
   m
@@ -213,7 +214,10 @@ let children_from st ~from ~first =
     | (kind, children) :: rest -> stack := (kind, child :: children) :: rest
     | [] -> top := child :: !top
   in
-  let open_node kind = stack := (kind, []) :: !stack in
+  let open_node = function
+    | Some kind -> stack := (kind, []) :: !stack
+    | None -> invalid_arg "Machinery.children_from: a node was not closed"
+  in
   let close_node () =
     match !stack with
     | (kind, children) :: rest ->
