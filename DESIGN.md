@@ -58,16 +58,38 @@ module ArrayStack : Stack {
 A functor is a module parameterised by modules. It is monomorphised at each application.
 
 ```c
-module Vec(T : Sized) { ... }
-module IntVec = Vec(Int);
+module type Ord {
+    type t;
+    int compare(t a, t b);
+}
+
+module SortedSet(E : Ord) {
+    type t = struct { E.t[] items; };
+    void insert(t* set, E.t x) { ... E.compare(x, set.items[i]) ... }
+}
+
+module IntOrd {
+    type t = int;
+    int compare(int a, int b) { ... }
+}
+
+module IntSet = SortedSet(IntOrd);
 ```
 
-- An application bound to a name is a concrete module with predictable symbol names, and can be exported to C.
-- The argument's signature is the constraint, checked at the functor definition, not at instantiation.
+- There is no separate system of bounds. The parameter's signature is the bound: the functor body may use exactly what the signature declares, and is checked against it at the definition, not at instantiation.
+- A functor that needs nothing from its element type takes the minimal signature: `module type Any { type t; }`, `module Vec(E : Any) { ... }`.
+- An application bound to a name is a concrete module and can be exported to C. Symbol names are unspecified for now.
 
 ### Methods
 
 `x.f(a)` is sugar for `M.f(x, a)`, where `M` is the module that defines the type of `x`. There is no other dispatch and no separate method namespace.
+
+If the function takes a pointer and `x` is a value, its address is taken automatically, as in Go: `stack.push(1)` is `Stack.push(&stack, 1)`. `x` must be addressable.
+
+### Files
+
+- `foo.c6` is a module. Its contents are the module body, with no `module` wrapper.
+- `foo.c6i`, if present, is that module's signature. Its contents are implicitly a module type, as with OCaml's `.mli`.
 
 ## Types
 
@@ -80,14 +102,27 @@ module IntVec = Vec(Int);
 
 ### Function pointers
 
-A function `int f(int x)` has type `int(int)`. A function pointer is a postfix `*` on that type.
+A function `bool is_even(int x)` has the function type `bool(int)`: return type, then parameter types. A function pointer is a postfix `*` on that type.
 
 ```c
-int(char[] msg, int code)* cb = handler;
-int(int)*? maybe_cb = nullptr;
+bool is_even(int x) { ... }
+void log_error(char[] msg, int code) { ... }
+
+bool(int)* pred = is_even;
+void(char[] msg, int code)* on_error = log_error;
+float(double)*? convert = nullptr;                    // nullable
+
+void sort(int[] xs, bool(int a, int b)* less);        // as a parameter
+bool(int)* find_predicate(char[] name);               // as a return type
+void(Event* ev)*[] handlers;                          // slice of function pointers
+
+type Handler = void(Request* req, Response* res)*;    // named
 ```
 
-Parameter names in the type are optional. `foo(a, b) * c;` is a declaration under the declaration-wins rule.
+- Parameter names in the type are optional.
+- A function's name used as a value is a pointer to it.
+- A function type without the `*` is not a value type, as in C. It has no size and cannot be the type of a variable, parameter, field or return value. It only appears as what a function pointer points to.
+- `foo(a, b) * c;` is a declaration under the declaration-wins rule.
 
 ### Slices and strings
 
@@ -147,6 +182,13 @@ switch (s.tag) {
 - `fallthrough;` as the last statement of a case continues into the next case, as in Go. It cannot fall into a case that binds a payload.
 - Consecutive case labels with no body between them share one body: `case 1: case 2: ...`. Cases that bind payloads cannot be grouped this way.
 - A switch over an enum must cover every case or have a `default`.
+- Payload bindings are copies, like any other C binding.
+
+## Other changes from C
+
+- `type T = <type>;` replaces `typedef`. It is an alias, as `typedef` is.
+- There are no implicit conversions. Conversions are written with `as`.
+- Untagged unions stay in the language, for interop.
 
 ## Defer
 
@@ -154,7 +196,7 @@ switch (s.tag) {
 
 ## Error handling
 
-In the Zig/Rust style: errors are values, a function's type says whether it can fail, and there is a short form for propagating to the caller. Deferred statements run on propagation. The exact form is open (see Open questions).
+The direction is Zig's: a function that can fail returns an error union, and `try` propagates the error to the caller. Deferred statements run on propagation. The details are open (see Open questions).
 
 ## Compile time
 
@@ -190,14 +232,15 @@ Nothing in the first version may depend on these. In particular, formatted print
 
 ## Open questions
 
-1. Error handling form: a dedicated error union as in Zig, or an ordinary `Result` enum plus a propagation operator as in Rust. What the operator is, given `?` is taken by nullable types.
+1. Error handling details: the syntax of the error union type, whether an error is any enum or a member of a global set as in Zig, the C layout, and whether to take `catch` and `errdefer`.
 2. Is `T?` allowed for non-pointer `T`, and what is its layout.
 3. Lightweight generic functions inferred at the call site, or functors only.
-4. How files map to modules, and whether signatures live in separate interface files.
-5. Switch details: what an explicit `break` inside a case means, and whether payload bindings are copies or references.
+4. How a file name maps to a module name, and how directories nest.
+5. What an explicit `break` inside a switch case means.
 6. A sentinel-terminated slice type for the C boundary, as in Zig, or only explicit conversion functions.
-7. Method call sugar when the receiver is a value and the function takes a pointer: take the address automatically or not.
-8. Symbol naming scheme for modules and functor applications.
-9. Which conversions `as` allows, and whether the unsafe ones get a separate spelling.
-10. Which other C features are dropped: implicit conversions, `goto`, untagged unions outside C interop.
-11. Mutability default: C's `const` opt-in, or immutable by default.
+7. Symbol naming scheme for modules and functor applications.
+8. Which conversions `as` allows, and whether the unsafe ones get a separate spelling.
+9. Declaration syntax for enums with payloads. The current one does not look like C.
+10. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
+11. Whether `goto` stays.
+12. Mutability default: C's `const` opt-in, or immutable by default, and the keyword.
