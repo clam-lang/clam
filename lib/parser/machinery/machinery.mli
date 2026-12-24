@@ -115,9 +115,6 @@ val pp_described : Format.formatter -> Token.kind -> unit
 (** A token as a message names it: in backticks, or as [the name] and the name
     when it is spelled as a keyword, or as the end of the file. *)
 
-val describe : Token.kind -> string
-(** What [pp_described] prints. *)
-
 val error :
   ?label:string ->
   ?notes:string list ->
@@ -180,7 +177,6 @@ val spelled : state -> range -> string
 val is_ident : Token.kind -> bool
 val is_string : Token.kind -> bool
 val basic_type_keyword : Token.kind -> bool
-val qualifier_first : Token.kind -> bool
 
 val storage_first : Token.kind -> bool
 (** A keyword of a declaration that comes before its type, as [static]. *)
@@ -200,10 +196,6 @@ val skip_until : state -> stop:(Token.kind -> bool) -> unit
 (** Skip to a token that [stop] holds for and that is not inside brackets opened
     on the way. A closing bracket whose opening bracket was not skipped ends it
     too. *)
-
-val skip_to_end : state -> unit
-(** Skip the rest of a declaration or statement: to a [;], a [}], a keyword that
-    starts a declaration or statement, or the end of the line. *)
 
 val skip_line : state -> stop:(Token.kind -> bool) -> unit
 (** Skip the current token and the tokens after it on its line, up to one that

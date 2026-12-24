@@ -85,7 +85,7 @@ let span n =
 let contains (sp : Source.Span.t) offset =
   sp.start <= offset && offset < sp.stop
 
-let rec token_at_offset n offset =
+let rec token_at_offset offset n =
   let kids = children n in
   let in_node =
     kids |> List.rev
@@ -94,7 +94,7 @@ let rec token_at_offset n offset =
         when Option.fold ~none:false
                ~some:(fun sp -> contains sp offset)
                (span c) ->
-          token_at_offset c offset
+          token_at_offset offset c
       | Node _ | Token _ -> None)
   in
   match in_node with
@@ -105,12 +105,12 @@ let rec token_at_offset n offset =
         | Token t when contains t.token.span offset -> Some t
         | Token _ | Node _ -> None)
 
-let rec covering n (sp : Source.Span.t) =
+let rec covering (sp : Source.Span.t) n =
   let inside c =
     match span c with
     | Some s -> s.start <= sp.start && sp.stop <= s.stop
     | None -> false
   in
   match List.find_opt inside (child_nodes n) with
-  | Some c -> covering c sp
+  | Some c -> covering sp c
   | None -> n
