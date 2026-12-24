@@ -38,8 +38,8 @@ struct stdio::tm* t;
 
 - `<...>` and `"..."` mean what they mean in C. Include paths and macro definitions such as `_GNU_SOURCE` come from the build configuration and are the same for every import in a program.
 - The headers are preprocessed and parsed by a real C front end. The module contains everything the preprocessor saw, including what the headers themselves include.
-- All imports share one C world. A tag is identified by its name, a function or variable by its name, and an untagged type by where it is declared. `stdio::size_t` and `stdlib::size_t` are the same type.
-- If two imports see the same tag with definitions that are not compatible under C's rules, it is an error.
+- All imports share one C world. A tag is identified by its name, a function or variable by its name, and an untagged type by where it is declared. `stdio::size_t` and `stdlib::size_t` are the same type. This differs from Zig, where each `@cImport` produces its own unrelated copies, so a value from one import cannot be passed to a function from another.
+- If two imports see the same tag with definitions that are not compatible under C's rules, it is an error. This can happen when a header's contents depend on what was included before it. In C the same situation is undefined behaviour.
 - A C macro that expands to a constant becomes a `constexpr` constant. Function-like C macros are not imported; wrap them in a C function.
 
 ## Parsing
