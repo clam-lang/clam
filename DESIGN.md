@@ -123,6 +123,7 @@ tcp::connect(addr);
 - A module is identified by its resolved file. Including it from several places gives the same module, with the same types, and it is compiled once.
 - There is no global module tree and no other way to refer to a module in another file. Directories do not nest by themselves: `net.c6` containing `module tcp = #include "net/tcp";` is what makes `net::tcp` exist.
 - Module paths are written with `::`. `.` is only for fields and method calls, so a local variable never hides a module. Module names are lower case.
+- Includes cannot form a cycle.
 - A functor's body must be available wherever it is applied, so a library that exports a functor ships its source or a compiled form of it, not only a `.c6i`.
 
 ## Types
@@ -372,6 +373,7 @@ Only built-in macros exist in the first version.
 
 - Compile-time function evaluation beyond `constexpr`.
 - Compile-time reflection over types.
+- Something like OCaml's `open`, to use a module's names unqualified.
 - User-defined macros. They would be declared with a signature, invoked with `#name` like the built-in ones, and be semantic and hygienic, not token based. How one is implemented (a substitution template as in C3, or code run by the compiler as in Swift) is undecided.
 - A macro for setting the reported source position, as C's `#line` does.
 - Destructuring a struct payload in a switch case: `case rect({w, h}):`.
@@ -391,4 +393,4 @@ Nothing in the first version may depend on these. In particular, formatted print
 8. Enum unions: how a `void` case is constructed.
 9. Whether anything stays implicit: lossless integer widening, `T*` to `T*?`, adding `const`.
 10. Whether `goto` stays.
-11. Modules: whether there is something like OCaml's `open` to use a module's names unqualified, what `static` means, and whether modules may include each other in a cycle.
+11. What `static` means on a declaration in a module.
