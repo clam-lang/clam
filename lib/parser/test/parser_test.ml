@@ -4233,7 +4233,7 @@ type T = struct { int a[2]; int (*cb)(); };|xx};
     t:2:5: error: a declared name must not be in parentheses
     t:3:9: error: `*` must be written in the type: every name in a declaration has the type written before the first
     t:4:6: error: an array's length must be written in the type, before the name: `int[3][4] m`
-    t:5:14: error: an array's length must be written in the type, before the name: `int[] xs`
+    t:5:14: error: the brackets of an array must be written in the type, before the name
     t:5:23: error: a declared name must not be in parentheses
     t:6:24: error: an array's length must be written in the type, before the name: `int[2] a`
     t:6:33: error: a declared name must not be in parentheses

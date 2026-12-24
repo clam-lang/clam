@@ -193,8 +193,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
 
   let type_def st m =
     advance st;
-    let name = position st in
-    (match T.declared_name st ~ty:{ first = name; last = name } with
+    (match T.declared_name st Type_name with
     | Named -> ()
     | Unnamed -> expected_name st "a type name");
     if at st Token.Lt then type_params st;
@@ -237,7 +236,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       done;
       finish st stars C.ErrorTree);
     let initialized =
-      match T.declared_name st ~ty with
+      match T.declared_name st (Variable ty) with
       | Named -> initializer_ st
       | Unnamed ->
           missing_variable_name st;

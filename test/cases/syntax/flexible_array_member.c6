@@ -1,0 +1,2 @@
+type S = struct { int len; char data[]; };
+type Ok = struct { int len; char[] data; };

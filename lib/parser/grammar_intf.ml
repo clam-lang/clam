@@ -17,6 +17,15 @@ type variadic = Variadic_allowed | Variadic_unsupported
 type level = File_level | Block_level
 type attributes = Attributed | Bare
 type named = Named | Unnamed
+
+(** What a declared name declares. All but the name of a type definition come
+    after a type, whose tokens are the range. *)
+type declaring =
+  | Variable of range
+  | Parameter of range
+  | Member of range
+  | Type_name
+
 type declared = Declaration | Not_declaration
 
 (** What starts the parentheses of [if] and [switch]. *)
@@ -67,9 +76,8 @@ module type TYPES = sig
 
   val alignas : state -> unit
 
-  val declared_name : state -> ty:range -> named
-  (** The name after a type whose tokens are [ty]. A C declarator around it is
-      reported. *)
+  val declared_name : state -> declaring -> named
+  (** The name that is declared. A C declarator around it is reported. *)
 end
 
 module type DECL = sig

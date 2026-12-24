@@ -1,0 +1,4 @@
+void f(int n) {
+    int[n] xs;
+    int[n][2 * n] grid;
+}

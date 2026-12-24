@@ -260,7 +260,7 @@ A declaration is attributes, specifier keywords (`static`, `extern`, `constexpr`
 
 `.c6` and `.c6i` share the grammar: a function with no body, a variable with no initializer and `type N;` all parse, and a later phase says where each is allowed.
 
-C spellings are recognised where that is cheap and reported with the C6 spelling: `char buf[16]`, `int (*f)(int)`, `int *p, *q`, `struct name { ... }`, `struct name`.
+C spellings are recognised where that is cheap and reported with the C6 spelling: `char buf[16]`, `int (*f)(int)`, `int *p, *q`, `struct name { ... }`, `struct name`. For brackets after a name (`Types.c_array_declarator`) what to write depends on what is declared, so `Types.declared_name` is told (`Grammar_intf.declaring`): `int a[] = { 1, 2 };` is `int[*] a`, a parameter `int xs[]` is a slice `int[] xs` or the pointer `int* xs` that C makes of it, a member `char data[];` is a flexible array member, and the name of a type definition has no type before it to move the brackets to.
 
 ## Modules
 
@@ -313,6 +313,13 @@ Rejected, each in a named helper:
 ## The AST
 
 `'k Ast.node` is a `Cst.Node.t` with a phantom tag. `Ast.category` classifies every CST kind in one exhaustive match, and the casts (`decl`, `specifier`, `suffix`, `expr`, `stmt`) are built on it. Accessors find children by kind and by the tokens around them and return options or lists, so a broken tree gives `None`, never an exception. `Ast.ty` is the one type that is not a view: it is computed from a `Type` node by `Type.structure`.
+
+## Left to later phases
+
+What the parser accepts because only a later phase can tell:
+
+- A variable-length array. `int[n] xs;` parses, as the length of an array is an expression and whether it is constant is known once names are resolved (`test/cases/syntax/variable_length_array.c6`). The phase that evaluates constants rejects it.
+- A flexible array member has no spelling here: `char data[];` is C's declarator and is reported as not supported yet, and `char[] data;` is a member that is a slice.
 
 ## Not done
 

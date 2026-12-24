@@ -1,4 +1,6 @@
-error: an array's length must be written in the type, before the name: `int[] xs`
+error: the brackets of an array must be written in the type, before the name
     ┌─ function_param_c_array.c6:1:15
   1 │  int sum(int xs[], int n);
     │                ^^ a C array declarator
+    = `int[] xs` is a slice: a pointer and a length
+    = `int* xs` is the pointer that C makes of a parameter declared as an array

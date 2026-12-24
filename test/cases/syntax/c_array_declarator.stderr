@@ -10,3 +10,33 @@ error: an array's length must be written in the type, before the name: `unsigned
     ┌─ c_array_declarator.c6:3:27
   3 │  static unsigned long sizes[n + 1], count;
     │                            ^^^^^^^ a C array declarator
+error: an array that takes its length from its initializer must be written with `[*]` in the type, before the name: `int[*] a`
+    ┌─ c_array_declarator.c6:4:6
+  4 │  int a[] = { 1, 2 };
+    │       ^^ a C array declarator
+error: the brackets of an array must be written in the type, before the name
+    ┌─ c_array_declarator.c6:5:13
+  5 │  extern int b[];
+    │              ^^ a C array declarator
+    = `int[*] b` is an array that takes its length from its initializer
+    = `int[] b` is a slice: a pointer and a length
+error: the brackets of an array must be written in the type, before the name
+    ┌─ c_array_declarator.c6:6:15
+  6 │  int sum(int xs[], int n);
+    │                ^^ a C array declarator
+    = `int[] xs` is a slice: a pointer and a length
+    = `int* xs` is the pointer that C makes of a parameter declared as an array
+error: an array's length must be written in the type, before the name
+    ┌─ c_array_declarator.c6:7:17
+  7 │  int total(int ys[3]);
+    │                  ^^^ a C array declarator
+    = `int[3] ys` is an array, which is passed by value
+    = `int* ys` is the pointer that C makes of a parameter declared as an array
+error: the brackets of an array type must be written in the type, after the `=`
+    ┌─ c_array_declarator.c6:8:7
+  8 │  type T[3] = int;
+    │        ^^^ a C array declarator
+error: an array's length must be written in the type, before the name: `char[16] name`
+    ┌─ c_array_declarator.c6:9:28
+  9 │  type R = struct { char name[16]; };
+    │                             ^^^^ a C array declarator

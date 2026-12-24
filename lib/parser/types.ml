@@ -8,6 +8,9 @@ module Make (E : EXPR) (D : DECL) = struct
   type previous = Bracket | Not_bracket
   type seen = No_params | Some_params
 
+  (* Whether the first brackets of a C array declarator hold a length. *)
+  type length = Sized | Unsized
+
   let join a b =
     match (a, b) with
     | Type_only, (Type_only | Name_like | Call_like)
@@ -80,7 +83,89 @@ module Make (E : EXPR) (D : DECL) = struct
         ]
       "a declared name must not be in parentheses"
 
-  let c_array_declarator st ~ty ~name =
+  (* `int[3] xs`, from the tokens of `int xs[3]` *)
+  let respelled st ~ty ~suffix ~name =
+    Printf.sprintf "`%s%s %s`" (spelled st ty) suffix
+      (spelled st { first = name; last = name + 1 })
+
+  let c_array_declarator_error st ~brackets ?notes message =
+    error_at st (span_of st brackets) ~label:"a C array declarator" ?notes
+      message
+
+  let sized_array_declarator st ~brackets ~ty ~name =
+    c_array_declarator_error st ~brackets
+      (Printf.sprintf
+         "an array's length must be written in the type, before the name: %s"
+         (respelled st ~ty ~suffix:(spelled st brackets) ~name))
+
+  let pointer_parameter_note st ~ty ~name =
+    Printf.sprintf
+      "%s is the pointer that C makes of a parameter declared as an array"
+      (respelled st ~ty ~suffix:"*" ~name)
+
+  (* C adjusts `int xs[3]` to a pointer, and `int[3] xs` is an array passed
+     by value, so neither is said to be what was meant. *)
+  let sized_array_parameter st ~brackets ~ty ~name =
+    c_array_declarator_error st ~brackets
+      ~notes:
+        [
+          Printf.sprintf "%s is an array, which is passed by value"
+            (respelled st ~ty ~suffix:(spelled st brackets) ~name);
+          pointer_parameter_note st ~ty ~name;
+        ]
+      "an array's length must be written in the type, before the name"
+
+  let slice_note st ~ty ~name =
+    Printf.sprintf "%s is a slice: a pointer and a length"
+      (respelled st ~ty ~suffix:"[]" ~name)
+
+  let array_of_initializer st ~brackets ~ty ~name =
+    c_array_declarator_error st ~brackets
+      (Printf.sprintf
+         "an array that takes its length from its initializer must be written \
+          with `[*]` in the type, before the name: %s"
+         (respelled st ~ty ~suffix:"[*]" ~name))
+
+  let array_without_length st ~brackets ~ty ~name =
+    c_array_declarator_error st ~brackets
+      ~notes:
+        [
+          Printf.sprintf
+            "%s is an array that takes its length from its initializer"
+            (respelled st ~ty ~suffix:"[*]" ~name);
+          slice_note st ~ty ~name;
+        ]
+      "the brackets of an array must be written in the type, before the name"
+
+  (* At what follows the brackets of `int a[]`. *)
+  let unsized_array_variable st ~brackets ~ty ~name =
+    if at st Token.Eq then array_of_initializer st ~brackets ~ty ~name
+    else array_without_length st ~brackets ~ty ~name
+
+  let unsized_array_parameter st ~brackets ~ty ~name =
+    c_array_declarator_error st ~brackets
+      ~notes:[ slice_note st ~ty ~name; pointer_parameter_note st ~ty ~name ]
+      "the brackets of an array must be written in the type, before the name"
+
+  let flexible_array_member st ~brackets ~ty ~name =
+    error_at st (span_of st brackets) ~label:"a flexible array member"
+      ~notes:
+        [
+          Printf.sprintf
+            "%s is a slice, a pointer and a length, and not storage at the end \
+             of the struct"
+            (respelled st ~ty ~suffix:"[]" ~name);
+        ]
+      "flexible array members are not supported yet"
+
+  let array_declarator_on_type_name st ~brackets =
+    c_array_declarator_error st ~brackets
+      "the brackets of an array type must be written in the type, after the `=`"
+
+  (* `name[3]`, `name[]`: C's declarator, after the name. What to write for
+     it depends on what is declared and on whether a length is given. *)
+  let c_array_declarator st declaring ~name =
+    let length = if nth st 1 = Token.RBracket then Unsized else Sized in
     let first = position st in
     let m = open_ st in
     while at st Token.LBracket do
@@ -88,12 +173,14 @@ module Make (E : EXPR) (D : DECL) = struct
     done;
     finish st m C.ErrorTree;
     let brackets = { first; last = position st } in
-    error_at st (span_of st brackets) ~label:"a C array declarator"
-      (Printf.sprintf
-         "an array's length must be written in the type, before the name: \
-          `%s%s %s`"
-         (spelled st ty) (spelled st brackets)
-         (spelled st { first = name; last = name + 1 }))
+    match (declaring, length) with
+    | (Variable ty | Member ty), Sized ->
+        sized_array_declarator st ~brackets ~ty ~name
+    | Parameter ty, Sized -> sized_array_parameter st ~brackets ~ty ~name
+    | Variable ty, Unsized -> unsized_array_variable st ~brackets ~ty ~name
+    | Parameter ty, Unsized -> unsized_array_parameter st ~brackets ~ty ~name
+    | Member ty, Unsized -> flexible_array_member st ~brackets ~ty ~name
+    | Type_name, (Sized | Unsized) -> array_declarator_on_type_name st ~brackets
 
   let variadic_not_last st =
     error st ~label:"after `...`" "`...` must be the last parameter"
@@ -135,12 +222,12 @@ module Make (E : EXPR) (D : DECL) = struct
     | Token.Eq | Semi | Comma | LParen | RParen | LBracket | Colon -> true
     | _ -> false
 
-  let declared_name st ~ty =
+  let declared_name st declaring =
     match (nth st 0, nth st 1) with
     | Token.Ident _, _ ->
         let name = position st in
         advance st;
-        if at st Token.LBracket then c_array_declarator st ~ty ~name;
+        if at st Token.LBracket then c_array_declarator st declaring ~name;
         Named
     | Token.LParen, Token.Star ->
         let m = open_ st in
@@ -352,7 +439,7 @@ module Make (E : EXPR) (D : DECL) = struct
   (* `name`, `name : width`, or `: width` alone *)
   and field st ~ty =
     let m = open_ st in
-    (match (declared_name st ~ty, nth st 0) with
+    (match (declared_name st (Member ty), nth st 0) with
     | Named, _ | Unnamed, Token.Colon -> ()
     | Unnamed, _ -> expected_name st "a member name");
     if eat st Token.Colon then E.constant_expr st;
@@ -508,7 +595,7 @@ module Make (E : EXPR) (D : DECL) = struct
     let attributes = Attrs.attributes st in
     let first = position st in
     let shape = type_ st in
-    let named = declared_name st ~ty:{ first; last = position st } in
+    let named = declared_name st (Parameter { first; last = position st }) in
     finish st m C.Param;
     match (attributes, named) with
     | Attributed, (Named | Unnamed) | Bare, Named -> Type_only
