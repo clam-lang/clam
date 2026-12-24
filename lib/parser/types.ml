@@ -635,9 +635,9 @@ module Make (E : EXPR) (D : DECL) = struct
     | Bare, Unnamed -> shape
 
   and try_type st ~stop =
-    attempt st (fun () ->
-        let shape = type_ st in
-        if stop (nth st 0) then Some shape else None)
+    attempt st @@ fun () ->
+    let shape = type_ st in
+    if stop (nth st 0) then Some shape else None
 
   (* A path, then `[e]` and `(a, b)` groups whose arguments are of the same
      form: one node that is a type or an expression. *)

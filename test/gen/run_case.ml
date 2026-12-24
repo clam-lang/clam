@@ -58,16 +58,15 @@ let () =
       | WEXITED code -> Some (Printf.sprintf "exit status %d\n" code)
       | WSIGNALED _ | WSTOPPED _ -> Some "killed by a signal\n"
     in
-    Option.iter
-      (fun msg -> ignore (Unix.write_substring e msg 0 (String.length msg)))
-      line
+    line
+    |> Option.iter (fun msg ->
+        ignore (Unix.write_substring e msg 0 (String.length msg)))
   in
   record_failure (run_command c6c [ "parse"; Filename.basename file ]);
   Unix.close stdin;
   Sys.chdir cwd;
   Unix.close o;
   Unix.close e;
-  List.iter
-    (fun (ext, f) ->
+  outputs
+  |> List.iter (fun (ext, f) ->
       if (Unix.stat f).st_size = 0 && not (List.mem ext keep) then Sys.remove f)
-    outputs

@@ -3,19 +3,19 @@ open Ast
 let parse src =
   let { Lexer.tokens; diagnostics; comments = _ } = Lexer.run src in
   let tree, parse_diagnostics = Parser.parse_file tokens in
-  List.iter
-    (fun d -> print_endline (Source.Diagnostic.render ~file:"t" ~src d))
-    (diagnostics @ parse_diagnostics);
+  diagnostics @ parse_diagnostics
+  |> List.iter (fun d ->
+      print_endline (Source.Diagnostic.render ~file:"t" ~src d));
   tree
 
 let tok = function Some t -> text t | None -> "?"
 let opt f = function Some x -> f x | None -> "?"
-let words ts = String.concat " " (List.map text ts)
+let words ts = ts |> List.map text |> String.concat " "
 
 let form head parts =
   "(" ^ String.concat " " (head :: List.filter (( <> ) "") parts) ^ ")"
 
-let path_s p = String.concat "::" (List.map text (Path.segments p))
+let path_s p = Path.segments p |> List.map text |> String.concat "::"
 
 let binary_op_s = function
   | Mul -> "*"
@@ -477,5 +477,5 @@ and for_init_s = function
 
 let show src =
   match file (Cst.Node.root (parse src)) with
-  | Some f -> List.iter (fun d -> print_endline (decl_s d)) (File.decls f)
+  | Some f -> File.decls f |> List.iter (fun d -> print_endline (decl_s d))
   | None -> print_endline "not a file"

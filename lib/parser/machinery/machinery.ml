@@ -454,8 +454,8 @@ let spelled st { first; last } =
     | Spaced when i > 0 -> " " ^ text
     | Spaced | Joined -> text
   in
-  let tokens = Array.sub st.tokens first (max 0 (last - first)) in
-  String.concat "" (Array.to_list (Array.mapi spell tokens))
+  Array.sub st.tokens first (max 0 (last - first))
+  |> Array.mapi spell |> Array.to_list |> String.concat ""
 
 let is_ident : Token.kind -> bool = function
   | Token.Ident _ -> true
@@ -596,11 +596,10 @@ let skip_group st =
             advance st;
             go (close :: open_)
         | None, true ->
-            Option.iter
-              (fun outer ->
+            close_bracket k open_
+            |> Option.iter (fun outer ->
                 advance st;
                 go outer)
-              (close_bracket k open_)
         | None, false ->
             advance st;
             go open_)

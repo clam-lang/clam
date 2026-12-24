@@ -198,9 +198,8 @@ let alternative_spellings =
   ]
 
 let keyword_table =
-  Hashtbl.of_seq
-    (List.to_seq
-       (List.map (fun k -> (to_string k, k)) keywords @ alternative_spellings))
+  [ List.map (fun k -> (to_string k, k)) keywords; alternative_spellings ]
+  |> List.concat |> List.to_seq |> Hashtbl.of_seq
 
 let keyword s = Hashtbl.find_opt keyword_table s
 

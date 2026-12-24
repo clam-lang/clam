@@ -67,12 +67,12 @@ let run args =
     incr failures;
     Printf.printf "%s: %s at %d:%d: %s\n" file kind t.line (t.col + 1) what
   in
-  List.iter
-    (fun file ->
+  files
+  |> List.iter (fun file ->
       let src = read file in
       let base = match check src with Parsed n -> n | Raised _ | Lossy -> 0 in
-      List.iter
-        (fun (kind, t, mutated) ->
+      mutations src
+      |> List.iter (fun (kind, t, mutated) ->
           incr inputs;
           match (check mutated, cascades) with
           | Raised e, _ -> fail file kind t ("raised " ^ e)
@@ -80,9 +80,7 @@ let run args =
           | Parsed n, Some limit when n - base >= limit ->
               Printf.printf "%s: %s at %d:%d: %d diagnostics more\n" file kind
                 t.line (t.col + 1) (n - base)
-          | Parsed _, (Some _ | None) -> ())
-        (mutations src))
-    files;
+          | Parsed _, (Some _ | None) -> ()));
   Printf.printf "%d files, %d inputs, %d failed\n" (List.length files) !inputs
     !failures;
   if !failures > 0 then exit 1
@@ -90,30 +88,24 @@ let run args =
 (* [--digest] prints for each file a digest of every tree and diagnostic its
    changes give, to check that a change to the parser changed no result. *)
 let digest files =
-  List.iter
-    (fun file ->
-      let results =
-        List.map
-          (fun (_, _, mutated) ->
-            let tree, diagnostics =
-              Parser.parse_file (Lexer.run mutated).tokens
-            in
-            Cst.Dump.to_string tree
-            :: List.map (fun (d : Source.Diagnostic.t) -> d.message) diagnostics)
-          (mutations (read file))
-      in
-      Printf.printf "%s %s\n"
-        (Digest.to_hex
-           (Digest.string (String.concat "\n" (List.concat results))))
-        file)
-    files
+  files
+  |> List.iter @@ fun file ->
+     let result (_, _, mutated) =
+       let tree, diagnostics = Parser.parse_file (Lexer.run mutated).tokens in
+       Cst.Dump.to_string tree
+       :: List.map (fun (d : Source.Diagnostic.t) -> d.message) diagnostics
+     in
+     let digest =
+       read file |> mutations |> List.concat_map result |> String.concat "\n"
+       |> Digest.string |> Digest.to_hex
+     in
+     Printf.printf "%s %s\n" digest file
 
 (* [--show KIND LINE COL FILE] prints the changed text, to look at one. *)
 let show kind line col file =
-  List.iter
-    (fun (k, (t : Token.t), mutated) ->
+  read file |> mutations
+  |> List.iter (fun (k, (t : Token.t), mutated) ->
       if k = kind && t.line = line && t.col + 1 = col then print_string mutated)
-    (mutations (read file))
 
 let () =
   match Sys.args with

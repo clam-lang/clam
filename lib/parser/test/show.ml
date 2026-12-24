@@ -14,9 +14,9 @@ let errors src =
         List.filter (fun (t : Token.t) -> t.kind <> Token.Eof) tokens
       in
       if tokens_of tree <> expected then print_endline "LOSSY: tokens missing";
-      List.iter
-        (fun d -> print_endline (Source.Diagnostic.render ~file:"t" ~src d))
-        (lex_diagnostics @ diagnostics)
+      lex_diagnostics @ diagnostics
+      |> List.iter (fun d ->
+          print_endline (Source.Diagnostic.render ~file:"t" ~src d))
 
 let parse src =
   let { Lexer.tokens; diagnostics = lex_diagnostics; comments = _ } =
@@ -30,6 +30,6 @@ let parse src =
         List.filter (fun (t : Token.t) -> t.kind <> Token.Eof) tokens
       in
       if tokens_of tree <> expected then print_endline "LOSSY: tokens missing";
-      List.iter
-        (fun d -> print_endline (Source.Diagnostic.render ~file:"t" ~src d))
-        (lex_diagnostics @ diagnostics)
+      lex_diagnostics @ diagnostics
+      |> List.iter (fun d ->
+          print_endline (Source.Diagnostic.render ~file:"t" ~src d))

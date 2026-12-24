@@ -7,9 +7,8 @@ let show st m =
   finish st m Cst.File;
   print_string (Cst.Dump.to_string (build st));
   print_endline ("next: " ^ describe (nth st 0));
-  List.iter
-    (fun d -> print_endline (Source.Diagnostic.to_string d))
-    (diagnostics st)
+  diagnostics st
+  |> List.iter (fun d -> print_endline (Source.Diagnostic.to_string d))
 
 let name st =
   let m = open_ st in

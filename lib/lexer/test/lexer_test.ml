@@ -19,7 +19,8 @@ let dump_with ~joined_mark src =
       Printf.printf "comment %s: %s\n" (Source.Span.to_string sp)
         (Source.Span.text src sp))
     comments;
-  List.iter (fun d -> print_endline (Source.Diagnostic.to_string d)) diagnostics
+  diagnostics
+  |> List.iter (fun d -> print_endline (Source.Diagnostic.to_string d))
 
 (* Each line starts with the line and column of its first token. *)
 let dump = dump_with ~joined_mark:""

@@ -469,9 +469,9 @@ module Make (T : Grammar_intf.TYPES) = struct
     close st m kind
 
   and index_or_bound st =
-    memoised st Index_or_bound (fun () ->
-        let e = expr_at st assignment_level in
-        if at st Token.Comma then ignore (comma st e))
+    memoised st Index_or_bound @@ fun () ->
+    let e = expr_at st assignment_level in
+    if at st Token.Comma then ignore (comma st e)
 
   and slice_end st =
     if not (at st Token.RBracket) then ignore (expr_at st assignment_level);

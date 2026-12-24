@@ -40,10 +40,10 @@ let entries dir = Sys.readdir dir |> Array.to_list |> List.sort compare
 let rec example tree rel =
   let path = Filename.concat tree rel in
   if Sys.is_directory path then
-    List.iter (fun f -> example tree (Filename.concat rel f)) (entries path)
+    entries path |> List.iter (fun f -> example tree (Filename.concat rel f))
   else if Filename.check_suffix rel ".c6" || Filename.check_suffix rel ".c6i"
   then
-    let id = String.concat "." (String.split_on_char '/' rel) in
+    let id = rel |> String.split_on_char '/' |> String.concat "." in
     rule ~id:("examples." ^ id)
       ~base:(Filename.concat "examples" id)
       ~input:path ~deps:""

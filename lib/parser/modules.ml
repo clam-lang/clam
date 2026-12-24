@@ -40,7 +40,8 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
 
   let functor_parameter_without_type st parameter ~written =
     error_at st (span_of st parameter) ~label:"no module type"
-      ~notes:(List.map (Printf.sprintf "write `%s`") (Option.to_list written))
+      ~notes:
+        (written |> Option.to_list |> List.map (Printf.sprintf "write `%s`"))
       "a functor parameter must be a name, `:` and a module type"
 
   let argument_not_a_module_path st argument =

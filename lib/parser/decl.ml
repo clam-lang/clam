@@ -352,12 +352,10 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         ignore (typed_declaration st m ~level ~place:Item)
 
   let declaration st ~level =
-    nested st
-      ~too_deep:(fun () -> stray st)
-      (fun () ->
-        let m = open_ st in
-        let attributes = Attrs.attributes st in
-        declaration_after_attributes st m ~attributes ~level)
+    nested st ~too_deep:(fun () -> stray st) @@ fun () ->
+    let m = open_ st in
+    let attributes = Attrs.attributes st in
+    declaration_after_attributes st m ~attributes ~level
 
   (* What cannot start a declaration is reported once, however much of it
      there is before the next declaration. *)
@@ -466,9 +464,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   let declaration_at_name st m ~place =
     let first = position st in
     let shape = T.type_ st in
-    Option.map
-      (fun tried -> completed st m tried ~place)
-      (tried_after_type st shape ~first ~place)
+    tried_after_type st shape ~first ~place
+    |> Option.map (fun tried -> completed st m tried ~place)
 
   (* [read] reads the expression and says whether it ends where it must.
      When neither reading parses, the one that gets further is the one whose

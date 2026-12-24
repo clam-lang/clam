@@ -16,10 +16,9 @@ let render ~color ~file ~src (d : Source.Diagnostic.t) =
   let apart, touching =
     match d.location with
     | At span ->
-        List.partition
-          (fun ((sp : Source.Span.t), _) ->
+        d.related
+        |> List.partition (fun ((sp : Source.Span.t), _) ->
             sp.stop < span.start || span.stop < sp.start)
-          d.related
     | In_file -> ([], [])
   in
   let labels =
@@ -27,11 +26,10 @@ let render ~color ~file ~src (d : Source.Diagnostic.t) =
     | At span ->
         G.Diagnostic.Label.primary ~range:(range span)
           (G.Diagnostic.Message.create (Option.value d.label ~default:""))
-        :: List.map
-             (fun (sp, text) ->
+        :: (apart
+           |> List.map (fun (sp, text) ->
                G.Diagnostic.Label.secondary ~range:(range sp)
-                 (G.Diagnostic.Message.create text))
-             apart
+                 (G.Diagnostic.Message.create text)))
     | In_file -> []
   in
   let severity =
@@ -40,11 +38,13 @@ let render ~color ~file ~src (d : Source.Diagnostic.t) =
     | Source.Diagnostic.Warning -> G.Diagnostic.Severity.Warning
   in
   let diagnostic =
+    let where =
+      match d.location with At _ -> [] | In_file -> [ "in " ^ file ]
+    in
     let notes =
-      List.map G.Diagnostic.Message.create
-        ((match d.location with At _ -> [] | In_file -> [ "in " ^ file ])
-        @ d.notes
-        @ List.map (fun (_, text) -> text) touching)
+      [ where; d.notes; List.map (fun (_, text) -> text) touching ]
+      |> List.concat
+      |> List.map G.Diagnostic.Message.create
     in
     G.Diagnostic.create ~notes ~labels severity
       (G.Diagnostic.Message.create d.message)

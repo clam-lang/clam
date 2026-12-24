@@ -19,11 +19,10 @@ let element parent index = function
 
 let children n =
   let parent = Some n in
-  List.mapi
-    (fun index -> function
-      | Green.Tree green -> Node { green; parent; index }
-      | Green.Token token -> Token { token; owner = n; position = index })
-    n.green.children
+  n.green.children
+  |> List.mapi (fun index -> function
+    | Green.Tree green -> Node { green; parent; index }
+    | Green.Token token -> Token { token; owner = n; position = index })
 
 let child_nodes n =
   let parent = Some n in
@@ -64,17 +63,18 @@ let rec ancestors n =
 let token_ancestors t = ancestors t.owner
 
 let sibling n delta =
-  Option.bind n.parent (fun p ->
-      let i = n.index + delta in
-      Option.map (element p i) (List.nth_opt p.green.children i))
+  Option.bind n.parent @@ fun p ->
+  let i = n.index + delta in
+  List.nth_opt p.green.children i |> Option.map (element p i)
 
 let next_sibling n = sibling n 1
 let prev_sibling n = if n.index = 0 then None else sibling n (-1)
 
 let rec edge_token pick (g : Green.t) =
-  List.find_map
-    (function Green.Token t -> Some t | Green.Tree t -> edge_token pick t)
-    (pick g.children)
+  g.children |> pick
+  |> List.find_map (function
+    | Green.Token t -> Some t
+    | Green.Tree t -> edge_token pick t)
 
 let span n =
   match (edge_token Fun.id n.green, edge_token List.rev n.green) with
@@ -88,23 +88,22 @@ let contains (sp : Source.Span.t) offset =
 let rec token_at_offset n offset =
   let kids = children n in
   let in_node =
-    List.find_map
-      (function
-        | Node c
-          when Option.fold ~none:false
-                 ~some:(fun sp -> contains sp offset)
-                 (span c) ->
-            token_at_offset c offset
-        | _ -> None)
-      (List.rev kids)
+    kids |> List.rev
+    |> List.find_map (function
+      | Node c
+        when Option.fold ~none:false
+               ~some:(fun sp -> contains sp offset)
+               (span c) ->
+          token_at_offset c offset
+      | _ -> None)
   in
   match in_node with
   | Some _ -> in_node
   | None ->
-      List.find_map
-        (function
-          | Token t when contains t.token.span offset -> Some t | _ -> None)
-        kids
+      kids
+      |> List.find_map (function
+        | Token t when contains t.token.span offset -> Some t
+        | _ -> None)
 
 let rec covering n (sp : Source.Span.t) =
   let inside c =

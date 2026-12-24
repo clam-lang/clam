@@ -284,20 +284,23 @@ let rec drop_through ks = function
 let trees cs =
   List.filter_map (function Node.Node t -> Some t | Node.Token _ -> None) cs
 
-let first cast cs = List.find_map cast (trees cs)
+let first cast cs = cs |> trees |> List.find_map cast
 let kids n = Node.children (syntax n)
-let all_kids cast n = List.filter_map cast (Node.child_nodes (syntax n))
+let all_kids cast n = syntax n |> Node.child_nodes |> List.filter_map cast
 let first_kid cast n = Node.find_child_node cast (syntax n)
 
+let find_token f n =
+  syntax n |> Node.tokens |> List.find_map (fun (t : Node.token) -> f t.token)
+
+let token_as f n = find_token (fun (t : Token.t) -> f t.kind) n
+
 let kid_tokens pred n =
-  List.filter_map
-    (fun (t : Node.token) -> if pred t.token.kind then Some t.token else None)
-    (Node.tokens (syntax n))
+  syntax n |> Node.tokens
+  |> List.filter_map (fun (t : Node.token) ->
+      if pred t.token.kind then Some t.token else None)
 
 let kid_token pred n =
-  List.find_map
-    (fun (t : Node.token) -> if pred t.token.kind then Some t.token else None)
-    (Node.tokens (syntax n))
+  find_token (fun (t : Token.t) -> if pred t.kind then Some t else None) n
 
 let rec take_until ks = function
   | [] -> []
@@ -312,7 +315,7 @@ let attributes n = children Cst.AttrSpec n
 let nth_expr i n = List.nth_opt (all_kids expr n) i
 
 let stmt_attributes s =
-  List.filter_map (of_kind Cst.AttrSpec) (Node.child_nodes (stmt_syntax s))
+  stmt_syntax s |> Node.child_nodes |> List.filter_map (of_kind Cst.AttrSpec)
 
 let keyword_class k =
   match Token.classify k with
@@ -327,8 +330,9 @@ let type_arg c =
   match type_ c with
   | Some t -> Some (Arg_type t)
   | None ->
-      Option.bind (of_kind Cst.AutoArg c) (fun auto ->
-          Option.map (fun t -> Arg_auto t) (kid_token (fun _ -> true) auto))
+      of_kind Cst.AutoArg c
+      |> Option.and_then (kid_token (fun _ -> true))
+      |> Option.map (fun t -> Arg_auto t)
 
 let type_args n = all_kids type_arg n
 
@@ -338,7 +342,7 @@ let type_params n =
   | None -> []
 
 let variadic n =
-  Option.bind (child Cst.Variadic n) (fun v -> kid_token (fun _ -> true) v)
+  child Cst.Variadic n |> Option.and_then (kid_token (fun _ -> true))
 
 module File = struct
   let decls n = all_kids decl n
@@ -363,21 +367,15 @@ module Attr = struct
     | (true | false), _ -> None
 
   let arguments n =
-    Option.map
-      (fun args ->
-        let rec inner = function
-          | [] | [ _ ] -> []
-          | t :: rest -> t :: inner rest
-        in
-        let rec tokens (g : Cst.t) =
-          List.concat_map
-            (function Cst.Token t -> [ t ] | Cst.Tree t -> tokens t)
-            g.children
-        in
-        match tokens (syntax args).green with
-        | [] -> []
-        | _ :: rest -> inner rest)
-      (child Cst.AttrArgs n)
+    child Cst.AttrArgs n
+    |> Option.map @@ fun args ->
+       let rec inner = function
+         | [] | [ _ ] -> []
+         | t :: rest -> t :: inner rest
+       in
+       match Cst.Tokens.of_tree (syntax args).green with
+       | [] -> []
+       | _ :: rest -> inner rest
 end
 
 module Attr_decl = struct
@@ -401,7 +399,7 @@ end
 
 module Variable = struct
   let name = ident
-  let initializer_ n = first expr (after [ Token.Eq ] n)
+  let initializer_ n = n |> after [ Token.Eq ] |> first expr
 end
 
 module Var_decl = struct
@@ -427,9 +425,9 @@ module Fn_decl = struct
   let type_params = type_params
 
   let params n =
-    Option.fold ~none:[] ~some:(children Cst.Param) (child Cst.ParamList n)
+    child Cst.ParamList n |> Option.fold ~none:[] ~some:(children Cst.Param)
 
-  let variadic n = Option.bind (child Cst.ParamList n) variadic
+  let variadic n = child Cst.ParamList n |> Option.and_then variadic
   let body n = child Cst.Block n
 end
 
@@ -448,28 +446,25 @@ end
 
 module Ty_name = struct
   let path n = child Cst.Path n
-  let args n = Option.fold ~none:[] ~some:type_args (child Cst.TypeArgs n)
+  let args n = child Cst.TypeArgs n |> Option.fold ~none:[] ~some:type_args
 end
 
 let members n =
-  Option.fold ~none:[] ~some:(all_kids member_item) (child Cst.MemberList n)
+  child Cst.MemberList n |> Option.fold ~none:[] ~some:(all_kids member_item)
 
 module Ty_struct = struct
   let kind n =
-    List.find_map
-      (fun (t : Node.token) ->
-        match t.token.kind with
-        | Token.Struct -> Some Struct
-        | Token.Union -> Some Union
-        | _ -> None)
-      (Node.tokens (syntax n))
+    token_as
+      (function
+        | Token.Struct -> Some Struct | Token.Union -> Some Union | _ -> None)
+      n
 
   let members = members
 end
 
 module Field = struct
   let name = ident
-  let width n = first expr (after [ Token.Colon ] n)
+  let width n = n |> after [ Token.Colon ] |> first expr
 end
 
 module Member = struct
@@ -482,15 +477,15 @@ end
 module Enumerator = struct
   let name = ident
   let attributes = attributes
-  let value n = first expr (after [ Token.Eq ] n)
+  let value n = n |> after [ Token.Eq ] |> first expr
 end
 
 module Ty_enum = struct
   let underlying n = child Cst.Type n
 
   let enumerators n =
-    Option.fold ~none:[] ~some:(children Cst.Enumerator)
-      (child Cst.EnumeratorList n)
+    child Cst.EnumeratorList n
+    |> Option.fold ~none:[] ~some:(children Cst.Enumerator)
 end
 
 module Ty_enum_union = struct
@@ -500,27 +495,25 @@ end
 
 module Ty_tag = struct
   let kind n =
-    List.find_map
-      (fun (t : Node.token) ->
-        match t.token.kind with
+    token_as
+      (function
         | Token.Struct -> Some Tag_struct
         | Token.Union -> Some Tag_union
         | Token.Enum -> Some Tag_enum
         | _ -> None)
-      (Node.tokens (syntax n))
+      n
 
   let path n = child Cst.Path n
 end
 
 module Ty_typeof = struct
   let kind n =
-    List.find_map
-      (fun (t : Node.token) ->
-        match t.token.kind with
+    token_as
+      (function
         | Token.Typeof -> Some Typeof
         | Token.Typeof_unqual -> Some Typeof_unqual
         | _ -> None)
-      (Node.tokens (syntax n))
+      n
 
   let operand n = first_kid operand n
 end
@@ -553,7 +546,7 @@ module Type_or_expr = struct
     match of_kind Cst.NeutralIndex c with
     | Some index -> Some (Group_index index)
     | None ->
-        Option.map (fun args -> Group_args args) (of_kind Cst.NeutralArgs c)
+        of_kind Cst.NeutralArgs c |> Option.map (fun args -> Group_args args)
 
   let groups n = all_kids group n
 
@@ -565,7 +558,7 @@ module Type_or_expr = struct
     | (Group_args _ :: _ | []) as rest -> ([], rest)
 
   let rec as_type n =
-    Option.map (fun p -> apply_type (Either_name p) (groups n)) (path n)
+    path n |> Option.map (fun p -> apply_type (Either_name p) (groups n))
 
   (* As for a type's suffixes: left to right, a run of brackets in C order. *)
   and apply_type ty = function
@@ -610,11 +603,11 @@ module Module_decl = struct
   let name = ident
 
   let params n =
-    Option.map (children Cst.FunctorParam) (child Cst.FunctorParams n)
+    child Cst.FunctorParams n |> Option.map (children Cst.FunctorParam)
 
   let ascription n = child Cst.ModuleAscription n
   let body n = child Cst.ModuleBody n
-  let bound n = first module_expr (after [ Token.Eq ] n)
+  let bound n = n |> after [ Token.Eq ] |> first module_expr
 
   let form n =
     match (params n, body n, bound n) with
@@ -644,8 +637,8 @@ module Mt_with = struct
   let path n = child Cst.Path n
 
   let bindings n =
-    Option.fold ~none:[] ~some:(children Cst.TypeBinding)
-      (child Cst.TypeBindings n)
+    child Cst.TypeBindings n
+    |> Option.fold ~none:[] ~some:(children Cst.TypeBinding)
 end
 
 module Mt_body = struct
@@ -660,7 +653,7 @@ module Me_apply = struct
   let functor_ n = child Cst.Path n
 
   let args n =
-    Option.fold ~none:[] ~some:(children Cst.Path) (child Cst.ModuleArgs n)
+    child Cst.ModuleArgs n |> Option.fold ~none:[] ~some:(children Cst.Path)
 end
 
 module Type = struct
@@ -746,11 +739,10 @@ module Type = struct
         apply (qualify qualifiers (Ty_function { suffix; result = ty })) rest
 
   let structure n =
-    Option.map
-      (fun s ->
-        let base, levels = levels n in
-        apply (qualify base (Ty_specifier s)) levels)
-      (specifier n)
+    specifier n
+    |> Option.map @@ fun s ->
+       let base, levels = levels n in
+       apply (qualify base (Ty_specifier s)) levels
 end
 
 module Block = struct
@@ -773,8 +765,8 @@ end
 
 module If_stmt = struct
   let header n = child Cst.CondHeader n
-  let then_ n = first stmt (take_until [ Token.Else ] (kids n))
-  let else_ n = first stmt (after [ Token.Else ] n)
+  let then_ n = kids n |> take_until [ Token.Else ] |> first stmt
+  let else_ n = n |> after [ Token.Else ] |> first stmt
 end
 
 module Case_label = struct
@@ -789,7 +781,7 @@ end
 
 module Module_case = struct
   let case = Case_label.case
-  let module_ n = first module_expr (after [ Token.Colon ] n)
+  let module_ n = n |> after [ Token.Colon ] |> first module_expr
 end
 
 module Me_switch = struct
@@ -821,7 +813,7 @@ module For_stmt = struct
   (* The first clause is always a node, so the condition is what comes after
      it and before the header's own `;`. *)
   let clauses n =
-    match Option.map (after [ Token.LParen ]) (child Cst.ForHeader n) with
+    match child Cst.ForHeader n |> Option.map (after [ Token.LParen ]) with
     | Some (Node.Node init :: rest) -> Some (init, rest)
     | Some (Node.Token _ :: _) | Some [] | None -> None
 
@@ -838,15 +830,17 @@ module For_stmt = struct
     | Module_type _ | Module_expr _ | Part ->
         None
 
-  let init n = Option.bind (clauses n) (fun (init, _) -> init_of init)
+  let init n = clauses n |> Option.and_then (fun (init, _) -> init_of init)
 
   let condition n =
-    Option.bind (clauses n) (fun (_, rest) ->
-        first expr (take_until [ Token.Semi ] rest))
+    clauses n
+    |> Option.and_then (fun (_, rest) ->
+        rest |> take_until [ Token.Semi ] |> first expr)
 
   let step n =
-    Option.bind (clauses n) (fun (_, rest) ->
-        first expr (drop_through [ Token.Semi ] rest))
+    clauses n
+    |> Option.and_then (fun (_, rest) ->
+        rest |> drop_through [ Token.Semi ] |> first expr)
 
   let body n = first_kid stmt n
 end
@@ -882,7 +876,7 @@ module Expr_paren = struct
 end
 
 let operator n =
-  List.map (fun (t : Node.token) -> t.token.kind) (Node.tokens (syntax n))
+  syntax n |> Node.tokens |> List.map (fun (t : Node.token) -> t.token.kind)
 
 let binary_op : Token.kind list -> binary_op option = function
   | [ Token.Star ] -> Some Mul
@@ -965,7 +959,7 @@ end
 
 module Expr_call = struct
   let callee n = first_kid expr n
-  let args n = Option.fold ~none:[] ~some:(all_kids expr) (child Cst.ArgList n)
+  let args n = child Cst.ArgList n |> Option.fold ~none:[] ~some:(all_kids expr)
 end
 
 module Expr_index = struct
@@ -977,24 +971,23 @@ module Expr_field = struct
   let base n = first_kid expr n
 
   let access n =
-    List.find_map
-      (fun (t : Node.token) ->
-        match t.token.kind with
+    token_as
+      (function
         | Token.Dot -> Some Access
         | Token.QuestionDot -> Some Optional_access
         | _ -> None)
-      (Node.tokens (syntax n))
+      n
 
   let name = ident
 end
 
 module Expr_slice = struct
-  let base n = first expr (take_until [ Token.LBracket ] (kids n))
+  let base n = kids n |> take_until [ Token.LBracket ] |> first expr
 
   let low n =
-    first expr (take_until [ Token.DotDot ] (after [ Token.LBracket ] n))
+    n |> after [ Token.LBracket ] |> take_until [ Token.DotDot ] |> first expr
 
-  let high n = first expr (after [ Token.DotDot ] n)
+  let high n = n |> after [ Token.DotDot ] |> first expr
 end
 
 module Expr_sizeof = struct

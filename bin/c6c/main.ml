@@ -16,9 +16,9 @@ let parse path =
   | src ->
       let file = Filename.basename path in
       let diagnostics = Source.Diagnostic.sort_by_position (front_end src) in
-      List.iter
-        (fun d -> prerr_endline (Report.render ~color:false ~file ~src d))
-        diagnostics;
+      diagnostics
+      |> List.iter (fun d ->
+          prerr_endline (Report.render ~color:false ~file ~src d));
       if List.exists is_error diagnostics then 2 else 0
 
 let file = Arg.(required & pos 0 (some string) None & info [] ~docv:"FILE")
@@ -29,6 +29,5 @@ let parse_cmd =
     Term.(const parse $ file)
 
 let () =
-  exit
-    (Cmd.eval'
-       (Cmd.group (Cmd.info "c6c" ~doc:"The C6 compiler.") [ parse_cmd ]))
+  Cmd.group (Cmd.info "c6c" ~doc:"The C6 compiler.") [ parse_cmd ]
+  |> Cmd.eval' |> exit

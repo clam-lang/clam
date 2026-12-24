@@ -52,7 +52,7 @@ let empty_char st span =
        "empty character constant")
 
 let undecided_prefix st span prefix =
-  let other = String.concat "" (String.split_on_char 'c' prefix) in
+  let other = prefix |> String.split_on_char 'c' |> String.concat "" in
   report st
     (Diagnostic.error
        ~label:(Printf.sprintf "write `c\"...\"` or `%s\"...\"`" other)
@@ -115,11 +115,11 @@ let unexpected_character st span s =
 let number_problem s ~valid ~body =
   let rest = String.drop valid s in
   let starts prefix =
-    String.starts_with ~prefix (String.lowercase_ascii s)
+    s |> String.lowercase_ascii |> String.starts_with ~prefix
   in
   let rest_starts f = rest <> "" && f rest.[0] in
   let plain_digits =
-    String.for_all (fun c -> is_digit c || c = '\'') (String.take valid s)
+    s |> String.take valid |> String.for_all (fun c -> is_digit c || c = '\'')
   in
   if starts "0x" && valid = 1 then
     "`0x` must be followed by hexadecimal digits"
