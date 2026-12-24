@@ -46,3 +46,7 @@ error: C tags are not implemented yet
     ┌─ not_implemented_types.c6:12:1
  12 │  struct m::t l;
     │  ^^^^^^^^^^^ 
+error: type qualifiers are not implemented yet
+    ┌─ not_implemented_types.c6:13:1
+ 13 │  const int n;
+    │  ^^^^^^^^^ 

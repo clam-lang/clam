@@ -1,0 +1,25 @@
+error: both operands of `==` must have the same type
+    ┌─ operands_differ.c6:2:9
+  2 │      if (n == b) {}
+    │          ^^^^^^ `int` and `bool`
+error: both operands of `<` must have the same type
+    ┌─ operands_differ.c6:3:9
+  3 │      if (b < n) {}
+    │          ^^^^^ `bool` and `int`
+error: both operands of `+` must have the same type
+    ┌─ operands_differ.c6:4:9
+  4 │      n = n + b;
+    │          ^^^^^ `int` and `bool`
+error: both operands of `*` must have the same type
+    ┌─ operands_differ.c6:5:9
+  5 │      n = b * n;
+    │          ^^^^^ `bool` and `int`
+error: both operands of `?:` must have the same type
+    ┌─ operands_differ.c6:6:9
+  6 │      n = b ? n : b;
+    │          ^^^^^^^^^ `int` and `bool`
+error: expected a value of type `int`
+    ┌─ operands_differ.c6:7:9
+  7 │      n = b ? 1 : b;
+    │          ^^^^^^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`

@@ -1,0 +1,3 @@
+int f(int a) { return a; }
+bool x;
+bool same(bool b) { return b; }

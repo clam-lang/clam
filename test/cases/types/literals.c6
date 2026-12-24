@@ -1,0 +1,17 @@
+void take(int n, bool b);
+extern void ext(int n, bool b);
+
+int f(int n, bool b) {
+    while (1) return 'a' + 0x1f + 0b11 + 017 + 1'000;
+    if (0) return n + 1;
+    if (1 < 2) return 1 + n;
+    ext(-1, 1);
+    b = 0;
+    b = n < 3;
+    b = b == 1;
+    b = true;
+    1;
+    return n > 1 ? 2 : n;
+}
+
+void take(int n, bool b) {}

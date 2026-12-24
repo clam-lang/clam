@@ -1,0 +1,9 @@
+int f(int n, bool b) {
+    if (n == b) {}
+    if (b < n) {}
+    n = n + b;
+    n = b * n;
+    n = b ? n : b;
+    n = b ? 1 : b;
+    return n;
+}

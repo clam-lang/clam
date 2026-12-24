@@ -34,6 +34,8 @@ val warning :
   string ->
   t
 
+val is_error : t -> bool
+
 val start : t -> int
 (** The offset a diagnostic is ordered by; a file-wide one comes first. *)
 

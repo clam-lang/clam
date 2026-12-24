@@ -1,0 +1,16 @@
+error: every declaration of `f` must give it the same type
+    ┌─ redeclared.c6:2:5
+  2 │  int f(bool a) { return 1; }
+    │      ^ declared as `int(int)` before
+error: every declaration of `g` must give it the same type
+    ┌─ redeclared.c6:4:6
+  4 │  void g() {}
+    │       ^ declared as `int()` before
+error: every declaration of `h` must give it the same type
+    ┌─ redeclared.c6:6:5
+  6 │  int h(int a) { return a; }
+    │      ^ declared as `int(int, int)` before
+error: every declaration of `e` must give it the same type
+    ┌─ redeclared.c6:8:13
+  8 │  extern bool e(int a);
+    │              ^ declared as `int(int)` before

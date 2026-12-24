@@ -1,0 +1,10 @@
+int f(int n) {
+    if (n) return;
+    return n;
+}
+
+void g(int n) {
+    if (n) return n;
+    if (n) return g(n);
+    return;
+}

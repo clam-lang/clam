@@ -1,0 +1,60 @@
+error: expected a value of type `int`
+    ┌─ mismatch.c6:2:13
+  2 │      int x = b;
+    │              ^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `bool`
+    ┌─ mismatch.c6:3:14
+  3 │      bool y = n;
+    │               ^ has type `int`
+    = compare it: `... != 0`
+error: expected a value of type `int`
+    ┌─ mismatch.c6:4:9
+  4 │      n = b;
+    │          ^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `bool`
+    ┌─ mismatch.c6:5:9
+  5 │      b = n;
+    │          ^ has type `int`
+    = compare it: `... != 0`
+error: expected a value of type `int`
+    ┌─ mismatch.c6:6:7
+  6 │      f(b, n);
+    │        ^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `bool`
+    ┌─ mismatch.c6:6:10
+  6 │      f(b, n);
+    │           ^ has type `int`
+    = compare it: `... != 0`
+error: expected a value of type `int`
+    ┌─ mismatch.c6:7:10
+  7 │      n += b;
+    │           ^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `int`
+    ┌─ mismatch.c6:8:19
+  8 │      if (b) return b;
+    │                    ^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `int`
+    ┌─ mismatch.c6:9:12
+  9 │      return n < 1;
+    │             ^^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `bool`
+    ┌─ mismatch.c6:12:24
+ 12 │  bool g(int n) { return n; }
+    │                         ^ has type `int`
+    = compare it: `... != 0`
+error: expected a value of type `int`
+    ┌─ mismatch.c6:14:17
+ 14 │  int from_bool = true;
+    │                  ^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `int`
+    ┌─ mismatch.c6:16:9
+ 16 │  int h = 1 < 2;
+    │          ^^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`

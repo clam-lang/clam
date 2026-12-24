@@ -14,3 +14,5 @@ val compare : t -> t -> int
 
 val pp : Format.formatter -> t -> unit
 (** The name and the index: [add#0]. *)
+
+module Map : Map.S with type key = t

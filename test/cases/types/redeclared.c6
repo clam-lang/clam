@@ -1,0 +1,8 @@
+int f(int a);
+int f(bool a) { return 1; }
+int g();
+void g() {}
+int h(int a, int b);
+int h(int a) { return a; }
+extern int e(int a);
+extern bool e(int a);

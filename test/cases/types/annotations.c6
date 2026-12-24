@@ -1,0 +1,13 @@
+[[nodiscard]] int f([[maybe_unused]] int a) { return a; }
+[[maybe_unused]] int x;
+alignas(8) int y;
+[[vendor::note]];
+
+void g(int n) {
+    [[maybe_unused]] int a = n;
+    alignas(8) int b;
+    [[vendor::note]] if (n) {}
+    [[vendor::note]] { n = 1; }
+    [[vendor::note]] n = 2;
+    while (n) [[vendor::note]] g(n);
+}

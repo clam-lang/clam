@@ -1,0 +1,5 @@
+(library
+ (name typed)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx symbol ty operator))

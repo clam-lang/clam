@@ -1,0 +1,22 @@
+int f() { return 1; }
+int other = 1;
+int a = f();
+int b = other;
+int c = 1 / 0;
+int d = 1 % 0;
+int e = 2147483647 + 1;
+int g = -(-2147483647 - 1);
+int h = 1 << 32;
+int i = 1 >> -1;
+int j = 1 << 31;
+int k = -1 << 1;
+int l = (-2147483647 - 1) / -1;
+int m = (-2147483647 - 1) % -1;
+int n = 65536 * 65536;
+bool o = true || 1 / 0 == 1;
+int p = false ? 1 / 0 : 1;
+int q = -8 >> 1;
+int r = 5 & 3 | 8 ^ 1;
+int s = ~0;
+bool t = !(1 >= 2) && 1 != 2 && 2 <= 2;
+int u = -7 / 2 + -7 % 2;

@@ -1,0 +1,3 @@
+int f(bool a);
+int x;
+bool same(bool);

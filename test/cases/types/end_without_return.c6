@@ -1,0 +1,30 @@
+int empty() {}
+
+int one_branch(int n) {
+    if (n) return 1;
+}
+
+int neither(int n) {
+    if (n) n = 1; else return 2;
+}
+
+int loop(int n) {
+    while (n) return n;
+}
+
+int loop_of_variable() {
+    bool always = true;
+    while (always) {}
+}
+
+int never_entered() {
+    while (false) {}
+}
+
+bool if_true() {
+    if (true) return true;
+}
+
+int undefined_condition() {
+    while (1 / 0) {}
+}

@@ -29,6 +29,7 @@ let file_error message =
     related = [];
   }
 
+let is_error d = match d.severity with Error -> true | Warning -> false
 let start d = match d.location with In_file -> 0 | At sp -> sp.start
 
 let sort_by_position ds =

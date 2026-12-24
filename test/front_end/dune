@@ -1,0 +1,17 @@
+(library
+ (name front_end)
+ (flags
+  (:standard -open Stdx))
+ (libraries
+  stdx
+  source
+  lexer
+  cst
+  parser
+  ast
+  symbol
+  modules
+  interface
+  resolve
+  typed
+  check))

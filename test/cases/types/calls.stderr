@@ -1,0 +1,28 @@
+error: a function of type `int(int, int)` must be called with 2 arguments
+    ┌─ calls.c6:6:5
+  6 │      f(1);
+    │      ^^^^ 1 given
+error: a function of type `int(int, int)` must be called with 2 arguments
+    ┌─ calls.c6:7:5
+  7 │      f(1, 2, 3);
+    │      ^^^^^^^^^^ 3 given
+error: a function of type `void()` must be called with 0 arguments
+    ┌─ calls.c6:8:5
+  8 │      none(1);
+    │      ^^^^^^^ 1 given
+error: a function of type `void(int)` must be called with 1 argument
+    ┌─ calls.c6:9:5
+  9 │      one();
+    │      ^^^^^ 0 given
+error: only a function can be called
+    ┌─ calls.c6:10:5
+ 10 │      n(1);
+    │      ^ a variable
+error: calls of anything but a function's name are not implemented yet
+    ┌─ calls.c6:12:5
+ 12 │      f(1, 2)(3);
+    │      ^^^^^^^ 
+error: calls of anything but a function's name are not implemented yet
+    ┌─ calls.c6:13:5
+ 13 │      1(2);
+    │      ^ 

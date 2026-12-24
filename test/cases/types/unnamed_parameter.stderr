@@ -1,0 +1,5 @@
+error: expected a value of type `int`
+    ┌─ unnamed_parameter.c6:3:27
+  3 │  int g() { return first(1, true); }
+    │                            ^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`

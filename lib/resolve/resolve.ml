@@ -176,28 +176,6 @@ and expr_path st scope p =
 
 let expr_opt st scope = Option.iter (expr st scope)
 
-(* Types *)
-
-let specifier st = function
-  | Spec_basic _ | Spec_error _ -> ()
-  | Spec_name t -> not_implemented st t "named types are"
-  | Spec_struct t -> not_implemented st t "structs and unions are"
-  | Spec_enum t -> not_implemented st t "enums are"
-  | Spec_enum_union t -> not_implemented st t "enum unions are"
-  | Spec_tag t -> not_implemented st t "C tags are"
-  | Spec_typeof t -> not_implemented st t "`typeof` is"
-
-let rec ty st = function
-  | Ty_specifier s -> specifier st s
-  | Ty_qualified { ty = inner; _ } -> ty st inner
-  | Ty_pointer { suffix; _ } -> not_implemented st suffix "pointers are"
-  | Ty_optional { suffix; _ } -> not_implemented st suffix "optionals are"
-  | Ty_array { suffix; _ } -> not_implemented st suffix "arrays are"
-  | Ty_slice { suffix; _ } -> not_implemented st suffix "slices are"
-  | Ty_function { suffix; _ } -> not_implemented st suffix "function types are"
-
-let type_ st t = Option.iter (ty st) (Type.structure t)
-
 (* Statements *)
 
 let local_specifier st (token : Token.t) =
@@ -213,7 +191,6 @@ let variable st scope v =
 
 let local_variables st scope decl =
   List.iter (local_specifier st) (Var_decl.specifiers decl);
-  Option.iter (type_ st) (Var_decl.ty decl);
   Var_decl.variables decl |> List.fold ~init:scope (variable st)
 
 (* A declaration that is not a variable declares nothing the slice knows. *)
@@ -286,13 +263,10 @@ and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 
 (* Declarations *)
 
-let param st scope p =
-  Option.iter (type_ st) (Param.ty p);
-  bind st scope (Param.name p)
+let param st scope p = bind st scope (Param.name p)
 
 (* The parameters are in the same block as the body, as in C23. *)
 let function_ st decl =
-  Option.iter (type_ st) (Fn_decl.result decl);
   let scope =
     Fn_decl.params decl |> List.fold ~init:outside_functions (param st)
   in
@@ -301,7 +275,6 @@ let function_ st decl =
     (Fn_decl.body decl)
 
 let module_variables st decl =
-  Option.iter (type_ st) (Var_decl.ty decl);
   Var_decl.variables decl
   |> List.iter (fun v ->
       expr_opt st outside_functions (Variable.initializer_ v))

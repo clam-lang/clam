@@ -1,0 +1,41 @@
+error: nothing named `missing` is in scope
+    ┌─ reported_once.c6:2:13
+  2 │      int x = missing;
+    │              ^^^^^^^ not declared
+error: nothing named `missing` is in scope
+    ┌─ reported_once.c6:3:13
+  3 │      x = x + missing;
+    │              ^^^^^^^ not declared
+error: nothing named `missing` is in scope
+    ┌─ reported_once.c6:4:5
+  4 │      missing = x;
+    │      ^^^^^^^ not declared
+error: nothing named `missing` is in scope
+    ┌─ reported_once.c6:5:5
+  5 │      missing(x, true + 1);
+    │      ^^^^^^^ not declared
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ reported_once.c6:5:16
+  5 │      missing(x, true + 1);
+    │                 ^^^^^^^^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: nothing named `missing` is in scope
+    ┌─ reported_once.c6:6:9
+  6 │      x = missing ? 1 : 2;
+    │          ^^^^^^^ not declared
+error: nothing named `missing` is in scope
+    ┌─ reported_once.c6:7:13
+  7 │      x = 1 + missing * 2;
+    │              ^^^^^^^ not declared
+error: nothing named `missing` is in scope
+    ┌─ reported_once.c6:8:12
+  8 │      while (missing) {}
+    │             ^^^^^^^ not declared
+error: `switch` is not implemented yet
+    ┌─ reported_once.c6:12:5
+ 12 │      switch (n) { default: return n; }
+    │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: `for` is not implemented yet
+    ┌─ reported_once.c6:16:5
+ 16 │      for (;;) {}
+    │      ^^^^^^^^^^^ 

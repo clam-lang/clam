@@ -2,4 +2,18 @@
  (name driver)
  (flags
   (:standard -open Stdx))
- (libraries stdx unix source lexer parser cst ast symbol modules resolve))
+ (libraries
+  stdx
+  unix
+  source
+  lexer
+  parser
+  cst
+  ast
+  symbol
+  ty
+  modules
+  resolve
+  interface
+  typed
+  check))

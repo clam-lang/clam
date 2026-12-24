@@ -1,0 +1,17 @@
+int f(int n) {
+    int x = missing;
+    x = x + missing;
+    missing = x;
+    missing(x, true + 1);
+    x = missing ? 1 : 2;
+    x = 1 + missing * 2;
+    while (missing) {}
+}
+
+int g(int n) {
+    switch (n) { default: return n; }
+}
+
+int h(int n) {
+    for (;;) {}
+}

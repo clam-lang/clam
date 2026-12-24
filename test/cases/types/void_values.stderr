@@ -1,0 +1,40 @@
+error: expected a value of type `int`
+    ┌─ void_values.c6:4:13
+  4 │      int x = f();
+    │              ^^^ has type `void`
+error: expected a value of type `int`
+    ┌─ void_values.c6:5:9
+  5 │      n = f();
+    │          ^^^ has type `void`
+error: a value of type `void` must not be used
+    ┌─ void_values.c6:6:9
+  6 │      n = f() + f();
+    │          ^^^^^^^^^ has type `void`
+error: both operands of `+` must have the same type
+    ┌─ void_values.c6:7:9
+  7 │      n = f() + 1;
+    │          ^^^^^^^ `void` and `int`
+error: a value of type `void` must not be used
+    ┌─ void_values.c6:8:9
+  8 │      if (f()) {}
+    │          ^^^ has type `void`
+error: a value of type `void` must not be used
+    ┌─ void_values.c6:9:13
+  9 │      while (!f()) {}
+    │              ^^^ has type `void`
+error: a value of type `void` must not be used
+    ┌─ void_values.c6:10:9
+ 10 │      if (f() && n) {}
+    │          ^^^ has type `void`
+error: a value of type `void` must not be used
+    ┌─ void_values.c6:11:9
+ 11 │      if (f() == f()) {}
+    │          ^^^^^^^^^^ has type `void`
+error: both operands of `?:` must have the same type
+    ┌─ void_values.c6:13:5
+ 13 │      n ? f() : 1;
+    │      ^^^^^^^^^^^ `void` and `int`
+error: expected a value of type `int`
+    ┌─ void_values.c6:14:7
+ 14 │      g(f());
+    │        ^^^ has type `void`

@@ -1,0 +1,52 @@
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:3:9
+  3 │  int a = f();
+    │          ^^^ not constant
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:4:9
+  4 │  int b = other;
+    │          ^^^^^ not constant
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:5:9
+  5 │  int c = 1 / 0;
+    │          ^^^^^ divides by zero
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:6:9
+  6 │  int d = 1 % 0;
+    │          ^^^^^ divides by zero
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:7:9
+  7 │  int e = 2147483647 + 1;
+    │          ^^^^^^^^^^^^^^ overflows
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:8:9
+  8 │  int g = -(-2147483647 - 1);
+    │          ^^^^^^^^^^^^^^^^^^ overflows
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:9:9
+  9 │  int h = 1 << 32;
+    │          ^^^^^^^ shifts by a count out of range
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:10:9
+ 10 │  int i = 1 >> -1;
+    │          ^^^^^^^ shifts by a count out of range
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:11:9
+ 11 │  int j = 1 << 31;
+    │          ^^^^^^^ overflows
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:12:9
+ 12 │  int k = -1 << 1;
+    │          ^^^^^^^ shifts a negative number left
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:13:9
+ 13 │  int l = (-2147483647 - 1) / -1;
+    │          ^^^^^^^^^^^^^^^^^^^^^^ overflows
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:14:9
+ 14 │  int m = (-2147483647 - 1) % -1;
+    │          ^^^^^^^^^^^^^^^^^^^^^^ overflows
+error: the initializer of a module's variable must be a constant expression
+    ┌─ not_constant.c6:15:9
+ 15 │  int n = 65536 * 65536;
+    │          ^^^^^^^^^^^^^ overflows

@@ -59,7 +59,10 @@ let rec example tree rel =
       ~input:path ~deps:""
 
 (* The c6c command that a category's cases run. *)
-let command = function "resolve" -> "resolve" | _ -> "parse"
+let command = function
+  | "resolve" -> "resolve"
+  | "types" -> "check"
+  | _ -> "parse"
 
 (* [gen CASES... --examples TREE...] *)
 let rec cases = function

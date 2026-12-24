@@ -1,0 +1,15 @@
+void f() {}
+
+void g(int n) {
+    int x = f();
+    n = f();
+    n = f() + f();
+    n = f() + 1;
+    if (f()) {}
+    while (!f()) {}
+    if (f() && n) {}
+    if (f() == f()) {}
+    n ? f() : f();
+    n ? f() : 1;
+    g(f());
+}

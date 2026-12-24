@@ -1,0 +1,9 @@
+module math = #include "math";
+
+int f(bool b) {
+    math::add(1, 2);
+    math::add(b, 2);
+    math::add(1);
+    math::flag = 5;
+    return math::flag;
+}

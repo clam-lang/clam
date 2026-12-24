@@ -1,0 +1,12 @@
+error: a function that returns `int` must return a value
+    ┌─ return.c6:2:12
+  2 │      if (n) return;
+    │             ^^^^^^^ no value
+error: a function that returns `void` must not return a value
+    ┌─ return.c6:7:19
+  7 │      if (n) return n;
+    │                    ^ a value
+error: a function that returns `void` must not return a value
+    ┌─ return.c6:8:19
+  8 │      if (n) return g(n);
+    │                    ^^^^ a value

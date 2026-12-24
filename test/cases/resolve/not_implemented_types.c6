@@ -10,4 +10,4 @@ enum union { int x; } i;
 typeof(a) j;
 int(int)* k;
 struct m::t l;
-const int fine;
+const int n;

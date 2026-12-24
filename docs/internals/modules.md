@@ -24,4 +24,4 @@ A name whose declaration was reported, such as a module whose file is not found,
 
 ## Not implemented
 
-Everything the first slice leaves out (`architecture.md`, "Order of work") is reported by `Diagnostic.not_implemented`. Attributes are not looked at, here or in `Resolve`.
+Everything the first slice leaves out (`architecture.md`, "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.

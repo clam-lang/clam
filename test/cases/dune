@@ -8,6 +8,10 @@
   (glob_files_rec resolve/*.c6i)
   (glob_files_rec resolve/*.stdout)
   (glob_files_rec resolve/*.stderr)
+  (glob_files_rec types/*.c6)
+  (glob_files_rec types/*.c6i)
+  (glob_files_rec types/*.stdout)
+  (glob_files_rec types/*.stderr)
   (glob_files_rec c-testsuite/*.c6)
   (glob_files_rec c-testsuite/*.stdout)
   (glob_files_rec c-testsuite/*.stderr)
@@ -21,6 +25,7 @@
     %{exe:../gen/gen.exe}
     syntax
     resolve
+    types
     c-testsuite
     --examples
     ../../examples))))

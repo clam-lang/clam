@@ -1,0 +1,28 @@
+error: the suffix `u` is not implemented yet
+    ┌─ literal_not_implemented.c6:1:9
+  1 │  int a = 5u;
+    │          ^^ 
+error: the suffix `L` is not implemented yet
+    ┌─ literal_not_implemented.c6:2:9
+  2 │  int b = 10L;
+    │          ^^^ 
+error: this character constant is not implemented yet
+    ┌─ literal_not_implemented.c6:3:9
+  3 │  int c = '\x41';
+    │          ^^^^^^ 
+error: this kind of literal is not implemented yet
+    ┌─ literal_not_implemented.c6:4:9
+  4 │  int d = 1.5;
+    │          ^^^ 
+error: this kind of literal is not implemented yet
+    ┌─ literal_not_implemented.c6:5:9
+  5 │  int e = "text";
+    │          ^^^^^^ 
+error: this kind of literal is not implemented yet
+    ┌─ literal_not_implemented.c6:6:9
+  6 │  int g = nullptr;
+    │          ^^^^^^^ 
+error: the suffix `u` is not implemented yet
+    ┌─ literal_not_implemented.c6:9:9
+  9 │      if (5u) {}
+    │          ^^ 

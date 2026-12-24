@@ -1,0 +1,59 @@
+(** A module after checking: every name is a symbol, every expression has a type
+    and every literal has a value. *)
+
+type direction = Up | Down
+
+(** Which value [++] or [--] gives: [x++] the one before, [++x] the one after.
+*)
+type step_value = Before | After
+
+type expr = { desc : desc; ty : Ty.t }
+
+and desc =
+  | Int of int
+  | Bool of bool
+  | Variable of Symbol.t
+  | Call of { callee : Symbol.t; args : expr list }
+  | Negate of expr
+  | Bit_not of expr
+  | Not of expr  (** of a condition, as the operands of [And] and [Or] are *)
+  | Arith of Operator.arith * expr * expr
+  | Compare of Operator.compare * expr * expr
+  | And of expr * expr
+  | Or of expr * expr
+  | Conditional of { condition : expr; then_ : expr; else_ : expr }
+  | Step of { variable : Symbol.t; direction : direction; value : step_value }
+  | Invalid  (** what was here has been reported *)
+
+type local = { symbol : Symbol.t; ty : Ty.t; initializer_ : expr option }
+
+type stmt =
+  | Local of local
+  | Assign of {
+      target : Symbol.t;
+      op : Operator.arith option;  (** [Some Add] for [+=] *)
+      value : expr;
+    }
+  | Expr of expr
+  | Return of expr option
+  | Block of stmt list
+  | If of { header : header; then_ : stmt list; else_ : stmt list }
+  | While of { header : header; body : stmt list }
+  | Invalid_stmt  (** what was here has been reported *)
+
+and header = { declared : local list; condition : expr }
+
+type constant = Int_value of int | Bool_value of bool
+
+type param = { symbol : Symbol.t option; ty : Ty.t }
+(** [symbol] is [None] for a parameter with no name. *)
+
+type fn = {
+  symbol : Symbol.t;
+  params : param list;
+  result : Ty.t;
+  body : stmt list;
+}
+
+type variable = { symbol : Symbol.t; value : constant }
+type t = { functions : fn list; variables : variable list }

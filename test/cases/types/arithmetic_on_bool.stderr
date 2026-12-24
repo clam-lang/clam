@@ -1,0 +1,65 @@
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:2:9
+  2 │      a = a + b;
+    │          ^^^^^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:3:9
+  3 │      a = a & b;
+    │          ^^^^^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:4:9
+  4 │      a = -a;
+    │          ^^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:5:9
+  5 │      a = ~a;
+    │          ^^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:6:9
+  6 │      a = +a;
+    │          ^^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:7:5
+  7 │      a++;
+    │      ^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:8:7
+  8 │      --a;
+    │        ^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:9:5
+  9 │      a += b;
+    │      ^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:10:5
+ 10 │      a += 5;
+    │      ^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:11:9
+ 11 │      a = 1 + 1;
+    │          ^^^^^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:12:9
+ 12 │      a = -1;
+    │          ^^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:13:9
+ 13 │      a = a << 1;
+    │          ^^^^^^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`
+error: the operands of an arithmetic operator must not be `bool`
+    ┌─ arithmetic_on_bool.c6:14:9
+ 14 │      if (true + true) {}
+    │          ^^^^^^^^^^^ arithmetic on `bool`
+    = convert it first: `#as(int, ...)`

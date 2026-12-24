@@ -1,0 +1,13 @@
+int zero;
+bool no;
+int answer = 6 * (10 - 3);
+int smallest = -2147483647 - 1;
+
+int twice(int n) { return add(n, n); }
+int add(int a, int b) { return a + b; }
+
+bool in_range(int n, bool strict) {
+    int low = 0, high = answer;
+    if (strict) return low < n && n < high;
+    return low <= n && n <= high || !strict == no;
+}

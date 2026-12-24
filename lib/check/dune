@@ -1,0 +1,17 @@
+(library
+ (name check)
+ (flags
+  (:standard -open Stdx))
+ (libraries
+  stdx
+  source
+  token
+  cst
+  ast
+  symbol
+  operator
+  ty
+  modules
+  resolve
+  interface
+  typed))

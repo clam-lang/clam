@@ -1,0 +1,8 @@
+int next() { return 1; }
+
+void f() {
+    if (int n = next()) n = 2;
+    while (bool b = next()) {}
+    if (int n = next(); n > 0) n = true;
+    while (int n = next(); n) {}
+}
