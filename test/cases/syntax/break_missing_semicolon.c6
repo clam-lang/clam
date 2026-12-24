@@ -1,0 +1,4 @@
+void f() {
+    while (1) { break }
+    while (1) { continue }
+}

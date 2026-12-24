@@ -49,9 +49,18 @@ module Make (T : Grammar_intf.TYPES) = struct
     if at st Token.LParen then balanced st;
     close st m C.ErrorTree
 
+  (* What can come after a whole expression. A keyword before one of these was
+     meant as a name. *)
+  let expr_follower : Token.kind -> bool = function
+    | Token.Semi | RParen | RBracket | RBrace | Comma -> true
+    | _ -> false
+
   let missing st =
     let m = open_ st in
-    expected st "an expression";
+    if is_keyword (nth st 0) && expr_follower (nth st 1) then (
+      expected_name st "an expression";
+      advance st)
+    else expected st "an expression";
     close st m C.ErrorTree
 
   (* Diagnostics *)
@@ -402,5 +411,6 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   let macro_invocation st = ignore (macro st)
   let expr st = ignore (whole st assignment_level)
+  let expression = expr
   let constant_expr st = ignore (whole st conditional_level)
 end

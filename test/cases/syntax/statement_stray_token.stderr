@@ -1,0 +1,8 @@
+error: expected a statement, found `)`
+    ┌─ statement_stray_token.c6:2:12
+  2 │      if (x) ) g();
+    │             ^ expected a statement here
+error: expected a statement, found `]`
+    ┌─ statement_stray_token.c6:4:15
+  4 │      while (y) ] i();
+    │                ^ expected a statement here

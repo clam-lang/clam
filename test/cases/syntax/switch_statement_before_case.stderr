@@ -1,0 +1,4 @@
+error: a statement in a `switch` must come after a `case` or `default` label
+    ┌─ switch_statement_before_case.c6:3:9
+  3 │          int y = 0;
+    │          ^^^ before the first label

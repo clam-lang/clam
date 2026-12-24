@@ -1,0 +1,11 @@
+error: there is no `goto`: write a labeled `break` or `continue`, or `defer`
+    ┌─ goto_removed.c6:2:5
+  2 │      goto done;
+    │      ^^^^ not part of the language
+    = label a loop or a `switch`, as in `outer: while (...)`, then leave it with `break outer;` or start its next iteration with `continue outer;`
+    = code that must run when a block is left is written `defer statement`
+error: a label must name a loop or a `switch`
+    ┌─ goto_removed.c6:4:1
+  4 │  done:
+    │  ^^^^ a label on another statement
+    = a label is what `break label;` and `continue label;` name; there is no `goto`

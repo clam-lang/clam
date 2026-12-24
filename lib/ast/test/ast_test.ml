@@ -331,14 +331,78 @@ let rec decl_s = function
 and block_s b =
   form "block" (attrs_s (Block.attributes b) :: List.map stmt_s (Block.stmts b))
 
-and stmt_s = function
+(* A declaration and a block print their own attributes. *)
+and stmt_s s =
+  match (s, attrs_s (stmt_attributes s)) with
+  | (Stmt_decl _ | Stmt_block _), _ | _, "" -> bare_stmt_s s
+  | _, attrs -> form "attributed" [ attrs; bare_stmt_s s ]
+
+and bare_stmt_s = function
   | Stmt_decl d -> decl_s d
   | Stmt_block b -> block_s b
   | Stmt_return r ->
       form "return" [ Option.fold ~none:"" ~some:expr_s (Return_stmt.value r) ]
   | Stmt_expr e -> form "expr" [ opt expr_s (Expr_stmt.expr e) ]
   | Stmt_empty _ -> "(empty)"
+  | Stmt_if i ->
+      form "if"
+        [
+          opt header_s (If_stmt.header i);
+          opt stmt_s (If_stmt.then_ i);
+          Option.fold ~none:"" ~some:stmt_s (If_stmt.else_ i);
+        ]
+  | Stmt_switch s ->
+      form "switch"
+        (opt header_s (Switch_stmt.header s)
+        :: List.map clause_s (Switch_stmt.clauses s))
+  | Stmt_while w ->
+      form "while"
+        [ opt header_s (While_stmt.header w); opt stmt_s (While_stmt.body w) ]
+  | Stmt_do d ->
+      form "do" [ opt stmt_s (Do_stmt.body d); opt header_s (Do_stmt.header d) ]
+  | Stmt_for f ->
+      form "for"
+        [
+          opt for_init_s (For_stmt.init f);
+          Option.fold ~none:"_" ~some:expr_s (For_stmt.condition f);
+          Option.fold ~none:"_" ~some:expr_s (For_stmt.step f);
+          opt stmt_s (For_stmt.body f);
+        ]
+  | Stmt_break b ->
+      form "break" [ Option.fold ~none:"" ~some:text (Break_stmt.label b) ]
+  | Stmt_continue c ->
+      form "continue"
+        [ Option.fold ~none:"" ~some:text (Continue_stmt.label c) ]
+  | Stmt_defer d -> form "defer" [ opt stmt_s (Defer_stmt.body d) ]
+  | Stmt_fallthrough _ -> "(fallthrough)"
+  | Stmt_labeled l ->
+      form "label"
+        [ tok (Labeled_stmt.label l); opt stmt_s (Labeled_stmt.body l) ]
   | Stmt_error _ -> "<error>"
+
+and header_s h =
+  form "header"
+    [
+      Option.fold ~none:"" ~some:decl_s (Cond_header.declaration h);
+      Option.fold ~none:"" ~some:expr_s (Cond_header.condition h);
+    ]
+
+and clause_s c =
+  form "clause"
+    (List.map label_s (Case_clause.labels c)
+    @ List.map stmt_s (Case_clause.body c))
+
+and label_s l =
+  let attrs = attrs_s (Case_label.attributes l) in
+  match Case_label.case l with
+  | Some (Case e) -> form "case" [ attrs; expr_s e ]
+  | Some Default -> form "default" [ attrs ]
+  | None -> "?"
+
+and for_init_s = function
+  | For_declaration d -> decl_s d
+  | For_expr e -> expr_s e
+  | For_nothing -> "_"
 
 let show src =
   match file (Cst.Node.root (parse src)) with
@@ -623,7 +687,42 @@ let%expect_test "blocks and statements" =
   [[c]] { }
 }|xx};
   [%expect
-    {| (fn f (params) int (block (empty) (block (var int x) (block)) (return) (return x) (var (attrs maybe_unused) int y) (attribute-declaration (attrs a)) (expr (call f)) (block (attrs c)))) |}]
+    {| (fn f (params) int (block (empty) (block (var int x) (block)) (return) (return x) (var (attrs maybe_unused) int y) (attribute-declaration (attrs a)) (attributed (attrs b) (expr (call f))) (block (attrs c)))) |}]
+
+let%expect_test "if, loops and jumps" =
+  show
+    {xx|void f() {
+  if (a) b(); else if (c) { d(); } else e();
+  if (int n = g(); n > 0) return;
+  if (T*? p = h()) use(p);
+  if (a * b) return { .x = 1 };
+  while (i < n) i++;
+  do { i--; } while (i);
+  for (int i = 0, j = 1; i < n; i++) continue;
+  for (i = 0; ; ) break;
+  for (;;) ;
+  for (T* p = xs; p; p = p.next) { }
+  outer: while (1) { inner: for (;;) { break outer; continue inner; } }
+  defer free(p);
+  defer { close(fd); }
+  [[likely]] if (x) ;
+}|xx};
+  [%expect
+    {| (fn f (params) void (block (if (header a) (expr (call b)) (if (header c) (block (expr (call d))) (expr (call e)))) (if (header (var int (n (call g))) (> n 0)) (return)) (if (header (var (opt (ptr T)) (p (call h)))) (expr (call use p))) (if (header (* a b)) (return (braced (= .x 1)))) (while (header (< i n)) (expr (post++ i))) (do (block (expr (post-- i))) (header i)) (for (var int (i 0) (j 1)) (< i n) (post++ i) (continue)) (for (= i 0) _ _ (break)) (for _ _ _ (empty)) (for (var (ptr T) (p xs)) p (= p (. p next)) (block)) (label outer (while (header 1) (block (label inner (for _ _ _ (block (break outer) (continue inner))))))) (defer (expr (call free p))) (defer (block (expr (call close fd)))) (attributed (attrs likely) (if (header x) (empty))))) |}]
+
+let%expect_test "switch" =
+  show
+    {xx|void f() {
+  switch (s) {
+    case circle(r): area = r * r;
+    case rect(*r): r.w = 0; fallthrough;
+    case 1: case 2: [[a]] default: int x = 1; g(x); break;
+    [[b]] case empty: { }
+  }
+  L: switch (int k = kind(); k) { }
+}|xx};
+  [%expect
+    {| (fn f (params) void (block (switch (header s) (clause (case (call circle r)) (expr (= area (* r r)))) (clause (case (call rect (* r))) (expr (= (. r w) 0)) (fallthrough)) (clause (case 1) (case 2) (default (attrs a)) (var int (x 1)) (expr (call g x)) (break)) (clause (case (attrs b) empty) (block))) (label L (switch (header (var int (k (call kind))) k))))) |}]
 
 let%expect_test "expressions" =
   show
@@ -754,7 +853,6 @@ void g() { if (x) { } ) }|xx};
     t:7:12: error: expected `)`, found `;`
     t:8:5: error: a declared name must not be in parentheses
     t:9:1: error: expected a declaration, found `)`
-    t:10:12: error: `if` is not implemented in the parser yet
     t:10:23: error: expected a statement, found `)`
     (var int (? <error>))
     (type ? ?)
@@ -765,5 +863,5 @@ void g() { if (x) { } ) }|xx};
     (var auto inferred (b (call f)))
     (var int ?)
     <error>
-    (fn g (params) void (block <error> <error>))
+    (fn g (params) void (block (if (header x) (block)) <error>))
     |}]

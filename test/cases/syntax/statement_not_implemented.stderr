@@ -1,4 +1,0 @@
-error: `while` is not implemented in the parser yet
-    ┌─ statement_not_implemented.c6:2:5
-  2 │      while (1) { g(); }
-    │      ^^^^^ not implemented yet

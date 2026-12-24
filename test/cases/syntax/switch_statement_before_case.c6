@@ -1,0 +1,7 @@
+void f() {
+    switch (x) {
+        int y = 0;
+        g();
+        case 1: h();
+    }
+}

@@ -1,0 +1,4 @@
+error: expected `while`, found `h`
+    ┌─ do_missing_while.c6:3:5
+  3 │      h();
+    │      ^ expected `while` here

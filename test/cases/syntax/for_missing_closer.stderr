@@ -1,0 +1,6 @@
+error: expected `)`, found `g`
+    ┌─ for_missing_closer.c6:2:32
+  2 │      for (int i = 0; i < n; i++ g();
+    │          -                      ^ expected `)` here
+    │          │
+    │          unclosed `(`

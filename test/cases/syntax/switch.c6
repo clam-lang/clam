@@ -1,0 +1,27 @@
+// The forms of switch, with no mistake in it.
+float area(Shape s, int n) {
+    float area = 0;
+    switch (s) {
+        case circle(r): area = 3.14159f * r * r;
+        case rect(*r):  r.w = 0;
+        case empty:     area = 0;
+    }
+    switch (n) {
+        case 0:
+        case 1:
+            int doubled = n * 2;
+            g(doubled);
+            fallthrough;
+        case 2: { h(); break; }
+        [[unlikely]] case 3 + 4: [[likely]] default:
+            while (n) { n--; if (n == 5) break; }
+    }
+    switch (int k = kind(s); k) { default: }
+    switch (Shape t = next(s)) { }
+    pick: switch (n) {
+        case 1: for (;;) break pick;
+        case sizeof(int): return 1;
+        case n ? 1 : 2: return 2;
+    }
+    return area;
+}

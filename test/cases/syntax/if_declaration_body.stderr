@@ -1,0 +1,15 @@
+error: the body of a statement must not be a declaration
+    ┌─ if_declaration_body.c6:2:12
+  2 │      if (x) int y = 1;
+    │             ^^^ a declaration with no block around it
+    = write it in a block: `{ ... }`
+error: the body of a statement must not be a declaration
+    ┌─ if_declaration_body.c6:3:12
+  3 │      if (x) T * p;
+    │             ^ a declaration with no block around it
+    = write it in a block: `{ ... }`
+error: the body of a statement must not be a declaration
+    ┌─ if_declaration_body.c6:5:10
+  5 │      else type U = int;
+    │           ^^^^ a declaration with no block around it
+    = write it in a block: `{ ... }`

@@ -19,10 +19,21 @@ type attributes = Attributed | Bare
 type named = Named | Unnamed
 type declared = Declaration | Not_declaration
 
+(** What starts the parentheses of [if] and [switch]. *)
+type header =
+  | Header_declaration_then_condition  (** [int n = f(); n > 0] *)
+  | Header_declaration_alone
+      (** [T*? p = g()]: the variable is the condition *)
+  | Header_no_declaration
+
 module type EXPR = sig
   val expr : state -> unit
   (** An assignment-expression, which is any expression, as there is no comma
       operator. *)
+
+  val expression : state -> unit
+  (** C23's expression: where a comma would be the comma operator and not a
+      separator. *)
 
   val constant_expr : state -> unit
   (** A conditional-expression. *)
@@ -75,6 +86,10 @@ module type DECL = sig
 
   val try_declaration : state -> mark -> declared
   (** At a name that starts a block item: a declaration if it can be one. *)
+
+  val header_declaration : state -> header
+  (** After the [(] of [if] or [switch]: a declaration if one can be read, up to
+      its [;], or up to the [)] when it is the condition. *)
 
   val static_assert : state -> mark -> unit
 end

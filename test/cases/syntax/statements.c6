@@ -1,0 +1,44 @@
+// Every form of statement, with no mistake in it.
+int f(int[] xs, Node*? head, Shape s) {
+    ;
+    { int inner = 0; { } }
+    if (xs.len == 0) return 0;
+    if (xs[0] > 0) { g(); } else if (xs[0] < 0) h(); else { }
+    if (int n = count(xs); n > 0) return n;
+    if (Node*? p = head) use(p);
+    if (auto q = find(xs, 1)) use(q);
+    if (a * b) g();
+    if (T* p = g()) use(p);
+    if (x) (y)(z);
+
+    int i = 0;
+    while (i < 10) i++;
+    do { i--; } while (i > 0);
+    do i++; while (i < 3);
+    for (size_t j = 0; j < xs.len; j++) total += xs[j];
+    for (int a = 0, b = 1; a < b; a++) { }
+    for (i = 0; i < 3; i++) ;
+    for (;;) break;
+    for (Node*? n = head; n; n = n.next) continue;
+
+    outer: for (;;) {
+        inner: while (true) {
+            if (i > 3) break outer;
+            if (i > 2) continue outer;
+            if (i > 1) break inner;
+            continue;
+        }
+        break;
+    }
+    again: do { continue again; } while (false);
+
+    defer free(xs.ptr);
+    defer { close(fd); log(c"closed"); }
+    defer if (fd >= 0) close(fd);
+
+    [[maybe_unused]] int unused;
+    [[likely]] if (i) g();
+    [[assume(i > 0)]];
+    [[unlikely]] return -1;
+    return { .x = 1 }.x;
+}

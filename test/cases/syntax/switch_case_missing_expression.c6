@@ -1,0 +1,6 @@
+void f() {
+    switch (x) {
+        case : g();
+        case 2: h();
+    }
+}

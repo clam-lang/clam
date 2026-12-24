@@ -1,0 +1,4 @@
+error: `else` must follow the body of an `if`
+    ┌─ else_without_if.c6:3:5
+  3 │      else h();
+    │      ^^^^ no `if` before it

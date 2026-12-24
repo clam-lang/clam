@@ -1,0 +1,6 @@
+error: expected `}`, found the end of the file
+    ┌─ switch_missing_closer.c6:4:1
+  2 │      switch (x) {
+    │                 - unclosed `{`
+  3 │          case 1: g();
+    │                       ^ expected `}` here

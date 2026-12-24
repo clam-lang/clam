@@ -1,0 +1,11 @@
+void f() {
+    switch (x) {
+        case 1:
+            g();
+            [[fallthrough]];
+        case 2:
+            h();
+            fallthrough;
+        default:
+    }
+}

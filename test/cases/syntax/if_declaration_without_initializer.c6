@@ -1,0 +1,4 @@
+void f() {
+    if (int n) g();
+    if (T*? p = h()) g();
+}

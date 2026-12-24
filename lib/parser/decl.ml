@@ -10,6 +10,12 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
   (* What an attempt at a block-level declaration found. *)
   type tried = Variables of range | Function
 
+  (* Where a declaration is: one in the parentheses of `if` or `switch` can
+     end at the `)` instead of a `;`. *)
+  type place = Item | In_header
+  type ended = With_semi | At_paren
+  type initialized = Initialized | Uninitialized
+
   let storage_first : Token.kind -> bool = function
     | Token.Static | Extern | Constexpr | Auto | Thread_local | Register
     | Inline | Noreturn ->
@@ -49,6 +55,15 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
                this is a function type";
             ]
     | Some _ | None -> expected_name st "a variable name"
+
+  let condition_without_initializer st =
+    error st ~label:"no initializer"
+      ~notes:
+        [
+          "`if (int n = f())` tests `n`, and `if (int n = f(); n > 0)` tests \
+           what follows the `;`";
+        ]
+      "a declaration that is a condition must have an initializer"
 
   let c_header_name st =
     error st ~label:"a C header name"
@@ -142,16 +157,38 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
     (match T.declared_name st ~ty with
     | Named -> ()
     | Unnamed -> missing_variable_name st);
-    if eat st Token.Eq then E.expr st;
-    finish st m C.Variable
+    let initialized =
+      if eat st Token.Eq then (
+        E.expr st;
+        Initialized)
+      else Uninitialized
+    in
+    finish st m C.Variable;
+    initialized
 
-  let variables st m ~ty =
-    variable st ~ty;
+  let more_variables st ~ty =
     while eat st Token.Comma do
-      variable st ~ty
+      ignore (variable st ~ty)
     done;
     expect_semi st;
-    finish st m C.VarDecl
+    With_semi
+
+  (* `if (T x = e)`: one variable, which is the condition. *)
+  let condition_variable st initialized =
+    (match initialized with
+    | Initialized -> ()
+    | Uninitialized -> condition_without_initializer st);
+    At_paren
+
+  let variables st m ~ty ~place =
+    let first = variable st ~ty in
+    let ended =
+      match (place, nth st 0) with
+      | In_header, Token.RParen -> condition_variable st first
+      | (Item | In_header), _ -> more_variables st ~ty
+    in
+    finish st m C.VarDecl;
+    ended
 
   (* `name<T>(params)`, at the name *)
   let function_header st =
@@ -173,16 +210,17 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
     | _, (File_level | Block_level) ->
         expected st "`;` or a function body";
         expect_semi st);
-    finish st m C.FnDecl
+    finish st m C.FnDecl;
+    With_semi
 
   (* After the type: `name(` or `name<` starts a function, and anything else
      is a list of variables. *)
-  let after_type st m ~ty ~level =
+  let after_type st m ~ty ~level ~place =
     match (nth st 0, nth st 1) with
     | Token.Ident _, (Token.LParen | Token.Lt) ->
         function_header st;
         function_end st m ~level
-    | _ -> variables st m ~ty
+    | _ -> variables st m ~ty ~place
 
   (* `struct name {`, `enum name :`: C's way to declare a tag, which the type
      parser reports. *)
@@ -196,7 +234,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
 
   (* C23's `auto x = e;` has no type. A C tag definition needs no name after
      it, as it has been reported. *)
-  let typed_declaration st m ~level =
+  let typed_declaration st m ~level ~place =
     let auto = specifiers st in
     let start = at_c_tag_definition st in
     let first = position st in
@@ -206,9 +244,10 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
     match (start, nth st 0) with
     | C_tag_definition, Token.Semi ->
         advance st;
-        finish st m C.VarDecl
+        finish st m C.VarDecl;
+        With_semi
     | (C_tag_definition | Other_start), _ ->
-        after_type st m ~ty:{ first; last = position st } ~level
+        after_type st m ~ty:{ first; last = position st } ~level ~place
 
   let declaration_after_attributes st m ~attributes ~level =
     match (nth st 0, attributes) with
@@ -221,7 +260,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
     | Token.Macro_name _, (Attributed | Bare) when Directive.at_removed st ->
         Directive.line st m
     | Token.Macro_name _, (Attributed | Bare) -> macro_decl st m
-    | _, (Attributed | Bare) -> typed_declaration st m ~level
+    | _, (Attributed | Bare) ->
+        ignore (typed_declaration st m ~level ~place:Item)
 
   let declaration st ~level =
     let m = open_ st in
@@ -237,29 +277,61 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) = struct
   (* A block item that starts with a name is a declaration if it can be read
      as one: a whole type, then a name, then `=`, `;` or `,`, or a function
      header and `;` or a body. Nothing before that point says which it is. *)
-  let try_declaration st m =
+  let attempt_declaration st =
     let first = position st in
-    let tried =
-      attempt st (fun () ->
-          ignore (T.type_ st);
-          match (nth st 0, nth st 1) with
-          | Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) ->
-              Some (Variables { first; last = position st })
-          | Token.Ident _, Token.LBracket when is_ident_before st ->
-              Some (Variables { first; last = position st })
-          | Token.Ident _, (Token.LParen | Token.Lt) -> (
-              function_header st;
-              match nth st 0 with
-              | Token.Semi | Token.LBrace -> Some Function
-              | _ -> None)
-          | _ -> None)
-    in
-    match tried with
-    | Some (Variables ty) ->
-        variables st m ~ty;
-        Declaration
-    | Some Function ->
-        function_end st m ~level:Block_level;
+    attempt st (fun () ->
+        ignore (T.type_ st);
+        match (nth st 0, nth st 1) with
+        | Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) ->
+            Some (Variables { first; last = position st })
+        | Token.Ident _, Token.LBracket when is_ident_before st ->
+            Some (Variables { first; last = position st })
+        | Token.Ident _, (Token.LParen | Token.Lt) -> (
+            function_header st;
+            match nth st 0 with
+            | Token.Semi | Token.LBrace -> Some Function
+            | _ -> None)
+        | _ -> None)
+
+  let tried_declaration st m ~place = function
+    | Variables ty -> variables st m ~ty ~place
+    | Function -> function_end st m ~level:Block_level
+
+  let try_declaration st m =
+    match attempt_declaration st with
+    | Some tried ->
+        ignore (tried_declaration st m ~place:Item tried);
         Declaration
     | None -> Not_declaration
+
+  let header_of_ended = function
+    | With_semi -> Header_declaration_then_condition
+    | At_paren -> Header_declaration_alone
+
+  let typed_first k = type_only_first k || storage_first k || k = Token.Alignas
+
+  (* The same rule as for a block item, in the parentheses of `if` and
+     `switch`, except that what starts with a name and reads as a function
+     declaration is left to be an expression: `if (x g();` has lost its `)`.
+     Nothing is left behind when no declaration starts here. *)
+  let header_declaration st =
+    let start = checkpoint st in
+    let m = open_ st in
+    let attributes = Attrs.attributes st in
+    let name_first () =
+      match attempt_declaration st with
+      | Some (Variables ty) ->
+          header_of_ended (variables st m ~ty ~place:In_header)
+      | Some Function | None ->
+          rollback st start;
+          Header_no_declaration
+    in
+    match (nth st 0, attributes) with
+    | Token.Ident _, (Attributed | Bare) -> name_first ()
+    | k, (Attributed | Bare) when typed_first k ->
+        header_of_ended
+          (typed_declaration st m ~level:Block_level ~place:In_header)
+    | _, (Attributed | Bare) ->
+        rollback st start;
+        Header_no_declaration
 end

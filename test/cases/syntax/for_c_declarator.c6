@@ -1,0 +1,3 @@
+void f() {
+    for (int *p = xs, *q = ys; p; p++) g();
+}

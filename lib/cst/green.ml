@@ -51,6 +51,25 @@ type kind =
   | ReturnStmt
   | ExprStmt
   | EmptyStmt
+  | IfStmt
+      (** [if], a [CondHeader], a statement, then [else] and a statement *)
+  | CondHeader
+      (** [(e)], [(declaration e)] or [(T x = e)]: a declaration and a
+          condition, either of which can be missing *)
+  | SwitchStmt  (** [switch], a [CondHeader], then [CaseClause]s in braces *)
+  | CaseClause  (** [CaseLabel]s, then the block items they share *)
+  | CaseLabel  (** [case e:] or [default:], after its attributes *)
+  | WhileStmt
+  | DoStmt
+  | ForStmt
+  | ForHeader
+      (** [(], a declaration or an [ExprStmt] or an [EmptyStmt], a condition,
+          [;], a step, [)] *)
+  | BreakStmt
+  | ContinueStmt
+  | DeferStmt
+  | FallthroughStmt
+  | LabeledStmt  (** [name:], then a loop or a [switch] *)
   | ELit
   | EPath
   | EParen

@@ -1,0 +1,15 @@
+error: the condition of `while` must be an expression
+    ┌─ while_declaration.c6:2:12
+  2 │      while (int n = g()) h();
+    │             ^^^^^^^^^^^ a declaration
+    = `if`, `switch` and `for` can declare a variable in their parentheses
+error: the condition of `while` must be an expression
+    ┌─ while_declaration.c6:3:12
+  3 │      while (T*? p = next()) h();
+    │             ^^^^^^^^^^^^^^ a declaration
+    = `if`, `switch` and `for` can declare a variable in their parentheses
+error: the condition of `while` must be an expression
+    ┌─ while_declaration.c6:4:19
+  4 │      do { } while (int m = g());
+    │                    ^^^^^^^^^^^ a declaration
+    = `if`, `switch` and `for` can declare a variable in their parentheses

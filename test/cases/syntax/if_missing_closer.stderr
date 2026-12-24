@@ -1,0 +1,6 @@
+error: expected `)`, found `{`
+    ┌─ if_missing_closer.c6:2:15
+  2 │      if (x > 0 { g(); }
+    │         -      ^ expected `)` here
+    │         │
+    │         unclosed `(`

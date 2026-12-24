@@ -1,0 +1,6 @@
+void f() {
+    if (x) int y = 1;
+    if (x) T * p;
+    if (x) { int ok = 1; }
+    else type U = int;
+}

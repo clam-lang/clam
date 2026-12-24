@@ -2,7 +2,7 @@
 
 `Parser.parse_file : Token.t list -> Cst.t * Source.Diagnostic.t list` turns the lexer's tokens into a lossless tree and diagnostics. It is pure, takes `.c6` and `.c6i` files alike, and never raises on bad input. `Parser.Stuck` means a bug in the parser.
 
-This document covers what is implemented: types, declarations, blocks and expressions. Statements other than `return` and expression statements, and `module`, are reported as not implemented, each in one named place (see "Not done").
+This document covers what is implemented: types, declarations, statements, expressions and macro invocations. `module` is reported as not implemented, in one named place (see "Not done").
 
 ## Layout
 
@@ -63,6 +63,9 @@ The grammar is context free but not LR(1): the whole type comes before the decla
 3. `Expr.paren_name`: `(` then a name, where an expression is expected. A type followed by `)` is attempted with `try_type`. Reason: `(T){ 1 }` and `(Vec<int>){}` are compound literals and `(x)` is an expression, and only what is after the `)` says which. If the type is not also an expression (`(T*)`), it stays. If it is (`(T)`, `(T[2])`, `(f(x))`), it is rolled back and read as a `TypeOrExpr` before `{` and as an expression otherwise.
 4. `Expr.sizeof_parenthesised`: `sizeof (`. The parenthesised operand is read with `type_or_expr`. If a postfix operator follows an operand that can be an expression, or `{` follows, the parentheses were only the start of the operand (`sizeof (x)[0]`, `sizeof (T){ 0 }.m`), so it is rolled back and read as a unary expression. Reason: C23 gives `sizeof unary-expression` and `sizeof ( type-name )`, and they differ only after the `)`.
 
+5. `Decl.header_declaration`: what follows the `(` of `if`, `switch` and `while` when it starts with a name. The attempt is the one of use 1. Reason: the same rule applies in a condition, so `if (a * b)` is an expression and `if (T* p = f())` is a declaration, and only the name and the `=` after the type say which. What reads as a function declaration is not taken here, so `if (x g();` reports its missing `)`. When nothing is declared, the node opened for the declaration is rolled back too.
+6. `Stmt.attributes_then_label`: `[[` directly inside a `switch`. The attributes are read and rolled back, to see whether `case` or `default` follows. Reason: attributes come before a label and before a statement, and a label ends the case clause before it while a statement goes into it.
+
 Uses 3 and 4 read some tokens twice, so parentheses nested inside brackets inside parentheses cost time exponential in the depth.
 
 Nothing else backtracks. A block item or an operand that starts with a token only a type or declaration can start (`int`, `const`, `struct`, `type`, `static`, ...) is parsed directly. At file level everything is a declaration.
@@ -110,6 +113,37 @@ Where both fit, the type is tried first, so a macro argument or operand `a < b >
 - A compound literal is `ECompound`: `(`, a `Type` or `TypeOrExpr`, `)`, then an `EBraced`. A parenthesised type that is only a type and has no `{` after it is an error.
 - A braced initializer is a primary expression, so it parses wherever an expression does. Whether its type is known there is checked later.
 - A run of adjacent string literals with one prefix is one `ELit`. A run with different prefixes is reported as not decided.
+
+## Statements
+
+`Stmt.block_item` reads attributes, then a declaration or a statement. A name starts a label when `:` follows it, and otherwise goes through `Decl.try_declaration`. `Stmt.statement` is the body of `if`, `else`, a loop, `defer` or a label: it is a block item, and a declaration there is reported, as C23 does not allow one without a block.
+
+- `if`, `switch`, `while` and `do` hold a `CondHeader`: the parentheses, with a declaration, a condition, or both (C2y's selection header). `if (int n = f(); n > 0)` has a `VarDecl` ending in `;` and then an expression. `if (T*? p = g())` has only a `VarDecl`, with no `;`; it declares one variable, which must have an initializer. `while` and `do` read the same header and report a declaration in it.
+- `for` holds a `ForHeader`: the first clause is always a node (a declaration, an `ExprStmt` or an `EmptyStmt`, each with its `;`), then the condition, `;` and the step.
+- `switch` holds `CaseClause`s directly in its braces. A clause is one or more `CaseLabel`s and then the block items they share. A label is attributes, then `case expression :` or `default :`. `case rect(*r):` is a call with a dereferenced argument as far as the parser goes. A `case` or `default` reached as a block item is somewhere else, and is reported. A block item before the first label is reported once.
+- A `LabeledStmt` is `name :` and a loop or a `switch`. A label on anything else is reported and what follows is read as a block item.
+- `break` and `continue` take an optional label. `defer` takes a statement. `fallthrough;` is `FallthroughStmt`.
+- `goto`, `[[fallthrough]]` and an `else` with no `if` are reported, each with what to write.
+
+```
+switch (s) { case 1: case 2: g(); default: }
+```
+
+is:
+
+```
+SwitchStmt
+  'switch'
+  CondHeader '(' EPath ')'
+  '{'
+  CaseClause
+    CaseLabel 'case' ELit ':'
+    CaseLabel 'case' ELit ':'
+    ExprStmt
+  CaseClause
+    CaseLabel 'default' ':'
+  '}'
+```
 
 ## Macro invocations
 
@@ -190,10 +224,9 @@ C spellings are recognised where that is cheap and reported with the C6 spelling
 
 Each is one function to replace:
 
-- `Stmt.unsupported_statement`: `if`, `switch`, loops, `break`, `continue`, `defer`, `fallthrough`, labels.
 - The errors for `->`, `as`, casts and the comma operator.
 - `Decl.unsupported_declaration`: `module`, and a macro invocation as a module expression.
-- The errors that name a replacement for `typedef`, `goto` and `[[fallthrough]]`.
+- The error that names a replacement for `typedef`.
 - Attributes after a type or a name (`int x [[a]]`). They are parsed before a declaration, a parameter, a member, a statement and after an enumerator's name.
 - Recovery skips to a `;` or `}` without matching brackets first, so a stray `]` or `)` can end a block early.
 

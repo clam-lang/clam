@@ -1,0 +1,4 @@
+error: falling into the next case must be written as the statement `fallthrough;`
+    ┌─ fallthrough_attribute.c6:5:13
+  5 │              [[fallthrough]];
+    │              ^^^^^^^^^^^^^^^ an attribute

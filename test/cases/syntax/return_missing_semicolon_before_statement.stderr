@@ -1,0 +1,8 @@
+error: expected `;`, found `while`
+    ┌─ return_missing_semicolon_before_statement.c6:3:5
+  3 │      while (1) { }
+    │      ^^^^^ expected `;` here
+error: expected `;`, found `}`
+    ┌─ return_missing_semicolon_before_statement.c6:5:1
+  5 │  }
+    │  ^ expected `;` here

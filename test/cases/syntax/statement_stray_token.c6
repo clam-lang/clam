@@ -1,0 +1,6 @@
+void f() {
+    if (x) ) g();
+    h();
+    while (y) ] i();
+    j();
+}

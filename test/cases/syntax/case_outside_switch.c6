@@ -1,0 +1,5 @@
+void f() {
+    case 1: g();
+    default: h();
+    [[likely]] case 2: i();
+}

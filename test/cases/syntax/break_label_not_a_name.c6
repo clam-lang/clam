@@ -1,0 +1,6 @@
+void f() {
+    outer: while (1) {
+        break 2;
+        continue default;
+    }
+}

@@ -1553,6 +1553,652 @@ let%expect_test "blocks and statements" =
           '}'
     |}]
 
+let%expect_test "if and else" =
+  parse
+    {xx|void f() {
+  if (a) b(); else if (c) { } else d();
+  if (int n = g(); n > 0) return;
+  if (T*? p = h()) use(p);
+  if (a * b) ;
+}|xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          IfStmt
+            'if'
+            CondHeader
+              '('
+              EPath
+                Path 'a'
+              ')'
+            ExprStmt
+              ECall
+                EPath
+                  Path 'b'
+                ArgList '(' ')'
+              ';'
+            'else'
+            IfStmt
+              'if'
+              CondHeader
+                '('
+                EPath
+                  Path 'c'
+                ')'
+              Block '{' '}'
+              'else'
+              ExprStmt
+                ECall
+                  EPath
+                    Path 'd'
+                  ArgList '(' ')'
+                ';'
+          IfStmt
+            'if'
+            CondHeader
+              '('
+              VarDecl
+                Type
+                  TyBasic 'int'
+                Variable
+                  'n'
+                  '='
+                  ECall
+                    EPath
+                      Path 'g'
+                    ArgList '(' ')'
+                ';'
+              EBinary
+                EPath
+                  Path 'n'
+                '>'
+                ELit '0'
+              ')'
+            ReturnStmt 'return' ';'
+          IfStmt
+            'if'
+            CondHeader
+              '('
+              VarDecl
+                Type
+                  TyName
+                    Path 'T'
+                  PointerSuffix '*'
+                  OptionalSuffix '?'
+                Variable
+                  'p'
+                  '='
+                  ECall
+                    EPath
+                      Path 'h'
+                    ArgList '(' ')'
+              ')'
+            ExprStmt
+              ECall
+                EPath
+                  Path 'use'
+                ArgList
+                  '('
+                  EPath
+                    Path 'p'
+                  ')'
+              ';'
+          IfStmt
+            'if'
+            CondHeader
+              '('
+              EBinary
+                EPath
+                  Path 'a'
+                '*'
+                EPath
+                  Path 'b'
+              ')'
+            EmptyStmt ';'
+          '}'
+    |}]
+
+let%expect_test "loops" =
+  parse
+    {xx|void f() {
+  while (i < n) i++;
+  do { i--; } while (i);
+  for (int i = 0; i < n; i++) continue;
+  for (i = 0; ; ) break;
+  for (;;) ;
+  for (T* p = xs; p; p = p.next) { }
+}|xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          WhileStmt
+            'while'
+            CondHeader
+              '('
+              EBinary
+                EPath
+                  Path 'i'
+                '<'
+                EPath
+                  Path 'n'
+              ')'
+            ExprStmt
+              EPostfix
+                EPath
+                  Path 'i'
+                '++'
+              ';'
+          DoStmt
+            'do'
+            Block
+              '{'
+              ExprStmt
+                EPostfix
+                  EPath
+                    Path 'i'
+                  '--'
+                ';'
+              '}'
+            'while'
+            CondHeader
+              '('
+              EPath
+                Path 'i'
+              ')'
+            ';'
+          ForStmt
+            'for'
+            ForHeader
+              '('
+              VarDecl
+                Type
+                  TyBasic 'int'
+                Variable
+                  'i'
+                  '='
+                  ELit '0'
+                ';'
+              EBinary
+                EPath
+                  Path 'i'
+                '<'
+                EPath
+                  Path 'n'
+              ';'
+              EPostfix
+                EPath
+                  Path 'i'
+                '++'
+              ')'
+            ContinueStmt 'continue' ';'
+          ForStmt
+            'for'
+            ForHeader
+              '('
+              ExprStmt
+                EAssign
+                  EPath
+                    Path 'i'
+                  '='
+                  ELit '0'
+                ';'
+              ';'
+              ')'
+            BreakStmt 'break' ';'
+          ForStmt
+            'for'
+            ForHeader
+              '('
+              EmptyStmt ';'
+              ';'
+              ')'
+            EmptyStmt ';'
+          ForStmt
+            'for'
+            ForHeader
+              '('
+              VarDecl
+                Type
+                  TyName
+                    Path 'T'
+                  PointerSuffix '*'
+                Variable
+                  'p'
+                  '='
+                  EPath
+                    Path 'xs'
+                ';'
+              EPath
+                Path 'p'
+              ';'
+              EAssign
+                EPath
+                  Path 'p'
+                '='
+                EField
+                  EPath
+                    Path 'p'
+                  '.'
+                  'next'
+              ')'
+            Block '{' '}'
+          '}'
+    |}]
+
+let%expect_test "labels, jumps and defer" =
+  parse
+    {xx|void f() {
+  outer: while (1) { break outer; continue outer; break; continue; }
+  L: switch (x) { }
+  defer free(p);
+  defer { close(fd); }
+  [[likely]] return;
+}|xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          LabeledStmt
+            'outer'
+            ':'
+            WhileStmt
+              'while'
+              CondHeader
+                '('
+                ELit '1'
+                ')'
+              Block
+                '{'
+                BreakStmt 'break' 'outer' ';'
+                ContinueStmt 'continue' 'outer' ';'
+                BreakStmt 'break' ';'
+                ContinueStmt 'continue' ';'
+                '}'
+          LabeledStmt
+            'L'
+            ':'
+            SwitchStmt
+              'switch'
+              CondHeader
+                '('
+                EPath
+                  Path 'x'
+                ')'
+              '{'
+              '}'
+          DeferStmt
+            'defer'
+            ExprStmt
+              ECall
+                EPath
+                  Path 'free'
+                ArgList
+                  '('
+                  EPath
+                    Path 'p'
+                  ')'
+              ';'
+          DeferStmt
+            'defer'
+            Block
+              '{'
+              ExprStmt
+                ECall
+                  EPath
+                    Path 'close'
+                  ArgList
+                    '('
+                    EPath
+                      Path 'fd'
+                    ')'
+                ';'
+              '}'
+          ReturnStmt
+            AttrSpec
+              '['
+              '['
+              Attr 'likely'
+              ']'
+              ']'
+            'return'
+            ';'
+          '}'
+    |}]
+
+let%expect_test "switch" =
+  parse
+    {xx|void f() {
+  switch (s) {
+    case circle(r): area = r * r;
+    case rect(*r): r.w = 0; fallthrough;
+    case 1: case 2: [[a]] default: int x = 1; break;
+  }
+  switch (int k = kind(); k) { }
+}|xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          SwitchStmt
+            'switch'
+            CondHeader
+              '('
+              EPath
+                Path 's'
+              ')'
+            '{'
+            CaseClause
+              CaseLabel
+                'case'
+                ECall
+                  EPath
+                    Path 'circle'
+                  ArgList
+                    '('
+                    EPath
+                      Path 'r'
+                    ')'
+                ':'
+              ExprStmt
+                EAssign
+                  EPath
+                    Path 'area'
+                  '='
+                  EBinary
+                    EPath
+                      Path 'r'
+                    '*'
+                    EPath
+                      Path 'r'
+                ';'
+            CaseClause
+              CaseLabel
+                'case'
+                ECall
+                  EPath
+                    Path 'rect'
+                  ArgList
+                    '('
+                    EPrefix
+                      '*'
+                      EPath
+                        Path 'r'
+                    ')'
+                ':'
+              ExprStmt
+                EAssign
+                  EField
+                    EPath
+                      Path 'r'
+                    '.'
+                    'w'
+                  '='
+                  ELit '0'
+                ';'
+              FallthroughStmt 'fallthrough' ';'
+            CaseClause
+              CaseLabel
+                'case'
+                ELit '1'
+                ':'
+              CaseLabel
+                'case'
+                ELit '2'
+                ':'
+              CaseLabel
+                AttrSpec
+                  '['
+                  '['
+                  Attr 'a'
+                  ']'
+                  ']'
+                'default'
+                ':'
+              VarDecl
+                Type
+                  TyBasic 'int'
+                Variable
+                  'x'
+                  '='
+                  ELit '1'
+                ';'
+              BreakStmt 'break' ';'
+            '}'
+          SwitchStmt
+            'switch'
+            CondHeader
+              '('
+              VarDecl
+                Type
+                  TyBasic 'int'
+                Variable
+                  'k'
+                  '='
+                  ECall
+                    EPath
+                      Path 'kind'
+                    ArgList '(' ')'
+                ';'
+              EPath
+                Path 'k'
+              ')'
+            '{'
+            '}'
+          '}'
+    |}]
+
+let%expect_test "what statements reject" =
+  parse
+    {xx|void f() {
+  if (x) int y = 1;
+  while (int n = g()) { }
+  case 1: g();
+  if (x) { default: g(); }
+  switch (x) { g(); case 1: h(); }
+  out: x = 1;
+  goto out;
+  [[fallthrough]];
+  else g();
+  if (int n) { }
+  for (int i = 0; i < n) { }
+  do g(); (x);
+}|xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          IfStmt
+            'if'
+            CondHeader
+              '('
+              EPath
+                Path 'x'
+              ')'
+            VarDecl
+              Type
+                TyBasic 'int'
+              Variable
+                'y'
+                '='
+                ELit '1'
+              ';'
+          WhileStmt
+            'while'
+            CondHeader
+              '('
+              VarDecl
+                Type
+                  TyBasic 'int'
+                Variable
+                  'n'
+                  '='
+                  ECall
+                    EPath
+                      Path 'g'
+                    ArgList '(' ')'
+              ')'
+            Block '{' '}'
+          ErrorTree
+            'case'
+            ELit '1'
+            ':'
+          ExprStmt
+            ECall
+              EPath
+                Path 'g'
+              ArgList '(' ')'
+            ';'
+          IfStmt
+            'if'
+            CondHeader
+              '('
+              EPath
+                Path 'x'
+              ')'
+            Block
+              '{'
+              ErrorTree 'default' ':'
+              ExprStmt
+                ECall
+                  EPath
+                    Path 'g'
+                  ArgList '(' ')'
+                ';'
+              '}'
+          SwitchStmt
+            'switch'
+            CondHeader
+              '('
+              EPath
+                Path 'x'
+              ')'
+            '{'
+            ErrorTree
+              ExprStmt
+                ECall
+                  EPath
+                    Path 'g'
+                  ArgList '(' ')'
+                ';'
+            CaseClause
+              CaseLabel
+                'case'
+                ELit '1'
+                ':'
+              ExprStmt
+                ECall
+                  EPath
+                    Path 'h'
+                  ArgList '(' ')'
+                ';'
+            '}'
+          LabeledStmt
+            'out'
+            ':'
+            ExprStmt
+              EAssign
+                EPath
+                  Path 'x'
+                '='
+                ELit '1'
+              ';'
+          ErrorTree 'goto' 'out' ';'
+          ErrorTree '[' '[' 'fallthrough' ']' ']' ';'
+          ErrorTree
+            'else'
+            ExprStmt
+              ECall
+                EPath
+                  Path 'g'
+                ArgList '(' ')'
+              ';'
+          IfStmt
+            'if'
+            CondHeader
+              '('
+              VarDecl
+                Type
+                  TyBasic 'int'
+                Variable 'n'
+              ')'
+            Block '{' '}'
+          ForStmt
+            'for'
+            ForHeader
+              '('
+              VarDecl
+                Type
+                  TyBasic 'int'
+                Variable
+                  'i'
+                  '='
+                  ELit '0'
+                ';'
+              EBinary
+                EPath
+                  Path 'i'
+                '<'
+                EPath
+                  Path 'n'
+              ')'
+            Block '{' '}'
+          DoStmt
+            'do'
+            ExprStmt
+              ECall
+                EPath
+                  Path 'g'
+                ArgList '(' ')'
+              ';'
+            ErrorTree '(' 'x' ')'
+            ';'
+          '}'
+    t:2:10: error: the body of a statement must not be a declaration
+    t:3:10: error: the condition of `while` must be an expression
+    t:4:3: error: `case` must be directly inside the braces of a `switch`
+    t:5:12: error: `default` must be directly inside the braces of a `switch`
+    t:6:16: error: a statement in a `switch` must come after a `case` or `default` label
+    t:7:3: error: a label must name a loop or a `switch`
+    t:8:3: error: there is no `goto`: write a labeled `break` or `continue`, or `defer`
+    t:9:3: error: falling into the next case must be written as the statement `fallthrough;`
+    t:10:3: error: `else` must follow the body of an `if`
+    t:11:12: error: a declaration that is a condition must have an initializer
+    t:12:24: error: expected `;`, found `)`
+    t:13:11: error: expected `while`, found `(`
+    |}]
+
 let%expect_test "literals" =
   parse
     {xx|auto a = 1, b = 1.5, c = 'x', d = "s" "t", e = true, f = false, g = nullptr, h = c"z";|xx};
@@ -3181,8 +3827,29 @@ int c;|xx};
         ParamList '(' ')'
         Block
           '{'
-          ErrorTree 'if' '(' 'x' ')' '{' 'return' ';' '}'
-          ErrorTree 'while' '(' '1' ')' 'x' '++' ';'
+          IfStmt
+            'if'
+            CondHeader
+              '('
+              EPath
+                Path 'x'
+              ')'
+            Block
+              '{'
+              ReturnStmt 'return' ';'
+              '}'
+          WhileStmt
+            'while'
+            CondHeader
+              '('
+              ELit '1'
+              ')'
+            ExprStmt
+              EPostfix
+                EPath
+                  Path 'x'
+                '++'
+              ';'
           '}'
       VarDecl
         Type
@@ -3190,8 +3857,6 @@ int c;|xx};
         Variable 'c'
         ';'
     t:1:1: error: `module` is not implemented in the parser yet
-    t:5:12: error: `if` is not implemented in the parser yet
-    t:5:31: error: `while` is not implemented in the parser yet
     |}]
 
 let%expect_test "C declarators are reported" =
@@ -3896,7 +4561,25 @@ int g() {
 #endif
 }
 #define N 1
-#pragma once|xx};
+#pragma once
+void h() {
+    if (a) b(); else if (c) { d(); } else e();
+    if (int n = g(); n > 0) return;
+    if (T*? p = h()) use(p);
+    while (i < n) i++;
+    do { i--; } while (i);
+    for (int i = 0, j = 1; i < n; i++) continue;
+    for (i = 0; ; ) break;
+    outer: while (1) { inner: for (;;) { break outer; continue inner; } }
+    defer { close(fd); }
+    switch (s) {
+        case circle(r): area = r * r;
+        case rect(*r): r.w = 0; fallthrough;
+        case 1: case 2: [[a]] default: int x = 1; g(x); break;
+    }
+    L: switch (int k = kind(); k) { }
+    goto out; [[fallthrough]]; else g(); out: x = 1;
+}|xx};
   ]
 
 let survives src =
@@ -3924,5 +4607,5 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
     programs;
   [%expect {|
     1313 inputs, 0 failed
-    903 inputs, 0 failed
+    1748 inputs, 0 failed
     |}]

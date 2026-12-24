@@ -1,0 +1,5 @@
+void f() {
+    x = while;
+    y = 1 + if;
+    g(for);
+}

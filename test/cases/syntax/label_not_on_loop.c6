@@ -1,0 +1,8 @@
+void f() {
+    a: x = 1;
+    b: { g(); }
+    c: if (x) g();
+    d: int y;
+    ok: while (1) { break ok; }
+    also_ok: switch (x) { }
+}

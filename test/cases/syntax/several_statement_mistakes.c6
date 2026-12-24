@@ -1,0 +1,10 @@
+void f() {
+    if (x g();
+    while () h();
+    for (int i = 0; i < n) { }
+    goto out;
+    case 3: i();
+    out: j();
+    do { } k();
+}
+int ok;

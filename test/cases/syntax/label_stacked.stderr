@@ -1,0 +1,5 @@
+error: a label must name a loop or a `switch`
+    ┌─ label_stacked.c6:2:5
+  2 │      a: b: while (1) { }
+    │      ^ a label on another statement
+    = a label is what `break label;` and `continue label;` name; there is no `goto`

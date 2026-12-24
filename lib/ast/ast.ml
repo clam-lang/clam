@@ -58,6 +58,16 @@ let stmt_syntax = function
   | Stmt_return n -> syntax n
   | Stmt_expr n -> syntax n
   | Stmt_empty n -> syntax n
+  | Stmt_if n -> syntax n
+  | Stmt_switch n -> syntax n
+  | Stmt_while n -> syntax n
+  | Stmt_do n -> syntax n
+  | Stmt_for n -> syntax n
+  | Stmt_break n -> syntax n
+  | Stmt_continue n -> syntax n
+  | Stmt_defer n -> syntax n
+  | Stmt_fallthrough n -> syntax n
+  | Stmt_labeled n -> syntax n
   | Stmt_error n -> syntax n
 
 (* Casts. Every CST kind is classified once, so a new kind is a compile error
@@ -100,6 +110,16 @@ let category (n : Node.t) =
   | Cst.ReturnStmt -> Stmt (Stmt_return (view n))
   | Cst.ExprStmt -> Stmt (Stmt_expr (view n))
   | Cst.EmptyStmt -> Stmt (Stmt_empty (view n))
+  | Cst.IfStmt -> Stmt (Stmt_if (view n))
+  | Cst.SwitchStmt -> Stmt (Stmt_switch (view n))
+  | Cst.WhileStmt -> Stmt (Stmt_while (view n))
+  | Cst.DoStmt -> Stmt (Stmt_do (view n))
+  | Cst.ForStmt -> Stmt (Stmt_for (view n))
+  | Cst.BreakStmt -> Stmt (Stmt_break (view n))
+  | Cst.ContinueStmt -> Stmt (Stmt_continue (view n))
+  | Cst.DeferStmt -> Stmt (Stmt_defer (view n))
+  | Cst.FallthroughStmt -> Stmt (Stmt_fallthrough (view n))
+  | Cst.LabeledStmt -> Stmt (Stmt_labeled (view n))
   | Cst.ELit -> Expr (Expr_lit (view n))
   | Cst.EPath -> Expr (Expr_path (view n))
   | Cst.EParen -> Expr (Expr_paren (view n))
@@ -122,7 +142,8 @@ let category (n : Node.t) =
   | Cst.Alignas | Cst.Path | Cst.TypeArgs | Cst.AutoArg | Cst.MemberList
   | Cst.Member | Cst.Field | Cst.EnumeratorList | Cst.Enumerator | Cst.ArgList
   | Cst.InitItem | Cst.Designator | Cst.NeutralIndex | Cst.NeutralArgs
-  | Cst.MacroArgs ->
+  | Cst.MacroArgs | Cst.CondHeader | Cst.CaseClause | Cst.CaseLabel
+  | Cst.ForHeader ->
       Part
 
 let of_kind kind (n : Node.t) =
@@ -164,6 +185,15 @@ let stmt n =
   | Decl d -> Some (Stmt_decl d)
   | Stmt s -> Some s
   | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Either _ | Part -> None
+
+(* A declaration or an expression that is not an error: where a node holds
+   both, an error tree is neither's. *)
+let decl_written n =
+  match category n with
+  | Decl d -> Some d
+  | Error_tree _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _
+  | Either _ | Part ->
+      None
 
 let operand n =
   match category n with
@@ -223,6 +253,9 @@ let child kind n = first_kid (of_kind kind) n
 let children kind n = all_kids (of_kind kind) n
 let attributes n = children Cst.AttrSpec n
 let nth_expr i n = List.nth_opt (all_kids expr n) i
+
+let stmt_attributes s =
+  List.filter_map (of_kind Cst.AttrSpec) (Node.child_nodes (stmt_syntax s))
 
 let is_qualifier : Token.kind -> bool = function
   | Token.Const | Volatile | Restrict -> true
@@ -599,6 +632,98 @@ end
 
 module Expr_stmt = struct
   let expr n = first_kid expr n
+end
+
+module Cond_header = struct
+  let declaration n = first_kid decl_written n
+  let condition n = first_kid expr n
+end
+
+module If_stmt = struct
+  let header n = child Cst.CondHeader n
+  let then_ n = first stmt (take_until [ Token.Else ] (kids n))
+  let else_ n = first stmt (after [ Token.Else ] n)
+end
+
+module Case_label = struct
+  let attributes = attributes
+
+  let case n =
+    match (kid_token (fun k -> k = Token.Default) n, first_kid expr n) with
+    | Some _, _ -> Some Default
+    | None, Some e -> Some (Case e)
+    | None, None -> None
+end
+
+module Case_clause = struct
+  let labels = children Cst.CaseLabel
+  let body n = all_kids stmt n
+end
+
+module Switch_stmt = struct
+  let header n = child Cst.CondHeader n
+  let clauses = children Cst.CaseClause
+end
+
+module While_stmt = struct
+  let header n = child Cst.CondHeader n
+  let body n = first_kid stmt n
+end
+
+module Do_stmt = struct
+  let body n = first_kid stmt n
+  let header n = child Cst.CondHeader n
+end
+
+module For_stmt = struct
+  (* The first clause is always a node, so the condition is what comes after
+     it and before the header's own `;`. *)
+  let clauses n =
+    match Option.map (after [ Token.LParen ]) (child Cst.ForHeader n) with
+    | Some (Node.Node init :: rest) -> Some (init, rest)
+    | Some (Node.Token _ :: _) | Some [] | None -> None
+
+  let init_of c =
+    match category c with
+    | Decl d -> Some (For_declaration d)
+    | Stmt (Stmt_expr e) -> Option.map (fun e -> For_expr e) (Expr_stmt.expr e)
+    | Stmt (Stmt_empty _) -> Some For_nothing
+    | Stmt
+        ( Stmt_decl _ | Stmt_block _ | Stmt_return _ | Stmt_if _ | Stmt_switch _
+        | Stmt_while _ | Stmt_do _ | Stmt_for _ | Stmt_break _ | Stmt_continue _
+        | Stmt_defer _ | Stmt_fallthrough _ | Stmt_labeled _ | Stmt_error _ )
+    | Error_tree _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Either _
+    | Part ->
+        None
+
+  let init n = Option.bind (clauses n) (fun (init, _) -> init_of init)
+
+  let condition n =
+    Option.bind (clauses n) (fun (_, rest) ->
+        first expr (take_until [ Token.Semi ] rest))
+
+  let step n =
+    Option.bind (clauses n) (fun (_, rest) ->
+        first expr (drop_through [ Token.Semi ] rest))
+
+  let body n = first_kid stmt n
+end
+
+module Break_stmt = struct
+  let label = ident
+end
+
+module Continue_stmt = struct
+  let label = ident
+end
+
+module Defer_stmt = struct
+  let body n = first_kid stmt n
+end
+
+module Labeled_stmt = struct
+  let label = ident
+  let body n = first_kid stmt n
 end
 
 module Expr_lit = struct

@@ -1,0 +1,20 @@
+error: the body of a statement must not be a declaration
+    ┌─ for_declaration_body.c6:2:14
+  2 │      for (;;) int x = 1;
+    │               ^^^ a declaration with no block around it
+    = write it in a block: `{ ... }`
+error: the body of a statement must not be a declaration
+    ┌─ for_declaration_body.c6:3:15
+  3 │      while (1) static int y;
+    │                ^^^^^^ a declaration with no block around it
+    = write it in a block: `{ ... }`
+error: the body of a statement must not be a declaration
+    ┌─ for_declaration_body.c6:4:8
+  4 │      do int z; while (0);
+    │         ^^^ a declaration with no block around it
+    = write it in a block: `{ ... }`
+error: the body of a statement must not be a declaration
+    ┌─ for_declaration_body.c6:5:11
+  5 │      defer int w = 2;
+    │            ^^^ a declaration with no block around it
+    = write it in a block: `{ ... }`

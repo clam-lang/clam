@@ -37,6 +37,19 @@ module Types = struct
   type return_stmt = [ `Return_stmt ] node
   type expr_stmt = [ `Expr_stmt ] node
   type empty_stmt = [ `Empty_stmt ] node
+  type if_stmt = [ `If_stmt ] node
+  type cond_header = [ `Cond_header ] node
+  type switch_stmt = [ `Switch_stmt ] node
+  type case_clause = [ `Case_clause ] node
+  type case_label = [ `Case_label ] node
+  type while_stmt = [ `While_stmt ] node
+  type do_stmt = [ `Do_stmt ] node
+  type for_stmt = [ `For_stmt ] node
+  type break_stmt = [ `Break_stmt ] node
+  type continue_stmt = [ `Continue_stmt ] node
+  type defer_stmt = [ `Defer_stmt ] node
+  type fallthrough_stmt = [ `Fallthrough_stmt ] node
+  type labeled_stmt = [ `Labeled_stmt ] node
   type expr_lit = [ `Expr_lit ] node
   type expr_path = [ `Expr_path ] node
   type expr_paren = [ `Expr_paren ] node
@@ -168,7 +181,22 @@ module Types = struct
     | Stmt_return of return_stmt
     | Stmt_expr of expr_stmt
     | Stmt_empty of empty_stmt
+    | Stmt_if of if_stmt
+    | Stmt_switch of switch_stmt
+    | Stmt_while of while_stmt
+    | Stmt_do of do_stmt
+    | Stmt_for of for_stmt
+    | Stmt_break of break_stmt
+    | Stmt_continue of continue_stmt
+    | Stmt_defer of defer_stmt
+    | Stmt_fallthrough of fallthrough_stmt
+    | Stmt_labeled of labeled_stmt
     | Stmt_error of error
+
+  type case = Case of expr  (** [case e:] *) | Default  (** [default:] *)
+
+  (** The first clause of a [for]. *)
+  type for_init = For_declaration of decl | For_expr of expr | For_nothing
 
   type member_item =
     | Member_fields of member
@@ -228,6 +256,10 @@ module type S = sig
   val specifier_syntax : specifier -> Cst.Node.t
   val expr_syntax : expr -> Cst.Node.t
   val stmt_syntax : stmt -> Cst.Node.t
+
+  val stmt_attributes : stmt -> attr_spec list
+  (** The attributes written before a statement. *)
+
   val file : Cst.Node.t -> file option
   val decl : Cst.Node.t -> decl option
   val type_ : Cst.Node.t -> type_ option
@@ -442,6 +474,73 @@ module type S = sig
 
   module Expr_stmt : sig
     val expr : expr_stmt -> expr option
+    (** A macro invocation that expands to a statement is one of these too. *)
+  end
+
+  module Cond_header : sig
+    val declaration : cond_header -> decl option
+    (** [int n = f();] in [if (int n = f(); n > 0)], and [T*? p = g()] in
+        [if (T*? p = g())]. *)
+
+    val condition : cond_header -> expr option
+    (** [None] when the declared variable is the condition. *)
+  end
+
+  module If_stmt : sig
+    val header : if_stmt -> cond_header option
+    val then_ : if_stmt -> stmt option
+    val else_ : if_stmt -> stmt option
+  end
+
+  module Switch_stmt : sig
+    val header : switch_stmt -> cond_header option
+    val clauses : switch_stmt -> case_clause list
+  end
+
+  module Case_clause : sig
+    val labels : case_clause -> case_label list
+    (** Several labels share the body. *)
+
+    val body : case_clause -> stmt list
+  end
+
+  module Case_label : sig
+    val attributes : case_label -> attr_spec list
+    val case : case_label -> case option
+  end
+
+  module While_stmt : sig
+    val header : while_stmt -> cond_header option
+    val body : while_stmt -> stmt option
+  end
+
+  module Do_stmt : sig
+    val body : do_stmt -> stmt option
+    val header : do_stmt -> cond_header option
+  end
+
+  module For_stmt : sig
+    val init : for_stmt -> for_init option
+    val condition : for_stmt -> expr option
+    val step : for_stmt -> expr option
+    val body : for_stmt -> stmt option
+  end
+
+  module Break_stmt : sig
+    val label : break_stmt -> Token.t option
+  end
+
+  module Continue_stmt : sig
+    val label : continue_stmt -> Token.t option
+  end
+
+  module Defer_stmt : sig
+    val body : defer_stmt -> stmt option
+  end
+
+  module Labeled_stmt : sig
+    val label : labeled_stmt -> Token.t option
+    val body : labeled_stmt -> stmt option
   end
 
   module Expr_lit : sig
