@@ -1,0 +1,37 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+int n;
+
+int say(int x) { print(x); return x; }
+int change(int x) { n = x; return x; }
+int three(int a, int b, int c) { return a * 100 + b * 10 + c; }
+
+int main() {
+    print(say(1) + say(2) * say(3));
+    print(three(say(4), say(5), say(6)));
+    n = 1;
+    print(n + change(5));
+    n = 1;
+    print(change(5) + n);
+    n = 1;
+    n += change(5);
+    print(n);
+    int i = 1;
+    print(three(i, i++, i));
+    print(three(++i, i, i--));
+    print(i);
+    i = i++ + i;
+    print(i);
+}

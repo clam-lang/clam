@@ -1,4 +1,4 @@
-(** Reads files, runs the phases over them. *)
+(** Reads files, runs the phases over them and runs the C compiler. *)
 
 type source = {
   path : string;  (** as it was reached, for people *)
@@ -13,7 +13,8 @@ type 'a outcome = {
 }
 
 type failure = string
-(** What went wrong outside the language: a file that cannot be read. *)
+(** What went wrong outside the language: a file that cannot be read, or a
+    failure of the C compiler. *)
 
 val resolve : string -> (unit outcome, failure) result
 (** Resolve the names of the module in a [.c6] file, against the interfaces of
@@ -21,3 +22,12 @@ val resolve : string -> (unit outcome, failure) result
 
 val check : string -> (unit outcome, failure) result
 (** The same, and type check it. *)
+
+val build : string -> output:string -> (unit outcome, failure) result
+(** Check a file and every module it includes, each on its own, and link them
+    into an executable. The file is the program's root: it has the `main` that
+    the program starts at. *)
+
+val run : string -> (int outcome, failure) result
+(** Build a file as [build] does, run it and give its exit status, which is 128
+    and the signal's number when a signal stops it. *)

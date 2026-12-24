@@ -1,6 +1,6 @@
 # Architecture
 
-The plan for the whole compiler. The phases up to `resolve` exist so far, the last two for the first slice only.
+The plan for the whole compiler. Every phase but `mono` exists, those from `modules` on for the first slice only (see below). The backend still writes one C file for each module and compiles them together.
 
 ```
 source -> lex -> parse -> CST/AST
@@ -37,6 +37,10 @@ A thin slice goes through every phase to a running program first. Features are t
 6. Functors.
 
 A construct that parses but is not implemented yet is an error that says so.
+
+## Command line
+
+`c6c` has a subcommand for each thing it does (`parse`, `resolve`, `check`, `build`, `run`). It is to be made much more like clang's: `c6c main.c6 -o main`, `-c`, `-fsyntax-only`, `-O2`. This is not done, and which options it takes is not decided.
 
 ## Interfaces
 

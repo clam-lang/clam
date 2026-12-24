@@ -1,0 +1,6 @@
+int id(int x) { return x; }
+
+int main() {
+    id(-2147483647) - 2;
+    return 0;
+}

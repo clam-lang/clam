@@ -1,0 +1,16 @@
+# C backend and driver
+
+## C backend
+
+`C_backend.emit` writes a module as C23 for a debug build. The other two modes are not implemented.
+
+- A name in a module becomes `c6_<module>_<hash>_<name>`, where the hash is of the absolute path of the module's file. The C therefore differs between checkouts. An `extern` name is written as it is.
+- Arithmetic that is checked calls a function such as `c6_add`, defined at the top of every file (`Prelude.text`). It calls `c6_fail` when the check fails, which is in a file of its own (`Prelude.runtime`), because its C headers could conflict with a program's `extern` declarations.
+- When both operands of an operator fail a check, C decides which one is reported.
+- The program's C `main` is generated and calls the root module's.
+
+## Driver
+
+`c6c build` checks the root, then each module that it includes, directly or not, and reports every error. If there are none it writes the C files to a temporary directory and runs `cc -std=c23` on them once.
+
+`c6c run` builds into a temporary directory and runs the program. Its exit status is the program's, or 128 and the signal's number if a signal stops it: 134 for a failed check.

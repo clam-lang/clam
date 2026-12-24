@@ -1,0 +1,8 @@
+(library
+ (name c_backend_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx symbol core lower c_backend front_end)
+ (preprocess
+  (pps ppx_expect)))

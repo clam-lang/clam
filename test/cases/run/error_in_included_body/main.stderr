@@ -1,0 +1,6 @@
+error: expected a value of type `int`
+    ┌─ other.c6:1:18
+  1 │  int f() { return true; }
+    │                   ^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+exit status 2

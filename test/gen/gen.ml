@@ -62,6 +62,7 @@ let rec example tree rel =
 let command = function
   | "resolve" -> "resolve"
   | "types" -> "check"
+  | "run" -> "run"
   | _ -> "parse"
 
 (* [gen CASES... --examples TREE...] *)

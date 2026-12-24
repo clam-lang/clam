@@ -18,6 +18,8 @@ type interface = { names : Modules.t; values : Interface.t }
 type state = {
   mutable read : source list;  (** the last one first *)
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
+  mutable files : string Ids.t;
+      (** the path of each included module, without its extension *)
 }
 
 type parsed = {
@@ -85,7 +87,9 @@ let rec include_ st ~including ~from name =
       | _ when List.exists (Module_id.equal id) including ->
           Modules.Cycle (cycle_to id including)
       | Some interface -> Modules.Included interface.names
-      | None -> Modules.Included (read_interface st ~including id path).names)
+      | None ->
+          st.files <- Ids.add id base st.files;
+          Modules.Included (read_interface st ~including id path).names)
 
 (* A module as others see it: its [.c6i], or its [.c6] when it has none. *)
 and read_interface st ~including id path =
@@ -158,13 +162,16 @@ let resolve_module st path =
     diagnostics = name_diagnostics @ type_diagnostics @ use_diagnostics;
   }
 
+type checked = { module_ : resolved; typed : Typed.t }
+
 let check_module st path =
   let module_ = resolve_module st path in
-  let _, diagnostics =
+  let typed, diagnostics =
     Check.run module_.names ~resolved:module_.uses ~values:module_.values
       module_.parsed.file
   in
-  finish st module_.parsed (module_.diagnostics @ diagnostics)
+  finish st module_.parsed (module_.diagnostics @ diagnostics);
+  { module_; typed }
 
 let has_errors st =
   st.read
@@ -178,7 +185,7 @@ let outcome st output =
   }
 
 let start f =
-  let st = { read = []; interfaces = Ids.empty } in
+  let st = { read = []; interfaces = Ids.empty; files = Ids.empty } in
   match f st with
   | output -> Ok (outcome st output)
   | exception Failed message -> Error message
@@ -194,5 +201,116 @@ let resolve path =
 
 let check path =
   start @@ fun st ->
-  check_module st path;
+  ignore (check_module st path);
   Some ()
+
+let generate { module_; typed } =
+  Lower.run ~values:module_.values typed |> C_backend.emit
+
+(* The program *)
+
+let module_without_code base =
+  raise
+    (Failed
+       (Format.asprintf "there is no `%s` to compile for `%s`"
+          (implementation_of base) (interface_of base)))
+
+(* Check each included module that is not checked yet, which can find more of
+   them. The program's root is in [checked] from the start, as a module it
+   includes can include its interface. *)
+let rec check_included st checked =
+  match
+    Ids.bindings st.files
+    |> List.find_opt (fun (id, _) -> not (Ids.mem id checked))
+  with
+  | None -> checked
+  | Some (id, base) ->
+      let path = implementation_of base in
+      if not (Sys.file_exists path) then module_without_code base;
+      check_included st (Ids.add id (check_module st path) checked)
+
+let entry_error st (parsed : parsed) message =
+  finish st parsed [ Source.Diagnostic.file_error message ];
+  None
+
+(* The symbol of the program's `main`. Which types it may have besides
+   `int()` waits for pointers. *)
+let entry_point st { module_ = { names; values; parsed; _ }; _ } =
+  match Modules.find "main" names with
+  | Some (Known { symbol; _ }) -> (
+      match Symbol.Map.find_opt symbol values with
+      | Some { kind = Function { params = []; result = Int }; linkage = Native }
+        ->
+          Some symbol
+      | _ -> entry_error st parsed "`main` must be a function of type `int()`")
+  | Some Unknown | None ->
+      entry_error st parsed "a program must have a `main` function"
+
+let write path text =
+  Out_channel.with_open_bin path (fun channel ->
+      Out_channel.output_string channel text)
+
+let remove_directory directory =
+  Sys.readdir directory
+  |> Array.iter (fun name -> Sys.remove (Filename.concat directory name));
+  Sys.rmdir directory
+
+let in_temporary_directory f =
+  let directory = Filename.temp_dir "c6c" "" in
+  Fun.protect ~finally:(fun () -> remove_directory directory) @@ fun () ->
+  f directory
+
+(* Run a program with this one's input and output, and wait for it. *)
+let execute program args =
+  let argv = Array.of_list (program :: args) in
+  let pid =
+    Unix.create_process program argv Unix.stdin Unix.stdout Unix.stderr
+  in
+  let _, status = Unix.waitpid [] pid in
+  status
+
+let run_c_compiler ~output files =
+  match execute "cc" ([ "-std=c23"; "-w"; "-o"; output ] @ files) with
+  | WEXITED 0 -> ()
+  | WEXITED _ | WSIGNALED _ | WSTOPPED _ ->
+      raise (Failed "the C compiler could not build the program")
+
+let link sources ~output =
+  in_temporary_directory @@ fun directory ->
+  sources
+  |> List.mapi (fun i text ->
+      let path = Filename.concat directory (Format.asprintf "%d.c" i) in
+      write path text;
+      path)
+  |> run_c_compiler ~output
+
+(* The C sources of the program whose root is [path], or [None] when one of its
+   modules has an error. *)
+let program st path =
+  let root = check_module st path in
+  let checked = check_included st (Ids.singleton (id_of path) root) in
+  if has_errors st then None
+  else
+    entry_point st root
+    |> Option.map (fun main ->
+        let modules =
+          Ids.bindings checked
+          |> List.map (fun (_, module_) -> generate module_)
+        in
+        C_backend.runtime :: C_backend.entry_point ~main :: modules)
+
+let build path ~output =
+  start @@ fun st -> program st path |> Option.map (link ~output)
+
+(* As a shell reports it. *)
+let exit_status : Unix.process_status -> int = function
+  | WEXITED status -> status
+  | WSIGNALED signal | WSTOPPED signal -> 128 + Sys.signal_to_int signal
+
+let link_and_execute sources =
+  in_temporary_directory @@ fun directory ->
+  let program = Filename.concat directory "program" in
+  link sources ~output:program;
+  execute program [] |> exit_status
+
+let run path = start @@ fun st -> program st path |> Option.map link_and_execute

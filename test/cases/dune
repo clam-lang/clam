@@ -12,6 +12,10 @@
   (glob_files_rec types/*.c6i)
   (glob_files_rec types/*.stdout)
   (glob_files_rec types/*.stderr)
+  (glob_files_rec run/*.c6)
+  (glob_files_rec run/*.c6i)
+  (glob_files_rec run/*.stdout)
+  (glob_files_rec run/*.stderr)
   (glob_files_rec c-testsuite/*.c6)
   (glob_files_rec c-testsuite/*.stdout)
   (glob_files_rec c-testsuite/*.stderr)
@@ -26,6 +30,7 @@
     syntax
     resolve
     types
+    run
     c-testsuite
     --examples
     ../../examples))))

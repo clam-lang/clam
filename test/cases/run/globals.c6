@@ -1,0 +1,31 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+int counter;
+int start = 40 + 2;
+bool on = true;
+int smallest = -2147483647 - 1;
+
+void bump() { counter++; }
+
+int main() {
+    bump();
+    bump();
+    print(counter);
+    print(start);
+    if (on) print(1);
+    on = !on;
+    if (on) print(2);
+    print(smallest);
+}

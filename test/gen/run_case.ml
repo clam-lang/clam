@@ -58,11 +58,12 @@ let () =
   in
   (* c6c exits 2 when the file has an error, and its diagnostics say so. Any
      other failure ends stderr with the exit status, so it can't pass for a
-     success. *)
+     success. `c6c run` can also exit 2 because the program did. *)
   let record_failure status =
     let line =
       match status with
-      | Unix.WEXITED (0 | 2) -> None
+      | Unix.WEXITED 0 -> None
+      | WEXITED 2 when not (String.equal command "run") -> None
       | WEXITED code -> Some (Format.asprintf "exit status %d\n" code)
       | WSIGNALED _ | WSTOPPED _ -> Some "killed by a signal\n"
     in

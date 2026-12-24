@@ -1,0 +1,5 @@
+(library
+ (name c_backend)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx symbol operator core))

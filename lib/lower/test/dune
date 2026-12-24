@@ -1,0 +1,8 @@
+(library
+ (name lower_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx symbol operator core lower front_end)
+ (preprocess
+  (pps ppx_expect)))

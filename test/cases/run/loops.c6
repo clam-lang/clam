@@ -1,0 +1,40 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+int countdown = 3;
+int next() { return countdown--; }
+
+int first_square_above(int n) {
+    int i = 0;
+    while (true) {
+        if (i * i > n) return i * i;
+        i++;
+    }
+}
+
+int main() {
+    while (int c = next()) print(c);
+    countdown = 5;
+    while (int c = next(); c > 2) {
+        int d = c + 10;
+        print(d);
+    }
+    int i = 0;
+    while (i++ < 3) {
+        int j = 0;
+        while (j < i) { print(i * 10 + j); ++j; }
+    }
+    print(first_square_above(50));
+    if (int n = first_square_above(3); n == 4) print(n); else print(-n);
+}

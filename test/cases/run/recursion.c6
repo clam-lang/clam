@@ -1,0 +1,23 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+bool is_even(int n) { return n == 0 ? true : is_odd(n - 1); }
+bool is_odd(int n) { return n == 0 ? false : is_even(n - 1); }
+int fib(int n) { return n < 2 ? n : fib(n - 1) + fib(n - 2); }
+
+int main() {
+    print(fib(20));
+    if (is_even(10)) print(1);
+    if (is_odd(10)) print(2);
+}

@@ -1,0 +1,2 @@
+module root = #include "main";
+int f() { return root::value() + 1; }

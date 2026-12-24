@@ -48,7 +48,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 
 - Unit tests are ppx_expect tests next to each library. Golden output is reviewed by eye before promoting.
 - Test helpers print every diagnostic from every phase they run, so an empty expect block means there were none.
-- End-to-end cases live in `test/cases/<category>/` as `name.c6`, with the expected output in `name.stdout` and `name.stderr`, each only when non-empty. A case that needs several files is a directory. Categories so far: `syntax` and `c-testsuite` (run with `c6c parse`), `resolve` (`c6c resolve`) and `types` (`c6c check`). Every file under `examples/` is also run as a case that must print nothing.
+- End-to-end cases live in `test/cases/<category>/` as `name.c6`, with the expected output in `name.stdout` and `name.stderr`, each only when non-empty. A case that needs several files is a directory. Categories so far: `syntax` and `c-testsuite` (run with `c6c parse`), `resolve` (`c6c resolve`), `types` (`c6c check`) and `run` (`c6c run`). Every file under `examples/` is also run as a case that must print nothing.
 - Each new feature gets cases, and so does every diagnostic.
 - For every program a feature should accept there are many it should reject, so most of a feature's cases are programs that must not compile. Every "error that names the replacement" in `SPEC.md` gets a case.
 - A diagnostic has a short label on the span and, where it helps, a note or a related span. A message that states a rule says "must".

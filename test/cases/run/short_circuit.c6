@@ -1,0 +1,29 @@
+extern int putchar(int c);
+
+void digits(int n) {
+    if (n / 10 != 0) digits(n / 10);
+    int digit = n % 10;
+    putchar('0' + (digit < 0 ? -digit : digit));
+}
+
+void print(int n) {
+    if (n < 0) putchar('-');
+    digits(n);
+    putchar('\n');
+}
+
+bool say(int x, bool result) { print(x); return result; }
+
+int main() {
+    if (say(1, false) && say(2, true)) print(100);
+    if (say(3, true) || say(4, true)) print(101);
+    if (say(5, true) && !say(6, false)) print(102);
+    print(say(7, true) ? 103 : 1 / 0);
+    int zero = 0;
+    if (zero != 0 && 1 / zero == 1) print(104);
+    say(8, false) ? print(105) : print(106);
+    int x = say(9, false) ? say(10, true) ? 1 : 2 : 3;
+    print(x);
+    if (5) print(107);
+    if (!5) print(108);
+}

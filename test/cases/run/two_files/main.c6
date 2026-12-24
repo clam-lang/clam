@@ -1,0 +1,13 @@
+module math = #include "math";
+module out = #include "out";
+
+int hidden() { return 1; }
+
+int main() {
+    out::print(math::add(2, 3));
+    out::print(math::calls);
+    math::calls = 10;
+    out::print(math::twice(4));
+    out::print(math::calls);
+    out::print(hidden());
+}

@@ -37,6 +37,8 @@ let finish ~status = function
 let succeed () = 0
 let resolve path = Driver.resolve path |> finish ~status:succeed
 let check path = Driver.check path |> finish ~status:succeed
+let build path output = Driver.build path ~output |> finish ~status:succeed
+let run path = Driver.run path |> finish ~status:Fun.id
 let file = Arg.(required & pos 0 (some string) None & info [] ~docv:"FILE")
 
 let parse_cmd =
@@ -55,8 +57,28 @@ let check_cmd =
     (Cmd.info "check" ~doc:"Type check FILE and print its diagnostics.")
     Term.(const check $ file)
 
+let output =
+  Arg.(
+    required
+    & opt (some string) None
+    & info [ "o" ] ~docv:"OUT" ~doc:"Write the executable to $(docv).")
+
+let build_cmd =
+  Cmd.v
+    (Cmd.info "build"
+       ~doc:"Build the program whose root is FILE, in debug mode.")
+    Term.(const build $ file $ output)
+
+let run_cmd =
+  Cmd.v
+    (Cmd.info "run"
+       ~doc:
+         "Build the program whose root is FILE, run it and exit as it does. If \
+          a signal stops it, the exit status is 128 and the signal's number.")
+    Term.(const run $ file)
+
 let () =
   Cmd.group
     (Cmd.info "c6c" ~doc:"The C6 compiler.")
-    [ parse_cmd; resolve_cmd; check_cmd ]
+    [ parse_cmd; resolve_cmd; check_cmd; build_cmd; run_cmd ]
   |> Cmd.eval' |> exit
