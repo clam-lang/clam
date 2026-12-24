@@ -466,6 +466,18 @@ outer: for (size_t i = 0; i < n; i++) {
 
 Not designed yet. The working assumption is result-style error handling: errors are values, a function that can fail says so in its return type, and there is a short form for propagating an error to the caller, which runs deferred statements. Zig's error union with `try` is the leading candidate.
 
+## Build modes
+
+There are three, as in Zig:
+
+| Mode | Signed overflow | Bounds checks | Optimised |
+|---|---|---|---|
+| Debug | stops the program | kept | no |
+| ReleaseSafe | stops the program | kept | yes |
+| ReleaseFast | undefined, as in C | removed | yes |
+
+A program that never fails a check behaves the same in all three. Unsigned arithmetic wraps in every mode, as in C.
+
 ## Compile time
 
 - Constant evaluation is C23 `constexpr`.
@@ -557,5 +569,5 @@ Nothing in the first version may depend on these. In particular, formatted print
 4. Lossy numeric conversions: how they are spelled and what they do when a value does not fit (truncate, trap, or both under different names). Ordinary C such as `fgetc` and `printf("%.*s")` needs them. The safe ones are `#as`; the lossy ones are likely to be built-in macros beside `#bitcast`, such as `#trunc(T, x)`.
 5. Whether small integers are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and what type a literal has when the context does not determine one (`auto x = 5;`).
 6. Zero initialisation: what `= {}`, static storage and `calloc` mean for a type with no all-zero value, such as `T*` or `T[]`.
-7. Checks: there are debug and release builds, as in Rust and Zig, and in a debug build signed integer overflow traps. Open: what overflow does in a release build (Rust wraps, Zig's ReleaseSafe traps, its ReleaseFast leaves it undefined), whether a release build keeps bounds checks (Rust and ReleaseSafe do, ReleaseFast does not), and what a failed check does besides stopping the program.
+7. Checks: what a failed check does besides stopping the program, which other undefined operations are checked (division by zero, a shift that is too long), and whether part of a program can choose its own mode, as with Zig's `@setRuntimeSafety`.
 8. The prelude: it is a module opened everywhere, as OCaml's `Stdlib` is. What it contains besides the predeclared types is open.

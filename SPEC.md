@@ -457,6 +457,14 @@ Where the type is not known it is written first, as a C23 compound literal: `(Po
 
 The controlling expression of `if`, `while`, `do`, `for` and `?:`, and the operands of `!`, `&&` and `||`, may have arithmetic, pointer or optional type. An optional is true when it holds a value.
 
+### Checks
+
+A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast.
+
+- In Debug and ReleaseSafe, signed integer overflow and an index or slice bound that is out of range (see Indexing and slicing) stop the program.
+- In ReleaseFast neither is checked, and the behaviour is undefined, as C23 has it for signed overflow and for an index outside an array.
+- Unsigned arithmetic wraps in every mode, as in C23.
+
 ### Member access
 
 - `x.m` is the member `m` of the struct or union `x`. For a slice, `x.ptr` and `x.len` are its parts.
@@ -1019,8 +1027,8 @@ C23 features not in the first version, to be decided later (bit-fields, `volatil
 
 Semantics inherited from C by default:
 
-- Signed integer overflow in a release build: undefined as in C, wrapping, or a trap. In a debug build it traps.
-- What a failed bounds check does, and whether a release build leaves the check out.
+- What a failed check does besides stopping the program.
+- Whether operations that are undefined in C other than signed overflow and an index out of bounds are checked, such as division by zero.
 - Strict aliasing.
 - Reading an uninitialised variable.
 
