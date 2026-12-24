@@ -4915,3 +4915,197 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
     2027 inputs, 0 failed
     1214 inputs, 0 failed
     |}]
+
+(* Each is a judgement call that docs/internals/parser.md lists. *)
+let%expect_test "judgement calls" =
+  parse
+    {xx|int f(void);
+int() const k;
+Vec<auto> v;
+void g() {
+  a ? b : c = d;
+  a + b = c;
+  x = (T)-1;
+  x = (T)(y);
+  x = (T)*p;
+  x = (T)&y;
+  #m(a < b > (c));
+  n = sizeof(a < b > (c));
+}|xx};
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'int'
+        'f'
+        ParamList
+          '('
+          Param
+            Type
+              TyBasic 'void'
+          ')'
+        ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+          FnSuffix '(' ')'
+          'const'
+        Variable 'k'
+        ';'
+      VarDecl
+        Type
+          TyName
+            Path 'Vec'
+            TypeArgs
+              '<'
+              AutoArg 'auto'
+              '>'
+        Variable 'v'
+        ';'
+      FnDecl
+        Type
+          TyBasic 'void'
+        'g'
+        ParamList '(' ')'
+        Block
+          '{'
+          ExprStmt
+            EAssign
+              ECond
+                EPath
+                  Path 'a'
+                '?'
+                EPath
+                  Path 'b'
+                ':'
+                EPath
+                  Path 'c'
+              '='
+              EPath
+                Path 'd'
+            ';'
+          ExprStmt
+            EAssign
+              EBinary
+                EPath
+                  Path 'a'
+                '+'
+                EPath
+                  Path 'b'
+              '='
+              EPath
+                Path 'c'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '='
+              EBinary
+                EParen
+                  '('
+                  EPath
+                    Path 'T'
+                  ')'
+                '-'
+                ELit '1'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '='
+              ECall
+                EParen
+                  '('
+                  EPath
+                    Path 'T'
+                  ')'
+                ArgList
+                  '('
+                  EPath
+                    Path 'y'
+                  ')'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '='
+              EBinary
+                EParen
+                  '('
+                  EPath
+                    Path 'T'
+                  ')'
+                '*'
+                EPath
+                  Path 'p'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'x'
+              '='
+              EBinary
+                EParen
+                  '('
+                  EPath
+                    Path 'T'
+                  ')'
+                '&'
+                EPath
+                  Path 'y'
+            ';'
+          ExprStmt
+            EMacro
+              '#m'
+              MacroArgs
+                '('
+                Type
+                  TyName
+                    Path 'a'
+                    TypeArgs
+                      '<'
+                      Type
+                        TyName
+                          Path 'b'
+                      '>'
+                  FnSuffix
+                    '('
+                    Param
+                      Type
+                        TyName
+                          Path 'c'
+                    ')'
+                ')'
+            ';'
+          ExprStmt
+            EAssign
+              EPath
+                Path 'n'
+              '='
+              ESizeof
+                'sizeof'
+                '('
+                Type
+                  TyName
+                    Path 'a'
+                    TypeArgs
+                      '<'
+                      Type
+                        TyName
+                          Path 'b'
+                      '>'
+                  FnSuffix
+                    '('
+                    Param
+                      Type
+                        TyName
+                          Path 'c'
+                    ')'
+                ')'
+            ';'
+          '}'
+    |}]

@@ -739,7 +739,9 @@ module type S = sig
   module Expr_compound : sig
     val ty : expr_compound -> operand option
     (** [Operand_type], or [Operand_either] for [(T){ ... }] and
-        [(T[2]){ ... }]. *)
+        [(T[2]){ ... }]. Only a type is meaningful here: the parser cannot tell
+        which a name is, so this returns the tree as it is, and name resolution
+        rejects an operand that is not a type. *)
 
     val initializer_ : expr_compound -> expr_braced option
   end

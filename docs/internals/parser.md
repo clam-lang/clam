@@ -321,6 +321,30 @@ What the parser accepts because only a later phase can tell:
 - A variable-length array. `int[n] xs;` parses, as the length of an array is an expression and whether it is constant is known once names are resolved (`test/cases/syntax/variable_length_array.c6`). The phase that evaluates constants rejects it.
 - A flexible array member has no spelling here: `char data[];` is C's declarator and is reported as not supported yet, and `char[] data;` is a member that is a slice.
 
+## Judgement calls
+
+Each is a choice the documents do not make, to confirm with the language owner. The expect test "judgement calls" in `lib/parser/test/parser_test.ml` pins those with no case named.
+
+- `int f(void);` parses, with `void` as the type of one unnamed parameter.
+- A variadic function declared without a body is rejected as not supported yet (`function_variadic_not_supported.c6`).
+- `a ? b : c = d` and `a + b = c` parse as assignments. Whether the left side can be assigned to is for a later phase.
+- `(T)-1`, `(T)(x)`, `(T)*p` and `(T)&y` keep their meaning as C expressions: a subtraction, a call, a multiplication and a bitwise and.
+- Where an operand of `sizeof` or a macro argument reads as a type and as an expression, and no neutral form covers it, the type is kept: `#f(a < b > (c))`.
+- `int() const k;` parses: a qualifier may follow any suffix.
+- `Vec<auto> v;` parses: where `auto` may be a type argument is for a later phase.
+- A macro invocation that is a statement or a declaration needs its `;` (`macro_statement_missing_semicolon.c6`, `macro_declaration_missing_semicolon.c6`).
+- The type of a compound literal is given by the AST as it was read, a type or the neutral form. Only a type is meaningful there.
+- An anonymous member is one whose type starts with `struct` or `union` and ends with its body. `const struct { ... };` needs a name (`member_without_name.c6`).
+- An attribute list keeps C23's empty entries, so `[[a,]]` parses, while every other list rejects a trailing comma except enumerators and braced initializers (`list_trailing_comma.c6`, `trailing_comma_allowed.c6`).
+- `[[gnu::fallthrough]]` is reported as `[[fallthrough]]` is.
+- `struct foo;` is reported once as C's forward declaration (`c_tag_forward_declaration.c6`).
+- OCaml's `sig ... end` gets no message of its own (`module_type_ocaml_sig.c6`).
+- When a block item that starts with a name parses neither as a declaration nor as an expression, the errors of the reading that gets further are reported, and the declaration's when they get as far (`declaration_or_expression_neither.c6`).
+- A storage class on a member is reported, and whether the member is read after it goes by the layout (`member_storage_class.c6`).
+- `x = a ## b;` gets two errors: the lexer reports `##` and drops it, and the parser then sees `a b` (`token_paste.c6`). `#  define A 1` gets two as well, one for the space and one for the directive (`hash_spaced_from_name.c6`).
+- A raw identifier that holds no name keeps its text as written, and an unterminated one that starts with a name keeps the name (`raw_identifier_empty_in_message.c6`).
+- Looking past the end-of-file token sees it again. It is the one clamp in the machinery, and a position past the end raises.
+
 ## Not done
 
 Each is one function to replace:
