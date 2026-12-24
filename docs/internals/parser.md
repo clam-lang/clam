@@ -343,8 +343,6 @@ Each is a choice the documents do not make, to confirm with the language owner. 
 - `struct foo;` is reported once as C's forward declaration (`c_tag_forward_declaration.c6`).
 - OCaml's `sig ... end` gets no message of its own (`module_type_ocaml_sig.c6`).
 - The parentheses of `while` are read as those of `if` and `switch`, and a declaration there is then reported. So `while (a ? b = c : d)` is an error, as `if (a ? b = c : d)` is, though `SPEC.md` names only `for`, `if` and `switch` (`conditional_begins_as_declaration.c6`).
-- In the parentheses of `if` and `switch` the name is followed by `=`, `;` or `,`, as in a block. `if (T x)` is an expression and an error.
-- Attributes before a block item do not make it a declaration: `[[a]] x = 1;` is an expression statement.
 - `T xs[3];` and `T f(U x) { ... }` in a block are read as declarations, to be reported as C's array declarator and as a function in a block. Neither is an expression, so no program changes its meaning (`block_c_array_declarator.c6`, `function_in_block.c6`).
 - A statement that is broken is reported as what its beginning makes it. `Vec<int v;` and `Vec<T>[] = e;` do not begin with a type and then a name, so they are reported as expressions (`declaration_begun_then_broken.c6`).
 - A storage class on a member is reported, and whether the member is read after it goes by the layout (`member_storage_class.c6`).

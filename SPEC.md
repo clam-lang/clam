@@ -613,6 +613,7 @@ selection-header:
 - In `if (int n = read(fd, buf); n > 0)`, the declaration is followed by the condition.
 - In `if (FILE*? f = open(path))`, the declared variable is the condition.
 - The variable is in scope until the end of the statement, including any `else`.
+- Whether the parentheses begin with a declaration is decided as for a statement in a block (section 3): a *type*, then an identifier, then `=`, `;` or `,`. So `if (T x)` is an expression, and an error.
 - `while` does not take a declaration.
 
 ## 6. Modules
