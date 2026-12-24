@@ -90,6 +90,11 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
         ]
       "a case of a module switch must be a module expression"
 
+  let stacked_module_case st =
+    error st ~label:"a second label"
+      ~notes:[ "write the module expression after each label" ]
+      "a case of a module switch must have exactly one label"
+
   (* Names and paths *)
 
   (* What can follow the name of a module or a module type. A keyword before
@@ -369,7 +374,9 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     let m = open_ st in
     if eat st Token.Case then E.constant_expr st else advance st;
     expect st Token.Colon;
-    if module_expr_first (nth st 0) then bound_module st else not_a_module st;
+    if module_expr_first (nth st 0) then bound_module st
+    else if case_label_first (nth st 0) then stacked_module_case st
+    else not_a_module st;
     finish st m C.ModuleCase
 
   and case_end k = case_label_first k || k = Token.RBrace

@@ -51,6 +51,10 @@ module Make (E : EXPR) (D : DECL) = struct
         ]
       "a label must name a loop or a `switch`"
 
+  let label_on_label st span =
+    error_at st span ~label:"a label before another label"
+      "a loop or a `switch` must have only one label"
+
   let goto_removed st =
     error st ~label:"not part of the language"
       ~notes:
@@ -351,7 +355,9 @@ module Make (E : EXPR) (D : DECL) = struct
     advance_n st 2;
     if loop_or_switch (nth st 0) then statement st
     else (
-      label_not_on_loop st label.span;
+      if is_ident (nth st 0) && nth st 1 = Token.Colon then
+        label_on_label st label.span
+      else label_not_on_loop st label.span;
       if not (at st Token.RBrace || at_eof st) then ignore (block_item st));
     finish st m C.LabeledStmt
 
