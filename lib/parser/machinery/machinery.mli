@@ -1,0 +1,155 @@
+(** The parser's machinery: the token cursor, the event list a tree is built
+    from, diagnostics, backtracking, and the sets and loops the grammar shares.
+    [docs/internals/parser.md] explains it. *)
+
+exception Stuck of string
+(** The parser looked at tokens too many times without consuming one. *)
+
+type state
+type mark
+
+val make : Token.t list -> state
+val build : state -> Cst.t
+val diagnostics : state -> Source.Diagnostic.t list
+
+(** {1 Tokens} *)
+
+val nth : state -> int -> Token.kind
+(** The kind of the token [k] places ahead. Burns fuel. *)
+
+val current : state -> Token.t
+val at : state -> Token.kind -> bool
+val at_eof : state -> bool
+
+val joined : state -> int -> Token.kind -> bool
+(** Whether the token [k] places ahead has this kind and starts where the one
+    before it ends, as the second [>] of [>>] does. *)
+
+val advance : state -> unit
+val advance_n : state -> int -> unit
+val eat : state -> Token.kind -> bool
+
+(** {1 Tree events} *)
+
+val open_ : state -> mark
+val open_before : state -> mark -> mark
+val close : state -> mark -> Cst.kind -> mark
+val finish : state -> mark -> Cst.kind -> unit
+
+val leaf : state -> Cst.kind -> mark
+(** A node holding just the current token. *)
+
+val attach : state -> Cst.t -> unit
+
+(** {1 Backtracking} *)
+
+type checkpoint
+
+val checkpoint : state -> checkpoint
+(** The token position, the length of the event list, the diagnostics and the
+    fuel. *)
+
+val rollback : state -> checkpoint -> unit
+
+val attempt : state -> (unit -> 'a option) -> 'a option
+(** Run a parser speculatively. It is rolled back, leaving no events and no
+    diagnostics, when it returns [None] or reports an error. *)
+
+val commit : state -> unit
+(** Called inside an attempt once what has been read can be nothing else. From
+    here to the end of the attempt errors are reported instead of ending it. A
+    [None] result still rolls back. *)
+
+val shield : state -> (unit -> 'a) -> 'a
+(** Run a parser that [commit] must not reach: an expression inside a type that
+    is being attempted, where a type keyword says nothing about the attempt. *)
+
+(** {1 Diagnostics} *)
+
+val describe : Token.kind -> string
+
+val error :
+  ?label:string ->
+  ?notes:string list ->
+  ?related:(Source.Span.t * string) list ->
+  state ->
+  string ->
+  unit
+(** An error at the current token. A second error at the same token is dropped.
+*)
+
+val error_at :
+  ?label:string ->
+  ?notes:string list ->
+  ?related:(Source.Span.t * string) list ->
+  state ->
+  Source.Span.t ->
+  string ->
+  unit
+
+val expected : ?notes:string list -> state -> string -> unit
+
+val expected_name : state -> string -> unit
+(** [expected], with a note about raw identifiers when a keyword is found. *)
+
+val is_keyword : Token.kind -> bool
+val not_supported_yet : state -> unit
+
+val not_implemented_yet : state -> unit
+(** For the constructs a later step of the parser adds. *)
+
+val expect : ?what:string -> state -> Token.kind -> unit
+val expect_closing : state -> Token.kind -> Token.t -> unit
+val skip_expected : state -> string -> unit
+
+(** {1 Token text} *)
+
+type range = { first : int; last : int }
+(** Token positions, [first] included and [last] not. *)
+
+val position : state -> int
+val span_of : state -> range -> Source.Span.t
+val spelled : state -> range -> string
+
+(** {1 FIRST and recovery sets} *)
+
+val is_ident : Token.kind -> bool
+val is_string : Token.kind -> bool
+val basic_type_keyword : Token.kind -> bool
+val qualifier_first : Token.kind -> bool
+val type_only_first : Token.kind -> bool
+val type_first : Token.kind -> bool
+val literal_first : Token.kind -> bool
+val expr_first : Token.kind -> bool
+val stmt_end : Token.kind -> bool
+val recovery_keyword : Token.kind -> bool
+val list_recovery : Token.kind -> bool
+
+(** {1 Recovery and lists} *)
+
+val skip_to_end : state -> unit
+val junk : state -> string -> unit
+val expect_semi : state -> unit
+val balanced : state -> unit
+
+val delimited_after_open :
+  state ->
+  opening:Token.t ->
+  close:Token.kind ->
+  first:(Token.kind -> bool) ->
+  what:string ->
+  (state -> unit) ->
+  unit
+
+val delimited :
+  state ->
+  close:Token.kind ->
+  first:(Token.kind -> bool) ->
+  what:string ->
+  (state -> unit) ->
+  unit
+
+(** {1 Shared grammar} *)
+
+val path : state -> unit
+(** [name] or [m::name], at the first name. *)
