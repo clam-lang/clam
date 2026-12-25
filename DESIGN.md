@@ -5,6 +5,7 @@ Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the exampl
 ## Goals
 
 - An evolution of C23: same expressions, statements, types, layout and calling convention.
+- Code that compiles as both C and C6 must behave the same in both. C6 may be stricter and reject what C allows, but must not give it another meaning. The one accepted exception is that a `case` with a body does not fall through (see Switch).
 - ABI compatible with C. Calling C is direct; being called from C is explicit. Not a source superset.
 - An OCaml-style module system: structures, signatures, functors.
 - Fix the well-known problems: null, untagged unions, NUL-terminated strings, cleanup, error handling.
@@ -446,7 +447,7 @@ switch (s.tag) {
 }
 ```
 
-- There is no implicit fallthrough, for any switch, including over integers.
+- There is no implicit fallthrough, for any switch, including over integers. The same text falls through in C. This is a deliberate exception to the rule that C code keeps its behaviour.
 - A case label sits directly inside the switch braces, never inside a nested statement, so Duff's device cannot be written.
 - `fallthrough;` as the last statement of a case continues into the next case, as in Go. It cannot fall into a case that binds a payload.
 - Consecutive case labels with no body between them share one body: `case 1: case 2: ...`. Cases that bind payloads cannot be grouped this way.
