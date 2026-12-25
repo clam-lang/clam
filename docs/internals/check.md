@@ -13,6 +13,7 @@
 - `Ty.t` is the type of a value, which has no qualifiers. What a variable, a member, an element or a pointee holds is a `Ty.slot`, a type with its `const` and `volatile`. A signature has only the types of its parameters, since a `const` parameter is `const` only in the body (`Elaborate.param_qualifiers`).
 - An enum is known by the place of its body too, and `Ty.enum` has its underlying type. Its enumerators are in a map beside that of the structs. `Elaborate.finish` gives those of the bodies seen, which `Interface` and `Check` keep as constants (`Interface.Enumerator`) under the symbols that `Modules` and `Resolve` gave the names.
 - The length of an array and the value of an enumerator are evaluated by `Check.constant`, which `Interface.read` is given as an argument, since `Check` depends on `Interface`. The only names such an expression can have in it, until there is `constexpr`, are the enumerators before it in the same body, which it is given.
+- `Elaborate.finish` also checks that each body, and each array that was written, is smaller than 2^60 bytes, which is what clang accepts. That waits until the bodies are known, as an array can be of a struct that comes later. `Layout` works out the size and the alignment that C gives a type. Only the innermost type that is too large is reported.
 
 Every declaration of a name must have the same type. The parts that differ become `Ty.Error`, which agrees with every type, so that the difference is reported once.
 

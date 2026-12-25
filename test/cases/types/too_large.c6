@@ -1,0 +1,30 @@
+type Big = struct { char[288230376151711744] bytes; };
+type Same = struct { int id; Big b; };
+type Twice = struct { Big a; Big b; Big c; int n; };
+type Doubled = struct { Big[4] all; };
+type Holds = struct { Twice t; };
+type Either = union { Twice t; int n; };
+type Fits = union { Big a; Big b; Big c; Big d; };
+type Cases = enum union { int small; Fits large; void none; };
+type Wide = struct { char c; long[144115188075855871] n; };
+type S0 = struct { Big b; char c; };
+type S1 = struct { S0 a; S0 b; };
+type S2 = struct { S1 a; S1 b; };
+type S3 = struct { S2 a; S2 b; };
+type Behind = struct { Big* p; Big*[1024] ps; Big[] all; };
+type Slices = struct { Big[][72057594037927936] all; };
+
+extern char[1152921504606846975]* below;
+extern char[1152921504606846976]* at;
+extern int[1099511627776][1024]* together;
+extern Doubled[2]* of_reported;
+extern Later[4]* later;
+type Later = struct { Big b; };
+
+void f(Fits* p, Fits* q) {
+    *p = *q;
+    type Local = struct { Big[2] a; Big[2] b; };
+    Big[5]*? pointer = nullptr;
+}
+
+int main() { return 0; }
