@@ -4,6 +4,7 @@
 
 - `Driver.scan` finds the modules: it parses the root and follows each `#include` of a Clam module, in the `.clm` and in the `.clmi`. It checks nothing. This and writing the file happen on every build, so the file always has the modules that the sources name.
 - Each module is two steps: `clamc` writes its C and `cc` compiles that. The last step links the objects. The root is compiled with `--root`, which adds C's `main`, and `clamc --runtime` writes the C that is needed once.
+- `clamc --runtime-header` writes `clam.h`, which all of the C includes, in the build directory beside it. It and `runtime.c` are files in `lib/c_backend`, which dune puts in `clamc` as strings (`Prelude`), so the two always agree and there is nothing to install. Each `cc` waits for it (`|| clam.h`). After the first build it is in the depfiles, and is written only if the text is new, so another `clamc` with the same text compiles nothing again.
 - `clamc` does not touch a C file that is already right, and its step has `restat`, so `cc` is then not run.
 - `clamc` reads what a module includes from source, so no module waits for another to be compiled.
 - `clamc --depfile` lists every file that was read, C headers too, and a change to one compiles the module again. `cc` lists the headers that the C includes, since a change in the body of a function there does not change the C. The interfaces it includes itself are also inputs in the ninja file, so that a `.clmi` which is new is noticed. If it is older than the object, as after a `mv`, it is not.

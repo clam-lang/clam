@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "function_pointers.clm";
+
 extern int clam_function_pointers_add(int, int);
 extern int clam_function_pointers_apply(clam_function, int);
 extern int clam_function_pointers_called();
@@ -27,3 +30,4 @@ int clam_function_pointers_perhaps(clam_function clam_6_op) {
     }
     return clam_8_tmp;
 }
+

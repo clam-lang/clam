@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "defer_switch.clm";
+
 extern void clam_extern_done(int) CLAM_SYMBOL("done");
 extern void clam_defer_switch_falls(int);
 
@@ -28,3 +31,4 @@ void clam_defer_switch_falls(int clam_0_n) {
     }
     clam_end_1:;
 }
+

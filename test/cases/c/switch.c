@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "switch.clm";
+
 extern int clam_switch_plain(int);
 extern int clam_switch_falls(int);
 
@@ -57,3 +60,4 @@ int clam_switch_falls(int clam_5_n) {
     clam_end_7:;
     return clam_6_total;
 }
+

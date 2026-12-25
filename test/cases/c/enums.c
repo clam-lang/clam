@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "enums.clm";
+
 extern int clam_enums_flipped(int);
 extern int clam_enums_number(unsigned char);
 extern int clam_enums_checked(int);
@@ -48,3 +51,4 @@ int clam_enums_checked(int clam_6_n) {
     clam_end_8:;
     return ((int)clam_7_tmp);
 }
+

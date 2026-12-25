@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "arithmetic.clm";
+
 extern int clam_arithmetic_signed_(int, int);
 extern unsigned int clam_arithmetic_unsigned_(unsigned int, unsigned int);
 extern long clam_arithmetic_widened(int, long);
@@ -29,3 +32,4 @@ void clam_arithmetic_compound(int clam_8_n) {
     clam_8_n = clam_sub_int(clam_11_tmp, 1, 9, 19);
     clam_10_before = clam_11_tmp;
 }
+

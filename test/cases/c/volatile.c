@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "volatile.clm";
+
 extern int clam_volatile_ticks;
 extern int clam_volatile_twice();
 extern void clam_volatile_step(int*);
@@ -14,3 +17,4 @@ void clam_volatile_step(int* clam_3_at) {
     int* clam_4_tmp = clam_3_at;
     (*(volatile typeof(*clam_4_tmp)*)clam_4_tmp) = clam_add_int((*(volatile typeof(*clam_4_tmp)*)clam_4_tmp), 1, 4, 35);
 }
+

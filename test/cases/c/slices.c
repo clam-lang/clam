@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "slices.clm";
+
 struct clam_slice_int;
 struct clam_array4_int;
 struct clam_array2_int;
@@ -49,3 +52,4 @@ int clam_slices_whole() {
 struct clam_slice_int clam_slices_none() {
     return (struct clam_slice_int){((int*)alignof(int)), 0UL};
 }
+

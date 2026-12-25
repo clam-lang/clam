@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "loops.clm";
+
 extern void clam_loops_use(int);
 extern void clam_loops_while_(int);
 extern void clam_loops_do_(int);
@@ -90,3 +93,4 @@ void clam_loops_named(int clam_14_n) {
         clam_end_15:;
     }
 }
+

@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "enum_unions.clm";
+
 struct clam_enum_unions_m38;
 struct clam_enum_unions_m13;
 struct clam_enum_unions_m38 { int clam_0; int clam_1; };
@@ -67,3 +70,4 @@ void clam_enum_unions_grow(struct clam_enum_unions_m13* clam_8_s) {
     }
     clam_end_9:;
 }
+

@@ -1,5 +1,9 @@
-let text =
-  {|[[noreturn]] extern void clam_fail(const char* file, int line, int column, const char* reason);
+#pragma once
+
+/* The name of the source. A module's C gives it a value after it includes this. */
+static const char* clam_file;
+
+[[noreturn]] extern void clam_fail(const char* file, int line, int column, const char* reason);
 
 /* A pointer to a function of any type, which a call converts back. */
 typedef void (*clam_function)();
@@ -120,14 +124,3 @@ static inline void* clam_present(const void* pointer, CLAM_AT) {
     CLAM_CHECK(pointer, "the operand of `!` is null");
     return (void*)pointer;
 }
-|}
-
-let runtime =
-  {|#include <stdio.h>
-#include <stdlib.h>
-
-[[noreturn]] void clam_fail(const char* file, int line, int column, const char* reason) {
-    fprintf(stderr, "%s:%d:%d: check failed: %s\n", file, line, column, reason);
-    abort();
-}
-|}

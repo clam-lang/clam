@@ -533,8 +533,9 @@ let emit ~root
   let ppf = Format.formatter_of_buffer buffer in
   Format.pp_set_geometry ppf ~max_indent:100_000 ~margin:100_001;
   Format.fprintf ppf
-    "static const char clam_file[] = %a;@.%s%s@.@[<v>%a%a%a%a%a@]@." pp_string
-    file Prelude.text
+    "#include \"clam.h\"@.static const char* clam_file = \
+     %a;@.%s@.@[<v>%a%a%a%a%a@]@."
+    pp_string file
     (C_include.include_all ~root (C_include.imports headers))
     (pp_all pp_type_declaration)
     types
@@ -564,6 +565,7 @@ let pp_target ppf ({ char; int64; wchar; long_double } : Target.t) =
       ("__WCHAR_TYPE__", wchar);
     ]
 
+let header = Prelude.header
 let runtime target = Format.asprintf "%a%s" pp_target target Prelude.runtime
 
 type parameters = No_parameters | Arguments
