@@ -376,6 +376,11 @@ let operation st (op : Operator.arith) lhs rhs ~at =
         let lhs, rhs, computed_in = usual_conversions lhs.value rhs.value ~at in
         Some { lhs; rhs; computed_in }
 
+let report_written st written diagnostic =
+  written
+  |> Option.and_then (fun e -> Cst.Node.span (expr_syntax e))
+  |> Option.iter (fun span -> report st (diagnostic span))
+
 (* A number that converts without a `#cast`. *)
 let converted_implicitly st e (found : Typed.expr) into =
   match
@@ -1315,17 +1320,21 @@ and postfix st e p =
   | Some Post_increment -> step Typed.Up Typed.Before
   | Some Post_decrement -> step Typed.Down Typed.Before
   | Some Assert_present ->
-      infer st (Expr_postfix.operand p)
-      |> assert_present st e ~at:(operator_span p)
+      let operand = Expr_postfix.operand p in
+      infer st operand
+      |> assert_present st e ~written:operand ~at:(operator_span p)
   | None -> invalid
 
-and assert_present st e ~at (value : Typed.expr) =
+and assert_present st e ~written ~at (value : Typed.expr) =
   match value.ty with
   | Optional ty -> typed (Assert_present { pointer = value; at }) ty
+  | Pointer _ ->
+      report_written st written Errors.unused_assertion;
+      value
   | Error -> invalid
-  | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
-    | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
-    | Slice _ ) as ty ->
+  | ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
+    | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ ) as ty
+    ->
       reject st e (fun span -> Errors.not_optional span ~operator:"!" ty)
 
 (* The place of something read and then assigned to. *)
@@ -1391,9 +1400,7 @@ and default st e (value : Typed.expr) ~written:lhs rhs =
       let ty = if gives_present then present else optional in
       gives ty written ~expected:ty
   | (Pointer _ as present), Some written ->
-      lhs
-      |> Option.and_then (fun e -> Cst.Node.span (expr_syntax e))
-      |> Option.iter (fun span -> report st (Errors.unused_default span));
+      report_written st lhs Errors.unused_default;
       gives present written ~expected:(Optional present)
   | ( (( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
        | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ ) as
@@ -1403,9 +1410,15 @@ and default st e (value : Typed.expr) ~written:lhs rhs =
 
 and comparison st e op lhs rhs ~at =
   let operator = Operator.compare_text op in
-  let lhs = infer st lhs in
-  let rhs = infer st rhs in
-  let lhs, rhs, (ty : Ty.t) = common_type st e ~operator lhs rhs ~at in
+  let left = infer st lhs in
+  let right = infer st rhs in
+  let left, right =
+    match (op, left.ty, right.ty) with
+    | (Eq | Ne), Pointer _, Nullptr -> (never_null st op lhs left, right)
+    | (Eq | Ne), Nullptr, Pointer _ -> (left, never_null st op rhs right)
+    | _ -> (left, right)
+  in
+  let lhs, rhs, (ty : Ty.t) = common_type st e ~operator left right ~at in
   match ty with
   | Integer _ | Floating _ | Bool | Enum _ ->
       typed (Compare (op, lhs, rhs)) Bool
@@ -1422,6 +1435,16 @@ and comparison st e op lhs rhs ~at =
       reject st e (fun span -> Errors.not_comparable span ~operator ty)
   | Void -> reject st e Errors.not_a_value
   | Error -> typed Invalid Bool
+
+(* A `T*` that is compared to `nullptr` is compared as a `T*?`. *)
+and never_null st op written (value : Typed.expr) =
+  report_written st written
+    (Errors.known_comparison
+       ~holds:
+         (match op with Operator.Ne -> true | Eq | Lt | Gt | Le | Ge -> false));
+  written
+  |> Option.fold ~none:value ~some:(fun e ->
+      coerce st e value ~into:(Optional value.ty))
 
 (* Numbers convert as for arithmetic. Of others, one operand coerces to the type
    of the other, as C has it for pointers. *)

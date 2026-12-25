@@ -61,3 +61,20 @@ void error_at_one(int*? p, int*? q) {
     defer use(p ?? q);
     if (p) return;
 }
+
+// The same for the other checks of null.
+
+void null_at_the_end(int*? p) {
+    defer { if (p != nullptr) use(p); }
+    if (p) return;
+}
+
+void asserted(int*? p) {
+    defer use(p!);
+    if (p) return;
+}
+
+void null_at_no_exit(int* p) {
+    defer { if (p != nullptr) use(p!); }
+    if (*p == 1) return;
+}

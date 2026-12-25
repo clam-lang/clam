@@ -21,6 +21,12 @@ val not_optional : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
 val unused_default : Source.Span.t -> Diagnostic.t
 (** Of the left side of a `??` that is never null. *)
 
+val unused_assertion : Source.Span.t -> Diagnostic.t
+(** Of the `p` of a `p!` that is never null. *)
+
+val known_comparison : Source.Span.t -> holds:bool -> Diagnostic.t
+(** Of what is compared to `nullptr` and is never null. *)
+
 val unset : Source.Span.t -> string -> Ty.t -> Diagnostic.t
 (** Of a variable that some path has given no value. *)
 

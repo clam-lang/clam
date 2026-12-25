@@ -113,11 +113,10 @@ error: mismatched types
     ┌─ pointers.clm:32:9
  32 │      n = p;
     │          ^ expected `int`, found `int*`
-error: cannot apply `==` to `int*` and `nullptr_t`
+warning: comparison is always false
     ┌─ pointers.clm:40:5
  40 │      p == nullptr;
-    │      ^^^^^^^^^^^^ the operands have different types
-    = note: a `T*` is never null
+    │      ^ cannot be null here
 error: cannot apply `==` to `int*` and `int`
     ┌─ pointers.clm:41:5
  41 │      p == 0;

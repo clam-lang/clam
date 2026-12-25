@@ -57,6 +57,14 @@ struct stdio::tm* t;
   - Macros with parameters, and macros whose body is not an expression, are not imported. Wrap them in a C function.
 - A C name spelled like a keyword is written in backticks, as in Swift: ``ev.`type` ``. Any name can be written this way.
 
+## Errors and warnings
+
+- An error is for code that is wrong: it breaks a rule of the language, has no meaning, or would mean something else in C.
+- Code that is legitimate but pointless is accepted with a warning. Its meaning is clear, and only a part of it has no effect: `p ?? q`, `p!` and `p == nullptr` where `p` is never null.
+- Code that is valid, but is often a mistake, is also a warning: a `case` that falls through with no mark, or `if (f) defer fclose(f);`.
+- Finding out more about a value never makes valid code an error. After `if (!p) return;`, `p ?? q` is still accepted.
+- Some code is checked more than once, as a deferred statement is at each exit. An error at any one of them is an error. A warning is given only if it holds at all of them, as what is pointless at one can be needed at another.
+
 ## Parsing
 
 The grammar is context free: the parser never needs to know whether a name is a type.
@@ -335,7 +343,8 @@ An optional is unwrapped by flow narrowing, so that idiomatic C works: after `if
 - Only a local variable or parameter whose address is never taken is narrowed, until it is assigned again. Nothing else in the program can then change it. A member is copied to a variable first: `if (Node*? n = p.next)`. Narrowing `p.next` itself would have to end at every call, so that adding a call could break code further down.
 - A narrowed `p` simply is a `T*`, so `auto q = p;` declares a `T*`.
 - `p!` asserts that `p` is not null, as in Swift. A null is a failed check.
-- `p ?? q` is `p`, or `q` when `p` is null, as in Swift and C#. It binds as in C#, just above `?:` and from right to left. A `p` that is never null is a warning and not an error, as finding out more about `p` should not make valid code invalid.
+- `p ?? q` is `p`, or `q` when `p` is null, as in Swift and C#. It binds as in C#, just above `?:` and from right to left.
+- `p ?? q`, `p!` and `p == nullptr` are accepted on a `p` that is never null, with a warning (see Errors and warnings).
 - `c ? p : nullptr` is a `T*?` when `p` is a `T*`.
 
 ### Uninitialised and zero values

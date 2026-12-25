@@ -1,0 +1,31 @@
+void use(int* p) { }
+int* get() { return get(); }
+int zero(int n) { return 0; }
+
+void declared(int* p) {
+    use(p!);
+    use(get()!);
+    if (p == nullptr) return;
+    if (p != nullptr) use(p);
+    if (nullptr == p || nullptr != p) use(p);
+    zero!;
+    bool b = zero == nullptr;
+}
+
+void narrowed(int*? p, int*? q) {
+    use(p!);
+    if (p != nullptr) use(p!);
+    if (!p) return;
+    if (p == nullptr) return;
+    use(p!!);
+    p = q;
+    if (p == nullptr) return;
+}
+
+void mistakes(int* p, int n) {
+    n!;
+    nullptr!;
+    if (n == nullptr) return;
+    if (p < nullptr) return;
+    if (p == 0) return;
+}

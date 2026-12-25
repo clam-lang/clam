@@ -506,7 +506,7 @@ Where the type is not known it is written first, as a C23 compound literal: `(Po
 
 The operators `<`, `>`, `<=`, `>=`, `==`, `!=`, `!`, `&&` and `||` give an `int`, 0 or 1, as in C23.
 
-As C23 has it for pointers (6.5.10, 6.5.16), the operands of `==` and `!=`, and the second and third of `?:`, may have different pointer types when one coerces to the type of the other, which is then the type of both. Where one side of a `?:` is a `T*` and the other is `nullptr`, the type is `T*?`. The same holds for a function pointer.
+As C23 has it for pointers (6.5.10, 6.5.16), the operands of `==` and `!=`, and the second and third of `?:`, may have different pointer types when one coerces to the type of the other, which is then the type of both. Where one side of a `?:` is a `T*` and the other is `nullptr`, the type is `T*?`. The same holds for a function pointer. A `T*` can be compared to `nullptr` with `==` and `!=`. It is never equal to it, and there is a warning.
 
 Where a type is required of a `?:`, it is required of both the second and the third operand.
 
@@ -553,8 +553,9 @@ A failed check writes the position of its operator, or of the value stored in a 
 
 ### Optional operators
 
-- `p!`, where `p` has type `T?`, is its value as a `T`. That `p` is not null is checked. `p != q` and `p!=q` are both the comparison.
-- `p ?? q`, where `p` has type `T?`, is the value of `p` if it is not null and otherwise `q`, which is evaluated only then. The type is `T` if `q` is a `T`, and `T?` if `q` is a `T?`. `p` can also have type `T`, as where it was narrowed. The value is then `p`, with type `T`, `q` is a `T` or a `T?` that is never evaluated, and there is a warning. In a deferred statement there is a warning only if `p` has type `T` at every exit that runs it.
+- `p!`, where `p` has type `T?`, is its value as a `T`. That `p` is not null is checked. If `p` has type `T`, `p!` is `p`, and there is a warning. `p != q` and `p!=q` are both the comparison.
+- `p ?? q`, where `p` has type `T?`, is the value of `p` if it is not null and otherwise `q`, which is evaluated only then. The type is `T` if `q` is a `T`, and `T?` if `q` is a `T?`. `p` can also have type `T`, as where it was narrowed. The value is then `p`, with type `T`, `q` is a `T` or a `T?` that is never evaluated, and there is a warning.
+- In a deferred statement, the warnings on a `p` that is never null are given only if `p` has type `T` at every exit that runs it.
 
 ### Indexing and slicing
 
