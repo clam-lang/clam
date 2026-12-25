@@ -25,11 +25,14 @@ type state = {
 (* The only one so far. *)
 let target = Target.host
 
-let included_types st =
+(* The module itself can be among those read, for one that includes it. What it
+   declares is read again, so that its errors are found again. *)
+let included_types st ~by =
   Ids.fold
     (fun _ (interface : interface) types ->
       Interface.union interface.types types)
-    st.interfaces (Interface.prelude target)
+    (Ids.remove by st.interfaces)
+    (Interface.prelude target)
 
 type parsed = {
   path : string;
@@ -114,7 +117,8 @@ and read_interface st ~including id path =
   in
   let types, type_diagnostics =
     Interface.read target names (origin_of path) ~declared:Interface.empty
-      ~included:(included_types st) ~length:(Check.length target) parsed.file
+      ~included:(included_types st ~by:id) ~length:(Check.length target)
+      parsed.file
   in
   finish st parsed (name_diagnostics @ type_diagnostics);
   let interface = { names; types } in
@@ -157,7 +161,7 @@ let resolve_module st path =
       ~some:(fun (i : interface) -> i.types)
       interface
   in
-  let included = included_types st in
+  let included = included_types st ~by:id in
   let types, type_diagnostics =
     Interface.read target names Implementation ~declared ~included
       ~length:(Check.length target) parsed.file

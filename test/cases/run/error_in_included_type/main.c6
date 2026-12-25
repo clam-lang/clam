@@ -1,0 +1,2 @@
+module other = #include "other";
+int main() { return other::f(); }

@@ -1,0 +1,5 @@
+error: nothing named `missing` is in scope
+    ┌─ cell.c6:1:22
+  1 │  type Cell = struct { missing value; };
+    │                       ^^^^^^^ not declared
+exit status 2

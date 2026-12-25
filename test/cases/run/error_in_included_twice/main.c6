@@ -1,0 +1,3 @@
+module shape = #include "shape";
+module cell = #include "cell";
+int main() { return cell::f(shape::b.cell); }

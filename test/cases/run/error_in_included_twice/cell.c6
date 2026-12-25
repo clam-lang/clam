@@ -1,0 +1,2 @@
+type Cell = struct { missing value; };
+int f(Cell c) { return 1; }

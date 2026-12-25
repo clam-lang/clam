@@ -333,11 +333,16 @@ let read target module_ origin ~declared ~included ~length file =
   let st = { module_; elaborate; values } in
   List.iter (declaration st) decls;
   Elaborate.finish elaborate;
-  ( {
-      values = st.values;
-      types = Symbol.Map.mapi (fun symbol _ -> definition symbol) types.progress;
-      structs =
-        Elaborate.structs elaborate
-        |> Symbol.Struct_id.Map.map (List.map (define_field definition));
-    },
-    Elaborate.diagnostics elaborate )
+  let is_own = Symbol.Module_id.equal (Modules.id module_) in
+  let types =
+    types.progress
+    |> Symbol.Map.filter (fun symbol _ -> is_own (Symbol.module_ symbol))
+    |> Symbol.Map.mapi (fun symbol _ -> definition symbol)
+  in
+  let structs =
+    Elaborate.structs elaborate
+    |> Symbol.Struct_id.Map.filter (fun id _ ->
+        is_own (Symbol.Struct_id.module_ id))
+    |> Symbol.Struct_id.Map.map (List.map (define_field definition))
+  in
+  ({ values = st.values; types; structs }, Elaborate.diagnostics elaborate)
