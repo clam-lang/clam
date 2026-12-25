@@ -10,4 +10,5 @@ int main() {
     out::print(math::twice(4));
     out::print(math::calls);
     out::print(hidden());
+    return 0;
 }

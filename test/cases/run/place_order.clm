@@ -42,4 +42,5 @@ int main() {
     print(i + (*q)++ + i);
     bool chosen = q == &i && current.a > 0;
     print(chosen ? say(1007) : say(1008));
+    return 0;
 }

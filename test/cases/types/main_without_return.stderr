@@ -1,0 +1,4 @@
+error: missing `return` in a function that returns `int`
+    ┌─ main_without_return.clm:1:13
+  1 │  int main() {}
+    │              ^ the end of the function can be reached

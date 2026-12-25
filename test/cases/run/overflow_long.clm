@@ -1,4 +1,5 @@
 int main() {
     long n = 9223372036854775807;
     n++;
+    return 0;
 }

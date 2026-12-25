@@ -11,4 +11,5 @@ int main() {
     stdio::printf(c"%d\n", s == shape::chosen());
     s = #to_enum(shape::Shape, 0);
     stdio::printf(c"%d\n", #cast(int, s));
+    return 0;
 }

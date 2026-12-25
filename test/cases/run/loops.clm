@@ -37,4 +37,5 @@ int main() {
     }
     print(first_square_above(50));
     if (int n = first_square_above(3); n == 4) print(n); else print(-n);
+    return 0;
 }

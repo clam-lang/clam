@@ -228,4 +228,5 @@ int main() {
     show(107, check_conditional_unsigned());
     show(108, check_logical_on_doubles());
     show(109, check_int_argument_of_long_long_literal());
+    return 0;
 }

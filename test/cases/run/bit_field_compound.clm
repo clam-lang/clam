@@ -3,4 +3,5 @@ type Flags = struct { unsigned int mode : 3; int level : 4; };
 int main() {
     Flags f = {};
     f.mode -= 1;
+    return 0;
 }

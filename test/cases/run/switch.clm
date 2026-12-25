@@ -45,4 +45,5 @@ int main() {
     switch (next > 0) { case true: print(1); break; case false: print(2); }
     switch (next) {}
     switch (take()) { default: print(next); }
+    return 0;
 }

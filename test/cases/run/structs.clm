@@ -49,4 +49,5 @@ int main() {
     print(p.x); print(r.x);
     Line zero = { { 0, 0 }, { 0, 0 }, false };
     print(sum(zero));
+    return 0;
 }

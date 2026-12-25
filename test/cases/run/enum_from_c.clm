@@ -7,4 +7,5 @@ int main() {
         case GREEN:
         case BLUE:
     }
+    return 0;
 }

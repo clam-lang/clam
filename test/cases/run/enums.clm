@@ -72,4 +72,5 @@ int main() {
     stdio::printf(c"%d\n", #to_enum(Size, byte) == LARGE);
     stdio::printf(c"%d\n", #to_enum(Big, wide) == HIGH);
     stdio::printf(c"%d %d\n", #to_enum(E, ++calls), calls);
+    return 0;
 }

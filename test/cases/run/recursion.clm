@@ -20,4 +20,5 @@ int main() {
     print(fib(20));
     if (is_even(10)) print(1);
     if (is_odd(10)) print(2);
+    return 0;
 }

@@ -26,4 +26,5 @@ int main() {
     print(x);
     if (5) print(107);
     if (!5) print(108);
+    return 0;
 }

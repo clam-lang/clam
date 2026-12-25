@@ -23,4 +23,5 @@ int main() {
     print(main_(2));
     print(printf(3));
     print(clam_add(4));
+    return 0;
 }
