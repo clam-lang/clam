@@ -16,7 +16,7 @@
 - A struct is a `Ty.Struct` and a union a `Ty.Union`. Either has a body when each member can be used and is where C puts it with some `#pragma pack`, or none (`packing_of`). `has_layout` works out where that is, bit-fields too, and compares it with what clang says, so any other attribute that moves a member leaves the type with no body. One with no body can still be pointed to (`Elaborate.incomplete`). An anonymous member is a field with no name.
 - All imports share the bodies, so a struct that one header only declares is complete for every module read after another header has given its members.
 - A pointer to a function takes and returns structs that need not be complete, so a struct can have a pointer to a function that takes the struct itself.
-- `Modules.t` keeps tags apart from other names, for `struct m::name`. As in C, one declared inside a struct is in the same scope as the struct, as are the enumerators there. An enum is the integer type that `integer_of_enum` gives.
+- `Modules.t` keeps tags apart from other names, for `struct m::name`. As in C, one declared inside a struct is in the same scope as the struct, as are the enumerators there. An enum is the integer type that clang gives it (`integer_of_enum`), which is unsigned for one with no negative enumerator and no written type. Its enumerators can have another (`integer_of_enumerator`): those of `enum { A, B }` are `int`, as in C.
 - A name whose type is not implemented is in the module as `Not_implemented`, and only a use of it is an error.
 
 ## Macros

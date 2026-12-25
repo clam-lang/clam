@@ -1,0 +1,39 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+void show(const char* what, int is_so) { c::printf(c"%s %d\n", what, is_so); }
+
+int main() {
+    show(c"plain", (int)(own::P_ZERO - 1 > 0));
+    show(c"negative", (int)(own::N_ONE - 1 - 1 > 0));
+    show(c"large", (int)(own::L_ONE - 1 - 1 > 0));
+    show(c"huge", (int)(own::H_ONE - 1 - 1 > 0));
+    show(c"as_unsigned", (int)(own::U_ZERO - 1 > 0));
+    show(c"as_int", (int)(own::I_ZERO - 1 > 0));
+    show(c"as_typedef", (int)(own::T_ZERO - 1 > 0));
+    show(c"as_byte", (int)(own::B_ZERO - 1 > 0));
+    show(c"typedef", (int)(own::D_ZERO - 1 > 0));
+
+    struct own::holder h = {};
+    show(c"to_plain", (int)(own::to_plain(0) - 1 > 0));
+    show(c"to_negative", (int)(own::to_negative(0) - 1 > 0));
+    show(c"to_typedefed", (int)(own::to_typedefed(0) - 1 > 0));
+    show(c"member plain", (int)(h.plain - 1 > 0));
+    show(c"member as_unsigned", (int)(h.as_unsigned - 1 > 0));
+    show(c"member negative", (int)(h.negative - 1 > 0));
+    show(c"member bits", (int)(h.bits - 1 > 0));
+    show(c"member all_bits", (int)(h.all_bits - 1 > 0));
+    show(c"cast", (int)(own::CAST - 1 > 0));
+    show(c"cast negative", (int)(own::CAST_NEGATIVE - 1 > 0));
+    show(c"named", (int)(own::NAMED - 1 > 0));
+
+    enum own::plain p = own::P_ZERO;
+    p--;
+    show(c"wraps", (int)(p > 0));
+    enum own::negative n = own::N_ONE;
+    n -= 2;
+    show(c"goes below", (int)(n < 0));
+    show(c"never below", (int)(own::to_plain(-1) < 0));
+    show(c"halved", (int)(own::to_plain(-2) / 2 == 2147483647));
+    return 0;
+}

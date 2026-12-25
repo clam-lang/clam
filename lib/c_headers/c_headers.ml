@@ -159,21 +159,18 @@ let enumerators_of enum =
   Clang.children enum
   |> List.filter (fun child -> Clang.kind child = Clang.Enumerator)
 
-(* An enum of C's is an integer, and so are its enumerators. As in C23 that is
-   `int` if it has every value, though clang has an enum with no negative one be
-   unsigned. One with a size of its own keeps its type. *)
+(* An enum of C's is the integer that the C compiler has it be: unsigned if it
+   has no negative enumerator and no type is written. *)
 let integer_of_enum cursor =
   let enum = Clang.definition cursor |> Option.value ~default:cursor in
-  let fits_int child =
-    Clang.enumerator_value ~enum child |> Integer.fits Integer.int
-  in
   match (Clang.shape (Clang.enum_type enum), enumerators_of enum) with
-  | _, [] -> None
-  | Integer (Ranked (Int, _)), enumerators
-    when List.for_all fits_int enumerators ->
-      Some Integer.int
   | Integer ty, _ :: _ -> Some ty
   | _ -> None
+
+(* An enumerator can have another type than the enum: `int` if no type is
+   written and `int` has the value of each. *)
+let integer_of_enumerator child ~enum_type =
+  match Clang.shape (Clang.type_ child) with Integer ty -> ty | _ -> enum_type
 
 type members = { fields : Clang.cursor list; packing : int option }
 
@@ -326,18 +323,6 @@ and parameter import ty : Ty.t =
   | Invalid | Unknown_shape ->
       Ty.copied (slot import ty).ty
 
-(* An enum keeps the sign that the C compiler gives it. *)
-and laid_out_as ty : Ty.t =
-  match Clang.shape ty with
-  | Enumeration cursor -> (
-      let enum = Clang.definition cursor |> Option.value ~default:cursor in
-      match Clang.shape (Clang.enum_type enum) with
-      | Integer integer -> Integer integer
-      | _ -> failwith "an enum that is not an integer")
-  | Bool -> Bool
-  | Integer integer -> Integer integer
-  | _ -> failwith "a bit-field of another type"
-
 (* One that cannot be used in full has no body, unless another import gives it
    one. *)
 and record import cursor : Ty.t =
@@ -356,17 +341,17 @@ and record import cursor : Ty.t =
 and define import id kind { fields; packing } =
   let field cursor : Ty.field =
     let ty = Clang.type_ cursor in
+    let slot = slot import ty in
     {
       name =
         (match Clang.name cursor with
         | _ when Clang.is_anonymous_member cursor -> None
         | "" -> None
         | name -> Some name);
-      slot = slot import (Clang.type_ cursor);
+      slot;
       bits =
         Clang.bit_width cursor
-        |> Option.map (fun width : Ty.bits ->
-            { width; laid_out_as = laid_out_as (Clang.type_ cursor) });
+        |> Option.map (fun width : Ty.bits -> { width; laid_out_as = slot.ty });
       is_unaligned = alignment_in ~packing ty < Clang.alignment ty;
     }
   in
@@ -521,7 +506,8 @@ let enumerators import enum =
   let entry child =
     let name = Clang.name child in
     match integer_of_enum enum with
-    | Some ty ->
+    | Some enum_type ->
+        let ty = integer_of_enumerator child ~enum_type in
         let value = Clang.enumerator_value ~enum child in
         (name, constant import child name (Integer_constant { ty; value }))
     | None -> (name, uses_type name (Clang.text (Clang.type_ enum)))

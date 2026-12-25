@@ -1052,7 +1052,7 @@ Native code has C's representation of arithmetic types, pointers, structs, union
 |---|---|
 | a typedef name | a type name |
 | an enum type | an integer type: `int` if it has the size of an `int` and `int` has the value of every enumerator, and the enum's underlying type if not |
-| an enumerator | a `constexpr` constant of the integer type that its enum is imported as |
+| an enumerator | a `constexpr` constant of the integer type that it has in C, which can differ from the one its enum is imported as |
 | a pointer type `T*` | `T*?`, or `T*` if the header marks it non-null, as with `_Nonnull` |
 | a function pointer type | an optional function pointer, on the same rule |
 | a parameter declared as an array, `int a[]` | the pointer type it is adjusted to |

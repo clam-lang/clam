@@ -181,11 +181,11 @@ error: cannot find `unknown` in this scope
     ┌─ main.clm:38:5
  38 │      unknown* s = nullptr;
     │      ^^^^^^^ not found in this scope
-error: constant does not fit in `int`
+error: constant does not fit in `unsigned int`
     ┌─ main.clm:39:25
  39 │      enum own::color t = 1.5;
     │                          ^^^ would become `1`
-    = help: use `(int)(...)` to convert it anyway
+    = help: use `(unsigned int)(...)` to convert it anyway
 error: cannot find `enum empty` in module `own`
     ┌─ main.clm:40:15
  40 │      enum own::empty u;
@@ -193,8 +193,8 @@ error: cannot find `enum empty` in module `own`
 error: mismatched types
     ┌─ main.clm:42:25
  42 │      enum own::color v = ONE;
-    │                          ^^^ expected `int`, found `Mine`
-    = help: write the conversion: `(int)(...)`
+    │                          ^^^ expected `unsigned int`, found `Mine`
+    = help: write the conversion: `(unsigned int)(...)`
 error: mismatched types
     ┌─ main.clm:43:14
  43 │      Mine w = own::RED;
