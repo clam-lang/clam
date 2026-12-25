@@ -372,7 +372,16 @@ C23 6.5 (expressions) and 6.3 (conversions) apply with the changes below.
 
 ### Integer promotions
 
-The integer promotions (6.3.1.1) apply as in C23, except to a `bool`. An operand of a type narrower than `int`, or a bit-field that the promotions apply to, is an `int` in arithmetic: the sum of two `uint8_t` is an `int` and does not wrap at 8 bits, and `~a` of a `uint8_t` is negative. **Unspecified**: whether such a result can be stored in the narrower type with no conversion, as in `c = a + b`, and what `++`, `--` and a compound assignment do with a result that does not fit.
+The integer promotions (6.3.1.1) apply as in C23, except to a `bool`. An operand of a type narrower than `int`, or a bit-field that the promotions apply to, is an `int` in arithmetic: the sum of two `uint8_t` is an `int` and does not wrap at 8 bits, and `~a` of a `uint8_t` is negative.
+
+An expression of integer type can be used where a narrower integer type `T` is required, with no conversion written, when each of its operands could be. The low bits are kept, as a conversion to an unsigned type does in C23, also where `T` is signed. The operands are:
+
+- for `+`, `-`, `*`, `/`, `%`, `&`, `|` and `^`, both;
+- for `<<` and `>>`, the left one;
+- for a unary `-`, `+` or `~`, its operand;
+- for `?:`, the second and the third.
+
+Any other operand can be used there if `T` has every value of its type, before promotion, and a literal if `T` has its value. So with `uint8_t a, b` and `int n`, `uint8_t c = a + b;` and `c = ~a;` are valid, and `c = a + n;` is an error. `a += b` is valid when `a = a + b` is and gives the same value, and so with the other compound assignments, `++` and `--`. A value stored in a bit-field is still checked to fit.
 
 ### Removed
 
