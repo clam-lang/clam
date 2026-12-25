@@ -443,6 +443,7 @@ type-argument:
 - The function in a call is any expression whose type is a pointer to a function: `f(1)`, `(*p)(1)`, `table[i].apply(1)`. It is evaluated before the arguments. A pointer that may be null is not called.
 - Pointers to functions are compared with `==` and `!=` only.
 - *macro-invocation* is given in section 8.
+- `sizeof` and `typeof` of a string literal are errors, since the literal is a slice here and an array in C: `sizeof("hi")` is 3 in C.
 - The operand of `sizeof` and `typeof` is parsed as either a type or an expression, and which it is is settled when its names are resolved. A path never refers to a tag: `typeof(libc::stat)` refers to the function `stat`, and `sizeof(struct libc::stat)` to the struct.
 
 ### Conversions
