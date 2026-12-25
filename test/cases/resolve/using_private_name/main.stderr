@@ -1,4 +1,4 @@
 error: cannot find `hidden` in module `a`
-    ┌─ main.c6:4:10
+    ┌─ main.clm:4:10
   4 │  using a::hidden;
     │           ^^^^^^ not found in `a`

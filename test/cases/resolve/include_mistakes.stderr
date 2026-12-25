@@ -1,31 +1,31 @@
-error: cannot find `no_such_file.c6i` or `no_such_file.c6`
-    ┌─ include_mistakes.c6:1:18
+error: cannot find `no_such_file.clmi` or `no_such_file.clm`
+    ┌─ include_mistakes.clm:1:18
   1 │  module missing = #include "no_such_file";
     │                   ^^^^^^^^^^^^^^^^^^^^^^^ module not found
 error: unexpected extension in the name of a module
-    ┌─ include_mistakes.c6:2:20
-  2 │  module extension = #include "scopes.c6";
-    │                     ^^^^^^^^^^^^^^^^^^^^ unexpected `.c6`
-    = help: include the module without its extension, `.c6`
+    ┌─ include_mistakes.clm:2:20
+  2 │  module extension = #include "scopes.clm";
+    │                     ^^^^^^^^^^^^^^^^^^^^^ unexpected `.clm`
+    = help: include the module without its extension, `.clm`
 error: unexpected extension in the name of a module
-    ┌─ include_mistakes.c6:3:20
-  3 │  module interface = #include "scopes.c6i";
-    │                     ^^^^^^^^^^^^^^^^^^^^^ unexpected `.c6i`
-    = help: include the module without its extension, `.c6i`
+    ┌─ include_mistakes.clm:3:20
+  3 │  module interface = #include "scopes.clmi";
+    │                     ^^^^^^^^^^^^^^^^^^^^^^ unexpected `.clmi`
+    = help: include the module without its extension, `.clmi`
 error: cannot include several modules at once
-    ┌─ include_mistakes.c6:4:14
+    ┌─ include_mistakes.clm:4:14
   4 │  module two = #include("scopes", "stdio.h");
     │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ more than one name
     = note: only C headers can be included together
 error: invalid argument to `#include`
-    ┌─ include_mistakes.c6:5:17
+    ┌─ include_mistakes.clm:5:17
   5 │  module number = #include(1);
     │                  ^^^^^^^^^^^ expected the name of a module or a header as a plain string
 error: invalid argument to `#include`
-    ┌─ include_mistakes.c6:6:14
+    ┌─ include_mistakes.clm:6:14
   6 │  module utf = #include u8"scopes";
     │               ^^^^^^^^^^^^^^^^^^^ expected the name of a module or a header as a plain string
 error: include paths are not implemented yet
-    ┌─ include_mistakes.c6:7:17
+    ┌─ include_mistakes.clm:7:17
   7 │  module system = #include "<std/io>";
     │                  ^^^^^^^^^^^^^^^^^^^ 

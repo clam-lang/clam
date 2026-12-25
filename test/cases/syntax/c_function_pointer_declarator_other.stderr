@@ -1,10 +1,10 @@
 error: C declarator syntax is not supported
-    ┌─ c_function_pointer_declarator_other.c6:1:5
+    ┌─ c_function_pointer_declarator_other.clm:1:5
   1 │  int (*k);
     │      ^ name in parentheses
     = help: write a pointer to a function as a whole type before the name: for example, `int (*f)(int)` is `int(int)* f`
 error: C declarator syntax is not supported
-    ┌─ c_function_pointer_declarator_other.c6:2:5
+    ┌─ c_function_pointer_declarator_other.clm:2:5
   2 │  int (*h[3])(int);
     │      ^ name in parentheses
     = help: write a pointer to a function as a whole type before the name: for example, `int (*f)(int)` is `int(int)* f`

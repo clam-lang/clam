@@ -1,4 +1,4 @@
 error: expected a variable name, found `=`
-    ┌─ variable_missing_name.c6:1:5
+    ┌─ variable_missing_name.clm:1:5
   1 │  int = 3;
     │      ^ expected a variable name

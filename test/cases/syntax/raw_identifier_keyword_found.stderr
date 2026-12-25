@@ -1,4 +1,4 @@
 error: expected `;`, found the name `while`
-    ┌─ raw_identifier_keyword_found.c6:1:7
+    ┌─ raw_identifier_keyword_found.clm:1:7
   1 │  int x `while`;
     │        ^^^^^^^ expected `;`

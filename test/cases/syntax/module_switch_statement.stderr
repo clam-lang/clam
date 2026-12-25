@@ -1,10 +1,10 @@
 error: expected a module expression in a case of a module `switch`
-    ┌─ module_switch_statement.c6:2:28
+    ┌─ module_switch_statement.clm:2:28
   2 │      case target::OS_LINUX: { return 1; }
     │                             ^ not a module expression
     = note: a `switch` after `module m =` selects a module: `case target::OS_LINUX: #include "os_linux";`
 error: expected a module expression in a case of a module `switch`
-    ┌─ module_switch_statement.c6:3:28
+    ┌─ module_switch_statement.clm:3:28
   3 │      case target::OS_MACOS: return 2;
     │                             ^^^^^^ not a module expression
     = note: a `switch` after `module m =` selects a module: `case target::OS_LINUX: #include "os_linux";`

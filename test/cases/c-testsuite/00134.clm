@@ -1,0 +1,29 @@
+// c-testsuite 00134
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0144-long-const.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	long i;
+	unsigned long u;
+
+	i = 1;
+	i = -1;
+	i = -1l;
+	i = -1u;
+	i = -1ll;
+	i = (1ll << 32) - 1 & 3;
+	i = #cast(long, ((1ll << 32) - 1)) < 0;
+	i = -1u < 0;
+
+	u = 1;
+	u = -1;
+	u = -1l;
+	u = -1u;
+	u = -1ll;
+	u = (1ll << 32) - 1 & 3;
+	u = #cast(long, ((1ll << 32) - 1)) < 0;
+	u = -1u < 0;
+	return 0;
+}

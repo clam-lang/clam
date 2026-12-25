@@ -109,11 +109,11 @@ let finish st { path; text; parse_diagnostics; _ } diagnostics =
   in
   st.read <- { path; text; diagnostics } :: others
 
-let implementation_of base = Format.asprintf "%s.c6" base
-let interface_of base = Format.asprintf "%s.c6i" base
+let implementation_of base = Format.asprintf "%s.clm" base
+let interface_of base = Format.asprintf "%s.clmi" base
 
 let origin_of path : Symbol.Body_id.origin =
-  if Filename.check_suffix path ".c6i" then Interface else Implementation
+  if Filename.check_suffix path ".clmi" then Interface else Implementation
 
 let file_of ({ path; text; file; _ } : parsed) names =
   { path; text; tree = file; origin = origin_of path; names }
@@ -192,12 +192,12 @@ and include_module st ~including ~from name =
       | Some interface -> Modules.Included interface.names
       | None -> Modules.Included (read_interface st ~including id path).names)
 
-(* A module as others see it: its [.c6i], or its [.c6] when it has none. *)
+(* A module as others see it: its [.clmi], or its [.clm] when it has none. *)
 and read_interface st ~including id path =
   let parsed = parse st path in
   let include_ = include_ st ~including:(id :: including) ~from:path in
   let names, name_diagnostics =
-    if Filename.check_suffix path ".c6i" then
+    if Filename.check_suffix path ".clmi" then
       Modules.of_interface id ~include_ parsed.file
     else Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
@@ -229,8 +229,8 @@ type resolved = {
 }
 
 let require_implementation path =
-  if not (Filename.check_suffix path ".c6") then
-    raise (Failed (Format.asprintf "`%s` is not a `.c6` file" path))
+  if not (Filename.check_suffix path ".clm") then
+    raise (Failed (Format.asprintf "`%s` is not a `.clm` file" path))
 
 let resolve_module st path =
   require_implementation path;

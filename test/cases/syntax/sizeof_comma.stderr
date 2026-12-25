@@ -1,10 +1,10 @@
 error: invalid operator `,`
-    ┌─ sizeof_comma.c6:1:17
+    ┌─ sizeof_comma.clm:1:17
   1 │  int a = sizeof(x, y);
     │                  ^ not an operator
     = help: write the expressions as separate statements
 error: invalid operator `,`
-    ┌─ sizeof_comma.c6:2:17
+    ┌─ sizeof_comma.clm:2:17
   2 │  int b = sizeof(x, y, z)[0];
     │                  ^ not an operator
     = help: write the expressions as separate statements

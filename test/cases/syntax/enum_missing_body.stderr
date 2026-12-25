@@ -1,8 +1,8 @@
 error: expected `{`, found `;`
-    ┌─ enum_missing_body.c6:1:14
+    ┌─ enum_missing_body.clm:1:14
   1 │  type E = enum;
     │               ^ expected `{`
 error: expected `{`, found `;`
-    ┌─ enum_missing_body.c6:2:20
+    ┌─ enum_missing_body.clm:2:20
   2 │  type F = enum : int;
     │                     ^ expected `{`

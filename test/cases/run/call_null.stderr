@@ -1,2 +1,2 @@
-call_null.c6:3:6: check failed: the operand of `!` is null
+call_null.clm:3:6: check failed: the operand of `!` is null
 exit status 134

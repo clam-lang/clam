@@ -1,4 +1,4 @@
 error: expected `,` or `}`, found `::`
-    ┌─ using_nested_list.c6:1:12
+    ┌─ using_nested_list.clm:1:12
   1 │  using m::{a::b};
     │             ^^ expected `,` or `}`

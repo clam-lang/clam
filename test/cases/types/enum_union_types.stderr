@@ -1,42 +1,42 @@
 error: recursive type has infinite size
-    ┌─ enum_union_types.c6:1:45
+    ┌─ enum_union_types.clm:1:45
   1 │  type Itself = enum union { int leaf; Itself node; };
     │                                              ^^^^ recursive without indirection
     = help: use a pointer, `T*` or `T*?`, to break the cycle
 error: the member `a` is declared multiple times
-    ┌─ enum_union_types.c6:2:40
+    ┌─ enum_union_types.clm:2:40
   2 │  type Twice = enum union { int a; float a; };
     │                                -        ^ `a` redeclared here
     │                                │
     │                                previous declaration of `a` here
 error: invalid underlying type for an enum
-    ┌─ enum_union_types.c6:3:27
+    ┌─ enum_union_types.clm:3:27
   3 │  type Based = enum union : float { int a; };
     │                            ^^^^^ expected an integer type, found `float`
 error: invalid underlying type for an enum
-    ┌─ enum_union_types.c6:4:26
+    ┌─ enum_union_types.clm:4:26
   4 │  type Fits = enum union : bool { int a; };
     │                           ^^^^ expected an integer type, found `bool`
 error: bit-fields are not implemented yet
-    ┌─ enum_union_types.c6:5:30
+    ┌─ enum_union_types.clm:5:30
   5 │  type Bits = enum union { int a : 3; };
     │                               ^^^^^ 
 error: case of an enum union without a name
-    ┌─ enum_union_types.c6:6:28
+    ┌─ enum_union_types.clm:6:28
   6 │  type Member = enum union { struct { int x; }; };
     │                             ^^^^^^^^^^^^^^^^^^ missing a name
     = note: a value is made with the name of its case: `{ .name = ... }`
 error: expected `;`, found `(`
-    ┌─ enum_union_types.c6:8:36
+    ┌─ enum_union_types.clm:8:36
   8 │  type Function = enum union { void f(); };
     │                                     ^ expected `;`
 error: mismatched types
-    ┌─ enum_union_types.c6:11:21
+    ┌─ enum_union_types.clm:11:21
  11 │  Named n = { .kind = INSIDE };
     │                      ^^^^^^ expected `enum { ... }`, found `int`
     = help: use `#to_enum(enum { ... }, ...)`, which checks that an enumerator has the value
 error: the name `INSIDE` is declared multiple times
-    ┌─ enum_union_types.c6:12:5
+    ┌─ enum_union_types.clm:12:5
   9 │  type Named = enum union { enum { INSIDE } kind; int other; };
     │                                   ------ previous declaration of `INSIDE` here
     ·  

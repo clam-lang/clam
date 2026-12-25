@@ -1,2 +1,2 @@
-long_double_too_large.c6:4:9: check failed: the value does not fit in the integer type
+long_double_too_large.clm:4:9: check failed: the value does not fit in the integer type
 exit status 134

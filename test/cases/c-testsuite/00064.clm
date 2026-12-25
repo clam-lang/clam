@@ -1,0 +1,11 @@
+// c-testsuite 00064
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0067-define.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+constexpr int X = 6 / 2;
+
+int
+main()
+{
+	return X - 3;
+}

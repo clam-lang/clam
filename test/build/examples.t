@@ -1,9 +1,9 @@
 The examples that the compiler can build. `wordcount` needs functors, which it
 does not have yet.
 
-  $ c6 run ../../examples/hello.c6
+  $ clam run ../../examples/hello.clm
   hello, world
-  $ c6 run ../../examples/life.c6
+  $ clam run ../../examples/life.clm
   .#......
   ..#.....
   ###.....
@@ -22,13 +22,13 @@ does not have yet.
   ........
   ........
   $ echo 'The cat and the dog. The end, and THE cat' > text
-  $ c6 run ../../examples/wordfreq/main.c6 < text
+  $ clam run ../../examples/wordfreq/main.clm < text
   4 the
   2 and
   2 cat
   1 dog
   1 end
-  $ c6 build ../../examples/calc/main.c6 -o calculate
+  $ clam build ../../examples/calc/main.clm -o calculate
   $ ./calculate '2 * (3 + 4) - 10 / 5'
   12
   $ ./calculate '10 - 4 - 3'

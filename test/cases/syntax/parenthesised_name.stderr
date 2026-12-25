@@ -1,5 +1,5 @@
 error: expected a variable name, found `;`
-    ┌─ parenthesised_name.c6:1:8
+    ┌─ parenthesised_name.clm:1:8
   1 │  int (x);
     │         ^ expected a variable name
     = note: what comes before this is a function type

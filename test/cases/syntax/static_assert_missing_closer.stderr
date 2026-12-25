@@ -1,5 +1,5 @@
 error: expected `)`, found `;`
-    ┌─ static_assert_missing_closer.c6:1:21
+    ┌─ static_assert_missing_closer.clm:1:21
   1 │  static_assert(1 == 1;
     │               -      ^ expected `)`
     │               │

@@ -1,44 +1,44 @@
 error: literal out of range for `long double`
-    ┌─ long_double.c6:6:17
+    ┌─ long_double.clm:6:17
   6 │  long double f = 1e5000L;
     │                  ^^^^^^^ too large
 error: the type `long long double` is not implemented yet
-    ┌─ long_double.c6:7:1
+    ┌─ long_double.clm:7:1
   7 │  long long double g = 1;
     │  ^^^^^^^^^^^^^^^^ 
 error: the type `long float` is not implemented yet
-    ┌─ long_double.c6:8:1
+    ┌─ long_double.clm:8:1
   8 │  long float h = 1;
     │  ^^^^^^^^^^ 
 error: the type `unsigned long double` is not implemented yet
-    ┌─ long_double.c6:9:1
+    ┌─ long_double.clm:9:1
   9 │  unsigned long double i = 1;
     │  ^^^^^^^^^^^^^^^^^^^^ 
 error: mismatched types
-    ┌─ long_double.c6:12:42
+    ┌─ long_double.clm:12:42
  12 │  long double* pointer(double* p) { return p; }
     │                                           ^ expected `long double*`, found `double*`
 error: cannot apply `%` to `long double`
-    ┌─ long_double.c6:23:5
+    ┌─ long_double.clm:23:5
  23 │      x % x;
     │      ^ expected an integer
 error: cannot apply `<<` to `long double`
-    ┌─ long_double.c6:24:5
+    ┌─ long_double.clm:24:5
  24 │      x << 1;
     │      ^ expected an integer
 error: cannot apply `~` to `long double`
-    ┌─ long_double.c6:25:5
+    ┌─ long_double.clm:25:5
  25 │      ~x;
     │      ^^ expected an integer
 error: this operation will fail at run time
-    ┌─ long_double.c6:28:5
+    ┌─ long_double.clm:28:5
  28 │      #cast(int, 1e30L);
     │      ^^^^^ this does not fit in the type it is converted to
 error: this macro is not implemented yet
-    ┌─ long_double.c6:31:5
+    ┌─ long_double.clm:31:5
  31 │      #bitcast(long, x);
     │      ^^^^^^^^^^^^^^^^^ 
 error: cannot `switch` on a value of type `long double`
-    ┌─ long_double.c6:32:12
+    ┌─ long_double.clm:32:12
  32 │      switch (x) { default: }
     │             ^^^ expected an integer, a `bool`, an enum, or an enum union

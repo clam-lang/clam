@@ -1,10 +1,10 @@
 error: `typedef` is not supported
-    ┌─ typedef_declarator.c6:1:1
+    ┌─ typedef_declarator.clm:1:1
   1 │  typedef void (*handler)(int);
     │  ^^^^^^^ not part of the language
     = help: use `type`, with the name first and the whole type after the `=`: for example, `type Handler = void(int)*;`
 error: `typedef` is not supported
-    ┌─ typedef_declarator.c6:2:1
+    ┌─ typedef_declarator.clm:2:1
   2 │  typedef char buffer[64];
     │  ^^^^^^^ not part of the language
     = help: use `type`, with the name first and the whole type after the `=`: for example, `type Handler = void(int)*;`

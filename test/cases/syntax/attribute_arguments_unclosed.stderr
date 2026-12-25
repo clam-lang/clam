@@ -1,5 +1,5 @@
 error: expected `)`, found `]`
-    ┌─ attribute_arguments_unclosed.c6:1:17
+    ┌─ attribute_arguments_unclosed.clm:1:17
   1 │  [[deprecated("x"]] int f();
     │              -   ^ expected `)`
     │              │

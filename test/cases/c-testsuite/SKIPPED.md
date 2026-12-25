@@ -1,6 +1,6 @@
 # c-testsuite tests not translated
 
-One line per test of `tests/single-exec` that has no `.c6` here.
+One line per test of `tests/single-exec` that has no `.clm` here.
 
 - 00001: no `.otags` file, so its origin and licence are not known
 - 00010: depends on `goto` control flow that has no structured equivalent
@@ -21,20 +21,20 @@ One line per test of `tests/single-exec` that has no `.c6` here.
 - 00083: tests only the preprocessor (variadic macro, `__VA_ARGS__`)
 - 00084: tests only the preprocessor (variadic macro, `__VA_ARGS__`)
 - 00085: tests only the preprocessor (macro arity, variadic macros)
-- 00095: tests tentative definitions, which C6 removes; also converts a function pointer to `void*`
-- 00096: tests tentative definitions, which C6 removes
+- 00095: tests tentative definitions, which Clam removes; also converts a function pointer to `void*`
+- 00096: tests tentative definitions, which Clam removes
 - 00097: tests only the preprocessor (macro redefinition)
 - 00103: depends on pointer-to-pointer casts (`(void*)&x`, `(int**)bar`); SPEC leaves those to a `ptr` module with no stated API
 - 00115: tests only the preprocessor (a macro between adjacent string literals)
 - 00122: tests only the preprocessor (empty macro argument)
-- 00129: tests C name spaces (tags, labels, members) with `goto` and `#define s s`; C6 has no tags or jump labels
+- 00129: tests C name spaces (tags, labels, members) with `goto` and `#define s s`; Clam has no tags or jump labels
 - 00131: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
 - 00132: tinycc origin (LGPL 2.1); LGPL code is not taken into this repository
 - 00136: tests only the preprocessor (`#ifdef`/`#undef`)
 - 00137: tests only the preprocessor (stringification)
 - 00138: tests only the preprocessor (a macro passed to a macro)
 - 00139: tests only the preprocessor (macro expansion rules)
-- 00140: uses a variadic function definition, which C6 rejects for now
+- 00140: uses a variadic function definition, which Clam rejects for now
 - 00141: tests only the preprocessor (token pasting)
 - 00142: tests only the preprocessor (`defined` in `#elif`)
 - 00143: Duff's device: `case` labels inside a nested statement

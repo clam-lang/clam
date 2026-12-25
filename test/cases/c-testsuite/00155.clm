@@ -1,0 +1,10 @@
+// c-testsuite 00155
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0179-sizeof.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	sizeof(#cast(int, 1));
+	return 0;
+}

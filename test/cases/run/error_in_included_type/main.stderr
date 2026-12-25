@@ -1,9 +1,9 @@
 error: cannot find `missing` in this scope
-    ┌─ other.c6:1:12
+    ┌─ other.clm:1:12
   1 │  type Bad = missing;
     │             ^^^^^^^ not found in this scope
 error: recursive type has infinite size
-    ┌─ other.c6:2:31
+    ┌─ other.clm:2:31
   2 │  type Itself = struct { Itself inside; };
     │                                ^^^^^^ recursive without indirection
     = help: use a pointer, `T*` or `T*?`, to break the cycle

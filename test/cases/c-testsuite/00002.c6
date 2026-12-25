@@ -1,9 +1,0 @@
-// c-testsuite 00002
-// Origin: git://git.simple-cc.org/scc tests/scc/execute/0002-expr.c
-// Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
-
-int
-main()
-{
-	return 3-3;
-}

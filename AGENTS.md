@@ -1,6 +1,6 @@
 # Notes for agents
 
-C6 (a placeholder name) is a successor to C23 with an OCaml-style module system. The compiler is written in OCaml. `DESIGN.md` holds the decisions and their rationale and is the source of truth. `SPEC.md` is the language as a delta against C23; where the two disagree, `SPEC.md` has a bug. Where both are silent, the default is C23 for the core language and OCaml for the module system. `examples/` holds sample programs, which can lag behind the documents.
+Clam is a successor to C23 with an OCaml-style module system. The compiler is written in OCaml. `DESIGN.md` holds the decisions and their rationale and is the source of truth. `SPEC.md` is the language as a delta against C23; where the two disagree, `SPEC.md` has a bug. Where both are silent, the default is C23 for the core language and OCaml for the module system. `examples/` holds sample programs, which can lag behind the documents.
 
 Most of what follows is taken from `~/dream`, an earlier compiler by the same author. Look there for a worked example of the layout, the CST and the test setup.
 
@@ -13,7 +13,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 
 ## Build and test
 
-- `nix develop -c dune build @all`, `nix develop -c dune runtest`, then `dune promote` to accept new expect output, and `dune fmt`. Plain `dune build` builds only `c6c`.
+- `nix develop -c dune build @all`, `nix develop -c dune runtest`, then `dune promote` to accept new expect output, and `dune fmt`. Plain `dune build` builds only `clamc`.
 - `dune runtest` must finish in under 30 seconds. A slower run is a bug to find and fix, not a reason to raise a timeout. Run it with a timeout of about a minute.
 - New files must be `git add`ed before the flake sees them.
 
@@ -22,7 +22,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 - Every module gets an `.mli`, except modules that only define datatypes, `_intf` modules, generated lexers, tests and executables.
 - Don't write a large type twice. Put the types in `foo_intf.ml` as `module Types = struct ... end` plus `module type S = sig include module type of struct include Types end ... end`; then `foo.mli` is `include Foo_intf.S` and `foo.ml` starts with `include Foo_intf.Types`. Types of a line or two can just be repeated in the `.mli`.
 - Each library under `lib/` is small and does one thing: `source`, `token`, `lexer`, `cst`, `parser`, `ast`, `resolve`, and so on.
-- **Hard constraint:** compiling a module reads only its own `.c6` and `.c6i` and the interfaces of the modules it includes. The two exceptions are the ones `DESIGN.md` names, generic functions and functors, whose bodies are read from source or a compiled form. Don't make a phase depend on another module's bodies or on the program's root.
+- **Hard constraint:** compiling a module reads only its own `.clm` and `.clmi` and the interfaces of the modules it includes. The two exceptions are the ones `DESIGN.md` names, generic functions and functors, whose bodies are read from source or a compiled form. Don't make a phase depend on another module's bodies or on the program's root.
 - Phases are pure: they take values and return a result plus diagnostics, and never raise on bad user input. Only the driver does I/O.
 - The lexer and parser don't share state.
 - The parser builds a lossless CST. The AST is typed views over CST nodes, and accessors return options or lists so broken code never raises.
@@ -34,7 +34,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 - Prefer typed errors to string errors when code will inspect them.
 - Represent "absent" with an option or a variant, never a sentinel.
 - Put code needed by more than one library in a shared library; don't copy it.
-- When you write C6, in `examples/`, documents and pull requests, declare a local with `auto` wherever its initializer already has the type that you want: `auto entry = find(word);`. Write the type otherwise, as in `size_t i = 0;` and `Point p = { 1, 2 };`. A test can use either.
+- When you write Clam, in `examples/`, documents and pull requests, declare a local with `auto` wherever its initializer already has the type that you want: `auto entry = find(word);`. Write the type otherwise, as in `size_t i = 0;` and `Point p = { 1, 2 };`. A test can use either.
 
 ## Structure
 
@@ -49,7 +49,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 
 - Unit tests are ppx_expect tests next to each library. Golden output is reviewed by eye before promoting.
 - Test helpers print every diagnostic from every phase they run, so an empty expect block means there were none.
-- End-to-end cases live in `test/cases/<category>/` as `name.c6`, with the expected output in `name.stdout` and `name.stderr`, each only when non-empty. A case that needs several files is a directory, and `main.flags` there has options for the command, one on each line. A case that depends on the platform has a `name.only` (or `main.only`), with a line for each system it runs on, as `macosx`, `linux` or `linux arm64`. Categories so far: `syntax` and `c-testsuite` (run with `c6c -fparse-only`), `resolve` (`c6c -fresolve-only`), `types` (`c6c -fsyntax-only`), `run` (`c6 run`) and `same-as-c`, whose files are also compiled as C and must print the same. Every file under `examples/` is also run as a case that must print nothing.
+- End-to-end cases live in `test/cases/<category>/` as `name.clm`, with the expected output in `name.stdout` and `name.stderr`, each only when non-empty. A case that needs several files is a directory, and `main.flags` there has options for the command, one on each line. A case that depends on the platform has a `name.only` (or `main.only`), with a line for each system it runs on, as `macosx`, `linux` or `linux arm64`. Categories so far: `syntax` and `c-testsuite` (run with `clamc -fparse-only`), `resolve` (`clamc -fresolve-only`), `types` (`clamc -fsyntax-only`), `run` (`clam run`) and `same-as-c`, whose files are also compiled as C and must print the same. Every file under `examples/` is also run as a case that must print nothing.
 - Each new feature gets cases, and so does every diagnostic.
 - For every program a feature should accept there are many it should reject, so most of a feature's cases are programs that must not compile. Every "error that names the replacement" in `SPEC.md` gets a case.
 - Phrase a diagnostic the way rustc does, and use rustc's own words where it has the same error: `mismatched types`, with the label ``expected `int`, found `bool` `` on the span. Its [style guide](https://rustc-dev-guide.rust-lang.org/diagnostics.html#diagnostic-output-style-guide) applies.
@@ -64,6 +64,6 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 - Commit as you go, one change per commit. Don't sweep unrelated files into a commit.
 - Never push or open a pull request unless the user asks.
 - After a pull request is merged, always clean up: remove its worktree and delete its branch, locally and on the remote. Check first that the worktree has no uncommitted changes and that the branch's tip is the pull request's last commit (`headRefOid` in `gh pr view`). A rebase merge changes the commits, so `git branch -d` and `git cherry` can say that a merged branch is not.
-- A pull request's description explains the patch in detail: what was wrong or missing, what changes and how it works. It has several examples, each a short piece of C6 with what the compiler did before and what it does now, including programs that are rejected.
+- A pull request's description explains the patch in detail: what was wrong or missing, what changes and how it works. It has several examples, each a short piece of Clam with what the compiler did before and what it does now, including programs that are rejected.
 - `docs/internals/` records how the compiler works, one document per phase. Read a phase's document before changing it, and update it in the same commit when you change how it works.
-- `editors/tree-sitter-c6` is kept in sync with the compiler's grammar, always. A change to what the parser accepts also changes `grammar.js`, its tests and the generated `src/parser.c`, on the same branch, and `test/accept.sh` must pass.
+- `editors/tree-sitter-clam` is kept in sync with the compiler's grammar, always. A change to what the parser accepts also changes `grammar.js`, its tests and the generated `src/parser.c`, on the same branch, and `test/accept.sh` must pass.

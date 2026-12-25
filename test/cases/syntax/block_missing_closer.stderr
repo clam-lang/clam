@@ -1,5 +1,5 @@
 error: expected `}`, found the end of the file
-    ┌─ block_missing_closer.c6:2:1
+    ┌─ block_missing_closer.clm:2:1
   1 │  int f() { return 0;
     │          -           ^ expected `}`
     │          │

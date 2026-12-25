@@ -1,5 +1,5 @@
 {
-  description = "C6: a successor to C23 with an OCaml-style module system";
+  description = "Clam: a successor to C23 with an OCaml-style module system";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
 
@@ -17,7 +17,7 @@
     {
       packages = forAllSystems (pkgs: {
         default = pkgs.ocamlPackages.buildDunePackage {
-          pname = "c6";
+          pname = "clam";
           version = "0.1.0";
           src = ./.;
           buildInputs = [

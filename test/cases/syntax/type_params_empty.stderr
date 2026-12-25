@@ -1,4 +1,4 @@
 error: expected a type parameter, found `>`
-    ┌─ type_params_empty.c6:1:10
+    ┌─ type_params_empty.clm:1:10
   1 │  type Box<> = int;
     │           ^ expected a type parameter

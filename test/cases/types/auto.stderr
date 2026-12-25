@@ -1,16 +1,16 @@
 error: `auto` variable without an initializer
-    ┌─ auto.c6:4:10
+    ┌─ auto.clm:4:10
   4 │      auto a;
     │           ^ cannot infer its type
 error: cannot use a value of type `void`
-    ┌─ auto.c6:5:14
+    ┌─ auto.clm:5:14
   5 │      auto b = nothing();
     │               ^^^^^^^^^ has type `void`
 error: `auto` cannot declare more than one variable
-    ┌─ auto.c6:6:17
+    ┌─ auto.clm:6:17
   6 │      auto c = 1, d = 2;
     │                  ^^^^^ second variable
 error: cannot find `e` in this scope
-    ┌─ auto.c6:7:14
+    ┌─ auto.clm:7:14
   7 │      auto e = e;
     │               ^ not found in this scope

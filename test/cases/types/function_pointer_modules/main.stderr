@@ -1,20 +1,20 @@
 error: the size of `Shape` is not known
-    ┌─ main.c6:8:5
+    ┌─ main.clm:8:5
   8 │      show(1);
     │      ^^^^ abstract type
-    = note: only `shape.c6` knows its definition
+    = note: only `shape.clm` knows its definition
     = help: use it behind a pointer: `Shape*`
 error: the size of `Shape` is not known
-    ┌─ main.c6:9:5
+    ┌─ main.clm:9:5
   9 │      shape::shower()(1);
     │      ^^^^^^^^^^^^^^^ abstract type
-    = note: only `shape.c6` knows its definition
+    = note: only `shape.clm` knows its definition
     = help: use it behind a pointer: `Shape*`
 error: mismatched types
-    ┌─ main.c6:10:18
+    ┌─ main.clm:10:18
  10 │      shape::visit(f);
     │                   ^ expected `void(Shape)*`, found `int(int)*`
 error: mismatched types
-    ┌─ main.c6:12:30
+    ┌─ main.clm:12:30
  12 │      int(shape::Hidden*)* p = f;
     │                               ^ expected `int(Hidden*)*`, found `int(int)*`

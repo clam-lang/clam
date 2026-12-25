@@ -1,2 +1,2 @@
-null_asserted.c6:7:19: check failed: the operand of `!` is null
+null_asserted.clm:7:19: check failed: the operand of `!` is null
 exit status 134

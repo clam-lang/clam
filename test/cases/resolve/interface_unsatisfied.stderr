@@ -1,4 +1,4 @@
 error: missing definition of `also_missing`, a variable that the module's interface declares
-    = in interface_unsatisfied.c6
+    = in interface_unsatisfied.clm
 error: missing definition of `missing`, a function that the module's interface declares
-    = in interface_unsatisfied.c6
+    = in interface_unsatisfied.clm

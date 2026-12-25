@@ -1,16 +1,16 @@
 error: cannot use a value of type `void`
-    ┌─ loops.c6:6:12
+    ┌─ loops.clm:6:12
   6 │      for (; g(); g()) {}
     │             ^^^ has type `void`
 error: cannot use a value of type `void`
-    ┌─ loops.c6:7:18
+    ┌─ loops.clm:7:18
   7 │      do {} while (g());
     │                   ^^^ has type `void`
 error: cannot find `i` in this scope
-    ┌─ loops.c6:9:5
+    ┌─ loops.clm:9:5
   9 │      i = 1;
     │      ^ not found in this scope
 error: cannot find `inner` in this scope
-    ┌─ loops.c6:10:34
+    ┌─ loops.clm:10:34
  10 │      do { int inner = 1; } while (inner);
     │                                   ^^^^^ not found in this scope

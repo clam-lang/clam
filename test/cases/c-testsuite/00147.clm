@@ -1,0 +1,17 @@
+// c-testsuite 00147
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0162-array.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int[3] arr = {[2] = 2, [0] = 0, [1] = 1};
+
+int
+main()
+{
+	if(arr[0] != 0)
+		return 1;
+	if(arr[1] != 1)
+		return 2;
+	if(arr[2] != 2)
+		return 3;
+	return 0;
+}

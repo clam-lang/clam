@@ -1,25 +1,25 @@
 error: invalid operator `,`
-    ┌─ comma_operator.c6:2:10
+    ┌─ comma_operator.clm:2:10
   2 │      a = 1, b = 2;
     │           ^ not an operator
     = help: write the expressions as separate statements
 error: invalid operator `,`
-    ┌─ comma_operator.c6:4:15
+    ┌─ comma_operator.clm:4:15
   4 │      int c = (a, b);
     │                ^ not an operator
     = help: write the expressions as separate statements
 error: invalid operator `,`
-    ┌─ comma_operator.c6:5:10
+    ┌─ comma_operator.clm:5:10
   5 │      if (a, b) g();
     │           ^ not an operator
     = help: write the expressions as separate statements
 error: invalid operator `,`
-    ┌─ comma_operator.c6:6:9
+    ┌─ comma_operator.clm:6:9
   6 │      xs[a, b] = 1;
     │          ^ not an operator
     = help: write the expressions as separate statements
 error: invalid operator `,`
-    ┌─ comma_operator.c6:7:13
+    ┌─ comma_operator.clm:7:13
   7 │      return a, b;
     │              ^ not an operator
     = help: write the expressions as separate statements

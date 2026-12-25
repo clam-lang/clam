@@ -1,2 +1,2 @@
-bit_field_assigned.c6:8:15: check failed: the value does not fit in the bit-field
+bit_field_assigned.clm:8:15: check failed: the value does not fit in the bit-field
 exit status 134

@@ -1,8 +1,8 @@
 error: `read` redeclared with a different type
-    ┌─ main.c6:3:6
+    ┌─ main.clm:3:6
   3 │  long read(Id id) { return 1; }
     │       ^^^^ previously declared as `int(int)`
 error: `draw` redeclared with a different type
-    ┌─ main.c6:4:5
+    ┌─ main.clm:4:5
   4 │  int draw(int* shape) { return 1; }
     │      ^^^^ previously declared as `int(Shape*)`

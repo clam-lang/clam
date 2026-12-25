@@ -1,0 +1,23 @@
+// c-testsuite 00087
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0090-fptr.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+type S = struct
+{
+	int()*	fptr;
+};
+
+int
+foo()
+{
+	return 0;
+}
+
+int
+main()
+{
+	S v;
+	
+	v.fptr = foo;
+	return v.fptr();
+}

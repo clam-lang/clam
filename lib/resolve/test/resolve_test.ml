@@ -14,7 +14,7 @@ let elaborate elaborate_file src =
   print_diagnostics diagnostics;
   m
 
-(* Resolve [src] as the module [main]. [included] are the [.c6i] files it can
+(* Resolve [src] as the module [main]. [included] are the [.clmi] files it can
    include, by name. *)
 let show ?interface ?(included = []) src =
   let include_ (file : Modules.file) =

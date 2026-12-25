@@ -1,0 +1,11 @@
+// c-testsuite 00110
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0113-externredecl.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int x;
+
+int
+main()
+{
+	return x;
+}

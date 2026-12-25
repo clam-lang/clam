@@ -1,4 +1,4 @@
 error: cannot find module `n` in module `m`
-    ┌─ main.c6:3:21
+    ┌─ main.clm:3:21
   3 │  int f() { return m::n::g(); }
     │                      ^ not found in `m`

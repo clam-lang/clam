@@ -1,153 +1,153 @@
 error: the size of `T` is not known
-    ┌─ main.c6:3:1
+    ┌─ main.clm:3:1
   3 │  m::T global = 1;
     │  ^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: `result` is declared but not defined
-    ┌─ main.c6:5:6
+    ┌─ main.clm:5:6
   5 │  m::T result();
     │       ^^^^^^ missing a definition
     = help: declare a function that is defined in C with `extern`
 error: the size of `T` is not known
-    ┌─ main.c6:6:11
+    ┌─ main.clm:6:11
   6 │  int takes(m::T t) { return t; }
     │            ^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:7:1
+    ┌─ main.clm:7:1
   7 │  m::T returns(m::T* t) { return *t; }
     │  ^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:7:32
+    ┌─ main.clm:7:32
   7 │  m::T returns(m::T* t) { return *t; }
     │                                 ^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:8:19
+    ┌─ main.clm:8:19
   8 │  type S = struct { m::T member; m::T* fine; };
     │                    ^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:9:10
+    ┌─ main.clm:9:10
   9 │  type A = m::T[3];
     │           ^^^^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:10:10
+    ┌─ main.clm:10:10
  10 │  type L = m::T[];
     │           ^^^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: type `T` cannot be optional
-    ┌─ main.c6:12:14
+    ┌─ main.clm:12:14
  12 │  type Q = m::T?;
     │               ^ expected a pointer before this `?`
 error: mismatched types
-    ┌─ main.c6:16:15
+    ┌─ main.clm:16:15
  16 │      m::U* u = m::make();
     │                ^^^^^^^^^ expected `U*`, found `T*`
 error: mismatched types
-    ┌─ main.c6:17:14
+    ┌─ main.clm:17:14
  17 │      int* n = t;
     │               ^ expected `int*`, found `T*`
 error: mismatched types
-    ┌─ main.c6:18:9
+    ┌─ main.clm:18:9
  18 │      t = n;
     │          ^ expected `T*`, found `int*`
 error: the size of `T` is not known
-    ┌─ main.c6:19:5
+    ┌─ main.clm:19:5
  19 │      m::T local = *t;
     │      ^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:19:18
+    ┌─ main.clm:19:18
  19 │      m::T local = *t;
     │                   ^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:20:17
+    ┌─ main.clm:20:17
  20 │      auto copy = *t;
     │                  ^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:21:5
+    ┌─ main.clm:21:5
  21 │      *t = 1;
     │      ^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:22:5
+    ┌─ main.clm:22:5
  22 │      t.x;
     │      ^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:23:5
+    ┌─ main.clm:23:5
  23 │      t[0];
     │      ^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:24:5
+    ┌─ main.clm:24:5
  24 │      t[0..1];
     │      ^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: pointer arithmetic is not implemented yet
-    ┌─ main.c6:25:5
+    ┌─ main.clm:25:5
  25 │      t + 1;
     │      ^^^^^ 
 error: `sizeof` is not implemented yet
-    ┌─ main.c6:26:5
+    ┌─ main.clm:26:5
  26 │      sizeof(m::T);
     │      ^^^^^^^^^^^^ 
 error: `sizeof` is not implemented yet
-    ┌─ main.c6:27:5
+    ┌─ main.clm:27:5
  27 │      sizeof(Alias);
     │      ^^^^^^^^^^^^^ 
 error: the size of `T` is not known
-    ┌─ main.c6:28:11
+    ┌─ main.clm:28:11
  28 │      #cast(m::T, 1);
     │            ^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:29:6
+    ┌─ main.clm:29:6
  29 │      &*t;
     │       ^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:30:5
+    ┌─ main.clm:30:5
  30 │      m::by_value(1);
     │      ^^^^^^^^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:31:5
+    ┌─ main.clm:31:5
  31 │      m::returned();
     │      ^^^^^^^^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:32:5
+    ┌─ main.clm:32:5
  32 │      m::T[2] array = {};
     │      ^^^^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
-    ┌─ main.c6:33:5
+    ┌─ main.clm:33:5
  33 │      m::view.t.x;
     │      ^^^^^^^^^ abstract type
-    = note: only `m.c6` knows its definition
+    = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`

@@ -1,6 +1,6 @@
 # Parser
 
-`Parser.parse_file : Token.t list -> Cst.t * Source.Diagnostic.t list` turns the lexer's tokens into a lossless tree and diagnostics. It is pure, takes `.c6` and `.c6i` files alike, and never raises on bad input. `Parser.Stuck` means a bug in the parser.
+`Parser.parse_file : Token.t list -> Cst.t * Source.Diagnostic.t list` turns the lexer's tokens into a lossless tree and diagnostics. It is pure, takes `.clm` and `.clmi` files alike, and never raises on bad input. `Parser.Stuck` means a bug in the parser.
 
 This document covers types, declarations, modules, statements, expressions and macro invocations.
 
@@ -139,7 +139,7 @@ Where both fit, the type wins, so a macro argument or operand `a < b > (c)` is t
 
 ## Expressions
 
-`Expr` is a precedence climber over C23's levels, without the cast level. `E.expr` is any expression. Assignment is not an operator: `E.expression_or_assignment` reads the target as a conditional-expression and, when an assignment operator follows, the operator and the value. `Stmt` calls it for an expression statement, and closes an `AssignStmt` in place of an `ExprStmt`. `E.item` is the same for one of a list in a `for`, and leaves a comma to `Stmt`. An assignment operator met anywhere else is reported once by `Expr.misplaced_assignment`, which reads the whole chain into an `ErrorTree` so that nothing follows from it (`assignment_in_expression.c6`).
+`Expr` is a precedence climber over C23's levels, without the cast level. `E.expr` is any expression. Assignment is not an operator: `E.expression_or_assignment` reads the target as a conditional-expression and, when an assignment operator follows, the operator and the value. `Stmt` calls it for an expression statement, and closes an `AssignStmt` in place of an `ExprStmt`. `E.item` is the same for one of a list in a `for`, and leaves a comma to `Stmt`. An assignment operator met anywhere else is reported once by `Expr.misplaced_assignment`, which reads the whole chain into an `ErrorTree` so that nothing follows from it (`assignment_in_expression.clm`).
 
 - `sizeof` takes a unary expression or a parenthesised `type_or_expr` (`ESizeof`). A comma after an expression operand, `sizeof(a, b)`, is reported as the comma operator. `alignof` takes a parenthesised `type_or_expr`, and an operand that can only be an expression is an error, as C23 gives `alignof` a type.
 - `xs[i]` is `EIndex` and `xs[a..b]` is `ESlice`, with either bound missing. `..` anywhere else is reported by `Expr.whole`, which every expression that is not an operand of another goes through.
@@ -261,9 +261,9 @@ A qualifier after the last bracket of a run applies to the whole run. A qualifie
 
 A declaration is attributes, specifier keywords (`static`, `extern`, `constexpr`, `auto`, `thread_local`, `register`, `inline`, `_Noreturn`, `alignas(...)`), a type, then a name. `name(` or `name<` starts a function (`FnDecl`, with a `Block` when it is a definition). In a block a function is still read, declared or defined, and reported once: it must be declared at module level (`Decl.function_in_block`). That is for a type that starts with a keyword, and for a definition. `Node* find(Key);` in a block is an expression statement, as `(` after the name does not begin a declaration. Anything else is a list of variables (`VarDecl`). With `auto` and a name followed by `=`, `;` or `,` there is no type: C23's `auto x = 1;`.
 
-`.c6` and `.c6i` share the grammar: a function with no body, a variable with no initializer and `type N;` all parse, and a later phase says where each is allowed.
+`.clm` and `.clmi` share the grammar: a function with no body, a variable with no initializer and `type N;` all parse, and a later phase says where each is allowed.
 
-C spellings are recognised where that is cheap and reported with the C6 spelling: `char buf[16]`, `int (*f)(int)`, `int *p, *q`, `struct name { ... }`, `struct name`. For brackets after a name (`Types.c_array_declarator`) what to write depends on what is declared, so `Types.declared_name` is told (`Grammar_intf.declaring`): `int a[] = { 1, 2 };` is `int[*] a`, a parameter `int xs[]` is a slice `int[] xs` or the pointer `int* xs` that C makes of it, a member `char data[];` is a flexible array member, and the name of a type definition has no type before it to move the brackets to.
+C spellings are recognised where that is cheap and reported with the Clam spelling: `char buf[16]`, `int (*f)(int)`, `int *p, *q`, `struct name { ... }`, `struct name`. For brackets after a name (`Types.c_array_declarator`) what to write depends on what is declared, so `Types.declared_name` is told (`Grammar_intf.declaring`): `int a[] = { 1, 2 };` is `int[*] a`, a parameter `int xs[]` is a slice `int[] xs` or the pointer `int* xs` that C makes of it, a member `char data[];` is a flexible array member, and the name of a type definition has no type before it to move the brackets to.
 
 ## Modules
 
@@ -325,7 +325,7 @@ Rejected, each in a named helper:
 
 What the parser accepts because only a later phase can tell:
 
-- A variable-length array. `int[n] xs;` parses, as the length of an array is an expression and whether it is constant is known once names are resolved (`test/cases/syntax/variable_length_array.c6`). The phase that evaluates constants rejects it.
+- A variable-length array. `int[n] xs;` parses, as the length of an array is an expression and whether it is constant is known once names are resolved (`test/cases/syntax/variable_length_array.clm`). The phase that evaluates constants rejects it.
 - A flexible array member has no spelling here: `char data[];` is C's declarator and is reported as not supported yet, and `char[] data;` is a member that is a slice.
 
 ## Judgement calls
@@ -333,25 +333,25 @@ What the parser accepts because only a later phase can tell:
 Each is a choice the documents do not make, to confirm with the language owner. The expect test "judgement calls" in `lib/parser/test/parser_test.ml` pins those with no case named.
 
 - `int f(void);` parses, with `void` as the type of one unnamed parameter.
-- A variadic function declared without a body is rejected as not supported yet (`function_variadic_not_supported.c6`).
+- A variadic function declared without a body is rejected as not supported yet (`function_variadic_not_supported.clm`).
 - `a ? b : c = d;` and `a + b = c;` parse as assignment statements. Whether the left side can be assigned to is for a later phase.
-- After a comma that was reported as the comma operator, assignments are read without a second error, so `i = 0, j = 0` is one error (`comma_operator.c6`).
+- After a comma that was reported as the comma operator, assignments are read without a second error, so `i = 0, j = 0` is one error (`comma_operator.clm`).
 - `(T)-1`, `(T)(x)`, `(T)*p` and `(T)&y` keep their meaning as C expressions: a subtraction, a call, a multiplication and a bitwise and.
 - Where an operand of `sizeof` or a macro argument reads as a type and as an expression, and no neutral form covers it, the type is kept: `#f(a < b > (c))`.
 - `int() const k;` parses: a qualifier may follow any suffix.
 - `Vec<auto> v;` parses: where `auto` may be a type argument is for a later phase.
-- A macro invocation that is a statement or a declaration needs its `;` (`macro_statement_missing_semicolon.c6`, `macro_declaration_missing_semicolon.c6`).
+- A macro invocation that is a statement or a declaration needs its `;` (`macro_statement_missing_semicolon.clm`, `macro_declaration_missing_semicolon.clm`).
 - The type of a compound literal is given by the AST as it was read, a type or the neutral form. Only a type is meaningful there.
-- An anonymous member is one whose type starts with `struct` or `union` and ends with its body. `const struct { ... };` needs a name (`member_without_name.c6`).
-- An attribute list keeps C23's empty entries, so `[[a,]]` parses, while every other list rejects a trailing comma except enumerators and braced initializers (`list_trailing_comma.c6`, `trailing_comma_allowed.c6`).
-- `struct foo;` is reported once as C's forward declaration (`c_tag_forward_declaration.c6`).
-- OCaml's `sig ... end` gets no message of its own (`module_type_ocaml_sig.c6`).
-- The parentheses after the `while` of a `do` are read as those of `if`, `switch` and `while`, and a declaration there is then reported. So `do { } while (a ? b = c : d);` is an error, though `SPEC.md` gives that header as an expression (`do_while_declaration.c6`).
-- `T xs[3];` and `T f(U x) { ... }` in a block are read as declarations, to be reported as C's array declarator and as a function in a block. Neither is an expression, so no program changes its meaning (`block_c_array_declarator.c6`, `function_in_block.c6`).
-- A statement that is broken is reported as what its beginning makes it. `Vec<int v;` and `Vec<T>[] = e;` do not begin with a type and then a name, so they are reported as expressions (`declaration_begun_then_broken.c6`).
-- A storage class on a member is reported, and whether the member is read after it goes by the layout (`member_storage_class.c6`).
-- `x = a ## b;` gets two errors: the lexer reports `##` and drops it, and the parser then sees `a b` (`token_paste.c6`). `#  define A 1` gets two as well, one for the space and one for the directive (`hash_spaced_from_name.c6`).
-- A raw identifier that holds no name keeps its text as written, and an unterminated one that starts with a name keeps the name (`raw_identifier_empty_in_message.c6`).
+- An anonymous member is one whose type starts with `struct` or `union` and ends with its body. `const struct { ... };` needs a name (`member_without_name.clm`).
+- An attribute list keeps C23's empty entries, so `[[a,]]` parses, while every other list rejects a trailing comma except enumerators and braced initializers (`list_trailing_comma.clm`, `trailing_comma_allowed.clm`).
+- `struct foo;` is reported once as C's forward declaration (`c_tag_forward_declaration.clm`).
+- OCaml's `sig ... end` gets no message of its own (`module_type_ocaml_sig.clm`).
+- The parentheses after the `while` of a `do` are read as those of `if`, `switch` and `while`, and a declaration there is then reported. So `do { } while (a ? b = c : d);` is an error, though `SPEC.md` gives that header as an expression (`do_while_declaration.clm`).
+- `T xs[3];` and `T f(U x) { ... }` in a block are read as declarations, to be reported as C's array declarator and as a function in a block. Neither is an expression, so no program changes its meaning (`block_c_array_declarator.clm`, `function_in_block.clm`).
+- A statement that is broken is reported as what its beginning makes it. `Vec<int v;` and `Vec<T>[] = e;` do not begin with a type and then a name, so they are reported as expressions (`declaration_begun_then_broken.clm`).
+- A storage class on a member is reported, and whether the member is read after it goes by the layout (`member_storage_class.clm`).
+- `x = a ## b;` gets two errors: the lexer reports `##` and drops it, and the parser then sees `a b` (`token_paste.clm`). `#  define A 1` gets two as well, one for the space and one for the directive (`hash_spaced_from_name.clm`).
+- A raw identifier that holds no name keeps its text as written, and an unterminated one that starts with a name keeps the name (`raw_identifier_empty_in_message.clm`).
 - Looking past the end-of-file token sees it again. It is the one clamp in the machinery, and a position past the end raises.
 
 ## Not done

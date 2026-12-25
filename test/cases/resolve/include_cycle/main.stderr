@@ -1,5 +1,5 @@
 error: cycle detected when including a module
-    ┌─ b.c6:1:12
+    ┌─ b.clm:1:12
   1 │  module a = #include "a";
     │             ^^^^^^^^^^^^ closes the cycle
     = note: a includes b includes a

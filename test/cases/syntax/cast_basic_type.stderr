@@ -1,20 +1,20 @@
 error: C cast syntax is not supported
-    ┌─ cast_basic_type.c6:2:13
+    ┌─ cast_basic_type.clm:2:13
   2 │      int a = (int)x;
     │              ^^^^^ C cast
     = help: use the macro `#cast`: `#cast(int, x)`
 error: C cast syntax is not supported
-    ┌─ cast_basic_type.c6:3:14
+    ┌─ cast_basic_type.clm:3:14
   3 │      long b = (unsigned long)-1;
     │               ^^^^^^^^^^^^^^^ C cast
     = help: use the macro `#cast`: `#cast(unsigned long, -1)`
 error: C cast syntax is not supported
-    ┌─ cast_basic_type.c6:4:15
+    ┌─ cast_basic_type.clm:4:15
   4 │      char* c = (char*)p;
     │                ^^^^^^^ C cast
     = help: use the macro `#cast`: `#cast(char*, p)`
 error: C cast syntax is not supported
-    ┌─ cast_basic_type.c6:5:15
+    ┌─ cast_basic_type.clm:5:15
   5 │      float d = (float)(a + 1) / 2;
     │                ^^^^^^^ C cast
     = help: use the macro `#cast`: `#cast(float, (a + 1))`

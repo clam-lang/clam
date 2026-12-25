@@ -1,5 +1,5 @@
 error: expected a name, found `switch`
-    ┌─ variable_keyword_name.c6:1:5
+    ┌─ variable_keyword_name.clm:1:5
   1 │  int switch = 1;
     │      ^^^^^^ expected a name
     = help: write `switch` in backticks to use it as a name

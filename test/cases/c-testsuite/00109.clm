@@ -1,0 +1,15 @@
+// c-testsuite 00109
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0112-cond.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	int x = 0;
+	int y = 1;
+	if(x ? 1 : 0)
+		return 1;
+	if(y ? 0 : 1)
+		return 2;
+	return 0;
+}

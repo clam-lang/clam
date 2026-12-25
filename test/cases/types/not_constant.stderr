@@ -1,52 +1,52 @@
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ not_constant.c6:3:9
+    ┌─ not_constant.clm:3:9
   3 │  int a = f();
     │          ^^^ non-constant value
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ not_constant.c6:4:9
+    ┌─ not_constant.clm:4:9
   4 │  int b = other;
     │          ^^^^^ non-constant value
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ not_constant.c6:5:9
+    ┌─ not_constant.clm:5:9
   5 │  int c = 1 / 0;
     │          ^^^^^ this divides by zero
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ not_constant.c6:6:9
+    ┌─ not_constant.clm:6:9
   6 │  int d = 1 % 0;
     │          ^^^^^ this divides by zero
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ not_constant.c6:7:9
+    ┌─ not_constant.clm:7:9
   7 │  int e = 2147483647 + 1;
     │          ^^^^^^^^^^^^^^ this overflows
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ not_constant.c6:8:9
+    ┌─ not_constant.clm:8:9
   8 │  int g = -(-2147483647 - 1);
     │          ^^^^^^^^^^^^^^^^^^ this overflows
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ not_constant.c6:9:9
+    ┌─ not_constant.clm:9:9
   9 │  int h = 1 << 32;
     │          ^^^^^^^ this shifts by a count out of range
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ not_constant.c6:10:9
+    ┌─ not_constant.clm:10:9
  10 │  int i = 1 >> -1;
     │          ^^^^^^^ this shifts by a count out of range
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ not_constant.c6:11:9
+    ┌─ not_constant.clm:11:9
  11 │  int j = 1 << 31;
     │          ^^^^^^^ this overflows
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ not_constant.c6:12:9
+    ┌─ not_constant.clm:12:9
  12 │  int k = -1 << 1;
     │          ^^^^^^^ this shifts a negative number left
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ not_constant.c6:13:9
+    ┌─ not_constant.clm:13:9
  13 │  int l = (-2147483647 - 1) / -1;
     │          ^^^^^^^^^^^^^^^^^^^^^^ this overflows
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ not_constant.c6:14:9
+    ┌─ not_constant.clm:14:9
  14 │  int m = (-2147483647 - 1) % -1;
     │          ^^^^^^^^^^^^^^^^^^^^^^ this overflows
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ not_constant.c6:15:9
+    ┌─ not_constant.clm:15:9
  15 │  int n = 65536 * 65536;
     │          ^^^^^^^^^^^^^ this overflows

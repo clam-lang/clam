@@ -1,0 +1,13 @@
+// c-testsuite 00022
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0022-typedef.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+type x = int;
+
+int
+main()
+{
+	x v;
+	v = 0;
+	return v;
+}

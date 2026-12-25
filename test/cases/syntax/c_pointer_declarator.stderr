@@ -1,10 +1,10 @@
 error: C declarator syntax is not supported
-    ┌─ c_pointer_declarator.c6:1:9
+    ┌─ c_pointer_declarator.clm:1:9
   1 │  int *p, *q;
     │          ^ `*` on one name
     = help: write `*` in the type, which every name in the declaration has: `int* a, b;` declares two pointers
 error: C declarator syntax is not supported
-    ┌─ c_pointer_declarator.c6:2:10
+    ┌─ c_pointer_declarator.clm:2:10
   2 │  char* a, **b;
     │           ^ `*` on one name
     = help: write `*` in the type, which every name in the declaration has: `int* a, b;` declares two pointers

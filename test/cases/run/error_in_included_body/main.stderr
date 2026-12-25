@@ -1,5 +1,5 @@
 error: mismatched types
-    ┌─ other.c6:1:18
+    ┌─ other.clm:1:18
   1 │  int f() { return nullptr; }
     │                   ^^^^^^^ expected `int`, found `nullptr_t`
 exit status 2

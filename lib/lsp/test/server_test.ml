@@ -29,87 +29,87 @@ let shape_code = {|int sum(Point* p) { return p.x + p.y; }
 |}
 
 let files =
-  [ ("shape.c6i", shape); ("shape.c6", shape_code); ("main.c6", main) ]
+  [ ("shape.clmi", shape); ("shape.clm", shape_code); ("main.clm", main) ]
 
 let%expect_test "no diagnostics, with files that are only open" =
   diagnostics files;
   [%expect
     {|
-    shape.c6i:
-    shape.c6:
-    shape.c6i:
-    main.c6:
-    shape.c6:
-    shape.c6i:
+    shape.clmi:
+    shape.clm:
+    shape.clmi:
+    main.clm:
+    shape.clm:
+    shape.clmi:
     |}]
 
 let%expect_test "an error, its label and its note" =
   diagnostics
-    [ ("main.c6", "int f();\nint main() {\n    return missing;\n}\n") ];
+    [ ("main.clm", "int f();\nint main() {\n    return missing;\n}\n") ];
   [%expect
     {|
-    main.c6:
+    main.clm:
       1:5-1:6 `f` is declared but not defined | missing a definition | help: declare a function that is defined in C with `extern`
       3:12-3:19 cannot find `missing` in this scope | not found in this scope
     |}]
 
 let%expect_test "a change to an interface checks what includes it again" =
   diagnostics files
-    ~changes:[ ("shape.c6i", "type Point = struct { int x; };") ];
+    ~changes:[ ("shape.clmi", "type Point = struct { int x; };") ];
   [%expect
     {|
-    shape.c6i:
-    shape.c6:
-    shape.c6i:
-    main.c6:
-    shape.c6:
-    shape.c6i:
-    main.c6:
+    shape.clmi:
+    shape.clm:
+    shape.clmi:
+    main.clm:
+    shape.clm:
+    shape.clmi:
+    main.clm:
       15:19-15:22 cannot find `sum` in module `shape` | not found in `shape`
-    shape.c6:
+    shape.clm:
       1:36-1:37 no member `y` on type `Point` | unknown member
-    shape.c6i:
+    shape.clmi:
     |}]
 
 let%expect_test "a module that is not there" =
-  diagnostics [ ("main.c6", "module m = #include \"m\";\n") ];
+  diagnostics [ ("main.clm", "module m = #include \"m\";\n") ];
   [%expect
     {|
-    main.c6:
-      1:12-1:24 cannot find `m.c6i` or `m.c6` | module not found
+    main.clm:
+      1:12-1:24 cannot find `m.clmi` or `m.clm` | module not found
     |}]
 
 let%expect_test "characters are UTF-16 code units" =
-  diagnostics [ ("main.c6", "/* é😀 */ int x = y;\n") ];
+  diagnostics [ ("main.clm", "/* é😀 */ int x = y;\n") ];
   [%expect
     {|
-    main.c6:
+    main.clm:
       1:19-1:20 cannot find `y` in this scope | not found in this scope
     |}]
 
 let places =
   [
-    place "main.c6" "shape";
-    place "main.c6" "shape\"";
-    place "main.c6" "Id";
-    place "main.c6" "Id" ~nth:1;
-    place "main.c6" "RED" ~nth:1;
-    place "main.c6" "colour";
-    place "main.c6" "n * 2";
-    place "main.c6" "shape::Point";
-    place "main.c6" "Point";
-    place "main.c6" "p, Id";
-    place "main.c6" "i++";
-    place "main.c6" "twice(i)";
-    place "main.c6" "(i)";
-    place "main.c6" "shape::sum";
-    place "main.c6" "sum";
-    place "main.c6" "copy.x";
-    place "main.c6" "x + id";
-    place "main.c6" "return";
-    place "shape.c6" "Point";
-    place "shape.c6" "sum";
-    place "shape.c6i" "Point" ~nth:1;
+    place "main.clm" "shape";
+    place "main.clm" "shape\"";
+    place "main.clm" "Id";
+    place "main.clm" "Id" ~nth:1;
+    place "main.clm" "RED" ~nth:1;
+    place "main.clm" "colour";
+    place "main.clm" "n * 2";
+    place "main.clm" "shape::Point";
+    place "main.clm" "Point";
+    place "main.clm" "p, Id";
+    place "main.clm" "i++";
+    place "main.clm" "twice(i)";
+    place "main.clm" "(i)";
+    place "main.clm" "shape::sum";
+    place "main.clm" "sum";
+    place "main.clm" "copy.x";
+    place "main.clm" "x + id";
+    place "main.clm" "return";
+    place "shape.clm" "Point";
+    place "shape.clm" "sum";
+    place "shape.clmi" "Point" ~nth:1;
   ]
 
 let%expect_test "hover" =
@@ -152,53 +152,53 @@ let%expect_test "definition" =
   definition files places;
   [%expect
     {|
-    shape -> shape.c6i:1:1-1:1
-    shape" -> shape.c6i:1:1-1:1
-    Id -> main.c6:3:6-3:8
-    Id -> main.c6:3:6-3:8
-    RED -> main.c6:4:8-4:11
-    colour -> main.c6:4:21-4:27
-    n * 2 -> main.c6:8:15-8:16
-    shape::Point -> shape.c6i:1:1-1:1
-    Point -> shape.c6i:1:6-1:11
-    p, Id -> main.c6:12:24-12:25
-    i++ -> main.c6:13:14-13:15
-    twice(i) -> main.c6:8:5-8:10
-    (i) -> main.c6:8:5-8:10
-    shape::sum -> shape.c6i:1:1-1:1
-    sum -> shape.c6i:2:5-2:8
-    copy.x -> main.c6:14:10-14:14
+    shape -> shape.clmi:1:1-1:1
+    shape" -> shape.clmi:1:1-1:1
+    Id -> main.clm:3:6-3:8
+    Id -> main.clm:3:6-3:8
+    RED -> main.clm:4:8-4:11
+    colour -> main.clm:4:21-4:27
+    n * 2 -> main.clm:8:15-8:16
+    shape::Point -> shape.clmi:1:1-1:1
+    Point -> shape.clmi:1:6-1:11
+    p, Id -> main.clm:12:24-12:25
+    i++ -> main.clm:13:14-13:15
+    twice(i) -> main.clm:8:5-8:10
+    (i) -> main.clm:8:5-8:10
+    shape::sum -> shape.clmi:1:1-1:1
+    sum -> shape.clmi:2:5-2:8
+    copy.x -> main.clm:14:10-14:14
     x + id -> nothing
     return -> nothing
-    Point -> shape.c6i:1:6-1:11
-    sum -> shape.c6:1:5-1:8
-    Point -> shape.c6i:1:6-1:11
+    Point -> shape.clmi:1:6-1:11
+    sum -> shape.clm:1:5-1:8
+    Point -> shape.clmi:1:6-1:11
     |}]
 
 let%expect_test "in a file with errors" =
   let files =
-    [ ("main.c6", "int f(int n) {\n    int m = n;\n    return m +;\n") ]
+    [ ("main.clm", "int f(int n) {\n    int m = n;\n    return m +;\n") ]
   in
-  let places = [ place "main.c6" "m +"; place "main.c6" "n;" ] in
+  let places = [ place "main.clm" "m +"; place "main.clm" "n;" ] in
   hover files places;
   definition files places;
   [%expect
     {|
     m + -> int m
     n; -> int n
-    m + -> main.c6:2:9-2:10
-    n; -> main.c6:1:11-1:12
+    m + -> main.clm:2:9-2:10
+    n; -> main.clm:1:11-1:12
     |}]
 
 let%expect_test "what a C header declares has a type and no place" =
   let files =
     [
-      ( "main.c6",
+      ( "main.clm",
         "module c = #include \"<stdlib.h>\";\n\
          int main() { return c::abs(c::EXIT_FAILURE); }\n" );
     ]
   in
-  let places = [ place "main.c6" "abs"; place "main.c6" "EXIT_FAILURE" ] in
+  let places = [ place "main.clm" "abs"; place "main.clm" "EXIT_FAILURE" ] in
   hover files places;
   definition files places;
   [%expect

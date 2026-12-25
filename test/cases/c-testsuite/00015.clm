@@ -1,0 +1,14 @@
+// c-testsuite 00015
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0015-localarray.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	int[2] arr;
+
+	arr[0] = 1;
+	arr[1] = 2;
+
+	return arr[0] + arr[1] - 3;
+}

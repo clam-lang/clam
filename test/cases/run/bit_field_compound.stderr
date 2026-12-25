@@ -1,2 +1,2 @@
-bit_field_compound.c6:5:12: check failed: the value does not fit in the bit-field
+bit_field_compound.clm:5:12: check failed: the value does not fit in the bit-field
 exit status 134

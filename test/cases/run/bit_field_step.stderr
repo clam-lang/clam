@@ -1,2 +1,2 @@
-bit_field_step.c6:6:11: check failed: the value does not fit in the bit-field
+bit_field_step.clm:6:11: check failed: the value does not fit in the bit-field
 exit status 134

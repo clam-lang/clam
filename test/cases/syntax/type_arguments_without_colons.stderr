@@ -1,11 +1,11 @@
 error: type arguments without `::`
-    ┌─ type_arguments_without_colons.c6:2:16
+    ┌─ type_arguments_without_colons.clm:2:16
   2 │      int a = max<int>(1, 2);
     │                 ^ expected `::` before this
     = note: in an expression `<` after a name is always less-than
     = help: write the type arguments after `::`: `max::<...>`
 error: type arguments without `::`
-    ┌─ type_arguments_without_colons.c6:4:17
+    ┌─ type_arguments_without_colons.clm:4:17
   4 │      return alloc<unsigned char>(n) + a < b;
     │                  ^ expected `::` before this
     = note: in an expression `<` after a name is always less-than

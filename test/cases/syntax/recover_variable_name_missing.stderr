@@ -1,4 +1,4 @@
 error: expected a variable name, found `=`
-    ┌─ recover_variable_name_missing.c6:2:10
+    ┌─ recover_variable_name_missing.clm:2:10
   2 │      int* = nullptr;
     │           ^ expected a variable name

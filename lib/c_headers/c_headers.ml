@@ -540,16 +540,16 @@ let rec tags import cursor =
 
 (* Macros *)
 
-let value_probe = Format.asprintf "c6_value_%d"
-let null_probe = Format.asprintf "c6_null_%d"
-let place_probe = Format.asprintf "c6_place_%d"
-let result_probe = Format.asprintf "c6_result_%d"
-let text_probe = Format.asprintf "c6_text_%d"
+let value_probe = Format.asprintf "clam_value_%d"
+let null_probe = Format.asprintf "clam_null_%d"
+let place_probe = Format.asprintf "clam_place_%d"
+let result_probe = Format.asprintf "clam_result_%d"
+let text_probe = Format.asprintf "clam_text_%d"
 
 (* The arguments of the first are expanded before the second makes them text. *)
 let text_macros =
-  "#define C6_TEXT_OF(...) C6_TEXT(__VA_ARGS__)\n\
-   #define C6_TEXT(...) #__VA_ARGS__\n"
+  "#define CLAM_TEXT_OF(...) CLAM_TEXT(__VA_ARGS__)\n\
+   #define CLAM_TEXT(...) #__VA_ARGS__\n"
 
 (* C finds what a macro stands for, as the initializer of a variable, each on a
    line of its own. One that is no expression is an error there. The variable is
@@ -568,7 +568,7 @@ let probes_of i name =
       (place_probe i) name;
     Format.asprintf "typeof(((void)0, (%s))) %s(void) { return (%s); }\n" name
       (result_probe i) name;
-    Format.asprintf "void %s(void) { __auto_type text = C6_TEXT_OF(%s); }\n"
+    Format.asprintf "void %s(void) { __auto_type text = CLAM_TEXT_OF(%s); }\n"
       (text_probe i) name;
   ]
 
@@ -770,7 +770,7 @@ let declare import declarations macros =
   declared @ List.filter replaces macros
 
 let import shared configuration ~directory names =
-  let path = Filename.concat directory "c6-headers.c" in
+  let path = Filename.concat directory "clam-headers.c" in
   let headers : C_include.t =
     { directory; names; defines = configuration.defines }
   in
@@ -841,7 +841,7 @@ let combine configuration ~root entities =
   match C_include.imports entities with
   | [] | [ _ ] -> Ok ()
   | imports -> (
-      let path = Filename.concat root "c6-headers.c" in
+      let path = Filename.concat root "clam-headers.c" in
       match
         C_include.include_all ~root imports
         |> parse configuration ~path ~warnings:[ "-w" ]

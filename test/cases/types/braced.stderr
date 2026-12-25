@@ -1,113 +1,113 @@
 error: too many values for `P`
-    ┌─ braced.c6:8:19
+    ┌─ braced.clm:8:19
   8 │      P a = { 1, 2, 3 };
     │                    ^ no member left for this value
 error: no member `z` on type `P`
-    ┌─ braced.c6:10:14
+    ┌─ braced.clm:10:14
  10 │      P c = { .z = 1 };
     │               ^ unknown member
 error: giving a member a second value is not implemented yet
-    ┌─ braced.c6:11:21
+    ┌─ braced.clm:11:21
  11 │      P d = { .x = 1, .x = 2 };
     │                      ^^^^^^ 
 error: too many values for `P`
-    ┌─ braced.c6:12:21
+    ┌─ braced.clm:12:21
  12 │      P e = { .y = 1, 2 };
     │                      ^ no member left for this value
 error: giving a member a second value is not implemented yet
-    ┌─ braced.c6:13:16
+    ┌─ braced.clm:13:16
  13 │      P g = { 1, .x = 2 };
     │                 ^^^^^^ 
 error: leaving out inner braces is not implemented yet
-    ┌─ braced.c6:14:13
+    ┌─ braced.clm:14:13
  14 │      L h = { 1, 2, true };
     │              ^ 
 error: nested designators are not implemented yet
-    ┌─ braced.c6:15:13
+    ┌─ braced.clm:15:13
  15 │      L i = { .from.x = 1 };
     │              ^^^^^^^^^^^ 
 error: designators of elements are not implemented yet
-    ┌─ braced.c6:16:13
+    ┌─ braced.clm:16:13
  16 │      P j = { [0] = 1 };
     │              ^^^ 
 error: a braced initializer for `int` is not implemented yet
-    ┌─ braced.c6:17:13
+    ┌─ braced.clm:17:13
  17 │      int k = { 1 };
     │              ^^^^^ 
 error: a braced initializer for `int*` is not implemented yet
-    ┌─ braced.c6:18:14
+    ┌─ braced.clm:18:14
  18 │      int* l = {};
     │               ^^ 
 error: missing members in initializer of `R`
-    ┌─ braced.c6:19:11
+    ┌─ braced.clm:19:11
  19 │      R m = {};
     │            ^^ missing `p` and `n`
     = note: `{}` cannot make every member zero: `p` has type `int*`, which has no zero
 error: missing member in initializer of `R`
-    ┌─ braced.c6:20:11
+    ┌─ braced.clm:20:11
  20 │      R o = { .n = 1 };
     │            ^^^^^^^^^^ missing `p`
 error: missing member in initializer of `R`
-    ┌─ braced.c6:21:11
+    ┌─ braced.clm:21:11
  21 │      R q = { pointer };
     │            ^^^^^^^^^^^ missing `n`
 error: missing member in initializer of `R`
-    ┌─ braced.c6:22:22
+    ┌─ braced.clm:22:22
  22 │      N r = { .inner = { .n = 1 } };
     │                       ^^^^^^^^^^ missing `p`
 error: missing member in initializer of `N`
-    ┌─ braced.c6:23:11
+    ┌─ braced.clm:23:11
  23 │      N s = {};
     │            ^^ missing `inner`
     = note: `{}` cannot make every member zero: `inner` has type `R`, which has no zero
 error: type annotation needed
-    ┌─ braced.c6:24:14
+    ┌─ braced.clm:24:14
  24 │      auto t = { 1, 2 };
     │               ^^^^^^^^ cannot infer the type of this braced initializer
     = help: write the type before it: `(T){ ... }`
 error: missing member in initializer of `P`
-    ┌─ braced.c6:26:9
+    ┌─ braced.clm:26:9
  26 │      a = { 5 };
     │          ^^^^^ missing `y`
     = help: use `{}` to make every member zero
 error: type annotation needed
-    ┌─ braced.c6:27:10
+    ┌─ braced.clm:27:10
  27 │      a == { 1, 2 };
     │           ^^^^^^^^ cannot infer the type of this braced initializer
     = help: write the type before it: `(T){ ... }`
 error: cannot find `missing` in this scope
-    ┌─ braced.c6:28:13
+    ┌─ braced.clm:28:13
  28 │      P u = { missing, 1, true };
     │              ^^^^^^^ not found in this scope
 error: too many values for `P`
-    ┌─ braced.c6:28:25
+    ┌─ braced.clm:28:25
  28 │      P u = { missing, 1, true };
     │                          ^^^^ no member left for this value
 error: a braced initializer for `int` is not implemented yet
-    ┌─ braced.c6:29:10
+    ┌─ braced.clm:29:10
  29 │      (int){ 1 };
     │           ^^^^^ 
 error: cannot find `nowhere` in this scope
-    ┌─ braced.c6:30:6
+    ┌─ braced.clm:30:6
  30 │      (nowhere){ 1 };
     │       ^^^^^^^ not found in this scope
 error: expected a type
-    ┌─ braced.c6:31:6
+    ┌─ braced.clm:31:6
  31 │      (n){ 1 };
     │       ^ not a type
 error: cannot assign to this expression
-    ┌─ braced.c6:34:5
+    ┌─ braced.clm:34:5
  34 │      (P){ 1, 2 }.x = 2;
     │      ^^^^^^^^^^^^^ not assignable
 error: changing or pointing to a compound literal is not implemented yet
-    ┌─ braced.c6:35:13
+    ┌─ braced.clm:35:13
  35 │      P* v = &(P){ 1, 2 };
     │              ^^^^^^^^^^^ 
 error: mismatched types
-    ┌─ braced.c6:36:13
+    ┌─ braced.clm:36:13
  36 │      int w = (P){ 1, 2 };
     │              ^^^^^^^^^^^ expected `int`, found `P`
 error: too many values for `P`
-    ┌─ braced.c6:39:26
+    ┌─ braced.clm:39:26
  39 │  P bad() { return { 1, 2, 3 }; }
     │                           ^ no member left for this value

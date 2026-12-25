@@ -1,4 +1,4 @@
-error: cannot find `a.c6i` or `a.c6`
-    ┌─ main.c6:1:12
+error: cannot find `a.clmi` or `a.clm`
+    ┌─ main.clm:1:12
   1 │  module a = #include "a";
     │             ^^^^^^^^^^^^ module not found

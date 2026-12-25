@@ -1,2 +1,2 @@
-cast_too_large.c6:3:12: check failed: the value does not fit in the integer type
+cast_too_large.clm:3:12: check failed: the value does not fit in the integer type
 exit status 134

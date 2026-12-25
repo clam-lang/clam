@@ -1,5 +1,5 @@
 error: `functor` is not supported
-    ┌─ functor_ocaml_keyword.c6:1:12
+    ┌─ functor_ocaml_keyword.clm:1:12
   1 │  module f = functor (p : S) -> struct end;
     │             ^^^^^^^ OCaml syntax
     = help: write the parameters after the name: `module f(p : S) { ... }`

@@ -1,5 +1,5 @@
 error: C declarator syntax is not supported
-    ┌─ function_param_c_array.c6:1:15
+    ┌─ function_param_c_array.clm:1:15
   1 │  int sum(int xs[], int n);
     │                ^^ brackets after the name
     = help: write `int[] xs` for a slice, which is a pointer and a length

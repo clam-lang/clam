@@ -1,4 +1,4 @@
 error: expected `{` or `=`, found `;`
-    ┌─ module_type_missing_definition.c6:1:14
+    ┌─ module_type_missing_definition.clm:1:14
   1 │  module type S;
     │               ^ expected `{` or `=`

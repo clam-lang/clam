@@ -1,0 +1,15 @@
+// c-testsuite 00116
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0120-funpar.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+f(int f)
+{
+	return f;
+}
+
+int
+main()
+{
+	return f(0);
+}

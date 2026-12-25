@@ -1,8 +1,8 @@
 error: expected `;`, found `using`
-    ┌─ using_missing_semicolon.c6:1:11
+    ┌─ using_missing_semicolon.clm:1:11
   1 │  using m::a
     │            ^ expected `;`
 error: expected `;`, found `int`
-    ┌─ using_missing_semicolon.c6:2:15
+    ┌─ using_missing_semicolon.clm:2:15
   2 │  using module m
     │                ^ expected `;`

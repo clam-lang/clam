@@ -1,5 +1,5 @@
 error: expected a name, found `union`
-    ┌─ type_def_keyword_name.c6:1:6
+    ┌─ type_def_keyword_name.clm:1:6
   1 │  type union = int;
     │       ^^^^^ expected a name
     = help: write `union` in backticks to use it as a name

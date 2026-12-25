@@ -1,2 +1,2 @@
-bit_field_initializer.c6:3:54: check failed: the value does not fit in the bit-field
+bit_field_initializer.clm:3:54: check failed: the value does not fit in the bit-field
 exit status 134

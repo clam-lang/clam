@@ -1,4 +1,4 @@
 error: expected `(`, found `x`
-    ┌─ typeof_missing_parens.c6:1:8
+    ┌─ typeof_missing_parens.clm:1:8
   1 │  typeof x y;
     │         ^ expected `(`

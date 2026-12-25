@@ -1,5 +1,5 @@
 error: expected `]`, found `)`
-    ┌─ sizeof_index_missing_closer.c6:1:19
+    ┌─ sizeof_index_missing_closer.clm:1:19
   1 │  int a = sizeof(x[1);
     │                  - ^ expected `]`
     │                  │

@@ -1,15 +1,15 @@
 error: preprocessor directive `#ifndef` is not supported
-    ┌─ directive_ifndef.c6:1:1
+    ┌─ directive_ifndef.clm:1:1
   1 │  #ifndef HEADER_H
     │  ^^^^^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
 error: preprocessor directive `#define` is not supported
-    ┌─ directive_ifndef.c6:2:1
+    ┌─ directive_ifndef.clm:2:1
   2 │  #define HEADER_H
     │  ^^^^^^^ there is no preprocessor
     = help: use `constexpr` for a constant, and a function or a generic function to share code
 error: preprocessor directive `#endif` is not supported
-    ┌─ directive_ifndef.c6:4:1
+    ┌─ directive_ifndef.clm:4:1
   4 │  #endif
     │  ^^^^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`

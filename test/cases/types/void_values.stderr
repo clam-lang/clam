@@ -1,40 +1,40 @@
 error: mismatched types
-    ┌─ void_values.c6:4:13
+    ┌─ void_values.clm:4:13
   4 │      int x = f();
     │              ^^^ expected `int`, found `void`
 error: mismatched types
-    ┌─ void_values.c6:5:9
+    ┌─ void_values.clm:5:9
   5 │      n = f();
     │          ^^^ expected `int`, found `void`
 error: cannot use a value of type `void`
-    ┌─ void_values.c6:6:9
+    ┌─ void_values.clm:6:9
   6 │      n = f() + f();
     │          ^^^ has type `void`
 error: cannot use a value of type `void`
-    ┌─ void_values.c6:7:9
+    ┌─ void_values.clm:7:9
   7 │      n = f() + 1;
     │          ^^^ has type `void`
 error: cannot use a value of type `void`
-    ┌─ void_values.c6:8:9
+    ┌─ void_values.clm:8:9
   8 │      if (f()) {}
     │          ^^^ has type `void`
 error: cannot use a value of type `void`
-    ┌─ void_values.c6:9:13
+    ┌─ void_values.clm:9:13
   9 │      while (!f()) {}
     │              ^^^ has type `void`
 error: cannot use a value of type `void`
-    ┌─ void_values.c6:10:9
+    ┌─ void_values.clm:10:9
  10 │      if (f() && n) {}
     │          ^^^ has type `void`
 error: cannot use a value of type `void`
-    ┌─ void_values.c6:11:9
+    ┌─ void_values.clm:11:9
  11 │      if (f() == f()) {}
     │          ^^^^^^^^^^ has type `void`
 error: cannot apply `?:` to `void` and `int`
-    ┌─ void_values.c6:13:5
+    ┌─ void_values.clm:13:5
  13 │      n ? f() : 1;
     │      ^^^^^^^^^^^ the operands have different types
 error: mismatched types
-    ┌─ void_values.c6:14:7
+    ┌─ void_values.clm:14:7
  14 │      g(f());
     │        ^^^ expected `int`, found `void`

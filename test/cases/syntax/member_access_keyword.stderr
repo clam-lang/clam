@@ -1,9 +1,9 @@
 error: expected a member name, found `default`
-    ┌─ member_access_keyword.c6:1:11
+    ┌─ member_access_keyword.clm:1:11
   1 │  int x = p.default;
     │            ^^^^^^^ expected a member name
     = help: write `default` in backticks to use it as a name
 error: expected a member name, found `;`
-    ┌─ member_access_keyword.c6:2:11
+    ┌─ member_access_keyword.clm:2:11
   2 │  int y = p.;
     │            ^ expected a member name

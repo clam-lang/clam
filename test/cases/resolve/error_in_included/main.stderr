@@ -1,5 +1,5 @@
 error: the name `twice` is declared multiple times
-    ┌─ math.c6:2:5
+    ┌─ math.clm:2:5
   1 │  int twice(int a) { return a; }
     │      ----- previous declaration of `twice` here
   2 │  int twice(int a) { return a; }

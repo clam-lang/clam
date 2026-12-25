@@ -1,43 +1,43 @@
 error: the name `RED` is declared multiple times
-    ┌─ enum_names.c6:1:33
+    ┌─ enum_names.clm:1:33
   1 │  type Color = enum { RED, GREEN, RED };
     │                      ---         ^^^ `RED` redeclared here
     │                      │
     │                      previous declaration of `RED` here
 error: the name `GREEN` is declared multiple times
-    ┌─ enum_names.c6:2:5
+    ┌─ enum_names.clm:2:5
   1 │  type Color = enum { RED, GREEN, RED };
     │                           ----- previous declaration of `GREEN` here
   2 │  int GREEN = 1;
     │      ^^^^^ `GREEN` redeclared here
 error: the name `main` is declared multiple times
-    ┌─ enum_names.c6:5:5
+    ┌─ enum_names.clm:5:5
   3 │  type Other = enum { BLUE, main };
     │                            ---- previous declaration of `main` here
   4 │  
   5 │  int main() {
     │      ^^^^ `main` redeclared here
 error: the name `LOCAL` is declared multiple times
-    ┌─ enum_names.c6:7:12
+    ┌─ enum_names.clm:7:12
   6 │      int LOCAL = 1;
     │          ----- previous declaration of `LOCAL` here
   7 │      enum { LOCAL, TWICE, TWICE } x = TWICE;
     │             ^^^^^ `LOCAL` redeclared here
 error: the name `TWICE` is declared multiple times
-    ┌─ enum_names.c6:7:26
+    ┌─ enum_names.clm:7:26
   7 │      enum { LOCAL, TWICE, TWICE } x = TWICE;
     │                    -----  ^^^^^ `TWICE` redeclared here
     │                    │
     │                    previous declaration of `TWICE` here
 error: cannot find `INNER` in this scope
-    ┌─ enum_names.c6:9:9
+    ┌─ enum_names.clm:9:9
   9 │      x = INNER;
     │          ^^^^^ not found in this scope
 error: cannot find module `Color` in this scope
-    ┌─ enum_names.c6:11:9
+    ┌─ enum_names.clm:11:9
  11 │      x = Color::RED;
     │          ^^^^^ not found in this scope
 error: expected a type
-    ┌─ enum_names.c6:12:5
+    ┌─ enum_names.clm:12:5
  12 │      RED r;
     │      ^^^ not a type

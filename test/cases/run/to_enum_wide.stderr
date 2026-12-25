@@ -1,2 +1,2 @@
-to_enum_wide.c6:5:15: check failed: no enumerator has the value of the operand of `#to_enum`
+to_enum_wide.clm:5:15: check failed: no enumerator has the value of the operand of `#to_enum`
 exit status 134

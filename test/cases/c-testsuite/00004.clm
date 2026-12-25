@@ -1,0 +1,16 @@
+// c-testsuite 00004
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0004-pointer.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	int x;
+	int* p;
+	
+	x = 4;
+	p = &x;
+	*p = 0;
+
+	return *p;
+}

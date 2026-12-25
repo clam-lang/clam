@@ -116,12 +116,12 @@ let abstract_type_in_module span =
 
 let body_in_interface span =
   Diagnostic.error span ~label:"defined here"
-    ~notes:[ Help "define it in the `.c6` file" ]
+    ~notes:[ Help "define it in the `.clm` file" ]
     "function defined in an interface"
 
 let module_not_found name span =
   Diagnostic.error span ~label:"module not found"
-    (Format.asprintf "cannot find `%s.c6i` or `%s.c6`" name name)
+    (Format.asprintf "cannot find `%s.clmi` or `%s.clm`" name name)
 
 let headers_failed errors span =
   Diagnostic.error span ~label:"cannot be read as C"

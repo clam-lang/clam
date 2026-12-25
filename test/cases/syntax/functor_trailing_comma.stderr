@@ -1,4 +1,4 @@
 error: expected a functor parameter, found `)`
-    ┌─ functor_trailing_comma.c6:1:16
+    ┌─ functor_trailing_comma.clm:1:16
   1 │  module f(p : S,) { }
     │                 ^ expected a functor parameter

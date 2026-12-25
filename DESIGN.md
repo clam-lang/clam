@@ -1,11 +1,11 @@
-# C6 design draft
+# Clam design draft
 
-Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the examples is provisional; the decisions are in the prose.
+Status: first draft, 2026-12-24. The name is an anagram of Caml that starts with C. The commands are `clam`, `clamc` and `clam-lsp`, and the files are `.clm` and `.clmi`. Syntax in the examples is provisional; the decisions are in the prose.
 
 ## Goals
 
 - An evolution of C23: same expressions, statements, types, layout and calling convention.
-- Code that compiles as both C and C6 must behave the same in both. C6 may be stricter and reject what C allows, but must not give it another meaning.- ABI compatible with C. Calling C is direct; being called from C is explicit. Not a source superset.
+- Code that compiles as both C and Clam must behave the same in both. Clam may be stricter and reject what C allows, but must not give it another meaning.- ABI compatible with C. Calling C is direct; being called from C is explicit. Not a source superset.
 - An OCaml-style module system: structures, signatures, functors.
 - Fix the well-known problems: null, untagged unions, NUL-terminated strings, cleanup, error handling.
 - Borrow from Zig and C3 where they have already solved something.
@@ -94,7 +94,7 @@ module array_stack : IntStack {
 - A struct body in a module type gives each module ascribed to it its own type, as in OCaml. Unlike OCaml the module does not write the body again.
 - Matching a module against a signature, and scoping, follow OCaml: order does not matter, extra declarations are hidden, and a nested module sees the names of the modules around it.
 - A signature can give a type with its definition, `type Point = struct { int x; int y; };`, so that users see its members, as in an OCaml `.mli`.
-- A type left abstract in a signature is an incomplete type outside the module, as `struct Stack;` is in C: it can be used only behind a pointer. Its size is not in the interface, so a module compiles against the `.c6i` alone, and changing a private representation does not recompile the modules that use it. A type that users hold by value is given with its definition.
+- A type left abstract in a signature is an incomplete type outside the module, as `struct Stack;` is in C: it can be used only behind a pointer. Its size is not in the interface, so a module compiles against the `.clmi` alone, and changing a private representation does not recompile the modules that use it. A type that users hold by value is given with its definition.
 - The exception is an abstract type of a functor parameter, such as `Key` in `sorted_set(elem : Ord)` below. It is complete inside the functor, because the functor is compiled for each application, where the type is known. The argument must supply a complete type for it, which is checked at the application.
 
 ### Naming
@@ -131,7 +131,7 @@ int_set::insert(&s, 5);
 - A functor can have a signature on its result, with the parameters in scope: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`. This is how a functor hides its representation.
 - `SetOf<Key = elem::Key>` is `SetOf` with its abstract type `Key` made equal to `elem::Key`. It does the job of OCaml's `with type`, in the syntax of Rust's `Iterator<Item = u32>`.
 - A module type can be written by name, refined as above, or in place as `{ ... }`, which is OCaml's `sig ... end`.
-- In a `.c6i` a functor is declared by its header and its module type, with no body: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The definition in the `.c6` need not repeat the module type.
+- In a `.clmi` a functor is declared by its header and its module type, with no body: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The definition in the `.clm` need not repeat the module type.
 - A functor is for a parameter that comes with operations. Code that is generic over a bare type uses a type parameter instead (see Generics).
 - An application bound to a name is a concrete module. For now an application must be bound, and its arguments are module names; `sorted_set(int_ord)::Set` and `f(g(x))` are not accepted. Whether to relax this will be decided during implementation.
 - A module or module type can be given another name: `module tcp = net::tcp;`, `module type Stack = IntStack;`. Like `type`, this is only an alias.
@@ -151,11 +151,11 @@ Unlike Go, a pointer is never dereferenced into a by-value parameter, because th
 
 ### Files and includes
 
-A file `tcp.c6` is a module. Its contents are the module body, with no `module` wrapper. `tcp.c6i`, if present, is its signature: its contents are implicitly a module type, as with OCaml's `.mli`. Without one, the whole file is the interface.
+A file `tcp.clm` is a module. Its contents are the module body, with no `module` wrapper. `tcp.clmi`, if present, is its signature: its contents are implicitly a module type, as with OCaml's `.mli`. Without one, the whole file is the interface.
 
-Unlike an `.mli`, the interface is part of the module, so nothing is defined twice. A type defined in `tcp.c6i` is in scope in `tcp.c6` and is not repeated there. `tcp.c6` supplies what the interface leaves open: the definition of each abstract type and the body of each function, plus anything private. This gets what C gets from a `.c` including its own `.h`, but checked. The interface must stand alone: it cannot use names that only `tcp.c6` declares.
+Unlike an `.mli`, the interface is part of the module, so nothing is defined twice. A type defined in `tcp.clmi` is in scope in `tcp.clm` and is not repeated there. `tcp.clm` supplies what the interface leaves open: the definition of each abstract type and the body of each function, plus anything private. This gets what C gets from a `.c` including its own `.h`, but checked. The interface must stand alone: it cannot use names that only `tcp.clm` declares.
 
-An interface can also hold constants (`constexpr int MAX_CONN = 64;`), variables (`int verbosity;`, defined in the `.c6`) and module bindings (`module tcp = #include "net/tcp";`, which is how a module with an interface exposes `net::tcp`). The rule is the same throughout: what the interface defines in full is not repeated, and what it only declares is completed in the `.c6`.
+An interface can also hold constants (`constexpr int MAX_CONN = 64;`), variables (`int verbosity;`, defined in the `.clm`) and module bindings (`module tcp = #include "net/tcp";`, which is how a module with an interface exposes `net::tcp`). The rule is the same throughout: what the interface defines in full is not repeated, and what it only declares is completed in the `.clm`.
 
 A module in another file is brought in with `#include`, named without an extension:
 
@@ -166,14 +166,14 @@ module io  = #include "<std/io>";
 tcp::connect(addr);
 ```
 
-- The name resolves to `tcp.c6i` if it exists, otherwise `tcp.c6`. Writing either extension is an error. A name with an extension, such as `"<stdio.h>"`, is a C header.
+- The name resolves to `tcp.clmi` if it exists, otherwise `tcp.clm`. Writing either extension is an error. A name with an extension, such as `"<stdio.h>"`, is a C header.
 - The search is C's: a plain name is looked up relative to the including file, and may start with `./`; a name in angle brackets, `"<std/io>"`, through the paths in the build configuration.
 - A module is identified by its resolved file. Including it from several places gives the same module, with the same types, and it is compiled once.
-- There is no global module tree and no other way to refer to a module in another file. Directories do not nest by themselves: `net.c6` containing `module tcp = #include "net/tcp";` is what makes `net::tcp` exist.
+- There is no global module tree and no other way to refer to a module in another file. Directories do not nest by themselves: `net.clm` containing `module tcp = #include "net/tcp";` is what makes `net::tcp` exist.
 - Module paths are written with `::`. `.` is only for fields and method calls, so a local variable never hides a module. Module names are lower case.
 - Modules and module types each have their own name space, as in OCaml, so a module `string` and a variable `string` can coexist. Types still share a name space with functions and variables. There is no real choice: C does the same for typedef names, so imported headers rely on it, and it is what makes `sizeof(x)`, `typeof(x)` and a macro argument unambiguous when the operand can be either a type or an expression.
 - Includes cannot form a cycle.
-- A functor's body must be available wherever it is applied, so a library that exports a functor ships its source or a compiled form of it, not only a `.c6i`.
+- A functor's body must be available wherever it is applied, so a library that exports a functor ships its source or a compiled form of it, not only a `.clmi`.
 
 ### `using`
 
@@ -188,7 +188,7 @@ using module std;      // every name in std, as OCaml's open
 - The syntax is C++'s and the braces are Rust's. `using` is a keyword.
 - It is allowed at module level only, for now. In a function it is an error. As the order does not matter there, a `using` does not see what another brings in: `using m::sub; using module sub;` is written `using module m::sub;`.
 - It only gives another way to write a name: `a` and `std::a` are the same entity. `using std::vec` brings in whatever `vec` names, which can be an entity, a module and a module type at once.
-- As with OCaml's `open`, the names are not members of the module that has the `using`, and one in a `.c6i` is not in effect in the `.c6`.
+- As with OCaml's `open`, the names are not members of the module that has the `using`, and one in a `.clmi` is not in effect in the `.clm`.
 - Tags are not brought in. `struct libc::stat` stays the only spelling.
 - Clashes follow Rust. A name in `using std::a` counts as declared there, so another `a` in the module is an error. The names of `using module` are weaker: whatever else the module declares hides them, and a name that two of them give is an error only where it is used. One entity that arrives twice is not a clash, which C headers rely on: `size_t` is in most of them. OCaml's rule, that the last `open` wins, was rejected because the order means nothing at module level, and because a library that adds a name could silently change what a program means.
 
@@ -228,7 +228,7 @@ swap(&x, &y);
 - **Exact matching to start.** Inference does not look through coercions: an `int[4]` does not match a `T[]` parameter, so it is `fill(arr[..], 0)` or `fill::<int>(arr, 0)`. Whether a literal is an exception is open, now that `1` is always an `int`: `v.push(1)` with a `Vec<uint8_t>`. This is the simplest rule and will be loosened if it turns out to be a nuisance.
 - **Operations are passed in.** A function that needs to compare or hash takes the operation as an argument, `void sort<T>(T[] xs, bool(T* a, T* b)* less);`, or is written as a functor.
 - **Compiled per use.** Each distinct set of type arguments is compiled separately. `Vec<int>` is the same type wherever it is written.
-- **Declared in the interface, defined in the implementation.** A `.c6i` contains only the declaration, `void swap<T>(T* a, T* b);`, never code. The compiler must be able to see the body wherever the function is used, from the source or from a compiled form of the module. This and functors are the two exceptions to compiling against interfaces alone.
+- **Declared in the interface, defined in the implementation.** A `.clmi` contains only the declaration, `void swap<T>(T* a, T* b);`, never code. The compiler must be able to see the body wherever the function is used, from the source or from a compiled form of the module. This and functors are the two exceptions to compiling against interfaces alone.
 
 ### Built-in type constructors
 
@@ -506,7 +506,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - Untagged unions stay in the language, for interop. They are C's: any member can be read, whichever was stored, and nothing checks it. A braced initializer gives exactly one member, and one that gives two is an error, where in C the last one wins.
 - Bit-fields, `volatile`, `restrict` and `alignas` are kept as in C23, except that a value stored in a bit-field must fit. C drops the high bits silently. `x & 7` drops them on purpose.
 - `const` is unchanged: everything is mutable unless declared `const`. It is placed as in C: `const char*` or `char const*` is a pointer to `const char`, and `char* const` is a `const` pointer.
-- `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.c6i` leaves it out.
+- `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.clmi` leaves it out.
 - `extern` declares a C symbol that has no header, such as a function written in assembly: `extern void context_switch(void* from, void* to);`. It is not needed for anything that comes from an `#include`. It works for variables too, such as a symbol defined by a linker script: `extern char __bss_start;`.
 - The initialiser of a module-level variable must be a constant expression, as in C. No code runs before `main` to initialise globals.
 - `main` can take its arguments as a slice, `int main(char*[] args)`, or none. C's `argc` and `argv` are an error, since `argv` ends in a null pointer that its type would have to allow.
@@ -522,9 +522,9 @@ Error handling is result style: errors are values, a function that can fail says
 
 ## Building
 
-There are two programs. `c6c` is the compiler: it turns one module into one C file, and starts no other program. `c6` builds a program: it finds the modules from the root's includes, writes a ninja file and runs ninja. Each module has two steps, `c6c` and then `cc`. Modules are compiled in parallel and, after a change, only those that read what changed. If the C of a module stays as it was, `cc` is not run on it.
+There are two programs. `clamc` is the compiler: it turns one module into one C file, and starts no other program. `clam` builds a program: it finds the modules from the root's includes, writes a ninja file and runs ninja. Each module has two steps, `clamc` and then `cc`. Modules are compiled in parallel and, after a change, only those that read what changed. If the C of a module stays as it was, `cc` is not run on it.
 
-`c6c` reads the interfaces of included modules from source, and writes a list of the files it read for ninja, as C compilers do. There is no compiled form of an interface, as there is in OCaml, so no module waits for another. The cost is that an interface, and the C headers it includes, are read again for each module that includes it.
+`clamc` reads the interfaces of included modules from source, and writes a list of the files it read for ninja, as C compilers do. There is no compiled form of an interface, as there is in OCaml, so no module waits for another. The cost is that an interface, and the C headers it includes, are read again for each module that includes it.
 
 ## Build modes
 

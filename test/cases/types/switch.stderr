@@ -1,52 +1,52 @@
 error: cannot `switch` on a value of type `void`
-    ┌─ switch.c6:4:12
+    ┌─ switch.clm:4:12
   4 │      switch (nothing()) {}
     │             ^^^^^^^^^^^ expected an integer, a `bool`, an enum, or an enum union
 error: duplicate `case` value
-    ┌─ switch.c6:6:34
+    ┌─ switch.clm:6:34
   6 │      switch (b) { case 2: case 1: case true: }
     │                           ------- ^^^^^^^^^^ value already used
     │                           │
     │                           first used here
 error: attempt to use a non-constant value in a `case` label
-    ┌─ switch.c6:7:23
+    ┌─ switch.clm:7:23
   7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
     │                        ^ non-constant value
 error: mismatched types
-    ┌─ switch.c6:7:31
+    ┌─ switch.clm:7:31
   7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
     │                                ^^^^^^^ expected `int`, found `void`
 error: evaluation of a `case` label failed
-    ┌─ switch.c6:7:45
+    ┌─ switch.clm:7:45
   7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
     │                                              ^^^^^ this divides by zero
 error: duplicate `case` value
-    ┌─ switch.c6:11:9
+    ┌─ switch.clm:11:9
   9 │          case 1:
     │          ------- first used here
  10 │          case 2:
  11 │          case 1:
     │          ^^^^^^^ value already used
 error: duplicate `case` value
-    ┌─ switch.c6:13:9
+    ┌─ switch.clm:13:9
  10 │          case 2:
     │          ------- first used here
     ·  
  13 │          case 3 - 1:
     │          ^^^^^^^^^^^ value already used
 error: multiple `default` labels in one `switch`
-    ┌─ switch.c6:14:9
+    ┌─ switch.clm:14:9
  12 │          default:
     │          -------- first `default` here
  13 │          case 3 - 1:
  14 │          default:
     │          ^^^^^^^^ second `default`
 error: cannot find `missing` in this scope
-    ┌─ switch.c6:16:23
+    ┌─ switch.clm:16:23
  16 │      switch (n) { case missing: }
     │                        ^^^^^^^ not found in this scope
 error: cannot use `x` from another case of the `switch`
-    ┌─ switch.c6:17:52
+    ┌─ switch.clm:17:52
  17 │      switch (n) { case 1: int x = 1; break; case 2: x = 2; }
     │                               -                     ^ not in scope in this case
     │                               │
@@ -54,6 +54,6 @@ error: cannot use `x` from another case of the `switch`
     = note: each case of a `switch` is its own scope
     = help: declare `x` before the `switch` to share it
 error: attributes are not implemented yet
-    ┌─ switch.c6:18:18
+    ┌─ switch.clm:18:18
  18 │      switch (n) { [[maybe_unused]] case 1: }
     │                   ^^^^^^^^^^^^^^^^ 

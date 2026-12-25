@@ -1,101 +1,101 @@
 error: mismatched types
-    ┌─ mismatch.c6:6:13
+    ┌─ mismatch.clm:6:13
   6 │      int x = r;
     │              ^ expected `int`, found `int*`
 error: mismatched types
-    ┌─ mismatch.c6:7:9
+    ┌─ mismatch.clm:7:9
   7 │      n = p;
     │          ^ expected `int`, found `P`
 error: mismatched types
-    ┌─ mismatch.c6:8:9
+    ┌─ mismatch.clm:8:9
   8 │      p = n;
     │          ^ expected `P`, found `int`
 error: mismatched types
-    ┌─ mismatch.c6:9:9
+    ┌─ mismatch.clm:9:9
   9 │      p = q;
     │          ^ expected `P`, found `Q`
 error: mismatched types
-    ┌─ mismatch.c6:10:9
+    ┌─ mismatch.clm:10:9
  10 │      r = n;
     │          ^ expected `int*`, found `int`
     = help: write the null pointer as `nullptr`
 error: mismatched types
-    ┌─ mismatch.c6:11:9
+    ┌─ mismatch.clm:11:9
  11 │      r = 0;
     │          ^ expected `int*`, found `int`
     = help: write the null pointer as `nullptr`
 error: mismatched types
-    ┌─ mismatch.c6:12:9
+    ┌─ mismatch.clm:12:9
  12 │      s = d;
     │          ^ expected `int*?`, found `double`
 error: mismatched types
-    ┌─ mismatch.c6:13:9
+    ┌─ mismatch.clm:13:9
  13 │      b = r;
     │          ^ expected `bool`, found `int*`
 error: mismatched types
-    ┌─ mismatch.c6:14:9
+    ┌─ mismatch.clm:14:9
  14 │      d = r;
     │          ^ expected `double`, found `int*`
 error: mismatched types
-    ┌─ mismatch.c6:15:9
+    ┌─ mismatch.clm:15:9
  15 │      n = c;
     │          ^ expected `int`, found `Color`
     = help: write the conversion: `#cast(int, ...)`
 error: mismatched types
-    ┌─ mismatch.c6:16:9
+    ┌─ mismatch.clm:16:9
  16 │      b = c;
     │          ^ expected `bool`, found `Color`
     = help: write the conversion: `#cast(bool, ...)`
 error: mismatched types
-    ┌─ mismatch.c6:17:9
+    ┌─ mismatch.clm:17:9
  17 │      c = n;
     │          ^ expected `Color`, found `int`
     = help: use `#to_enum(Color, ...)`, which checks that an enumerator has the value
 error: mismatched types
-    ┌─ mismatch.c6:18:9
+    ┌─ mismatch.clm:18:9
  18 │      c = b;
     │          ^ expected `Color`, found `bool`
 error: mismatched types
-    ┌─ mismatch.c6:19:9
+    ┌─ mismatch.clm:19:9
  19 │      c = 0;
     │          ^ expected `Color`, found `int`
     = help: use `#to_enum(Color, ...)`, which checks that an enumerator has the value
 error: mismatched types
-    ┌─ mismatch.c6:20:9
+    ┌─ mismatch.clm:20:9
  20 │      n = nullptr;
     │          ^^^^^^^ expected `int`, found `nullptr_t`
 error: mismatched types
-    ┌─ mismatch.c6:21:9
+    ┌─ mismatch.clm:21:9
  21 │      n = "text";
     │          ^^^^^^ expected `int`, found `const char[]`
 error: pointer arithmetic is not implemented yet
-    ┌─ mismatch.c6:22:10
+    ┌─ mismatch.clm:22:10
  22 │      n += r;
     │           ^ 
 error: cannot do arithmetic on `P`
-    ┌─ mismatch.c6:23:10
+    ┌─ mismatch.clm:23:10
  23 │      n -= p;
     │           ^ expected a number
 error: cannot do arithmetic on `Color`
-    ┌─ mismatch.c6:24:10
+    ┌─ mismatch.clm:24:10
  24 │      n *= c;
     │           ^ expected a number
     = help: convert it to an integer first: `#cast(int, ...)`
 error: cannot apply `?:` to `int` and `P`
-    ┌─ mismatch.c6:25:9
+    ┌─ mismatch.clm:25:9
  25 │      n = b ? n : p;
     │          ^^^^^^^^^ the operands have different types
 error: cannot apply `==` to `int` and `int*`
-    ┌─ mismatch.c6:26:9
+    ┌─ mismatch.clm:26:9
  26 │      if (n == r) {}
     │          ^^^^^^ the operands have different types
     = help: write the null pointer as `nullptr`
 error: cannot apply `<` to `int` and `Color`
-    ┌─ mismatch.c6:27:9
+    ┌─ mismatch.clm:27:9
  27 │      if (n < c) {}
     │          ^^^^^ the operands have different types
     = help: convert it to an integer first: `#cast(int, ...)`
 error: mismatched types
-    ┌─ mismatch.c6:30:24
+    ┌─ mismatch.clm:30:24
  30 │  int g(int* r) { return r; }
     │                         ^ expected `int`, found `int*`

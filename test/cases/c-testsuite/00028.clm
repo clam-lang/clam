@@ -1,0 +1,13 @@
+// c-testsuite 00028
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0029-band.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	int x;
+	
+	x = 1;
+	x = x & 3;
+	return x - 1;
+}

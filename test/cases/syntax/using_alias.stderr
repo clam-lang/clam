@@ -1,5 +1,5 @@
 error: cannot define a type with `using`
-    ┌─ using_alias.c6:1:9
+    ┌─ using_alias.clm:1:9
   1 │  using T = int;
     │          ^ C++ syntax
     = help: use `type`: `type N = T;`

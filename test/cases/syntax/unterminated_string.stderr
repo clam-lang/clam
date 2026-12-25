@@ -1,5 +1,5 @@
 error: unterminated string literal
-    ┌─ unterminated_string.c6:1:12
+    ┌─ unterminated_string.clm:1:12
   1 │  char[] s = "oops
     │             ^^^^^ missing closing `"`
     = note: a string literal must end on the line it starts on

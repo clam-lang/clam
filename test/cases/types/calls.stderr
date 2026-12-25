@@ -1,32 +1,32 @@
 error: this function takes 2 arguments but 1 argument was supplied
-    ┌─ calls.c6:6:5
+    ┌─ calls.clm:6:5
   6 │      f(1);
     │      ^^^^ expected 2, found 1
     = note: the function has type `int(int, int)`
 error: this function takes 2 arguments but 3 arguments were supplied
-    ┌─ calls.c6:7:5
+    ┌─ calls.clm:7:5
   7 │      f(1, 2, 3);
     │      ^^^^^^^^^^ expected 2, found 3
     = note: the function has type `int(int, int)`
 error: this function takes 0 arguments but 1 argument was supplied
-    ┌─ calls.c6:8:5
+    ┌─ calls.clm:8:5
   8 │      none(1);
     │      ^^^^^^^ expected 0, found 1
     = note: the function has type `void()`
 error: this function takes 1 argument but 0 arguments were supplied
-    ┌─ calls.c6:9:5
+    ┌─ calls.clm:9:5
   9 │      one();
     │      ^^^^^ expected 1, found 0
     = note: the function has type `void(int)`
 error: expected a function, found `int`
-    ┌─ calls.c6:10:5
+    ┌─ calls.clm:10:5
  10 │      n(1);
     │      ^ not a function
 error: expected a function, found `int`
-    ┌─ calls.c6:12:5
+    ┌─ calls.clm:12:5
  12 │      f(1, 2)(3);
     │      ^^^^^^^ not a function
 error: expected a function, found `int`
-    ┌─ calls.c6:13:5
+    ┌─ calls.clm:13:5
  13 │      1(2);
     │      ^ not a function

@@ -1,4 +1,4 @@
 error: `case` outside of a `switch`
-    ┌─ case_outside_switch.c6:2:5
+    ┌─ case_outside_switch.clm:2:5
   2 │      case 1: g();
     │      ^^^^ not directly in the braces of a `switch`

@@ -1,4 +1,4 @@
 error: invalid number `08`
-    ┌─ main.c6:1:9
+    ┌─ main.clm:1:9
   1 │  int x = 08;
     │          ^^ invalid digit for a constant that starts with `0`, which is octal

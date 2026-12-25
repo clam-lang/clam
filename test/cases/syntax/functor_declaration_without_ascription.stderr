@@ -1,5 +1,5 @@
 error: functor declared without a body or a module type
-    ┌─ functor_declaration_without_ascription.c6:1:16
+    ┌─ functor_declaration_without_ascription.clm:1:16
   1 │  module f(p : S);
     │                 ^ missing a module type
     = help: write the module type of its body: `module f(p : S) : T;`

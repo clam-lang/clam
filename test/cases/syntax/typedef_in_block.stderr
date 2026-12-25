@@ -1,5 +1,5 @@
 error: `typedef` is not supported
-    ┌─ typedef_in_block.c6:2:5
+    ┌─ typedef_in_block.clm:2:5
   2 │      typedef int local;
     │      ^^^^^^^ not part of the language
     = help: write `type local = int;`

@@ -1,5 +1,5 @@
 error: unterminated character constant
-    ┌─ unterminated_char.c6:1:10
+    ┌─ unterminated_char.clm:1:10
   1 │  char c = 'a
     │           ^^ missing closing `'`
     = note: a character constant must end on the line it starts on

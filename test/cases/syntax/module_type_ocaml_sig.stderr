@@ -1,4 +1,4 @@
 error: expected `;`, found `end`
-    ┌─ module_type_ocaml_sig.c6:1:21
+    ┌─ module_type_ocaml_sig.clm:1:21
   1 │  module type S = sig end;
     │                      ^^^ expected `;`

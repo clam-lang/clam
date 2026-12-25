@@ -1,4 +1,4 @@
 error: expected an expression, found `)`
-    ┌─ if_declaration_missing_condition.c6:2:21
+    ┌─ if_declaration_missing_condition.clm:2:21
   2 │      if (int n = g();) h();
     │                      ^ expected an expression

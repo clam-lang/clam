@@ -1,4 +1,4 @@
 error: expected `,` or `]`, found `deprecated`
-    ┌─ attribute_missing_comma.c6:1:13
+    ┌─ attribute_missing_comma.clm:1:13
   1 │  [[nodiscard deprecated]] int f();
     │              ^^^^^^^^^^ expected `,` or `]`

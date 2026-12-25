@@ -1,5 +1,5 @@
 error: preprocessor directive `#undef` is not supported
-    ┌─ directive_undef.c6:1:1
+    ┌─ directive_undef.clm:1:1
   1 │  #undef MAX
     │  ^^^^^^ there is no preprocessor
     = note: a name is in scope in the module or block that declares it, and is never removed

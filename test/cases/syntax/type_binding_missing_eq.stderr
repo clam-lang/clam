@@ -1,5 +1,5 @@
 error: invalid type binding
-    ┌─ type_binding_missing_eq.c6:1:17
+    ┌─ type_binding_missing_eq.clm:1:17
   1 │  module m : S<Key> { }
     │                  ^ no `=`
     = help: write a type binding as `name = type`

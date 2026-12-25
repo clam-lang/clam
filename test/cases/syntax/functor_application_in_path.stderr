@@ -1,23 +1,23 @@
 error: a functor application cannot be used in a path
-    ┌─ functor_application_in_path.c6:1:16
+    ┌─ functor_application_in_path.clm:1:16
   1 │  module m = f(a)::inner;
     │                 ^^ not allowed here
     = note: the language has not decided this yet
     = help: bind the application first: `module m = f(a);`
 error: a functor application cannot be used in a path
-    ┌─ functor_application_in_path.c6:2:5
+    ┌─ functor_application_in_path.clm:2:5
   2 │  f(a)::T x;
     │      ^^ not allowed here
     = note: the language has not decided this yet
     = help: bind the application first: `module m = f(a);`
 error: a functor application cannot be used in a path
-    ┌─ functor_application_in_path.c6:4:9
+    ┌─ functor_application_in_path.clm:4:9
   4 │      f(a)::T y;
     │          ^^ not allowed here
     = note: the language has not decided this yet
     = help: bind the application first: `module m = f(a);`
 error: a functor application cannot be used in a path
-    ┌─ functor_application_in_path.c6:5:16
+    ┌─ functor_application_in_path.clm:5:16
   5 │      return f(a)::size();
     │                 ^^ not allowed here
     = note: the language has not decided this yet

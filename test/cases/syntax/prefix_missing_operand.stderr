@@ -1,12 +1,12 @@
 error: expected an expression, found `;`
-    ┌─ prefix_missing_operand.c6:1:10
+    ┌─ prefix_missing_operand.clm:1:10
   1 │  int a = -;
     │           ^ expected an expression
 error: expected an expression, found `;`
-    ┌─ prefix_missing_operand.c6:2:10
+    ┌─ prefix_missing_operand.clm:2:10
   2 │  int b = !;
     │           ^ expected an expression
 error: expected an expression, found `;`
-    ┌─ prefix_missing_operand.c6:3:11
+    ┌─ prefix_missing_operand.clm:3:11
   3 │  int c = &*;
     │            ^ expected an expression

@@ -1,4 +1,4 @@
 error: multiple labels on one statement
-    ┌─ label_stacked.c6:2:5
+    ┌─ label_stacked.clm:2:5
   2 │      a: b: while (1) { }
     │      ^ another label follows this one

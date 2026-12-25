@@ -1,4 +1,4 @@
 error: expected `,` or `)`, found `;`
-    ┌─ macro_args_missing_closer.c6:1:21
+    ┌─ macro_args_missing_closer.clm:1:21
   1 │  int a = #cast(int, x;
     │                      ^ expected `,` or `)`

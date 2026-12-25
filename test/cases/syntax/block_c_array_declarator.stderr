@@ -1,10 +1,10 @@
 error: C declarator syntax is not supported
-    ┌─ block_c_array_declarator.c6:2:11
+    ┌─ block_c_array_declarator.clm:2:11
   2 │      int xs[3];
     │            ^^^ brackets after the name
     = help: write the length in the type, before the name: `int[3] xs`
 error: C declarator syntax is not supported
-    ┌─ block_c_array_declarator.c6:3:9
+    ┌─ block_c_array_declarator.clm:3:9
   3 │      T ys[3];
     │          ^^^ brackets after the name
     = help: write the length in the type, before the name: `T[3] ys`

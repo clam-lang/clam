@@ -1,5 +1,5 @@
 error: cannot bring a tag into scope with `using`
-    ┌─ using_tag.c6:4:13
+    ┌─ using_tag.clm:4:13
   4 │  using time::tm;
     │              ^^ not a name
     = help: write the tag with its path: `struct time::tm`

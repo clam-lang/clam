@@ -9,7 +9,7 @@ type options = {
 (** As the C compiler has them. *)
 
 type t = {
-  compiler : string;  (** the path of `c6c` *)
+  compiler : string;  (** the path of `clamc` *)
   build_dir : string;
   options : options;
   root : Driver.scanned;

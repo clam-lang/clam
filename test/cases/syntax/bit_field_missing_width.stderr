@@ -1,4 +1,4 @@
 error: expected an expression, found `;`
-    ┌─ bit_field_missing_width.c6:1:32
+    ┌─ bit_field_missing_width.clm:1:32
   1 │  type F = struct { unsigned a : ; unsigned b : 3; };
     │                                 ^ expected an expression

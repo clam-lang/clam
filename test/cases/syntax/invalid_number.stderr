@@ -1,40 +1,40 @@
 error: invalid number `12abc`
-    ┌─ invalid_number.c6:1:9
+    ┌─ invalid_number.clm:1:9
   1 │  int a = 12abc;
     │          ^^^^^ invalid suffix `abc`
 error: invalid number `0x`
-    ┌─ invalid_number.c6:2:9
+    ┌─ invalid_number.clm:2:9
   2 │  int b = 0x;
     │          ^^ expected hexadecimal digits after `0x`
 error: invalid number `0b`
-    ┌─ invalid_number.c6:3:9
+    ┌─ invalid_number.clm:3:9
   3 │  int c = 0b;
     │          ^^ expected binary digits after `0b`
 error: invalid number `0b102`
-    ┌─ invalid_number.c6:4:9
+    ┌─ invalid_number.clm:4:9
   4 │  int d = 0b102;
     │          ^^^^^ invalid digit for a binary constant
 error: invalid number `089`
-    ┌─ invalid_number.c6:5:9
+    ┌─ invalid_number.clm:5:9
   5 │  int e = 089;
     │          ^^^ invalid digit for a constant that starts with `0`, which is octal
 error: invalid number `1_000`
-    ┌─ invalid_number.c6:6:9
+    ┌─ invalid_number.clm:6:9
   6 │  int f = 1_000;
     │          ^^^^^ digits are separated with `'`, as in `1'000`
 error: invalid number `1e`
-    ┌─ invalid_number.c6:7:12
+    ┌─ invalid_number.clm:7:12
   7 │  double g = 1e;
     │             ^^ expected at least one digit in the exponent
 error: invalid number `0x1p`
-    ┌─ invalid_number.c6:8:12
+    ┌─ invalid_number.clm:8:12
   8 │  double h = 0x1p;
     │             ^^^^ expected at least one digit in the exponent
 error: invalid number `10uu`
-    ┌─ invalid_number.c6:9:14
+    ┌─ invalid_number.clm:9:14
   9 │  unsigned i = 10uu;
     │               ^^^^ invalid suffix `uu`
 error: invalid number `09`
-    ┌─ invalid_number.c6:10:12
+    ┌─ invalid_number.clm:10:12
  10 │  int j = xs[09];
     │             ^^ invalid digit for a constant that starts with `0`, which is octal

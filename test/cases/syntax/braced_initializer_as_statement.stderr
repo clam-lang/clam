@@ -1,4 +1,4 @@
 error: expected a statement, found `.`
-    ┌─ braced_initializer_as_statement.c6:3:7
+    ┌─ braced_initializer_as_statement.clm:3:7
   3 │      { .x = 1 };
     │        ^ expected a statement

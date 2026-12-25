@@ -1,7 +1,7 @@
 let show src =
   let { Front_end.interface; typed } = Front_end.check src in
   Format.printf "%a" Core_text.pp
-    (Lower.run ~interface ~file:"main.c6" ~text:src typed)
+    (Lower.run ~interface ~file:"main.clm" ~text:src typed)
 
 let%expect_test "a value is held when a later operand has effects" =
   show "int f(int a) { return a + a++; }";

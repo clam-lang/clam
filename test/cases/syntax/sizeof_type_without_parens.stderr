@@ -1,8 +1,8 @@
 error: missing parentheses around the type in `sizeof`
-    ┌─ sizeof_type_without_parens.c6:1:16
+    ┌─ sizeof_type_without_parens.clm:1:16
   1 │  int a = sizeof int;
     │                 ^^^ expected `(`
 error: missing parentheses around the type in `sizeof`
-    ┌─ sizeof_type_without_parens.c6:2:16
+    ┌─ sizeof_type_without_parens.clm:2:16
   2 │  int b = sizeof const char*;
     │                 ^^^^^ expected `(`

@@ -1,10 +1,10 @@
 error: preprocessor directive `#if` is not supported
-    ┌─ directive_if.c6:1:1
+    ┌─ directive_if.clm:1:1
   1 │  #if defined(__linux__) && VERSION > 2
     │  ^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
 error: preprocessor directive `#endif` is not supported
-    ┌─ directive_if.c6:3:1
+    ┌─ directive_if.clm:3:1
   3 │  #endif
     │  ^^^^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`

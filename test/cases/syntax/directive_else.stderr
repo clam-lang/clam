@@ -1,15 +1,15 @@
 error: preprocessor directive `#ifdef` is not supported
-    ┌─ directive_else.c6:2:1
+    ┌─ directive_else.clm:2:1
   2 │  #ifdef WIDE
     │  ^^^^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
 error: preprocessor directive `#else` is not supported
-    ┌─ directive_else.c6:4:1
+    ┌─ directive_else.clm:4:1
   4 │  #else
     │  ^^^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
 error: preprocessor directive `#endif` is not supported
-    ┌─ directive_else.c6:6:1
+    ┌─ directive_else.clm:6:1
   6 │  #endif
     │  ^^^^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`

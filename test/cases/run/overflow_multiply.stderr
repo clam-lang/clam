@@ -1,2 +1,2 @@
-overflow_multiply.c6:4:15: check failed: signed integer overflow
+overflow_multiply.clm:4:15: check failed: signed integer overflow
 exit status 134

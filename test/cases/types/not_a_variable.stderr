@@ -1,32 +1,32 @@
 error: cannot assign to this expression
-    ┌─ not_a_variable.c6:2:5
+    ┌─ not_a_variable.clm:2:5
   2 │      f = 1;
     │      ^ not assignable
 error: cannot assign to this expression
-    ┌─ not_a_variable.c6:3:5
+    ┌─ not_a_variable.clm:3:5
   3 │      1 = n;
     │      ^ not assignable
 error: cannot assign to this expression
-    ┌─ not_a_variable.c6:4:5
+    ┌─ not_a_variable.clm:4:5
   4 │      n + 1 = n;
     │      ^^^^^ not assignable
 error: cannot assign to this expression
-    ┌─ not_a_variable.c6:5:5
+    ┌─ not_a_variable.clm:5:5
   5 │      f(1) = 2;
     │      ^^^^ not assignable
 error: cannot assign to this expression
-    ┌─ not_a_variable.c6:7:5
+    ┌─ not_a_variable.clm:7:5
   7 │      f(1)++;
     │      ^^^^ not assignable
 error: cannot assign to this expression
-    ┌─ not_a_variable.c6:8:7
+    ┌─ not_a_variable.clm:8:7
   8 │      ++1;
     │        ^ not assignable
 error: cannot assign to this expression
-    ┌─ not_a_variable.c6:9:5
+    ┌─ not_a_variable.clm:9:5
   9 │      n++ ++;
     │      ^^^ not assignable
 error: mismatched types
-    ┌─ not_a_variable.c6:10:9
+    ┌─ not_a_variable.clm:10:9
  10 │      n = f;
     │          ^ expected `int`, found `int(int)*`

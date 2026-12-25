@@ -1,11 +1,11 @@
 error: the name `shown` is declared multiple times
-    ┌─ main.c6:4:10
+    ┌─ main.clm:4:10
   1 │  int shown() { return 1; }
     │      ----- previous declaration of `shown` here
     ·  
   4 │  using a::shown;
     │           ^^^^^ `shown` redeclared here
 error: `n` is already defined by the module's interface
-    ┌─ main.c6:5:10
+    ┌─ main.clm:5:10
   5 │  using a::n;
     │           ^ defined again here

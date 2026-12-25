@@ -1,4 +1,4 @@
 error: expected `;`, found `h`
-    ┌─ do_missing_semicolon.c6:2:22
+    ┌─ do_missing_semicolon.clm:2:22
   2 │      do g(); while (x)
     │                       ^ expected `;`

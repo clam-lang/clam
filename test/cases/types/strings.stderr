@@ -1,175 +1,175 @@
 error: mismatched types
-    ┌─ strings.c6:3:18
+    ┌─ strings.clm:3:18
   3 │  char[] mutable = "a";
     │                   ^^^ expected `char[]`, found `const char[]`
     = note: a conversion cannot remove `const`
 error: mismatched types
-    ┌─ strings.c6:4:23
+    ┌─ strings.clm:4:23
   4 │  const char* pointer = "a";
     │                        ^^^ expected `const char*`, found `const char[]`
     = note: a slice has no NUL after it
     = help: write a C string as `c"..."`
 error: mismatched types
-    ┌─ strings.c6:5:22
+    ┌─ strings.clm:5:22
   5 │  const char*? maybe = "a";
     │                       ^^^ expected `const char*?`, found `const char[]`
     = note: a slice has no NUL after it
     = help: write a C string as `c"..."`
 error: mismatched types
-    ┌─ strings.c6:6:19
+    ┌─ strings.clm:6:19
   6 │  char* c_mutable = c"a";
     │                    ^^^^ expected `char*`, found `const char*`
     = note: a conversion cannot remove `const`
 error: mismatched types
-    ┌─ strings.c6:7:22
+    ┌─ strings.clm:7:22
   7 │  const char[] slice = c"a";
     │                       ^^^^ expected `const char[]`, found `const char*`
 error: mismatched types
-    ┌─ strings.c6:8:17
+    ┌─ strings.clm:8:17
   8 │  char[2] array = "a";
     │                  ^^^ expected `char[2]`, found `const char[]`
 error: counting the elements of this initializer is not implemented yet
-    ┌─ strings.c6:9:5
+    ┌─ strings.clm:9:5
   9 │  char[*] counted = "a";
     │      ^^^ 
 error: mismatched types
-    ┌─ strings.c6:10:31
+    ┌─ strings.clm:10:31
  10 │  const unsigned char[] bytes = "a";
     │                                ^^^ expected `const unsigned char[]`, found `const char[]`
 error: mismatched types
-    ┌─ strings.c6:11:21
+    ┌─ strings.clm:11:21
  11 │  const char[] utf8 = u8"a";
     │                      ^^^^^ expected `const char[]`, found `const unsigned char[]`
 error: mismatched types
-    ┌─ strings.c6:13:12
+    ┌─ strings.clm:13:12
  13 │  char one = "a";
     │             ^^^ expected `char`, found `const char[]`
 error: unknown escape sequence `\q`
-    ┌─ strings.c6:15:24
+    ┌─ strings.clm:15:24
  15 │  const char[] unknown = "\q";
     │                         ^^^^ unknown escape sequence
 error: unknown escape sequence `\x`
-    ┌─ strings.c6:16:26
+    ┌─ strings.clm:16:26
  16 │  const char[] no_digits = "\x";
     │                           ^^^^ unknown escape sequence
 error: unknown escape sequence `\u12`
-    ┌─ strings.c6:17:27
+    ┌─ strings.clm:17:27
  17 │  const char[] short_name = "\u12";
     │                            ^^^^^^ unknown escape sequence
 error: invalid Unicode escape
-    ┌─ strings.c6:18:26
+    ┌─ strings.clm:18:26
  18 │  const char[] surrogate = "\uD800";
     │                           ^^^^^^^^ `\uD800` is not a Unicode character
 error: invalid Unicode escape
-    ┌─ strings.c6:19:23
+    ┌─ strings.clm:19:23
  19 │  const char[] beyond = "\U00110000";
     │                        ^^^^^^^^^^^^ `\U00110000` is not a Unicode character
 error: numeric escape out of range
-    ┌─ strings.c6:20:22
+    ┌─ strings.clm:20:22
  20 │  const char[] large = "\x100";
     │                       ^^^^^^^ `\x100` does not fit in a character of this literal
 error: numeric escape out of range
-    ┌─ strings.c6:21:28
+    ┌─ strings.clm:21:28
  21 │  const char[] large_octal = "\777";
     │                             ^^^^^^ `\777` does not fit in a character of this literal
 error: numeric escape out of range
-    ┌─ strings.c6:23:31
+    ┌─ strings.clm:23:31
  23 │  const char16_t[] large_wide = u"\x10000";
     │                                ^^^^^^^^^^ `\x10000` does not fit in a character of this literal
 error: cannot concatenate string literals with different prefixes
-    ┌─ strings.c6:24:26
+    ┌─ strings.clm:24:26
  24 │  const char[] mixed = "a" c"b";
     │                           ^^^^ different prefix
     = note: the language has not decided this yet
 error: cannot concatenate string literals with different prefixes
-    ┌─ strings.c6:25:32
+    ┌─ strings.clm:25:32
  25 │  const char[] mixed_wide = u"a" "b";
     │                                 ^^^ different prefix
     = note: the language has not decided this yet
 error: unknown escape sequence `\q`
-    ┌─ strings.c6:26:17
+    ┌─ strings.clm:26:17
  26 │  int character = '\q';
     │                  ^^^^ unknown escape sequence
 error: numeric escape out of range
-    ┌─ strings.c6:27:23
+    ┌─ strings.clm:27:23
  27 │  int large_character = '\x100';
     │                        ^^^^^^^ `\x100` does not fit in a character of this literal
 error: mismatched types
-    ┌─ strings.c6:30:10
+    ┌─ strings.clm:30:10
  30 │      puts("a");
     │           ^^^ expected `const char*`, found `const char[]`
     = note: a slice has no NUL after it
     = help: write a C string as `c"..."`
 error: mismatched types
-    ┌─ strings.c6:31:10
+    ┌─ strings.clm:31:10
  31 │      puts(s);
     │           ^ expected `const char*`, found `const char[]`
     = note: a slice has no NUL after it
     = help: write a C string as `c"..."`
 error: cannot assign to a `const` value
-    ┌─ strings.c6:33:5
+    ┌─ strings.clm:33:5
  33 │      "a"[0] = 'b';
     │      ^^^^^^ has type `const char`
 error: cannot assign to a `const` value
-    ┌─ strings.c6:34:5
+    ┌─ strings.clm:34:5
  34 │      c"a"[0] = 'b';
     │      ^^^^^^^ has type `const char`
 error: cannot assign to a `const` value
-    ┌─ strings.c6:35:5
+    ┌─ strings.clm:35:5
  35 │      s[0] = 'b';
     │      ^^^^ has type `const char`
 error: cannot assign to this expression
-    ┌─ strings.c6:36:5
+    ┌─ strings.clm:36:5
  36 │      "a" = s;
     │      ^^^ not assignable
 error: cannot take the address of this expression
-    ┌─ strings.c6:37:6
+    ┌─ strings.clm:37:6
  37 │      &"a";
     │       ^^^ has no address
 error: cannot apply `==` to `const char[]`
-    ┌─ strings.c6:38:5
+    ┌─ strings.clm:38:5
  38 │      "a" == "a";
     │      ^^^^^^^^^^ expected numbers, `bool`s, or pointers
 error: cannot do arithmetic on `const char[]`
-    ┌─ strings.c6:39:5
+    ┌─ strings.clm:39:5
  39 │      "a" + "b";
     │      ^^^ expected a number
 error: cannot do arithmetic on `const char[]`
-    ┌─ strings.c6:40:5
+    ┌─ strings.clm:40:5
  40 │      "a" + 1;
     │      ^^^ expected a number
 error: mismatched types
-    ┌─ strings.c6:41:9
+    ┌─ strings.clm:41:9
  41 │      if ("a") {}
     │          ^^^ expected a number, a `bool`, or a pointer, found `const char[]`
 error: mismatched types
-    ┌─ strings.c6:42:6
+    ┌─ strings.clm:42:6
  42 │      !"a";
     │       ^^^ expected a number, a `bool`, or a pointer, found `const char[]`
 error: type `const char[]` cannot be dereferenced
-    ┌─ strings.c6:43:5
+    ┌─ strings.clm:43:5
  43 │      *"a";
     │      ^^^^ not a pointer
 error: no member `size` on a slice
-    ┌─ strings.c6:44:9
+    ┌─ strings.clm:44:9
  44 │      "a".size;
     │          ^^^^ unknown member
     = note: the members of a slice are `ptr` and `len`
 error: cannot `switch` on a value of type `const char[]`
-    ┌─ strings.c6:45:12
+    ┌─ strings.clm:45:12
  45 │      switch ("a") { default: }
     │             ^^^^^ expected an integer, a `bool`, an enum, or an enum union
 error: mismatched types
-    ┌─ strings.c6:46:9
+    ┌─ strings.clm:46:9
  46 │      p = s;
     │          ^ expected `const char*`, found `const char[]`
     = note: a slice has no NUL after it
     = help: write a C string as `c"..."`
 error: mismatched types
-    ┌─ strings.c6:47:9
+    ┌─ strings.clm:47:9
  47 │      s = p;
     │          ^ expected `const char[]`, found `const char*`
 error: casting `const char[]` to `const char*` is invalid
-    ┌─ strings.c6:48:5
+    ┌─ strings.clm:48:5
  48 │      #cast(const char*, s);
     │      ^^^^^^^^^^^^^^^^^^^^^ invalid cast

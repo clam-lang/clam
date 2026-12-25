@@ -1,10 +1,10 @@
 error: expected a module name, found `switch`
-    ┌─ module_keyword_as_name.c6:1:8
+    ┌─ module_keyword_as_name.clm:1:8
   1 │  module switch { int x; }
     │         ^^^^^^ expected a module name
     = help: write `switch` in backticks to use it as a name
 error: expected a module name, found `return`
-    ┌─ module_keyword_as_name.c6:2:8
+    ┌─ module_keyword_as_name.clm:2:8
   2 │  module return = other;
     │         ^^^^^^ expected a module name
     = help: write `return` in backticks to use it as a name

@@ -1,4 +1,4 @@
 error: expected a type binding, found `>`
-    ┌─ type_bindings_empty.c6:1:14
+    ┌─ type_bindings_empty.clm:1:14
   1 │  module m : S<> { }
     │               ^ expected a type binding

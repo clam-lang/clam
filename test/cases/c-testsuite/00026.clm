@@ -1,0 +1,12 @@
+// c-testsuite 00026
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0027-charval.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	char* p;
+	
+	p = c"hello";
+	return p[0] - 104;
+}

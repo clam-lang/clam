@@ -1,0 +1,27 @@
+// c-testsuite 00005
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0005-ifstmt.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	int x;
+	int* p;
+	int** pp;
+
+	x = 0;
+	p = &x;
+	pp = &p;
+
+	if(*p)
+		return 1;
+	if(**pp)
+		return 1;
+	else
+		**pp = 1;
+
+	if(x)
+		return 0;
+	else
+		return 1;
+}

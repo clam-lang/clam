@@ -1,5 +1,5 @@
 error: `T` is ambiguous
-    ┌─ main.c6:7:1
+    ┌─ main.clm:7:1
   7 │  T f(U x) { return x; }
     │  ^ ambiguous name
     = note: it is in both `a` and `b`

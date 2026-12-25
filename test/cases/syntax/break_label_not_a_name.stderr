@@ -1,9 +1,9 @@
 error: expected `;`, found `2`
-    ┌─ break_label_not_a_name.c6:3:15
+    ┌─ break_label_not_a_name.clm:3:15
   3 │          break 2;
     │                ^ expected `;`
 error: expected a label, found `default`
-    ┌─ break_label_not_a_name.c6:4:18
+    ┌─ break_label_not_a_name.clm:4:18
   4 │          continue default;
     │                   ^^^^^^^ expected a label
     = help: write `default` in backticks to use it as a name

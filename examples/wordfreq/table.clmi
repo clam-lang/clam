@@ -1,0 +1,13 @@
+// Counts of words, in a hash table with room for 1024 of them. There is one
+// table in the program, and what it is made of is known only in table.clm.
+
+// The word is `len` letters, which `word` gives.
+type Entry = struct { size_t start; size_t len; size_t count; };
+
+const char[] word(const Entry* entry);
+
+// Count a word once more. The table keeps a copy of it. False if it is full.
+bool add(const char[] letters);
+
+// The entries, the most frequent first. No word can be added after this.
+const Entry[] sorted();

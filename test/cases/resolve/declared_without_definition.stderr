@@ -1,5 +1,5 @@
 error: `never` is declared but not defined
-    ┌─ declared_without_definition.c6:2:5
+    ┌─ declared_without_definition.clm:2:5
   2 │  int never(int a);
     │      ^^^^^ missing a definition
     = help: declare a function that is defined in C with `extern`

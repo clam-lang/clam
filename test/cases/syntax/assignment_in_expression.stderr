@@ -1,65 +1,65 @@
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:2:11
+    ┌─ assignment_in_expression.clm:2:11
   2 │      x = y = 0;
     │            ^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:3:12
+    ┌─ assignment_in_expression.clm:3:12
   3 │      x += y -= 1;
     │             ^^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:4:15
+    ┌─ assignment_in_expression.clm:4:15
   4 │      int a = b = 1;
     │                ^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:5:11
+    ┌─ assignment_in_expression.clm:5:11
   5 │      if (x = 1) {}
     │            ^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:6:15
+    ┌─ assignment_in_expression.clm:6:15
   6 │      while ((c = next()) != end) {}
     │                ^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:7:9
+    ┌─ assignment_in_expression.clm:7:9
   7 │      g(x = 1, y);
     │          ^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:8:10
+    ┌─ assignment_in_expression.clm:8:10
   8 │      xs[i = 0] = 1;
     │           ^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:9:14
+    ┌─ assignment_in_expression.clm:9:14
   9 │      return x = 1;
     │               ^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:13:13
+    ┌─ assignment_in_expression.clm:13:13
  13 │      (a) ? b = c : d;
     │              ^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:14:12
+    ┌─ assignment_in_expression.clm:14:12
  14 │      a ? (b = c) : d;
     │             ^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:15:15
+    ┌─ assignment_in_expression.clm:15:15
  15 │      x = a ? b = c : d;
     │                ^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:16:14
+    ┌─ assignment_in_expression.clm:16:14
  16 │      for (; i = n; ) {}
     │               ^ an assignment has no value
     = help: make the assignment a statement of its own
 error: cannot use an assignment in an expression
-    ┌─ assignment_in_expression.c6:17:20
+    ┌─ assignment_in_expression.clm:17:20
  17 │      P p = { .x = y = 1 };
     │                     ^ an assignment has no value
     = help: make the assignment a statement of its own

@@ -1,4 +1,4 @@
 error: expected `,` or `>`, found `=`
-    ┌─ type_params_missing_closer.c6:1:16
+    ┌─ type_params_missing_closer.clm:1:16
   1 │  type Pair<T, U = struct { T a; U b; };
     │                 ^ expected `,` or `>`

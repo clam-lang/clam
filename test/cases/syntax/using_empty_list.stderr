@@ -1,4 +1,4 @@
 error: expected a name, found `}`
-    ┌─ using_empty_list.c6:1:11
+    ┌─ using_empty_list.clm:1:11
   1 │  using m::{};
     │            ^ expected a name

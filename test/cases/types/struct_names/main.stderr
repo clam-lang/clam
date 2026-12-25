@@ -1,24 +1,24 @@
 error: mismatched types
-    ┌─ main.c6:7:14
+    ┌─ main.clm:7:14
   7 │      a::P q = p;
     │               ^ expected `a::P`, found `main::P`
 error: cannot find `missing` in module `a`
-    ┌─ main.c6:9:8
+    ┌─ main.clm:9:8
   9 │      a::missing s;
     │         ^^^^^^^ not found in `a`
 error: cannot find module `b` in this scope
-    ┌─ main.c6:10:5
+    ┌─ main.clm:10:5
  10 │      b::P t;
     │      ^ not found in this scope
 error: expected a type
-    ┌─ main.c6:11:5
+    ┌─ main.clm:11:5
  11 │      a::f u;
     │      ^^^^ not a type
 error: cannot find `hidden` in module `a`
-    ┌─ main.c6:12:8
+    ┌─ main.clm:12:8
  12 │      a::hidden v;
     │         ^^^^^^ not found in `a`
 error: cannot apply `==` to `main::P` and `a::P`
-    ┌─ main.c6:14:12
+    ┌─ main.clm:14:12
  14 │      return p == q;
     │             ^^^^^^ the operands have different types

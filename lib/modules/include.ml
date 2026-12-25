@@ -36,7 +36,7 @@ let of_name name =
   match (extension name, without_brackets name) with
   | "", None -> Module name
   | "", Some name -> System_module name
-  | ((".c6" | ".c6i") as extension), _ -> Source_extension extension
+  | ((".clm" | ".clmi") as extension), _ -> Source_extension extension
   | _ -> C_headers [ name ]
 
 let is_c_header name =

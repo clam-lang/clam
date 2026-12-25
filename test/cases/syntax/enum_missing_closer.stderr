@@ -1,4 +1,4 @@
 error: expected `,` or `}`, found `;`
-    ┌─ enum_missing_closer.c6:1:21
+    ┌─ enum_missing_closer.clm:1:21
   1 │  type E = enum { a, b;
     │                      ^ expected `,` or `}`

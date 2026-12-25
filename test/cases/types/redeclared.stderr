@@ -1,16 +1,16 @@
 error: `f` redeclared with a different type
-    ┌─ redeclared.c6:2:5
+    ┌─ redeclared.clm:2:5
   2 │  int f(bool a) { return 1; }
     │      ^ previously declared as `int(int)`
 error: `g` redeclared with a different type
-    ┌─ redeclared.c6:4:6
+    ┌─ redeclared.clm:4:6
   4 │  void g() {}
     │       ^ previously declared as `int()`
 error: `h` redeclared with a different type
-    ┌─ redeclared.c6:6:5
+    ┌─ redeclared.clm:6:5
   6 │  int h(int a) { return a; }
     │      ^ previously declared as `int(int, int)`
 error: `e` redeclared with a different type
-    ┌─ redeclared.c6:8:13
+    ┌─ redeclared.clm:8:13
   8 │  extern bool e(int a);
     │              ^ previously declared as `int(int)`

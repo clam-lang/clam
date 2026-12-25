@@ -1,5 +1,5 @@
 error: expected a string literal, found a C header name
-    ┌─ macro_c_include.c6:1:10
+    ┌─ macro_c_include.clm:1:10
   1 │  #include <stdio.h>
     │           ^ C header name
     = help: include a header as a module: `module stdio = #include "<stdio.h>";`

@@ -1,11 +1,11 @@
 error: tag without the module of its C header
-    ┌─ struct_tag_without_module.c6:1:8
+    ┌─ struct_tag_without_module.clm:1:8
   1 │  struct stat s;
     │         ^^^^ missing a module
     = note: only a C header can declare a tag
     = help: write `struct m::stat` for a tag from the header `m`, or `stat` alone for a type named with `type`
 error: tag without the module of its C header
-    ┌─ struct_tag_without_module.c6:2:7
+    ┌─ struct_tag_without_module.clm:2:7
   2 │  union u* p;
     │        ^ missing a module
     = note: only a C header can declare a tag

@@ -1,2 +1,2 @@
-overflow_shift.c6:4:11: check failed: signed integer overflow
+overflow_shift.clm:4:11: check failed: signed integer overflow
 exit status 134

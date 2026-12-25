@@ -1,2 +1,2 @@
-enum_from_c.c6:5:12: check failed: the `switch` has no case for the value of its enum
+enum_from_c.clm:5:12: check failed: the `switch` has no case for the value of its enum
 exit status 134

@@ -1,46 +1,46 @@
 error: expected `;`, found `2`
-    ┌─ declaration_begun_then_broken.c6:2:13
+    ┌─ declaration_begun_then_broken.clm:2:13
   2 │      T x = 1 2;
     │              ^ expected `;`
 error: expected an expression, found `=`
-    ┌─ declaration_begun_then_broken.c6:3:12
+    ┌─ declaration_begun_then_broken.clm:3:12
   3 │      Vec<T> = 3;
     │             ^ expected an expression
 error: expected an expression, found `[`
-    ┌─ declaration_begun_then_broken.c6:4:11
+    ┌─ declaration_begun_then_broken.clm:4:11
   4 │      Vec<T>[] = e;
     │            ^ expected an expression
 error: expected `;`, found `d`
-    ┌─ declaration_begun_then_broken.c6:5:15
+    ┌─ declaration_begun_then_broken.clm:5:15
   5 │      a * b = c d;
     │                ^ expected `;`
 error: expected a variable name, found `2`
-    ┌─ declaration_begun_then_broken.c6:6:10
+    ┌─ declaration_begun_then_broken.clm:6:10
   6 │      T x, 2;
     │           ^ expected a variable name
 error: expected `)`, found `2`
-    ┌─ declaration_begun_then_broken.c6:9:17
+    ┌─ declaration_begun_then_broken.clm:9:17
   9 │      if (T x = 1 2) {}
     │         -        ^ expected `)`
     │         │
     │         unclosed `(`
 error: expected `;`, found `2`
-    ┌─ declaration_begun_then_broken.c6:10:18
+    ┌─ declaration_begun_then_broken.clm:10:18
  10 │      for (T x = 1 2;;) {}
     │                   ^ expected `;`
 error: type arguments without `::`
-    ┌─ declaration_begun_then_broken.c6:11:8
+    ┌─ declaration_begun_then_broken.clm:11:8
  11 │      Vec<int> = 3;
     │         ^ expected `::` before this
     = note: in an expression `<` after a name is always less-than
     = help: write the type arguments after `::`: `Vec::<...>`
 error: type arguments without `::`
-    ┌─ declaration_begun_then_broken.c6:12:8
+    ┌─ declaration_begun_then_broken.clm:12:8
  12 │      Vec<int v;
     │         ^ expected `::` before this
     = note: in an expression `<` after a name is always less-than
     = help: write the type arguments after `::`: `Vec::<...>`
 error: expected `,` or `>`, found `v`
-    ┌─ declaration_begun_then_broken.c6:12:13
+    ┌─ declaration_begun_then_broken.clm:12:13
  12 │      Vec<int v;
     │              ^ expected `,` or `>`

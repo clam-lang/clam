@@ -1,5 +1,5 @@
 error: cannot use `x` from another case of the `switch`
-    ┌─ switch_scope.c6:7:17
+    ┌─ switch_scope.clm:7:17
   6 │          case 1: int x = 5; [[fallthrough]];
     │                      - declared in this case
   7 │          case 2: x = 7; break;
@@ -7,7 +7,7 @@ error: cannot use `x` from another case of the `switch`
     = note: each case of a `switch` is its own scope
     = help: declare `x` before the `switch` to share it
 error: cannot use `x` from another case of the `switch`
-    ┌─ switch_scope.c6:8:33
+    ┌─ switch_scope.clm:8:33
   6 │          case 1: int x = 5; [[fallthrough]];
     │                      - declared in this case
   7 │          case 2: x = 7; break;
@@ -16,7 +16,7 @@ error: cannot use `x` from another case of the `switch`
     = note: each case of a `switch` is its own scope
     = help: declare `x` before the `switch` to share it
 error: cannot use `x` from another case of the `switch`
-    ┌─ switch_scope.c6:10:37
+    ┌─ switch_scope.clm:10:37
   9 │          case 4: int x = 1; { x++; } break;
     │                      - declared in this case
  10 │          case 5: { int x = 2; x++; } x = 3; break;
@@ -24,7 +24,7 @@ error: cannot use `x` from another case of the `switch`
     = note: each case of a `switch` is its own scope
     = help: declare `x` before the `switch` to share it
 error: cannot use `x` from another case of the `switch`
-    ┌─ switch_scope.c6:18:39
+    ┌─ switch_scope.clm:18:39
  17 │          case 1: int x = 5; break;
     │                      - declared in this case
  18 │          case 2: switch (n) { default: x = 7; } break;
@@ -32,7 +32,7 @@ error: cannot use `x` from another case of the `switch`
     = note: each case of a `switch` is its own scope
     = help: declare `x` before the `switch` to share it
 error: cannot use `T` from another case of the `switch`
-    ┌─ switch_scope.c6:20:17
+    ┌─ switch_scope.clm:20:17
  19 │          case 3: type T = int; enum { A } e = A; break;
     │                       - declared in this case
  20 │          case 4: T t = A; break;
@@ -40,7 +40,7 @@ error: cannot use `T` from another case of the `switch`
     = note: each case of a `switch` is its own scope
     = help: declare `T` before the `switch` to share it
 error: cannot use `A` from another case of the `switch`
-    ┌─ switch_scope.c6:20:23
+    ┌─ switch_scope.clm:20:23
  19 │          case 3: type T = int; enum { A } e = A; break;
     │                                       - declared in this case
  20 │          case 4: T t = A; break;
@@ -48,15 +48,15 @@ error: cannot use `A` from another case of the `switch`
     = note: each case of a `switch` is its own scope
     = help: declare `A` before the `switch` to share it
 error: cannot find `x` in this scope
-    ┌─ switch_scope.c6:22:5
+    ┌─ switch_scope.clm:22:5
  22 │      x = 1;
     │      ^ not found in this scope
 error: cannot find `y` in this scope
-    ┌─ switch_scope.c6:25:17
+    ┌─ switch_scope.clm:25:17
  25 │          case 2: y = 1;
     │                  ^ not found in this scope
 error: cannot use `a` from another case of the `switch`
-    ┌─ switch_scope.c6:33:22
+    ┌─ switch_scope.clm:33:22
  31 │          case .circle(r): int a = r; break;
     │                               - declared in this case
  32 │          case .square(a): return a;
@@ -65,6 +65,6 @@ error: cannot use `a` from another case of the `switch`
     = note: each case of a `switch` is its own scope
     = help: declare `a` before the `switch` to share it
 error: cannot find `r` in this scope
-    ┌─ switch_scope.c6:33:36
+    ┌─ switch_scope.clm:33:36
  33 │          case .empty: a = 1; return r;
     │                                     ^ not found in this scope

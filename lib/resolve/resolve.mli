@@ -5,7 +5,7 @@ val empty : t
 (** For a file with no names in it. *)
 
 val run : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
-(** Resolve the bodies and initializers of a module's [.c6]. The module is its
+(** Resolve the bodies and initializers of a module's [.clm]. The module is its
     own, as {!Modules.of_implementation} gives it. Members, methods and the
     names of cases need types and are left to the checker. *)
 

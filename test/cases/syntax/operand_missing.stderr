@@ -1,8 +1,8 @@
 error: expected an expression, found `;`
-    ┌─ operand_missing.c6:1:13
+    ┌─ operand_missing.clm:1:13
   1 │  int x = 1 + ;
     │              ^ expected an expression
 error: expected an expression, found `;`
-    ┌─ operand_missing.c6:2:11
+    ┌─ operand_missing.clm:2:11
   2 │  int y = * ;
     │            ^ expected an expression

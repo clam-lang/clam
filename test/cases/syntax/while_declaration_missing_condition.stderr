@@ -1,4 +1,4 @@
 error: expected an expression, found `)`
-    ┌─ while_declaration_missing_condition.c6:2:27
+    ┌─ while_declaration_missing_condition.clm:2:27
   2 │      while (int c = next();) use(c);
     │                            ^ expected an expression

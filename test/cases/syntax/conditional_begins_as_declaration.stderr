@@ -1,35 +1,35 @@
 error: expected `;`, found `:`
-    ┌─ conditional_begins_as_declaration.c6:2:15
+    ┌─ conditional_begins_as_declaration.clm:2:15
   2 │      a ? b = c : d;
     │                ^ expected `;`
     = note: this is read as a declaration of `b` with type `a ?`
     = note: a conditional expression cannot have an assignment in it
 error: expected `;`, found `:`
-    ┌─ conditional_begins_as_declaration.c6:3:19
+    ┌─ conditional_begins_as_declaration.clm:3:19
   3 │      xs[i] ? b = c : d;
     │                    ^ expected `;`
     = note: this is read as a declaration of `b` with type `xs[i] ?`
     = note: a conditional expression cannot have an assignment in it
 error: expected `)`, found `:`
-    ┌─ conditional_begins_as_declaration.c6:4:19
+    ┌─ conditional_begins_as_declaration.clm:4:19
   4 │      if (a ? b = c : d) {}
     │                    ^ expected `)`
     = note: this is read as a declaration of `b` with type `a ?`
     = note: a conditional expression cannot have an assignment in it
 error: expected `)`, found `:`
-    ┌─ conditional_begins_as_declaration.c6:5:23
+    ┌─ conditional_begins_as_declaration.clm:5:23
   5 │      switch (a ? b = c : d) { default: }
     │                        ^ expected `)`
     = note: this is read as a declaration of `b` with type `a ?`
     = note: a conditional expression cannot have an assignment in it
 error: expected `;`, found `:`
-    ┌─ conditional_begins_as_declaration.c6:6:20
+    ┌─ conditional_begins_as_declaration.clm:6:20
   6 │      for (a ? b = c : d;;) {}
     │                     ^ expected `;`
     = note: this is read as a declaration of `b` with type `a ?`
     = note: a conditional expression cannot have an assignment in it
 error: expected `)`, found `:`
-    ┌─ conditional_begins_as_declaration.c6:7:22
+    ┌─ conditional_begins_as_declaration.clm:7:22
   7 │      while (a ? b = c : d) {}
     │                       ^ expected `)`
     = note: this is read as a declaration of `b` with type `a ?`
