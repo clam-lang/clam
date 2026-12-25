@@ -3,7 +3,6 @@ open Grammar_intf
 module C = Cst
 
 module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
-  type auto = Lookahead.auto = Auto_seen | No_auto
   type start = C_tag_definition | Other_start
 
   (* Where a declaration is: one in the parentheses of `if` or `switch` can
@@ -202,21 +201,15 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     expect_semi st;
     finish st m C.TypeDef
 
-  let specifiers st =
-    let rec go auto =
-      match nth st 0 with
-      | Token.Auto ->
-          advance st;
-          go Auto_seen
-      | Token.Alignas ->
-          T.alignas st;
-          go auto
-      | k when storage_first k ->
-          advance st;
-          go auto
-      | _ -> auto
-    in
-    go No_auto
+  let rec specifiers st =
+    match nth st 0 with
+    | Token.Alignas ->
+        T.alignas st;
+        specifiers st
+    | k when storage_first k ->
+        advance st;
+        specifiers st
+    | _ -> ()
 
   let initializer_ st =
     if eat st Token.Eq then (
@@ -342,19 +335,19 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         C_tag_definition
     | _ -> Other_start
 
-  (* C23's `const auto x = e;` has no type, and what is written in place of one
-     belongs to the declaration. *)
-  let auto_type st =
-    ignore (T.qualifiers st);
-    ignore (specifiers st);
-    ignore (T.qualifiers st)
+  (* C23's `const auto x = e;` has no type, so its qualifiers belong to the
+     declaration. *)
+  let rec auto_type st =
+    specifiers st;
+    if Option.is_some (T.qualifiers st) then auto_type st
 
   (* A C tag definition needs no name after it, as it has been reported. *)
   let typed_declaration st m ~level ~place =
-    let auto = specifiers st in
+    let infers_type = Lookahead.infers_type st (position st) in
+    specifiers st;
     let start = at_c_tag_definition st in
     let first = position st in
-    if Lookahead.infers_type st first ~auto then auto_type st else T.type_ st;
+    if infers_type then auto_type st else T.type_ st;
     match (start, nth st 0) with
     | C_tag_definition, Token.Semi ->
         advance st;

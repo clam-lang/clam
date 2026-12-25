@@ -31,14 +31,16 @@ const commaSep1 = (rule) => seq(rule, repeat(seq(',', rule)));
 const commaSep = (rule) => optional(commaSep1(rule));
 const trailingComma = (rule) => seq(commaSep1(rule), optional(','));
 
+const qualifiersAnd = ($) => seq(repeat1($.qualifier), repeat(seq($._specifier, repeat($.qualifier))));
+
 const varDeclHead = ($) =>
   seq(
     optional($._attrs),
     repeat($._specifier),
     choice(
       $.type,
-      seq('auto', repeat($._specifier), optional(choice($.type, repeat1($.qualifier)))),
-      seq(repeat1($.qualifier), 'auto', repeat($._specifier), repeat($.qualifier)),
+      seq('auto', repeat($._specifier), optional(choice($.type, qualifiersAnd($)))),
+      seq(qualifiersAnd($), 'auto', repeat(choice($._specifier, $.qualifier))),
     ),
   );
 
