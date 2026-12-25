@@ -103,6 +103,7 @@ module Types (F : Ctypes.TYPE) = struct
   let ulonglong = int_constant "CXType_ULongLong"
   let float_ = int_constant "CXType_Float"
   let double_ = int_constant "CXType_Double"
+  let long_double = int_constant "CXType_LongDouble"
   let pointer = int_constant "CXType_Pointer"
   let record = int_constant "CXType_Record"
   let enum = int_constant "CXType_Enum"

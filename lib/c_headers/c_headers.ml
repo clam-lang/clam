@@ -518,7 +518,8 @@ let constant_key name : Interface.constant -> Key.t = function
       Constant { name; ty; value = Z.to_string value }
   | Floating_constant { ty; value } ->
       let ty = Format.asprintf "%a" Floating.pp ty in
-      Constant { name; ty; value = Format.asprintf "%h" value }
+      Constant
+        { name; ty; value = Format.asprintf "%a" Floating.pp_value value }
   | C_string { units; _ } ->
       let value = units |> List.map string_of_int |> String.concat " " in
       Constant { name; ty = "string"; value }
@@ -674,7 +675,9 @@ let macro_constant import i probe : Interface.constant option =
   | Integer ty ->
       Clang.integer_value probe
       |> Option.map (fun value -> Interface.Integer_constant { ty; value })
-  | Floating ty ->
+  (* libclang gives its value as a `double`, which may not have it. *)
+  | Floating (Long_double _) -> None
+  | Floating ((Float | Double) as ty) ->
       Clang.floating_value probe
       |> Option.map (fun value -> Interface.Floating_constant { ty; value })
   | Pointer pointee when Clang.shape pointee = Void && is_null () -> Some Null

@@ -23,7 +23,8 @@ type expr = { desc : desc; ty : Ty.t }
 
 and desc =
   | Int of Z.t  (** of the type of the whole, which has the value *)
-  | Floating of float  (** of the type of the whole, which has the value *)
+  | Floating of Floating.value
+      (** of the type of the whole, which has the value *)
   | Bool of bool
   | Null
   | Text of int list
@@ -184,7 +185,7 @@ and ending = Leaves | Falls_through
 
 and constant =
   | Int_value of { ty : Integer.t; value : Z.t }
-  | Floating_value of { ty : Floating.t; value : float }
+  | Floating_value of { ty : Floating.t; value : Floating.value }
   | Bool_value of bool
   | Null_value
   | Function_address of Symbol.t

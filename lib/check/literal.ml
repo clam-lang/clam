@@ -90,7 +90,7 @@ let integer text =
 
 (* In a hexadecimal constant an `f` before the exponent is a digit, and there is
    always an exponent. *)
-let floating written =
+let floating written ~long_double =
   let text = written |> without_separators |> String.lowercase_ascii in
   let is_suffix c = not (is_digit c || c = '.') in
   let from_end n = String.take (String.length text - n) text in
@@ -105,6 +105,7 @@ let floating written =
   | None when is_suffix text.[String.length text - 1] -> Malformed
   | None -> real text Double ~suffixed:false
   | Some "f" -> real (from_end 1) Float ~suffixed:true
+  | Some "l" -> real (from_end 1) (Long_double long_double) ~suffixed:true
   | Some suffix ->
       let digits = String.length written - String.length suffix in
       Not_implemented

@@ -29,7 +29,7 @@ error: expected a value of type `int(int)*`
  16 │      c::sure = nullptr;
     │                ^^^^^^^ has type `nullptr_t`
     = a pointer that may be null is a `T*?`
-error: `wide`, which uses the C type `long double`, is not implemented yet
+error: `wide`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:19:8
  19 │      c::wide;
     │         ^^^^ 

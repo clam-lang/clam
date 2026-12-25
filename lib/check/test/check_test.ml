@@ -5,7 +5,7 @@ let pp_member ppf ({ index; name; _ } : Typed.member) =
 
 let rec pp_constant ppf : Typed.constant -> unit = function
   | Int_value { value; _ } -> Z.pp_print ppf value
-  | Floating_value { value; _ } -> Format.fprintf ppf "%h" value
+  | Floating_value { value; _ } -> Floating.pp_value ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null_value -> Format.pp_print_string ppf "null"
   | Function_address symbol -> Format.fprintf ppf "&%s" (Symbol.name symbol)

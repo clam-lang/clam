@@ -42,7 +42,7 @@ let pp_commas pp =
 
 let rec pp_constant ppf = function
   | Integer_value { value; _ } -> Z.pp_print ppf value
-  | Floating_value { value; _ } -> Format.fprintf ppf "%h" value
+  | Floating_value { value; _ } -> Floating.pp_value ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null -> Format.pp_print_string ppf "null"
   | Function global -> Format.fprintf ppf "&%a" pp_global global

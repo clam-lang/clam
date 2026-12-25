@@ -28,7 +28,7 @@ type member = { index : int; name : string option; is_bit_field : bool }
 
 type constant =
   | Integer_value of { ty : Integer.t; value : Z.t }
-  | Floating_value of { ty : Floating.t; value : float }
+  | Floating_value of { ty : Floating.t; value : Floating.value }
   | Bool_value of bool
   | Null
   | Function of global  (** a pointer to it *)
@@ -114,6 +114,7 @@ type expr =
       at : position;
     }  (** One outside of it is a failed check. *)
   | Floating_to_integer of {
+      from : Floating.t;
       into : Integer.t;
       fraction : fraction;
       value : expr;

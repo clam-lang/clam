@@ -1,69 +1,235 @@
-type t = Float | Double
+type extended = Same_as_double | Extended_80 | Quadruple
+type t = Float | Double | Long_double of extended
 
 let equal (a : t) b = a = b
-let round_to_float value = Int32.float_of_bits (Int32.bits_of_float value)
-let is_odd value = Int64.equal (Int64.logand (Int64.bits_of_float value) 1L) 1L
 
-(* The `double` on the side of a value between two that is odd. Rounding it to
-   a `float` gives what rounding the value itself does, which the nearest
-   `double` does not. *)
-let odd_neighbour value nearest =
-  match Q.compare value (Q.of_float nearest) with
-  | 0 -> nearest
-  | _ when is_odd nearest -> nearest
-  | order -> if order > 0 then Float.succ nearest else Float.pred nearest
+type sign = Positive | Negative
 
-(* Far from every `float`, where the exact value could take a lot of memory. *)
-let is_far value = value = 0. || value < 0x1p-160 || value > 0x1p160
+(* [significand * 2 ^ exponent]. The significand is odd, so that a value is
+   written in one way. *)
+type finite = { significand : Z.t; exponent : int }
+type magnitude = Zero | Finite of finite | Infinite
+type value = Number of { sign : sign; magnitude : magnitude } | Not_a_number
+
+(* The bits of a significand, the exponent of the smallest number, and the one
+   of the smallest power of two that is too large. *)
+type format = { precision : int; smallest : int; limit : int }
+
+let format = function
+  | Float -> { precision = 24; smallest = -149; limit = 128 }
+  | Double | Long_double Same_as_double ->
+      { precision = 53; smallest = -1074; limit = 1024 }
+  | Long_double Extended_80 ->
+      { precision = 64; smallest = -16445; limit = 16384 }
+  | Long_double Quadruple ->
+      { precision = 113; smallest = -16494; limit = 16384 }
+
+let precision ty = (format ty).precision
+let opposite = function Positive -> Negative | Negative -> Positive
+let sign_of negative = if negative then Negative else Positive
+let times a b = if a = b then Positive else Negative
+let zero = Number { sign = Positive; magnitude = Zero }
+
+let one =
+  Number
+    {
+      sign = Positive;
+      magnitude = Finite { significand = Z.one; exponent = 0 };
+    }
+
+let is_finite = function
+  | Number { magnitude = Zero | Finite _; _ } -> true
+  | Number { magnitude = Infinite; _ } | Not_a_number -> false
+
+let negate = function
+  | Number { sign; magnitude } -> Number { sign = opposite sign; magnitude }
+  | Not_a_number -> Not_a_number
+
+let normal significand exponent =
+  if Z.equal significand Z.zero then Zero
+  else
+    let zeros = Z.trailing_zeros significand in
+    Finite
+      {
+        significand = Z.shift_right significand zeros;
+        exponent = exponent + zeros;
+      }
+
+(* Shifted left, or right by a negative count that drops only zeros. *)
+let shifted value count = Z.shift_left value (max 0 count)
+
+(* The nearest number to [numerator / denominator], which are positive, and of
+   two as near the one whose last bit is zero. *)
+let nearest ty numerator denominator =
+  let { precision; smallest; limit } = format ty in
+  let estimate = Z.numbits numerator - Z.numbits denominator in
+  let reaches power =
+    Z.geq (shifted numerator (-power)) (shifted denominator power)
+  in
+  let top = if reaches estimate then estimate else estimate - 1 in
+  let exponent = max smallest (top - precision + 1) in
+  let divisor = shifted denominator exponent in
+  let quotient, rest = Z.ediv_rem (shifted numerator (-exponent)) divisor in
+  let is_up =
+    match Z.compare (Z.shift_left rest 1) divisor with
+    | 0 -> Z.is_odd quotient
+    | order -> order > 0
+  in
+  let significand = if is_up then Z.succ quotient else quotient in
+  if Z.numbits significand + exponent > limit then Infinite
+  else normal significand exponent
+
+let nearest_scaled ty significand exponent =
+  if Z.equal significand Z.zero then Zero
+  else nearest ty (shifted significand exponent) (shifted Z.one (-exponent))
+
+let round ty = function
+  | Number { sign; magnitude = Finite { significand; exponent } } ->
+      Number { sign; magnitude = nearest_scaled ty significand exponent }
+  | (Number { magnitude = Zero | Infinite; _ } | Not_a_number) as value -> value
+
+let exact_integer value =
+  Number
+    { sign = sign_of (Z.sign value < 0); magnitude = normal (Z.abs value) 0 }
+
+let of_integer ty value = round ty (exact_integer value)
+let has ty value = of_integer ty value = exact_integer value
+
+let of_float value =
+  match Float.classify_float value with
+  | FP_nan -> Not_a_number
+  | FP_infinite -> Number { sign = sign_of (value < 0.); magnitude = Infinite }
+  | FP_zero | FP_normal | FP_subnormal ->
+      let fraction, exponent = Float.frexp (Float.abs value) in
+      let significand = Z.of_float (Float.ldexp fraction 53) in
+      Number
+        {
+          sign = sign_of (Float.sign_bit value);
+          magnitude = normal significand (exponent - 53);
+        }
+
+(* Literals *)
+
+type literal = { digits : string; after_point : int; exponent : int }
+
+(* An exponent that is too long for an [int] is as good as any large one. *)
+let exponent_of text =
+  let huge = 1_000_000_000 in
+  match int_of_string_opt text with
+  | Some exponent -> max (-huge) (min huge exponent)
+  | None -> if String.starts_with ~prefix:"-" text then -huge else huge
+
+let literal text ~marker =
+  let number, exponent =
+    match String.index_opt text marker with
+    | None -> (text, 0)
+    | Some at ->
+        let written = String.drop (at + 1) text in
+        let written =
+          if String.starts_with ~prefix:"+" written then String.drop 1 written
+          else written
+        in
+        (String.take at text, exponent_of written)
+  in
+  match String.index_opt number '.' with
+  | None -> { digits = number; after_point = 0; exponent }
+  | Some at ->
+      let fraction = String.drop (at + 1) number in
+      {
+        digits = Format.asprintf "%s%s" (String.take at number) fraction;
+        after_point = String.length fraction;
+        exponent;
+      }
+
+let digits_value base digits =
+  if String.equal digits "" then Z.zero else Z.of_string_base base digits
+
+(* Beyond every type on either side, where the exact value could take a lot of
+   memory. *)
+let furthest = 20_000
+
+let hexadecimal ty text =
+  let { digits; after_point; exponent } =
+    literal (String.drop 2 text) ~marker:'p'
+  in
+  let significand = digits_value 16 digits in
+  let exponent = exponent - (4 * after_point) in
+  let top = Z.numbits significand + exponent in
+  if Z.equal significand Z.zero || top < -furthest then Zero
+  else if top > furthest then Infinite
+  else nearest_scaled ty significand exponent
+
+let decimal ty text =
+  let { digits; after_point; exponent } = literal text ~marker:'e' in
+  let value = digits_value 10 digits in
+  let exponent = exponent - after_point in
+  let top = String.length (Z.to_string value) + exponent in
+  if Z.equal value Z.zero || top < -furthest then Zero
+  else if top > furthest then Infinite
+  else
+    let power = Z.pow (Z.of_int 10) (abs exponent) in
+    if exponent < 0 then nearest ty value power
+    else nearest ty (Z.mul value power) Z.one
 
 let of_literal ty text =
-  let nearest = float_of_string text in
-  match ty with
-  | Double -> nearest
-  | Float when is_far nearest -> round_to_float nearest
-  | Float -> round_to_float (odd_neighbour (Q.of_string text) nearest)
-
-let round ty value =
-  match ty with Double -> value | Float -> round_to_float value
-
-let of_integer ty value =
-  let nearest = Z.to_float value in
-  match ty with
-  | Double -> nearest
-  | Float ->
-      let magnitude = Q.of_bigint (Z.abs value) in
-      Float.copy_sign
-        (round_to_float (odd_neighbour magnitude (Float.abs nearest)))
-        nearest
-
-let has ty value =
-  let nearest = round ty (Z.to_float value) in
-  Float.is_finite nearest && Z.equal (Z.of_float nearest) value
+  let text = String.lowercase_ascii text in
+  let magnitude =
+    if String.starts_with ~prefix:"0x" text then hexadecimal ty text
+    else decimal ty text
+  in
+  Number { sign = Positive; magnitude }
 
 let wider a b =
-  match (a, b) with Float, Float -> Float | Double, _ | _, Double -> Double
+  match (a, b) with
+  | (Long_double _ as wider), _ | _, (Long_double _ as wider) -> wider
+  | Double, (Float | Double) | Float, Double -> Double
+  | Float, Float -> Float
 
-let truncate integer value =
-  if Float.is_finite value then
-    let whole = Z.of_float value in
-    if Integer.fits integer whole then Some whole else None
-  else None
+(* Conversions to integers *)
+
+let signed sign value =
+  match sign with Positive -> value | Negative -> Z.neg value
+
+let truncate integer = function
+  | Number { magnitude = Zero; _ } -> Some Z.zero
+  | Number { sign; magnitude = Finite { significand; exponent } } ->
+      let top = Z.numbits significand + exponent in
+      if top > furthest then None
+      else
+        let whole =
+          if exponent >= 0 then Z.shift_left significand exponent
+          else Z.shift_right significand (-exponent)
+        in
+        let whole = signed sign whole in
+        if Integer.fits integer whole then Some whole else None
+  | Number { magnitude = Infinite; _ } | Not_a_number -> None
+
+let is_whole = function
+  | Number { magnitude = Zero; _ } -> true
+  | Number { magnitude = Finite { exponent; _ }; _ } -> exponent >= 0
+  | Number { magnitude = Infinite; _ } | Not_a_number -> false
 
 let to_integer integer value =
-  truncate integer value
-  |> Option.and_then (fun whole ->
-      if Z.to_float whole = value then Some whole else None)
+  if is_whole value then truncate integer value else None
 
-type range = { above : float; below : float }
+type range = { above : value; below : value }
 
-(* One less than the smallest value of 64 bits is no `double`. *)
-let truncatable integer =
+(* One less than the smallest value of 64 bits is no `double`: the next one is
+   further by a step of the type. *)
+let truncatable integer ~from =
   let smallest = Integer.min integer in
   let above =
-    if has Double (Z.pred smallest) then Z.to_float (Z.pred smallest)
-    else Float.pred (Z.to_float smallest)
+    if has from (Z.pred smallest) then Z.pred smallest
+    else
+      let step = Z.numbits smallest - (format from).precision in
+      Z.sub smallest (Z.shift_left Z.one step)
   in
-  { above; below = Z.to_float (Z.succ (Integer.max integer)) }
+  {
+    above = exact_integer above;
+    below = exact_integer (Z.succ (Integer.max integer));
+  }
+
+(* Arithmetic *)
 
 type operator = Add | Sub | Mul | Div
 
@@ -76,26 +242,136 @@ let operator : Operator.arith -> operator option = function
 
 let operator_text = function Add -> "+" | Sub -> "-" | Mul -> "*" | Div -> "/"
 
-(* A `double` has more than twice the bits of a `float`, so rounding the result
-   of one of these twice is the same as rounding it once. *)
-let apply ty op a b =
-  round ty
-    (match op with
-    | Add -> a +. b
-    | Sub -> a -. b
-    | Mul -> a *. b
-    | Div -> a /. b)
+(* Two finite numbers as integers with one exponent. *)
+let aligned (a_sign, (a : finite)) (b_sign, (b : finite)) =
+  let exponent = min a.exponent b.exponent in
+  let part sign ({ significand; exponent = own } : finite) =
+    signed sign (Z.shift_left significand (own - exponent))
+  in
+  (part a_sign a, part b_sign b, exponent)
 
-(* Nothing is equal to a NaN, or in any order with it. *)
-let compare (op : Operator.compare) (a : float) (b : float) =
-  match op with
-  | Lt -> a < b
-  | Gt -> a > b
-  | Le -> a <= b
-  | Ge -> a >= b
-  | Eq -> a = b
-  | Ne -> a <> b
+let add ty a b =
+  match (a, b) with
+  | Not_a_number, _ | _, Not_a_number -> Not_a_number
+  | ( Number { sign = a; magnitude = Infinite },
+      Number { sign = b; magnitude = Infinite } )
+    when a <> b ->
+      Not_a_number
+  | (Number { magnitude = Infinite; _ } as infinite), _
+  | _, (Number { magnitude = Infinite; _ } as infinite) ->
+      infinite
+  | Number { sign = a; magnitude = Zero }, Number { sign = b; magnitude = Zero }
+    ->
+      Number { sign = (if a = b then a else Positive); magnitude = Zero }
+  | Number { magnitude = Zero; _ }, other
+  | other, Number { magnitude = Zero; _ } ->
+      round ty other
+  | ( Number { sign = a_sign; magnitude = Finite a },
+      Number { sign = b_sign; magnitude = Finite b } ) ->
+      let a, b, exponent = aligned (a_sign, a) (b_sign, b) in
+      let sum = Z.add a b in
+      Number
+        {
+          sign = sign_of (Z.sign sum < 0);
+          magnitude = nearest_scaled ty (Z.abs sum) exponent;
+        }
+
+let multiply ty a b =
+  match (a, b) with
+  | Not_a_number, _ | _, Not_a_number -> Not_a_number
+  | Number a, Number b -> (
+      let result magnitude = Number { sign = times a.sign b.sign; magnitude } in
+      match (a.magnitude, b.magnitude) with
+      | Infinite, Zero | Zero, Infinite -> Not_a_number
+      | Infinite, _ | _, Infinite -> result Infinite
+      | Zero, _ | _, Zero -> result Zero
+      | Finite a, Finite b ->
+          let significand = Z.mul a.significand b.significand in
+          result (nearest_scaled ty significand (a.exponent + b.exponent)))
+
+let divide ty a b =
+  match (a, b) with
+  | Not_a_number, _ | _, Not_a_number -> Not_a_number
+  | Number a, Number b -> (
+      let result magnitude = Number { sign = times a.sign b.sign; magnitude } in
+      match (a.magnitude, b.magnitude) with
+      | Infinite, Infinite | Zero, Zero -> Not_a_number
+      | Infinite, _ | _, Zero -> result Infinite
+      | Zero, _ | _, Infinite -> result Zero
+      | Finite a, Finite b ->
+          let exponent = a.exponent - b.exponent in
+          result
+            (nearest ty
+               (shifted a.significand exponent)
+               (shifted b.significand (-exponent))))
+
+let apply ty = function
+  | Add -> add ty
+  | Sub -> fun a b -> add ty a (negate b)
+  | Mul -> multiply ty
+  | Div -> divide ty
+
+(* [None] with a NaN, which is in no order with anything. *)
+let order a b =
+  let rank sign = match sign with Positive -> 1 | Negative -> -1 in
+  match (a, b) with
+  | Not_a_number, _ | _, Not_a_number -> None
+  | Number { magnitude = Zero; _ }, Number { magnitude = Zero; _ } -> Some 0
+  | ( Number { sign = a_sign; magnitude = Finite a },
+      Number { sign = b_sign; magnitude = Finite b } ) ->
+      let a, b, _ = aligned (a_sign, a) (b_sign, b) in
+      Some (Z.compare a b)
+  | ( Number { sign = a; magnitude = Infinite },
+      Number { sign = b; magnitude = Infinite } ) ->
+      Some (Int.compare (rank a) (rank b))
+  | Number { sign; magnitude = Infinite }, _
+  | Number { sign; magnitude = Finite _ }, Number { magnitude = Zero; _ } ->
+      Some (rank sign)
+  | _, Number { sign; magnitude = Infinite }
+  | Number { magnitude = Zero; _ }, Number { sign; magnitude = Finite _ } ->
+      Some (-rank sign)
+
+let compare (op : Operator.compare) a b =
+  match (order a b, op) with
+  | None, Ne -> true
+  | None, (Lt | Gt | Le | Ge | Eq) -> false
+  | Some order, Lt -> order < 0
+  | Some order, Gt -> order > 0
+  | Some order, Le -> order <= 0
+  | Some order, Ge -> order >= 0
+  | Some order, Eq -> order = 0
+  | Some order, Ne -> order <> 0
+
+(* Text *)
 
 let pp ppf ty =
   Format.pp_print_string ppf
-    (match ty with Float -> "float" | Double -> "double")
+    (match ty with
+    | Float -> "float"
+    | Double -> "double"
+    | Long_double _ -> "long double")
+
+(* The first digit is the first bit, and the others are of four bits. *)
+let pp_finite ppf { significand; exponent } =
+  let after = Z.numbits significand - 1 in
+  let digits = (after + 3) / 4 in
+  let fraction =
+    Z.shift_left
+      (Z.sub significand (Z.shift_left Z.one after))
+      ((4 * digits) - after)
+  in
+  let pp_fraction ppf () =
+    if digits > 0 then
+      Format.fprintf ppf ".%s"
+        (Z.format (Format.asprintf "%%0%dx" digits) fraction)
+  in
+  Format.fprintf ppf "0x1%ap%+d" pp_fraction () (exponent + after)
+
+let pp_value ppf = function
+  | Not_a_number -> Format.pp_print_string ppf "nan"
+  | Number { sign; magnitude } -> (
+      if sign = Negative then Format.pp_print_char ppf '-';
+      match magnitude with
+      | Zero -> Format.pp_print_string ppf "0x0p+0"
+      | Finite finite -> pp_finite ppf finite
+      | Infinite -> Format.pp_print_string ppf "infinity")

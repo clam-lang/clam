@@ -91,7 +91,7 @@ val enum_type : cursor -> ty
 val integer_value : cursor -> Z.t option
 (** Of a variable, the value of its initializer when that is a constant. *)
 
-val floating_value : cursor -> float option
+val floating_value : cursor -> Floating.value option
 (** The same, of a floating type. *)
 
 (** {1 Types} *)

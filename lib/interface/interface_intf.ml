@@ -6,7 +6,7 @@ module Types = struct
 
   type constant =
     | Integer_constant of { ty : Integer.t; value : Z.t }
-    | Floating_constant of { ty : Floating.t; value : float }
+    | Floating_constant of { ty : Floating.t; value : Floating.value }
     | Enumerator of { enum : Ty.enum; value : Z.t }
     | C_string of { element : Integer.t; units : int list }
         (** as [c"..."], with no zero at the end *)

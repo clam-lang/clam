@@ -115,17 +115,19 @@ int f(int int_, bool b) {
     C6_IN_RANGE(narrow, "the operand of `#narrow` does not fit")
     C6_IN_RANGE(stored, "the value does not fit in the bit-field")
 
-    #define C6_TO_INTEGER(T, sign) \
-        static inline T c6_trunc_##sign(double value, double above, double below, C6_AT) { \
+    #define C6_TO_INTEGER(T, F, suffix) \
+        static inline T c6_trunc##suffix(F value, F above, F below, C6_AT) { \
             C6_CHECK(value > above && value < below, "the operand of `#trunc` does not fit"); \
             return (T)value; \
         } \
-        static inline T c6_exact_##sign(double value, double above, double below, C6_AT) { \
-            C6_FITS(value > above && value < below && (double)(T)value == value); \
+        static inline T c6_exact##suffix(F value, F above, F below, C6_AT) { \
+            C6_FITS(value > above && value < below && (F)(T)value == value); \
             return (T)value; \
         }
-    C6_TO_INTEGER(long long, signed)
-    C6_TO_INTEGER(unsigned long long, unsigned)
+    C6_TO_INTEGER(long long, double, _signed)
+    C6_TO_INTEGER(unsigned long long, double, _unsigned)
+    C6_TO_INTEGER(long long, long double, _long_signed)
+    C6_TO_INTEGER(unsigned long long, long double, _long_unsigned)
 
     #define C6_POSITION(name, condition, reason) \
         static inline unsigned long c6_##name##_unsigned(unsigned long long value, unsigned long limit, C6_AT) { \

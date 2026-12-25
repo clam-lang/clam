@@ -61,6 +61,14 @@ let integer_type (e : expr) =
 
 let floating_value ty value = Floating_value { ty; value }
 
+let floating_type (e : expr) =
+  match e.ty with
+  | Floating ty -> ty
+  | Integer _ | Enum _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
+  | Slice _ | Error ->
+      failwith "a floating number of another type"
+
 let element_type (e : expr) =
   match e.ty with
   | Slice { ty; _ } -> ty
@@ -88,7 +96,7 @@ let holds (op : Operator.compare) order =
 
 let truth = function
   | Int_value { value; _ } -> not (Z.equal value Z.zero)
-  | Floating_value { value; _ } -> Floating.compare Ne value 0.
+  | Floating_value { value; _ } -> Floating.compare Ne value Floating.zero
   | Bool_value b -> b
   | Null_value -> false
   | Function_address _ | Address _ | Text_value _ -> true
@@ -134,7 +142,8 @@ let text (ty : Ty.t) units =
   | _ -> failwith "a string literal of another type"
 
 let negate = function
-  | Floating_value { ty; value } -> Ok (floating_value ty (Float.neg value))
+  | Floating_value { ty; value } ->
+      Ok (floating_value ty (Floating.negate value))
   | Int_value { ty; value } -> result ty (Z.neg value)
   | _ -> failwith "the negative of what is not a number"
 
@@ -200,7 +209,7 @@ let rec laid_out values = function
 let rec eval (e : expr) =
   match e.desc with
   | Int value -> Ok (int_value (integer_type e) value)
-  | Floating value -> Ok (convert e.ty (floating_value Double value))
+  | Floating value -> Ok (floating_value (floating_type e) value)
   | Bool b -> Ok (Bool_value b)
   | Negate { operand; _ } ->
       let* value = eval operand in

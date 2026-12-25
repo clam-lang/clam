@@ -28,8 +28,9 @@ type t =
 val integer : string -> t
 (** From the constant as it is written: ["0x1F"], ["1'000"]. *)
 
-val floating : string -> t
-(** From the constant as it is written: ["1.5e3f"], ["0x1p-2"]. *)
+val floating : string -> long_double:Floating.extended -> t
+(** From the constant as it is written: ["1.5e3f"], ["0x1p-2"]. [long_double] is
+    what the target has that type be. *)
 
 val character : string -> t
 (** From the constant as it is written, with its quotes. *)

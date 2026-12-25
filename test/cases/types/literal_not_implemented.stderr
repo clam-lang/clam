@@ -6,10 +6,11 @@ error: this character constant is not implemented yet
     ┌─ literal_not_implemented.c6:2:9
   2 │  int b = 'é';
     │          ^^^ 
-error: the suffix `L` is not implemented yet
+error: expected a value of type `int`
     ┌─ literal_not_implemented.c6:4:9
   4 │  int d = 1.5L;
-    │          ^^^^ 
+    │          ^^^^ has type `long double`
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: expected a value of type `int`
     ┌─ literal_not_implemented.c6:5:9
   5 │  int e = "text";

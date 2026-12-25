@@ -2,7 +2,7 @@
  (name target)
  (flags
   (:standard -open Stdx))
- (libraries stdx integer))
+ (libraries stdx integer floating))
 
 (rule
  (with-stdout-to

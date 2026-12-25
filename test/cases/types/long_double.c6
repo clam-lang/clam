@@ -1,0 +1,38 @@
+long double a = 1.5;
+double b = 1.5L;
+float c = 0.1L;
+int d = 1.0L;
+long double e = 1 / 2;
+long double f = 1e5000L;
+long long double g = 1;
+long float h = 1;
+unsigned long double i = 1;
+
+void take(double x) {}
+long double* pointer(double* p) { return p; }
+
+void f1(long double x, double y, int n) {
+    y = x;
+    x = y;
+    x = n;
+    n = x;
+    x + y;
+    y / x;
+    x + n;
+    x == y;
+    x % x;
+    x << 1;
+    ~x;
+    take(x);
+    take(1.0L);
+    #trunc(int, 1e30L);
+    #narrow(int, 1.5L);
+    n = #as(int, x);
+    #bitcast(long, x);
+    switch (x) { default: }
+
+    x = 1;
+    x = 0.1;
+    x += 2.5;
+    y = #as(double, x);
+}

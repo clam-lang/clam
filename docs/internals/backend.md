@@ -9,7 +9,7 @@
 - Arithmetic on every integer type goes through these functions, except `&`, `|` and `^`. Their result is converted back to the type, so C's promotions do not show. Unsigned ones wrap.
 - A `Volatile` place is written as an lvalue of a `volatile` type, `*(volatile typeof(x)*)&x`. C23 makes any access through one a volatile access, so nothing is declared `volatile`.
 - Floating arithmetic is C's own operators. A floating constant is written in hexadecimal, which is exact, and an infinity or a NaN as a call of a compiler's builtin.
-- A floating number becomes an integer after a check that it is between two `double`s, the nearest on each side that do not fit (`Floating.truncatable`), since the largest `long` is not a `double`.
+- A floating number becomes an integer after a check that it is between two `double`s, or two `long double`s if it is one, the nearest on each side that do not fit (`Floating.truncatable`), since the largest `long` is not a `double`.
 - `Prelude.runtime` is preceded by `static_assert`s that C's types are those of `Target`, so that a mismatch stops the C compiler.
 - An array is a C struct with a C array as its one member, so that it can be assigned, passed and returned. A slice is a struct of a pointer and an `unsigned long`. Their tags are made from the type of the elements (`c6_array3_int`, `c6_slice_int`).
 - Every pointer to a function has the C type `c6_function`, and a call converts it back to the type of the function. The C types of the parameters are then needed only where it is called, so a pointer can be to a function that takes an abstract type.

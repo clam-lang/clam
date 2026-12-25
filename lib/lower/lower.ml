@@ -250,15 +250,21 @@ let floating (t : Ty.t) value =
   Core.Constant (Floating_value { ty = floating_type t; value })
 
 let one (t : Ty.t) =
-  match t with Floating _ -> floating t 1. | _ -> integer t Z.one
+  match t with Floating _ -> floating t Floating.one | _ -> integer t Z.one
 
-let to_integer st (into : Ty.t) fraction value ~at : Core.expr =
+let to_integer st from (into : Ty.t) fraction value ~at : Core.expr =
   Floating_to_integer
-    { into = integer_type into; fraction; value; at = position st at }
+    {
+      from = floating_type from;
+      into = integer_type into;
+      fraction;
+      value;
+      at = position st at;
+    }
 
 let narrow st (from : Ty.t) (into : Ty.t) value ~at : Core.expr =
   match from with
-  | Floating _ -> to_integer st into Rejected value ~at
+  | Floating _ -> to_integer st from into Rejected value ~at
   | _ ->
       Narrow
         {
@@ -364,7 +370,7 @@ let rec expr st (e : Typed.expr) =
   | In_range { value; range; at } ->
       map (expr st value) (in_range st e.ty range ~at)
   | Truncate { value; at } ->
-      map (expr st value) (to_integer st e.ty Dropped ~at)
+      map (expr st value) (to_integer st value.ty e.ty Dropped ~at)
   | To_enum { value; enumerators; at } -> to_enum st e.ty value enumerators ~at
   | Not operand -> map (condition st operand) (fun value -> Core.Not value)
   | Arith { op; lhs; rhs; at } -> binary st lhs rhs (arith st e.ty op ~at)

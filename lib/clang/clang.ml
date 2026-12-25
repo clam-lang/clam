@@ -166,7 +166,8 @@ let integer_value cursor =
 
 let floating_value cursor =
   evaluated cursor @@ fun result ~kind ->
-  if kind <> T.evaluated_float then None else Some (F.result_double result)
+  if kind <> T.evaluated_float then None
+  else Some (Floating.of_float (F.result_double result))
 
 (* Types *)
 
@@ -214,6 +215,9 @@ let rec shape ty =
       else if is T.bool_ then Bool
       else if is T.float_ then Floating Float
       else if is T.double_ then Floating Double
+        (* The headers are read for the host. *)
+      else if is T.long_double then
+        Floating (Long_double Target.host.long_double)
       else if is T.pointer then Pointer (F.pointee ty)
       else if is T.record then Record (F.declaration ty)
       else if is T.enum then Enumeration (F.declaration ty)

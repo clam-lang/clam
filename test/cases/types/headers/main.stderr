@@ -38,7 +38,7 @@ error: expected a value of type `Bits`
     ┌─ main.c6:17:19
  17 │      own::by_value(1);
     │                    ^ has type `int`
-error: `real`, which uses the C type `long double`, is not implemented yet
+error: `real`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:18:10
  18 │      own::real();
     │           ^^^^ 
@@ -58,10 +58,6 @@ error: only a function can be called
     ┌─ main.c6:27:5
  27 │      own::ONE();
     │      ^^^^^^^^ not a function
-error: `FLOAT`, which uses the C type `long double`, is not implemented yet
-    ┌─ main.c6:28:10
- 28 │      own::FLOAT;
-    │           ^^^^^ 
 error: module `own` has nothing named `TWICE`
     ┌─ main.c6:31:10
  31 │      own::TWICE(1);
@@ -118,7 +114,7 @@ error: an argument for `...` must be a number, a `bool`, a pointer or a struct
  43 │      c::printf(c"a", xs, xs[..]);
     │                          ^^^^^^ has type `int[]`
     = a pointer to the elements is `.ptr`
-error: `Real`, which uses the C type `long double`, is not implemented yet
+error: `Real`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:47:10
  47 │      own::Real r;
     │           ^^^^ 

@@ -15,7 +15,7 @@ error: `by_grid`, which uses the C type `int[count]`, is not implemented yet
     ┌─ main.c6:11:10
  11 │      own::by_grid(1, nullptr);
     │           ^^^^^^^ 
-error: `by_function`, which uses the C type `long double`, is not implemented yet
+error: `by_function`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:12:10
  12 │      own::by_function(nullptr);
     │           ^^^^^^^^^^^ 

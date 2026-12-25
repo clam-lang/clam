@@ -146,6 +146,7 @@ parameter-type:
 ### Predeclared types
 
 - `void` is the empty struct type (see Structs and `void`).
+- `long double` is C23's, with the size and precision that the target's C compiler gives it. It is a type of its own even where it has the values of `double`.
 - `size_t`, `ptrdiff_t`, `intptr_t`, `uintptr_t`, `int8_t` to `uint64_t`, and the character types `char8_t`, `char16_t`, `char32_t` and `wchar_t` are declared in every module without an include. Each is the same type as the one C's headers declare.
 - These type names are not keywords. They are declared in the prelude, whose names are in a scope that encloses every module, and a declaration in a module or block may shadow one. The prelude declares nothing else. **Unspecified**: how it is defined.
 
@@ -474,7 +475,7 @@ A coercion is a conversion the compiler inserts. These are all of them:
 - A floating literal is never of an integer type, since `n * 1.0` is not an integer in C: `int n = 1.0;` is an error. It is rounded once, to the nearest value of its type.
 - An integer literal of a floating type must have exactly its value there: `float f = 16777217;` is an error, and `16777217.0` is rounded.
 - A division of integer literals must not be of a floating type. `double half = 1 / 2;` is zero in C, and here an error.
-- A numeric literal with a suffix has the type C23 gives it (6.4.4): `1.0f` is a `float` and `5UL` an `unsigned long`. It does not take another type from context.
+- A numeric literal with a suffix has the type C23 gives it (6.4.4): `1.0f` is a `float`, `1.0L` a `long double` and `5UL` an `unsigned long`. It does not take another type from context.
 - A character constant behaves as an unsuffixed integer literal with the character's value: `char c = 'a';` and `int ch = 'a';` are both valid.
 - Where the context does not require a type, an unsuffixed numeric literal has the type C23 gives it (6.4.4): an integer literal is an `int` if its value fits and otherwise a wider type, starting with `long`, and a floating literal is a `double`. A character constant is an `int`. Examples are `auto x = 5;`, `while (1)` and `1 < 2`. When both operands of an operator are such literals, both take the wider of the two types: `1 < 3000000000` compares two `long`s, and `1 + 0x80000000` adds two `unsigned int`s, since of two types of one rank the unsigned one is the wider, as in C (6.3.1.8); and `1 + 0.5` adds two `double`s.
 - `"hello"` has type `const char[]`. It is a slice of 5 elements with static storage duration, and no NUL follows it.

@@ -1,0 +1,2 @@
+long_double_too_large.c6:4:9: check failed: the operand of `#trunc` does not fit
+exit status 134

@@ -246,6 +246,8 @@ let basic t node =
   | [ Void ] -> Void
   | [ Float ] -> Floating Float
   | [ Double ] -> Floating Double
+  | [ Long; Double ] | [ Double; Long ] ->
+      Floating (Long_double t.target.long_double)
   | _ when List.for_all is_of_integer keywords -> (
       match integer t keywords with
       | Some ty -> Integer ty

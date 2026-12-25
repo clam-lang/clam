@@ -14,7 +14,7 @@ error: `variadic`, which its header defines instead of a library, is not impleme
     ┌─ main.c6:9:10
   9 │      own::variadic(1, 2);
     │           ^^^^^^^^ 
-error: `real`, which uses the C type `long double`, is not implemented yet
+error: `real`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:10:10
  10 │      own::real();
     │           ^^^^ 
@@ -22,7 +22,7 @@ error: `ARRAY`, whose value a function cannot return, is not implemented yet
     ┌─ main.c6:11:10
  11 │      own::ARRAY;
     │           ^^^^^ 
-error: `REAL`, which uses the C type `long double`, is not implemented yet
+error: `REAL`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:12:10
  12 │      own::REAL;
     │           ^^^^ 

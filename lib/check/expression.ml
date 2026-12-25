@@ -51,11 +51,12 @@ let string_literal : Token.t -> string_literal option = function
   | { kind = String { prefix; text }; _ } -> Some { prefix; text }
   | _ -> None
 
-let literal l =
+let literal (st : State.t) l =
   let tokens = Expr_lit.tokens l in
   match List.map (fun (t : Token.t) -> t.kind) tokens with
   | [ Int_const text ] -> Number (Literal.integer text)
-  | [ Float_const text ] -> Number (Literal.floating text)
+  | [ Float_const text ] ->
+      Number (Literal.floating text ~long_double:st.target.long_double)
   | [ Char_const text ] -> Number (Literal.character text)
   | [ True ] -> Boolean true
   | [ False ] -> Boolean false
@@ -68,37 +69,38 @@ let for_all_present f a b =
 
 (* Whether an expression has no type of its own: a number with no suffix, or
    arithmetic on nothing but those. It takes the type its context requires. *)
-let rec is_untyped = function
+let rec is_untyped st = function
   | Expr_lit l -> (
-      match literal l with
+      match literal st l with
       | Number (Number { suffixed; _ }) -> not suffixed
       | Number (Not_implemented _ | Wrong _ | Malformed) -> true
       | Boolean _ | Null_pointer | Strings _ | Unsupported -> false)
   | Expr_paren e ->
-      Option.fold ~none:false ~some:is_untyped (Expr_paren.inner e)
+      Option.fold ~none:false ~some:(is_untyped st) (Expr_paren.inner e)
   | Expr_prefix e -> (
       match (Expr_prefix.op e, Expr_prefix.operand e) with
-      | Some (Plus | Negate | Bit_not), Some operand -> is_untyped operand
+      | Some (Plus | Negate | Bit_not), Some operand -> is_untyped st operand
       | _ -> false)
   | Expr_binary e -> (
       match Option.map classify (Expr_binary.op e) with
       | Some (Arithmetic _) ->
-          for_all_present is_untyped (Expr_binary.lhs e) (Expr_binary.rhs e)
+          for_all_present (is_untyped st) (Expr_binary.lhs e)
+            (Expr_binary.rhs e)
       | Some (Comparison _ | Logical_and | Logical_or | Default) | None -> false
       )
   | Expr_cond e ->
-      for_all_present is_untyped (Expr_cond.then_ e) (Expr_cond.else_ e)
+      for_all_present (is_untyped st) (Expr_cond.then_ e) (Expr_cond.else_ e)
   | Expr_path _ | Expr_postfix _ | Expr_call _ | Expr_index _ | Expr_field _
   | Expr_slice _ | Expr_sizeof _ | Expr_alignof _ | Expr_compound _
   | Expr_macro _ | Expr_braced _ | Expr_error _ ->
       false
 
 (* The literals of an expression that [is_untyped]. *)
-let rec literals_in e =
-  let of_operand = Option.fold ~none:[] ~some:literals_in in
+let rec literals_in st e =
+  let of_operand = Option.fold ~none:[] ~some:(literals_in st) in
   match e with
   | Expr_lit l -> (
-      match literal l with
+      match literal st l with
       | Number (Number number) -> [ number ]
       | Number (Not_implemented _ | Wrong _ | Malformed)
       | Boolean _ | Null_pointer | Strings _ | Unsupported ->
@@ -111,24 +113,28 @@ let rec literals_in e =
       of_operand (Expr_cond.then_ e) @ of_operand (Expr_cond.else_ e)
   | _ -> []
 
-let wholes_in e =
-  literals_in e
+let wholes_in st e =
+  literals_in st e
   |> List.filter_map (fun ({ value; _ } : Literal.number) ->
       match value with Whole whole -> Some whole | Real _ -> None)
 
-let reals_in e =
-  literals_in e
+let reals_in st e =
+  literals_in st e
   |> List.filter_map (fun ({ value; _ } : Literal.number) ->
       match value with Real real -> Some real | Whole _ -> None)
 
 (* The type of untyped expressions that nothing requires a type of: the widest
    of those that C gives their literals. *)
-let own_type es : Ty.t =
-  match List.concat_map reals_in es with
-  | { ty; _ } :: _ -> Floating ty
+let own_type st es : Ty.t =
+  match List.concat_map (reals_in st) es with
+  | { ty; _ } :: rest ->
+      Floating
+        (List.fold ~init:ty
+           (fun widest ({ ty; _ } : Literal.real) -> Floating.wider widest ty)
+           rest)
   | [] ->
       Integer
-        (List.concat_map wholes_in es
+        (List.concat_map (wholes_in st) es
         |> List.filter_map Literal.integer_type
         |> List.fold ~init:Integer.int Integer.wider)
 
@@ -136,21 +142,21 @@ let own_type es : Ty.t =
    used with. Where [ty] is no type for it, the literal is what it would be
    alone, and the two differ. In C [n * 1.0] is not an integer, so a floating
    literal never is. *)
-let type_beside (ty : Ty.t) e : Ty.t =
+let type_beside st (ty : Ty.t) e : Ty.t =
   match ty with
   | Floating _ | Error -> ty
   | Integer _ | Bool ->
-      if List.is_empty (reals_in e) then ty else own_type [ e ]
+      if List.is_empty (reals_in st e) then ty else own_type st [ e ]
   | Void | Pointer _ | Optional _ | Nullptr | Function _ | Enum _ | Struct _
   | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ ->
-      own_type [ e ]
+      own_type st [ e ]
 
 let whole_value st e (ty : Ty.t) (whole : Literal.whole) =
   let value = whole.value in
   match (ty, Literal.integer_type whole) with
   | Integer integer, _ when Integer.fits integer value -> typed (Int value) ty
   | Floating floating, Some _ when Floating.has floating value ->
-      typed (Floating (Z.to_float value)) ty
+      typed (Floating (Floating.of_integer floating value)) ty
   | Bool, _ when Z.leq value Z.one -> typed (Bool (Z.equal value Z.one)) ty
   | (Integer _ | Floating _ | Bool), None -> reject st e Errors.too_large
   | (Integer _ | Bool), Some _ ->
@@ -166,7 +172,7 @@ let real_value st e (ty : Ty.t) ({ digits; _ } : Literal.real) =
   match ty with
   | Floating floating ->
       let value = Floating.of_literal floating digits in
-      if Float.is_finite value then typed (Floating value) ty
+      if Floating.is_finite value then typed (Floating value) ty
       else reject st e (fun span -> Errors.does_not_fit span ty)
   | Error -> invalid
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
@@ -244,16 +250,16 @@ let negative_whole (ty : Ty.t) (whole : Literal.whole) : Typed.desc option =
   | Floating floating
     when Option.is_some (Literal.integer_type whole)
          && Floating.has floating value ->
-      Some (Floating (Z.to_float value))
+      Some (Floating (Floating.of_integer floating value))
   | _ -> None
 
 (* The value of a `-` directly before an integer literal, if a signed type has
    it. The smallest value of a type has no literal of its own, and as in C
    [-0] is not the negative zero of a floating type. *)
-let negative_literal ty p =
+let negative_literal st ty p =
   match (Expr_prefix.op p, Expr_prefix.operand p) with
   | Some Negate, Some (Expr_lit l) -> (
-      match literal l with
+      match literal st l with
       | Number (Number { value = Whole whole; _ }) -> negative_whole ty whole
       | _ -> None)
   | _ -> None
@@ -429,9 +435,10 @@ type outcomes = { holds : Flow.facts; fails : Flow.facts }
 
 (* C divides integer literals as integers, whatever type the result is then
    converted to: [double half = 1 / 2;] is zero. *)
-let divides_integers (ty : Ty.t) b =
+let divides_integers st (ty : Ty.t) b =
   match (ty, Expr_binary.op b) with
-  | Floating _, Some Div -> List.is_empty (reals_in (Expr_binary b : Ast.expr))
+  | Floating _, Some Div ->
+      List.is_empty (reals_in st (Expr_binary b : Ast.expr))
   | _ -> false
 
 (* The variable an optional is loaded from, if something can be known of it
@@ -632,7 +639,7 @@ let rec expr st ~(expected : Ty.t) e =
       typed (Conditional { condition; then_; else_ }) expected
   | _ ->
       let found =
-        if is_untyped e then untyped st (type_beside expected e) e
+        if is_untyped st e then untyped st (type_beside st expected e) e
         else infer_present st e
       in
       require st e ~expected found
@@ -647,16 +654,16 @@ and untyped st ty e =
   | (Expr_prefix _ | Expr_binary _) when Ty.agrees ty Bool ->
       arithmetic st e ~on:Numbers Invalid ty
   | Expr_lit l -> (
-      match literal l with
+      match literal st l with
       | Number value -> number st e ty value
       | Boolean _ | Null_pointer | Strings _ | Unsupported ->
           failwith "a literal with a type of its own")
   | Expr_paren p -> sub (Expr_paren.inner p)
   | Expr_prefix p -> (
-      match negative_literal ty p with
+      match negative_literal st ty p with
       | Some value -> typed value ty
       | None -> prefix_arithmetic st e p ~operand:sub)
-  | Expr_binary b when divides_integers ty b ->
+  | Expr_binary b when divides_integers st ty b ->
       reject st e (fun span -> Errors.integer_division span ty)
   | Expr_binary b -> (
       let lhs = sub (Expr_binary.lhs b) in
@@ -675,7 +682,7 @@ and untyped st ty e =
 
 (* An expression with nothing around it that requires a type. *)
 and infer_present st e =
-  if is_untyped e then untyped st (own_type [ e ]) e
+  if is_untyped st e then untyped st (own_type st [ e ]) e
   else
     match e with
     | Expr_lit l -> typed_literal st e l
@@ -696,9 +703,9 @@ and infer_present st e =
 and infer st e = Option.fold ~none:invalid ~some:(infer_present st) e
 
 and typed_literal st e l =
-  match literal l with
+  match literal st l with
   | Boolean b -> typed (Bool b) Bool
-  | Number value -> number st e (own_type [ e ]) value
+  | Number value -> number st e (own_type st [ e ]) value
   | Null_pointer -> typed Null Nullptr
   | Strings strings -> string st e strings
   | Unsupported ->
@@ -1038,7 +1045,7 @@ and to_enum st e into (value : Typed.expr) ~at =
 
 (* A literal takes the type it is converted to. *)
 and as_operand st into operand =
-  if is_untyped operand then untyped st (type_beside into operand) operand
+  if is_untyped st operand then untyped st (type_beside st into operand) operand
   else infer_present st operand
 
 and convert_exactly st e into (value : Typed.expr) =
@@ -1496,14 +1503,14 @@ and operands st lhs rhs : Typed.expr * Typed.expr =
 (* If one operand alone is untyped, it takes the type of the other. *)
 and operands_in st lhs rhs ~in_lhs ~in_rhs : Typed.expr * Typed.expr =
   match (lhs, rhs) with
-  | Some a, Some b when is_untyped a && not (is_untyped b) ->
+  | Some a, Some b when is_untyped st a && not (is_untyped st b) ->
       let rhs : Typed.expr = in_rhs (fun () -> infer_present st b) in
-      (in_lhs (fun () -> untyped st (type_beside rhs.ty a) a), rhs)
-  | Some a, Some b when is_untyped b && not (is_untyped a) ->
+      (in_lhs (fun () -> untyped st (type_beside st rhs.ty a) a), rhs)
+  | Some a, Some b when is_untyped st b && not (is_untyped st a) ->
       let lhs : Typed.expr = in_lhs (fun () -> infer_present st a) in
-      (lhs, in_rhs (fun () -> untyped st (type_beside lhs.ty b) b))
-  | Some a, Some b when is_untyped a && is_untyped b ->
-      let ty = own_type [ a; b ] in
+      (lhs, in_rhs (fun () -> untyped st (type_beside st lhs.ty b) b))
+  | Some a, Some b when is_untyped st a && is_untyped st b ->
+      let ty = own_type st [ a; b ] in
       let lhs = in_lhs (fun () -> untyped st ty a) in
       (lhs, in_rhs (fun () -> untyped st ty b))
   | _ ->
