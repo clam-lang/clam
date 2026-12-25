@@ -6,9 +6,12 @@ type Token = enum union {
     void end;
 };
 
-// TODO: make `text` a `const char[]` when a slice can be made from a C string, or
-// drop `pos` when there is pointer arithmetic.
-type Lexer = struct { const char* text; size_t pos; };
+// What is left of an expression.
+type Lexer;
+
+// Null if there is no memory. The lexer reads `text`, and does not copy it.
+Lexer*? new(const char* text);
+void free(Lexer* lexer);
 
 // The next token, which stays the next one.
 Token peek(const Lexer* lexer);
