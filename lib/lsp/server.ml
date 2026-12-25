@@ -1,0 +1,114 @@
+module Types = Linol.Lsp.Types
+
+(* Messages are handled one at a time, with nothing concurrent. *)
+module Blocking = struct
+  type 'a t = 'a
+
+  let return x = x
+  let failwith = failwith
+  let ( let+ ) x f = f x
+  let ( let* ) x f = f x
+  let ( and+ ) a b = (a, b)
+
+  type env = unit
+  type nonrec in_channel = in_channel
+  type nonrec out_channel = out_channel
+
+  let stdin () = stdin
+  let stdout () = stdout
+  let read = really_input
+  let read_line = input_line
+
+  let write channel bytes start length =
+    output channel bytes start length;
+    flush channel
+
+  let write_string channel text =
+    output_string channel text;
+    flush channel
+
+  let fail exn backtrace = Printexc.raise_with_backtrace exn backtrace
+
+  let catch f handler =
+    try f () with exn -> handler exn (Printexc.get_raw_backtrace ())
+end
+
+module Rpc = Linol.Jsonrpc2.Make (Blocking)
+
+(* UTF-8 when the client offers it, since spans count bytes. Every client has
+   UTF-16. *)
+let agreed_encoding (params : Types.InitializeParams.t) =
+  match params.capabilities.general with
+  | Some { positionEncodings = Some offered; _ }
+    when List.mem Types.PositionEncodingKind.UTF8 offered ->
+      `UTF8
+  | Some _ | None -> `UTF16
+
+let publish ~(notify_back : Rpc.notify_back) ?version uri diagnostics =
+  Types.PublishDiagnosticsParams.create ~uri ?version ~diagnostics ()
+  |> fun params ->
+  notify_back#send_notification
+    (Linol.Lsp.Server_notification.PublishDiagnostics params)
+
+class server =
+  object (self)
+    inherit Rpc.server
+    val checked : (Types.DocumentUri.t, Document.t) Hashtbl.t = Hashtbl.create 8
+    method spawn_query_handler f = f ()
+
+    method! set_positionEncoding params =
+      positionEncoding <- agreed_encoding params
+
+    method! config_hover = Some (`Bool true)
+    method! config_definition = Some (`Bool true)
+
+    method! on_req_hover ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ _ =
+      Hashtbl.find_opt checked uri
+      |> Option.and_then (fun doc -> Hover.at doc pos)
+
+    method! on_req_definition ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_
+        ~partialResultToken:_ _ =
+      Hashtbl.find_opt checked uri
+      |> Option.and_then (fun doc -> Definition.at doc pos)
+      |> Option.map (fun location -> `Location [ location ])
+
+    (* Every open file is checked again, as any can include the one that
+       changed. *)
+    method private recheck ~notify_back =
+      let open_docs =
+        Hashtbl.to_seq_values docs |> List.of_seq
+        |> List.sort (fun (a : Rpc.doc_state) (b : Rpc.doc_state) ->
+            Types.DocumentUri.compare a.uri b.uri)
+      in
+      let open_files =
+        open_docs
+        |> List.map (fun (doc : Rpc.doc_state) ->
+            (Types.DocumentUri.to_path doc.uri, doc.content))
+      in
+      let encoding : Text_pos.encoding =
+        match positionEncoding with `UTF8 -> Utf8 | `UTF16 -> Utf16
+      in
+      open_docs
+      |> List.iter (fun ({ uri; content; version; _ } : Rpc.doc_state) ->
+          let doc = Document.analyse encoding ~open_files uri content in
+          Hashtbl.replace checked uri doc;
+          publish ~notify_back ~version uri (Diagnostics.of_document doc))
+
+    method on_notif_doc_did_open ~notify_back _ ~content:_ =
+      self#recheck ~notify_back
+
+    method on_notif_doc_did_change ~notify_back _ _ ~old_content:_
+        ~new_content:_ =
+      self#recheck ~notify_back
+
+    method on_notif_doc_did_close ~notify_back { uri } =
+      Hashtbl.remove docs uri;
+      Hashtbl.remove checked uri;
+      publish ~notify_back uri [];
+      self#recheck ~notify_back
+  end
+
+let run ic oc =
+  let server = new server in
+  let connection = Rpc.create ~ic ~oc (server :> Rpc.server) in
+  Rpc.run ~shutdown:(fun () -> server#get_status = `ReceivedExit) connection

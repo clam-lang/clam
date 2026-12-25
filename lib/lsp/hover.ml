@@ -1,0 +1,85 @@
+module Types = Linol.Lsp.Types
+
+let pp_params ppf ({ params; is_variadic; _ } : Ty.signature) =
+  let params = List.map (Format.asprintf "%a" Ty.pp) params in
+  Format.pp_print_string ppf
+    (String.concat ", " (params @ if is_variadic then [ "..." ] else []))
+
+let constant name : Interface.constant -> string = function
+  | Integer_constant { ty; value } ->
+      Format.asprintf "%a %s = %a" Integer.pp ty name Z.pp_print value
+  | Enumerator { enum; value } ->
+      Format.asprintf "%a %s = %a" Ty.pp (Enum enum) name Z.pp_print value
+  | Floating_constant { ty; _ } ->
+      Format.asprintf "%a %s" Ty.pp (Floating ty) name
+  | C_string { element; _ } ->
+      Format.asprintf "%a %s" Ty.pp (Interface.c_string element) name
+  | Null -> Format.asprintf "%s = nullptr" name
+
+let value name ({ kind; _ } : Interface.value) =
+  match kind with
+  | Function signature ->
+      Format.asprintf "%a %s(%a)" Ty.pp signature.result name pp_params
+        signature
+  | Variable slot | Expression { slot; _ } ->
+      Format.asprintf "%a %s" Ty.pp_slot slot name
+  | Constant c -> constant name c
+
+let field ({ name; slot; _ } : Ty.field) =
+  Format.asprintf "    %a%s;" Ty.pp_slot slot
+    (Option.fold ~none:"" ~some:(Format.asprintf " %s") name)
+
+let body keyword (types : Interface.t) id =
+  let fields =
+    Ty.fields types.structs id
+    |> List.filter (fun field -> not (Ty.is_padding field))
+    |> List.map field
+  in
+  String.concat "\n" (((keyword ^ " {") :: fields) @ [ "}" ])
+
+let type_ types name (slot : Ty.slot) =
+  let definition =
+    match slot.ty with
+    | Struct id -> body "struct" types id
+    | Union id -> body "union" types id
+    | Enum_union id -> body "enum union" types id
+    | Enum { underlying; _ } ->
+        Format.asprintf "enum : %a" Integer.pp underlying
+    | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+    | Abstract _ | Array _ | Slice _ | Function _ | Error ->
+        Format.asprintf "%a" Ty.pp_slot slot
+  in
+  Format.asprintf "type %s = %s;" name definition
+
+(* [None] for a local type or enumerator, whose meaning [Check] does not give. *)
+let symbol (analysis : Driver.analysis) symbol =
+  let name = Token.spell_name (Symbol.name symbol) in
+  let { Interface.values; types; _ } = analysis.types in
+  match
+    (Symbol.Map.find_opt symbol values, Symbol.Map.find_opt symbol types)
+  with
+  | Some v, _ -> Some (value name v)
+  | None, Some slot -> Some (type_ analysis.types name slot)
+  | None, None ->
+      Locals.types analysis.functions
+      |> Symbol.Map.find_opt symbol
+      |> Option.map (fun ty -> Format.asprintf "%a %s" Ty.pp ty name)
+
+let subject analysis : Cursor.subject -> string option = function
+  | Symbol s -> symbol analysis s
+  | Module m -> Some ("module " ^ Symbol.Module_id.name (Modules.id m))
+
+let hover (doc : Document.t) span text =
+  let value = Format.asprintf "```c6\n%s\n```" text in
+  Types.Hover.create
+    ~contents:
+      (`MarkupContent (Types.MarkupContent.create ~kind:Markdown ~value))
+    ~range:(Text_pos.range doc.positions span)
+    ()
+
+let at (doc : Document.t) position =
+  Result.to_option doc.analysis
+  |> Option.and_then (fun analysis ->
+      Cursor.at analysis (Text_pos.offset doc.positions position)
+      |> Option.and_then (fun (found : Cursor.t) ->
+          subject analysis found.subject |> Option.map (hover doc found.span)))

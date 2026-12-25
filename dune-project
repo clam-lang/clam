@@ -14,6 +14,9 @@
   cmdliner
   grace
   zarith
+  linol
+  logs
+  (yojson :with-test)
   ctypes
   ctypes-foreign
   (ppx_expect :with-test)))

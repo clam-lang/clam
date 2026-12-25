@@ -1,0 +1,12 @@
+# Language server
+
+`c6-lsp` (`lib/lsp`, `bin/c6-lsp`) serves one editor over standard input and output, with `linol`. It has diagnostics, hover and going to a definition. Messages are handled one at a time.
+
+- On every change each open file is checked again with `Driver.analyse`, as any of them can include the one that changed. Nothing is kept from the check before, so C headers are read again too.
+- `Driver.analyse` checks one `.c6` or `.c6i`, and gives what it found even when the file has errors. The driver reads a file that is open in the editor from there and any other from disk, so a file need not be saved.
+- Only a file's own diagnostics are published for it. A failure outside the language is one at the start of the file.
+- `Cursor` finds what the name at an offset stands for: a name declared in a function (`Resolve.definition`), one declared at the top level (`Declarations`), or a path. `Resolve` has the paths in functions and initializers, and `Modules.lookup` finds the types in declarations at the top level. Anywhere in `module m = #include "m";` stands for the module.
+- `Declarations` finds the names at a file's top level by symbol, since a `Modules.t` has no positions.
+- `Text_pos` converts positions, which count bytes if the client offers UTF-8 and otherwise UTF-16 code units.
+
+Not there yet: members and cases, hover for a type or an enumerator declared in a function, the place of what a C header declares, and options such as `-I` and `-D`.
