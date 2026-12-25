@@ -1,0 +1,21 @@
+error: mismatched types
+    ┌─ main.clm:8:19
+  8 │      int*? wrong = own::place();
+    │                    ^^^^^^^^^^^^ expected `int*?`, found `unsigned int*?`
+error: mismatched types
+    ┌─ main.clm:11:21
+ 11 │      int* to_plain = &plain;
+    │                      ^^^^^^ expected `int*`, found `unsigned int*`
+error: mismatched types
+    ┌─ main.clm:14:15
+ 14 │      own::take(&negative);
+    │                ^^^^^^^^^ expected `unsigned int*?`, found `int*`
+error: mismatched types
+    ┌─ main.clm:16:15
+ 16 │      own::call(takes_int);
+    │                ^^^^^^^^^ expected `void(unsigned int)*?`, found `void(int)*`
+error: constant does not fit in `unsigned char`
+    ┌─ main.clm:17:30
+ 17 │      enum own::as_byte byte = 256;
+    │                               ^^^ would become `0`
+    = help: use `(unsigned char)(...)` to convert it anyway

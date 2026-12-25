@@ -1,0 +1,20 @@
+module own = #include "own.h";
+
+void takes_int(int n) {}
+void takes_unsigned(unsigned int n) {}
+
+int main() {
+    unsigned int*? right = own::place();
+    int*? wrong = own::place();
+    enum own::plain plain = own::ONE;
+    enum own::negative negative = own::BELOW;
+    int* to_plain = &plain;
+    int* to_negative = &negative;
+    own::take(&plain);
+    own::take(&negative);
+    own::call(takes_unsigned);
+    own::call(takes_int);
+    enum own::as_byte byte = 256;
+    enum own::as_byte low = own::BELOW;
+    return 0;
+}

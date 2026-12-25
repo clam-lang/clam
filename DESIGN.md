@@ -413,7 +413,7 @@ c = #to_enum(Color, n);     // checked: some enumerator has the value
 - `#to_enum(T, n)` is the only way from an integer to an enum. C lets an enum hold a value that no enumerator has, which a `switch` that covers every enumerator would miss. It is a macro, and not a cast, since it is checked.
 - Two values of one enum are compared, also with `<`, and used as a condition, as in C.
 - C code can still return a value that no enumerator has. A `switch` with no `default` checks that its value has a case.
-- An enum that comes from a C header is an integer type, for now, and so are its enumerators: `enum m::color` is another name for `int`. C headers use enums for sets of flags, `READ | WRITE`, whose value no enumerator has, and nothing in a header says which kind an enum is. This is not consistent with the enums written here, and may change.
+- An enum that comes from a C header is an integer type, for now, and so are its enumerators. Each has the type that the C compiler gives it: `enum m::color` is another name for `unsigned int` if no enumerator is negative and no type is written, as GCC and clang have it, though its enumerators are `int`. With any other type, `color - 1 > 0` would mean something else than in C. C headers use enums for sets of flags, `READ | WRITE`, whose value no enumerator has, and nothing in a header says which kind an enum is. This is not consistent with the enums written here, and may change.
 
 ### Enum unions
 

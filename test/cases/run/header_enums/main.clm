@@ -11,7 +11,7 @@ enum paint::color next(enum paint::color color) {
     }
 }
 
-int pick(int flags) { return flags & paint::WRITE; }
+enum paint::color pick(enum paint::flags flags) { return flags & paint::WRITE; }
 
 int main() {
     enum paint::color color = next(paint::RED);

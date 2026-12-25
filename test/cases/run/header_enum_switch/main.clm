@@ -1,0 +1,43 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+const char* name(enum own::color color) {
+    switch (color) {
+        case own::RED: return c"red";
+        case own::GREEN: return c"green";
+        case own::BLUE: return c"blue";
+        default: return c"none";
+    }
+}
+
+int sign(enum own::offset offset) {
+    switch (offset) {
+        case own::BACK: return -1;
+        case own::FORWARD: return 1;
+        default: return 0;
+    }
+}
+
+enum own::color back(enum own::color color) {
+    return color == own::RED ? own::BLUE : color - 1;
+}
+
+int main() {
+    for (enum own::color color = own::RED; color <= own::BLUE; color++) {
+        c::printf(c"%s %s\n", name(color), name(own::color_after(color)));
+    }
+    c::printf(c"%s\n", name(7));
+    c::printf(c"%s\n", name(own::twice(back, own::GREEN)));
+
+    enum own::level level = own::HIGH;
+    level += 55;
+    c::printf(c"%d %d\n", level, (int)(level > own::HIGH));
+
+    enum own::offset offset = own::FORWARD;
+    own::turn_back(&offset);
+    c::printf(c"%d %d\n", offset, sign(offset));
+
+    int[3] counts = { 4, 5, 6 };
+    c::printf(c"%d %d\n", counts[own::GREEN], counts[own::color_after(own::GREEN)]);
+    return 0;
+}

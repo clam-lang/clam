@@ -1,0 +1,24 @@
+plain 0
+negative 0
+large 1
+huge 1
+as_unsigned 1
+as_int 0
+as_typedef 1
+as_byte 0
+typedef 0
+to_plain 1
+to_negative 0
+to_typedefed 1
+member plain 1
+member as_unsigned 1
+member negative 0
+member bits 0
+member all_bits 1
+cast 1
+cast negative 0
+named 0
+wraps 1
+goes below 1
+never below 0
+halved 1
