@@ -18,10 +18,8 @@ struct clam_optionals_Node* clam_optionals_defaulted(struct clam_optionals_Node*
 }
 
 int clam_optionals_narrowed(struct clam_optionals_Node* clam_4_n) {
-    {
-        if ((!(clam_4_n != 0))) {
-            return 0;
-        }
+    if ((!(clam_4_n != 0))) {
+        return 0;
     }
     return (*clam_4_n).clam_0;
 }

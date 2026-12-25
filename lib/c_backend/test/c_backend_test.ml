@@ -34,12 +34,10 @@ int f(int int_, bool b) {
                 goto clam_end_2;
             }
             {
-                {
-                    if ((clam_1_b ? (!clam_main_fad58de7_on) : false)) {
-                        clam_main_fad58de7_count = clam_add_int(clam_main_fad58de7_count, clam_0_int_, 5, 45);
-                    } else {
-                        return ((int)~clam_0_int_);
-                    }
+                if ((clam_1_b ? (!clam_main_fad58de7_on) : false)) {
+                    clam_main_fad58de7_count = clam_add_int(clam_main_fad58de7_count, clam_0_int_, 5, 45);
+                } else {
+                    return ((int)~clam_0_int_);
                 }
             }
         }

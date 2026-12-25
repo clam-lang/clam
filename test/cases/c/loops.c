@@ -44,15 +44,11 @@ void clam_loops_for_(int clam_9_n) {
                 goto clam_end_11;
             }
             {
-                {
-                    if ((clam_10_i == 3)) {
-                        goto clam_end_12;
-                    }
+                if ((clam_10_i == 3)) {
+                    goto clam_end_12;
                 }
-                {
-                    if ((clam_10_i == 5)) {
-                        goto clam_end_11;
-                    }
+                if ((clam_10_i == 5)) {
+                    goto clam_end_11;
                 }
                 clam_loops_use(clam_10_i);
             }
@@ -74,10 +70,8 @@ void clam_loops_named(int clam_14_n) {
                         goto clam_end_17;
                     }
                     {
-                        {
-                            if ((clam_14_n == 1)) {
-                                goto clam_end_16;
-                            }
+                        if ((clam_14_n == 1)) {
+                            goto clam_end_16;
                         }
                         goto clam_end_15;
                     }

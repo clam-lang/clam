@@ -13,7 +13,7 @@
 - The headers of what a module uses are included after `clam.h`, and what they declare is called by its name. A struct from a header has a type of its own here, with the same layout, because an array in it is a value. A pointer to one is cast where it is passed or returned, and a struct is read through a pointer to the other type. A variable is seen as the type it has here, `(*(T*)&(name))`.
 - `Prelude.runtime` is preceded by `static_assert`s that C's types are those of `Target`, so that a mismatch stops the C compiler.
 - An array is a C struct with a C array as its one member, so that it can be assigned, passed and returned. A slice is a struct of a pointer and an `unsigned long`. Their tags are made from the type of the elements (`clam_array3_int`, `clam_slice_int`).
-- A `Labeled` block is its statements and then its label, with no braces, so a `switch` with thousands of cases does not nest. Clang takes no more than 2048 brackets inside one another.
+- A `Labeled` block is its statements and then its label, with no braces, so a `switch` with thousands of cases does not nest. Clang takes no more than 2048 brackets inside one another. An `If` that is all of an `else` is written `else if`, for the same reason.
 - Every pointer to a function has the C type `clam_function`, and a call converts it back to the type of the function. The C types of the parameters are then needed only where it is called, so a pointer can be to a function that takes an abstract type.
 - `Aggregates.used` finds every struct, array and slice type a module uses, and puts each after those it has in it by value, as C needs.
 - An index calls `clam_index_signed` or `clam_index_unsigned`, and a bound of a slice `clam_slice_end_` or `clam_slice_start_`.
