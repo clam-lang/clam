@@ -383,7 +383,7 @@ An enum is not one of these types (section 2).
 
 ### Removed
 
-- The cast operator (6.5.5). A conversion is written with the `#as` macro.
+- The syntax of the cast operator (6.5.5). A cast is written with the `#as` macro.
 - Implicit conversion from `void*` to another pointer type, from an integer constant to a pointer, and from an array to a pointer.
 - The `->` operator. `.` is used through a pointer, and `->` is an error that names `.`.
 - Assignment as an expression (6.5.17). `=` and the compound assignment operators are not operators. An assignment is a statement (section 5), and one inside an expression is an error.
@@ -447,20 +447,18 @@ type-argument:
 
 ### Conversions
 
-`#as(T, x)` converts `x` to type `T`. It is a built-in macro (section 8); there is no conversion operator.
+`#as(T, x)` is C23's cast `(T)x` (6.5.5), written as a built-in macro (section 8), and has its semantics:
 
-**Unspecified**: what `#as` and `#trunc` do between arithmetic types, now that such a conversion need not be written. What follows is from before that.
+- Between arithmetic types it makes the conversion that an assignment would (see Arithmetic): `#as(uint8_t, 300)` is 44 and `#as(int, 3.7)` is 3. An enum converts to an arithmetic type as a value of its underlying type.
+- It converts any object pointer type to any other, any pointer to a function to any other, and an integer to a pointer and back, as C23 does (6.3.2.3). It can remove `const` and `volatile`.
+- `#as(void, x)` evaluates `x` and discards it.
+- What coerces to `T` can be converted to it.
+- **Unspecified**: converting what may be null, a `T*?` or an integer, to a type that is never null.
 
-- It is valid when every value of the type of `x` has a value in `T`, or when `x` coerces to `T`. `T` is the type required of `x`, so `#as(uint8_t, 5)` is valid and `#as(uint8_t, 300)` is an error.
-- Any other conversion is an error, except to a floating type (below). A conversion to an integer type that can lose information is written with one of two other macros:
-  - `#trunc(T, x)` converts an integer to the integer type `T` by keeping its low bits, as a conversion to an unsigned type does in C23.
-  - `#narrow(T, x)` gives the same value in `T`, both integer types. That `T` can represent it is checked (see Checks).
-  - Neither gives `x` a type: in `#trunc(uint8_t, 300)` the literal is an `int`. A `bool` is not an integer here, and is converted with `#as`.
-- `#as` also converts any arithmetic type to any floating type, such as `long` to `double` and `double` to `float`. If the type does not have the value, the result is the nearest one it has, and an infinity for a value that is too large, as C23's Annex F has it.
-- `#as` converts an enum as it converts a value of its underlying type.
-- `#to_enum(T, x)` converts `x`, of any integer type, to the enum `T`. That an enumerator of `T` has the value is checked (see Checks), and is an error at compile time where `x` is a constant expression. `#as`, `#trunc` and `#narrow` do not convert to an enum, and `#trunc` and `#narrow` do not convert from one.
-- From a floating type to an integer type, `#trunc(T, x)` drops the fraction, as a conversion does in C23, and `#narrow(T, x)` gives the same value. `#trunc(int, 3.7)` is 3, and `#narrow(int, 3.7)` is a failed check. That `T` has the result is checked for both; a NaN and an infinity never fit.
-- `#as` does not convert one pointer type to another, remove `const` or `volatile`, or convert between integers and pointers. Those are library functions (the `ptr` module).
+Two other macros are checked (see Checks), and have no counterpart in C:
+
+- `#narrow(T, x)` is `x` in the integer type `T`, where `x` has an integer or a floating type. That `T` has exactly its value is checked: `#narrow(int, 3.7)` and `#narrow(uint8_t, 300)` fail.
+- `#to_enum(T, x)` converts `x`, of any integer type, to the enum `T`. That an enumerator of `T` has the value is checked, and is an error at compile time where `x` is a constant expression. `#as` and `#narrow` do not convert to an enum.
 
 ### Coercions
 
@@ -981,14 +979,14 @@ macro-argument:
 | `#file` | A string literal: the name of the current source file |
 | `#line` | An integer literal: the current line number |
 | `#func` | A string literal: the name of the enclosing function |
-| `#as(T, x)` | An expression of type `T`: `x` converted to `T` (section 4) |
-| `#trunc(T, x)`, `#narrow(T, x)` | An expression of type `T`: `x` converted to `T`, which can lose information (section 4) |
+| `#as(T, x)` | C's cast, `(T)x` (section 4) |
+| `#narrow(T, x)` | An expression of the integer type `T`: `x`, checked to fit (section 4) |
 | `#to_enum(T, x)` | An expression of the enum type `T`: the integer `x` converted to `T` (section 4) |
 | `#bitcast(T, x)` | An expression of type `T` with the same bits as `x` |
 
 - The compiler reaches an invocation unless it is in an arm of a *module-switch* that is not selected (section 10).
 - The file named by `#embed` is looked up as a `#include` name is (section 6). The parameters of C23's `#embed` are not available.
-- `#bitcast(T, x)` requires `T` and the type of `x` to have the same size, or it is an error. Neither may be a pointer, slice or function pointer type; those conversions are functions in the `ptr` module.
+- `#bitcast(T, x)` requires `T` and the type of `x` to have the same size, or it is an error. Neither may be a pointer, slice or function pointer type.
 
 ## 9. C interoperation
 
