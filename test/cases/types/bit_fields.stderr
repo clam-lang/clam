@@ -39,10 +39,12 @@ error: bit-field is too narrow for `Color`
     ┌─ bit_fields.clm:12:29
  12 │  type J = struct { Color c : 1; };
     │                              ^ cannot hold every enumerator
+    = note: it has the values from 0 to 1
 error: bit-field is too narrow for `Below`
     ┌─ bit_fields.clm:13:29
  13 │  type K = struct { Below b : 1; };
     │                              ^ cannot hold every enumerator
+    = note: it has the values from -1 to 0
 error: the member `a` is declared multiple times
     ┌─ bit_fields.clm:14:34
  14 │  type L = struct { int a : 3; int a; };

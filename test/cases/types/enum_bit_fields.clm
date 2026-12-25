@@ -1,0 +1,9 @@
+type Switch = enum { OFF, ON };
+type Fixed = enum : int { NO, YES };
+type Small = enum : unsigned char { LOW, HIGH };
+
+type A = struct { Switch s : 1; Small l : 1; Fixed : 0; Fixed f : 2; };
+type B = struct { Fixed f : 1; };
+type C = struct { Small l : 1; Fixed : 1; Fixed g : 1; };
+
+int main() { return 0; }

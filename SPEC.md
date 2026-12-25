@@ -195,7 +195,7 @@ parameter-type:
 - A struct or union type is written `struct { ... }` or `union { ... }`, with no tag. Each member is declared as a type followed by a name.
 - A member that is a `struct { ... }` or `union { ... }` with no name is C23's anonymous member: its members are named as if they were members of what it is in. In a braced initializer they are given by name, or together as the value of the anonymous member: `{ .key = 1 }` or `{ { .key = 1 } }`.
 - A bit-field is C23's: `unsigned int ready : 1;`. Its type is an integer type, `bool` or an enumerated type. That a value stored in it is one it can represent is checked (see Checks), where C23 keeps the low bits: `f.mode = x & 7` keeps them. A read has the declared type. It has no address. One with no name is padding, and `: 0` starts a new unit.
-- A bit-field of an enumerated type must have room for every enumerator. It is laid out as unsigned if no enumerator is negative.
+- A bit-field of an enumerated type must have room for every enumerator. As in C compilers, it is laid out as unsigned if the type has no fixed underlying type and no negative enumerator, and otherwise as its underlying type: one bit is enough for `enum { OFF, ON }`, but not for `enum : int { OFF, ON }`, where it holds only -1 and 0.
 - `struct {}` is valid. It has size 0 and exactly one value, written `{}`.
 - `void` denotes one empty struct type, as if every module contained `type void = struct {};`. It is a complete object type: `sizeof(void)` is 0, and a variable, member or parameter may have type `void`.
 - A member of size 0 takes no space in its struct or union.

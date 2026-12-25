@@ -1,0 +1,10 @@
+error: bit-field is too narrow for `Fixed`
+    ┌─ enum_bit_fields.clm:6:29
+  6 │  type B = struct { Fixed f : 1; };
+    │                              ^ cannot hold every enumerator
+    = note: it has the values from -1 to 0
+error: bit-field is too narrow for `Fixed`
+    ┌─ enum_bit_fields.clm:7:53
+  7 │  type C = struct { Small l : 1; Fixed : 1; Fixed g : 1; };
+    │                                                      ^ cannot hold every enumerator
+    = note: it has the values from -1 to 0

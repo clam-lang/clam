@@ -146,8 +146,13 @@ let no_width span =
     ~notes:[ Note "`: 0` with no name starts a new unit" ]
     "a named bit-field cannot have a width of zero"
 
-let too_narrow_for_enum ty span =
+let too_narrow_for_enum ty range span =
   Diagnostic.error span ~label:"cannot hold every enumerator"
+    ~notes:
+      [
+        Note
+          (Format.asprintf "it has the values from %a" Integer.pp_range range);
+      ]
     (Format.asprintf "bit-field is too narrow for `%a`" Ty.pp ty)
 
 let nothing_to_count span =
@@ -373,6 +378,15 @@ let define_enum t (enum : Ty.enum) found =
       found
     @ t.declared
 
+(* As in C compilers, an enum with no fixed type and no negative value is laid
+   out as unsigned, so that no bit is lost to a sign. *)
+let type_in_bits ~fixed underlying found =
+  let is_negative { known; _ } = Z.sign known.value < 0 in
+  match fixed with
+  | Some fixed -> fixed
+  | None when List.exists is_negative found -> underlying
+  | None -> Integer.unsigned underlying
+
 let enum t fixed_type ~name node : Ty.t =
   let written = Ty_enum.underlying node in
   let fixed = Option.bind written (fixed_type t) in
@@ -387,7 +401,8 @@ let enum t fixed_type ~name node : Ty.t =
   match (underlying, span node) with
   | Some underlying, Some { start; _ } ->
       let id = Body_id.make t.module_ t.origin ~start ~name in
-      let enum : Ty.enum = { id; underlying } in
+      let in_bits = type_in_bits ~fixed underlying found in
+      let enum : Ty.enum = { id; underlying; in_bits } in
       define_enum t enum found;
       Enum enum
   | None, _ | _, None -> Error
@@ -625,16 +640,10 @@ let either t node =
 
 type member = { field : Ty.field; span : Source.Span.t }
 
-(* As in C compilers, an enum with no negative value is laid out as unsigned, so
-   that no bit is lost to a sign. *)
-let laid_out_as t (ty : Ty.t) =
+let laid_out_as (ty : Ty.t) : Ty.t option =
   match ty with
   | Integer _ | Bool -> Some ty
-  | Enum { id; underlying } ->
-      let is_negative ({ value; _ } : Ty.enumerator) = Z.sign value < 0 in
-      if List.exists is_negative (enumerators_of t id) then
-        Some (Integer underlying)
-      else Some (Integer (Integer.unsigned underlying))
+  | Enum { in_bits; _ } -> Some (Integer in_bits)
   | Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _ | Struct _
   | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error ->
       None
@@ -643,13 +652,14 @@ let widest : Ty.t -> int = function
   | Integer integer -> Integer.width integer
   | _ -> 1
 
-let has_every_enumerator t (ty : Ty.t) ~(laid_out_as : Ty.t) ~width =
-  match (ty, laid_out_as) with
-  | Enum { id; _ }, Integer integer ->
-      enumerators_of t id
-      |> List.for_all (fun ({ value; _ } : Ty.enumerator) ->
-          Integer.is_in (Integer.range integer ~bits:width) value)
-  | _ -> true
+(* The values that a bit-field has, if they are not all those of its enum. *)
+let too_narrow_range t (ty : Ty.t) ~width =
+  match ty with
+  | Enum { id; in_bits; _ } ->
+      let range = Integer.range in_bits ~bits:width in
+      let is_held ({ value; _ } : Ty.enumerator) = Integer.is_in range value in
+      if List.for_all is_held (enumerators_of t id) then None else Some range
+  | _ -> None
 
 (* The bits of a member, unless something is wrong with them. *)
 let bits t ~name (slot : Ty.slot) width : Ty.bits option =
@@ -658,7 +668,7 @@ let bits t ~name (slot : Ty.slot) width : Ty.bits option =
     at |> Option.iter (fun span -> report t (diagnostic span));
     None
   in
-  match (laid_out_as t slot.ty, t.constant Width ~names:[] width) with
+  match (laid_out_as slot.ty, t.constant Width ~names:[] width) with
   | None, _ when Ty.is_error slot.ty -> None
   | None, _ -> rejected (not_for_bits slot.ty)
   | Some _, Error diagnostics ->
@@ -670,12 +680,14 @@ let bits t ~name (slot : Ty.slot) width : Ty.bits option =
         rejected (width_out_of_range slot.ty ~most)
       else
         let width = Z.to_int width in
+        let bits : Ty.bits = { width; laid_out_as } in
         match name with
+        | None -> Some bits
         | Some _ when width = 0 -> rejected no_width
-        | Some _ when not (has_every_enumerator t slot.ty ~laid_out_as ~width)
-          ->
-            rejected (too_narrow_for_enum slot.ty)
-        | Some _ | None -> Some { width; laid_out_as })
+        | Some _ -> (
+            match too_narrow_range t slot.ty ~width with
+            | Some range -> rejected (too_narrow_for_enum slot.ty range)
+            | None -> Some bits))
 
 let bit_field t kind slot node width =
   match (kind, span node) with

@@ -50,7 +50,11 @@ and signature = {
   is_variadic : bool;  (** declared with `...`, which only a C function is *)
 }
 
-and enum = { id : Body_id.t; underlying : Integer.t }
+and enum = {
+  id : Body_id.t;
+  underlying : Integer.t;
+  in_bits : Integer.t;  (** the type that a bit-field of it is laid out as *)
+}
 
 type bits = {
   width : int;  (** none only for padding: what is after it is in a new unit *)
