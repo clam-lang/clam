@@ -1,0 +1,56 @@
+// Conway's game of life, on a grid whose edges meet. A glider moves one cell
+// down and to the right every four generations.
+
+module stdio = #include "<stdio.h>";
+
+const int SIZE = 8;
+
+type Grid = struct { bool[8][8] cells; };
+
+int neighbours(const Grid* grid, int row, int column) {
+    int count = 0;
+    for (int down = -1; down <= 1; down++) {
+        for (int right = -1; right <= 1; right++) {
+            if (down == 0 && right == 0) continue;
+            int r = (row + down + SIZE) % SIZE;
+            int c = (column + right + SIZE) % SIZE;
+            if (grid.cells[r][c]) count++;
+        }
+    }
+    return count;
+}
+
+Grid step(const Grid* grid) {
+    Grid next = {};
+    for (int row = 0; row < SIZE; row++) {
+        for (int column = 0; column < SIZE; column++) {
+            int count = neighbours(grid, row, column);
+            next.cells[row][column] = count == 3 || (count == 2 && grid.cells[row][column]);
+        }
+    }
+    return next;
+}
+
+void show(const Grid* grid) {
+    for (int row = 0; row < SIZE; row++) {
+        for (int column = 0; column < SIZE; column++) {
+            stdio::putchar(grid.cells[row][column] ? '#' : '.');
+        }
+        stdio::putchar('\n');
+    }
+}
+
+int main() {
+    Grid grid = {};
+    grid.cells[0][1] = true;
+    grid.cells[1][2] = true;
+    grid.cells[2][0] = true;
+    grid.cells[2][1] = true;
+    grid.cells[2][2] = true;
+
+    show(&grid);
+    for (int i = 0; i < 4; i++) grid = step(&grid);
+    stdio::putchar('\n');
+    show(&grid);
+    return 0;
+}

@@ -1,0 +1,76 @@
+module string = #include "<string.h>";
+
+// A slot with a count of 0 is free. At least half of them are, so a search is
+// short.
+const size_t SLOTS = 2048;
+Entry[2048] slots = {};
+size_t used = 0;
+
+// The letters of the words, one after another.
+char[16384] text = {};
+size_t text_used = 0;
+
+const char[] word(const Entry* entry) {
+    return text[entry.start..entry.start + entry.len];
+}
+
+// FNV-1a. Unsigned arithmetic wraps.
+unsigned int hash(const char[] letters) {
+    unsigned int h = 2166136261u;
+    for (size_t i = 0; i < letters.len; i++) {
+        h = (h ^ #cast(unsigned char, letters[i])) * 16777619u;
+    }
+    return h;
+}
+
+// Less than 0 if `a` is before `b` in the order of a dictionary, and 0 if they
+// are the same.
+int compare(const char[] a, const char[] b) {
+    size_t shorter = a.len < b.len ? a.len : b.len;
+    int order = string::memcmp(a.ptr, b.ptr, shorter);
+    if (order != 0 || a.len == b.len) return order;
+    return a.len < b.len ? -1 : 1;
+}
+
+// Where the word is, or the free slot where it belongs.
+Entry* find(const char[] letters) {
+    size_t i = hash(letters) % SLOTS;
+    while (slots[i].count > 0 && compare(word(&slots[i]), letters) != 0) i = (i + 1) % SLOTS;
+    return &slots[i];
+}
+
+bool add(const char[] letters) {
+    Entry* entry = find(letters);
+    if (entry.count == 0) {
+        char[] room = text[text_used..];
+        if (used == SLOTS / 2 || room.len < letters.len) return false;
+        string::memcpy(room.ptr, letters.ptr, letters.len);
+        *entry = { .start = text_used, .len = letters.len, .count = 0 };
+        text_used += letters.len;
+        used++;
+    }
+    entry.count++;
+    return true;
+}
+
+bool comes_before(const Entry* a, const Entry* b) {
+    if (a.count != b.count) return a.count > b.count;
+    return compare(word(a), word(b)) < 0;
+}
+
+// Moves the entries to the start of the slots, each to its place among those
+// before it.
+const Entry[] sorted() {
+    size_t len = 0;
+    for (size_t i = 0; i < SLOTS; i++) {
+        Entry entry = slots[i];
+        if (entry.count == 0) continue;
+        size_t at = len++;
+        while (at > 0 && comes_before(&entry, &slots[at - 1])) {
+            slots[at] = slots[at - 1];
+            at--;
+        }
+        slots[at] = entry;
+    }
+    return slots[..len];
+}
