@@ -1058,48 +1058,61 @@ and braced st b ~(expected : Ty.t) =
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
       | Function _ | Enum _ | Abstract _ ),
       Some span ) ->
-      values_alone st b;
+      values_alone st (Expr_braced.items b);
       report st (Errors.braced_scalar span expected);
       invalid
   | Error, _ | _, None ->
-      values_alone st b;
+      values_alone st (Expr_braced.items b);
       invalid
 
 and braced_array st b span ty element ~length =
   let items = Expr_braced.items b in
   let given = List.length items in
-  let rejected diagnostic =
-    values_alone st b;
-    report st diagnostic;
-    invalid
-  in
   let has_zero = Ty.has_zero (structs st) (enums st) element in
   if given = 0 && has_zero then typed Zeroes ty
-  else if given < length then
-    rejected (Errors.missing_elements span ty ~given ~length ~has_zero)
-  else
-    match Option.bind (List.nth_opt items length) Ast.span with
-    | Some extra -> rejected (Errors.too_many_elements extra ty)
-    | None -> typed (Elements (elements st b element)) ty
+  else if given < length then (
+    values_alone st items;
+    report st (Errors.missing_elements span ty ~given ~length ~has_zero);
+    invalid)
+  else if given > length then (
+    excess_elements st items ty element ~left:length;
+    invalid)
+  else typed (Elements (elements st b element)) ty
+
+(* More values than elements. Where the inner braces are left out, as C allows,
+   a value is for a part of an element, and which are too many is not known. *)
+and excess_elements st items ty element ~left =
+  match items with
+  | [] -> ()
+  | extra :: _ when left = 0 ->
+      values_alone st items;
+      Ast.span extra
+      |> Option.iter (fun span -> report st (Errors.too_many_elements span ty))
+  | item :: rest -> (
+      match given_element st element item with
+      | Some _ -> excess_elements st rest ty element ~left:(left - 1)
+      | None -> values_alone st rest)
 
 and elements st b element =
   Expr_braced.items b |> List.map (element_value st element)
 
 and element_value st element item =
-  let value =
-    match Init_item.designators item with
-    | [] -> member_value st item element
-    | _ :: _ ->
-        ignore (sub st ~expected:Error (Init_item.value item));
-        not_implemented_at st item "designators of elements are"
-  in
-  Option.value value ~default:invalid
+  given_element st element item |> Option.value ~default:invalid
 
-(* The values of a braced initializer whose type is not known. *)
-and values_alone st b =
-  Expr_braced.items b
-  |> List.iter (fun item ->
-      ignore (sub st ~expected:Error (Init_item.value item)))
+(* [None] when the item was reported as one that is not implemented, after which
+   the element that comes next is not known. *)
+and given_element st element item =
+  match Init_item.designators item with
+  | [] -> member_value st item element
+  | _ :: _ ->
+      ignore (sub st ~expected:Error (Init_item.value item));
+      not_implemented_at st item "designators of elements are"
+
+(* The values of a braced initializer whose types are not known. *)
+and values_alone st items =
+  List.iter
+    (fun item -> ignore (sub st ~expected:Error (Init_item.value item)))
+    items
 
 and braced_members st b span ty id =
   let items = Expr_braced.items b in
@@ -1136,7 +1149,7 @@ and braced_members st b span ty id =
 and braced_case st b span id =
   let ty : Ty.t = Enum_union id in
   let rejected diagnostic =
-    values_alone st b;
+    values_alone st (Expr_braced.items b);
     report st diagnostic;
     invalid
   in
@@ -1149,7 +1162,7 @@ and braced_case st b span id =
 
 and designated_case st b item span ty id =
   let rejected () =
-    values_alone st b;
+    values_alone st (Expr_braced.items b);
     invalid
   in
   match Init_item.designators item with
@@ -1171,7 +1184,7 @@ and case_of st item ty case (payload : Ty.t) =
       typed (Case_of { case; payload = None }) ty
   | Void, Some e ->
       (match e with
-      | Expr_braced inner -> values_alone st inner
+      | Expr_braced inner -> values_alone st (Expr_braced.items inner)
       | _ -> ignore (infer st (Some e)));
       reject st e (Errors.payload_of_void case)
   | _, _ ->

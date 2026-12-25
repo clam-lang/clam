@@ -1,0 +1,24 @@
+type S = struct { int a; int b; };
+type T = struct { S s; int c; };
+type A = struct { int[2] xs; int c; };
+
+S[2] flat = { 1, 2, 3, 4 };
+S[2] first_only = { { 1, 2 }, 3, 4 };
+S[1] single = { 1, 2 };
+S[2] halves = { 1, 2 };
+int[2][2] rows = { 1, 2, 3, 4 };
+T in_struct = { 1, 2, 3 };
+A array_in_struct = { 1, 2, 3 };
+T[1] nested = { { 1, 2, 3 } };
+
+int[2] numbers = { 1, 2, 3 };
+S[1] braced = { { 1, 2 }, { 3, 4 } };
+S[1] after = { { 1, 2 }, 3 };
+S[1] both = { { 1, 2, 3 }, { 4, 5 } };
+T extra = { { 1, 2 }, 3, 4 };
+
+void f(S s) {
+    S[2] locals = { s, 1, 2 };
+    S[1] structs = { s, s };
+    S[2] names = { 1, missing, 3 };
+}
