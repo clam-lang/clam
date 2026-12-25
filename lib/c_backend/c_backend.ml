@@ -26,10 +26,6 @@ let pp_struct_name ppf id =
 
 let pp_struct ppf id = Format.fprintf ppf "struct c6_%a" pp_struct_name id
 
-let pp_global ppf = function
-  | Native symbol -> pp_native ppf symbol
-  | C_symbol name -> Format.pp_print_string ppf name
-
 let pp_local ppf ({ index; name; _ } : local) =
   Format.fprintf ppf "c6_%d_%s" index name
 
@@ -74,6 +70,20 @@ let rec pp_ty ppf = function
   | Function_pointer -> Format.pp_print_string ppf "c6_function"
   | Struct id -> pp_struct ppf id
   | (Array _ | Slice _) as ty -> Format.fprintf ppf "struct c6_%a" pp_tag ty
+
+(* What a header declares can be a macro's name too, which the parentheses keep
+   from being called. An array or a pointer has another type here than in the
+   header, so a variable is seen as one of the type it has here. *)
+let pp_global ppf = function
+  | Native symbol -> pp_native ppf symbol
+  | C_symbol name -> Format.fprintf ppf "c6_extern_%s" name
+  | Header_function { name; _ } -> Format.fprintf ppf "(%s)" name
+  | Header_variable { name; ty } ->
+      Format.fprintf ppf "(*(%a*)&(%s))" pp_ty ty name
+
+let pp_symbol ppf = function
+  | C_symbol name -> Format.fprintf ppf " C6_SYMBOL(\"%s\")" name
+  | Native _ | Header_function _ | Header_variable _ -> ()
 
 let pp_result ppf = function
   | Some ty -> pp_ty ppf ty
@@ -346,6 +356,13 @@ let pp_params ppf { params; is_variadic; result = _ } =
 let pp_declaration ppf (local : local) =
   Format.fprintf ppf "%a %a" pp_ty local.ty pp_local local
 
+(* Those after the last parameter are variable arguments. *)
+let rec with_types params args =
+  match (params, args) with
+  | param :: params, arg :: args -> (Some param, arg) :: with_types params args
+  | [], args -> List.map (fun arg -> (None, arg)) args
+  | _ :: _, [] -> failwith "a call with too few arguments"
+
 let rec pp_stmt ppf = function
   | Declare (local, None) -> Format.fprintf ppf "%a;" pp_declaration local
   | Declare (local, Some e) ->
@@ -386,14 +403,50 @@ and pp_switch ppf value cases default =
 
 and pp_call ppf result callee args =
   let pp_result ppf = Option.iter (Format.fprintf ppf "%a = " pp_declaration) in
-  Format.fprintf ppf "%a%a(%a);" pp_result result pp_callee callee
-    (pp_commas pp_expr) args
+  let pp_value ppf =
+    match (callee, result) with
+    | ( (Direct (Header_function _) | Header_expression _),
+        Some ({ ty; _ } : local) ) ->
+        pp_from_header ppf ty (fun ppf -> pp_called ppf callee args)
+    | (Direct _ | Through _ | Header_expression _), _ ->
+        pp_called ppf callee args
+  in
+  Format.fprintf ppf "%a%t;" pp_result result pp_value
 
-and pp_callee ppf = function
-  | Direct global -> pp_global ppf global
+and pp_called ppf callee args =
+  match callee with
+  | Direct (Header_function { params; _ } as global) ->
+      Format.fprintf ppf "%a(%a)" pp_global global (pp_commas pp_argument)
+        (with_types params args)
+  | Direct global ->
+      Format.fprintf ppf "%a(%a)" pp_global global (pp_commas pp_expr) args
   | Through { pointer; signature = { result; _ } as signature } ->
-      Format.fprintf ppf "((%a (*)%a)%a)" pp_result result pp_params signature
-        pp_expr pointer
+      Format.fprintf ppf "((%a (*)%a)%a)(%a)" pp_result result pp_params
+        signature pp_expr pointer (pp_commas pp_expr) args
+  | Header_expression { text; gives = Value } -> Format.fprintf ppf "(%s)" text
+  | Header_expression { text; gives = Pointer_to_place } ->
+      Format.fprintf ppf "&(%s)" text
+
+(* The structs of a header have a type of their own here, as an array in one is
+   a value, with the same layout. So a pointer is converted, and a struct is
+   read as one of the other type. *)
+and pp_from_header ppf ty pp_value =
+  match ty with
+  | Integer _ | Floating _ | Bool -> pp_value ppf
+  | Pointer _ | Void_pointer | Function_pointer ->
+      Format.fprintf ppf "(%a)%t" pp_ty ty pp_value
+  | Struct _ | Array _ | Slice _ ->
+      Format.fprintf ppf "*(%a*)(typeof(%t)[1]){%t}" pp_ty ty pp_value pp_value
+
+(* C converts `void*` to any pointer. *)
+and pp_argument ppf (param, value) =
+  match param with
+  | None | Some ((Integer _ | Floating _ | Bool), _) -> pp_expr ppf value
+  | Some ((Pointer _ | Void_pointer | Function_pointer), _) ->
+      Format.fprintf ppf "(void*)%a" pp_expr value
+  | Some (((Struct _ | Array _ | Slice _) as ty), written) ->
+      Format.fprintf ppf "*(typeof(%s)*)(%a[1]){%a}" written pp_ty ty pp_expr
+        value
 
 and pp_block ppf body =
   Format.fprintf ppf "{%a@,}"
@@ -402,12 +455,15 @@ and pp_block ppf body =
 
 let pp_import ppf = function
   | Import_function (global, ({ result; _ } as signature)) ->
-      Format.fprintf ppf "extern %a %a%a;@," pp_result result pp_global global
-        pp_params signature
+      Format.fprintf ppf "extern %a %a%a%a;@," pp_result result pp_global global
+        pp_params signature pp_symbol global
   | Import_address global ->
-      Format.fprintf ppf "extern void %a();@," pp_global global
+      Format.fprintf ppf "extern void %a()%a;@," pp_global global pp_symbol
+        global
   | Import_variable (global, ty) ->
-      Format.fprintf ppf "extern %a %a;@," pp_ty ty pp_global global
+      Format.fprintf ppf "extern %a %a%a;@," pp_ty ty pp_global global pp_symbol
+        global
+  | Import_header _ -> ()
 
 let pp_variable ppf ({ symbol; ty; value } : variable) =
   Format.fprintf ppf "%a %a = %a;@," pp_ty ty pp_native symbol pp_constant value
@@ -470,16 +526,16 @@ let pp_function ppf { symbol; params; result; body } =
 let pp_all pp ppf list = List.iter (pp ppf) list
 
 (* The margin is out of reach, so that lines break only where asked. *)
-let emit
-    ({ file; imports; variables; functions; structs = _; wrappers = _ } as core)
-    =
+let emit ~root
+    ({ file; imports; variables; functions; headers; structs = _ } as core) =
   let types = Aggregates.used core in
   let buffer = Buffer.create 1024 in
   let ppf = Format.formatter_of_buffer buffer in
   Format.pp_set_geometry ppf ~max_indent:100_000 ~margin:100_001;
   Format.fprintf ppf
-    "static const char c6_file[] = %a;@.%s@.@[<v>%a%a%a%a%a@]@." pp_string file
-    Prelude.text
+    "static const char c6_file[] = %a;@.%s%s@.@[<v>%a%a%a%a%a@]@." pp_string
+    file Prelude.text
+    (C_include.include_all ~root (C_include.imports headers))
     (pp_all pp_type_declaration)
     types
     (pp_all pp_type_definition)
@@ -512,17 +568,16 @@ let runtime target = Format.asprintf "%a%s" pp_target target Prelude.runtime
 
 type parameters = No_parameters | Arguments
 
+(* After the program's `main`, which has declared the types. *)
 let entry_point ~main parameters =
   match parameters with
   | No_parameters ->
-      Format.asprintf "extern int %a();\nint main(void) { return %a(); }\n"
-        pp_native main pp_native main
+      Format.asprintf "\nint main(void) { return %a(); }\n" pp_native main
   | Arguments ->
-      let element = Pointer (Integer (Plain_char Signed)) in
-      let args = Slice element in
+      let args = Slice (Pointer (Integer (Plain_char Signed))) in
       Format.asprintf
-        "%a {%a };@\n\
-         extern int %a(%a);@\n\
-         int main(int argc, char** argv) { return %a((%a){argv, argc}); }@\n"
-        pp_ty args pp_members (Aggregates.Slice element) pp_native main pp_ty
-        args pp_native main pp_ty args
+        "\nint main(int argc, char** argv) { return %a((%a){argv, argc}); }\n"
+        pp_native main pp_ty args
+
+let compiler_flags =
+  C_include.dialect @ [ "-w"; "-fno-strict-aliasing"; "-ffp-contract=off" ]

@@ -7,7 +7,8 @@ module Structs = Body_id.Map
 module Key = struct
   type t =
     | Linked of string  (** a function or a variable *)
-    | Wrapped of string  (** by the symbol of its wrapper *)
+    | Evaluated of { name : string; headers : C_include.t }
+        (** a macro, or what is not the same in every C file *)
     | Typedef of { name : string; written : string }
     | Constant of { name : string; ty : string; value : string }
     | Tag of string
@@ -37,7 +38,7 @@ let types t = t.interface
 
 type import = {
   shared : t;
-  headers : C_wrapper.headers;
+  headers : C_include.t;
   valid : Clang.cursor String.Map.t;
       (** the functions of the second reading with no error in them *)
   mutable structs : Body_id.t list;  (** the ones this import has given *)
@@ -400,102 +401,54 @@ let add_value import symbol kind linkage =
       let values = Symbol.Map.add symbol value interface.values in
       import.shared.interface <- { interface with values }
 
-(* The name that the library has a symbol for can differ from C's. *)
-let is_renamed cursor name =
-  Clang.children cursor
-  |> List.exists (fun child ->
-      Clang.kind child = Asm_label
-      && not (List.mem (Clang.name child) [ name; "_" ^ name ]))
+(* Functions and variables. The C that uses one includes its headers. *)
 
-(* Wrappers *)
+let place_of cursor : C_include.place option =
+  let { Clang.file; offset; _ } = Clang.place cursor in
+  Option.map (fun file : C_include.place -> { file; offset }) file
 
-let typeof ty = Format.asprintf "typeof(%s)" (Clang.text ty)
+(* One that a header defines can differ for each list of headers. *)
+let is_internal cursor = Clang.linkage cursor = Internal
 
-(* The name is in parentheses as it can be a macro's too. *)
-let function_code name ty ~symbol =
-  let { Clang.result; params; is_variadic = _ } = Clang.signature ty in
-  let argument i _ = Format.asprintf "c6_%d" i in
-  let param i ty = Format.asprintf "%s %s" (typeof ty) (argument i ty) in
-  let written = function
-    | [] -> "void"
-    | params -> String.concat ", " (List.mapi param params)
+let declared import cursor name ~params : C_include.entity =
+  {
+    headers = import.headers;
+    text = name;
+    params;
+    place = (if is_internal cursor then place_of cursor else None);
+  }
+
+let from_header import cursor name ~params kind =
+  let key : Key.t =
+    if is_internal cursor then Evaluated { name; headers = import.headers }
+    else Linked name
   in
-  Format.asprintf "%s %s(%s) { return (%s)(%s); }\n" (typeof result) symbol
-    (written params) name
-    (String.concat ", " (List.mapi argument params))
-
-let place_code expression ~symbol =
-  Format.asprintf "typeof((%s))* %s(void) { return &(%s); }\n" expression symbol
-    expression
-
-(* After a comma, what is an array or a function in C is a pointer. *)
-let value_code expression ~symbol =
-  Format.asprintf "typeof(((void)0, (%s))) %s(void) { return (%s); }\n"
-    expression symbol expression
-
-let wrapped import (wrapper : C_wrapper.t) name kind : entry =
-  let symbol = symbol import (Wrapped wrapper.symbol) name in
-  add_value import symbol kind (C_wrapper wrapper);
-  known
-    (match (kind : Interface.kind) with
-    | Function _ -> Function
-    | Variable _ | Expression _ -> Variable
-    | Constant _ -> Constant)
-    symbol
-
-let is_valid import (wrapper : C_wrapper.t) =
-  String.Map.mem wrapper.symbol import.valid
-
-let has_no_symbol cursor name =
-  Clang.linkage cursor = Internal || is_renamed cursor name
-
-(* The one that a function or a variable is reached by, if it needs one. A
-   variable of a thread is not declared as others are. *)
-let wrapper_of headers cursor =
-  let name = Clang.name cursor in
-  match Clang.kind cursor with
-  | Function when has_no_symbol cursor name ->
-      let code = function_code name (Clang.type_ cursor) in
-      Some (C_wrapper.make headers ~name ~code)
-  | Variable when has_no_symbol cursor name || Clang.is_thread_local cursor ->
-      Some (C_wrapper.make headers ~name ~code:(place_code name))
-  | _ -> None
-
-let not_wrapped cursor name =
-  not_implemented name
-    (match Clang.linkage cursor with
-    | Internal -> "which its header defines instead of a library"
-    | External -> "which has another name in its library")
-
-let linked import name kind =
-  let symbol = symbol import (Linked name) name in
-  add_value import symbol kind C_symbol;
+  let symbol = symbol import key name in
+  add_value import symbol kind (C_header (declared import cursor name ~params));
   symbol
 
 let function_ import cursor name =
   let ty = Clang.type_ cursor in
-  let kind () : Interface.kind = Function (signature import ty) in
-  let is_variadic = (Clang.signature ty).is_variadic in
-  match
-    ( unsupported_in_signature ~result:Result ~parameter:Value ty,
-      wrapper_of import.headers cursor )
-  with
-  | Some text, _ -> uses_type name text
-  | None, None -> known Function (linked import name (kind ()))
-  | None, Some wrapper when is_valid import wrapper && not is_variadic ->
-      wrapped import wrapper name (kind ())
-  | None, Some _ -> not_wrapped cursor name
+  match unsupported_in_signature ~result:Result ~parameter:Value ty with
+  | Some text -> uses_type name text
+  | None ->
+      let params = List.map Clang.text (Clang.signature ty).params in
+      Function (signature import ty)
+      |> from_header import cursor name ~params
+      |> known Function
 
+(* The address of a variable of a thread is not a constant. *)
 let variable import cursor name =
   let ty = Clang.type_ cursor in
-  match (unsupported Value ty, wrapper_of import.headers cursor) with
-  | Some text, _ -> uses_type name text
-  | None, None ->
-      known Variable (linked import name (Variable (slot import ty)))
-  | None, Some wrapper when is_valid import wrapper ->
-      wrapped import wrapper name
-        (Expression { slot = slot import ty; gives = Place })
-  | None, Some _ -> not_wrapped cursor name
+  match unsupported Value ty with
+  | Some text -> uses_type name text
+  | None ->
+      let slot = slot import ty in
+      let kind : Interface.kind =
+        if Clang.is_thread_local cursor then Expression { slot; gives = Place }
+        else Variable slot
+      in
+      from_header import cursor name ~params:[] kind |> known Variable
 
 let type_entry import name ty : entry =
   match unsupported Pointee ty with
@@ -583,25 +536,35 @@ let rec tags import cursor =
 
 let value_probe = Format.asprintf "c6_value_%d"
 let null_probe = Format.asprintf "c6_null_%d"
+let place_probe = Format.asprintf "c6_place_%d"
+let result_probe = Format.asprintf "c6_result_%d"
+let text_probe = Format.asprintf "c6_text_%d"
+
+(* The arguments of the first are expanded before the second makes them text. *)
+let text_macros =
+  "#define C6_TEXT_OF(...) C6_TEXT(__VA_ARGS__)\n\
+   #define C6_TEXT(...) #__VA_ARGS__\n"
 
 (* C finds what a macro stands for, as the initializer of a variable, each on a
    line of its own. One that is no expression is an error there. The variable is
    in a function, where its initializer need not be constant. The second is an
    error unless the macro is a null pointer constant or an `int*`: no other
-   pointer makes a conditional an `int*`. *)
+   pointer makes a conditional an `int*`. The third is one if it is not a place,
+   and the fourth if a function cannot return it: after a comma, what is an
+   array or a function in C is a pointer. The last has its expansion as text. *)
 let probes_of i name =
   [
     Format.asprintf "void %s(void) { __auto_type value = (%s); }\n"
       (value_probe i) name;
     Format.asprintf "void %s(void) { _Generic(1 ? (%s) : (int*)0, int*: 0); }\n"
       (null_probe i) name;
+    Format.asprintf "typeof((%s))* %s(void) { return &(%s); }\n" name
+      (place_probe i) name;
+    Format.asprintf "typeof(((void)0, (%s))) %s(void) { return (%s); }\n" name
+      (result_probe i) name;
+    Format.asprintf "void %s(void) { __auto_type text = C6_TEXT_OF(%s); }\n"
+      (text_probe i) name;
   ]
-
-let place_wrapper headers name =
-  C_wrapper.make headers ~name ~code:(place_code name)
-
-let value_wrapper headers name =
-  C_wrapper.make headers ~name ~code:(value_code name)
 
 let is_from_file cursor = Option.is_some (Clang.place cursor).file
 
@@ -632,6 +595,11 @@ let rec string_inside cursor =
   | String_literal, _ -> Some cursor
   | Wrapper, [ inner ] -> string_inside inner
   | _ -> None
+
+let text_inside cursor =
+  variable_inside cursor
+  |> Option.and_then (fun variable ->
+      List.find_map string_inside (Clang.children variable))
 
 (* The units of a string literal as clang writes it, where each escape is a
    letter or three octal digits. *)
@@ -687,30 +655,43 @@ let macro_constant import i probe : Interface.constant option =
       |> List.find_map string_inside
       |> Option.and_then c_string
 
-(* What the result of a wrapper points to, if a value of it can be used. *)
-let place_type import (wrapper : C_wrapper.t) =
-  String.Map.find_opt wrapper.symbol import.valid
+(* What the macro is the place of, if a value of it can be used. *)
+let place_type import i =
+  String.Map.find_opt (place_probe i) import.valid
   |> Option.and_then (fun cursor ->
       match Clang.shape (Clang.signature (Clang.type_ cursor)).result with
       | Pointer pointee when Clang.shape pointee <> Function_type ->
           Some pointee
       | _ -> None)
 
-let macro_expression import name probe =
-  let place = place_wrapper import.headers name in
-  let value = value_wrapper import.headers name in
-  let expression wrapper ty gives =
+(* With no macro left in it, it means the same after other headers. *)
+let expansion import i =
+  String.Map.find_opt (text_probe i) import.valid
+  |> Option.and_then text_inside
+  |> Option.map (fun literal ->
+      Clang.name literal |> units_written |> List.map Char.chr |> List.to_seq
+      |> String.of_seq)
+
+let macro_expression import i name probe =
+  let expression text ty gives =
     match unsupported Value ty with
     | Some text -> uses_type name text
     | None ->
-        wrapped import wrapper name
-          (Expression { slot = slot import ty; gives })
+        let symbol =
+          symbol import (Evaluated { name; headers = import.headers }) name
+        in
+        Expression { slot = slot import ty; gives }
+        |> Fun.flip (add_value import symbol)
+             (C_header
+                { headers = import.headers; text; params = []; place = None });
+        known Variable symbol
   in
-  match place_type import place with
-  | Some ty -> expression place ty Place
-  | None when is_valid import value ->
-      expression value (Clang.type_ probe) Value
-  | None -> not_implemented name "whose value a function cannot return"
+  match (expansion import i, place_type import i) with
+  | Some text, Some ty -> expression text ty Place
+  | Some text, None when String.Map.mem (result_probe i) import.valid ->
+      expression text (Clang.type_ probe) Value
+  | _, None | None, Some _ ->
+      not_implemented name "whose value a function cannot return"
 
 (* [declared] is what the headers declare that is not a macro. *)
 let macro import declared i name =
@@ -724,7 +705,7 @@ let macro import declared i name =
       match (alias, macro_constant import i probe) with
       | Some entry, _ -> (name, entry)
       | None, Some value -> (name, constant import name value)
-      | None, None -> (name, macro_expression import name probe))
+      | None, None -> (name, macro_expression import i name probe))
 
 (* Files *)
 
@@ -736,7 +717,7 @@ let describe path ({ message; place } : Clang.error) =
 
 let parse { include_paths; system_paths; defines = _ } ~warnings ~path text =
   let args =
-    C_wrapper.dialect
+    C_include.dialect
     @ [ "-xc"; "-nostdinc"; "-ferror-limit=0" ]
     @ warnings
     @ List.concat_map (fun directory -> [ "-I"; directory ]) include_paths
@@ -759,25 +740,12 @@ let valid_functions ~path unit_ =
   |> List.map (fun cursor -> (Clang.name cursor, cursor))
   |> List.to_seq |> String.Map.of_seq
 
-(* The headers are read again with this after them. A wrapper must not return a
-   pointer to a variable of its own, as to a compound literal, which is only a
-   warning in C. *)
-let second_reading configuration ~path (headers : C_wrapper.headers)
-    declarations macros =
-  let wrappers =
-    List.filter_map (wrapper_of headers) declarations
-    @ List.concat_map
-        (fun name -> [ place_wrapper headers name; value_wrapper headers name ])
-        macros
-  in
-  let code =
-    wrappers
-    |> List.map (fun ({ symbol; code; _ } : C_wrapper.t) -> (symbol, code))
-    |> List.to_seq |> String.Map.of_seq |> String.Map.bindings
-    |> List.map (fun (_, code) -> code)
-  in
+(* The headers are read again with the probes after them. A probe must not
+   return a pointer to a variable of its own, as to a compound literal, which is
+   only a warning in C. *)
+let second_reading configuration ~path headers macros =
   let probes = List.concat (List.mapi probes_of macros) in
-  C_wrapper.include_lines headers ^ String.concat "" (probes @ code)
+  C_include.include_lines headers ^ text_macros ^ String.concat "" probes
   |> parse configuration ~path
        ~warnings:[ "-Wno-everything"; "-Werror=return-stack-address" ]
   |> Option.fold ~none:String.Map.empty ~some:(valid_functions ~path)
@@ -797,11 +765,11 @@ let declare import declarations macros =
 
 let import shared configuration ~directory names =
   let path = Filename.concat directory "c6-headers.c" in
-  let headers : C_wrapper.headers =
+  let headers : C_include.t =
     { directory; names; defines = configuration.defines }
   in
   match
-    C_wrapper.include_lines headers
+    C_include.include_lines headers
     |> parse configuration ~path ~warnings:[ "-w" ]
   with
   | None -> Error [ "clang could not read them" ]
@@ -813,9 +781,7 @@ let import shared configuration ~directory names =
             Clang.declarations unit_ |> List.filter is_from_file
           in
           let macros = macro_names declarations in
-          let valid =
-            second_reading configuration ~path headers declarations macros
-          in
+          let valid = second_reading configuration ~path headers macros in
           let import =
             { shared; headers; valid; structs = []; conflicts = [] }
           in
@@ -824,3 +790,62 @@ let import shared configuration ~directory names =
           match List.rev import.conflicts with
           | [] -> Ok (Modules.of_headers ~tags entries)
           | conflicts -> Error conflicts))
+
+(* Several imports in one C file *)
+
+let same_place ~root (own : C_include.place) (combined : C_include.place) =
+  own.offset = combined.offset
+  && (String.equal own.file combined.file
+     || String.equal (Filename.concat root own.file) combined.file)
+
+(* The names of what a header defines that is not the same after the headers of
+   another import. *)
+let changed ~root declarations (entities : C_include.entity list) =
+  let is_changed ({ text; place; _ } : C_include.entity) =
+    let is_it cursor =
+      String.equal (Clang.name cursor) text
+      && List.mem (Clang.kind cursor) [ Clang.Function; Variable ]
+    in
+    match place with
+    | None -> false
+    | Some own ->
+        not
+          (List.exists
+             (fun cursor ->
+               is_it cursor
+               && Option.exists (same_place ~root own) (place_of cursor))
+             declarations)
+  in
+  List.filter is_changed entities
+  |> List.map (fun ({ text; _ } : C_include.entity) ->
+      Format.asprintf
+        "`%s` is not what its own header defines, after the others" text)
+
+(* An error starts with its file. *)
+let from_root ~root message =
+  let drop prefix text =
+    if String.starts_with ~prefix text then
+      String.drop (String.length prefix) text
+    else text
+  in
+  drop (Filename.concat root "") message |> drop "./"
+
+let combine configuration ~root entities =
+  match C_include.imports entities with
+  | [] | [ _ ] -> Ok ()
+  | imports -> (
+      let path = Filename.concat root "c6-headers.c" in
+      match
+        C_include.include_all ~root imports
+        |> parse configuration ~path ~warnings:[ "-w" ]
+      with
+      | None -> Error [ "clang could not read them" ]
+      | Some unit_ -> (
+          match Clang.errors unit_ with
+          | _ :: _ as errors ->
+              Error
+                (List.map (fun e -> from_root ~root (describe path e)) errors)
+          | [] -> (
+              match changed ~root (Clang.declarations unit_) entities with
+              | [] -> Ok ()
+              | changed -> Error changed)))

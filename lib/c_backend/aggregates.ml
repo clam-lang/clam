@@ -69,7 +69,7 @@ let of_signature { params; result; is_variadic = _ } =
   params @ Option.to_list result
 
 let of_callee = function
-  | Direct _ -> []
+  | Direct _ | Header_expression _ -> []
   | Through { pointer; signature } -> of_expr pointer @ of_signature signature
 
 let rec of_stmt = function
@@ -100,6 +100,7 @@ let of_import = function
   | Import_variable (_, ty) -> [ ty ]
   | Import_function (_, signature) -> of_signature signature
   | Import_address _ -> []
+  | Import_header types -> types
 
 let of_variable ({ ty; value; _ } : variable) = ty :: of_constant value
 let ty_of_field = function Whole ty | Bits { ty; _ } | Padding { ty; _ } -> ty
@@ -109,7 +110,7 @@ let members_of { body; _ } =
   | Members members | Alternatives members -> List.map ty_of_field members
   | Cases { tag; payloads } -> Integer tag :: List.filter_map Fun.id payloads
 
-let written { structs; imports; variables; functions; file = _; wrappers = _ } =
+let written { structs; imports; variables; functions; file = _; headers = _ } =
   let members =
     Body_id.Map.bindings structs
     |> List.concat_map (fun (id, struct_) ->

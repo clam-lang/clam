@@ -76,14 +76,34 @@ let global_of symbol (value : Interface.value) : Core.global =
   match value.linkage with
   | Native -> Native symbol
   | C_symbol -> C_symbol (Symbol.name symbol)
-  | C_wrapper { symbol; _ } -> C_symbol symbol
+  | C_header { text = name; params; _ } -> (
+      match value.kind with
+      | Function { params = types; _ } ->
+          Header_function
+            { name; params = List.combine (List.map ty types) params }
+      | Variable slot -> Header_variable { name; ty = ty slot.ty }
+      | Constant _ | Expression _ ->
+          failwith "what a macro stands for has no symbol")
 
-let global st symbol =
+let use st symbol =
   match Symbols.find_opt symbol st.values with
   | None -> failwith "a symbol with no declaration"
   | Some value ->
       st.used <- Symbols.add symbol value st.used;
-      global_of symbol value
+      value
+
+let global st symbol = global_of symbol (use st symbol)
+
+let gives : Interface.gives -> Core.gives = function
+  | Place -> Pointer_to_place
+  | Value -> Value
+
+let direct_callee st symbol : Core.callee =
+  match use st symbol with
+  | { kind = Expression { gives = given; _ }; linkage = C_header { text; _ } }
+    ->
+      Header_expression { text; gives = gives given }
+  | value -> Direct (global_of symbol value)
 
 let variable_place st symbol : Core.place =
   match Symbols.find_opt symbol st.locals with
@@ -678,7 +698,7 @@ and call st ~result (callee : Typed.expr) args : Core.stmt list =
   match callee.desc with
   | Function symbol ->
       let before, args = List.map operand args |> in_order st in
-      before @ [ Call { result; callee = Direct (global st symbol); args } ]
+      before @ [ Call { result; callee = direct_callee st symbol; args } ]
   | _ -> (
       match List.map operand (callee :: args) |> in_order st with
       | before, pointer :: args ->
@@ -995,7 +1015,17 @@ let struct_ id (body : Ty.body) : Core.struct_ =
   in
   { id; body; packing }
 
-let import symbol (value : Interface.value) : Core.import =
+let types_of ({ params; result; is_variadic = _ } : Core.signature) =
+  params @ Option.to_list result
+
+let types_from_header : Interface.kind -> Core.ty list = function
+  | Variable slot -> [ ty slot.ty ]
+  | Function called -> types_of (signature called)
+  | Expression { slot; gives } ->
+      types_of (signature (Interface.evaluating slot gives))
+  | Constant _ -> failwith "a constant that is linked against"
+
+let declaration symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
   match value.kind with
   | Variable slot -> Import_variable (global, ty slot.ty)
@@ -1005,13 +1035,16 @@ let import symbol (value : Interface.value) : Core.import =
            (result :: params) ->
       Import_address global
   | Function called -> Import_function (global, signature called)
-  | Expression { slot; gives } ->
-      Import_function (global, signature (Interface.evaluating slot gives))
-  | Constant _ -> failwith "a constant that is linked against"
+  | Constant _ | Expression _ -> failwith "a value that is linked against"
 
-let wrapper (value : Interface.value) =
+let import symbol (value : Interface.value) : Core.import =
   match value.linkage with
-  | C_wrapper wrapper -> Some wrapper
+  | C_header _ -> Import_header (types_from_header value.kind)
+  | Native | C_symbol -> declaration symbol value
+
+let header (value : Interface.value) =
+  match value.linkage with
+  | C_header entity -> Some entity
   | Native | C_symbol -> None
 
 let run ~(interface : Interface.t) ~file ~text
@@ -1033,8 +1066,7 @@ let run ~(interface : Interface.t) ~file ~text
     Symbols.bindings st.used
     |> List.map (fun (symbol, value) -> import symbol value)
   in
-  let wrappers =
-    Symbols.bindings st.used
-    |> List.filter_map (fun (_, value) -> wrapper value)
+  let headers =
+    Symbols.bindings st.used |> List.filter_map (fun (_, value) -> header value)
   in
-  { file; structs; imports; wrappers; variables; functions }
+  { file; structs; imports; headers; variables; functions }

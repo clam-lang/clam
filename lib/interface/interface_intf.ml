@@ -2,7 +2,7 @@ module Types = struct
   type linkage =
     | Native
     | C_symbol  (** declared [extern]: the symbol is the name itself *)
-    | C_wrapper of C_wrapper.t  (** the symbol is that of this function *)
+    | C_header of C_include.entity
 
   type constant =
     | Integer_constant of { ty : Integer.t; value : Z.t }
@@ -20,8 +20,8 @@ module Types = struct
     | Variable of Ty.slot
     | Constant of constant
     | Expression of { slot : Ty.slot; gives : gives }
-        (** of C's, evaluated at each use, by a function that returns the value
-            or a pointer to the place *)
+        (** of C's, evaluated at each use, as by a function that returns the
+            value or a pointer to the place *)
 
   type value = { kind : kind; linkage : linkage }
 

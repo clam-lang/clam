@@ -1,7 +1,11 @@
 (** Core as C23, for a debug build: a failed check stops the program. *)
 
-val emit : Core.t -> string
-(** The C source of a module. *)
+val emit : root:string -> Core.t -> string
+(** The C source of a module. [root] is what the directories of its C headers
+    are relative to. *)
+
+val compiler_flags : string list
+(** The options that the C compiler must have for it. *)
 
 type parameters =
   | No_parameters
@@ -9,7 +13,7 @@ type parameters =
       (** What the program's `main` takes: nothing, or a slice of C's `argv`. *)
 
 val entry_point : main:Symbol.t -> parameters -> string
-(** The C source of a `main` that calls the program's. *)
+(** A `main` that calls the program's, for the end of the root's source. *)
 
 val runtime : Target.t -> string
 (** The C source that every program needs once, whatever its modules. It does

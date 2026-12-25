@@ -1034,7 +1034,8 @@ Native code has C's representation of arithmetic types, pointers, structs, union
 | a return type `void` | `void` |
 
 - A struct or union that its header packs, with `#pragma pack` or an attribute, keeps its layout. `&` and a slice of a member that may not be aligned for its type are errors. The member can be read, assigned to and copied.
-- A function or variable that the header itself defines, as `static` or `inline`, is imported as any other. As in C, one that is `static` can differ for each list of headers.
+- A function or variable that the header itself defines, as `static` or `inline`, is imported as any other. As in C, one that is `static` can differ for each list of headers, and each module has its own.
+- The headers of all the functions, variables and macros that a module uses are included in one translation unit, in the order of their imports. It is an error if they cannot be, or if a function or variable that one of them defines as `static` would then be another.
 - An imported function is called directly, with C's calling convention. A function declared with `...` may be called with variable arguments.
 - **Unspecified**: how a declaration is imported when it uses a C23 feature that is not in the first version: a flexible array member, a variable-length array, `_Atomic` or `_BitInt`.
 

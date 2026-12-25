@@ -12,7 +12,8 @@ int f(int int_, bool b) {
   in
   let { Front_end.interface; typed } = Front_end.check src in
   print_string
-    (C_backend.emit (Lower.run ~interface ~file:"a\\\"b.c6" ~text:src typed));
+    (C_backend.emit ~root:"/"
+       (Lower.run ~interface ~file:"a\\\"b.c6" ~text:src typed));
   [%expect
     {|
     static const char c6_file[] = "a\\\"b.c6";
@@ -20,6 +21,12 @@ int f(int int_, bool b) {
 
     /* A pointer to a function of any type, which a call converts back. */
     typedef void (*c6_function)();
+
+    /* What a program declares `extern` has another name here than the symbol's, as
+       a header can declare that too. */
+    #define C6_TEXT(x) #x
+    #define C6_PREFIX(x) C6_TEXT(x)
+    #define C6_SYMBOL(name) __asm__(C6_PREFIX(__USER_LABEL_PREFIX__) name)
 
     #define C6_AT int line, int column
     #define C6_CHECK(condition, reason) \
@@ -132,7 +139,7 @@ int f(int int_, bool b) {
         return (void*)pointer;
     }
 
-    extern int putchar(int);
+    extern int c6_extern_putchar(int) C6_SYMBOL("putchar");
     extern int c6_main_fad58de7_count;
     extern bool c6_main_fad58de7_on;
     extern int c6_main_fad58de7_f(int, bool);
@@ -156,7 +163,7 @@ int f(int int_, bool b) {
             }
         }
         c6_end_2:;
-        int c6_4_tmp = putchar((c6_1_b ? 1 : 2));
+        int c6_4_tmp = c6_extern_putchar((c6_1_b ? 1 : 2));
         return c6_shl_int(c6_main_fad58de7_count, 1, 7, 18);
     }
     |}]
@@ -165,15 +172,16 @@ int f(int int_, bool b) {
 let show src =
   let { Front_end.interface; typed } = Front_end.check src in
   let c =
-    C_backend.emit (Lower.run ~interface ~file:"main.c6" ~text:src typed)
+    C_backend.emit ~root:"/"
+      (Lower.run ~interface ~file:"main.c6" ~text:src typed)
   in
   let empty =
-    C_backend.emit
+    C_backend.emit ~root:"/"
       {
         file = "main.c6";
         structs = Symbol.Body_id.Map.empty;
         imports = [];
-        wrappers = [];
+        headers = [];
         variables = [];
         functions = [];
       }
@@ -233,12 +241,10 @@ let%expect_test "modules of one name in two places have different symbols" =
   print_string (C_backend.entry_point ~main:(main "/b/m") Arguments);
   [%expect
     {|
-    extern int c6_m_e6f4e20d_main();
     int main(void) { return c6_m_e6f4e20d_main(); }
-    extern int c6_m_75a66af8_main();
+
     int main(void) { return c6_m_75a66af8_main(); }
-    struct c6_slice_to_char { char** c6_0; unsigned long c6_1; };
-    extern int c6_m_75a66af8_main(struct c6_slice_to_char);
+
     int main(int argc, char** argv) { return c6_m_75a66af8_main((struct c6_slice_to_char){argv, argc}); }
     |}]
 

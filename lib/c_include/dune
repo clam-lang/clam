@@ -1,5 +1,5 @@
 (library
- (name c_wrapper)
+ (name c_include)
  (flags
   (:standard -open Stdx))
  (libraries stdx))

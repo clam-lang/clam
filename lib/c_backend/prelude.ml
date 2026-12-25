@@ -4,6 +4,12 @@ let text =
 /* A pointer to a function of any type, which a call converts back. */
 typedef void (*c6_function)();
 
+/* What a program declares `extern` has another name here than the symbol's, as
+   a header can declare that too. */
+#define C6_TEXT(x) #x
+#define C6_PREFIX(x) C6_TEXT(x)
+#define C6_SYMBOL(name) __asm__(C6_PREFIX(__USER_LABEL_PREFIX__) name)
+
 #define C6_AT int line, int column
 #define C6_CHECK(condition, reason) \
     if (!(condition)) c6_fail(c6_file, line, column, reason)

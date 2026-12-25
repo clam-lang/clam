@@ -3,7 +3,7 @@
 `C_headers.import` gives the module of an `#include` of C headers. libclang does the reading. `Clang` is the binding to it and the only library that knows of it, written with `ctypes`.
 
 - The driver asks `cc` for the directories it looks in, so that the headers are the ones the C compiler would use.
-- `-I` directories come before those. The macros of `-D` are `#define` lines before the first header, in what is read and in the wrappers.
+- `-I` directories come before those. The macros of `-D` are `#define` lines before the first header, in what is read and in the C of a module.
 - The headers are read as one file that does not exist, in the directory of the including file.
 - Every declaration is in the module `Module_id.c`, whichever import it came from. `C_headers.t` keeps the index of each: a function, a variable or a tag by its name, a struct with no tag by the place of its body, or by what it is inside of and which of the types there it is. A macro can declare several in one place.
 - What two imports declare differently is an error in the second.
@@ -25,16 +25,18 @@ The macros with no parameters are found in a first reading. A second (`second_re
 - `void c6_value_0(void) { __auto_type value = (EOF); }` gives the type, and the value of a number or a string. A macro with an error here is no expression and is left out.
 - `c6_null_0` is valid only for a null pointer constant.
 - A macro that is only the name of a function or variable, as `stdout` is, is that function or variable.
-- Any other is an `Interface.Expression`, reached by a wrapper.
+- Any other is an `Interface.Expression`. `c6_place_0` is valid if it has an address, and `c6_result_0` if a function can return its value. One that is neither is `Not_implemented`.
+- `c6_text_0` has the expansion of the macro as a string.
 
-## Wrappers
+## Use
 
-What has no symbol to link against is reached by a function in C, a `C_wrapper.t`: `typeof((errno))* c6_..._errno(void) { return &(errno); }`. There is one kind for a macro that has an address, one for a macro that is only a value, and one that calls a function which its header defines or gives another symbol. A variable that is `static`, renamed or `_Thread_local` is reached as a macro with an address is.
+The C of a module includes the headers of what it uses (`Core.t` has a `C_include.entity` for each) and names it directly. It declares nothing from a header itself, as that could conflict.
 
-- The code of every wrapper is in the second reading, and only a valid one is used, so the C compiler has no errors to give later.
-- The checker has an `Expression` be a call, or what the pointer from a call points to. Nothing after it knows of macros.
-- `Core.t` has the wrappers that a module uses. The driver writes one C file for each list of headers, which has those and nothing else.
-- The symbol has a digest of the headers and the code in it, so it does not depend on what else is imported.
+- An `Expression` is written as its expansion and not as the macro's name. Another import can then define that macro differently.
+- The checker has an `Expression` be a call, or what the pointer from a call points to, so that it is evaluated once for each use. `Lower` makes it a `Header_expression`.
+- A `_Thread_local` variable is an `Expression` too, since its address is not a constant.
+- What a header defines as `static` is a symbol for each list of headers.
+- When a module uses more than one import, `C_headers.combine` reads their headers together. An error there is the module's, and so is a `static` function or variable that is then defined in another place.
 
 ## The binding
 

@@ -1,0 +1,15 @@
+module a = #include "a.h";
+module b = #include "b.h";
+module c = #include "<stdio.h>";
+
+// The header declares this too, and in another way.
+extern int putchar(int character);
+
+int main() {
+    c::printf(c"%d %d\n", a::VALUE, b::VALUE);
+    c::printf(c"%d %d\n", a::CONSTANT, b::CONSTANT);
+    c::fflush(c::stdout);
+    putchar(#cast(int, 'x'));
+    putchar(10);
+    return 0;
+}
