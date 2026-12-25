@@ -3,10 +3,11 @@
 type options = {
   include_paths : Path.t list;
   defines : string list;
+  verify : bool;  (** whether `clamc` gets `-fverify-intermediate-code` *)
   library_paths : Path.t list;
   libraries : string list;
 }
-(** As the C compiler has them. *)
+(** The others are as the C compiler has them. *)
 
 type t = {
   compiler : Path.t;  (** the path of `clamc` *)

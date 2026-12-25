@@ -1,0 +1,19 @@
+(library
+ (name core_check_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries
+  stdx
+  fs
+  symbol
+  integer
+  floating
+  zarith
+  operator
+  core
+  core_check
+  lower
+  front_end)
+ (preprocess
+  (pps ppx_expect)))

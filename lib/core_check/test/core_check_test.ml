@@ -1,0 +1,126 @@
+open Core
+
+let lowered src =
+  let { Front_end.interface; typed } = Front_end.check src in
+  Lower.run ~interface ~file:(Path.of_string "main.clm") ~text:src typed
+
+let show core =
+  match Core_check.run core with
+  | Ok () -> print_endline "ok"
+  | Error reason -> print_endline reason
+
+(* What Lower never makes: the module with another body for each function. *)
+let with_body src body =
+  let ({ functions; _ } as core) = lowered src in
+  let functions =
+    List.map (fun (f : fn) -> { f with body = body f }) functions
+  in
+  show { core with functions }
+
+let int = Integer.int
+let long : Integer.t = Ranked (Long, Signed)
+let number ty value = Constant (Integer_value { ty; value = Z.of_int value })
+let first (f : fn) = List.hd f.params
+let at : position = { line = 1; column = 1 }
+let returning e _ = [ Return (Some e) ]
+
+let%expect_test "what Lower makes" =
+  show
+    (lowered
+       {|type S = struct { int a; unsigned b : 3; };
+S s = { 1, 2 };
+int[2] xs = { 1, 2 };
+void* p = &xs;
+int*? none = nullptr;
+int f(S* s, int i) { s.b += 1; return s.a + xs[i] + (int)s.b; }|});
+  [%expect {| ok |}]
+
+let%expect_test "operands of two types" =
+  with_body "bool f(int a) { return true; }" (fun f ->
+      let a = Load (Local (first f)) in
+      [ Return (Some (Compare (Lt, a, number long 1))) ]);
+  [%expect {| f#0: expected `int`, found `long` in `(a.0 < 1)` |}];
+  with_body "int f() { return 1; }"
+    (returning
+       (Arith
+          { op = Add; ty = int; lhs = number int 1; rhs = number long 1; at }));
+  [%expect {| f#0: expected `int`, found `long` in `(1 + 1)` |}];
+  with_body "int f() { return 1; }"
+    (returning
+       (Select
+          {
+            condition = Constant (Bool_value true);
+            then_ = number int 1;
+            else_ = number long 1;
+          }));
+  [%expect {| f#0: expected `int`, found `long` in `(true ? 1 : 1)` |}]
+
+let%expect_test "the count of a shift can have another type" =
+  with_body "int f() { return 1; }"
+    (returning
+       (Arith
+          { op = Shl; ty = int; lhs = number int 1; rhs = number long 1; at }));
+  [%expect {| ok |}]
+
+let%expect_test "what is stored, returned and passed" =
+  with_body "void f(int a) {}" (fun f ->
+      [ Assign (Local (first f), number long 1) ]);
+  [%expect {| f#0: expected `int`, found `long` in `a.0 = 1` |}];
+  with_body "int f() { return 1; }" (returning (number long 1));
+  [%expect {| f#0: expected `int`, found `long` in `return 1` |}];
+  with_body "int f() { return 1; }" (fun _ -> [ Return None ]);
+  [%expect {| f#0: the result is missing in `return` |}];
+  with_body "void f(int a) {}" (fun { symbol; _ } ->
+      [
+        Call
+          {
+            result = None;
+            callee = Direct (Native symbol);
+            args = [ number long 1 ];
+          };
+      ]);
+  [%expect {| f#0: expected `int`, found `long` in `f#0(1)` |}];
+  with_body "void f(int a) {}" (fun { symbol; _ } ->
+      [ Call { result = None; callee = Direct (Native symbol); args = [] } ]);
+  [%expect {| f#0: too few arguments in `f#0()` |}]
+
+let%expect_test "a type that is stored on a place" =
+  with_body "type S = struct { int a; unsigned b : 3; }; void f(S s) {}"
+    (fun f ->
+      let member : member =
+        { index = 0; name = Some "a"; is_bit_field = false }
+      in
+      let place = Local (first f) in
+      [ Discard (Load (Member { place; member; ty = Integer long })) ]);
+  [%expect {| f#1: expected `int`, found `long` in `s.0.a` |}];
+  with_body "int x = 1; void f() {}" (fun _ ->
+      let { variables; _ } = lowered "int x = 1; void f() {}" in
+      let ({ symbol; _ } : variable) = List.hd variables in
+      let place = Global { global = Native symbol; ty = Integer long } in
+      [ Discard (Load place) ]);
+  [%expect {| f#1: expected `int`, found `long` in `x#0` |}]
+
+let%expect_test "a condition that is not a bool" =
+  with_body "void f() {}" (fun _ ->
+      [ If { condition = number int 1; then_ = []; else_ = [] } ]);
+  [%expect {| f#0: expected `bool`, found `int` in `1` |}]
+
+let%expect_test "only the innermost part is shown" =
+  with_body "bool f(int a) { return true; }" (fun f ->
+      [ Return (Some (Not (Not (Load (Deref (Load (Local (first f)))))))) ]);
+  [%expect {| f#0: expected a pointer to a value, found `int` in `(*a.0)` |}]
+
+let%expect_test "the value of a variable" =
+  let ({ variables; _ } as core) = lowered "int[2] xs = { 1, 2 };" in
+  let one = Integer_value { ty = int; value = Z.one } in
+  let with_value value =
+    show
+      {
+        core with
+        variables = List.map (fun (v : variable) -> { v with value }) variables;
+      }
+  in
+  with_value (Array_value [ one ]);
+  [%expect {| xs#0: expected 2 elements, found 1 in `{1}` |}];
+  with_value (Array_value [ one; Bool_value true ]);
+  [%expect {| xs#0: expected `int`, found `bool` in `true` |}]

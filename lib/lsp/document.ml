@@ -7,7 +7,8 @@ type t = {
   open_files : (Path.t * string) list;
 }
 
-let options : Driver.options = { include_paths = []; defines = [] }
+let options : Driver.options =
+  { include_paths = []; defines = []; verify = false }
 
 let analyse encoding ~open_files uri text =
   let path = Path.of_string (Types.DocumentUri.to_path uri) in

@@ -24,6 +24,7 @@ Core is structured: blocks, `if`, `loop`, `switch` and `break` to a named block,
 - `lower` removes sugar: `for` and `while` become `loop`, method calls become calls, and coercions and bounds checks are explicit.
 - `defer` bodies are copied to each exit from their scope, innermost first, after a return value is computed. `check` makes the copies, as what is known differs at each exit. Which ones run at an exit is known from the source. If the copies get too big, exits can share one copy and switch on a saved destination.
 - A type is stored in an expression or a place only where its parts do not give one: on a null, a global variable, a member and a cast, for example. `Core_type.of_expr` and `Core_type.of_place` work out the others, from the expression alone. So a backend never has to look a type up, and a stored type can seldom disagree with what it is stored on.
+- `Core_check` checks that these types agree: both sides of a comparison or an assignment, arguments with their parameters, and what is stored on a node with the structs and the imports. It is for mistakes in the compiler, so it runs only with `-fverify-intermediate-code`, a flag of `clamc` and `clam` that clang has for LLVM's code. The test cases are always run with it. It does not check that a variable or a label is in scope.
 - There is no control-flow graph. If something needs one (our own optimiser, a native backend, coroutines, lifetime analysis), it is built from Core after `mono`.
 
 ## Order of work
@@ -47,7 +48,7 @@ A construct that parses but is not implemented yet is an error that says so. Wha
 
 ## Command line
 
-There are two programs. `clamc` turns one module into one C file and starts no other program. `clam` finds the modules of a program and has ninja run `clamc` and `cc` on each, and creates packages (see [build.md](build.md)). `clamc` has clang's `-o`, `-fsyntax-only`, `-I` and `-D`, the last two for C headers only. The optimisation options, such as `-O2`, are not decided.
+There are two programs. `clamc` turns one module into one C file and starts no other program. `clam` finds the modules of a program and has ninja run `clamc` and `cc` on each, and creates packages (see [build.md](build.md)). `clamc` has clang's `-o`, `-fsyntax-only`, `-I` and `-D`, the last two for C headers only. Other flags take clang's name if it has one. The optimisation options, such as `-O2`, are not decided.
 
 ## Interfaces
 

@@ -1,0 +1,5 @@
+(library
+ (name core_text)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx symbol integer floating zarith operator core))

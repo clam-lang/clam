@@ -230,6 +230,10 @@ let create_command create name directory =
 
 let some_path = Arg.some Flags.path
 
+let verify =
+  Flags.features [ (Flags.verify, ()) ] ~docv:"FEATURE" ~doc:Flags.verify_doc
+  |> Term.map (fun given -> not (List.is_empty given))
+
 let settings =
   let library_paths =
     Flags.each "L" ~docv:"DIR" ~doc:"Look for libraries in $(docv)."
@@ -254,15 +258,16 @@ let settings =
       & vflag Only_errors
           [ (Each_step, info [ "v"; "verbose" ] ~doc:"Show each step.") ])
   in
-  let make include_paths defines library_paths libraries build_dir jobs detail =
+  let make include_paths defines verify library_paths libraries build_dir jobs
+      detail =
     let options : Build_plan.options =
-      { include_paths; defines; library_paths; libraries }
+      { include_paths; defines; verify; library_paths; libraries }
     in
     { options; build_dir; jobs; detail }
   in
   Term.(
-    const make $ Flags.include_paths $ Flags.defines $ library_paths $ libraries
-    $ build_dir $ jobs $ detail)
+    const make $ Flags.include_paths $ Flags.defines $ verify $ library_paths
+    $ libraries $ build_dir $ jobs $ detail)
 
 let file =
   Arg.(

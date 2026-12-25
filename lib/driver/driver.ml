@@ -8,7 +8,13 @@ type source = {
 }
 
 type 'a outcome = { sources : source list; output : 'a option }
-type options = { include_paths : Path.t list; defines : string list }
+
+type options = {
+  include_paths : Path.t list;
+  defines : string list;
+  verify : bool;
+}
+
 type failure = string
 
 type file = {
@@ -162,7 +168,7 @@ let header_directories =
      |> List.map Path.of_string |> List.filter Fs.exists)
 
 let header_configuration st : C_headers.configuration =
-  let { include_paths; defines } = st.options in
+  let { include_paths; defines; _ } = st.options in
   { include_paths; system_paths = Lazy.force header_directories; defines }
 
 let include_headers st ~from names =
@@ -389,14 +395,21 @@ let checked_headers st { module_; _ } (core : Core.t) =
               (List.map (fun reason -> Source.Diagnostic.Note reason) reasons)
             "the C headers that this module uses conflict")
 
+let check_core core =
+  match Core_check.run core with
+  | Ok () -> ()
+  | Error reason -> failwith (Format.asprintf "ill-typed Core: %s" reason)
+
 let generate st path =
   let checked = check_module st path in
   if has_errors st then None
   else
     let { path; text; _ } = checked.module_.parsed in
-    Lower.run ~interface:checked.module_.types ~file:path ~text checked.typed
-    |> checked_headers st checked
-    |> Option.map (fun core -> (checked, core))
+    let core =
+      Lower.run ~interface:checked.module_.types ~file:path ~text checked.typed
+    in
+    if st.options.verify then check_core core;
+    checked_headers st checked core |> Option.map (fun core -> (checked, core))
 
 let check options path =
   start options @@ fun st -> generate st path |> Option.map ignore
@@ -506,7 +519,9 @@ let scan_module st implementation =
   ({ implementation; interfaces }, included)
 
 let scan path =
-  with_state { include_paths = []; defines = [] } ~open_files:Path.Map.empty
+  with_state
+    { include_paths = []; defines = []; verify = false }
+    ~open_files:Path.Map.empty
   @@ fun st ->
   require_implementation path;
   let rec visit (seen, modules) implementation =

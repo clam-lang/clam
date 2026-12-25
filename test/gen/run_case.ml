@@ -25,9 +25,12 @@ let invocation { clamc; clam; command; _ } ~build_dir =
   match command with
   | "parse" -> (clamc, [ "-fparse-only" ])
   | "resolve" -> (clamc, [ "-fresolve-only" ])
-  | "check" -> (clamc, [ "-fsyntax-only" ])
-  | "compile" -> (clamc, [])
-  | "run" -> (clam, [ "run"; "-j1"; "--build-dir"; build_dir ])
+  | "check" -> (clamc, [ "-fsyntax-only"; "-fverify-intermediate-code" ])
+  | "compile" -> (clamc, [ "-fverify-intermediate-code" ])
+  | "run" ->
+      ( clam,
+        [ "run"; "-fverify-intermediate-code"; "-j1"; "--build-dir"; build_dir ]
+      )
   | _ ->
       invalid_arg "run_case: COMMAND is parse, resolve, check, compile or run"
 

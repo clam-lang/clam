@@ -49,9 +49,10 @@ int f(int int_, bool b) {
 
 let show src =
   let { Front_end.interface; typed } = Front_end.check src in
-  Lower.run ~interface ~file:(Path.of_string "main.clm") ~text:src typed
-  |> C_backend.emit ~root:(Path.of_string "/")
-  |> print_string
+  let file = Path.of_string "main.clm" in
+  let core = Lower.run ~interface ~file ~text:src typed in
+  Core_check.run core |> Result.iter_error print_endline;
+  C_backend.emit ~root:(Path.of_string "/") core |> print_string
 
 let%expect_test "switch and continue" =
   show
