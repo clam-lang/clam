@@ -27,13 +27,13 @@ let show ?interface ?(included = []) src =
     match src with
     | None -> Modules.Not_found
     | Some (name, src) ->
-        let id = Module_id.of_path name in
+        let id = Module_id.of_path (Path.of_string name) in
         Modules.Included
           (elaborate
              (Modules.of_interface id ~include_:(fun _ -> Not_found))
              src)
   in
-  let id = Module_id.of_path "main" in
+  let id = Module_id.of_path (Path.of_string "main") in
   let interface =
     interface |> Option.map (elaborate (Modules.of_interface id ~include_))
   in

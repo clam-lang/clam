@@ -10,7 +10,8 @@ type outcome = Parsed of int | Raised of string | Lossy
 let parse_and_render src tokens =
   let tree, diagnostics = Parser.parse_file tokens in
   List.iter
-    (fun d -> ignore (Report.render ~color:false ~file:"fuzz" ~src d))
+    (fun d ->
+      ignore (Report.render ~color:false ~file:(Path.of_string "fuzz") ~src d))
     diagnostics;
   (tree, diagnostics)
 

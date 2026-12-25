@@ -3,6 +3,6 @@
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx symbol integer zarith operator core lower front_end)
+ (libraries stdx fs symbol integer zarith operator core lower front_end)
  (preprocess
   (pps ppx_expect)))

@@ -18,6 +18,10 @@ let of_string text =
 
 let to_string path = path
 let pp = Format.pp_print_string
+let equal = String.equal
+let compare = String.compare
+
+module Map = String.Map
 
 let join directory path =
   if is_absolute path then path
@@ -38,9 +42,43 @@ let file_name path =
   | [] | ".." :: _ -> None
   | name :: _ -> Some name
 
+(* The file name's stem and extension. *)
+let split name =
+  match String.rindex_opt name '.' with
+  | None | Some 0 -> (name, None)
+  | Some dot -> (String.take dot name, Some (String.drop (dot + 1) name))
+
 let file_stem path =
   file_name path
   |> Option.map (fun name ->
-      match String.rindex_opt name '.' with
-      | None | Some 0 -> name
-      | Some dot -> String.take dot name)
+      let stem, _ = split name in
+      stem)
+
+let extension path =
+  file_name path
+  |> Option.and_then (fun name ->
+      let _, extension = split name in
+      extension)
+
+(* With another file name, made from the stem. *)
+let renamed path ~f =
+  match (parent path, file_stem path) with
+  | Some directory, Some stem -> directory / f stem
+  | None, _ | _, None -> path
+
+let with_extension extension =
+  renamed ~f:(fun stem -> Format.asprintf "%s.%s" stem extension)
+
+let without_extension = renamed ~f:Fun.id
+
+let strip_prefix ~prefix path =
+  let rec strip prefix path =
+    match (prefix, path) with
+    | [], rest -> Some (of_components ~absolute:false rest)
+    | outer :: prefix, inner :: path when String.equal outer inner ->
+        strip prefix path
+    | _ :: _, _ -> None
+  in
+  if Bool.equal (is_absolute prefix) (is_absolute path) then
+    strip (components prefix) (components path)
+  else None

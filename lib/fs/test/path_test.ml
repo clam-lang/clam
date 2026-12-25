@@ -73,3 +73,60 @@ let%expect_test "a name has a stem" =
     "a.": a
     ".": none
     |}]
+
+let%expect_test "a name has an extension" =
+  let names = [ "a.d/a.test.ml"; "a.d/b"; ".bashrc"; "a."; "."; "/a.ml" ] in
+  each names (fun path -> Path.extension path |> Option.value ~default:"none");
+  [%expect
+    {|
+    "a.d/a.test.ml": ml
+    "a.d/b": none
+    ".bashrc": none
+    "a.":
+    ".": none
+    "/a.ml": ml
+    |}];
+  each names (fun path -> Path.with_extension "c" path |> Path.to_string);
+  [%expect
+    {|
+    "a.d/a.test.ml": a.d/a.test.c
+    "a.d/b": a.d/b.c
+    ".bashrc": .bashrc.c
+    "a.": a.c
+    ".": .
+    "/a.ml": /a.c
+    |}];
+  each names (fun path -> Path.without_extension path |> Path.to_string);
+  [%expect
+    {|
+    "a.d/a.test.ml": a.d/a.test
+    "a.d/b": a.d/b
+    ".bashrc": .bashrc
+    "a.": a
+    ".": .
+    "/a.ml": /a
+    |}]
+
+let%expect_test "a prefix is whole components" =
+  let strip prefix text =
+    Path.(strip_prefix ~prefix:(of_string prefix) (of_string text))
+    |> show |> print_endline
+  in
+  strip "/a" "/a/b/c";
+  strip "a" "a";
+  strip "." "a/b";
+  strip "/" "/a";
+  [%expect {|
+    b/c
+    .
+    a/b
+    a
+    |}];
+  strip "/a" "/ab/c";
+  strip "a/b" "a";
+  strip "." "/a";
+  [%expect {|
+    none
+    none
+    none
+    |}]

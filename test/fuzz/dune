@@ -5,4 +5,4 @@
  (name fuzz)
  (flags
   (:standard -open Stdx))
- (libraries stdx source token lexer cst parser report))
+ (libraries stdx fs source token lexer cst parser report))

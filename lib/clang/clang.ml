@@ -18,6 +18,7 @@ let is_set flag = Unsigned.UInt.to_int flag <> 0
 let index = lazy (F.create_index 0 0)
 
 let parse ~args ~path text =
+  let path = Path.to_string path in
   let args = List.map CArray.of_string args in
   let starts = CArray.of_list (ptr char) (List.map CArray.start args) in
   let name = CArray.of_string path and contents = CArray.of_string text in
@@ -34,8 +35,10 @@ let parse ~args ~path text =
   ignore (Sys.opaque_identity (args, starts, name, contents, unsaved));
   if Ctypes.is_null unit_ then None else Some unit_
 
-type place = { file : string option; line : int; offset : int }
+type place = { file : Path.t option; line : int; offset : int }
 type error = { message : string; place : place }
+
+let path_of file = taken (F.file_name file) |> Path.of_string
 
 let place_of location =
   let file = allocate (ptr void) null in
@@ -44,8 +47,7 @@ let place_of location =
   let offset = allocate uint Unsigned.UInt.zero in
   F.place location file line column offset;
   {
-    file =
-      (if Ctypes.is_null !@file then None else Some (taken (F.file_name !@file)));
+    file = (if Ctypes.is_null !@file then None else Some (path_of !@file));
     line = Unsigned.UInt.to_int !@line;
     offset = Unsigned.UInt.to_int !@offset;
   }
@@ -63,7 +65,7 @@ let errors unit_ =
 
 let files unit_ =
   let found = ref [] in
-  let visit file _ _ _ = found := taken (F.file_name file) :: !found in
+  let visit file _ _ _ = found := path_of file :: !found in
   F.visit_inclusions unit_ visit null;
   List.rev !found
 

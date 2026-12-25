@@ -2,17 +2,17 @@ module Module_id = Symbol.Module_id
 module Ids = Map.Make (Module_id)
 
 type source = {
-  path : string;
+  path : Path.t;
   text : string;
   diagnostics : Source.Diagnostic.t list;
 }
 
 type 'a outcome = { sources : source list; output : 'a option }
-type options = { include_paths : string list; defines : string list }
+type options = { include_paths : Path.t list; defines : string list }
 type failure = string
 
 type file = {
-  path : string;
+  path : Path.t;
   text : string;
   tree : Ast.file;
   origin : Symbol.Body_id.origin;
@@ -35,7 +35,7 @@ type interface = { names : Modules.t; types : Interface.t }
 
 type state = {
   options : options;
-  open_files : string String.Map.t;  (** the text of each, by its path *)
+  open_files : string Path.Map.t;  (** the text of each, by its path *)
   mutable read : source list;  (** the last one first *)
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
   mutable trees : file list;  (** those of the modules read so far *)
@@ -57,12 +57,12 @@ let included_types st ~by =
 (* A path with symbolic links followed. The file itself need not exist, since one
    that is open in an editor may not be saved yet. *)
 let canonical path =
-  match Unix.realpath path with
+  match Fs.canonicalize path with
   | path -> path
-  | exception Unix.Unix_error (ENOENT, _, _) ->
-      Filename.concat
-        (Unix.realpath (Filename.dirname path))
-        (Filename.basename path)
+  | exception (Unix.Unix_error (ENOENT, _, _) as missing) -> (
+      match (Path.parent path, Path.file_name path) with
+      | Some directory, Some name -> Path.(Fs.canonicalize directory / name)
+      | None, _ | _, None -> raise missing)
 
 let canonical_opt path =
   match canonical path with
@@ -70,24 +70,22 @@ let canonical_opt path =
   | exception Unix.Unix_error _ -> None
 
 let open_text st path =
-  if String.Map.is_empty st.open_files then None
+  if Path.Map.is_empty st.open_files then None
   else
     canonical_opt path
-    |> Option.and_then (fun path -> String.Map.find_opt path st.open_files)
+    |> Option.and_then (fun path -> Path.Map.find_opt path st.open_files)
 
-let exists st path = Option.is_some (open_text st path) || Sys.file_exists path
+let exists st path = Option.is_some (open_text st path) || Fs.exists path
 
 type parsed = {
-  path : string;
+  path : Path.t;
   text : string;
   file : Ast.file;
   parse_diagnostics : Source.Diagnostic.t list;
 }
 
 let read st path =
-  match open_text st path with
-  | Some text -> text
-  | None -> In_channel.with_open_bin path In_channel.input_all
+  match open_text st path with Some text -> text | None -> Fs.read path
 
 let parse st path =
   let text = read st path in
@@ -105,21 +103,23 @@ let finish st { path; text; parse_diagnostics; _ } diagnostics =
     Source.Diagnostic.sort_by_position (parse_diagnostics @ diagnostics)
   in
   let others =
-    st.read |> List.filter (fun (s : source) -> not (String.equal s.path path))
+    st.read |> List.filter (fun (s : source) -> not (Path.equal s.path path))
   in
   st.read <- { path; text; diagnostics } :: others
 
-let implementation_of base = Format.asprintf "%s.clm" base
-let interface_of base = Format.asprintf "%s.clmi" base
+(* From the path of either file of a module. *)
+let interface_of = Path.with_extension "clmi"
 
 let origin_of path : Symbol.Body_id.origin =
-  if Filename.check_suffix path ".clmi" then Interface else Implementation
+  match Path.extension path with
+  | Some "clmi" -> Interface
+  | Some _ | None -> Implementation
 
 let file_of ({ path; text; file; _ } : parsed) names =
   { path; text; tree = file; origin = origin_of path; names }
 
 (* The module of a file, by the path without the extension. *)
-let id_of path = Module_id.of_path (Filename.remove_extension (canonical path))
+let id_of path = Module_id.of_path (Path.without_extension (canonical path))
 
 (* From the first time a module is in the path of includes that led here, back
    to itself. *)
@@ -131,11 +131,11 @@ let cycle_to id including =
   in
   List.rev (id :: back including)
 
-(* A path from the directory of the file it is written in. *)
-let beside from name =
-  match Filename.dirname from with
-  | "." -> name
-  | directory -> Filename.concat directory name
+let directory_of path = Path.parent path |> Option.value ~default:Path.here
+
+(* The [.clm] of a module that a file includes, whether or not it is there. *)
+let included_module ~from name =
+  Path.(directory_of from / Format.asprintf "%s.clm" name)
 
 (* Where the C compiler looks for headers, which it prints between two lines. *)
 let header_directories =
@@ -158,7 +158,7 @@ let header_directories =
        | _ -> []
      in
      from_start (String.split_on_char '\n' output)
-     |> List.filter Sys.file_exists)
+     |> List.map Path.of_string |> List.filter Fs.exists)
 
 let header_configuration st : C_headers.configuration =
   let { include_paths; defines } = st.options in
@@ -167,7 +167,7 @@ let header_configuration st : C_headers.configuration =
 let include_headers st ~from names =
   match
     C_headers.import st.headers (header_configuration st)
-      ~directory:(Filename.dirname from) names
+      ~directory:(directory_of from) names
   with
   | Ok module_ -> Modules.Included module_
   | Error errors -> Modules.Headers_failed errors
@@ -179,9 +179,9 @@ let rec include_ st ~including ~from :
   | Headers names -> include_headers st ~from names
 
 and include_module st ~including ~from name =
-  let base = beside from name in
+  let implementation = included_module ~from name in
   match
-    List.find_opt (exists st) [ interface_of base; implementation_of base ]
+    List.find_opt (exists st) [ interface_of implementation; implementation ]
   with
   | None -> Modules.Not_found
   | Some path -> (
@@ -197,9 +197,10 @@ and read_interface st ~including id path =
   let parsed = parse st path in
   let include_ = include_ st ~including:(id :: including) ~from:path in
   let names, name_diagnostics =
-    if Filename.check_suffix path ".clmi" then
-      Modules.of_interface id ~include_ parsed.file
-    else Modules.of_implementation id ~interface:None ~include_ parsed.file
+    match origin_of path with
+    | Interface -> Modules.of_interface id ~include_ parsed.file
+    | Implementation ->
+        Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
   let types, type_diagnostics =
     Interface.read target names (origin_of path) ~declared:Interface.empty
@@ -213,7 +214,7 @@ and read_interface st ~including id path =
   interface
 
 let own_interface st id path =
-  let path = interface_of (Filename.remove_extension path) in
+  let path = interface_of path in
   match (exists st path, Ids.find_opt id st.interfaces) with
   | false, _ -> None
   | true, Some interface -> Some interface
@@ -229,8 +230,10 @@ type resolved = {
 }
 
 let require_implementation path =
-  if not (Filename.check_suffix path ".clm") then
-    raise (Failed (Format.asprintf "`%s` is not a `.clm` file" path))
+  match Path.extension path with
+  | Some "clm" -> ()
+  | Some _ | None ->
+      raise (Failed (Format.asprintf "`%a` is not a `.clm` file" Path.pp path))
 
 let resolve_module st path =
   require_implementation path;
@@ -307,7 +310,7 @@ let with_state options ~open_files f =
   catching @@ fun () -> f st
 
 let start options f =
-  with_state options ~open_files:String.Map.empty @@ fun st ->
+  with_state options ~open_files:Path.Map.empty @@ fun st ->
   let output = f st in
   outcome st output
 
@@ -319,7 +322,7 @@ let resolve options path =
 
 let diagnostics_of st path =
   st.read
-  |> List.find_opt (fun (s : source) -> String.equal s.path path)
+  |> List.find_opt (fun (s : source) -> Path.equal s.path path)
   |> Option.fold ~none:[] ~some:(fun (s : source) -> s.diagnostics)
 
 let analyse_implementation st path =
@@ -356,7 +359,7 @@ let analyse options ~open_files path =
     open_files |> List.to_seq
     |> Seq.filter_map (fun (path, text) ->
         canonical_opt path |> Option.map (fun path -> (path, text)))
-    |> String.Map.of_seq
+    |> Path.Map.of_seq
   in
   with_state options ~open_files @@ fun st ->
   match origin_of path with
@@ -373,8 +376,8 @@ let checked_headers st { module_; _ } (core : Core.t) =
   | [] -> Some core
   | headers -> (
       match
-        C_headers.combine (header_configuration st) ~root:(Sys.getcwd ())
-          headers
+        C_headers.combine (header_configuration st)
+          ~root:(Fs.working_directory ()) headers
       with
       | Ok () -> Some core
       | Error reasons ->
@@ -437,7 +440,7 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } =
 (* One module compiled *)
 
 type role = Module | Root
-type compiled = { c : string; files : string list }
+type compiled = { c : string; files : Path.t list }
 
 let files_read st =
   List.map (fun (s : source) -> s.path) st.read @ C_headers.files st.headers
@@ -456,7 +459,7 @@ let compile options role path =
   |> Option.and_then (fun (checked, core) ->
       role_text st checked role
       |> Option.map (fun rest ->
-          let c = C_backend.emit ~root:(Sys.getcwd ()) core ^ rest in
+          let c = C_backend.emit ~root:(Fs.working_directory ()) core ^ rest in
           { c; files = files_read st }))
 
 let runtime = C_backend.runtime target
@@ -466,56 +469,50 @@ let header = C_backend.header
 
 type scanned = { implementation : Path.t; interfaces : Path.t list }
 
-let module_without_code base =
-  raise
-    (Failed
-       (Format.asprintf "cannot find `%s` to compile for `%s`"
-          (implementation_of base) (interface_of base)))
+(* A module is known here by the path of its [.clm], which may not be there. *)
 
-(* The paths of the modules a file includes, each without its extension. *)
 let included_by st path =
   Ast.File.decls (parse st path).file
   |> List.filter_map Modules.included_module
-  |> List.map (beside path)
+  |> List.map (included_module ~from:path)
 
-let require_code base =
-  if
-    Sys.file_exists (interface_of base)
-    && not (Sys.file_exists (implementation_of base))
-  then module_without_code base
+let require_code implementation =
+  let interface = interface_of implementation in
+  if Fs.exists interface && not (Fs.exists implementation) then
+    raise
+      (Failed
+         (Format.asprintf "cannot find `%a` to compile for `%a`" Path.pp
+            implementation Path.pp interface))
 
 (* What those that include a module read. One that is not there is an error for
    the compiler to report. *)
-let interface_file base =
-  List.find_opt Sys.file_exists [ interface_of base; implementation_of base ]
+let interface_file implementation =
+  List.find_opt Fs.exists [ interface_of implementation; implementation ]
 
-let scan_module st base =
-  let own_interface = List.filter Sys.file_exists [ interface_of base ] in
+let scan_module st implementation =
+  let own_interface = List.filter Fs.exists [ interface_of implementation ] in
   let included =
-    own_interface @ [ implementation_of base ]
+    own_interface @ [ implementation ]
     |> List.concat_map (included_by st)
-    |> List.filter (fun base -> Option.is_some (interface_file base))
+    |> List.filter (fun included -> Option.is_some (interface_file included))
   in
   let interfaces =
     own_interface @ List.filter_map interface_file included
-    |> List.sort_uniq String.compare
-    |> List.map Path.of_string
+    |> List.sort_uniq Path.compare
   in
-  let implementation = Path.of_string (implementation_of base) in
   ({ implementation; interfaces }, included)
 
 let scan path =
-  let path = Path.to_string path in
-  with_state { include_paths = []; defines = [] } ~open_files:String.Map.empty
+  with_state { include_paths = []; defines = [] } ~open_files:Path.Map.empty
   @@ fun st ->
   require_implementation path;
-  let rec visit (seen, modules) base =
-    require_code base;
-    let id = id_of (implementation_of base) in
+  let rec visit (seen, modules) implementation =
+    require_code implementation;
+    let id = id_of implementation in
     if Ids.mem id seen then (seen, modules)
     else
-      let module_, included = scan_module st base in
+      let module_, included = scan_module st implementation in
       List.fold ~init:(Ids.add id () seen, module_ :: modules) visit included
   in
-  let _, modules = visit (Ids.empty, []) (Filename.remove_extension path) in
+  let _, modules = visit (Ids.empty, []) path in
   List.rev modules

@@ -2,4 +2,4 @@
  (name core)
  (flags
   (:standard -open Stdx))
- (libraries stdx c_include source symbol integer floating zarith operator))
+ (libraries stdx fs c_include source symbol integer floating zarith operator))

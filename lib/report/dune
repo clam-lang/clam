@@ -2,4 +2,4 @@
  (name report)
  (flags
   (:standard -open Stdx))
- (libraries stdx source grace grace.ansi_renderer))
+ (libraries stdx fs source grace grace.ansi_renderer))

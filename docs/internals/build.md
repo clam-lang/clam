@@ -15,7 +15,7 @@
 - ninja's own lines about a step that failed are left out, except with `-v`.
 - A lock on the build directory keeps two builds from running in it at once.
 
-A path here is a `Path.t` (`lib/fs`) from the command line on, and never a string: it is made with `Path.of_string` where it comes in, and `Fs` reaches the filesystem. `Driver.scan` takes and gives them too. The phases behind it still have strings.
+A path here is a `Path.t` (`lib/fs`) from the command line on, and never a string: it is made with `Path.of_string` where it comes in, and `Fs` reaches the filesystem. The compiler does the same, down to the headers that clang names. A path is a string only for what takes one: a command, clang, or a message.
 
 ## Packages
 

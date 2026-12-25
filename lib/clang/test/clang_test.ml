@@ -1,6 +1,8 @@
 let show text =
   let args = [ "-xc"; "-std=c23"; "-nostdinc" ] in
-  let unit_ = Option.get (Clang.parse ~args ~path:"test.c" text) in
+  let unit_ =
+    Option.get (Clang.parse ~args ~path:(Path.of_string "test.c") text)
+  in
   Clang.errors unit_
   |> List.iter (fun ({ message; place } : Clang.error) ->
       Printf.printf "%d: %s\n" place.line message);

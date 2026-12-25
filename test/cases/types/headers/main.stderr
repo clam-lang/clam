@@ -7,9 +7,9 @@ error: failed to read C headers
     ┌─ main.clm:4:17
   4 │  module broken = #include "broken.h";
     │                  ^^^^^^^^^^^^^^^^^^^ cannot be read as C
-    = note: ./broken.h:2: unknown type name 'unknown_type'
-    = note: ./broken.h:3: expected parameter declarator
-    = note: ./broken.h:3: expected ')'
+    = note: broken.h:2: unknown type name 'unknown_type'
+    = note: broken.h:3: expected parameter declarator
+    = note: broken.h:3: expected ')'
 error: failed to read C headers
     ┌─ main.clm:5:16
   5 │  module other = #include "other.h";

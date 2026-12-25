@@ -228,7 +228,7 @@ type import =
       (** the types of something from a C header, which C has declared *)
 
 type t = {
-  file : string;  (** that the positions are in, as a failed check names it *)
+  file : Path.t;  (** that the positions are in, as a failed check names it *)
   structs : struct_ Symbol.Body_id.Map.t;
   imports : import list;
       (** every function and variable the module uses or defines, declared *)

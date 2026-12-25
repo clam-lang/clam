@@ -12,7 +12,7 @@ module Key = struct
     | Typedef of { name : string; written : string }
     | Constant of { name : string; ty : string; value : string }
     | Tag of string
-    | Untagged of { file : string option; offset : int; name : string option }
+    | Untagged of { file : Path.t option; offset : int; name : string option }
         (** The name is what a typedef gives it. A macro can declare several in
             one place. *)
     | Inside of { parent : t; index : int }
@@ -26,12 +26,12 @@ module Keys = Map.Make (Key)
 type t = {
   mutable indexes : int Keys.t;
   mutable interface : Interface.t;
-  mutable files : string list;
+  mutable files : Path.t list;
 }
 
 type configuration = {
-  include_paths : string list;
-  system_paths : string list;
+  include_paths : Path.t list;
+  system_paths : Path.t list;
   defines : string list;
 }
 
@@ -39,7 +39,7 @@ let create () =
   { indexes = Keys.empty; interface = Interface.empty; files = [] }
 
 let types t = t.interface
-let files t = List.sort_uniq String.compare t.files
+let files t = List.sort_uniq Path.compare t.files
 
 (* One import *)
 
@@ -717,17 +717,19 @@ let macro import declared i name =
 
 let describe path ({ message; place } : Clang.error) =
   match place.file with
-  | Some file when not (String.equal file path) ->
-      Format.asprintf "%s:%d: %s" file place.line message
+  | Some file when not (Path.equal file path) ->
+      Format.asprintf "%a:%d: %s" Path.pp file place.line message
   | Some _ | None -> message
 
 let parse { include_paths; system_paths; defines = _ } ~warnings ~path text =
+  let each flag =
+    List.concat_map (fun directory -> [ flag; Path.to_string directory ])
+  in
   let args =
     C_include.dialect
     @ [ "-xc"; "-nostdinc"; "-ferror-limit=0" ]
-    @ warnings
-    @ List.concat_map (fun directory -> [ "-I"; directory ]) include_paths
-    @ List.concat_map (fun directory -> [ "-isystem"; directory ]) system_paths
+    @ warnings @ each "-I" include_paths
+    @ each "-isystem" system_paths
   in
   Clang.parse ~args ~path text
 
@@ -770,7 +772,7 @@ let declare import declarations macros =
   declared @ List.filter replaces macros
 
 let import shared configuration ~directory names =
-  let path = Filename.concat directory "clam-headers.c" in
+  let path = Path.(directory / "clam-headers.c") in
   let headers : C_include.t =
     { directory; names; defines = configuration.defines }
   in
@@ -780,7 +782,7 @@ let import shared configuration ~directory names =
   with
   | None -> Error [ "clang could not read them" ]
   | Some unit_ -> (
-      let is_header file = not (String.equal file path) in
+      let is_header file = not (Path.equal file path) in
       shared.files <- List.filter is_header (Clang.files unit_) @ shared.files;
       match Clang.errors unit_ with
       | _ :: _ as errors -> Error (List.map (describe path) errors)
@@ -803,8 +805,8 @@ let import shared configuration ~directory names =
 
 let same_place ~root (own : C_include.place) (combined : C_include.place) =
   own.offset = combined.offset
-  && (String.equal own.file combined.file
-     || String.equal (Filename.concat root own.file) combined.file)
+  && (Path.equal own.file combined.file
+     || Path.equal (Path.join root own.file) combined.file)
 
 (* The names of what a header defines that is not the same after the headers of
    another import. *)
@@ -828,20 +830,19 @@ let changed ~root declarations (entities : C_include.entity list) =
   |> List.map (fun ({ text; _ } : C_include.entity) ->
       Format.asprintf "`%s` is defined differently after the other headers" text)
 
-(* An error starts with its file. *)
-let from_root ~root message =
-  let drop prefix text =
-    if String.starts_with ~prefix text then
-      String.drop (String.length prefix) text
-    else text
+(* With its file from the root, if it is in it. *)
+let from_root ~root ({ place; _ } as error : Clang.error) : Clang.error =
+  let shown file =
+    Path.strip_prefix ~prefix:root file |> Option.value ~default:file
   in
-  drop (Filename.concat root "") message |> drop "./"
+  { error with place = { place with file = Option.map shown place.file } }
 
 let combine configuration ~root entities =
   match C_include.imports entities with
   | [] | [ _ ] -> Ok ()
   | imports -> (
-      let path = Filename.concat root "clam-headers.c" in
+      let name = Path.of_string "clam-headers.c" in
+      let path = Path.join root name in
       match
         C_include.include_all ~root imports
         |> parse configuration ~path ~warnings:[ "-w" ]
@@ -851,7 +852,7 @@ let combine configuration ~root entities =
           match Clang.errors unit_ with
           | _ :: _ as errors ->
               Error
-                (List.map (fun e -> from_root ~root (describe path e)) errors)
+                (List.map (fun e -> from_root ~root e |> describe name) errors)
           | [] -> (
               match changed ~root (Clang.declarations unit_) entities with
               | [] -> Ok ()

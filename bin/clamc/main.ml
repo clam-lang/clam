@@ -22,12 +22,14 @@ let fail message =
   failed
 
 let parse path =
-  match In_channel.with_open_bin path In_channel.input_all with
+  match Fs.read path with
   | exception Sys_error message -> fail message
   | src ->
-      let file = Filename.basename path in
+      let name =
+        Path.file_name path |> Option.fold ~none:path ~some:Path.of_string
+      in
       let diagnostics = Source.Diagnostic.sort_by_position (front_end src) in
-      report { path = file; text = src; diagnostics };
+      report { path = name; text = src; diagnostics };
       exit_status diagnostics
 
 (* Whose errors are printed. *)
@@ -39,23 +41,17 @@ let is_reported reported ~module_ (source : Driver.source) =
   match reported with
   | Every_file -> true
   | Own_files ->
-      String.equal
-        (Filename.remove_extension source.path)
-        (Filename.remove_extension module_)
+      Path.equal
+        (Path.without_extension source.path)
+        (Path.without_extension module_)
 
 let read path =
-  match In_channel.with_open_bin path In_channel.input_all with
-  | text -> Some text
-  | exception Sys_error _ -> None
+  match Fs.read path with text -> Some text | exception Sys_error _ -> None
 
 (* A file that has the text already keeps its time, so that a build knows that
    nothing which is made from it changes. *)
-let write path text =
-  if read path <> Some text then
-    Out_channel.with_open_bin path (fun channel ->
-        Out_channel.output_string channel text)
-
-let remove path = if Sys.file_exists path then Sys.remove path
+let write path text = if read path <> Some text then Fs.write path text
+let remove path = if Fs.exists path then Fs.remove path
 
 (* Print what the driver found, and do something with the result if there is
    one. If there is, all that was found is warnings, which go to the file
@@ -87,7 +83,7 @@ let finish ?warnings reported path ~f result =
 
 (* A path in a makefile, as a C compiler writes one. *)
 let escape path =
-  String.to_seq path
+  Path.to_string path |> String.to_seq
   |> Seq.map (function
     | (' ' | '#' | '\\') as c -> Format.asprintf "\\%c" c
     | '$' -> "$$"
@@ -95,16 +91,13 @@ let escape path =
   |> List.of_seq |> String.concat ""
 
 let write_depfile ~output files path =
-  Out_channel.with_open_bin path (fun channel ->
-      (escape output ^ ":") :: List.map escape files
-      |> String.concat " \\\n  "
-      |> Out_channel.output_string channel;
-      Out_channel.output_char channel '\n')
+  (escape output ^ ":") :: List.map escape files
+  |> String.concat " \\\n  " |> Format.asprintf "%s\n" |> Fs.write path
 
 type output = {
-  path : string option;
-  depfile : string option;
-  warnings : string option;
+  path : Path.t option;
+  depfile : Path.t option;
+  warnings : Path.t option;
 }
 
 let write_output { path; _ } text =
@@ -214,14 +207,14 @@ let output =
   let path =
     Arg.(
       value
-      & opt (some string) None
+      & opt (some Flags.path) None
       & info [ "o" ] ~docv:"OUT"
           ~doc:"Write the C to $(docv), if it is not there already.")
   in
   let depfile =
     Arg.(
       value
-      & opt (some string) None
+      & opt (some Flags.path) None
       & info [ "depfile" ] ~docv:"PATH"
           ~doc:
             "Write the files that were read to $(docv), as a makefile's rule \
@@ -230,7 +223,7 @@ let output =
   let warnings =
     Arg.(
       value
-      & opt (some string) None
+      & opt (some Flags.path) None
       & info [ "warnings" ] ~docv:"PATH"
           ~doc:
             "Write the warnings to $(docv) and do not print them, if there are \
@@ -239,7 +232,7 @@ let output =
   let make path depfile warnings = { path; depfile; warnings } in
   Term.(const make $ path $ depfile $ warnings)
 
-let file = Arg.(value & pos 0 (some string) None & info [] ~docv:"FILE")
+let file = Arg.(value & pos 0 (some Flags.path) None & info [] ~docv:"FILE")
 
 let () =
   Cmd.v

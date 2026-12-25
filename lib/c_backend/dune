@@ -4,6 +4,7 @@
   (:standard -open Stdx))
  (libraries
   stdx
+  fs
   c_include
   symbol
   integer

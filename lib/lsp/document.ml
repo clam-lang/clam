@@ -9,7 +9,7 @@ type t = {
 let options : Driver.options = { include_paths = []; defines = [] }
 
 let analyse encoding ~open_files uri text =
-  let path = Types.DocumentUri.to_path uri in
+  let path = Path.of_string (Types.DocumentUri.to_path uri) in
   {
     uri;
     positions = Text_pos.make encoding text;
