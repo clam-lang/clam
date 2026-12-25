@@ -14,26 +14,22 @@ error: a braced initializer must give every member a value
     ┌─ not_initialized.c6:8:7
   8 │  P e = { 1 };
     │        ^^^^^ missing `y`, `z`
+    = `{}` makes every member zero
 error: a braced initializer must give every member a value
     ┌─ not_initialized.c6:9:7
   9 │  P f = { .y = true, .x = 1 };
     │        ^^^^^^^^^^^^^^^^^^^^^ missing `z`
-error: a braced initializer must give every member a value
-    ┌─ not_initialized.c6:10:7
- 10 │  P g = {};
-    │        ^^ missing `x`, `y`, `z`
+    = `{}` makes every member zero
 error: a braced initializer must give every member a value
     ┌─ not_initialized.c6:14:38
  14 │      P p = c ? { 1, true, nullptr } : { 1, true };
     │                                       ^^^^^^^^^^^ missing `z`
+    = `{}` makes every member zero
 error: a braced initializer must give every member a value
     ┌─ not_initialized.c6:15:14
  15 │      P q = (P){ .z = nullptr };
     │               ^^^^^^^^^^^^^^^^ missing `x`, `y`
-error: a braced initializer must give every member a value
-    ┌─ not_initialized.c6:16:9
- 16 │      p = {};
-    │          ^^ missing `x`, `y`, `z`
+    = `{}` makes every member zero
 error: expected a value of type `int*?`
     ┌─ not_initialized.c6:17:22
  17 │      P r = { 1, true, 2, 3 };

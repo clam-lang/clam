@@ -96,9 +96,13 @@ val reconcile_slots : slot -> slot -> slot
 val holds_by_value : structs -> Body_id.t -> t -> bool
 (** Whether a value of the type has one of the struct in it. *)
 
-val has_zero : t -> bool
-(** Whether empty braces can stand for elements of the type, all zero, `false`
-    or null. *)
+val has_zero : structs -> enums -> t -> bool
+(** Whether every part of a value of the type can be zero, `false` or null, so
+    that empty braces can stand for it. An enum has a zero if one of its
+    enumerators does. *)
+
+val field_without_zero : structs -> enums -> Body_id.t -> field option
+(** The first member that keeps a struct from having a zero. *)
 
 val is_error : t -> bool
 (** Whether it, or what an array holds, has been reported. *)

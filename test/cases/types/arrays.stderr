@@ -13,10 +13,6 @@ error: a braced initializer must give every element a value
     │                     ^^^^^ 1 of 3
     = `{}` makes every element of `int[3]` zero
 error: a braced initializer must give every element a value
-    ┌─ arrays.c6:6:19
-  6 │  Pair[2] no_zero = {};
-    │                    ^^ 0 of 2
-error: a braced initializer must give every element a value
     ┌─ arrays.c6:7:19
   7 │  int*[2] no_null = {};
     │                    ^^ 0 of 2

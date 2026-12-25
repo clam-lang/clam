@@ -1,0 +1,91 @@
+error: a braced initializer must give every member a value
+    ┌─ zero_structs.c6:11:18
+ 11 │  Pointer global = {};
+    │                   ^^ missing `x`, `p`
+    = `{}` cannot make every member zero: `p` is of type `int*`, which has no zero
+error: a braced initializer must give every element a value
+    ┌─ zero_structs.c6:12:20
+ 12 │  Pointer[2] array = {};
+    │                     ^^ 0 of 2
+error: a braced initializer must give every element a value
+    ┌─ zero_structs.c6:13:19
+ 13 │  Color[2] colors = {};
+    │                    ^^ 0 of 2
+error: a braced initializer must give every member a value
+    ┌─ zero_structs.c6:16:15
+ 16 │      Plain a = { 0 };
+    │                ^^^^^ missing `y`
+    = `{}` makes every member zero
+error: a braced initializer must give every member a value
+    ┌─ zero_structs.c6:17:15
+ 17 │      Plain b = { .y = 1 };
+    │                ^^^^^^^^^^ missing `x`
+    = `{}` makes every member zero
+error: a braced initializer must give every member a value
+    ┌─ zero_structs.c6:18:15
+ 18 │      Slice c = {};
+    │                ^^ missing `xs`
+    = `{}` cannot make every member zero: `xs` is of type `int[]`, which has no zero
+error: a braced initializer must give every member a value
+    ┌─ zero_structs.c6:19:17
+ 19 │      Colored d = {};
+    │                  ^^ missing `c`
+    = `{}` cannot make every member zero: `c` is of type `Color`, which has no zero
+error: a braced initializer must give every member a value
+    ┌─ zero_structs.c6:20:16
+ 20 │      Shaped e = {};
+    │                 ^^ missing `s`
+    = `{}` cannot make every member zero: `s` is of type `Shape`, which has no zero
+error: a braced initializer must give every member a value
+    ┌─ zero_structs.c6:21:18
+ 21 │      Function g = {};
+    │                   ^^ missing `f`
+    = `{}` cannot make every member zero: `f` is of type `void()*`, which has no zero
+error: a braced initializer must give every member a value
+    ┌─ zero_structs.c6:22:16
+ 22 │      Nested h = {};
+    │                 ^^ missing `fine`, `inner`
+    = `{}` cannot make every member zero: `inner` is of type `Pointer[2]`, which has no zero
+error: a braced initializer must give every element a value
+    ┌─ zero_structs.c6:23:22
+ 23 │      Nested i = { {}, {} };
+    │                       ^^ 0 of 2
+error: a braced initializer must give every member a value
+    ┌─ zero_structs.c6:24:17
+ 24 │      Pointer j = { 1 };
+    │                  ^^^^^ missing `p`
+error: a braced initializer for `int` is not implemented yet
+    ┌─ zero_structs.c6:25:19
+ 25 │      Pointer k = { {}, {} };
+    │                    ^^ 
+error: a braced initializer for `int*` is not implemented yet
+    ┌─ zero_structs.c6:25:23
+ 25 │      Pointer k = { {}, {} };
+    │                        ^^ 
+error: a braced initializer must give every member a value
+    ┌─ zero_structs.c6:26:15
+ 26 │      Plain l = { {} };
+    │                ^^^^^^ missing `y`
+    = `{}` makes every member zero
+error: a braced initializer for `int` is not implemented yet
+    ┌─ zero_structs.c6:26:17
+ 26 │      Plain l = { {} };
+    │                  ^^ 
+error: `m` must be assigned before it is used
+    ┌─ zero_structs.c6:28:5
+ 28 │      m.x = 1;
+    │      ^ may not have a value yet
+    = a struct is assigned to as a whole, not by its members
+error: a braced initializer for `int` is not implemented yet
+    ┌─ zero_structs.c6:29:13
+ 29 │      int n = {};
+    │              ^^ 
+error: a braced initializer for `Color` is not implemented yet
+    ┌─ zero_structs.c6:30:15
+ 30 │      Color o = {};
+    │                ^^ 
+error: the type of a braced initializer must be known where it is
+    ┌─ zero_structs.c6:31:14
+ 31 │      auto p = {};
+    │               ^^ of no known type
+    = write the type before it: `(T){ ... }`

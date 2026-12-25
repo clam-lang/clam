@@ -39,7 +39,7 @@ type constant =
   | Struct_value of constant list
   | Case_value of { case : member; tag : Integer.t; payload : constant option }
   | Array_value of constant list
-  | Zero_value  (** an array *)
+  | Zero_value  (** an array or a struct *)
   | Slice_value of { element : ty; elements : elements; length : int }
 
 and address = { global : global; path : step list }
@@ -80,7 +80,7 @@ type expr =
       payload : expr option;
     }  (** an enum union that holds the case. Its tag has this type. *)
   | Make_array of { element : ty; values : expr list }
-  | Zero of ty  (** an array *)
+  | Zero of ty  (** an array or a struct *)
   | Make_slice of { element : ty; pointer : expr; length : expr }
   | Pointer_to_nothing of ty
       (** what an empty slice starts at: not null, and never read *)

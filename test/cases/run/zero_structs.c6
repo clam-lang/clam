@@ -1,0 +1,33 @@
+module c = #include("<stdio.h>", "<sys/stat.h>");
+
+type Color = enum { RED, GREEN };
+type Inner = struct { int a; bool b; double[2] c; };
+type All = struct { Inner inner; int*? p; Color color; int(int)*? f; Inner[2] many; };
+type Empty = struct { };
+
+All global = {};
+Inner[2] globals = {};
+Color[2] colors = {};
+
+All made() { return {}; }
+
+int main() {
+    All x = {};
+    c::printf(c"%d %d %g %d\n", x.inner.a, #as(int, x.inner.b), x.inner.c[1], x.many[1].a);
+    c::printf(c"%d %d %d\n", #as(int, x.p == nullptr), #as(int, x.color == RED), #as(int, x.f == nullptr));
+    x.many[1].a = 7;
+    x = {};
+    c::printf(c"%d %d %d\n", x.many[1].a, global.many[0].a, globals[1].a);
+    x.inner.a = 3;
+    x = made();
+    c::printf(c"%d %d\n", x.inner.a, #as(int, colors[1]));
+    All given = { {}, nullptr, GREEN, nullptr, {} };
+    c::printf(c"%d %d\n", given.inner.a, (All){}.inner.a);
+    Empty e = {};
+    e = {};
+
+    struct c::stat st = {};
+    int result = c::stat(c"/dev/null", &st);
+    c::printf(c"%d %d\n", result, #as(int, st.st_nlink > 0));
+    return 0;
+}

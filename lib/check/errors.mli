@@ -36,12 +36,25 @@ val no_slice_member : Source.Span.t -> string -> Diagnostic.t
 val too_many_elements : Source.Span.t -> Ty.t -> Diagnostic.t
 
 val missing_elements :
-  Source.Span.t -> Ty.t -> given:int -> length:int -> Diagnostic.t
+  Source.Span.t ->
+  Ty.t ->
+  given:int ->
+  length:int ->
+  has_zero:bool ->
+  Diagnostic.t
 
 val braced_scalar : Source.Span.t -> Ty.t -> Diagnostic.t
 val braced_unknown : Source.Span.t -> Diagnostic.t
 val too_many_members : Source.Span.t -> Ty.t -> Diagnostic.t
-val missing_members : Source.Span.t -> string list -> Diagnostic.t
+
+val missing_members :
+  Source.Span.t ->
+  is_empty:bool ->
+  without_zero:Ty.field option ->
+  string list ->
+  Diagnostic.t
+(** [without_zero] is a member that empty braces cannot give a value. *)
+
 val arithmetic_on_bool : Source.Span.t -> Diagnostic.t
 val not_for_floating : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
 val does_not_fit : Source.Span.t -> Ty.t -> Diagnostic.t

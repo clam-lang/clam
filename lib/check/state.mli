@@ -37,6 +37,8 @@ val new_label : t -> Typed.label
 val structs : t -> Ty.structs
 (** Those of the interface and those met in functions so far. *)
 
+val enums : t -> Ty.enums
+
 val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
 (** As [Interface.Elaborate.incomplete]. *)
 

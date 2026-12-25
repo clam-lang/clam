@@ -151,6 +151,7 @@ error: a braced initializer must give every member a value
     ┌─ main.c6:27:27
  27 │      struct own::point q = { 1 };
     │                            ^^^^^ missing `y`
+    = `{}` makes every member zero
 error: expected a value of type `int`
     ┌─ main.c6:28:13
  28 │      int n = p;

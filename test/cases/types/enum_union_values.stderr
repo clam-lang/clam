@@ -34,6 +34,7 @@ error: a braced initializer must give every member a value
     ┌─ enum_union_values.c6:14:19
  14 │      s = { .rect = { 1 } };
     │                    ^^^^^ missing `h`
+    = `{}` makes every member zero
 error: nested designators are not implemented yet
     ┌─ enum_union_values.c6:15:11
  15 │      s = { .rect.w = 1 };

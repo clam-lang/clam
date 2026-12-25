@@ -20,6 +20,7 @@ type t = {
 let report st = Elaborate.report st.elaborate
 let diagnostics st = Elaborate.diagnostics st.elaborate
 let structs st = Elaborate.structs st.elaborate
+let enums st = Elaborate.enums st.elaborate
 let incomplete st ty = Elaborate.incomplete st.elaborate ty
 
 let enumerators st ({ id; _ } : Ty.enum) =

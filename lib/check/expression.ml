@@ -439,6 +439,8 @@ let rec is_method st (token : Token.t) (ty : Ty.t) =
       _ ) ->
       false
 
+let without_zero st id = Ty.field_without_zero (structs st) (enums st) id
+
 let not_implemented_at st node what =
   span node
   |> Option.iter (fun span -> report st (Diagnostic.not_implemented span what));
@@ -853,7 +855,10 @@ and convert_integer st e conversion into (value : Typed.expr) ~desc =
 
 and braced st b ~(expected : Ty.t) =
   match (expected, span b) with
-  | Struct id, Some span -> braced_struct st b span id
+  | Struct id, Some span -> (
+      match (Expr_braced.items b, without_zero st id) with
+      | [], None -> typed Zeroes expected
+      | _ -> braced_struct st b span id)
   | Enum_union id, Some span -> braced_case st b span id
   | Array { element; length }, Some span ->
       braced_array st b span expected element.ty ~length
@@ -877,9 +882,10 @@ and braced_array st b span ty element ~length =
     report st diagnostic;
     invalid
   in
-  if given = 0 && Ty.has_zero element then typed Zeroes ty
+  let has_zero = Ty.has_zero (structs st) (enums st) element in
+  if given = 0 && has_zero then typed Zeroes ty
   else if given < length then
-    rejected (Errors.missing_elements span ty ~given ~length)
+    rejected (Errors.missing_elements span ty ~given ~length ~has_zero)
   else
     match Option.bind (List.nth_opt items length) Ast.span with
     | Some extra -> rejected (Errors.too_many_elements extra ty)
@@ -930,6 +936,8 @@ and braced_struct st b span id =
         missing
         |> List.map (fun ((member : Typed.member), _) -> member.name)
         |> Errors.missing_members span
+             ~is_empty:(List.is_empty (Expr_braced.items b))
+             ~without_zero:(without_zero st id)
         |> report st;
       invalid
 

@@ -259,7 +259,7 @@ type P = A*;                  // the same type as C*
 Native code cannot declare tags, but C headers do, and a tag can share its name with a function: `struct stat` and `stat()`. So `struct m::name`, `union m::name` and `enum m::name`, with no body, refer to a tag in the imported module `m`.
 
 ```c
-struct libc::stat st;
+struct libc::stat st = {};
 libc::stat(path, &st);
 ```
 
@@ -321,9 +321,9 @@ An optional is unwrapped by flow narrowing, so that idiomatic C works: after `if
 
 ### Uninitialised and zero values
 
-- A variable must be assigned before it is used, as in Rust. It may be declared first and assigned later, on every path: `int n; if (c) n = 1; else n = 2;`. It is assigned as a whole, so `Point p; p.x = 1;` is an error, and so is `&n` before `n` has a value. A module's variable must have an initializer. A way to leave one uninitialised on purpose, like Zig's `undefined`, is to come: it is needed for large buffers, and for filling an array of structs in a loop.
-- There is no zero initialisation for now, as in Rust: a braced initializer must give every member and element. A `T*` or a slice therefore needs no zero value, and a member added to a struct is an error everywhere it is not given. `int[] xs = {};` is still an empty slice.
-- `{}` zeroes an array whose elements are numbers, `bool` or optional pointers, as in C23 and C3: `char[4096] buf = {};`. Any other list that is too short is an error, as in Zig and C3. That includes C's `{ 0 }`, which would otherwise be a special form.
+- A variable must be assigned before it is used, as in Rust. It may be declared first and assigned later, on every path: `int n; if (c) n = 1; else n = 2;`. It is assigned as a whole, so `Point p; p.x = 1;` is an error, and so is `&n` before `n` has a value. A module's variable must have an initializer. A way to leave one uninitialised on purpose, like Zig's `undefined`, is decided on and is to come, with its syntax still open: it is needed for large buffers, and for filling an array of structs in a loop.
+- A braced initializer must give every member and element, as in Rust, so a member added to a struct is an error everywhere it is not given. The one exception is `{}`. `int[] xs = {};` is still an empty slice.
+- `{}` zeroes an array or a struct, as in C23, if zero is a value of everything in it: `char[4096] buf = {};` and `struct libc::stat st = {};`, whose address C can then be given to fill it in. Numbers, `bool` and optional pointers have a zero, and so does an enum with an enumerator that is 0. A `T*`, a slice and an enum union have none. Any other list that is too short is an error, as in Zig and C3. That includes C's `{ 0 }`, which would otherwise be a special form.
 
 ### Function pointers
 
@@ -614,5 +614,5 @@ Nothing in the first version may depend on these. In particular, formatted print
 
 1. Error handling: the spelling of the result type, what an error is (any enum, any type, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
 2. How to fill an array, or a range of it, with a value other than zero. C3 has `{ [0..3] = 4 }`.
-3. The escape hatch for a variable that is left uninitialised, like Zig's `undefined`.
+3. The syntax for a variable that is left uninitialised on purpose, like Zig's `undefined`.
 4. Checks: whether part of a program can choose its own mode, as with Zig's `@setRuntimeSafety`.

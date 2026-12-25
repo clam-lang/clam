@@ -68,10 +68,6 @@ error: both operands of `<` must have the same type
  19 │      b = 1 < c;
     │          ^^^^^ `int` and `Color`
     = convert it to an integer first: `#as(int, ...)`
-error: a braced initializer must give every element a value
-    ┌─ enums.c6:20:21
- 20 │      Color[2] none = {};
-    │                      ^^ 0 of 2
 error: a braced initializer for `Color` is not implemented yet
     ┌─ enums.c6:21:20
  21 │      Color braced = { RED };

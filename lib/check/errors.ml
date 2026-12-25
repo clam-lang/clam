@@ -267,9 +267,9 @@ let too_many_elements span ty =
     (Format.asprintf "there must not be more values than `%a` has elements"
        Ty.pp ty)
 
-let missing_elements span ty ~given ~length =
+let missing_elements span ty ~given ~length ~has_zero =
   let notes =
-    if Ty.has_zero ty then
+    if has_zero then
       [ Format.asprintf "`{}` makes every element of `%a` zero" Ty.pp ty ]
     else []
   in
@@ -293,11 +293,23 @@ let too_many_members span ty =
     (Format.asprintf "there must not be more values than `%a` has members" Ty.pp
        ty)
 
-let missing_members span names =
+let missing_members span ~is_empty ~(without_zero : Ty.field option) names =
   let missing = names |> List.map (Format.asprintf "`%s`") in
+  let notes =
+    match without_zero with
+    | None -> [ "`{}` makes every member zero" ]
+    | Some { name; slot } when is_empty ->
+        [
+          Format.asprintf
+            "`{}` cannot make every member zero: `%s` is of type `%a`, which \
+             has no zero"
+            name Ty.pp_slot slot;
+        ]
+    | Some _ -> []
+  in
   Diagnostic.error span
     ~label:(Format.asprintf "missing %s" (String.concat ", " missing))
-    "a braced initializer must give every member a value"
+    ~notes "a braced initializer must give every member a value"
 
 let arithmetic_on_bool span =
   Diagnostic.error span ~label:"arithmetic on `bool`"

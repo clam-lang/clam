@@ -1,0 +1,32 @@
+type Color = enum { RED = 1, GREEN };
+type Shape = enum union { int circle; void empty; };
+type Plain = struct { int x; int y; };
+type Pointer = struct { int x; int* p; };
+type Slice = struct { int[] xs; };
+type Colored = struct { Color c; };
+type Shaped = struct { Shape s; };
+type Function = struct { void()* f; };
+type Nested = struct { Plain fine; Pointer[2] inner; };
+
+Pointer global = {};
+Pointer[2] array = {};
+Color[2] colors = {};
+
+void f() {
+    Plain a = { 0 };
+    Plain b = { .y = 1 };
+    Slice c = {};
+    Colored d = {};
+    Shaped e = {};
+    Function g = {};
+    Nested h = {};
+    Nested i = { {}, {} };
+    Pointer j = { 1 };
+    Pointer k = { {}, {} };
+    Plain l = { {} };
+    Plain m;
+    m.x = 1;
+    int n = {};
+    Color o = {};
+    auto p = {};
+}

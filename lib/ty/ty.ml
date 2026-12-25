@@ -299,12 +299,20 @@ let pp_with pp_module =
   in
   { pp; pp_slot; pp_signature }
 
-let rec has_zero = function
+let rec has_zero structs enums = function
   | Integer _ | Floating _ | Bool | Optional _ | Error -> true
-  | Array { element; _ } -> has_zero element.ty
-  | Void | Pointer _ | Nullptr | Function _ | Enum _ | Struct _ | Enum_union _
-  | Abstract _ | Slice _ ->
+  | Array { element; _ } -> has_zero structs enums element.ty
+  | Struct id -> Option.is_none (field_without_zero structs enums id)
+  | Enum { id; _ } ->
+      Body_id.Map.find_opt id enums
+      |> Option.exists (List.exists (fun { value; _ } -> Z.equal value Z.zero))
+  | Void | Pointer _ | Nullptr | Function _ | Enum_union _ | Abstract _
+  | Slice _ ->
       false
+
+and field_without_zero structs enums id =
+  fields structs id
+  |> List.find_opt (fun { slot; _ } -> not (has_zero structs enums slot.ty))
 
 let { pp; pp_slot; pp_signature } = pp_with (fun _ _ -> ())
 
