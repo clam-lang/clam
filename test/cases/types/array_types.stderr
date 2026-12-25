@@ -42,18 +42,15 @@ error: a module's variable must have an initializer
     ┌─ array_types.c6:6:12
   6 │  int[1 / 0] division;
     │             ^^^^^^^^ no initializer
-error: an array of 2^40 or more elements is not implemented yet
+error: a type must be smaller than 2^60 bytes
     ┌─ array_types.c6:7:5
   7 │  int[4611686018427387904] huge;
-    │      ^^^^^^^^^^^^^^^^^^^ 
+    │      ^^^^^^^^^^^^^^^^^^^ too many elements
+    = some C compilers accept nothing larger
 error: a module's variable must have an initializer
     ┌─ array_types.c6:7:26
   7 │  int[4611686018427387904] huge;
     │                           ^^^^ no initializer
-error: an array of 2^40 or more elements is not implemented yet
-    ┌─ array_types.c6:8:5
-  8 │  int[1048576][1048576] huge_together;
-    │      ^^^^^^^ 
 error: a module's variable must have an initializer
     ┌─ array_types.c6:8:23
   8 │  int[1048576][1048576] huge_together;

@@ -17,6 +17,8 @@ type body_kind =
 type waiting = { id : Body_id.t; kind : body_kind; members : member_item list }
 (** A body whose members have not been read. *)
 
+type written_array = { whole : Ty.t; element : Ty.t; span : Source.Span.t }
+
 type t = {
   target : Target.t;
   module_ : Symbol.Module_id.t;
@@ -25,6 +27,8 @@ type t = {
   tag : t -> ty_tag -> path -> Ty.slot;
   constant : constant;
   mutable waiting : waiting list;
+  mutable arrays : written_array list;
+      (** whose size is not checked yet, as an element can be waiting *)
   mutable structs : Ty.structs;
   mutable enums : Ty.enums;
   mutable declared : declared list;  (** since the last [finish] *)
@@ -40,6 +44,7 @@ let create target module_ origin ~structs ~enums ~constant ~name ~tag =
     tag;
     constant;
     waiting = [];
+    arrays = [];
     structs;
     enums;
     declared = [];
@@ -101,6 +106,17 @@ let qualifier_before_optional text span =
       ]
     ~label:(Format.asprintf "after a `%s` pointer" text)
     (Format.asprintf "`%s` must come after the `?` of an optional pointer" text)
+
+let too_large ~label span =
+  Diagnostic.error span ~label
+    ~notes:[ "some C compilers accept nothing larger" ]
+    "a type must be smaller than 2^60 bytes"
+
+let array_too_large = too_large ~label:"too many elements"
+
+let member_too_large ({ size; _ } : Layout.t) =
+  too_large
+    ~label:(Format.asprintf "the largest member, of %a bytes" Z.pp_print size)
 
 let length_not_positive span =
   Diagnostic.error span ~label:"not greater than zero"
@@ -467,28 +483,20 @@ let qualifiers t node tokens =
       ignore (not_implemented t node "the qualifier `restrict` is"));
   qualifiers_of tokens
 
-let rec element_count : Ty.t -> Z.t = function
-  | Array { element; length } ->
-      Z.mul (Z.of_int length) (element_count element.ty)
-  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
-  | Slice _ | Error ->
-      Z.one
-
-(* What C compilers accept is a number of bytes, and is larger than this for
-   any element. *)
-let too_many = Z.shift_left Z.one 40
-
 let array_of t ~at length (element : Ty.slot) =
   let rejected diagnostic =
     at |> Option.iter (fun span -> report t (diagnostic span));
     Ty.mutable_ Error
   in
   if Z.sign length <= 0 then rejected length_not_positive
-  else if Z.geq (Z.mul length (element_count element.ty)) too_many then
-    rejected (fun span ->
-        Diagnostic.not_implemented span "an array of 2^40 or more elements is")
-  else Ty.array element (Z.to_int length)
+  else if Z.geq length Layout.limit then rejected array_too_large
+  else
+    let slot = Ty.array element (Z.to_int length) in
+    Option.iter
+      (fun span ->
+        t.arrays <- { whole = slot.ty; element = element.ty; span } :: t.arrays)
+      at;
+    slot
 
 let written_array t e element =
   match t.constant Length ~names:[] e with
@@ -818,10 +826,54 @@ let rec elaborate_waiting t done_ =
       define t body (List.map (fun member -> member.field) members);
       elaborate_waiting t ((body, members) :: done_)
 
+(* What has a type that is too large in it is not reported again. *)
+let check_array_size t layout_of { whole; element; span } =
+  if
+    Layout.is_too_large (layout_of whole)
+    && not (Layout.is_too_large (layout_of element))
+  then report t (array_too_large span)
+
+let check_body_size t layout_of (ty, members) =
+  let largest =
+    members
+    |> List.map (fun { field; span } -> (layout_of field.slot.ty, span))
+    |> List.fold ~init:None (fun largest (layout, span) ->
+        match largest with
+        | Some ((other : Layout.t), _) when Z.geq other.size layout.Layout.size
+          ->
+            largest
+        | Some _ | None -> Some (layout, span))
+  in
+  match largest with
+  | Some (layout, span)
+    when Layout.is_too_large (layout_of ty) && not (Layout.is_too_large layout)
+    ->
+      report t (member_too_large layout span)
+  | Some _ | None -> ()
+
+let type_of_body { id; kind; _ } : Ty.t =
+  match kind with
+  | Struct_body -> Struct id
+  | Union_body -> Union id
+  | Enum_union_body _ -> Enum_union id
+
+let check_sizes t bodies =
+  let layout_of = Layout.of_type t.structs in
+  List.iter (check_body_size t layout_of) bodies;
+  List.rev t.arrays |> List.iter (check_array_size t layout_of);
+  t.arrays <- []
+
 let finish t =
   elaborate_waiting t [] |> List.rev
-  |> List.iter (fun (body, members) ->
-      define t body (List.map (without_itself t body.id) members));
+  |> List.map (fun (body, members) ->
+      let members =
+        members
+        |> List.map (fun member ->
+            { member with field = without_itself t body.id member })
+      in
+      define t body (List.map (fun member -> member.field) members);
+      (type_of_body body, members))
+  |> check_sizes t;
   let declared = List.rev t.declared in
   t.declared <- [];
   declared

@@ -16,4 +16,5 @@
   target
   prelude
   ty
+  layout
   modules))

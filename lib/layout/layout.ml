@@ -1,0 +1,82 @@
+module Body_id = Symbol.Body_id
+
+type t = { size : Z.t; alignment : int }
+
+let limit = Z.shift_left Z.one 60
+let is_too_large { size; _ } = Z.geq size limit
+let scalar bytes = { size = Z.of_int bytes; alignment = bytes }
+let nothing = { size = Z.zero; alignment = 1 }
+let pointer = scalar 8
+
+let round_up size ~multiple =
+  let multiple = Z.of_int multiple in
+  Z.mul (Z.cdiv size multiple) multiple
+
+let of_floating : Floating.t -> t = function
+  | Float -> scalar 4
+  | Double | Long_double Same_as_double -> scalar 8
+  | Long_double (Extended_80 | Quadruple) -> scalar 16
+
+let of_integer ty = scalar (Integer.width ty / 8)
+
+let whole { size; alignment } =
+  { size = round_up size ~multiple:alignment; alignment }
+
+let after before member =
+  let start = round_up before.size ~multiple:member.alignment in
+  {
+    size = Z.add start member.size;
+    alignment = Int.max before.alignment member.alignment;
+  }
+
+let beside other member =
+  {
+    size = Z.max other.size member.size;
+    alignment = Int.max other.alignment member.alignment;
+  }
+
+let in_order members = List.fold ~init:nothing after members |> whole
+let in_one_place members = List.fold ~init:nothing beside members |> whole
+
+let packed packing layout =
+  let alignment =
+    Option.fold ~none:layout.alignment ~some:(Int.min layout.alignment) packing
+  in
+  { layout with alignment }
+
+let of_type structs =
+  let known = ref Body_id.Map.empty in
+  let rec of_type : Ty.t -> t = function
+    | Integer ty | Enum { underlying = ty; _ } -> of_integer ty
+    | Floating ty -> of_floating ty
+    | Bool -> scalar 1
+    | Pointer _ | Optional _ | Nullptr -> pointer
+    | Slice _ -> in_order [ pointer; pointer ]
+    | Array { element; length } ->
+        let element = of_type element.ty in
+        { element with size = Z.mul element.size (Z.of_int length) }
+    | Struct id | Union id | Enum_union id -> of_known_body id
+    (* A case with no payload is [Void]. *)
+    | Void | Error -> nothing
+    | (Function _ | Abstract _) as ty ->
+        Format.kasprintf invalid_arg "`%a` has no size" Ty.pp ty
+  and of_known_body id =
+    match Body_id.Map.find_opt id !known with
+    | Some layout -> layout
+    | None ->
+        let layout = of_body (Body_id.Map.find id structs) in
+        known := Body_id.Map.add id layout !known;
+        layout
+  and of_body : Ty.body -> t = function
+    | Members { fields; packing } -> List.map (field packing) fields |> in_order
+    | Alternatives { fields; packing } ->
+        List.map (field packing) fields |> in_one_place
+    | Cases { tag; cases } ->
+        in_order [ of_integer tag; List.map (field None) cases |> in_one_place ]
+  and field packing ({ slot; bits; _ } : Ty.field) =
+    let ty =
+      Option.fold ~none:slot.ty ~some:(fun (b : Ty.bits) -> b.laid_out_as) bits
+    in
+    of_type ty |> packed packing
+  in
+  of_type
