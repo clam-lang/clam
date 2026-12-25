@@ -15,8 +15,8 @@ int branches(bool b) {
     if (b) return 0; else m = 3;
     int k;
     switch (n) {
-    case 1: k = 1;
-    case 2: k = 2; fallthrough;
+    case 1: k = 1; break;
+    case 2: k = 2; [[fallthrough]];
     default: k = 3;
     }
     int j;
@@ -42,6 +42,16 @@ int loop(bool b) {
 int in_switch(int c) {
     int n;
     switch (c) { case 1: n = 1; }
+    return n;
+}
+
+int past_a_case(int c) {
+    int n;
+    switch (c) {
+    case 1: n = 1; break;
+    case 2: [[fallthrough]];
+    default: return n;
+    }
     return n;
 }
 

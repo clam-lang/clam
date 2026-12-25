@@ -278,8 +278,8 @@ let rec stmt st scope s =
   | Stmt_decl decl -> local_declaration st scope decl
   | Stmt_block _ | Stmt_return _ | Stmt_expr _ | Stmt_assign _ | Stmt_empty _
   | Stmt_if _ | Stmt_switch _ | Stmt_while _ | Stmt_do _ | Stmt_for _
-  | Stmt_break _ | Stmt_continue _ | Stmt_defer _ | Stmt_fallthrough _
-  | Stmt_labeled _ | Stmt_error _ ->
+  | Stmt_break _ | Stmt_continue _ | Stmt_defer _ | Stmt_labeled _
+  | Stmt_error _ ->
       closed_stmt st scope s;
       scope
 
@@ -307,7 +307,7 @@ and closed_stmt st scope = function
   | Stmt_labeled s -> Option.iter (closed_stmt st scope) (Labeled_stmt.body s)
   | Stmt_defer s -> not_implemented st s "`defer` is"
   (* [Check] finds what a label names, which is not an ordinary name. *)
-  | Stmt_break _ | Stmt_continue _ | Stmt_fallthrough _ -> ()
+  | Stmt_break _ | Stmt_continue _ -> ()
   | Stmt_empty _ | Stmt_error _ -> ()
 
 and assignment st scope s =

@@ -18,11 +18,11 @@ int main(char*[] args) {
     const Shape c = make();
     int n = 0;
     switch (s) { case .circle: case .rect: }
-    switch (s) { case .circle(r): n = r; default: n = r; }
+    switch (s) { case .circle(r): n = r; break; default: n = r; }
     switch (s) { case .circle(r): case .rect: case .empty: }
     switch (s) { case .circle(r): case .rect(r): default: }
-    switch (s) { case .empty(e): n = 0; default: }
-    switch (s) { case .empty(*e): n = 0; default: }
+    switch (s) { case .empty(e): n = 0; break; default: }
+    switch (s) { case .empty(*e): n = 0; break; default: }
     switch (s) { case .square: default: }
     switch (s) { case .square(x): default: }
     switch (s) { case 1: default: }
@@ -32,21 +32,23 @@ int main(char*[] args) {
     switch (s) { case .circle(): default: }
     switch (s) { case .circle(&r): default: }
     switch (s) { case .circle: case .circle: default: }
-    switch (s) { case .circle(r): int r = 1; default: }
-    switch (s) { case .circle: n = 1; fallthrough; case .rect(r): n = 2; default: }
-    switch (s) { case .circle(r): n = 1; fallthrough; case .rect: n = 2; default: }
-    switch (make()) { case .circle(*r): n = 0; default: }
-    switch (make()) { case .circle(r): n = r; default: }
-    switch (c) { case .circle(*r): *r = 1; default: }
-    switch (c) { case .circle(r): r = 1; default: }
-    switch (n) { case .circle(r): n = r; default: }
+    switch (s) { case .circle(r): int r = 1; break; default: }
+    switch (s) { case .circle: n = 1; [[fallthrough]]; case .rect(r): n = 2; break; default: }
+    switch (s) { case .circle: n = 1; case .rect(r): n = 2; break; default: }
+    switch (s) { case .circle: if (n) break; case .rect(*r): r.w = 2; break; default: }
+    switch (s) { case .circle(r): n = r; [[fallthrough]]; case .rect: n = 2; break; default: }
+    switch (make()) { case .circle(*r): n = 0; break; default: }
+    switch (make()) { case .circle(r): n = r; break; default: }
+    switch (c) { case .circle(*r): *r = 1; break; default: }
+    switch (c) { case .circle(r): r = 1; break; default: }
+    switch (n) { case .circle(r): n = r; break; default: }
     switch (n) { case main(1): default: }
     switch (n) { case .other(1): default: }
     switch (n) { case .circle: default: }
-    switch (missing) { case .circle(r): n = r; case .other: default: }
-    switch (s) { case .circle(r): r = { 1 }; case .rect(r): r = 1; default: }
-    switch (s) { case circle: case rect(r): n = r; default: }
+    switch (missing) { case .circle(r): n = r; break; case .other: default: }
+    switch (s) { case .circle(r): r = { 1 }; break; case .rect(r): r = 1; break; default: }
+    switch (s) { case circle: case rect(r): n = r; break; default: }
     switch (RED) { case .RED: case .BLUE(x): n = x; }
-    switch (s) { case .circle(*r): *r = 1; case .rect.w: default: }
+    switch (s) { case .circle(*r): *r = 1; break; case .rect.w: default: }
     return n;
 }

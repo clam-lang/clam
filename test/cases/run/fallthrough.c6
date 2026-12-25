@@ -1,0 +1,30 @@
+module stdio = #include "<stdio.h>";
+
+type Shape = enum union { int circle; int square; void empty; };
+
+void count(int n) {
+    switch (n) {
+        case 0: stdio::printf(c"zero ");
+        case 1: stdio::printf(c"one ");
+        default: stdio::printf(c"default ");
+        case 2: stdio::printf(c"two "); break;
+        case 3: stdio::printf(c"three ");
+    }
+    stdio::printf(c"end\n");
+}
+
+int size(Shape s) {
+    int n = 0;
+    switch (s) {
+        case .circle(r): n = r; if (r > 5) { [[fallthrough]]; } else { break; }
+        case .empty: n++; break;
+        case .square(w): n = w * w;
+    }
+    return n;
+}
+
+int main() {
+    for (int i = 0; i < 5; i++) count(i);
+    stdio::printf(c"%d %d %d %d\n", size({ .circle = 5 }), size({ .circle = 6 }), size({ .square = 3 }), size({ .empty = {} }));
+    return 0;
+}

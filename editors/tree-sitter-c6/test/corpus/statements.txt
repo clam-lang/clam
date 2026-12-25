@@ -394,7 +394,7 @@ void f() {
     case 1:
       int doubled = n * 2;
       g(doubled);
-      fallthrough;
+      [[fallthrough]];
     case 2: { h(); break; }
     [[unlikely]] case 3 + 4: [[likely]] default:
       [[maybe_unused]] int z;
@@ -443,7 +443,10 @@ void f() {
                 (e_path
                   (path
                     (identifier))))))
-          (fallthrough_stmt))
+          (attr_decl
+            (attr_spec
+              (attr
+                (identifier)))))
         (case_clause
           (case_label
             (e_lit

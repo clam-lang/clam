@@ -38,7 +38,7 @@ int f(int x, int[] slice, Flags* p) {
     while (x > 0) { x = 1 / 0; }
     do { x = 1 / 0; } while (1 / 0 > x);
     for (int i = 1 / 0; i < 1 / 0; i += 1 / 0) {}
-    switch (x) { case 1: x = 1 / 0; default: x = 1 % 0; }
+    switch (x) { case 1: x = 1 / 0; break; default: x = 1 % 0; }
     f(1 / 0, { 1 / 0 }, p);
     x = (1 / 0) / 0;
     x = true ? 1 / 0 : 2;

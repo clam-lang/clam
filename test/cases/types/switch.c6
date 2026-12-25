@@ -14,6 +14,6 @@ void f(int n, bool b) {
         default:
     }
     switch (n) { case missing: }
-    switch (n) { case 1: int x = 1; case 2: x = 2; }
+    switch (n) { case 1: int x = 1; break; case 2: x = 2; }
     switch (n) { [[maybe_unused]] case 1: }
 }

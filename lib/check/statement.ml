@@ -208,12 +208,21 @@ type enclosing = {
   leave : Flow.point;
 }
 
-type context = { result : Ty.t; enclosing : enclosing list }
-(** The function's result, and the loops and `switch`es around a statement, the
-    innermost first. *)
+type context = {
+  result : Ty.t;
+  enclosing : enclosing list;
+  next_case : Flow.point option;
+}
+(** The function's result, the loops and `switch`es around a statement, the
+    innermost first, and the case that comes right after the statement, if one
+    does. *)
 
 let inside label ~name kind ~leave context =
-  { context with enclosing = { label; name; kind; leave } :: context.enclosing }
+  {
+    context with
+    enclosing = { label; name; kind; leave } :: context.enclosing;
+    next_case = None;
+  }
 
 let is_named name enclosing =
   Option.equal String.equal enclosing.name (Some name)
@@ -314,12 +323,32 @@ let switchable st h ({ value; _ } as operand : Cases.operand) : Cases.operand =
       report_at st h (fun span -> Errors.not_switchable span ty);
       { operand with value = invalid }
 
-(* The body of a clause without the `fallthrough;` that ends it. *)
-let split_ending ~is_last body =
-  match List.rev body with
-  | Stmt_fallthrough _ :: rest when not is_last ->
-      (List.rev rest, Typed.Falls_through)
-  | _ -> (body, Typed.Leaves)
+(* The end of a clause leads to the next one, so `[[fallthrough]];` only says
+   that it is meant. *)
+let attribute_declaration st context decl : Typed.stmt list =
+  let meaning, diagnostics = Interface.Annotation.declaration decl in
+  List.iter (report st) diagnostics;
+  match (meaning, context.next_case) with
+  | Nothing, _ -> []
+  | Fallthrough _, Some next ->
+      Flow.goto st.flow next;
+      []
+  | Fallthrough span, None ->
+      report st (Interface.Annotation.misplaced_fallthrough span);
+      [ invalid_stmt st ]
+
+(* Control comes to a clause from the end of the one before it, or from a
+   `[[fallthrough]];` in it, which goes to [entry]. *)
+let fall_into (st : State.t) entry cases written =
+  let is_unmarked = Flow.is_reachable st.flow in
+  Flow.arrive st.flow entry;
+  let report_here diagnostic =
+    Case_clause.labels written |> List.find_map span
+    |> Option.iter (fun span -> report st (diagnostic span))
+  in
+  if Flow.is_reachable st.flow && List.exists Cases.binds cases then
+    report_here Errors.falls_into_binding
+  else if is_unmarked then report_here Errors.falls_through
 
 (* Statements *)
 
@@ -334,6 +363,7 @@ let rec stmt st context s : Typed.stmt list = named_stmt st context ~name:None s
 and named_stmt st context ~name s : Typed.stmt list =
   List.iter (report st) (Interface.Annotation.attributes (attributes_before s));
   match s with
+  | Stmt_decl (Decl_attr decl) -> attribute_declaration st context decl
   | Stmt_decl decl -> List.map (fun l -> Typed.Local l) (locals st decl)
   | Stmt_block b -> [ Block (stmts st context (Block.stmts b)) ]
   | Stmt_return s ->
@@ -353,15 +383,18 @@ and named_stmt st context ~name s : Typed.stmt list =
       let name = Option.bind (Labeled_stmt.label s) Token.name in
       Labeled_stmt.body s
       |> Option.fold ~none:[] ~some:(named_stmt st context ~name)
-  | Stmt_fallthrough s ->
-      report_at st s Errors.misplaced_fallthrough;
-      [ invalid_stmt st ]
   (* [Resolve] has reported `defer`. *)
   | Stmt_defer _ | Stmt_error _ -> [ invalid_stmt st ]
   | Stmt_empty _ -> []
 
 and stmt_opt st context s = Option.fold ~none:[] ~some:(stmt st context) s
-and stmts st context list = List.concat_map (stmt st context) list
+
+and stmts st context = function
+  | [] -> []
+  | [ last ] -> stmt st context last
+  | s :: rest ->
+      let first = stmt st { context with next_case = None } s in
+      first @ stmts st context rest
 
 and if_ st context s : Typed.stmt =
   let header, { Expression.holds; fails } = header_opt st (If_stmt.header s) in
@@ -464,8 +497,10 @@ and switch st context ~name s : Typed.stmt =
   let context = inside label ~name Switch_ ~leave context in
   Flow.stop st.flow;
   let clauses =
-    in_clauses st context operand ~start ~leave (List.combine cases clauses)
+    in_clauses st context operand ~start ~entry:(Flow.point st.flow)
+      (List.combine cases clauses)
   in
+  Flow.goto st.flow leave;
   (match otherwise with
   | Nothing when not (List.exists Cases.is_default (List.concat cases)) ->
       Flow.go_on st.flow start
@@ -473,20 +508,19 @@ and switch st context ~name s : Typed.stmt =
   Flow.arrive st.flow leave;
   Switch { label; header; clauses; otherwise }
 
-and in_clauses st context operand ~start ~leave = function
+(* [entry] is where a `[[fallthrough]];` in the clause before goes. *)
+and in_clauses st context operand ~start ~entry = function
   | [] -> []
   | (cases, written) :: rest ->
-      let next = match rest with [] -> None | (cases, _) :: _ -> Some cases in
+      let next = Flow.point st.flow in
+      let next_case = if List.is_empty rest then None else Some next in
+      fall_into st entry cases written;
       let clause =
-        clause st context operand ~start ~leave ~next cases written
+        clause st { context with next_case } operand ~start cases written
       in
-      clause :: in_clauses st context operand ~start ~leave rest
+      clause :: in_clauses st context operand ~start ~entry:next rest
 
-(* [next] is the labels of the clause after it, if there is one. *)
-and clause st context operand ~start ~leave ~next cases written : Typed.clause =
-  let body, ending =
-    split_ending ~is_last:(Option.is_none next) (Case_clause.body written)
-  in
+and clause st context operand ~start cases written : Typed.clause =
   Flow.go_on st.flow (Flow.either (Flow.here st.flow) start);
   let bound =
     Cases.bound st operand cases
@@ -494,20 +528,11 @@ and clause st context operand ~start ~leave ~next cases written : Typed.clause =
         bind st (Some token) (Ty.mutable_ ty)
         |> Option.map (fun symbol -> { Typed.symbol; case; ty; by }))
   in
-  let body = stmts st context body in
-  (match ending with
-  | Leaves -> Flow.goto st.flow leave
-  | Falls_through ->
-      if Option.exists (List.exists Cases.binds) next then
-        Case_clause.body written |> List.rev
-        |> List.find_map (fun s -> Cst.Node.span (stmt_syntax s))
-        |> Option.iter (fun span ->
-            report st (Errors.fallthrough_into_binding span)));
+  let body = stmts st context (Case_clause.body written) in
   {
     cases = List.map (fun ({ case; _ } : Cases.t) -> case) cases;
     bound = (match bound with [ bound ] -> Some bound | _ -> None);
     body;
-    ending;
   }
 
 (* Names of labels *)
@@ -534,4 +559,4 @@ let report_repeated_labels st block =
 
 let body st ~result block =
   report_repeated_labels st block;
-  stmts st { result; enclosing = [] } (Block.stmts block)
+  stmts st { result; enclosing = []; next_case = None } (Block.stmts block)

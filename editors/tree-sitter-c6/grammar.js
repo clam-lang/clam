@@ -41,7 +41,7 @@ const varDeclHead = ($) =>
 // Keywords are reserved everywhere; a raw identifier is how one is used as a name.
 const KEYWORDS = [
   'alignas', 'alignof', 'auto', 'bool', 'break', 'case', 'char', 'const', 'constexpr',
-  'continue', 'default', 'defer', 'do', 'double', 'else', 'enum', 'extern', 'fallthrough',
+  'continue', 'default', 'defer', 'do', 'double', 'else', 'enum', 'extern',
   'false', 'float', 'for', 'if', 'inline', 'int', 'long', 'module', 'nullptr', 'register',
   'restrict', 'return', 'short', 'signed', 'sizeof', 'static', 'static_assert', 'struct',
   'switch', 'thread_local', 'true', 'type', 'typeof', 'typeof_unqual', 'union', 'unsigned',
@@ -430,7 +430,6 @@ module.exports = grammar({
         $.break_stmt,
         $.continue_stmt,
         $.defer_stmt,
-        $.fallthrough_stmt,
         $.labeled_stmt,
       ),
 
@@ -495,7 +494,6 @@ module.exports = grammar({
     break_stmt: ($) => seq(optional($._attrs), 'break', optional(field('label', $.identifier)), ';'),
     continue_stmt: ($) => seq(optional($._attrs), 'continue', optional(field('label', $.identifier)), ';'),
     defer_stmt: ($) => seq(optional($._attrs), 'defer', $._statement),
-    fallthrough_stmt: ($) => seq(optional($._attrs), 'fallthrough', ';'),
     labeled_stmt: ($) =>
       seq(
         optional($._attrs),

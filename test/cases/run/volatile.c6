@@ -61,16 +61,16 @@ int main() {
 
     volatile Color color = GREEN;
     switch (color) {
-        case GREEN: color = BLUE;
+        case GREEN: color = BLUE; break;
         default: color = RED;
     }
     volatile Shape shape = { .side = 3 };
     switch (shape) {
-        case .side(*side): *side = 9;
+        case .side(*side): *side = 9; break;
         default:
     }
     switch (shape) {
-        case .side(side): c::printf(c"%d %d\n", side, #cast(int, color == BLUE));
+        case .side(side): c::printf(c"%d %d\n", side, #cast(int, color == BLUE)); break;
         default:
     }
     volatile bool on = x > 0 && ticks != 0;

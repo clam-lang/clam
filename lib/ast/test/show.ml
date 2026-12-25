@@ -448,7 +448,6 @@ and bare_stmt_s = function
       form "continue"
         [ Option.fold ~none:"" ~some:text (Continue_stmt.label c) ]
   | Stmt_defer d -> form "defer" [ opt stmt_s (Defer_stmt.body d) ]
-  | Stmt_fallthrough _ -> "(fallthrough)"
   | Stmt_labeled l ->
       form "label"
         [ tok (Labeled_stmt.label l); opt stmt_s (Labeled_stmt.body l) ]

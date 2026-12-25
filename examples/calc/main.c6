@@ -41,7 +41,9 @@ Result operand(Lexer* l) {
 Result group(Lexer* l) {
     auto inner = expression(l, 1);
     switch (lexer::next(l)) {
-        case .symbol(c): if (c == ')') return inner;
+        case .symbol(c):
+            if (c == ')') return inner;
+            break;
         case .number:
         case .end:
     }
@@ -57,7 +59,9 @@ Result expression(Lexer* l, int lowest) {
     while (true) {
         auto operator = '\0';
         switch (lexer::peek(l)) {
-            case .symbol(c): operator = c;
+            case .symbol(c):
+                operator = c;
+                break;
             case .number:
             case .end:
         }

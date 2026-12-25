@@ -163,13 +163,9 @@ type stmt =
 
 and header = { declared : local list; condition : expr }
 
-and clause = {
-  cases : case list;
-  bound : bound option;
-  body : stmt list;
-  ending : ending;
-}
-(** The statements that one or more labels share. *)
+and clause = { cases : case list; bound : bound option; body : stmt list }
+(** The statements that one or more labels share. The end of [body] leads to the
+    next clause, as in C. *)
 
 and case = Value of constant | Case of member | Default
 
@@ -186,9 +182,6 @@ and otherwise =
   | Impossible of Span.t
       (** it has a case for all that the type has, so another value is a failed
           check *)
-
-(** Where the end of a clause's body leads. *)
-and ending = Leaves | Falls_through
 
 and constant =
   | Int_value of { ty : Integer.t; value : Z.t }

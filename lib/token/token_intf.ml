@@ -77,7 +77,6 @@ module Types = struct
     | Imaginary
     | Noreturn
     | Defer
-    | Fallthrough
     | Module
     | Type
     | Using

@@ -2,8 +2,8 @@
 float area(Shape s, int n) {
     float area = 0;
     switch (s) {
-        case .circle(r): area = 3.14159f * r * r;
-        case .rect(*r):  r.w = 0;
+        case .circle(r): area = 3.14159f * r * r; break;
+        case .rect(*r):  r.w = 0; break;
         case .empty:     area = 0;
     }
     switch (n) {
@@ -11,7 +11,7 @@ float area(Shape s, int n) {
         case 1:
             int doubled = n * 2;
             g(doubled);
-            fallthrough;
+            [[fallthrough]];
         case 2: { h(); break; }
         [[unlikely]] case 3 + 4: [[likely]] default:
             while (n) { n--; if (n == 5) break; }

@@ -12,8 +12,8 @@ int covered(Color c) {
 int falls(Color c) {
     int n;
     switch (c) {
-        case RED: n = 1; fallthrough;
-        case GREEN: n = 2;
+        case RED: n = 1; [[fallthrough]];
+        case GREEN: n = 2; break;
         case BLUE: n = 3;
     }
     return n;

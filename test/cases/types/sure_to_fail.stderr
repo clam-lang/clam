@@ -148,12 +148,12 @@ error: this operation will fail at run time
     │                                            ^ this divides by zero
 error: this operation will fail at run time
     ┌─ sure_to_fail.c6:41:32
- 41 │      switch (x) { case 1: x = 1 / 0; default: x = 1 % 0; }
+ 41 │      switch (x) { case 1: x = 1 / 0; break; default: x = 1 % 0; }
     │                                 ^ this divides by zero
 error: this operation will fail at run time
-    ┌─ sure_to_fail.c6:41:52
- 41 │      switch (x) { case 1: x = 1 / 0; default: x = 1 % 0; }
-    │                                                     ^ this divides by zero
+    ┌─ sure_to_fail.c6:41:59
+ 41 │      switch (x) { case 1: x = 1 / 0; break; default: x = 1 % 0; }
+    │                                                            ^ this divides by zero
 error: this operation will fail at run time
     ┌─ sure_to_fail.c6:42:9
  42 │      f(1 / 0, { 1 / 0 }, p);

@@ -100,7 +100,6 @@ type kind =
   | BreakStmt
   | ContinueStmt
   | DeferStmt
-  | FallthroughStmt
   | LabeledStmt  (** [name:], then a loop or a [switch] *)
   | ELit
   | EPath

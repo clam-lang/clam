@@ -41,7 +41,7 @@ int main() {
 
     s = { .rect = { 2, 3 } };
     switch (s) {
-        case .rect(*r): r.w = 10;
+        case .rect(*r): r.w = 10; break;
         case .circle:
         case .empty:
     }
@@ -52,6 +52,7 @@ int main() {
             s = { .circle = 1 };
             r.w++;
             stdio::printf(c"%d %d %g\n", r.w, r.h, area(s));
+            break;
         default:
     }
 
@@ -63,30 +64,31 @@ int main() {
     int i = 0;
     while (i < 2) {
         switch (table[i++]) {
-            case .a(x): stdio::printf(c"a %d %d\n", x, i);
-            case .b(x): stdio::printf(c"b %d %d\n", x, i);
+            case .a(x): stdio::printf(c"a %d %d\n", x, i); break;
+            case .b(x): stdio::printf(c"b %d %d\n", x, i); break;
             case .text(x): stdio::printf(c"%c %d\n", x[2], i);
         }
     }
 
     switch ((Shape){ .circle = 1.5 }) {
-        case .circle(r): stdio::printf(c"%g\n", r);
+        case .circle(r): stdio::printf(c"%g\n", r); break;
         default:
     }
     switch (Shape made = global) {
         case .rect(*p):
             p.h++;
             stdio::printf(c"%d\n", p.h);
+            break;
         default:
     }
 
     int empty = 1;
     switch (none) {
-        case .empty: stdio::printf(c"%d\n", empty);
+        case .empty: stdio::printf(c"%d\n", empty); break;
         default:
     }
     switch (flip(flip({ .on = {} }))) {
-        case .on: stdio::puts(c"on");
+        case .on: stdio::puts(c"on"); break;
         case .off: stdio::puts(c"off");
     }
 }

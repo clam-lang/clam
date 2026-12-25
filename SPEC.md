@@ -16,7 +16,7 @@ Status: first draft of all ten sections.
 2. Types: predeclared types, pointers and optionals, arrays, slices, function pointers, structs and `void`, enums, enum unions, type identity.
 3. Declarations: `type`, variables, functions, type parameters, `extern`, attributes, `constexpr`.
 4. Expressions: precedence table, `#cast`, coercions, literals, struct values, slicing, method calls, type arguments.
-5. Statements: `switch`, `fallthrough`, named loops, `defer`, declarations in conditions.
+5. Statements: `switch`, named loops, `defer`, declarations in conditions.
 6. Modules: files and interfaces, `#include`, module types, matching a module against a module type, functors, name resolution.
 7. Generics: type parameters, inference, instantiation.
 8. Macros: invocation forms, built-in macros.
@@ -49,7 +49,7 @@ Keywords:
 
 ```
 keyword: one of, in addition to C23
-    defer  fallthrough  module  type  using
+    defer  module  type  using
 ```
 
 `as` is reserved for a possible conversion operator. Using it is an error that names `#cast`.
@@ -347,7 +347,7 @@ Types, functions, variables, enumeration constants and type parameters share the
   - `return`, `break` and `continue`;
   - a loop whose controlling expression is missing or is a constant expression that is true, when no `break` that can be reached leaves it;
   - an `if` with an `else`, when neither branch's end is reachable;
-  - a `switch` with a `default`, when no `break` that can be reached leaves it and the end of no case body is reachable, not counting a body that ends in `fallthrough`.
+  - a `switch` with a `default`, when no `break` that can be reached leaves it and the end of the last case body is not reachable.
 - `main` is the program's entry point and has the C symbol `main` (section 9).
 
 ### `extern`
@@ -362,7 +362,7 @@ A module must not declare a variable twice in one file: `int x; int x;`, which C
 
 ### Attributes
 
-Attribute syntax is C23's (6.7.13). One attribute is added: `[[export("name")]]` (section 9). Attributes appear where C23 allows them. The C23 standard attributes `deprecated`, `nodiscard`, `maybe_unused`, `noreturn`, `unsequenced` and `reproducible` are kept. `[[fallthrough]]` is an error that names the `fallthrough;` statement (section 5).
+Attribute syntax is C23's (6.7.13). One attribute is added: `[[export("name")]]` (section 9). Attributes appear where C23 allows them. The C23 standard attributes `deprecated`, `nodiscard`, `maybe_unused`, `noreturn`, `unsequenced`, `reproducible` and `fallthrough` (section 5) are kept.
 ### `constexpr`
 
 Constant expressions and `constexpr` are C23's (6.6, 6.7.2). Nothing else is evaluated at compile time.
@@ -589,7 +589,6 @@ C23 6.8 applies with the changes below.
 ### Removed
 
 - `goto` (6.8.7.2), and labels as jump targets. A label names only a loop or a `switch`.
-- Falling from one case of a `switch` into the next without saying so.
 
 ### Assignment
 
@@ -634,7 +633,7 @@ case-pattern:
     . identifier ( * identifier )
 ```
 
-- The body of a case is its *block-item-list*. It is a block: a name declared in it is in scope only there. When control reaches the end of the body, the `switch` is left.
+- The body of a case is its *block-item-list*. It is a block: a name declared in it is in scope only there. When control reaches the end of the body, it continues at the start of the next case's body, as in C23, or leaves the `switch` if there is none.
 - Several labels before one body share that body.
 - When the operand has integer or enumerated type, each `case` expression is an integer constant expression, as in C23.
 - A `switch` whose operand has an enumerated type or an enum union type must have a case for every enumerator or case, or a `default`.
@@ -648,29 +647,26 @@ When the operand has an enum union type, each `case` label has a *case-pattern*,
 - `case .c:` selects the case `c` and binds nothing.
 - `case .c(x):` also declares `x` in the body, with the type of the payload of `c`, initialised with a copy of the payload. A case of type `void` has no payload to bind.
 - `case .c(*x):` declares `x` as a pointer to the payload inside the operand. The operand must be an lvalue. Where it is `const`, so is what `x` points to.
-- A label that binds cannot share a body with another label.
+- A label that binds cannot share a body with another label, and control must not fall through into its body.
 - The case name is looked up among the cases of the operand's type, not in the enclosing scope.
 
 With `Shape s` as in section 2,
 
 ```c
 switch (s) {
-    case .circle(r): area = 3.14159f * r * r;
-    case .rect(*r):  r.w = 0;
+    case .circle(r): area = 3.14159f * r * r; break;
+    case .rect(*r):  r.w = 0; break;
     case .empty:     area = 0;
 }
 ```
 
 reads the tag of `s` once and runs the body of the case it identifies.
 
-### `fallthrough`
+### `[[fallthrough]]`
 
-```
-fallthrough-statement:
-    fallthrough ;
-```
+`[[fallthrough]];` is C23's (6.7.13.6). It is valid only where the next thing that control reaches is the next case of the innermost `switch`: as the last statement of a case body, or of a block or a branch of an `if` that ends one. It has no effect except on the warning below.
 
-`fallthrough;` is valid only as the last statement of a case body that is followed by another case. Control continues at the start of the next case's body. The next case must not bind a payload.
+The compiler warns where control can fall through into a case on a path that does not end in `[[fallthrough]];`. Labels that share a body do not fall through.
 
 ### Named loops
 

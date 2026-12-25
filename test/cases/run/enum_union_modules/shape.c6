@@ -1,9 +1,10 @@
 Shape grown(Shape s) {
     switch (s) {
-        case .circle(*r): (*r)++;
+        case .circle(*r): (*r)++; break;
         case .rect(*r):
             r.w++;
             r.h++;
+            break;
         case .empty:
     }
     return s;

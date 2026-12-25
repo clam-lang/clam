@@ -7,8 +7,8 @@ Boxed boxed = { { .circle = 6 }, 1 };
 
 void show(shape::Shape s) {
     switch (s) {
-        case .circle(r): stdio::printf(c"circle %d\n", r);
-        case .rect(r): stdio::printf(c"rect %d %d\n", r.w, r.h);
+        case .circle(r): stdio::printf(c"circle %d\n", r); break;
+        case .rect(r): stdio::printf(c"rect %d %d\n", r.w, r.h); break;
         case .empty: stdio::puts(c"empty");
     }
 }
@@ -20,7 +20,7 @@ int main() {
     show(shape::nothing());
     Boxed* p = &boxed;
     switch (p.inside) {
-        case .circle(*r): *r = p.n;
+        case .circle(*r): *r = p.n; break;
         default:
     }
     show(boxed.inside);

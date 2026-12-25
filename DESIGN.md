@@ -5,8 +5,7 @@ Status: first draft, 2026-12-24. The name is a placeholder. Syntax in the exampl
 ## Goals
 
 - An evolution of C23: same expressions, statements, types, layout and calling convention.
-- Code that compiles as both C and C6 must behave the same in both. C6 may be stricter and reject what C allows, but must not give it another meaning. The one accepted exception is that a `case` with a body does not fall through (see Switch).
-- ABI compatible with C. Calling C is direct; being called from C is explicit. Not a source superset.
+- Code that compiles as both C and C6 must behave the same in both. C6 may be stricter and reject what C allows, but must not give it another meaning.- ABI compatible with C. Calling C is direct; being called from C is explicit. Not a source superset.
 - An OCaml-style module system: structures, signatures, functors.
 - Fix the well-known problems: null, untagged unions, NUL-terminated strings, cleanup, error handling.
 - Borrow from Zig and C3 where they have already solved something.
@@ -445,12 +444,12 @@ type Shape = enum union : uint8_t { ... };    // one-byte tag
 
 ### Switch
 
-`switch` keeps C's syntax with two changes: each case breaks automatically at the end of its body, and a case can bind the payload of an enum union.
+`switch` is C's, with one addition: a case can bind the payload of an enum union.
 
 ```c
 switch (s) {
-    case .circle(r): area = 3.14159f * r * r;
-    case .rect(r):   area = r.w * r.h;
+    case .circle(r): area = 3.14159f * r * r; break;
+    case .rect(r):   area = r.w * r.h; break;
     case .empty:     area = 0;
 }
 ```
@@ -465,14 +464,15 @@ switch (s.tag) {
 }
 ```
 
-- There is no implicit fallthrough, for any switch, including over integers. The same text falls through in C. This is a deliberate exception to the rule that C code keeps its behaviour.
+- A case falls through into the next one unless something ends it, as in C. An earlier draft ended each case automatically and had a `fallthrough;` statement. That gave C text another meaning, which is not worth the `break`s it saves.
+- The compiler warns where control falls through into a case. C23's `[[fallthrough]];` says that it is meant.
 - A case label sits directly inside the switch braces, never inside a nested statement, so Duff's device cannot be written.
-- `fallthrough;` as the last statement of a case continues into the next case, as in Go. It cannot fall into a case that binds a payload.
+- Control cannot fall through into a case that binds a payload, with or without `[[fallthrough]];`, since the value does not hold that case.
 - Consecutive case labels with no body between them share one body: `case 1: case 2: ...`. Cases that bind payloads cannot be grouped this way.
 - A switch over an enum or enum union must cover every case or have a `default`.
 - A case of an enum union is written with a dot, `case .rect(r):`, as in Zig and Swift and as in the value `{ .rect = ... }`. A bare `rect(r)` would read as a call, would need the type of the operand before its names could be resolved, and would leave no way to tell a name to bind from a case if patterns are ever nested. An enumerator is an ordinary name in scope, as in C, and has no dot.
 - Payload bindings are copies, like any other C binding. `case .rect(*r):` binds `r` as a pointer to the payload instead, as Zig's `|*r|` does, so `r.w = 3;` changes the value switched on.
-- An explicit `break` in a case exits the switch, as in C. To leave an enclosing loop, name it, as in C2y's named loops (N3355):
+- `break` in a case exits the switch, as in C. To leave an enclosing loop, name it, as in C2y's named loops (N3355):
 
 ```c
 outer: for (size_t i = 0; i < n; i++) {
@@ -486,7 +486,7 @@ outer: for (size_t i = 0; i < n; i++) {
 ## Other changes from C
 
 - `type T = <type>;` replaces `typedef` and tags (see Type definitions).
-- C23's standard attributes are kept, except `[[fallthrough]]`, which is an error that names the `fallthrough;` statement.
+- C23's standard attributes are kept.
 - `typedef` and `goto` stay reserved. Using one is an error that names the replacement.
 - Besides those between numbers, coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, adding `const`, any pointer to `void*`, and an array to a slice. They apply to an initializer, an assignment, an argument, a `return` and the parts of a braced initializer, and they chain: an `int*` can be passed as a `void*?`, and so can an `int*?`, as to C's `free`. As in C, pointers compared with `==` or `!=`, or selected by `?:`, may differ in type when one coerces to the other.
 - Arithmetic is C's in full: the promotions, the conversions between operands of different types and on assignment, the types of literals and constants, `bool` as a number, and `int` as the type of a comparison. Stricter rules were tried, with no promotions, no implicit numeric conversions and literals that take their type from context. Each either gave the same text another result than C or needed exceptions of its own. What C leaves undefined is still checked, such as signed overflow and a floating value too large for the integer type it is converted to.

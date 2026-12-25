@@ -46,9 +46,9 @@ error: cannot find `missing` in this scope
  16 │      switch (n) { case missing: }
     │                        ^^^^^^^ not found in this scope
 error: cannot find `x` in this scope
-    ┌─ switch.c6:17:45
- 17 │      switch (n) { case 1: int x = 1; case 2: x = 2; }
-    │                                              ^ not found in this scope
+    ┌─ switch.c6:17:52
+ 17 │      switch (n) { case 1: int x = 1; break; case 2: x = 2; }
+    │                                                     ^ not found in this scope
 error: attributes are not implemented yet
     ┌─ switch.c6:18:18
  18 │      switch (n) { [[maybe_unused]] case 1: }

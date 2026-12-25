@@ -7,7 +7,7 @@ void f(int n) {
     first: while (n) {}
     while (n) { break first; }
     chosen: switch (n) {
-        case 1: while (n) { continue chosen; }
+        case 1: while (n) { continue chosen; } break;
         case 2: break chosen;
     }
 }

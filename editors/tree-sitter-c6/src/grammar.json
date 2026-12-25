@@ -3786,10 +3786,6 @@
         },
         {
           "type": "SYMBOL",
-          "name": "fallthrough_stmt"
-        },
-        {
-          "type": "SYMBOL",
           "name": "labeled_stmt"
         }
       ]
@@ -4704,31 +4700,6 @@
         }
       ]
     },
-    "fallthrough_stmt": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "SYMBOL",
-              "name": "_attrs"
-            },
-            {
-              "type": "BLANK"
-            }
-          ]
-        },
-        {
-          "type": "STRING",
-          "value": "fallthrough"
-        },
-        {
-          "type": "STRING",
-          "value": ";"
-        }
-      ]
-    },
     "labeled_stmt": {
       "type": "SEQ",
       "members": [
@@ -5524,10 +5495,6 @@
       {
         "type": "STRING",
         "value": "extern"
-      },
-      {
-        "type": "STRING",
-        "value": "fallthrough"
       },
       {
         "type": "STRING",
