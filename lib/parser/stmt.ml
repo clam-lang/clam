@@ -50,6 +50,16 @@ module Make (E : EXPR) (D : DECL) = struct
         ]
       "label on a statement that is not a loop or a `switch`"
 
+  let label_after_defer st span =
+    error_at st span ~label:"unexpected label"
+      ~notes:
+        [
+          Help
+            "put the labeled statement in a block: `defer { outer: while (...) \
+             { ... } }`";
+        ]
+      "label on a deferred statement"
+
   let label_on_label st span =
     error_at st span ~label:"another label follows this one"
       "multiple labels on one statement"
@@ -102,6 +112,8 @@ module Make (E : EXPR) (D : DECL) = struct
     if is_ident (nth st 0) then advance st;
     expect_semi st;
     finish st m C.ErrorTree
+
+  let at_label st = is_ident (nth st 0) && nth st 1 = Token.Colon
 
   (* `while: for (;;)`: a keyword where a label's name should be. *)
   let keyword_label st k =
@@ -371,6 +383,7 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and defer st m =
     advance st;
+    if at_label st then label_after_defer st (current st).span;
     statement st;
     finish st m C.DeferStmt
 
@@ -381,8 +394,7 @@ module Make (E : EXPR) (D : DECL) = struct
     advance_n st 2;
     if loop_or_switch (nth st 0) then statement st
     else (
-      if is_ident (nth st 0) && nth st 1 = Token.Colon then
-        label_on_label st label.span
+      if at_label st then label_on_label st label.span
       else label_not_on_loop st label.span;
       if not (at st Token.RBrace || at_eof st) then ignore (block_item st));
     finish st m C.LabeledStmt

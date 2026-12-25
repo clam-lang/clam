@@ -639,11 +639,59 @@
       "required": true,
       "types": [
         {
-          "type": "_statement",
+          "type": "assign_stmt",
           "named": true
         },
         {
           "type": "attr_spec",
+          "named": true
+        },
+        {
+          "type": "block",
+          "named": true
+        },
+        {
+          "type": "break_stmt",
+          "named": true
+        },
+        {
+          "type": "continue_stmt",
+          "named": true
+        },
+        {
+          "type": "defer_stmt",
+          "named": true
+        },
+        {
+          "type": "do_stmt",
+          "named": true
+        },
+        {
+          "type": "empty_stmt",
+          "named": true
+        },
+        {
+          "type": "expr_stmt",
+          "named": true
+        },
+        {
+          "type": "for_stmt",
+          "named": true
+        },
+        {
+          "type": "if_stmt",
+          "named": true
+        },
+        {
+          "type": "return_stmt",
+          "named": true
+        },
+        {
+          "type": "switch_stmt",
+          "named": true
+        },
+        {
+          "type": "while_stmt",
           "named": true
         }
       ]
@@ -3071,6 +3119,10 @@
   },
   {
     "type": "_Decimal64",
+    "named": false
+  },
+  {
+    "type": "_Defer",
     "named": false
   },
   {

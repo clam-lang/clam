@@ -1,0 +1,8 @@
+void f() {
+    _Defer g();
+    _Defer { g(); }
+    _Defer defer g();
+    defer ;
+    [[maybe_unused]] defer g();
+    defer [[likely]] if (x) g();
+}

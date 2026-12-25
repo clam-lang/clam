@@ -1,0 +1,10 @@
+error: label on a deferred statement
+    ┌─ defer_label.clm:2:11
+  2 │      defer outer: while (true) break outer;
+    │            ^^^^^ unexpected label
+    = help: put the labeled statement in a block: `defer { outer: while (...) { ... } }`
+error: label on a deferred statement
+    ┌─ defer_label.clm:3:11
+  3 │      defer done: f();
+    │            ^^^^ unexpected label
+    = help: put the labeled statement in a block: `defer { outer: while (...) { ... } }`

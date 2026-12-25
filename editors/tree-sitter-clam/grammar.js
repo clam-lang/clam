@@ -46,7 +46,7 @@ const KEYWORDS = [
   'restrict', 'return', 'short', 'signed', 'sizeof', 'static', 'static_assert', 'struct',
   'switch', 'thread_local', 'true', 'type', 'typeof', 'typeof_unqual', 'union', 'unsigned',
   'using', 'void', 'volatile', 'while', '_Alignas', '_Alignof', '_Bool', '_Complex', '_Decimal128',
-  '_Decimal32', '_Decimal64', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local',
+  '_Decimal32', '_Decimal64', '_Defer', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local',
 ];
 
 const ASSIGNMENT_OPERATORS = ['=', '*=', '/=', '%=', '+=', '-=', '<<=', '>>=', '&=', '^=', '|='];
@@ -414,7 +414,9 @@ module.exports = grammar({
     // No function is declared in a block (SPEC.md section 3).
     _block_item: ($) => choice($._statement, $.var_decl, $.type_def, $.static_assert, $.attr_decl),
 
-    _statement: ($) =>
+    _statement: ($) => choice($._unlabeled_statement, $.labeled_stmt),
+
+    _unlabeled_statement: ($) =>
       choice(
         $.block,
         alias($._attributed_block, $.block),
@@ -430,7 +432,6 @@ module.exports = grammar({
         $.break_stmt,
         $.continue_stmt,
         $.defer_stmt,
-        $.labeled_stmt,
       ),
 
     return_stmt: ($) => seq(optional($._attrs), 'return', optional($._expression), ';'),
@@ -493,7 +494,7 @@ module.exports = grammar({
 
     break_stmt: ($) => seq(optional($._attrs), 'break', optional(field('label', $.identifier)), ';'),
     continue_stmt: ($) => seq(optional($._attrs), 'continue', optional(field('label', $.identifier)), ';'),
-    defer_stmt: ($) => seq(optional($._attrs), 'defer', $._statement),
+    defer_stmt: ($) => seq(optional($._attrs), choice('defer', '_Defer'), $._unlabeled_statement),
     labeled_stmt: ($) =>
       seq(
         optional($._attrs),

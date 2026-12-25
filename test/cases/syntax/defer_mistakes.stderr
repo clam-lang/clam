@@ -1,0 +1,24 @@
+error: expected a name, found `defer`
+    ┌─ defer_mistakes.clm:1:5
+  1 │  int defer = 1;
+    │      ^^^^^ expected a name
+    = help: write `defer` in backticks to use it as a name
+error: expected a statement, found a declaration
+    ┌─ defer_mistakes.clm:3:11
+  3 │      defer int x = 1;
+    │            ^^^ declaration with no block around it
+    = help: write it in a block: `{ ... }`
+error: expected a statement, found a declaration
+    ┌─ defer_mistakes.clm:4:11
+  4 │      defer type T = int;
+    │            ^^^^ declaration with no block around it
+    = help: write it in a block: `{ ... }`
+error: expected `;`, found `}`
+    ┌─ defer_mistakes.clm:6:14
+  6 │      defer g()
+    │               ^ expected `;`
+error: expected a declaration, found `defer`
+    ┌─ defer_mistakes.clm:8:1
+  8 │  defer f();
+    │  ^^^^^ expected a declaration
+    = note: statements can only be inside a function

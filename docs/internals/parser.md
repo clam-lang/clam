@@ -170,7 +170,7 @@ Each is reported with what to write, and read far enough that the next mistake i
 - `for` holds a `ForHeader`: the first clause is always a node (a declaration, a `ForList` or an `EmptyStmt`, each with its `;`), then the condition, `;` and the step, a `ForList` with no `;`. A `ForList` holds expressions and `AssignStmt`s with no `;`, separated by commas.
 - `switch` holds `CaseClause`s directly in its braces. A clause is one or more `CaseLabel`s and then the block items they share. A label is attributes, then `case expression :`, `case` with a `CasePattern`, or `default :`. A `.` after `case` starts a `CasePattern` (`.rect`, `.rect(r)`, `.rect(*r)`), as no expression starts with one. A `case` or `default` reached as a block item is somewhere else, and is reported. A block item before the first label is reported once.
 - A `LabeledStmt` is `name :` and a loop or a `switch`. A label on anything else is reported and what follows is read as a block item.
-- `break` and `continue` take an optional label. `defer` takes a statement. `[[fallthrough]];` is an `AttrDecl`, as any attributes with only a `;` after them are.
+- `break` and `continue` take an optional label. `defer` takes a statement with no label, as in the C defer specification. `[[fallthrough]];` is an `AttrDecl`, as any attributes with only a `;` after them are.
 - `goto` and an `else` with no `if` are reported, each with what to write.
 ```
 switch (s) { case 1: case 2: g(); default: }

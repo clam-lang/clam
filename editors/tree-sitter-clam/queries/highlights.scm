@@ -77,7 +77,7 @@
 
 [
   "type" "module" "using" "struct" "union" "enum" "typeof" "typeof_unqual"
-  "static_assert" "_Static_assert" "defer" "auto"
+  "static_assert" "_Static_assert" "defer" "_Defer" "auto"
 ] @keyword
 
 [

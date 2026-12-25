@@ -198,6 +198,7 @@ let alternative_spellings =
     ("_Alignas", Alignas);
     ("_Alignof", Alignof);
     ("_Bool", Bool);
+    ("_Defer", Defer);
     ("_Static_assert", Static_assert);
     ("_Thread_local", Thread_local);
   ]

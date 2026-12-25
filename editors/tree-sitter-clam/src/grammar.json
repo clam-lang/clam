@@ -3725,6 +3725,19 @@
       "members": [
         {
           "type": "SYMBOL",
+          "name": "_unlabeled_statement"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "labeled_stmt"
+        }
+      ]
+    },
+    "_unlabeled_statement": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
           "name": "block"
         },
         {
@@ -3783,10 +3796,6 @@
         {
           "type": "SYMBOL",
           "name": "defer_stmt"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "labeled_stmt"
         }
       ]
     },
@@ -4691,12 +4700,21 @@
           ]
         },
         {
-          "type": "STRING",
-          "value": "defer"
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "STRING",
+              "value": "defer"
+            },
+            {
+              "type": "STRING",
+              "value": "_Defer"
+            }
+          ]
         },
         {
           "type": "SYMBOL",
-          "name": "_statement"
+          "name": "_unlabeled_statement"
         }
       ]
     },
@@ -5643,6 +5661,10 @@
       {
         "type": "STRING",
         "value": "_Decimal64"
+      },
+      {
+        "type": "STRING",
+        "value": "_Defer"
       },
       {
         "type": "STRING",
