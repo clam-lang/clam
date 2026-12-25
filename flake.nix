@@ -25,6 +25,7 @@
             pkgs.ocamlPackages.cmdliner
             pkgs.ocamlPackages.grace
             pkgs.ocamlPackages.zarith
+            pkgs.ocamlPackages.otoml
             pkgs.ocamlPackages.linol
             pkgs.ocamlPackages.ctypes
             pkgs.ocamlPackages.ctypes-foreign

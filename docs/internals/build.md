@@ -17,4 +17,14 @@
 
 A path here is a `Path.t` (`lib/fs`) from the command line on, and never a string: it is made with `Path.of_string` where it comes in, and `Fs` reaches the filesystem. `Driver.scan` takes and gives them too. The phases behind it still have strings.
 
+## Packages
+
+Without a file, `clam check`, `clam build` and `clam run` take a package.
+
+- `Project.find` looks for a `clam.toml` in the working directory and then in each one above it, and `Manifest` (`lib/manifest`) reads it into records that have the shape of the file. `Decode` makes the reader of a table from its keys, over what `otoml` parses, so a new key is a field and a line there, and any key without one is an error. otoml keeps no positions, so only an error in the syntax has a line.
+- The build runs in the package's directory, whichever one the command was given in, so the paths in the ninja file and in errors are always the same. The paths in the command's options are made absolute first, as they are from where it was given. The program then runs in that directory too.
+- The build's files are in `target/NAME`, as for a file of that name.
+
+## C headers
+
 A step reads the C headers that its module, and the interfaces it includes, name. Several modules that include the same headers each read them, and so does `cc` for each, as in C.
