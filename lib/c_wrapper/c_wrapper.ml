@@ -62,3 +62,5 @@ let sources ~root wrappers =
       wrappers
       |> List.filter (fun wrapper -> wrapper.headers = headers)
       |> source ~root headers)
+
+let dialect = [ "-std=c23"; "-D_DEFAULT_SOURCE" ]

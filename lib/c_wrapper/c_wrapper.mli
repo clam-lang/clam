@@ -25,3 +25,8 @@ val make : headers -> name:string -> code:(symbol:string -> string) -> t
 val sources : root:string -> t list -> string list
 (** The C files that define these, each once. [root] is what the directories are
     relative to. *)
+
+val dialect : string list
+(** The C compiler's options for the C that headers are read as and wrappers are
+    compiled as, which must be the same. With [-std=c23] alone, glibc declares
+    only what ISO C has. *)

@@ -21,6 +21,6 @@
 
 ## Driver
 
-`c6c build` checks the root, then each module that it includes, directly or not, and reports every error. If there are none it writes the C files to a temporary directory and runs `cc -std=c23` on them once. Strict aliasing is off, as the language has no such rule, and so is the contraction of floating expressions.
+`c6c build` checks the root, then each module that it includes, directly or not, and reports every error. If there are none it writes the C files to a temporary directory and runs `cc -std=c23` on them once. `_DEFAULT_SOURCE` is defined, there and where headers are read (`C_wrapper.dialect`), so that glibc declares what it does for a plain `cc` and not only ISO C. Strict aliasing is off, as the language has no such rule, and so is the contraction of floating expressions.
 
 `c6c run` builds into a temporary directory and runs the program. Its exit status is the program's, or 128 and the signal's number if a signal stops it: 134 for a failed check.

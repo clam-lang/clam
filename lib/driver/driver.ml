@@ -367,7 +367,7 @@ let execute program args =
 let run_c_compiler { include_paths; library_paths; libraries; defines = _ }
     ~output files =
   let flags =
-    [ "-std=c23"; "-w"; "-fno-strict-aliasing"; "-ffp-contract=off" ]
+    C_wrapper.dialect @ [ "-w"; "-fno-strict-aliasing"; "-ffp-contract=off" ]
   in
   let each flag values = List.map (Format.asprintf "%s%s" flag) values in
   let options =

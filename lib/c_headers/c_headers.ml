@@ -735,7 +735,8 @@ let describe path ({ message; place } : Clang.error) =
 
 let parse { include_paths; system_paths; defines = _ } ~warnings ~path text =
   let args =
-    [ "-xc"; "-std=c23"; "-nostdinc"; "-ferror-limit=0" ]
+    C_wrapper.dialect
+    @ [ "-xc"; "-nostdinc"; "-ferror-limit=0" ]
     @ warnings
     @ List.concat_map (fun directory -> [ "-I"; directory ]) include_paths
     @ List.concat_map (fun directory -> [ "-isystem"; directory ]) system_paths
