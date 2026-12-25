@@ -1,0 +1,2 @@
+error: the C headers that a module uses must not conflict: `size` is not what its own header defines, after the others
+    = in main.c6

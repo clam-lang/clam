@@ -4,7 +4,7 @@
   (:standard -open Stdx))
  (libraries
   stdx
-  c_wrapper
+  c_include
   source
   symbol
   integer

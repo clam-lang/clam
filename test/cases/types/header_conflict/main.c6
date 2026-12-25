@@ -1,0 +1,4 @@
+module a = #include "a.h";
+module b = #include "b.h";
+
+int main() { return a::size() + b::size(); }

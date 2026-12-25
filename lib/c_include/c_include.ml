@@ -1,8 +1,4 @@
-type headers = {
-  directory : string;
-  names : string list;
-  defines : string list;
-}
+type t = { directory : string; names : string list; defines : string list }
 
 let is_bracketed = String.starts_with ~prefix:"<"
 
@@ -21,15 +17,14 @@ let define_line define =
 let include_lines { names; defines; directory = _ } =
   List.map define_line defines @ List.map include_line names |> String.concat ""
 
-type t = { headers : headers; symbol : string; code : string }
+type entity = {
+  headers : t;
+  text : string;
+  params : string list;
+  place : place option;
+}
 
-let make headers ~name ~code =
-  let digest =
-    headers.directory :: include_lines headers :: [ code ~symbol:"" ]
-    |> String.concat "\n" |> Digest.string |> Digest.to_hex
-  in
-  let symbol = Format.asprintf "c6_%s_%s" digest name in
-  { headers; symbol; code = code ~symbol }
+and place = { file : string; offset : int }
 
 (* The file is not in the directory that the names are relative to. *)
 let include_from ~root directory name =
@@ -43,24 +38,22 @@ let include_from ~root directory name =
     Format.asprintf "#if __has_include(\"%s\")\n%s#else\n%s#endif\n" path
       (include_line path) (include_line name)
 
-let source ~root { directory; names; defines } wrappers =
-  let includes =
-    List.map define_line defines @ List.map (include_from ~root directory) names
-  in
-  let code =
-    wrappers
-    |> List.sort_uniq (fun a b -> String.compare a.symbol b.symbol)
-    |> List.map (fun { code; _ } -> code)
-  in
-  String.concat "" (includes @ code)
+(* The macros are the same for every import of a program. *)
+let include_all ~root = function
+  | [] -> ""
+  | { defines; _ } :: _ as imports ->
+      List.map define_line defines
+      @ List.concat_map
+          (fun { directory; names; defines = _ } ->
+            List.map (include_from ~root directory) names)
+          imports
+      |> String.concat ""
 
-let sources ~root wrappers =
-  wrappers
-  |> List.map (fun { headers; _ } -> headers)
-  |> List.sort_uniq Stdlib.compare
-  |> List.map (fun headers ->
-      wrappers
-      |> List.filter (fun wrapper -> wrapper.headers = headers)
-      |> source ~root headers)
+let imports entities =
+  List.fold ~init:[]
+    (fun found { headers; _ } ->
+      if List.mem headers found then found else headers :: found)
+    entities
+  |> List.rev
 
 let dialect = [ "-std=c23"; "-D_DEFAULT_SOURCE" ]

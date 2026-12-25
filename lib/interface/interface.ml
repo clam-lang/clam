@@ -209,7 +209,7 @@ let passes_to_c symbol value =
   | { linkage = C_symbol; kind = Function { params; result; _ } } ->
       result :: params
       |> List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty))
-  | { linkage = Native | C_wrapper _; _ }
+  | { linkage = Native | C_header _; _ }
   | { kind = Variable _ | Constant _ | Expression _; _ } ->
       false
 
@@ -293,7 +293,7 @@ let function_ st decl =
   let passed node ty =
     match (linkage, node) with
     | C_symbol, Some node -> passed_to_c st node ty
-    | C_symbol, None | (Native | C_wrapper _), _ -> ty
+    | C_symbol, None | (Native | C_header _), _ -> ty
   in
   let param p = Elaborate.param st.elaborate p |> passed (Param.ty p) in
   let result =

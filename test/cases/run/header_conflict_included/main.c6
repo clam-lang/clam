@@ -1,0 +1,3 @@
+module sizes = #include "sizes";
+
+int main() { return sizes::both(); }

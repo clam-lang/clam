@@ -24,6 +24,8 @@ let pp_result ppf = function
 let pp_global ppf = function
   | Native symbol -> Symbol.pp ppf symbol
   | C_symbol name -> Format.fprintf ppf "extern:%s" name
+  | Header_function { name; _ } | Header_variable { name; _ } ->
+      Format.fprintf ppf "header:%s" name
 
 let pp_local ppf ({ index; name; _ } : local) =
   Format.fprintf ppf "%s.%d" name index
@@ -147,6 +149,10 @@ let pp_signature ppf { params; result; is_variadic } =
 
 let pp_callee ppf = function
   | Direct global -> pp_global ppf global
+  | Header_expression { text; gives = Value } ->
+      Format.fprintf ppf "value[%s]" text
+  | Header_expression { text; gives = Pointer_to_place } ->
+      Format.fprintf ppf "place[%s]" text
   | Through { pointer; signature } ->
       Format.fprintf ppf "(%a as %a)" pp_expr pointer pp_signature signature
 
@@ -202,6 +208,7 @@ let pp_import ppf = function
       Format.fprintf ppf "import %a: function@," pp_global global
   | Import_variable (global, ty) ->
       Format.fprintf ppf "import %a: %a@," pp_global global pp_ty ty
+  | Import_header _ -> ()
 
 let pp_variable ppf ({ symbol; value; _ } : variable) =
   Format.fprintf ppf "%a = %a@," Symbol.pp symbol pp_constant value
@@ -231,7 +238,7 @@ let pp_struct_definition ppf { id; body; packing = _ } =
       Format.fprintf ppf "%a : %a {%a}@," pp_struct id Integer.pp tag
         (pp_commas pp_payload) payloads
 
-let pp ppf { structs; imports; variables; functions; file = _; wrappers = _ } =
+let pp ppf { structs; imports; variables; functions; file = _; headers = _ } =
   let all pp ppf = List.iter (pp ppf) in
   let structs =
     Symbol.Body_id.Map.bindings structs

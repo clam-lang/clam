@@ -10,10 +10,6 @@ error: the initializer of a module's variable must be a constant expression
     ┌─ main.c6:6:16
   6 │  int constant = own::FIXED;
     │                 ^^^^^^^^^^ not constant
-error: `variadic`, which its header defines instead of a library, is not implemented yet
-    ┌─ main.c6:9:10
-  9 │      own::variadic(1, 2);
-    │           ^^^^^^^^ 
 error: `real`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:10:10
  10 │      own::real();

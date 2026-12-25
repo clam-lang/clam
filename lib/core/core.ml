@@ -20,7 +20,11 @@ type local = { index : int; name : string; ty : ty }
 
 type global =
   | Native of Symbol.t
-  | C_symbol of string  (** a function or variable of that name in C *)
+  | C_symbol of string
+      (** a function or variable of that name in C, declared `extern` *)
+  | Header_function of { name : string; params : (ty * string) list }
+      (** The types of the parameters are given as C writes them too. *)
+  | Header_variable of { name : string; ty : ty }
 
 type member = { index : int; name : string option; is_bit_field : bool }
 (** Of a struct, or a case of an enum union, by its place among the members; the
@@ -157,6 +161,10 @@ type callee =
   | Direct of global
   | Through of { pointer : expr; signature : signature }
       (** a [Function_pointer], to a function of this type *)
+  | Header_expression of { text : string; gives : gives }
+      (** what a macro stands for, which takes nothing *)
+
+and gives = Pointer_to_place | Value
 
 (** Names a loop or a block, for [Break]. Unique in a function. *)
 type label = Label of int
@@ -216,13 +224,15 @@ type import =
       (** a function that is only pointed to, as its type has one in it that
           this module does not know *)
   | Import_variable of global * ty
+  | Import_header of ty list
+      (** the types of something from a C header, which C has declared *)
 
 type t = {
   file : string;  (** that the positions are in, as a failed check names it *)
   structs : struct_ Symbol.Body_id.Map.t;
   imports : import list;
       (** every function and variable the module uses or defines, declared *)
-  wrappers : C_wrapper.t list;  (** that define some of them *)
+  headers : C_include.entity list;  (** what it uses of C headers *)
   variables : variable list;
   functions : fn list;
 }

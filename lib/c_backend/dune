@@ -2,4 +2,13 @@
  (name c_backend)
  (flags
   (:standard -open Stdx))
- (libraries stdx symbol integer floating zarith target operator core))
+ (libraries
+  stdx
+  c_include
+  symbol
+  integer
+  floating
+  zarith
+  target
+  operator
+  core))

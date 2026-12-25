@@ -122,12 +122,13 @@ let header_directories =
      from_start (String.split_on_char '\n' output)
      |> List.filter Sys.file_exists)
 
-let include_headers st ~from names =
+let header_configuration st : C_headers.configuration =
   let { include_paths; defines; _ } = st.options in
-  let system_paths = Lazy.force header_directories in
+  { include_paths; system_paths = Lazy.force header_directories; defines }
+
+let include_headers st ~from names =
   match
-    C_headers.import st.headers
-      { include_paths; system_paths; defines }
+    C_headers.import st.headers (header_configuration st)
       ~directory:(Filename.dirname from) names
   with
   | Ok module_ -> Modules.Included module_
@@ -269,14 +270,35 @@ let resolve options path =
   finish st parsed diagnostics;
   Some ()
 
-let check options path =
-  start options @@ fun st ->
-  ignore (check_module st path);
-  Some ()
+let entry_error st (parsed : parsed) message =
+  finish st parsed [ Source.Diagnostic.file_error message ];
+  None
 
-let generate { module_; typed } =
+(* A module becomes one C file, which includes all the headers that it uses. *)
+let checked_headers st { module_; _ } (core : Core.t) =
+  match core.headers with
+  | [] -> Some core
+  | headers -> (
+      match
+        C_headers.combine (header_configuration st) ~root:(Sys.getcwd ())
+          headers
+      with
+      | Ok () -> Some core
+      | Error reasons ->
+          Format.asprintf
+            "the C headers that a module uses must not conflict: %s"
+            (String.concat "; " reasons)
+          |> entry_error st module_.parsed)
+
+let generate st ({ module_; typed } as checked) =
   let { path; text; _ } = module_.parsed in
   Lower.run ~interface:module_.types ~file:path ~text typed
+  |> checked_headers st checked
+
+let check options path =
+  start options @@ fun st ->
+  let checked = check_module st path in
+  if has_errors st then None else generate st checked |> Option.map ignore
 
 (* The program *)
 
@@ -299,10 +321,6 @@ let rec check_included st checked =
       let path = implementation_of base in
       if not (Sys.file_exists path) then module_without_code base;
       check_included st (Ids.add id (check_module st path) checked)
-
-let entry_error st (parsed : parsed) message =
-  finish st parsed [ Source.Diagnostic.file_error message ];
-  None
 
 type main = { symbol : Symbol.t; parameters : C_backend.parameters }
 
@@ -367,15 +385,14 @@ let execute program args =
 
 let run_c_compiler { include_paths; library_paths; libraries; defines = _ }
     ~output files =
-  let flags =
-    C_wrapper.dialect @ [ "-w"; "-fno-strict-aliasing"; "-ffp-contract=off" ]
-  in
   let each flag values = List.map (Format.asprintf "%s%s" flag) values in
   let options =
     each "-I" include_paths @ files @ each "-L" library_paths
     @ each "-l" libraries
   in
-  match execute "cc" (flags @ [ "-o"; output ] @ options) with
+  match
+    execute "cc" (C_backend.compiler_flags @ [ "-o"; output ] @ options)
+  with
   | WEXITED 0 -> ()
   | WEXITED _ | WSIGNALED _ | WSTOPPED _ ->
       raise (Failed "the C compiler could not build the program")
@@ -389,27 +406,25 @@ let link options sources ~output =
       path)
   |> run_c_compiler options ~output
 
+let emit core = C_backend.emit ~root:(Sys.getcwd ()) core
+
 (* The C sources of the program whose root is [path], or [None] when one of its
    modules has an error. *)
 let program st path =
+  let root_id = id_of path in
   let root = check_module st path in
-  let checked = check_included st (Ids.singleton (id_of path) root) in
+  let checked = check_included st (Ids.singleton root_id root) in
   if has_errors st then None
   else
-    entry_point st root
-    |> Option.map (fun { symbol; parameters } ->
-        let modules =
-          Ids.bindings checked
-          |> List.map (fun (_, module_) -> generate module_)
-        in
-        let wrappers =
-          modules
-          |> List.concat_map (fun ({ wrappers; _ } : Core.t) -> wrappers)
-        in
-        C_backend.runtime target
-        :: C_backend.entry_point ~main:symbol parameters
-        :: List.map C_backend.emit modules
-        @ C_wrapper.sources ~root:(Sys.getcwd ()) wrappers)
+    let included =
+      Ids.remove root_id checked |> Ids.bindings
+      |> List.filter_map (fun (_, module_) -> generate st module_)
+    in
+    match (generate st root, entry_point st root) with
+    | Some core, Some { symbol; parameters } when not (has_errors st) ->
+        let root = emit core ^ C_backend.entry_point ~main:symbol parameters in
+        Some (C_backend.runtime target :: root :: List.map emit included)
+    | Some _, Some _ | None, _ | _, None -> None
 
 let build options path ~output =
   start options @@ fun st ->
