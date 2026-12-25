@@ -1,0 +1,36 @@
+type Shape = enum union { int circle; int square; void empty; };
+
+int outer(int n) {
+    int x = 0;
+    switch (n) {
+        case 1: int x = 5; [[fallthrough]];
+        case 2: x = 7; break;
+        case 3: while (n) { n = x; } break;
+        case 4: int x = 1; { x++; } break;
+        case 5: { int x = 2; x++; } x = 3; break;
+    }
+    return x;
+}
+
+void not_outer(int n) {
+    switch (n) {
+        case 1: int x = 5; break;
+        case 2: switch (n) { default: x = 7; } break;
+        case 3: type T = int; enum { A } e = A; break;
+        case 4: T t = A; break;
+    }
+    x = 1;
+    switch (n) {
+        case 1: { int y = 5; } break;
+        case 2: y = 1;
+    }
+}
+
+int binding(Shape s) {
+    switch (s) {
+        case .circle(r): int a = r; break;
+        case .square(a): return a;
+        case .empty: a = 1; return r;
+    }
+    return 0;
+}

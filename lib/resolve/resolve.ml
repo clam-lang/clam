@@ -20,10 +20,14 @@ type state = {
 type scope = {
   locals : Symbol.t Names.t;
   block : Span.t Names.t;  (** those the innermost block declares *)
+  other_cases : Span.t Names.t;
+      (** those that an earlier case of a `switch` around declares *)
 }
 (** What a function's names stand for at one point of it. *)
 
-let outside_functions = { locals = Names.empty; block = Names.empty }
+let outside_functions =
+  { locals = Names.empty; block = Names.empty; other_cases = Names.empty }
+
 let enter scope = { scope with block = Names.empty }
 let report st diagnostic = st.diagnostics <- diagnostic :: st.diagnostics
 
@@ -39,6 +43,17 @@ let not_implemented_expr st expr what =
 
 let declared_twice name span ~earlier =
   Diagnostic.redeclared ~what:"name" name span ~earlier
+
+let declared_in_another_case name span ~earlier =
+  Diagnostic.error span ~label:"not in scope in this case"
+    ~related:[ (earlier, "declared in this case") ]
+    ~notes:
+      [
+        Note "each case of a `switch` is its own scope";
+        Help
+          (Format.asprintf "declare `%s` before the `switch` to share it" name);
+      ]
+    (Format.asprintf "cannot use `%s` from another case of the `switch`" name)
 
 (* Definitions and uses *)
 
@@ -63,6 +78,7 @@ let bind_name st scope name span =
   {
     locals = Names.add name symbol scope.locals;
     block = Names.add name span scope.block;
+    other_cases = Names.remove name scope.other_cases;
   }
 
 let bind st scope (token : Token.t option) =
@@ -91,15 +107,16 @@ let tag st node =
 
 (* A path of one name can be a local's. *)
 let path st scope p =
-  let local =
-    match Path.segments p with
-    | [ token ] ->
-        Token.name token
-        |> Option.and_then (fun name -> Names.find_opt name scope.locals)
-    | _ -> None
+  let name =
+    match Path.segments p with [ token ] -> Token.name token | _ -> None
   in
-  match (local, span p) with
-  | Some symbol, Some span -> record_use st span symbol
+  let find names =
+    Option.and_then (fun name -> Names.find_opt name names) name
+  in
+  match (name, find scope.other_cases, find scope.locals, span p) with
+  | Some name, Some earlier, _, Some span ->
+      report st (declared_in_another_case name span ~earlier)
+  | _, _, Some symbol, Some span -> record_use st span symbol
   | _ -> in_module st p
 
 (* Types: only the names in them. [Interface.Elaborate] reports what a type
@@ -303,7 +320,7 @@ and closed_stmt st scope = function
   | Stmt_for s -> for_ st scope s
   | Stmt_switch s ->
       let scope = header_opt st scope (Switch_stmt.header s) in
-      List.iter (case_clause st scope) (Switch_stmt.clauses s)
+      Switch_stmt.clauses s |> List.fold ~init:scope (case_clause st) |> ignore
   | Stmt_labeled s -> Option.iter (closed_stmt st scope) (Labeled_stmt.body s)
   | Stmt_defer s -> not_implemented st s "`defer` is"
   (* [Check] finds what a label names, which is not an ordinary name. *)
@@ -332,8 +349,10 @@ and for_item st scope = function
   | Item_expr e -> expr st scope e
   | Item_assign s -> assignment st scope s
 
-(* What a label binds is in the same block as the body. Whether it can be bound
-   is for [Check] to say. *)
+(* The scope of the clauses after this one. In C they see what this one
+   declares, so a use of it there is reported: it must not mean something else.
+   What a label binds is in the same block as the body, but is not in C. Whether
+   it can be bound is for [Check] to say. *)
 and case_clause st scope clause =
   let label inner node =
     match Case_label.label node with
@@ -346,10 +365,17 @@ and case_clause st scope clause =
         | None -> inner)
     | Some Label_default | None -> inner
   in
-  let inner =
+  let bound =
     Case_clause.labels clause |> List.fold ~init:(enter scope) label
   in
-  stmts st inner (Case_clause.body clause)
+  let after = Case_clause.body clause |> List.fold ~init:bound (stmt st) in
+  let declared =
+    Names.filter (fun name _ -> not (Names.mem name bound.block)) after.block
+  in
+  let other_cases =
+    Names.union (fun _ span _ -> Some span) declared scope.other_cases
+  in
+  { scope with other_cases }
 
 and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 

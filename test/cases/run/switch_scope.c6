@@ -1,0 +1,29 @@
+module stdio = #include "<stdio.h>";
+
+type Shape = enum union { int circle; int square; void empty; };
+
+int each_its_own(int n) {
+    int x = 100;
+    switch (n) {
+        case 1: int x = 1; n += x; [[fallthrough]];
+        case 2: int x = 2; n += x; break;
+        case 3: { int y = 3; n += y; } break;
+        default: int[] y = { 4, 5 }; n = y[1];
+    }
+    return x + n;
+}
+
+int bound(Shape s) {
+    int r = 50;
+    switch (s) {
+        case .circle(r): return r;
+        case .empty: r++; return r;
+        case .square(r): return r * r;
+    }
+}
+
+int main() {
+    for (int i = 0; i < 4; i++) stdio::printf(c"%d\n", each_its_own(i));
+    stdio::printf(c"%d %d %d\n", bound({ .circle = 2 }), bound({ .empty = {} }), bound({ .square = 3 }));
+    return 0;
+}

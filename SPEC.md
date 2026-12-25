@@ -633,7 +633,9 @@ case-pattern:
     . identifier ( * identifier )
 ```
 
-- The body of a case is its *block-item-list*. It is a block: a name declared in it is in scope only there. When control reaches the end of the body, it continues at the start of the next case's body, as in C23, or leaves the `switch` if there is none.
+- The body of a case is its *block-item-list*. It is a block, with or without braces: a name declared in it is in scope only there. When control reaches the end of the body, it continues at the start of the next case's body, as in C23, or leaves the `switch` if there is none.
+- This is an exception to C23, where the braces of the `switch` are one scope and a body can use what an earlier one declares. That is not useful and is easy to get wrong: the `switch` can jump straight to the later case, past the initializer, and the variable then has no value. A variable that several cases share is declared before the `switch`.
+- A name that an earlier body of the same `switch` declares, and that C23 would find there, is an error in a later body unless it is declared again. It never means a declaration outside the `switch`.
 - Several labels before one body share that body.
 - When the operand has integer or enumerated type, each `case` expression is an integer constant expression, as in C23.
 - A `switch` whose operand has an enumerated type or an enum union type must have a case for every enumerator or case, or a `default`.
