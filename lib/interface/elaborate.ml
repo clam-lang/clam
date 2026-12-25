@@ -2,30 +2,42 @@ open Ast
 module Diagnostic = Source.Diagnostic
 module Body_id = Symbol.Body_id
 
+type use = Length | Enumerator
+type named = { name : string; ty : Integer.t; value : Z.t }
+type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
+
+type constant =
+  use -> names:named list -> expr -> (Z.t, Diagnostic.t list) result
+
 type t = {
   target : Target.t;
   module_ : Symbol.Module_id.t;
   origin : Body_id.origin;
   name : t -> path -> Ty.slot;
-  length : expr -> (Z.t, Diagnostic.t list) result;
+  constant : constant;
   mutable waiting : (Body_id.t * ty_struct) list;
   mutable structs : Ty.structs;
+  mutable enums : Ty.enums;
+  mutable declared : declared list;  (** since the last [finish] *)
   mutable diagnostics : Diagnostic.t list;  (** the last one first *)
 }
 
-let create target module_ origin ~structs ~length ~name =
+let create target module_ origin ~structs ~enums ~constant ~name =
   {
     target;
     module_;
     origin;
     name;
-    length;
+    constant;
     waiting = [];
     structs;
+    enums;
+    declared = [];
     diagnostics = [];
   }
 
 let structs t = t.structs
+let enums t = t.enums
 let diagnostics t = List.rev t.diagnostics
 let report t diagnostic = t.diagnostics <- diagnostic :: t.diagnostics
 
@@ -35,6 +47,16 @@ let rejected t node diagnostic : Ty.t =
 
 let not_implemented t node what =
   rejected t node (fun span -> Diagnostic.not_implemented span what)
+
+(* Where C has a scope for the enumerators that is not the block's. *)
+let without_enum t node =
+  match Type.enumerators node with
+  | [] -> ()
+  | _ :: _ ->
+      ignore
+        (not_implemented t node
+           "an `enum` body in the type of a parameter, a result or an operand \
+            is")
 
 (* Diagnostics *)
 
@@ -80,6 +102,25 @@ let const_function span =
   Diagnostic.error span ~label:"of the type of a function"
     ~notes:[ "a `const` pointer to a function is written `R(P)* const`" ]
     "a function type must not be `const`"
+
+let underlying_not_integer ty span =
+  Diagnostic.error span
+    ~label:(Format.asprintf "`%a`" Ty.pp ty)
+    "the type that an enum is based on must be an integer type"
+
+let underlying_not_named span =
+  Diagnostic.error span ~label:"not one"
+    "the type that an enum is based on must be an integer type"
+
+let enumerator_does_not_fit span ~name ~value underlying =
+  Diagnostic.error span
+    ~label:(Format.asprintf "is %a" Z.pp_print value)
+    (Format.asprintf "the value of `%s` must fit the type of its enum, `%a`"
+       name Integer.pp underlying)
+
+let no_type_for_enumerators span =
+  Diagnostic.error span ~label:"its values do not"
+    "the values of an enum must all fit one integer type"
 
 let incomplete_in_c name span =
   Diagnostic.error span
@@ -160,18 +201,123 @@ let struct_ t ~name node : Ty.t =
   | Some Union, _ -> not_implemented t node "unions are"
   | None, _ | _, None -> Error
 
+(* Enums *)
+
+let value_of_enumerator t ~names ~next node =
+  match Enumerator.value node with
+  | None -> next
+  | Some e -> (
+      match t.constant Enumerator ~names e with
+      | Ok value -> value
+      | Error diagnostics ->
+          List.iter (report t) diagnostics;
+          next)
+
+type enumerator = { token : Token.t; name : string; value : Z.t }
+
+(* The names that the value of an enumerator can have in it, which are not yet
+   of the type of the enum. *)
+let names_before fixed found =
+  found
+  |> List.filter_map (fun { name; value; _ } ->
+      let ty =
+        match fixed with
+        | Some _ as ty -> ty
+        | None -> Integer.for_values [ value ]
+      in
+      ty |> Option.map (fun ty -> { name; ty; value }))
+
+(* As in C, each has a value one more than the one before, unless it is given
+   one, which can have the names before it. *)
+let enumerators t ~fixed node =
+  let add (found, next) node =
+    List.iter (report t) (Annotation.attributes (Enumerator.attributes node));
+    let names = names_before fixed found in
+    let value = value_of_enumerator t ~names ~next node in
+    let named (token : Token.t) =
+      Token.name token |> Option.map (fun name -> { token; name; value })
+    in
+    let enumerator = Option.bind (Enumerator.name node) named in
+    (Option.to_list enumerator @ found, Z.succ value)
+  in
+  let found, _ = Ty_enum.enumerators node |> List.fold ~init:([], Z.zero) add in
+  List.rev found
+
+let check_fits t underlying { token; name; value } =
+  if not (Integer.fits underlying value) then
+    report t (enumerator_does_not_fit token.span ~name ~value underlying)
+
+let type_for_values t node found =
+  let found = Integer.for_values (List.map (fun { value; _ } -> value) found) in
+  if Option.is_none found then ignore (rejected t node no_type_for_enumerators);
+  found
+
+let define_enum t (enum : Ty.enum) found =
+  let named { name; value; _ } : Ty.enumerator = { name; value } in
+  t.enums <- Body_id.Map.add enum.id (List.map named found) t.enums;
+  t.declared <-
+    List.rev_map (fun { token; value; _ } -> { token; enum; value }) found
+    @ t.declared
+
+let enum t fixed_type ~name node : Ty.t =
+  let written = Ty_enum.underlying node in
+  let fixed = Option.bind written (fixed_type t) in
+  let found = enumerators t ~fixed node in
+  let underlying =
+    match written with
+    | None -> type_for_values t node found
+    | Some _ ->
+        Option.iter (fun ty -> List.iter (check_fits t ty) found) fixed;
+        fixed
+  in
+  match (underlying, span node) with
+  | Some underlying, Some { start; _ } ->
+      let id = Body_id.make t.module_ t.origin ~start ~name in
+      let enum : Ty.enum = { id; underlying } in
+      define_enum t enum found;
+      Enum enum
+  | None, _ | _, None -> Error
+
 let named t node =
   match (Ty_name.args node, Ty_name.path node) with
   | _ :: _, _ -> Ty.mutable_ (not_implemented t node "type arguments are")
   | [], Some path -> t.name t path
   | [], None -> Ty.mutable_ Error
 
+(* The type written after `enum :`, where C has only the name of one. *)
+let fixed_type t node : Integer.t option =
+  let not_integer ty =
+    ignore (rejected t node (underlying_not_integer ty));
+    None
+  in
+  let integer ({ ty; _ } : Ty.slot) =
+    match ty with
+    | Integer ty -> Some ty
+    | Error -> None
+    | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
+    | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ ->
+        not_integer ty
+  in
+  match Type.structure node with
+  | None -> None
+  | Some
+      ( Ty_specifier (Spec_name name)
+      | Ty_qualified { ty = Ty_specifier (Spec_name name); _ } ) ->
+      integer (named t name)
+  | Some
+      ( Ty_specifier (Spec_basic basic_)
+      | Ty_qualified { ty = Ty_specifier (Spec_basic basic_); _ } ) ->
+      integer (Ty.mutable_ (basic t basic_))
+  | Some _ ->
+      ignore (rejected t node underlying_not_named);
+      None
+
 let specifier t ~name = function
   | Spec_name node -> named t node
   | Spec_basic node -> Ty.mutable_ (basic t node)
   | Spec_error _ -> Ty.mutable_ Error
   | Spec_struct node -> Ty.mutable_ (struct_ t ~name node)
-  | Spec_enum node -> Ty.mutable_ (not_implemented t node "enums are")
+  | Spec_enum node -> Ty.mutable_ (enum t fixed_type ~name node)
   | Spec_enum_union node ->
       Ty.mutable_ (not_implemented t node "enum unions are")
   | Spec_tag node -> Ty.mutable_ (not_implemented t node "C tags are")
@@ -183,7 +329,8 @@ let optional t suffix ({ ty; constness } : Ty.slot) : Ty.t =
   | Pointer _, Mutable -> Optional ty
   | Error, _ -> Error
   | ( (( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr
-       | Function _ | Struct _ | Abstract _ | Array _ | Slice _ ) as inner),
+       | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ ) as
+       inner),
       _ ) ->
       rejected t suffix (fun span -> optional_of_other span inner)
 
@@ -191,7 +338,7 @@ let not_function t node (slot : Ty.slot) =
   match slot.ty with
   | Function _ as ty -> Ty.mutable_ (rejected t node (function_as_value ty))
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
       slot
 
 (* The type of a value, though its size need not be known. *)
@@ -199,14 +346,14 @@ let object_ t node (slot : Ty.slot) =
   match slot.ty with
   | Void -> Ty.mutable_ (not_implemented t node "values of type `void` are")
   | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-  | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
       not_function t node slot
 
 let complete t node (slot : Ty.slot) =
   match slot.ty with
   | Abstract symbol -> Ty.mutable_ (rejected t node (incomplete symbol))
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Struct _ | Array _ | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Array _ | Slice _ | Error ->
       object_ t node slot
 
 (* The `const` among the qualifiers written at one level of a type. *)
@@ -225,7 +372,7 @@ let rec element_count : Ty.t -> Z.t = function
   | Array { element; length } ->
       Z.mul (Z.of_int length) (element_count element.ty)
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Struct _ | Abstract _ | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Abstract _ | Slice _ | Error ->
       Z.one
 
 (* What C compilers accept is a number of bytes, and is larger than this for
@@ -244,7 +391,7 @@ let array_of t ~at length (element : Ty.slot) =
   else Ty.array element (Z.to_int length)
 
 let written_array t e element =
-  match t.length e with
+  match t.constant Length ~names:[] e with
   | Ok length -> array_of t ~at:(Cst.Node.span (expr_syntax e)) length element
   | Error diagnostics ->
       List.iter (report t) diagnostics;
@@ -289,19 +436,26 @@ and param t node =
   List.iter (report t) (Annotation.attributes (Param.attributes node));
   match Param.ty node with
   | None -> Error
-  | Some ty -> (any t ty ~name:None |> object_ t ty).ty |> Ty.copied
+  | Some ty ->
+      without_enum t ty;
+      (any t ty ~name:None |> object_ t ty).ty |> Ty.copied
 
 and any t node ~name =
   Type.structure node
   |> Option.fold ~none:(Ty.mutable_ Error) ~some:(structure t node ~name)
 
 let result t node =
+  without_enum t node;
   (any t node ~name:None |> not_function t node).ty |> Ty.copied
 
 let definition t ~name node = any t node ~name:(Some name)
 
 let definition_of_abstract t ~name node =
   definition t ~name node |> object_ t node
+
+let operand t node =
+  without_enum t node;
+  any t node ~name:None |> complete t node
 
 let value t node = any t node ~name:None |> complete t node
 let value_named t path = t.name t path |> complete t path
@@ -405,7 +559,10 @@ let rec elaborate_waiting t done_ =
 let finish t =
   elaborate_waiting t [] |> List.rev
   |> List.iter (fun (id, members) ->
-      define t id (List.map (without_itself t id) members))
+      define t id (List.map (without_itself t id) members));
+  let declared = List.rev t.declared in
+  t.declared <- [];
+  declared
 
 (* The rest of the type has been elaborated, and is not reported again. *)
 let param_constness t node =

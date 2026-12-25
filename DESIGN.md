@@ -368,9 +368,28 @@ type Handler = void(Request* req, Response* res)*;    // named
 - There is no conversion from a slice to a pointer. `xs.ptr` is explicit, and nothing promises a terminator after a slice.
 - Converting an arbitrary `const char[]` to a C string needs a copy to add the terminator. A library module, `cstr`, will provide that and the reverse.
 
+### Enums
+
+An enum is C's, except that it is a type of its own and does not mix with integers. In C an enumerator is an `int` and an enum converts to and from any integer, so nothing stops `c = 7;` or passing one enum for another.
+
+```c
+type Color = enum { RED, GREEN, BLUE };
+
+Color c = RED;              // RED is a Color
+int n = #as(int, c);
+c = #to_enum(Color, n);     // checked: some enumerator has the value
+```
+
+- There is no implicit conversion in either direction. `c = 1;`, `c == 1` and `RED | BLUE` are errors.
+- `#as` converts an enum to an integer type that has every value of the type it is based on.
+- `#to_enum(T, n)` is the only way from an integer to an enum. C lets an enum hold a value that no enumerator has, which a `switch` that covers every enumerator would miss. It is a macro of its own, and not a `#narrow`, since what is checked is the names and not the range.
+- Two values of one enum are compared, also with `<`, and used as a condition, as in C.
+- C code can still return a value that no enumerator has. A `switch` with no `default` checks that its value has a case.
+- The enumerators of an enum that comes from a C header stay integers, as in C.
+
 ### Enum unions
 
-Plain C enums and unions are unchanged. An `enum union` is a tagged union: the body is an ordinary union body, and the compiler adds and maintains the tag. A case with no data has type `void`.
+Plain C unions are unchanged. An `enum union` is a tagged union: the body is an ordinary union body, and the compiler adds and maintains the tag. A case with no data has type `void`.
 
 ```c
 type Shape = enum union {
@@ -451,7 +470,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - `typedef` and `goto` stay reserved. Using one is an error that names the replacement.
 - Coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, adding `const`, any pointer to `void*`, and an array to a slice. They apply to an initializer, an assignment, an argument, a `return` and the parts of a braced initializer, and they chain: an `int*` can be passed as a `void*?`, and so can an `int*?`, as to C's `free`. As in C, pointers compared with `==` or `!=`, or selected by `?:`, may differ in type when one coerces to the other.
 - There are no implicit numeric conversions. `int` to `long` is written `#as(long, i)`, and mixed arithmetic needs both operands converted to one type.
-- `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy one says what happens to a value that does not fit: `#trunc(T, x)` keeps the low bits, and `#narrow(T, x)` checks that it fits. From a floating type to an integer one, `#trunc` drops the fraction, as C's cast does, and `#narrow` checks that there is none. Both check that the result fits, which C leaves undefined.
+- `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy one says what happens to a value that does not fit: `#trunc(T, x)` keeps the low bits, and `#narrow(T, x)` checks that it fits. An integer becomes an enum with `#to_enum(T, x)` (see Enums). From a floating type to an integer one, `#trunc` drops the fraction, as C's cast does, and `#narrow` checks that there is none. Both check that the result fits, which C leaves undefined.
 - `#as` to a floating type is the exception: it rounds to the nearest value, as in `#as(double, l)` for a `long l`. Rounding is what floating numbers do everywhere, and the conversion is still written.
 - There are no integer promotions. `uint8_t + uint8_t` is a `uint8_t`, as in Rust, Zig and Go, so that `c = a + b` needs no conversion. It wraps where C would have computed in `int`, as in `(a + b) / 2`.
 - A numeric literal has no fixed type. It takes the type its context requires, so `long l = 5;` and `float f = 1;` need no conversion. It is an error if the value does not fit. `int8_t n = -128;` is valid, as in C, though 128 alone does not fit.
@@ -499,7 +518,7 @@ There are three, as in Zig:
 | ReleaseSafe | kept | yes |
 | ReleaseFast | removed, and the operation is undefined, as in C | yes |
 
-The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, an index out of bounds, a null operand of `!`, a value that does not fit in a `#narrow`, and a floating one that does not fit in a `#trunc`. One that fails writes its position in the source and the reason to standard error, in both modes that have checks, and calls `abort`, which stops the program the same way on every target.
+The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, an index out of bounds, a null operand of `!`, a value that does not fit in a `#narrow`, a floating one that does not fit in a `#trunc`, and a value that is no enumerator's in a `#to_enum` or a `switch` on an enum. One that fails writes its position in the source and the reason to standard error, in both modes that have checks, and calls `abort`, which stops the program the same way on every target.
 
 A program that never fails a check behaves the same in all three. Unsigned arithmetic wraps in every mode, as in C. Floating arithmetic follows IEEE 754, as in C's Annex F, and has no checks. `a * b + c` is never fused into one operation, which C allows, so that it gives the same result in every mode.
 
@@ -564,6 +583,7 @@ Built-in macros:
 | `#as(T, x)` | `x` converted to `T`, for conversions that lose nothing, and rounded for a floating type |
 | `#trunc(T, x)` | The low bits of the integer `x`, or the floating `x` without its fraction, as a `T` |
 | `#narrow(T, x)` | `x` as a `T`, checked to fit |
+| `#to_enum(T, x)` | The integer `x` as the enum `T`, checked to be the value of an enumerator |
 
 Reinterpreting the bits of a value, `#bitcast(T, x)`, will also be a macro. As with Zig's `@bitCast`, the two types must have the same size and neither may be a pointer. Pointer conversions are functions in the `ptr` module.
 

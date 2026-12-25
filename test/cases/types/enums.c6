@@ -1,0 +1,27 @@
+type Color = enum { RED, GREEN = 5, BLUE };
+type Other = enum { ONLY };
+
+int main() {
+    Color c = 1;
+    int n = RED;
+    float f = RED;
+    bool b = c;
+    c = ONLY;
+    c = RED | BLUE;
+    c += 1;
+    c++;
+    n = -c;
+    n = ~c;
+    RED = c;
+    Color* p = &RED;
+    b = c == 1;
+    b = c == ONLY;
+    b = 1 < c;
+    Color[2] none = {};
+    Color braced = { RED };
+    int[4] xs = {};
+    n = xs[RED];
+    c.x = 1;
+    c();
+    return RED;
+}

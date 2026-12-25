@@ -1,0 +1,6 @@
+type Color = enum { RED, GREEN = 5, BLUE };
+
+int main() {
+    long n = 4294967296;
+    Color c = #to_enum(Color, n);
+}

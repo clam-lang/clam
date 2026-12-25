@@ -252,4 +252,27 @@ module Type = struct
     |> Option.map @@ fun s ->
        let base, levels = levels n in
        apply (qualify base (Ty_specifier s)) levels
+
+  let rec enumerators n =
+    structure n |> Option.fold ~none:[] ~some:enumerators_in
+
+  and enumerators_in = function
+    | Ty_specifier (Spec_enum e) -> Ty_enum.enumerators e
+    | Ty_specifier (Spec_struct s) ->
+        Ty_struct.members s
+        |> List.concat_map (function
+          | Member_fields m ->
+              Member.ty m |> Option.fold ~none:[] ~some:enumerators
+          | Member_static_assert _ | Member_error _ -> [])
+    | Ty_specifier
+        ( Spec_basic _ | Spec_name _ | Spec_enum_union _ | Spec_tag _
+        | Spec_typeof _ | Spec_error _ )
+    | Ty_function _ ->
+        []
+    | Ty_qualified { ty = inner; _ }
+    | Ty_pointer { pointee = inner; _ }
+    | Ty_optional { inner; _ }
+    | Ty_array { elem = inner; _ }
+    | Ty_slice { elem = inner; _ } ->
+        enumerators_in inner
 end

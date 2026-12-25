@@ -34,5 +34,9 @@ val wider : t -> t -> t
 (** The type C converts both to: the one of higher rank, or the unsigned one of
     two of the same rank. For types no narrower than `int`. *)
 
+val for_values : Z.t list -> t option
+(** The type of an enum with these values and no fixed type: `int` if it has
+    them all, or else the first of the larger types that does. *)
+
 val pp : Format.formatter -> t -> unit
 (** As C writes it: [unsigned long]. *)

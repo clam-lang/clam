@@ -9,9 +9,13 @@ val run : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
     own, as {!Modules.of_implementation} gives it. Members, methods and the
     names of cases need types and are left to the checker. *)
 
+val in_expression : Symbol.t list -> Ast.expr -> t * Source.Diagnostic.t list
+(** Resolve an expression that is in no function, where only these symbols have
+    names. *)
+
 val definition : Token.t -> t -> Symbol.t option
-(** The symbol of a variable or parameter declared in a function, by the token
-    that names it. *)
+(** The symbol of a variable, parameter or enumerator declared in a function, by
+    the token that names it. *)
 
 val use : Ast.path -> t -> Symbol.t option
 (** What a path in an expression stands for. [None] when that has been reported.

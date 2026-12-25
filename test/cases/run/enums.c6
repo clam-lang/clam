@@ -1,0 +1,75 @@
+module stdio = #include "<stdio.h>";
+
+type Color = enum { RED, GREEN = 5, BLUE };
+type Size = enum : unsigned char { SMALL = 1, MEDIUM, LARGE = SMALL + 254 };
+type Big = enum { LOW = -1, HIGH = 1099511627776 };
+type Twice = enum { FIRST, SECOND, ALSO_FIRST = 0 };
+type Item = struct { enum { PLAIN, FANCY } kind; int count; };
+
+enum : short { NEGATIVE = -3, POSITIVE = 3 } sign = NEGATIVE;
+Color favourite = GREEN;
+Color[3] all = { RED, GREEN, BLUE };
+int six = #as(int, BLUE);
+Color converted = #to_enum(Color, 6);
+
+Color next(Color c) {
+    switch (c) {
+        case RED: return GREEN;
+        case GREEN: return BLUE;
+        case BLUE: return RED;
+    }
+}
+
+int by_name(Twice t) {
+    switch (t) {
+        case FIRST: return 10;
+        case SECOND: return 20;
+    }
+}
+
+int or_default(Color c) {
+    switch (c) {
+        case GREEN: return 1;
+        default: return 0;
+    }
+}
+
+int main() {
+    stdio::printf(c"%d %d %d\n", #as(int, RED), #as(int, GREEN), #as(int, BLUE));
+    stdio::printf(c"%d %d %d\n", #as(int, SMALL), #as(int, MEDIUM), #as(int, LARGE));
+    stdio::printf(c"%ld %ld\n", #as(long, LOW), #as(long, HIGH));
+    stdio::printf(c"%d %d %d\n", sign, six, converted);
+
+    Color c = RED;
+    for (int i = 0; i < 4; i++) {
+        stdio::printf(c"%d ", c);
+        c = next(c);
+    }
+    stdio::printf(c"\n");
+
+    for (int i = 0; i < 3; i++)
+        stdio::printf(c"%d%c", or_default(all[i]), i < 2 ? ' ' : '\n');
+    stdio::printf(c"%d %d %d\n", by_name(ALSO_FIRST), by_name(FIRST), by_name(SECOND));
+    stdio::printf(c"%d %d %d\n", favourite == GREEN, favourite != GREEN, RED < BLUE);
+
+    Item item = { FANCY, 2 };
+    if (item.kind == FANCY) item.kind = PLAIN;
+    if (item.kind) stdio::puts(c"not reached");
+    if (!item.kind) stdio::puts(c"plain");
+
+    enum { A, B = A + 4, C = B * 2 } local = B;
+    type E = enum { ONE = 1, TWO };
+    E e = local == B ? TWO : ONE;
+    {
+        enum { A = 9 } inner = A;
+        stdio::printf(c"%d ", inner);
+    }
+    stdio::printf(c"%d %d %d %d\n", A, local, C, e);
+
+    unsigned char byte = 255;
+    long wide = 1099511627776;
+    int calls = 0;
+    stdio::printf(c"%d\n", #to_enum(Size, byte) == LARGE);
+    stdio::printf(c"%d\n", #to_enum(Big, wide) == HIGH);
+    stdio::printf(c"%d %d\n", #to_enum(E, ++calls), calls);
+}

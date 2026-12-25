@@ -498,6 +498,10 @@ module type TYPE_VIEWS = sig
 
     val structure : type_ -> ty option
     (** What the type is. [None] when it has no specifier. *)
+
+    val enumerators : type_ -> enumerator list
+    (** Those of every [enum] body in the type, whose names are declared where
+        the type is. A body in a function type is not among them. *)
   end
 
   module Ty_basic : sig

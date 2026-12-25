@@ -151,6 +151,11 @@ let rec pp_stmt ppf = function
         pp_body else_
   | Loop { label; body } ->
       Format.fprintf ppf "loop %a%a" pp_label label pp_body body
+  | Fail { failure; _ } ->
+      Format.fprintf ppf "fail %s"
+        (match failure with
+        | No_enumerator -> "no enumerator"
+        | No_case -> "no case")
   | Break label -> Format.fprintf ppf "break %a" pp_label label
   | Block body -> Format.fprintf ppf "block%a" pp_body body
   | Labeled (label, body) ->

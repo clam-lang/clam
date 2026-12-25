@@ -1,0 +1,10 @@
+type Color = enum { RED, GREEN = 5, BLUE };
+extern Color abs(int n);
+
+int main() {
+    switch (abs(-7)) {
+        case RED:
+        case GREEN:
+        case BLUE:
+    }
+}

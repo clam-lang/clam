@@ -289,6 +289,7 @@ let constant_key name : Interface.constant -> Key.t = function
   | Floating_constant { ty; value } ->
       let ty = Format.asprintf "%a" Floating.pp ty in
       Constant { name; ty; value = Format.asprintf "%h" value }
+  | Enumerator _ -> failwith "an enumerator of C's with a type of its own"
 
 let constant import name constant =
   let symbol = symbol import (constant_key name constant) name in

@@ -77,7 +77,7 @@ let rec of_stmt = function
   | If { condition; then_; else_ } ->
       of_expr condition @ of_stmts then_ @ of_stmts else_
   | Loop { body; _ } | Labeled (_, body) | Block body -> of_stmts body
-  | Break _ -> []
+  | Break _ | Fail _ -> []
   | Switch { value; _ } -> of_expr value
   | Return e -> of_option of_expr e
 

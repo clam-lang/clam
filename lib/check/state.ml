@@ -11,6 +11,7 @@ type t = {
   elaborate : Elaborate.t;
   mutable locals : Ty.slot Symbols.t;
   mutable local_types : local_type Symbols.t;
+  mutable constants : Interface.constant Symbols.t;
   mutable next_label : int;
   flow : Flow.t;
   addressed : Symbol.Set.t;
@@ -19,6 +20,11 @@ type t = {
 let report st = Elaborate.report st.elaborate
 let diagnostics st = Elaborate.diagnostics st.elaborate
 let structs st = Elaborate.structs st.elaborate
+
+let enumerators st ({ id; _ } : Ty.enum) =
+  match Ty.Body_id.Map.find_opt id (Elaborate.enums st.elaborate) with
+  | Some enumerators -> enumerators
+  | None -> failwith "an enum with no body"
 
 (* A path with no symbol has been reported. *)
 let named st path =
@@ -38,7 +44,7 @@ let named st path =
       | Some Being_defined, _ -> reported Interface.defined_as_itself
       | None, None -> reported Interface.not_a_type)
 
-let create target module_ ~resolved ~interface ~length ~addressed =
+let create target module_ ~resolved ~interface ~constant ~addressed =
   let rec st =
     lazy
       {
@@ -47,10 +53,11 @@ let create target module_ ~resolved ~interface ~length ~addressed =
         interface;
         elaborate =
           Elaborate.create target module_ Implementation
-            ~structs:interface.structs ~length ~name:(fun _ path ->
-              named (Lazy.force st) path);
+            ~structs:interface.structs ~enums:interface.enums ~constant
+            ~name:(fun _ path -> named (Lazy.force st) path);
         locals = Symbols.empty;
         local_types = Symbols.empty;
+        constants = Symbols.empty;
         next_label = 0;
         flow = Flow.create ();
         addressed;
@@ -58,14 +65,23 @@ let create target module_ ~resolved ~interface ~length ~addressed =
   in
   Lazy.force st
 
+(* Read the members and declare the enumerators of the types seen. *)
+let finish st =
+  Elaborate.finish st.elaborate
+  |> List.iter (fun ({ token; enum; value } : Elaborate.declared) ->
+      Resolve.definition token st.resolved
+      |> Option.iter (fun symbol ->
+          let constant = Interface.Enumerator { enum; value } in
+          st.constants <- Symbols.add symbol constant st.constants))
+
 let value_type st written =
-  let slot = Elaborate.value st.elaborate written in
-  Elaborate.finish st.elaborate;
+  let slot = Elaborate.operand st.elaborate written in
+  finish st;
   slot.ty
 
 let variable_type st written =
   let ty = Elaborate.variable st.elaborate written in
-  Elaborate.finish st.elaborate;
+  finish st;
   ty
 
 let value_type_either st written = (Elaborate.either st.elaborate written).ty
@@ -77,7 +93,7 @@ let define_type st symbol written =
   set Being_defined;
   let name = Symbol.name symbol in
   set (Defined (Elaborate.definition st.elaborate ~name written));
-  Elaborate.finish st.elaborate
+  finish st
 
 let new_label st =
   let label = st.next_label in

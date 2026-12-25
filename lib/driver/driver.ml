@@ -154,7 +154,7 @@ and read_interface st ~including id path =
   in
   let types, type_diagnostics =
     Interface.read target names (origin_of path) ~declared:Interface.empty
-      ~included:(included_types st ~by:id) ~length:(Check.length target)
+      ~included:(included_types st ~by:id) ~constant:(Check.constant target)
       parsed.file
   in
   finish st parsed (name_diagnostics @ type_diagnostics);
@@ -201,7 +201,7 @@ let resolve_module st path =
   let included = included_types st ~by:id in
   let types, type_diagnostics =
     Interface.read target names Implementation ~declared ~included
-      ~length:(Check.length target) parsed.file
+      ~constant:(Check.constant target) parsed.file
   in
   let uses, use_diagnostics = Resolve.run names parsed.file in
   {

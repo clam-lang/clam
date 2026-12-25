@@ -1,0 +1,14 @@
+module stdio = #include "<stdio.h>";
+module shape = #include "shape";
+
+int main() {
+    shape::Shape s = shape::ROUND;
+    s = shape::other(s);
+    switch (s) {
+        case shape::ROUND: stdio::puts(c"round");
+        case shape::SQUARE: stdio::puts(c"square");
+    }
+    stdio::printf(c"%d\n", s == shape::chosen());
+    s = #to_enum(shape::Shape, 0);
+    stdio::printf(c"%d\n", #as(int, s));
+}

@@ -1,0 +1,21 @@
+type Color = enum { RED, GREEN = 5, BLUE };
+type A = enum : float { A1 };
+type B = enum : Color { B1 };
+type C = enum : int* { C1 };
+type D = enum : unsigned char { D1 = 255, D2 };
+type E = enum : unsigned char { E1 = -1 };
+type F = enum { F1 = -1, F2 = 18446744073709551615u };
+type G = enum { G1 = GREEN };
+type H = enum { H1 = 1.5, H2 = true };
+type I = enum { I1 = 1 / 0 };
+type J = enum { J1, J2 = J1 + J3, J3 };
+type K = enum { K1 = 2147483647, K2 };
+type L = enum : enum { L1 } { L2 };
+int M(enum { M1 } m) { return 0; }
+enum { N1 } N() { return N1; }
+
+int main() {
+    int n = #as(int, K1);
+    auto o = #to_enum(enum { O1 }, 0);
+    auto p = (struct { enum { P1 } kind; }){ P1 };
+}

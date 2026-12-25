@@ -201,8 +201,16 @@ let variable st scope v =
   expr_opt st scope (Variable.initializer_ v);
   scope
 
+let enumerators st scope ty =
+  Type.enumerators ty
+  |> List.fold ~init:scope (fun scope enumerator ->
+      bind st scope (Enumerator.name enumerator))
+
 let local_variables st scope decl =
   Option.iter (type_ st scope) (Var_decl.ty decl);
+  let scope =
+    Var_decl.ty decl |> Option.fold ~none:scope ~some:(enumerators st scope)
+  in
   let is_auto (token : Token.t) =
     match token.kind with Auto -> true | _ -> false
   in
@@ -228,7 +236,7 @@ let local_type st scope decl =
   | [], Some ty ->
       let scope = bind st scope (Type_def.name decl) in
       type_ st scope ty;
-      scope
+      enumerators st scope ty
 
 (* A declaration that is not a variable or a type declares nothing that is known here. *)
 let local_declaration st scope = function
@@ -328,6 +336,19 @@ and case_clause st scope clause =
   stmts st (enter scope) (Case_clause.body clause)
 
 and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
+
+(* One expression, outside any module *)
+
+let in_expression symbols e =
+  let module_ = Modules.empty (Symbol.Module_id.of_path "<constant>") in
+  let st = { module_; next_index = 0; resolved = empty; diagnostics = [] } in
+  let locals =
+    symbols
+    |> List.map (fun symbol -> (Symbol.name symbol, symbol))
+    |> List.to_seq |> Names.of_seq
+  in
+  expr st { outside_functions with locals } e;
+  (st.resolved, List.rev st.diagnostics)
 
 (* Declarations *)
 

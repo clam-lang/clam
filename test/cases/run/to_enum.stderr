@@ -1,0 +1,2 @@
+to_enum.c6:5:15: check failed: no enumerator has the value of the operand of `#to_enum`
+exit status 134

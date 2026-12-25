@@ -1,0 +1,54 @@
+error: a `switch` on an enum must have a case for each enumerator, or a `default`
+    ┌─ enum_switch.c6:23:12
+ 23 │      switch (c) {
+    │             ^^^ missing `BLUE`
+    = `default:` is for all of the others
+error: every path through a function that returns `int` must return a value
+    ┌─ enum_switch.c6:35:1
+ 35 │  }
+    │  ^ the end can be reached
+error: a `switch` on an enum must have a case for each enumerator, or a `default`
+    ┌─ enum_switch.c6:40:12
+ 40 │      switch (c) {}
+    │             ^^^ missing `RED`, `GREEN`, `BLUE`
+    = `default:` is for all of the others
+error: a `switch` on an enum must have a case for each enumerator, or a `default`
+    ┌─ enum_switch.c6:41:12
+ 41 │      switch (c) { case RED: case BLUE: }
+    │             ^^^ missing `GREEN`
+    = `default:` is for all of the others
+error: a `switch` on an enum must have a case for each enumerator, or a `default`
+    ┌─ enum_switch.c6:42:12
+ 42 │      switch (t) { case SECOND: }
+    │             ^^^ missing `FIRST`
+    = `default:` is for all of the others
+error: each `case` of a `switch` must have a different value
+    ┌─ enum_switch.c6:43:30
+ 43 │      switch (t) { case FIRST: case ALSO_FIRST: case SECOND: }
+    │                   ----------- ^^^^^^^^^^^^^^^^ the same value again
+    │                   │
+    │                   first used here
+error: expected a value of type `Color`
+    ┌─ enum_switch.c6:44:23
+ 44 │      switch (c) { case 0: case GREEN: }
+    │                        ^ has type `int`
+    = `#to_enum(Color, ...)` converts an integer, and checks that an enumerator has its value
+error: expected a value of type `Color`
+    ┌─ enum_switch.c6:45:23
+ 45 │      switch (c) { case FIRST: default: }
+    │                        ^^^^^ has type `Twice`
+error: the value of a `case` must be a constant expression
+    ┌─ enum_switch.c6:46:23
+ 46 │      switch (c) { case c: default: }
+    │                        ^ not constant
+error: expected a value of type `int`
+    ┌─ enum_switch.c6:47:33
+ 47 │      switch (#as(int, c)) { case RED: }
+    │                                  ^^^ has type `Color`
+    = write the conversion: `#as(int, ...)`
+error: each `case` of a `switch` must have a different value
+    ┌─ enum_switch.c6:48:28
+ 48 │      switch (c) { case RED: case RED: default: }
+    │                   --------- ^^^^^^^^^ the same value again
+    │                   │
+    │                   first used here

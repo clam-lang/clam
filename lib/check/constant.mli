@@ -7,6 +7,7 @@ type undefined =
   | Shift_count  (** negative, or not less than the width *)
   | Shift_of_negative  (** to the left *)
   | Does_not_fit  (** in the type of a [#narrow] *)
+  | No_enumerator  (** has the operand of a [#to_enum] as its value *)
   | Out_of_bounds  (** of an array *)
 
 type error =

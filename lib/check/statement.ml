@@ -85,7 +85,7 @@ let variable_condition st h ({ symbol; ty; initializer_ } : Typed.local) =
         report_at st h (fun span -> Errors.unset span (Symbol.name symbol) ty);
         invalid
     | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
-        | Nullptr | Error ),
+        | Nullptr | Enum _ | Error ),
         Some _ ) ->
         typed (Load (Variable symbol)) ty
   in
@@ -160,7 +160,7 @@ let return st s ~(result : Ty.t) : Typed.stmt =
   | None, (Void | Error) -> Return None
   | ( None,
       ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-      | Function _ | Struct _ | Abstract _ | Array _ | Slice _ ) ) ->
+      | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ ) ) ->
       span s
       |> Option.iter (fun span ->
           report st (Errors.return_without_value span result));
@@ -170,7 +170,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
       Return None
   | ( Some e,
       ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-      | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ) ) ->
+      | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error
+        ) ) ->
       Return (Some (Expression.expr st ~expected:result e))
 
 (* Those of a declaration are its own, which [locals] reports. *)
@@ -295,6 +296,41 @@ let report_repeated st cases =
   in
   ignore (List.fold ~init:[] check cases)
 
+(* The enumerators that no case is for, by the first name of each value. *)
+let missing_enumerators st enum cases =
+  let is_covered covered value = List.exists (Z.equal value) covered in
+  let values =
+    cases
+    |> List.filter_map (fun { case; _ } ->
+        match case with
+        | Typed.Value (Int_value { value; _ }) -> Some value
+        | Value _ | Default -> None)
+  in
+  let check (covered, missing) ({ name; value } : Ty.enumerator) =
+    if is_covered covered value then (covered, missing)
+    else (value :: covered, name :: missing)
+  in
+  let _, missing =
+    State.enumerators st enum |> List.fold ~init:(values, []) check
+  in
+  List.rev missing
+
+let is_default { case; _ } =
+  match case with Typed.Default -> true | Value _ -> false
+
+(* What happens to a value that has no case. One of an enum must have one. *)
+let otherwise st s (ty : Ty.t) cases : Typed.otherwise =
+  let known = List.filter_map Fun.id cases in
+  match (ty, Switch_stmt.header s |> Option.and_then span) with
+  | Enum enum, Some at when not (List.exists is_default known) ->
+      let is_whole = List.for_all Option.is_some cases in
+      (match missing_enumerators st enum known with
+      | _ :: _ as missing when is_whole ->
+          report st (Errors.missing_cases at missing)
+      | _ -> ());
+      Impossible at
+  | _ -> Nothing
+
 (* The body of a clause without the `fallthrough;` that ends it. *)
 let split_ending ~is_last body =
   match List.rev body with
@@ -416,10 +452,9 @@ and loop_while (st : State.t) leave condition
     Flow.goto st.flow leave);
   Flow.go_on st.flow holds
 
-(* The enum unions that a `switch` can also be on are to come. *)
 and switchable st h (header : Typed.header) : Typed.header =
   match header.condition.ty with
-  | Integer _ | Bool | Error -> header
+  | Integer _ | Bool | Enum _ | Error -> header
   | ( Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _
     | Struct _ | Abstract _ | Array _ | Slice _ ) as ty ->
       h
@@ -440,8 +475,10 @@ and switch st context ~name s : Typed.stmt =
     clauses
     |> List.map (fun clause ->
         Case_clause.labels clause
-        |> List.filter_map (written_case st ~ty:header.condition.ty))
+        |> List.map (written_case st ~ty:header.condition.ty))
   in
+  let otherwise = otherwise st s header.condition.ty (List.concat cases) in
+  let cases = List.map (List.filter_map Fun.id) cases in
   report_repeated st (List.concat cases);
   let context = inside label ~name Switch_ ~leave context in
   let last = List.length clauses - 1 in
@@ -461,13 +498,12 @@ and switch st context ~name s : Typed.stmt =
   let clauses =
     List.mapi (fun i (a, b) -> clause i a b) (List.combine cases clauses)
   in
-  let is_default { case; _ } =
-    match case with Typed.Default -> true | Value _ -> false
-  in
-  if not (List.exists is_default (List.concat cases)) then
-    Flow.go_on st.flow start;
+  (match otherwise with
+  | Nothing when not (List.exists is_default (List.concat cases)) ->
+      Flow.go_on st.flow start
+  | Nothing | Impossible _ -> ());
   Flow.arrive st.flow leave;
-  Switch { label; header; clauses }
+  Switch { label; header; clauses; otherwise }
 
 (* Names of labels *)
 

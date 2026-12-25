@@ -35,7 +35,7 @@ let ending st name ~(result : Ty.t) body : Typed.stmt list =
   | Integer ty when Integer.equal ty Integer.int && String.equal name "main" ->
       [ Return (Some (typed (Int Z.zero) result)) ]
   | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-  | Function _ | Struct _ | Abstract _ | Array _ | Slice _ ->
+  | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ ->
       closing_brace body
       |> Option.iter (fun span ->
           report st (Errors.end_without_return span result));
@@ -93,48 +93,99 @@ let variables st module_ decl =
   if List.exists is_extern (Var_decl.specifiers decl) then []
   else List.filter_map (variable st module_) (Var_decl.variables decl)
 
-(* Names of constants are to come, with `constexpr`. *)
-let names_in e =
+(* Other constants can be named when there is `constexpr`. *)
+let names_other_than names e =
+  let is_known path =
+    match Path.segments path with
+    | [ token ] ->
+        List.exists
+          (fun ({ name; _ } : Interface.Elaborate.named) ->
+            Option.equal String.equal (Token.name token) (Some name))
+          names
+    | _ -> false
+  in
   find_all
     (fun node ->
-      match Cst.Node.kind node with Cst.Path -> Cst.Node.span node | _ -> None)
+      match Ast.expr node with
+      | Some (Expr_path e) -> (
+          match Expr_path.path e with
+          | Some path when is_known path -> None
+          | Some path -> span path
+          | None -> None)
+      | _ -> (
+          match Cst.Node.kind node with
+          | Cst.TyName -> Cst.Node.span node
+          | _ -> None))
     (expr_syntax e)
 
-let name_in_length span =
-  Diagnostic.not_implemented span "a name in the length of an array is"
+let name_in_constant (use : Interface.Elaborate.use) span =
+  Diagnostic.not_implemented span
+    (match use with
+    | Length -> "a name in the length of an array is"
+    | Enumerator ->
+        "a name in the value of an enumerator, other than one before it, is")
 
-let constant_length st e =
+let not_an_integer (use : Interface.Elaborate.use) =
+  match use with
+  | Length -> Errors.length_not_integer
+  | Enumerator -> Errors.enumerator_not_integer
+
+let not_a_constant (use : Interface.Elaborate.use) =
+  match use with
+  | Length -> Errors.length_not_constant
+  | Enumerator -> Errors.enumerator_not_constant
+
+let integer_constant st use e =
   let value = Expression.infer st (Some e) in
-  let rejected diagnostic =
-    ignore (reject st e diagnostic);
-    None
-  in
   match (value.ty, Constant.eval value, Cst.Node.span (expr_syntax e)) with
   | Integer _, Ok constant, _ -> Some (Constant.int_of constant)
   | Integer _, Error error, Some span ->
-      Errors.length_not_constant span error |> Option.iter (report st);
+      not_a_constant use span error |> Option.iter (report st);
       None
   | (Integer _ | Error), _, _ -> None
-  | ty, _, _ -> rejected (fun span -> Errors.length_not_integer span ty)
+  | ty, _, _ ->
+      ignore (reject st e (fun span -> not_an_integer use span ty));
+      None
 
-let rec length target e =
-  match names_in e with
-  | _ :: _ as names -> Error (List.map name_in_length names)
+(* What the names in a constant expression stand for. *)
+let constants module_ names =
+  let add interface (index, ({ name; ty; value } : Interface.Elaborate.named)) =
+    let symbol = Symbol.make module_ ~index name in
+    let kind = Interface.Constant (Integer_constant { ty; value }) in
+    let values =
+      Symbols.add symbol
+        { Interface.kind; linkage = Native }
+        interface.Interface.values
+    in
+    { interface with values }
+  in
+  names
+  |> List.mapi (fun index named -> (index, named))
+  |> List.fold ~init:Interface.empty add
+
+let rec constant target use ~names e =
+  match names_other_than names e with
+  | _ :: _ as unknown -> Error (List.map (name_in_constant use) unknown)
   | [] -> (
-      let st =
-        create target
-          (Symbol.Module_id.of_path "<length>")
-          ~resolved:Resolve.empty ~interface:Interface.empty
-          ~length:(length target) ~addressed:Symbol.Set.empty
+      let module_ = Symbol.Module_id.of_path "<constant>" in
+      let interface = constants module_ names in
+      let symbols =
+        List.map (fun (symbol, _) -> symbol) (Symbols.bindings interface.values)
       in
-      match (constant_length st e, diagnostics st) with
-      | Some length, [] -> Ok length
+      let resolved, diagnostics = Resolve.in_expression symbols e in
+      let st =
+        create target module_ ~resolved ~interface ~constant:(constant target)
+          ~addressed:Symbol.Set.empty
+      in
+      let value = integer_constant st use e in
+      match (value, diagnostics @ State.diagnostics st) with
+      | Some value, [] -> Ok value
       | _, diagnostics -> Error diagnostics)
 
 let run target module_ ~resolved ~interface file =
   let st =
     create target (Modules.id module_) ~resolved ~interface
-      ~length:(length target)
+      ~constant:(constant target)
       ~addressed:(Uses.addressed resolved (syntax file))
   in
   let decls = File.decls file in

@@ -1,0 +1,8 @@
+Shape other(Shape s) {
+    switch (s) {
+        case ROUND: return SQUARE;
+        case SQUARE: return ROUND;
+    }
+}
+
+Shape chosen() { return SQUARE; }

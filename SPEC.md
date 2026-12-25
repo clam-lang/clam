@@ -198,7 +198,14 @@ parameter-type:
 
 ### Enums
 
-Enumerations are C23's, with or without a fixed underlying type, but are written without a tag.
+Enumerations are C23's, with or without a fixed underlying type, but are written without a tag, and are types of their own:
+
+- An enumerator has the type of its enum, and not an integer type. Inside the body that declares it, it has an integer type, as in C23: the fixed underlying type, or `int` if that has its value. The enumerators are declared in the scope the body is in.
+- An enum has every value of its underlying type in C23, and here only those of its enumerators.
+- There is no coercion between an enum and any other type. `#as` converts an enum to an arithmetic type and `#to_enum` an integer to an enum (section 4).
+- An enum is not an operand of an arithmetic or bitwise operator, `++`, `--` or a compound assignment, nor an index. Two values of one enum are compared with any comparison operator, and an enum is a condition, as in C23.
+- The value of an enumerator is an integer constant expression. A `bool` is not an integer there.
+- With no fixed type the underlying type is the first of `int`, `unsigned int`, `long` and `unsigned long` that has the value of every enumerator.
 
 ### Enum unions
 
@@ -434,6 +441,8 @@ type-argument:
   - `#narrow(T, x)` gives the same value in `T`, both integer types. That `T` can represent it is checked (see Checks).
   - Neither gives `x` a type: in `#trunc(uint8_t, 300)` the literal is an `int`. A `bool` is not an integer here, and is converted with `#as`.
 - `#as` also converts any arithmetic type to any floating type, such as `long` to `double` and `double` to `float`. If the type does not have the value, the result is the nearest one it has, and an infinity for a value that is too large, as C23's Annex F has it.
+- `#as` converts an enum as it converts a value of its underlying type.
+- `#to_enum(T, x)` converts `x`, of any integer type, to the enum `T`. That an enumerator of `T` has the value is checked (see Checks), and is an error at compile time where `x` is a constant expression. `#as`, `#trunc` and `#narrow` do not convert to an enum, and `#trunc` and `#narrow` do not convert from one.
 - From a floating type to an integer type, `#trunc(T, x)` drops the fraction, as a conversion does in C23, and `#narrow(T, x)` gives the same value. `#trunc(int, 3.7)` is 3, and `#narrow(int, 3.7)` is a failed check. That `T` has the result is checked for both; a NaN and an infinity never fit.
 - `#as` does not convert one pointer type to another, remove `const`, or convert between integers and pointers. Those are library functions (the `ptr` module).
 
@@ -513,7 +522,8 @@ A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast. In 
 - a left shift of a signed operand that is negative, or whose result does not fit;
 - an index or slice bound that is out of range (see Indexing and slicing);
 - a null operand of a postfix `!`;
-- a value that does not fit in a `#narrow`, or a floating one that does not fit in a `#trunc`.
+- a value that does not fit in a `#narrow`, or a floating one that does not fit in a `#trunc`;
+- a value that no enumerator has, as the operand of a `#to_enum`, or of a `switch` on an enum that has no `default`. The second can only come from C.
 
 A failed check writes the position of its operator in the source and its reason to standard error, as in `main.c6:12:9: check failed: division by zero`, and calls `abort`.
 
@@ -959,6 +969,7 @@ macro-argument:
 | `#func` | A string literal: the name of the enclosing function |
 | `#as(T, x)` | An expression of type `T`: `x` converted to `T` (section 4) |
 | `#trunc(T, x)`, `#narrow(T, x)` | An expression of type `T`: `x` converted to `T`, which can lose information (section 4) |
+| `#to_enum(T, x)` | An expression of the enum type `T`: the integer `x` converted to `T` (section 4) |
 | `#bitcast(T, x)` | An expression of type `T` with the same bits as `x` |
 
 - The compiler reaches an invocation unless it is in an arm of a *module-switch* that is not selected (section 10).

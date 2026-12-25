@@ -63,6 +63,12 @@ let pp_rank ppf rank =
     | Long -> "long"
     | Long_long -> "long long")
 
+let for_values values =
+  [
+    int; Ranked (Int, Unsigned); Ranked (Long, Signed); Ranked (Long, Unsigned);
+  ]
+  |> List.find_opt (fun ty -> List.for_all (fits ty) values)
+
 let pp ppf = function
   | Plain_char _ -> pp_rank ppf Char
   | Ranked (Char, Signed) -> Format.pp_print_string ppf "signed char"

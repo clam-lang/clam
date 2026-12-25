@@ -1,0 +1,49 @@
+type Color = enum { RED, GREEN, BLUE };
+type Twice = enum { FIRST, ALSO_FIRST = 0, SECOND };
+
+int covered(Color c) {
+    switch (c) {
+        case RED: return 1;
+        case GREEN: return 2;
+        case BLUE: return 3;
+    }
+}
+
+int falls(Color c) {
+    int n;
+    switch (c) {
+        case RED: n = 1; fallthrough;
+        case GREEN: n = 2;
+        case BLUE: n = 3;
+    }
+    return n;
+}
+
+int not_covered(Color c) {
+    switch (c) {
+        case RED: return 1;
+        case GREEN: return 2;
+    }
+}
+
+int leaves(Color c) {
+    switch (c) {
+        case RED: return 1;
+        case GREEN: break;
+        case BLUE: return 2;
+    }
+}
+
+int main() {
+    Color c = RED;
+    Twice t = FIRST;
+    switch (c) {}
+    switch (c) { case RED: case BLUE: }
+    switch (t) { case SECOND: }
+    switch (t) { case FIRST: case ALSO_FIRST: case SECOND: }
+    switch (c) { case 0: case GREEN: }
+    switch (c) { case FIRST: default: }
+    switch (c) { case c: default: }
+    switch (#as(int, c)) { case RED: }
+    switch (c) { case RED: case RED: default: }
+}

@@ -15,13 +15,17 @@ type t =
   | Array of { element : slot; length : int }
   | Slice of slot
   | Function of signature
+  | Enum of enum
   | Error
 
 and slot = { ty : t; constness : constness }
 and signature = { params : t list; result : t; is_variadic : bool }
+and enum = { id : Body_id.t; underlying : Integer.t }
 
 type field = { name : string; slot : slot }
 type structs = field list Body_id.Map.t
+type enumerator = { name : string; value : Z.t }
+type enums = enumerator list Body_id.Map.t
 
 let mutable_ ty = { ty; constness = Mutable }
 
@@ -31,7 +35,7 @@ let rec as_const { ty; _ } =
     match ty with
     | Array { element; length } -> Array { element = as_const element; length }
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Struct _ | Abstract _ | Slice _ | Error ->
+    | Function _ | Enum _ | Struct _ | Abstract _ | Slice _ | Error ->
         ty
   in
   { ty; constness = Const }
@@ -46,7 +50,7 @@ let rec copied = function
   | Array { element; length } ->
       Array { element = mutable_ (copied element.ty); length }
   | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Struct _ | Abstract _ | Slice _ | Error ) as ty ->
+    | Function _ | Enum _ | Struct _ | Abstract _ | Slice _ | Error ) as ty ->
       ty
 
 let rec define definition = function
@@ -60,7 +64,7 @@ let rec define definition = function
             Array { element = define definition element; length }
         | Optional ty -> Optional (define definition (mutable_ ty)).ty
         | Function signature -> Function (define_signature definition signature)
-        | ( Integer _ | Floating _ | Bool | Void | Nullptr | Struct _
+        | ( Integer _ | Floating _ | Bool | Void | Nullptr | Enum _ | Struct _
           | Abstract _ | Error ) as ty ->
             ty
       in
@@ -74,7 +78,7 @@ let rec is_error = function
   | Error -> true
   | Array { element; _ } -> is_error element.ty
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Struct _ | Abstract _ | Slice _ ->
+  | Function _ | Enum _ | Struct _ | Abstract _ | Slice _ ->
       false
 
 let has_unknown_params { params; _ } = List.exists is_error params
@@ -91,8 +95,9 @@ let rec agrees a b =
   | Abstract a, Abstract b -> Symbol.equal a b
   | Array a, Array b -> a.length = b.length && slots_agree a.element b.element
   | Function a, Function b -> signatures_agree a b
+  | Enum a, Enum b -> Body_id.equal a.id b.id
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Struct _ | Abstract _ | Array _ | Slice _ ),
+      | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ ),
       _ ) ->
       false
 
@@ -121,7 +126,7 @@ let sees_untyped ~from ~into =
   match from.ty with
   | Function _ -> false
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
       sees ~from:{ from with ty = Void } ~into
 
 let rec coerces ~from ~into =
@@ -140,13 +145,15 @@ let rec coerces ~from ~into =
       && (agrees from inner || coerces ~from ~into:inner)
   | ( _,
       ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
-      | Struct _ | Abstract _ | Array _ | Slice _ | Error ) ) ->
+      | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ) ) ->
       false
 
 let converts ~from ~into =
   match (from, into) with
-  | Integer from, Integer into -> Integer.contains into from
-  | (Integer _ | Floating _ | Bool), Floating _ | Bool, Integer _ -> true
+  | (Integer from | Enum { underlying = from; _ }), Integer into ->
+      Integer.contains into from
+  | (Integer _ | Floating _ | Bool | Enum _), Floating _ | Bool, Integer _ ->
+      true
   | _ -> false
 
 let points_to_function = function
@@ -154,13 +161,13 @@ let points_to_function = function
     ->
       true
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
       false
 
 let abstract = function
   | Abstract symbol -> Some symbol
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Struct _ | Array _ | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Array _ | Slice _ | Error ->
       None
 
 let reconcile a b = if agrees a b then a else Error
@@ -179,7 +186,7 @@ let holds_by_value structs target ty =
              (fields structs id)
     | Optional ty | Array { element = { ty; _ }; _ } -> go seen ty
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Slice _ | Nullptr
-    | Function _ | Abstract _ | Error ->
+    | Function _ | Enum _ | Abstract _ | Error ->
         false
   in
   go [] ty
@@ -194,7 +201,7 @@ let rec is_assignable structs { ty; constness } =
   | Mutable, Array { element; _ } -> is_assignable structs element
   | ( Mutable,
       ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Slice _ | Abstract _ | Error ) ) ->
+      | Function _ | Enum _ | Slice _ | Abstract _ | Error ) ) ->
       true
 
 type bracket = Fixed of int | Unknown_length
@@ -211,7 +218,7 @@ let rec bracketed slot =
   | {
    ty =
      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-     | Function _ | Struct _ | Abstract _ | Slice _ | Error );
+     | Function _ | Enum _ | Struct _ | Abstract _ | Slice _ | Error );
    _;
   } ->
       ([], slot)
@@ -227,9 +234,9 @@ type printers = {
 }
 
 let pp_with pp_module =
-  let pp_struct ppf id =
+  let pp_body ~unnamed ppf id =
     Format.fprintf ppf "%a%s" pp_module (Body_id.module_ id)
-      (Body_id.name id |> Option.value ~default:"struct { ... }")
+      (Body_id.name id |> Option.value ~default:unnamed)
   in
   let rec pp ppf = function
     | Integer ty -> Integer.pp ppf ty
@@ -239,7 +246,8 @@ let pp_with pp_module =
     | Pointer slot -> Format.fprintf ppf "%a*" pp_slot slot
     | Optional ty -> Format.fprintf ppf "%a?" pp ty
     | Nullptr -> Format.pp_print_string ppf "nullptr_t"
-    | Struct id -> pp_struct ppf id
+    | Struct id -> pp_body ~unnamed:"struct { ... }" ppf id
+    | Enum { id; _ } -> pp_body ~unnamed:"enum { ... }" ppf id
     | Abstract symbol ->
         Format.fprintf ppf "%a%s" pp_module (Symbol.module_ symbol)
           (Symbol.name symbol)
@@ -253,8 +261,8 @@ let pp_with pp_module =
     match (constness, ty) with
     | Mutable, _ | Const, (Array _ | Error) -> pp ppf ty
     | ( Const,
-        ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Struct _
-        | Abstract _ ) ) ->
+        ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
+        | Struct _ | Abstract _ ) ) ->
         Format.fprintf ppf "const %a" pp ty
     | Const, (Pointer _ | Optional _ | Slice _) ->
         Format.fprintf ppf "%a const" pp ty
@@ -275,7 +283,8 @@ let pp_with pp_module =
 let rec has_zero = function
   | Integer _ | Floating _ | Bool | Optional _ | Error -> true
   | Array { element; _ } -> has_zero element.ty
-  | Void | Pointer _ | Nullptr | Function _ | Struct _ | Abstract _ | Slice _ ->
+  | Void | Pointer _ | Nullptr | Function _ | Enum _ | Struct _ | Abstract _
+  | Slice _ ->
       false
 
 let { pp; pp_slot; pp_signature } = pp_with (fun _ _ -> ())

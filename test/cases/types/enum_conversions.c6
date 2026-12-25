@@ -1,0 +1,25 @@
+type Color = enum { RED, GREEN = 5, BLUE };
+type Small = enum : unsigned char { ONE = 1 };
+type Alias = Color;
+
+int main() {
+    int n = 1;
+    Color c = #to_enum(Color, 4);
+    c = #to_enum(Color, 5 - 1);
+    c = #to_enum(Color, 5.0);
+    c = #to_enum(Color, true);
+    c = #to_enum(Color, ONE);
+    c = #to_enum(int, n);
+    c = #to_enum(Color);
+    c = #to_enum(Color, enum { X });
+    c = #as(Color, n);
+    c = #as(Color, ONE);
+    c = #trunc(Color, n);
+    c = #narrow(Color, n);
+    unsigned char u = #as(unsigned char, c);
+    u = #narrow(unsigned char, c);
+    u = #as(unsigned char, ONE);
+    bool b = #as(bool, c);
+    c = #to_enum(Alias, 5);
+    c = #as(Color, c);
+}

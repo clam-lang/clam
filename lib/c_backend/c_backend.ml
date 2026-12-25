@@ -82,6 +82,10 @@ let pp_commas pp ppf list =
   let pp_sep ppf () = Format.pp_print_string ppf ", " in
   Format.pp_print_list ~pp_sep pp ppf list
 
+let failure_text = function
+  | No_enumerator -> "no enumerator has the value of the operand of `#to_enum`"
+  | No_case -> "the value of the `switch` is no enumerator of its enum"
+
 (* A constant of a type narrower than `int` has no suffix, and C converts it. *)
 let suffix : Integer.t -> string = function
   | Plain_char _ | Ranked ((Char | Short), _) | Ranked (Int, Signed) -> ""
@@ -307,6 +311,9 @@ let rec pp_stmt ppf = function
   | Labeled (label, body) ->
       Format.fprintf ppf "%a@,%a:;" pp_block body pp_label label
   | Break label -> pp_break ppf label
+  | Fail { failure; at } ->
+      Format.fprintf ppf "c6_fail(c6_file, %a, \"%s\");" pp_position at
+        (failure_text failure)
   | Switch { value; cases; default } -> pp_switch ppf value cases default
   | Block body -> pp_block ppf body
   | Return None -> Format.pp_print_string ppf "return;"

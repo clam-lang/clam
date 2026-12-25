@@ -6,19 +6,15 @@ error: unions are not implemented yet
     ┌─ not_implemented_types.c6:4:1
   4 │  union { int x; } g;
     │  ^^^^^^^^^^^^^^^^ 
-error: enums are not implemented yet
-    ┌─ not_implemented_types.c6:5:1
-  5 │  enum { RED } h;
-    │  ^^^^^^^^^^^^ 
 error: enum unions are not implemented yet
-    ┌─ not_implemented_types.c6:6:1
-  6 │  enum union { int x; } i;
+    ┌─ not_implemented_types.c6:5:1
+  5 │  enum union { int x; } i;
     │  ^^^^^^^^^^^^^^^^^^^^^ 
 error: `typeof` is not implemented yet
-    ┌─ not_implemented_types.c6:7:1
-  7 │  typeof(c) j;
+    ┌─ not_implemented_types.c6:6:1
+  6 │  typeof(c) j;
     │  ^^^^^^^^^ 
 error: C tags are not implemented yet
-    ┌─ not_implemented_types.c6:9:1
-  9 │  struct m::t l;
+    ┌─ not_implemented_types.c6:8:1
+  8 │  struct m::t l;
     │  ^^^^^^^^^^^ 

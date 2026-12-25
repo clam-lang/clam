@@ -37,8 +37,10 @@ A thin slice goes through every phase to a running program first. Features are t
 6. Abstract types of a `.c6i`. Those of a module type come with functors.
 7. C headers.
 8. Floating types.
-9. Generics.
-10. Functors.
+9. Function pointers.
+10. Enums and enum unions.
+11. Generics.
+12. Functors.
 
 A construct that parses but is not implemented yet is an error that says so. What is missing from the steps that are done, and known bugs, are GitHub issues.
 

@@ -9,6 +9,7 @@ let empty =
     values = Symbol.Map.empty;
     types = Symbol.Map.empty;
     structs = Symbol.Body_id.Map.empty;
+    enums = Symbol.Body_id.Map.empty;
   }
 
 let prelude target =
@@ -25,6 +26,7 @@ let union a b =
     values = Symbol.Map.union first a.values b.values;
     types = Symbol.Map.union first a.types b.types;
     structs = Symbol.Body_id.Map.union first a.structs b.structs;
+    enums = Symbol.Body_id.Map.union first a.enums b.enums;
   }
 
 (* Diagnostics *)
@@ -34,6 +36,7 @@ let pp_kind ppf = function
   | Variable slot -> Ty.pp_slot ppf slot
   | Constant (Integer_constant { ty; _ }) -> Integer.pp ppf ty
   | Constant (Floating_constant { ty; _ }) -> Floating.pp ppf ty
+  | Constant (Enumerator { enum; _ }) -> Ty.pp ppf (Enum enum)
 
 let type_differs name span ~earlier =
   Diagnostic.error span
@@ -253,7 +256,7 @@ let passed_to_c st node : Ty.t -> Ty.t = function
           Elaborate.report st.elaborate (array_in_c span ty));
       Error
   | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Struct _ | Abstract _ | Slice _ | Error ) as ty ->
+    | Function _ | Enum _ | Struct _ | Abstract _ | Slice _ | Error ) as ty ->
       ty
 
 let function_ st decl =
@@ -291,6 +294,10 @@ let variables st decl =
   in
   List.iter variable (Var_decl.variables decl)
 
+let enumerator st ({ token; enum; value } : Elaborate.declared) =
+  add st (Some token)
+    { kind = Constant (Enumerator { enum; value }); linkage = Native }
+
 (* [Modules] has reported the declarations it does not handle. *)
 let declaration st = function
   | Decl_fn decl when List.is_empty (Fn_decl.type_params decl) ->
@@ -302,14 +309,14 @@ let declaration st = function
   | Decl_module _ | Decl_module_type _ | Decl_error _ ->
       ()
 
-let read target module_ origin ~declared ~included ~length file =
+let read target module_ origin ~declared ~included ~constant file =
   let known = union declared included in
   let types : types =
     { module_; progress = Symbol.Map.map (fun ty -> Defined ty) known.types }
   in
   let elaborate =
     Elaborate.create target (Modules.id module_) origin ~structs:known.structs
-      ~length ~name:(named types)
+      ~enums:known.enums ~constant ~name:(named types)
   in
   let decls = File.decls file in
   let type_defs =
@@ -331,7 +338,7 @@ let read target module_ origin ~declared ~included ~length file =
   let values = Symbol.Map.map (define_value definition) declared.values in
   let st = { module_; elaborate; values } in
   List.iter (declaration st) decls;
-  Elaborate.finish elaborate;
+  List.iter (enumerator st) (Elaborate.finish elaborate);
   let is_own = Symbol.Module_id.equal (Modules.id module_) in
   let types =
     types.progress
@@ -344,4 +351,10 @@ let read target module_ origin ~declared ~included ~length file =
         is_own (Symbol.Body_id.module_ id))
     |> Symbol.Body_id.Map.map (List.map (define_field definition))
   in
-  ({ values = st.values; types; structs }, Elaborate.diagnostics elaborate)
+  let enums =
+    Elaborate.enums elaborate
+    |> Symbol.Body_id.Map.filter (fun id _ ->
+        is_own (Symbol.Body_id.module_ id))
+  in
+  ( { values = st.values; types; structs; enums },
+    Elaborate.diagnostics elaborate )

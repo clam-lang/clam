@@ -1,0 +1,14 @@
+type Color = enum { RED, GREEN, RED };
+int GREEN = 1;
+type Other = enum { BLUE, main };
+
+int main() {
+    int LOCAL = 1;
+    enum { LOCAL, TWICE, TWICE } x = TWICE;
+    { enum { INNER } y = INNER; }
+    x = INNER;
+    Color BLUE = RED;
+    x = Color::RED;
+    RED r;
+    return BLUE == RED;
+}

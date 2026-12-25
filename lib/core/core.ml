@@ -60,6 +60,11 @@ type position_kind =
   | Slice_end  (** against the length *)
   | Slice_start  (** against the end of the slice *)
 
+(** Why a [Fail] is reached. *)
+type failure =
+  | No_enumerator  (** has the operand of a [#to_enum] as its value *)
+  | No_case  (** is for the value of a [switch] on an enum *)
+
 type expr =
   | Constant of constant
   | Load of place  (** the value there *)
@@ -158,6 +163,7 @@ type stmt =
     }
       (** the [Break] of the case that [value] equals, or of [default]. The
           constants are different. *)
+  | Fail of { failure : failure; at : position }  (** a failed check *)
   | Block of stmt list
   | Return of expr option
 

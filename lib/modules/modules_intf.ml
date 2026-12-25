@@ -43,6 +43,9 @@ module type S = sig
   (** A module as names see it: what it declares at its top level. It has no
       links to a syntax tree. *)
 
+  val empty : Symbol.Module_id.t -> t
+  (** One that declares nothing. *)
+
   val id : t -> Symbol.Module_id.t
   val find : string -> t -> entity entry option
   val find_module : string -> t -> t entry option

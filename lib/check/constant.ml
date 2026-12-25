@@ -6,6 +6,7 @@ type undefined =
   | Shift_count
   | Shift_of_negative
   | Does_not_fit
+  | No_enumerator
   | Out_of_bounds
 
 type error = Not_constant | Undefined of undefined | Already_reported
@@ -50,7 +51,7 @@ let arith ty (op : Operator.arith) a b =
 
 let integer_type (e : expr) =
   match e.ty with
-  | Integer ty -> ty
+  | Integer ty | Enum { underlying = ty; _ } -> ty
   | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
   | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
       failwith "an integer of another type"
@@ -61,7 +62,7 @@ let element_type (e : expr) =
   match e.ty with
   | Slice { ty; _ } -> ty
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Struct _ | Abstract _ | Array _ | Error ->
+  | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Error ->
       failwith "a slice of another type"
 
 let holds (op : Operator.compare) order =
@@ -138,6 +139,12 @@ let narrow ty = function
           Ok (int_value ty value))
   | value -> checked ty (int_of value) ~otherwise:Does_not_fit
 
+let is_enumerator (enumerators : Ty.enumerator list) value =
+  let value = int_of value in
+  enumerators
+  |> List.exists (fun ({ value = other; _ } : Ty.enumerator) ->
+      Z.equal value other)
+
 let truncate ty value =
   Floating.truncate ty (floating_of value)
   |> Option.fold ~none:(Error (Undefined Does_not_fit)) ~some:(fun value ->
@@ -175,6 +182,11 @@ let rec eval (e : expr) =
   | Truncate { value; _ } ->
       let* value = eval value in
       truncate (integer_type e) value
+  | To_enum { value; enumerators; _ } ->
+      let* value = eval value in
+      if is_enumerator enumerators value then
+        Ok (int_value (integer_type e) (int_of value))
+      else Error (Undefined No_enumerator)
   | Arith { op; lhs; rhs; _ } ->
       let* a = eval lhs in
       let* b = eval rhs in

@@ -29,10 +29,22 @@ let may_lose_fraction ty =
      checks that it has none"
     Ty.pp ty
 
+let written_to_enum ty =
+  Format.asprintf
+    "`#to_enum(%a, ...)` converts an integer, and checks that an enumerator \
+     has its value"
+    Ty.pp ty
+
+let through_integer underlying =
+  Format.asprintf "convert it to an integer first: `#as(%a, ...)`" Integer.pp
+    underlying
+
 (* What can be said of a number that is converted to another type of number. *)
 let number_note ~(from : Ty.t) ~(into : Ty.t) =
   match (from, into) with
   | _ when Ty.converts ~from ~into -> [ written_as into ]
+  | _, Enum _ -> [ written_to_enum into ]
+  | Enum { underlying; _ }, Integer _ -> [ through_integer underlying ]
   | Integer _, Integer _ -> [ may_lose into ]
   | Floating _, Integer _ -> [ may_lose_fraction into ]
   | _ -> []
@@ -56,7 +68,8 @@ let is_char ({ ty; _ } : Ty.slot) =
 
 let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   match (expected, found) with
-  | (Integer _ | Floating _), (Integer _ | Floating _ | Bool) ->
+  | (Integer _ | Floating _), (Integer _ | Floating _ | Bool | Enum _)
+  | Enum _, Integer _ ->
       number_note ~from:found ~into:expected
   | Bool, (Integer _ | Floating _) -> [ compare_with_zero ]
   | (Pointer _ | Optional _), Integer _ -> [ use_nullptr ]
@@ -71,7 +84,8 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
          && Option.is_none (Ty.Body_id.name b) ->
       [ "each `struct { ... }` that is written is a type of its own" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
+      | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error
+        ),
       _ ) ->
       []
 
@@ -92,9 +106,12 @@ let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
   | Floating a, Floating b -> [ written_as (Floating (Floating.wider a b)) ]
   | Floating _, Integer _ -> [ written_as lhs ]
   | Integer _, Floating _ -> [ written_as rhs ]
+  | Enum { underlying; _ }, Integer _ | Integer _, Enum { underlying; _ } ->
+      [ through_integer underlying ]
   | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
+      | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error
+        ),
       _ ) ->
       []
 
@@ -105,10 +122,17 @@ let operands_differ span ~operator ~lhs ~rhs =
     ~notes:(operands_note ~lhs ~rhs)
     (Format.asprintf "both operands of `%s` must have the same type" operator)
 
-let no_arithmetic span ty =
+let no_arithmetic span (ty : Ty.t) =
+  let notes =
+    match ty with
+    | Enum { underlying; _ } -> [ through_integer underlying ]
+    | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+    | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+        []
+  in
   Diagnostic.error span
     ~label:(Format.asprintf "arithmetic on `%a`" Ty.pp ty)
-    "the operands of an arithmetic operator must be numbers"
+    ~notes "the operands of an arithmetic operator must be numbers"
 
 let not_for_floating span ~operator ty =
   Diagnostic.error span
@@ -168,7 +192,7 @@ let unset span name (ty : Ty.t) =
     | Struct _ -> [ "a struct is assigned to as a whole, not by its members" ]
     | Array _ -> [ "an array is assigned to as a whole, not by its elements" ]
     | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
-    | Nullptr | Function _ | Abstract _ | Error ->
+    | Nullptr | Function _ | Enum _ | Abstract _ | Error ->
         []
   in
   Diagnostic.error span ~label:"may not have a value yet" ~notes
@@ -212,6 +236,9 @@ let not_an_index span ty = has_type span ty "an index must be an integer"
 
 let length_not_integer span ty =
   has_type span ty "the length of an array must be an integer"
+
+let enumerator_not_integer span ty =
+  has_type span ty "the value of an enumerator must be an integer"
 
 let slice_of_value span =
   Diagnostic.not_decided span
@@ -313,7 +340,8 @@ let conversion_arguments span macro =
 let no_conversion span ~(from : Ty.t) ~(into : Ty.t) =
   let notes =
     match (from, into) with
-    | (Integer _ | Floating _), Integer _ -> number_note ~from ~into
+    | (Integer _ | Floating _ | Enum _), Integer _ | Integer _, Enum _ ->
+        number_note ~from ~into
     | (Integer _ | Floating _), Bool -> [ compare_with_zero ]
     | Optional _, Pointer _ -> [ may_be_null ]
     | _ -> []
@@ -328,6 +356,7 @@ let not_integers span macro ~(from : Ty.t) ~(into : Ty.t) =
     match (from, into) with
     | (Integer _ | Floating _), Bool -> [ compare_with_zero ]
     | _ when Ty.converts ~from ~into -> [ written_as into ]
+    | Integer _, Enum _ | Enum _, Integer _ -> number_note ~from ~into
     | _ -> []
   in
   let from, into = pair from into in
@@ -335,6 +364,21 @@ let not_integers span macro ~(from : Ty.t) ~(into : Ty.t) =
     ~label:(Format.asprintf "from `%s` to `%s`" from into)
     ~notes
     (Format.asprintf "`%s` must convert a number to an integer type" macro)
+
+let not_to_enum span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "to `%a`" Ty.pp ty)
+    "`#to_enum` must be given an enum to convert to"
+
+let not_from_integer span ~from =
+  Diagnostic.error span
+    ~label:(Format.asprintf "from `%a`" Ty.pp from)
+    "`#to_enum` must convert an integer"
+
+let no_such_enumerator span ty =
+  Diagnostic.error span ~label:"has another value"
+    (Format.asprintf "the operand must be the value of an enumerator of `%a`"
+       Ty.pp ty)
 
 let not_a_value span =
   Diagnostic.error span ~label:"has type `void`"
@@ -366,7 +410,7 @@ let not_for_c span (ty : Ty.t) =
         [ "a C string is written `c\"...\"`" ]
     | Slice _ -> [ "a pointer to the elements is `.ptr`" ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Struct _ | Abstract _ | Array _ | Error ->
+    | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Error ->
         []
   in
   Diagnostic.error span
@@ -408,6 +452,7 @@ let undefined_label : Constant.undefined -> string = function
   | Shift_count -> "shifts by a count out of range"
   | Shift_of_negative -> "shifts a negative number left"
   | Does_not_fit -> "does not fit in the type it is converted to"
+  | No_enumerator -> "is the value of no enumerator"
   | Out_of_bounds -> "is out of bounds"
 
 let inferred_without_initializer span =
@@ -468,3 +513,11 @@ let must_be_constant what span (error : Constant.error) =
 let not_constant = must_be_constant "the initializer of a module's variable"
 let length_not_constant = must_be_constant "the length of an array"
 let case_not_constant = must_be_constant "the value of a `case`"
+let enumerator_not_constant = must_be_constant "the value of an enumerator"
+
+let missing_cases span names =
+  let text = names |> List.map (Format.asprintf "`%s`") in
+  Diagnostic.error span
+    ~label:(Format.asprintf "missing %s" (String.concat ", " text))
+    ~notes:[ "`default:` is for all of the others" ]
+    "a `switch` on an enum must have a case for each enumerator, or a `default`"

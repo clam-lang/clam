@@ -21,6 +21,7 @@ type t =
   | Slice of slot  (** a pointer to the first element, and how many there are *)
   | Function of signature
       (** not the type of any value: what a pointer to a function points to *)
+  | Enum of enum  (** the value of one of its enumerators *)
   | Error  (** of something that has been reported; it agrees with any type *)
 
 and slot = private { ty : t; constness : constness }
@@ -34,11 +35,18 @@ and signature = {
   is_variadic : bool;  (** declared with `...`, which only a C function is *)
 }
 
+and enum = { id : Body_id.t; underlying : Integer.t }
+
 type field = { name : string; slot : slot }
 
 type structs = field list Body_id.Map.t
 (** The members of structs, in order. A member that a [t] has the index of is
     found here. *)
+
+type enumerator = { name : string; value : Z.t }
+
+type enums = enumerator list Body_id.Map.t
+(** The enumerators of enums, in order. *)
 
 val mutable_ : t -> slot
 
@@ -65,9 +73,10 @@ val coerces : from:t -> into:t -> bool
     agree, which need no conversion. *)
 
 val converts : from:t -> into:t -> bool
-(** Whether `#as` converts between the two, which are types of numbers or
-    `bool`: to an integer type that has every value of the first, or to any
-    floating type. This is true of such a type and itself. *)
+(** Whether `#as` converts between the two, of which the first is a type of
+    numbers, `bool` or an enum, and the second a type of numbers: to an integer
+    type that has every value of the first, or to any floating type. This is
+    true of such a type and itself. *)
 
 val reconcile : t -> t -> t
 (** What two types that should be one stand for: [Error] when they differ. *)

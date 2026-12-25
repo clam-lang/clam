@@ -253,6 +253,13 @@ let declare_token token ~kind ~role st =
   | Some (name, span) -> declare name { role; kind; span } st
   | None -> st
 
+(* As in C, the enumerators of a type are declared where the type is written. *)
+let enumerators ty st =
+  ty
+  |> Option.fold ~none:[] ~some:Type.enumerators
+  |> List.fold ~init:st (fun st enumerator ->
+      declare_token (Enumerator.name enumerator) ~kind:Constant ~role:Defines st)
+
 let is_extern (token : Token.t) =
   match token.kind with Extern -> true | _ -> false
 
@@ -305,8 +312,9 @@ let variable_role st ~extern =
 let variables decl st =
   let written = Var_decl.specifiers decl in
   let role = variable_role st ~extern:(List.exists is_extern written) in
+  let st = st |> specifiers written |> enumerators (Var_decl.ty decl) in
   Var_decl.variables decl
-  |> List.fold ~init:(specifiers written st) (fun st variable ->
+  |> List.fold ~init:st (fun st variable ->
       declare_token (Variable.name variable) ~kind:Variable ~role st)
 
 let abstract_type decl name st =
@@ -322,7 +330,8 @@ let type_ decl st =
   | param :: _, _ ->
       st |> not_implemented_node param "generic types are" |> add_unknown name
   | [], None -> abstract_type decl name st
-  | [], Some _ -> declare_token name ~kind:Type ~role:Defines st
+  | [], (Some _ as ty) ->
+      st |> declare_token name ~kind:Type ~role:Defines |> enumerators ty
 
 (* Modules *)
 

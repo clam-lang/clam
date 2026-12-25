@@ -13,6 +13,8 @@ type t = {
   elaborate : Interface.Elaborate.t;
   mutable locals : Ty.slot Symbols.t;  (** of every function checked so far *)
   mutable local_types : local_type Symbols.t;
+  mutable constants : Interface.constant Symbols.t;
+      (** the enumerators declared in functions *)
   mutable next_label : int;
   flow : Flow.t;
   addressed : Symbol.Set.t;
@@ -25,15 +27,17 @@ val create :
   Symbol.Module_id.t ->
   resolved:Resolve.t ->
   interface:Interface.t ->
-  length:(Ast.expr -> (Z.t, Diagnostic.t list) result) ->
+  constant:Interface.Elaborate.constant ->
   addressed:Symbol.Set.t ->
   t
-(** [length] is as for [Interface.Elaborate.create]. *)
+(** [constant] is as for [Interface.Elaborate.create]. *)
 
 val new_label : t -> Typed.label
 
 val structs : t -> Ty.structs
 (** Those of the interface and those met in functions so far. *)
+
+val enumerators : t -> Ty.enum -> Ty.enumerator list
 
 val value_type : t -> Ast.type_ -> Ty.t
 (** The type of a compound literal, or of a conversion. *)

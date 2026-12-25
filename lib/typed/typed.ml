@@ -38,6 +38,9 @@ and desc =
   | Truncate of { value : expr; at : Span.t }
       (** a floating number to the integer type of the whole, without its
           fraction, and checked to fit *)
+  | To_enum of { value : expr; enumerators : Ty.enumerator list; at : Span.t }
+      (** an integer to the enum of the whole, checked to be the value of one of
+          these *)
   | Elements of expr list  (** an array, every element in order *)
   | Zeroes  (** an array *)
   | Slice_literal of expr list  (** a slice of an unnamed array of these *)
@@ -112,8 +115,12 @@ type stmt =
       step : stmt list;
       body : stmt list;
     }
-  | Switch of { label : label; header : header; clauses : clause list }
-      (** on the header's condition, which is any value here *)
+  | Switch of {
+      label : label;
+      header : header;
+      clauses : clause list;
+      otherwise : otherwise;
+    }  (** on the header's condition, which is any value here *)
   | Break of label
   | Continue of label
   | Invalid_stmt  (** what was here has been reported *)
@@ -124,6 +131,13 @@ and clause = { cases : case list; body : stmt list; ending : ending }
 (** The statements that one or more labels share. *)
 
 and case = Value of constant | Default
+
+(** What a [Switch] with no [Default] does with a value it has no case for. *)
+and otherwise =
+  | Nothing
+  | Impossible of Span.t
+      (** it has a case for each enumerator, so another value is a failed check
+      *)
 
 (** Where the end of a clause's body leads. *)
 and ending = Leaves | Falls_through

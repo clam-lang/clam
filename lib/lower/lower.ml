@@ -23,7 +23,7 @@ type lowered_sequence = {
 }
 
 let rec ty : Ty.t -> Core.ty = function
-  | Integer ty -> Integer ty
+  | Integer ty | Enum { underlying = ty; _ } -> Integer ty
   | Floating ty -> Floating ty
   | Bool -> Bool
   | Pointer { ty = Void | Abstract _; _ } | Nullptr -> Void_pointer
@@ -42,7 +42,8 @@ let rec ty : Ty.t -> Core.ty = function
 let result_ty : Ty.t -> Core.ty option = function
   | Void -> None
   | ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-    | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ) as t ->
+    | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error )
+    as t ->
       Some (ty t)
 
 let signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
@@ -61,6 +62,7 @@ let fresh st =
   st.next <- index + 1;
   index
 
+let new_label st = Core.Label (fresh st)
 let new_local st name ty : Core.local = { index = fresh st; name; ty }
 let temporary st ty = new_local st "tmp" ty
 
@@ -129,13 +131,13 @@ let constant_size length =
 let element_type : Ty.t -> Ty.t = function
   | Array { element; _ } | Slice element -> element.ty
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Struct _ | Abstract _ | Error ->
+  | Function _ | Enum _ | Struct _ | Abstract _ | Error ->
       failwith "elements of another type"
 
 let array_length : Ty.t -> int = function
   | Array { length; _ } -> length
   | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
-  | Nullptr | Function _ | Struct _ | Abstract _ | Error ->
+  | Nullptr | Function _ | Enum _ | Struct _ | Abstract _ | Error ->
       failwith "the length of another type"
 
 (* Whether reading a place twice costs no more than keeping what is in it. *)
@@ -177,14 +179,14 @@ let in_order st operands =
 let truth : Typed.expr -> Core.expr -> Core.expr =
  fun typed value ->
   match typed.ty with
-  | Integer _ | Floating _ | Pointer _ | Optional _ | Nullptr ->
+  | Integer _ | Floating _ | Enum _ | Pointer _ | Optional _ | Nullptr ->
       Is_nonzero value
   | Bool | Void | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error
     ->
       value
 
 let integer_type : Ty.t -> Integer.t = function
-  | Integer ty -> ty
+  | Integer ty | Enum { underlying = ty; _ } -> ty
   | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
   | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
       failwith "an integer of another type"
@@ -195,7 +197,7 @@ let integer (t : Ty.t) value =
 let floating_type : Ty.t -> Floating.t = function
   | Floating ty -> ty
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
-  | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
       failwith "a floating number of another type"
 
 let floating (t : Ty.t) value =
@@ -299,6 +301,7 @@ let rec expr st (e : Typed.expr) =
       map (expr st operand) (narrow st operand.ty e.ty ~at)
   | Truncate { value; at } ->
       map (expr st value) (to_integer st e.ty Dropped ~at)
+  | To_enum { value; enumerators; at } -> to_enum st e.ty value enumerators ~at
   | Not operand -> map (condition st operand) (fun value -> Core.Not value)
   | Arith { op; lhs; rhs; at } -> binary st lhs rhs (arith st e.ty op ~at)
   | Compare (op, a, b) -> binary st a b (fun a b -> Core.Compare (op, a, b))
@@ -474,6 +477,33 @@ and make_array st t elements =
   in
   { before; value = Make_array { element = ty (element_type t); values } }
 
+(* A statement that goes to [failed] where the check fails, and what does it. *)
+and or_fail st failed stmt failure ~at : Core.stmt list =
+  [ Labeled (failed, [ stmt ]); Fail { failure; at = position st at } ]
+
+and to_enum st into (operand : Typed.expr) enumerators ~at =
+  let from = integer_type operand.ty in
+  let { before; value } = expr st operand |> hold st (operand_ty operand) in
+  let found = new_label st in
+  let failed = new_label st in
+  let constants =
+    enumerators
+    |> List.map (fun ({ value; _ } : Ty.enumerator) -> value)
+    |> List.filter (Integer.fits from)
+    |> List.sort_uniq Z.compare
+    |> List.map (fun value -> Core.Integer_value { ty = from; value })
+  in
+  let cases =
+    match constants with [] -> [] | _ :: _ -> [ (constants, found) ]
+  in
+  let search = Core.Switch { value; cases; default = failed } in
+  {
+    before =
+      before
+      @ [ Core.Labeled (found, or_fail st failed search No_enumerator ~at) ];
+    value = Cast (ty into, value);
+  }
+
 (* The array is declared apart from its value, so that [hoisted] finds it. *)
 and slice_literal st t elements =
   let element = ty (element_type t) in
@@ -641,8 +671,6 @@ module Labels = Map.Make (Int)
 type exits = { leave : Core.label; continue : Core.label option }
 (** [continue] is [None] for a `switch`. *)
 
-let new_label st = Core.Label (fresh st)
-
 let find (Typed.Label label) exits =
   match Labels.find_opt label exits with
   | Some found -> found
@@ -663,7 +691,7 @@ and stmt_breaks label : Core.stmt -> bool = function
       default = label || List.exists (fun (_, target) -> target = label) cases
   | If { then_; else_; _ } -> breaks label then_ || breaks label else_
   | Loop { body; _ } | Labeled (_, body) | Block body -> breaks label body
-  | Declare _ | Assign _ | Call _ | Discard _ | Return _ -> false
+  | Declare _ | Assign _ | Call _ | Discard _ | Fail _ | Return _ -> false
 
 (* A block that can be left early, if anything in it does so. *)
 let labeled label body : Core.stmt list =
@@ -709,7 +737,8 @@ let rec stmt st exits : Typed.stmt -> Core.stmt list = function
       in
       let after _ = stmts st exits step in
       [ Block (init @ [ loop st exits label ~before ~body ~after ]) ]
-  | Switch { label; header = h; clauses } -> [ switch st exits label h clauses ]
+  | Switch { label; header = h; clauses; otherwise } ->
+      [ switch st exits label h clauses otherwise ]
   | Break label -> [ Break (find label exits).leave ]
   | Continue label -> [ Break (continue label exits) ]
   | Invalid_stmt -> failwith "a statement that was reported reached Lower"
@@ -731,7 +760,7 @@ and loop st exits label ~before ~body ~after : Core.stmt =
    {v
      leave: { second: { first: { switch ... } body of first; break leave } body of second }
    v} *)
-and switch st exits label h clauses : Core.stmt =
+and switch st exits label h clauses otherwise : Core.stmt =
   let leave = new_label st in
   let exits = add label { leave; continue = None } exits in
   let before, value = switched st h in
@@ -742,6 +771,14 @@ and switch st exits label h clauses : Core.stmt =
         (entry, cases, clause_body st exits leave body ending))
       clauses
   in
+  let default, unmatched =
+    match (default_of clauses, otherwise) with
+    | Some entry, _ -> (entry, None)
+    | None, Nothing -> (leave, None)
+    | None, Impossible at ->
+        let unmatched = new_label st in
+        (unmatched, Some at)
+  in
   let dispatch : Core.stmt =
     Switch
       {
@@ -750,11 +787,16 @@ and switch st exits label h clauses : Core.stmt =
           clauses
           |> List.map (fun (entry, cases, _) -> (constants st cases, entry))
           |> List.filter (fun (constants, _) -> not (List.is_empty constants));
-        default = default_of leave clauses;
+        default;
       }
   in
+  let dispatched =
+    match unmatched with
+    | None -> [ dispatch ]
+    | Some at -> or_fail st default dispatch No_case ~at
+  in
   let enter inner (entry, _, body) = Core.Labeled (entry, inner) :: body in
-  Labeled (leave, before @ List.fold ~init:[ dispatch ] enter clauses)
+  Labeled (leave, before @ List.fold ~init:dispatched enter clauses)
 
 and clause_body st exits leave body ending : Core.stmt list =
   let body = Core.Block (stmts st exits body) in
@@ -768,13 +810,12 @@ and constants st cases =
     | Typed.Value value -> Some (constant st value)
     | Default -> None)
 
-and default_of leave clauses =
+and default_of clauses =
   let has_default (_, cases, _) =
     List.exists (function Typed.Default -> true | Value _ -> false) cases
   in
-  match List.find_opt has_default clauses with
-  | Some (entry, _, _) -> entry
-  | None -> leave
+  clauses |> List.find_opt has_default
+  |> Option.map (fun (entry, _, _) -> entry)
 
 (* Declarations *)
 

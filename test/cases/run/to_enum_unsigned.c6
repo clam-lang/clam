@@ -1,0 +1,6 @@
+type Sign = enum { NEGATIVE = -1, ZERO };
+
+int main() {
+    unsigned int n = 4294967295;
+    Sign s = #to_enum(Sign, n);
+}

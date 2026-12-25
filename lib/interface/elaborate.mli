@@ -1,22 +1,37 @@
 (** Written types as types. It keeps what elaborating the types of one file
-    accumulates: the structs whose bodies it has seen and the diagnostics.
+    accumulates: the structs and enums whose bodies it has seen and the
+    diagnostics.
 
     The members of a struct wait until [finish], so that a name can be bound to
     a struct whose members use that name. *)
 
 type t
 
+(** What a constant expression in a type is for. *)
+type use = Length | Enumerator
+
+type named = { name : string; ty : Integer.t; value : Z.t }
+(** An enumerator, for the values of those after it. *)
+
+type constant =
+  use -> names:named list -> Ast.expr -> (Z.t, Source.Diagnostic.t list) result
+(** The value of a constant expression, or what is wrong with it. [names] are
+    those it can have in it. *)
+
+type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
+(** An enumerator, which is a constant where the body of its enum is. *)
+
 val create :
   Target.t ->
   Symbol.Module_id.t ->
   Symbol.Body_id.origin ->
   structs:Ty.structs ->
-  length:(Ast.expr -> (Z.t, Source.Diagnostic.t list) result) ->
+  enums:Ty.enums ->
+  constant:constant ->
   name:(t -> Ast.path -> Ty.slot) ->
   t
-(** [structs] are the ones known already. [name] gives the type that a path
-    names, and reports one that names no type. [length] is the value of a
-    constant expression, or what is wrong with it. *)
+(** [structs] and [enums] are the ones known already. [name] gives the type that
+    a path names, and reports one that names no type. *)
 
 val result : t -> Ast.type_ -> Ty.t
 (** The type of what a function returns, which can be `void`. *)
@@ -25,8 +40,9 @@ val param : t -> Ast.param -> Ty.t
 (** The type of a parameter, which can be an abstract type, as the result can.
 *)
 
-val value : t -> Ast.type_ -> Ty.slot
-(** The type of a member or an operand, which must have a size. *)
+val operand : t -> Ast.type_ -> Ty.slot
+(** The type of a compound literal or of a conversion, which must have a size.
+*)
 
 val param_constness : t -> Ast.type_ -> Ty.constness
 (** Whether a parameter is `const` in the body of the function, which its type
@@ -53,9 +69,11 @@ val definition_of_abstract : t -> name:string -> Ast.type_ -> Ty.slot
 val incomplete : Symbol.t -> Source.Span.t -> Source.Diagnostic.t
 (** What is said where an abstract type needs a size. *)
 
-val finish : t -> unit
-(** Elaborate the members of every struct seen since the last time. *)
+val finish : t -> declared list
+(** Elaborate the members of every struct seen since the last time, and give the
+    enumerators seen since then. *)
 
 val structs : t -> Ty.structs
+val enums : t -> Ty.enums
 val report : t -> Source.Diagnostic.t -> unit
 val diagnostics : t -> Source.Diagnostic.t list

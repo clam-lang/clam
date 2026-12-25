@@ -98,6 +98,15 @@ val case_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
 val default_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
 val length_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
 val case_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
+
+val enumerator_not_constant :
+  Source.Span.t -> Constant.error -> Diagnostic.t option
+
+val enumerator_not_integer : Source.Span.t -> Ty.t -> Diagnostic.t
+val missing_cases : Source.Span.t -> string list -> Diagnostic.t
+val not_to_enum : Source.Span.t -> Ty.t -> Diagnostic.t
+val not_from_integer : Source.Span.t -> from:Ty.t -> Diagnostic.t
+val no_such_enumerator : Source.Span.t -> Ty.t -> Diagnostic.t
 val end_without_return : Source.Span.t -> Ty.t -> Diagnostic.t
 
 val not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option

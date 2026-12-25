@@ -1,0 +1,6 @@
+type Color = enum { RED, GREEN = 5, BLUE };
+
+int main() {
+    int n = 4;
+    Color c = #to_enum(Color, n);
+}
