@@ -63,11 +63,24 @@ let errors unit_ =
         place = place_of (F.diagnostic_location diagnostic);
       })
 
-let files unit_ =
+type inclusion = { file : Path.t; depth : int }
+
+(* The file that was parsed is at depth 0. *)
+let inclusions unit_ =
   let found = ref [] in
-  let visit file _ _ _ = found := path_of file :: !found in
+  let visit file _ depth _ =
+    found :=
+      { file = path_of file; depth = Unsigned.UInt.to_int depth } :: !found
+  in
   F.visit_inclusions unit_ visit null;
   List.rev !found
+
+let files unit_ = inclusions unit_ |> List.map (fun { file; _ } -> file)
+
+let included unit_ =
+  inclusions unit_
+  |> List.filter_map (fun { file; depth } ->
+      if depth = 1 then Some file else None)
 
 (* Declarations *)
 

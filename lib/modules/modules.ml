@@ -1,4 +1,5 @@
 include Modules_intf.Types
+module File_path = Path
 open Ast
 module Diagnostic = Source.Diagnostic
 module Module_id = Symbol.Module_id
@@ -8,6 +9,7 @@ type 'a named = { entry : 'a entry; span : Source.Span.t }
 
 type t = {
   id : Module_id.t;
+  header_files : File_path.t list;
   entities : entity entry Names.t;
   modules : t entry Names.t;
   tags : tag Names.t;
@@ -28,6 +30,7 @@ let nothing_used =
   { named_entities = Names.empty; named_modules = Names.empty; opened = [] }
 
 let id m = m.id
+let header_files m = m.header_files
 let find name m = Names.find_opt name m.entities
 let find_module name m = Names.find_opt name m.modules
 let next_index m = m.next_index
@@ -791,6 +794,7 @@ let usings decls st =
 let empty id =
   {
     id;
+    header_files = [];
     entities = Names.empty;
     modules = Names.empty;
     tags = Names.empty;
@@ -798,9 +802,10 @@ let empty id =
     next_index = 0;
   }
 
-let of_headers ~tags entries =
+let of_headers ~files ~tags entries =
   {
     (empty Module_id.c) with
+    header_files = files;
     entities = Names.of_seq (List.to_seq entries);
     tags = Names.of_seq (List.to_seq tags);
   }

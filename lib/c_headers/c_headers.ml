@@ -27,6 +27,7 @@ type t = {
   mutable indexes : int Keys.t;
   mutable interface : Interface.t;
   mutable files : Path.t list;
+  mutable places : C_include.place Symbol.Map.t;
 }
 
 type configuration = {
@@ -36,10 +37,16 @@ type configuration = {
 }
 
 let create () =
-  { indexes = Keys.empty; interface = Interface.empty; files = [] }
+  {
+    indexes = Keys.empty;
+    interface = Interface.empty;
+    files = [];
+    places = Symbol.Map.empty;
+  }
 
 let types t = t.interface
 let files t = List.sort_uniq Path.compare t.files
+let places t = t.places
 
 (* One import *)
 
@@ -407,11 +414,23 @@ let add_value import symbol kind linkage =
       let values = Symbol.Map.add symbol value interface.values in
       import.shared.interface <- { interface with values }
 
-(* Functions and variables. The C that uses one includes its headers. *)
-
 let place_of cursor : C_include.place option =
   let { Clang.file; offset; _ } = Clang.place cursor in
   Option.map (fun file : C_include.place -> { file; offset }) file
+
+(* A definition is preferred to the first declaration. *)
+let locate import symbol cursor =
+  let shared = import.shared in
+  let set cursor =
+    place_of cursor
+    |> Option.iter (fun place ->
+        shared.places <- Symbol.Map.add symbol place shared.places)
+  in
+  match Clang.definition cursor with
+  | Some definition -> set definition
+  | None -> if not (Symbol.Map.mem symbol shared.places) then set cursor
+
+(* Functions and variables. The C that uses one includes its headers. *)
 
 (* One that a header defines can differ for each list of headers. *)
 let is_internal cursor = Clang.linkage cursor = Internal
@@ -431,6 +450,7 @@ let from_header import cursor name ~params kind =
   in
   let symbol = symbol import key name in
   add_value import symbol kind (C_header (declared import cursor name ~params));
+  locate import symbol cursor;
   symbol
 
 let function_ import cursor name =
@@ -456,7 +476,7 @@ let variable import cursor name =
       in
       from_header import cursor name ~params:[] kind |> known Variable
 
-let type_entry import name ty : entry =
+let type_entry import cursor name ty : entry =
   match unsupported Pointee ty with
   | Some text -> uses_type name text
   | None ->
@@ -466,10 +486,11 @@ let type_entry import name ty : entry =
       let interface = import.shared.interface in
       let types = Symbol.Map.add symbol slot interface.types in
       import.shared.interface <- { interface with types };
+      locate import symbol cursor;
       known Type symbol
 
 let typedef import cursor name =
-  type_entry import name (Clang.underlying cursor)
+  type_entry import cursor name (Clang.underlying cursor)
 
 let constant_key name : Interface.constant -> Key.t = function
   | Integer_constant { ty; value } ->
@@ -485,20 +506,19 @@ let constant_key name : Interface.constant -> Key.t = function
   | Null -> Constant { name; ty = "nullptr"; value = "" }
   | Enumerator _ -> failwith "an enumerator of C's with a type of its own"
 
-let constant import name constant =
+let constant import cursor name constant =
   let symbol = symbol import (constant_key name constant) name in
   add_value import symbol (Constant constant) C_symbol;
+  locate import symbol cursor;
   known Constant symbol
-
-let integer import name ty value =
-  constant import name (Integer_constant { ty; value })
 
 let enumerators import enum =
   let entry child =
     let name = Clang.name child in
     match integer_of_enum enum with
     | Some ty ->
-        (name, integer import name ty (Clang.enumerator_value ~enum child))
+        let value = Clang.enumerator_value ~enum child in
+        (name, constant import child name (Integer_constant { ty; value }))
     | None -> (name, uses_type name (Clang.text (Clang.type_ enum)))
   in
   enumerators_of enum |> List.map entry
@@ -522,7 +542,7 @@ let rec declaration import cursor =
 
 let tag import cursor kind : Modules.tag =
   let ty = Clang.type_ cursor in
-  { kind; entry = type_entry import (Clang.text ty) ty }
+  { kind; entry = type_entry import cursor (Clang.text ty) ty }
 
 let rec tags import cursor =
   let named kind =
@@ -574,14 +594,15 @@ let probes_of i name =
 
 let is_from_file cursor = Option.is_some (Clang.place cursor).file
 
-let macro_names declarations =
+(* The last definition of each, by name. *)
+let macros_of declarations =
   declarations
   |> List.filter (fun cursor ->
       Clang.kind cursor = Clang.Macro
       && is_from_file cursor
       && not (Clang.is_function_like cursor))
-  |> List.map Clang.name
-  |> List.sort_uniq String.compare
+  |> List.map (fun cursor -> (Clang.name cursor, cursor))
+  |> List.to_seq |> String.Map.of_seq |> String.Map.bindings
 
 (* The declaration that an initializer is only the name of. *)
 let rec names cursor =
@@ -678,7 +699,7 @@ let expansion import i =
       Clang.name literal |> units_written |> List.map Char.chr |> List.to_seq
       |> String.of_seq)
 
-let macro_expression import i name probe =
+let macro_expression import i cursor name probe =
   let expression text ty gives =
     match unsupported Value ty with
     | Some text -> uses_type name text
@@ -690,6 +711,7 @@ let macro_expression import i name probe =
         |> Fun.flip (add_value import symbol)
              (C_header
                 { headers = import.headers; text; params = []; place = None });
+        locate import symbol cursor;
         known Variable symbol
   in
   match (expansion import i, place_type import i) with
@@ -700,7 +722,7 @@ let macro_expression import i name probe =
       not_implemented name "whose value a function cannot return"
 
 (* [declared] is what the headers declare that is not a macro. *)
-let macro import declared i name =
+let macro import declared i (name, cursor) =
   String.Map.find_opt (value_probe i) import.valid
   |> Option.and_then variable_inside
   |> Option.map (fun probe ->
@@ -710,8 +732,8 @@ let macro import declared i name =
       in
       match (alias, macro_constant import i probe) with
       | Some entry, _ -> (name, entry)
-      | None, Some value -> (name, constant import name value)
-      | None, None -> (name, macro_expression import i name probe))
+      | None, Some value -> (name, constant import cursor name value)
+      | None, None -> (name, macro_expression import i cursor name probe))
 
 (* Files *)
 
@@ -751,8 +773,8 @@ let valid_functions ~path unit_ =
 (* The headers are read again with the probes after them. A probe must not
    return a pointer to a variable of its own, as to a compound literal, which is
    only a warning in C. *)
-let second_reading configuration ~path headers macros =
-  let probes = List.concat (List.mapi probes_of macros) in
+let second_reading configuration ~path headers names =
+  let probes = List.concat (List.mapi probes_of names) in
   C_include.include_lines headers ^ text_macros ^ String.concat "" probes
   |> parse configuration ~path
        ~warnings:[ "-Wno-everything"; "-Werror=return-stack-address" ]
@@ -790,15 +812,20 @@ let import shared configuration ~directory names =
           let declarations =
             Clang.declarations unit_ |> List.filter is_from_file
           in
-          let macros = macro_names declarations in
-          let valid = second_reading configuration ~path headers macros in
+          let macros = macros_of declarations in
+          let valid =
+            List.map (fun (name, _) -> name) macros
+            |> second_reading configuration ~path headers
+          in
           let import =
             { shared; headers; valid; structs = []; conflicts = [] }
           in
           let entries = declare import declarations macros in
           let tags = List.concat_map (tags import) declarations in
           match List.rev import.conflicts with
-          | [] -> Ok (Modules.of_headers ~tags entries)
+          | [] ->
+              Ok
+                (Modules.of_headers ~files:(Clang.included unit_) ~tags entries)
           | conflicts -> Error conflicts))
 
 (* Several imports in one C file *)

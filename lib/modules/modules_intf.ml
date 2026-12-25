@@ -51,6 +51,10 @@ module type S = sig
   (** One that declares nothing. *)
 
   val id : t -> Symbol.Module_id.t
+
+  val header_files : t -> Path.t list
+  (** The headers that a module of C's was made from, and none for any other. *)
+
   val find : string -> t -> entity entry option
   val find_module : string -> t -> t entry option
 
@@ -72,8 +76,13 @@ module type S = sig
   val included_module : Ast.decl -> string option
   (** The name in [module m = #include "name";] when it is of a Clam module. *)
 
-  val of_headers : tags:(string * tag) list -> (string * entity entry) list -> t
-  (** The declarations of C headers. The last of a name counts. *)
+  val of_headers :
+    files:Path.t list ->
+    tags:(string * tag) list ->
+    (string * entity entry) list ->
+    t
+  (** The declarations of C headers, which are these files. The last of a name
+      counts. *)
 
   type include_ := file -> t included
   (** The module that [#include "name"] denotes in the file being read. *)

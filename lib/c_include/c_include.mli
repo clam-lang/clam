@@ -27,6 +27,7 @@ type entity = {
 (** Something that a header declares or defines. *)
 
 and place = { file : Path.t; offset : int }
+(** Where a header has something. *)
 
 val imports : entity list -> t list
 (** What they need, each once, in the order they are first needed. *)

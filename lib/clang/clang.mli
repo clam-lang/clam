@@ -22,6 +22,9 @@ val errors : unit_ -> error list
 val files : unit_ -> Path.t list
 (** Every file that was read, with the one that was parsed. *)
 
+val included : unit_ -> Path.t list
+(** The files that the one that was parsed includes itself, in order. *)
+
 (** {1 Declarations} *)
 
 type kind =
