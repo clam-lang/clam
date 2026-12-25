@@ -370,11 +370,15 @@ Constant expressions and `constexpr` are C23's (6.6, 6.7.2). Nothing else is eva
 
 C23 6.5 (expressions) and 6.3 (conversions) apply with the changes below.
 
+### Integer promotions
+
+The integer promotions (6.3.1.1) apply as in C23, except to a `bool`. An operand of a type narrower than `int`, or a bit-field that the promotions apply to, is an `int` in arithmetic: the sum of two `uint8_t` is an `int` and does not wrap at 8 bits, and `~a` of a `uint8_t` is negative. **Unspecified**: whether such a result can be stored in the narrower type with no conversion, as in `c = a + b`, and what `++`, `--` and a compound assignment do with a result that does not fit.
+
 ### Removed
 
 - The cast operator (6.5.5). A conversion is written with the `#as` macro.
-- The usual arithmetic conversions (6.3.1.8) between operands of different types. Both operands of a binary arithmetic operator have the same type.
-- The integer promotions (6.3.1.1). Arithmetic on values of a type gives that type: the sum of two `uint8_t` is a `uint8_t`, which wraps at 8 bits, and signed overflow is checked at the width of the type. An operand of an arithmetic, bitwise or shift operator, of `++` or `--`, or of a compound assignment must not have type `bool`: `true + true` is an error, written with `#as(int, ...)`.
+- The usual arithmetic conversions (6.3.1.8) between operands of different types. After the integer promotions, both operands of a binary arithmetic operator have the same type.
+- Arithmetic on `bool`. An operand of an arithmetic, bitwise or shift operator, of `++` or `--`, or of a compound assignment must not have type `bool`: `true + true` is an error, written with `#as(int, ...)`.
 - Implicit conversion between arithmetic types on assignment, initialisation, argument passing and `return`.
 - Implicit conversion from `void*` to another pointer type, from an integer constant to a pointer, and from an array to a pointer.
 - The `->` operator. `.` is used through a pointer, and `->` is an error that names `.`.
