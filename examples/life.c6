@@ -10,12 +10,12 @@ const int SIZE = 8;
 type Grid = struct { bool[8][8] cells; };
 
 int neighbours(const Grid* grid, int row, int column) {
-    int count = 0;
-    for (int down = -1; down <= 1; down++) {
-        for (int right = -1; right <= 1; right++) {
+    auto count = 0;
+    for (auto down = -1; down <= 1; down++) {
+        for (auto right = -1; right <= 1; right++) {
             if (down == 0 && right == 0) continue;
-            int r = (row + down + SIZE) % SIZE;
-            int c = (column + right + SIZE) % SIZE;
+            auto r = (row + down + SIZE) % SIZE;
+            auto c = (column + right + SIZE) % SIZE;
             if (grid.cells[r][c]) count++;
         }
     }
@@ -24,9 +24,9 @@ int neighbours(const Grid* grid, int row, int column) {
 
 Grid step(const Grid* grid) {
     Grid next = {};
-    for (int row = 0; row < SIZE; row++) {
-        for (int column = 0; column < SIZE; column++) {
-            int count = neighbours(grid, row, column);
+    for (auto row = 0; row < SIZE; row++) {
+        for (auto column = 0; column < SIZE; column++) {
+            auto count = neighbours(grid, row, column);
             next.cells[row][column] = count == 3 || (count == 2 && grid.cells[row][column]);
         }
     }
@@ -34,8 +34,8 @@ Grid step(const Grid* grid) {
 }
 
 void show(const Grid* grid) {
-    for (int row = 0; row < SIZE; row++) {
-        for (int column = 0; column < SIZE; column++) {
+    for (auto row = 0; row < SIZE; row++) {
+        for (auto column = 0; column < SIZE; column++) {
             stdio::putchar(grid.cells[row][column] ? '#' : '.');
         }
         stdio::putchar('\n');
@@ -51,7 +51,7 @@ int main() {
     grid.cells[2][2] = true;
 
     show(&grid);
-    for (int i = 0; i < 4; i++) grid = step(&grid);
+    for (auto i = 0; i < 4; i++) grid = step(&grid);
     stdio::putchar('\n');
     show(&grid);
     return 0;

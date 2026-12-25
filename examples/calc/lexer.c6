@@ -7,7 +7,7 @@ type Lexer = struct { const char* text; size_t pos; };
 
 Lexer*? new(const char* text) {
     // TODO: `sizeof(Lexer)`, when there is `sizeof`.
-    Lexer*? lexer = #cast(Lexer*?, stdlib::malloc(16));
+    auto lexer = #cast(Lexer*?, stdlib::malloc(16));
     if (!lexer) return nullptr;
     *lexer = { .text = text, .pos = 0 };
     return lexer;
@@ -21,14 +21,14 @@ bool is_digit(char c) { return ctype::isdigit(c) != 0; }
 Token next(Lexer* lexer) {
     while (is_space(lexer.text[lexer.pos])) lexer.pos++;
 
-    char first = lexer.text[lexer.pos];
+    auto first = lexer.text[lexer.pos];
     if (first == '\0') return { .end = {} };
     if (!is_digit(first)) {
         lexer.pos++;
         return { .symbol = first };
     }
 
-    long number = 0;
+    auto number = 0L;
     while (is_digit(lexer.text[lexer.pos])) {
         number = number * 10 + (lexer.text[lexer.pos] - '0');
         lexer.pos++;
@@ -37,6 +37,6 @@ Token next(Lexer* lexer) {
 }
 
 Token peek(const Lexer* lexer) {
-    Lexer copy = *lexer;
+    auto copy = *lexer;
     return next(&copy);
 }

@@ -9,7 +9,7 @@ module table = #include "table";
 // Read a word into the start of `buffer`, in lower case. It is empty at the end
 // of the input. What does not fit is the next word.
 char[] read_word(char[] buffer) {
-    int c = stdio::getchar();
+    auto c = stdio::getchar();
     while (c != stdio::EOF && !ctype::isalpha(c)) c = stdio::getchar();
 
     size_t len = 0;
@@ -23,16 +23,16 @@ char[] read_word(char[] buffer) {
 
 int main() {
     char[64] buffer = {};
-    for (char[] word = read_word(buffer); word.len > 0; word = read_word(buffer)) {
+    for (auto word = read_word(buffer); word.len > 0; word = read_word(buffer)) {
         if (!table::add(word)) {
             stdio::fputs(c"too many words\n", stdio::stderr);
             return 1;
         }
     }
 
-    const table::Entry[] entries = table::sorted();
+    auto entries = table::sorted();
     for (size_t i = 0; i < entries.len; i++) {
-        const char[] word = table::word(&entries[i]);
+        auto word = table::word(&entries[i]);
         stdio::printf(c"%zu %.*s\n", entries[i].count, #cast(int, word.len), word.ptr);
     }
     return 0;

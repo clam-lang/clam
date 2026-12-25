@@ -7,8 +7,8 @@ module word_ord {
     type Key = const char[];
 
     int compare(const char[] a, const char[] b) {
-        size_t n = a.len < b.len ? a.len : b.len;
-        int c = string::memcmp(a.ptr, b.ptr, n);
+        auto n = a.len < b.len ? a.len : b.len;
+        auto c = string::memcmp(a.ptr, b.ptr, n);
         if (c != 0) return c;
         if (a.len < b.len) return -1;
         if (a.len > b.len) return 1;
@@ -28,7 +28,7 @@ type Scanner = struct { const char[] text; size_t pos; };
 Token next(Scanner* s) {
     while (s.pos < s.text.len && !ctype::isalpha(#cast(int, s.text[s.pos]))) s.pos++;
     if (s.pos == s.text.len) return { .end = {} };
-    size_t start = s.pos;
+    auto start = s.pos;
     while (s.pos < s.text.len && ctype::isalpha(#cast(int, s.text[s.pos]))) s.pos++;
     return { .word = s.text[start..s.pos] };
 }
@@ -36,13 +36,13 @@ Token next(Scanner* s) {
 int main(char*[] args) {
     if (args.len < 2) return 2;
 
-    stdio::FILE*? f = stdio::fopen(args[1], c"r");
+    auto f = stdio::fopen(args[1], c"r");
     if (!f) return 1;
     defer stdio::fclose(f);
 
     char[65536] buf = {};
-    char[] text = buf;
-    size_t n = stdio::fread(text.ptr, 1, text.len, f);
+    auto text = buf[..];
+    auto n = stdio::fread(text.ptr, 1, text.len, f);
 
     counts::Map<size_t> seen = { .entries = {}, .len = 0 };
     Scanner s = { .text = text[0..n], .pos = 0 };
@@ -50,7 +50,7 @@ int main(char*[] args) {
     scan: while (true) {
         switch (s.next()) {
             case .word(w):
-                size_t*? slot = seen.find(w);
+                auto slot = seen.find(w);
                 if (slot) (*slot)++;
                 else if (!seen.insert(w, 1)) return 1;
             case .end:
@@ -59,7 +59,7 @@ int main(char*[] args) {
     }
 
     for (size_t i = 0; i < seen.len; i++) {
-        const char[] w = seen.entries[i].k;
+        auto w = seen.entries[i].k;
         stdio::fwrite(w.ptr, 1, w.len, stdio::stdout);
         stdio::printf(c" %zu\n", seen.entries[i].v);
     }

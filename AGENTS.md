@@ -34,6 +34,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 - Prefer typed errors to string errors when code will inspect them.
 - Represent "absent" with an option or a variant, never a sentinel.
 - Put code needed by more than one library in a shared library; don't copy it.
+- When you write C6, in `examples/`, documents and pull requests, declare a local with `auto` wherever its initializer already has the type that you want: `auto entry = find(word);`. Write the type otherwise, as in `size_t i = 0;` and `Point p = { 1, 2 };`. A test can use either.
 
 ## Structure
 
