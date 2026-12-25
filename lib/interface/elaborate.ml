@@ -1,14 +1,14 @@
 open Ast
 module Diagnostic = Source.Diagnostic
-module Struct_id = Symbol.Struct_id
+module Body_id = Symbol.Body_id
 
 type t = {
   target : Target.t;
   module_ : Symbol.Module_id.t;
-  origin : Struct_id.origin;
+  origin : Body_id.origin;
   name : t -> path -> Ty.slot;
   length : expr -> (Z.t, Diagnostic.t list) result;
-  mutable waiting : (Struct_id.t * ty_struct) list;
+  mutable waiting : (Body_id.t * ty_struct) list;
   mutable structs : Ty.structs;
   mutable diagnostics : Diagnostic.t list;  (** the last one first *)
 }
@@ -154,7 +154,7 @@ let basic t node =
 let struct_ t ~name node : Ty.t =
   match (Ty_struct.kind node, span node) with
   | Some Struct, Some { start; _ } ->
-      let id = Struct_id.make t.module_ t.origin ~start ~name in
+      let id = Body_id.make t.module_ t.origin ~start ~name in
       t.waiting <- (id, node) :: t.waiting;
       Struct id
   | Some Union, _ -> not_implemented t node "unions are"
@@ -390,7 +390,7 @@ let without_itself t id { field; span } : Ty.field =
     { field with slot = Ty.mutable_ Error })
   else field
 
-let define t id fields = t.structs <- Struct_id.Map.add id fields t.structs
+let define t id fields = t.structs <- Body_id.Map.add id fields t.structs
 
 let rec elaborate_waiting t done_ =
   match t.waiting with

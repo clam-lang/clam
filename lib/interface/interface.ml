@@ -8,7 +8,7 @@ let empty =
   {
     values = Symbol.Map.empty;
     types = Symbol.Map.empty;
-    structs = Symbol.Struct_id.Map.empty;
+    structs = Symbol.Body_id.Map.empty;
   }
 
 let prelude target =
@@ -24,7 +24,7 @@ let union a b =
   {
     values = Symbol.Map.union first a.values b.values;
     types = Symbol.Map.union first a.types b.types;
-    structs = Symbol.Struct_id.Map.union first a.structs b.structs;
+    structs = Symbol.Body_id.Map.union first a.structs b.structs;
   }
 
 (* Diagnostics *)
@@ -322,7 +322,7 @@ let read target module_ origin ~declared ~included ~length file =
         (Elaborate.report elaborate)
         (Annotation.attributes (Type_def.attributes decl));
       add_definition types decl);
-  (match (origin : Symbol.Struct_id.origin) with
+  (match (origin : Symbol.Body_id.origin) with
   | Implementation -> give_up_undefined types
   | Interface -> ());
   define_waiting types elaborate;
@@ -340,8 +340,8 @@ let read target module_ origin ~declared ~included ~length file =
   in
   let structs =
     Elaborate.structs elaborate
-    |> Symbol.Struct_id.Map.filter (fun id _ ->
-        is_own (Symbol.Struct_id.module_ id))
-    |> Symbol.Struct_id.Map.map (List.map (define_field definition))
+    |> Symbol.Body_id.Map.filter (fun id _ ->
+        is_own (Symbol.Body_id.module_ id))
+    |> Symbol.Body_id.Map.map (List.map (define_field definition))
   in
   ({ values = st.values; types; structs }, Elaborate.diagnostics elaborate)

@@ -9,7 +9,7 @@ type t
 val create :
   Target.t ->
   Symbol.Module_id.t ->
-  Symbol.Struct_id.origin ->
+  Symbol.Body_id.origin ->
   structs:Ty.structs ->
   length:(Ast.expr -> (Z.t, Source.Diagnostic.t list) result) ->
   name:(t -> Ast.path -> Ty.slot) ->

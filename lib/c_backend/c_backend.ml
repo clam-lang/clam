@@ -19,7 +19,7 @@ let pp_native ppf symbol =
 (* A struct's name says where its body is, which every module that uses it
    agrees on. *)
 let pp_struct_name ppf id =
-  let open Symbol.Struct_id in
+  let open Symbol.Body_id in
   Format.fprintf ppf "%a_%s%d" pp_module (module_ id)
     (match origin id with Interface -> "i" | Implementation -> "m")
     (start id)

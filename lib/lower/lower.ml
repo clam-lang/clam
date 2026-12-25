@@ -793,7 +793,7 @@ let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =
   ignore (global st symbol);
   { symbol; ty = ty t; value = constant st value }
 
-module Struct_id = Symbol.Struct_id
+module Body_id = Symbol.Body_id
 
 let struct_ id (fields : Ty.field list) : Core.struct_ =
   { id; members = List.map (fun (field : Ty.field) -> ty field.slot.ty) fields }
@@ -821,7 +821,7 @@ let run ~(interface : Interface.t) ~file ~text
       used = Symbols.empty;
     }
   in
-  let structs = Struct_id.Map.mapi struct_ structs in
+  let structs = Body_id.Map.mapi struct_ structs in
   let variables = List.map (variable st) variables in
   let functions = List.map (function_ st) functions in
   let imports =

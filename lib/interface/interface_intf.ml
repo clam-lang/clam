@@ -42,7 +42,7 @@ module type S = sig
   val read :
     Target.t ->
     Modules.t ->
-    Symbol.Struct_id.origin ->
+    Symbol.Body_id.origin ->
     declared:t ->
     included:t ->
     length:(Ast.expr -> (Z.t, Source.Diagnostic.t list) result) ->

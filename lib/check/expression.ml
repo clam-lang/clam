@@ -291,7 +291,7 @@ let symbol_of_path (st : State.t) p =
 
 let find_member st id name =
   let fields =
-    Ty.Struct_id.Map.find_opt id (structs st) |> Option.value ~default:[]
+    Ty.Body_id.Map.find_opt id (structs st) |> Option.value ~default:[]
   in
   let rec go index = function
     | [] -> None
@@ -885,7 +885,7 @@ and values_alone st b =
 
 and braced_struct st b span id =
   let fields =
-    Ty.Struct_id.Map.find_opt id (structs st) |> Option.value ~default:[]
+    Ty.Body_id.Map.find_opt id (structs st) |> Option.value ~default:[]
   in
   let members =
     fields

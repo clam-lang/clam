@@ -1,9 +1,9 @@
 open Core
 
 let pp_struct ppf id =
-  match Symbol.Struct_id.name id with
+  match Symbol.Body_id.name id with
   | Some name -> Format.pp_print_string ppf name
-  | None -> Format.fprintf ppf "struct@%d" (Symbol.Struct_id.start id)
+  | None -> Format.fprintf ppf "struct@%d" (Symbol.Body_id.start id)
 
 let rec pp_ty ppf = function
   | Integer ty -> Integer.pp ppf ty
@@ -194,7 +194,7 @@ let pp_struct_definition ppf { id; members } =
 let pp ppf { structs; imports; variables; functions; file = _ } =
   let all pp ppf = List.iter (pp ppf) in
   let structs =
-    Symbol.Struct_id.Map.bindings structs
+    Symbol.Body_id.Map.bindings structs
     |> List.map (fun (_, struct_) -> struct_)
   in
   Format.fprintf ppf "@[<v>%a%a%a%a@]" (all pp_struct_definition) structs

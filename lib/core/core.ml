@@ -11,7 +11,7 @@ type ty =
   | Pointer of ty  (** may be null; the checker has kept nulls away *)
   | Void_pointer
   | Function_pointer  (** to a function of any type; it may be null *)
-  | Struct of Symbol.Struct_id.t
+  | Struct of Symbol.Body_id.t
   | Array of { element : ty; length : int }
   | Slice of ty  (** a pointer to the first element, and a [size_t] *)
 
@@ -65,8 +65,7 @@ type expr =
   | Load of place  (** the value there *)
   | Address_of of place
   | Member_of of expr * member
-  | Make_struct of Symbol.Struct_id.t * expr list
-      (** a value for each member *)
+  | Make_struct of Symbol.Body_id.t * expr list  (** a value for each member *)
   | Make_array of { element : ty; values : expr list }
   | Zero of ty  (** an array *)
   | Make_slice of { element : ty; pointer : expr; length : expr }
@@ -170,7 +169,7 @@ type fn = {
 }
 
 type variable = { symbol : Symbol.t; ty : ty; value : constant }
-type struct_ = { id : Symbol.Struct_id.t; members : ty list }
+type struct_ = { id : Symbol.Body_id.t; members : ty list }
 
 type import =
   | Import_function of global * signature
@@ -181,7 +180,7 @@ type import =
 
 type t = {
   file : string;  (** that the positions are in, as a failed check names it *)
-  structs : struct_ Symbol.Struct_id.Map.t;
+  structs : struct_ Symbol.Body_id.Map.t;
   imports : import list;
       (** every function and variable the module uses or defines, declared *)
   variables : variable list;

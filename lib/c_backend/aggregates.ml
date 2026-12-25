@@ -1,5 +1,5 @@
 open Core
-module Struct_id = Symbol.Struct_id
+module Body_id = Symbol.Body_id
 
 type t =
   | Struct of struct_
@@ -99,7 +99,7 @@ let of_variable ({ ty; value; _ } : variable) = ty :: of_constant value
 
 let written { structs; imports; variables; functions; file = _ } =
   let members =
-    Struct_id.Map.bindings structs
+    Body_id.Map.bindings structs
     |> List.concat_map (fun (id, { members; _ }) -> (Struct id : ty) :: members)
   in
   members
@@ -126,7 +126,7 @@ let used ({ structs; _ } as core) =
         progress
     | (Struct _ | Array _ | Slice _) when Types.mem ty progress.seen -> progress
     | Struct id ->
-        let struct_ = Struct_id.Map.find id structs in
+        let struct_ = Body_id.Map.find id structs in
         define progress ty (Struct struct_) ~parts:struct_.members
     | Array { element; length } ->
         define progress ty (Array { element; length }) ~parts:[ element ]

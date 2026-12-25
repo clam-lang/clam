@@ -181,7 +181,7 @@ let show src =
     C_backend.emit
       {
         file = "main.c6";
-        structs = Symbol.Struct_id.Map.empty;
+        structs = Symbol.Body_id.Map.empty;
         imports = [];
         variables = [];
         functions = [];

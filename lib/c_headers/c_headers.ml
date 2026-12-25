@@ -1,5 +1,5 @@
-module Struct_id = Symbol.Struct_id
-module Structs = Struct_id.Map
+module Body_id = Symbol.Body_id
+module Structs = Body_id.Map
 
 (* What makes a declaration the same one in two imports. A typedef, a constant
    and an enumerator are no more than what they stand for, so two that differ
@@ -27,7 +27,7 @@ let types t = t.interface
 
 type import = {
   shared : t;
-  mutable structs : Struct_id.t list;  (** the ones this import has given *)
+  mutable structs : Body_id.t list;  (** the ones this import has given *)
   mutable conflicts : string list;  (** the last one first *)
 }
 
@@ -187,9 +187,9 @@ and record import cursor : Ty.t =
       in
       let start = index import (struct_key definition) in
       let id =
-        Struct_id.make Symbol.Module_id.c Interface ~start ~name:(tag cursor)
+        Body_id.make Symbol.Module_id.c Interface ~start ~name:(tag cursor)
       in
-      if not (List.exists (Struct_id.equal id) import.structs) then (
+      if not (List.exists (Body_id.equal id) import.structs) then (
         import.structs <- id :: import.structs;
         define import id name fields);
       Struct id

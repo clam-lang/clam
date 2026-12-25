@@ -67,7 +67,7 @@ let finish st { path; text; parse_diagnostics; _ } diagnostics =
 let implementation_of base = Format.asprintf "%s.c6" base
 let interface_of base = Format.asprintf "%s.c6i" base
 
-let origin_of path : Symbol.Struct_id.origin =
+let origin_of path : Symbol.Body_id.origin =
   if Filename.check_suffix path ".c6i" then Interface else Implementation
 
 (* The module of a file, by the path without the extension. *)

@@ -1,5 +1,5 @@
-(** Which struct type this is: the place of its body in the source, since each
-    body is a type of its own. The name is only for people. *)
+(** Which struct or enum this is: the place of its body in the source, since
+    each body is a type of its own. The name is only for people. *)
 
 (** The file of the module that the body is in. *)
 type origin = Interface | Implementation

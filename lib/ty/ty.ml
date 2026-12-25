@@ -1,4 +1,4 @@
-module Struct_id = Symbol.Struct_id
+module Body_id = Symbol.Body_id
 
 type constness = Mutable | Const
 
@@ -10,7 +10,7 @@ type t =
   | Pointer of slot
   | Optional of t
   | Nullptr
-  | Struct of Struct_id.t
+  | Struct of Body_id.t
   | Abstract of Symbol.t
   | Array of { element : slot; length : int }
   | Slice of slot
@@ -21,7 +21,7 @@ and slot = { ty : t; constness : constness }
 and signature = { params : t list; result : t; is_variadic : bool }
 
 type field = { name : string; slot : slot }
-type structs = field list Struct_id.Map.t
+type structs = field list Body_id.Map.t
 
 let mutable_ ty = { ty; constness = Mutable }
 
@@ -87,7 +87,7 @@ let rec agrees a b =
   | Bool, Bool | Void, Void | Nullptr, Nullptr -> true
   | Optional a, Optional b -> agrees a b
   | Pointer a, Pointer b | Slice a, Slice b -> slots_agree a b
-  | Struct a, Struct b -> Struct_id.equal a b
+  | Struct a, Struct b -> Body_id.equal a b
   | Abstract a, Abstract b -> Symbol.equal a b
   | Array a, Array b -> a.length = b.length && slots_agree a.element b.element
   | Function a, Function b -> signatures_agree a b
@@ -167,13 +167,13 @@ let reconcile a b = if agrees a b then a else Error
 let reconcile_slots a b = if slots_agree a b then a else mutable_ Error
 
 let fields structs id =
-  Struct_id.Map.find_opt id structs |> Option.value ~default:[]
+  Body_id.Map.find_opt id structs |> Option.value ~default:[]
 
 let holds_by_value structs target ty =
   let rec go seen = function
-    | Struct id when Struct_id.equal id target -> true
+    | Struct id when Body_id.equal id target -> true
     | Struct id ->
-        (not (List.exists (Struct_id.equal id) seen))
+        (not (List.exists (Body_id.equal id) seen))
         && List.exists
              (fun field -> go (id :: seen) field.slot.ty)
              (fields structs id)
@@ -228,8 +228,8 @@ type printers = {
 
 let pp_with pp_module =
   let pp_struct ppf id =
-    Format.fprintf ppf "%a%s" pp_module (Struct_id.module_ id)
-      (Struct_id.name id |> Option.value ~default:"struct { ... }")
+    Format.fprintf ppf "%a%s" pp_module (Body_id.module_ id)
+      (Body_id.name id |> Option.value ~default:"struct { ... }")
   in
   let rec pp ppf = function
     | Integer ty -> Integer.pp ppf ty

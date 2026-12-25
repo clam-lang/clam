@@ -67,8 +67,8 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
       [ "a conversion must not remove `const`" ]
   | Pointer _, Nullptr -> [ "a pointer that may be null is a `T*?`" ]
   | Struct a, Struct b
-    when Option.is_none (Ty.Struct_id.name a)
-         && Option.is_none (Ty.Struct_id.name b) ->
+    when Option.is_none (Ty.Body_id.name a)
+         && Option.is_none (Ty.Body_id.name b) ->
       [ "each `struct { ... }` that is written is a type of its own" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
       | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ),

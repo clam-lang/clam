@@ -1,6 +1,6 @@
 (** Types. *)
 
-module Struct_id = Symbol.Struct_id
+module Body_id = Symbol.Body_id
 
 type constness = Mutable | Const
 
@@ -13,7 +13,7 @@ type t =
   | Pointer of slot  (** never null; to [Void], C's untyped pointer *)
   | Optional of t
   | Nullptr  (** the type of [nullptr] *)
-  | Struct of Struct_id.t
+  | Struct of Body_id.t
   | Abstract of Symbol.t
       (** the type of that name, seen from outside the module that defines it:
           an incomplete type, equal to no other *)
@@ -36,7 +36,7 @@ and signature = {
 
 type field = { name : string; slot : slot }
 
-type structs = field list Struct_id.Map.t
+type structs = field list Body_id.Map.t
 (** The members of structs, in order. A member that a [t] has the index of is
     found here. *)
 
@@ -74,7 +74,7 @@ val reconcile : t -> t -> t
 
 val reconcile_slots : slot -> slot -> slot
 
-val holds_by_value : structs -> Struct_id.t -> t -> bool
+val holds_by_value : structs -> Body_id.t -> t -> bool
 (** Whether a value of the type has one of the struct in it. *)
 
 val has_zero : t -> bool
