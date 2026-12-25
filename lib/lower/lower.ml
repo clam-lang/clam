@@ -858,13 +858,13 @@ let rec stmt st exits : Typed.stmt -> Core.stmt list = function
         let before, condition = header st h in
         before @ [ leave_unless leave condition ]
       in
-      [ loop st exits label ~before ~body ~after:(fun _ -> []) ]
+      loop st exits label ~before ~body ~after:(fun _ -> [])
   | Do { label; body; condition = c } ->
       let after leave =
         let { before; value } = condition st c in
         before @ [ leave_unless leave value ]
       in
-      [ loop st exits label ~before:(fun _ -> []) ~body ~after ]
+      loop st exits label ~before:(fun _ -> []) ~body ~after
   | For { label; init; condition = c; step; body } ->
       let init = stmts st exits init in
       let before leave =
@@ -875,7 +875,7 @@ let rec stmt st exits : Typed.stmt -> Core.stmt list = function
             before @ [ leave_unless leave value ]
       in
       let after _ = stmts st exits step in
-      [ Block (init @ [ loop st exits label ~before ~body ~after ]) ]
+      [ Block (init @ loop st exits label ~before ~body ~after) ]
   | Switch { label; header = h; clauses; otherwise } ->
       [ switch st exits label h clauses otherwise ]
   | Break label -> [ Break (find label exits).leave ]
@@ -894,14 +894,18 @@ and return_value st exits e deferred =
   before @ deferred @ [ Return (Some value) ]
 
 (* [before] and [after] are what each iteration does around the body, given the
-   label that leaves the loop. A `continue` leaves the body alone. *)
-and loop st exits label ~before ~body ~after : Core.stmt =
+   label that leaves the loop. A `continue` leaves the body alone. What they
+   declare without a value is declared before the loop, so that an unnamed array
+   lasts into the next iteration, as in C. *)
+and loop st exits label ~before ~body ~after : Core.stmt list =
   let leave = new_label st in
   let continue = new_label st in
-  let before = before leave in
+  let before_declared, before = hoisted (before leave) in
   let exits = add label { leave; continue = Some continue } exits in
   let body = labeled continue (stmts st exits body) in
-  Loop { label = leave; body = before @ body @ after leave }
+  let after_declared, after = hoisted (after leave) in
+  before_declared @ after_declared
+  @ [ Core.Loop { label = leave; body = before @ body @ after } ]
 
 (* Each clause has a block around the ones before it and the [Switch], and its
    body comes after that block:
