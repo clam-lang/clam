@@ -56,8 +56,8 @@ _Generic _Imaginary _Noreturn|xx};
     |}]
 
 let%expect_test "alternative keyword spellings" =
-  dump {xx|_Alignas _Alignof _Bool _Static_assert _Thread_local|xx};
-  [%expect {| 1:0 alignas alignof bool static_assert thread_local EOF |}]
+  dump {xx|_Alignas _Alignof _Bool _Defer _Static_assert _Thread_local|xx};
+  [%expect {| 1:0 alignas alignof bool defer static_assert thread_local EOF |}]
 
 let%expect_test "added and reserved keywords" =
   dump {xx|defer module type as|xx};

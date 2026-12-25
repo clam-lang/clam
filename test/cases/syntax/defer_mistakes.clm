@@ -1,0 +1,8 @@
+int defer = 1;
+void f() {
+    defer int x = 1;
+    defer type T = int;
+    defer (g());
+    defer g()
+}
+defer f();

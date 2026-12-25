@@ -1,0 +1,6 @@
+void f() {
+    defer outer: while (true) break outer;
+    defer done: f();
+    defer { inner: while (true) break inner; }
+    if (x) outer2: while (true) break outer2;
+}
