@@ -175,6 +175,23 @@ tcp::connect(addr);
 - Includes cannot form a cycle.
 - A functor's body must be available wherever it is applied, so a library that exports a functor ships its source or a compiled form of it, not only a `.c6i`.
 
+### `using`
+
+`using` lets a module's names be written without their path:
+
+```c
+using std::name;       // one name
+using std::{a, b};     // several
+using module std;      // every name in std, as OCaml's open
+```
+
+- The syntax is C++'s and the braces are Rust's. `using` is a keyword.
+- It is allowed at module level only, for now. In a function it is an error. As the order does not matter there, a `using` does not see what another brings in: `using m::sub; using module sub;` is written `using module m::sub;`.
+- It only gives another way to write a name: `a` and `std::a` are the same entity. `using std::vec` brings in whatever `vec` names, which can be an entity, a module and a module type at once.
+- As with OCaml's `open`, the names are not members of the module that has the `using`, and one in a `.c6i` is not in effect in the `.c6`.
+- Tags are not brought in. `struct libc::stat` stays the only spelling.
+- Clashes follow Rust. A name in `using std::a` counts as declared there, so another `a` in the module is an error. The names of `using module` are weaker: whatever else the module declares hides them, and a name that two of them give is an error only where it is used. One entity that arrives twice is not a clash, which C headers rely on: `size_t` is in most of them. OCaml's rule, that the last `open` wins, was rejected because the order means nothing at module level, and because a library that adds a name could silently change what a program means.
+
 ## Generics
 
 There are two kinds of generic code, split by whether the code needs operations on the type.
@@ -585,9 +602,9 @@ Only built-in macros exist in the first version.
 
 ## Deferred
 
+- `using` in a block.
 - Compile-time function evaluation beyond `constexpr`.
 - Compile-time reflection over types.
-- Something like OCaml's `open`, to use a module's names unqualified.
 - Implicit module arguments, where the compiler finds the module for a functor or function by its module type (`xs.sort()` finding the ordering for `int`). Until then, functors are applied explicitly.
 - User-defined macros. They would be declared with a signature, invoked with `#name` like the built-in ones, and be semantic and hygienic, not token based. How one is implemented (a substitution template as in C3, or code run by the compiler as in Swift) is undecided.
 - A macro for setting the reported source position, as C's `#line` does.

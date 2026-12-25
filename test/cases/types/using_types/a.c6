@@ -1,0 +1,3 @@
+type Point = struct { int x; int y; };
+type Colour = enum { red, green };
+int f() { return 1; }

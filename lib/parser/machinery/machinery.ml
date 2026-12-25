@@ -406,9 +406,9 @@ let stmt_end : Token.kind -> bool = function
 (* A keyword that starts a declaration or a statement and nothing else, where
    skipping stops so that what it starts is still parsed. *)
 let recovery_keyword : Token.kind -> bool = function
-  | Token.Type | Static_assert | Module | Typedef | Static | Extern | Constexpr
-  | Thread_local | Register | Inline | Return | If | Switch | While | Do | For
-  | Break | Continue | Goto | Defer | Fallthrough | Case | Default ->
+  | Token.Type | Static_assert | Module | Using | Typedef | Static | Extern
+  | Constexpr | Thread_local | Register | Inline | Return | If | Switch | While
+  | Do | For | Break | Continue | Goto | Defer | Fallthrough | Case | Default ->
       true
   | _ -> false
 

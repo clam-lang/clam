@@ -42,6 +42,20 @@ module Module_type_decl = struct
   let module_type n = first_kid module_type n
 end
 
+module Using_decl = struct
+  let attributes = attributes
+  let names n = kid_tokens is_ident n
+
+  let form n =
+    let is_module = Option.is_some (kid_token (fun k -> k = Token.Module) n) in
+    match (child Cst.Path n, is_module, child Cst.UsingNames n) with
+    | None, _, _ -> None
+    | Some path, true, _ -> Some (Using_module path)
+    | Some path, false, Some list ->
+        Some (Using_names { path; names = names list })
+    | Some path, false, None -> Some (Using_name path)
+end
+
 module Mt_path = struct
   let path n = child Cst.Path n
 end

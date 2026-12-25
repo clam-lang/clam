@@ -1,0 +1,8 @@
+module a = #include "a";
+
+using a::missing;
+using a::{f, absent};
+using nowhere::x;
+using module gone;
+
+int g() { return missing() + absent() + x() + f() + anything(); }

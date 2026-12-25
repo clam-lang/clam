@@ -987,3 +987,56 @@ let%expect_test "a module in a function" =
           '}'
     t:1:12: error: a module must not be declared inside a function
     |}]
+
+let%expect_test "using" =
+  parse {xx|using m::a; using m::{a, b}; using module m::n;|xx};
+  [%expect
+    {|
+    File
+      UsingDecl
+        'using'
+        Path 'm' '::' 'a'
+        ';'
+      UsingDecl
+        'using'
+        Path 'm'
+        '::'
+        UsingNames '{' 'a' ',' 'b' '}'
+        ';'
+      UsingDecl
+        'using'
+        'module'
+        Path 'm' '::' 'n'
+        ';'
+    |}]
+
+let%expect_test "a using that is broken" =
+  parse {xx|using a; using m::*; using T = int; using module; int after;|xx};
+  [%expect
+    {|
+    File
+      UsingDecl
+        'using'
+        Path 'a'
+        ';'
+      UsingDecl
+        'using'
+        Path 'm'
+        ErrorTree '::' '*'
+        ';'
+      UsingDecl
+        'using'
+        Path 'T'
+        ErrorTree '=' 'int'
+        ';'
+      UsingDecl 'using' 'module' ';'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable 'after'
+        ';'
+    t:1:7: error: a `using` must give the path of a name in a module: `using m::name;`
+    t:1:19: error: every name of a module must be brought in with `using module m;`
+    t:1:30: error: a type must be named with `type`: `type N = T;`
+    t:1:49: error: expected a module name, found `;`
+    |}]

@@ -257,8 +257,8 @@ let local_declaration st scope = function
   | Decl_macro decl ->
       not_implemented st decl "macros that expand to declarations are";
       scope
-  | Decl_fn _ | Decl_module _ | Decl_module_type _ | Decl_attr _ | Decl_error _
-    ->
+  | Decl_fn _ | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_attr _
+  | Decl_error _ ->
       scope
 
 (* The scope a header's condition and the statements under it are in. *)
@@ -392,7 +392,7 @@ let declaration st = function
       function_ st decl
   | Decl_var decl -> module_variables st decl
   | Decl_fn _ | Decl_type _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
-  | Decl_module _ | Decl_module_type _ | Decl_error _ ->
+  | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
       ()
 
 let run module_ file =

@@ -1,0 +1,2 @@
+int hidden() { return 1; }
+int shown() { return hidden(); }

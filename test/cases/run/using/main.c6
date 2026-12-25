@@ -1,0 +1,28 @@
+module std = #include "std";
+module outer = #include "outer";
+module stdio = #include "<stdio.h>";
+
+int before() { return add(1, 2); }
+
+using std::add;
+using std::{sum, Pair};
+using module std;
+using module outer;
+using outer::inner::deep;
+using stdio::printf;
+
+Pair origin = { 3, 4 };
+
+int next() {
+    limit = limit + 1;
+    return twice(limit);
+}
+
+int shadowed(int limit) { return limit; }
+
+int main() {
+    printf(c"%d %d %d\n", before(), sum(origin), outer());
+    printf(c"%d %d\n", next(), shadowed(5));
+    printf(c"%d %d\n", inner::deep(), deep());
+    return 0;
+}

@@ -1,0 +1,4 @@
+error: every name of a module must be brought in with `using module m;`
+    ┌─ using_star.c6:1:10
+  1 │  using m::*;
+    │           ^ not a name

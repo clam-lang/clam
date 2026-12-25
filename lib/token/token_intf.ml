@@ -80,6 +80,7 @@ module Types = struct
     | Fallthrough
     | Module
     | Type
+    | Using
     | As
     | LBracket
     | RBracket

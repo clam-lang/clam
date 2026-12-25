@@ -1,0 +1,11 @@
+error: `shown` is declared twice
+    ┌─ main.c6:4:10
+  1 │  int shown() { return 1; }
+    │      ----- first declared here
+    ·  
+  4 │  using a::shown;
+    │           ^^^^^ declared again here
+error: `n` is defined by the module's interface and must not be defined again
+    ┌─ main.c6:5:10
+  5 │  using a::n;
+    │           ^ defined again here

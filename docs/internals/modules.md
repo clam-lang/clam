@@ -18,6 +18,15 @@ A name is `extern` in every declaration of it or in none, and in both the `.c6i`
 
 Two definitions of a name are an error, and so are two declarations of one variable. C23 allows `int x; int x;` at file scope as tentative definitions. Two declarations of one type are an error too, as in OCaml. `type N;` declares an abstract type and is only for a `.c6i`.
 
+## `using`
+
+`used` is what the `using`s of a file bring in: the names given one by one, and the modules opened whole, which are searched only when a name is looked up.
+- They are read after every declaration, each without the others, so their order does not matter.
+- They are kept in the `Modules.t` for its own file. `find` does not see them, so neither does a path from another module.
+- `lookup` looks in what the module declares, then the names given one by one, then the modules opened whole, then the prelude.
+- All headers are modules with one id, so two of them are compared as values and what they declare by symbol.
+- When a module opened whole was not found, a name that is not in scope is not reported, as it could have been in that module.
+
 ## Errors
 
 A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error.

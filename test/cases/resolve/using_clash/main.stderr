@@ -1,0 +1,13 @@
+error: `f` is declared twice
+    ┌─ main.c6:5:10
+  4 │  using a::f;
+    │           - first declared here
+  5 │  using b::f;
+    │           ^ declared again here
+error: `only_b` is declared twice
+    ┌─ main.c6:7:10
+  7 │  using b::only_b;
+    │           ^^^^^^ declared again here
+  8 │  
+  9 │  int only_b() { return 3; }
+    │      ------ first declared here

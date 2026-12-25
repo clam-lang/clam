@@ -143,3 +143,17 @@ int after;|xx};
     (module e (= (switch x (default g))))
     (var int after)
     |}]
+
+let%expect_test "using" =
+  show
+    {xx|using m::n::a; using m::{a, b}; using module m::n; using a; using m::;|xx};
+  [%expect
+    {|
+    t:1:58: error: a `using` must give the path of a name in a module: `using m::name;`
+    t:1:70: error: expected a name or `{`, found `;`
+    (using m::n::a)
+    (using (names m a b))
+    (using (module m::n))
+    (using a)
+    (using m)
+    |}]

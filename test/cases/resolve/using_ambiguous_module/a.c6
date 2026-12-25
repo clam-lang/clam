@@ -1,0 +1,2 @@
+module n = #include "b";
+module k = #include "n";

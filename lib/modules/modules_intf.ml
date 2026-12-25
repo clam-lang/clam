@@ -55,8 +55,9 @@ module type S = sig
   val find_module : string -> t -> t entry option
 
   val lookup : Ast.path -> t -> (entity option, Source.Diagnostic.t) result
-  (** What a path stands for at the top level of the module, every name but the
-      last being a module. [None] when that has been reported. *)
+  (** What a path stands for at the top level of the module, with the names that
+      its file's [using]s bring in, every name but the last being a module.
+      [None] when that has been reported. *)
 
   val lookup_tag :
     Ast.ty_tag -> t -> (entity option, Source.Diagnostic.t) result

@@ -1,0 +1,8 @@
+module a = #include "a";
+module b = #include "b";
+
+using module a;
+using module b;
+using a::f;
+
+int h() { return f(); }

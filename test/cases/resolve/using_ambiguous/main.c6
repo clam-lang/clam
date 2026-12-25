@@ -1,0 +1,9 @@
+module a = #include "a";
+module b = #include "b";
+
+using module a;
+using module b;
+
+int g() { return only_a() + only_b(); }
+int h() { return f(); }
+int i() { return a::f() + b::f(); }

@@ -1,0 +1,6 @@
+module a = #include "a";
+
+using module a;
+using module b;
+
+int g() { return b::f(); }

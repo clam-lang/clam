@@ -94,6 +94,30 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
       ~notes:[ "write the module expression after each label" ]
       "a case of a module switch must have exactly one label"
 
+  let using_in_function st =
+    error st ~label:"inside a function" "a `using` must be at module level"
+
+  let using_without_module st =
+    error_at st
+      (span_of st { first = position st - 1; last = position st })
+      ~label:"no module"
+      ~notes:[ "`using module m;` brings in every name of the module `m`" ]
+      "a `using` must give the path of a name in a module: `using m::name;`"
+
+  let cpp_type_alias st =
+    error st ~label:"C++'s type alias"
+      "a type must be named with `type`: `type N = T;`"
+
+  let cpp_using_namespace st =
+    error st ~label:"a second name"
+      "every name of a module must be brought in with `using module m;`"
+
+  let using_star st path =
+    error st ~label:"not a name"
+      (Format.asprintf
+         "every name of a module must be brought in with `using module %a;`"
+         (pp_spelled st) path)
+
   let expected_body_or_binding st = expected st "`{` or `=`"
   let expected_case st = expected st "`case` or `default`"
 
@@ -466,6 +490,57 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     in
     definition st ~parameters ~ascribed;
     finish st m C.ModuleDecl
+
+  let rest_in_error st report =
+    let m = open_ st in
+    report st;
+    skip_until st ~stop:stmt_end;
+    finish st m C.ErrorTree
+
+  let using_names st =
+    let m = open_ st in
+    delimited st ~skip:skip_expected_name ~emptiness:Not_empty
+      ~close:Token.RBrace ~first:is_ident ~what:"a name" advance;
+    finish st m C.UsingNames
+
+  (* What follows the path, whose tokens are the range. *)
+  let after_using_path st path =
+    match (nth st 0, nth st 1) with
+    | Token.ColonColon, Token.LBrace ->
+        advance st;
+        using_names st
+    | Token.ColonColon, Token.Star ->
+        rest_in_error st (fun st ->
+            advance st;
+            using_star st path)
+    | Token.ColonColon, _ ->
+        advance st;
+        expected_name st "a name or `{`"
+    | Token.Eq, _ -> rest_in_error st cpp_type_alias
+    | Token.Ident _, _ when path.last - path.first = 1 ->
+        rest_in_error st cpp_using_namespace
+    | _ when path.last - path.first = 1 -> using_without_module st
+    | _ -> ()
+
+  let using_path st =
+    let first = position st in
+    module_path st;
+    after_using_path st { first; last = position st }
+
+  let using_declaration st m ~level =
+    (match level with Block_level -> using_in_function st | File_level -> ());
+    advance st;
+    (match (nth st 0, nth st 1) with
+    | Token.Module, Token.Ident _ ->
+        advance st;
+        module_path st
+    | Token.Module, _ ->
+        advance st;
+        expected_name st "a module name"
+    | Token.Ident _, _ -> using_path st
+    | _ -> expected_name st "a name in a module or `module`");
+    expect_semi st;
+    finish st m C.UsingDecl
 
   let module_declaration st m ~level =
     (match level with Block_level -> module_in_function st | File_level -> ());

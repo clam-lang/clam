@@ -1,0 +1,5 @@
+error: `f` must be written with its path, as it is in both `a` and `b`
+    ┌─ main.c6:8:18
+  8 │  int h() { return f(); }
+    │                   ^ in more than one module
+    = `using a::f;` names one of them

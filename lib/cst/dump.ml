@@ -31,6 +31,8 @@ let kind_name = function
   | ModuleArgs -> "ModuleArgs"
   | MeSwitch -> "MeSwitch"
   | ModuleCase -> "ModuleCase"
+  | UsingDecl -> "UsingDecl"
+  | UsingNames -> "UsingNames"
   | AttrSpec -> "AttrSpec"
   | Attr -> "Attr"
   | AttrArgs -> "AttrArgs"

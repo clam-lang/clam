@@ -110,6 +110,9 @@ module type MODULES = sig
   val module_declaration : state -> mark -> level:level -> unit
   (** A module, a functor or a module type, at [module], into the declaration's
       node. *)
+
+  val using_declaration : state -> mark -> level:level -> unit
+  (** At [using], into the declaration's node. *)
 end
 
 module type STMT = sig

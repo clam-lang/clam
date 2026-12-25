@@ -1,0 +1,4 @@
+error: no module named `b` is in scope
+    ┌─ main.c6:4:14
+  4 │  using module b;
+    │               ^ not a module

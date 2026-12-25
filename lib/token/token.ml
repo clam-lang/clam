@@ -77,6 +77,7 @@ let text ~name = function
   | Fallthrough -> "fallthrough"
   | Module -> "module"
   | Type -> "type"
+  | Using -> "using"
   | As -> "as"
   | LBracket -> "["
   | RBracket -> "]"
@@ -189,6 +190,7 @@ let keywords =
     Fallthrough;
     Module;
     Type;
+    Using;
     As;
   ]
 
@@ -223,7 +225,7 @@ let classify = function
   | Nullptr | Return | Short | Signed | Sizeof | Static_assert | Struct | Switch
   | True | Typedef | Typeof | Typeof_unqual | Union | Unsigned | Void | While
   | Atomic | Bitint | Complex | Decimal128 | Decimal32 | Decimal64 | Generic
-  | Imaginary | Defer | Fallthrough | Module | Type | As ->
+  | Imaginary | Defer | Fallthrough | Module | Type | Using | As ->
       Keyword_token Other_keyword
   | LBracket | RBracket | LParen | RParen | LBrace | RBrace | Dot | DotDot
   | Ellipsis | Arrow | PlusPlus | MinusMinus | Amp | Star | Plus | Minus | Tilde

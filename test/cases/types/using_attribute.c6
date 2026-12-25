@@ -1,0 +1,3 @@
+module stdio = #include "<stdio.h>";
+
+[[deprecated]] using stdio::printf;

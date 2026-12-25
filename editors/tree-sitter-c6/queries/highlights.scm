@@ -68,6 +68,7 @@
 (me_path (path (identifier) @module .))
 (me_apply (path (identifier) @module .))
 (module_args (path (identifier) @module .))
+(using_decl module: (path (identifier) @module .))
 (module_type_decl name: (identifier) @type.definition)
 (mt_path (path (identifier) @type .))
 (mt_with (path (identifier) @type .))
@@ -75,7 +76,7 @@
 ; Keywords
 
 [
-  "type" "module" "struct" "union" "enum" "typeof" "typeof_unqual"
+  "type" "module" "using" "struct" "union" "enum" "typeof" "typeof_unqual"
   "static_assert" "_Static_assert" "defer" "fallthrough" "auto"
 ] @keyword
 

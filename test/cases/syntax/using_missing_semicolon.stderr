@@ -1,0 +1,8 @@
+error: expected `;`, found `using`
+    ┌─ using_missing_semicolon.c6:1:11
+  1 │  using m::a
+    │            ^ expected `;` here
+error: expected `;`, found `int`
+    ┌─ using_missing_semicolon.c6:2:15
+  2 │  using module m
+    │                ^ expected `;` here

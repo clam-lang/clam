@@ -1,0 +1,6 @@
+void f() {
+    using m::a;
+    using m::{a, b};
+    using module m;
+    g();
+}

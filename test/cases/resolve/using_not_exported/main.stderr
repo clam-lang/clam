@@ -1,0 +1,4 @@
+error: module `a` has nothing named `only_b`
+    ┌─ main.c6:3:21
+  3 │  int g() { return a::only_b(); }
+    │                      ^^^^^^ not found

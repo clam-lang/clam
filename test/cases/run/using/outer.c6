@@ -1,0 +1,3 @@
+module inner = #include "inner";
+
+int outer() { return 1; }

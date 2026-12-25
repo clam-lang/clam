@@ -32,6 +32,10 @@
         "named": true
       },
       {
+        "type": "using_decl",
+        "named": true
+      },
+      {
         "type": "var_decl",
         "named": true
       }
@@ -2741,6 +2745,55 @@
     }
   },
   {
+    "type": "using_decl",
+    "named": true,
+    "fields": {
+      "module": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "path",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attr_spec",
+          "named": true
+        },
+        {
+          "type": "path",
+          "named": true
+        },
+        {
+          "type": "using_names",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "using_names",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "identifier",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "var_decl",
     "named": true,
     "fields": {},
@@ -3274,6 +3327,10 @@
   },
   {
     "type": "unsigned",
+    "named": false
+  },
+  {
+    "type": "using",
     "named": false
   },
   {

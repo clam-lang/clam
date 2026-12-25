@@ -34,6 +34,10 @@ type kind =
   | ModuleArgs  (** [(a, b)] of [Path]s *)
   | MeSwitch  (** [switch (e) { ... }] of [ModuleCase]s *)
   | ModuleCase  (** [case e:] or [default:], a module expression, [;] *)
+  | UsingDecl
+      (** [using], then [module] and a [Path], or a [Path] with perhaps [::] and
+          [UsingNames] *)
+  | UsingNames  (** [{a, b}] *)
   | AttrSpec  (** [[[a, b(c)]]] *)
   | Attr
   | AttrArgs  (** balanced tokens in parentheses *)

@@ -1,0 +1,13 @@
+module stdio = #include "<stdio.h>";
+module stdlib = #include "<stdlib.h>";
+
+using module stdio;
+using module stdlib;
+
+int abs_twice(int x) { return abs(x) * 2; }
+
+int main() {
+    size_t n = 3;
+    printf(c"%zu %d\n", n, abs_twice(-4));
+    return 0;
+}

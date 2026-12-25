@@ -1,0 +1,7 @@
+module stat = #include "<sys/stat.h>";
+module time = #include "<time.h>";
+
+using time::tm;
+using stat::stat;
+
+int g(struct time::tm* t) { return 0; }
