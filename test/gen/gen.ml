@@ -38,7 +38,7 @@ let case ~command dir f =
     Sys.is_directory path && Sys.file_exists (Filename.concat path "main.c6")
   then
     let base = Filename.concat path "main" in
-    let deps = Format.asprintf " (glob_files_rec ../%s/*.{c6,c6i})" path in
+    let deps = Format.asprintf " (glob_files_rec ../%s/*.{c6,c6i,h})" path in
     rule ~id:(id f) ~base ~input:(Format.asprintf "%s.c6" base) ~deps
 
 let entries dir = Sys.readdir dir |> Array.to_list |> List.sort String.compare
