@@ -314,7 +314,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 - `static` is valid only on a variable declared in a block, where it means what it means in C23.
 - A local variable with no initializer must be assigned before it is used: reading it is an error if some path to that point has not assigned to it. Taking its address counts as assigning to it. This holds for every type.
 - A struct can be assigned one member at a time. Each member, and each member of a struct inside it, is tracked as a variable is: `p.x` can be read once it has been assigned, and `p` once all its members have been. Taking the address of a member counts as assigning to that member. A union is assigned as a whole when any of its members is.
-- Zero initialization, from `{}`, from a member that a braced initializer leaves out, or from a module's variable with no initializer, is an error for a type that is or contains a `T*` or a function pointer that is not optional. **Unspecified**: what it means for a `T[]`.
+- There is no zero initialization (C23 6.7.11). A variable at module level and a `static` variable must have an initializer, except where it is only declared, in a `.c6i` or with `extern`. A braced initializer must give a value to every member of a struct and every element of an array.
 - `constexpr` and `auto` are C23's. A declaration with no type but `auto` declares one variable, which has an initializer and is not in scope in it.
 - The initializer of a variable declared at module level is a constant expression. No code runs before `main`.
 - A braced initializer takes its meaning from the declared type (section 4).
@@ -463,8 +463,9 @@ A braced initializer is an expression where its type is known from context: as a
 
 | Type | Meaning |
 |---|---|
-| struct, union | members, as in C23 |
-| `T[N]` | elements, as in C23 |
+| struct | members, as in C23, but every one must be given |
+| union | exactly one member |
+| `T[N]` | elements, as in C23, but every one must be given |
 | `T[]` | elements of an unnamed array (section 2) |
 | enum union | exactly one designated case: `{ .rect = { 2, 3 } }` |
 | empty struct, `void` | `{}` |
@@ -1052,7 +1053,7 @@ Lexical:
 
 Types:
 
-- Zero initialisation of a `T[]`.
+- A way to give every element of an array the same value.
 
 Modules:
 

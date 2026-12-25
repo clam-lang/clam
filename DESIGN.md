@@ -322,7 +322,7 @@ An optional is unwrapped by flow narrowing, so that idiomatic C works: after `if
 ### Uninitialised and zero values
 
 - Reading a local variable that some path has not assigned is an error, for every type, as in Java, C# and Rust. Taking its address counts as assigning to it, so that it can be passed to a function that fills it in. A struct can be set one member at a time, as C code often does, and is set once every member is.
-- Zero initialisation of a type with a `T*` in it is an error, whether it comes from `= {}`, a member left out or a module's variable with no initializer. Otherwise a `T*` could be null.
+- There is no zero initialisation for now, as in Rust: a module's variable must have an initializer, and a braced initializer must give every member and element. A `T*` or a slice therefore needs no zero value, and a member added to a struct is an error everywhere it is not given. `int[] xs = {};` is still an empty slice.
 
 ### Function pointers
 
@@ -589,5 +589,5 @@ Nothing in the first version may depend on these. In particular, formatted print
 
 1. Error handling: the spelling of the result type, what an error is (any enum, any type, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
 2. Lossy conversions between floating and integer types.
-3. Zero initialisation of a `T[]`.
+3. How to give every element of an array the same value, as with Rust's `[0; 4096]`. Without zero initialisation, `char[4096] buf;` at module level has no short initializer.
 4. Checks: whether part of a program can choose its own mode, as with Zig's `@setRuntimeSafety`.
