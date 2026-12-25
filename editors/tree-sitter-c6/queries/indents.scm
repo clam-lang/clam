@@ -74,7 +74,7 @@
   (cond_header)
   (for_header)
 ] @indent.align
-  (#lua-match? @indent.align "\n")
+  (#match? @indent.align "\n")
   (#set! indent.open_delimiter "(")
   (#set! indent.close_delimiter ")"))
 
@@ -83,7 +83,7 @@
   (cond_header)
   (for_header)
 ] @indent.begin
-  (#not-lua-match? @indent.begin "\n")
+  (#not-match? @indent.begin "\n")
   (#set! indent.immediate))
 
 (ERROR
