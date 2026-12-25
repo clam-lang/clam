@@ -335,7 +335,7 @@ An optional is unwrapped by flow narrowing, so that idiomatic C works: after `if
 - Only a local variable or parameter whose address is never taken is narrowed, until it is assigned again. Nothing else in the program can then change it. A member is copied to a variable first: `if (Node*? n = p.next)`. Narrowing `p.next` itself would have to end at every call, so that adding a call could break code further down.
 - A narrowed `p` simply is a `T*`, so `auto q = p;` declares a `T*`.
 - `p!` asserts that `p` is not null, as in Swift. A null is a failed check.
-- `p ?? q` is `p`, or `q` when `p` is null, as in Swift and C#. It binds as in C#, just above `?:` and from right to left.
+- `p ?? q` is `p`, or `q` when `p` is null, as in Swift and C#. It binds as in C#, just above `?:` and from right to left. A `p` that is never null is a warning and not an error, as finding out more about `p` should not make valid code invalid.
 - `c ? p : nullptr` is a `T*?` when `p` is a `T*`.
 
 ### Uninitialised and zero values
@@ -518,7 +518,7 @@ outer: for (size_t i = 0; i < n; i++) {
 `defer` follows the C defer technical specification: block scoped, runs in reverse order at scope exit, reads variables when it runs, and its body cannot jump out. Where a question about it comes up, the specification answers it.
 
 - It is a rewrite. Each exit from the block has the deferred statements written before it, and `return e;` keeps the value of `e` first. The checks on null and on variables with no value follow from that, with no rules of their own. Only names are not rewritten: they are those at the `defer`, so an inner variable of the same name is not captured.
-- An error in a deferred statement is shown at the statement, once, with the exit where it happens if that is the reason for it.
+- An error in a deferred statement is shown at the statement, once, with the exit where it happens if that is the reason for it. A warning is shown only if every exit has it: `defer use(p ?? q);` is useful if `p` can be null at one of them.
 - `if (f) defer fclose(f);` runs at once, as in C, since the body of an `if` is a block. It is accepted with a warning: it is an easy mistake where `f` is an optional. `defer if (f) fclose(f);` is what is usually meant.
 
 ## Error handling

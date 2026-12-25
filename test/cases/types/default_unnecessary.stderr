@@ -1,0 +1,86 @@
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:6:9
+  6 │      use(p ?? q);
+    │          ^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:7:9
+  7 │      use(p ?? r);
+    │          ^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:8:9
+  8 │      use(get() ?? q);
+    │          ^^^^^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:9:9
+  9 │      use((p) ?? q ?? r!);
+    │          ^^^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:9:16
+  9 │      use((p) ?? q ?? r!);
+    │                 ^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:10:9
+ 10 │      use(r! ?? q);
+    │          ^^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:11:14
+ 11 │      auto f = zero ?? zero;
+    │               ^^^^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:17:9
+ 17 │      use(p ?? q);
+    │          ^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:18:9
+ 18 │      use(p ?? r);
+    │          ^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:24:9
+ 24 │      use(p ?? 0);
+    │          ^ cannot be null here
+    = help: remove the `??` and what follows it
+error: mismatched types
+    ┌─ default_unnecessary.clm:24:14
+ 24 │      use(p ?? 0);
+    │               ^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:25:9
+ 25 │      use(p ?? other);
+    │          ^ cannot be null here
+    = help: remove the `??` and what follows it
+error: mismatched types
+    ┌─ default_unnecessary.clm:25:14
+ 25 │      use(p ?? other);
+    │               ^^^^^ expected `int*?`, found `long*`
+warning: unnecessary `??`
+    ┌─ default_unnecessary.clm:26:9
+ 26 │      use(p ?? missing);
+    │          ^ cannot be null here
+    = help: remove the `??` and what follows it
+error: cannot find `missing` in this scope
+    ┌─ default_unnecessary.clm:26:14
+ 26 │      use(p ?? missing);
+    │               ^^^^^^^ not found in this scope
+error: cannot apply `??` to `int`
+    ┌─ default_unnecessary.clm:27:5
+ 27 │      n ?? n;
+    │      ^^^^^^ expected a pointer that may be null
+error: cannot apply `??` to `nullptr_t`
+    ┌─ default_unnecessary.clm:28:5
+ 28 │      nullptr ?? p;
+    │      ^^^^^^^^^^^^ expected a pointer that may be null
+error: mismatched types
+    ┌─ default_unnecessary.clm:29:9
+ 29 │      use(q ?? q);
+    │          ^^^^^^ expected `int*`, found `int*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null

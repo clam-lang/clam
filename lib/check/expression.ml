@@ -1351,7 +1351,7 @@ and binary st e b =
   match Option.map classify (Expr_binary.op b) with
   | None -> invalid
   | Some (Logical_and | Logical_or) -> truth_value st e |> int_of_truth e
-  | Some Default -> default st e (infer st lhs) rhs
+  | Some Default -> default st e (infer st lhs) ~written:lhs rhs
   | Some (Arithmetic op) ->
       binary_arithmetic st e op lhs rhs ~at:(operator_span b)
   | Some (Comparison op) ->
@@ -1371,25 +1371,33 @@ and binary_arithmetic st e op lhs rhs ~at =
   | None, _ | _, None -> invalid
 
 (* [rhs] is evaluated only when [value] is null. *)
-and default st e (value : Typed.expr) rhs =
+and default st e (value : Typed.expr) ~written:lhs rhs =
   let present = Flow.here st.flow in
   let default = infer st rhs in
   Flow.go_on st.flow (Flow.either present (Flow.here st.flow));
+  let gives ty written ~expected =
+    let default = require st written ~expected default in
+    match default.ty with
+    | Error -> invalid
+    | _ -> typed (Default { value; default }) ty
+  in
   match (value.ty, rhs) with
   | Error, _ | _, None -> invalid
-  | (Optional present as optional), Some written -> (
+  | (Optional present as optional), Some written ->
       let gives_present =
         Ty.agrees present default.ty
         || Ty.coerces ~from:default.ty ~into:present
       in
       let ty = if gives_present then present else optional in
-      let default = require st written ~expected:ty default in
-      match default.ty with
-      | Error -> invalid
-      | _ -> typed (Default { value; default }) ty)
-  | ( (( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
-       | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
-       | Slice _ ) as ty),
+      gives ty written ~expected:ty
+  | (Pointer _ as present), Some written ->
+      lhs
+      |> Option.and_then (fun e -> Cst.Node.span (expr_syntax e))
+      |> Option.iter (fun span -> report st (Errors.unused_default span));
+      gives present written ~expected:(Optional present)
+  | ( (( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
+       | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ ) as
+       ty),
       Some _ ) ->
       reject st e (fun span -> Errors.not_optional span ~operator:"??" ty)
 

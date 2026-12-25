@@ -1,0 +1,22 @@
+extern int putchar(int c);
+void digit(int n) { putchar('0' + n); putchar('\n'); }
+
+int* fallback(int* p) {
+    digit(9);
+    return p;
+}
+
+// `fallback` is called only at the exit where `p` is null.
+void show(int*? p) {
+    int other = 2;
+    defer digit(*(p ?? fallback(&other)));
+    if (p) return;
+    digit(0);
+}
+
+int main() {
+    int one = 1;
+    show(&one);
+    show(nullptr);
+    return 0;
+}
