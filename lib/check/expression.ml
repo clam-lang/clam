@@ -452,7 +452,9 @@ let located_ty = function
 let rec is_method st (token : Token.t) (ty : Ty.t) =
   match (ty, Token.name token) with
   | Pointer { ty; _ }, _ -> is_method st token ty
-  | (Struct id | Union id), Some name -> Option.is_none (find_member st id name)
+  | (Struct id | Union id), Some name ->
+      Option.is_none (incomplete st ty)
+      && Option.is_none (find_member st id name)
   | Slice _, Some name -> not (List.mem name [ "len"; "ptr" ])
   | Abstract _, _ -> true
   | ( ( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr | Struct _
@@ -815,12 +817,13 @@ and member st base (token : Token.t) (ty : Ty.t) =
   in
   match (ty, Token.name token) with
   | (Struct id | Union id), Some name -> (
-      match (incomplete st ty, find_member st id name) with
-      | Some diagnostic, _ -> rejected diagnostic
-      | None, Some found -> Some found
-      | None, None ->
-          report st (Errors.no_member token.span ~name ty);
-          None)
+      match incomplete st ty with
+      | Some diagnostic -> rejected diagnostic
+      | None ->
+          let found = find_member st id name in
+          if Option.is_none found then
+            report st (Errors.no_member token.span ~name ty);
+          found)
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
       | Enum _ | Enum_union _ | Abstract _ | Array _ | Slice _ ),

@@ -235,14 +235,16 @@ let map_fields f = function
       Alternatives { members with fields = List.map f members.fields }
   | Cases { tag; cases } -> Cases { tag; cases = List.map f cases }
 
+let fields_of = function
+  | Members { fields; _ }
+  | Alternatives { fields; _ }
+  | Cases { cases = fields; _ } ->
+      fields
+
 let fields structs id =
   match Body_id.Map.find_opt id structs with
-  | Some
-      ( Members { fields; _ }
-      | Alternatives { fields; _ }
-      | Cases { cases = fields; _ } ) ->
-      fields
-  | None -> []
+  | Some body -> fields_of body
+  | None -> failwith "the members of a struct whose body is not known"
 
 let rec has_any_alignment = function
   | Bool -> true
@@ -253,13 +255,15 @@ let rec has_any_alignment = function
       false
 
 (* The structs, unions and enum unions that a value has in it, each once. A
-   struct in a pointer or a slice is not. *)
+   struct in a pointer or a slice is not. One that is still being defined has no
+   body yet. *)
 let held_by_value structs ty =
   let rec add held = function
     | (Struct id | Union id | Enum_union id) when Body_id.Set.mem id held ->
         held
     | Struct id | Union id | Enum_union id ->
-        fields structs id
+        Body_id.Map.find_opt id structs
+        |> Option.fold ~none:[] ~some:fields_of
         |> List.fold ~init:(Body_id.Set.add id held) (fun held field ->
             add held field.slot.ty)
     | Optional ty | Array { element = { ty; _ }; _ } -> add held ty
