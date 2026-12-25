@@ -2,4 +2,4 @@
  (names gen run_case)
  (flags
   (:standard -open Stdx))
- (libraries stdx unix))
+ (libraries stdx unix generated_c))

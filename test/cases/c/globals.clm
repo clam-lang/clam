@@ -1,0 +1,6 @@
+int count = 2;
+const int[3] table = { 1, 2, 3 };
+int* where = &count;
+const char* name = c"clam";
+
+int next() { return ++count; }

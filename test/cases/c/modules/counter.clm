@@ -1,0 +1,2 @@
+int start = 1;
+int next(int n) { return n + 1; }

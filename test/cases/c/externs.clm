@@ -1,0 +1,5 @@
+extern int putchar(int c);
+extern int errno_like;
+
+void newline() { putchar('\n'); }
+int last() { return errno_like; }

@@ -1,0 +1,4 @@
+unsigned char wrapped(int n) { return (unsigned char)n; }
+bool truth(int n) { return (bool)n; }
+uintptr_t address(int* p) { return (uintptr_t)p; }
+int* found(uintptr_t address) { return ((int*?)address)!; }

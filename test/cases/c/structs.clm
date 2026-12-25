@@ -1,0 +1,8 @@
+type Point = struct { int x; int y; };
+type Line = struct { Point from; Point to; };
+type Empty = struct { };
+
+Point swapped(Point p) { return { p.y, p.x }; }
+Line line(int n) { return { .to = { n, n }, .from = {} }; }
+void move(Point* p, int by) { p.x += by; }
+Empty nothing(Empty e) { return e; }

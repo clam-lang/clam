@@ -1,0 +1,14 @@
+extern void done(int n);
+
+int value_first() {
+    int n = 1;
+    defer n = 5;
+    return n;
+}
+int exits(int n) {
+    defer done(1);
+    if (n == 1) return 10;
+    defer done(2);
+    if (n == 2) return 20;
+    return n;
+}

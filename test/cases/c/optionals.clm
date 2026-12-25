@@ -1,0 +1,13 @@
+type Node = struct { int value; Node*? next; };
+
+int asserted(Node* n) { return n.next!.value; }
+Node* defaulted(Node*? n, Node* other) { return n ?? other; }
+int narrowed(Node*? n) {
+    if (!n) return 0;
+    return n.value;
+}
+int length(Node*? n) {
+    int count = 0;
+    while (n != nullptr) { count++; n = n.next; }
+    return count;
+}

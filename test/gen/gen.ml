@@ -2,18 +2,21 @@ let nonempty path = Sys.file_exists path && (Unix.stat path).st_size > 0
 
 (* [input] is the file given to clamc or clam, [base] is the path the expected output
    has, without its extension, and [deps] are the other files the case reads.
+   What a compiled case writes to stdout is C, and is expected in a `.c`.
 *)
 let rule ~command ~id ~base ~input ~deps =
-  let pp_keep ppf ext =
-    if nonempty (Format.asprintf "%s%s" base ext) then
+  let stdout = match command with "compile" -> ".c" | _ -> ".stdout" in
+  let pp_keep ppf (expected, ext) =
+    if nonempty (Format.asprintf "%s%s" base expected) then
       Format.fprintf ppf " %s" ext
   in
   Format.printf
     "(rule (alias runtest) (deps %%{bin:clamc} %%{bin:clam}%s) (action (progn \
      (run %%{exe:../../gen/run_case.exe} %%{bin:clamc} %%{bin:clam} %s \
-     %%{dep:../%s} %s%a%a) (diff? ../%s.stdout %s.stdout.actual) (diff? \
+     %%{dep:../%s} %s%a%a) (diff? ../%s%s %s.stdout.actual) (diff? \
      ../%s.stderr %s.stderr.actual))))\n"
-    deps command input id pp_keep ".stdout" pp_keep ".stderr" base id base id
+    deps command input id pp_keep (stdout, ".stdout") pp_keep
+    (".stderr", ".stderr") base stdout id base id
 
 (* The same file is a C program too, which must print the same. *)
 let rule_as_c ~id ~base ~input =
@@ -91,6 +94,7 @@ let runs_on ~system ~architecture base =
 let command = function
   | "resolve" -> "resolve"
   | "types" -> "check"
+  | "c" -> "compile"
   | "run" | "same-as-c" -> "run"
   | _ -> "parse"
 

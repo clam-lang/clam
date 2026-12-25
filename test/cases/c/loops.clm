@@ -1,0 +1,19 @@
+void use(int n) { }
+
+void while_(int n) { while (n > 0) n--; }
+void do_(int n) { do n--; while (n > 0); }
+void for_(int n) {
+    for (int i = 0; i < n; i++) {
+        if (i == 3) continue;
+        if (i == 5) break;
+        use(i);
+    }
+}
+void named(int n) {
+    outer: for (;;) {
+        while (true) {
+            if (n == 1) continue outer;
+            break outer;
+        }
+    }
+}

@@ -1,0 +1,6 @@
+type Number = union { int i; float f; };
+
+int as_int(float f) {
+    Number n = { .f = f };
+    return n.i;
+}
