@@ -25,7 +25,7 @@ let report_at st node diagnostic =
   span node |> Option.iter (fun span -> report st (diagnostic span))
 
 (* `auto x = e;`. Unlike other variables, [x] is not in scope in [e]. *)
-let inferred_local st v =
+let inferred_local st ~(qualifiers : Ty.qualifiers) v =
   match Variable.initializer_ v with
   | None ->
       report_at st v Errors.inferred_without_initializer;
@@ -33,10 +33,11 @@ let inferred_local st v =
       None
   | Some _ as e ->
       let e = Expression.value st e in
-      let ty = Ty.copied e.ty in
-      bind st (Variable.name v) (Ty.mutable_ ty)
+      let slot = Ty.qualify qualifiers (Ty.mutable_ (Ty.copied e.ty)) in
+      let { volatility; _ } : Ty.qualifiers = qualifiers in
+      bind st (Variable.name v) slot
       |> Option.map (fun symbol ->
-          { Typed.symbol; ty; volatility = Stable; initializer_ = Some e })
+          { Typed.symbol; ty = slot.ty; volatility; initializer_ = Some e })
 
 let variables st decl =
   match (Var_decl.ty decl, Var_decl.variables decl) with
@@ -50,7 +51,10 @@ let variables st decl =
       (match variables with
       | _ :: second :: _ -> report_at st second Errors.inferred_several
       | [] | [ _ ] -> ());
-      List.filter_map (inferred_local st) variables
+      let qualifiers =
+        Interface.Elaborate.inferred_qualifiers st.elaborate decl
+      in
+      List.filter_map (inferred_local st ~qualifiers) variables
 
 let local_type st decl =
   List.iter (report st)

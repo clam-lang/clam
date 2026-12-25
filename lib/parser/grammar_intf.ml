@@ -62,6 +62,9 @@ module type TYPES = sig
   (** The same, for what a [type] names. A qualifier of the type itself, as in
       [const int] or [int* const], is an error. *)
 
+  val qualifiers : state -> Token.t option
+  (** Any number of qualifiers. Gives the first of them. *)
+
   val type_or_expr : state -> stop:(Token.kind -> bool) -> operand
   (** The operand of [typeof], [alignas], [sizeof] and [alignof], and a macro
       argument: a [Type], an expression, or a [TypeOrExpr] where it could be

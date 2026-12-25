@@ -241,3 +241,27 @@ let begins_declaration st position =
           type_args st ~depth:0 (stop + 2)
           |> Option.fold ~none:false ~some:(defines_function st)
       | _ -> false)
+
+type auto = Auto_seen | No_auto
+
+let rec specifiers_end st position =
+  match kind_at st position with
+  | Token.Alignas ->
+      let after = position + 1 in
+      let stop = optional_group st after ~opening:Token.LParen in
+      specifiers_end st (Option.value stop ~default:after)
+  | k when storage_first k -> specifiers_end st (position + 1)
+  | _ -> position
+
+let names_variable st position =
+  match (kind_at st position, kind_at st (position + 1)) with
+  | Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) -> true
+  | _ -> false
+
+let infers_type st position ~auto =
+  let after = qualifiers_end st position in
+  match (kind_at st after, auto) with
+  | Token.Auto, (Auto_seen | No_auto) ->
+      names_variable st (qualifiers_end st (specifiers_end st after))
+  | _, Auto_seen -> names_variable st after
+  | _, No_auto -> false

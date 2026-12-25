@@ -294,6 +294,7 @@ let rec decl_s = function
       form "var"
         (attrs_s (Var_decl.attributes v)
          :: words (Var_decl.specifiers v)
+         :: words (Var_decl.qualifiers v)
          :: List.map alignas_s (Var_decl.alignas v)
         @ Option.fold ~none:"inferred" ~some:type_s (Var_decl.ty v)
           :: List.map variable_s (Var_decl.variables v))

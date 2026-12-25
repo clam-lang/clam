@@ -35,7 +35,11 @@ const varDeclHead = ($) =>
   seq(
     optional($._attrs),
     repeat($._specifier),
-    choice($.type, seq('auto', repeat($._specifier), optional($.type))),
+    choice(
+      $.type,
+      seq('auto', repeat($._specifier), optional(choice($.type, repeat1($.qualifier)))),
+      seq(repeat1($.qualifier), 'auto', repeat($._specifier), repeat($.qualifier)),
+    ),
   );
 
 // Keywords are reserved everywhere; a raw identifier is how one is used as a name.

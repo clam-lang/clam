@@ -514,6 +514,8 @@ let qualifiers t node tokens =
       ignore (not_implemented t node "the qualifier `restrict` is"));
   qualifiers_of tokens
 
+let inferred_qualifiers t decl = qualifiers t decl (Var_decl.qualifiers decl)
+
 let array_of t ~at length (element : Ty.slot) =
   let rejected diagnostic =
     at |> Option.iter (fun span -> report t (diagnostic span));

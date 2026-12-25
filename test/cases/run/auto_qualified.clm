@@ -1,0 +1,20 @@
+module c = #include "<stdio.h>";
+
+type P = struct { int x; int y; };
+
+int read(const int* p) { return *p; }
+void add(volatile int* p) { *p += 10; }
+
+int main() {
+    const auto n = 40 + 2;
+    auto const half = 0.5;
+    volatile auto v = 1;
+    v++;
+    add(&v);
+    const auto p = (P){ 1, 2 };
+    const auto where = &p;
+    c::printf(c"%d %g %d %d %d\n", read(&n), half, v, p.x, where.y);
+    for (volatile auto i = 0; i < 2; i++) c::printf(c"%d\n", i);
+    if (const auto big = n > 3) c::printf(c"%d\n", (int)big);
+    return 0;
+}

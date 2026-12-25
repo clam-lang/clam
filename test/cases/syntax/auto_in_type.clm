@@ -1,0 +1,6 @@
+const auto* a = b;
+auto const* c = d;
+const auto[2] e = f;
+const auto? g = h;
+const auto int i = 1;
+void j(const auto k) {}

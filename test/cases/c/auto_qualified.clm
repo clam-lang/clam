@@ -1,0 +1,8 @@
+int read(volatile int* p) { return *p; }
+
+int f() {
+    const auto a = 1;
+    volatile auto b = a;
+    b = b + 1;
+    return read(&b) + b;
+}
