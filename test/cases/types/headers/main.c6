@@ -1,0 +1,53 @@
+module c = #include "<stdio.h>";
+module own = #include "own.h";
+module missing = #include "missing.h";
+module broken = #include "broken.h";
+module other = #include "other.h";
+
+own::Opaque value;
+
+int main() {
+    own::Opaque* o = own::make();
+    own::Opaque*? maybe = own::make();
+    own::Opaque*? sure = own::sure();
+    own::Opaque* always = own::sure();
+    *own::sure();
+    own::Bits b;
+    own::Bits*? pointer = nullptr;
+    own::by_value(1);
+    own::real();
+    own::callback(nullptr);
+    own::color();
+    own::inlined();
+    own::hidden();
+    own::renamed();
+    own::spin;
+    own::constant = 2;
+    own::ONE = 2;
+    &own::ONE;
+    own::ONE();
+    own::FLOAT;
+    own::CALL;
+    own::TEXT;
+    own::TWICE(1);
+    own::KEYWORD;
+    own::EMPTY;
+    own::nothing;
+    own::packed;
+    c::puts("a");
+    c::puts();
+    c::puts(c"a", c"b");
+    c::printf();
+    c::printf("a");
+    c::printf(c"a", "b", main, void_result());
+    int[2] xs = { 1, 2 };
+    c::printf(c"a", xs, xs[..]);
+    missing::anything();
+    broken::fine();
+    other::anything();
+    own::Real r;
+    int x = own::FAR;
+    return 0;
+}
+
+void void_result() { }

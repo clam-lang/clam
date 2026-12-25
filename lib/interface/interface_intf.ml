@@ -3,7 +3,11 @@ module Types = struct
     | Native
     | C_symbol  (** declared [extern]: the symbol is the name itself *)
 
-  type kind = Function of Ty.signature | Variable of Ty.slot
+  type kind =
+    | Function of Ty.signature
+    | Variable of Ty.slot
+    | Constant of { ty : Integer.t; value : Z.t }
+
   type value = { kind : kind; linkage : linkage }
 
   type t = {

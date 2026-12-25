@@ -20,6 +20,7 @@ type state = {
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
   mutable files : string Ids.t;
       (** the path of each included module, without its extension *)
+  headers : C_headers.t;
 }
 
 (* The only one so far. *)
@@ -32,7 +33,7 @@ let included_types st ~by =
     (fun _ (interface : interface) types ->
       Interface.union interface.types types)
     (Ids.remove by st.interfaces)
-    (Interface.prelude target)
+    (Interface.union (C_headers.types st.headers) (Interface.prelude target))
 
 type parsed = {
   path : string;
@@ -89,8 +90,44 @@ let beside from name =
   | "." -> name
   | directory -> Filename.concat directory name
 
+(* Where the C compiler looks for headers, which it prints between two lines. *)
+let header_directories =
+  lazy
+    (let ((_, _, errors) as channels) =
+       Unix.open_process_args_full "cc"
+         [| "cc"; "-E"; "-v"; "-xc"; "/dev/null" |]
+         (Unix.environment ())
+     in
+     let output = In_channel.input_all errors in
+     ignore (Unix.close_process_full channels);
+     let rec from_start = function
+       | [] -> []
+       | line :: rest when String.starts_with ~prefix:"#include <" line ->
+           directories rest
+       | _ :: rest -> from_start rest
+     and directories = function
+       | line :: rest when String.starts_with ~prefix:" " line ->
+           String.trim line :: directories rest
+       | _ -> []
+     in
+     from_start (String.split_on_char '\n' output)
+     |> List.filter Sys.file_exists)
+
+let include_headers st ~from names =
+  let search = Lazy.force header_directories in
+  match
+    C_headers.import st.headers ~search ~directory:(Filename.dirname from) names
+  with
+  | Ok module_ -> Modules.Included module_
+  | Error errors -> Modules.Headers_failed errors
+
 (* [including] is the modules being read, the innermost first. *)
-let rec include_ st ~including ~from name =
+let rec include_ st ~including ~from :
+    Modules.file -> Modules.t Modules.included = function
+  | Module name -> include_module st ~including ~from name
+  | Headers names -> include_headers st ~from names
+
+and include_module st ~including ~from name =
   let base = beside from name in
   match
     List.find_opt Sys.file_exists [ interface_of base; implementation_of base ]
@@ -198,7 +235,14 @@ let outcome st output =
   }
 
 let start f =
-  let st = { read = []; interfaces = Ids.empty; files = Ids.empty } in
+  let st =
+    {
+      read = [];
+      interfaces = Ids.empty;
+      files = Ids.empty;
+      headers = C_headers.create ();
+    }
+  in
   match f st with
   | output -> Ok (outcome st output)
   | exception Failed message -> Error message
@@ -269,7 +313,7 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } =
         match Symbol.Map.find_opt symbol types.values with
         | Some
             {
-              kind = Function { params; result = Integer ty };
+              kind = Function { params; result = Integer ty; _ };
               linkage = Native;
             }
           when Integer.equal ty Integer.int ->
@@ -281,7 +325,7 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } =
       | None ->
           entry_error st parsed
             "`main` must be a function of type `int()` or `int(char*[] args)`")
-  | Some Unknown | None ->
+  | Some (Unknown | Not_implemented _) | None ->
       entry_error st parsed "a program must have a `main` function"
 
 let write path text =

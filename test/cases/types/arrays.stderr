@@ -142,7 +142,7 @@ error: `&` must be applied to a variable, a member, an element or what a pointer
 error: only a function can be called
     ┌─ arrays.c6:40:5
  40 │      a();
-    │      ^ a variable
+    │      ^ not a function
 error: the operands of an arithmetic operator must be numbers
     ┌─ arrays.c6:41:5
  41 │      a++;

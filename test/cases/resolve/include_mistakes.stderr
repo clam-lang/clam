@@ -26,7 +26,3 @@ error: include paths are not implemented yet
     ┌─ include_mistakes.c6:7:17
   7 │  module system = #include "<std/io>";
     │                  ^^^^^^^^^^^^^^^^^^^ 
-error: C headers are not implemented yet
-    ┌─ include_mistakes.c6:8:17
-  8 │  module header = #include "<stdio.h>";
-    │                  ^^^^^^^^^^^^^^^^^^^^ 

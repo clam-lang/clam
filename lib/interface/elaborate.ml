@@ -71,8 +71,19 @@ let contains_itself span =
     ~notes:[ "a pointer to it has a fixed size: `T*` or `T*?`" ]
     "a struct must not contain itself"
 
-let incomplete symbol span =
-  let name = Symbol.name symbol in
+let incomplete_in_c name span =
+  Diagnostic.error span
+    ~label:(Format.asprintf "`%s` has no size here" name)
+    ~notes:
+      [
+        Format.asprintf
+          "its header does not say what is in it, or uses something that is \
+           not implemented yet: it is used behind a pointer, `%s*`"
+          name;
+      ]
+    "this C type must be used behind a pointer"
+
+let incomplete_in_module module_ name span =
   Diagnostic.error span
     ~label:(Format.asprintf "`%s` is abstract" name)
     ~notes:
@@ -80,10 +91,15 @@ let incomplete symbol span =
         Format.asprintf
           "only `%s.c6` knows what it is: elsewhere it is used behind a \
            pointer, `%s*`"
-          (Symbol.Module_id.name (Symbol.module_ symbol))
+          (Symbol.Module_id.name module_)
           name;
       ]
     "an abstract type has no size outside the module that defines it"
+
+let incomplete symbol =
+  let module_ = Symbol.module_ symbol and name = Symbol.name symbol in
+  if Symbol.Module_id.equal module_ Symbol.Module_id.c then incomplete_in_c name
+  else incomplete_in_module module_ name
 
 (* Types *)
 

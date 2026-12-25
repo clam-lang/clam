@@ -32,6 +32,7 @@ let union a b =
 let pp_kind ppf = function
   | Function signature -> Ty.pp_signature ppf signature
   | Variable slot -> Ty.pp_slot ppf slot
+  | Constant { ty; _ } -> Integer.pp ppf ty
 
 let type_differs name span ~earlier =
   Diagnostic.error span
@@ -102,7 +103,7 @@ let named types elaborate path =
         unknown
       in
       type_of types elaborate ~cyclic symbol
-  | Ok (Some { kind = Function | Variable; _ }), Some span ->
+  | Ok (Some { kind = Function | Variable | Constant; _ }), Some span ->
       Elaborate.report elaborate (not_a_type span);
       unknown
   | Ok _, _ -> unknown
@@ -115,7 +116,7 @@ let declared_symbol module_ (token : Token.t option) =
   | Some name -> (
       match Modules.find name module_ with
       | Some (Known entity) -> Some (entity, name)
-      | Some Unknown | None -> None)
+      | Some (Unknown | Not_implemented _) | None -> None)
 
 (* A type that is defined twice has been reported, and the first counts. *)
 let add_definition types decl =
@@ -166,9 +167,11 @@ let define_value definition value =
   let passed ty = (Ty.define definition (Ty.mutable_ ty)).ty |> Ty.copied in
   let kind =
     match value.kind with
-    | Function { params; result } ->
-        Function { params = List.map passed params; result = passed result }
+    | Function { params; result; is_variadic } ->
+        let params = List.map passed params in
+        Function { params; result = passed result; is_variadic }
     | Variable slot -> Variable (Ty.define definition slot)
+    | Constant _ as constant -> constant
   in
   { value with kind }
 
@@ -178,10 +181,10 @@ let define_field definition (field : Ty.field) =
 (* Whether a C function takes or returns an abstract type by value. *)
 let passes_to_c symbol value =
   match value with
-  | { linkage = C_symbol; kind = Function { params; result } } ->
+  | { linkage = C_symbol; kind = Function { params; result; _ } } ->
       result :: params
       |> List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty))
-  | { linkage = Native; _ } | { kind = Variable _; _ } -> false
+  | { linkage = Native; _ } | { kind = Variable _ | Constant _; _ } -> false
 
 (* The interface could not tell that the type is an array. *)
 let check_passed_to_c types elaborate declared decl =
@@ -213,16 +216,16 @@ let reconcile earlier later =
   match (earlier, later) with
   | Function a, Function b when List.compare_lengths a.params b.params = 0 ->
       let params = List.map2 Ty.reconcile a.params b.params in
-      Function { params; result = Ty.reconcile a.result b.result }
+      Function { a with params; result = Ty.reconcile a.result b.result }
   | Variable a, Variable b -> Variable (Ty.reconcile_slots a b)
-  | (Function _ | Variable _), _ -> earlier
+  | (Function _ | Variable _ | Constant _), _ -> earlier
 
 (* A function and a variable of one name have been reported by [Modules]. *)
 let agree a b =
   match (a, b) with
   | Function a, Function b -> Ty.signatures_agree a b
   | Variable a, Variable b -> Ty.slots_agree a b
-  | Function _, Variable _ | Variable _, Function _ -> true
+  | (Function _ | Variable _ | Constant _), _ -> true
 
 let add_symbol st symbol span value =
   let set value = st.values <- Symbol.Map.add symbol value st.values in
@@ -275,7 +278,8 @@ let function_ st decl =
     elaborated result (Fn_decl.result decl)
   in
   let params = List.map param (Fn_decl.params decl) in
-  add st (Fn_decl.name decl) { kind = Function { params; result }; linkage }
+  add st (Fn_decl.name decl)
+    { kind = Function { params; result; is_variadic = false }; linkage }
 
 let variables st decl =
   report st (Annotation.attributes (Var_decl.attributes decl));

@@ -137,7 +137,7 @@ type stmt =
   | Block of stmt list
   | Return of expr option
 
-type signature = { params : ty list; result : ty option }
+type signature = { params : ty list; result : ty option; is_variadic : bool }
 
 type fn = {
   symbol : Symbol.t;

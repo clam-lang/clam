@@ -303,18 +303,35 @@ let not_a_value span =
     "a value of type `void` must not be used"
 
 let not_a_function span =
-  Diagnostic.error span ~label:"a variable" "only a function can be called"
+  Diagnostic.error span ~label:"not a function" "only a function can be called"
 
 let not_a_name span =
   Diagnostic.not_implemented span "calls of anything but a function's name are"
 
-let argument_count span ~signature ~found =
+let argument_count span ~(signature : Ty.signature) ~found =
   Diagnostic.error span
     ~label:(Format.asprintf "%d given" found)
-    (Format.asprintf "a function of type `%a` must be called with %d argument%s"
+    (Format.asprintf
+       "a function of type `%a` must be called with %s%d argument%s"
        Ty.pp_signature signature
+       (if signature.is_variadic then "at least " else "")
        (List.length signature.params)
        (match signature.params with [ _ ] -> "" | _ -> "s"))
+
+let not_for_c span (ty : Ty.t) =
+  let notes =
+    match ty with
+    | Slice element when is_char element ->
+        [ "a C string is written `c\"...\"`" ]
+    | Slice _ -> [ "a pointer to the elements is `.ptr`" ]
+    | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+    | Abstract _ | Array _ | Error ->
+        []
+  in
+  Diagnostic.error span
+    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
+    ~notes
+    "an argument for `...` must be a number, a `bool`, a pointer or a struct"
 
 let assigned_const span (slot : Ty.slot) =
   let label =

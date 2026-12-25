@@ -1,0 +1,114 @@
+(** What is needed of libclang, clang's stable C interface. A unit is never
+    freed, and everything read from it can be used until the program ends. *)
+
+type unit_
+type cursor
+type ty
+
+val parse : args:string list -> path:string -> string -> unit_ option
+(** Parse the text as if it were the file at that path, which need not exist.
+    [None] when clang gives nothing at all. *)
+
+type place = {
+  file : string option;
+  line : int;  (** of what a macro expands to, where the macro is used *)
+  offset : int;
+}
+
+type error = { message : string; place : place }
+
+val errors : unit_ -> error list
+
+(** {1 Declarations} *)
+
+type kind =
+  | Function
+  | Variable
+  | Typedef
+  | Struct
+  | Enum
+  | Enumerator
+  | Field
+  | Macro
+  | Reference  (** an expression that is the name of something *)
+  | Wrapper  (** parentheses, or a conversion that is not written *)
+  | Asm_label
+  | Other
+
+val declarations : unit_ -> cursor list
+(** At the top level, in order, with the macro definitions. *)
+
+val children : cursor -> cursor list
+val kind : cursor -> kind
+val name : cursor -> string
+val place : cursor -> place
+val type_ : cursor -> ty
+
+val definition : cursor -> cursor option
+(** Of a struct, the declaration that has its members. *)
+
+val referenced : cursor -> cursor
+(** What a [Reference] names. *)
+
+val is_function_like : cursor -> bool
+(** Of a macro. *)
+
+val is_anonymous : cursor -> bool
+val is_bit_field : cursor -> bool
+
+type linkage =
+  | External  (** there is a symbol to link against, in some other file *)
+  | Internal  (** `static`, or `inline` with no `extern` *)
+
+val linkage : cursor -> linkage
+
+val offset : cursor -> int
+(** Of a field, in bits. *)
+
+val underlying : cursor -> ty
+(** What a typedef stands for. *)
+
+val enumerator_value : enum:cursor -> cursor -> Z.t
+
+val enum_type : cursor -> ty
+(** The integer type of an enum. *)
+
+val integer_value : cursor -> Z.t option
+(** Of a variable, the value of its initializer when that is a constant. *)
+
+(** {1 Types} *)
+
+type shape =
+  | Void
+  | Bool
+  | Integer of Integer.t
+  | Pointer of ty
+  | Record of cursor  (** a struct or a union *)
+  | Enum_type
+  | Function_type
+  | Array of { element : ty; length : int }
+  | Invalid  (** of a declaration with an error *)
+  | Unknown_shape
+
+val shape : ty -> shape
+(** With typedefs looked through. *)
+
+val text : ty -> string
+(** As C writes it. *)
+
+val is_const : ty -> bool
+val is_volatile : ty -> bool
+
+val is_non_null : ty -> bool
+(** Whether it is marked as never null, by `_Nonnull` or a pragma. *)
+
+val size : ty -> int
+(** In bytes, of a type that has a size. *)
+
+val alignment : ty -> int
+(** Without what a typedef on the way adds. *)
+
+type signature = { result : ty; params : ty list; is_variadic : bool }
+
+val signature : ty -> signature
+(** Of a function's type. *)

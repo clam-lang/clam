@@ -304,9 +304,10 @@ and pp_block ppf body =
     body
 
 let pp_import ppf = function
-  | Import_function (global, { params; result }) ->
-      Format.fprintf ppf "extern %a %a(%a);@," pp_result result pp_global global
-        (pp_commas pp_ty) params
+  | Import_function (global, { params; result; is_variadic }) ->
+      let rest = if is_variadic then ", ..." else "" in
+      Format.fprintf ppf "extern %a %a(%a%s);@," pp_result result pp_global
+        global (pp_commas pp_ty) params rest
   | Import_variable (global, ty) ->
       Format.fprintf ppf "extern %a %a;@," pp_ty ty pp_global global
 

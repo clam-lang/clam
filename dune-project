@@ -1,5 +1,7 @@
 (lang dune 3.16)
 
+(using ctypes 0.3)
+
 (name c6)
 
 (package
@@ -12,4 +14,6 @@
   cmdliner
   grace
   zarith
+  ctypes
+  ctypes-foreign
   (ppx_expect :with-test)))

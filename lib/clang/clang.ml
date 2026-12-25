@@ -1,0 +1,232 @@
+open Ctypes
+module F = C.Functions
+module T = C.Types
+
+type cursor = T.cursor structure
+type ty = T.ty structure
+type unit_ = unit ptr
+
+let taken string =
+  let text = F.c_string string in
+  F.dispose_string string;
+  text
+
+let is_set flag = Unsigned.UInt.to_int flag <> 0
+
+(* Units *)
+
+let index = lazy (F.create_index 0 0)
+
+let parse ~args ~path text =
+  let args = List.map CArray.of_string args in
+  let starts = CArray.of_list (ptr char) (List.map CArray.start args) in
+  let name = CArray.of_string path and contents = CArray.of_string text in
+  let unsaved = make T.unsaved in
+  setf unsaved T.unsaved_name (CArray.start name);
+  setf unsaved T.unsaved_contents (CArray.start contents);
+  setf unsaved T.unsaved_length (Unsigned.ULong.of_int (String.length text));
+  let unit_ =
+    F.parse (Lazy.force index) path (CArray.start starts) (CArray.length starts)
+      (addr unsaved) Unsigned.UInt.one
+      (Unsigned.UInt.of_int (T.detailed_record lor T.attributed_types))
+  in
+  (* C has only had the addresses of these. *)
+  ignore (Sys.opaque_identity (args, starts, name, contents, unsaved));
+  if Ctypes.is_null unit_ then None else Some unit_
+
+type place = { file : string option; line : int; offset : int }
+type error = { message : string; place : place }
+
+let place_of location =
+  let file = allocate (ptr void) null in
+  let line = allocate uint Unsigned.UInt.zero in
+  let column = allocate uint Unsigned.UInt.zero in
+  let offset = allocate uint Unsigned.UInt.zero in
+  F.place location file line column offset;
+  {
+    file =
+      (if Ctypes.is_null !@file then None else Some (taken (F.file_name !@file)));
+    line = Unsigned.UInt.to_int !@line;
+    offset = Unsigned.UInt.to_int !@offset;
+  }
+
+let errors unit_ =
+  List.init
+    (Unsigned.UInt.to_int (F.diagnostic_count unit_))
+    (fun i -> F.diagnostic unit_ (Unsigned.UInt.of_int i))
+  |> List.filter (fun diagnostic -> F.severity diagnostic >= T.severity_error)
+  |> List.map (fun diagnostic ->
+      {
+        message = taken (F.diagnostic_text diagnostic);
+        place = place_of (F.diagnostic_location diagnostic);
+      })
+
+(* Declarations *)
+
+type kind =
+  | Function
+  | Variable
+  | Typedef
+  | Struct
+  | Enum
+  | Enumerator
+  | Field
+  | Macro
+  | Reference
+  | Wrapper
+  | Asm_label
+  | Other
+
+let kinds =
+  [
+    (T.function_decl, Function);
+    (T.var_decl, Variable);
+    (T.typedef_decl, Typedef);
+    (T.struct_decl, Struct);
+    (T.enum_decl, Enum);
+    (T.enum_constant_decl, Enumerator);
+    (T.field_decl, Field);
+    (T.macro_definition, Macro);
+    (T.reference, Reference);
+    (T.unexposed_expr, Wrapper);
+    (T.paren_expr, Wrapper);
+    (T.asm_label, Asm_label);
+  ]
+
+let kind cursor =
+  List.assoc_opt (getf cursor T.cursor_kind) kinds
+  |> Option.value ~default:Other
+
+let children cursor =
+  let found = ref [] in
+  let visit child _ _ =
+    found := child :: !found;
+    T.visit_continue
+  in
+  ignore (F.visit_children cursor visit null);
+  List.rev !found
+
+let declarations unit_ = children (F.unit_cursor unit_)
+let name cursor = taken (F.spelling cursor)
+let place cursor = place_of (F.location cursor)
+let type_ = F.cursor_type
+
+let definition cursor =
+  let found = F.definition cursor in
+  if F.is_null found <> 0 then None else Some found
+
+let referenced = F.referenced
+let is_function_like cursor = is_set (F.is_function_like cursor)
+let is_anonymous cursor = is_set (F.is_anonymous cursor)
+let is_bit_field cursor = is_set (F.is_bit_field cursor)
+
+type linkage = External | Internal
+
+let linkage cursor =
+  let storage = F.storage cursor in
+  if storage = T.storage_static then Internal
+  else if
+    kind cursor = Function
+    && is_set (F.is_inline cursor)
+    && storage <> T.storage_extern
+  then Internal
+  else External
+
+let offset cursor = Signed.LLong.to_int (F.offset cursor)
+let underlying = F.underlying
+let enum_type = F.enum_type
+let signed value = Z.of_int64 (Signed.LLong.to_int64 value)
+let unsigned value = Z.of_string (Unsigned.ULLong.to_string value)
+
+let integer_value cursor =
+  let result = F.evaluate cursor in
+  if Ctypes.is_null result then None
+  else
+    let value =
+      if F.result_kind result <> T.evaluated_int then None
+      else if is_set (F.result_is_unsigned result) then
+        Some (unsigned (F.result_unsigned_value result))
+      else Some (signed (F.result_value result))
+    in
+    F.dispose_result result;
+    value
+
+(* Types *)
+
+type shape =
+  | Void
+  | Bool
+  | Integer of Integer.t
+  | Pointer of ty
+  | Record of cursor
+  | Enum_type
+  | Function_type
+  | Array of { element : ty; length : int }
+  | Invalid
+  | Unknown_shape
+
+let integers : (int * Integer.t) list =
+  [
+    (T.char_u, Plain_char Unsigned);
+    (T.char_s, Plain_char Signed);
+    (T.schar, Ranked (Char, Signed));
+    (T.uchar, Ranked (Char, Unsigned));
+    (T.short_, Ranked (Short, Signed));
+    (T.ushort_, Ranked (Short, Unsigned));
+    (T.int_, Ranked (Int, Signed));
+    (T.uint_, Ranked (Int, Unsigned));
+    (T.long_, Ranked (Long, Signed));
+    (T.ulong_, Ranked (Long, Unsigned));
+    (T.longlong, Ranked (Long_long, Signed));
+    (T.ulonglong, Ranked (Long_long, Unsigned));
+  ]
+
+(* Without the canonical type, which has lost what a pointee is marked with. *)
+let rec shape ty =
+  let kind = getf ty T.ty_kind in
+  let is other = kind = other in
+  match List.assoc_opt kind integers with
+  | Some integer -> Integer integer
+  | None ->
+      if is T.typedef_ then shape (F.underlying (F.declaration ty))
+      else if is T.elaborated then shape (F.named ty)
+      else if is T.attributed then shape (F.modified ty)
+      else if is T.void_ then Void
+      else if is T.bool_ then Bool
+      else if is T.pointer then Pointer (F.pointee ty)
+      else if is T.record then Record (F.declaration ty)
+      else if is T.enum then Enum_type
+      else if is T.function_proto || is T.function_no_proto then Function_type
+      else if is T.constant_array then
+        Array
+          { element = F.element ty; length = Signed.LLong.to_int (F.length ty) }
+      else if is T.invalid then Invalid
+      else
+        (* Other ways of writing a type, such as `typeof`. *)
+        let canonical = F.canonical ty in
+        if getf canonical T.ty_kind = kind then Unknown_shape
+        else shape canonical
+
+let text ty = taken (F.type_text ty)
+let is_const ty = is_set (F.is_const (F.canonical ty))
+let is_volatile ty = is_set (F.is_volatile (F.canonical ty))
+let is_non_null ty = F.nullability ty = T.non_null
+let size ty = Signed.LLong.to_int (F.size ty)
+let alignment ty = Signed.LLong.to_int (F.alignment (F.canonical ty))
+
+type signature = { result : ty; params : ty list; is_variadic : bool }
+
+let signature ty =
+  {
+    result = F.result ty;
+    params =
+      List.init (F.argument_count ty) (fun i ->
+          F.argument ty (Unsigned.UInt.of_int i));
+    is_variadic = is_set (F.is_variadic ty);
+  }
+
+let enumerator_value ~enum cursor =
+  match shape (enum_type enum) with
+  | Integer integer when Integer.sign integer = Unsigned ->
+      unsigned (F.enum_unsigned_value cursor)
+  | _ -> signed (F.enum_value cursor)

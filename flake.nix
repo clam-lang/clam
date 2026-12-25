@@ -25,6 +25,9 @@
             pkgs.ocamlPackages.cmdliner
             pkgs.ocamlPackages.grace
             pkgs.ocamlPackages.zarith
+            pkgs.ocamlPackages.ctypes
+            pkgs.ocamlPackages.ctypes-foreign
+            pkgs.llvmPackages.libclang
           ];
           doCheck = true;
         };

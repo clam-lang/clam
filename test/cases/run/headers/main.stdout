@@ -1,0 +1,22 @@
+hello
+no arguments
+42 x text 200 18446744073709551615
+EOF -1
+INT_MIN -2147483648
+strlen 4
+same 3
+null 1
+y 2
+rest 5
+quot 3
+rem 2
+RED 0
+BLUE 3
+LIMIT 10
+SUM 13
+NEGATIVE -7
+BIG 9223372036854775807
+LETTER 65
+count 5
+own strlen 5
+case

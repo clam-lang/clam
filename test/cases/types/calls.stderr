@@ -17,7 +17,7 @@ error: a function of type `void(int)` must be called with 1 argument
 error: only a function can be called
     ┌─ calls.c6:10:5
  10 │      n(1);
-    │      ^ a variable
+    │      ^ not a function
 error: calls of anything but a function's name are not implemented yet
     ┌─ calls.c6:12:5
  12 │      f(1, 2)(3);

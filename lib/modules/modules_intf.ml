@@ -1,5 +1,5 @@
 module Types = struct
-  type entity_kind = Function | Variable | Type
+  type entity_kind = Function | Variable | Type | Constant
 
   (** Whether a definition is still owed for what is declared. *)
   type completeness = Complete | Needs_definition
@@ -12,7 +12,18 @@ module Types = struct
 
   (** What a name stands for. An [Unknown] one is declared, but by something
       that has been reported, so a use of it is not an error of its own. *)
-  type 'a entry = Known of 'a | Unknown
+  type 'a entry =
+    | Known of 'a
+    | Unknown
+    | Not_implemented of string
+        (** declared by a C header with something that is not implemented, named
+            as [Diagnostic.not_implemented] has it. Only a use of it is
+            reported. *)
+
+  (** What an [#include] names. *)
+  type file =
+    | Module of string
+    | Headers of string list  (** of C, each with any brackets *)
 
   type 'a included =
     | Included of 'a
@@ -20,6 +31,7 @@ module Types = struct
     | Cycle of Symbol.Module_id.t list
         (** the modules of the cycle, in the order they include each other,
             starting and ending with the same one *)
+    | Headers_failed of string list  (** what is wrong with them *)
 end
 
 module type S = sig
@@ -45,7 +57,10 @@ module type S = sig
   val next_index : t -> int
   (** The first index that no symbol of the module's top level has. *)
 
-  type include_ := string -> t included
+  val of_headers : (string * entity entry) list -> t
+  (** The declarations of C headers. The last of a name counts. *)
+
+  type include_ := file -> t included
   (** The module that [#include "name"] denotes in the file being read. *)
 
   val of_interface :

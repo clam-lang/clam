@@ -969,13 +969,14 @@ Native code has C's representation of arithmetic types, pointers, structs, union
 - Include paths and macro definitions come from the build configuration and are the same for every import in a program.
 - The module contains every declaration the translation unit contains, including those from headers that the named headers include.
 - All imports share one set of C entities. A tag is identified by its name, a function or object by its name, and a type with no tag by the place of its declaration. `stdio::size_t` and `stdlib::size_t` are the same type.
-- If two imports give one tag definitions that are not compatible under C23 6.2.7, it is an error.
+- If two imports give one tag definitions that are not compatible under C23 6.2.7, it is an error. So it is if they give one function or object types that are not compatible.
 
 ### Imported declarations
 
 | C declaration | Imported as |
 |---|---|
 | a typedef name | a type name |
+| an enumerator | a `constexpr` constant, an `int` if that has its value and of the enum's integer type if not, as in C23 |
 | a pointer type `T*` | `T*?`, or `T*` if the header marks it non-null, as with `_Nonnull` |
 | a function pointer type | an optional function pointer, on the same rule |
 | a parameter declared as an array, `int a[]` | the pointer type it is adjusted to |

@@ -1,0 +1,440 @@
+module Struct_id = Symbol.Struct_id
+module Structs = Struct_id.Map
+
+(* What makes a declaration the same one in two imports. A typedef, a constant
+   and an enumerator are no more than what they stand for, so two that differ
+   are two. *)
+module Key = struct
+  type t =
+    | Linked of string  (** a function or a variable *)
+    | Typedef of { name : string; written : string }
+    | Constant of { name : string; ty : string; value : string }
+    | Tag of string
+    | Untagged of { file : string option; offset : int }
+    | Incomplete of string
+
+  let compare = Stdlib.compare
+end
+
+module Keys = Map.Make (Key)
+
+type t = { mutable indexes : int Keys.t; mutable interface : Interface.t }
+
+let create () = { indexes = Keys.empty; interface = Interface.empty }
+let types t = t.interface
+
+(* One import *)
+
+type import = {
+  shared : t;
+  mutable structs : Struct_id.t list;  (** the ones this import has given *)
+  mutable conflicts : string list;  (** the last one first *)
+}
+
+let index import key =
+  let shared = import.shared in
+  match Keys.find_opt key shared.indexes with
+  | Some index -> index
+  | None ->
+      let index = Keys.cardinal shared.indexes in
+      shared.indexes <- Keys.add key index shared.indexes;
+      index
+
+let symbol import key name =
+  Symbol.make Symbol.Module_id.c ~index:(index import key) name
+
+let conflict import name =
+  let message =
+    Format.asprintf "`%s` is not declared as it is by headers included before"
+      name
+  in
+  import.conflicts <- message :: import.conflicts
+
+(* Types *)
+
+(* Where a type is. A struct is needed in full only for its value. *)
+type position = Value | Pointee | Result
+
+let round_up n ~multiple = (n + multiple - 1) / multiple * multiple
+
+(* Whether C puts the fields where it would with nothing said about it, by an
+   attribute, a pragma or a member that is not among the fields. *)
+let has_plain_layout cursor fields =
+  let whole = Clang.type_ cursor in
+  let place (stop, alignment, plain) field =
+    let ty = Clang.type_ field in
+    let own = Clang.alignment ty in
+    let start = round_up stop ~multiple:own in
+    ( start + Clang.size ty,
+      Int.max alignment own,
+      plain && Clang.offset field = 8 * start )
+  in
+  let stop, alignment, plain = List.fold ~init:(0, 1, true) place fields in
+  plain
+  && Clang.alignment whole = alignment
+  && Clang.size whole = round_up stop ~multiple:alignment
+
+let fields_of cursor =
+  Clang.children cursor
+  |> List.filter (fun child -> Clang.kind child = Clang.Field)
+
+(* What of a type is not implemented, as C writes it. *)
+let rec unsupported position ty =
+  let this = Some (Clang.text ty) in
+  if Clang.is_volatile ty then this
+  else
+    match (Clang.shape ty, position) with
+    | (Bool | Integer _), _ -> None
+    | Void, (Pointee | Result) -> None
+    | Void, Value -> this
+    | Pointer pointee, _ -> unsupported Pointee pointee
+    | Record _, Pointee -> None
+    | Record cursor, (Value | Result) ->
+        if Option.is_some (complete cursor) then None else this
+    | Array { length; element }, _ ->
+        if length > 0 then unsupported Value element else this
+    | (Enum_type | Function_type | Invalid | Unknown_shape), _ -> this
+
+(* The fields of a struct, if it can be used in full. *)
+and complete cursor =
+  match Clang.definition cursor with
+  | Some cursor when Clang.kind cursor = Struct -> (
+      let is_plain field =
+        (not (Clang.is_bit_field field))
+        && (not (String.equal (Clang.name field) ""))
+        && Option.is_none (unsupported Value (Clang.type_ field))
+      in
+      match fields_of cursor with
+      | _ :: _ as fields
+        when List.for_all is_plain fields && has_plain_layout cursor fields ->
+          Some fields
+      | _ -> None)
+  | Some _ | None -> None
+
+(* A struct with no tag can have a name that a typedef gives it. *)
+let tag cursor =
+  if not (Clang.is_anonymous cursor) then Some (Clang.name cursor)
+  else
+    let text = Clang.text (Clang.type_ cursor) in
+    if String.contains text ' ' then None else Some text
+
+let struct_key cursor : Key.t =
+  if Clang.is_anonymous cursor then
+    let { Clang.file; offset; _ } = Clang.place cursor in
+    Untagged { file; offset }
+  else Tag (Clang.name cursor)
+
+let same_fields (a : Ty.field list) (b : Ty.field list) =
+  List.compare_lengths a b = 0
+  && List.for_all2
+       (fun (a : Ty.field) (b : Ty.field) ->
+         String.equal a.name b.name && Ty.slots_agree a.slot b.slot)
+       a b
+
+let add_struct import id fields =
+  let interface = import.shared.interface in
+  import.shared.interface <-
+    { interface with structs = Structs.add id fields interface.structs }
+
+(* As an abstract type of a module is, it is a type that stands for itself. *)
+let incomplete import cursor name : Ty.t =
+  let written = Clang.text (Clang.type_ cursor) in
+  let symbol = symbol import (Incomplete written) name in
+  let interface = import.shared.interface in
+  let types =
+    Symbol.Map.add symbol (Ty.mutable_ (Abstract symbol)) interface.types
+  in
+  import.shared.interface <- { interface with types };
+  Abstract symbol
+
+(* Of a type that is supported. *)
+let rec slot import ty : Ty.slot =
+  let constness : Ty.constness = if Clang.is_const ty then Const else Mutable in
+  let unqualified : Ty.slot =
+    match Clang.shape ty with
+    | Void -> Ty.mutable_ Void
+    | Bool -> Ty.mutable_ Bool
+    | Integer integer -> Ty.mutable_ (Integer integer)
+    | Pointer pointee ->
+        let pointer : Ty.t = Pointer (slot import pointee) in
+        Ty.mutable_ (if Clang.is_non_null ty then pointer else Optional pointer)
+    | Record cursor -> Ty.mutable_ (record import cursor)
+    | Array { element; length } -> Ty.array (slot import element) length
+    | Enum_type | Function_type | Invalid | Unknown_shape ->
+        failwith "a C type that is not supported"
+  in
+  Ty.qualify constness unqualified
+
+and record import cursor : Ty.t =
+  let name = Option.value (tag cursor) ~default:"struct { ... }" in
+  match complete cursor with
+  | None -> incomplete import cursor name
+  | Some fields ->
+      let definition =
+        Clang.definition cursor |> Option.value ~default:cursor
+      in
+      let start = index import (struct_key definition) in
+      let id =
+        Struct_id.make Symbol.Module_id.c Interface ~start ~name:(tag cursor)
+      in
+      if not (List.exists (Struct_id.equal id) import.structs) then (
+        import.structs <- id :: import.structs;
+        define import id name fields);
+      Struct id
+
+(* The struct is known before its fields are, which can point to it. *)
+and define import id name fields =
+  let field cursor : Ty.field =
+    { name = Clang.name cursor; slot = slot import (Clang.type_ cursor) }
+  in
+  let fields = List.map field fields in
+  match Structs.find_opt id import.shared.interface.structs with
+  | Some earlier when not (same_fields earlier fields) -> conflict import name
+  | Some _ -> ()
+  | None -> add_struct import id fields
+
+let value import ty = (slot import ty).ty |> Ty.copied
+
+(* Declarations *)
+
+type entry = Modules.entity Modules.entry
+
+let known kind symbol : entry = Known { symbol; kind; completeness = Complete }
+
+let not_implemented name reason : entry =
+  Not_implemented (Format.asprintf "`%s`, %s, is" name reason)
+
+let uses_type name text =
+  not_implemented name (Format.asprintf "which uses the C type `%s`" text)
+
+let agree (a : Interface.kind) (b : Interface.kind) =
+  match (a, b) with
+  | Function a, Function b -> Ty.signatures_agree a b
+  | Variable a, Variable b -> Ty.slots_agree a b
+  | Constant _, Constant _ -> true
+  | (Function _ | Variable _ | Constant _), _ -> false
+
+let add_value import symbol kind =
+  let interface = import.shared.interface in
+  match Symbol.Map.find_opt symbol interface.values with
+  | Some earlier when not (agree earlier.kind kind) ->
+      conflict import (Symbol.name symbol)
+  | Some _ -> ()
+  | None ->
+      let value : Interface.value = { kind; linkage = C_symbol } in
+      let values = Symbol.Map.add symbol value interface.values in
+      import.shared.interface <- { interface with values }
+
+(* The name that the library has a symbol for can differ from C's. *)
+let is_renamed cursor name =
+  Clang.children cursor
+  |> List.exists (fun child ->
+      Clang.kind child = Asm_label
+      && not (List.mem (Clang.name child) [ name; "_" ^ name ]))
+
+let linked import cursor name kind ~unsupported ~convert : entry =
+  match (Clang.linkage cursor, unsupported) with
+  | Internal, _ ->
+      not_implemented name "which its header defines instead of a library"
+  | External, _ when is_renamed cursor name ->
+      not_implemented name "which has another name in its library"
+  | External, Some text -> uses_type name text
+  | External, None ->
+      let symbol = symbol import (Linked name) name in
+      add_value import symbol (convert ());
+      known kind symbol
+
+let function_ import cursor name =
+  let { Clang.result; params; is_variadic } =
+    Clang.signature (Clang.type_ cursor)
+  in
+  let unsupported =
+    unsupported Result result :: List.map (unsupported Value) params
+    |> List.find_map Fun.id
+  in
+  let convert () : Interface.kind =
+    let params = List.map (value import) params in
+    Function { params; result = value import result; is_variadic }
+  in
+  linked import cursor name Function ~unsupported ~convert
+
+let variable import cursor name =
+  let ty = Clang.type_ cursor in
+  linked import cursor name Variable ~unsupported:(unsupported Value ty)
+    ~convert:(fun () -> Variable (slot import ty))
+
+let typedef import cursor name =
+  let ty = Clang.underlying cursor in
+  match unsupported Pointee ty with
+  | Some text -> uses_type name text
+  | None ->
+      let slot = slot import ty in
+      let written = Format.asprintf "%a" Ty.pp_slot slot in
+      let symbol = symbol import (Typedef { name; written }) name in
+      let interface = import.shared.interface in
+      let types = Symbol.Map.add symbol slot interface.types in
+      import.shared.interface <- { interface with types };
+      known Type symbol
+
+let constant import name ty value =
+  let key : Key.t =
+    let ty = Format.asprintf "%a" Integer.pp ty in
+    Constant { name; ty; value = Z.to_string value }
+  in
+  let symbol = symbol import key name in
+  add_value import symbol (Constant { ty; value });
+  known Constant symbol
+
+(* As in C23, an enumerator is an `int` when that has its value. *)
+let enumerators import enum =
+  Clang.children enum
+  |> List.filter (fun child -> Clang.kind child = Clang.Enumerator)
+  |> List.map (fun child ->
+      let name = Clang.name child in
+      let value = Clang.enumerator_value ~enum child in
+      match Clang.shape (Clang.enum_type enum) with
+      | _ when Integer.fits Integer.int value ->
+          (name, constant import name Integer.int value)
+      | Integer ty -> (name, constant import name ty value)
+      | _ -> (name, uses_type name (Clang.text (Clang.type_ enum))))
+
+let declaration import cursor =
+  let name = Clang.name cursor in
+  match Clang.kind cursor with
+  | Function -> [ (name, function_ import cursor name) ]
+  | Variable -> [ (name, variable import cursor name) ]
+  | Typedef -> [ (name, typedef import cursor name) ]
+  | Enum -> enumerators import cursor
+  | Struct | Enumerator | Field | Macro | Reference | Wrapper | Asm_label
+  | Other ->
+      []
+
+(* Macros *)
+
+let macro_function = Format.asprintf "c6_macro_%d"
+
+(* C finds what a macro stands for, as the initializer of a variable, each on a
+   line of its own. One that is no expression is an error there. The variable is
+   in a function, where its initializer need not be constant. *)
+let macro_probe names =
+  names
+  |> List.mapi (fun i name ->
+      Format.asprintf "void %s(void) { __auto_type value = (%s); }\n"
+        (macro_function i) name)
+  |> String.concat ""
+
+let is_from_file cursor = Option.is_some (Clang.place cursor).file
+
+let macro_names declarations =
+  declarations
+  |> List.filter (fun cursor ->
+      Clang.kind cursor = Clang.Macro
+      && is_from_file cursor
+      && not (Clang.is_function_like cursor))
+  |> List.map Clang.name
+  |> List.sort_uniq String.compare
+
+(* The declaration that an initializer is only the name of. *)
+let rec names cursor =
+  match (Clang.kind cursor, Clang.children cursor) with
+  | Reference, _ -> Some (Clang.name (Clang.referenced cursor))
+  | Wrapper, [ inner ] -> names inner
+  | _ -> None
+
+let macro import declared name probe =
+  let ty = Clang.type_ probe in
+  let alias =
+    Clang.children probe |> List.find_map names
+    |> Option.and_then (fun name -> List.assoc_opt name declared)
+  in
+  match (Clang.shape ty, alias, Clang.integer_value probe) with
+  | Invalid, _, _ -> None
+  | _, Some entry, _ -> Some (name, entry)
+  | Integer ty, None, Some value -> Some (name, constant import name ty value)
+  | _, None, _ ->
+      Some (name, not_implemented name "a macro that is not an integer constant")
+
+(* The first variable that is declared in a function. *)
+let rec variable_inside cursor =
+  match Clang.kind cursor with
+  | Variable -> Some cursor
+  | _ -> List.find_map variable_inside (Clang.children cursor)
+
+let macros import ~path declared names unit_ =
+  let wrong_lines =
+    Clang.errors unit_
+    |> List.filter_map (fun ({ place; _ } : Clang.error) ->
+        if place.file = Some path then Some place.line else None)
+  in
+  let probes =
+    Clang.declarations unit_
+    |> List.filter (fun cursor ->
+        Clang.kind cursor = Clang.Function
+        && not (List.mem (Clang.place cursor).line wrong_lines))
+    |> List.map (fun cursor -> (Clang.name cursor, cursor))
+    |> List.to_seq |> String.Map.of_seq
+  in
+  let probe i =
+    String.Map.find_opt (macro_function i) probes
+    |> Option.and_then variable_inside
+  in
+  names
+  |> List.mapi (fun i name -> (name, probe i))
+  |> List.filter_map (fun (name, probe) ->
+      Option.bind probe (macro import declared name))
+
+(* Files *)
+
+let include_line name =
+  if String.starts_with ~prefix:"<" name then
+    Format.asprintf "#include %s\n" name
+  else Format.asprintf "#include \"%s\"\n" name
+
+let describe path ({ message; place } : Clang.error) =
+  match place.file with
+  | Some file when not (String.equal file path) ->
+      Format.asprintf "%s:%d: %s" file place.line message
+  | Some _ | None -> message
+
+let parse ~search ~path text =
+  let args =
+    [ "-xc"; "-std=c23"; "-nostdinc"; "-ferror-limit=0"; "-w" ]
+    @ List.concat_map (fun directory -> [ "-isystem"; directory ]) search
+  in
+  Clang.parse ~args ~path text
+
+let declare import ~path ~parse text declarations =
+  let declared =
+    declarations |> List.filter is_from_file
+    |> List.concat_map (declaration import)
+  in
+  let names = macro_names declarations in
+  let macros =
+    parse (text ^ macro_probe names)
+    |> Option.fold ~none:[] ~some:(macros import ~path declared names)
+  in
+  let is_declared name = List.mem_assoc name declared in
+  let replaces (name, (entry : entry)) =
+    match entry with
+    | Known _ -> true
+    | Unknown | Not_implemented _ -> not (is_declared name)
+  in
+  declared @ List.filter replaces macros
+
+let import shared ~search ~directory names =
+  let path = Filename.concat directory "c6-headers.c" in
+  let parse = parse ~search ~path in
+  let text = names |> List.map include_line |> String.concat "" in
+  match parse text with
+  | None -> Error [ "clang could not read them" ]
+  | Some unit_ -> (
+      match Clang.errors unit_ with
+      | _ :: _ as errors -> Error (List.map (describe path) errors)
+      | [] -> (
+          let import = { shared; structs = []; conflicts = [] } in
+          let entries =
+            declare import ~path ~parse text (Clang.declarations unit_)
+          in
+          match List.rev import.conflicts with
+          | [] -> Ok (Modules.of_headers entries)
+          | conflicts -> Error conflicts))

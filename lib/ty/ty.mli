@@ -25,7 +25,12 @@ and slot = private { ty : t; constness : constness }
     a type of C's with its `const`. An array and its elements are `const`
     together. *)
 
-type signature = { params : t list; result : t }
+type signature = {
+  params : t list;
+  result : t;
+  is_variadic : bool;  (** declared with `...`, which only a C function is *)
+}
+
 type field = { name : string; slot : slot }
 
 type structs = field list Struct_id.Map.t

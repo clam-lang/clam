@@ -1,0 +1,174 @@
+error: a header must be found, and must have no errors
+    ┌─ main.c6:3:18
+  3 │  module missing = #include "missing.h";
+    │                   ^^^^^^^^^^^^^^^^^^^^ cannot be read as C
+    = 'missing.h' file not found
+error: a header must be found, and must have no errors
+    ┌─ main.c6:4:17
+  4 │  module broken = #include "broken.h";
+    │                  ^^^^^^^^^^^^^^^^^^^ cannot be read as C
+    = ./broken.h:2: unknown type name 'unknown_type'
+    = ./broken.h:3: expected parameter declarator
+    = ./broken.h:3: expected ')'
+error: a header must be found, and must have no errors
+    ┌─ main.c6:5:16
+  5 │  module other = #include "other.h";
+    │                 ^^^^^^^^^^^^^^^^^^ cannot be read as C
+    = `Shared` is not declared as it is by headers included before
+error: this C type must be used behind a pointer
+    ┌─ main.c6:7:1
+  7 │  own::Opaque value;
+    │  ^^^^^^^^^^^ `opaque` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet: it is used behind a pointer, `opaque*`
+error: a module's variable must have an initializer
+    ┌─ main.c6:7:13
+  7 │  own::Opaque value;
+    │              ^^^^^ no initializer
+error: expected a value of type `opaque*`
+    ┌─ main.c6:10:22
+ 10 │      own::Opaque* o = own::make();
+    │                       ^^^^^^^^^^^ has type `opaque*?`
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+error: this C type must be used behind a pointer
+    ┌─ main.c6:14:5
+ 14 │      *own::sure();
+    │      ^^^^^^^^^^^^ `opaque` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet: it is used behind a pointer, `opaque*`
+error: this C type must be used behind a pointer
+    ┌─ main.c6:15:5
+ 15 │      own::Bits b;
+    │      ^^^^^^^^^ `Bits` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet: it is used behind a pointer, `Bits*`
+error: `by_value`, which uses the C type `Bits`, is not implemented yet
+    ┌─ main.c6:17:10
+ 17 │      own::by_value(1);
+    │           ^^^^^^^^ 
+error: `real`, which uses the C type `double`, is not implemented yet
+    ┌─ main.c6:18:10
+ 18 │      own::real();
+    │           ^^^^ 
+error: `callback`, which uses the C type `void (int)`, is not implemented yet
+    ┌─ main.c6:19:10
+ 19 │      own::callback(nullptr);
+    │           ^^^^^^^^ 
+error: `color`, which uses the C type `enum e`, is not implemented yet
+    ┌─ main.c6:20:10
+ 20 │      own::color();
+    │           ^^^^^ 
+error: `inlined`, which its header defines instead of a library, is not implemented yet
+    ┌─ main.c6:21:10
+ 21 │      own::inlined();
+    │           ^^^^^^^ 
+error: `hidden`, which its header defines instead of a library, is not implemented yet
+    ┌─ main.c6:22:10
+ 22 │      own::hidden();
+    │           ^^^^^^ 
+error: `renamed`, which has another name in its library, is not implemented yet
+    ┌─ main.c6:23:10
+ 23 │      own::renamed();
+    │           ^^^^^^^ 
+error: `spin`, which uses the C type `volatile int`, is not implemented yet
+    ┌─ main.c6:24:10
+ 24 │      own::spin;
+    │           ^^^^ 
+error: what is `const` must not be assigned to
+    ┌─ main.c6:25:5
+ 25 │      own::constant = 2;
+    │      ^^^^^^^^^^^^^ has type `const int`
+error: only a variable, a member, an element or what a pointer points to can be assigned to
+    ┌─ main.c6:26:5
+ 26 │      own::ONE = 2;
+    │      ^^^^^^^^ cannot be assigned to
+error: `&` must be applied to a variable, a member, an element or what a pointer points to
+    ┌─ main.c6:27:6
+ 27 │      &own::ONE;
+    │       ^^^^^^^^ has no address
+error: only a function can be called
+    ┌─ main.c6:28:5
+ 28 │      own::ONE();
+    │      ^^^^^^^^ not a function
+error: `FLOAT`, a macro that is not an integer constant, is not implemented yet
+    ┌─ main.c6:29:10
+ 29 │      own::FLOAT;
+    │           ^^^^^ 
+error: `CALL`, a macro that is not an integer constant, is not implemented yet
+    ┌─ main.c6:30:10
+ 30 │      own::CALL;
+    │           ^^^^ 
+error: `TEXT`, a macro that is not an integer constant, is not implemented yet
+    ┌─ main.c6:31:10
+ 31 │      own::TEXT;
+    │           ^^^^ 
+error: module `own` has nothing named `TWICE`
+    ┌─ main.c6:32:10
+ 32 │      own::TWICE(1);
+    │           ^^^^^ not found
+error: module `own` has nothing named `KEYWORD`
+    ┌─ main.c6:33:10
+ 33 │      own::KEYWORD;
+    │           ^^^^^^^ not found
+error: module `own` has nothing named `EMPTY`
+    ┌─ main.c6:34:10
+ 34 │      own::EMPTY;
+    │           ^^^^^ not found
+error: module `own` has nothing named `nothing`
+    ┌─ main.c6:35:10
+ 35 │      own::nothing;
+    │           ^^^^^^^ not found
+error: `packed`, which uses the C type `struct (unnamed struct at ./own.h:17:8)`, is not implemented yet
+    ┌─ main.c6:36:10
+ 36 │      own::packed;
+    │           ^^^^^^ 
+error: expected a value of type `const char*?`
+    ┌─ main.c6:37:13
+ 37 │      c::puts("a");
+    │              ^^^ has type `const char[]`
+    = a slice has no NUL after it: a C string is written `c"..."`
+error: a function of type `int(const char*?)` must be called with 1 argument
+    ┌─ main.c6:38:5
+ 38 │      c::puts();
+    │      ^^^^^^^^^ 0 given
+error: a function of type `int(const char*?)` must be called with 1 argument
+    ┌─ main.c6:39:5
+ 39 │      c::puts(c"a", c"b");
+    │      ^^^^^^^^^^^^^^^^^^^ 2 given
+error: a function of type `int(const char*?, ...)` must be called with at least 1 argument
+    ┌─ main.c6:40:5
+ 40 │      c::printf();
+    │      ^^^^^^^^^^^ 0 given
+error: expected a value of type `const char*?`
+    ┌─ main.c6:41:15
+ 41 │      c::printf("a");
+    │                ^^^ has type `const char[]`
+    = a slice has no NUL after it: a C string is written `c"..."`
+error: an argument for `...` must be a number, a `bool`, a pointer or a struct
+    ┌─ main.c6:42:21
+ 42 │      c::printf(c"a", "b", main, void_result());
+    │                      ^^^ has type `const char[]`
+    = a C string is written `c"..."`
+error: function pointers are not implemented yet
+    ┌─ main.c6:42:26
+ 42 │      c::printf(c"a", "b", main, void_result());
+    │                           ^^^^ 
+error: a value of type `void` must not be used
+    ┌─ main.c6:42:32
+ 42 │      c::printf(c"a", "b", main, void_result());
+    │                                 ^^^^^^^^^^^^^ has type `void`
+error: an argument for `...` must be a number, a `bool`, a pointer or a struct
+    ┌─ main.c6:44:21
+ 44 │      c::printf(c"a", xs, xs[..]);
+    │                      ^^ has type `int[2]`
+error: an argument for `...` must be a number, a `bool`, a pointer or a struct
+    ┌─ main.c6:44:25
+ 44 │      c::printf(c"a", xs, xs[..]);
+    │                          ^^^^^^ has type `int[]`
+    = a pointer to the elements is `.ptr`
+error: `Real`, which uses the C type `double`, is not implemented yet
+    ┌─ main.c6:48:10
+ 48 │      own::Real r;
+    │           ^^^^ 
+error: expected a value of type `int`
+    ┌─ main.c6:49:13
+ 49 │      int x = own::FAR;
+    │              ^^^^^^^^ has type `long`
+    = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits

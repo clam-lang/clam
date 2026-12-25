@@ -743,9 +743,11 @@ let import symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
   match value.kind with
   | Variable slot -> Import_variable (global, ty slot.ty)
-  | Function { params; result } ->
+  | Function { params; result; is_variadic } ->
+      let params = List.map ty params in
       Import_function
-        (global, { params = List.map ty params; result = result_ty result })
+        (global, { params; result = result_ty result; is_variadic })
+  | Constant _ -> failwith "a constant that is linked against"
 
 let run ~(interface : Interface.t) ~file ~text
     ({ functions; variables; structs } : Typed.t) : Core.t =

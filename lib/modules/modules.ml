@@ -46,6 +46,7 @@ let pp_kind ppf = function
   | Function -> Format.pp_print_string ppf "a function"
   | Variable -> Format.pp_print_string ppf "a variable"
   | Type -> Format.pp_print_string ppf "a type"
+  | Constant -> Format.pp_print_string ppf "a constant"
 
 (* Diagnostics *)
 
@@ -97,6 +98,10 @@ let module_not_found name span =
   Diagnostic.error span ~label:"not found"
     (Format.asprintf "there is no `%s.c6i` or `%s.c6`" name name)
 
+let headers_failed errors span =
+  Diagnostic.error span ~label:"cannot be read as C" ~notes:errors
+    "a header must be found, and must have no errors"
+
 let include_cycle ids span =
   Diagnostic.error span ~label:"closes the cycle"
     ~notes:[ ids |> List.map Module_id.name |> String.concat " includes " ]
@@ -133,9 +138,11 @@ let no_module_in name span ~module_name =
   Diagnostic.error span ~label:"not found"
     (Format.asprintf "module `%s` has no module `%s`" module_name name)
 
-let entry_or_missing missing = function
+let entry_or_missing (token : Token.t) missing = function
   | Some (Known entity) -> Ok (Some entity)
   | Some Unknown -> Ok None
+  | Some (Not_implemented what) ->
+      Error (Diagnostic.not_implemented token.span what)
   | None -> Error missing
 
 (* The name a path ends with, in the module the rest of it names. *)
@@ -144,7 +151,7 @@ let rec member module_ ~module_name (token : Token.t) rest =
   | None, _ -> Ok None
   | Some name, [] ->
       find name module_
-      |> entry_or_missing (not_in_module name token.span ~module_name)
+      |> entry_or_missing token (not_in_module name token.span ~module_name)
   | Some name, next :: rest ->
       find_module name module_
       |> through name next rest
@@ -152,7 +159,7 @@ let rec member module_ ~module_name (token : Token.t) rest =
 
 and through module_name next rest ~missing = function
   | Some (Known module_) -> member module_ ~module_name next rest
-  | Some Unknown -> Ok None
+  | Some (Unknown | Not_implemented _) -> Ok None
   | None -> Error missing
 
 let lookup path module_ =
@@ -165,7 +172,8 @@ let lookup path module_ =
           match (find name module_, Prelude.find name) with
           | None, Some symbol ->
               Ok (Some { symbol; kind = Type; completeness = Complete })
-          | entry, _ -> entry_or_missing (not_declared name first.span) entry)
+          | entry, _ ->
+              entry_or_missing first (not_declared name first.span) entry)
       | Some name, next :: rest ->
           find_module name module_
           |> through name next rest ~missing:(no_module name first.span))
@@ -227,7 +235,7 @@ let declare name declared st =
   match (Names.find_opt name st.declared, find name st.module_) with
   | Some earlier, _ when clashes earlier declared ->
       report (declared_twice name declared.span ~earlier:earlier.span) st
-  | _, Some Unknown -> st
+  | _, Some (Unknown | Not_implemented _) -> st
   | _, Some (Known entity) ->
       st |> complete name declared entity |> record name declared
   | _, None -> st |> add_new name declared |> record name declared
@@ -335,17 +343,21 @@ let add_module token entry st =
             declared_modules = Names.add name span st.declared_modules;
           })
 
+let included_file include_ file name span =
+  match include_ file with
+  | Included m -> Ok m
+  | Not_found -> Error (module_not_found name span)
+  | Cycle ids -> Error (include_cycle ids span)
+  | Headers_failed errors -> Error (headers_failed errors span)
+
 (* The module an [#include] denotes, or what is wrong with it. *)
 let included include_ macro span =
   match Include.of_macro macro with
-  | Module name -> (
-      match include_ name with
-      | Included m -> Ok m
-      | Not_found -> Error (module_not_found name span)
-      | Cycle ids -> Error (include_cycle ids span))
+  | Module name -> included_file include_ (Module name) name span
+  | C_headers names ->
+      included_file include_ (Headers names) (String.concat ", " names) span
   | System_module _ ->
       Error (Diagnostic.not_implemented span "include paths are")
-  | C_headers -> Error (Diagnostic.not_implemented span "C headers are")
   | Source_extension extension -> Error (source_extension extension span)
   | Several_modules -> Error (several_modules span)
   | Malformed -> Error (malformed_include span)
@@ -395,6 +407,16 @@ let declaration include_ st = function
       not_implemented_node decl "macros that expand to declarations are" st
   | Decl_attr _ | Decl_error _ -> st
 
+(* C headers *)
+
+let of_headers entries =
+  {
+    id = Module_id.c;
+    entities = Names.of_seq (List.to_seq entries);
+    modules = Names.empty;
+    next_index = 0;
+  }
+
 (* A file *)
 
 let empty id =
@@ -403,7 +425,9 @@ let empty id =
 let owes_definition name st =
   match find name st.module_ with
   | Some (Known { completeness = Needs_definition; _ }) -> true
-  | Some (Known { completeness = Complete; _ } | Unknown) | None -> false
+  | Some (Known { completeness = Complete; _ } | Unknown | Not_implemented _)
+  | None ->
+      false
 
 (* A function declared without a body is completed by its definition in
    whichever order the two come. *)
@@ -415,7 +439,7 @@ let definitions_owed st =
           report (interface_not_satisfied name kind) st
       | Known _, Some { span; _ } when owes_definition name st ->
           report (never_defined name span) st
-      | (Known _ | Unknown), _ -> st)
+      | (Known _ | Unknown | Not_implemented _), _ -> st)
     st.module_.entities st
 
 let read id file_kind ~interface ~include_ file =

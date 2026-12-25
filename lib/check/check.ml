@@ -21,7 +21,7 @@ let top_level (st : State.t) module_ (token : Token.t option) =
       | Some (Known { symbol; _ }) ->
           Symbols.find_opt symbol st.interface.values
           |> Option.map (fun (value : Interface.value) -> (symbol, value.kind))
-      | Some Unknown | None -> None)
+      | Some (Unknown | Not_implemented _) | None -> None)
 
 let closing_brace body =
   match List.rev (Cst.Node.tokens (syntax body)) with
@@ -59,7 +59,7 @@ let sized st node ty =
 
 let function_ st module_ decl : Typed.fn option =
   match (Fn_decl.body decl, top_level st module_ (Fn_decl.name decl)) with
-  | Some block, Some (symbol, Function { params; result })
+  | Some block, Some (symbol, Function { params; result; _ })
     when List.compare_lengths params (Fn_decl.params decl) = 0 ->
       let sized_param p ty = sized st (Param.ty p) ty |> param st p in
       let params = List.map2 sized_param (Fn_decl.params decl) params in
@@ -84,7 +84,7 @@ let variable st module_ v : Typed.variable option =
       Cst.Node.span (expr_syntax e)
       |> Option.and_then (fun span -> constant st span value)
       |> Option.map (fun value -> { Typed.symbol; ty; value })
-  | Some (_, Function _), _ | None, _ -> None
+  | Some (_, (Function _ | Constant _)), _ | None, _ -> None
 
 let is_extern (token : Token.t) =
   match token.kind with Extern -> true | _ -> false

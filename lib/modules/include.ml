@@ -3,7 +3,7 @@ open Ast
 type t =
   | Module of string
   | System_module of string
-  | C_headers
+  | C_headers of string list
   | Source_extension of string
   | Several_modules
   | Malformed
@@ -37,11 +37,11 @@ let of_name name =
   | "", None -> Module name
   | "", Some name -> System_module name
   | ((".c6" | ".c6i") as extension), _ -> Source_extension extension
-  | _ -> C_headers
+  | _ -> C_headers [ name ]
 
 let is_c_header name =
   match of_name name with
-  | C_headers -> true
+  | C_headers _ -> true
   | Module _ | System_module _ | Source_extension _ | Several_modules
   | Malformed ->
       false
@@ -52,7 +52,7 @@ let of_macro macro =
   | names when List.compare_lengths names texts <> 0 -> Malformed
   | [] -> Malformed
   | [ name ] -> of_name name
-  | names when List.for_all is_c_header names -> C_headers
+  | names when List.for_all is_c_header names -> C_headers names
   | _ -> Several_modules
 
 let is_include macro =

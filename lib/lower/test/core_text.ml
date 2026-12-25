@@ -153,9 +153,10 @@ and pp_body ppf body =
   List.iter (Format.fprintf ppf "@;<0 2>@[<v>%a@]" pp_stmt) body
 
 let pp_import ppf = function
-  | Import_function (global, { params; result }) ->
-      Format.fprintf ppf "import %a: %a(%a)@," pp_global global pp_result result
-        (pp_commas pp_ty) params
+  | Import_function (global, { params; result; is_variadic }) ->
+      let rest = if is_variadic then ", ..." else "" in
+      Format.fprintf ppf "import %a: %a(%a%s)@," pp_global global pp_result
+        result (pp_commas pp_ty) params rest
   | Import_variable (global, ty) ->
       Format.fprintf ppf "import %a: %a@," pp_global global pp_ty ty
 

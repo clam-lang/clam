@@ -80,7 +80,8 @@ let of_function { params; result; body; _ } =
 
 let of_import = function
   | Import_variable (_, ty) -> [ ty ]
-  | Import_function (_, { params; result }) -> params @ Option.to_list result
+  | Import_function (_, { params; result; is_variadic = _ }) ->
+      params @ Option.to_list result
 
 let of_variable ({ ty; value; _ } : variable) = ty :: of_constant value
 

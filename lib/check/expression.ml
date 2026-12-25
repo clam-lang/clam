@@ -215,6 +215,7 @@ let negative_literal (ty : Ty.t) p =
 type name =
   | Local_or_global of Ty.slot
   | Function_name of Ty.signature
+  | Constant_name of { ty : Integer.t; value : Z.t }
   | Type_name
 
 (* What a symbol is. [None] when its declaration has been reported. *)
@@ -227,6 +228,8 @@ let kind_of (st : State.t) symbol =
   | None, Some { kind = Variable slot; _ } -> Some (Local_or_global slot)
   | None, Some { kind = Function signature; _ } ->
       Some (Function_name signature)
+  | None, Some { kind = Constant { ty; value }; _ } ->
+      Some (Constant_name { ty; value })
   | None, None
     when Symbols.mem symbol st.local_types
          || Symbols.mem symbol st.interface.types ->
@@ -234,6 +237,10 @@ let kind_of (st : State.t) symbol =
   | None, None -> None
 
 let without_parens = Uses.without_parens
+
+let takes ({ params; is_variadic; _ } : Ty.signature) args =
+  let compared = List.compare_lengths args params in
+  if is_variadic then compared >= 0 else compared = 0
 
 let symbol_of_path (st : State.t) p =
   Expr_path.path p |> Option.and_then (fun path -> Resolve.use path st.resolved)
@@ -471,6 +478,8 @@ and locate_path st e p =
       Value
         (reject st e (fun span ->
              Diagnostic.not_implemented span "function pointers are"))
+  | Some (_, Constant_name { ty; value }) ->
+      Value (typed (Int value) (Integer ty))
   | Some (_, Type_name) -> Value (reject st e Errors.type_as_value)
 
 and dereference st e (pointer : Typed.expr) =
@@ -631,7 +640,8 @@ and target st e =
     | Some (_, Function_name _) ->
         ignore (reject st e Errors.not_a_variable);
         None
-    | Some (_, Type_name) | None -> place st e ~otherwise:Errors.not_a_variable
+    | Some (_, (Type_name | Constant_name _)) | None ->
+        place st e ~otherwise:Errors.not_a_variable
   in
   match found with
   | Some (_, slot) when not (Ty.is_assignable (structs st) slot) ->
@@ -1113,7 +1123,7 @@ and call st c =
       with
       | Some (symbol, Function_name signature) ->
           call_sized st c callee symbol signature
-      | Some (_, Local_or_global _) ->
+      | Some (_, (Local_or_global _ | Constant_name _)) ->
           arguments_alone st c;
           reject st callee Errors.not_a_function
       | Some (_, Type_name) ->
@@ -1140,12 +1150,29 @@ and call_sized st c written callee signature =
       reject st written (Interface.Elaborate.incomplete symbol)
   | None -> call_function st c callee signature
 
+(* The arguments after the last parameter are for the `...`. *)
+and arguments st params args =
+  match (params, args) with
+  | expected :: params, e :: args ->
+      let value = expr st ~expected e in
+      value :: arguments st params args
+  | [], args -> List.map (variable_argument st) args
+  | _ :: _, [] -> []
+
+and variable_argument st e =
+  let found = value st (Some e) in
+  match found.ty with
+  | Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error ->
+      found
+  | (Array _ | Slice _ | Abstract _ | Void) as ty ->
+      reject st e (fun span -> Errors.not_for_c span ty)
+
 and call_function st c callee signature =
   let args = Expr_call.args c in
   if Ty.has_unknown_params signature then (
     arguments_alone st c;
     typed Invalid signature.result)
-  else if List.compare_lengths args signature.params <> 0 then (
+  else if not (takes signature args) then (
     arguments_alone st c;
     span c
     |> Option.iter (fun span ->
@@ -1153,7 +1180,5 @@ and call_function st c callee signature =
           (Errors.argument_count span ~signature ~found:(List.length args)));
     typed Invalid signature.result)
   else
-    let args =
-      List.map2 (fun expected e -> expr st ~expected e) signature.params args
-    in
+    let args = arguments st signature.params args in
     typed (Call { callee; args }) signature.result

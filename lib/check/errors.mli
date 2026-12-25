@@ -42,6 +42,10 @@ val too_many_members : Source.Span.t -> Ty.t -> Diagnostic.t
 val missing_members : Source.Span.t -> string list -> Diagnostic.t
 val arithmetic_on_bool : Source.Span.t -> Diagnostic.t
 val does_not_fit : Source.Span.t -> Ty.t -> Diagnostic.t
+
+val not_for_c : Source.Span.t -> Ty.t -> Diagnostic.t
+(** For the `...` of a C function. *)
+
 val text : Source.Span.t -> Text.error -> Diagnostic.t
 
 val too_large : Source.Span.t -> Diagnostic.t

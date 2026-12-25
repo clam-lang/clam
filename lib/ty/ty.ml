@@ -17,7 +17,7 @@ type t =
 
 and slot = { ty : t; constness : constness }
 
-type signature = { params : t list; result : t }
+type signature = { params : t list; result : t; is_variadic : bool }
 type field = { name : string; slot : slot }
 type structs = field list Struct_id.Map.t
 
@@ -128,6 +128,7 @@ let has_unknown_params { params; _ } = List.exists is_error params
 let signatures_agree a b =
   has_unknown_params a || has_unknown_params b
   || List.compare_lengths a.params b.params = 0
+     && a.is_variadic = b.is_variadic
      && List.for_all2 agrees a.params b.params
      && agrees a.result b.result
 
@@ -234,6 +235,14 @@ let { pp; pp_slot } = pp_with (fun _ _ -> ())
 let { pp = pp_qualified; _ } =
   pp_with (fun ppf id -> Format.fprintf ppf "%s::" (Symbol.Module_id.name id))
 
-let pp_signature ppf { params; result } =
+let pp_signature ppf { params; result; is_variadic } =
   let pp_sep ppf () = Format.pp_print_string ppf ", " in
-  Format.fprintf ppf "%a(%a)" pp result (Format.pp_print_list ~pp_sep pp) params
+  let pp_rest ppf =
+    match (is_variadic, params) with
+    | true, [] -> Format.pp_print_string ppf "..."
+    | true, _ :: _ -> Format.pp_print_string ppf ", ..."
+    | false, _ -> ()
+  in
+  Format.fprintf ppf "%a(%a%t)" pp result
+    (Format.pp_print_list ~pp_sep pp)
+    params pp_rest

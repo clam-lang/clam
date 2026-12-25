@@ -1,0 +1,21 @@
+(library
+ (name clang)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx zarith integer ctypes ctypes-foreign)
+ (ctypes
+  (external_library_name clang)
+  (build_flags_resolver
+   (vendored
+    (c_flags :standard)
+    (c_library_flags -lclang)))
+  (headers
+   (include "clang-c/Index.h"))
+  (type_description
+   (instance Types)
+   (functor Type_description))
+  (function_description
+   (instance Functions)
+   (functor Function_description))
+  (generated_types Types_generated)
+  (generated_entry_point C)))

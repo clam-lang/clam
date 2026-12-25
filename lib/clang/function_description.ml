@@ -1,0 +1,128 @@
+open Ctypes
+module Types = Types_generated
+
+let visitor =
+  typedef
+    (Foreign.funptr
+       (Types.cursor @-> Types.cursor @-> ptr void @-> returning int))
+    "CXCursorVisitor"
+
+let arguments = typedef (ptr (ptr char)) "char const* const*"
+
+module Functions (F : Ctypes.FOREIGN) = struct
+  open F
+
+  let create_index =
+    foreign "clang_createIndex" (int @-> int @-> returning (ptr void))
+
+  let parse =
+    foreign "clang_parseTranslationUnit"
+      (ptr void @-> string @-> arguments @-> int @-> ptr Types.unsaved @-> uint
+     @-> uint
+      @-> returning (ptr void))
+
+  let unit_cursor =
+    foreign "clang_getTranslationUnitCursor"
+      (ptr void @-> returning Types.cursor)
+
+  let c_string =
+    foreign "clang_getCString" (Types.cx_string @-> returning string)
+
+  let dispose_string =
+    foreign "clang_disposeString" (Types.cx_string @-> returning void)
+
+  (* Diagnostics *)
+
+  let diagnostic_count =
+    foreign "clang_getNumDiagnostics" (ptr void @-> returning uint)
+
+  let diagnostic =
+    foreign "clang_getDiagnostic" (ptr void @-> uint @-> returning (ptr void))
+
+  let severity =
+    foreign "clang_getDiagnosticSeverity" (ptr void @-> returning int)
+
+  let diagnostic_text =
+    foreign "clang_getDiagnosticSpelling"
+      (ptr void @-> returning Types.cx_string)
+
+  let diagnostic_location =
+    foreign "clang_getDiagnosticLocation" (ptr void @-> returning Types.location)
+
+  let place =
+    foreign "clang_getExpansionLocation"
+      (Types.location
+      @-> ptr (ptr void)
+      @-> ptr uint @-> ptr uint @-> ptr uint @-> returning void)
+
+  let file_name =
+    foreign "clang_getFileName" (ptr void @-> returning Types.cx_string)
+
+  (* Cursors *)
+
+  let visit_children =
+    foreign "clang_visitChildren"
+      (Types.cursor @-> visitor @-> ptr void @-> returning uint)
+
+  let of_cursor name result = foreign name (Types.cursor @-> returning result)
+  let spelling = of_cursor "clang_getCursorSpelling" Types.cx_string
+  let location = of_cursor "clang_getCursorLocation" Types.location
+  let cursor_type = of_cursor "clang_getCursorType" Types.ty
+  let referenced = of_cursor "clang_getCursorReferenced" Types.cursor
+  let definition = of_cursor "clang_getCursorDefinition" Types.cursor
+  let is_null = of_cursor "clang_Cursor_isNull" int
+  let is_function_like = of_cursor "clang_Cursor_isMacroFunctionLike" uint
+  let is_anonymous = of_cursor "clang_Cursor_isAnonymous" uint
+  let is_bit_field = of_cursor "clang_Cursor_isBitField" uint
+  let is_inline = of_cursor "clang_Cursor_isFunctionInlined" uint
+  let storage = of_cursor "clang_Cursor_getStorageClass" int
+  let offset = of_cursor "clang_Cursor_getOffsetOfField" llong
+  let underlying = of_cursor "clang_getTypedefDeclUnderlyingType" Types.ty
+  let enum_type = of_cursor "clang_getEnumDeclIntegerType" Types.ty
+  let enum_value = of_cursor "clang_getEnumConstantDeclValue" llong
+
+  let enum_unsigned_value =
+    of_cursor "clang_getEnumConstantDeclUnsignedValue" ullong
+
+  let evaluate = of_cursor "clang_Cursor_Evaluate" (ptr void)
+
+  (* What a cursor evaluates to *)
+
+  let result_kind =
+    foreign "clang_EvalResult_getKind" (ptr void @-> returning int)
+
+  let result_is_unsigned =
+    foreign "clang_EvalResult_isUnsignedInt" (ptr void @-> returning uint)
+
+  let result_value =
+    foreign "clang_EvalResult_getAsLongLong" (ptr void @-> returning llong)
+
+  let result_unsigned_value =
+    foreign "clang_EvalResult_getAsUnsigned" (ptr void @-> returning ullong)
+
+  let dispose_result =
+    foreign "clang_EvalResult_dispose" (ptr void @-> returning void)
+
+  (* Types *)
+
+  let of_type name result = foreign name (Types.ty @-> returning result)
+  let type_text = of_type "clang_getTypeSpelling" Types.cx_string
+  let canonical = of_type "clang_getCanonicalType" Types.ty
+  let declaration = of_type "clang_getTypeDeclaration" Types.cursor
+  let named = of_type "clang_Type_getNamedType" Types.ty
+  let modified = of_type "clang_Type_getModifiedType" Types.ty
+  let nullability = of_type "clang_Type_getNullability" int
+  let pointee = of_type "clang_getPointeeType" Types.ty
+  let result = of_type "clang_getResultType" Types.ty
+  let argument_count = of_type "clang_getNumArgTypes" int
+  let is_variadic = of_type "clang_isFunctionTypeVariadic" uint
+  let element = of_type "clang_getArrayElementType" Types.ty
+  let length = of_type "clang_getArraySize" llong
+  let size = of_type "clang_Type_getSizeOf" llong
+  let alignment = of_type "clang_Type_getAlignOf" llong
+  let is_const = of_type "clang_isConstQualifiedType" uint
+  let is_volatile = of_type "clang_isVolatileQualifiedType" uint
+
+  let argument =
+    foreign "clang_getArgType" (Types.ty @-> uint @-> returning Types.ty)
+end

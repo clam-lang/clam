@@ -17,10 +17,16 @@ let elaborate elaborate_file src =
 (* Resolve [src] as the module [main]. [included] are the [.c6i] files it can
    include, by name. *)
 let show ?interface ?(included = []) src =
-  let include_ name =
-    match List.assoc_opt name included with
+  let include_ (file : Modules.file) =
+    let src =
+      match file with
+      | Module name ->
+          List.assoc_opt name included |> Option.map (fun src -> (name, src))
+      | Headers _ -> None
+    in
+    match src with
     | None -> Modules.Not_found
-    | Some src ->
+    | Some (name, src) ->
         let id = Module_id.of_path name in
         Modules.Included
           (elaborate
