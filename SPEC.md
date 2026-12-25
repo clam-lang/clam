@@ -205,7 +205,7 @@ parameter-type:
 
 Enumerations are C23's, with or without a fixed underlying type, but are written without a tag, and are types of their own:
 
-- An enumerator has the type of its enum, and not an integer type. Inside the body that declares it, it has an integer type, as in C23: the fixed underlying type, or `int` if that has its value. The enumerators are declared in the scope the body is in.
+- An enumerator has the type of its enum, and not an integer type. Inside the body that declares it, it has an integer type, as in C23 (6.7.3.3): the fixed underlying type if there is one. If not, one that is given a value has type `int` if that has the value, and otherwise the type of the expression: `B` in `enum { A = 3000000000, B = 0 - A }` is -3000000000. One that is not has the type of the enumerator before it, or a larger one of the same sign if that does not have the value. The enumerators are declared in the scope the body is in.
 - An enum has every value of its underlying type in C23, and here only those of its enumerators.
 - There is no coercion between an enum and any other type. A cast converts an enum to an arithmetic type and `#to_enum` an integer to an enum (section 4).
 - An enum is not an operand of an arithmetic or bitwise operator, `++`, `--` or a compound assignment, nor an index. Two values of one enum are compared with any comparison operator, and an enum is a condition, as in C23.

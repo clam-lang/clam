@@ -52,5 +52,10 @@ val for_values : Z.t list -> t option
 (** The type of an enum with these values and no fixed type: `int` if it has
     them all, or else the first of the larger types that does. *)
 
+val for_next : t -> Z.t -> t
+(** The type of an enumerator with this value that is one more than one of the
+    given type, by C23: the same type if it has the value, or else a larger one
+    of the same sign. If there is none, that of [for_values], as in Clang. *)
+
 val pp : Format.formatter -> t -> unit
 (** As C writes it: [unsigned long]. *)

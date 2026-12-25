@@ -1,0 +1,9 @@
+module stdio = #include "<stdio.h>";
+
+// GCC gives AFTER the type `int` again. Clang does not.
+type Low = enum { BEFORE = -2147483649, AFTER, TWICE = AFTER * 2 };
+
+int main() {
+    stdio::printf(c"%ld\n", (long)TWICE);
+    return 0;
+}

@@ -3,11 +3,12 @@ module Diagnostic = Source.Diagnostic
 module Body_id = Symbol.Body_id
 
 type use = Length | Enumerator | Width
-type named = { name : string; ty : Integer.t; value : Z.t }
+type constant_value = { ty : Integer.t; value : Z.t }
+type named = { name : string; known : constant_value }
 type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
 
 type constant =
-  use -> names:named list -> expr -> (Z.t, Diagnostic.t list) result
+  use -> names:named list -> expr -> (constant_value, Diagnostic.t list) result
 
 type body_kind =
   | Struct_body
@@ -307,60 +308,69 @@ let enum_union t fixed_type ~name node : Ty.t =
 
 (* Enums *)
 
-let value_of_enumerator t ~names ~next node =
+type enumerator = { token : Token.t; name : string; known : constant_value }
+
+(* What the value of an enumerator can have in it. *)
+let names_of found =
+  found |> List.map (fun { name; known; _ } : named -> { name; known })
+
+let as_int_if_it_fits { ty; value } =
+  { ty = (if Integer.fits Integer.int value then Integer.int else ty); value }
+
+let constant_after { ty; value } =
+  let value = Z.succ value in
+  { ty = Integer.for_next ty value; value }
+
+let constant_of_enumerator t ~found ~next node =
   match Enumerator.value node with
   | None -> next
   | Some e -> (
-      match t.constant Enumerator ~names e with
-      | Ok value -> value
+      match t.constant Enumerator ~names:(names_of found) e with
+      | Ok constant -> as_int_if_it_fits constant
       | Error diagnostics ->
           List.iter (report t) diagnostics;
           next)
 
-type enumerator = { token : Token.t; name : string; value : Z.t }
-
-(* The names that the value of an enumerator can have in it, which are not yet
-   of the type of the enum. *)
-let names_before fixed found =
-  found
-  |> List.filter_map (fun { name; value; _ } ->
-      let ty =
-        match fixed with
-        | Some _ as ty -> ty
-        | None -> Integer.for_values [ value ]
-      in
-      ty |> Option.map (fun ty -> { name; ty; value }))
-
 (* As in C, each has a value one more than the one before, unless it is given
-   one, which can have the names before it. *)
+   one, which can have the names before it. Until the body ends they have the
+   integer types that C23 gives them, and not yet the type of the enum. *)
 let enumerators t ~fixed node =
+  let in_fixed constant =
+    match fixed with Some ty -> { constant with ty } | None -> constant
+  in
   let add (found, next) node =
     List.iter (report t) (Annotation.attributes (Enumerator.attributes node));
-    let names = names_before fixed found in
-    let value = value_of_enumerator t ~names ~next node in
+    let known = constant_of_enumerator t ~found ~next node |> in_fixed in
     let named (token : Token.t) =
-      Token.name token |> Option.map (fun name -> { token; name; value })
+      Token.name token |> Option.map (fun name -> { token; name; known })
     in
     let enumerator = Option.bind (Enumerator.name node) named in
-    (Option.to_list enumerator @ found, Z.succ value)
+    (Option.to_list enumerator @ found, constant_after known)
   in
-  let found, _ = Ty_enum.enumerators node |> List.fold ~init:([], Z.zero) add in
+  let first = in_fixed { ty = Integer.int; value = Z.zero } in
+  let found, _ = Ty_enum.enumerators node |> List.fold ~init:([], first) add in
   List.rev found
 
-let check_fits t underlying { token; name; value } =
+let check_fits t underlying { token; name; known = { value; _ } } =
   if not (Integer.fits underlying value) then
     report t (enumerator_does_not_fit token.span ~name ~value underlying)
 
 let type_for_values t node found =
-  let found = Integer.for_values (List.map (fun { value; _ } -> value) found) in
+  let found =
+    Integer.for_values (List.map (fun { known; _ } -> known.value) found)
+  in
   if Option.is_none found then ignore (rejected t node no_type_for_enumerators);
   found
 
 let define_enum t (enum : Ty.enum) found =
-  let named { name; value; _ } : Ty.enumerator = { name; value } in
+  let named { name; known; _ } : Ty.enumerator =
+    { name; value = known.value }
+  in
   t.enums <- Body_id.Map.add enum.id (List.map named found) t.enums;
   t.declared <-
-    List.rev_map (fun { token; value; _ } -> { token; enum; value }) found
+    List.rev_map
+      (fun { token; known; _ } -> { token; enum; value = known.value })
+      found
     @ t.declared
 
 let enum t fixed_type ~name node : Ty.t =
@@ -506,7 +516,8 @@ let array_of t ~at length (element : Ty.slot) =
 
 let written_array t e element =
   match t.constant Length ~names:[] e with
-  | Ok length -> array_of t ~at:(Cst.Node.span (expr_syntax e)) length element
+  | Ok { value = length; _ } ->
+      array_of t ~at:(Cst.Node.span (expr_syntax e)) length element
   | Error diagnostics ->
       List.iter (report t) diagnostics;
       Ty.mutable_ Error
@@ -653,7 +664,7 @@ let bits t ~name (slot : Ty.slot) width : Ty.bits option =
   | Some _, Error diagnostics ->
       List.iter (report t) diagnostics;
       None
-  | Some laid_out_as, Ok width -> (
+  | Some laid_out_as, Ok { value = width; _ } -> (
       let most = widest laid_out_as in
       if Z.sign width < 0 || Z.gt width (Z.of_int most) then
         rejected (width_out_of_range slot.ty ~most)

@@ -94,6 +94,15 @@ let for_values values =
   ]
   |> List.find_opt (fun ty -> List.for_all (fits ty) values)
 
+let for_next ty value =
+  let larger = [ int; Ranked (Long, Signed) ] in
+  let larger =
+    match sign ty with Signed -> larger | Unsigned -> List.map unsigned larger
+  in
+  match List.find_opt (fun ty -> fits ty value) (ty :: larger) with
+  | Some ty -> ty
+  | None -> for_values [ value ] |> Option.value ~default:ty
+
 let pp ppf = function
   | Plain_char _ -> pp_rank ppf Char
   | Ranked (Char, Signed) -> Format.pp_print_string ppf "signed char"

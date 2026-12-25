@@ -124,10 +124,12 @@ let not_a_constant (use : Interface.Elaborate.use) =
   | Enumerator -> Errors.enumerator_not_constant
   | Width -> Errors.width_not_constant
 
-let integer_constant st use e =
+let integer_constant st use e : Interface.Elaborate.constant_value option =
   let value = Expression.infer st (Some e) in
   match (value.ty, Constant.eval value, Cst.Node.span (expr_syntax e)) with
-  | (Integer _ | Bool), Ok constant, _ -> Some (Constant.int_of constant)
+  | Integer ty, Ok constant, _ -> Some { ty; value = Constant.int_of constant }
+  | Bool, Ok constant, _ ->
+      Some { ty = Integer.int; value = Constant.int_of constant }
   | (Integer _ | Bool), Error error, Some span ->
       not_a_constant use span error |> Option.iter (report st);
       None
@@ -138,8 +140,9 @@ let integer_constant st use e =
 
 (* What the names in a constant expression stand for. *)
 let constants module_ names =
-  let add interface (index, ({ name; ty; value } : Interface.Elaborate.named)) =
+  let add interface (index, ({ name; known } : Interface.Elaborate.named)) =
     let symbol = Symbol.make module_ ~index name in
+    let { ty; value } : Interface.Elaborate.constant_value = known in
     let kind = Interface.Constant (Integer_constant { ty; value }) in
     let values =
       Symbols.add symbol
