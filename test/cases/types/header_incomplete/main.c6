@@ -1,0 +1,28 @@
+module h = #include "opaque.h";
+
+void take(struct h::opaque* p, struct h::opaque* q, struct h::holder* r) {
+    p.x;
+    p.x = 1;
+    p.x();
+    (*p).x;
+    (*p).x();
+    *p = *q;
+    *p = {};
+    *p = { 1 };
+    *p = { .x = 1 };
+    (struct h::opaque){};
+    (struct h::opaque){ .x = 1 };
+    struct h::opaque local;
+    struct h::opaque set = {};
+    struct h::opaque[2] many = {};
+    auto copy = *p;
+    p[0];
+    p[0].x;
+    if (*p) {}
+    *p == *q;
+    h::give();
+    h::give().x;
+    r.inside.x;
+    *r.inside = {};
+    *r = {};
+}

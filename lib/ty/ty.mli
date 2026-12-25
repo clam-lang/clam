@@ -94,7 +94,8 @@ type enums = enumerator list Body_id.Map.t
 (** The enumerators of enums, in order. *)
 
 val fields : structs -> Body_id.t -> field list
-(** The members or the cases. *)
+(** The members or the cases. Raises if the body is not known, as that of a C
+    struct that is only declared. *)
 
 val has_any_alignment : t -> bool
 (** Whether a value of the type can be at every address. *)
