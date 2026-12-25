@@ -22,7 +22,7 @@ type global =
   | Native of Symbol.t
   | C_symbol of string  (** a function or variable of that name in C *)
 
-type member = { index : int; name : string }
+type member = { index : int; name : string option }
 (** Of a struct, or a case of an enum union, by its place among the members; the
     name is for people. *)
 

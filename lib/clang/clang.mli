@@ -119,6 +119,10 @@ val is_non_null : ty -> bool
 val size : ty -> int
 (** In bytes, of a type that has a size. *)
 
+val member_offset : ty -> string -> int
+(** In bits, of a member of a struct or a union, or of an anonymous one in it.
+    Negative if there is none. *)
+
 val alignment : ty -> int
 (** Without what a typedef on the way adds. *)
 

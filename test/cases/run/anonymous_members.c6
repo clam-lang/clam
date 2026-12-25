@@ -1,0 +1,67 @@
+module c = #include "<stdio.h>";
+
+type Event = struct {
+    int kind;
+    union { int key; double at; };
+    int last;
+};
+type Vec3 = union {
+    struct { float x; float y; float z; };
+    float[3] at;
+};
+type Deep = struct {
+    union { struct { union { int deepest; float other; }; int beside; }; long whole; };
+    const struct { int n; } named;
+    struct { const int fixed; };
+};
+type Around = struct { struct { }; struct { int a; }; struct { int*? p; }; };
+
+Event global = { .last = 3, .key = 2, .kind = 1 };
+Event nested = { 1, { .at = 0.5 }, 3 };
+Vec3 vector = { .y = 2.0, .z = 3.0, .x = 1.0 };
+Vec3 zero = {};
+int* inside = &global.key;
+
+int trace(int n) {
+    c::printf(c"<%d>", n);
+    return n;
+}
+
+Event make(int key) { return { .kind = 7, .key = key, .last = 9 }; }
+
+int main() {
+    c::printf(c"%d %d %d %d\n", global.kind, global.key, global.last, *inside);
+    c::printf(c"%g %g %g %g %g\n", nested.at, vector.x, vector.at[1], vector.at[2], zero.z);
+
+    Event e = { .last = trace(1), .key = trace(2), .kind = trace(3) };
+    c::printf(c"%d %d %d\n", e.kind, e.key, e.last);
+    e = { trace(4), .key = trace(5), trace(6) };
+    c::printf(c"%d %d %d\n", e.kind, e.key, e.last);
+    e.key += 10;
+    e.key++;
+    int* key = &e.key;
+    *key *= 2;
+    c::printf(c"%d %d\n", e.key, make(8).key);
+    Event* p = &e;
+    p.at = 2.5;
+    c::printf(c"%g\n", e.at);
+
+    Vec3 v = { .x = 1.0, 2.0, 3.0 };
+    v.at[0] = 9.0;
+    c::printf(c"%g %g %g\n", v.x, v.y, v.z);
+    v = { .at = { 4.0, 5.0, 6.0 } };
+    c::printf(c"%g\n", v.y);
+    v = { { 7.0, 8.0, 9.0 } };
+    c::printf(c"%g\n", v.z);
+
+    Deep d = { .deepest = 1, .beside = 2, .named = { 3 }, .fixed = 4 };
+    c::printf(c"%d %d %d %d\n", d.deepest, d.beside, d.named.n, d.fixed);
+    d.other = 1.0;
+    c::printf(c"%#x\n", d.deepest);
+
+    Around a = {};
+    Around b = { {}, { 5 }, .p = &a.a };
+    a = { .a = 6, .p = nullptr };
+    c::printf(c"%d %d\n", b.a, *b.p!);
+    return 0;
+}

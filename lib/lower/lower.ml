@@ -141,6 +141,12 @@ and constant_elements st : Typed.elements -> Core.elements = function
   | Starting_at first -> Starting_at (address st first)
   | Text_units units -> Text_units units
 
+let rec laid_out values : Typed.layout -> Core.expr = function
+  | Value_at index -> values.(index)
+  | Struct_of (id, parts) -> Make_struct (id, List.map (laid_out values) parts)
+  | Union_of (id, inside, part) ->
+      Make_union { id; member = member inside; value = laid_out values part }
+
 (* Expressions *)
 
 let size : Integer.t = Ranked (Long, Unsigned)
@@ -304,8 +310,7 @@ let rec expr st (e : Typed.expr) =
       { before = setup; value = Address_of place }
   | Member_of { value; member = m } ->
       map (expr st value) (fun value -> Core.Member_of (value, member m))
-  | Members members -> make_struct st e.ty members
-  | One_member { member; value } -> make_union st e.ty member value
+  | Members { values; layout } -> make_members st values layout
   | Case_of { case; payload } -> make_case st e.ty case payload
   | Elements elements -> make_array st e.ty elements
   | Zeroes -> pure (Core.Zero (ty e.ty))
@@ -555,30 +560,11 @@ and coerce from into (value : Core.expr) : Core.expr =
   | _ when ty from = ty into -> value
   | _ -> Cast (ty into, value)
 
-(* The values are evaluated in the order written, and put in that of the
-   members. *)
-and make_struct st t members =
+and make_members st values layout =
   let before, values =
-    members |> List.map (fun (_, e) -> (operand_ty e, expr st e)) |> in_order st
+    values |> List.map (fun e -> (operand_ty e, expr st e)) |> in_order st
   in
-  let by_index ((a : Typed.member), _) ((b : Typed.member), _) =
-    Int.compare a.index b.index
-  in
-  let values =
-    List.map2 (fun (member, _) value -> (member, value)) members values
-    |> List.sort by_index
-    |> List.map (fun (_, value) -> value)
-  in
-  match t with
-  | Struct id -> { before; value = Make_struct (id, values) }
-  | _ -> failwith "members of what is not a struct"
-
-and make_union st t union_member value =
-  match t with
-  | Union id ->
-      map (expr st value) (fun value ->
-          Core.Make_union { id; member = member union_member; value })
-  | _ -> failwith "one member of what is not a union"
+  { before; value = laid_out (Array.of_list values) layout }
 
 and make_case st t case payload =
   let make payload : Core.expr =

@@ -28,7 +28,11 @@ let pp_global ppf = function
 let pp_local ppf ({ index; name; _ } : local) =
   Format.fprintf ppf "%s.%d" name index
 
-let pp_member ppf ({ name; _ } : member) = Format.fprintf ppf ".%s" name
+let pp_member ppf ({ index; name } : member) =
+  match name with
+  | Some name -> Format.fprintf ppf ".%s" name
+  | None -> Format.fprintf ppf ".%d" index
+
 let pp_label ppf (Label index) = Format.fprintf ppf "L%d" index
 
 let pp_commas pp =

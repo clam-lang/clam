@@ -227,6 +227,7 @@ let is_const ty = is_set (F.is_const (F.canonical ty))
 let is_volatile ty = is_set (F.is_volatile (F.canonical ty))
 let is_non_null ty = F.nullability ty = T.non_null
 let size ty = Signed.LLong.to_int (F.size ty)
+let member_offset ty name = Signed.LLong.to_int (F.member_offset ty name)
 let alignment ty = Signed.LLong.to_int (F.alignment (F.canonical ty))
 
 type signature = { result : ty; params : ty list; is_variadic : bool }

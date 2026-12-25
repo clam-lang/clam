@@ -1,0 +1,32 @@
+type Event = struct { int kind; union { int key; double at; }; int last; };
+type Vec2 = union { struct { float x; float y; }; float[2] at; };
+type Twice = struct { int a; struct { int a; }; };
+type TwiceInside = struct { union { int a; float a; }; int b; };
+type TwiceAcross = struct { struct { int a; }; union { int b; struct { int a; }; }; };
+type Case = enum union { struct { int x; }; int y; };
+type Itself = struct { struct { Itself i; }; };
+type NoZero = struct { int n; struct { int* p; }; };
+type Fixed = struct { struct { const int f; }; };
+
+Event none = { .kind = 1, .last = 2 };
+Event both = { .kind = 1, .key = 1, .at = 2.0, .last = 3 };
+Event same = { .kind = 1, .key = 1, .key = 2, .last = 3 };
+Event whole = { 1, { .key = 2 }, .key = 3, .last = 4 };
+Event bare = { 1, 2, 3 };
+Event last = { .last = 1, 2 };
+Event only = { 1 };
+Vec2 half = { .x = 1.0 };
+Vec2 mixed = { .x = 1.0, .at = { 1.0, 2.0 } };
+Vec2 many = { .x = 1.0, 2.0, 3.0 };
+NoZero zero = {};
+
+void f(Event e, Fixed fixed) {
+    e.z;
+    e.key = 1.5;
+    fixed.f = 1;
+    fixed = fixed;
+    e = { .at = 1.0 };
+    Event unset;
+    unset.key = 1;
+    Case c = { .x = 1 };
+}

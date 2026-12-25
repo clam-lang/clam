@@ -14,11 +14,6 @@ error: this C type must be used behind a pointer
     │  ^^^^^^^^^^^^^^^^^ `union packed` has no size here
     = its header does not say what is in it, or uses something that is not implemented yet
 error: this C type must be used behind a pointer
-    ┌─ main.c6:6:1
-  6 │  union one::hidden c = {};
-    │  ^^^^^^^^^^^^^^^^^ `union hidden` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
     ┌─ main.c6:7:1
   7 │  union one::forward d = {};
     │  ^^^^^^^^^^^^^^^^^^ `union forward` has no size here
@@ -27,20 +22,35 @@ error: `number` must be written with `union`, as its header declares it
     ┌─ main.c6:8:13
   8 │  struct one::number e = {};
     │              ^^^^^^ written with `struct`
+error: this C type must be used behind a pointer
+    ┌─ main.c6:9:1
+  9 │  struct one::shifted g = {};
+    │  ^^^^^^^^^^^^^^^^^^^ `struct shifted` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: this C type must be used behind a pointer
+    ┌─ main.c6:10:1
+ 10 │  struct one::aligned h = {};
+    │  ^^^^^^^^^^^^^^^^^^^ `struct aligned` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: this C type must be used behind a pointer
+    ┌─ main.c6:11:1
+ 11 │  struct one::inner_bits i = {};
+    │  ^^^^^^^^^^^^^^^^^^^^^^ `struct inner_bits` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
 error: a value of `union number`, a union, must give one member
-    ┌─ main.c6:9:33
-  9 │  union one::number f = { .i = 1, .f = 1.0 };
+    ┌─ main.c6:12:33
+ 12 │  union one::number f = { .i = 1, .f = 1.0 };
     │                                  ^^^^^^^^ a second value
 error: expected a value of type `union number`
-    ┌─ main.c6:13:27
- 13 │      union one::number n = 1;
+    ┌─ main.c6:16:27
+ 16 │      union one::number n = 1;
     │                            ^ has type `int`
 error: `union number` has no member `z`
-    ┌─ main.c6:15:7
- 15 │      n.z;
+    ┌─ main.c6:18:7
+ 18 │      n.z;
     │        ^ not a member
 error: this C type must be used behind a pointer
-    ┌─ main.c6:16:5
- 16 │      p!.x;
+    ┌─ main.c6:19:5
+ 19 │      p!.x;
     │      ^^ `union forward` has no size here
     = its header does not say what is in it, or uses something that is not implemented yet

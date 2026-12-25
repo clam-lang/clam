@@ -173,6 +173,12 @@ let arith_on (ty : Ty.t) op a b =
 
 let step_into address step = { address with path = address.path @ [ step ] }
 
+let rec laid_out values = function
+  | Value_at index -> values.(index)
+  | Struct_of (_, parts) -> Struct_value (List.map (laid_out values) parts)
+  | Union_of (_, member, part) ->
+      Union_value { member; value = laid_out values part }
+
 let rec eval (e : expr) =
   match e.desc with
   | Int value -> Ok (int_value (integer_type e) value)
@@ -226,10 +232,9 @@ let rec eval (e : expr) =
       let* address = address place in
       Ok (Address address)
   | Coerce e -> eval e
-  | Members members -> struct_value members
-  | One_member { member; value } ->
-      let* value = eval value in
-      Ok (Union_value { member; value })
+  | Members { values; layout } ->
+      let* values = eval_all values in
+      Ok (laid_out (Array.of_list values) layout)
   | Case_of { case; payload = None } ->
       Ok (Case_value { union = union_of e; case; payload = None })
   | Case_of { case; payload = Some payload } ->
@@ -307,19 +312,6 @@ and part base low high ~element =
       let first = step_into base (To_element low) in
       let elements = Starting_at first in
       Ok (Slice_value { element; elements; length = high - low })
-
-and struct_value members =
-  let* values =
-    members
-    |> List.fold ~init:(Ok []) (fun values ((member : member), e) ->
-        let* values = values in
-        let* value = eval e in
-        Ok ((member.index, value) :: values))
-  in
-  let in_order (a, _) (b, _) = Int.compare a b in
-  Ok
-    (Struct_value
-       (List.sort in_order values |> List.map (fun (_, value) -> value)))
 
 and condition e =
   let* value = eval e in

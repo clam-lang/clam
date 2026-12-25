@@ -29,8 +29,8 @@ let union_case st (ty : Ty.t) id pattern =
   | Some token -> (
       let name = Option.value (Token.name token) ~default:"" in
       match Expression.find_member st id name with
-      | Some (member, payload) ->
-          Some (Typed.Case member, Case_pattern.binding pattern, payload)
+      | Some { member; slot; _ } ->
+          Some (Typed.Case member, Case_pattern.binding pattern, slot)
       | None ->
           report st (Errors.no_case token.span name ty);
           None)
@@ -104,7 +104,7 @@ let missing_cases st id cases =
   Ty.fields (structs st) id
   |> List.mapi (fun index ({ name; _ } : Ty.field) -> (index, name))
   |> List.filter (fun (index, _) -> not (is_covered index))
-  |> List.map (fun (_, name) -> name)
+  |> List.filter_map (fun (_, name) -> name)
 
 let is_default { case; _ } =
   match case with Typed.Default -> true | Value _ | Case _ -> false
@@ -132,7 +132,7 @@ type bound = { token : Token.t; ty : Ty.t; case : Typed.member; by : Typed.by }
 
 let binds { binding; _ } = Option.is_some binding
 
-let bound_type st { constness; _ } binding ~name (payload : Ty.slot) ~is_alone :
+let bound_type st { constness; _ } binding ~case (payload : Ty.slot) ~is_alone :
     Ty.t =
   let rejected diagnostic : Ty.t =
     report st (diagnostic (bound_token binding).span);
@@ -140,7 +140,7 @@ let bound_type st { constness; _ } binding ~name (payload : Ty.slot) ~is_alone :
   in
   match (binding, payload.ty, constness) with
   | _ when not is_alone -> rejected Errors.shared_binding
-  | _, Void, _ -> rejected (fun span -> Errors.binds_nothing span name)
+  | _, Void, _ -> rejected (fun span -> Errors.binds_nothing span case)
   | Copy _, ty, _ -> Ty.copied ty
   | Pointer_to _, _, Some constness -> Pointer (Ty.qualify constness payload)
   | Pointer_to _, _, None -> rejected Errors.pointer_into_value
@@ -151,9 +151,7 @@ let bound st operand cases =
   |> List.filter_map (fun { case; binding; payload; _ } ->
       match (case, binding) with
       | Typed.Case case, Some binding ->
-          let ty =
-            bound_type st operand binding ~name:case.name payload ~is_alone
-          in
+          let ty = bound_type st operand binding ~case payload ~is_alone in
           let by : Typed.by =
             match binding with Copy _ -> Copy | Pointer_to _ -> Pointer_to
           in

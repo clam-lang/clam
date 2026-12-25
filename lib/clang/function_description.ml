@@ -116,6 +116,10 @@ module Functions (F : Ctypes.FOREIGN) = struct
   (* Types *)
 
   let of_type name result = foreign name (Types.ty @-> returning result)
+
+  let member_offset =
+    foreign "clang_Type_getOffsetOf" (Types.ty @-> string @-> returning llong)
+
   let type_text = of_type "clang_getTypeSpelling" Types.cx_string
   let canonical = of_type "clang_getCanonicalType" Types.ty
   let declaration = of_type "clang_getTypeDeclaration" Types.cursor

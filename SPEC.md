@@ -191,6 +191,7 @@ parameter-type:
 ### Structs and `void`
 
 - A struct or union type is written `struct { ... }` or `union { ... }`, with no tag. Each member is declared as a type followed by a name.
+- A member that is a `struct { ... }` or `union { ... }` with no name is C23's anonymous member: its members are named as if they were members of what it is in. In a braced initializer they are given by name, or together as the value of the anonymous member: `{ .key = 1 }` or `{ { .key = 1 } }`.
 - `struct {}` is valid. It has size 0 and exactly one value, written `{}`.
 - `void` denotes one empty struct type, as if every module contained `type void = struct {};`. It is a complete object type: `sizeof(void)` is 0, and a variable, member or parameter may have type `void`.
 - A member of size 0 takes no space in its struct or union.
@@ -210,6 +211,7 @@ Enumerations are C23's, with or without a fixed underlying type, but are written
 ### Enum unions
 
 - `enum union { ... }` is a tagged union. Its body is a union body. Each member is a case.
+- A case must have a name, so an anonymous member cannot be one.
 - A case that carries no data is declared with type `void`.
 - The type has the layout of a C struct whose first member is the tag and whose second is an anonymous union of the cases, in the order written.
 - The tag has an enumerated type with one enumerator for each case, in the order written, numbered as C23 numbers enumerators with no initializer.

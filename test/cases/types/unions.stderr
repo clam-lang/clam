@@ -17,10 +17,6 @@ error: bit-fields are not implemented yet
     ┌─ unions.c6:8:25
   8 │  type Bits = union { int b : 3; };
     │                          ^^^^^ 
-error: anonymous members are not implemented yet
-    ┌─ unions.c6:9:23
-  9 │  type Hidden = union { struct { int x; }; int y; };
-    │                        ^^^^^^^^^^^^^^^^^^ 
 error: a module's variable must have an initializer
     ┌─ unions.c6:12:3
  12 │  U none;

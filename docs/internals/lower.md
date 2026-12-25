@@ -15,7 +15,7 @@ An expression becomes the statements that have its effects, then a Core expressi
 - `T*?` and `T*` are one type in Core. A `Coerce` between types that differ there, as to `void*`, becomes a `Cast`.
 - Arithmetic on floating types is a `Floating_arith`, which cannot fail a check and has no position. The negative of one is a `Floating_negate` and not a subtraction from zero, which would lose the sign of a zero.
 - The place that is assigned to is found before the right side is evaluated. If the right side has effects, the pointer or slice that leads to the place, and each checked index, is held in a temporary (`held_place`).
-- The values of a struct are evaluated in the order written and put in the order of the members.
+- The values of a struct or a union are evaluated in the order written and put where its `layout` says.
 - `const` is not in Core. The checker has already used it.
 - An index becomes a `Check_position` around the index, which gives a `size_t`. An index into a pointer has none. The bounds of a slice are evaluated first, then the end is checked against the length and the start against the end.
 - A slice that is not cheap to read twice is held in a temporary, as both its pointer and its length are used.

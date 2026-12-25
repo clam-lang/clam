@@ -61,6 +61,26 @@ type position = Value | Pointee | Result
 
 let round_up n ~multiple = (n + multiple - 1) / multiple * multiple
 
+(* Its members with a name and the anonymous ones. *)
+let fields_of cursor =
+  Clang.children cursor
+  |> List.filter (fun child ->
+      Clang.kind child = Clang.Field || Clang.is_anonymous_member child)
+
+let rec first_name field =
+  if Clang.is_anonymous_member field then
+    List.find_map first_name (fields_of field)
+  else Some (Clang.name field)
+
+(* C has no offset of an anonymous member, but it has those of its members. *)
+let offset_in whole field =
+  if Clang.is_anonymous_member field then
+    first_name field
+    |> Option.map (fun name ->
+        Clang.member_offset whole name
+        - Clang.member_offset (Clang.type_ field) name)
+  else Some (Clang.offset field)
+
 (* Whether C puts the fields where it would with nothing said about it, by an
    attribute, a pragma or a member that is not among the fields. *)
 let has_plain_layout cursor fields =
@@ -72,16 +92,12 @@ let has_plain_layout cursor fields =
     let start = if is_union then 0 else round_up stop ~multiple:own in
     ( Int.max stop (start + Clang.size ty),
       Int.max alignment own,
-      plain && Clang.offset field = 8 * start )
+      plain && offset_in whole field = Some (8 * start) )
   in
   let stop, alignment, plain = List.fold ~init:(0, 1, true) place fields in
   plain
   && Clang.alignment whole = alignment
   && Clang.size whole = round_up stop ~multiple:alignment
-
-let fields_of cursor =
-  Clang.children cursor
-  |> List.filter (fun child -> Clang.kind child = Clang.Field)
 
 let enumerators_of enum =
   Clang.children enum
@@ -132,17 +148,13 @@ and complete cursor =
   | Some cursor when List.mem (Clang.kind cursor) [ Clang.Struct; Union ] -> (
       let is_plain field =
         (not (Clang.is_bit_field field))
-        && (not (String.equal (Clang.name field) ""))
+        && (Clang.is_anonymous_member field
+           || not (String.equal (Clang.name field) ""))
         && Option.is_none (unsupported Value (Clang.type_ field))
-      in
-      let has_unnamed =
-        Clang.children cursor |> List.exists Clang.is_anonymous_member
       in
       match fields_of cursor with
       | _ :: _ as fields
-        when (not has_unnamed)
-             && List.for_all is_plain fields
-             && has_plain_layout cursor fields ->
+        when List.for_all is_plain fields && has_plain_layout cursor fields ->
           Some fields
       | _ -> None)
   | Some _ | None -> None
@@ -175,7 +187,7 @@ let same_fields (a : Ty.field list) (b : Ty.field list) =
   List.compare_lengths a b = 0
   && List.for_all2
        (fun (a : Ty.field) (b : Ty.field) ->
-         String.equal a.name b.name && Ty.slots_agree a.slot b.slot)
+         Option.equal String.equal a.name b.name && Ty.slots_agree a.slot b.slot)
        a b
 
 let same_body (a : Ty.body) (b : Ty.body) =
@@ -234,7 +246,12 @@ and record import cursor : Ty.t =
 (* The type is known before its fields are, which can point to it. *)
 and define import id kind fields =
   let field cursor : Ty.field =
-    { name = Clang.name cursor; slot = slot import (Clang.type_ cursor) }
+    {
+      name =
+        (if Clang.is_anonymous_member cursor then None
+         else Some (Clang.name cursor));
+      slot = slot import (Clang.type_ cursor);
+    }
   in
   let fields = List.map field fields in
   let body : Ty.body =

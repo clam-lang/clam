@@ -9,7 +9,7 @@ type direction = Up | Down
 *)
 type step_value = Before | After
 
-type member = { index : int; name : string }
+type member = { index : int; name : string option }
 (** Of a struct, by its place among the members. *)
 
 type expr = { desc : desc; ty : Ty.t }
@@ -27,9 +27,8 @@ and desc =
   | Address_of of place
   | Member_of of { value : expr; member : member }
       (** of a struct or a union that is not in a place *)
-  | Members of (member * expr) list
-      (** a struct, with every member once, in the order of evaluation *)
-  | One_member of { member : member; value : expr }  (** a union *)
+  | Members of { values : expr list; layout : layout }
+      (** a struct or a union, and its values in the order of evaluation *)
   | Case_of of { case : member; payload : expr option }
       (** an enum union that holds this case. One that is [Void] has no payload.
       *)
@@ -80,6 +79,12 @@ and desc =
       at : Span.t;
     }
   | Invalid  (** what was here has been reported *)
+
+(** Where each value goes, which can be in an anonymous member. *)
+and layout =
+  | Value_at of int  (** the place of one among the values *)
+  | Struct_of of Ty.Body_id.t * layout list
+  | Union_of of Ty.Body_id.t * member * layout
 
 (** What can be assigned to and pointed to: an lvalue. *)
 and place =

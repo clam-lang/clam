@@ -47,11 +47,15 @@ val braced_scalar : Source.Span.t -> Ty.t -> Diagnostic.t
 val braced_unknown : Source.Span.t -> Diagnostic.t
 val too_many_members : Source.Span.t -> Ty.t -> Diagnostic.t
 
+type missing =
+  | Member of string
+  | One_of of missing list  (** the members of an anonymous union *)
+
 val missing_members :
   Source.Span.t ->
   is_empty:bool ->
   without_zero:Ty.field option ->
-  string list ->
+  missing list ->
   Diagnostic.t
 (** [without_zero] is a member that empty braces cannot give a value. *)
 
@@ -123,11 +127,11 @@ val enumerator_not_integer : Source.Span.t -> Ty.t -> Diagnostic.t
 val missing_cases : Source.Span.t -> Ty.t -> string list -> Diagnostic.t
 val case_not_named : Source.Span.t -> Ty.t -> Diagnostic.t
 val several_cases : Source.Span.t -> Ty.t -> Diagnostic.t
-val payload_of_void : string -> Source.Span.t -> Diagnostic.t
+val payload_of_void : Typed.member -> Source.Span.t -> Diagnostic.t
 val no_case : Source.Span.t -> string -> Ty.t -> Diagnostic.t
 val not_a_case_label : Source.Span.t -> Ty.t -> Diagnostic.t
 val case_of_other : Source.Span.t -> Ty.t -> Diagnostic.t
-val binds_nothing : Source.Span.t -> string -> Diagnostic.t
+val binds_nothing : Source.Span.t -> Typed.member -> Diagnostic.t
 val shared_binding : Source.Span.t -> Diagnostic.t
 val pointer_into_value : Source.Span.t -> Diagnostic.t
 val fallthrough_into_binding : Source.Span.t -> Diagnostic.t

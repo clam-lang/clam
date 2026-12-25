@@ -303,14 +303,26 @@ let too_many_members span ty =
 let zero_note (without_zero : Ty.field option) =
   match without_zero with
   | None -> "`{}` makes every member zero"
-  | Some { name; slot } ->
+  | Some { name = None; _ } -> failwith "an anonymous member with no zero"
+  | Some { name = Some name; slot } ->
       Format.asprintf
         "`{}` cannot make every member zero: `%s` is of type `%a`, which has \
          no zero"
         name Ty.pp_slot slot
 
+type missing = Member of string | One_of of missing list
+
+let rec pp_missing ppf = function
+  | Member name -> Format.fprintf ppf "`%s`" name
+  | One_of members ->
+      Format.fprintf ppf "one of (%a)"
+        (Format.pp_print_list
+           ~pp_sep:(fun ppf () -> Format.pp_print_string ppf ", ")
+           pp_missing)
+        members
+
 let missing_members span ~is_empty ~without_zero names =
-  let missing = names |> List.map (Format.asprintf "`%s`") in
+  let missing = names |> List.map (Format.asprintf "%a" pp_missing) in
   let notes =
     match without_zero with
     | Some _ when not is_empty -> []
@@ -581,7 +593,11 @@ let several_cases span ty =
   Diagnostic.error span ~label:"a second value"
     (Format.asprintf "a value of `%a` must hold one case" Ty.pp ty)
 
-let payload_of_void name span =
+let name_of_case ({ name; _ } : Typed.member) =
+  match name with Some name -> name | None -> failwith "a case with no name"
+
+let payload_of_void case span =
+  let name = name_of_case case in
   Diagnostic.error span ~label:"a value"
     ~notes:[ Format.asprintf "write `.%s = {}`" name ]
     (Format.asprintf "the case `%s` is `void`, and must be given `{}`" name)
@@ -609,9 +625,10 @@ let case_of_other span (ty : Ty.t) =
     ~label:(Format.asprintf "in a `switch` on `%a`" Ty.pp ty)
     ~notes "`case .c:` must be in a `switch` on an enum union"
 
-let binds_nothing span name =
+let binds_nothing span case =
   Diagnostic.error span ~label:"nothing to bind"
-    (Format.asprintf "the case `%s` is `void`, and holds nothing" name)
+    (Format.asprintf "the case `%s` is `void`, and holds nothing"
+       (name_of_case case))
 
 let shared_binding span =
   Diagnostic.error span ~label:"beside another label"

@@ -45,6 +45,13 @@ val selection : State.t -> Ast.expr option -> Typed.expr * Ty.constness option
 (** What a `switch` is on, of any type, and whether the place it is in is
     `const`, if it is in one. *)
 
-val find_member :
-  State.t -> Ty.Body_id.t -> string -> (Typed.member * Ty.slot) option
-(** The member of a struct, or the case of an enum union, with this name. *)
+type found = {
+  through : (Typed.member * Ty.slot) list;
+      (** the anonymous members it is in, the outermost first *)
+  member : Typed.member;
+  slot : Ty.slot;
+}
+
+val find_member : State.t -> Ty.Body_id.t -> string -> found option
+(** The member of a struct or a union, or the case of an enum union, with this
+    name. *)

@@ -1,3 +1,8 @@
+let pp_member ppf ({ index; name } : Typed.member) =
+  match name with
+  | Some name -> Format.fprintf ppf ".%s" name
+  | None -> Format.fprintf ppf ".%d" index
+
 let rec pp_constant ppf : Typed.constant -> unit = function
   | Int_value { value; _ } -> Z.pp_print ppf value
   | Floating_value { value; _ } -> Format.fprintf ppf "%h" value
@@ -8,9 +13,9 @@ let rec pp_constant ppf : Typed.constant -> unit = function
   | Text_value { units; _ } -> pp_units ppf units
   | Struct_value values | Array_value values -> pp_braced ppf values
   | Union_value { member; value } ->
-      Format.fprintf ppf "{.%s = %a}" member.name pp_constant value
+      Format.fprintf ppf "{%a = %a}" pp_member member pp_constant value
   | Case_value { case; payload; _ } ->
-      Format.fprintf ppf "{.%s%a}" case.name
+      Format.fprintf ppf "{%a%a}" pp_member case
         (Format.pp_print_option (fun ppf ->
              Format.fprintf ppf " = %a" pp_constant))
         payload
@@ -34,7 +39,7 @@ and pp_braced ppf values =
 
 and pp_address ppf { variable; path } =
   let pp_step ppf : Typed.step -> unit = function
-    | To_member member -> Format.fprintf ppf ".%s" member.name
+    | To_member member -> pp_member ppf member
     | To_element index -> Format.fprintf ppf "[%d]" index
   in
   Format.fprintf ppf "&%a%a" Symbol.pp variable

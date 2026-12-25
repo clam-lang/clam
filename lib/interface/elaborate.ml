@@ -75,6 +75,11 @@ let member_twice name span ~earlier =
     ~related:[ (earlier, "first declared here") ]
     (Format.asprintf "the member `%s` is declared twice" name)
 
+let case_without_name span =
+  Diagnostic.error span ~label:"has no name"
+    ~notes:[ "a value is made with the name of its case: `{ .name = ... }`" ]
+    "a case of an enum union must have a name"
+
 let not_a_type span name =
   Diagnostic.error span ~label:"not a type of C's"
     (Format.asprintf "there is no type `%s`" name)
@@ -560,7 +565,8 @@ let member t slot node =
       ignore (not_implemented t node "bit-fields are");
       None
   | None, Some (Some name) ->
-      span node |> Option.map (fun span -> { field = { name; slot }; span })
+      span node
+      |> Option.map (fun span -> { field = { name = Some name; slot }; span })
   | None, (Some None | None) -> None
 
 (* A case that holds nothing is `void`. *)
@@ -569,6 +575,28 @@ let member_type t kind node =
   match (kind, slot.ty) with
   | Enum_union_body _, Void -> Ty.mutable_ Void
   | (Struct_body | Union_body | Enum_union_body _), _ -> complete t node slot
+
+(* The parser has reported any other member with no name. *)
+let anonymous_body node =
+  match Option.and_then Type.structure (Member.ty node) with
+  | Some (Ty_specifier (Spec_struct body)) -> Some body
+  | Some
+      ( Ty_specifier
+          ( Spec_basic _ | Spec_name _ | Spec_enum _ | Spec_enum_union _
+          | Spec_tag _ | Spec_typeof _ | Spec_error _ )
+      | Ty_qualified _ | Ty_array _ | Ty_pointer _ | Ty_optional _ | Ty_slice _
+      | Ty_function _ )
+  | None ->
+      None
+
+let anonymous t kind slot node =
+  match (kind, anonymous_body node, span node) with
+  | (Struct_body | Union_body), Some _, Some span ->
+      [ { field = { name = None; slot }; span } ]
+  | Enum_union_body _, Some _, Some span ->
+      report t (case_without_name span);
+      []
+  | _, _, _ -> []
 
 let members t kind = function
   | Member_static_assert node ->
@@ -583,20 +611,44 @@ let members t kind = function
         |> Option.fold ~none:(Ty.mutable_ Error) ~some:(member_type t kind)
       in
       match Member.fields node with
-      | [] ->
-          ignore (not_implemented t node "anonymous members are");
-          []
+      | [] -> anonymous t kind slot node
       | fields -> List.filter_map (member t slot) fields)
 
+(* The names that a body declares, each once, with those in its anonymous
+   members. One that is declared twice in an anonymous member is reported for
+   its own body. *)
+let rec declared_names = function
+  | Member_static_assert _ | Member_error _ -> []
+  | Member_fields node -> (
+      match (Member.fields node, anonymous_body node) with
+      | [], Some body ->
+          Ty_struct.members body
+          |> List.concat_map declared_names
+          |> List.fold ~init:String.Map.empty (fun names (name, span) ->
+              if String.Map.mem name names then names
+              else String.Map.add name span names)
+          |> String.Map.bindings
+      | fields, _ ->
+          fields
+          |> List.filter_map (fun field ->
+              match
+                (Option.and_then Token.name (Field.name field), span field)
+              with
+              | Some name, Some span -> Some (name, span)
+              | _ -> None))
+
 let report_repeated t members =
-  let check earlier { field = { name; _ }; span } =
+  let check earlier (name, span) =
     match String.Map.find_opt name earlier with
     | Some first ->
         report t (member_twice name span ~earlier:first);
         earlier
     | None -> String.Map.add name span earlier
   in
-  ignore (List.fold ~init:String.Map.empty check members)
+  members
+  |> List.concat_map declared_names
+  |> List.fold ~init:String.Map.empty check
+  |> ignore
 
 (* The type of a member that has the struct in it becomes [Error], so that
    nothing after this meets a value with no end. *)
@@ -631,7 +683,7 @@ let rec elaborate_waiting t done_ =
   | body :: rest ->
       t.waiting <- rest;
       let members = List.concat_map (members t body.kind) body.members in
-      report_repeated t members;
+      report_repeated t body.members;
       check_tags t body.kind members;
       define t body (List.map (fun member -> member.field) members);
       elaborate_waiting t ((body, members) :: done_)

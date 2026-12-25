@@ -34,10 +34,6 @@ error: values of type `void` are not implemented yet
     ┌─ type_definitions.c6:10:19
  10 │  type J = struct { void v; struct { int a; }; int bits : 3; };
     │                    ^^^^ 
-error: anonymous members are not implemented yet
-    ┌─ type_definitions.c6:10:27
- 10 │  type J = struct { void v; struct { int a; }; int bits : 3; };
-    │                            ^^^^^^^^^^^^^^^^^^ 
 error: bit-fields are not implemented yet
     ┌─ type_definitions.c6:10:50
  10 │  type J = struct { void v; struct { int a; }; int bits : 3; };

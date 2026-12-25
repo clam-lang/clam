@@ -6,6 +6,9 @@ union one::packed b = {};
 union one::hidden c = {};
 union one::forward d = {};
 struct one::number e = {};
+struct one::shifted g = {};
+struct one::aligned h = {};
+struct one::inner_bits i = {};
 union one::number f = { .i = 1, .f = 1.0 };
 
 int main() {

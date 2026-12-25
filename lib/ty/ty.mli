@@ -39,7 +39,8 @@ and signature = {
 
 and enum = { id : Body_id.t; underlying : Integer.t }
 
-type field = { name : string; slot : slot }
+type field = { name : string option; slot : slot }
+(** An anonymous member has no name, and is a struct or a union. *)
 
 type body =
   | Members of field list  (** of a struct *)
@@ -104,7 +105,8 @@ val has_zero : structs -> enums -> t -> bool
     enumerators does. *)
 
 val field_without_zero : structs -> enums -> Body_id.t -> field option
-(** The first member that keeps a struct or a union from having a zero. *)
+(** The first member that keeps a struct or a union from having a zero. It can
+    be in an anonymous one. *)
 
 val is_error : t -> bool
 (** Whether it, or what an array holds, has been reported. *)

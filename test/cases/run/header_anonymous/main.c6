@@ -1,0 +1,15 @@
+module own = #include "own.h";
+module c = #include("<stdio.h>", "<math.h>", "<sys/socket.h>");
+
+int main() {
+    struct own::event e = { .kind = 1, .low = 2, .high = 3, .last = 4 };
+    c::printf(c"%d %#x %d\n", e.kind, e.key, e.last);
+    e.at = 0.5;
+    c::printf(c"%g %d\n", e.at, e.last);
+    own::overlay o = { .a = 1, .b = 2 };
+    o.c = 3;
+    c::printf(c"%d %ld\n", o.a, o.b);
+    struct own::macro m = { .first = 5, .second = 0x500000000 };
+    c::printf(c"%d %lx\n", m.first, m.second);
+    return 0;
+}

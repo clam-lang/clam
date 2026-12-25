@@ -21,10 +21,11 @@ error: bit-fields are not implemented yet
     ┌─ enum_union_types.c6:5:30
   5 │  type Bits = enum union { int a : 3; };
     │                               ^^^^^ 
-error: anonymous members are not implemented yet
+error: a case of an enum union must have a name
     ┌─ enum_union_types.c6:6:28
   6 │  type Member = enum union { struct { int x; }; };
-    │                             ^^^^^^^^^^^^^^^^^^ 
+    │                             ^^^^^^^^^^^^^^^^^^ has no name
+    = a value is made with the name of its case: `{ .name = ... }`
 error: expected `;`, found `(`
     ┌─ enum_union_types.c6:8:36
   8 │  type Function = enum union { void f(); };
