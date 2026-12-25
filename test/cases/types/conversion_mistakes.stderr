@@ -1,28 +1,28 @@
-error: `#cast` must not make what may be null a pointer that never is
+error: `#cast` must not skip a null check
     ┌─ conversion_mistakes.c6:5:5
   5 │      #cast(int*, q);
     │      ^^^^^^^^^^^^^^ from `int*?` to `int*`
-    = cast to `int*?` and check that, or write `p!` where it never is
-error: `#cast` must not make what may be null a pointer that never is
+    = cast to `int*?` and check the result, or use `p!` if it is never null
+error: `#cast` must not skip a null check
     ┌─ conversion_mistakes.c6:6:5
   6 │      #cast(int*, n);
     │      ^^^^^^^^^^^^^^ from `int` to `int*`
-    = cast to `int*?` and check that
-error: `#cast` must not make what may be null a pointer that never is
+    = cast to `int*?` and check the result
+error: `#cast` must not skip a null check
     ┌─ conversion_mistakes.c6:7:5
   7 │      #cast(int*, 0);
     │      ^^^^^^^^^^^^^^ from `int` to `int*`
-    = cast to `int*?` and check that
-error: `#cast` must not make what may be null a pointer that never is
+    = cast to `int*?` and check the result
+error: `#cast` must not skip a null check
     ┌─ conversion_mistakes.c6:8:5
   8 │      #cast(int*, nullptr);
     │      ^^^^^^^^^^^^^^^^^^^^ from `nullptr_t` to `int*`
-    = cast to `int*?` and check that
-error: `#cast` must not make what may be null a pointer that never is
+    = cast to `int*?` and check the result
+error: `#cast` must not skip a null check
     ┌─ conversion_mistakes.c6:9:5
   9 │      #cast(char*, q);
     │      ^^^^^^^^^^^^^^^ from `int*?` to `char*`
-    = cast to `char*?` and check that, or write `p!` where it never is
+    = cast to `char*?` and check the result, or use `p!` if it is never null
 error: `#cast` must be given types that C casts between
     ┌─ conversion_mistakes.c6:10:5
  10 │      #cast(int*, d);

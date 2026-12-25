@@ -156,6 +156,11 @@ val field_without_zero : structs -> enums -> Body_id.t -> field option
 val is_error : t -> bool
 (** Whether it, or what an array holds, has been reported. *)
 
+val forgets_null : from:t -> into:t -> bool
+(** Whether a pointer that may be null in [from] is one that never is in [into],
+    at any level of pointers, arrays and slices. The parameters and the result
+    of a function are not compared. *)
+
 val points_to_function : t -> bool
 (** Whether it is a pointer to a function, which may be null. *)
 

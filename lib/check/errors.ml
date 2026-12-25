@@ -401,21 +401,32 @@ let no_conversion span ~(from : Ty.t) ~(into : Ty.t) =
     ~label:(Format.asprintf "from `%s` to `%s`" from into)
     ~notes "`#cast` must be given types that C casts between"
 
+let null_cast_away span ~notes ~from ~into =
+  let from, into = pair from into in
+  Diagnostic.error span
+    ~label:(Format.asprintf "from `%s` to `%s`" from into)
+    ~notes "`#cast` must not skip a null check"
+
+let casts_away_inner_null =
+  null_cast_away
+    ~notes:
+      [
+        "the pointer behind this one may be null, so its type must keep the `?`";
+      ]
+
 let casts_away_null span ~(from : Ty.t) ~into =
   let notes =
     match from with
     | Optional _ ->
         [
           Format.asprintf
-            "cast to `%a?` and check that, or write `p!` where it never is"
+            "cast to `%a?` and check the result, or use `p!` if it is never \
+             null"
             Ty.pp into;
         ]
-    | _ -> [ Format.asprintf "cast to `%a?` and check that" Ty.pp into ]
+    | _ -> [ Format.asprintf "cast to `%a?` and check the result" Ty.pp into ]
   in
-  let from, into = pair from into in
-  Diagnostic.error span
-    ~label:(Format.asprintf "from `%s` to `%s`" from into)
-    ~notes "`#cast` must not make what may be null a pointer that never is"
+  null_cast_away span ~notes ~from ~into
 
 let not_to_enum span ty =
   Diagnostic.error span

@@ -83,6 +83,10 @@ val conversion_arguments : Source.Span.t -> string -> Diagnostic.t
 (** Of the macro of that name. *)
 
 val no_conversion : Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
+
+val casts_away_inner_null :
+  Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
+
 val casts_away_null : Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
 val not_a_value : Source.Span.t -> Diagnostic.t
 val not_a_function : Source.Span.t -> Diagnostic.t

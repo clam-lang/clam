@@ -240,7 +240,6 @@ let pointer_arithmetic st e =
   reject st e (fun span ->
       Diagnostic.not_implemented span "pointer arithmetic is")
 
-(* A slice points to the elements, so they must be somewhere. *)
 (* Whether a pointer to a [ty] there may be one that its type must not be. *)
 let is_unaligned place (ty : Ty.t) =
   let rec inside : Typed.place -> bool = function
@@ -252,6 +251,7 @@ let is_unaligned place (ty : Ty.t) =
   in
   (not (Ty.has_any_alignment ty)) && inside place
 
+(* A slice points to the elements, so they must be somewhere. *)
 let whole_array st e (array : Typed.expr) ~length ~into =
   match (array.desc, Cst.Node.span (expr_syntax e)) with
   | Load place, _ when is_unaligned place array.ty ->
@@ -973,6 +973,9 @@ and cast st e into (value : Typed.expr) ~at =
   | (Optional _ | Nullptr | Integer _), Pointer _ ->
       reject st e (fun span -> Errors.casts_away_null span ~from ~into)
   | (Pointer _ | Optional _), (Pointer _ | Optional _)
+    when Ty.forgets_null ~from ~into ->
+      reject st e (fun span -> Errors.casts_away_inner_null span ~from ~into)
+  | (Pointer _ | Optional _), (Pointer _ | Optional _)
     when Ty.points_to_function from = Ty.points_to_function into ->
       typed (Coerce value) into
   | _ -> reject st e (fun span -> Errors.no_conversion span ~from ~into)
@@ -1476,8 +1479,7 @@ and called st written =
       | _ -> Value invalid)
   | _ -> locate st written
 
-(* The arguments of a call whose function is not known. A literal among them
-   has no type to take, which is not an error of its own. *)
+(* The arguments of a call whose function is not known. *)
 and arguments_alone st c =
   Expr_call.args c |> List.iter (fun e -> ignore (expr st ~expected:Error e))
 
