@@ -1,0 +1,90 @@
+module stdio = #include "<stdio.h>";
+
+void say(const char* text) { stdio::printf(c"%s", text); }
+
+type Shape = enum union { int circle; void empty; };
+
+// Each case is a block, and is left before the next one starts.
+void cases(int n) {
+    switch (n) {
+        case 0:
+            defer say(c"d0 ");
+            say(c"b0 ");
+            break;
+        case 1:
+            defer say(c"d1 ");
+            say(c"b1 ");
+            [[fallthrough]];
+        case 2:
+            defer say(c"d2 ");
+            say(c"b2 ");
+            if (n == 2) break;
+            say(c"more ");
+            [[fallthrough]];
+        default:
+            defer say(c"dd ");
+            say(c"bd ");
+    }
+    say(c"end\n");
+}
+
+void falls_from_branch(int n) {
+    switch (n) {
+        case 0:
+        case 1: {
+            defer say(c"block ");
+            if (n == 0) {
+                defer say(c"branch ");
+                [[fallthrough]];
+            } else {
+                break;
+            }
+        }
+        case 2:
+            say(c"two");
+    }
+    say(c"\n");
+}
+
+int payload(Shape s) {
+    int n = 0;
+    defer stdio::printf(c"%d ", n);
+    switch (s) {
+        case .circle(r):
+            defer n += r;
+            n = 1;
+            return n;
+        case .empty:
+            defer n = 50;
+            break;
+    }
+    return n;
+}
+
+void in_loop() {
+    for (int i = 0; i < 3; i++) {
+        defer stdio::printf(c"loop%d ", i);
+        switch (i) {
+            case 0:
+                defer say(c"case0 ");
+                continue;
+            case 1:
+                defer say(c"case1 ");
+                break;
+            default:
+                defer say(c"case2 ");
+                return;
+        }
+        say(c"after ");
+    }
+}
+
+int main() {
+    for (int i = 0; i < 4; i++) cases(i);
+    for (int i = 0; i < 3; i++) falls_from_branch(i);
+    stdio::printf(c"%d\n", payload({ .circle = 5 }));
+    stdio::printf(c"%d\n", payload({ .empty = {} }));
+    in_loop();
+    say(c"\n");
+    return 0;
+}

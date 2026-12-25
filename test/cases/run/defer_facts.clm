@@ -1,0 +1,60 @@
+module stdio = #include "<stdio.h>";
+
+void say(const char* text) { stdio::printf(c"%s", text); }
+
+// What is known at an exit holds in what runs there.
+
+void show(int* p) { stdio::printf(c"%d ", *p); }
+
+void checked(int*? p) {
+    if (!p) { say(c"null "); return; }
+    defer show(p);
+    say(c"checked ");
+}
+
+void checked_later(int*? p) {
+    defer if (p) show(p);
+    if (!p) return;
+    say(c"later ");
+}
+
+int set_later(bool early) {
+    int n;
+    defer stdio::printf(c"%d ", n);
+    if (early) { n = 1; return n; }
+    n = 2;
+    return n;
+}
+
+int set_by_defer() {
+    int n;
+    { defer n = 3; }
+    return n;
+}
+
+int set_by_the_next() {
+    int n;
+    defer stdio::printf(c"%d ", n);
+    defer n = 4;
+    return 0;
+}
+
+void set_then_cleared(int* q) {
+    int*? p = q;
+    defer {
+        if (p) { show(p); p = nullptr; }
+        if (!p) say(c"cleared ");
+    }
+}
+
+int main() {
+    int n = 7;
+    checked(&n); checked(nullptr);
+    checked_later(&n); checked_later(nullptr);
+    set_later(true); set_later(false);
+    stdio::printf(c"%d ", set_by_defer());
+    set_by_the_next();
+    set_then_cleared(&n);
+    say(c"\n");
+    return 0;
+}

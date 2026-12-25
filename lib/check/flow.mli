@@ -36,6 +36,21 @@ val either : facts -> facts -> facts
 
 val is_reachable : t -> bool
 
+(** {1 Falling through}
+
+    Whether each path to here has said, with `[[fallthrough]];`, that it goes on
+    to the next case of a `switch`. *)
+
+type fallthrough = Unmarked | Marked
+
+val mark_fallthrough : t -> unit
+
+val falls_through : t -> fallthrough option
+(** At the end of a case: how control goes on to the next, if it does. *)
+
+val enter_case : t -> unit
+(** The next case starts, and nothing in it has said so yet. *)
+
 (** {1 Variables} *)
 
 val declare : t -> Symbol.t -> unit

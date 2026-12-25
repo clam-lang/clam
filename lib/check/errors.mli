@@ -108,6 +108,14 @@ val nothing_to_continue : Source.Span.t -> Diagnostic.t
 val no_such_label : Source.Span.t -> string -> Diagnostic.t
 val continue_of_switch : Source.Span.t -> string -> Diagnostic.t
 
+val leaves_deferred : string -> Source.Span.t -> Diagnostic.t
+(** For the keyword of the jump. *)
+
+type body = If_without_else | Other_body  (** of an `else` or a loop *)
+
+val defer_alone : body -> Source.Span.t -> Diagnostic.t
+(** A warning. *)
+
 val label_twice :
   Source.Span.t -> string -> earlier:Source.Span.t -> Diagnostic.t
 

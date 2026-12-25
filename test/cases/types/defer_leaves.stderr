@@ -1,0 +1,64 @@
+error: `return` out of a deferred statement
+    ┌─ defer_leaves.clm:2:11
+  2 │      defer return;
+    │            ^^^^^^^ cannot leave a deferred statement
+error: `return` out of a deferred statement
+    ┌─ defer_leaves.clm:6:20
+  6 │      defer { if (n) return 1; }
+    │                     ^^^^^^^^^ cannot leave a deferred statement
+error: `break` out of a deferred statement
+    ┌─ defer_leaves.clm:12:15
+ 12 │          defer break;
+    │                ^^^^^^ cannot leave a deferred statement
+error: `continue` out of a deferred statement
+    ┌─ defer_leaves.clm:13:15
+ 13 │          defer continue;
+    │                ^^^^^^^^^ cannot leave a deferred statement
+error: `break` out of a deferred statement
+    ┌─ defer_leaves.clm:14:29
+ 14 │          defer { if (true) { break; } }
+    │                              ^^^^^^ cannot leave a deferred statement
+error: `break` out of a deferred statement
+    ┌─ defer_leaves.clm:20:23
+ 20 │          case 0: defer break;
+    │                        ^^^^^^ cannot leave a deferred statement
+error: `continue` outside of a loop
+    ┌─ defer_leaves.clm:21:48
+ 21 │          default: defer { switch (n) { default: continue; } }
+    │                                                 ^^^^^^^^^ no loop to `continue`
+error: `continue` out of a deferred statement
+    ┌─ defer_leaves.clm:24:37
+ 24 │          defer switch (n) { default: continue; }
+    │                                      ^^^^^^^^^ cannot leave a deferred statement
+error: `break` out of a deferred statement
+    ┌─ defer_leaves.clm:32:27
+ 32 │                  if (true) break outer;
+    │                            ^^^^^^^^^^^^ cannot leave a deferred statement
+error: `continue` out of a deferred statement
+    ┌─ defer_leaves.clm:33:27
+ 33 │                  if (true) continue outer;
+    │                            ^^^^^^^^^^^^^^^ cannot leave a deferred statement
+error: `break` out of a deferred statement
+    ┌─ defer_leaves.clm:39:41
+ 39 │          default: defer { while (true) { break other; } }
+    │                                          ^^^^^^^^^^^^ cannot leave a deferred statement
+error: `break` out of a deferred statement
+    ┌─ defer_leaves.clm:46:19
+ 46 │              defer break;
+    │                    ^^^^^^ cannot leave a deferred statement
+error: `break` out of a deferred statement
+    ┌─ defer_leaves.clm:47:30
+ 47 │              for (;;) { defer break; }
+    │                               ^^^^^^ cannot leave a deferred statement
+error: `break` outside of a loop or a `switch`
+    ┌─ defer_leaves.clm:53:11
+ 53 │      defer break;
+    │            ^^^^^^ nothing to `break` out of
+error: `continue` outside of a loop
+    ┌─ defer_leaves.clm:54:11
+ 54 │      defer continue;
+    │            ^^^^^^^^^ no loop to `continue`
+error: cannot find an enclosing label `missing`
+    ┌─ defer_leaves.clm:55:34
+ 55 │      defer { while (true) { break missing; } }
+    │                                   ^^^^^^^ no loop or `switch` around this has this label

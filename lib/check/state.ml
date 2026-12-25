@@ -19,6 +19,7 @@ type t = {
 
 let report st = Elaborate.report st.elaborate
 let diagnostics st = Elaborate.diagnostics st.elaborate
+let collecting st f = Elaborate.collecting st.elaborate f
 let structs st = Elaborate.structs st.elaborate
 let enums st = Elaborate.enums st.elaborate
 let incomplete st ty = Elaborate.incomplete st.elaborate ty
@@ -112,6 +113,11 @@ let operator_span node =
   match Ast.operator_span node with
   | Some span -> span
   | None -> failwith "an operator with no token"
+
+let closing_brace body =
+  match List.rev (Cst.Node.tokens (Ast.syntax body)) with
+  | { token = { kind = RBrace; span; _ }; _ } :: _ -> Some span
+  | _ -> None
 
 let macro_span macro =
   match Ast.Expr_macro.name macro with

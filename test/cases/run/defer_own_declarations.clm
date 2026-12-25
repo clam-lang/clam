@@ -1,0 +1,24 @@
+module stdio = #include "<stdio.h>";
+
+void say(const char* text) { stdio::printf(c"%s", text); }
+
+int run(int n) {
+    defer {
+        type Two = struct { int a; int b; };
+        enum { ten = 10, twenty = 20 } which = twenty;
+        int[] xs = { 1, 2, 3 };
+        Two t = { .a = n, .b = #cast(int, ten) };
+        auto sum = t.a + t.b + xs[2];
+        if (which == twenty) stdio::printf(c"%d ", sum);
+    }
+    if (n == 1) return 1;
+    if (n == 2) return 2;
+    n = 5;
+    return 3;
+}
+
+int main() {
+    for (int i = 0; i < 4; i++) run(i);
+    say(c"\n");
+    return 0;
+}

@@ -11,7 +11,3 @@ error: generic types are not implemented yet
     ┌─ not_implemented_statements.clm:4:12
   4 │      type V<T> = T;
     │             ^ 
-error: `defer` is not implemented yet
-    ┌─ not_implemented_statements.clm:5:5
-  5 │      defer a = 1;
-    │      ^^^^^^^^^^^^ 

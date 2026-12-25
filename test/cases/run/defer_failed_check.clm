@@ -1,0 +1,10 @@
+module stdio = #include "<stdio.h>";
+
+void say(const char* text) { stdio::printf(c"%s", text); }
+
+int main() {
+    int[2] xs = { 1, 2 };
+    int i = 2;
+    defer say(c"never\n");
+    return xs[i];
+}

@@ -844,10 +844,9 @@ let rec stmt st exits : Typed.stmt -> Core.stmt list = function
   | Local l -> local st l
   | Assign { target; compound; value } -> assign st target compound value
   | Expr e -> effects st e
-  | Return None -> [ Return None ]
-  | Return (Some e) ->
-      let { before; value } = expr st e in
-      before @ [ Return (Some value) ]
+  | Return { value = None; deferred } ->
+      stmts st exits deferred @ [ Core.Return None ]
+  | Return { value = Some e; deferred } -> return_value st exits e deferred
   | Block body -> [ Block (stmts st exits body) ]
   | If { header = h; then_; else_ } ->
       let before, condition = header st h in
@@ -884,6 +883,15 @@ let rec stmt st exits : Typed.stmt -> Core.stmt list = function
   | Invalid_stmt -> failwith "a statement that was reported reached Lower"
 
 and stmts st exits list = List.concat_map (stmt st exits) list
+
+(* What is deferred can change what the value was computed from. *)
+and return_value st exits e deferred =
+  let lowered = expr st e in
+  let deferred = stmts st exits deferred in
+  let { before; value } =
+    if List.is_empty deferred then lowered else hold st (ty e.ty) lowered
+  in
+  before @ deferred @ [ Return (Some value) ]
 
 (* [before] and [after] are what each iteration does around the body, given the
    label that leaves the loop. A `continue` leaves the body alone. *)

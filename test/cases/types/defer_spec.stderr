@@ -1,0 +1,7 @@
+error: mismatched types
+    ┌─ defer_spec.clm:9:18
+  9 │      defer fclose(f);
+    │                   ^ expected `FILE*`, found `FILE*?`
+ 10 │      if (!f) { n = 0; return n; }
+    │                       --------- the deferred statement runs here
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null

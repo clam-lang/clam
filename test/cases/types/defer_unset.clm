@@ -1,0 +1,57 @@
+void use(int n) { }
+
+void never() {
+    int n;
+    defer use(n);
+}
+
+int at_one_exit(bool b) {
+    int n;
+    defer use(n);
+    if (b) return 1;
+    n = 2;
+    return 0;
+}
+
+int at_several(int k) {
+    int n;
+    defer use(n);
+    if (k == 1) return 1;
+    if (k == 2) return 2;
+    n = 3;
+    return 0;
+}
+
+void at_the_end(bool b) {
+    int n;
+    defer use(n);
+    if (b) { n = 1; return; }
+}
+
+void in_loop(bool b) {
+    while (b) {
+        int n;
+        defer use(n);
+        if (b) continue;
+        if (!b) break;
+        n = 1;
+    }
+}
+
+int only_on_one_path(bool b) {
+    int n;
+    { defer if (b) n = 1; }
+    return n;
+}
+
+// The one that is written last runs first.
+void wrong_order() {
+    int n;
+    defer n = 1;
+    defer use(n);
+}
+
+void inner(bool b) {
+    int n;
+    defer { defer use(n); if (b) n = 1; }
+}

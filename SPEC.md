@@ -52,6 +52,8 @@ keyword: one of, in addition to C23
     defer  module  type  using
 ```
 
+`_Defer` is another spelling of `defer`, as `_Bool` is of `bool`.
+
 `as` is reserved for a possible conversion operator. Using it is an error that names `#cast`.
 
 Punctuators:
@@ -691,15 +693,36 @@ jump-statement: in addition to C23
 
 ```
 defer-statement:
-    defer statement
+    defer unlabeled-statement
 ```
 
-`defer` follows the C defer technical specification (ISO/IEC TS 25755).
+`defer` follows the C defer technical specification (ISO/IEC TS 25755, draft N3928).
 
-- The deferred statement runs when the enclosing block is left, however it is left: by reaching its end, or by `break`, `continue` or `return`.
+- The deferred statement runs when the enclosing block is left, however it is left: by reaching its end, or by `break`, `continue` or `return`. A `defer` that control has not reached does nothing.
 - The deferred statements of one block run in the reverse of the order in which their `defer` statements were executed.
-- A deferred statement reads variables when it runs, not when the `defer` was executed.
-- Control cannot leave a deferred statement by `break`, `continue` or `return`.
+- A deferred statement reads variables when it runs, not when the `defer` was executed. Its names are those in scope at the `defer`.
+- The operand of `return` is evaluated, and converted to the return type, before anything deferred runs. `int n = 1; defer n = 5; return n;` returns 1.
+- The deferred statement is a block of its own, so a `defer` in it runs when it ends.
+- Control cannot leave a deferred statement by `break`, `continue` or `return`. A loop or a `switch` inside it can be left as usual.
+- Nothing deferred runs when the program ends in another way: a call to `exit`, or a failed check.
+- The deferred statement has no label. `defer { outer: while (...) { ... } }` is valid.
+
+A deferred statement is checked as if it were written at each exit from its block that control can reach. What must have a value, and what must not be null, is decided there:
+
+```c
+int size(FILE*? f) {
+    int n;
+    defer use(n);           // valid: `n` has a value at both exits
+    defer fclose(f);        // error: `f` may be null at the first `return`
+    if (!f) { n = 0; return n; }
+    n = 1;
+    return n;
+}
+```
+
+The body of a case (above) is a block, so what it defers runs before control falls through to the next case.
+
+The body of an `if`, an `else` or a loop is a block without braces too, as in C23. The compiler warns where a `defer` is all of such a body, as it runs at once: `if (f) defer fclose(f);` closes `f` before the next statement. `defer if (f) fclose(f);` closes it when the enclosing block is left.
 
 ### `return`
 

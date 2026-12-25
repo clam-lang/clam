@@ -544,6 +544,31 @@ let no_such_label span name =
   Diagnostic.error span ~label:"no loop or `switch` around this has this label"
     (Format.asprintf "cannot find an enclosing label `%s`" name)
 
+let leaves_deferred jump span =
+  Diagnostic.error span ~label:"cannot leave a deferred statement"
+    (Format.asprintf "`%s` out of a deferred statement" jump)
+
+type body = If_without_else | Other_body
+
+let defer_alone body span =
+  let notes : Diagnostic.note list =
+    match body with
+    | If_without_else ->
+        [
+          Help
+            "to test the condition when the enclosing block is left, write \
+             `defer if (...) ...`";
+        ]
+    | Other_body -> []
+  in
+  Diagnostic.warning span ~label:"runs at once"
+    ~notes:
+      (Diagnostic.Note
+         "the body of an `if` or a loop is a block, even without braces"
+       :: notes
+      @ [ Help "if this is intended, put braces around the `defer`" ])
+    "`defer` is the only statement in its block"
+
 let continue_of_switch span name =
   Diagnostic.error span
     ~label:(Format.asprintf "`%s` labels a `switch`, not a loop" name)

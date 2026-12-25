@@ -1,0 +1,66 @@
+error: mismatched types
+    ┌─ defer_mistakes.clm:4:15
+  4 │      defer n = nullptr;
+    │                ^^^^^^^ expected `int`, found `nullptr_t`
+error: cannot find `missing` in this scope
+    ┌─ defer_mistakes.clm:5:11
+  5 │      defer missing(n);
+    │            ^^^^^^^ not found in this scope
+error: expected an expression, found `;`
+    ┌─ defer_mistakes.clm:6:15
+  6 │      defer n + ;
+    │                ^ expected an expression
+error: no member `y` on type `P`
+    ┌─ defer_mistakes.clm:14:13
+ 14 │      defer p.y = 1;
+    │              ^ unknown member
+error: no member `y` on type `P`
+    ┌─ defer_mistakes.clm:18:13
+ 18 │      defer p.y = 1;
+    │              ^ unknown member
+error: cannot find `inside` in this scope
+    ┌─ defer_mistakes.clm:24:5
+ 24 │      inside = 2;
+    │      ^^^^^^ not found in this scope
+error: cannot find `after` in this scope
+    ┌─ defer_mistakes.clm:28:11
+ 28 │      defer after = 1;
+    │            ^^^^^ not found in this scope
+error: cannot assign to a `const` value
+    ┌─ defer_mistakes.clm:33:11
+ 33 │      defer n = 1;
+    │            ^ has type `const int`
+error: this operation will fail at run time
+    ┌─ defer_mistakes.clm:37:17
+ 37 │      defer n = n / 0;
+    │                  ^ this divides by zero
+error: attributes are not implemented yet
+    ┌─ defer_mistakes.clm:47:1
+ 47 │  [[noreturn]] void stop();
+    │  ^^^^^^^^^^^^ 
+error: `stop` is declared but not defined
+    ┌─ defer_mistakes.clm:47:19
+ 47 │  [[noreturn]] void stop();
+    │                    ^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: attributes are not implemented yet
+    ┌─ defer_mistakes.clm:50:5
+ 50 │      [[unknown]] defer stop();
+    │      ^^^^^^^^^^^ 
+error: misplaced `[[fallthrough]]`
+    ┌─ defer_mistakes.clm:51:7
+ 51 │      [[fallthrough]] defer stop();
+    │        ^^^^^^^^^^^ not the last statement before another case
+error: expected a statement, found a declaration
+    ┌─ defer_mistakes.clm:52:11
+ 52 │      defer [[fallthrough]];
+    │            ^ declaration with no block around it
+    = help: write it in a block: `{ ... }`
+error: misplaced `[[fallthrough]]`
+    ┌─ defer_mistakes.clm:52:13
+ 52 │      defer [[fallthrough]];
+    │              ^^^^^^^^^^^ not the last statement before another case
+error: mismatched types
+    ┌─ defer_mistakes.clm:57:12
+ 57 │      return nullptr;
+    │             ^^^^^^^ expected `int`, found `nullptr_t`

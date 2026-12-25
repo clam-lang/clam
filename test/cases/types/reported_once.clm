@@ -9,5 +9,7 @@ int f(int n) {
 }
 
 int g(int n) {
-    defer n = 1;
+    defer n = missing;
+    if (n) return 1;
+    return 0;
 }

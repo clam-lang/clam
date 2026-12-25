@@ -1,0 +1,20 @@
+error: cannot find `own` in this scope
+    ┌─ defer_scopes.clm:3:5
+  3 │      own = 1;
+    │      ^^^ not found in this scope
+error: cannot find `later` in this scope
+    ┌─ defer_scopes.clm:4:11
+  4 │      defer later = 1;
+    │            ^^^^^ not found in this scope
+error: cannot find `T` in this scope
+    ┌─ defer_scopes.clm:7:5
+  7 │      T y = 1;
+    │      ^ not found in this scope
+error: cannot use `shared` from another case of the `switch`
+    ┌─ defer_scopes.clm:10:23
+  9 │          case 0: int shared = 1; defer shared++; break;
+    │                      ------ declared in this case
+ 10 │          case 1: defer shared = 2; break;
+    │                        ^^^^^^ not in scope in this case
+    = note: each case of a `switch` is its own scope
+    = help: declare `shared` before the `switch` to share it

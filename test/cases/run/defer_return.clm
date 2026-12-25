@@ -1,0 +1,74 @@
+module stdio = #include "<stdio.h>";
+
+void say(const char* text) { stdio::printf(c"%s", text); }
+
+type Pair = struct { int a; int b; };
+
+int global = 1;
+
+int local() { int n = 1; defer n = 5; return n; }
+int computed() { int n = 1; defer n = 5; return n * 2 + 1; }
+int from_global() { defer global++; return global; }
+int constant() { defer global++; return 9; }
+int next() { return ++global; }
+int called() { defer global = 0; return next(); }
+
+Pair whole() {
+    Pair p = { 1, 2 };
+    defer p.b = 9;
+    return p;
+}
+
+int through(int* p) { defer *p = 0; return *p; }
+double converted() { int n = 3; defer n = 0; return n; }
+bool condition(int* p) { defer p[0] = 0; return p[0] > 0 && p[0] < 10; }
+
+int* pointer(int* p) {
+    int* q = p;
+    defer q = &global;
+    return q;
+}
+
+int[] slice(int[] xs) {
+    int[] ys = xs;
+    defer ys = ys[1..];
+    return ys;
+}
+
+void nothing() { defer say(c"void\n"); return; }
+
+int several(int n) {
+    int sum = 0;
+    defer global = sum;
+    defer sum += 100;
+    if (n < 0) return sum;
+    sum = n;
+    defer sum *= 2;
+    return sum;
+}
+
+int main() {
+    stdio::printf(c"%d %d\n", local(), computed());
+    stdio::printf(c"%d", from_global());
+    stdio::printf(c" %d", global);
+    stdio::printf(c" %d", constant());
+    stdio::printf(c" %d", global);
+    stdio::printf(c" %d", called());
+    stdio::printf(c" %d\n", global);
+    Pair p = whole();
+    stdio::printf(c"%d %d\n", p.a, p.b);
+    int n = 4;
+    stdio::printf(c"%d", through(&n));
+    stdio::printf(c" %d %.1f\n", n, converted());
+    n = 4;
+    stdio::printf(c"%d", condition(&n));
+    stdio::printf(c" %d\n", n);
+    int[3] xs = { 1, 2, 3 };
+    stdio::printf(c"%d %zu\n", *pointer(&xs[0]), slice(xs[..]).len);
+    nothing();
+    stdio::printf(c"%d", several(-1));
+    stdio::printf(c" %d", global);
+    stdio::printf(c" %d", several(3));
+    stdio::printf(c" %d\n", global);
+    return 0;
+}

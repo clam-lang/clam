@@ -12,7 +12,8 @@ let rec stmt = function
   | For { init; step; body; _ } -> stmts init @ stmts step @ stmts body
   | Switch { header = h; clauses; _ } ->
       header h @ List.concat_map clause clauses
-  | Assign _ | Expr _ | Return _ | Break _ | Continue _ | Invalid_stmt -> []
+  | Return { deferred; _ } -> stmts deferred
+  | Assign _ | Expr _ | Break _ | Continue _ | Invalid_stmt -> []
 
 and stmts body = List.concat_map stmt body
 and header { declared; _ } = List.map local declared

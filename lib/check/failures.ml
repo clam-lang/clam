@@ -133,7 +133,7 @@ let rec stmt = function
       @ first (expr value) (fun () ->
           Option.fold ~none:[] ~some:(fun c -> compound c value) c)
   | Expr e -> expr e
-  | Return e -> option e
+  | Return { value; deferred } -> option value @ stmts deferred
   | Block body -> stmts body
   | If { header = h; then_; else_ } ->
       header h
@@ -154,4 +154,5 @@ let rec stmt = function
 
 and stmts body = List.concat_map stmt body
 
-let in_function ({ body; _ } : fn) = stmts body
+(* A deferred statement is in the body once for each exit. *)
+let in_function ({ body; _ } : fn) = List.sort_uniq compare (stmts body)

@@ -1,0 +1,13 @@
+type FILE = struct { int fd; };
+void use(int n) { }
+void fclose(FILE* f) { }
+
+// The example in SPEC.md.
+int size(FILE*? f) {
+    int n;
+    defer use(n);
+    defer fclose(f);
+    if (!f) { n = 0; return n; }
+    n = 1;
+    return n;
+}

@@ -60,6 +60,14 @@ let enumerators_of t id =
 let diagnostics t = List.rev t.diagnostics
 let report t diagnostic = t.diagnostics <- diagnostic :: t.diagnostics
 
+let collecting t f =
+  let before = t.diagnostics in
+  t.diagnostics <- [];
+  let result = f () in
+  let found = diagnostics t in
+  t.diagnostics <- before;
+  (result, found)
+
 let rejected t node diagnostic : Ty.t =
   span node |> Option.iter (fun span -> report t (diagnostic span));
   Error

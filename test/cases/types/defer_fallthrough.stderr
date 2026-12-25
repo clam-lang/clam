@@ -1,0 +1,24 @@
+warning: implicit fallthrough into a `switch` case
+    ┌─ defer_fallthrough.clm:6:9
+  6 │          case 1: defer { switch (n) { case 0: f(); default: f(); } } break;
+    │          ^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+warning: implicit fallthrough into a `switch` case
+    ┌─ defer_fallthrough.clm:6:51
+  6 │          case 1: defer { switch (n) { case 0: f(); default: f(); } } break;
+    │                                                    ^^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+warning: implicit fallthrough into a `switch` case
+    ┌─ defer_fallthrough.clm:8:9
+  8 │          case 3: defer f(); [[fallthrough]];
+    │          ^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+error: misplaced `[[fallthrough]]`
+    ┌─ defer_fallthrough.clm:9:19
+  9 │          case 4: [[fallthrough]]; defer f();
+    │                    ^^^^^^^^^^^ not the last statement before another case
+warning: implicit fallthrough into a `switch` case
+    ┌─ defer_fallthrough.clm:11:9
+ 11 │          default: f();
+    │          ^^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended

@@ -23,11 +23,6 @@ let top_level (st : State.t) module_ (token : Token.t option) =
           |> Option.map (fun (value : Interface.value) -> (symbol, value.kind))
       | Some (Unknown | Not_implemented _) | None -> None)
 
-let closing_brace body =
-  match List.rev (Cst.Node.tokens (syntax body)) with
-  | { token = { kind = RBrace; span; _ }; _ } :: _ -> Some span
-  | _ -> None
-
 (* For a body whose end can be reached. *)
 let check_end st ~(result : Ty.t) body =
   match result with
