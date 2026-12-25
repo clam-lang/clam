@@ -224,6 +224,8 @@ let rec pp_expr ppf = function
         pp_position at
   | Arith { op; ty; lhs; rhs; at } -> pp_arith ppf (spelling op) ty lhs rhs ~at
   | Narrow { from; into; value; at } -> pp_narrow ppf from into value ~at
+  | Floating_to_integer { into; fraction; value; at } ->
+      pp_to_integer ppf into fraction value ~at
   (* C promotes the operand, which gives bits the type does not have. *)
   | Bit_not (ty, e) -> Format.fprintf ppf "((%a)~%a)" Integer.pp ty pp_expr e
   | Floating_arith (op, a, b) ->
@@ -264,6 +266,12 @@ and pp_narrow ppf from into value ~at =
   | Unsigned ->
       Format.fprintf ppf "((%a)c6_narrow_unsigned(%a, %a, %a))" Integer.pp into
         pp_expr value pp_max () pp_position at
+
+and pp_to_integer ppf into fraction value ~at =
+  let { Floating.above; below } = Floating.truncatable into in
+  let name = match fraction with Dropped -> "trunc" | Rejected -> "exact" in
+  Format.fprintf ppf "((%a)c6_%s_%s(%a, %h, %h, %a))" Integer.pp into name
+    (sign_suffix into) pp_expr value above below pp_position at
 
 and pp_arith ppf spelling ty a b ~at =
   match spelling with

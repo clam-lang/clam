@@ -450,7 +450,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - `typedef` and `goto` stay reserved. Using one is an error that names the replacement.
 - Coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, adding `const`, any pointer to `void*`, and an array to a slice. They apply to an initializer, an assignment, an argument, a `return` and the parts of a braced initializer, and they chain: an `int*` can be passed as a `void*?`, and so can an `int*?`, as to C's `free`. As in C, pointers compared with `==` or `!=`, or selected by `?:`, may differ in type when one coerces to the other.
 - There are no implicit numeric conversions. `int` to `long` is written `#as(long, i)`, and mixed arithmetic needs both operands converted to one type.
-- `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy one says what happens to a value that does not fit: `#trunc(T, x)` keeps the low bits, and `#narrow(T, x)` checks that it fits.
+- `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy one says what happens to a value that does not fit: `#trunc(T, x)` keeps the low bits, and `#narrow(T, x)` checks that it fits. From a floating type to an integer one, `#trunc` drops the fraction, as C's cast does, and `#narrow` checks that there is none. Both check that the result fits, which C leaves undefined.
 - There are no integer promotions. `uint8_t + uint8_t` is a `uint8_t`, as in Rust, Zig and Go, so that `c = a + b` needs no conversion. It wraps where C would have computed in `int`, as in `(a + b) / 2`.
 - A numeric literal has no fixed type. It takes the type its context requires, so `long l = 5;` and `float f = 1;` need no conversion. It is an error if the value does not fit. `int8_t n = -128;` is valid, as in C, though 128 alone does not fit.
 - A floating literal never takes an integer type, and a division of integer literals never a floating one. `n * 1.0` and `double half = 1 / 2;` would otherwise silently mean something else than in C.
@@ -497,7 +497,7 @@ There are three, as in Zig:
 | ReleaseSafe | kept | yes |
 | ReleaseFast | removed, and the operation is undefined, as in C | yes |
 
-The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, an index out of bounds, a null operand of `!`, and a value that does not fit in a `#narrow`. One that fails writes its position in the source and the reason to standard error, in both modes that have checks, and calls `abort`, which stops the program the same way on every target.
+The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, an index out of bounds, a null operand of `!`, a value that does not fit in a `#narrow`, and a floating one that does not fit in a `#trunc`. One that fails writes its position in the source and the reason to standard error, in both modes that have checks, and calls `abort`, which stops the program the same way on every target.
 
 A program that never fails a check behaves the same in all three. Unsigned arithmetic wraps in every mode, as in C. Floating arithmetic follows IEEE 754, as in C's Annex F, and has no checks. `a * b + c` is never fused into one operation, which C allows, so that it gives the same result in every mode.
 
@@ -590,7 +590,7 @@ Nothing in the first version may depend on these. In particular, formatted print
 ## Open questions
 
 1. Error handling: the spelling of the result type, what an error is (any enum, any type, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
-2. Lossy conversions between floating and integer types.
+2. Conversions to a floating type that can lose something, such as `long` to `double` and `double` to `float`.
 3. How to fill an array, or a range of it, with a value other than zero. C3 has `{ [0..3] = 4 }`.
 4. The escape hatch for a variable that is left uninitialised, like Zig's `undefined`.
 5. Checks: whether part of a program can choose its own mode, as with Zig's `@setRuntimeSafety`.

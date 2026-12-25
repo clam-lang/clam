@@ -1,0 +1,4 @@
+int main() {
+    float zero = 0;
+    return #narrow(int, 1 / zero);
+}

@@ -109,6 +109,18 @@ int f(int int_, bool b) {
         return value;
     }
 
+    #define C6_TO_INTEGER(T, sign) \
+        static inline T c6_trunc_##sign(double value, double above, double below, C6_AT) { \
+            C6_CHECK(value > above && value < below, "the operand of `#trunc` does not fit"); \
+            return (T)value; \
+        } \
+        static inline T c6_exact_##sign(double value, double above, double below, C6_AT) { \
+            C6_FITS(value > above && value < below && (double)(T)value == value); \
+            return (T)value; \
+        }
+    C6_TO_INTEGER(long long, signed)
+    C6_TO_INTEGER(unsigned long long, unsigned)
+
     #define C6_POSITION(name, condition, reason) \
         static inline unsigned long c6_##name##_unsigned(unsigned long long value, unsigned long limit, C6_AT) { \
             C6_CHECK(condition, reason); \

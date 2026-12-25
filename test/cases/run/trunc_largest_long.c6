@@ -1,0 +1,5 @@
+int main() {
+    double d = 9223372036854775808.0;
+    #trunc(long, d);
+    return 0;
+}

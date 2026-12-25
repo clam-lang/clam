@@ -18,6 +18,18 @@ val contains : t -> t -> bool
 val contains_integers : t -> Integer.t -> bool
 (** Whether the type has every value of the integer type. *)
 
+val truncate : Integer.t -> float -> Z.t option
+(** Without its fraction, if the integer type has that. *)
+
+val to_integer : Integer.t -> float -> Z.t option
+(** Its exact value, if the integer type has it. *)
+
+type range = { above : float; below : float }
+
+val truncatable : Integer.t -> range
+(** What [truncate] has a result for: the `double`s between these two, and
+    neither of them. *)
+
 type operator = Add | Sub | Mul | Div
 
 val operator : Operator.arith -> operator option

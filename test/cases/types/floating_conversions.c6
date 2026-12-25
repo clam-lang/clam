@@ -1,3 +1,9 @@
+int fraction = #narrow(int, 1.5);
+int8_t too_large = #trunc(int8_t, 128.0);
+unsigned negative = #trunc(unsigned, -1.0);
+long infinite = #trunc(long, 1 / 0.0);
+long nothing = #narrow(long, 0.0 / 0.0);
+
 void f(int n, unsigned u, long l, int16_t s, float x, double d, bool b, int* p) {
     #as(double, n);
     #as(double, u);

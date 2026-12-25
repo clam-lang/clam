@@ -1,0 +1,5 @@
+int main() {
+    float f = -1;
+    #trunc(unsigned, f);
+    return 0;
+}

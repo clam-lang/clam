@@ -2,7 +2,7 @@ error: expected a value of type `int`
     ┌─ floating_mistakes.c6:1:20
   1 │  int from_literal = 1.5;
     │                     ^^^ has type `double`
-    = how to convert `double` to `int` is not decided yet
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: expected a value of type `bool`
     ┌─ floating_mistakes.c6:2:14
   2 │  bool truth = 1.0;
@@ -91,7 +91,7 @@ error: expected a value of type `int`
     ┌─ floating_mistakes.c6:23:9
  23 │      n = d;
     │          ^ has type `double`
-    = how to convert `double` to `int` is not decided yet
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: expected a value of type `bool`
     ┌─ floating_mistakes.c6:24:9
  24 │      b = d;
@@ -140,7 +140,7 @@ error: expected a value of type `int`
     ┌─ floating_mistakes.c6:33:10
  33 │      n += 1.0;
     │           ^^^ has type `double`
-    = how to convert `double` to `int` is not decided yet
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: both operands of `==` must have the same type
     ┌─ floating_mistakes.c6:34:5
  34 │      b == 1.0;
@@ -245,12 +245,12 @@ error: expected a value of type `int`
     ┌─ floating_mistakes.c6:62:23
  62 │      switch (n) { case 1.0: }
     │                        ^^^ has type `double`
-    = how to convert `double` to `int` is not decided yet
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: expected a value of type `int`
     ┌─ floating_mistakes.c6:63:7
  63 │      f(1.0, 1, 1, 1, true, p);
     │        ^^^ has type `double`
-    = how to convert `double` to `int` is not decided yet
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: what is `const` must not be assigned to
     ┌─ floating_mistakes.c6:65:5
  65 │      fixed = 2;
@@ -275,7 +275,7 @@ error: expected a value of type `int`
     ┌─ floating_mistakes.c6:72:23
  72 │  int result() { return 0.0; }
     │                        ^^^ has type `double`
-    = how to convert `double` to `int` is not decided yet
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: every path through a function that returns `double` must return a value
     ┌─ floating_mistakes.c6:73:20
  73 │  double missing() { }

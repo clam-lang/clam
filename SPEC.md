@@ -431,7 +431,8 @@ type-argument:
   - `#narrow(T, x)` gives the same value in `T`, both integer types. That `T` can represent it is checked (see Checks).
   - Neither gives `x` a type: in `#trunc(uint8_t, 300)` the literal is an `int`. A `bool` is not an integer here, and is converted with `#as`.
 - A conversion to a floating type is valid with `#as` where C23 has it lose nothing: from `float` to `double`, and from an integer type whose every value the floating type has, such as `int` to `double` or `short` to `float`.
-- **Unspecified**: every other conversion between a floating type and another arithmetic type, with `#trunc`, `#narrow` or anything else. A comparison, `x != 0`, gives a `bool`.
+- From a floating type to an integer type, `#trunc(T, x)` drops the fraction, as a conversion does in C23, and `#narrow(T, x)` gives the same value. `#trunc(int, 3.7)` is 3, and `#narrow(int, 3.7)` is a failed check. That `T` has the result is checked for both; a NaN and an infinity never fit.
+- **Unspecified**: a conversion to a floating type that can lose something, such as `long` to `double` or `double` to `float`. A comparison, `x != 0`, gives a `bool`.
 - `#as` does not convert one pointer type to another, remove `const`, or convert between integers and pointers. Those are library functions (the `ptr` module).
 
 ### Coercions
@@ -510,7 +511,7 @@ A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast. In 
 - a left shift of a signed operand that is negative, or whose result does not fit;
 - an index or slice bound that is out of range (see Indexing and slicing);
 - a null operand of a postfix `!`;
-- a value that does not fit in a `#narrow`.
+- a value that does not fit in a `#narrow`, or a floating one that does not fit in a `#trunc`.
 
 A failed check writes the position of its operator in the source and its reason to standard error, as in `main.c6:12:9: check failed: division by zero`, and calls `abort`.
 
@@ -1099,5 +1100,5 @@ C23 features not in the first version, to be decided later (bit-fields, `volatil
 Open questions carried from `DESIGN.md`:
 
 - Error handling, except that it uses a result type and `try`.
-- `#trunc` and `#narrow` of floating types.
+- Conversions to a floating type that can lose something.
 - Whether part of a program can choose its own build mode.

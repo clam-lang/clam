@@ -33,7 +33,10 @@ and desc =
       (** a number or a `bool` to the type of the whole. An integer type keeps
           the low bits, and a floating type has the value. *)
   | Narrow of { value : expr; at : Span.t }
-      (** an integer to the integer type of the whole, checked to have it *)
+      (** a number to the integer type of the whole, checked to have it *)
+  | Truncate of { value : expr; at : Span.t }
+      (** a floating number to the integer type of the whole, without its
+          fraction, and checked to fit *)
   | Elements of expr list  (** an array, every element in order *)
   | Zeroes  (** an array *)
   | Slice_literal of expr list  (** a slice of an unnamed array of these *)

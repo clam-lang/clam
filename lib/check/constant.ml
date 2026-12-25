@@ -129,6 +129,18 @@ let convert (into : Ty.t) value =
   | Floating ty -> floating_value ty (floating_of value)
   | _ -> failwith "a conversion to what is not a number"
 
+let narrow ty = function
+  | Floating_value { value; _ } ->
+      Floating.to_integer ty value
+      |> Option.fold ~none:(Error (Undefined Does_not_fit)) ~some:(fun value ->
+          Ok (int_value ty value))
+  | value -> checked ty (int_of value) ~otherwise:Does_not_fit
+
+let truncate ty value =
+  Floating.truncate ty (floating_of value)
+  |> Option.fold ~none:(Error (Undefined Does_not_fit)) ~some:(fun value ->
+      Ok (int_value ty value))
+
 let arith_on (ty : Ty.t) op a b =
   match (ty, Floating.operator op) with
   | Integer ty, _ -> arith ty op (int_of a) (int_of b)
@@ -157,7 +169,10 @@ let rec eval (e : expr) =
       Ok (convert e.ty value)
   | Narrow { value; _ } ->
       let* value = eval value in
-      checked (integer_type e) (int_of value) ~otherwise:Does_not_fit
+      narrow (integer_type e) value
+  | Truncate { value; _ } ->
+      let* value = eval value in
+      truncate (integer_type e) value
   | Arith { op; lhs; rhs; _ } ->
       let* a = eval lhs in
       let* b = eval rhs in

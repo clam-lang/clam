@@ -60,25 +60,25 @@ error: values of type `void` are not implemented yet
     ┌─ conversion_mistakes.c6:19:9
  19 │      #as(void, n);
     │          ^^^^ 
-error: `#trunc` must convert an integer to an integer type
+error: `#trunc` must convert a number to an integer type
     ┌─ conversion_mistakes.c6:20:5
  20 │      #trunc(int, b);
     │      ^^^^^^^^^^^^^^ from `bool` to `int`
     = write the conversion: `#as(int, ...)`
-error: `#trunc` must convert an integer to an integer type
+error: `#trunc` must convert a number to an integer type
     ┌─ conversion_mistakes.c6:21:5
  21 │      #trunc(bool, n);
     │      ^^^^^^^^^^^^^^^ from `int` to `bool`
     = compare it: `... != 0`
-error: `#trunc` must convert an integer to an integer type
+error: `#trunc` must convert a number to an integer type
     ┌─ conversion_mistakes.c6:22:5
  22 │      #trunc(int, p);
     │      ^^^^^^^^^^^^^^ from `int*` to `int`
-error: `#narrow` must convert an integer to an integer type
+error: `#narrow` must convert a number to an integer type
     ┌─ conversion_mistakes.c6:23:5
  23 │      #narrow(int*, n);
     │      ^^^^^^^^^^^^^^^^ from `int` to `int*`
-error: `#narrow` must convert an integer to an integer type
+error: `#narrow` must convert a number to an integer type
     ┌─ conversion_mistakes.c6:24:5
  24 │      #narrow(int8_t, b);
     │      ^^^^^^^^^^^^^^^^^^ from `bool` to `signed char`

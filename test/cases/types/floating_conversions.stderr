@@ -1,104 +1,115 @@
+error: the initializer of a module's variable must be a constant expression
+    ┌─ floating_conversions.c6:1:16
+  1 │  int fraction = #narrow(int, 1.5);
+    │                 ^^^^^^^^^^^^^^^^^ does not fit in the type it is converted to
+error: the initializer of a module's variable must be a constant expression
+    ┌─ floating_conversions.c6:2:20
+  2 │  int8_t too_large = #trunc(int8_t, 128.0);
+    │                     ^^^^^^^^^^^^^^^^^^^^^ does not fit in the type it is converted to
+error: the initializer of a module's variable must be a constant expression
+    ┌─ floating_conversions.c6:3:21
+  3 │  unsigned negative = #trunc(unsigned, -1.0);
+    │                      ^^^^^^^^^^^^^^^^^^^^^^ does not fit in the type it is converted to
+error: the initializer of a module's variable must be a constant expression
+    ┌─ floating_conversions.c6:4:17
+  4 │  long infinite = #trunc(long, 1 / 0.0);
+    │                  ^^^^^^^^^^^^^^^^^^^^^ does not fit in the type it is converted to
+error: the initializer of a module's variable must be a constant expression
+    ┌─ floating_conversions.c6:5:16
+  5 │  long nothing = #narrow(long, 0.0 / 0.0);
+    │                 ^^^^^^^^^^^^^^^^^^^^^^^^ does not fit in the type it is converted to
 error: converting `int` to `float` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:12:5
- 12 │      #as(float, n);
+    ┌─ floating_conversions.c6:18:5
+ 18 │      #as(float, n);
     │      ^^^^^^^^^^^^^ 
 error: converting `long` to `double` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:13:5
- 13 │      #as(double, l);
+    ┌─ floating_conversions.c6:19:5
+ 19 │      #as(double, l);
     │      ^^^^^^^^^^^^^^ 
 error: converting `double` to `float` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:14:5
- 14 │      #as(float, d);
+    ┌─ floating_conversions.c6:20:5
+ 20 │      #as(float, d);
     │      ^^^^^^^^^^^^^ 
-error: converting `double` to `int` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:15:5
- 15 │      #as(int, d);
-    │      ^^^^^^^^^^^ 
-error: converting `float` to `long` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:16:5
- 16 │      #as(long, x);
-    │      ^^^^^^^^^^^^ 
 error: `#as` must be given a type that has every value of its operand's
-    ┌─ floating_conversions.c6:17:5
- 17 │      #as(bool, d);
+    ┌─ floating_conversions.c6:21:5
+ 21 │      #as(int, d);
+    │      ^^^^^^^^^^^ from `double` to `int`
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ floating_conversions.c6:22:5
+ 22 │      #as(long, x);
+    │      ^^^^^^^^^^^^ from `float` to `long`
+    = a value may not fit: `#trunc(long, ...)` drops its fraction, and `#narrow` checks that it has none
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ floating_conversions.c6:23:5
+ 23 │      #as(bool, d);
     │      ^^^^^^^^^^^^ from `double` to `bool`
     = compare it: `... != 0`
 error: `#as` must be given a type that has every value of its operand's
-    ┌─ floating_conversions.c6:18:5
- 18 │      #as(double, p);
+    ┌─ floating_conversions.c6:24:5
+ 24 │      #as(double, p);
     │      ^^^^^^^^^^^^^^ from `int*` to `double`
 error: `#as` must be given a type that has every value of its operand's
-    ┌─ floating_conversions.c6:19:5
- 19 │      #as(int*, d);
-    │      ^^^^^^^^^^^^ from `double` to `int*`
-error: converting `double` to `int` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:20:5
- 20 │      #as(int, 1.5);
-    │      ^^^^^^^^^^^^^ 
-error: the value of a literal must fit its type, `float`
-    ┌─ floating_conversions.c6:21:16
- 21 │      #as(float, 1e39);
-    │                 ^^^^ does not fit
-error: converting `double` to `int` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:23:5
- 23 │      #trunc(int, d);
-    │      ^^^^^^^^^^^^^^ 
-error: converting `double` to `float` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:24:5
- 24 │      #trunc(float, d);
-    │      ^^^^^^^^^^^^^^^^ 
-error: `#trunc` must convert an integer to an integer type
     ┌─ floating_conversions.c6:25:5
- 25 │      #trunc(double, n);
+ 25 │      #as(int*, d);
+    │      ^^^^^^^^^^^^ from `double` to `int*`
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ floating_conversions.c6:26:5
+ 26 │      #as(int, 1.5);
+    │      ^^^^^^^^^^^^^ from `double` to `int`
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
+error: the value of a literal must fit its type, `float`
+    ┌─ floating_conversions.c6:27:16
+ 27 │      #as(float, 1e39);
+    │                 ^^^^ does not fit
+error: converting `double` to `float` is not supported: the language has not decided this yet
+    ┌─ floating_conversions.c6:30:5
+ 30 │      #trunc(float, d);
+    │      ^^^^^^^^^^^^^^^^ 
+error: `#trunc` must convert a number to an integer type
+    ┌─ floating_conversions.c6:31:5
+ 31 │      #trunc(double, n);
     │      ^^^^^^^^^^^^^^^^^ from `int` to `double`
     = write the conversion: `#as(double, ...)`
-error: `#trunc` must convert an integer to an integer type
-    ┌─ floating_conversions.c6:26:5
- 26 │      #trunc(double, x);
+error: `#trunc` must convert a number to an integer type
+    ┌─ floating_conversions.c6:32:5
+ 32 │      #trunc(double, x);
     │      ^^^^^^^^^^^^^^^^^ from `float` to `double`
     = write the conversion: `#as(double, ...)`
-error: `#trunc` must convert an integer to an integer type
-    ┌─ floating_conversions.c6:27:5
- 27 │      #trunc(double, d);
+error: `#trunc` must convert a number to an integer type
+    ┌─ floating_conversions.c6:33:5
+ 33 │      #trunc(double, d);
     │      ^^^^^^^^^^^^^^^^^ from `double` to `double`
     = write the conversion: `#as(double, ...)`
-error: `#trunc` must convert an integer to an integer type
-    ┌─ floating_conversions.c6:28:5
- 28 │      #trunc(bool, d);
+error: `#trunc` must convert a number to an integer type
+    ┌─ floating_conversions.c6:34:5
+ 34 │      #trunc(bool, d);
     │      ^^^^^^^^^^^^^^^ from `double` to `bool`
     = compare it: `... != 0`
-error: converting `double` to `int` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:29:5
- 29 │      #trunc(int, 1.5);
-    │      ^^^^^^^^^^^^^^^^ 
-error: converting `double` to `int` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:30:5
- 30 │      #narrow(int, d);
-    │      ^^^^^^^^^^^^^^^ 
 error: converting `double` to `float` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:31:5
- 31 │      #narrow(float, d);
+    ┌─ floating_conversions.c6:37:5
+ 37 │      #narrow(float, d);
     │      ^^^^^^^^^^^^^^^^^ 
 error: converting `int` to `float` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:32:5
- 32 │      #narrow(float, n);
+    ┌─ floating_conversions.c6:38:5
+ 38 │      #narrow(float, n);
     │      ^^^^^^^^^^^^^^^^^ 
 error: converting `long` to `double` is not supported: the language has not decided this yet
-    ┌─ floating_conversions.c6:33:5
- 33 │      #narrow(double, l);
+    ┌─ floating_conversions.c6:39:5
+ 39 │      #narrow(double, l);
     │      ^^^^^^^^^^^^^^^^^^ 
-error: `#narrow` must convert an integer to an integer type
-    ┌─ floating_conversions.c6:34:5
- 34 │      #narrow(double, n);
+error: `#narrow` must convert a number to an integer type
+    ┌─ floating_conversions.c6:40:5
+ 40 │      #narrow(double, n);
     │      ^^^^^^^^^^^^^^^^^^ from `int` to `double`
     = write the conversion: `#as(double, ...)`
-error: `#narrow` must convert an integer to an integer type
-    ┌─ floating_conversions.c6:35:5
- 35 │      #narrow(double, b);
+error: `#narrow` must convert a number to an integer type
+    ┌─ floating_conversions.c6:41:5
+ 41 │      #narrow(double, b);
     │      ^^^^^^^^^^^^^^^^^^ from `bool` to `double`
     = write the conversion: `#as(double, ...)`
-error: `#narrow` must convert an integer to an integer type
-    ┌─ floating_conversions.c6:36:5
- 36 │      #narrow(bool, x);
+error: `#narrow` must convert a number to an integer type
+    ┌─ floating_conversions.c6:42:5
+ 42 │      #narrow(bool, x);
     │      ^^^^^^^^^^^^^^^^ from `float` to `bool`
     = compare it: `... != 0`

@@ -46,6 +46,28 @@ let contains_integers ty integer =
   in
   value_bits <= precision ty
 
+let truncate integer value =
+  if Float.is_finite value then
+    let whole = Z.of_float value in
+    if Integer.fits integer whole then Some whole else None
+  else None
+
+let to_integer integer value =
+  truncate integer value
+  |> Option.and_then (fun whole ->
+      if Z.to_float whole = value then Some whole else None)
+
+type range = { above : float; below : float }
+
+(* One less than the smallest value of 64 bits is no `double`. *)
+let truncatable integer =
+  let smallest = Integer.min integer in
+  let above =
+    if has Double (Z.pred smallest) then Z.to_float (Z.pred smallest)
+    else Float.pred (Z.to_float smallest)
+  in
+  { above; below = Z.to_float (Z.succ (Integer.max integer)) }
+
 type operator = Add | Sub | Mul | Div
 
 let operator : Operator.arith -> operator option = function

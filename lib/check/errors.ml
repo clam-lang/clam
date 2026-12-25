@@ -23,11 +23,18 @@ let may_lose ty =
      keeps its low bits"
     Ty.pp ty
 
+let may_lose_fraction ty =
+  Format.asprintf
+    "a value may not fit: `#trunc(%a, ...)` drops its fraction, and `#narrow` \
+     checks that it has none"
+    Ty.pp ty
+
 (* What can be said of a number that is converted to another type of number. *)
 let number_note ~(from : Ty.t) ~(into : Ty.t) =
   match (from, into) with
   | _ when Ty.widens ~from ~into -> written_as into
   | Integer _, Integer _ -> may_lose into
+  | Floating _, Integer _ -> may_lose_fraction into
   | _ ->
       Format.asprintf "how to convert `%a` to `%a` is not decided yet" Ty.pp
         from Ty.pp into
@@ -294,11 +301,10 @@ let conversion_arguments span macro =
     (Format.asprintf "`%s` must be given a type and a value: `%s(T, x)`" macro
        macro)
 
-(* Whether it can lose something, and one of the types is floating. *)
+(* Whether it is to a floating type and can lose something. *)
 let is_undecided_conversion ~(from : Ty.t) ~(into : Ty.t) =
   match (from, into) with
-  | Floating _, (Integer _ | Floating _) | Integer _, Floating _ ->
-      not (Ty.widens ~from ~into)
+  | (Integer _ | Floating _), Floating _ -> not (Ty.widens ~from ~into)
   | _ -> false
 
 let undecided_conversion span ~from ~into =
@@ -309,6 +315,7 @@ let no_exact_conversion span ~(from : Ty.t) ~(into : Ty.t) =
   let notes =
     match (from, into) with
     | Integer _, Integer _ -> [ may_lose into ]
+    | Floating _, Integer _ -> [ may_lose_fraction into ]
     | (Integer _ | Floating _), Bool -> [ compare_with_zero ]
     | Optional _, Pointer _ -> [ may_be_null ]
     | _ -> []
@@ -334,7 +341,7 @@ let not_two_integers span macro ~(from : Ty.t) ~(into : Ty.t) =
   Diagnostic.error span
     ~label:(Format.asprintf "from `%s` to `%s`" from into)
     ~notes
-    (Format.asprintf "`%s` must convert an integer to an integer type" macro)
+    (Format.asprintf "`%s` must convert a number to an integer type" macro)
 
 let not_integers span macro ~from ~into =
   if is_undecided_conversion ~from ~into then

@@ -65,7 +65,7 @@ val no_conversion : Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
 
 val not_integers :
   Source.Span.t -> string -> from:Ty.t -> into:Ty.t -> Diagnostic.t
-(** The macro of that name converts integers only. *)
+(** The macro of that name converts to integer types only. *)
 
 val not_a_value : Source.Span.t -> Diagnostic.t
 val not_a_function : Source.Span.t -> Diagnostic.t

@@ -48,6 +48,9 @@ and elements =
   | Starting_at of address
   | Text_units of int list  (** as in [Text] *)
 
+(** What becomes of a fraction. *)
+type fraction = Dropped | Rejected  (** by a failed check *)
+
 (** What a checked position must not be greater than, or for an [Index] not even
     equal to. *)
 type position_kind =
@@ -85,6 +88,12 @@ type expr =
   | Narrow of {
       from : Integer.t;
       into : Integer.t;
+      value : expr;
+      at : position;
+    }  (** One that [into] does not have is a failed check. *)
+  | Floating_to_integer of {
+      into : Integer.t;
+      fraction : fraction;
       value : expr;
       at : position;
     }  (** One that [into] does not have is a failed check. *)

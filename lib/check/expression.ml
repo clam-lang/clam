@@ -763,7 +763,12 @@ and convert st e m (conversion : Macro.conversion) (into : Ty.t) operand =
   | As -> convert_exactly st e into (as_operand st into operand)
   | Trunc ->
       let value = infer_present st operand in
-      convert_integer st e conversion into value ~desc:(Typed.Convert value)
+      let desc : Typed.desc =
+        match value.ty with
+        | Floating _ -> Truncate { value; at = macro_span m }
+        | _ -> Convert value
+      in
+      convert_integer st e conversion into value ~desc
   | Narrow ->
       let value = infer_present st operand in
       convert_integer st e conversion into value
@@ -785,7 +790,7 @@ and convert_exactly st e into (value : Typed.expr) =
 and convert_integer st e conversion into (value : Typed.expr) ~desc =
   match (value.ty, into) with
   | Error, _ | _, Error -> invalid
-  | Integer _, Integer _ -> typed desc into
+  | (Integer _ | Floating _), Integer _ -> typed desc into
   | from, _ ->
       reject st e (fun span ->
           Errors.not_integers span (Macro.text conversion) ~from ~into)
