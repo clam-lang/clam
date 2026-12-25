@@ -140,7 +140,7 @@ parameter-type:
 
 - *type-name* is a possibly qualified name with optional type arguments (sections 6 and 7). *tag-name* is given in section 9. *enum-type-specifier* and *typeof-specifier* are C23's.
 - The postfix forms apply left to right: `void(Event* ev)*[]` is a slice of pointers to functions, and `Node*?` is an optional pointer. A run of adjacent `[N]` and `[]` suffixes is the exception and reads as in C, outermost first: `int[3][4]` is an array of 3 arrays of 4 `int`, `int[][3]` is a slice of `int[3]`, and `int[3][]` is an array of 3 slices.
-- `const` is placed as in C. Before or after a *type-specifier* it qualifies that type: `const char*` and `char const*` are pointers to `const char`, and `const char[]` is a slice of `const char`. After a `*`, `[]`, `[N]` or `?` it qualifies that level: `char* const` is a `const` pointer to `char`, and `char* const*` is a pointer to one.
+- `const` is placed as in C. Before or after a *type-specifier* it qualifies that type: `const char*` and `char const*` are pointers to `const char`, and `const char[]` is a slice of `const char`. After a `*`, `[]`, `[N]` or `?` it qualifies that level: `char* const` is a `const` pointer to `char`, and `char* const*` is a pointer to one. A `const` optional pointer is `char*? const`, and `char* const?` is an error.
 
 ### Predeclared types
 
@@ -166,7 +166,7 @@ parameter-type:
 ### Arrays
 
 - `T[N]` is an array of `N` elements of type `T`. `N` is an integer constant expression greater than zero, as in C23.
-- An array is a value. It can be assigned, passed as an argument and returned, and each of these copies it.
+- An array is a value. It can be assigned, passed as an argument and returned, and each of these copies it. An array and its elements are `const` together, as in C23, and a copy of a `const` array need not be `const`.
 - An array converts implicitly only to a slice (section 4).
 - `T[*]` is an array whose length is the number of elements in its initializer: `int[*] a = { 1, 2, 3 };` declares an `int[3]`. It is valid only as the type of a declaration that has an initializer.
 

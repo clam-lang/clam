@@ -25,13 +25,13 @@ type lowered_sequence = {
 let rec ty : Ty.t -> Core.ty = function
   | Integer ty -> Integer ty
   | Bool -> Bool
-  | Pointer Void | Nullptr -> Void_pointer
-  | Pointer pointee -> Pointer (ty pointee)
+  | Pointer { ty = Void; _ } | Nullptr -> Void_pointer
+  | Pointer pointee -> Pointer (ty pointee.ty)
   | Optional (Pointer _ as pointer) -> ty pointer
   | Optional _ -> failwith "an optional that is not a pointer"
   | Struct id -> Struct id
-  | Array { element; length } -> Array { element = ty element; length }
-  | Slice element -> Slice (ty element)
+  | Array { element; length } -> Array { element = ty element.ty; length }
+  | Slice element -> Slice (ty element.ty)
   | Void -> failwith "a value of type void"
   | Error -> failwith "a type that was reported reached Lower"
 
@@ -111,7 +111,7 @@ let constant_size length =
   Core.Constant (Integer_value { ty = size; value = Z.of_int length })
 
 let element_type : Ty.t -> Ty.t = function
-  | Array { element; _ } | Slice element -> element
+  | Array { element; _ } | Slice element -> element.ty
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
   | Error ->
       failwith "elements of another type"
@@ -721,12 +721,12 @@ let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =
 module Struct_id = Symbol.Struct_id
 
 let struct_ id (fields : Ty.field list) : Core.struct_ =
-  { id; members = List.map (fun (field : Ty.field) -> ty field.ty) fields }
+  { id; members = List.map (fun (field : Ty.field) -> ty field.slot.ty) fields }
 
 let import symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
   match value.kind with
-  | Variable t -> Import_variable (global, ty t)
+  | Variable slot -> Import_variable (global, ty slot.ty)
   | Function { params; result } ->
       Import_function
         (global, { params = List.map ty params; result = result_ty result })

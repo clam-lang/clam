@@ -57,7 +57,7 @@ let integer_type (e : expr) =
 
 let element_type (e : expr) =
   match e.ty with
-  | Slice element -> element
+  | Slice { ty; _ } -> ty
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
   | Array _ | Error ->
       failwith "a slice of another type"

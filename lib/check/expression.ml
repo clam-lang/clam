@@ -156,7 +156,7 @@ let negative_literal (ty : Ty.t) p =
 (* Names *)
 
 type name =
-  | Local_or_global of Ty.t
+  | Local_or_global of Ty.slot
   | Function_name of Ty.signature
   | Type_name
 
@@ -166,8 +166,8 @@ let kind_of (st : State.t) symbol =
     ( Symbols.find_opt symbol st.locals,
       Symbols.find_opt symbol st.interface.values )
   with
-  | Some ty, _ -> Some (Local_or_global ty)
-  | None, Some { kind = Variable ty; _ } -> Some (Local_or_global ty)
+  | Some slot, _ -> Some (Local_or_global slot)
+  | None, Some { kind = Variable slot; _ } -> Some (Local_or_global slot)
   | None, Some { kind = Function signature; _ } ->
       Some (Function_name signature)
   | None, None
@@ -189,8 +189,8 @@ let find_member st id name =
   in
   let rec go index = function
     | [] -> None
-    | ({ name = found; ty } : Ty.field) :: _ when String.equal found name ->
-        Some ({ Typed.index; name }, ty)
+    | ({ name = found; slot } : Ty.field) :: _ when String.equal found name ->
+        Some ({ Typed.index; name }, slot)
     | _ :: rest -> go (index + 1) rest
   in
   go 0 fields
@@ -274,18 +274,20 @@ let simple_outcomes (st : State.t) (condition : Typed.expr) =
 
 (* What an expression is before it is used. *)
 type located =
-  | In_place of Typed.place * Ty.t
+  | In_place of Typed.place * Ty.slot
   | Value of Typed.expr  (** in no place of its own, as what a call returns *)
 
 type sequence =
-  | Sequence of Typed.sequence * Ty.t  (** and the type of its elements *)
-  | Array_alone of Typed.expr * Ty.t  (** in no place of its own *)
+  | Sequence of Typed.sequence * Ty.slot  (** and what each element is *)
+  | Array_alone of Typed.expr * Ty.slot  (** in no place of its own *)
 
 (* The type of a length: `size_t`. *)
 let size = Ty.Integer (Ranked (Long, Unsigned))
 
 (* The members that a value with no designator can be for, the next one first. *)
-type rest = Known of (Typed.member * Ty.t) list | Unknown
+type rest = Known of (Typed.member * Ty.slot) list | Unknown
+
+let located_ty = function In_place (_, { ty; _ }) | Value { ty; _ } -> ty
 
 let not_implemented_at st node what =
   span node
@@ -375,7 +377,7 @@ and typed_literal st e l =
 (* Places *)
 
 and load = function
-  | In_place (place, ty) -> typed (Load place) ty
+  | In_place (place, { ty; _ }) -> typed (Load place) ty
   | Value value -> value
 
 and locate st e =
@@ -397,14 +399,15 @@ and locate_path st e p =
         kind_of st symbol |> Option.map (fun kind -> (symbol, kind)))
   with
   | None -> Value invalid
-  | Some (symbol, Local_or_global ty) when Flow.is_unset st.flow symbol ->
+  | Some (symbol, Local_or_global { ty; _ }) when Flow.is_unset st.flow symbol
+    ->
       Flow.assign st.flow symbol;
       Value
         (reject st e (fun span -> Errors.unset span (Symbol.name symbol) ty))
-  | Some (symbol, Local_or_global (Optional ty))
+  | Some (symbol, Local_or_global { ty = Optional ty; constness })
     when Flow.is_present st.flow symbol ->
-      In_place (Variable symbol, ty)
-  | Some (symbol, Local_or_global ty) -> In_place (Variable symbol, ty)
+      In_place (Variable symbol, Ty.qualify constness (Ty.mutable_ ty))
+  | Some (symbol, Local_or_global slot) -> In_place (Variable symbol, slot)
   | Some (_, Function_name _) ->
       Value
         (reject st e (fun span ->
@@ -414,8 +417,8 @@ and locate_path st e p =
 and dereference st e (pointer : Typed.expr) =
   let rejected diagnostic = Value (reject st e diagnostic) in
   match pointer.ty with
-  | Pointer Void -> rejected Errors.void_pointer
-  | Pointer ty -> In_place (Deref pointer, ty)
+  | Pointer { ty = Void; _ } -> rejected Errors.void_pointer
+  | Pointer slot -> In_place (Deref pointer, slot)
   | Optional _ as ty -> rejected (fun span -> Errors.optional_pointer span ty)
   | (Integer _ | Bool | Void | Nullptr | Struct _ | Array _ | Slice _) as ty ->
       rejected (fun span -> Errors.not_a_pointer span ty)
@@ -424,7 +427,7 @@ and dereference st e (pointer : Typed.expr) =
 (* `.` looks through any number of pointers. *)
 and through_pointers st e located =
   match located with
-  | In_place (_, Pointer _) | Value { ty = Pointer _; _ } ->
+  | In_place (_, { ty = Pointer _; _ }) | Value { ty = Pointer _; _ } ->
       through_pointers st e (dereference st e (load located))
   | In_place _ | Value _ -> located
 
@@ -432,18 +435,18 @@ and locate_member st f =
   match (Expr_field.base f, Expr_field.name f) with
   | Some base, Some token -> (
       let located = locate st base |> through_pointers st base in
-      let ty = match located with In_place (_, ty) | Value { ty; _ } -> ty in
-      match ty with
+      match located_ty located with
       | Slice element -> Value (slice_member st token (load located) element)
-      | _ -> member_of st base token located ty)
+      | ty -> member_of st base token located ty)
   | _ -> Value invalid
 
 and member_of st base token located ty =
   match (member st base token ty, located) with
   | None, _ -> Value invalid
-  | Some (member, ty), In_place (place, _) ->
-      In_place (Member (place, member), ty)
-  | Some (member, ty), Value value ->
+  (* As in C, a member of what is `const` is `const` too. *)
+  | Some (member, slot), In_place (place, { constness; _ }) ->
+      In_place (Member (place, member), Ty.qualify constness slot)
+  | Some (member, { Ty.ty; _ }), Value value ->
       Value (typed (Member_of { value; member }) ty)
 
 and slice_member st (token : Token.t) slice element =
@@ -466,7 +469,7 @@ and locate_element st i =
       | Some (Sequence (base, element)) ->
           In_place (Element { base; index; at }, element)
       | Some (Array_alone (array, element)) ->
-          Value (typed (Element_of { array; index; at }) element)
+          Value (typed (Element_of { array; index; at }) element.ty)
       | None -> Value invalid)
 
 (* What is indexed or sliced. *)
@@ -476,13 +479,13 @@ and sequence st e ~otherwise =
     None
   in
   let located = locate st e in
-  let ty = match located with In_place (_, ty) | Value { ty; _ } -> ty in
+  let ty = located_ty located in
   match (ty, located) with
   | Array { element; length }, In_place (place, _) ->
       Some (Sequence (In_array { place; length }, element))
   | Array { element; _ }, Value array -> Some (Array_alone (array, element))
   | Slice element, _ -> Some (Sequence (In_slice (load located), element))
-  | Pointer Void, _ -> rejected Errors.void_pointer
+  | Pointer { ty = Void; _ }, _ -> rejected Errors.void_pointer
   | Pointer element, _ -> Some (Sequence (At_pointer (load located), element))
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
   | (Integer _ | Bool | Void | Nullptr | Struct _), _ ->
@@ -533,7 +536,7 @@ and member st base (token : Token.t) (ty : Ty.t) =
 (* The place of an expression, which must have one: [otherwise] says so. *)
 and place st e ~otherwise =
   match (locate st e, without_parens e) with
-  | In_place (place, ty), _ -> Some (place, ty)
+  | In_place (place, slot), _ -> Some (place, slot)
   | Value { ty = Error; _ }, _ -> None
   | Value { desc = Length_of _ | Pointer_of _; _ }, _ ->
       ignore (reject st e Errors.part_of_slice);
@@ -556,19 +559,27 @@ and target st e =
     |> Option.and_then (fun symbol ->
         kind_of st symbol |> Option.map (fun kind -> (symbol, kind)))
   in
-  match named with
-  | Some (symbol, Local_or_global ty) -> Some (Typed.Variable symbol, ty)
-  | Some (_, Function_name _) ->
-      ignore (reject st e Errors.not_a_variable);
+  let found =
+    match named with
+    | Some (symbol, Local_or_global slot) -> Some (Typed.Variable symbol, slot)
+    | Some (_, Function_name _) ->
+        ignore (reject st e Errors.not_a_variable);
+        None
+    | Some (_, Type_name) | None -> place st e ~otherwise:Errors.not_a_variable
+  in
+  match found with
+  | Some (_, slot) when not (Ty.is_assignable (structs st) slot) ->
+      ignore (reject st e (fun span -> Errors.assigned_const span slot));
       None
-  | Some (_, Type_name) | None -> place st e ~otherwise:Errors.not_a_variable
+  | Some (place, { ty; _ }) -> Some (place, ty)
+  | None -> None
 
 and address_of st operand =
   match operand with
   | None -> invalid
   | Some e -> (
       match place st e ~otherwise:Errors.no_address with
-      | Some (place, ty) -> typed (Address_of place) (Pointer ty)
+      | Some (place, slot) -> typed (Address_of place) (Pointer slot)
       | None -> invalid)
 
 (* Braced initializers *)
@@ -640,9 +651,9 @@ and braced st b ~(expected : Ty.t) =
   match (expected, span b) with
   | Struct id, Some span -> braced_struct st b span id
   | Array { element; length }, Some span ->
-      braced_array st b span expected element ~length
+      braced_array st b span expected element.ty ~length
   | Slice element, Some _ ->
-      typed (Slice_literal (elements st b element)) expected
+      typed (Slice_literal (elements st b element.ty)) expected
   | (Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr), Some span ->
       values_alone st b;
       report st (Errors.braced_scalar span expected);
@@ -692,8 +703,8 @@ and braced_struct st b span id =
   in
   let members =
     fields
-    |> List.mapi (fun index ({ name; ty } : Ty.field) ->
-        ({ Typed.index; name }, ty))
+    |> List.mapi (fun index ({ name; slot } : Ty.field) ->
+        ({ Typed.index; name }, slot))
   in
   let given, _ =
     Expr_braced.items b
@@ -741,7 +752,7 @@ and initialized st id item ~rest ~given =
   | Some (member, _) when is_given member given ->
       ignore (sub st ~expected:Error (Init_item.value item));
       not_implemented_at st item "giving a member a second value is"
-  | Some (member, ty) ->
+  | Some (member, { Ty.ty; _ }) ->
       member_value st item ty |> Option.map (fun value -> (member, value))
   | None ->
       ignore (sub st ~expected:Error (Init_item.value item));

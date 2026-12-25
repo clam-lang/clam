@@ -1,8 +1,15 @@
 open Ast
 open State
 
-let param st p ty : Typed.param =
-  { symbol = Statement.bind st (Param.name p) ty; ty }
+let param (st : State.t) p ty : Typed.param =
+  let constness =
+    match Param.ty p with
+    | Some written when not (Ty.is_error ty) ->
+        Interface.Elaborate.param_constness st.elaborate written
+    | Some _ | None -> Mutable
+  in
+  let slot = Ty.qualify constness (Ty.mutable_ ty) in
+  { symbol = Statement.bind st (Param.name p) slot; ty }
 
 (* The symbol and type [Interface] gave a function at the module's top level.
    [None] when its declaration has been reported. *)
@@ -61,7 +68,7 @@ let variable st module_ v : Typed.variable option =
   | Some (_, Variable _), None ->
       span v |> Option.iter (fun span -> report st (Errors.no_initializer span));
       None
-  | Some (symbol, Variable ty), Some e ->
+  | Some (symbol, Variable { ty; _ }), Some e ->
       let value = Expression.expr st ~expected:ty e in
       Cst.Node.span (expr_syntax e)
       |> Option.and_then (fun span -> constant st span value)

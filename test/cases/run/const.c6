@@ -1,0 +1,74 @@
+extern int putchar(int c);
+
+type Point = struct { int x; int y; };
+type Named = struct { const int id; int uses; };
+type Fixed = const int;
+
+const int zero = '0';
+const int[*] primes = { 2, 3, 5 };
+const int[] tail = primes[1..];
+const Point origin = { 1, 2 };
+const int* first = &primes[0];
+Point const* const start = &origin;
+
+void digit(const int n) { putchar(zero + n); }
+
+int sum(const int[] xs) {
+    int total = 0;
+    for (size_t i = 0; i < xs.len; i++) total += xs[i];
+    return total;
+}
+
+int read(const int* p) { return *p; }
+int width(const Point* p) { return p.x; }
+bool present(const void*? p) { return p != nullptr; }
+const int constant() { return 4; }
+
+int main() {
+    digit(sum(primes));
+    digit(sum(tail));
+    digit(origin.y);
+    digit(*first);
+    digit(start.y);
+
+    int[2] a = { 1, 2 };
+    digit(sum(a));
+    int[] s = a;
+    const int[] view = s;
+    a[0] = 5;
+    digit(view[0]);
+    int n = 6;
+    digit(read(&n));
+    Point p = origin;
+    p.x = 7;
+    digit(width(&p));
+    digit(present(&p) ? 1 : 0);
+
+    int[3] copy = primes;
+    copy[0] = 9;
+    digit(copy[0]);
+    auto again = primes;
+    again[1] = 1;
+    digit(again[1]);
+    auto m = zero;
+    m = 3;
+    digit(m);
+
+    const int* moving = &n;
+    moving = &a[1];
+    digit(*moving);
+    int* const fixed = &n;
+    *fixed = 8;
+    digit(n);
+    Named named = { 2, 0 };
+    named.uses++;
+    digit(named.id + named.uses);
+    Fixed five = constant() + 1;
+    digit(five);
+    int*? const maybe = &n;
+    if (maybe) digit(*maybe);
+    const int* either = n == 8 ? &n : first;
+    digit(*either);
+    putchar('\n');
+    return 0;
+}

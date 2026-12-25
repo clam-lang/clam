@@ -4,13 +4,13 @@ module Diagnostic = Source.Diagnostic
 module Symbols = Symbol.Map
 
 (** A type that a `type` in a function names. *)
-type local_type = Being_defined | Defined of Ty.t
+type local_type = Being_defined | Defined of Ty.slot
 
 type t = {
   resolved : Resolve.t;
   interface : Interface.t;
   elaborate : Interface.Elaborate.t;
-  mutable locals : Ty.t Symbols.t;  (** of every function checked so far *)
+  mutable locals : Ty.slot Symbols.t;  (** of every function checked so far *)
   mutable local_types : local_type Symbols.t;
   mutable next_label : int;
   flow : Flow.t;
@@ -37,7 +37,7 @@ val structs : t -> Ty.structs
 val value_type : t -> Ast.type_ -> Ty.t
 (** The type of a compound literal, or of a conversion. *)
 
-val variable_type : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.t
+val variable_type : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.slot
 (** As {!Interface.Elaborate.variable}. *)
 
 val value_type_either : t -> Ast.type_or_expr -> Ty.t

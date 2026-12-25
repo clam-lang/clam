@@ -30,6 +30,17 @@ let integer_note (into : Integer.t) (from : Integer.t) =
 
 let compare_with_zero = "compare it: `... != 0`"
 
+(* Whether the types would convert if what is pointed to were not `const`. *)
+let loses_const ~expected ~found =
+  let without_const : Ty.t -> Ty.t = function
+    | Pointer { ty; _ } -> Pointer (Ty.mutable_ (Ty.copied ty))
+    | Slice { ty; _ } | Array { element = { ty; _ }; _ } ->
+        Slice (Ty.mutable_ (Ty.copied ty))
+    | ty -> ty
+  in
+  let from = without_const found in
+  Ty.agrees from expected || Ty.coerces ~from ~into:expected
+
 let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   match (expected, found) with
   | Integer _, Bool -> [ written_as expected ]
@@ -37,6 +48,8 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   | Bool, Integer _ -> [ compare_with_zero ]
   | (Pointer _ | Optional _), Integer _ -> [ use_nullptr ]
   | Pointer _, Optional _ -> [ may_be_null ]
+  | (Pointer _ | Optional _ | Slice _), _ when loses_const ~expected ~found ->
+      [ "a conversion must not remove `const`" ]
   | Pointer _, Nullptr -> [ "a pointer that may be null is a `T*?`" ]
   | Struct a, Struct b
     when Option.is_none (Ty.Struct_id.name a)
@@ -281,6 +294,14 @@ let argument_count span ~signature ~found =
        Ty.pp_signature signature
        (List.length signature.params)
        (match signature.params with [ _ ] -> "" | _ -> "s"))
+
+let assigned_const span (slot : Ty.slot) =
+  let label =
+    match slot.constness with
+    | Const -> Format.asprintf "has type `%a`" Ty.pp_slot slot
+    | Mutable -> Format.asprintf "`%a` has a `const` member" Ty.pp slot.ty
+  in
+  Diagnostic.error span ~label "what is `const` must not be assigned to"
 
 let not_a_variable span =
   Diagnostic.error span ~label:"cannot be assigned to"

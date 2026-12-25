@@ -2,13 +2,13 @@ module Diagnostic = Source.Diagnostic
 module Symbols = Symbol.Map
 module Elaborate = Interface.Elaborate
 
-type local_type = Being_defined | Defined of Ty.t
+type local_type = Being_defined | Defined of Ty.slot
 
 type t = {
   resolved : Resolve.t;
   interface : Interface.t;
   elaborate : Elaborate.t;
-  mutable locals : Ty.t Symbols.t;
+  mutable locals : Ty.slot Symbols.t;
   mutable local_types : local_type Symbols.t;
   mutable next_label : int;
   flow : Flow.t;
@@ -20,13 +20,14 @@ let diagnostics st = Elaborate.diagnostics st.elaborate
 let structs st = Elaborate.structs st.elaborate
 
 (* A path with no symbol has been reported. *)
-let named st path : Ty.t =
-  let reported diagnostic : Ty.t =
+let named st path =
+  let unknown = Ty.mutable_ Error in
+  let reported diagnostic =
     Ast.span path |> Option.iter (fun span -> report st (diagnostic span));
-    Error
+    unknown
   in
   match Resolve.use path st.resolved with
-  | None -> Error
+  | None -> unknown
   | Some symbol -> (
       match
         ( Symbols.find_opt symbol st.local_types,
@@ -56,16 +57,16 @@ let create target module_ ~resolved ~interface ~length ~addressed =
   Lazy.force st
 
 let value_type st written =
-  let ty = Elaborate.value st.elaborate written in
+  let slot = Elaborate.value st.elaborate written in
   Elaborate.finish st.elaborate;
-  ty
+  slot.ty
 
 let variable_type st written =
   let ty = Elaborate.variable st.elaborate written in
   Elaborate.finish st.elaborate;
   ty
 
-let value_type_either st written = Elaborate.either st.elaborate written
+let value_type_either st written = (Elaborate.either st.elaborate written).ty
 
 let define_type st symbol written =
   let set progress =

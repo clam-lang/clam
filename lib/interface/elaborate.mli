@@ -12,30 +12,34 @@ val create :
   Symbol.Struct_id.origin ->
   structs:Ty.structs ->
   length:(Ast.expr -> (Z.t, Source.Diagnostic.t list) result) ->
-  name:(t -> Ast.path -> Ty.t) ->
+  name:(t -> Ast.path -> Ty.slot) ->
   t
 (** [structs] are the ones known already. [name] gives the type that a path
     names, and reports one that names no type. [length] is the value of a
     constant expression, or what is wrong with it. *)
 
 val result : t -> Ast.type_ -> Ty.t
-(** The type a function returns, which can be `void`. *)
+(** The type of what a function returns, which can be `void`. *)
 
-val value : t -> Ast.type_ -> Ty.t
+val value : t -> Ast.type_ -> Ty.slot
 (** The type of a parameter or a member. *)
 
-val variable : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.t
+val param_constness : t -> Ast.type_ -> Ty.constness
+(** Whether a parameter is `const` in the body of the function, which its type
+    is not. For a type that [value] has given and has no error. *)
+
+val variable : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.slot
 (** The type of each variable that a type is written for, by its initializer,
     which gives `T[*]` its length. The type is elaborated once, before the first
     of them. *)
 
-val either : t -> Ast.type_or_expr -> Ty.t
+val either : t -> Ast.type_or_expr -> Ty.slot
 (** The type of a value, where the parser cannot tell it from an expression. *)
 
-val value_named : t -> Ast.path -> Ty.t
+val value_named : t -> Ast.path -> Ty.slot
 (** The same, for a type that is only a name. *)
 
-val definition : t -> name:string -> Ast.type_ -> Ty.t
+val definition : t -> name:string -> Ast.type_ -> Ty.slot
 (** The type that a `type` gives a name. *)
 
 val finish : t -> unit

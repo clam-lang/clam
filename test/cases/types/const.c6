@@ -1,0 +1,77 @@
+type Point = struct { int x; int y; };
+type Named = struct { const int id; int uses; };
+type Holder = struct { Named[2] names; int* p; };
+type Fixed = const int;
+
+const int n = 1;
+const int[2] numbers = { 1, 2 };
+const Point origin = { 1, 2 };
+int* bad_pointer = &n;
+int[] bad_slice = numbers;
+
+void take(int* p) {}
+void take_all(int[] xs) {}
+void take_any(void* p) {}
+
+void f(const int k, const int[2] ks, const int* p, int* const q, const int[] xs,
+       int[] const ys, Named s, Holder h, Holder* hp, const Holder* chp, int** pp, void* v) {
+    n = 2;
+    n++;
+    n += 1;
+    k = 1;
+    ks[0] = 1;
+    ks = { 1, 2 };
+    numbers[0] = 1;
+    numbers = { 3, 4 };
+    origin.x = 1;
+    origin = { 1, 2 };
+    *p = 1;
+    p[0] = 1;
+    p = q;
+    *q = 1;
+    q = nullptr;
+    xs[0] = 1;
+    xs = ys;
+    ys[0] = 1;
+    ys = xs;
+    s.id = 1;
+    s.uses = 1;
+    s = { 1, 2 };
+    h = *hp;
+    h.names[0].uses = 1;
+    h.names[0].id = 1;
+    h.p = q;
+    chp.p = q;
+    *chp.p = 1;
+    hp.names = h.names;
+
+    take(p);
+    take(&n);
+    take(&numbers[0]);
+    take(&origin.x);
+    take_all(xs);
+    take_all(numbers);
+    take_any(p);
+    const int** deep = pp;
+    int* const* shallow = pp;
+    int** back = shallow;
+    int*? maybe = p;
+    const void* any = p;
+    v = any;
+    #as(int*, p);
+    p == q;
+    v == p;
+
+    Fixed fixed = 1;
+    fixed = 2;
+    const int later;
+    later = 1;
+    int const* const both = p;
+    both = p;
+    auto view = xs;
+    view[0] = 1;
+    int* const? wrong = q;
+    const struct { int x; } point = { 1 };
+    point.x = 2;
+    volatile int shaky = 1;
+}

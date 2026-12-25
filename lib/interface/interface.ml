@@ -14,7 +14,7 @@ let empty =
 let prelude target =
   let types =
     Prelude.types target
-    |> List.map (fun (symbol, ty) -> (symbol, Ty.Integer ty))
+    |> List.map (fun (symbol, ty) -> (symbol, Ty.mutable_ (Integer ty)))
     |> List.to_seq |> Symbol.Map.of_seq
   in
   { empty with types }
@@ -31,7 +31,7 @@ let union a b =
 
 let pp_kind ppf = function
   | Function signature -> Ty.pp_signature ppf signature
-  | Variable ty -> Ty.pp ppf ty
+  | Variable slot -> Ty.pp_slot ppf slot
 
 let type_differs name span ~earlier =
   Diagnostic.error span
@@ -56,7 +56,7 @@ let defined_as_itself span =
 type definition = { name : string; written : type_ }
 
 (** How far the definition of a type is. *)
-type progress = Waiting of definition | Being_defined | Defined of Ty.t
+type progress = Waiting of definition | Being_defined | Defined of Ty.slot
 
 type types = { module_ : Modules.t; mutable progress : progress Symbol.Map.t }
 
@@ -69,26 +69,27 @@ let define types elaborate symbol { name; written } =
   set types symbol (Defined ty);
   ty
 
-let type_of types elaborate span symbol : Ty.t =
+let type_of types elaborate span symbol =
   match Symbol.Map.find_opt symbol types.progress with
-  | Some (Defined ty) -> ty
+  | Some (Defined slot) -> slot
   | Some (Waiting definition) -> define types elaborate symbol definition
   | Some Being_defined ->
       Elaborate.report elaborate (defined_as_itself span);
-      Error
+      Ty.mutable_ Error
   | None -> failwith "a type with no definition"
 
-let named types elaborate path : Ty.t =
+let named types elaborate path =
+  let unknown = Ty.mutable_ Error in
   match (Modules.lookup path types.module_, span path) with
   | Error diagnostic, _ ->
       Elaborate.report elaborate diagnostic;
-      Error
+      unknown
   | Ok (Some { kind = Type; symbol; _ }), Some span ->
       type_of types elaborate span symbol
   | Ok (Some { kind = Function | Variable; _ }), Some span ->
       Elaborate.report elaborate (not_a_type span);
-      Error
-  | Ok _, _ -> Error
+      unknown
+  | Ok _, _ -> unknown
 
 (* The module's symbol for a name that a file declares. [None] when the
    declaration has been reported. *)
@@ -145,14 +146,14 @@ let reconcile earlier later =
   | Function a, Function b when List.compare_lengths a.params b.params = 0 ->
       let params = List.map2 Ty.reconcile a.params b.params in
       Function { params; result = Ty.reconcile a.result b.result }
-  | Variable a, Variable b -> Variable (Ty.reconcile a b)
+  | Variable a, Variable b -> Variable (Ty.reconcile_slots a b)
   | (Function _ | Variable _), _ -> earlier
 
 (* A function and a variable of one name have been reported by [Modules]. *)
 let agree a b =
   match (a, b) with
   | Function a, Function b -> Ty.signatures_agree a b
-  | Variable a, Variable b -> Ty.agrees a b
+  | Variable a, Variable b -> Ty.slots_agree a b
   | Function _, Variable _ | Variable _, Function _ -> true
 
 let add_symbol st symbol span value =
@@ -196,7 +197,9 @@ let function_ st decl =
   in
   let param p =
     report st (Annotation.attributes (Param.attributes p));
-    let value node = Elaborate.value st.elaborate node |> passed node in
+    let value node =
+      (Elaborate.value st.elaborate node).ty |> Ty.copied |> passed node
+    in
     elaborated value (Param.ty p)
   in
   let result =
@@ -210,14 +213,14 @@ let variables st decl =
   report st (Annotation.attributes (Var_decl.attributes decl));
   report st (Annotation.alignas (Var_decl.alignas decl));
   let linkage = linkage (Var_decl.specifiers decl) in
-  let ty =
+  let slot =
     match Var_decl.ty decl with
     | Some written -> Elaborate.variable st.elaborate written
-    | None -> fun ~initializer_:_ -> Ty.Error
+    | None -> fun ~initializer_:_ -> Ty.mutable_ Error
   in
   let variable v =
-    let ty = ty ~initializer_:(Variable.initializer_ v) in
-    add st (Variable.name v) { kind = Variable ty; linkage }
+    let slot = slot ~initializer_:(Variable.initializer_ v) in
+    add st (Variable.name v) { kind = Variable slot; linkage }
   in
   List.iter variable (Var_decl.variables decl)
 

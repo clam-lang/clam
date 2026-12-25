@@ -10,6 +10,7 @@
 - `Prelude` has the names that every module has without an include, such as `size_t`. `Modules.lookup` finds them where the module has no such name, and `Interface.prelude` has their types.
 - A named type is only another name for its type, so `Ty.t` has no constructor for one. A type is defined when it is first used, which finds a type defined as itself.
 - A struct is known by the place of its body (`Symbol.Struct_id`): the module, whether it is in the `.c6` or the `.c6i`, and the offset. Its members are in a separate map, and are elaborated after the names are bound (`Elaborate.finish`), so that a struct can have a pointer to itself. A member that has its own struct in it by value is reported and becomes `Ty.Error`, so that later phases can walk a struct's members without a check for cycles.
+- `Ty.t` is the type of a value, which is never `const`. What a variable, a member, an element or a pointee holds is a `Ty.slot`, a type with its `const`. A signature has only the types of its parameters, since a `const` parameter is `const` only in the body (`Elaborate.param_constness`).
 - The length of an array is evaluated by `Check.length`, which `Interface.read` is given as an argument, since `Check` depends on `Interface`. A length has no names in it until there is `constexpr`, so it needs no resolved names.
 
 Every declaration of a name must have the same type. The parts that differ become `Ty.Error`, which agrees with every type, so that the difference is reported once.
@@ -19,7 +20,7 @@ Every declaration of a name must have the same type. The parts that differ becom
 `Check.run` turns a `.c6` into a `Typed.t`: symbols instead of names, a type on every expression and a value for every literal, with no syntax. What was reported becomes `Typed.Invalid` or `Invalid_stmt`, and nothing is reported about those again.
 
 - An expression is checked against a type (`expr`) or its type is found (`infer`). `expr` inserts a `Coerce` where the types differ and `Ty.coerces` allows it. `==`, `!=` and `?:` do the same to one operand.
-- `locate` says whether an expression is in a place, as a variable, a member or element of one or what a pointer points to is, or only a value. Reading, assigning to and taking the address of an expression all go through it.
+- `locate` says whether an expression is in a place, as a variable, a member or element of one or what a pointer points to is, or only a value. Reading, assigning to and taking the address of an expression all go through it. What is assigned to must have nothing `const` in it (`Ty.is_assignable`).
 - `Integer.t` is every integer type of C, with its width, its sign and the values it has. Two are one type only if C says so. Values are arbitrary-precision (`Z.t`), in literals and in constants, and are checked or wrapped to the type after each operation.
 - `#as`, `#trunc` and `#narrow` become a `Convert`, a `Narrow` or a `Coerce`. `Macro.conversion` says which one a macro is. An argument such as `f(x)`, which the parser cannot tell from a type, is read as an expression with `Type_or_expr.as_expr`.
 - A braced initializer becomes `Members`, with every member once, in the order written. One that is left out is reported. For an array it becomes `Elements`, or `Zeroes` for `{}`, and for a slice a `Slice_literal`.

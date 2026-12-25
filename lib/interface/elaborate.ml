@@ -6,7 +6,7 @@ type t = {
   target : Target.t;
   module_ : Symbol.Module_id.t;
   origin : Struct_id.origin;
-  name : t -> path -> Ty.t;
+  name : t -> path -> Ty.slot;
   length : expr -> (Z.t, Diagnostic.t list) result;
   mutable waiting : (Struct_id.t * ty_struct) list;
   mutable structs : Ty.structs;
@@ -51,6 +51,12 @@ let optional_of_other span ty =
   Diagnostic.error span
     ~label:(Format.asprintf "after `%a`" Ty.pp ty)
     "the type before `?` must be a pointer"
+
+let const_before_optional span =
+  Diagnostic.error span
+    ~notes:[ "a `const` optional pointer is written `T*? const`" ]
+    ~label:"after a `const` pointer"
+    "`const` must come after the `?` of an optional pointer"
 
 let length_not_positive span =
   Diagnostic.error span ~label:"not greater than zero"
@@ -112,37 +118,55 @@ let struct_ t ~name node : Ty.t =
   | Some Union, _ -> not_implemented t node "unions are"
   | None, _ | _, None -> Error
 
-let named t node : Ty.t =
+let named t node =
   match (Ty_name.args node, Ty_name.path node) with
-  | _ :: _, _ -> not_implemented t node "type arguments are"
+  | _ :: _, _ -> Ty.mutable_ (not_implemented t node "type arguments are")
   | [], Some path -> t.name t path
-  | [], None -> Error
+  | [], None -> Ty.mutable_ Error
 
 let specifier t ~name = function
-  | Spec_basic node -> basic t node
-  | Spec_error _ -> Error
   | Spec_name node -> named t node
-  | Spec_struct node -> struct_ t ~name node
-  | Spec_enum node -> not_implemented t node "enums are"
-  | Spec_enum_union node -> not_implemented t node "enum unions are"
-  | Spec_tag node -> not_implemented t node "C tags are"
-  | Spec_typeof node -> not_implemented t node "`typeof` is"
+  | Spec_basic node -> Ty.mutable_ (basic t node)
+  | Spec_error _ -> Ty.mutable_ Error
+  | Spec_struct node -> Ty.mutable_ (struct_ t ~name node)
+  | Spec_enum node -> Ty.mutable_ (not_implemented t node "enums are")
+  | Spec_enum_union node ->
+      Ty.mutable_ (not_implemented t node "enum unions are")
+  | Spec_tag node -> Ty.mutable_ (not_implemented t node "C tags are")
+  | Spec_typeof node -> Ty.mutable_ (not_implemented t node "`typeof` is")
 
-let optional t suffix : Ty.t -> Ty.t = function
-  | Pointer _ as inner -> Optional inner
-  | Error -> Error
-  | ( Integer _ | Bool | Void | Optional _ | Nullptr | Struct _ | Array _
-    | Slice _ ) as inner ->
+let optional t suffix ({ ty; constness } : Ty.slot) : Ty.t =
+  match (ty, constness) with
+  | Pointer _, Const -> rejected t suffix const_before_optional
+  | Pointer _, Mutable -> Optional ty
+  | Error, _ -> Error
+  | ( (( Integer _ | Bool | Void | Optional _ | Nullptr | Struct _ | Array _
+       | Slice _ ) as inner),
+      _ ) ->
       rejected t suffix (fun span -> optional_of_other span inner)
 
-let not_void t node : Ty.t -> Ty.t = function
-  | Void -> not_implemented t node "values of type `void` are"
-  | ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
-    | Slice _ | Error ) as ty ->
-      ty
+let not_void t node (slot : Ty.slot) =
+  match slot.ty with
+  | Void -> Ty.mutable_ (not_implemented t node "values of type `void` are")
+  | Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
+  | Slice _ | Error ->
+      slot
+
+(* The `const` among the qualifiers written at one level of a type. *)
+let constness t node qualifiers : Ty.constness =
+  let others =
+    List.filter (fun (token : Token.t) -> token.kind <> Const) qualifiers
+  in
+  others
+  |> List.iter (fun token ->
+      ignore
+        (not_implemented t node
+           (Format.asprintf "the qualifier `%s` is" (text token))));
+  if List.compare_lengths others qualifiers = 0 then Mutable else Const
 
 let rec element_count : Ty.t -> Z.t = function
-  | Array { element; length } -> Z.mul (Z.of_int length) (element_count element)
+  | Array { element; length } ->
+      Z.mul (Z.of_int length) (element_count element.ty)
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
   | Slice _ | Error ->
       Z.one
@@ -151,60 +175,64 @@ let rec element_count : Ty.t -> Z.t = function
    any element. *)
 let too_many = Z.shift_left Z.one 40
 
-let array_of t ~at length element : Ty.t =
-  let rejected diagnostic : Ty.t =
+let array_of t ~at length (element : Ty.slot) =
+  let rejected diagnostic =
     at |> Option.iter (fun span -> report t (diagnostic span));
-    Error
+    Ty.mutable_ Error
   in
   if Z.sign length <= 0 then rejected length_not_positive
-  else if Z.geq (Z.mul length (element_count element)) too_many then
+  else if Z.geq (Z.mul length (element_count element.ty)) too_many then
     rejected (fun span ->
         Diagnostic.not_implemented span "an array of 2^40 or more elements is")
-  else Array { element; length = Z.to_int length }
+  else Ty.array element (Z.to_int length)
 
-let written_array t e element : Ty.t =
+let written_array t e element =
   match t.length e with
   | Ok length -> array_of t ~at:(Cst.Node.span (expr_syntax e)) length element
   | Error diagnostics ->
       List.iter (report t) diagnostics;
-      Error
+      Ty.mutable_ Error
 
 (* [name] is for a struct that is the whole of the type. *)
 let rec structure t node ~name = function
   | Ty_specifier s -> specifier t ~name s
-  | Ty_qualified _ -> not_implemented t node "type qualifiers are"
-  | Ty_pointer { pointee; _ } -> Pointer (structure t node ~name:None pointee)
+  | Ty_qualified { qualifiers; ty } ->
+      Ty.qualify (constness t node qualifiers) (structure t node ~name ty)
+  | Ty_pointer { pointee; _ } ->
+      Ty.mutable_ (Pointer (structure t node ~name:None pointee))
   | Ty_optional { suffix; inner } ->
-      optional t suffix (structure t node ~name:None inner)
+      Ty.mutable_ (optional t suffix (structure t node ~name:None inner))
   | Ty_array { length = Length length; elem; _ } ->
       written_array t length (element t node elem)
   | Ty_array { suffix; length = Length_inferred; elem } ->
       ignore (element t node elem);
-      rejected t suffix nothing_to_count
-  | Ty_slice { elem; _ } -> Slice (element t node elem)
-  | Ty_function { suffix; _ } -> not_implemented t suffix "function types are"
+      Ty.mutable_ (rejected t suffix nothing_to_count)
+  | Ty_slice { elem; _ } -> Ty.mutable_ (Slice (element t node elem))
+  | Ty_function { suffix; _ } ->
+      Ty.mutable_ (not_implemented t suffix "function types are")
 
 and element t node written =
   structure t node ~name:None written |> not_void t node
 
 let any t node ~name =
   Type.structure node
-  |> Option.fold ~none:Ty.Error ~some:(structure t node ~name)
+  |> Option.fold ~none:(Ty.mutable_ Error) ~some:(structure t node ~name)
 
-let result t node = any t node ~name:None
+let result t node = Ty.copied (any t node ~name:None).ty
 let definition t ~name node = any t node ~name:(Some name)
-let value t node = result t node |> not_void t node
+let value t node = any t node ~name:None |> not_void t node
 let value_named t path = t.name t path |> not_void t path
 
 (* The number of values that an initializer gives an array. *)
-let counted_array t suffix initializer_ element : Ty.t =
+let counted_array t suffix initializer_ element =
   match initializer_ with
-  | None -> rejected t suffix nothing_to_count
+  | None -> Ty.mutable_ (rejected t suffix nothing_to_count)
   | Some (Expr_braced braced) ->
       let length = Z.of_int (List.length (Expr_braced.items braced)) in
       array_of t ~at:(span braced) length element
   | Some _ ->
-      not_implemented t suffix "counting the elements of this initializer is"
+      Ty.mutable_
+        (not_implemented t suffix "counting the elements of this initializer is")
 
 let variable t node =
   match Type.structure node with
@@ -216,26 +244,28 @@ let variable t node =
       fun ~initializer_:_ -> ty
 
 let either t node =
-  let rec structure : either_type -> Ty.t = function
+  let rec structure = function
     | Either_name path -> value_named t path
-    | Either_array { length = None; _ } -> Error
+    | Either_array { length = None; _ } -> Ty.mutable_ Error
     | Either_array { length = Some length; elem } ->
         written_array t length (structure elem)
-    | Either_function _ -> not_implemented t node "function types are"
+    | Either_function _ ->
+        Ty.mutable_ (not_implemented t node "function types are")
   in
-  Type_or_expr.as_type node |> Option.fold ~none:Ty.Error ~some:structure
+  Type_or_expr.as_type node
+  |> Option.fold ~none:(Ty.mutable_ Error) ~some:structure
 
 (* Structs *)
 
 type member = { field : Ty.field; span : Source.Span.t }
 
-let member t ty node =
+let member t slot node =
   match (Field.width node, Option.map Token.name (Field.name node)) with
   | Some _, _ ->
       ignore (not_implemented t node "bit-fields are");
       None
   | None, Some (Some name) ->
-      span node |> Option.map (fun span -> { field = { name; ty }; span })
+      span node |> Option.map (fun span -> { field = { name; slot }; span })
   | None, (Some None | None) -> None
 
 let members t = function
@@ -246,12 +276,14 @@ let members t = function
   | Member_fields node -> (
       List.iter (report t) (Annotation.attributes (Member.attributes node));
       List.iter (report t) (Annotation.alignas (Member.alignas node));
-      let ty = Member.ty node |> Option.fold ~none:Ty.Error ~some:(value t) in
+      let slot =
+        Member.ty node |> Option.fold ~none:(Ty.mutable_ Error) ~some:(value t)
+      in
       match Member.fields node with
       | [] ->
           ignore (not_implemented t node "anonymous members are");
           []
-      | fields -> List.filter_map (member t ty) fields)
+      | fields -> List.filter_map (member t slot) fields)
 
 let report_repeated t members =
   let check earlier { field = { name; _ }; span } =
@@ -266,9 +298,9 @@ let report_repeated t members =
 (* The type of a member that has the struct in it becomes [Error], so that
    nothing after this meets a value with no end. *)
 let without_itself t id { field; span } : Ty.field =
-  if Ty.holds_by_value t.structs id field.ty then (
+  if Ty.holds_by_value t.structs id field.slot.ty then (
     report t (contains_itself span);
-    { field with ty = Error })
+    { field with slot = Ty.mutable_ Error })
   else field
 
 let define t id fields = t.structs <- Struct_id.Map.add id fields t.structs
@@ -287,3 +319,19 @@ let finish t =
   elaborate_waiting t [] |> List.rev
   |> List.iter (fun (id, members) ->
       define t id (List.map (without_itself t id) members))
+
+(* The rest of the type has been elaborated, and is not reported again. *)
+let param_constness t node =
+  let is_const (token : Token.t) = token.kind = Const in
+  let rec written : ty -> Ty.constness = function
+    | Ty_qualified { qualifiers; _ } when List.exists is_const qualifiers ->
+        Const
+    | Ty_qualified { ty; _ } | Ty_array { elem = ty; _ } -> written ty
+    | Ty_specifier (Spec_name node) -> (named t node).constness
+    | Ty_specifier
+        ( Spec_basic _ | Spec_error _ | Spec_struct _ | Spec_enum _
+        | Spec_enum_union _ | Spec_tag _ | Spec_typeof _ )
+    | Ty_pointer _ | Ty_optional _ | Ty_slice _ | Ty_function _ ->
+        Mutable
+  in
+  Type.structure node |> Option.fold ~none:Ty.Mutable ~some:written

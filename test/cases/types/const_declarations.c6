@@ -1,0 +1,8 @@
+extern const int shared;
+extern int shared;
+extern int puts(const char* s);
+extern int puts(char* s);
+extern int same(const int n);
+extern int same(int n);
+const int size = 3;
+int[size] sized;

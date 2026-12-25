@@ -33,10 +33,11 @@ A thin slice goes through every phase to a running program first. Features are t
 2. Structs and pointers. Still missing: unions, pointer arithmetic, comparing the order of pointers, function pointers, method calls, anonymous members, bit-fields, and nested designators.
 3. Every integer type, with `#as`, `#trunc` and `#narrow`.
 4. Arrays and slices. Still missing: names in a length, which wait for `constexpr`, designators of elements, and `T[*]` with an initializer that is not in braces.
-5. Abstract types.
-6. C headers.
-7. Generics.
-8. Functors.
+5. `const` and string literals.
+6. Abstract types.
+7. C headers.
+8. Generics.
+9. Functors.
 
 A construct that parses but is not implemented yet is an error that says so.
 

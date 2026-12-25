@@ -1,39 +1,87 @@
 module Struct_id = Symbol.Struct_id
 
+type constness = Mutable | Const
+
 type t =
   | Integer of Integer.t
   | Bool
   | Void
-  | Pointer of t
+  | Pointer of slot
   | Optional of t
   | Nullptr
   | Struct of Struct_id.t
-  | Array of { element : t; length : int }
-  | Slice of t
+  | Array of { element : slot; length : int }
+  | Slice of slot
   | Error
 
+and slot = { ty : t; constness : constness }
+
 type signature = { params : t list; result : t }
-type field = { name : string; ty : t }
+type field = { name : string; slot : slot }
 type structs = field list Struct_id.Map.t
+
+let mutable_ ty = { ty; constness = Mutable }
+
+(* As in C, an array is `const` when its elements are. *)
+let rec as_const { ty; _ } =
+  let ty =
+    match ty with
+    | Array { element; length } -> Array { element = as_const element; length }
+    | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+    | Slice _ | Error ->
+        ty
+  in
+  { ty; constness = Const }
+
+let qualify constness slot =
+  match constness with Const -> as_const slot | Mutable -> slot
+
+let array element length =
+  { ty = Array { element; length }; constness = element.constness }
+
+let rec copied = function
+  | Array { element; length } ->
+      Array { element = mutable_ (copied element.ty); length }
+  | ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+    | Slice _ | Error ) as ty ->
+      ty
 
 let rec agrees a b =
   match (a, b) with
   | Error, _ | _, Error -> true
   | Integer a, Integer b -> Integer.equal a b
   | Bool, Bool | Void, Void | Nullptr, Nullptr -> true
-  | Pointer a, Pointer b | Optional a, Optional b -> agrees a b
+  | Optional a, Optional b -> agrees a b
+  | Pointer a, Pointer b | Slice a, Slice b -> slots_agree a b
   | Struct a, Struct b -> Struct_id.equal a b
-  | Array a, Array b -> a.length = b.length && agrees a.element b.element
-  | Slice a, Slice b -> agrees a b
+  | Array a, Array b -> a.length = b.length && slots_agree a.element b.element
   | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
       | Array _ | Slice _ ),
       _ ) ->
       false
 
+and slots_agree a b =
+  match (a.ty, b.ty) with
+  | Error, _ | _, Error -> true
+  | _ -> a.constness = b.constness && agrees a.ty b.ty
+
+(* Whether what is pointed to can be seen as [into]: `const` can be added, and
+   not deeper than this, as in C. *)
+let sees ~from ~into =
+  (match (from.constness, into.constness) with
+    | Const, Mutable -> false
+    | Const, Const | Mutable, (Const | Mutable) -> true)
+  && agrees (copied from.ty) (copied into.ty)
+
 let rec coerces ~from ~into =
   match (from, into) with
-  | Pointer _, Pointer Void -> not (agrees from into)
-  | Array { element; _ }, Slice into -> agrees element into
+  | Pointer from, Pointer into ->
+      (not (slots_agree from into))
+      && (sees ~from ~into || sees ~from:{ from with ty = Void } ~into)
+  | Slice from, Slice into -> (not (slots_agree from into)) && sees ~from ~into
+  | Array { element; _ }, Slice into -> sees ~from:element ~into
+  | Array _, Array _ ->
+      (not (agrees from into)) && agrees (copied from) (copied into)
   | Nullptr, Optional (Pointer _) -> true
   | Optional from, Optional into -> coerces ~from ~into
   | _, Optional inner ->
@@ -44,10 +92,11 @@ let rec coerces ~from ~into =
       | Slice _ | Error ) ) ->
       false
 
-let is_error = function
+let rec is_error = function
   | Error -> true
+  | Array { element; _ } -> is_error element.ty
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Array _ | Slice _ ->
+  | Slice _ ->
       false
 
 let has_unknown_params { params; _ } = List.exists is_error params
@@ -59,6 +108,7 @@ let signatures_agree a b =
      && agrees a.result b.result
 
 let reconcile a b = if agrees a b then a else Error
+let reconcile_slots a b = if slots_agree a b then a else mutable_ Error
 
 let fields structs id =
   Struct_id.Map.find_opt id structs |> Option.value ~default:[]
@@ -69,51 +119,81 @@ let holds_by_value structs target ty =
     | Struct id ->
         (not (List.exists (Struct_id.equal id) seen))
         && List.exists
-             (fun field -> go (id :: seen) field.ty)
+             (fun field -> go (id :: seen) field.slot.ty)
              (fields structs id)
-    | Optional ty | Array { element = ty; _ } -> go seen ty
+    | Optional ty | Array { element = { ty; _ }; _ } -> go seen ty
     | Integer _ | Bool | Void | Pointer _ | Slice _ | Nullptr | Error -> false
   in
   go [] ty
 
+(* Not of a struct in a pointer or a slice, so this ends. *)
+let rec is_assignable structs { ty; constness } =
+  match (constness, ty) with
+  | Const, _ -> false
+  | Mutable, Struct id ->
+      fields structs id
+      |> List.for_all (fun field -> is_assignable structs field.slot)
+  | Mutable, Array { element; _ } -> is_assignable structs element
+  | ( Mutable,
+      ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Slice _
+      | Error ) ) ->
+      true
+
 type bracket = Fixed of int | Unknown_length
 
 (* The brackets after an element, the outermost first, as they are written. *)
-let rec bracketed = function
-  | Array { element; length } ->
+let rec bracketed slot =
+  match slot with
+  | { ty = Array { element; length }; _ } ->
       let brackets, element = bracketed element in
       (Fixed length :: brackets, element)
-  | Slice element ->
+  | { ty = Slice element; constness = Mutable } ->
       let brackets, element = bracketed element in
       (Unknown_length :: brackets, element)
-  | ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-    | Error ) as ty ->
-      ([], ty)
+  | {
+   ty =
+     ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+     | Slice _ | Error );
+   _;
+  } ->
+      ([], slot)
 
 let pp_bracket ppf = function
   | Fixed length -> Format.fprintf ppf "[%d]" length
   | Unknown_length -> Format.pp_print_string ppf "[]"
+
+type printers = {
+  pp : Format.formatter -> t -> unit;
+  pp_slot : Format.formatter -> slot -> unit;
+}
 
 let pp_with pp_struct =
   let rec pp ppf = function
     | Integer ty -> Integer.pp ppf ty
     | Bool -> Format.pp_print_string ppf "bool"
     | Void -> Format.pp_print_string ppf "void"
-    | Pointer ty -> Format.fprintf ppf "%a*" pp ty
+    | Pointer slot -> Format.fprintf ppf "%a*" pp_slot slot
     | Optional ty -> Format.fprintf ppf "%a?" pp ty
     | Nullptr -> Format.pp_print_string ppf "nullptr_t"
     | Struct id -> pp_struct ppf id
     | (Array _ | Slice _) as ty ->
-        let brackets, element = bracketed ty in
-        pp ppf element;
+        let brackets, element = bracketed (mutable_ ty) in
+        pp_slot ppf element;
         List.iter (pp_bracket ppf) brackets
     | Error -> Format.pp_print_string ppf "<error>"
+  and pp_slot ppf { ty; constness } =
+    match (constness, ty) with
+    | Mutable, _ | Const, (Array _ | Error) -> pp ppf ty
+    | Const, (Integer _ | Bool | Void | Nullptr | Struct _) ->
+        Format.fprintf ppf "const %a" pp ty
+    | Const, (Pointer _ | Optional _ | Slice _) ->
+        Format.fprintf ppf "%a const" pp ty
   in
-  pp
+  { pp; pp_slot }
 
 let rec has_zero = function
   | Integer _ | Bool | Optional _ | Error -> true
-  | Array { element; _ } -> has_zero element
+  | Array { element; _ } -> has_zero element.ty
   | Void | Pointer _ | Nullptr | Struct _ | Slice _ -> false
 
 let pp_name ppf id =
@@ -121,9 +201,9 @@ let pp_name ppf id =
   |> Option.value ~default:"struct { ... }"
   |> Format.pp_print_string ppf
 
-let pp = pp_with pp_name
+let { pp; pp_slot } = pp_with pp_name
 
-let pp_qualified =
+let { pp = pp_qualified; _ } =
   pp_with (fun ppf id ->
       Format.fprintf ppf "%s::%a"
         (Symbol.Module_id.name (Struct_id.module_ id))

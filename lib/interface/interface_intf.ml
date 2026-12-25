@@ -3,12 +3,12 @@ module Types = struct
     | Native
     | C_symbol  (** declared [extern]: the symbol is the name itself *)
 
-  type kind = Function of Ty.signature | Variable of Ty.t
+  type kind = Function of Ty.signature | Variable of Ty.slot
   type value = { kind : kind; linkage : linkage }
 
   type t = {
     values : value Symbol.Map.t;  (** the functions and variables *)
-    types : Ty.t Symbol.Map.t;  (** what each named type stands for *)
+    types : Ty.slot Symbol.Map.t;  (** what each named type stands for *)
     structs : Ty.structs;
   }
   (** What the names at a module's top level are, and the members of the structs

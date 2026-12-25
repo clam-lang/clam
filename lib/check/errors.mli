@@ -63,6 +63,10 @@ val argument_count :
   Source.Span.t -> signature:Ty.signature -> found:int -> Diagnostic.t
 
 val not_a_variable : Source.Span.t -> Diagnostic.t
+
+val assigned_const : Source.Span.t -> Ty.slot -> Diagnostic.t
+(** Of what is not [Ty.is_assignable]. *)
+
 val return_without_value : Source.Span.t -> Ty.t -> Diagnostic.t
 val return_with_value : Source.Span.t -> Diagnostic.t
 val inferred_without_initializer : Source.Span.t -> Diagnostic.t

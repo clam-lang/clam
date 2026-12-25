@@ -247,7 +247,14 @@ type main = { symbol : Symbol.t; parameters : C_backend.parameters }
 
 let main_parameters : Ty.t list -> C_backend.parameters option = function
   | [] -> Some No_parameters
-  | [ Slice (Pointer (Integer (Plain_char _))) ] -> Some Arguments
+  | [
+      Slice
+        {
+          ty = Pointer { ty = Integer (Plain_char _); constness = Mutable };
+          constness = Mutable;
+        };
+    ] ->
+      Some Arguments
   | _ -> None
 
 (* The program's `main`. *)

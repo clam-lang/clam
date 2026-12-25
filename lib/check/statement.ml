@@ -1,18 +1,18 @@
 open Ast
 open State
 
-let bind (st : State.t) (token : Token.t option) ty =
+let bind (st : State.t) (token : Token.t option) slot =
   let symbol =
     Option.bind token (fun token -> Resolve.definition token st.resolved)
   in
   symbol
-  |> Option.iter (fun symbol -> st.locals <- Symbols.add symbol ty st.locals);
+  |> Option.iter (fun symbol -> st.locals <- Symbols.add symbol slot st.locals);
   symbol
 
 let assigned (st : State.t) = Option.iter (Flow.assign st.flow)
 
-let local st ty v =
-  let symbol = bind st (Variable.name v) ty in
+let local st ({ ty; _ } as slot : Ty.slot) v =
+  let symbol = bind st (Variable.name v) slot in
   Option.iter (Flow.declare st.flow) symbol;
   let initializer_ =
     Variable.initializer_ v |> Option.map (Expression.expr st ~expected:ty)
@@ -28,20 +28,20 @@ let inferred_local st v =
   match Variable.initializer_ v with
   | None ->
       report_at st v Errors.inferred_without_initializer;
-      ignore (bind st (Variable.name v) Error);
+      ignore (bind st (Variable.name v) (Ty.mutable_ Error));
       None
   | Some _ as e ->
       let e = Expression.value st e in
-      bind st (Variable.name v) e.ty
-      |> Option.map (fun symbol ->
-          { Typed.symbol; ty = e.ty; initializer_ = Some e })
+      let ty = Ty.copied e.ty in
+      bind st (Variable.name v) (Ty.mutable_ ty)
+      |> Option.map (fun symbol -> { Typed.symbol; ty; initializer_ = Some e })
 
 let variables st decl =
   match (Var_decl.ty decl, Var_decl.variables decl) with
   | Some written, variables ->
-      let ty = variable_type st written in
+      let slot = variable_type st written in
       let variable v =
-        local st (ty ~initializer_:(Variable.initializer_ v)) v
+        local st (slot ~initializer_:(Variable.initializer_ v)) v
       in
       List.filter_map variable variables
   | None, variables ->
