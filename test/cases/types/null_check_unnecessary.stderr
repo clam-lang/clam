@@ -1,0 +1,76 @@
+warning: unnecessary `!`
+    ┌─ null_check_unnecessary.clm:6:9
+  6 │      use(p!);
+    │          ^ cannot be null here
+    = help: remove the `!`
+warning: unnecessary `!`
+    ┌─ null_check_unnecessary.clm:7:9
+  7 │      use(get()!);
+    │          ^^^^^ cannot be null here
+    = help: remove the `!`
+warning: comparison is always false
+    ┌─ null_check_unnecessary.clm:8:9
+  8 │      if (p == nullptr) return;
+    │          ^ cannot be null here
+warning: comparison is always true
+    ┌─ null_check_unnecessary.clm:9:9
+  9 │      if (p != nullptr) use(p);
+    │          ^ cannot be null here
+warning: comparison is always false
+    ┌─ null_check_unnecessary.clm:10:20
+ 10 │      if (nullptr == p || nullptr != p) use(p);
+    │                     ^ cannot be null here
+warning: comparison is always true
+    ┌─ null_check_unnecessary.clm:10:36
+ 10 │      if (nullptr == p || nullptr != p) use(p);
+    │                                     ^ cannot be null here
+warning: unnecessary `!`
+    ┌─ null_check_unnecessary.clm:11:5
+ 11 │      zero!;
+    │      ^^^^ cannot be null here
+    = help: remove the `!`
+warning: comparison is always false
+    ┌─ null_check_unnecessary.clm:12:14
+ 12 │      bool b = zero == nullptr;
+    │               ^^^^ cannot be null here
+warning: unnecessary `!`
+    ┌─ null_check_unnecessary.clm:17:27
+ 17 │      if (p != nullptr) use(p!);
+    │                            ^ cannot be null here
+    = help: remove the `!`
+warning: comparison is always false
+    ┌─ null_check_unnecessary.clm:19:9
+ 19 │      if (p == nullptr) return;
+    │          ^ cannot be null here
+warning: unnecessary `!`
+    ┌─ null_check_unnecessary.clm:20:9
+ 20 │      use(p!!);
+    │          ^ cannot be null here
+    = help: remove the `!`
+warning: unnecessary `!`
+    ┌─ null_check_unnecessary.clm:20:9
+ 20 │      use(p!!);
+    │          ^^ cannot be null here
+    = help: remove the `!`
+error: cannot apply `!` to `int`
+    ┌─ null_check_unnecessary.clm:26:5
+ 26 │      n!;
+    │      ^^ expected a pointer that may be null
+error: cannot apply `!` to `nullptr_t`
+    ┌─ null_check_unnecessary.clm:27:5
+ 27 │      nullptr!;
+    │      ^^^^^^^^ expected a pointer that may be null
+error: cannot apply `==` to `int` and `nullptr_t`
+    ┌─ null_check_unnecessary.clm:28:9
+ 28 │      if (n == nullptr) return;
+    │          ^^^^^^^^^^^^ the operands have different types
+error: cannot apply `<` to `int*` and `nullptr_t`
+    ┌─ null_check_unnecessary.clm:29:9
+ 29 │      if (p < nullptr) return;
+    │          ^^^^^^^^^^^ the operands have different types
+    = note: a `T*` is never null
+error: cannot apply `==` to `int*` and `int`
+    ┌─ null_check_unnecessary.clm:30:9
+ 30 │      if (p == 0) return;
+    │          ^^^^^^ the operands have different types
+    = help: write the null pointer as `nullptr`

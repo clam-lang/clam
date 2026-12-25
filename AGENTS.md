@@ -9,6 +9,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 - Language decisions belong to the user. Ask, with options and a recommendation, one question at a time, and record the answer in `DESIGN.md` and then `SPEC.md`.
 - A point marked **Unspecified** in `SPEC.md` is undecided. Never fill one in by guessing. In the compiler, reject the construct with a diagnostic that says it is not decided.
 - C text keeps its C meaning or is rejected. It never silently means something else.
+- Code that is legitimate but pointless is a warning, not an error (`DESIGN.md`, "Errors and warnings"). A new check on such code follows this without asking.
 - Don't ask what C23 or OCaml already answers. Apply it, record it, and say that you did.
 
 ## Build and test

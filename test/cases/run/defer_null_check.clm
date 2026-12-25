@@ -1,0 +1,16 @@
+extern int putchar(int c);
+void digit(int n) { putchar('0' + n); putchar('\n'); }
+
+void show(int*? p) {
+    defer { if (p != nullptr) digit(*p); else digit(9); }
+    defer { if (nullptr == p) digit(8); }
+    if (!p) return;
+    digit(*p + 1);
+}
+
+int main() {
+    int one = 1;
+    show(&one);
+    show(nullptr);
+    return 0;
+}

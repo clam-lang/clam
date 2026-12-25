@@ -270,11 +270,10 @@ error: cannot apply `==` to `int(int)*` and `void()*`
     ┌─ function_pointers.clm:63:5
  63 │      p == none;
     │      ^^^^^^^^^ the operands have different types
-error: cannot apply `==` to `int(int)*` and `nullptr_t`
+warning: comparison is always false
     ┌─ function_pointers.clm:64:5
  64 │      p == nullptr;
-    │      ^^^^^^^^^^^^ the operands have different types
-    = note: a `T*` is never null
+    │      ^ cannot be null here
 error: cannot apply `?:` to `int(int)*` and `void()*`
     ┌─ function_pointers.clm:65:5
  65 │      n ? p : none;

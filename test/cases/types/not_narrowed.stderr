@@ -58,29 +58,30 @@ error: mismatched types
  46 │      if (p.next) need(p.next);
     │                       ^^^^^^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
-error: cannot apply `!` to `Node*`
+warning: unnecessary `!`
     ┌─ not_narrowed.clm:50:5
  50 │      p!;
-    │      ^^ expected a pointer that may be null
+    │      ^ cannot be null here
+    = help: remove the `!`
 warning: unnecessary `??`
     ┌─ not_narrowed.clm:51:5
  51 │      p ?? p;
     │      ^ cannot be null here
     = help: remove the `??` and what follows it
-error: cannot apply `!` to `Node*`
+warning: unnecessary `!`
     ┌─ not_narrowed.clm:52:14
  52 │      if (q) { q!; q ?? p; if (q == nullptr) n = 1; }
-    │               ^^ expected a pointer that may be null
+    │               ^ cannot be null here
+    = help: remove the `!`
 warning: unnecessary `??`
     ┌─ not_narrowed.clm:52:18
  52 │      if (q) { q!; q ?? p; if (q == nullptr) n = 1; }
     │                   ^ cannot be null here
     = help: remove the `??` and what follows it
-error: cannot apply `==` to `Node*` and `nullptr_t`
+warning: comparison is always false
     ┌─ not_narrowed.clm:52:30
  52 │      if (q) { q!; q ?? p; if (q == nullptr) n = 1; }
-    │                               ^^^^^^^^^^^^ the operands have different types
-    = note: a `T*` is never null
+    │                               ^ cannot be null here
 error: cannot apply `!` to `int`
     ┌─ not_narrowed.clm:53:5
  53 │      n!;
