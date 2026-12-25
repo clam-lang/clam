@@ -20,6 +20,12 @@ let prelude target =
   in
   { empty with types }
 
+let evaluating (slot : Ty.slot) gives : Ty.signature =
+  let result : Ty.t =
+    match gives with Place -> Pointer slot | Value -> slot.ty
+  in
+  { params = []; result; is_variadic = false }
+
 let union a b =
   let first _ a _ = Some a in
   {
@@ -31,12 +37,18 @@ let union a b =
 
 (* Diagnostics *)
 
+let c_string element : Ty.t =
+  Pointer (Ty.qualify Const (Ty.mutable_ (Integer element)))
+
 let pp_kind ppf = function
   | Function signature -> Ty.pp_signature ppf signature
   | Variable slot -> Ty.pp_slot ppf slot
   | Constant (Integer_constant { ty; _ }) -> Integer.pp ppf ty
   | Constant (Floating_constant { ty; _ }) -> Floating.pp ppf ty
   | Constant (Enumerator { enum; _ }) -> Ty.pp ppf (Enum enum)
+  | Constant (C_string { element; _ }) -> Ty.pp ppf (c_string element)
+  | Constant Null -> Ty.pp ppf Nullptr
+  | Expression { slot; _ } -> Ty.pp_slot ppf slot
 
 let type_differs name span ~earlier =
   Diagnostic.error span
@@ -179,6 +191,8 @@ let define_value definition value =
     match value.kind with
     | Function signature -> Function (Ty.define_signature definition signature)
     | Variable slot -> Variable (Ty.define definition slot)
+    | Expression { slot; gives } ->
+        Expression { slot = Ty.define definition slot; gives }
     | Constant _ as constant -> constant
   in
   { value with kind }
@@ -192,7 +206,9 @@ let passes_to_c symbol value =
   | { linkage = C_symbol; kind = Function { params; result; _ } } ->
       result :: params
       |> List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty))
-  | { linkage = Native; _ } | { kind = Variable _ | Constant _; _ } -> false
+  | { linkage = Native | C_wrapper _; _ }
+  | { kind = Variable _ | Constant _ | Expression _; _ } ->
+      false
 
 (* The interface could not tell that the type is an array. *)
 let check_passed_to_c types elaborate declared decl =
@@ -226,14 +242,14 @@ let reconcile earlier later =
       let params = List.map2 Ty.reconcile a.params b.params in
       Function { a with params; result = Ty.reconcile a.result b.result }
   | Variable a, Variable b -> Variable (Ty.reconcile_slots a b)
-  | (Function _ | Variable _ | Constant _), _ -> earlier
+  | (Function _ | Variable _ | Constant _ | Expression _), _ -> earlier
 
 (* A function and a variable of one name have been reported by [Modules]. *)
 let agree a b =
   match (a, b) with
   | Function a, Function b -> Ty.signatures_agree a b
   | Variable a, Variable b -> Ty.slots_agree a b
-  | (Function _ | Variable _ | Constant _), _ -> true
+  | (Function _ | Variable _ | Constant _ | Expression _), _ -> true
 
 let add_symbol st symbol span value =
   let set value = st.values <- Symbol.Map.add symbol value st.values in
@@ -274,7 +290,7 @@ let function_ st decl =
   let passed node ty =
     match (linkage, node) with
     | C_symbol, Some node -> passed_to_c st node ty
-    | C_symbol, None | Native, _ -> ty
+    | C_symbol, None | (Native | C_wrapper _), _ -> ty
   in
   let param p = Elaborate.param st.elaborate p |> passed (Param.ty p) in
   let result =

@@ -1,0 +1,6 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+void show() {
+    c::printf(c"%d\n", own::next());
+}

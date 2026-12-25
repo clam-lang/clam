@@ -233,7 +233,7 @@ let pp_struct_definition ppf { id; body; packing = _ } =
       Format.fprintf ppf "%a : %a {%a}@," pp_struct id Integer.pp tag
         (pp_commas pp_payload) payloads
 
-let pp ppf { structs; imports; variables; functions; file = _ } =
+let pp ppf { structs; imports; variables; functions; file = _; wrappers = _ } =
   let all pp ppf = List.iter (pp ppf) in
   let structs =
     Symbol.Body_id.Map.bindings structs

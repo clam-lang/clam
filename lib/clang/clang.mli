@@ -34,6 +34,7 @@ type kind =
   | Reference  (** an expression that is the name of something *)
   | Wrapper  (** parentheses, or a conversion that is not written *)
   | Asm_label
+  | String_literal  (** Its name is its text, with the escapes of C. *)
   | Other
 
 val declarations : unit_ -> cursor list
@@ -72,6 +73,9 @@ type linkage =
   | Internal  (** `static`, or `inline` with no `extern` *)
 
 val linkage : cursor -> linkage
+
+val is_thread_local : cursor -> bool
+(** Of a variable. *)
 
 val offset : cursor -> int
 (** Of a field, in bits. *)

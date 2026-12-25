@@ -85,7 +85,7 @@ let variable st module_ v : Typed.variable option =
       Cst.Node.span (expr_syntax e)
       |> Option.and_then (fun span -> constant st span value)
       |> Option.map (fun value -> { Typed.symbol; ty; value })
-  | Some (_, (Function _ | Constant _)), _ | None, _ -> None
+  | Some (_, (Function _ | Constant _ | Expression _)), _ | None, _ -> None
 
 let is_extern (token : Token.t) =
   match token.kind with Extern -> true | _ -> false

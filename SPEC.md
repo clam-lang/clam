@@ -1010,6 +1010,7 @@ Native code has C's representation of arithmetic types, pointers, structs, union
 | a return type `void` | `void` |
 
 - A struct or union that its header packs, with `#pragma pack` or an attribute, keeps its layout. `&` and a slice of a member that may not be aligned for its type are errors. The member can be read, assigned to and copied.
+- A function or variable that the header itself defines, as `static` or `inline`, is imported as any other. As in C, one that is `static` can differ for each list of headers.
 - An imported function is called directly, with C's calling convention. A function declared with `...` may be called with variable arguments.
 - **Unspecified**: how a declaration is imported when it uses a C23 feature that is not in the first version: a flexible array member, a variable-length array, `_Atomic` or `_BitInt`.
 
@@ -1029,6 +1030,7 @@ tag-name:
 Declarations in a header are imported after macro expansion. A macro definition is imported by parsing its replacement list as a C expression:
 
 - If it is an object-like macro whose replacement is a constant expression, it is imported as a `constexpr` constant: `EOF`, `O_RDONLY`.
+- A string literal is a constant of the type of `c"..."`, `const char*`. A null pointer constant such as `NULL` is `nullptr`.
 - If it is an object-like macro whose replacement is another expression, its name stands for that expression, evaluated at each use. It can be assigned to if the expression is an lvalue: `stdout`, `errno`.
 - A function-like macro, and a macro whose replacement is not an expression, is not imported.
 

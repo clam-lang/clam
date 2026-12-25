@@ -76,6 +76,7 @@ type kind =
   | Reference
   | Wrapper
   | Asm_label
+  | String_literal
   | Other
 
 let kinds =
@@ -92,6 +93,7 @@ let kinds =
     (T.reference, Reference);
     (T.unexposed_expr, Wrapper);
     (T.paren_expr, Wrapper);
+    (T.string_literal, String_literal);
     (T.asm_label, Asm_label);
   ]
 
@@ -139,6 +141,7 @@ let linkage cursor =
   then Internal
   else External
 
+let is_thread_local cursor = F.thread_local cursor <> T.no_thread_local
 let offset cursor = Signed.LLong.to_int (F.offset cursor)
 let underlying = F.underlying
 let enum_type = F.enum_type

@@ -19,7 +19,21 @@
 
 ## Macros
 
-The macros with no parameters are found in a first reading. A second has a function for each after the headers, `void c6_macro_0(void) { __auto_type value = (EOF); }`, and clang evaluates the variable. A macro with an error in its line is no expression and is left out. One that is only the name of a function or variable, as `stdout` is, is that function or variable.
+The macros with no parameters are found in a first reading. A second (`second_reading`) has functions after the headers, each on one line, and what has an error in its line is not valid.
+
+- `void c6_value_0(void) { __auto_type value = (EOF); }` gives the type, and the value of a number or a string. A macro with an error here is no expression and is left out.
+- `c6_null_0` is valid only for a null pointer constant.
+- A macro that is only the name of a function or variable, as `stdout` is, is that function or variable.
+- Any other is an `Interface.Expression`, reached by a wrapper.
+
+## Wrappers
+
+What has no symbol to link against is reached by a function in C, a `C_wrapper.t`: `typeof((errno))* c6_..._errno(void) { return &(errno); }`. There is one kind for a macro that has an address, one for a macro that is only a value, and one that calls a function which its header defines or gives another symbol. A variable that is `static`, renamed or `_Thread_local` is reached as a macro with an address is.
+
+- The code of every wrapper is in the second reading, and only a valid one is used, so the C compiler has no errors to give later.
+- The checker has an `Expression` be a call, or what the pointer from a call points to. Nothing after it knows of macros.
+- `Core.t` has the wrappers that a module uses. The driver writes one C file for each list of headers, which has those and nothing else.
+- The symbol has a digest of the headers and the code in it, so it does not depend on what else is imported.
 
 ## The binding
 

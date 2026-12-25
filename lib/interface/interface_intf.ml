@@ -2,16 +2,26 @@ module Types = struct
   type linkage =
     | Native
     | C_symbol  (** declared [extern]: the symbol is the name itself *)
+    | C_wrapper of C_wrapper.t  (** the symbol is that of this function *)
 
   type constant =
     | Integer_constant of { ty : Integer.t; value : Z.t }
     | Floating_constant of { ty : Floating.t; value : float }
     | Enumerator of { enum : Ty.enum; value : Z.t }
+    | C_string of { element : Integer.t; units : int list }
+        (** as [c"..."], with no zero at the end *)
+    | Null
+
+  (** What evaluating a C expression gives. *)
+  type gives = Place | Value
 
   type kind =
     | Function of Ty.signature
     | Variable of Ty.slot
     | Constant of constant
+    | Expression of { slot : Ty.slot; gives : gives }
+        (** of C's, evaluated at each use, by a function that returns the value
+            or a pointer to the place *)
 
   type value = { kind : kind; linkage : linkage }
 
@@ -37,6 +47,12 @@ module type S = sig
 
   val prelude : Target.t -> t
   (** The types that every module has without an include. *)
+
+  val c_string : Integer.t -> Ty.t
+  (** The type of [c"..."], for this type of `char`. *)
+
+  val evaluating : Ty.slot -> gives -> Ty.signature
+  (** Of the function that an [Expression] is evaluated by. *)
 
   val union : t -> t -> t
   (** Of different modules, or of a module and its own interface. *)

@@ -108,7 +108,7 @@ let members_of { body; _ } =
   | Members members | Alternatives members -> List.map ty_of_field members
   | Cases { tag; payloads } -> Integer tag :: List.filter_map Fun.id payloads
 
-let written { structs; imports; variables; functions; file = _ } =
+let written { structs; imports; variables; functions; file = _; wrappers = _ } =
   let members =
     Body_id.Map.bindings structs
     |> List.concat_map (fun (id, struct_) ->

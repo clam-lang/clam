@@ -65,6 +65,7 @@ module Types (F : Ctypes.TYPE) = struct
   let non_null = int_constant "CXTypeNullability_NonNull"
   let evaluated_int = int_constant "CXEval_Int"
   let evaluated_float = int_constant "CXEval_Float"
+  let no_thread_local = int_constant "CXTLS_None"
 
   (* Kinds of cursors *)
 
@@ -81,6 +82,7 @@ module Types (F : Ctypes.TYPE) = struct
   let asm_label = int_constant "CXCursor_AsmLabelAttr"
   let unexposed_expr = int_constant "CXCursor_UnexposedExpr"
   let paren_expr = int_constant "CXCursor_ParenExpr"
+  let string_literal = int_constant "CXCursor_StringLiteral"
 
   (* Kinds of types *)
 

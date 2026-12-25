@@ -438,7 +438,9 @@ let pp_function ppf { symbol; params; result; body } =
 let pp_all pp ppf list = List.iter (pp ppf) list
 
 (* The margin is out of reach, so that lines break only where asked. *)
-let emit ({ file; imports; variables; functions; structs = _ } as core) =
+let emit
+    ({ file; imports; variables; functions; structs = _; wrappers = _ } as core)
+    =
   let types = Aggregates.used core in
   let buffer = Buffer.create 1024 in
   let ppf = Format.formatter_of_buffer buffer in

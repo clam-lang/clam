@@ -4,6 +4,7 @@
   (:standard -open Stdx))
  (libraries
   stdx
+  c_wrapper
   source
   token
   cst

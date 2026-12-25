@@ -218,6 +218,7 @@ type t = {
   structs : struct_ Symbol.Body_id.Map.t;
   imports : import list;
       (** every function and variable the module uses or defines, declared *)
+  wrappers : C_wrapper.t list;  (** that define some of them *)
   variables : variable list;
   functions : fn list;
 }

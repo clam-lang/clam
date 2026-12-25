@@ -84,6 +84,7 @@ module Functions (F : Ctypes.FOREIGN) = struct
   let bit_width = of_cursor "clang_getFieldDeclBitWidth" int
   let is_inline = of_cursor "clang_Cursor_isFunctionInlined" uint
   let storage = of_cursor "clang_Cursor_getStorageClass" int
+  let thread_local = of_cursor "clang_getCursorTLSKind" int
   let offset = of_cursor "clang_Cursor_getOffsetOfField" llong
   let underlying = of_cursor "clang_getTypedefDeclUnderlyingType" Types.ty
   let enum_type = of_cursor "clang_getEnumDeclIntegerType" Types.ty

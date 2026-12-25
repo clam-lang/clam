@@ -42,18 +42,6 @@ error: `real`, which uses the C type `long double`, is not implemented yet
     ┌─ main.c6:18:10
  18 │      own::real();
     │           ^^^^ 
-error: `inlined`, which its header defines instead of a library, is not implemented yet
-    ┌─ main.c6:21:10
- 21 │      own::inlined();
-    │           ^^^^^^^ 
-error: `hidden`, which its header defines instead of a library, is not implemented yet
-    ┌─ main.c6:22:10
- 22 │      own::hidden();
-    │           ^^^^^^ 
-error: `renamed`, which has another name in its library, is not implemented yet
-    ┌─ main.c6:23:10
- 23 │      own::renamed();
-    │           ^^^^^^^ 
 error: `spin`, which uses the C type `volatile int`, is not implemented yet
     ┌─ main.c6:24:10
  24 │      own::spin;
@@ -74,18 +62,10 @@ error: only a function can be called
     ┌─ main.c6:28:5
  28 │      own::ONE();
     │      ^^^^^^^^ not a function
-error: `FLOAT`, a macro that is not a constant number, is not implemented yet
+error: `FLOAT`, which uses the C type `long double`, is not implemented yet
     ┌─ main.c6:29:10
  29 │      own::FLOAT;
     │           ^^^^^ 
-error: `CALL`, a macro that is not a constant number, is not implemented yet
-    ┌─ main.c6:30:10
- 30 │      own::CALL;
-    │           ^^^^ 
-error: `TEXT`, a macro that is not a constant number, is not implemented yet
-    ┌─ main.c6:31:10
- 31 │      own::TEXT;
-    │           ^^^^ 
 error: module `own` has nothing named `TWICE`
     ┌─ main.c6:32:10
  32 │      own::TWICE(1);

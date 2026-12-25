@@ -1,0 +1,47 @@
+module own = #include "own.h";
+module c = #include("<stdio.h>", "<errno.h>", "<math.h>", "<signal.h>", "<ctype.h>", "<fcntl.h>");
+module other = #include "other";
+
+int twice(int n) { return n * 2; }
+
+int main() {
+    c::printf(c"%s|%s|%s|\n", own::NAME, own::PARENTHESIZED, own::EMPTY);
+    const char* name = own::NAME;
+    c::printf(c"%c\n", *name);
+
+    int*? none = own::NOTHING;
+    c::printf(c"%d %d\n", #as(int, none == own::NOTHING), #as(int, own::FAILED == nullptr));
+
+    own::add(3);
+    own::COUNTER += 4;
+    c::printf(c"%d\n", own::NEXT);
+    c::printf(c"%d\n", own::next());
+    int* counter = &own::COUNTER;
+    *counter = 20;
+    c::printf(c"%d %d %d\n", own::NEGATED, own::counter, *own::ADDRESS!);
+    own::counter--;
+    c::printf(c"%d %d\n", own::PAIR.a, own::PAIR.b);
+    c::printf(c"%d\n", own::ORIGIN_A);
+    c::printf(c"%d %d\n", own::LAST, own::limits[1]);
+    for (int i = 0; i < 3; i++) c::printf(c"%d ", own::limits[i]);
+    c::printf(c"\n");
+    const char* escapes = own::ESCAPES;
+    for (int i = 0; i < 20; i++) c::printf(c"%02x", #trunc(unsigned char, escapes[i]));
+    c::printf(c"\n");
+
+    int[2] by = { 100, 200 };
+    struct own::pair p = own::swapped({ 1, 2 }, twice, &by[0]);
+    c::printf(c"%d %d\n", p.a, p.b);
+    int(int)* call = own::ABS;
+    c::printf(c"%d %d %d\n", call(-4), own::renamed_abs(-5), own::THROUGH!(-6));
+    c::printf(c"%d\n", #as(int, own::HANDLER == nullptr));
+
+    c::errno = 0;
+    c::open(c"/nothing/here", c::O_RDONLY);
+    c::printf(c"%d\n", #as(int, c::errno == c::ENOENT));
+    c::printf(c"%d\n", #as(int, c::isdigit('7') != 0));
+    c::signal(c::SIGINT, c::SIG_IGN);
+    c::raise(c::SIGINT);
+    other::show();
+    return 0;
+}

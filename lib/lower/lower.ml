@@ -76,6 +76,7 @@ let global_of symbol (value : Interface.value) : Core.global =
   match value.linkage with
   | Native -> Native symbol
   | C_symbol -> C_symbol (Symbol.name symbol)
+  | C_wrapper { symbol; _ } -> C_symbol symbol
 
 let global st symbol =
   match Symbols.find_opt symbol st.values with
@@ -962,7 +963,14 @@ let import symbol (value : Interface.value) : Core.import =
            (result :: params) ->
       Import_address global
   | Function called -> Import_function (global, signature called)
+  | Expression { slot; gives } ->
+      Import_function (global, signature (Interface.evaluating slot gives))
   | Constant _ -> failwith "a constant that is linked against"
+
+let wrapper (value : Interface.value) =
+  match value.linkage with
+  | C_wrapper wrapper -> Some wrapper
+  | Native | C_symbol -> None
 
 let run ~(interface : Interface.t) ~file ~text
     ({ functions; variables; structs } : Typed.t) : Core.t =
@@ -983,4 +991,8 @@ let run ~(interface : Interface.t) ~file ~text
     Symbols.bindings st.used
     |> List.map (fun (symbol, value) -> import symbol value)
   in
-  { file; structs; imports; variables; functions }
+  let wrappers =
+    Symbols.bindings st.used
+    |> List.filter_map (fun (_, value) -> wrapper value)
+  in
+  { file; structs; imports; wrappers; variables; functions }

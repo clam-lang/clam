@@ -1,0 +1,29 @@
+module own = #include "own.h";
+module c = #include "<errno.h>";
+
+int at_start = c::errno;
+int* address = &c::errno;
+int constant = own::FIXED;
+
+int main() {
+    own::variadic(1, 2);
+    own::real();
+    own::changing;
+    own::ARRAY;
+    own::REAL;
+    own::NOT_AN_EXPRESSION;
+    own::NOTHING;
+    own::UNKNOWN;
+    own::FIXED = 4;
+    own::fixed = 4;
+    own::NUMBER = 1;
+    &own::NUMBER;
+    own::WIDE;
+    int wrong = own::SPLIT;
+    char* text = own::SPLIT;
+    c::errno = c"text";
+    c::errno();
+    own::NOT_CONSTANT;
+    own::LOW;
+    return 0;
+}

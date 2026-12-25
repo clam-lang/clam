@@ -260,6 +260,7 @@ type name =
   | Local_or_global of Ty.slot
   | Function_name of Ty.signature
   | Constant_name of Interface.constant
+  | Expression_name of { slot : Ty.slot; gives : Interface.gives }
   | Type_name
 
 (* What a symbol is. [None] when its declaration has been reported. *)
@@ -275,6 +276,8 @@ let kind_of (st : State.t) symbol =
       Some (Constant_name constant)
   | None, None, Some { kind = Function signature; _ } ->
       Some (Function_name signature)
+  | None, None, Some { kind = Expression { slot; gives }; _ } ->
+      Some (Expression_name { slot; gives })
   | None, None, None
     when Symbols.mem symbol st.local_types
          || Symbols.mem symbol st.interface.types ->
@@ -712,7 +715,22 @@ and locate_path st e p =
       Value (typed (Floating value) (Floating ty))
   | Some (_, Constant_name (Enumerator { enum; value })) ->
       Value (typed (Int value) (Enum enum))
+  | Some (_, Constant_name (C_string { element; units })) ->
+      Value (typed (Text units) (Interface.c_string element))
+  | Some (_, Constant_name Null) -> Value (typed Null Nullptr)
+  | Some (symbol, Expression_name { slot; gives }) ->
+      evaluated symbol slot gives
   | Some (_, Type_name) -> Value (reject st e Errors.type_as_value)
+
+and evaluated symbol slot gives =
+  let signature = Interface.evaluating slot gives in
+  let callee =
+    typed (Function symbol) (Pointer (Ty.mutable_ (Function signature)))
+  in
+  let result = typed (Call { callee; args = [] }) signature.result in
+  match gives with
+  | Place -> In_place (Deref result, slot)
+  | Value -> Value result
 
 and dereference st e (pointer : Typed.expr) =
   let rejected diagnostic = Value (reject st e diagnostic) in
@@ -895,7 +913,7 @@ and target st e =
     | Some (_, Function_name _) ->
         ignore (reject st e Errors.not_a_variable);
         None
-    | Some (_, (Type_name | Constant_name _)) | None ->
+    | Some (_, (Type_name | Constant_name _ | Expression_name _)) | None ->
         place st e ~otherwise:Errors.not_a_variable
   in
   match found with

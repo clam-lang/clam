@@ -183,6 +183,7 @@ let show src =
         file = "main.c6";
         structs = Symbol.Body_id.Map.empty;
         imports = [];
+        wrappers = [];
         variables = [];
         functions = [];
       }

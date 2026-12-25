@@ -263,7 +263,7 @@ let check path =
 
 let generate { module_; typed } =
   let { path; text; _ } = module_.parsed in
-  Lower.run ~interface:module_.types ~file:path ~text typed |> C_backend.emit
+  Lower.run ~interface:module_.types ~file:path ~text typed
 
 (* The program *)
 
@@ -382,9 +382,14 @@ let program st path =
           Ids.bindings checked
           |> List.map (fun (_, module_) -> generate module_)
         in
+        let wrappers =
+          modules
+          |> List.concat_map (fun ({ wrappers; _ } : Core.t) -> wrappers)
+        in
         C_backend.runtime target
         :: C_backend.entry_point ~main:symbol parameters
-        :: modules)
+        :: List.map C_backend.emit modules
+        @ C_wrapper.sources ~root:(Sys.getcwd ()) wrappers)
 
 let build path ~output =
   start @@ fun st -> program st path |> Option.map (link ~output)
