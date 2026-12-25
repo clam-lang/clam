@@ -24,6 +24,7 @@ Every declaration of a name must have the same type. The parts that differ becom
 - While a `.clm` is read, each type its interface declares abstract gets its definition, and `Ty.define` puts the definition in the types the interface gave. Nothing after `Interface.read` meets one of the module's own abstract types.
 - One that the `.clm` does not define has been reported by `Modules`, and becomes `Error`.
 - `Elaborate` rejects an abstract type where a size is needed. A parameter or a result can have one, so `Check` rejects defining and calling such a function.
+- C passes no array by value. `Interface` rejects one that an `extern` function takes or returns, and then, when the members of every struct are known, one in any function type that `Ty.passed_in` finds in the type of an `extern` declaration.
 
 ## Check
 

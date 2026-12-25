@@ -144,6 +144,11 @@ val reconcile_slots : slot -> slot -> slot
 val holds_by_value : structs -> Body_id.t -> t -> bool
 (** Whether a value of the type has one of the struct or union in it. *)
 
+val passed_in : structs -> t -> t list
+(** What the function types in a type take or return by value, however far
+    behind pointers and members they are. Not looked for in the members of a C
+    struct, which a header has declared. *)
+
 val has_zero : structs -> enums -> t -> bool
 (** Whether every part of a value of the type can be zero, `false` or null, so
     that empty braces can stand for it. An enum has a zero if one of its

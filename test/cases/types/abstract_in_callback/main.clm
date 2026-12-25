@@ -1,0 +1,4 @@
+type Array = int[4];
+type Fine = int;
+
+int main() { return 0; }

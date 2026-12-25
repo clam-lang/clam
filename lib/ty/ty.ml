@@ -291,6 +291,30 @@ let held_by_value structs ty =
 let holds_by_value structs target ty =
   held_by_value structs ty |> Body_id.Set.mem target
 
+let passed_in structs ty =
+  let rec add (seen, passed) ty =
+    match ty with
+    | Pointer { ty; _ } | Slice { ty; _ } | Array { element = { ty; _ }; _ } ->
+        add (seen, passed) ty
+    | Optional ty -> add (seen, passed) ty
+    | Function { params; result; _ } ->
+        let by_value = result :: params in
+        List.fold ~init:(seen, List.rev_append by_value passed) add by_value
+    | (Struct id | Union id | Enum_union id)
+      when not
+             (Body_id.Set.mem id seen
+             || Symbol.Module_id.equal (Body_id.module_ id) Symbol.Module_id.c)
+      ->
+        fields structs id
+        |> List.map (fun { slot; _ } -> slot.ty)
+        |> List.fold ~init:(Body_id.Set.add id seen, passed) add
+    | Struct _ | Union _ | Enum_union _ | Integer _ | Floating _ | Bool | Void
+    | Nullptr | Enum _ | Abstract _ | Error ->
+        (seen, passed)
+  in
+  let _, passed = add (Body_id.Set.empty, []) ty in
+  List.rev passed
+
 (* [holds] is asked of the value, and of each member of what it has in it. *)
 let for_all_parts structs slot ~holds =
   holds slot

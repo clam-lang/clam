@@ -181,9 +181,11 @@ error: a C function cannot take or return an array by value
     ┌─ array_types.clm:37:8
  37 │  extern int[2] by_value(int[3] xs);
     │         ^^^^^^ has type `int[2]`
-    = help: use a pointer to the first element, as C does: `T*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[2]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[2]*`
 error: a C function cannot take or return an array by value
     ┌─ array_types.clm:37:24
  37 │  extern int[2] by_value(int[3] xs);
     │                         ^^^^^^ has type `int[3]`
-    = help: use a pointer to the first element, as C does: `T*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[3]*`

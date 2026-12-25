@@ -1,0 +1,3 @@
+type Array;
+type Fine;
+extern void call(void(Array)* f, void(Fine)* g, void(Array*)* h);
