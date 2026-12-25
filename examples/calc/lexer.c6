@@ -1,0 +1,27 @@
+module ctype = #include "<ctype.h>";
+
+bool is_space(char c) { return ctype::isspace(c) != 0; }
+bool is_digit(char c) { return ctype::isdigit(c) != 0; }
+
+Token next(Lexer* lexer) {
+    while (is_space(lexer.text[lexer.pos])) lexer.pos++;
+
+    char first = lexer.text[lexer.pos];
+    if (first == '\0') return { .end = {} };
+    if (!is_digit(first)) {
+        lexer.pos++;
+        return { .symbol = first };
+    }
+
+    long number = 0;
+    while (is_digit(lexer.text[lexer.pos])) {
+        number = number * 10 + (lexer.text[lexer.pos] - '0');
+        lexer.pos++;
+    }
+    return { .number = number };
+}
+
+Token peek(const Lexer* lexer) {
+    Lexer copy = *lexer;
+    return next(&copy);
+}

@@ -1,0 +1,107 @@
+// Evaluates an expression: main "2 * (3 + 4) - 10 / 5" prints 12.
+// Overflow and division by zero stop the program.
+
+module stdio = #include "<stdio.h>";
+module lexer = #include "lexer";
+
+using lexer::{Lexer, Token};
+
+type Result = enum union {
+    long value;
+    const char* error;
+};
+
+Result apply(char operator, long a, long b) {
+    switch (operator) {
+        case '+': return { .value = a + b };
+        case '-': return { .value = a - b };
+        case '*': return { .value = a * b };
+        case '/': return { .value = a / b };
+        default: return { .error = c"unknown operator" };
+    }
+}
+
+// How tightly an operator binds, or 0 for any other character.
+int precedence(char operator) {
+    switch (operator) {
+        case '+': case '-': return 1;
+        case '*': case '/': return 2;
+        default: return 0;
+    }
+}
+
+Result operand(Lexer* l) {
+    switch (lexer::next(l)) {
+        case .number(n): return { .value = n };
+        case .symbol(c): return c == '(' ? group(l) : (Result){ .error = c"expected a number" };
+        case .end: return { .error = c"unexpected end" };
+    }
+}
+
+Result group(Lexer* l) {
+    Result inner = expression(l, 1);
+    switch (lexer::next(l)) {
+        case .symbol(c): if (c == ')') return inner;
+        case .number:
+        case .end:
+    }
+    switch (inner) {
+        case .value: return { .error = c"expected `)`" };
+        case .error: return inner;
+    }
+}
+
+// Operators that bind at least as tightly as `lowest`.
+Result expression(Lexer* l, int lowest) {
+    Result left = operand(l);
+    while (true) {
+        char operator = 0;
+        switch (lexer::peek(l)) {
+            case .symbol(c): operator = c;
+            case .number:
+            case .end:
+        }
+        int binds = precedence(operator);
+        if (binds == 0 || binds < lowest) return left;
+        lexer::next(l);
+
+        Result right = expression(l, binds + 1);
+        switch (left) {
+            case .error: return left;
+            case .value(a):
+                switch (right) {
+                    case .error: return right;
+                    case .value(b): left = apply(operator, a, b);
+                }
+        }
+    }
+}
+
+// An expression with nothing after it.
+Result evaluate(Lexer* l) {
+    Result result = expression(l, 1);
+    switch (result) {
+        case .error: return result;
+        case .value:
+    }
+    switch (lexer::next(l)) {
+        case .end: return result;
+        default: return { .error = c"unexpected text after the expression" };
+    }
+}
+
+int main(char*[] args) {
+    if (args.len != 2) {
+        stdio::fprintf(stdio::stderr, c"usage: %s EXPRESSION\n", args[0]);
+        return 2;
+    }
+    Lexer l = { .text = args[1], .pos = 0 };
+    switch (evaluate(&l)) {
+        case .value(n):
+            stdio::printf(c"%ld\n", n);
+            return 0;
+        case .error(message):
+            stdio::fprintf(stdio::stderr, c"error: %s\n", message);
+            return 1;
+    }
+}

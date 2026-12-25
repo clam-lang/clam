@@ -1,0 +1,6 @@
+module stdio = #include "<stdio.h>";
+
+int main() {
+    stdio::puts(c"hello, world");
+    return 0;
+}

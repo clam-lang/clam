@@ -1,0 +1,15 @@
+// Splits an expression, which is a C string, into tokens.
+
+type Token = enum union {
+    long number;
+    char symbol;
+    void end;
+};
+
+type Lexer = struct { const char* text; size_t pos; };
+
+// The next token, which stays the next one.
+Token peek(const Lexer* lexer);
+
+// The next token, which is then behind.
+Token next(Lexer* lexer);

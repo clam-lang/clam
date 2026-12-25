@@ -1,2 +1,7 @@
 (cram
  (deps %{bin:c6} %{bin:c6c}))
+
+(cram
+ (applies_to examples)
+ (deps
+  (source_tree ../../examples)))
