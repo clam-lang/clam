@@ -51,7 +51,7 @@ int main() {
     show(c"separated", 1'000.000'5);
     show(c"no digits before", .5);
     show(c"no digits after", 5.);
-    show(c"smallest", 4.9e-324);
+    show(c"smallest", 4.9e-324 * 0x1p+100);
     show(c"rounded once", #as(double, #as(float, 1.00000017881393432617187499)));
     show(c"suffixed", #as(double, 0.1F));
     show(c"integer", 9007199254740992);

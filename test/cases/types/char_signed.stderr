@@ -1,0 +1,14 @@
+error: the value of a literal must fit its type, `char`
+    ┌─ char_signed.c6:1:10
+  1 │  char c = 0x80;
+    │           ^^^^ does not fit
+error: expected a value of type `char`
+    ┌─ char_signed.c6:4:9
+  4 │      c = s;
+    │          ^ has type `signed char`
+    = write the conversion: `#as(char, ...)`
+error: expected a value of type `char`
+    ┌─ char_signed.c6:5:9
+  5 │      c = u;
+    │          ^ has type `unsigned char`
+    = a value may not fit: `#narrow(char, ...)` checks that it does, and `#trunc` keeps its low bits

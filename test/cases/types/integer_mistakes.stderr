@@ -34,10 +34,10 @@ error: the value of a literal must fit an integer type
     ┌─ integer_mistakes.c6:10:14
  10 │  uint64_t i = 18446744073709551616;
     │               ^^^^^^^^^^^^^^^^^^^^ does not fit
-error: the value of a literal must fit its type, `char`
-    ┌─ integer_mistakes.c6:11:10
- 11 │  char j = 0x80;
-    │           ^^^^ does not fit
+error: the value of a literal must fit its type, `signed char`
+    ┌─ integer_mistakes.c6:11:12
+ 11 │  int8_t j = 0x80;
+    │             ^^^^ does not fit
 error: expected a value of type `int`
     ┌─ integer_mistakes.c6:12:9
  12 │  int k = 5u;
@@ -89,9 +89,9 @@ error: expected a value of type `int`
     = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits
 error: expected a value of type `char`
     ┌─ integer_mistakes.c6:26:9
- 26 │      c = s;
-    │          ^ has type `signed char`
-    = write the conversion: `#as(char, ...)`
+ 26 │      c = n;
+    │          ^ has type `int`
+    = a value may not fit: `#narrow(char, ...)` checks that it does, and `#trunc` keeps its low bits
 error: expected a value of type `int`
     ┌─ integer_mistakes.c6:27:9
  27 │      n = c;

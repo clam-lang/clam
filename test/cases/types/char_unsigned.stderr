@@ -1,0 +1,10 @@
+error: expected a value of type `char`
+    ┌─ char_unsigned.c6:4:9
+  4 │      c = s;
+    │          ^ has type `signed char`
+    = a value may not fit: `#narrow(char, ...)` checks that it does, and `#trunc` keeps its low bits
+error: expected a value of type `char`
+    ┌─ char_unsigned.c6:5:9
+  5 │      c = u;
+    │          ^ has type `unsigned char`
+    = write the conversion: `#as(char, ...)`

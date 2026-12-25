@@ -15,6 +15,13 @@ let rule ~command ~id ~base ~input ~deps =
      %s.stderr.actual))))\n"
     deps command input id pp_keep ".stdout" pp_keep ".stderr" base id base id
 
+(* What a case's files have in common, without an extension. *)
+let base dir f =
+  let path = Filename.concat dir f in
+  if Sys.file_exists path && Sys.is_directory path then
+    Filename.concat path "main"
+  else Filename.remove_extension path
+
 (* A case is [dir/name.c6], with [name.c6i] as its interface when that exists;
    [dir/name.c6i] alone; or a directory [dir/name/] holding [main.c6] and the
    files it uses. *)
@@ -60,6 +67,17 @@ let rec example tree rel =
       ~base:(Filename.concat "examples" id)
       ~input:path ~deps:""
 
+(* Whether a case runs on this machine. If it has a `.only` file, each line of
+   that is a system it runs on, or a system and an architecture. *)
+let runs_on ~system ~architecture base =
+  let only = Format.asprintf "%s.only" base in
+  let is_host line =
+    line = system || line = Format.asprintf "%s %s" system architecture
+  in
+  (not (Sys.file_exists only))
+  || In_channel.with_open_text only In_channel.input_all
+     |> String.split_on_char '\n' |> List.exists is_host
+
 (* The c6c command that a category's cases run. *)
 let command = function
   | "resolve" -> "resolve"
@@ -67,12 +85,18 @@ let command = function
   | "run" -> "run"
   | _ -> "parse"
 
-(* [gen CASES... --examples TREE...] *)
-let rec cases = function
+(* [gen SYSTEM ARCHITECTURE CASES... --examples TREE...] *)
+let rec cases ~runs = function
   | "--examples" :: trees -> List.iter (fun tree -> example tree "") trees
   | dir :: rest ->
-      List.iter (case ~command:(command dir) dir) (entries dir);
-      cases rest
+      entries dir
+      |> List.filter (fun f -> runs (base dir f))
+      |> List.iter (case ~command:(command dir) dir);
+      cases ~runs rest
   | [] -> ()
 
-let () = cases Sys.args
+let () =
+  match Sys.args with
+  | system :: architecture :: rest ->
+      cases ~runs:(runs_on ~system ~architecture) rest
+  | _ -> failwith "gen SYSTEM ARCHITECTURE CASES... --examples TREE..."

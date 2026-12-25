@@ -8,7 +8,7 @@ int8_t f = 128;
 int8_t g = -129;
 uint8_t h = 256;
 uint64_t i = 18446744073709551616;
-char j = 0x80;
+int8_t j = 0x80;
 int k = 5u;
 int l = 10L;
 long m = 5L + 1;
@@ -23,7 +23,7 @@ void f1(int8_t small, uint8_t byte, int n, unsigned u, long l, long long ll,
     l = ll;
     u = n;
     n = u;
-    c = s;
+    c = n;
     n = c;
     byte = b;
     b = byte;

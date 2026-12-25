@@ -10,7 +10,11 @@ static inline void add(int n) { counter += n; }
 static const int limits[3] = { 7, 8, 9 };
 static int first_variadic(int n, ...) { return n; }
 _Thread_local extern int per_thread;
+#ifdef __APPLE__
 int renamed_abs(int) __asm__("_abs");
+#else
+int renamed_abs(int) __asm__("abs");
+#endif
 
 #define NAME "own" " header"
 #define PARENTHESIZED (("in parentheses"))

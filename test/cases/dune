@@ -3,21 +3,25 @@
   (glob_files_rec syntax/*.c6)
   (glob_files_rec syntax/*.c6i)
   (glob_files_rec syntax/*.h)
+  (glob_files_rec syntax/*.only)
   (glob_files_rec syntax/*.stdout)
   (glob_files_rec syntax/*.stderr)
   (glob_files_rec resolve/*.c6)
   (glob_files_rec resolve/*.c6i)
   (glob_files_rec resolve/*.h)
+  (glob_files_rec resolve/*.only)
   (glob_files_rec resolve/*.stdout)
   (glob_files_rec resolve/*.stderr)
   (glob_files_rec types/*.c6)
   (glob_files_rec types/*.c6i)
   (glob_files_rec types/*.h)
+  (glob_files_rec types/*.only)
   (glob_files_rec types/*.stdout)
   (glob_files_rec types/*.stderr)
   (glob_files_rec run/*.c6)
   (glob_files_rec run/*.c6i)
   (glob_files_rec run/*.h)
+  (glob_files_rec run/*.only)
   (glob_files_rec run/*.flags)
   (glob_files_rec run/*.stdout)
   (glob_files_rec run/*.stderr)
@@ -32,6 +36,8 @@
    rules.inc
    (run
     %{exe:../gen/gen.exe}
+    %{system}
+    %{architecture}
     syntax
     resolve
     types

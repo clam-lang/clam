@@ -1,0 +1,8 @@
+module c = #include("<stdio.h>", "<mach/message.h>");
+
+int main() {
+    c::mach_msg_port_descriptor_t d = {};
+    d.`type` = 19;
+    c::printf(c"%u\n", d.`type`);
+    return 0;
+}

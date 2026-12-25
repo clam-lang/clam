@@ -1,5 +1,5 @@
 module own = #include "own.h";
-module c = #include("<stdio.h>", "<sys/wait.h>", "<mach/message.h>");
+module c = #include("<stdio.h>", "<sys/wait.h>");
 
 int main() {
     struct own::flags f = {};
@@ -15,8 +15,5 @@ int main() {
     c::printf(c"%u %u\n", p.disposition, p.`type`);
     union own::reg r = { .a = 1, .b = 2 };
     c::printf(c"%#x\n", r.all);
-    c::mach_msg_port_descriptor_t d = {};
-    d.`type` = 19;
-    c::printf(c"%u\n", d.`type`);
     return 0;
 }
