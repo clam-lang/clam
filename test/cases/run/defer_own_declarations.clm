@@ -7,7 +7,7 @@ int run(int n) {
         type Two = struct { int a; int b; };
         enum { ten = 10, twenty = 20 } which = twenty;
         int[] xs = { 1, 2, 3 };
-        Two t = { .a = n, .b = #cast(int, ten) };
+        Two t = { .a = n, .b = (int)ten };
         auto sum = t.a + t.b + xs[2];
         if (which == twenty) stdio::printf(c"%d ", sum);
     }

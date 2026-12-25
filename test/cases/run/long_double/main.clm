@@ -11,12 +11,12 @@ long double folded_4 = -0.1L / 0.3L;
 long double folded_5 = 1e-300L * 1e-20L;
 const long double whole = 18446744073709551615.0L;
 bool is_ordered = 0.1L < 0.2L && 0.0L == -0.0L;
-int truncated = #cast(int, -2.75L);
-double rounded = #cast(double, 0.1L);
+int truncated = (int)-2.75L;
+double rounded = (double)0.1L;
 long double[2] pair = { 1, -0.0 };
 
 void check(const char[] name, long double found, long double expected) {
-    if (found != expected) c::printf(c"%.*s: %La, not %La\n", #cast(int, name.len), name.ptr, found, expected);
+    if (found != expected) c::printf(c"%.*s: %La, not %La\n", (int)name.len, name.ptr, found, expected);
 }
 
 long double half(long double x) { return x / 2; }
@@ -24,7 +24,7 @@ double long square(Real x) { return x * x; }
 
 int main() {
     check("literal 0", 0.1L, own::literal_0());
-    check("a literal of type double", 0.1, #cast(double, 0.1L));
+    check("a literal of type double", 0.1, (double)0.1L);
     check("literal 1", 3.14159265358979323846264338327950288L, own::literal_1());
     check("literal 2", 1.00000000000000000005421010862427522L, own::literal_2());
     check("literal 3", 0x1.8p-3L, own::literal_3());
@@ -38,25 +38,25 @@ int main() {
     check("folded 3", folded_3, own::folded_3());
     check("folded 4", folded_4, own::folded_4());
     check("folded 5", folded_5, own::folded_5());
-    check("from integer", #cast(long double, 18446744073709551615u), own::from_integer());
+    check("from integer", (long double)18446744073709551615u, own::from_integer());
     check("a folded integer", whole, own::from_integer());
 
     long double x = 2;
     x *= 1.25;
     x++;
     c::printf(c"%Lg %Lg %Lg\n", x, -x, half(square(x)));
-    c::printf(c"%d %d %g\n", #cast(int, is_ordered), truncated, rounded);
+    c::printf(c"%d %d %g\n", (int)is_ordered, truncated, rounded);
     c::printf(c"%Lg %Lg\n", pair[0], pair[1]);
-    float narrow = #cast(float, x);
-    long double back = #cast(long double, narrow) + #cast(long double, 0.5);
-    c::printf(c"%g %Lg\n", #cast(double, narrow), back);
-    c::printf(c"%d %u %d\n", #cast(int, x), #cast(unsigned int, x * 2), #cast(int, x > 3 ? true : false));
+    float narrow = (float)x;
+    long double back = (long double)narrow + (long double)0.5;
+    c::printf(c"%g %Lg\n", (double)narrow, back);
+    c::printf(c"%d %u %d\n", (int)x, (unsigned int)(x * 2), (int)(x > 3 ? true : false));
 
     struct own::both b = { 'a', 1.5, 'b' };
     b = own::swapped(b);
     c::printf(c"%c %Lg %c\n", b.before, b.value, b.after);
     c::printf(c"%Lg %Lg\n", own::applied(half, 3), own::sqrtl(2.25));
-    c::printf(c"%d\n", #cast(int, own::WIDEST > 1e300 && own::DIGITS >= 53));
+    c::printf(c"%d\n", (int)(own::WIDEST > 1e300 && own::DIGITS >= 53));
     if (x) c::printf(c"%Lg\n", 1 / 0.0L);
     volatile long double kept = 1;
     kept += 1;

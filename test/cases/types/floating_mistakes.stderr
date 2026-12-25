@@ -2,12 +2,12 @@ error: constant does not fit in `int`
     ┌─ floating_mistakes.clm:1:20
   1 │  int from_literal = 1.5;
     │                     ^^^ would become `1`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway
 error: constant does not fit in `float`
     ┌─ floating_mistakes.clm:6:19
   6 │  float too_large = 1e39;
     │                    ^^^^ too large
-    = help: use `#cast(float, ...)` to convert it anyway
+    = help: use `(float)(...)` to convert it anyway
 error: literal out of range for `double`
     ┌─ floating_mistakes.clm:7:25
   7 │  double much_too_large = 1e309;

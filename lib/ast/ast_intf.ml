@@ -79,6 +79,7 @@ module Types = struct
   type expr_sizeof = [ `Expr_sizeof ] node
   type expr_alignof = [ `Expr_alignof ] node
   type expr_compound = [ `Expr_compound ] node
+  type expr_cast = [ `Expr_cast ] node
   type expr_macro = [ `Expr_macro ] node
   type expr_braced = [ `Expr_braced ] node
   type init_item = [ `Init_item ] node
@@ -161,6 +162,7 @@ module Types = struct
     | Expr_sizeof of expr_sizeof
     | Expr_alignof of expr_alignof
     | Expr_compound of expr_compound
+    | Expr_cast of expr_cast
     | Expr_macro of expr_macro
     | Expr_braced of expr_braced
     | Expr_error of error
@@ -733,6 +735,10 @@ module type EXPR_VIEWS = sig
 
   module Expr_paren : sig
     val inner : expr_paren -> expr option
+
+    val as_type : expr_paren -> type_or_expr option
+    (** What [(T)] is if [T] names a type, as in the cast [(T)(x)], which has
+        the tree of a call. *)
   end
 
   module Expr_prefix : sig
@@ -800,6 +806,13 @@ module type EXPR_VIEWS = sig
         rejects an operand that is not a type. *)
 
     val initializer_ : expr_compound -> expr_braced option
+  end
+
+  module Expr_cast : sig
+    val ty : expr_cast -> operand option
+    (** As {!Expr_compound.ty}. *)
+
+    val operand : expr_cast -> expr option
   end
 
   module Expr_macro : sig

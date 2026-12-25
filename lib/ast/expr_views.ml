@@ -14,6 +14,16 @@ end
 
 module Expr_paren = struct
   let inner n = first_kid expr n
+
+  let as_type n =
+    let named p =
+      match (Expr_path.path p, Expr_path.type_args p) with
+      | Some path, None ->
+          let path : Cst.child = Tree (syntax path).green in
+          Some (view (Node.root { Cst.kind = TypeOrExpr; children = [ path ] }))
+      | _, Some _ | None, _ -> None
+    in
+    match inner n with Some (Expr_path p) -> named p | _ -> None
 end
 
 let operator n =
@@ -115,6 +125,11 @@ end
 module Expr_compound = struct
   let ty n = first_kid operand n
   let initializer_ n = child Cst.EBraced n
+end
+
+module Expr_cast = struct
+  let ty n = first_kid operand n
+  let operand n = n |> after [ Token.RParen ] |> first expr
 end
 
 module Expr_macro = struct

@@ -176,7 +176,7 @@ error: constant does not fit in `int`
     ┌─ function_pointers.clm:39:7
  39 │      p(1.5);
     │        ^^^ would become `1`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway
 error: cannot call a pointer that may be null
     ┌─ function_pointers.clm:41:5
  41 │      q(1);
@@ -292,17 +292,17 @@ error: mismatched types
     │               ^ expected `bool`, found `int(int)*`
 error: casting `int(int)*` to `void*` is invalid
     ┌─ function_pointers.clm:69:5
- 69 │      #cast(void*, p);
-    │      ^^^^^^^^^^^^^^^ invalid cast
+ 69 │      (void*)p;
+    │      ^^^^^^^^ invalid cast
 error: cannot use a function type by value
-    ┌─ function_pointers.clm:71:11
- 71 │      #cast(F, p);
-    │            ^ not a pointer
+    ┌─ function_pointers.clm:71:6
+ 71 │      (F)p;
+    │       ^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: casting `void*` to `int(int)*` is invalid
     ┌─ function_pointers.clm:72:5
- 72 │      #cast(F*, v);
-    │      ^^^^^^^^^^^^ invalid cast
+ 72 │      (F*)v;
+    │      ^^^^^ invalid cast
 error: cannot `switch` on a value of type `int(int)*`
     ┌─ function_pointers.clm:73:12
  73 │      switch (p) { case 1: }

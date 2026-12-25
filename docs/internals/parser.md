@@ -91,7 +91,7 @@ A type inside a type counts a level, as in the parser, and past the limit (see "
 
 1. `Lookahead.begins_declaration`: a block item that starts with a name (`Stmt.declares`), the first clause of a `for`, and what follows the `(` of `if`, `switch` and `while` (`Decl.header_declaration`). It is a declaration when it begins with a type, then a name, then `=`, `;` or `,` (`SPEC.md` section 3). So `T * x;`, `foo(a, b) * c;` and `a < b > c;` are declarations, and `T (x);`, `x = 1;`, `a * b + c;`, `a * b(c);` and `a < b && c > d;` are expressions. Only the beginning decides: `a ? b = c : d;` is a declaration of `b` with the type `a?`, and the `:` is an error. That error has notes that say so (`Decl.conditional_as_declaration`), whenever a declaration in a block has a type that starts with a name and ends with `?`, and a `:` where it should end.
 2. `Lookahead.type_before` in `Types.name_operand`: an operand of `typeof`, `alignas`, `sizeof` or `alignof`, or a macro argument, that starts with a name. When a type is there and what follows it ends the operand, the operand is a `Type` if only a type has that shape and a `TypeOrExpr` if an expression has it too. Otherwise it is an expression.
-3. `Expr.paren_name`: `(` then a name, where an expression is expected. `(T){ 1 }` and `(Vec<int>){}` are compound literals and `(x)` is an expression. A type before the `)` that only a type could be (`(T*)`) is read as a type. One that an expression could be too (`(T)`, `(T[2])`, `(f(x))`) is read as a `TypeOrExpr` before `{` and before what only a C cast could have after it, and as an expression otherwise.
+3. `Expr.paren_name`: `(` then a name, where an expression is expected. `(T){ 1 }` and `(Vec<int>){}` are compound literals and `(x)` is an expression. A type before the `)` that only a type could be (`(T*)`) is read as a type. One that an expression could be too (`(T)`, `(T[2])`, `(f(x))`) is read as a `TypeOrExpr` before `{` and before what only a cast could have after it (`Expr.shows_type`), and as an expression otherwise.
 4. `Expr.parenthesised_start`: `sizeof (`. C23 gives `sizeof unary-expression` and `sizeof ( type-name )`, and they differ only after the `)`. When the parentheses hold what could be a type or an expression and a postfix operator follows (`sizeof (x)[0]`), the operand is an expression that starts with the parentheses. Otherwise the parenthesised operand is read as in use 2, and a `{` or a postfix operator after it makes the parentheses its first node, with `open_before`.
 5. `Lookahead.attributes` in `Stmt.at_case_label`: `[[` directly inside a `switch`. Attributes come before a label and before a statement, and a label ends the case clause before it while a statement goes into it, so the attributes are looked past by their brackets.
 
@@ -139,11 +139,12 @@ Where both fit, the type wins, so a macro argument or operand `a < b > (c)` is t
 
 ## Expressions
 
-`Expr` is a precedence climber over C23's levels, without the cast level. `E.expr` is any expression. Assignment is not an operator: `E.expression_or_assignment` reads the target as a conditional-expression and, when an assignment operator follows, the operator and the value. `Stmt` calls it for an expression statement, and closes an `AssignStmt` in place of an `ExprStmt`. `E.item` is the same for one of a list in a `for`, and leaves a comma to `Stmt`. An assignment operator met anywhere else is reported once by `Expr.misplaced_assignment`, which reads the whole chain into an `ErrorTree` so that nothing follows from it (`assignment_in_expression.clm`).
+`Expr` is a precedence climber over C23's levels. A cast is read where a parenthesised operand is, and its operand is a `unary`. `E.expr` is any expression. Assignment is not an operator: `E.expression_or_assignment` reads the target as a conditional-expression and, when an assignment operator follows, the operator and the value. `Stmt` calls it for an expression statement, and closes an `AssignStmt` in place of an `ExprStmt`. `E.item` is the same for one of a list in a `for`, and leaves a comma to `Stmt`. An assignment operator met anywhere else is reported once by `Expr.misplaced_assignment`, which reads the whole chain into an `ErrorTree` so that nothing follows from it (`assignment_in_expression.clm`).
 
 - `sizeof` takes a unary expression or a parenthesised `type_or_expr` (`ESizeof`). A comma after an expression operand, `sizeof(a, b)`, is reported as the comma operator. `alignof` takes a parenthesised `type_or_expr`, and an operand that can only be an expression is an error, as C23 gives `alignof` a type.
 - `xs[i]` is `EIndex` and `xs[a..b]` is `ESlice`, with either bound missing. `..` anywhere else is reported by `Expr.whole`, which every expression that is not an operand of another goes through.
 - A compound literal is `ECompound`: `(`, a `Type` or `TypeOrExpr`, `)`, then an `EBraced`. A parenthesised type that is only a type and has no `{` after it is an error.
+- A cast is `ECast`: `(`, a `Type` or `TypeOrExpr`, `)`, then the operand. After a type that is only a type (`(int)x`, `(T*)p`) anything that starts an expression is the operand. After one that could be an expression (`(T)`), `Expr.shows_type` looks for what cannot go on from an operand: a name, a literal, `~`, `sizeof`, `alignof`, a macro, or `!` before one of these. It looks past parentheses that could be a cast too, so `(T)(U)x` is two casts, as no operand follows a call. `(x)(y)`, `(a) - b`, `(a) * b` and `(p)!` are a call, two binary operators and a postfix `!`, also when the name is a type: `Check` then makes the call a cast and reports the others (`check.md`).
 - A braced initializer is a primary expression, so it parses wherever an expression does. Whether its type is known there is checked later.
 - A run of adjacent string literals with one prefix is one `ELit`. A run with different prefixes is reported as not decided.
 - `E.expression` is C23's expression, used where a comma would be the comma operator: an expression statement, `return`, parentheses, an index, a condition, a `case` label. A comma there is reported: there is no comma operator.
@@ -153,11 +154,9 @@ Where both fit, the type wins, so a macro argument or operand `a < b > (c)` is t
 Each is reported with what to write, and read far enough that the next mistake is still found:
 
 - `p->x` is read as `p.x`, with the `->` left in the `EField`, so `Expr_field.access` is `None`.
-- `x as T` is read as an operand, `as` and a type, in an error tree. The message spells the conversion with what was written, `#cast(T, x)`, as the one for a cast does (`Expr.conversion_macro`).
+- `x as T` is read as an operand, `as` and a type, in an error tree. The message spells the conversion with what was written, `(T)x` (`Expr.as_cast`).
 - `x?.m` is read as an operand and three tokens in an error tree. `?.` is not a token, so `a?.5:b` keeps its C meaning.
-- `(x)!` is a postfix `!` unless something that starts an expression follows, as in the C cast `(T)!x`.
 - `T*??` is read as a type with a second `?`, which is reported. `p ?? q` never starts a type: only what could not be an expression can be followed by `??` in one.
-- A cast is `(`, a type, `)` and then an operand. After a type that is only a type (`(int)x`, `(T*)p`) anything that starts an expression is the operand. After a type that could be an expression (`(T)`), only what cannot go on from an operand makes it a cast: a name, a literal, `!`, `~`, `sizeof`, `alignof`, a macro. So `(T)x` and `(T)1` are casts, and `(x)(y)`, `(a) - b` and `(a) * b` keep their C meaning as expressions: a call, a subtraction, a multiplication. `(T)-1` and `(T)(x)` are therefore not reported here.
 - `f<int>(x)`: `<` then a keyword that only a type starts with is reported as type arguments with no `::`. With a named type, `f<T>(x)` is two comparisons.
 - `typedef`, at file level and in a block, is skipped to its `;`. When it is a plain type and a name on one line, the help gives the `type` definition to write.
 - `_Generic` is reported as not supported yet.
@@ -194,11 +193,11 @@ SwitchStmt
 
 ## Macro invocations
 
-An invocation is `EMacro`: the `#name` token, then nothing, an `ELit` (a string, or a run of them), or `MacroArgs`. A string literal or a `(` after the name always belongs to it. Each argument is read with `type_or_expr`, so it is a `Type`, an expression or a `TypeOrExpr`. `#cast(int, x)` is:
+An invocation is `EMacro`: the `#name` token, then nothing, an `ELit` (a string, or a run of them), or `MacroArgs`. A string literal or a `(` after the name always belongs to it. Each argument is read with `type_or_expr`, so it is a `Type`, an expression or a `TypeOrExpr`. `#to_enum(int, x)` is:
 
 ```
 EMacro
-  '#cast'
+  '#to_enum'
   MacroArgs
     '('
     Type

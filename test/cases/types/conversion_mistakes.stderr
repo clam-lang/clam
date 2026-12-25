@@ -1,73 +1,73 @@
 error: casting `int*?` to `int*` skips a null check
     ┌─ conversion_mistakes.clm:5:5
-  5 │      #cast(int*, q);
-    │      ^^^^^^^^^^^^^^ may be null
+  5 │      (int*)q;
+    │      ^^^^^^^ may be null
     = help: cast to `int*?` and check the result, or use `p!` if it is never null
 error: casting `int` to `int*` skips a null check
     ┌─ conversion_mistakes.clm:6:5
-  6 │      #cast(int*, n);
-    │      ^^^^^^^^^^^^^^ may be null
+  6 │      (int*)n;
+    │      ^^^^^^^ may be null
     = help: cast to `int*?` and check the result
 error: casting `int` to `int*` skips a null check
     ┌─ conversion_mistakes.clm:7:5
-  7 │      #cast(int*, 0);
-    │      ^^^^^^^^^^^^^^ may be null
+  7 │      (int*)0;
+    │      ^^^^^^^ may be null
     = help: cast to `int*?` and check the result
 error: casting `nullptr_t` to `int*` skips a null check
     ┌─ conversion_mistakes.clm:8:5
-  8 │      #cast(int*, nullptr);
-    │      ^^^^^^^^^^^^^^^^^^^^ may be null
+  8 │      (int*)nullptr;
+    │      ^^^^^^^^^^^^^ may be null
     = help: cast to `int*?` and check the result
 error: casting `int*?` to `char*` skips a null check
     ┌─ conversion_mistakes.clm:9:5
-  9 │      #cast(char*, q);
-    │      ^^^^^^^^^^^^^^^ may be null
+  9 │      (char*)q;
+    │      ^^^^^^^^ may be null
     = help: cast to `char*?` and check the result, or use `p!` if it is never null
 error: casting `double` to `int*` is invalid
     ┌─ conversion_mistakes.clm:10:5
- 10 │      #cast(int*, d);
-    │      ^^^^^^^^^^^^^^ invalid cast
+ 10 │      (int*)d;
+    │      ^^^^^^^ invalid cast
 error: casting `int*` to `double` is invalid
     ┌─ conversion_mistakes.clm:11:5
- 11 │      #cast(double, p);
-    │      ^^^^^^^^^^^^^^^^ invalid cast
+ 11 │      (double)p;
+    │      ^^^^^^^^^ invalid cast
 error: casting `nullptr_t` to `int` is invalid
     ┌─ conversion_mistakes.clm:12:5
- 12 │      #cast(int, nullptr);
-    │      ^^^^^^^^^^^^^^^^^^^ invalid cast
+ 12 │      (int)nullptr;
+    │      ^^^^^^^^^^^^ invalid cast
 error: casting `int*` to `int()*` is invalid
     ┌─ conversion_mistakes.clm:13:5
- 13 │      #cast(int()*, p);
-    │      ^^^^^^^^^^^^^^^^ invalid cast
+ 13 │      (int()*)p;
+    │      ^^^^^^^^^ invalid cast
 error: casting `void*` to `int()*?` is invalid
     ┌─ conversion_mistakes.clm:14:5
- 14 │      #cast(int()*?, v);
-    │      ^^^^^^^^^^^^^^^^^ invalid cast
+ 14 │      (int()*?)v;
+    │      ^^^^^^^^^^ invalid cast
 error: casting `int*` to `int[]` is invalid
     ┌─ conversion_mistakes.clm:15:5
- 15 │      #cast(int[], p);
-    │      ^^^^^^^^^^^^^^^ invalid cast
+ 15 │      (int[])p;
+    │      ^^^^^^^^ invalid cast
 error: casting `int` to `Point` is invalid
     ┌─ conversion_mistakes.clm:16:5
- 16 │      #cast(Point, n);
-    │      ^^^^^^^^^^^^^^^ invalid cast
+ 16 │      (Point)n;
+    │      ^^^^^^^^ invalid cast
 error: casting `Point` to `int` is invalid
     ┌─ conversion_mistakes.clm:17:5
- 17 │      #cast(int, point);
-    │      ^^^^^^^^^^^^^^^^^ invalid cast
+ 17 │      (int)point;
+    │      ^^^^^^^^^^ invalid cast
 error: casting `Point` to `Point*` is invalid
     ┌─ conversion_mistakes.clm:18:5
- 18 │      #cast(Point*, point);
-    │      ^^^^^^^^^^^^^^^^^^^^ invalid cast
+ 18 │      (Point*)point;
+    │      ^^^^^^^^^^^^^ invalid cast
 error: casting `int*` to `int[2]` is invalid
     ┌─ conversion_mistakes.clm:19:5
- 19 │      #cast(int[2], p);
-    │      ^^^^^^^^^^^^^^^^ invalid cast
-error: invalid arguments to `#cast`
+ 19 │      (int[2])p;
+    │      ^^^^^^^^^ invalid cast
+error: invalid arguments to `#to_enum`
     ┌─ conversion_mistakes.clm:20:5
- 20 │      #cast(int);
-    │      ^^^^^^^^^^ expected a type and a value
-    = help: write `#cast(T, x)`
+ 20 │      #to_enum(int);
+    │      ^^^^^^^^^^^^^ expected a type and a value
+    = help: write `#to_enum(T, x)`
 error: this macro is not implemented yet
     ┌─ conversion_mistakes.clm:21:5
  21 │      #as(int, n);
@@ -80,62 +80,54 @@ error: this macro is not implemented yet
     ┌─ conversion_mistakes.clm:23:5
  23 │      #as "int";
     │      ^^^^^^^^^ 
-error: invalid arguments to `#cast`
+error: invalid arguments to `#to_enum`
     ┌─ conversion_mistakes.clm:24:5
- 24 │      #cast(int, n, n);
-    │      ^^^^^^^^^^^^^^^^ expected a type and a value
-    = help: write `#cast(T, x)`
-error: expected a value, found a type
-    ┌─ conversion_mistakes.clm:25:5
- 25 │      #cast(int, int);
-    │      ^^^^^^^^^^^^^^^ not a value
+ 24 │      #to_enum(int, n, n);
+    │      ^^^^^^^^^^^^^^^^^^^ expected a type and a value
+    = help: write `#to_enum(T, x)`
 error: expected a type
-    ┌─ conversion_mistakes.clm:26:11
- 26 │      #cast(n, n);
-    │            ^ not a type
-error: expected a type
-    ┌─ conversion_mistakes.clm:27:11
- 27 │      #cast(n + 1, n);
-    │            ^^^^^ not a type
+    ┌─ conversion_mistakes.clm:25:6
+ 25 │      (n)n;
+    │       ^ not a type
 error: cannot find `missing` in this scope
-    ┌─ conversion_mistakes.clm:28:16
- 28 │      #cast(int, missing);
-    │                 ^^^^^^^ not found in this scope
+    ┌─ conversion_mistakes.clm:26:10
+ 26 │      (int)missing;
+    │           ^^^^^^^ not found in this scope
 error: cannot find `missing` in this scope
-    ┌─ conversion_mistakes.clm:29:11
- 29 │      #cast(missing, n);
-    │            ^^^^^^^ not found in this scope
+    ┌─ conversion_mistakes.clm:27:6
+ 27 │      (missing)n;
+    │       ^^^^^^^ not found in this scope
 error: casting `void` to `int` is invalid
-    ┌─ conversion_mistakes.clm:30:5
- 30 │      #cast(int, f(n));
-    │      ^^^^^^^^^^^^^^^^ invalid cast
+    ┌─ conversion_mistakes.clm:28:5
+ 28 │      (int)f(n);
+    │      ^^^^^^^^^ invalid cast
 error: this function takes 10 arguments but 1 argument was supplied
-    ┌─ conversion_mistakes.clm:30:16
- 30 │      #cast(int, f(n));
-    │                 ^^^^ expected 10, found 1
+    ┌─ conversion_mistakes.clm:28:10
+ 28 │      (int)f(n);
+    │           ^^^^ expected 10, found 1
     = note: the function has type `void(signed char, int, unsigned int, long, bool, int*, void*, int*?, Point, double)`
 error: cannot assign to this expression
-    ┌─ conversion_mistakes.clm:31:5
- 31 │      #cast(int8_t, n) = 1;
-    │      ^^^^^^^^^^^^^^^^ not assignable
+    ┌─ conversion_mistakes.clm:29:5
+ 29 │      (int8_t)n = 1;
+    │      ^^^^^^^^^ not assignable
 error: cannot take the address of this expression
-    ┌─ conversion_mistakes.clm:32:6
- 32 │      &#cast(int, n);
-    │       ^^^^^^^^^^^^^ has no address
+    ┌─ conversion_mistakes.clm:30:6
+ 30 │      &(int)n;
+    │       ^^^^^^ has no address
 error: mismatched types
-    ┌─ conversion_mistakes.clm:33:19
- 33 │      int nothing = #cast(void, n);
-    │                    ^^^^^^^^^^^^^^ expected `int`, found `void`
+    ┌─ conversion_mistakes.clm:31:19
+ 31 │      int nothing = (void)n;
+    │                    ^^^^^^^ expected `int`, found `void`
 error: cannot use a value of type `void`
-    ┌─ conversion_mistakes.clm:34:25
- 34 │      auto also_nothing = #cast(void, n);
-    │                          ^^^^^^^^^^^^^^ has type `void`
+    ┌─ conversion_mistakes.clm:32:25
+ 32 │      auto also_nothing = (void)n;
+    │                          ^^^^^^^ has type `void`
 error: mismatched types
-    ┌─ conversion_mistakes.clm:35:9
- 35 │      p = #cast(const int*, p);
-    │          ^^^^^^^^^^^^^^^^^^^^ expected `int*`, found `const int*`
+    ┌─ conversion_mistakes.clm:33:9
+ 33 │      p = (const int*)p;
+    │          ^^^^^^^^^^^^^ expected `int*`, found `const int*`
     = note: a conversion cannot remove `const`
 error: this macro is not implemented yet
-    ┌─ conversion_mistakes.clm:36:5
- 36 │      #bitcast(int, u);
+    ┌─ conversion_mistakes.clm:34:5
+ 34 │      #bitcast(int, u);
     │      ^^^^^^^^^^^^^^^^ 

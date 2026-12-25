@@ -90,7 +90,7 @@ error: constant does not fit in `int`
     ┌─ bit_fields.clm:32:11
  32 │      p.a = 1.5;
     │            ^^^ would become `1`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway
 error: expected a function, found `int`
     ┌─ bit_fields.clm:33:5
  33 │      p.a();

@@ -7,7 +7,7 @@ type Lexer = struct { const char* text; size_t pos; };
 
 Lexer*? new(const char* text) {
     // TODO: `sizeof(Lexer)`, when there is `sizeof`.
-    auto lexer = #cast(Lexer*?, stdlib::malloc(16));
+    auto lexer = (Lexer*?)stdlib::malloc(16);
     if (!lexer) return nullptr;
     *lexer = { .text = text, .pos = 0 };
     return lexer;

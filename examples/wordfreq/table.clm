@@ -22,7 +22,7 @@ const char[] word(const Entry* entry) {
 unsigned int hash(const char[] letters) {
     auto h = 2166136261u;
     for (size_t i = 0; i < letters.len; i++) {
-        h = (h ^ #cast(unsigned char, letters[i])) * 16777619u;
+        h = (h ^ (unsigned char)letters[i]) * 16777619u;
     }
     return h;
 }

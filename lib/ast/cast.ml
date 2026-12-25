@@ -69,6 +69,7 @@ let expr_syntax = function
   | Expr_sizeof n -> syntax n
   | Expr_alignof n -> syntax n
   | Expr_compound n -> syntax n
+  | Expr_cast n -> syntax n
   | Expr_macro n -> syntax n
   | Expr_braced n -> syntax n
   | Expr_error n -> syntax n
@@ -166,6 +167,7 @@ let category (n : Node.t) =
   | Cst.ESizeof -> Expr (Expr_sizeof (view n))
   | Cst.EAlignof -> Expr (Expr_alignof (view n))
   | Cst.ECompound -> Expr (Expr_compound (view n))
+  | Cst.ECast -> Expr (Expr_cast (view n))
   | Cst.EMacro -> Expr (Expr_macro (view n))
   | Cst.EBraced -> Expr (Expr_braced (view n))
   | Cst.File | Cst.Variable | Cst.TypeParams | Cst.TypeParam | Cst.ParamList
@@ -211,7 +213,7 @@ let module_expr n =
       ( Expr_lit _ | Expr_path _ | Expr_paren _ | Expr_prefix _ | Expr_postfix _
       | Expr_binary _ | Expr_cond _ | Expr_call _ | Expr_index _ | Expr_field _
       | Expr_slice _ | Expr_sizeof _ | Expr_alignof _ | Expr_compound _
-      | Expr_braced _ | Expr_error _ )
+      | Expr_cast _ | Expr_braced _ | Expr_error _ )
   | Decl _ | Whole_type _ | Specifier _ | Suffix _ | Stmt _ | Either _
   | Module_type _ | Part ->
       None

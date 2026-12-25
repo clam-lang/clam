@@ -25,7 +25,7 @@ const PREC = {
 
 // Dynamic precedence picks between readings that both parse (SPEC.md section 3
 // and docs/internals/parser.md, "Type or expression").
-const DYN = { declaration: 1, type_operand: 1, type_or_expr: 2 };
+const DYN = { declaration: 1, type_operand: 1, type_or_expr: 2, cast: -5 };
 
 const commaSep1 = (rule) => seq(rule, repeat(seq(',', rule)));
 const commaSep = (rule) => optional(commaSep1(rule));
@@ -296,7 +296,7 @@ module.exports = grammar({
     // 4. Expressions
 
     _expression: ($) =>
-      choice($._postfix_operand, $.e_prefix, $.e_sizeof, $.e_alignof, $.e_binary, $.e_cond),
+      choice($._postfix_operand, $.e_prefix, $.e_cast, $.e_sizeof, $.e_alignof, $.e_binary, $.e_cond),
 
     _postfix_operand: ($) =>
       choice(
@@ -323,7 +323,7 @@ module.exports = grammar({
     init_item: ($) => seq(optional(seq(repeat1($.designator), '=')), field('value', $._expression)),
     designator: ($) => choice(seq('.', field('member', $.identifier)), seq('[', $._expression, ']')),
 
-    e_compound: ($) => seq('(', $._type_operand, ')', $.e_braced),
+    e_compound: ($) => prec(1, seq('(', $._type_operand, ')', $.e_braced)),
 
     // A string or `(` directly after the name always belongs to the invocation.
     e_macro: ($) => prec.right(seq($.macro_name, optional(choice(alias(repeat1($.string), $.e_lit), $.macro_args)))),
@@ -351,12 +351,20 @@ module.exports = grammar({
     e_prefix: ($) =>
       prec.right(PREC.prefix, seq(choice('++', '--', '&', '*', '+', '-', '~', '!'), $._expression)),
 
+    // `(a) - b` and `(a)(b)` are not casts: any other reading wins.
+    e_cast: ($) =>
+      prec.right(
+        PREC.prefix,
+        prec.dynamic(DYN.cast, seq('(', $._type_operand, ')', $._expression)),
+      ),
+
     // `sizeof (x)[0]` and `sizeof (T){ 0 }.m` are the first form: a postfix
     // operator never applies to the second.
     e_sizeof: ($) =>
       choice(
         prec.right(PREC.prefix, seq('sizeof', $._expression)),
-        seq('sizeof', '(', $._type_operand, ')'),
+        // `sizeof (int) - 1` is a subtraction, not the size of a cast.
+        prec(PREC.postfix, seq('sizeof', '(', $._type_operand, ')')),
       ),
     e_alignof: ($) => seq(choice('alignof', '_Alignof'), '(', $._type_operand, ')'),
 

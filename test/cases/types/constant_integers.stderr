@@ -2,17 +2,17 @@ error: constant does not fit in `unsigned char`
     ┌─ constant_integers.clm:1:13
   1 │  uint8_t a = 255 + 1;
     │              ^^^^^^^ would become `0`
-    = help: use `#cast(unsigned char, ...)` to convert it anyway
+    = help: use `(unsigned char)(...)` to convert it anyway
 error: constant does not fit in `signed char`
     ┌─ constant_integers.clm:3:12
   3 │  int8_t c = 127 + 1;
     │             ^^^^^^^ would become `-128`
-    = help: use `#cast(signed char, ...)` to convert it anyway
+    = help: use `(signed char)(...)` to convert it anyway
 error: constant does not fit in `signed char`
     ┌─ constant_integers.clm:4:12
   4 │  int8_t d = -128 / -1;
     │             ^^^^^^^^^ would become `-128`
-    = help: use `#cast(signed char, ...)` to convert it anyway
+    = help: use `(signed char)(...)` to convert it anyway
 error: evaluation of the initializer of a module-level variable failed
     ┌─ constant_integers.clm:5:10
   5 │  long e = 9223372036854775807 + 1;
@@ -26,12 +26,12 @@ error: constant does not fit in `signed char`
     ┌─ constant_integers.clm:7:12
   7 │  int8_t g = 1 << 7;
     │             ^^^^^^ would become `-128`
-    = help: use `#cast(signed char, ...)` to convert it anyway
+    = help: use `(signed char)(...)` to convert it anyway
 error: constant does not fit in `unsigned char`
     ┌─ constant_integers.clm:9:13
   9 │  uint8_t i = 1 << 8;
     │              ^^^^^^ would become `0`
-    = help: use `#cast(unsigned char, ...)` to convert it anyway
+    = help: use `(unsigned char)(...)` to convert it anyway
 error: evaluation of the initializer of a module-level variable failed
     ┌─ constant_integers.clm:10:14
  10 │  unsigned j = 1u / 0;
@@ -40,7 +40,7 @@ error: constant does not fit in `signed char`
     ┌─ constant_integers.clm:11:12
  11 │  int8_t k = -(-128);
     │             ^^^^^^^ would become `-128`
-    = help: use `#cast(signed char, ...)` to convert it anyway
+    = help: use `(signed char)(...)` to convert it anyway
 error: duplicate `case` value
     ┌─ constant_integers.clm:25:9
  24 │          case 3000000000:

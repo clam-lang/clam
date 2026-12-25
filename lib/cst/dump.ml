@@ -94,6 +94,7 @@ let kind_name = function
   | ESizeof -> "ESizeof"
   | EAlignof -> "EAlignof"
   | ECompound -> "ECompound"
+  | ECast -> "ECast"
   | EField -> "EField"
   | EMacro -> "EMacro"
   | MacroArgs -> "MacroArgs"

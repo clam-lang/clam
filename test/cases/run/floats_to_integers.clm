@@ -1,35 +1,35 @@
 module c = #include "<stdio.h>";
 
-int constant = #cast(int, -3.7);
-long exact = #cast(long, 9007199254740992.0);
-uint8_t rounded_up = #cast(uint8_t, -0.99);
+int constant = (int)-3.7;
+long exact = (long)9007199254740992.0;
+uint8_t rounded_up = (uint8_t)(-0.99);
 
 void show(long n) { c::printf(c"%ld\n", n); }
 void show_unsigned(unsigned long n) { c::printf(c"%lu\n", n); }
 
 int main() {
-    show(#cast(long, constant));
+    show((long)constant);
     show(exact);
-    show(#cast(long, rounded_up));
+    show((long)rounded_up);
     double d = 3.7;
     float f = -2.5;
-    show(#cast(long, #cast(int, d)));
-    show(#cast(long, #cast(int, f)));
-    show(#cast(long, #cast(int, d + 0.3)));
-    show(#cast(long, #cast(int8_t, f * 2)));
-    show(#cast(long, #cast(int, -0.0)));
+    show((long)(int)d);
+    show((long)(int)f);
+    show((long)(int)(d + 0.3));
+    show((long)(int8_t)(f * 2));
+    show((long)(int)-0.0);
     d = 127.99;
-    show(#cast(long, #cast(int8_t, d)));
+    show((long)(int8_t)d);
     d = -128.99;
-    show(#cast(long, #cast(int8_t, d)));
+    show((long)(int8_t)d);
     d = -0.99;
-    show_unsigned(#cast(unsigned long, d));
+    show_unsigned((unsigned long)d);
     d = 2147483647.9;
-    show(#cast(long, #cast(int, d)));
+    show((long)(int)d);
     d = -9223372036854775808.0;
-    show(#cast(long, d));
-    show(#cast(long, d));
+    show((long)d);
+    show((long)d);
     d = 18446744073709549568.0;
-    show_unsigned(#cast(unsigned long, d));
+    show_unsigned((unsigned long)d);
     return 0;
 }

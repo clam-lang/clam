@@ -13,14 +13,14 @@ All made() { return {}; }
 
 int main() {
     All x = {};
-    c::printf(c"%d %d %g %d\n", x.inner.a, #cast(int, x.inner.b), x.inner.c[1], x.many[1].a);
-    c::printf(c"%d %d %d\n", #cast(int, x.p == nullptr), #cast(int, x.color == RED), #cast(int, x.f == nullptr));
+    c::printf(c"%d %d %g %d\n", x.inner.a, (int)x.inner.b, x.inner.c[1], x.many[1].a);
+    c::printf(c"%d %d %d\n", (int)(x.p == nullptr), (int)(x.color == RED), (int)(x.f == nullptr));
     x.many[1].a = 7;
     x = {};
     c::printf(c"%d %d %d\n", x.many[1].a, global.many[0].a, globals[1].a);
     x.inner.a = 3;
     x = made();
-    c::printf(c"%d %d\n", x.inner.a, #cast(int, colors[1]));
+    c::printf(c"%d %d\n", x.inner.a, (int)colors[1]);
     All given = { {}, nullptr, GREEN, nullptr, {} };
     c::printf(c"%d %d\n", given.inner.a, (All){}.inner.a);
     Empty e = {};
@@ -28,6 +28,6 @@ int main() {
 
     struct c::stat st = {};
     int result = c::stat(c"/dev/null", &st);
-    c::printf(c"%d %d\n", result, #cast(int, st.st_nlink > 0));
+    c::printf(c"%d %d\n", result, (int)(st.st_nlink > 0));
     return 0;
 }

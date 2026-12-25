@@ -2,14 +2,14 @@ extern int putchar(int c);
 
 void digits(uint64_t n) {
     if (n >= 10) digits(n / 10);
-    putchar('0' + #cast(int, n % 10));
+    putchar('0' + (int)(n % 10));
 }
 
 void print(int64_t n) {
     if (n < 0) {
         putchar('-');
-        digits(0 - #cast(uint64_t, n));
-    } else digits(#cast(uint64_t, n));
+        digits(0 - (uint64_t)n);
+    } else digits((uint64_t)n);
     putchar(' ');
 }
 
@@ -24,8 +24,8 @@ type Pixel = struct { uint8_t r; uint8_t g; int16_t depth; };
 
 int64_t smallest = -9223372036854775807 - 1;
 uint64_t largest = 18446744073709551615u;
-int8_t constant_kept = #cast(int8_t, 100 + 27);
-uint8_t constant_low_bits = #cast(uint8_t, 0x1234);
+int8_t constant_kept = (int8_t)(100 + 27);
+uint8_t constant_low_bits = (uint8_t)0x1234;
 unsigned wrapped = 0 - 1;
 
 int kind(char c) {
@@ -39,57 +39,57 @@ int kind(char c) {
 int main() {
     print(smallest);
     print_unsigned(largest);
-    print(#cast(int64_t, constant_kept));
-    print(#cast(int64_t, constant_low_bits));
-    print(#cast(int64_t, wrapped));
+    print((int64_t)constant_kept);
+    print((int64_t)constant_low_bits);
+    print((int64_t)wrapped);
     end();
 
     uint8_t a = 200;
     uint8_t b = 100;
     uint8_t sum = a + b;
-    print(#cast(int64_t, sum));
-    print(#cast(int64_t, (a + b) / 2));
-    print(#cast(int64_t, ~a));
-    print(#cast(int64_t, a << 1));
-    print(#cast(int64_t, -b));
+    print((int64_t)sum);
+    print((int64_t)((a + b) / 2));
+    print((int64_t)(~a));
+    print((int64_t)(a << 1));
+    print((int64_t)(-b));
     b -= 101;
-    print(#cast(int64_t, b));
+    print((int64_t)b);
     b++;
-    print(#cast(int64_t, b));
+    print((int64_t)b);
     uint16_t square = 257;
     square *= square;
-    print(#cast(int64_t, square));
+    print((int64_t)square);
     end();
 
     int8_t low = -128;
-    print(#cast(int64_t, low));
-    print(#cast(int64_t, low >> 3));
-    print(#cast(int64_t, low / 2));
-    print(#cast(int64_t, low % 3));
+    print((int64_t)low);
+    print((int64_t)(low >> 3));
+    print((int64_t)(low / 2));
+    print((int64_t)(low % 3));
     low++;
-    print(#cast(int64_t, -low));
+    print((int64_t)(-low));
     end();
 
-    print(#cast(int64_t, #cast(int8_t, 200)));
-    print(#cast(int64_t, #cast(uint8_t, -1)));
-    print(#cast(int64_t, #cast(uint8_t, 255)));
-    print(#cast(int64_t, #cast(char, square)));
-    print(#cast(int64_t, true));
+    print((int64_t)(int8_t)200);
+    print((int64_t)((uint8_t)(-1)));
+    print((int64_t)(uint8_t)255);
+    print((int64_t)(char)square);
+    print((int64_t)true);
     end();
 
     long l = 5000000000;
-    print(#cast(int64_t, l * 2));
-    print(#cast(int64_t, 1 << 20));
-    print(#cast(int64_t, 5 + 3000000000));
-    print(#cast(int64_t, 0xFFFFFFFF));
-    print(#cast(int64_t, 10u / 3));
+    print((int64_t)(l * 2));
+    print((int64_t)(1 << 20));
+    print((int64_t)(5 + 3000000000));
+    print((int64_t)0xFFFFFFFF);
+    print((int64_t)(10u / 3));
     unsigned long long shifted = 1;
     shifted <<= 63;
-    print_unsigned(#cast(uint64_t, shifted));
+    print_unsigned((uint64_t)shifted);
     size_t length = 3;
     ptrdiff_t back = -3;
-    print(#cast(int64_t, back));
-    print_unsigned(#cast(uint64_t, length));
+    print((int64_t)back);
+    print_unsigned((uint64_t)length);
     end();
 
     if (1 < 3000000000) print(1);
@@ -100,11 +100,11 @@ int main() {
 
     Pixel p = { .r = 255, .g = a, .depth = -300 };
     p.r += 2;
-    print(#cast(int64_t, p.r));
-    print(#cast(int64_t, p.depth));
-    print(#cast(int64_t, kind('b')));
-    print(#cast(int64_t, kind('\n')));
-    print(#cast(int64_t, kind('z')));
+    print((int64_t)p.r);
+    print((int64_t)p.depth);
+    print((int64_t)kind('b'));
+    print((int64_t)kind('\n'));
+    print((int64_t)kind('z'));
     end();
     return 0;
 }

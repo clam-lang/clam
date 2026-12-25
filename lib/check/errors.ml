@@ -36,7 +36,7 @@ let may_be_null : Diagnostic.note =
   Help "check it first, as in `if (p)`, or use `p!` if it is never null"
 
 let written_as ty : Diagnostic.note =
-  Help (Format.asprintf "write the conversion: `#cast(%a, ...)`" Ty.pp ty)
+  Help (Format.asprintf "write the conversion: `(%a)(...)`" Ty.pp ty)
 
 let written_to_enum ty : Diagnostic.note =
   Help
@@ -46,8 +46,8 @@ let written_to_enum ty : Diagnostic.note =
 
 let through_integer underlying : Diagnostic.note =
   Help
-    (Format.asprintf "convert it to an integer first: `#cast(%a, ...)`"
-       Integer.pp underlying)
+    (Format.asprintf "convert it to an integer first: `(%a)(...)`" Integer.pp
+       underlying)
 
 (* Whether the types would convert if what is pointed to had no qualifiers. *)
 let loses_qualifiers ~expected ~found =
@@ -174,6 +174,24 @@ let not_switchable span ty =
 
 let type_as_value span =
   Diagnostic.error span ~label:"not a value" "expected a value, found a type"
+
+let type_in_parens span =
+  Diagnostic.error span ~label:"not a value"
+    ~notes:[ Help "put the operand of a cast in parentheses, as in `(T)(-x)`" ]
+    "expected a value, found a type"
+
+let cast_before_postfix span =
+  Diagnostic.error span ~label:"in C the cast applies to what follows too"
+    ~notes:
+      [
+        Help
+          "add parentheses to say what is cast, as in `((T)(x)).y` or \
+           `(T)((x).y)`";
+      ]
+    "ambiguous cast"
+
+let cast_operands span =
+  Diagnostic.error span ~label:"expected one value" "invalid operand of a cast"
 
 (* Pointers and members *)
 
@@ -369,10 +387,7 @@ let constant_does_not_fit span ~(becomes : Typed.constant) ty =
   in
   Diagnostic.error span ~label
     ~notes:
-      [
-        Help
-          (Format.asprintf "use `#cast(%a, ...)` to convert it anyway" Ty.pp ty);
-      ]
+      [ Help (Format.asprintf "use `(%a)(...)` to convert it anyway" Ty.pp ty) ]
     (Format.asprintf "constant does not fit in `%a`" Ty.pp ty)
 
 let literal_too_large span ty =

@@ -5,15 +5,15 @@ module stdio = #include "<stdio.h>";
 int calls = 0;
 int same(const void*? a, const void*? b) { calls++; return 0; }
 void at_exit() { stdio::puts(c"bye"); stdio::fflush(stdio::stdout); }
-void on_signal(int number) { stdio::printf(c"signal %d\n", #cast(int, number == signal::SIGUSR1)); }
+void on_signal(int number) { stdio::printf(c"signal %d\n", (int)(number == signal::SIGUSR1)); }
 
 int main() {
     int[5] xs = { 3, 1, 4, 1, 5 };
     stdlib::qsort(&xs[0], 5, 4, same);
-    stdio::printf(c"%d\n", #cast(int, calls > 0));
+    stdio::printf(c"%d\n", (int)(calls > 0));
     void(int)*? before = signal::signal(signal::SIGUSR1, on_signal);
     signal::raise(signal::SIGUSR1);
     before = signal::signal(signal::SIGUSR1, before);
-    stdio::printf(c"%d\n", #cast(int, before == on_signal));
+    stdio::printf(c"%d\n", (int)(before == on_signal));
     return stdlib::atexit(at_exit);
 }

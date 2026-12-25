@@ -15,7 +15,7 @@ Status: first draft of all ten sections.
 1. Lexical elements: keywords added and removed, `::`, `..`, `#name`, string prefixes, raw identifiers.
 2. Types: predeclared types, pointers and optionals, arrays, slices, function pointers, structs and `void`, enums, enum unions, type identity.
 3. Declarations: `type`, variables, functions, type parameters, `extern`, attributes, `constexpr`.
-4. Expressions: precedence table, `#cast`, coercions, literals, struct values, slicing, method calls, type arguments.
+4. Expressions: precedence table, casts, coercions, literals, struct values, slicing, method calls, type arguments.
 5. Statements: `switch`, named loops, `defer`, declarations in conditions.
 6. Modules: files and interfaces, `#include`, module types, matching a module against a module type, functors, name resolution.
 7. Generics: type parameters, inference, instantiation.
@@ -54,7 +54,7 @@ keyword: one of, in addition to C23
 
 `_Defer` is another spelling of `defer`, as `_Bool` is of `bool`.
 
-`as` is reserved for a possible conversion operator. Using it is an error that names `#cast`.
+`as` is reserved for a possible conversion operator. Using it is an error that names the cast.
 
 Punctuators:
 
@@ -209,7 +209,7 @@ Enumerations are C23's, with or without a fixed underlying type, but are written
 
 - An enumerator has the type of its enum, and not an integer type. Inside the body that declares it, it has an integer type, as in C23: the fixed underlying type, or `int` if that has its value. The enumerators are declared in the scope the body is in.
 - An enum has every value of its underlying type in C23, and here only those of its enumerators.
-- There is no coercion between an enum and any other type. `#cast` converts an enum to an arithmetic type and `#to_enum` an integer to an enum (section 4).
+- There is no coercion between an enum and any other type. A cast converts an enum to an arithmetic type and `#to_enum` an integer to an enum (section 4).
 - An enum is not an operand of an arithmetic or bitwise operator, `++`, `--` or a compound assignment, nor an index. Two values of one enum are compared with any comparison operator, and an enum is a condition, as in C23.
 - The value of an enumerator is an integer constant expression. A `bool` is not an integer there.
 - With no fixed type the underlying type is the first of `int`, `unsigned int`, `long` and `unsigned long` that has the value of every enumerator.
@@ -380,14 +380,13 @@ Arithmetic is C23's, on integer types, floating types and `bool`:
 - The integer promotions (6.3.1.1) and the usual arithmetic conversions (6.3.1.8) apply. The sum of two `uint8_t` is an `int`, that of a `float` and a `double` is a `double`, and `-1 < 1u` is false.
 - A value of any of these types is converted to any other where that is required (6.3.1): by an initializer, an assignment, an argument, a `return`, or a member or element of a braced initializer. So `uint8_t c = a + b;`, `float f = 0.1;`, `int n = l;` and `bool b = n;` are valid. Where C23 leaves the result to the implementation, for a signed integer type that does not have the value, the low bits are kept.
 - A floating value converted to an integer type loses its fraction. That the type has the result is checked (see Checks), where C23 leaves it undefined.
-- A constant expression that is converted without a `#cast` by one of these, or as the value of a `case`, must fit the type. It is an error if an integer type does not have its value, as in `uint8_t c = 300;` or `int n = 3.7;`, or if it is too large for a floating type, as in `float f = 1e300;`. `#cast(uint8_t, 300)` converts it. A negative integer also fits an unsigned type if the signed type of the same width has it, so `unsigned all = -1;` and `uint8_t mask = ~0x0f;` are valid. A floating type may round the value, and any number fits `bool`. The operands of an operator convert as in C23, whether they are constants or not.
+- A constant expression that is converted without a cast by one of these, or as the value of a `case`, must fit the type. It is an error if an integer type does not have its value, as in `uint8_t c = 300;` or `int n = 3.7;`, or if it is too large for a floating type, as in `float f = 1e300;`. `(uint8_t)300` converts it. A negative integer also fits an unsigned type if the signed type of the same width has it, so `unsigned all = -1;` and `uint8_t mask = ~0x0f;` are valid. A floating type may round the value, and any number fits `bool`. The operands of an operator convert as in C23, whether they are constants or not.
 - A numeric literal has the type C23 gives it, whatever it is used for (see Literals).
 
 An enum is not one of these types (section 2).
 
 ### Removed
 
-- The syntax of the cast operator (6.5.5). A cast is written with the `#cast` macro.
 - Implicit conversion from `void*` to another pointer type, from an integer constant to a pointer, and from an array to a pointer.
 - The `->` operator. `.` is used through a pointer, and `->` is an error that names `.`.
 - Assignment as an expression (6.5.17). `=` and the compound assignment operators are not operators. An assignment is a statement (section 5), and one inside an expression is an error.
@@ -396,12 +395,12 @@ An enum is not one of these types (section 2).
 
 ### Precedence
 
-Existing operators keep C23's precedence and associativity, with the cast level removed:
+Existing operators keep C23's precedence and associativity. A cast is at the level of the prefix operators, whose operand it can be:
 
 | Level | Operators | Associativity |
 |---|---|---|
 | 1 | postfix: `()` `[]` `.` `!` `++` `--`, compound literal | left |
-| 2 | prefix: `++` `--` `&` `*` `+` `-` `~` `!` `sizeof` `alignof` | right |
+| 2 | prefix: `++` `--` `&` `*` `+` `-` `~` `!` `sizeof` `alignof`, cast `(T)` | right |
 | 3 | `*` `/` `%` | left |
 | 4 | `+` `-` | left |
 | 5 | `<<` `>>` | left |
@@ -452,15 +451,22 @@ type-argument:
 
 ### Conversions
 
-`#cast(T, x)` is C23's cast `(T)x` (6.5.5), written as a built-in macro (section 8), and has its semantics:
+`(T)x` is C23's cast (6.5.5). Whether `(` *type* `)` starts one is decided without knowing which names are types:
 
-- Between arithmetic types it makes the conversion that an assignment would (see Arithmetic): `#cast(uint8_t, 300)` is 44 and `#cast(int, 3.7)` is 3. An enum converts to an arithmetic type as a value of its underlying type.
+- If only a type can be written so, as in `(int)`, `(const T)` and `(T*)`, it is a cast, or a compound literal if `{` follows.
+- If it could be an expression too, as in `(T)` and `(m::T)`, it is a cast when a token follows that starts an operand and cannot continue an expression: a name, a literal, `~`, `sizeof`, `alignof`, a *macro-name*, or a `!` with one of these after it. It is also one when another cast or a compound literal follows, by these rules: `(T)(U)x`, `(T)(int)-1`, `(T)(U){ 1 }`.
+- `(T)(x)` is otherwise a call, and is a cast if `T` names a type. It then takes one operand. It is an error if a postfix operator follows, as in `(T)(x).y`, which C23 reads as `(T)((x).y)`. That includes `(T)(U)(x)`, which is written `(T)((U)(x))`.
+- In anything else, as `(T)-x`, `(T)+x`, `(T)*x` and `(T)&x`, the parentheses are an expression. It is an error if `T` names a type, and the cast is written `(T)(-x)`.
+
+A cast has C23's semantics:
+
+- Between arithmetic types it makes the conversion that an assignment would (see Arithmetic): `(uint8_t)300` is 44 and `(int)3.7` is 3. An enum converts to an arithmetic type as a value of its underlying type.
 - It converts any object pointer type to any other, any pointer to a function to any other, and an integer to a pointer and back, as C23 does (6.3.2.3). It can remove `const` and `volatile`.
-- `#cast(void, x)` evaluates `x` and discards it.
+- `(void)x` evaluates `x` and discards it.
 - What coerces to `T` can be converted to it.
-- It never removes a check for null: a pointer that may be null, or an integer, converts only to a type that may be null too. `#cast(int*, malloc(n))` is an error, written `#cast(int*?, malloc(n))` and then tested, or `#cast(int*, malloc(n)!)`. An address is `#cast(Reg*?, 0x40000000)!`. The same holds for pointers to functions, and for a pointer that is behind another, so an `int*?*` does not convert to `int**`. What a function takes and returns is not compared, and `void*` says nothing of what it points to.
+- It never removes a check for null: a pointer that may be null, or an integer, converts only to a type that may be null too. `(int*)malloc(n)` is an error, written `(int*?)malloc(n)` and then tested, or `(int*)malloc(n)!`. An address is `((Reg*?)0x40000000)!`. The same holds for pointers to functions, and for a pointer that is behind another, so an `int*?*` does not convert to `int**`. What a function takes and returns is not compared, and `void*` says nothing of what it points to.
 
-`#to_enum(T, x)` converts `x`, of any integer type, to the enum `T`. That an enumerator of `T` has the value is checked (see Checks), and is an error at compile time where `x` is a constant expression. `#cast` does not convert to an enum.
+`#to_enum(T, x)` converts `x`, of any integer type, to the enum `T`. That an enumerator of `T` has the value is checked (see Checks), and is an error at compile time where `x` is a constant expression. A cast does not convert to an enum.
 
 ### Coercions
 
@@ -1020,7 +1026,6 @@ macro-argument:
 | `#file` | A string literal: the name of the current source file |
 | `#line` | An integer literal: the current line number |
 | `#func` | A string literal: the name of the enclosing function |
-| `#cast(T, x)` | C's cast, `(T)x` (section 4) |
 | `#to_enum(T, x)` | An expression of the enum type `T`: the integer `x` converted to `T` (section 4) |
 | `#bitcast(T, x)` | An expression of type `T` with the same bits as `x` |
 

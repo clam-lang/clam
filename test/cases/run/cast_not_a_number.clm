@@ -1,4 +1,4 @@
 int main() {
     double zero = 0;
-    return #cast(int, zero / zero);
+    return (int)(zero / zero);
 }

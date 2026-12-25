@@ -12,14 +12,14 @@ int main() {
     c = #to_enum(int, n);
     c = #to_enum(Color);
     c = #to_enum(Color, enum { X });
-    c = #cast(Color, n);
-    c = #cast(Color, ONE);
-    c = #cast(Color, true);
-    c = #cast(Color, 1.0);
-    unsigned char u = #cast(unsigned char, c);
-    u = #cast(unsigned char, ONE);
-    bool b = #cast(bool, c);
+    c = (Color)n;
+    c = (Color)ONE;
+    c = (Color)true;
+    c = (Color)1.0;
+    unsigned char u = (unsigned char)c;
+    u = (unsigned char)ONE;
+    bool b = (bool)c;
     c = #to_enum(Alias, 5);
-    c = #cast(Color, c);
+    c = (Color)c;
     return 0;
 }

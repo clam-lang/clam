@@ -46,8 +46,8 @@ int f(U u, V v, int n, NotNull p, Const c) {
     p = {};
     c.i = 1;
     c = { .i = 1 };
-    #cast(int, u);
-    #cast(U, 1);
+    (int)u;
+    (U)1;
     union { int i; } a = { 1 };
     union { int i; } b = a;
     U braces = { { 1 } };

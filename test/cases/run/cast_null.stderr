@@ -1,2 +1,2 @@
-cast_null.clm:3:35: check failed: the operand of `!` is null
+cast_null.clm:3:30: check failed: the operand of `!` is null
 exit status 134

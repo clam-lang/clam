@@ -157,8 +157,8 @@ error: no member `z` on type `struct point`
     │            ^ unknown member
 error: casting `int` to `struct point` is invalid
     ┌─ main.clm:33:5
- 33 │      #cast(struct own::point, 1);
-    │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^ invalid cast
+ 33 │      (struct own::point)1;
+    │      ^^^^^^^^^^^^^^^^^^^^ invalid cast
 error: the size of `struct forward` is not known
     ┌─ main.clm:35:5
  35 │      m!.x;
@@ -185,7 +185,7 @@ error: constant does not fit in `int`
     ┌─ main.clm:39:25
  39 │      enum own::color t = 1.5;
     │                          ^^^ would become `1`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway
 error: cannot find `enum empty` in module `own`
     ┌─ main.clm:40:15
  40 │      enum own::empty u;
@@ -194,7 +194,7 @@ error: mismatched types
     ┌─ main.clm:42:25
  42 │      enum own::color v = ONE;
     │                          ^^^ expected `int`, found `Mine`
-    = help: write the conversion: `#cast(int, ...)`
+    = help: write the conversion: `(int)(...)`
 error: mismatched types
     ┌─ main.clm:43:14
  43 │      Mine w = own::RED;

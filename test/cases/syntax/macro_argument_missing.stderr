@@ -1,8 +1,8 @@
 error: expected a macro argument, found `)`
-    ┌─ macro_argument_missing.clm:1:20
-  1 │  int a = #cast(int, );
-    │                     ^ expected a macro argument
+    ┌─ macro_argument_missing.clm:1:23
+  1 │  int a = #to_enum(int, );
+    │                        ^ expected a macro argument
 error: expected a macro argument, found `,`
-    ┌─ macro_argument_missing.clm:2:15
-  2 │  int b = #cast(, x);
-    │                ^ expected a macro argument
+    ┌─ macro_argument_missing.clm:2:18
+  2 │  int b = #to_enum(, x);
+    │                   ^ expected a macro argument

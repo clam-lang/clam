@@ -18,7 +18,7 @@ int area(shape::Point* p, Id id) {
     return shape::sum(p) + copy.x + id;
 }
 
-int main() { return #cast(int, RED); }
+int main() { return (int)RED; }
 |}
 
 let shape = {|type Point = struct { int x; int y; };

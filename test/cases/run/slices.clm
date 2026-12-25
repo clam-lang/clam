@@ -34,7 +34,7 @@ int main() {
     line(sum(middle));
     line(sum(unnamed) + sum(nothing));
     line(sum(rows[1]) + rows[0][0]);
-    line(#cast(int, rows.len));
+    line((int)rows.len);
 
     int[4] a = { 1, 2, 3, 4 };
     line(sum(a));
@@ -47,7 +47,7 @@ int main() {
     line(sum({ 10, 20, 30 }));
     line(sum({}));
     line(sum(rest(rest(a))));
-    line(#cast(int, none().len));
+    line((int)none().len);
 
     int[] s = a;
     s[0] = 40;
@@ -56,7 +56,7 @@ int main() {
     line(s[1..][0]);
     line(sum(s[trace(1)..trace(3)]));
     s = s[3..];
-    line(#cast(int, s.len));
+    line((int)s.len);
     int* end = numbers[3..].ptr;
     line(*end);
 

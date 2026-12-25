@@ -779,6 +779,97 @@ auto d = (a) + (b)[0] + (c).m;
           (identifier))))))
 
 ============================================================
+Casts
+============================================================
+
+auto a = (int)x + (T)1;
+auto b = (T*)&x.y;
+auto c = (T)(U)x;
+auto d = (int)-1 * 2;
+auto e = (T)-1;
+auto f = sizeof (int) - 1;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_cast
+          (type
+            (ty_basic))
+          (e_path
+            (path
+              (identifier))))
+        (e_cast
+          (type_or_expr
+            (path
+              (identifier)))
+          (e_lit
+            (number))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_cast
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (pointer_suffix))
+        (e_prefix
+          (e_field
+            (e_path
+              (path
+                (identifier)))
+            (identifier))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_cast
+        (type_or_expr
+          (path
+            (identifier)))
+        (e_cast
+          (type_or_expr
+            (path
+              (identifier)))
+          (e_path
+            (path
+              (identifier)))))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_cast
+          (type
+            (ty_basic))
+          (e_prefix
+            (e_lit
+              (number))))
+        (e_lit
+          (number)))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_paren
+          (e_path
+            (path
+              (identifier))))
+        (e_lit
+          (number)))))
+  (var_decl
+    (variable
+      (identifier)
+      (e_binary
+        (e_sizeof
+          (type
+            (ty_basic)))
+        (e_lit
+          (number))))))
+
+============================================================
 Sizeof and alignof
 ============================================================
 

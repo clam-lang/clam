@@ -10,7 +10,7 @@ error: constant does not fit in `int`
     ┌─ literal_not_implemented.clm:4:9
   4 │  int d = 1.5L;
     │          ^^^^ would become `1`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway
 error: mismatched types
     ┌─ literal_not_implemented.clm:5:9
   5 │  int e = "text";

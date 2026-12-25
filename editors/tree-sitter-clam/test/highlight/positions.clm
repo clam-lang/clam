@@ -69,7 +69,7 @@ module sorted(key : Ord) : SetOf<Key = key::Key> { }
 //  ^ type
 //             ^ type
 //                      ^ property
-    auto r = alloc::<int>(nullptr) + #cast(long, n);
+    auto r = alloc::<int>(nullptr) + #size(long, n);
 //  ^ keyword
 //           ^ function.call
 //                   ^ type.builtin

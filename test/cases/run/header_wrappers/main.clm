@@ -10,7 +10,7 @@ int main() {
     c::printf(c"%c\n", *name);
 
     int*? none = own::NOTHING;
-    c::printf(c"%d %d\n", #cast(int, none == own::NOTHING), #cast(int, own::FAILED == nullptr));
+    c::printf(c"%d %d\n", (int)(none == own::NOTHING), (int)(own::FAILED == nullptr));
 
     own::add(3);
     own::COUNTER += 4;
@@ -26,7 +26,7 @@ int main() {
     for (int i = 0; i < 3; i++) c::printf(c"%d ", own::limits[i]);
     c::printf(c"\n");
     const char* escapes = own::ESCAPES;
-    for (int i = 0; i < 20; i++) c::printf(c"%02x", #cast(unsigned char, escapes[i]));
+    for (int i = 0; i < 20; i++) c::printf(c"%02x", (unsigned char)escapes[i]);
     c::printf(c"\n");
 
     int[2] by = { 100, 200 };
@@ -34,12 +34,12 @@ int main() {
     c::printf(c"%d %d\n", p.a, p.b);
     int(int)* call = own::ABS;
     c::printf(c"%d %d %d\n", call(-4), own::renamed_abs(-5), own::THROUGH!(-6));
-    c::printf(c"%d\n", #cast(int, own::HANDLER == nullptr));
+    c::printf(c"%d\n", (int)(own::HANDLER == nullptr));
 
     c::errno = 0;
     c::open(c"/nothing/here", c::O_RDONLY);
-    c::printf(c"%d\n", #cast(int, c::errno == c::ENOENT));
-    c::printf(c"%d\n", #cast(int, c::isdigit('7') != 0));
+    c::printf(c"%d\n", (int)(c::errno == c::ENOENT));
+    c::printf(c"%d\n", (int)(c::isdigit('7') != 0));
     c::signal(c::SIGINT, c::SIG_IGN);
     c::raise(c::SIGINT);
     other::show();

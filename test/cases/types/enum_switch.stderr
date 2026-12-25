@@ -46,10 +46,10 @@ error: attempt to use a non-constant value in a `case` label
  46 │      switch (c) { case c: default: }
     │                        ^ non-constant value
 error: mismatched types
-    ┌─ enum_switch.clm:47:35
- 47 │      switch (#cast(int, c)) { case RED: }
-    │                                    ^^^ expected `int`, found `Color`
-    = help: write the conversion: `#cast(int, ...)`
+    ┌─ enum_switch.clm:47:28
+ 47 │      switch ((int)c) { case RED: }
+    │                             ^^^ expected `int`, found `Color`
+    = help: write the conversion: `(int)(...)`
 error: duplicate `case` value
     ┌─ enum_switch.clm:48:28
  48 │      switch (c) { case RED: case RED: default: }

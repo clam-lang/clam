@@ -3729,7 +3729,7 @@ auto f = (int*) + 1;|xx};
         Variable
           'f'
           '='
-          ErrorTree
+          ECast
             '('
             Type
               TyBasic 'int'
@@ -3744,14 +3744,13 @@ auto f = (int*) + 1;|xx};
     t:3:17: error: missing parentheses around the type in `sizeof`
     t:4:18: error: expected a type in `alignof`, found an expression
     t:5:18: error: expected `(`, found `x`
-    t:6:10: error: C cast syntax is not supported
     |}]
 
 let%expect_test "macro invocations" =
   parse
     {xx|#error "unsupported";
 [[a]] #check(int, x);
-auto a = #cast(long, n) + #line;
+auto a = #to_enum(long, n) + #line;
 auto b = #embed "logo" "png";
 void f() { #warning "todo"; log(#file, #func)[#idx()]; }|xx};
   [%expect
@@ -3787,7 +3786,7 @@ void f() { #warning "todo"; log(#file, #func)[#idx()]; }|xx};
           '='
           EBinary
             EMacro
-              '#cast'
+              '#to_enum'
               MacroArgs
                 '('
                 Type
@@ -3960,7 +3959,7 @@ void f() {
             '='
             EBinary
               EBinary
-                ErrorTree
+                ECast
                   '('
                   Type
                     TyBasic 'int'
@@ -3968,7 +3967,7 @@ void f() {
                   EPath
                     Path 'y'
                 '+'
-                ErrorTree
+                ECast
                   '('
                   TypeOrExpr
                     Path 'T'
@@ -3976,7 +3975,7 @@ void f() {
                   EPath
                     Path 'z'
               '+'
-              ErrorTree
+              ECast
                 '('
                 Type
                   TyName
@@ -4068,9 +4067,6 @@ void f() {
     t:1:1: error: `typedef` is not supported
     t:2:1: error: `typedef` is not supported
     t:4:4: error: invalid operator `->`
-    t:4:10: error: C cast syntax is not supported
-    t:4:19: error: C cast syntax is not supported
-    t:4:26: error: C cast syntax is not supported
     t:5:9: error: invalid operator `as`
     t:6:9: error: invalid operator `,`
     t:8:10: error: type arguments without `::`
@@ -4159,7 +4155,7 @@ auto c = (T)1 + (T)"s" + (m::T)!x + (f(x))~y;|xx};
         Variable
           'b'
           '='
-          ErrorTree
+          ECast
             '('
             TypeOrExpr
               Path 'T'
@@ -4175,21 +4171,21 @@ auto c = (T)1 + (T)"s" + (m::T)!x + (f(x))~y;|xx};
           EBinary
             EBinary
               EBinary
-                ErrorTree
+                ECast
                   '('
                   TypeOrExpr
                     Path 'T'
                   ')'
                   ELit '1'
                 '+'
-                ErrorTree
+                ECast
                   '('
                   TypeOrExpr
                     Path 'T'
                   ')'
                   ELit '"s"'
               '+'
-              ErrorTree
+              ECast
                 '('
                 TypeOrExpr
                   Path 'm' '::' 'T'
@@ -4199,7 +4195,7 @@ auto c = (T)1 + (T)"s" + (m::T)!x + (f(x))~y;|xx};
                   EPath
                     Path 'x'
             '+'
-            ErrorTree
+            ECast
               '('
               TypeOrExpr
                 Path 'f'
@@ -4214,11 +4210,6 @@ auto c = (T)1 + (T)"s" + (m::T)!x + (f(x))~y;|xx};
                 EPath
                   Path 'y'
         ';'
-    t:2:10: error: C cast syntax is not supported
-    t:3:10: error: C cast syntax is not supported
-    t:3:17: error: C cast syntax is not supported
-    t:3:26: error: C cast syntax is not supported
-    t:3:37: error: C cast syntax is not supported
     |}]
 
 let%expect_test "greater-than tokens are joined in expressions only" =
@@ -5036,7 +5027,7 @@ int main(int argc, char*[] argv) {
     return alloc::<int, auto>(p.first);
 }
 char buf[16]; int (*f)(int); struct point { int x; }; _Atomic(int) a;
-module m = n; int s = sizeof(int) + #cast(int, x) + _Generic(x, int: 1);|xx};
+module m = n; int s = sizeof(int) + #to_enum(int, x) + _Generic(x, int: 1);|xx};
     {xx|int main() {
     auto a = sizeof(int*) + sizeof x.y + sizeof (x)[0] + sizeof(f(x, g(y))[2]);
     auto b = alignof(T[4]) + alignof(struct { int a; });
@@ -5050,7 +5041,7 @@ module m = n; int s = sizeof(int) + #cast(int, x) + _Generic(x, int: 1);|xx};
 [[a]] #check(int, x);
 int g() {
     #warning "todo";
-    auto b = #embed "logo" + #cast(long, n) + #line - #sizeof_like(f(x), T*, { 1 });
+    auto b = #embed "logo" + #to_enum(long, n) + #line - #sizeof_like(f(x), T*, { 1 });
 #ifdef X
     return #file[0];
 #endif
@@ -5129,8 +5120,8 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
     programs;
   [%expect
     {|
-    1316 inputs, 0 failed
-    2041 inputs, 0 failed
+    1319 inputs, 0 failed
+    2044 inputs, 0 failed
     1214 inputs, 0 failed
     |}]
 

@@ -32,8 +32,8 @@ error: cannot apply `~` to `long double`
     │      ^^ expected an integer
 error: this operation will fail at run time
     ┌─ long_double.clm:28:5
- 28 │      #cast(int, 1e30L);
-    │      ^^^^^ this does not fit in the type it is converted to
+ 28 │      (int)1e30L;
+    │      ^ this does not fit in the type it is converted to
 error: this macro is not implemented yet
     ┌─ long_double.clm:31:5
  31 │      #bitcast(long, x);

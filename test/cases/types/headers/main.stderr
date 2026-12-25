@@ -129,4 +129,4 @@ error: constant does not fit in `int`
     ┌─ main.clm:48:13
  48 │      int x = own::FAR;
     │              ^^^^^^^^ would become `0`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway

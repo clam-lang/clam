@@ -13,7 +13,7 @@ int main() {
     c::printf(c"%g\n", by!({ .f = 4.0 }).f);
 
     own::word w = { .p = &e };
-    c::printf(c"%d\n", #cast(int, w.l != 0));
+    c::printf(c"%d\n", (int)(w.l != 0));
     union own::nested nested = { .both = { 'a', 6 } };
     c::printf(c"%ld\n", nested.both.b);
     union own::list end = { .last = 3 };

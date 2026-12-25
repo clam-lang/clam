@@ -25,14 +25,14 @@ void f1(long double x, double y, int n) {
     ~x;
     take(x);
     take(1.0L);
-    #cast(int, 1e30L);
-    #cast(int, 1.5L);
-    n = #cast(int, x);
+    (int)1e30L;
+    (int)1.5L;
+    n = (int)x;
     #bitcast(long, x);
     switch (x) { default: }
 
     x = 1;
     x = 0.1;
     x += 2.5;
-    y = #cast(double, x);
+    y = (double)x;
 }

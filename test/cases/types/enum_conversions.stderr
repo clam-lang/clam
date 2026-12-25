@@ -33,20 +33,20 @@ error: expected a value, found a type
     │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a value
 error: casting `int` to `Color` is invalid
     ┌─ enum_conversions.clm:15:9
- 15 │      c = #cast(Color, n);
-    │          ^^^^^^^^^^^^^^^ invalid cast
+ 15 │      c = (Color)n;
+    │          ^^^^^^^^ invalid cast
     = help: use `#to_enum(Color, ...)`, which checks that an enumerator has the value
 error: casting `Small` to `Color` is invalid
     ┌─ enum_conversions.clm:16:9
- 16 │      c = #cast(Color, ONE);
-    │          ^^^^^^^^^^^^^^^^^ invalid cast
+ 16 │      c = (Color)ONE;
+    │          ^^^^^^^^^^ invalid cast
 error: casting `bool` to `Color` is invalid
     ┌─ enum_conversions.clm:17:9
- 17 │      c = #cast(Color, true);
-    │          ^^^^^^^^^^^^^^^^^^ invalid cast
+ 17 │      c = (Color)true;
+    │          ^^^^^^^^^^^ invalid cast
     = help: use `#to_enum(Color, ...)`, which checks that an enumerator has the value
 error: casting `double` to `Color` is invalid
     ┌─ enum_conversions.clm:18:9
- 18 │      c = #cast(Color, 1.0);
-    │          ^^^^^^^^^^^^^^^^^ invalid cast
+ 18 │      c = (Color)1.0;
+    │          ^^^^^^^^^^ invalid cast
     = help: use `#to_enum(Color, ...)`, which checks that an enumerator has the value

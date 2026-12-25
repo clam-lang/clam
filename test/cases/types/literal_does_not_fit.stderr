@@ -2,12 +2,12 @@ error: constant does not fit in `int`
     ┌─ literal_does_not_fit.clm:2:9
   2 │  int b = 2147483648;
     │          ^^^^^^^^^^ would become `-2147483648`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway
 error: constant does not fit in `int`
     ┌─ literal_does_not_fit.clm:3:9
   3 │  int c = 0xffffffff;
     │          ^^^^^^^^^^ would become `-1`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway
 error: integer literal is too large
     ┌─ literal_does_not_fit.clm:5:9
   5 │  int e = 99999999999999999999;
@@ -17,9 +17,9 @@ error: constant does not fit in `int`
     ┌─ literal_does_not_fit.clm:8:9
   8 │      n = 3000000000;
     │          ^^^^^^^^^^ would become `-1294967296`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway
 error: constant does not fit in `int`
     ┌─ literal_does_not_fit.clm:10:7
  10 │      f(1 + 3000000000);
     │        ^^^^^^^^^^^^^^ would become `-1294967295`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway

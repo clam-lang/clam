@@ -22,17 +22,17 @@ error: constant does not fit in `signed char`
     ┌─ integer_mistakes.clm:7:12
   7 │  int8_t f = 128;
     │             ^^^ would become `-128`
-    = help: use `#cast(signed char, ...)` to convert it anyway
+    = help: use `(signed char)(...)` to convert it anyway
 error: constant does not fit in `signed char`
     ┌─ integer_mistakes.clm:8:12
   8 │  int8_t g = -129;
     │             ^^^^ would become `127`
-    = help: use `#cast(signed char, ...)` to convert it anyway
+    = help: use `(signed char)(...)` to convert it anyway
 error: constant does not fit in `unsigned char`
     ┌─ integer_mistakes.clm:9:13
   9 │  uint8_t h = 256;
     │              ^^^ would become `0`
-    = help: use `#cast(unsigned char, ...)` to convert it anyway
+    = help: use `(unsigned char)(...)` to convert it anyway
 error: integer literal is too large
     ┌─ integer_mistakes.clm:10:14
  10 │  uint64_t i = 18446744073709551616;
@@ -42,7 +42,7 @@ error: constant does not fit in `signed char`
     ┌─ integer_mistakes.clm:11:12
  11 │  int8_t j = 0x80;
     │             ^^^^ would become `-128`
-    = help: use `#cast(signed char, ...)` to convert it anyway
+    = help: use `(signed char)(...)` to convert it anyway
 error: mismatched types
     ┌─ integer_mistakes.clm:30:9
  30 │      p = byte;

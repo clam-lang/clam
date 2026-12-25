@@ -92,8 +92,8 @@ error: this operation will fail at run time
     │                   ^ this divides by zero
 error: this operation will fail at run time
     ┌─ sure_to_fail.clm:30:9
- 30 │      x = #cast(int, 1e10);
-    │          ^^^^^ this does not fit in the type it is converted to
+ 30 │      x = (int)1e10;
+    │          ^ this does not fit in the type it is converted to
 error: this operation will fail at run time
     ┌─ sure_to_fail.clm:31:14
  31 │      p.mode = 8;

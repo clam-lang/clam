@@ -14,7 +14,7 @@ char[] read_word(char[] buffer) {
 
     size_t len = 0;
     while (c != stdio::EOF && ctype::isalpha(c)) {
-        buffer[len++] = #cast(char, ctype::tolower(c));
+        buffer[len++] = (char)ctype::tolower(c);
         if (len == buffer.len) break;
         c = stdio::getchar();
     }
@@ -33,7 +33,7 @@ int main() {
     auto entries = table::sorted();
     for (size_t i = 0; i < entries.len; i++) {
         auto word = table::word(&entries[i]);
-        stdio::printf(c"%zu %.*s\n", entries[i].count, #cast(int, word.len), word.ptr);
+        stdio::printf(c"%zu %.*s\n", entries[i].count, (int)word.len, word.ptr);
     }
     return 0;
 }

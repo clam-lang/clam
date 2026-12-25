@@ -1,0 +1,26 @@
+module c = #include "<stdio.h>";
+
+type Word = int;
+type Pair = struct { int first; int second; };
+type Pairs = Pair*;
+
+int twice(int n) { return n * 2; }
+
+int main() {
+    double d = 3.7;
+    int n = 300;
+    int* p = &n;
+    Pair pair = { 1, 2 };
+    void* untyped = &pair;
+
+    c::printf(c"%d %d %d\n", (Word)d, (Word)(d), (Word)(d + 1) * 2);
+    c::printf(c"%d %d\n", (uint8_t)n, (Word)((uint8_t)(n + 1)));
+    c::printf(c"%d %d\n", (Word)(-d), (Word)(*p));
+    c::printf(c"%d %d\n", ((Pairs)(untyped)).second, ((Pairs)untyped).first);
+    c::printf(c"%d %d\n", (twice)(n), (n) - 1);
+    c::printf(c"%d\n", (int)(size_t)(-1));
+
+    Word Word = 5;
+    c::printf(c"%d\n", (Word) - 1);
+    return 0;
+}
