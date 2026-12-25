@@ -370,25 +370,20 @@ Constant expressions and `constexpr` are C23's (6.6, 6.7.2). Nothing else is eva
 
 C23 6.5 (expressions) and 6.3 (conversions) apply with the changes below.
 
-### Integer promotions
+### Arithmetic
 
-The integer promotions (6.3.1.1) apply as in C23, except to a `bool`. An operand of a type narrower than `int`, or a bit-field that the promotions apply to, is an `int` in arithmetic: the sum of two `uint8_t` is an `int` and does not wrap at 8 bits, and `~a` of a `uint8_t` is negative.
+Arithmetic is C23's, on integer types, floating types and `bool`:
 
-An expression of integer type can be used where a narrower integer type `T` is required, with no conversion written, when each of its operands could be. The low bits are kept, as a conversion to an unsigned type does in C23, also where `T` is signed. The operands are:
+- The integer promotions (6.3.1.1) and the usual arithmetic conversions (6.3.1.8) apply. The sum of two `uint8_t` is an `int`, that of a `float` and a `double` is a `double`, and `-1 < 1u` is false.
+- A value of any of these types is converted to any other where that is required (6.3.1): by an initializer, an assignment, an argument, a `return`, or a member or element of a braced initializer. So `uint8_t c = a + b;`, `float f = 0.1;`, `int n = l;` and `bool b = n;` are valid. Where C23 leaves the result to the implementation, for a signed integer type that does not have the value, the low bits are kept.
+- A floating value converted to an integer type loses its fraction. That the type has the result is checked (see Checks), where C23 leaves it undefined.
+- A numeric literal has the type C23 gives it, whatever it is used for (see Literals).
 
-- for `+`, `-`, `*`, `/`, `%`, `&`, `|` and `^`, both;
-- for `<<` and `>>`, the left one;
-- for a unary `-`, `+` or `~`, its operand;
-- for `?:`, the second and the third.
-
-Any other operand can be used there if `T` has every value of its type, before promotion, and a literal if `T` has its value. So with `uint8_t a, b` and `int n`, `uint8_t c = a + b;` and `c = ~a;` are valid, and `c = a + n;` is an error. `a += b` is valid when `a = a + b` is and gives the same value, and so with the other compound assignments, `++` and `--`. A value stored in a bit-field is still checked to fit.
+An enum is not one of these types (section 2).
 
 ### Removed
 
 - The cast operator (6.5.5). A conversion is written with the `#as` macro.
-- The usual arithmetic conversions (6.3.1.8) between operands of different types. After the integer promotions, both operands of a binary arithmetic operator have the same type.
-- Arithmetic on `bool`. An operand of an arithmetic, bitwise or shift operator, of `++` or `--`, or of a compound assignment must not have type `bool`: `true + true` is an error, written with `#as(int, ...)`.
-- Implicit conversion between arithmetic types on assignment, initialisation, argument passing and `return`.
 - Implicit conversion from `void*` to another pointer type, from an integer constant to a pointer, and from an array to a pointer.
 - The `->` operator. `.` is used through a pointer, and `->` is an error that names `.`.
 - Assignment as an expression (6.5.17). `=` and the compound assignment operators are not operators. An assignment is a statement (section 5), and one inside an expression is an error.
@@ -454,6 +449,8 @@ type-argument:
 
 `#as(T, x)` converts `x` to type `T`. It is a built-in macro (section 8); there is no conversion operator.
 
+**Unspecified**: what `#as` and `#trunc` do between arithmetic types, now that such a conversion need not be written. What follows is from before that.
+
 - It is valid when every value of the type of `x` has a value in `T`, or when `x` coerces to `T`. `T` is the type required of `x`, so `#as(uint8_t, 5)` is valid and `#as(uint8_t, 300)` is an error.
 - Any other conversion is an error, except to a floating type (below). A conversion to an integer type that can lose information is written with one of two other macros:
   - `#trunc(T, x)` converts an integer to the integer type `T` by keeping its low bits, as a conversion to an unsigned type does in C23.
@@ -467,7 +464,7 @@ type-argument:
 
 ### Coercions
 
-A coercion is a conversion the compiler inserts. These are all of them:
+A coercion is a conversion the compiler inserts. These are all of them, besides those between arithmetic types (see Arithmetic):
 
 | From | To |
 |---|---|
@@ -484,13 +481,7 @@ A coercion is a conversion the compiler inserts. These are all of them:
 
 ### Literals
 
-- A numeric literal with no suffix has no type of its own. It takes the type its context requires, which may be any arithmetic type for an integer literal and any floating type for a floating one: `long l = 5;`, `float f = 1;`, `float g = 0.1;`. If the value does not fit that type, it is an error. A `-` directly before an integer literal counts as part of its value where the type is signed, so `int8_t n = -128;` is valid, as in C.
-- A floating literal is never of an integer type, since `n * 1.0` is not an integer in C: `int n = 1.0;` is an error. It is rounded once, to the nearest value of its type.
-- An integer literal of a floating type must have exactly its value there: `float f = 16777217;` is an error, and `16777217.0` is rounded.
-- A division of integer literals must not be of a floating type. `double half = 1 / 2;` is zero in C, and here an error.
-- A numeric literal with a suffix has the type C23 gives it (6.4.4): `1.0f` is a `float`, `1.0L` a `long double` and `5UL` an `unsigned long`. It does not take another type from context.
-- A character constant behaves as an unsuffixed integer literal with the character's value: `char c = 'a';` and `int ch = 'a';` are both valid.
-- Where the context does not require a type, an unsuffixed numeric literal has the type C23 gives it (6.4.4): an integer literal is an `int` if its value fits and otherwise a wider type, starting with `long`, and a floating literal is a `double`. A character constant is an `int`. Examples are `auto x = 5;`, `while (1)` and `1 < 2`. When both operands of an operator are such literals, both take the wider of the two types: `1 < 3000000000` compares two `long`s, and `1 + 0x80000000` adds two `unsigned int`s, since of two types of one rank the unsigned one is the wider, as in C (6.3.1.8); and `1 + 0.5` adds two `double`s.
+- A numeric literal and a character constant have the type C23 gives them (6.4.4), whatever they are used for: `5` is an `int`, `3000000000` a `long`, `0.1` a `double`, `0.1f` a `float` and `'a'` an `int`. `long x = 0xffffffff + 1;` is 0, `double half = 1 / 2;` is 0, and with `float x = 0.1;`, `x == 0.1` is false.
 - `"hello"` has type `const char[]`. It is a slice of 5 elements with static storage duration, and no NUL follows it.
 - `c"hello"` has type `const char*` and points to the 6 bytes of a C23 string literal, including the terminating NUL.
 - A string literal with an encoding prefix is likewise a slice with static storage duration and no terminator. `u8"..."` has type `const char8_t[]`, `u"..."` `const char16_t[]`, `U"..."` `const char32_t[]` and `L"..."` `const wchar_t[]`.
@@ -513,7 +504,7 @@ Where the type is not known it is written first, as a C23 compound literal: `(Po
 
 ### Comparisons and logical operators
 
-The operators `<`, `>`, `<=`, `>=`, `==`, `!=`, `!`, `&&` and `||` give a `bool`, not C's `int`. `int n = a < b;` is therefore an error, written `int n = #as(int, a < b);`.
+The operators `<`, `>`, `<=`, `>=`, `==`, `!=`, `!`, `&&` and `||` give an `int`, 0 or 1, as in C23.
 
 As C23 has it for pointers (6.5.10, 6.5.16), the operands of `==` and `!=`, and the second and third of `?:`, may have different pointer types when one coerces to the type of the other, which is then the type of both. Where one side of a `?:` is a `T*` and the other is `nullptr`, the type is `T*?`. The same holds for a function pointer.
 
@@ -541,7 +532,7 @@ A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast. In 
 - a left shift of a signed operand that is negative, or whose result does not fit;
 - an index or slice bound that is out of range (see Indexing and slicing);
 - a null operand of a postfix `!`;
-- a value that does not fit in a `#narrow`, or a floating one that does not fit in a `#trunc`;
+- a value that does not fit in a `#narrow`, or a floating one converted to an integer type that does not have the result;
 - a value stored in a bit-field that cannot represent it, by an initializer, an assignment, `++` or `--`;
 - a value that no enumerator has, as the operand of a `#to_enum`, or of a `switch` on an enum that has no `default`. The second can only come from C.
 
