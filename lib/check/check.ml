@@ -188,7 +188,7 @@ let rec constant target use ~names e =
   match names_other_than names e with
   | _ :: _ as unknown -> Error (List.map (name_in_constant use) unknown)
   | [] -> (
-      let module_ = Symbol.Module_id.of_path "<constant>" in
+      let module_ = Symbol.Module_id.built_in "<constant>" in
       let interface = constants module_ names in
       let symbols =
         List.map (fun (symbol, _) -> symbol) (Symbols.bindings interface.values)

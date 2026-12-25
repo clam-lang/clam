@@ -18,7 +18,7 @@ let definitions ({ int64; wchar; _ } : Target.t) : (string * Integer.t) list =
     ("wchar_t", wchar);
   ]
 
-let id = Symbol.Module_id.of_path "<prelude>"
+let id = Symbol.Module_id.built_in "<prelude>"
 
 let types target =
   definitions target

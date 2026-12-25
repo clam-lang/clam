@@ -1,6 +1,7 @@
 module G = Grace
 
 let render ~color ~file ~src (d : Source.Diagnostic.t) =
+  let file = Path.to_string file in
   let source : G.Source.t = `String { name = Some file; content = src } in
   let len = String.length src in
   let clamp i = max 0 (min i len) in

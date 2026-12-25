@@ -1,6 +1,6 @@
 (** Core as C23, for a debug build: a failed check stops the program. *)
 
-val emit : root:string -> Core.t -> string
+val emit : root:Path.t -> Core.t -> string
 (** The C source of a module, which includes {!header}. [root] is what the
     directories of its C headers are relative to. *)
 

@@ -15,7 +15,7 @@ let check src =
   let file = parse src in
   let names =
     Modules.of_implementation
-      (Symbol.Module_id.of_path "main")
+      (Symbol.Module_id.of_path (Path.of_string "main"))
       ~interface:None
       ~include_:(fun _ -> Not_found)
       file

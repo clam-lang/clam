@@ -4,6 +4,7 @@
   (:standard -open Stdx))
  (libraries
   stdx
+  fs
   source
   lexer
   cst

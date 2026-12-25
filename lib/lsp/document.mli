@@ -9,7 +9,7 @@ type t = {
 
 val analyse :
   Text_pos.encoding ->
-  open_files:(string * string) list ->
+  open_files:(Path.t * string) list ->
   Linol.Lsp.Types.DocumentUri.t ->
   string ->
   t

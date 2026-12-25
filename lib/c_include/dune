@@ -2,4 +2,4 @@
  (name c_include)
  (flags
   (:standard -open Stdx))
- (libraries stdx))
+ (libraries stdx fs))

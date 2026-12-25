@@ -11,8 +11,10 @@ int f(int int_, bool b) {
   in
   let { Front_end.interface; typed } = Front_end.check src in
   print_string
-    (C_backend.emit ~root:"/"
-       (Lower.run ~interface ~file:"a\\\"b.clm" ~text:src typed));
+    (C_backend.emit ~root:(Path.of_string "/")
+       (Lower.run ~interface
+          ~file:(Path.of_string "a\\\"b.clm")
+          ~text:src typed));
   [%expect
     {|
     #include "clam.h"
@@ -49,8 +51,9 @@ int f(int int_, bool b) {
 
 let show src =
   let { Front_end.interface; typed } = Front_end.check src in
-  Lower.run ~interface ~file:"main.clm" ~text:src typed
-  |> C_backend.emit ~root:"/" |> print_string
+  Lower.run ~interface ~file:(Path.of_string "main.clm") ~text:src typed
+  |> C_backend.emit ~root:(Path.of_string "/")
+  |> print_string
 
 let%expect_test "switch and continue" =
   show
@@ -100,7 +103,9 @@ let%expect_test "switch and continue" =
     |}]
 
 let%expect_test "modules of one name in two places have different symbols" =
-  let main path = Symbol.make (Symbol.Module_id.of_path path) ~index:0 "main" in
+  let main path =
+    Symbol.make (Symbol.Module_id.of_path (Path.of_string path)) ~index:0 "main"
+  in
   print_string (C_backend.entry_point ~main:(main "/a/m") No_parameters);
   print_string (C_backend.entry_point ~main:(main "/b/m") No_parameters);
   print_string (C_backend.entry_point ~main:(main "/b/m") Arguments);

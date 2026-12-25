@@ -1,4 +1,4 @@
-type t = { directory : string; names : string list; defines : string list }
+type t = { directory : Path.t; names : string list; defines : string list }
 
 let is_bracketed = String.starts_with ~prefix:"<"
 
@@ -24,15 +24,11 @@ type entity = {
   place : place option;
 }
 
-and place = { file : string; offset : int }
+and place = { file : Path.t; offset : int }
 
 (* The file is not in the directory that the names are relative to. *)
 let include_from ~root directory name =
-  let path =
-    if Filename.is_relative directory then
-      Filename.concat (Filename.concat root directory) name
-    else Filename.concat directory name
-  in
+  let path = Path.(join root directory / name |> to_string) in
   if is_bracketed name then include_line name
   else
     Format.asprintf "#if __has_include(\"%s\")\n%s#else\n%s#endif\n" path

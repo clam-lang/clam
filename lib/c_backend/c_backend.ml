@@ -5,7 +5,7 @@ open Core
 
 (* The module's path tells apart two modules whose files have one name. *)
 let pp_module ppf id =
-  let hash = Symbol.Module_id.path id |> Digest.string |> Digest.to_hex in
+  let hash = Symbol.Module_id.text id |> Digest.string |> Digest.to_hex in
   Format.fprintf ppf "%s_%s"
     (C_name.part (Symbol.Module_id.name id))
     (String.take 8 hash)
@@ -567,7 +567,7 @@ let emit ~root
   Format.fprintf ppf
     "#include \"clam.h\"@.static const char* clam_file = \
      %a;@.%s@.@[<v>%a%a%a%a%a@]@."
-    pp_string file
+    pp_string (Path.to_string file)
     (C_include.include_all ~root (C_include.imports headers))
     (pp_all (pp_type_declaration tags))
     types

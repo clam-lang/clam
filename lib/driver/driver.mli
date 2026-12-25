@@ -1,7 +1,7 @@
 (** Reads files, and runs the phases over them. *)
 
 type source = {
-  path : string;  (** as it was reached, for people *)
+  path : Path.t;  (** as it was reached, for people *)
   text : string;
   diagnostics : Source.Diagnostic.t list;
 }
@@ -13,7 +13,7 @@ type 'a outcome = {
 }
 
 type options = {
-  include_paths : string list;  (** `-I`: where C headers are looked for *)
+  include_paths : Path.t list;  (** `-I`: where C headers are looked for *)
   defines : string list;  (** `-D`: macros defined before every C header *)
 }
 (** As the C compiler has them. *)
@@ -22,7 +22,7 @@ type failure = string
 (** What went wrong outside the language: a file that cannot be read. *)
 
 type file = {
-  path : string;  (** as it was reached *)
+  path : Path.t;  (** as it was reached *)
   text : string;
   tree : Ast.file;
   origin : Symbol.Body_id.origin;
@@ -43,17 +43,17 @@ type analysis = {
 
 val analyse :
   options ->
-  open_files:(string * string) list ->
-  string ->
+  open_files:(Path.t * string) list ->
+  Path.t ->
   (analysis, failure) result
 (** Check a [.clm] or a [.clmi]. A file in [open_files], which gives paths and
     texts, is read from there and need not exist. *)
 
-val resolve : options -> string -> (unit outcome, failure) result
+val resolve : options -> Path.t -> (unit outcome, failure) result
 (** Resolve the names of the module in a [.clm] file, against the interfaces of
     the modules it includes. *)
 
-val check : options -> string -> (unit outcome, failure) result
+val check : options -> Path.t -> (unit outcome, failure) result
 (** The same, and type check it. *)
 
 (** Whether a module is the one with the `main` that a program starts at. *)
@@ -61,10 +61,10 @@ type role = Module | Root
 
 type compiled = {
   c : string;
-  files : string list;  (** every file that was read, C headers too *)
+  files : Path.t list;  (** every file that was read, C headers too *)
 }
 
-val compile : options -> role -> string -> (compiled outcome, failure) result
+val compile : options -> role -> Path.t -> (compiled outcome, failure) result
 (** Check a module and compile it to C, against the interfaces of the modules it
     includes. That of a [Root] ends with C's `main`. *)
 

@@ -2,4 +2,4 @@
  (name flags)
  (flags
   (:standard -open Stdx))
- (libraries stdx cmdliner))
+ (libraries stdx fs cmdliner))

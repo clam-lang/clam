@@ -1,7 +1,7 @@
 #include "clam.h"
 static const char* clam_file = "main.clm";
-#if __has_include("./own.h")
-#include "./own.h"
+#if __has_include("own.h")
+#include "own.h"
 #else
 #include "own.h"
 #endif

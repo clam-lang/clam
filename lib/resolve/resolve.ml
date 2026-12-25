@@ -386,7 +386,7 @@ and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 (* One expression, outside any module *)
 
 let in_expression symbols e =
-  let module_ = Modules.empty (Symbol.Module_id.of_path "<constant>") in
+  let module_ = Modules.empty (Symbol.Module_id.built_in "<constant>") in
   let st = { module_; next_index = 0; resolved = empty; diagnostics = [] } in
   let locals =
     symbols

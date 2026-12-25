@@ -8,15 +8,15 @@ type t
 val create : unit -> t
 
 type configuration = {
-  include_paths : string list;  (** as `-I` gives them, looked in first *)
-  system_paths : string list;  (** where the C compiler looks by itself *)
+  include_paths : Path.t list;  (** as `-I` gives them, looked in first *)
+  system_paths : Path.t list;  (** where the C compiler looks by itself *)
   defines : string list;  (** as in {!C_include.t} *)
 }
 
 val import :
   t ->
   configuration ->
-  directory:string ->
+  directory:Path.t ->
   string list ->
   (Modules.t, string list) result
 (** The module of some headers, read together in the order given. [directory] is
@@ -25,13 +25,13 @@ val import :
 
 val combine :
   configuration ->
-  root:string ->
+  root:Path.t ->
   C_include.entity list ->
   (unit, string list) result
 (** Whether one C file can include all that these need and have each mean what
     it does by itself. [root] is as for {!C_include.include_all}. *)
 
-val files : t -> string list
+val files : t -> Path.t list
 (** Every header read so far, with those that other headers include. *)
 
 val types : t -> Interface.t

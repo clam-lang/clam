@@ -32,7 +32,7 @@ let of_module (analysis : Driver.analysis) module_ =
 
 let location encoding { file; span } =
   Types.Location.create
-    ~uri:(Types.DocumentUri.of_path file.path)
+    ~uri:(Types.DocumentUri.of_path (Path.to_string file.path))
     ~range:(Text_pos.range (Text_pos.make encoding file.text) span)
 
 let at (doc : Document.t) position =

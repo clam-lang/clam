@@ -20,5 +20,8 @@ val read : Path.t -> string
 val write : Path.t -> string -> unit
 (** Make the file, or replace what it holds. *)
 
+val remove : Path.t -> unit
+(** Of a file. *)
+
 val make_directory : Path.t -> unit
 (** With those above it. Nothing happens if it is there already. *)

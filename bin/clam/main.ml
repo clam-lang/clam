@@ -228,14 +228,12 @@ let create_command create name directory =
   Format.eprintf "created package `%s`@." (Manifest.Name.to_string name);
   0
 
-(* `Arg.path` gives a string. *)
-let a_path = Arg.conv ((fun text -> Ok (Path.of_string text)), Path.pp)
-let some_path = Arg.some a_path
-let paths = Term.map (List.map Path.of_string)
+let some_path = Arg.some Flags.path
 
 let settings =
   let library_paths =
-    Flags.each "L" ~docv:"DIR" ~doc:"Look for libraries in $(docv)." |> paths
+    Flags.each "L" ~docv:"DIR" ~doc:"Look for libraries in $(docv)."
+    |> Flags.paths
   in
   let libraries = Flags.each "l" ~docv:"LIBRARY" ~doc:"Link with $(docv)." in
   let build_dir =
@@ -263,8 +261,8 @@ let settings =
     { options; build_dir; jobs; detail }
   in
   Term.(
-    const make $ paths Flags.include_paths $ Flags.defines $ library_paths
-    $ libraries $ build_dir $ jobs $ detail)
+    const make $ Flags.include_paths $ Flags.defines $ library_paths $ libraries
+    $ build_dir $ jobs $ detail)
 
 let file =
   Arg.(
@@ -321,7 +319,7 @@ let new_cmd =
 let init_cmd =
   let directory =
     Arg.(
-      value & pos 0 a_path Path.here
+      value & pos 0 Flags.path Path.here
       & info [] ~docv:"PATH" ~doc:"The directory.")
   in
   Cmd.v

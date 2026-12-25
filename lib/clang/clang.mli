@@ -5,12 +5,12 @@ type unit_
 type cursor
 type ty
 
-val parse : args:string list -> path:string -> string -> unit_ option
+val parse : args:string list -> path:Path.t -> string -> unit_ option
 (** Parse the text as if it were the file at that path, which need not exist.
     [None] when clang gives nothing at all. *)
 
 type place = {
-  file : string option;
+  file : Path.t option;
   line : int;  (** of what a macro expands to, where the macro is used *)
   offset : int;
 }
@@ -19,7 +19,7 @@ type error = { message : string; place : place }
 
 val errors : unit_ -> error list
 
-val files : unit_ -> string list
+val files : unit_ -> Path.t list
 (** Every file that was read, with the one that was parsed. *)
 
 (** {1 Declarations} *)

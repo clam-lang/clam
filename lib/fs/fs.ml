@@ -22,6 +22,8 @@ let write path text =
   Out_channel.with_open_bin (Path.to_string path) (fun channel ->
       Out_channel.output_string channel text)
 
+let remove path = Sys.remove (Path.to_string path)
+
 let rec make_directory path =
   if not (exists path) then (
     Option.iter make_directory (Path.parent path);

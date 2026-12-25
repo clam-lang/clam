@@ -2,4 +2,4 @@
  (name symbol)
  (flags
   (:standard -open Stdx))
- (libraries stdx))
+ (libraries stdx fs))

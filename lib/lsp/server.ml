@@ -83,7 +83,7 @@ class server =
       let open_files =
         open_docs
         |> List.map (fun (doc : Rpc.doc_state) ->
-            (Types.DocumentUri.to_path doc.uri, doc.content))
+            (Path.of_string (Types.DocumentUri.to_path doc.uri), doc.content))
       in
       let encoding : Text_pos.encoding =
         match positionEncoding with `UTF8 -> Utf8 | `UTF16 -> Utf16
