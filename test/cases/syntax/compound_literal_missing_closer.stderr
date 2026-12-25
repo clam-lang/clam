@@ -1,4 +1,4 @@
 error: expected `,` or `}`, found `;`
-    ┌─ compound_literal_missing_closer.c6:1:26
+    ┌─ compound_literal_missing_closer.clm:1:26
   1 │  Point p = (Point){ .x = 1;
     │                           ^ expected `,` or `}`

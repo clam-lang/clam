@@ -1,5 +1,0 @@
-(executable
- (name main)
- (public_name c6-lsp)
- (package c6)
- (libraries c6_lsp logs))

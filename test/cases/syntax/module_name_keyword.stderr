@@ -1,18 +1,18 @@
 error: expected a module name, found `int`
-    ┌─ module_name_keyword.c6:1:8
+    ┌─ module_name_keyword.clm:1:8
   1 │  module int { }
     │         ^^^ expected a module name
     = help: write `int` in backticks to use it as a name
 error: expected a module type name, found `if`
-    ┌─ module_name_keyword.c6:2:13
+    ┌─ module_name_keyword.clm:2:13
   2 │  module type if = S;
     │              ^^ expected a module type name
     = help: write `if` in backticks to use it as a name
 error: expected a module name, found `{`
-    ┌─ module_name_keyword.c6:3:8
+    ┌─ module_name_keyword.clm:3:8
   3 │  module { }
     │         ^ expected a module name
 error: expected a module type name, found `=`
-    ┌─ module_name_keyword.c6:4:13
+    ┌─ module_name_keyword.clm:4:13
   4 │  module type = S;
     │              ^ expected a module type name

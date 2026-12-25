@@ -1,5 +1,5 @@
 error: expected a name, found `using`
-    ┌─ using_as_name.c6:1:5
+    ┌─ using_as_name.clm:1:5
   1 │  int using = 1;
     │      ^^^^^ expected a name
     = help: write `using` in backticks to use it as a name

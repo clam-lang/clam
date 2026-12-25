@@ -1,0 +1,13 @@
+// c-testsuite 00017
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0017-struct.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	struct { int x; int y; } s;
+	
+	s.x = 3;
+	s.y = 5;
+	return s.y - s.x - 2; 
+}

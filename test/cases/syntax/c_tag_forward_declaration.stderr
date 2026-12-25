@@ -1,11 +1,11 @@
 error: tag without the module of its C header
-    ┌─ c_tag_forward_declaration.c6:1:8
+    ┌─ c_tag_forward_declaration.clm:1:8
   1 │  struct foo;
     │         ^^^ missing a module
     = note: only a C header can declare a tag
     = help: write `struct m::foo` for a tag from the header `m`, or `foo` alone for a type named with `type`
 error: tag without the module of its C header
-    ┌─ c_tag_forward_declaration.c6:2:6
+    ┌─ c_tag_forward_declaration.clm:2:6
   2 │  enum color;
     │       ^^^^^ missing a module
     = note: only a C header can declare a tag

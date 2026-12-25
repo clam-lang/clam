@@ -1,8 +1,8 @@
 error: expected a macro argument, found `)`
-    ┌─ macro_argument_missing.c6:1:20
+    ┌─ macro_argument_missing.clm:1:20
   1 │  int a = #cast(int, );
     │                     ^ expected a macro argument
 error: expected a macro argument, found `,`
-    ┌─ macro_argument_missing.c6:2:15
+    ┌─ macro_argument_missing.clm:2:15
   2 │  int b = #cast(, x);
     │                ^ expected a macro argument

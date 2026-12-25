@@ -1,15 +1,15 @@
 warning: implicit fallthrough into a `switch` case
-    ┌─ fallthrough.c6:8:9
+    ┌─ fallthrough.clm:8:9
   8 │          case 1: stdio::printf(c"one ");
     │          ^^^^^^^ reached from the previous case
     = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
 warning: implicit fallthrough into a `switch` case
-    ┌─ fallthrough.c6:9:9
+    ┌─ fallthrough.clm:9:9
   9 │          default: stdio::printf(c"default ");
     │          ^^^^^^^^ reached from the previous case
     = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
 warning: implicit fallthrough into a `switch` case
-    ┌─ fallthrough.c6:10:9
+    ┌─ fallthrough.clm:10:9
  10 │          case 2: stdio::printf(c"two "); break;
     │          ^^^^^^^ reached from the previous case
     = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended

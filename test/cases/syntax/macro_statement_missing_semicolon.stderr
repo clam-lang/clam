@@ -1,8 +1,8 @@
 error: expected `;`, found `g`
-    ┌─ macro_statement_missing_semicolon.c6:2:20
+    ┌─ macro_statement_missing_semicolon.clm:2:20
   2 │      #warning "todo"
     │                     ^ expected `;`
 error: expected `;`, found `}`
-    ┌─ macro_statement_missing_semicolon.c6:4:14
+    ┌─ macro_statement_missing_semicolon.clm:4:14
   4 │      #trace(1)
     │               ^ expected `;`

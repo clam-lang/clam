@@ -1,20 +1,20 @@
 error: the suffix `df` is not implemented yet
-    ┌─ floating_not_implemented.c6:1:12
+    ┌─ floating_not_implemented.clm:1:12
   1 │  double c = 1.5df;
     │             ^^^^^ 
 error: the type `_Complex double` is not implemented yet
-    ┌─ floating_not_implemented.c6:2:1
+    ┌─ floating_not_implemented.clm:2:1
   2 │  _Complex double e;
     │  ^^^^^^^^^^^^^^^ 
 error: module-level variable without an initializer
-    ┌─ floating_not_implemented.c6:2:17
+    ┌─ floating_not_implemented.clm:2:17
   2 │  _Complex double e;
     │                  ^ missing an initializer
 error: the type `_Decimal64` is not implemented yet
-    ┌─ floating_not_implemented.c6:3:1
+    ┌─ floating_not_implemented.clm:3:1
   3 │  _Decimal64 g;
     │  ^^^^^^^^^^ 
 error: module-level variable without an initializer
-    ┌─ floating_not_implemented.c6:3:12
+    ┌─ floating_not_implemented.clm:3:12
   3 │  _Decimal64 g;
     │             ^ missing an initializer

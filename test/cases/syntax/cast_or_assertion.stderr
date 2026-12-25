@@ -1,10 +1,10 @@
 error: C cast syntax is not supported
-    ┌─ cast_or_assertion.c6:2:14
+    ┌─ cast_or_assertion.clm:2:14
   2 │      auto a = (T)!x;
     │               ^^^ C cast
     = help: use the macro `#cast`: `#cast(T, !x)`
 error: C cast syntax is not supported
-    ┌─ cast_or_assertion.c6:3:14
+    ┌─ cast_or_assertion.clm:3:14
   3 │      auto b = (T)!(x);
     │               ^^^ C cast
     = help: use the macro `#cast`: `#cast(T, !(x))`

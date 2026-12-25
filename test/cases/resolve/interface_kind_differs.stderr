@@ -1,8 +1,8 @@
 error: `f` is declared as a function in the module's interface
-    ┌─ interface_kind_differs.c6:1:5
+    ┌─ interface_kind_differs.clm:1:5
   1 │  int f = 1;
     │      ^ expected a function
 error: `v` is declared as a variable in the module's interface
-    ┌─ interface_kind_differs.c6:2:5
+    ┌─ interface_kind_differs.clm:2:5
   2 │  int v() { return 1; }
     │      ^ expected a variable

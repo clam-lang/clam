@@ -1,202 +1,202 @@
 error: failed to read C headers
-    ┌─ main.c6:2:17
+    ┌─ main.clm:2:17
   2 │  module broken = #include "missing.h";
     │                  ^^^^^^^^^^^^^^^^^^^^ cannot be read as C
     = note: 'missing.h' file not found
 error: cannot find `struct nothing` in module `own`
-    ┌─ main.c6:4:13
+    ┌─ main.clm:4:13
   4 │  struct own::nothing a;
     │              ^^^^^^^ not found in `own`
 error: module-level variable without an initializer
-    ┌─ main.c6:4:21
+    ┌─ main.clm:4:21
   4 │  struct own::nothing a;
     │                      ^ missing an initializer
 error: cannot find `struct Named` in module `own`
-    ┌─ main.c6:5:13
+    ┌─ main.clm:5:13
   5 │  struct own::Named b;
     │              ^^^^^ not found in `own`
     = help: write the name `own::Named` without `struct`
 error: module-level variable without an initializer
-    ┌─ main.c6:5:19
+    ┌─ main.clm:5:19
   5 │  struct own::Named b;
     │                    ^ missing an initializer
 error: `point` is declared with `struct` in its header
-    ┌─ main.c6:6:12
+    ┌─ main.clm:6:12
   6 │  union own::point c;
     │             ^^^^^ expected `struct`, found `union`
 error: module-level variable without an initializer
-    ┌─ main.c6:6:18
+    ┌─ main.clm:6:18
   6 │  union own::point c;
     │                   ^ missing an initializer
 error: `number` is declared with `union` in its header
-    ┌─ main.c6:7:13
+    ┌─ main.clm:7:13
   7 │  struct own::number d;
     │              ^^^^^^ expected `union`, found `struct`
 error: module-level variable without an initializer
-    ┌─ main.c6:7:20
+    ┌─ main.clm:7:20
   7 │  struct own::number d;
     │                     ^ missing an initializer
 error: `color` is declared with `enum` in its header
-    ┌─ main.c6:8:13
+    ┌─ main.clm:8:13
   8 │  struct own::color e;
     │              ^^^^^ expected `enum`, found `struct`
 error: module-level variable without an initializer
-    ┌─ main.c6:8:19
+    ┌─ main.clm:8:19
   8 │  struct own::color e;
     │                    ^ missing an initializer
 error: `point` is declared with `struct` in its header
-    ┌─ main.c6:9:11
+    ┌─ main.clm:9:11
   9 │  enum own::point f;
     │            ^^^^^ expected `struct`, found `enum`
 error: module-level variable without an initializer
-    ┌─ main.c6:9:17
+    ┌─ main.clm:9:17
   9 │  enum own::point f;
     │                  ^ missing an initializer
 error: module-level variable without an initializer
-    ┌─ main.c6:10:17
+    ┌─ main.clm:10:17
  10 │  enum own::color g;
     │                  ^ missing an initializer
 error: cannot find `struct inside` in module `own`
-    ┌─ main.c6:11:13
+    ┌─ main.clm:11:13
  11 │  struct own::inside* h;
     │              ^^^^^^ not found in `own`
 error: module-level variable without an initializer
-    ┌─ main.c6:11:21
+    ┌─ main.clm:11:21
  11 │  struct own::inside* h;
     │                      ^ missing an initializer
 error: cannot find module `other` in this scope
-    ┌─ main.c6:12:8
+    ┌─ main.clm:12:8
  12 │  struct other::point i;
     │         ^^^^^ not found in this scope
 error: module-level variable without an initializer
-    ┌─ main.c6:12:21
+    ┌─ main.clm:12:21
  12 │  struct other::point i;
     │                      ^ missing an initializer
 error: cannot find module `sub` in module `own`
-    ┌─ main.c6:13:13
+    ┌─ main.clm:13:13
  13 │  struct own::sub::point j;
     │              ^^^ not found in `own`
 error: module-level variable without an initializer
-    ┌─ main.c6:13:24
+    ┌─ main.clm:13:24
  13 │  struct own::sub::point j;
     │                         ^ missing an initializer
 error: module-level variable without an initializer
-    ┌─ main.c6:14:22
+    ┌─ main.clm:14:22
  14 │  struct broken::point k;
     │                       ^ missing an initializer
 error: the size of `struct forward` is not known
-    ┌─ main.c6:15:1
+    ┌─ main.clm:15:1
  15 │  struct own::forward l;
     │  ^^^^^^^^^^^^^^^^^^^ size not known here
     = note: its header does not say what is in it, or uses something that is not implemented yet
     = help: use it behind a pointer: `struct forward*`
 error: module-level variable without an initializer
-    ┌─ main.c6:15:21
+    ┌─ main.clm:15:21
  15 │  struct own::forward l;
     │                      ^ missing an initializer
 error: module-level variable without an initializer
-    ┌─ main.c6:16:19
+    ┌─ main.clm:16:19
  16 │  union own::number m;
     │                    ^ missing an initializer
 error: module-level variable without an initializer
-    ┌─ main.c6:17:18
+    ┌─ main.clm:17:18
  17 │  struct own::bits n;
     │                   ^ missing an initializer
 error: expected a type
-    ┌─ main.c6:18:1
+    ┌─ main.clm:18:1
  18 │  own::point o;
     │  ^^^^^^^^^^ not a type
 error: module-level variable without an initializer
-    ┌─ main.c6:18:12
+    ┌─ main.clm:18:12
  18 │  own::point o;
     │             ^ missing an initializer
 error: cannot find `struct nothing` in module `own`
-    ┌─ main.c6:19:22
+    ┌─ main.clm:19:22
  19 │  type T = struct own::nothing;
     │                       ^^^^^^^ not found in `own`
 error: cannot find `struct nothing` in module `own`
-    ┌─ main.c6:21:13
+    ┌─ main.clm:21:13
  21 │  struct own::nothing g1(struct own::point p, union own::point q) { return p; }
     │              ^^^^^^^ not found in `own`
 error: `point` is declared with `struct` in its header
-    ┌─ main.c6:21:56
+    ┌─ main.clm:21:56
  21 │  struct own::nothing g1(struct own::point p, union own::point q) { return p; }
     │                                                         ^^^^^ expected `struct`, found `union`
 error: cannot find `struct nothing` in module `own`
-    ┌─ main.c6:24:17
+    ┌─ main.clm:24:17
  24 │      struct own::nothing* x = nullptr;
     │                  ^^^^^^^ not found in `own`
 error: `point` is declared with `struct` in its header
-    ┌─ main.c6:25:16
+    ┌─ main.clm:25:16
  25 │      union own::point* y = nullptr;
     │                 ^^^^^ expected `struct`, found `union`
 error: mismatched types
-    ┌─ main.c6:26:27
+    ┌─ main.clm:26:27
  26 │      struct own::point p = 1;
     │                            ^ expected `struct point`, found `int`
 error: missing member in initializer of `struct point`
-    ┌─ main.c6:27:27
+    ┌─ main.clm:27:27
  27 │      struct own::point q = { 1 };
     │                            ^^^^^ missing `y`
     = help: use `{}` to make every member zero
 error: mismatched types
-    ┌─ main.c6:28:13
+    ┌─ main.clm:28:13
  28 │      int n = p;
     │              ^ expected `int`, found `struct point`
 error: mismatched types
-    ┌─ main.c6:29:9
+    ┌─ main.clm:29:9
  29 │      n = own::point;
     │          ^^^^^^^^^^ expected `int`, found `int()*`
 error: `sizeof` is not implemented yet
-    ┌─ main.c6:30:9
+    ┌─ main.clm:30:9
  30 │      n = sizeof(struct own::forward);
     │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
 error: no member `z` on type `struct point`
-    ┌─ main.c6:32:11
+    ┌─ main.clm:32:11
  32 │      n = q.z;
     │            ^ unknown member
 error: casting `int` to `struct point` is invalid
-    ┌─ main.c6:33:5
+    ┌─ main.clm:33:5
  33 │      #cast(struct own::point, 1);
     │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^ invalid cast
 error: the size of `struct forward` is not known
-    ┌─ main.c6:35:5
+    ┌─ main.clm:35:5
  35 │      m!.x;
     │      ^^ size not known here
     = note: its header does not say what is in it, or uses something that is not implemented yet
     = help: use it behind a pointer: `struct forward*`
 error: the size of `struct forward` is not known
-    ┌─ main.c6:36:5
+    ┌─ main.clm:36:5
  36 │      *m!;
     │      ^^^ size not known here
     = note: its header does not say what is in it, or uses something that is not implemented yet
     = help: use it behind a pointer: `struct forward*`
 error: the size of `struct forward` is not known
-    ┌─ main.c6:37:5
+    ┌─ main.clm:37:5
  37 │      m![0];
     │      ^^ size not known here
     = note: its header does not say what is in it, or uses something that is not implemented yet
     = help: use it behind a pointer: `struct forward*`
 error: cannot find `unknown` in this scope
-    ┌─ main.c6:38:5
+    ┌─ main.clm:38:5
  38 │      unknown* s = nullptr;
     │      ^^^^^^^ not found in this scope
 error: constant does not fit in `int`
-    ┌─ main.c6:39:25
+    ┌─ main.clm:39:25
  39 │      enum own::color t = 1.5;
     │                          ^^^ would become `1`
     = help: use `#cast(int, ...)` to convert it anyway
 error: cannot find `enum empty` in module `own`
-    ┌─ main.c6:40:15
+    ┌─ main.clm:40:15
  40 │      enum own::empty u;
     │                ^^^^^ not found in `own`
 error: mismatched types
-    ┌─ main.c6:42:25
+    ┌─ main.clm:42:25
  42 │      enum own::color v = ONE;
     │                          ^^^ expected `int`, found `Mine`
     = help: write the conversion: `#cast(int, ...)`
 error: mismatched types
-    ┌─ main.c6:43:14
+    ┌─ main.clm:43:14
  43 │      Mine w = own::RED;
     │               ^^^^^^^^ expected `Mine`, found `int`
     = help: use `#to_enum(Mine, ...)`, which checks that an enumerator has the value

@@ -1,18 +1,18 @@
 error: cannot use a function type by value
-    ┌─ function_in_interface.c6:1:15
+    ┌─ function_in_interface.clm:1:15
   1 │  type Hidden = int(int);
     │                ^^^^^^^^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: `visit` redeclared with a different type
-    ┌─ function_in_interface.c6:3:6
+    ┌─ function_in_interface.clm:3:6
   3 │  void visit(void(int)* f) {}
     │       ^^^^^ previously declared as `void(void(Shape)*)`
 error: `pick` redeclared with a different type
-    ┌─ function_in_interface.c6:4:12
+    ┌─ function_in_interface.clm:4:12
   4 │  int(int)*? pick(bool b) { return nullptr; }
     │             ^^^^ previously declared as `int(int)*(bool)`
 error: cannot use a function type by value
-    ┌─ function_in_interface.c6:7:28
+    ┌─ function_in_interface.clm:7:28
   7 │  extern int(int[2])* from_c(void(int) f);
     │                             ^^^^^^^^^ not a pointer
     = help: use a pointer to the function: `void(int)*`

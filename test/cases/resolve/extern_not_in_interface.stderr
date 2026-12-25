@@ -1,11 +1,11 @@
 error: `ours` is `extern` here but not in the module's interface
-    ┌─ extern_not_in_interface.c6:2:12
+    ┌─ extern_not_in_interface.clm:2:12
   2 │  extern int ours(int c);
     │             ^^^^ not `extern` in the interface
     = note: modules that see only the interface need to know it is C's
     = help: declare it `extern` in the interface too
 error: `count` is `extern` here but not in the module's interface
-    ┌─ extern_not_in_interface.c6:3:12
+    ┌─ extern_not_in_interface.clm:3:12
   3 │  extern int count;
     │             ^^^^^ not `extern` in the interface
     = note: modules that see only the interface need to know it is C's

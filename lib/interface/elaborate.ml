@@ -209,7 +209,7 @@ let incomplete_in_c ty span =
 let incomplete_in_module module_ name span =
   size_not_known name span ~label:"abstract type"
     ~note:
-      (Format.asprintf "only `%s.c6` knows its definition"
+      (Format.asprintf "only `%s.clm` knows its definition"
          (Symbol.Module_id.name module_))
 
 (* Every module's structs have a body, though it may be waiting. *)

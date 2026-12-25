@@ -1,4 +1,4 @@
 error: expected a functor parameter, found `)`
-    ┌─ functor_no_parameters.c6:1:10
+    ┌─ functor_no_parameters.clm:1:10
   1 │  module f() { int x; }
     │           ^ expected a functor parameter

@@ -1,5 +1,5 @@
 error: expected a name, found `default`
-    ┌─ function_param_keyword_name.c6:1:11
+    ┌─ function_param_keyword_name.clm:1:11
   1 │  int f(int default);
     │            ^^^^^^^ expected a name
     = help: write `default` in backticks to use it as a name

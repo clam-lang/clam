@@ -1,39 +1,39 @@
 error: cannot use a function type by value
-    ┌─ main.c6:7:5
+    ┌─ main.clm:7:5
   7 │      c::callback variable;
     │      ^^^^^^^^^^^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: mismatched types
-    ┌─ main.c6:10:10
+    ┌─ main.clm:10:10
  10 │      ok = h.close;
     │           ^^^^^^^ expected `int(int)*?`, found `void()*?`
 error: cannot call a pointer that may be null
-    ┌─ main.c6:12:5
+    ┌─ main.clm:12:5
  12 │      h.apply(1);
     │      ^^^^^^^ `int(int)*?` may be null
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ main.c6:13:13
+    ┌─ main.clm:13:13
  13 │      h.take!(1);
     │              ^ expected `either`, found `int`
 error: mismatched types
-    ┌─ main.c6:14:12
+    ┌─ main.clm:14:12
  14 │      c::set(compare);
     │             ^^^^^^^ expected `void(const void*?, const void*?)*?`, found `void(const void*, const void*)*`
 error: mismatched types
-    ┌─ main.c6:15:12
+    ┌─ main.clm:15:12
  15 │      c::set(f);
     │             ^ expected `void(const void*?, const void*?)*?`, found `int(int)*`
 error: mismatched types
-    ┌─ main.c6:16:15
+    ┌─ main.clm:16:15
  16 │      c::sure = nullptr;
     │                ^^^^^^^ expected `int(int)*`, found `nullptr_t`
     = note: only a `T*?` can be null
 error: `wide`, which uses the C type `_Complex double`, is not implemented yet
-    ┌─ main.c6:19:8
+    ┌─ main.clm:19:8
  19 │      c::wide;
     │         ^^^^ 
 error: cannot assign to this expression
-    ┌─ main.c6:20:5
+    ┌─ main.clm:20:5
  20 │      c::set = nullptr;
     │      ^^^^^^ not assignable

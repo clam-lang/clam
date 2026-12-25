@@ -1,4 +1,4 @@
 error: cannot find `hidden` in module `math`
-    ┌─ main.c6:3:27
+    ┌─ main.clm:3:27
   3 │  int main() { return math::hidden(1); }
     │                            ^^^^^^ not found in `math`

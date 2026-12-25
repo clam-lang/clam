@@ -1,5 +1,5 @@
 error: expected `::` in a module path, found `.`
-    ┌─ using_dot.c6:1:8
+    ┌─ using_dot.clm:1:8
   1 │  using m.a;
     │         ^ expected `::`
     = note: `.` accesses a member of a value

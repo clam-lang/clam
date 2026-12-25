@@ -1,96 +1,96 @@
 error: type is defined as itself
-    ┌─ type_definitions.c6:1:10
+    ┌─ type_definitions.clm:1:10
   1 │  type A = A;
     │           ^ refers to the type being defined
 error: type is defined as itself
-    ┌─ type_definitions.c6:3:10
+    ┌─ type_definitions.clm:3:10
   3 │  type C = B*;
     │           ^ refers to the type being defined
 error: recursive type has infinite size
-    ┌─ type_definitions.c6:4:21
+    ┌─ type_definitions.clm:4:21
   4 │  type D = struct { D inner; };
     │                      ^^^^^ recursive without indirection
     = help: use a pointer, `T*` or `T*?`, to break the cycle
 error: recursive type has infinite size
-    ┌─ type_definitions.c6:6:28
+    ┌─ type_definitions.clm:6:28
   6 │  type F = struct { int n; E e; };
     │                             ^ recursive without indirection
     = help: use a pointer, `T*` or `T*?`, to break the cycle
 error: the member `x` is declared multiple times
-    ┌─ type_definitions.c6:7:43
+    ┌─ type_definitions.clm:7:43
   7 │  type G = struct { G* pointer; int x; bool x; };
     │                                    -       ^ `x` redeclared here
     │                                    │
     │                                    previous declaration of `x` here
 error: cannot find `missing` in this scope
-    ┌─ type_definitions.c6:8:10
+    ┌─ type_definitions.clm:8:10
   8 │  type H = missing;
     │           ^^^^^^^ not found in this scope
 error: expected a type
-    ┌─ type_definitions.c6:9:10
+    ┌─ type_definitions.clm:9:10
   9 │  type I = f;
     │           ^ not a type
 error: values of type `void` are not implemented yet
-    ┌─ type_definitions.c6:10:19
+    ┌─ type_definitions.clm:10:19
  10 │  type J = struct { void v; struct { int a; }; int bits : 3; };
     │                    ^^^^ 
 error: type `int` cannot be optional
-    ┌─ type_definitions.c6:11:31
+    ┌─ type_definitions.clm:11:31
  11 │  type K = struct { int*? p; int? q; };
     │                                ^ expected a pointer before this `?`
 error: generic types are not implemented yet
-    ┌─ type_definitions.c6:12:8
+    ┌─ type_definitions.clm:12:8
  12 │  type L<T> = struct { T t; };
     │         ^ 
 error: abstract type outside of an interface or a module type
-    ┌─ type_definitions.c6:13:1
+    ┌─ type_definitions.clm:13:1
  13 │  type M;
     │  ^^^^^^^ missing a definition
     = help: define it with `type N = T;`
 error: expected a type
-    ┌─ type_definitions.c6:17:1
+    ┌─ type_definitions.clm:17:1
  17 │  f wrong = 1;
     │  ^ not a type
 error: type is defined as itself
-    ┌─ type_definitions.c6:21:14
+    ┌─ type_definitions.clm:21:14
  21 │      type A = A*;
     │               ^ refers to the type being defined
 error: recursive type has infinite size
-    ┌─ type_definitions.c6:22:25
+    ┌─ type_definitions.clm:22:25
  22 │      type B = struct { B b; };
     │                          ^ recursive without indirection
     = help: use a pointer, `T*` or `T*?`, to break the cycle
 error: the name `C` is declared multiple times
-    ┌─ type_definitions.c6:24:10
+    ┌─ type_definitions.clm:24:10
  23 │      type C = struct { C* next; };
     │           - previous declaration of `C` here
  24 │      type C = int;
     │           ^ `C` redeclared here
 error: generic types are not implemented yet
-    ┌─ type_definitions.c6:25:12
+    ┌─ type_definitions.clm:25:12
  25 │      type D<T> = T;
     │             ^ 
 error: expected a type
-    ┌─ type_definitions.c6:26:5
+    ┌─ type_definitions.clm:26:5
  26 │      n x;
     │      ^ not a type
 error: the name `n` is declared multiple times
-    ┌─ type_definitions.c6:27:10
+    ┌─ type_definitions.clm:27:10
  20 │  void g(int n) {
     │             - previous declaration of `n` here
     ·  
  27 │      type n = int;
     │           ^ `n` redeclared here
 error: expected a type
-    ┌─ type_definitions.c6:28:5
+    ┌─ type_definitions.clm:28:5
  28 │      g y;
     │      ^ not a type
 error: cannot find `P` in this scope
-    ┌─ type_definitions.c6:30:5
+    ┌─ type_definitions.clm:30:5
  30 │      P z;
     │      ^ not found in this scope
 error: mismatched types
-    ┌─ type_definitions.c6:32:32
+    ┌─ type_definitions.clm:32:32
  32 │      struct { int a; } second = first;
     │                                 ^^^^^ expected `type_definitions::struct { ... }`, found `type_definitions::struct { ... }`
     = note: each `struct { ... }` is a distinct type

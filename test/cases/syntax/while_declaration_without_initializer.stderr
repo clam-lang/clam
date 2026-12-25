@@ -1,10 +1,10 @@
 error: declaration in a condition without an initializer
-    ┌─ while_declaration_without_initializer.c6:2:17
+    ┌─ while_declaration_without_initializer.clm:2:17
   2 │      while (int n) g();
     │                  ^ missing an initializer
     = note: `if (int n = f())` tests `n`, and `if (int n = f(); n > 0)` tests what follows the `;`
 error: expected `)`, found `x`
-    ┌─ while_declaration_without_initializer.c6:3:14
+    ┌─ while_declaration_without_initializer.clm:3:14
   3 │      while (T x) g();
     │            -  ^ expected `)`
     │            │

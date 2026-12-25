@@ -1,4 +1,4 @@
 error: `using` inside a function
-    ┌─ using_as_body.c6:1:19
+    ┌─ using_as_body.clm:1:19
   1 │  void f() { if (1) using m::a; }
     │                    ^^^^^ not at module level

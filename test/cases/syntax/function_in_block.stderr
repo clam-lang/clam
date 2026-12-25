@@ -1,15 +1,15 @@
 error: cannot declare a function inside a function
-    ┌─ function_in_block.c6:2:9
+    ┌─ function_in_block.clm:2:9
   2 │      int g() { return 1; }
     │          ^ not at module level
     = note: a name declared at module level can be used before its declaration, so a function needs none ahead of its use
 error: cannot declare a function inside a function
-    ┌─ function_in_block.c6:3:9
+    ┌─ function_in_block.clm:3:9
   3 │      int h(int);
     │          ^ not at module level
     = note: a name declared at module level can be used before its declaration, so a function needs none ahead of its use
 error: cannot declare a function inside a function
-    ┌─ function_in_block.c6:4:8
+    ┌─ function_in_block.clm:4:8
   4 │      T* k<U>(U x) { return nullptr; }
     │         ^ not at module level
     = note: a name declared at module level can be used before its declaration, so a function needs none ahead of its use

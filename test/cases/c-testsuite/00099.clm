@@ -1,0 +1,16 @@
+// c-testsuite 00099
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0102-bug.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+type Vec = struct  { int n; };
+
+void
+vecresize(Vec* v, int cap)
+{
+	return;
+}
+
+int main()
+{
+	return 0;
+}

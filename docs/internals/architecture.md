@@ -19,7 +19,7 @@ source -> lex -> parse -> CST/AST
 
 ## Core
 
-Core is structured: blocks, `if`, `loop`, `switch` and `break` to a named block, with mutable locals whose address can be taken. C6 has no `goto`, so this expresses every function. The LLVM backend will emit locals as stack slots and leave SSA to `mem2reg`.
+Core is structured: blocks, `if`, `loop`, `switch` and `break` to a named block, with mutable locals whose address can be taken. Clam has no `goto`, so this expresses every function. The LLVM backend will emit locals as stack slots and leave SSA to `mem2reg`.
 
 - `lower` removes sugar: `for` and `while` become `loop`, method calls become calls, and coercions and bounds checks are explicit.
 - `defer` bodies are copied to each exit from their scope, innermost first, after a return value is computed. Which ones run at an exit is known from the source. If the copies get too big, exits can share one copy and switch on a saved destination.
@@ -29,12 +29,12 @@ Core is structured: blocks, `if`, `loop`, `switch` and `break` to a named block,
 
 A thin slice goes through every phase to a running program first. Features are then added one at a time, each through every phase and with end-to-end cases.
 
-1. The slice: functions, `int` and `bool`, locals, statements except `defer`, calls, `extern`, two files joined by `#include` with a `.c6i` for one of them, and the C backend.
+1. The slice: functions, `int` and `bool`, locals, statements except `defer`, calls, `extern`, two files joined by `#include` with a `.clmi` for one of them, and the C backend.
 2. Structs and pointers.
 3. Every integer type, with `#cast`.
 4. Arrays and slices.
 5. `const` and string literals.
-6. Abstract types of a `.c6i`. Those of a module type come with functors.
+6. Abstract types of a `.clmi`. Those of a module type come with functors.
 7. C headers.
 8. Floating types.
 9. Function pointers.
@@ -46,11 +46,11 @@ A construct that parses but is not implemented yet is an error that says so. Wha
 
 ## Command line
 
-There are two programs. `c6c` turns one module into one C file and starts no other program. `c6` finds the modules of a program and has ninja run `c6c` and `cc` on each (see [build.md](build.md)). `c6c` has clang's `-o`, `-fsyntax-only`, `-I` and `-D`, the last two for C headers only. The optimisation options, such as `-O2`, are not decided.
+There are two programs. `clamc` turns one module into one C file and starts no other program. `clam` finds the modules of a program and has ninja run `clamc` and `cc` on each (see [build.md](build.md)). `clamc` has clang's `-o`, `-fsyntax-only`, `-I` and `-D`, the last two for C headers only. The optimisation options, such as `-O2`, are not decided.
 
 ## Interfaces
 
 The compiler writes no interface files. Compiling a module parses and elaborates the interfaces it includes, directly or indirectly, from source, and reads the bodies of the generic functions and functors it uses.
 
 - An interface is a plain value with no links to a syntax tree, so that it can be cached in a file later if builds are measurably slow.
-- A module with no `.c6i` has its `.c6` as its interface. A dependent parses the whole file and uses its declarations, without checking its function bodies.
+- A module with no `.clmi` has its `.clm` as its interface. A dependent parses the whole file and uses its declarations, without checking its function bodies.

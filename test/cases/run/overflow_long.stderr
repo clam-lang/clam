@@ -1,2 +1,2 @@
-overflow_long.c6:3:6: check failed: signed integer overflow
+overflow_long.clm:3:6: check failed: signed integer overflow
 exit status 134

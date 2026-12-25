@@ -1,11 +1,11 @@
 error: expected `)`, found `;`
-    ┌─ sizeof_missing_closer.c6:1:19
+    ┌─ sizeof_missing_closer.clm:1:19
   1 │  int a = sizeof(int;
     │                -   ^ expected `)`
     │                │
     │                unclosed `(`
 error: expected `)`, found `;`
-    ┌─ sizeof_missing_closer.c6:2:17
+    ┌─ sizeof_missing_closer.clm:2:17
   2 │  int b = sizeof(x;
     │                - ^ expected `)`
     │                │

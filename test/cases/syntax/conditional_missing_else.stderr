@@ -1,8 +1,8 @@
 error: expected `:`, found `;`
-    ┌─ conditional_missing_else.c6:1:14
+    ┌─ conditional_missing_else.clm:1:14
   1 │  int a = c ? 1;
     │               ^ expected `:`
 error: expected an expression, found `:`
-    ┌─ conditional_missing_else.c6:2:13
+    ┌─ conditional_missing_else.clm:2:13
   2 │  int b = c ? : 2;
     │              ^ expected an expression

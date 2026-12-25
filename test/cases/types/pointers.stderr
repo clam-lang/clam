@@ -1,160 +1,160 @@
 error: mismatched types
-    ┌─ pointers.c6:4:9
+    ┌─ pointers.clm:4:9
   4 │      p = q;
     │          ^ expected `int*`, found `int*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ pointers.c6:5:9
+    ┌─ pointers.clm:5:9
   5 │      p = nullptr;
     │          ^^^^^^^ expected `int*`, found `nullptr_t`
     = note: only a `T*?` can be null
 error: mismatched types
-    ┌─ pointers.c6:6:9
+    ┌─ pointers.clm:6:9
   6 │      p = 0;
     │          ^ expected `int*`, found `int`
     = help: write the null pointer as `nullptr`
 error: mismatched types
-    ┌─ pointers.c6:7:9
+    ┌─ pointers.clm:7:9
   7 │      q = 0;
     │          ^ expected `int*?`, found `int`
     = help: write the null pointer as `nullptr`
 error: mismatched types
-    ┌─ pointers.c6:9:9
+    ┌─ pointers.clm:9:9
   9 │      v = q;
     │          ^ expected `void*`, found `int*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ pointers.c6:11:9
+    ┌─ pointers.clm:11:9
  11 │      p = v;
     │          ^ expected `int*`, found `void*`
 error: mismatched types
-    ┌─ pointers.c6:12:9
+    ┌─ pointers.clm:12:9
  12 │      p = &b;
     │          ^^ expected `int*`, found `bool*`
 error: cannot take the address of this expression
-    ┌─ pointers.c6:13:10
+    ┌─ pointers.clm:13:10
  13 │      p = &1;
     │           ^ has no address
 error: cannot take the address of this expression
-    ┌─ pointers.c6:14:10
+    ┌─ pointers.clm:14:10
  14 │      p = &(n + 1);
     │           ^^^^^^^ has no address
 error: mismatched types
-    ┌─ pointers.c6:15:9
+    ┌─ pointers.clm:15:9
  15 │      p = &f;
     │          ^^ expected `int*`, found `void(int, int*, int*?, void*, bool, P, P*?)*`
 error: type `int` cannot be dereferenced
-    ┌─ pointers.c6:16:5
+    ┌─ pointers.clm:16:5
  16 │      *n = 1;
     │      ^^ not a pointer
 error: cannot dereference a pointer that may be null
-    ┌─ pointers.c6:17:5
+    ┌─ pointers.clm:17:5
  17 │      *q = 1;
     │      ^^ `int*?` may be null
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: cannot dereference a `void*`
-    ┌─ pointers.c6:18:5
+    ┌─ pointers.clm:18:5
  18 │      *v = 1;
     │      ^^ has type `void*`
 error: cannot dereference a `void*`
-    ┌─ pointers.c6:19:9
+    ┌─ pointers.clm:19:9
  19 │      n = *v;
     │          ^^ has type `void*`
 error: cannot dereference a pointer that may be null
-    ┌─ pointers.c6:20:5
+    ┌─ pointers.clm:20:5
  20 │      maybe.x = 1;
     │      ^^^^^ `P*?` may be null
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: type `int` has no members
-    ┌─ pointers.c6:21:5
+    ┌─ pointers.clm:21:5
  21 │      p.x = 1;
     │      ^ not a struct, a union, or a slice
 error: cannot assign to this expression
-    ┌─ pointers.c6:22:5
+    ┌─ pointers.clm:22:5
  22 │      &n = p;
     │      ^^ not assignable
 error: pointer arithmetic is not implemented yet
-    ┌─ pointers.c6:23:5
+    ┌─ pointers.clm:23:5
  23 │      p + 1;
     │      ^^^^^ 
 error: pointer arithmetic is not implemented yet
-    ┌─ pointers.c6:24:5
+    ┌─ pointers.clm:24:5
  24 │      p++;
     │      ^ 
 error: pointer arithmetic is not implemented yet
-    ┌─ pointers.c6:25:5
+    ┌─ pointers.clm:25:5
  25 │      p += 1;
     │      ^ 
 error: pointer arithmetic is not implemented yet
-    ┌─ pointers.c6:26:5
+    ┌─ pointers.clm:26:5
  26 │      q - q;
     │      ^^^^^ 
 error: pointer arithmetic is not implemented yet
-    ┌─ pointers.c6:27:5
+    ┌─ pointers.clm:27:5
  27 │      -p;
     │      ^^ 
 error: the order of pointers is not implemented yet
-    ┌─ pointers.c6:28:5
+    ┌─ pointers.clm:28:5
  28 │      p < p;
     │      ^^^^^ 
 error: cannot do arithmetic on `nullptr_t`
-    ┌─ pointers.c6:29:5
+    ┌─ pointers.clm:29:5
  29 │      nullptr + nullptr;
     │      ^^^^^^^ expected a number
 error: cannot assign to this expression
-    ┌─ pointers.c6:30:5
+    ┌─ pointers.clm:30:5
  30 │      nullptr = p;
     │      ^^^^^^^ not assignable
 error: mismatched types
-    ┌─ pointers.c6:31:9
+    ┌─ pointers.clm:31:9
  31 │      b = p;
     │          ^ expected `bool`, found `int*`
 error: mismatched types
-    ┌─ pointers.c6:32:9
+    ┌─ pointers.clm:32:9
  32 │      n = p;
     │          ^ expected `int`, found `int*`
 error: cannot apply `==` to `int*` and `nullptr_t`
-    ┌─ pointers.c6:40:5
+    ┌─ pointers.clm:40:5
  40 │      p == nullptr;
     │      ^^^^^^^^^^^^ the operands have different types
     = note: a `T*` is never null
 error: cannot apply `==` to `int*` and `int`
-    ┌─ pointers.c6:41:5
+    ┌─ pointers.clm:41:5
  41 │      p == 0;
     │      ^^^^^^ the operands have different types
     = help: write the null pointer as `nullptr`
 error: cannot apply `!=` to `int*?` and `int`
-    ┌─ pointers.c6:42:5
+    ┌─ pointers.clm:42:5
  42 │      q != 0;
     │      ^^^^^^ the operands have different types
     = help: write the null pointer as `nullptr`
 error: cannot apply `==` to `int*` and `bool*`
-    ┌─ pointers.c6:43:5
+    ┌─ pointers.clm:43:5
  43 │      p == b;
     │      ^^^^^^ the operands have different types
 error: cannot apply `==` to `int*` and `int`
-    ┌─ pointers.c6:44:5
+    ┌─ pointers.clm:44:5
  44 │      p == n;
     │      ^^^^^^ the operands have different types
     = help: write the null pointer as `nullptr`
 error: cannot apply `?:` to `int*` and `bool*`
-    ┌─ pointers.c6:46:5
+    ┌─ pointers.clm:46:5
  46 │      n ? p : b;
     │      ^^^^^^^^^ the operands have different types
 error: cannot `switch` on a value of type `int*`
-    ┌─ pointers.c6:51:12
+    ┌─ pointers.clm:51:12
  51 │      switch (p) { case 1: }
     │             ^^^ expected an integer, a `bool`, an enum, or an enum union
 error: `return;` in a function that returns `int*`
-    ┌─ pointers.c6:57:19
+    ┌─ pointers.clm:57:19
  57 │  int* no_value() { return; }
     │                    ^^^^^^^ missing a value
 error: missing `return` in a function that returns `int*?`
-    ┌─ pointers.c6:58:17
+    ┌─ pointers.clm:58:17
  58 │  int*? no_end() {}
     │                  ^ the end of the function can be reached
 error: mismatched types
-    ┌─ pointers.c6:59:23
+    ┌─ pointers.clm:59:23
  59 │  int* wrong() { return nullptr; }
     │                        ^^^^^^^ expected `int*`, found `nullptr_t`
     = note: only a `T*?` can be null

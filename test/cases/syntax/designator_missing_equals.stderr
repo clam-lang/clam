@@ -1,4 +1,4 @@
 error: expected `=`, found `1`
-    ┌─ designator_missing_equals.c6:1:12
+    ┌─ designator_missing_equals.clm:1:12
   1 │  P p = { .x 1, .y = 2 };
     │             ^ expected `=`

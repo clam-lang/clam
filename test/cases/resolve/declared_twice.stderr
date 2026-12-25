@@ -1,37 +1,37 @@
 error: the name `a` is declared multiple times
-    ┌─ declared_twice.c6:1:18
+    ┌─ declared_twice.clm:1:18
   1 │  int f(int a, int a) {
     │            -      ^ `a` redeclared here
     │            │
     │            previous declaration of `a` here
 error: the name `b` is declared multiple times
-    ┌─ declared_twice.c6:3:10
+    ┌─ declared_twice.clm:3:10
   2 │      int b;
     │          - previous declaration of `b` here
   3 │      bool b;
     │           ^ `b` redeclared here
 error: the name `a` is declared multiple times
-    ┌─ declared_twice.c6:4:9
+    ┌─ declared_twice.clm:4:9
   1 │  int f(int a, int a) {
     │                   - previous declaration of `a` here
     ·  
   4 │      int a = 1;
     │          ^ `a` redeclared here
 error: the name `g` is declared multiple times
-    ┌─ declared_twice.c6:9:5
+    ┌─ declared_twice.clm:9:5
   8 │  int g() { return 1; }
     │      - previous declaration of `g` here
   9 │  int g() { return 2; }
     │      ^ `g` redeclared here
 error: the name `g` is declared multiple times
-    ┌─ declared_twice.c6:10:5
+    ┌─ declared_twice.clm:10:5
   8 │  int g() { return 1; }
     │      - previous declaration of `g` here
   9 │  int g() { return 2; }
  10 │  int g;
     │      ^ `g` redeclared here
 error: the name `h` is declared multiple times
-    ┌─ declared_twice.c6:13:5
+    ┌─ declared_twice.clm:13:5
  12 │  int h;
     │      - previous declaration of `h` here
  13 │  int h;

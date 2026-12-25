@@ -1,5 +1,5 @@
 error: C declarator syntax is not supported
-    ┌─ struct_member_c_array.c6:1:28
+    ┌─ struct_member_c_array.clm:1:28
   1 │  type B = struct { char data[16]; int n; };
     │                             ^^^^ brackets after the name
     = help: write the length in the type, before the name: `char[16] data`

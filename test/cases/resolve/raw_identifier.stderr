@@ -1,4 +1,4 @@
 error: cannot find `while` in this scope
-    ┌─ raw_identifier.c6:2:32
+    ┌─ raw_identifier.clm:2:32
   2 │  int f() { return `return`(1) + `while`; }
     │                                 ^^^^^^^ not found in this scope

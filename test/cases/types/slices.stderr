@@ -1,155 +1,155 @@
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ slices.c6:2:19
+    ┌─ slices.clm:2:19
   2 │  int[] backwards = numbers[2..1];
     │                    ^^^^^^^^^^^^^ this is out of bounds
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ slices.c6:3:14
+    ┌─ slices.clm:3:14
   3 │  int[] past = numbers[..3];
     │               ^^^^^^^^^^^^ this is out of bounds
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ slices.c6:4:16
+    ┌─ slices.clm:4:16
   4 │  int[] copied = past;
     │                 ^^^^ non-constant value
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ slices.c6:6:13
+    ┌─ slices.clm:6:13
   6 │  int count = numbers[..].len;
     │              ^^^^^^^^^^^^^^^ non-constant value
 error: mismatched types
-    ┌─ slices.c6:12:9
+    ┌─ slices.clm:12:9
  12 │      p = xs;
     │          ^^ expected `int*`, found `int[]`
 error: mismatched types
-    ┌─ slices.c6:13:10
+    ┌─ slices.clm:13:10
  13 │      xs = p;
     │           ^ expected `int[]`, found `int*`
 error: mismatched types
-    ┌─ slices.c6:14:10
+    ┌─ slices.clm:14:10
  14 │      xs = flags;
     │           ^^^^^ expected `int[]`, found `bool[2]`
 error: mismatched types
-    ┌─ slices.c6:16:10
+    ┌─ slices.clm:16:10
  16 │      xs = nullptr;
     │           ^^^^^^^ expected `int[]`, found `nullptr_t`
 error: mismatched types
-    ┌─ slices.c6:17:15
+    ┌─ slices.clm:17:15
  17 │      numbers = xs;
     │                ^^ expected `int[2]`, found `int[]`
 error: values of type `void` are not implemented yet
-    ┌─ slices.c6:18:5
+    ┌─ slices.clm:18:5
  18 │      void[] nothing = xs;
     │      ^^^^^^ 
 error: cannot slice a value of type `int*`
-    ┌─ slices.c6:19:5
+    ┌─ slices.clm:19:5
  19 │      p[0..1];
     │      ^ expected an array or a slice
 error: cannot dereference a pointer that may be null
-    ┌─ slices.c6:20:5
+    ┌─ slices.clm:20:5
  20 │      q[0..1];
     │      ^ `int*?` may be null
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: cannot slice a value of type `bool`
-    ┌─ slices.c6:21:5
+    ┌─ slices.clm:21:5
  21 │      c[0..1];
     │      ^ expected an array or a slice
 error: mismatched types
-    ┌─ slices.c6:23:10
+    ┌─ slices.clm:23:10
  23 │      xs[..p];
     │           ^ expected an integer, found `int*`
 error: a slice of an array that is in no variable is not supported
-    ┌─ slices.c6:24:5
+    ┌─ slices.clm:24:5
  24 │      make()[..1];
     │      ^^^^^^ 
     = note: the language has not decided this yet
     = help: assign the array to a variable first
 error: a slice of an array that is in no variable is not supported
-    ┌─ slices.c6:25:10
+    ┌─ slices.clm:25:10
  25 │      take(make());
     │           ^^^^^^ 
     = note: the language has not decided this yet
     = help: assign the array to a variable first
 error: a slice of an array that is in no variable is not supported
-    ┌─ slices.c6:26:10
+    ┌─ slices.clm:26:10
  26 │      xs = make();
     │           ^^^^^^ 
     = note: the language has not decided this yet
     = help: assign the array to a variable first
 error: a slice of an array that is in no variable is not supported
-    ┌─ slices.c6:27:24
+    ┌─ slices.clm:27:24
  27 │      xs = c ? numbers : make();
     │                         ^^^^^^ 
     = note: the language has not decided this yet
     = help: assign the array to a variable first
 error: no member `size` on a slice
-    ┌─ slices.c6:28:8
+    ┌─ slices.clm:28:8
  28 │      xs.size;
     │         ^^^^ unknown member
     = note: the members of a slice are `ptr` and `len`
 error: changing or pointing to the `ptr` or the `len` of a slice is not supported
-    ┌─ slices.c6:29:5
+    ┌─ slices.clm:29:5
  29 │      xs.len = 1;
     │      ^^^^^^ 
     = note: the language has not decided this yet
 error: changing or pointing to the `ptr` or the `len` of a slice is not supported
-    ┌─ slices.c6:30:5
+    ┌─ slices.clm:30:5
  30 │      xs.len++;
     │      ^^^^^^ 
     = note: the language has not decided this yet
 error: changing or pointing to the `ptr` or the `len` of a slice is not supported
-    ┌─ slices.c6:31:6
+    ┌─ slices.clm:31:6
  31 │      &xs.len;
     │       ^^^^^^ 
     = note: the language has not decided this yet
 error: changing or pointing to the `ptr` or the `len` of a slice is not supported
-    ┌─ slices.c6:32:6
+    ┌─ slices.clm:32:6
  32 │      &xs.ptr;
     │       ^^^^^^ 
     = note: the language has not decided this yet
 error: changing or pointing to the `ptr` or the `len` of a slice is not supported
-    ┌─ slices.c6:33:5
+    ┌─ slices.clm:33:5
  33 │      xs.ptr = p;
     │      ^^^^^^ 
     = note: the language has not decided this yet
 error: type `int[]` cannot be dereferenced
-    ┌─ slices.c6:34:5
+    ┌─ slices.clm:34:5
  34 │      *xs;
     │      ^^^ not a pointer
 error: cannot apply `==` to `int[]`
-    ┌─ slices.c6:35:5
+    ┌─ slices.clm:35:5
  35 │      xs == xs;
     │      ^^^^^^^^ expected numbers, `bool`s, or pointers
 error: cannot do arithmetic on `int[]`
-    ┌─ slices.c6:36:5
+    ┌─ slices.clm:36:5
  36 │      xs + 1;
     │      ^^ expected a number
 error: mismatched types
-    ┌─ slices.c6:37:6
+    ┌─ slices.clm:37:6
  37 │      !xs;
     │       ^^ expected a number, a `bool`, or a pointer, found `int[]`
 error: mismatched types
-    ┌─ slices.c6:38:9
+    ┌─ slices.clm:38:9
  38 │      if (xs) {}
     │          ^^ expected a number, a `bool`, or a pointer, found `int[]`
 error: mismatched types
-    ┌─ slices.c6:39:11
+    ┌─ slices.clm:39:11
  39 │      while (int[] ys = xs) {}
     │            ^^^^^^^^^^^^^^^ expected a number, a `bool`, or a pointer, found `int[]`
 error: cannot assign to this expression
-    ┌─ slices.c6:40:5
+    ┌─ slices.clm:40:5
  40 │      xs[0..1] = xs;
     │      ^^^^^^^^ not assignable
 error: cannot take the address of this expression
-    ┌─ slices.c6:41:6
+    ┌─ slices.clm:41:6
  41 │      &xs[0..1];
     │       ^^^^^^^^ has no address
 error: mismatched types
-    ┌─ slices.c6:42:20
+    ┌─ slices.clm:42:20
  42 │      int[][] rows = grid;
     │                     ^^^^ expected `int[][]`, found `int[2][2]`
 error: designators of elements are not implemented yet
-    ┌─ slices.c6:45:12
+    ┌─ slices.clm:45:12
  45 │      xs = { [0] = 1 };
     │             ^^^^^^^ 
 error: designators of elements are not implemented yet
-    ┌─ slices.c6:46:12
+    ┌─ slices.clm:46:12
  46 │      xs = { .x = 1 };
     │             ^^^^^^ 

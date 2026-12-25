@@ -1,4 +1,4 @@
 error: expected `,` or `)`, found `;`
-    ┌─ call_missing_closer.c6:1:15
+    ┌─ call_missing_closer.clm:1:15
   1 │  int x = f(1, 2;
     │                ^ expected `,` or `)`

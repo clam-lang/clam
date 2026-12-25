@@ -1,20 +1,20 @@
 error: cannot find `second` in this scope
-    ┌─ not_declared.c6:4:17
+    ┌─ not_declared.clm:4:17
   4 │      int first = second;
     │                  ^^^^^^ not found in this scope
 error: cannot find `missing` in this scope
-    ┌─ not_declared.c6:6:5
+    ┌─ not_declared.clm:6:5
   6 │      missing(a, inner, h);
     │      ^^^^^^^ not found in this scope
 error: cannot find `inner` in this scope
-    ┌─ not_declared.c6:6:16
+    ┌─ not_declared.clm:6:16
   6 │      missing(a, inner, h);
     │                 ^^^^^ not found in this scope
 error: cannot find `h` in this scope
-    ┌─ not_declared.c6:6:23
+    ┌─ not_declared.clm:6:23
   6 │      missing(a, inner, h);
     │                        ^ not found in this scope
 error: cannot find module `nowhere` in this scope
-    ┌─ not_declared.c6:7:12
+    ┌─ not_declared.clm:7:12
   7 │      return nowhere::f + a;
     │             ^^^^^^^ not found in this scope

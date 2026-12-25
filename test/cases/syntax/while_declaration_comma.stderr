@@ -1,12 +1,12 @@
 error: expected `;`, found `!=`
-    ┌─ while_declaration_comma.c6:2:30
+    ┌─ while_declaration_comma.clm:2:30
   2 │      while (int c = next(), c != end) use(c);
     │                               ^^ expected `;`
 error: expected an expression, found `while`
-    ┌─ while_declaration_comma.c6:3:5
+    ┌─ while_declaration_comma.clm:3:5
   3 │      while (int c = next(), d) use(c);
     │      ^^^^^ expected an expression
 error: expected `;`, found `)`
-    ┌─ while_declaration_comma.c6:3:29
+    ┌─ while_declaration_comma.clm:3:29
   3 │      while (int c = next(), d) use(c);
     │                              ^ expected `;`

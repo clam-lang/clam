@@ -1,5 +1,5 @@
 error: function defined in an interface
-    ┌─ interface_with_body.c6i:1:14
+    ┌─ interface_with_body.clmi:1:14
   1 │  int f(int a) { return a; }
     │               ^^^^^^^^^^^^^ defined here
-    = help: define it in the `.c6` file
+    = help: define it in the `.clm` file

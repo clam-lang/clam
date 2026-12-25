@@ -1,4 +1,4 @@
 error: `...` without a parameter before it
-    ┌─ function_type_variadic_first.c6:1:5
+    ┌─ function_type_variadic_first.clm:1:5
   1 │  int(...)* f;
     │      ^^^ expected a parameter before this

@@ -1,0 +1,18 @@
+// c-testsuite 00047
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0048-inits.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+struct { int a; int b; int c; } s = {1, 2, 3};
+
+int
+main()
+{
+	if (s.a != 1)
+		return 1;
+	if (s.b != 2)
+		return 2;
+	if (s.c != 3)
+		return 3;
+
+	return 0;
+}

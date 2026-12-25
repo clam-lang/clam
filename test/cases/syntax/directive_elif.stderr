@@ -1,25 +1,25 @@
 error: preprocessor directive `#if` is not supported
-    ┌─ directive_elif.c6:2:1
+    ┌─ directive_elif.clm:2:1
   2 │  #if A
     │  ^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
 error: preprocessor directive `#elif` is not supported
-    ┌─ directive_elif.c6:4:1
+    ┌─ directive_elif.clm:4:1
   4 │  #elif B
     │  ^^^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
 error: preprocessor directive `#elifdef` is not supported
-    ┌─ directive_elif.c6:6:1
+    ┌─ directive_elif.clm:6:1
   6 │  #elifdef C
     │  ^^^^^^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
 error: preprocessor directive `#elifndef` is not supported
-    ┌─ directive_elif.c6:8:1
+    ┌─ directive_elif.clm:8:1
   8 │  #elifndef D
     │  ^^^^^^^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
 error: preprocessor directive `#endif` is not supported
-    ┌─ directive_elif.c6:10:1
+    ┌─ directive_elif.clm:10:1
  10 │  #endif
     │  ^^^^^^ there is no preprocessor
     = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`

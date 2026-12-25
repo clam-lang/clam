@@ -1,5 +1,5 @@
 error: module body after `=`
-    ┌─ module_body_after_eq.c6:1:12
+    ┌─ module_body_after_eq.clm:1:12
   1 │  module m = { int x; };
     │             ^ unexpected body
     = help: remove the `=`: `module m { ... }`

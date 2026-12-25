@@ -1,4 +1,4 @@
 error: the C headers that this module uses conflict
-    = in sizes.c6
+    = in sizes.clm
     = note: b.h:1: redefinition of 'size'
 exit status 2

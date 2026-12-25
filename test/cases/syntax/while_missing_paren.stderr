@@ -1,4 +1,4 @@
 error: expected `(`, found `x`
-    ┌─ while_missing_paren.c6:2:11
+    ┌─ while_missing_paren.clm:2:11
   2 │      while x { g(); }
     │            ^ expected `(`

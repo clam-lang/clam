@@ -1,10 +1,10 @@
 error: `typedef` is not supported
-    ┌─ typedef_struct.c6:1:1
+    ┌─ typedef_struct.clm:1:1
   1 │  typedef struct node { int value; struct node* next; } node_t;
     │  ^^^^^^^ not part of the language
     = help: use `type`, with the name first and the whole type after the `=`: for example, `type Handler = void(int)*;`
 error: `typedef` is not supported
-    ┌─ typedef_struct.c6:2:1
+    ┌─ typedef_struct.clm:2:1
   2 │  typedef enum { red, green } color;
     │  ^^^^^^^ not part of the language
     = help: use `type`, with the name first and the whole type after the `=`: for example, `type Handler = void(int)*;`

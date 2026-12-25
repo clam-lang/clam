@@ -1,0 +1,7 @@
+(executable
+ (name main)
+ (public_name clam)
+ (package clam)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx cmdliner unix driver build_plan flags))

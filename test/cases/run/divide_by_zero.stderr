@@ -1,2 +1,2 @@
-divide_by_zero.c6:4:7: check failed: division by zero
+divide_by_zero.clm:4:7: check failed: division by zero
 exit status 134

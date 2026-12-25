@@ -1,5 +1,5 @@
 (library
- (name c6_lsp)
+ (name clam_lsp)
  (flags
   (:standard -open Stdx))
  (libraries

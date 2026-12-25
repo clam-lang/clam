@@ -1,5 +1,5 @@
 error: a functor cannot be bound with `=`
-    ┌─ functor_bound.c6:1:17
+    ┌─ functor_bound.clm:1:17
   1 │  module f(p : S) = g;
     │                  ^ expected a body
     = help: write the body in braces: `module f(p : S) { ... }`

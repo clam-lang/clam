@@ -1,12 +1,12 @@
 error: `return;` in a function that returns `int`
-    ┌─ return.c6:2:12
+    ┌─ return.clm:2:12
   2 │      if (n) return;
     │             ^^^^^^^ missing a value
 error: `return` with a value in a function that returns `void`
-    ┌─ return.c6:7:19
+    ┌─ return.clm:7:19
   7 │      if (n) return n;
     │                    ^ unexpected value
 error: `return` with a value in a function that returns `void`
-    ┌─ return.c6:8:19
+    ┌─ return.clm:8:19
   8 │      if (n) return g(n);
     │                    ^^^^ unexpected value

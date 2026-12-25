@@ -1,7 +1,0 @@
-(executable
- (name main)
- (public_name c6c)
- (package c6)
- (flags
-  (:standard -open Stdx))
- (libraries stdx cmdliner source lexer parser report driver flags))

@@ -1,8 +1,8 @@
 error: expected `;`, found `i`
-    ┌─ recover_for_header.c6:3:27
+    ┌─ recover_for_header.clm:3:27
   3 │      for (int i = 0; i < n i++) { g(i); }
     │                            ^ expected `;`
 error: expected `;`, found `{`
-    ┌─ recover_for_header.c6:4:16
+    ┌─ recover_for_header.clm:4:16
   4 │      for (i = 0 { h(); }
     │                 ^ expected `;`

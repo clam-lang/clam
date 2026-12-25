@@ -1,8 +1,8 @@
 error: empty raw identifier
-    ┌─ raw_identifier_macro_name.c6:1:2
+    ┌─ raw_identifier_macro_name.clm:1:2
   1 │  #``(1);
     │   ^^ expected a name between the backticks
 error: invalid raw identifier
-    ┌─ raw_identifier_macro_name.c6:2:2
+    ┌─ raw_identifier_macro_name.clm:2:2
   2 │  #`a b`(1);
     │   ^^^^^ expected a letter or `_`, then letters, digits, and `_`

@@ -1,4 +1,4 @@
 error: expected an expression, found `:`
-    ┌─ switch_case_missing_expression.c6:3:14
+    ┌─ switch_case_missing_expression.clm:3:14
   3 │          case : g();
     │               ^ expected an expression

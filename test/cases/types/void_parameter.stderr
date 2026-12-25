@@ -1,4 +1,4 @@
 error: values of type `void` are not implemented yet
-    ┌─ void_parameter.c6:1:7
+    ┌─ void_parameter.clm:1:7
   1 │  int f(void);
     │        ^^^^ 

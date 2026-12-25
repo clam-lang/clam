@@ -1,10 +1,10 @@
 error: cannot declare a function inside a function
-    ┌─ function_defined_in_condition.c6:2:13
+    ┌─ function_defined_in_condition.clm:2:13
   2 │      if (int g() { return 1; } x) { }
     │              ^ not at module level
     = note: a name declared at module level can be used before its declaration, so a function needs none ahead of its use
 error: cannot declare a function inside a function
-    ┌─ function_defined_in_condition.c6:3:13
+    ┌─ function_defined_in_condition.clm:3:13
   3 │      if (int h(); x) { }
     │              ^ not at module level
     = note: a name declared at module level can be used before its declaration, so a function needs none ahead of its use

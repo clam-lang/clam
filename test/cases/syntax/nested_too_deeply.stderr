@@ -1,5 +1,5 @@
 error: nesting limit reached
-    ┌─ nested_too_deeply.c6:61:36
+    ┌─ nested_too_deeply.clm:61:36
  61 │  ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((
     │                                     ^ nested too deeply
     = note: the limit is 4096 levels

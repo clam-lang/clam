@@ -1,8 +1,8 @@
 error: `f` redeclared with a different type
-    ┌─ interface_differs.c6:1:5
+    ┌─ interface_differs.clm:1:5
   1 │  int f(int a) { return a; }
     │      ^ previously declared as `int(bool)`
 error: `x` redeclared with a different type
-    ┌─ interface_differs.c6:2:6
+    ┌─ interface_differs.clm:2:6
   2 │  bool x = true;
     │       ^ previously declared as `int`

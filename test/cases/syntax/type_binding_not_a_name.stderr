@@ -1,5 +1,5 @@
 error: invalid type binding
-    ┌─ type_binding_not_a_name.c6:1:14
+    ┌─ type_binding_not_a_name.clm:1:14
   1 │  module m : S<int> { }
     │               ^^^ no name
     = help: write a type binding as `name = type`

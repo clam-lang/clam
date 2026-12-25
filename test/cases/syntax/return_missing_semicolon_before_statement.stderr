@@ -1,8 +1,8 @@
 error: expected `;`, found `while`
-    ┌─ return_missing_semicolon_before_statement.c6:2:20
+    ┌─ return_missing_semicolon_before_statement.clm:2:20
   2 │      if (x) return 1
     │                     ^ expected `;`
 error: expected `;`, found `}`
-    ┌─ return_missing_semicolon_before_statement.c6:4:22
+    ┌─ return_missing_semicolon_before_statement.clm:4:22
   4 │      return { .x = 1 }
     │                       ^ expected `;`

@@ -1,2 +1,2 @@
-index_past.c6:4:14: check failed: index out of bounds
+index_past.clm:4:14: check failed: index out of bounds
 exit status 134

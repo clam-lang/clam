@@ -1,2 +1,2 @@
-slice_end.c6:4:12: check failed: the end of the slice is out of bounds
+slice_end.clm:4:12: check failed: the end of the slice is out of bounds
 exit status 134

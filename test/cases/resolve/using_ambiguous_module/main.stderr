@@ -1,5 +1,5 @@
 error: `k` is ambiguous
-    ┌─ main.c6:7:18
+    ┌─ main.clm:7:18
   7 │  int h() { return k::x; }
     │                   ^ ambiguous name
     = note: it is in both `a` and `b`

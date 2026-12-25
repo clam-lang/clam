@@ -27,7 +27,7 @@ let rec frames channel =
       Json.from_string body :: frames channel
 
 let in_directory f =
-  let directory = Unix.realpath (Filename.temp_dir "c6-lsp" "") in
+  let directory = Unix.realpath (Filename.temp_dir "clam-lsp" "") in
   let remove () =
     Sys.readdir directory
     |> Array.iter (fun name -> Sys.remove (Filename.concat directory name));
@@ -43,7 +43,7 @@ let replies directory messages =
       initialize :: messages
       |> List.iter (fun m -> output_string channel (frame m)));
   In_channel.with_open_bin input (fun ic ->
-      Out_channel.with_open_bin output (fun oc -> C6_lsp.Server.run ic oc));
+      Out_channel.with_open_bin output (fun oc -> Clam_lsp.Server.run ic oc));
   In_channel.with_open_bin output frames
 
 (* Where a client is, by the [n]th place a text is in a file. *)
@@ -81,7 +81,7 @@ let did_open directory (name, text) =
         `Assoc
           [
             ("uri", uri directory name);
-            ("languageId", `String "c6");
+            ("languageId", `String "clam");
             ("version", `Int 1);
             ("text", `String text);
           ] );

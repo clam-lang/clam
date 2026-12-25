@@ -2,10 +2,10 @@
 
 (using ctypes 0.3)
 
-(name c6)
+(name clam)
 
 (package
- (name c6)
+ (name clam)
  (synopsis "A successor to C23 with an OCaml-style module system")
  (depends
   (ocaml

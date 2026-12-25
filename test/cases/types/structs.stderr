@@ -1,112 +1,112 @@
 error: mismatched types
-    ┌─ structs.c6:8:9
+    ┌─ structs.clm:8:9
   8 │      p = q;
     │          ^ expected `P`, found `Q`
 error: no member `z` on type `P`
-    ┌─ structs.c6:10:7
+    ┌─ structs.clm:10:7
  10 │      p.z = 1;
     │        ^ unknown member
 error: no member `z` on type `P`
-    ┌─ structs.c6:11:7
+    ┌─ structs.clm:11:7
  11 │      r.z = 1;
     │        ^ unknown member
 error: type `int` has no members
-    ┌─ structs.c6:12:5
+    ┌─ structs.clm:12:5
  12 │      n.x = 1;
     │      ^ not a struct, a union, or a slice
 error: type `void` has no members
-    ┌─ structs.c6:13:5
+    ┌─ structs.clm:13:5
  13 │      nothing().x;
     │      ^^^^^^^^^ not a struct, a union, or a slice
 error: mismatched types
-    ┌─ structs.c6:14:14
+    ┌─ structs.clm:14:14
  14 │      l.from = r;
     │               ^ expected `P`, found `P*`
 error: cannot apply `==` to `P`
-    ┌─ structs.c6:16:5
+    ┌─ structs.clm:16:5
  16 │      p == p;
     │      ^^^^^^ expected numbers, `bool`s, or pointers
 error: cannot do arithmetic on `P`
-    ┌─ structs.c6:17:5
+    ┌─ structs.clm:17:5
  17 │      p + p;
     │      ^ expected a number
 error: cannot do arithmetic on `P`
-    ┌─ structs.c6:18:5
+    ┌─ structs.clm:18:5
  18 │      -p;
     │      ^^ expected a number
 error: cannot do arithmetic on `P`
-    ┌─ structs.c6:19:5
+    ┌─ structs.clm:19:5
  19 │      p++;
     │      ^ expected a number
 error: cannot do arithmetic on `P`
-    ┌─ structs.c6:20:5
+    ┌─ structs.clm:20:5
  20 │      p += p;
     │      ^ expected a number
 error: mismatched types
-    ┌─ structs.c6:21:9
+    ┌─ structs.clm:21:9
  21 │      if (p) {}
     │          ^ expected a number, a `bool`, or a pointer, found `P`
 error: mismatched types
-    ┌─ structs.c6:22:8
+    ┌─ structs.clm:22:8
  22 │      if (P t = p) {}
     │         ^^^^^^^^^ expected a number, a `bool`, or a pointer, found `P`
 error: mismatched types
-    ┌─ structs.c6:23:5
+    ┌─ structs.clm:23:5
  23 │      p ? 1 : 2;
     │      ^ expected a number, a `bool`, or a pointer, found `P`
 error: mismatched types
-    ┌─ structs.c6:24:6
+    ┌─ structs.clm:24:6
  24 │      !p;
     │       ^ expected a number, a `bool`, or a pointer, found `P`
 error: cannot `switch` on a value of type `P`
-    ┌─ structs.c6:25:12
+    ┌─ structs.clm:25:12
  25 │      switch (p) {}
     │             ^^^ expected an integer, a `bool`, an enum, or an enum union
 error: mismatched types
-    ┌─ structs.c6:26:9
+    ┌─ structs.clm:26:9
  26 │      p = 1;
     │          ^ expected `P`, found `int`
 error: mismatched types
-    ┌─ structs.c6:27:9
+    ┌─ structs.clm:27:9
  27 │      n = p;
     │          ^ expected `int`, found `P`
 error: expected a value, found a type
-    ┌─ structs.c6:28:5
+    ┌─ structs.clm:28:5
  28 │      P;
     │      ^ not a value
 error: expected a value, found a type
-    ┌─ structs.c6:29:5
+    ┌─ structs.clm:29:5
  29 │      P();
     │      ^ not a value
 error: expected a value, found a type
-    ┌─ structs.c6:30:9
+    ┌─ structs.clm:30:9
  30 │      n = P + 1;
     │          ^ not a value
 error: expected a value, found a type
-    ┌─ structs.c6:31:6
+    ┌─ structs.clm:31:6
  31 │      &P;
     │       ^ not a value
 error: expected a value, found a type
-    ┌─ structs.c6:32:5
+    ┌─ structs.clm:32:5
  32 │      P = p;
     │      ^ not a value
 error: mismatched types
-    ┌─ structs.c6:34:13
+    ┌─ structs.clm:34:13
  34 │      f(1, p, p, l, r);
     │              ^ expected `Q`, found `P`
 error: missing `return` in a function that returns `P`
-    ┌─ structs.c6:36:10
+    ┌─ structs.clm:36:10
  36 │  P get() {}
     │           ^ the end of the function can be reached
 error: `return;` in a function that returns `P`
-    ┌─ structs.c6:37:16
+    ┌─ structs.clm:37:16
  37 │  P no_value() { return; }
     │                 ^^^^^^^ missing a value
 error: cannot assign to this expression
-    ┌─ structs.c6:38:16
+    ┌─ structs.clm:38:16
  38 │  int member() { get().x = 1; return get().x; }
     │                 ^^^^^^^ not assignable
 error: cannot take the address of this expression
-    ┌─ structs.c6:39:24
+    ┌─ structs.clm:39:24
  39 │  P* address() { return &get(); }
     │                         ^^^^^ has no address

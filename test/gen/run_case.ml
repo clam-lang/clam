@@ -2,8 +2,8 @@
 let timeout = 15.
 
 type arguments = {
-  c6c : string;
-  c6 : string;
+  clamc : string;
+  clam : string;
   command : string;
   file : string;
   id : string;
@@ -21,12 +21,12 @@ let flags file =
 
 (* The program that a case runs, and its arguments before the file. A program is
    built with one job, so that the order of its errors is always the same. *)
-let invocation { c6c; c6; command; _ } ~build_dir =
+let invocation { clamc; clam; command; _ } ~build_dir =
   match command with
-  | "parse" -> (c6c, [ "-fparse-only" ])
-  | "resolve" -> (c6c, [ "-fresolve-only" ])
-  | "check" -> (c6c, [ "-fsyntax-only" ])
-  | "run" -> (c6, [ "run"; "-j1"; "--build-dir"; build_dir ])
+  | "parse" -> (clamc, [ "-fparse-only" ])
+  | "resolve" -> (clamc, [ "-fresolve-only" ])
+  | "check" -> (clamc, [ "-fsyntax-only" ])
+  | "run" -> (clam, [ "run"; "-j1"; "--build-dir"; build_dir ])
   | _ -> invalid_arg "run_case: COMMAND is parse, resolve, check or run"
 
 let remove_directory directory =
@@ -35,16 +35,16 @@ let remove_directory directory =
     |> Array.iter (fun name -> Sys.remove (Filename.concat directory name));
     Sys.rmdir directory)
 
-(* [run_case C6C C6 COMMAND FILE ID KEEP...] runs COMMAND on FILE from its directory
+(* [run_case CLAMC CLAM COMMAND FILE ID KEEP...] runs COMMAND on FILE from its directory
    and leaves its output in [ID.stdout.actual] and [ID.stderr.actual]. An
    empty output file is removed unless its extension is in KEEP, so that a
    case with no expected file passes only when there is no output. *)
 let () =
   let ({ command; file; id; keep; _ } as arguments) =
     match Sys.args with
-    | c6c :: c6 :: command :: file :: id :: keep ->
-        { c6c; c6; command; file; id; keep }
-    | _ -> invalid_arg "run_case: C6C C6 COMMAND FILE ID KEEP..."
+    | clamc :: clam :: command :: file :: id :: keep ->
+        { clamc; clam; command; file; id; keep }
+    | _ -> invalid_arg "run_case: CLAMC CLAM COMMAND FILE ID KEEP..."
   in
   let stdout_file = Format.asprintf "%s.stdout.actual" id
   and stderr_file = Format.asprintf "%s.stderr.actual" id in
@@ -88,9 +88,9 @@ let () =
     in
     wait ()
   in
-  (* c6c and c6 exit 2 when the file has an error, and its diagnostics say so. Any
+  (* clamc and clam exit 2 when the file has an error, and its diagnostics say so. Any
      other failure ends stderr with the exit status, so it can't pass for a
-     success. `c6 run` can also exit 2 because the program did. *)
+     success. `clam run` can also exit 2 because the program did. *)
   let record_failure status =
     let line =
       match status with

@@ -1,0 +1,7 @@
+(executable
+ (name main)
+ (public_name clamc)
+ (package clam)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx cmdliner source lexer parser report driver flags))

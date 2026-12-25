@@ -50,7 +50,7 @@ let compile_c base =
    an interface which is new is noticed. *)
 let compile t ~role (scanned : Driver.scanned) =
   let base = base t scanned in
-  Format.asprintf "build %s: c6c %s | %s\n  role = %s\n%s" (c_file base)
+  Format.asprintf "build %s: clamc %s | %s\n  role = %s\n%s" (c_file base)
     (path scanned.implementation)
     (paths (scanned.interfaces @ [ t.compiler ]))
     role (compile_c base)
@@ -60,19 +60,19 @@ let compile_runtime t =
   Format.asprintf "build %s: runtime | %s\n%s" (c_file base) (path t.compiler)
     (compile_c base)
 
-(* `restat` is for what c6c leaves as it was. *)
-let c6c_rules { compiler; options = { include_paths; defines; _ }; _ } =
+(* `restat` is for what clamc leaves as it was. *)
+let clamc_rules { compiler; options = { include_paths; defines; _ }; _ } =
   Format.asprintf
-    "rule c6c\n\
+    "rule clamc\n\
     \  command = %s $in -o $out --depfile $out.d --own-errors $role %s\n\
     \  depfile = $out.d\n\
     \  deps = gcc\n\
     \  restat = 1\n\
-    \  description = c6c $in\n\n\
+    \  description = clamc $in\n\n\
      rule runtime\n\
     \  command = %s --runtime -o $out\n\
     \  restat = 1\n\
-    \  description = c6c --runtime\n"
+    \  description = clamc --runtime\n"
     (word compiler)
     (words (flags "I" include_paths @ flags "D" defines))
     (word compiler)
@@ -100,10 +100,10 @@ let link t =
 
 let ninja t =
   [
-    "# Written by c6. It is written again by each build.\n\
+    "# Written by clam. It is written again by each build.\n\
      ninja_required_version = 1.11\n";
     Format.asprintf "builddir = %s\n" (escape ~special:[ '$' ] t.build_dir);
-    c6c_rules t;
+    clamc_rules t;
     cc_rule t;
     link_rule t;
     String.concat ""

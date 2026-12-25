@@ -1,96 +1,96 @@
 error: the name `Again` is declared multiple times
-    ┌─ main.c6i:13:6
+    ┌─ main.clmi:13:6
  12 │  type Again;
     │       ----- previous declaration of `Again` here
  13 │  type Again;
     │       ^^^^^ `Again` redeclared here
 error: the name `Both` is declared multiple times
-    ┌─ main.c6i:15:6
+    ┌─ main.clmi:15:6
  14 │  type Both;
     │       ---- previous declaration of `Both` here
  15 │  type Both = int;
     │       ^^^^ `Both` redeclared here
 error: the size of `Defined` is not known
-    ┌─ main.c6i:16:1
+    ┌─ main.clmi:16:1
  16 │  Defined variable;
     │  ^^^^^^^ abstract type
-    = note: only `main.c6` knows its definition
+    = note: only `main.clm` knows its definition
     = help: use it behind a pointer: `Defined*`
 error: the size of `Defined` is not known
-    ┌─ main.c6i:17:24
+    ┌─ main.clmi:17:24
  17 │  type Holder = struct { Defined member; };
     │                         ^^^^^^^ abstract type
-    = note: only `main.c6` knows its definition
+    = note: only `main.clm` knows its definition
     = help: use it behind a pointer: `Defined*`
 error: the size of `Defined` is not known
-    ┌─ main.c6i:18:13
+    ┌─ main.clmi:18:13
  18 │  type Many = Defined[];
     │              ^^^^^^^^^ abstract type
-    = note: only `main.c6` knows its definition
+    = note: only `main.clm` knows its definition
     = help: use it behind a pointer: `Defined*`
 error: missing definition of `Again`, a type that the module's interface declares
-    = in main.c6
+    = in main.clm
 error: missing definition of `Both`, a type that the module's interface declares
-    = in main.c6
+    = in main.clm
 error: missing definition of `Missing`, a type that the module's interface declares
-    = in main.c6
+    = in main.clm
 error: missing definition of `variable`, a variable that the module's interface declares
-    = in main.c6
+    = in main.clm
 error: abstract type outside of an interface or a module type
-    ┌─ main.c6:2:1
+    ┌─ main.clm:2:1
   2 │  type NotDefined;
     │  ^^^^^^^^^^^^^^^^ missing a definition
     = help: define it with `type N = T;`
 error: type is defined as itself
-    ┌─ main.c6:3:16
+    ┌─ main.clm:3:16
   3 │  type Pointer = Pointer*;
     │                 ^^^^^^^ refers to the type being defined
 error: type is defined as itself
-    ┌─ main.c6:5:15
+    ┌─ main.clm:5:15
   5 │  type Second = First*;
     │                ^^^^^ refers to the type being defined
 error: values of type `void` are not implemented yet
-    ┌─ main.c6:6:16
+    ┌─ main.clm:6:16
   6 │  type Nothing = void;
     │                 ^^^^ 
 error: `Function` is declared as a type in the module's interface
-    ┌─ main.c6:8:6
+    ┌─ main.clm:8:6
   8 │  void Function() { }
     │       ^^^^^^^^ expected a type
 error: a C function cannot take or return an array by value
-    ┌─ main.c6:9:14
+    ┌─ main.clm:9:14
   9 │  type Array = int[4];
     │               ^^^^^^ has type `int[4]`
     = help: use a pointer to the first element, as C does: `T*`
 error: the name `Twice` is declared multiple times
-    ┌─ main.c6:11:6
+    ┌─ main.clm:11:6
  10 │  type Twice = int;
     │       ----- previous declaration of `Twice` here
  11 │  type Twice = int;
     │       ^^^^^ `Twice` redeclared here
 error: abstract type outside of an interface or a module type
-    ┌─ main.c6:12:1
+    ┌─ main.clm:12:1
  12 │  type Private;
     │  ^^^^^^^^^^^^^ missing a definition
     = help: define it with `type N = T;`
 error: the size of `Hidden` is not known
-    ┌─ main.c6:15:1
+    ┌─ main.clm:15:1
  15 │  Other by_value(Other* other) { return *other; }
     │  ^^^^^ abstract type
-    = note: only `o.c6` knows its definition
+    = note: only `o.clm` knows its definition
     = help: use it behind a pointer: `Hidden*`
 error: the size of `Hidden` is not known
-    ┌─ main.c6:15:39
+    ┌─ main.clm:15:39
  15 │  Other by_value(Other* other) { return *other; }
     │                                        ^^^^^^ abstract type
-    = note: only `o.c6` knows its definition
+    = note: only `o.clm` knows its definition
     = help: use it behind a pointer: `Hidden*`
 error: abstract type outside of an interface or a module type
-    ┌─ main.c6:16:36
+    ┌─ main.clm:16:36
  16 │  Defined f(Missing* m, Defined d) { type Local; return d; }
     │                                     ^^^^^^^^^^^ missing a definition
     = help: define it with `type N = T;`
 error: cannot find `m` in this scope
-    ┌─ main.c6:17:23
+    ┌─ main.clm:17:23
  17 │  int main() { return f(m, 1); }
     │                        ^ not found in this scope

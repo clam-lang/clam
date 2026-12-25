@@ -1,97 +1,97 @@
 error: a bit-field cannot have type `float`
-    ┌─ bit_fields.c6:3:29
+    ┌─ bit_fields.clm:3:29
   3 │  type A = struct { float f : 3; };
     │                              ^ expected an integer type, `bool`, or an enum
 error: a bit-field cannot have type `int*`
-    ┌─ bit_fields.c6:4:28
+    ┌─ bit_fields.clm:4:28
   4 │  type B = struct { int* p : 3; };
     │                             ^ expected an integer type, `bool`, or an enum
 error: bit-field width out of range for `int`
-    ┌─ bit_fields.c6:5:27
+    ┌─ bit_fields.clm:5:27
   5 │  type C = struct { int a : 33; };
     │                            ^^ expected a width from 0 to 32
 error: bit-field width out of range for `int`
-    ┌─ bit_fields.c6:6:27
+    ┌─ bit_fields.clm:6:27
   6 │  type D = struct { int a : -1; };
     │                            ^^ expected a width from 0 to 32
 error: a named bit-field cannot have a width of zero
-    ┌─ bit_fields.c6:7:27
+    ┌─ bit_fields.clm:7:27
   7 │  type E = struct { int a : 0; };
     │                            ^ no bits
     = note: `: 0` with no name starts a new unit
 error: bit-field width out of range for `bool`
-    ┌─ bit_fields.c6:8:28
+    ┌─ bit_fields.clm:8:28
   8 │  type F = struct { bool b : 2; };
     │                             ^ expected a width from 0 to 1
 error: mismatched types
-    ┌─ bit_fields.c6:9:27
+    ┌─ bit_fields.clm:9:27
   9 │  type G = struct { int a : 1.5; };
     │                            ^^^ expected an integer, found `double`
 error: a name in the width of a bit-field is not implemented yet
-    ┌─ bit_fields.c6:10:27
+    ┌─ bit_fields.clm:10:27
  10 │  type H = struct { int a : RED; };
     │                            ^^^ 
 error: evaluation of the width of a bit-field failed
-    ┌─ bit_fields.c6:11:27
+    ┌─ bit_fields.clm:11:27
  11 │  type I = struct { int a : 1 / 0; };
     │                            ^^^^^ this divides by zero
 error: bit-field is too narrow for `Color`
-    ┌─ bit_fields.c6:12:29
+    ┌─ bit_fields.clm:12:29
  12 │  type J = struct { Color c : 1; };
     │                              ^ cannot hold every enumerator
 error: bit-field is too narrow for `Below`
-    ┌─ bit_fields.c6:13:29
+    ┌─ bit_fields.clm:13:29
  13 │  type K = struct { Below b : 1; };
     │                              ^ cannot hold every enumerator
 error: the member `a` is declared multiple times
-    ┌─ bit_fields.c6:14:34
+    ┌─ bit_fields.clm:14:34
  14 │  type L = struct { int a : 3; int a; };
     │                        -----      ^ `a` redeclared here
     │                        │
     │                        previous declaration of `a` here
 error: cannot find `missing` in this scope
-    ┌─ bit_fields.c6:15:19
+    ┌─ bit_fields.clm:15:19
  15 │  type M = struct { missing a : 3; };
     │                    ^^^^^^^ not found in this scope
 error: bit-fields are not implemented yet
-    ┌─ bit_fields.c6:16:27
+    ┌─ bit_fields.clm:16:27
  16 │  type N = enum union { int a : 3; };
     │                            ^^^^^ 
 error: bit-field width out of range for `char`
-    ┌─ bit_fields.c6:19:26
+    ┌─ bit_fields.clm:19:26
  19 │  type Q = struct { char : 9; };
     │                           ^ expected a width from 0 to 8
 error: too many values for `P`
-    ┌─ bit_fields.c6:22:14
+    ┌─ bit_fields.clm:22:14
  22 │  P two = { 1, 2 };
     │               ^ no member left for this value
 error: missing member in initializer of `O`
-    ┌─ bit_fields.c6:24:11
+    ┌─ bit_fields.clm:24:11
  24 │  O wrong = { .a = 1 };
     │            ^^^^^^^^^^ missing `b`
     = help: use `{}` to make every member zero
 error: cannot take the address of a bit-field
-    ┌─ bit_fields.c6:27:15
+    ┌─ bit_fields.clm:27:15
  27 │      int* a = &o.b;
     │                ^^^ bit-fields have no address
 error: cannot take the address of a bit-field
-    ┌─ bit_fields.c6:28:21
+    ┌─ bit_fields.clm:28:21
  28 │      const int* b = &p.a;
     │                      ^^^ bit-fields have no address
 error: cannot take the address of a bit-field
-    ┌─ bit_fields.c6:29:14
+    ┌─ bit_fields.clm:29:14
  29 │      int c = &p.a;
     │               ^^^ bit-fields have no address
 error: cannot assign to a `const` value
-    ┌─ bit_fields.c6:30:5
+    ┌─ bit_fields.clm:30:5
  30 │      o.a = 1;
     │      ^^^ has type `const int`
 error: constant does not fit in `int`
-    ┌─ bit_fields.c6:32:11
+    ┌─ bit_fields.clm:32:11
  32 │      p.a = 1.5;
     │            ^^^ would become `1`
     = help: use `#cast(int, ...)` to convert it anyway
 error: expected a function, found `int`
-    ┌─ bit_fields.c6:33:5
+    ┌─ bit_fields.clm:33:5
  33 │      p.a();
     │      ^^^ not a function

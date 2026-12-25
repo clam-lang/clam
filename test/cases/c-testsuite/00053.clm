@@ -1,0 +1,19 @@
+// c-testsuite 00053
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0054-struct.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	type T = struct { int x; };
+	T s1;
+	s1.x = 1;
+	{
+		type T = struct { int y; };
+		T s2;
+		s2.y = 1;
+		if (s1.x - s2.y != 0)
+			return 1;
+	}
+	return 0;
+}

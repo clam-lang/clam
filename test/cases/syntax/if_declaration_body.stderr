@@ -1,15 +1,15 @@
 error: expected a statement, found a declaration
-    ┌─ if_declaration_body.c6:2:12
+    ┌─ if_declaration_body.clm:2:12
   2 │      if (x) int y = 1;
     │             ^^^ declaration with no block around it
     = help: write it in a block: `{ ... }`
 error: expected a statement, found a declaration
-    ┌─ if_declaration_body.c6:3:12
+    ┌─ if_declaration_body.clm:3:12
   3 │      if (x) T * p;
     │             ^ declaration with no block around it
     = help: write it in a block: `{ ... }`
 error: expected a statement, found a declaration
-    ┌─ if_declaration_body.c6:5:10
+    ┌─ if_declaration_body.clm:5:10
   5 │      else type U = int;
     │           ^^^^ declaration with no block around it
     = help: write it in a block: `{ ... }`

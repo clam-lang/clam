@@ -1,4 +1,4 @@
 error: expected `(`, found `x`
-    ┌─ if_missing_paren.c6:2:8
+    ┌─ if_missing_paren.clm:2:8
   2 │      if x > 0 { g(); }
     │         ^ expected `(`

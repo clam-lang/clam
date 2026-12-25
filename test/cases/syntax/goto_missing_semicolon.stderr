@@ -1,10 +1,10 @@
 error: `goto` is not supported
-    ┌─ goto_missing_semicolon.c6:2:5
+    ┌─ goto_missing_semicolon.clm:2:5
   2 │      goto out
     │      ^^^^ not part of the language
     = help: label a loop or a `switch`, as in `outer: while (...)`, then leave it with `break outer;` or start its next iteration with `continue outer;`
     = help: use `defer` to run code when a block is left
 error: expected `;`, found `g`
-    ┌─ goto_missing_semicolon.c6:2:13
+    ┌─ goto_missing_semicolon.clm:2:13
   2 │      goto out
     │              ^ expected `;`

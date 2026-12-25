@@ -1,5 +1,5 @@
 error: preprocessor directive `#line` is not supported
-    ┌─ directive_line.c6:1:1
+    ┌─ directive_line.clm:1:1
   1 │  #line 42 "generated.c"
     │  ^^^^^ there is no preprocessor
     = note: `#line` with no argument is the current line number, which cannot be set

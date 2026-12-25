@@ -1,12 +1,12 @@
 error: `_Atomic` is not supported yet
-    ┌─ atomic_not_supported.c6:1:1
+    ┌─ atomic_not_supported.clm:1:1
   1 │  _Atomic int a;
     │  ^^^^^^^ not supported yet
 error: `_Atomic` is not supported yet
-    ┌─ atomic_not_supported.c6:2:1
+    ┌─ atomic_not_supported.clm:2:1
   2 │  _Atomic(int) b;
     │  ^^^^^^^ not supported yet
 error: `_Atomic` is not supported yet
-    ┌─ atomic_not_supported.c6:3:6
+    ┌─ atomic_not_supported.clm:3:6
   3 │  int* _Atomic c;
     │       ^^^^^^^ not supported yet

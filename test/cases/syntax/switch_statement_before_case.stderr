@@ -1,4 +1,4 @@
 error: statement before the first label of a `switch`
-    ┌─ switch_statement_before_case.c6:3:9
+    ┌─ switch_statement_before_case.clm:3:9
   3 │          int y = 0;
     │          ^^^ expected `case` or `default`

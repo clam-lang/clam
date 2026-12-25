@@ -1,5 +1,5 @@
 (cram
- (deps %{bin:c6} %{bin:c6c}))
+ (deps %{bin:clam} %{bin:clamc}))
 
 (cram
  (applies_to examples)

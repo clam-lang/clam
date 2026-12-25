@@ -1,29 +1,29 @@
 error: mismatched types
-    ┌─ main.c6:6:19
+    ┌─ main.clm:6:19
   6 │      own::by_array(a);
     │                    ^ expected `int*?`, found `int[2]`
 error: mismatched types
-    ┌─ main.c6:7:19
+    ┌─ main.clm:7:19
   7 │      own::by_array(&a);
     │                    ^^ expected `int*?`, found `int[2]*`
 error: mismatched types
-    ┌─ main.c6:8:19
+    ┌─ main.clm:8:19
   8 │      own::by_array(&b[0]);
     │                    ^^^^^ expected `int*?`, found `const int*`
     = note: a conversion cannot remove `const`
 error: `by_grid`, which uses the C type `int[count]`, is not implemented yet
-    ┌─ main.c6:11:10
+    ┌─ main.clm:11:10
  11 │      own::by_grid(1, nullptr);
     │           ^^^^^^^ 
 error: `by_function`, which uses the C type `_Complex double`, is not implemented yet
-    ┌─ main.c6:12:10
+    ┌─ main.clm:12:10
  12 │      own::by_function(nullptr);
     │           ^^^^^^^^^^^ 
 error: `unsized`, which uses the C type `int[]`, is not implemented yet
-    ┌─ main.c6:13:10
+    ┌─ main.clm:13:10
  13 │      own::unsized[0];
     │           ^^^^^^^ 
 error: `pointer_to_unsized`, which uses the C type `int[]`, is not implemented yet
-    ┌─ main.c6:14:10
+    ┌─ main.clm:14:10
  14 │      own::pointer_to_unsized();
     │           ^^^^^^^^^^^^^^^^^^ 

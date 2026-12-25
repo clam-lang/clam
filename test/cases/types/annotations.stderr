@@ -1,44 +1,44 @@
 error: attributes are not implemented yet
-    ┌─ annotations.c6:1:1
+    ┌─ annotations.clm:1:1
   1 │  [[nodiscard]] int f([[maybe_unused]] int a) { return a; }
     │  ^^^^^^^^^^^^^ 
 error: attributes are not implemented yet
-    ┌─ annotations.c6:1:21
+    ┌─ annotations.clm:1:21
   1 │  [[nodiscard]] int f([[maybe_unused]] int a) { return a; }
     │                      ^^^^^^^^^^^^^^^^ 
 error: attributes are not implemented yet
-    ┌─ annotations.c6:2:1
+    ┌─ annotations.clm:2:1
   2 │  [[maybe_unused]] int x = 0;
     │  ^^^^^^^^^^^^^^^^ 
 error: `alignas` is not implemented yet
-    ┌─ annotations.c6:3:1
+    ┌─ annotations.clm:3:1
   3 │  alignas(8) int y = 0;
     │  ^^^^^^^^^^ 
 error: attributes are not implemented yet
-    ┌─ annotations.c6:4:1
+    ┌─ annotations.clm:4:1
   4 │  [[vendor::note]];
     │  ^^^^^^^^^^^^^^^^ 
 error: attributes are not implemented yet
-    ┌─ annotations.c6:7:5
+    ┌─ annotations.clm:7:5
   7 │      [[maybe_unused]] int a = n;
     │      ^^^^^^^^^^^^^^^^ 
 error: `alignas` is not implemented yet
-    ┌─ annotations.c6:8:5
+    ┌─ annotations.clm:8:5
   8 │      alignas(8) int b;
     │      ^^^^^^^^^^ 
 error: attributes are not implemented yet
-    ┌─ annotations.c6:9:5
+    ┌─ annotations.clm:9:5
   9 │      [[vendor::note]] if (n) {}
     │      ^^^^^^^^^^^^^^^^ 
 error: attributes are not implemented yet
-    ┌─ annotations.c6:10:5
+    ┌─ annotations.clm:10:5
  10 │      [[vendor::note]] { n = 1; }
     │      ^^^^^^^^^^^^^^^^ 
 error: attributes are not implemented yet
-    ┌─ annotations.c6:11:5
+    ┌─ annotations.clm:11:5
  11 │      [[vendor::note]] n = 2;
     │      ^^^^^^^^^^^^^^^^ 
 error: attributes are not implemented yet
-    ┌─ annotations.c6:12:15
+    ┌─ annotations.clm:12:15
  12 │      while (n) [[vendor::note]] g(n);
     │                ^^^^^^^^^^^^^^^^ 

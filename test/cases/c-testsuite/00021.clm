@@ -1,0 +1,15 @@
+// c-testsuite 00021
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0021-intfunc.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+foo(int a, int b)
+{
+	return 2 + a - b;
+}
+
+int
+main()
+{
+	return foo(1, 3);
+}

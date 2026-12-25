@@ -1,40 +1,40 @@
 error: expected a member name, found `;`
-    ┌─ member_without_name.c6:1:22
+    ┌─ member_without_name.clm:1:22
   1 │  type S = struct { int; };
     │                       ^ expected a member name
 error: expected a member name, found `;`
-    ┌─ member_without_name.c6:2:20
+    ┌─ member_without_name.clm:2:20
   2 │  type T = struct { x; };
     │                     ^ expected a member name
 error: expected a member name, found `;`
-    ┌─ member_without_name.c6:3:23
+    ┌─ member_without_name.clm:3:23
   3 │  type U = struct { int*; m::T; Vec<int>; };
     │                        ^ expected a member name
 error: expected a member name, found `;`
-    ┌─ member_without_name.c6:3:29
+    ┌─ member_without_name.clm:3:29
   3 │  type U = struct { int*; m::T; Vec<int>; };
     │                              ^ expected a member name
 error: expected a member name, found `;`
-    ┌─ member_without_name.c6:3:39
+    ┌─ member_without_name.clm:3:39
   3 │  type U = struct { int*; m::T; Vec<int>; };
     │                                        ^ expected a member name
 error: expected a member name, found `;`
-    ┌─ member_without_name.c6:4:21
+    ┌─ member_without_name.clm:4:21
   4 │  type V = union { int; };
     │                      ^ expected a member name
 error: expected a member name, found `;`
-    ┌─ member_without_name.c6:5:27
+    ┌─ member_without_name.clm:5:27
   5 │  type W = enum union { void; };
     │                            ^ expected a member name
 error: expected a member name, found `;`
-    ┌─ member_without_name.c6:6:37
+    ┌─ member_without_name.clm:6:37
   6 │  type X = struct { struct { int a; }*; enum { A }; };
     │                                      ^ expected a member name
 error: expected a member name, found `;`
-    ┌─ member_without_name.c6:6:49
+    ┌─ member_without_name.clm:6:49
   6 │  type X = struct { struct { int a; }*; enum { A }; };
     │                                                  ^ expected a member name
 error: expected a member name, found `;`
-    ┌─ member_without_name.c6:8:42
+    ┌─ member_without_name.clm:8:42
   8 │  type Y = struct { const struct { int a; }; };
     │                                           ^ expected a member name

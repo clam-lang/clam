@@ -1,12 +1,12 @@
 error: type `int` cannot be optional
-    ┌─ not_implemented_types.c6:1:4
+    ┌─ not_implemented_types.clm:1:4
   1 │  int? c;
     │     ^ expected a pointer before this `?`
 error: `typeof` is not implemented yet
-    ┌─ not_implemented_types.c6:4:1
+    ┌─ not_implemented_types.clm:4:1
   4 │  typeof(c) j;
     │  ^^^^^^^^^ 
 error: cannot find module `m` in this scope
-    ┌─ not_implemented_types.c6:6:8
+    ┌─ not_implemented_types.clm:6:8
   6 │  struct m::t l;
     │         ^ not found in this scope

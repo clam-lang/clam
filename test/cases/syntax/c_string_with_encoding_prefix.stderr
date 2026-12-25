@@ -1,11 +1,11 @@
 error: unsupported string prefix `cu8`
-    ┌─ c_string_with_encoding_prefix.c6:1:11
+    ┌─ c_string_with_encoding_prefix.clm:1:11
   1 │  char* a = cu8"a";
     │            ^^^ unsupported prefix
     = note: the language has not decided this yet
     = help: use `c"..."` or `u8"..."`
 error: unsupported string prefix `Lc`
-    ┌─ c_string_with_encoding_prefix.c6:2:11
+    ┌─ c_string_with_encoding_prefix.clm:2:11
   2 │  char* b = Lc"b";
     │            ^^ unsupported prefix
     = note: the language has not decided this yet

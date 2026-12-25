@@ -1,107 +1,107 @@
 error: the member `a` is declared multiple times
-    ┌─ anonymous_members.c6:3:43
+    ┌─ anonymous_members.clm:3:43
   3 │  type Twice = struct { int a; struct { int a; }; };
     │                            -               ^ `a` redeclared here
     │                            │
     │                            previous declaration of `a` here
 error: the member `a` is declared multiple times
-    ┌─ anonymous_members.c6:4:50
+    ┌─ anonymous_members.clm:4:50
   4 │  type TwiceInside = struct { union { int a; float a; }; int b; };
     │                                          -        ^ `a` redeclared here
     │                                          │
     │                                          previous declaration of `a` here
 error: the member `a` is declared multiple times
-    ┌─ anonymous_members.c6:5:76
+    ┌─ anonymous_members.clm:5:76
   5 │  type TwiceAcross = struct { struct { int a; }; union { int b; struct { int a; }; }; };
     │                                           -                                 ^ `a` redeclared here
     │                                           │
     │                                           previous declaration of `a` here
 error: case of an enum union without a name
-    ┌─ anonymous_members.c6:6:26
+    ┌─ anonymous_members.clm:6:26
   6 │  type Case = enum union { struct { int x; }; int y; };
     │                           ^^^^^^^^^^^^^^^^^^ missing a name
     = note: a value is made with the name of its case: `{ .name = ... }`
 error: recursive type has infinite size
-    ┌─ anonymous_members.c6:7:24
+    ┌─ anonymous_members.clm:7:24
   7 │  type Itself = struct { struct { Itself i; }; };
     │                         ^^^^^^^^^^^^^^^^^^^^^ recursive without indirection
     = help: use a pointer, `T*` or `T*?`, to break the cycle
 error: missing member in initializer of `Event`
-    ┌─ anonymous_members.c6:11:14
+    ┌─ anonymous_members.clm:11:14
  11 │  Event none = { .kind = 1, .last = 2 };
     │               ^^^^^^^^^^^^^^^^^^^^^^^^ missing one of (`key`, `at`)
     = help: use `{}` to make every member zero
 error: multiple members in initializer of union `union { ... }`
-    ┌─ anonymous_members.c6:12:37
+    ┌─ anonymous_members.clm:12:37
  12 │  Event both = { .kind = 1, .key = 1, .at = 2.0, .last = 3 };
     │                                      ^^^^^^^^^ second value
 error: giving a member a second value is not implemented yet
-    ┌─ anonymous_members.c6:13:37
+    ┌─ anonymous_members.clm:13:37
  13 │  Event same = { .kind = 1, .key = 1, .key = 2, .last = 3 };
     │                                      ^^^^^^^^ 
 error: giving a member a second value is not implemented yet
-    ┌─ anonymous_members.c6:14:34
+    ┌─ anonymous_members.clm:14:34
  14 │  Event whole = { 1, { .key = 2 }, .key = 3, .last = 4 };
     │                                   ^^^^^^^^ 
 error: leaving out inner braces is not implemented yet
-    ┌─ anonymous_members.c6:15:19
+    ┌─ anonymous_members.clm:15:19
  15 │  Event bare = { 1, 2, 3 };
     │                    ^ 
 error: too many values for `Event`
-    ┌─ anonymous_members.c6:16:27
+    ┌─ anonymous_members.clm:16:27
  16 │  Event last = { .last = 1, 2 };
     │                            ^ no member left for this value
 error: missing members in initializer of `Event`
-    ┌─ anonymous_members.c6:17:14
+    ┌─ anonymous_members.clm:17:14
  17 │  Event only = { 1 };
     │               ^^^^^ missing one of (`key`, `at`) and `last`
     = help: use `{}` to make every member zero
 error: missing member in initializer of `Vec2`
-    ┌─ anonymous_members.c6:18:13
+    ┌─ anonymous_members.clm:18:13
  18 │  Vec2 half = { .x = 1.0 };
     │              ^^^^^^^^^^^^ missing `y`
     = help: use `{}` to make every member zero
 error: multiple members in initializer of union `Vec2`
-    ┌─ anonymous_members.c6:19:26
+    ┌─ anonymous_members.clm:19:26
  19 │  Vec2 mixed = { .x = 1.0, .at = { 1.0, 2.0 } };
     │                           ^^^^^^^^^^^^^^^^^^ second value
 error: multiple members in initializer of union `Vec2`
-    ┌─ anonymous_members.c6:20:30
+    ┌─ anonymous_members.clm:20:30
  20 │  Vec2 many = { .x = 1.0, 2.0, 3.0 };
     │                               ^^^ second value
 error: missing members in initializer of `NoZero`
-    ┌─ anonymous_members.c6:21:15
+    ┌─ anonymous_members.clm:21:15
  21 │  NoZero zero = {};
     │                ^^ missing `n` and `p`
     = note: `{}` cannot make every member zero: `p` has type `int*`, which has no zero
 error: no member `z` on type `Event`
-    ┌─ anonymous_members.c6:24:7
+    ┌─ anonymous_members.clm:24:7
  24 │      e.z;
     │        ^ unknown member
 error: constant does not fit in `int`
-    ┌─ anonymous_members.c6:25:13
+    ┌─ anonymous_members.clm:25:13
  25 │      e.key = 1.5;
     │              ^^^ would become `1`
     = help: use `#cast(int, ...)` to convert it anyway
 error: cannot assign to a `const` value
-    ┌─ anonymous_members.c6:26:5
+    ┌─ anonymous_members.clm:26:5
  26 │      fixed.f = 1;
     │      ^^^^^^^ has type `const int`
 error: cannot assign to a `const` value
-    ┌─ anonymous_members.c6:27:5
+    ┌─ anonymous_members.clm:27:5
  27 │      fixed = fixed;
     │      ^^^^^ `Fixed` has a `const` member
 error: missing members in initializer of `Event`
-    ┌─ anonymous_members.c6:28:9
+    ┌─ anonymous_members.clm:28:9
  28 │      e = { .at = 1.0 };
     │          ^^^^^^^^^^^^^ missing `kind` and `last`
     = help: use `{}` to make every member zero
 error: used variable `unset` is possibly uninitialized
-    ┌─ anonymous_members.c6:30:5
+    ┌─ anonymous_members.clm:30:5
  30 │      unset.key = 1;
     │      ^^^^^ `unset` used here but it is possibly uninitialized
     = help: assign to the struct as a whole, not to its members
 error: no case `x` on type `Case`
-    ┌─ anonymous_members.c6:31:17
+    ┌─ anonymous_members.clm:31:17
  31 │      Case c = { .x = 1 };
     │                  ^ unknown case

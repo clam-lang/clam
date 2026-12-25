@@ -1,5 +1,5 @@
 error: the name `m` is declared multiple times
-    ┌─ main.c6:2:8
+    ┌─ main.clm:2:8
   1 │  module m = #include "other";
     │         - previous declaration of `m` here
   2 │  module m = #include "other";

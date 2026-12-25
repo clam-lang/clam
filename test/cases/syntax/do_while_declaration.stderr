@@ -1,23 +1,23 @@
 error: expected an expression, found a declaration
-    ┌─ do_while_declaration.c6:2:19
+    ┌─ do_while_declaration.clm:2:19
   2 │      do { } while (int m = g());
     │                    ^^^^^^^^^^^ not an expression
     = note: the condition of `do`-`while` comes after the body, where the variable would not be in scope
     = help: use `while (...) { }` to declare a variable in the condition
 error: expected an expression, found a declaration
-    ┌─ do_while_declaration.c6:3:19
+    ┌─ do_while_declaration.clm:3:19
   3 │      do { } while (int c = next(); c != end);
     │                    ^^^^^^^^^^^^^^^ not an expression
     = note: the condition of `do`-`while` comes after the body, where the variable would not be in scope
     = help: use `while (...) { }` to declare a variable in the condition
 error: expected an expression, found a declaration
-    ┌─ do_while_declaration.c6:4:19
+    ┌─ do_while_declaration.clm:4:19
   4 │      do { } while (a ? b = c : d);
     │                    ^^^^^^^^^ not an expression
     = note: the condition of `do`-`while` comes after the body, where the variable would not be in scope
     = help: use `while (...) { }` to declare a variable in the condition
 error: expected `)`, found `:`
-    ┌─ do_while_declaration.c6:4:29
+    ┌─ do_while_declaration.clm:4:29
   4 │      do { } while (a ? b = c : d);
     │                              ^ expected `)`
     = note: this is read as a declaration of `b` with type `a ?`

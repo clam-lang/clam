@@ -1,9 +1,9 @@
 error: expected a functor parameter, found `1`
-    ┌─ functor_parameter_not_a_name.c6:1:10
+    ┌─ functor_parameter_not_a_name.clm:1:10
   1 │  module f(1 : S) { }
     │           ^ expected a functor parameter
 error: expected a functor parameter, found `int`
-    ┌─ functor_parameter_not_a_name.c6:2:10
+    ┌─ functor_parameter_not_a_name.clm:2:10
   2 │  module g(int : S) { }
     │           ^^^ expected a functor parameter
     = help: write `int` in backticks to use it as a name

@@ -1,32 +1,32 @@
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ floating_conversions.c6:2:20
+    ┌─ floating_conversions.clm:2:20
   2 │  int8_t too_large = #cast(int8_t, 128.0);
     │                     ^^^^^^^^^^^^^^^^^^^^ this does not fit in the type it is converted to
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ floating_conversions.c6:3:21
+    ┌─ floating_conversions.clm:3:21
   3 │  unsigned negative = #cast(unsigned, -1.0);
     │                      ^^^^^^^^^^^^^^^^^^^^^ this does not fit in the type it is converted to
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ floating_conversions.c6:4:17
+    ┌─ floating_conversions.clm:4:17
   4 │  long infinite = #cast(long, 1 / 0.0);
     │                  ^^^^^^^^^^^^^^^^^^^^ this does not fit in the type it is converted to
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ floating_conversions.c6:5:16
+    ┌─ floating_conversions.clm:5:16
   5 │  long nothing = #cast(long, 0.0 / 0.0);
     │                 ^^^^^^^^^^^^^^^^^^^^^^ this does not fit in the type it is converted to
 error: casting `int*` to `double` is invalid
-    ┌─ floating_conversions.c6:26:5
+    ┌─ floating_conversions.clm:26:5
  26 │      #cast(double, p);
     │      ^^^^^^^^^^^^^^^^ invalid cast
 error: casting `double` to `int*` is invalid
-    ┌─ floating_conversions.c6:27:5
+    ┌─ floating_conversions.clm:27:5
  27 │      #cast(int*, d);
     │      ^^^^^^^^^^^^^^ invalid cast
 error: this operation will fail at run time
-    ┌─ floating_conversions.c6:29:5
+    ┌─ floating_conversions.clm:29:5
  29 │      #cast(int, 1e10);
     │      ^^^^^ this does not fit in the type it is converted to
 error: this operation will fail at run time
-    ┌─ floating_conversions.c6:30:5
+    ┌─ floating_conversions.clm:30:5
  30 │      #cast(unsigned, -1.0);
     │      ^^^^^ this does not fit in the type it is converted to

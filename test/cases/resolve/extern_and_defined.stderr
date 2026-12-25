@@ -1,5 +1,5 @@
 error: the name `f` is declared multiple times
-    ┌─ extern_and_defined.c6:2:5
+    ┌─ extern_and_defined.clm:2:5
   1 │  extern int f(int a);
     │             - previous declaration of `f` here
   2 │  int f(int a) { return a; }

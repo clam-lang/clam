@@ -1,4 +1,4 @@
 error: expected `;`, found `int`
-    ┌─ struct_member_missing_semicolon.c6:1:25
+    ┌─ struct_member_missing_semicolon.clm:1:25
   1 │  type P = struct { int x int y; };
     │                          ^^^ expected `;`

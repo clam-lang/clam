@@ -20,7 +20,7 @@ let related (doc : Document.t) (span, message) =
     ~location:(Types.Location.create ~uri:doc.uri ~range)
 
 let convert (doc : Document.t) (d : Diagnostic.t) =
-  Types.Diagnostic.create ~source:"c6" ~severity:(severity d.severity)
+  Types.Diagnostic.create ~source:"clam" ~severity:(severity d.severity)
     ~range:(Text_pos.range doc.positions (span d.location))
     ~message:(`String (message d))
     ~relatedInformation:(List.map (related doc) d.related)

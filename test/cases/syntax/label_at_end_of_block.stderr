@@ -1,5 +1,5 @@
 error: label on a statement that is not a loop or a `switch`
-    ┌─ label_at_end_of_block.c6:2:22
+    ┌─ label_at_end_of_block.clm:2:22
   2 │      while (1) { g(); done: }
     │                       ^^^^ unexpected label
     = note: a label is what `break label;` and `continue label;` name; there is no `goto`

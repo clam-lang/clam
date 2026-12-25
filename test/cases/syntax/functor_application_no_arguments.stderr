@@ -1,4 +1,4 @@
 error: expected a module path, found `)`
-    ┌─ functor_application_no_arguments.c6:1:14
+    ┌─ functor_application_no_arguments.clm:1:14
   1 │  module m = f();
     │               ^ expected a module path

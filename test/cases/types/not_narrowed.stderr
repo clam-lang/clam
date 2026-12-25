@@ -1,95 +1,95 @@
 error: mismatched types
-    ┌─ not_narrowed.c6:8:10
+    ┌─ not_narrowed.clm:8:10
   8 │      need(p);
     │           ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.c6:9:22
+    ┌─ not_narrowed.clm:9:22
   9 │      if (p || q) need(p);
     │                       ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.c6:10:22
+    ┌─ not_narrowed.clm:10:22
  10 │      if (p == q) need(p);
     │                       ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.c6:11:18
+    ┌─ not_narrowed.clm:11:18
  11 │      if (!p) need(p);
     │                   ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.c6:13:10
+    ┌─ not_narrowed.clm:13:10
  13 │      need(p);
     │           ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.c6:19:10
+    ┌─ not_narrowed.clm:19:10
  19 │      need(p);
     │           ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.c6:25:14
+    ┌─ not_narrowed.clm:25:14
  25 │          need(p);
     │               ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.c6:32:45
+    ┌─ not_narrowed.clm:32:45
  32 │      for (int i = 0; i < n; p = global) need(p);
     │                                              ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.c6:37:10
+    ┌─ not_narrowed.clm:37:10
  37 │      need(p);
     │           ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.c6:41:31
+    ┌─ not_narrowed.clm:41:31
  41 │      if (p) { change(&p); need(p); }
     │                                ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.c6:45:22
+    ┌─ not_narrowed.clm:45:22
  45 │      if (global) need(global);
     │                       ^^^^^^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.c6:46:22
+    ┌─ not_narrowed.clm:46:22
  46 │      if (p.next) need(p.next);
     │                       ^^^^^^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: cannot apply `!` to `Node*`
-    ┌─ not_narrowed.c6:50:5
+    ┌─ not_narrowed.clm:50:5
  50 │      p!;
     │      ^^ expected a pointer that may be null
 error: cannot apply `??` to `Node*`
-    ┌─ not_narrowed.c6:51:5
+    ┌─ not_narrowed.clm:51:5
  51 │      p ?? p;
     │      ^^^^^^ expected a pointer that may be null
 error: cannot apply `!` to `Node*`
-    ┌─ not_narrowed.c6:52:14
+    ┌─ not_narrowed.clm:52:14
  52 │      if (q) { q!; q ?? p; if (q == nullptr) n = 1; }
     │               ^^ expected a pointer that may be null
 error: cannot apply `??` to `Node*`
-    ┌─ not_narrowed.c6:52:18
+    ┌─ not_narrowed.clm:52:18
  52 │      if (q) { q!; q ?? p; if (q == nullptr) n = 1; }
     │                   ^^^^^^ expected a pointer that may be null
 error: cannot apply `==` to `Node*` and `nullptr_t`
-    ┌─ not_narrowed.c6:52:30
+    ┌─ not_narrowed.clm:52:30
  52 │      if (q) { q!; q ?? p; if (q == nullptr) n = 1; }
     │                               ^^^^^^^^^^^^ the operands have different types
     = note: a `T*` is never null
 error: cannot apply `!` to `int`
-    ┌─ not_narrowed.c6:53:5
+    ┌─ not_narrowed.clm:53:5
  53 │      n!;
     │      ^^ expected a pointer that may be null
 error: mismatched types
-    ┌─ not_narrowed.c6:54:18
+    ┌─ not_narrowed.clm:54:18
  54 │      int m = q ?? 0;
     │                   ^ expected `Node*?`, found `int`
     = help: write the null pointer as `nullptr`
 error: cannot dereference a pointer that may be null
-    ┌─ not_narrowed.c6:55:5
+    ┌─ not_narrowed.clm:55:5
  55 │      q!.next.value;
     │      ^^^^^^^ `Node*?` may be null
     = help: check it first, as in `if (p)`, or use `p!` if it is never null

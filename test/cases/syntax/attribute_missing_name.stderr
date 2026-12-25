@@ -1,4 +1,4 @@
 error: expected an attribute name, found `]`
-    ┌─ attribute_missing_name.c6:1:8
+    ┌─ attribute_missing_name.clm:1:8
   1 │  [[gnu::]] int x;
     │         ^ expected an attribute name

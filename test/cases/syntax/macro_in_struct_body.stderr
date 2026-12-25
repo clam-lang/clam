@@ -1,4 +1,4 @@
 error: expected a member, found `#pad`
-    ┌─ macro_in_struct_body.c6:3:5
+    ┌─ macro_in_struct_body.clm:3:5
   3 │      #pad(4);
     │      ^^^^ expected a member

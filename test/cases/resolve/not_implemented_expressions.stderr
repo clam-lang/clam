@@ -1,16 +1,16 @@
 error: `sizeof` is not implemented yet
-    ┌─ not_implemented_expressions.c6:2:9
+    ┌─ not_implemented_expressions.clm:2:9
   2 │      a = sizeof(a);
     │          ^^^^^^^^^ 
 error: `alignof` is not implemented yet
-    ┌─ not_implemented_expressions.c6:3:9
+    ┌─ not_implemented_expressions.clm:3:9
   3 │      a = alignof(int);
     │          ^^^^^^^^^^^^ 
 error: this macro is not implemented yet
-    ┌─ not_implemented_expressions.c6:4:9
+    ┌─ not_implemented_expressions.clm:4:9
   4 │      a = #line;
     │          ^^^^^ 
 error: type arguments are not implemented yet
-    ┌─ not_implemented_expressions.c6:5:9
+    ┌─ not_implemented_expressions.clm:5:9
   5 │      a = f::<int>(a);
     │          ^^^^^^^^ 

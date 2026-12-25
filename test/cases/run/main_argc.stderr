@@ -1,4 +1,4 @@
 error: `main` function has the wrong type
-    = in main_argc.c6
+    = in main_argc.clm
     = note: expected `int()` or `int(char*[] args)`
 exit status 2

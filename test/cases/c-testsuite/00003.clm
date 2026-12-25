@@ -1,0 +1,12 @@
+// c-testsuite 00003
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0003-local.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	int x;
+	
+	x = 4;
+	return x - 4;
+}

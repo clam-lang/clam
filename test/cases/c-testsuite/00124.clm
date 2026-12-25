@@ -1,0 +1,26 @@
+// c-testsuite 00124
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0130-mulpars.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+f2(int c, int b)
+{
+	return c - b;
+}
+
+int(int c, int b)*?
+f1(int a, int b)
+{
+	if (a != b)
+		return f2;
+	return nullptr;
+}
+
+int
+main()
+{
+	int(int c, int d)*?(int a, int b)* p = f1;
+
+
+	return (*(*p)(0, 2))(2, 2);
+}

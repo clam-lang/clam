@@ -1,4 +1,4 @@
 error: `m` is already defined by the module's interface
-    ┌─ main.c6:1:8
+    ┌─ main.clm:1:8
   1 │  module m = #include "other";
     │         ^ defined again here

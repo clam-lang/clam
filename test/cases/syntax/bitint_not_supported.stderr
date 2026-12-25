@@ -1,8 +1,8 @@
 error: `_BitInt` is not supported yet
-    ┌─ bitint_not_supported.c6:1:1
+    ┌─ bitint_not_supported.clm:1:1
   1 │  _BitInt(7) x;
     │  ^^^^^^^ not supported yet
 error: `_BitInt` is not supported yet
-    ┌─ bitint_not_supported.c6:2:10
+    ┌─ bitint_not_supported.clm:2:10
   2 │  unsigned _BitInt(3) y;
     │           ^^^^^^^ not supported yet

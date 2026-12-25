@@ -1,5 +1,5 @@
 error: this function takes 2 arguments but 1 argument was supplied
-    ┌─ main.c6:6:5
+    ┌─ main.clm:6:5
   6 │      math::add(1);
     │      ^^^^^^^^^^^^ expected 2, found 1
     = note: the function has type `int(int, int)`

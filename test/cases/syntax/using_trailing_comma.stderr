@@ -1,4 +1,4 @@
 error: expected a name, found `}`
-    ┌─ using_trailing_comma.c6:1:16
+    ┌─ using_trailing_comma.clm:1:16
   1 │  using m::{a, b,};
     │                 ^ expected a name

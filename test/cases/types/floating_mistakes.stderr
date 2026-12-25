@@ -1,135 +1,135 @@
 error: constant does not fit in `int`
-    ┌─ floating_mistakes.c6:1:20
+    ┌─ floating_mistakes.clm:1:20
   1 │  int from_literal = 1.5;
     │                     ^^^ would become `1`
     = help: use `#cast(int, ...)` to convert it anyway
 error: constant does not fit in `float`
-    ┌─ floating_mistakes.c6:6:19
+    ┌─ floating_mistakes.clm:6:19
   6 │  float too_large = 1e39;
     │                    ^^^^ too large
     = help: use `#cast(float, ...)` to convert it anyway
 error: literal out of range for `double`
-    ┌─ floating_mistakes.c6:7:25
+    ┌─ floating_mistakes.clm:7:25
   7 │  double much_too_large = 1e309;
     │                          ^^^^^ too large
 error: integer literal is too large
-    ┌─ floating_mistakes.c6:11:26
+    ┌─ floating_mistakes.clm:11:26
  11 │  double too_many_digits = 99999999999999999999;
     │                           ^^^^^^^^^^^^^^^^^^^^ does not fit in any integer type
     = note: a decimal literal is signed unless it ends in `u`
 error: mismatched types
-    ┌─ floating_mistakes.c6:12:15
+    ┌─ floating_mistakes.clm:12:15
  12 │  double text = "1.5";
     │                ^^^^^ expected `double`, found `const char[]`
 error: mismatched types
-    ┌─ floating_mistakes.c6:13:18
+    ┌─ floating_mistakes.clm:13:18
  13 │  double pointer = nullptr;
     │                   ^^^^^^^ expected `double`, found `nullptr_t`
 error: mismatched types
-    ┌─ floating_mistakes.c6:15:5
+    ┌─ floating_mistakes.clm:15:5
  15 │  int[2.0] array = { 1, 2 };
     │      ^^^ expected an integer, found `double`
 error: mismatched types
-    ┌─ floating_mistakes.c6:25:9
+    ┌─ floating_mistakes.clm:25:9
  25 │      p = 0.0;
     │          ^^^ expected `int*`, found `double`
 error: cannot apply `%` to `double`
-    ┌─ floating_mistakes.c6:40:5
+    ┌─ floating_mistakes.clm:40:5
  40 │      d % 2;
     │      ^ expected an integer
 error: cannot apply `%` to `double`
-    ┌─ floating_mistakes.c6:41:5
+    ┌─ floating_mistakes.clm:41:5
  41 │      d %= 2;
     │      ^ expected an integer
 error: cannot apply `<<` to `double`
-    ┌─ floating_mistakes.c6:42:5
+    ┌─ floating_mistakes.clm:42:5
  42 │      d << 1;
     │      ^ expected an integer
 error: cannot apply `<<` to `double`
-    ┌─ floating_mistakes.c6:43:5
+    ┌─ floating_mistakes.clm:43:5
  43 │      d <<= 1;
     │      ^ expected an integer
 error: cannot apply `&` to `double`
-    ┌─ floating_mistakes.c6:44:6
+    ┌─ floating_mistakes.clm:44:6
  44 │      (d & d);
     │       ^ expected an integer
 error: cannot apply `|` to `double`
-    ┌─ floating_mistakes.c6:45:5
+    ┌─ floating_mistakes.clm:45:5
  45 │      d |= 1;
     │      ^ expected an integer
 error: cannot apply `^` to `double`
-    ┌─ floating_mistakes.c6:46:5
+    ┌─ floating_mistakes.clm:46:5
  46 │      d ^ 1;
     │      ^ expected an integer
 error: cannot apply `>>` to `double`
-    ┌─ floating_mistakes.c6:47:5
+    ┌─ floating_mistakes.clm:47:5
  47 │      d >> 1;
     │      ^ expected an integer
 error: cannot apply `~` to `double`
-    ┌─ floating_mistakes.c6:48:5
+    ┌─ floating_mistakes.clm:48:5
  48 │      ~d;
     │      ^^ expected an integer
 error: cannot apply `~` to `double`
-    ┌─ floating_mistakes.c6:49:5
+    ┌─ floating_mistakes.clm:49:5
  49 │      ~1.5;
     │      ^^^^ expected an integer
 error: cannot apply `%` to `double`
-    ┌─ floating_mistakes.c6:50:5
+    ┌─ floating_mistakes.clm:50:5
  50 │      1.5 % 2;
     │      ^^^ expected an integer
 error: expected a function, found `double`
-    ┌─ floating_mistakes.c6:55:5
+    ┌─ floating_mistakes.clm:55:5
  55 │      d();
     │      ^ not a function
 error: type `double` cannot be dereferenced
-    ┌─ floating_mistakes.c6:56:5
+    ┌─ floating_mistakes.clm:56:5
  56 │      *d;
     │      ^^ not a pointer
 error: type `double` has no members
-    ┌─ floating_mistakes.c6:57:5
+    ┌─ floating_mistakes.clm:57:5
  57 │      d.x;
     │      ^ not a struct, a union, or a slice
 error: cannot index into a value of type `double`
-    ┌─ floating_mistakes.c6:58:5
+    ┌─ floating_mistakes.clm:58:5
  58 │      d[0];
     │      ^ expected an array, a slice, or a pointer
 error: mismatched types
-    ┌─ floating_mistakes.c6:59:7
+    ┌─ floating_mistakes.clm:59:7
  59 │      p[d];
     │        ^ expected an integer, found `double`
 error: mismatched types
-    ┌─ floating_mistakes.c6:60:7
+    ┌─ floating_mistakes.clm:60:7
  60 │      p[1.0];
     │        ^^^ expected an integer, found `double`
 error: cannot `switch` on a value of type `double`
-    ┌─ floating_mistakes.c6:61:12
+    ┌─ floating_mistakes.clm:61:12
  61 │      switch (d) { }
     │             ^^^ expected an integer, a `bool`, an enum, or an enum union
 error: mismatched types
-    ┌─ floating_mistakes.c6:62:23
+    ┌─ floating_mistakes.clm:62:23
  62 │      switch (n) { case 1.0: }
     │                        ^^^ expected an integer, found `double`
 error: cannot assign to a `const` value
-    ┌─ floating_mistakes.c6:65:5
+    ┌─ floating_mistakes.clm:65:5
  65 │      fixed = 2;
     │      ^^^^^ has type `const double`
 error: cannot assign to a `const` value
-    ┌─ floating_mistakes.c6:66:5
+    ┌─ floating_mistakes.clm:66:5
  66 │      fixed++;
     │      ^^^^^ has type `const double`
 error: cannot apply `??` to `double`
-    ┌─ floating_mistakes.c6:67:5
+    ┌─ floating_mistakes.clm:67:5
  67 │      d ?? 1.0;
     │      ^^^^^^^^ expected a pointer that may be null
 error: cannot apply `!` to `double`
-    ┌─ floating_mistakes.c6:68:5
+    ┌─ floating_mistakes.clm:68:5
  68 │      d!;
     │      ^^ expected a pointer that may be null
 error: a braced initializer for `double` is not implemented yet
-    ┌─ floating_mistakes.c6:69:9
+    ┌─ floating_mistakes.clm:69:9
  69 │      d = { 1 };
     │          ^^^^^ 
 error: missing `return` in a function that returns `double`
-    ┌─ floating_mistakes.c6:73:20
+    ┌─ floating_mistakes.clm:73:20
  73 │  double missing() { }
     │                     ^ the end of the function can be reached

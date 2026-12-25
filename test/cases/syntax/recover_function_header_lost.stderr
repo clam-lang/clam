@@ -1,4 +1,4 @@
 error: expected `;`, found `)`
-    ┌─ recover_function_header_lost.c6:2:6
+    ┌─ recover_function_header_lost.clm:2:6
   2 │  int f) {
     │       ^ expected `;`

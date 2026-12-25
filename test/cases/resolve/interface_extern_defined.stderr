@@ -1,4 +1,4 @@
 error: `f` is already defined by the module's interface
-    ┌─ interface_extern_defined.c6:1:5
+    ┌─ interface_extern_defined.clm:1:5
   1 │  int f(int a) { return a; }
     │      ^ defined again here

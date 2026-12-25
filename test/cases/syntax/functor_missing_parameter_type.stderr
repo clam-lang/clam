@@ -1,10 +1,10 @@
 error: functor parameter without a module type
-    ┌─ functor_missing_parameter_type.c6:1:10
+    ┌─ functor_missing_parameter_type.clm:1:10
   1 │  module f(p) { int x; }
     │           ^ missing a module type
     = help: write `name : S`
 error: functor parameter without a module type
-    ┌─ functor_missing_parameter_type.c6:2:10
+    ┌─ functor_missing_parameter_type.clm:2:10
   2 │  module g(p, q : S) { }
     │           ^ missing a module type
     = help: write `name : S`

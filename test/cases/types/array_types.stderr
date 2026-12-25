@@ -1,189 +1,189 @@
 error: array length is not greater than zero
-    ┌─ array_types.c6:1:5
+    ┌─ array_types.clm:1:5
   1 │  int[0] zero;
     │      ^ expected at least one element
 error: module-level variable without an initializer
-    ┌─ array_types.c6:1:8
+    ┌─ array_types.clm:1:8
   1 │  int[0] zero;
     │         ^^^^ missing an initializer
 error: array length is not greater than zero
-    ┌─ array_types.c6:2:5
+    ┌─ array_types.clm:2:5
   2 │  int[-1] negative;
     │      ^^ expected at least one element
 error: module-level variable without an initializer
-    ┌─ array_types.c6:2:9
+    ┌─ array_types.clm:2:9
   2 │  int[-1] negative;
     │          ^^^^^^^^ missing an initializer
 error: module-level variable without an initializer
-    ┌─ array_types.c6:3:11
+    ┌─ array_types.clm:3:11
   3 │  int[true] truth;
     │            ^^^^^ missing an initializer
 error: mismatched types
-    ┌─ array_types.c6:4:5
+    ┌─ array_types.clm:4:5
   4 │  int[nullptr] null;
     │      ^^^^^^^ expected an integer, found `nullptr_t`
 error: module-level variable without an initializer
-    ┌─ array_types.c6:4:14
+    ┌─ array_types.clm:4:14
   4 │  int[nullptr] null;
     │               ^^^^ missing an initializer
 error: evaluation of the length of an array failed
-    ┌─ array_types.c6:5:5
+    ┌─ array_types.clm:5:5
   5 │  int[2147483647 + 1] overflow;
     │      ^^^^^^^^^^^^^^ this overflows
 error: module-level variable without an initializer
-    ┌─ array_types.c6:5:21
+    ┌─ array_types.clm:5:21
   5 │  int[2147483647 + 1] overflow;
     │                      ^^^^^^^^ missing an initializer
 error: evaluation of the length of an array failed
-    ┌─ array_types.c6:6:5
+    ┌─ array_types.clm:6:5
   6 │  int[1 / 0] division;
     │      ^^^^^ this divides by zero
 error: module-level variable without an initializer
-    ┌─ array_types.c6:6:12
+    ┌─ array_types.clm:6:12
   6 │  int[1 / 0] division;
     │             ^^^^^^^^ missing an initializer
 error: type is too large
-    ┌─ array_types.c6:7:5
+    ┌─ array_types.clm:7:5
   7 │  int[4611686018427387904] huge;
     │      ^^^^^^^^^^^^^^^^^^^ too many elements
     = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
 error: module-level variable without an initializer
-    ┌─ array_types.c6:7:26
+    ┌─ array_types.clm:7:26
   7 │  int[4611686018427387904] huge;
     │                           ^^^^ missing an initializer
 error: module-level variable without an initializer
-    ┌─ array_types.c6:8:23
+    ┌─ array_types.clm:8:23
   8 │  int[1048576][1048576] huge_together;
     │                        ^^^^^^^^^^^^^ missing an initializer
 error: integer literal is too large
-    ┌─ array_types.c6:9:5
+    ┌─ array_types.clm:9:5
   9 │  int[18446744073709551615] large;
     │      ^^^^^^^^^^^^^^^^^^^^ does not fit in any integer type
     = note: a decimal literal is signed unless it ends in `u`
 error: module-level variable without an initializer
-    ┌─ array_types.c6:9:27
+    ┌─ array_types.clm:9:27
   9 │  int[18446744073709551615] large;
     │                            ^^^^^ missing an initializer
 error: a name in the length of an array is not implemented yet
-    ┌─ array_types.c6:12:5
+    ┌─ array_types.clm:12:5
  12 │  int[length] variable;
     │      ^^^^^^ 
 error: module-level variable without an initializer
-    ┌─ array_types.c6:12:13
+    ┌─ array_types.clm:12:13
  12 │  int[length] variable;
     │              ^^^^^^^^ missing an initializer
 error: a name in the length of an array is not implemented yet
-    ┌─ array_types.c6:13:5
+    ┌─ array_types.clm:13:5
  13 │  int[good[0]] element;
     │      ^^^^ 
 error: module-level variable without an initializer
-    ┌─ array_types.c6:13:14
+    ┌─ array_types.clm:13:14
  13 │  int[good[0]] element;
     │               ^^^^^^^ missing an initializer
 error: a name in the length of an array is not implemented yet
-    ┌─ array_types.c6:14:5
+    ┌─ array_types.clm:14:5
  14 │  int[f()] called;
     │      ^ 
 error: module-level variable without an initializer
-    ┌─ array_types.c6:14:10
+    ┌─ array_types.clm:14:10
  14 │  int[f()] called;
     │           ^^^^^^ missing an initializer
 error: cannot infer the length of this array
-    ┌─ array_types.c6:15:4
+    ┌─ array_types.clm:15:4
  15 │  int[*] counted;
     │     ^^^ no initializer to count
 error: module-level variable without an initializer
-    ┌─ array_types.c6:15:8
+    ┌─ array_types.clm:15:8
  15 │  int[*] counted;
     │         ^^^^^^^ missing an initializer
 error: array length is not greater than zero
-    ┌─ array_types.c6:16:16
+    ┌─ array_types.clm:16:16
  16 │  int[*] empty = {};
     │                 ^^ expected at least one element
 error: counting the elements of this initializer is not implemented yet
-    ┌─ array_types.c6:17:4
+    ┌─ array_types.clm:17:4
  17 │  int[*] copied = good;
     │     ^^^ 
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ array_types.c6:17:17
+    ┌─ array_types.clm:17:17
  17 │  int[*] copied = good;
     │                  ^^^^ non-constant value
 error: cannot infer the length of this array
-    ┌─ array_types.c6:18:4
+    ┌─ array_types.clm:18:4
  18 │  int[*]* pointer;
     │     ^^^ no initializer to count
 error: module-level variable without an initializer
-    ┌─ array_types.c6:18:9
+    ┌─ array_types.clm:18:9
  18 │  int[*]* pointer;
     │          ^^^^^^^ missing an initializer
 error: cannot infer the length of this array
-    ┌─ array_types.c6:19:7
+    ┌─ array_types.clm:19:7
  19 │  int[2][*] inner = { { 1 }, { 2 } };
     │        ^^^ no initializer to count
 error: values of type `void` are not implemented yet
-    ┌─ array_types.c6:20:1
+    ┌─ array_types.clm:20:1
  20 │  void[3] nothings;
     │  ^^^^^^^ 
 error: module-level variable without an initializer
-    ┌─ array_types.c6:20:9
+    ┌─ array_types.clm:20:9
  20 │  void[3] nothings;
     │          ^^^^^^^^ missing an initializer
 error: values of type `void` are not implemented yet
-    ┌─ array_types.c6:21:1
+    ┌─ array_types.clm:21:1
  21 │  void[] nothing;
     │  ^^^^^^ 
 error: module-level variable without an initializer
-    ┌─ array_types.c6:21:8
+    ┌─ array_types.clm:21:8
  21 │  void[] nothing;
     │         ^^^^^^^ missing an initializer
 error: type `int[]` cannot be optional
-    ┌─ array_types.c6:22:6
+    ┌─ array_types.clm:22:6
  22 │  int[]? optional;
     │       ^ expected a pointer before this `?`
 error: module-level variable without an initializer
-    ┌─ array_types.c6:22:8
+    ┌─ array_types.clm:22:8
  22 │  int[]? optional;
     │         ^^^^^^^^ missing an initializer
 error: type `int[3]` cannot be optional
-    ┌─ array_types.c6:23:7
+    ┌─ array_types.clm:23:7
  23 │  int[3]? optional_array;
     │        ^ expected a pointer before this `?`
 error: module-level variable without an initializer
-    ┌─ array_types.c6:23:9
+    ┌─ array_types.clm:23:9
  23 │  int[3]? optional_array;
     │          ^^^^^^^^^^^^^^ missing an initializer
 error: recursive type has infinite size
-    ┌─ array_types.c6:24:30
+    ┌─ array_types.clm:24:30
  24 │  type Self = struct { Self[2] inside; };
     │                               ^^^^^^ recursive without indirection
     = help: use a pointer, `T*` or `T*?`, to break the cycle
 error: cannot infer the length of this array
-    ┌─ array_types.c6:26:10
+    ┌─ array_types.clm:26:10
  26 │  int f(int[*] xs) { return 0; }
     │           ^^^ no initializer to count
 error: cannot infer the length of this array
-    ┌─ array_types.c6:27:4
+    ┌─ array_types.clm:27:4
  27 │  int[*] g() { return { 1 }; }
     │     ^^^ no initializer to count
 error: a name in the length of an array is not implemented yet
-    ┌─ array_types.c6:30:9
+    ┌─ array_types.clm:30:9
  30 │      int[n] xs;
     │          ^ 
 error: cannot infer the length of this array
-    ┌─ array_types.c6:32:8
+    ┌─ array_types.clm:32:8
  32 │      int[*] zs;
     │         ^^^ no initializer to count
 error: mismatched types
-    ┌─ array_types.c6:34:9
+    ┌─ array_types.clm:34:9
  34 │      a = b;
     │          ^ expected `int[1]`, found `int[2]`
 error: a C function cannot take or return an array by value
-    ┌─ array_types.c6:37:8
+    ┌─ array_types.clm:37:8
  37 │  extern int[2] by_value(int[3] xs);
     │         ^^^^^^ has type `int[2]`
     = help: use a pointer to the first element, as C does: `T*`
 error: a C function cannot take or return an array by value
-    ┌─ array_types.c6:37:24
+    ┌─ array_types.clm:37:24
  37 │  extern int[2] by_value(int[3] xs);
     │                         ^^^^^^ has type `int[3]`
     = help: use a pointer to the first element, as C does: `T*`

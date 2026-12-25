@@ -1,48 +1,48 @@
 error: C declarator syntax is not supported
-    ┌─ c_array_declarator.c6:1:9
+    ┌─ c_array_declarator.clm:1:9
   1 │  char buf[4096];
     │          ^^^^^^ brackets after the name
     = help: write the length in the type, before the name: `char[4096] buf`
 error: C declarator syntax is not supported
-    ┌─ c_array_declarator.c6:2:9
+    ┌─ c_array_declarator.clm:2:9
   2 │  int grid[3][4] = {};
     │          ^^^^^^ brackets after the name
     = help: write the length in the type, before the name: `int[3][4] grid`
 error: C declarator syntax is not supported
-    ┌─ c_array_declarator.c6:3:27
+    ┌─ c_array_declarator.clm:3:27
   3 │  static unsigned long sizes[n + 1], count;
     │                            ^^^^^^^ brackets after the name
     = help: write the length in the type, before the name: `unsigned long[n + 1] sizes`
 error: C declarator syntax is not supported
-    ┌─ c_array_declarator.c6:4:6
+    ┌─ c_array_declarator.clm:4:6
   4 │  int a[] = { 1, 2 };
     │       ^^ brackets after the name
     = help: write `int[*] a` for an array that takes its length from its initializer
 error: C declarator syntax is not supported
-    ┌─ c_array_declarator.c6:5:13
+    ┌─ c_array_declarator.clm:5:13
   5 │  extern int b[];
     │              ^^ brackets after the name
     = help: write `int[*] b` for an array that takes its length from its initializer
     = help: write `int[] b` for a slice, which is a pointer and a length
 error: C declarator syntax is not supported
-    ┌─ c_array_declarator.c6:6:15
+    ┌─ c_array_declarator.clm:6:15
   6 │  int sum(int xs[], int n);
     │                ^^ brackets after the name
     = help: write `int[] xs` for a slice, which is a pointer and a length
     = help: write `int* xs` for the pointer that C makes of an array parameter
 error: C declarator syntax is not supported
-    ┌─ c_array_declarator.c6:7:17
+    ┌─ c_array_declarator.clm:7:17
   7 │  int total(int ys[3]);
     │                  ^^^ brackets after the name
     = help: write `int[3] ys` for an array, which is passed by value
     = help: write `int* ys` for the pointer that C makes of an array parameter
 error: C declarator syntax is not supported
-    ┌─ c_array_declarator.c6:8:7
+    ┌─ c_array_declarator.clm:8:7
   8 │  type T[3] = int;
     │        ^^^ brackets after the name
     = help: write the brackets in the type, after the `=`
 error: C declarator syntax is not supported
-    ┌─ c_array_declarator.c6:9:28
+    ┌─ c_array_declarator.clm:9:28
   9 │  type R = struct { char name[16]; };
     │                             ^^^^ brackets after the name
     = help: write the length in the type, before the name: `char[16] name`

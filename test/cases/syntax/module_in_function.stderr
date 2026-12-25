@@ -1,8 +1,8 @@
 error: cannot declare a module inside a function
-    ┌─ module_in_function.c6:2:5
+    ┌─ module_in_function.clm:2:5
   2 │      module m = other;
     │      ^^^^^^ not at module level
 error: cannot declare a module inside a function
-    ┌─ module_in_function.c6:3:5
+    ┌─ module_in_function.clm:3:5
   3 │      module n { int x; }
     │      ^^^^^^ not at module level

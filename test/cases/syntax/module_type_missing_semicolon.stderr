@@ -1,4 +1,4 @@
 error: expected `;`, found `int`
-    ┌─ module_type_missing_semicolon.c6:1:18
+    ┌─ module_type_missing_semicolon.clm:1:18
   1 │  module type S = T
     │                   ^ expected `;`

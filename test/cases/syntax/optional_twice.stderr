@@ -1,16 +1,16 @@
 error: a type cannot be optional twice
-    ┌─ optional_twice.c6:1:6
+    ┌─ optional_twice.clm:1:6
   1 │  Node*?? a = nullptr;
     │       ^^ second `?`
 error: a type cannot be optional twice
-    ┌─ optional_twice.c6:3:13
+    ┌─ optional_twice.clm:3:13
   3 │  void f(Node*?? p) {
     │              ^^ second `?`
 error: a type cannot be optional twice
-    ┌─ optional_twice.c6:4:10
+    ┌─ optional_twice.clm:4:10
   4 │      Node*?? q = p;
     │           ^^ second `?`
 error: expected an expression, found `;`
-    ┌─ optional_twice.c6:5:21
+    ┌─ optional_twice.clm:5:21
   5 │      Node*? r = p ?? ;
     │                      ^ expected an expression

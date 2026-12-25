@@ -1,4 +1,4 @@
 error: expected a declaration, found `}`
-    ┌─ stray_closing_brace.c6:1:23
+    ┌─ stray_closing_brace.clm:1:23
   1 │  int f() { return 0; } }
     │                        ^ expected a declaration

@@ -1,8 +1,8 @@
 error: expected a module expression, found `;`
-    ┌─ module_missing_expression.c6:1:12
+    ┌─ module_missing_expression.clm:1:12
   1 │  module m = ;
     │             ^ expected a module expression
 error: expected a module expression, found `3`
-    ┌─ module_missing_expression.c6:2:12
+    ┌─ module_missing_expression.clm:2:12
   2 │  module n = 3;
     │             ^ expected a module expression

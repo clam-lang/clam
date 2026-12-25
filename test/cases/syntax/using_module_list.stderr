@@ -1,4 +1,4 @@
 error: expected `;`, found `::`
-    ┌─ using_module_list.c6:1:15
+    ┌─ using_module_list.clm:1:15
   1 │  using module m::{a};
     │                ^^ expected `;`

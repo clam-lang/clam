@@ -1,11 +1,11 @@
 error: `enum union` cannot have a tag
-    ┌─ enum_union_c_tag.c6:1:12
+    ┌─ enum_union_c_tag.clm:1:12
   1 │  enum union m::shape s;
     │             ^^^^^^^^ unexpected tag
     = note: C has no enum unions, so no C header declares one
     = help: name the type with `type`: `type shape = enum union { ... };`
 error: `enum union` cannot have a tag
-    ┌─ enum_union_c_tag.c6:2:12
+    ┌─ enum_union_c_tag.clm:2:12
   2 │  enum union m::shape { int a; } t;
     │             ^^^^^^^^ unexpected tag
     = note: C has no enum unions, so no C header declares one

@@ -1,158 +1,158 @@
 error: recursive type has infinite size
-    ┌─ unions.c6:5:37
+    ┌─ unions.clm:5:37
   5 │  type Itself = union { int i; Itself u; };
     │                                      ^ recursive without indirection
     = help: use a pointer, `T*` or `T*?`, to break the cycle
 error: the member `a` is declared multiple times
-    ┌─ unions.c6:6:35
+    ┌─ unions.clm:6:35
   6 │  type Twice = union { int a; float a; };
     │                           -        ^ `a` redeclared here
     │                           │
     │                           previous declaration of `a` here
 error: values of type `void` are not implemented yet
-    ┌─ unions.c6:7:24
+    ┌─ unions.clm:7:24
   7 │  type Nothing = union { void v; int i; };
     │                         ^^^^ 
 error: module-level variable without an initializer
-    ┌─ unions.c6:12:3
+    ┌─ unions.clm:12:3
  12 │  U none;
     │    ^^^^ missing an initializer
 error: multiple members in initializer of union `U`
-    ┌─ unions.c6:13:20
+    ┌─ unions.clm:13:20
  13 │  U both = { .i = 1, .f = 2.0 };
     │                     ^^^^^^^^ second value
 error: multiple members in initializer of union `U`
-    ┌─ unions.c6:14:21
+    ┌─ unions.clm:14:21
  14 │  U positional = { 1, 2 };
     │                      ^ second value
 error: constant does not fit in `int`
-    ┌─ unions.c6:16:14
+    ┌─ unions.clm:16:14
  16 │  U second = { 1.5 };
     │               ^^^ would become `1`
     = help: use `#cast(int, ...)` to convert it anyway
 error: no member `z` on type `U`
-    ┌─ unions.c6:17:14
+    ┌─ unions.clm:17:14
  17 │  U other = { .z = 1 };
     │               ^ unknown member
 error: missing member in initializer of union `NotNull`
-    ┌─ unions.c6:18:19
+    ┌─ unions.clm:18:19
  18 │  NotNull no_zero = {};
     │                    ^^ expected one member
     = note: `{}` cannot make every member zero: `p` has type `int*`, which has no zero
 error: too many values for `Empty`
-    ┌─ unions.c6:20:16
+    ┌─ unions.clm:20:16
  20 │  Empty full = { 1 };
     │                 ^ no member left for this value
 error: designators of elements are not implemented yet
-    ┌─ unions.c6:21:18
+    ┌─ unions.clm:21:18
  21 │  U designated = { [0] = 1 };
     │                   ^^^ 
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ unions.c6:22:10
+    ┌─ unions.clm:22:10
  22 │  U read = { .i = both.i };
     │           ^^^^^^^^^^^^^^^ non-constant value
 error: mismatched types
-    ┌─ unions.c6:27:9
+    ┌─ unions.clm:27:9
  27 │      u = v;
     │          ^ expected `U`, found `V`
 error: mismatched types
-    ┌─ unions.c6:28:9
+    ┌─ unions.clm:28:9
  28 │      u = n;
     │          ^ expected `U`, found `int`
 error: mismatched types
-    ┌─ unions.c6:29:9
+    ┌─ unions.clm:29:9
  29 │      n = u;
     │          ^ expected `int`, found `U`
 error: cannot apply `==` to `U`
-    ┌─ unions.c6:30:5
+    ┌─ unions.clm:30:5
  30 │      u == u;
     │      ^^^^^^ expected numbers, `bool`s, or pointers
 error: cannot do arithmetic on `U`
-    ┌─ unions.c6:31:5
+    ┌─ unions.clm:31:5
  31 │      u + 1;
     │      ^ expected a number
 error: mismatched types
-    ┌─ unions.c6:32:6
+    ┌─ unions.clm:32:6
  32 │      !u;
     │       ^ expected a number, a `bool`, or a pointer, found `U`
 error: mismatched types
-    ┌─ unions.c6:33:9
+    ┌─ unions.clm:33:9
  33 │      if (u) {}
     │          ^ expected a number, a `bool`, or a pointer, found `U`
 error: cannot `switch` on a value of type `U`
-    ┌─ unions.c6:34:12
+    ┌─ unions.clm:34:12
  34 │      switch (u) { default: }
     │             ^^^ expected an integer, a `bool`, an enum, or an enum union
 error: no member `z` on type `U`
-    ┌─ unions.c6:35:7
+    ┌─ unions.clm:35:7
  35 │      u.z;
     │        ^ unknown member
 error: cannot index into a value of type `U`
-    ┌─ unions.c6:36:5
+    ┌─ unions.clm:36:5
  36 │      u[0];
     │      ^ expected an array, a slice, or a pointer
 error: expected a function, found `U`
-    ┌─ unions.c6:37:5
+    ┌─ unions.clm:37:5
  37 │      u();
     │      ^ not a function
 error: invalid operator `->`
-    ┌─ unions.c6:38:6
+    ┌─ unions.clm:38:6
  38 │      u->i;
     │       ^^ not an operator
     = help: use `.` to access a member through a pointer
 error: multiple members in initializer of union `U`
-    ┌─ unions.c6:39:22
+    ┌─ unions.clm:39:22
  39 │      take({ .f = 1.0, 1 });
     │                       ^ second value
 error: mismatched types
-    ┌─ unions.c6:41:10
+    ┌─ unions.clm:41:10
  41 │      take(1);
     │           ^ expected `U`, found `int`
 error: used variable `unset` is possibly uninitialized
-    ┌─ unions.c6:43:5
+    ┌─ unions.clm:43:5
  43 │      unset.i = 1;
     │      ^^^^^ `unset` used here but it is possibly uninitialized
     = help: assign to the union as a whole: `{ .member = ... }`
 error: used variable `later` is possibly uninitialized
-    ┌─ unions.c6:45:9
+    ┌─ unions.clm:45:9
  45 │      n = later.i;
     │          ^^^^^ `later` used here but it is possibly uninitialized
     = help: assign to the union as a whole: `{ .member = ... }`
 error: missing member in initializer of union `NotNull`
-    ┌─ unions.c6:46:9
+    ┌─ unions.clm:46:9
  46 │      p = {};
     │          ^^ expected one member
     = note: `{}` cannot make every member zero: `p` has type `int*`, which has no zero
 error: cannot assign to a `const` value
-    ┌─ unions.c6:48:5
+    ┌─ unions.clm:48:5
  48 │      c = { .i = 1 };
     │      ^ `Const` has a `const` member
 error: casting `U` to `int` is invalid
-    ┌─ unions.c6:49:5
+    ┌─ unions.clm:49:5
  49 │      #cast(int, u);
     │      ^^^^^^^^^^^^^ invalid cast
 error: casting `int` to `U` is invalid
-    ┌─ unions.c6:50:5
+    ┌─ unions.clm:50:5
  50 │      #cast(U, 1);
     │      ^^^^^^^^^^^ invalid cast
 error: mismatched types
-    ┌─ unions.c6:52:26
+    ┌─ unions.clm:52:26
  52 │      union { int i; } b = a;
     │                           ^ expected `unions::union { ... }`, found `unions::union { ... }`
     = note: each `union { ... }` is a distinct type
 error: a braced initializer for `int` is not implemented yet
-    ┌─ unions.c6:53:18
+    ┌─ unions.clm:53:18
  53 │      U braces = { { 1 } };
     │                   ^^^^^ 
 error: nested designators are not implemented yet
-    ┌─ unions.c6:54:18
+    ┌─ unions.clm:54:18
  54 │      U nested = { .i.x = 1 };
     │                   ^^^^^^^^ 
 error: cannot assign to this expression
-    ┌─ unions.c6:55:5
+    ┌─ unions.clm:55:5
  55 │      (U){ 1 }.i = 2;
     │      ^^^^^^^^^^ not assignable
 error: mismatched types
-    ┌─ unions.c6:56:12
+    ┌─ unions.clm:56:12
  56 │      return u;
     │             ^ expected `int`, found `U`

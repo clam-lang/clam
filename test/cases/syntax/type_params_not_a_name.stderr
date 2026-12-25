@@ -1,9 +1,9 @@
 error: expected a type parameter, found `int`
-    ┌─ type_params_not_a_name.c6:1:10
+    ┌─ type_params_not_a_name.clm:1:10
   1 │  type Box<int> = int;
     │           ^^^ expected a type parameter
     = help: write `int` in backticks to use it as a name
 error: expected a type parameter, found `3`
-    ┌─ type_params_not_a_name.c6:2:13
+    ┌─ type_params_not_a_name.clm:2:13
   2 │  type Two<T, 3> = T;
     │              ^ expected a type parameter

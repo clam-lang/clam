@@ -1,10 +1,10 @@
 error: `struct` with a body cannot have a tag
-    ┌─ struct_tag_in_native_code.c6:1:8
+    ┌─ struct_tag_in_native_code.clm:1:8
   1 │  struct point { int x; int y; };
     │         ^^^^^ unexpected tag
     = help: name the type with `type`: `type point = struct { ... };`
 error: `union` with a body cannot have a tag
-    ┌─ struct_tag_in_native_code.c6:2:7
+    ┌─ struct_tag_in_native_code.clm:2:7
   2 │  union number { int i; float f; } n;
     │        ^^^^^^ unexpected tag
     = help: name the type with `type`: `type number = union { ... };`

@@ -1,28 +1,28 @@
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ constant_structs.c6:4:7
+    ┌─ constant_structs.clm:4:7
   4 │  P b = { n, nullptr };
     │        ^^^^^^^^^^^^^^ non-constant value
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ constant_structs.c6:5:7
+    ┌─ constant_structs.clm:5:7
   5 │  P c = a;
     │        ^ non-constant value
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ constant_structs.c6:6:7
+    ┌─ constant_structs.clm:6:7
   6 │  P d = { 1 / 0, nullptr };
     │        ^^^^^^^^^^^^^^^^^^ this divides by zero
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ constant_structs.c6:7:11
+    ┌─ constant_structs.clm:7:11
   7 │  int*? e = a.p;
     │            ^^^ non-constant value
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ constant_structs.c6:9:9
+    ┌─ constant_structs.clm:9:9
   9 │  int g = (P){ 1, nullptr }.x;
     │          ^^^^^^^^^^^^^^^^^^^ non-constant value
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ constant_structs.c6:11:10
+    ┌─ constant_structs.clm:11:10
  11 │  bool i = &n == &n;
     │           ^^^^^^^^ non-constant value
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ constant_structs.c6:14:7
+    ┌─ constant_structs.clm:14:7
  14 │  P l = { k(), nullptr };
     │        ^^^^^^^^^^^^^^^^ non-constant value

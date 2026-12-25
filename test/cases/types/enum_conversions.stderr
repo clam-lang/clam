@@ -1,52 +1,52 @@
 error: no enumerator of `Color` has this value
-    ┌─ enum_conversions.c6:7:15
+    ┌─ enum_conversions.clm:7:15
   7 │      Color c = #to_enum(Color, 4);
     │                ^^^^^^^^^^^^^^^^^^ not the value of an enumerator
 error: no enumerator of `Color` has this value
-    ┌─ enum_conversions.c6:8:9
+    ┌─ enum_conversions.clm:8:9
   8 │      c = #to_enum(Color, 5 - 1);
     │          ^^^^^^^^^^^^^^^^^^^^^^ not the value of an enumerator
 error: `#to_enum` cannot convert from `double`
-    ┌─ enum_conversions.c6:9:9
+    ┌─ enum_conversions.clm:9:9
   9 │      c = #to_enum(Color, 5.0);
     │          ^^^^^^^^^^^^^^^^^^^^ not an integer
 error: `#to_enum` cannot convert from `bool`
-    ┌─ enum_conversions.c6:10:9
+    ┌─ enum_conversions.clm:10:9
  10 │      c = #to_enum(Color, true);
     │          ^^^^^^^^^^^^^^^^^^^^^ not an integer
 error: `#to_enum` cannot convert from `Small`
-    ┌─ enum_conversions.c6:11:9
+    ┌─ enum_conversions.clm:11:9
  11 │      c = #to_enum(Color, ONE);
     │          ^^^^^^^^^^^^^^^^^^^^ not an integer
 error: `#to_enum` cannot convert to `int`
-    ┌─ enum_conversions.c6:12:9
+    ┌─ enum_conversions.clm:12:9
  12 │      c = #to_enum(int, n);
     │          ^^^^^^^^^^^^^^^^ not an enum
 error: invalid arguments to `#to_enum`
-    ┌─ enum_conversions.c6:13:9
+    ┌─ enum_conversions.clm:13:9
  13 │      c = #to_enum(Color);
     │          ^^^^^^^^^^^^^^^ expected a type and a value
     = help: write `#to_enum(T, x)`
 error: expected a value, found a type
-    ┌─ enum_conversions.c6:14:9
+    ┌─ enum_conversions.clm:14:9
  14 │      c = #to_enum(Color, enum { X });
     │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a value
 error: casting `int` to `Color` is invalid
-    ┌─ enum_conversions.c6:15:9
+    ┌─ enum_conversions.clm:15:9
  15 │      c = #cast(Color, n);
     │          ^^^^^^^^^^^^^^^ invalid cast
     = help: use `#to_enum(Color, ...)`, which checks that an enumerator has the value
 error: casting `Small` to `Color` is invalid
-    ┌─ enum_conversions.c6:16:9
+    ┌─ enum_conversions.clm:16:9
  16 │      c = #cast(Color, ONE);
     │          ^^^^^^^^^^^^^^^^^ invalid cast
 error: casting `bool` to `Color` is invalid
-    ┌─ enum_conversions.c6:17:9
+    ┌─ enum_conversions.clm:17:9
  17 │      c = #cast(Color, true);
     │          ^^^^^^^^^^^^^^^^^^ invalid cast
     = help: use `#to_enum(Color, ...)`, which checks that an enumerator has the value
 error: casting `double` to `Color` is invalid
-    ┌─ enum_conversions.c6:18:9
+    ┌─ enum_conversions.clm:18:9
  18 │      c = #cast(Color, 1.0);
     │          ^^^^^^^^^^^^^^^^^ invalid cast
     = help: use `#to_enum(Color, ...)`, which checks that an enumerator has the value

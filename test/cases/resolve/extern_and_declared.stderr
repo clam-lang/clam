@@ -1,11 +1,11 @@
 error: the name `f` is declared multiple times
-    ┌─ extern_and_declared.c6:2:12
+    ┌─ extern_and_declared.clm:2:12
   1 │  int f();
     │      - previous declaration of `f` here
   2 │  extern int f();
     │             ^ `f` redeclared here
 error: the name `g` is declared multiple times
-    ┌─ extern_and_declared.c6:4:5
+    ┌─ extern_and_declared.clm:4:5
   3 │  extern int g();
     │             - previous declaration of `g` here
   4 │  int g();

@@ -1,45 +1,45 @@
 error: module body after `=`
-    ┌─ mistakes_modules.c6:2:12
+    ┌─ mistakes_modules.clm:2:12
   2 │  module m = { int x; };
     │             ^ unexpected body
     = help: remove the `=`: `module m { ... }`
 error: functor parameter without a module type
-    ┌─ mistakes_modules.c6:3:10
+    ┌─ mistakes_modules.clm:3:10
   3 │  module f(p) { }
     │           ^ missing a module type
     = help: write `name : S`
 error: a functor cannot be bound with `=`
-    ┌─ mistakes_modules.c6:4:17
+    ┌─ mistakes_modules.clm:4:17
   4 │  module g(p : S) = h;
     │                  ^ expected a body
     = help: write the body in braces: `module f(p : S) { ... }`
 error: a module type cannot have parameters
-    ┌─ mistakes_modules.c6:5:14
+    ┌─ mistakes_modules.clm:5:14
   5 │  module type T(p : S) { }
     │               ^ unexpected parameters
     = help: use a functor, which takes modules: `module f(p : S) { ... }`
     = help: define an abstract type of a module type where the module type is used: `S<N = T>`
 error: expected `::` in a module path, found `.`
-    ┌─ mistakes_modules.c6:6:13
+    ┌─ mistakes_modules.clm:6:13
   6 │  module a = b.c;
     │              ^ expected `::`
     = note: `.` accesses a member of a value
 error: module without a body
-    ┌─ mistakes_modules.c6:7:13
+    ┌─ mistakes_modules.clm:7:13
   7 │  module n : S;
     │              ^ expected `{ ... }` or `=`
     = note: only a functor can be declared without its body: `module f(p : S) : T;`
 error: expected `case` or `default`, found `int`
-    ┌─ mistakes_modules.c6:8:37
+    ┌─ mistakes_modules.clm:8:37
   8 │  module os = switch (x) { case 1: a; int y; default: b; };
     │                                      ^^^ expected `case` or `default`
 error: a functor application cannot be used as an argument
-    ┌─ mistakes_modules.c6:9:14
+    ┌─ mistakes_modules.clm:9:14
   9 │  module k = f(g(x));
     │               ^^^^ not allowed here
     = note: the language has not decided this yet
     = help: bind the application first: `module m = f(a);`
 error: cannot declare a module inside a function
-    ┌─ mistakes_modules.c6:10:12
+    ┌─ mistakes_modules.clm:10:12
  10 │  void h() { module inner { } }
     │             ^^^^^^ not at module level

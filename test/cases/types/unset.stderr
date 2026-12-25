@@ -1,58 +1,58 @@
 error: used variable `n` is possibly uninitialized
-    ┌─ unset.c6:30:12
+    ┌─ unset.clm:30:12
  30 │      return n;
     │             ^ `n` used here but it is possibly uninitialized
 error: used variable `n` is possibly uninitialized
-    ┌─ unset.c6:36:5
+    ┌─ unset.clm:36:5
  36 │      n++;
     │      ^ `n` used here but it is possibly uninitialized
 error: used variable `m` is possibly uninitialized
-    ┌─ unset.c6:39:12
+    ┌─ unset.clm:39:12
  39 │      return m;
     │             ^ `m` used here but it is possibly uninitialized
 error: used variable `n` is possibly uninitialized
-    ┌─ unset.c6:45:12
+    ┌─ unset.clm:45:12
  45 │      return n;
     │             ^ `n` used here but it is possibly uninitialized
 error: used variable `n` is possibly uninitialized
-    ┌─ unset.c6:53:21
+    ┌─ unset.clm:53:21
  53 │      default: return n;
     │                      ^ `n` used here but it is possibly uninitialized
 error: used variable `a` is possibly uninitialized
-    ┌─ unset.c6:60:5
+    ┌─ unset.clm:60:5
  60 │      a += 1;
     │      ^ `a` used here but it is possibly uninitialized
 error: used variable `c` is possibly uninitialized
-    ┌─ unset.c6:62:10
+    ┌─ unset.clm:62:10
  62 │      get(&c);
     │           ^ `c` used here but it is possibly uninitialized
 error: used variable `d` is possibly uninitialized
-    ┌─ unset.c6:63:13
+    ┌─ unset.clm:63:13
  63 │      int d = d + 1;
     │              ^ `d` used here but it is possibly uninitialized
 error: used variable `p` is possibly uninitialized
-    ┌─ unset.c6:65:5
+    ┌─ unset.clm:65:5
  65 │      p.x = 1;
     │      ^ `p` used here but it is possibly uninitialized
     = help: assign to the struct as a whole, not to its members
 error: used variable `q` is possibly uninitialized
-    ┌─ unset.c6:67:13
+    ┌─ unset.clm:67:13
  67 │      P*? r = q.next;
     │              ^ `q` used here but it is possibly uninitialized
     = help: assign to the struct as a whole, not to its members
 error: used variable `e` is possibly uninitialized
-    ┌─ unset.c6:69:10
+    ┌─ unset.clm:69:10
  69 │      b && e > 0;
     │           ^ `e` used here but it is possibly uninitialized
 error: used variable `f` is possibly uninitialized
-    ┌─ unset.c6:71:9
+    ┌─ unset.clm:71:9
  71 │      f = f;
     │          ^ `f` used here but it is possibly uninitialized
 error: used variable `g` is possibly uninitialized
-    ┌─ unset.c6:73:16
+    ┌─ unset.clm:73:16
  73 │      return b ? g : 1;
     │                 ^ `g` used here but it is possibly uninitialized
 error: used variable `n` is possibly uninitialized
-    ┌─ unset.c6:79:13
+    ┌─ unset.clm:79:13
  79 │          if (n == 0) return n;
     │              ^ `n` used here but it is possibly uninitialized

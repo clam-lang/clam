@@ -1,4 +1,4 @@
 error: expected a statement, found `)`
-    ┌─ block_stray_token.c6:3:5
+    ┌─ block_stray_token.clm:3:5
   3 │      ) ;
     │      ^ expected a statement

@@ -1,8 +1,8 @@
 (library
- (name c6_lsp_test)
+ (name clam_lsp_test)
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx c6_lsp yojson unix)
+ (libraries stdx clam_lsp yojson unix)
  (preprocess
   (pps ppx_expect)))

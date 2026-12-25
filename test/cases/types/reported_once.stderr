@@ -1,32 +1,32 @@
 error: cannot find `missing` in this scope
-    ┌─ reported_once.c6:2:13
+    ┌─ reported_once.clm:2:13
   2 │      int x = missing;
     │              ^^^^^^^ not found in this scope
 error: cannot find `missing` in this scope
-    ┌─ reported_once.c6:3:13
+    ┌─ reported_once.clm:3:13
   3 │      x = x + missing;
     │              ^^^^^^^ not found in this scope
 error: cannot find `missing` in this scope
-    ┌─ reported_once.c6:4:5
+    ┌─ reported_once.clm:4:5
   4 │      missing = x;
     │      ^^^^^^^ not found in this scope
 error: cannot find `missing` in this scope
-    ┌─ reported_once.c6:5:5
+    ┌─ reported_once.clm:5:5
   5 │      missing(x, true + 1);
     │      ^^^^^^^ not found in this scope
 error: cannot find `missing` in this scope
-    ┌─ reported_once.c6:6:9
+    ┌─ reported_once.clm:6:9
   6 │      x = missing ? 1 : 2;
     │          ^^^^^^^ not found in this scope
 error: cannot find `missing` in this scope
-    ┌─ reported_once.c6:7:13
+    ┌─ reported_once.clm:7:13
   7 │      x = 1 + missing * 2;
     │              ^^^^^^^ not found in this scope
 error: cannot find `missing` in this scope
-    ┌─ reported_once.c6:8:12
+    ┌─ reported_once.clm:8:12
   8 │      while (missing) {}
     │             ^^^^^^^ not found in this scope
 error: `defer` is not implemented yet
-    ┌─ reported_once.c6:12:5
+    ┌─ reported_once.clm:12:5
  12 │      defer n = 1;
     │      ^^^^^^^^^^^^ 

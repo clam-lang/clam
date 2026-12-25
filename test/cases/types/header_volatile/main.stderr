@@ -1,10 +1,10 @@
 error: mismatched types
-    ┌─ main.c6:4:14
+    ┌─ main.clm:4:14
   4 │      int* a = &own::spin;
     │               ^^^^^^^^^^ expected `int*`, found `volatile int*`
     = note: a conversion cannot remove `volatile`
 error: mismatched types
-    ┌─ main.c6:5:14
+    ┌─ main.clm:5:14
   5 │      int* b = &own::device.count;
     │               ^^^^^^^^^^^^^^^^^^ expected `int*`, found `volatile int*`
     = note: a conversion cannot remove `volatile`

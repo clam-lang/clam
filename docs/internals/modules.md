@@ -2,21 +2,21 @@
 
 `Modules` turns the declarations of a file into a `Modules.t`: the functions, variables, types and modules its top level names, each with its symbol. It is pure. The driver passes it a function from the name in an `#include` to the module, and that function says when there is no such file or when the include would close a cycle.
 
-- `of_interface` reads a `.c6i`. `of_implementation` reads a `.c6`, starting from the module its interface gave, if it has one.
-- Function bodies are not read. The driver uses `of_implementation` for an included module with no `.c6i`, and no error in its bodies is reported there.
+- `of_interface` reads a `.clmi`. `of_implementation` reads a `.clm`, starting from the module its interface gave, if it has one.
+- Function bodies are not read. The driver uses `of_implementation` for an included module with no `.clmi`, and no error in its bodies is reported there.
 - A `Modules.t` has no links to a syntax tree.
 
 ## Symbols
 
-A `Symbol.t` is a module and an index in it. The module is identified by the path of its file with links followed and no extension. Indexes are given in the order names are declared, the interface first. A function the interface declares keeps that symbol when the `.c6` defines it, so the module and those that include it agree without the second reading the `.c6`. `Resolve` numbers a module's locals after its top level.
+A `Symbol.t` is a module and an index in it. The module is identified by the path of its file with links followed and no extension. Indexes are given in the order names are declared, the interface first. A function the interface declares keeps that symbol when the `.clm` defines it, so the module and those that include it agree without the second reading the `.clm`. `Resolve` numbers a module's locals after its top level.
 
 ## Definitions owed
 
-An entity is `Complete` or `Needs_definition`. A function declared without a body needs one, and so does everything a `.c6i` declares, except with `extern`. What is still owed at the end of the `.c6` is an error.
+An entity is `Complete` or `Needs_definition`. A function declared without a body needs one, and so does everything a `.clmi` declares, except with `extern`. What is still owed at the end of the `.clm` is an error.
 
-A name is `extern` in every declaration of it or in none, and in both the `.c6i` and the `.c6`. A module that sees only the `.c6i` would otherwise link against the wrong symbol.
+A name is `extern` in every declaration of it or in none, and in both the `.clmi` and the `.clm`. A module that sees only the `.clmi` would otherwise link against the wrong symbol.
 
-Two definitions of a name are an error, and so are two declarations of one variable. C23 allows `int x; int x;` at file scope as tentative definitions. Two declarations of one type are an error too, as in OCaml. `type N;` declares an abstract type and is only for a `.c6i`.
+Two definitions of a name are an error, and so are two declarations of one variable. C23 allows `int x; int x;` at file scope as tentative definitions. Two declarations of one type are an error too, as in OCaml. `type N;` declares an abstract type and is only for a `.clmi`.
 
 ## `using`
 

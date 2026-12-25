@@ -1,15 +1,15 @@
 error: `enum` with a body cannot have a tag
-    ┌─ enum_tag_in_native_code.c6:1:6
+    ┌─ enum_tag_in_native_code.clm:1:6
   1 │  enum color { red, green };
     │       ^^^^^ unexpected tag
     = help: name the type with `type`: `type color = enum { ... };`
 error: `enum` with a body cannot have a tag
-    ┌─ enum_tag_in_native_code.c6:2:6
+    ┌─ enum_tag_in_native_code.clm:2:6
   2 │  enum small : unsigned char { a } s;
     │       ^^^^^ unexpected tag
     = help: name the type with `type`: `type small = enum { ... };`
 error: tag without the module of its C header
-    ┌─ enum_tag_in_native_code.c6:3:6
+    ┌─ enum_tag_in_native_code.clm:3:6
   3 │  enum color c;
     │       ^^^^^ missing a module
     = note: only a C header can declare a tag

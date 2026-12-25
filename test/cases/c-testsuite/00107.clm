@@ -1,0 +1,12 @@
+// c-testsuite 00107
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0110-typedefcast.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+type myint = int;
+myint x = #cast(myint, 1);
+
+int
+main()
+{
+	return x-1;
+}

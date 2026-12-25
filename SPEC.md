@@ -1,4 +1,4 @@
-# C6 specification
+# Clam specification
 
 Status: first draft of all ten sections.
 
@@ -322,14 +322,14 @@ Types, functions, variables, enumeration constants and type parameters share the
 - `type N = T;` makes `N` a name for the type `T`. It is the only way to name a type. `N` and `T` are the same type (section 2).
 - `N` is in scope in `T`, so a type may refer to itself: `type Node = struct { int value; Node*? next; };`.
 - With *type-parameters*, `N` is a generic type (section 7).
-- The form without `= T` declares an abstract type. It is valid only in a module type or a `.c6i` file (section 6).
+- The form without `= T` declares an abstract type. It is valid only in a module type or a `.clmi` file (section 6).
 
 ### Variables
 
 - A variable is declared by its type, then its name, then an optional initializer.
 - `static` is valid only on a variable declared in a block, where it means what it means in C23.
 - A local variable may be declared with no initializer, and must be assigned before it is used, as in Rust: `int n; if (c) n = 1; else n = 2;`. Using it is an error where some path to that point has not assigned to it. It is assigned as a whole: assigning to a member or an element of it first, or taking its address, is a use. **Unspecified**: how a variable is left uninitialized on purpose.
-- A variable at module level must have an initializer, except one that is only declared, in a `.c6i` or with `extern`.
+- A variable at module level must have an initializer, except one that is only declared, in a `.clmi` or with `extern`.
 - There is no zero initialization (C23 6.7.11). A braced initializer must give a value to every member of a struct and every element of an array. The one exception is `{}` for an array, a struct or a union whose type has a *zero value*: every element or member then has its own. The zero value of a number is 0, of `bool` `false`, of an optional pointer null, and of an enumerated type the value 0, if one of its enumerators has it. An array has one if its elements do, and a struct or a union if every member does. No other type has one.
 - `constexpr` and `auto` are C23's. A declaration with no type but `auto` declares one variable, which has an initializer and is not in scope in it.
 - The initializer of a variable declared at module level is a constant expression. No code runs before `main`.
@@ -354,7 +354,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 
 `extern` on a function declaration with no body, or on a variable declaration with no initializer, declares a function or variable defined outside the program's native code, under exactly that name as a C symbol. It is not used for anything declared by an imported header.
 
-A module must not declare a name with `extern` and also declare or define it without. A name that a module's `.c6i` declares must be `extern` in both files or in neither.
+A module must not declare a name with `extern` and also declare or define it without. A name that a module's `.clmi` declares must be `extern` in both files or in neither.
 
 ### Redeclaration
 
@@ -536,7 +536,7 @@ A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast. In 
 
 A checked operation whose constant operands make it certain to fail is an error at compile time, in every mode: `1 / 0`, `x / 0`, `x << 32` for an `int`, `xs[3]` on an `int[3]`, or 8 stored in an `unsigned int` bit-field of 3 bits. It is not an error in an operand, a branch or a loop body that a constant condition leaves out, as in `false ? x / 0 : 1`.
 
-A failed check writes the position of its operator, or of the value stored in a bit-field, in the source and its reason to standard error, as in `main.c6:12:9: check failed: division by zero`, and calls `abort`.
+A failed check writes the position of its operator, or of the value stored in a bit-field, in the source and its reason to standard error, as in `main.clm:12:9: check failed: division by zero`, and calls `abort`.
 
 - In ReleaseFast none is checked, and the behaviour is undefined, as C23 has it.
 - Unsigned arithmetic wraps in every mode, as in C23.
@@ -804,26 +804,26 @@ module-type-path:
 
 ### Files
 
-- A file `name.c6` is a module. Its contents are the module's *declaration-list*, with no `module` wrapper.
-- A file `name.c6i`, if present beside it, is the module's interface. Its contents are the body of a module type, and the module is ascribed that type.
-- The interface is part of the module. Every type the `.c6i` defines is in scope in the `.c6` and is not written again there. The `.c6` defines each type the `.c6i` declares abstract and each function it declares, and may declare more, which is private.
-- A function defined in the `.c6` must have the same type as its declaration in the `.c6i`.
-- The `.c6i` cannot name anything that is declared only in the `.c6`.
-- With no `.c6i`, everything in the `.c6` file is visible to other modules.
+- A file `name.clm` is a module. Its contents are the module's *declaration-list*, with no `module` wrapper.
+- A file `name.clmi`, if present beside it, is the module's interface. Its contents are the body of a module type, and the module is ascribed that type.
+- The interface is part of the module. Every type the `.clmi` defines is in scope in the `.clm` and is not written again there. The `.clm` defines each type the `.clmi` declares abstract and each function it declares, and may declare more, which is private.
+- A function defined in the `.clm` must have the same type as its declaration in the `.clmi`.
+- The `.clmi` cannot name anything that is declared only in the `.clm`.
+- With no `.clmi`, everything in the `.clm` file is visible to other modules.
 - A file is never a functor. A functor is declared inside a module.
-- Any *declaration* may appear at the top level of a `.c6` file. A function may be declared there without a body, as in C23, if the module also defines it.
-- The top level of a `.c6i` file holds what a module type may hold (see Module types).
+- Any *declaration* may appear at the top level of a `.clm` file. A function may be declared there without a body, as in C23, if the module also defines it.
+- The top level of a `.clmi` file holds what a module type may hold (see Module types).
 
 ### `#include`
 
 `#include "name"`, where `name` has no extension, is a *module-expression* that denotes the module in another file.
 
 - `"name"` is looked up relative to the directory of the including file, and may start with `./`. `"<name>"` is looked up through the include paths of the build configuration.
-- The module is seen through `name.c6i` if that file exists, and otherwise through `name.c6`.
-- A name ending in `.c6` or `.c6i` is an error. A name with any other extension is a C header (section 9).
+- The module is seen through `name.clmi` if that file exists, and otherwise through `name.clm`.
+- A name ending in `.clm` or `.clmi` is an error. A name with any other extension is a C header (section 9).
 - A module is identified by the file it resolves to. Every include of that file denotes the same module, with the same types, and the module is compiled once.
 - Includes must not form a cycle.
-- This is the only way to refer to a module in another file. A directory is not a module: `net::tcp` exists only if `net.c6` contains `module tcp = #include "net/tcp";`.
+- This is the only way to refer to a module in another file. A directory is not a module: `net::tcp` exists only if `net.clm` contains `module tcp = #include "net/tcp";`.
 
 ### Module types
 
@@ -840,7 +840,7 @@ In a module type:
 - A `constexpr` declaration with its value defines a constant that users of the module can see.
 - A variable declared with no initializer is a variable that users can read and assign. The module defines it.
 - A module binding, such as `module tcp = #include "net/tcp";`, makes that module a member that users can name.
-- In a `.c6i`, what the interface defines in full (a type with its definition, a constant, a module binding) is not written again in the `.c6`. What it only declares (an abstract type, a function, a variable) is defined there.
+- In a `.clmi`, what the interface defines in full (a type with its definition, a constant, a module binding) is not written again in the `.clm`. What it only declares (an abstract type, a function, a variable) is defined there.
 - The same holds for every module type: what it defines in full is supplied to each module ascribed to it and is not written again there.
 - A struct, union, enum or enum union body in a module type gives each ascribed module its own type, different from that of every other module ascribed to the same module type, as in OCaml.
 
@@ -850,9 +850,9 @@ In a module type:
 
 - Outside `m`, only what `S` declares can be named. Everything else in the module is hidden.
 - A type that `S` declares abstract is, outside `m`, a type different from every other type, including the type it is defined as inside `m`. This is how a type distinct from its representation is made.
-- Outside `m`, a type that `S` declares abstract is an incomplete type (C23 6.2.5). A pointer to it can be formed, copied and passed. It has no size, so it cannot be the type of a variable or member, the element type of an array or slice, a type argument, or the operand of `sizeof`, and a pointer to it cannot be dereferenced or used in pointer arithmetic. As in C23, a function may be declared with it as a parameter or return type, as `compare` is in `Ord`, but such a function cannot be defined or called where the type is incomplete. The same holds for a type that a `.c6i` declares abstract, outside its module, and in the `.c6i` itself.
+- Outside `m`, a type that `S` declares abstract is an incomplete type (C23 6.2.5). A pointer to it can be formed, copied and passed. It has no size, so it cannot be the type of a variable or member, the element type of an array or slice, a type argument, or the operand of `sizeof`, and a pointer to it cannot be dereferenced or used in pointer arithmetic. As in C23, a function may be declared with it as a parameter or return type, as `compare` is in `Ord`, but such a function cannot be defined or called where the type is incomplete. The same holds for a type that a `.clmi` declares abstract, outside its module, and in the `.clmi` itself.
 - A module can define an abstract type as one that another module declares abstract, as in OCaml. It is then incomplete inside the module too.
-- As in OCaml, a `.c6i` or a module type must not declare a type twice, even when one of the declarations is abstract.
+- As in OCaml, a `.clmi` or a module type must not declare a type twice, even when one of the declarations is abstract.
 - The check follows OCaml. For each declaration in `S`, `m` must provide an entity of the same name and kind:
   - for an abstract type, a type with the same number of type parameters;
   - for a function or a variable, a definition with the same type;
@@ -870,7 +870,7 @@ In a module type:
 - `f(a)` applies the functor. `a` is checked against `S`, and must provide a complete type for each type that `S` declares abstract. The result is a module, compiled separately for each distinct list of arguments.
 - Applying one functor to the same arguments always gives the same module, with the same types (section 2).
 - A functor may have a *module-ascription*, which is the module type of every application. The functor's parameters are in scope in it: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`.
-- In a module type, and so in a `.c6i`, a functor is declared without its body and must have a *module-ascription*: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The module defines it. The definition may leave the ascription out, in which case it is the one declared; if it is written, it must be the same module type.
+- In a module type, and so in a `.clmi`, a functor is declared without its body and must have a *module-ascription*: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The module defines it. The definition may leave the ascription out, in which case it is the one declared; if it is written, it must be the same module type.
 - The body of a functor must be available wherever it is applied, as source or in a compiled form.
 
 ### Name resolution
@@ -896,7 +896,7 @@ using-declaration:
 - The first form brings the name into the scope of the module that the declaration is in, the second each name of the list, and the third every name of the module. The name denotes what the path denotes.
 - A name is brought in as everything it names in the module: an entity, a module and a module type. It must name at least one of them. A tag (section 9) is not brought in, and naming one is an error.
 - The names are in scope in the whole module, before the declaration too. The path of one *using-declaration* does not see what another brings in.
-- The names are not members of the module, so `m::name` does not find them. Those of a `.c6i` are not in scope in the `.c6`.
+- The names are not members of the module, so `m::name` does not find them. Those of a `.clmi` are not in scope in the `.clm`.
 - A name brought in by the first two forms is declared in the module: declaring it there again, or bringing in another entity with that name in the same way, is an error.
 - A name brought in by `using module` is hidden by one that is declared in the module or brought in by the first two forms. It hides the names of the scopes around the module.
 - If two *using-declarations* with `module` bring in different entities with one name, using that name is an error unless something hides both.
@@ -948,7 +948,7 @@ generic-function-name:
 
 - Each distinct list of type arguments gives a separate instance, compiled separately.
 - `Vec<int>` is the same type wherever it is written (section 2).
-- A `.c6i` declares a generic function by its header alone. Its body must be available wherever the function is used, as source or in a compiled form (section 6).
+- A `.clmi` declares a generic function by its header alone. Its body must be available wherever the function is used, as source or in a compiled form (section 6).
 - A generic function has no C symbol and cannot be exported (section 9).
 
 ## 8. Macros

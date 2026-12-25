@@ -1,0 +1,21 @@
+// c-testsuite 00078
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0081-calls.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+f1(char* p)
+{
+	return *p+1;
+}
+
+int
+main()
+{
+	char s = 1;
+	int[1000] v;
+	// The original declares f1 again here; a function is not declared in a block.
+
+	if (f1(&s) != 2)
+		return 1;
+	return 0;
+}

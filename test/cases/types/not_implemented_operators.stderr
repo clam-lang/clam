@@ -1,8 +1,8 @@
 error: cannot index into a value of type `int`
-    ┌─ not_implemented_operators.c6:2:9
+    ┌─ not_implemented_operators.clm:2:9
   2 │      n = n[0];
     │          ^ expected an array, a slice, or a pointer
 error: cannot slice a value of type `int`
-    ┌─ not_implemented_operators.c6:3:9
+    ┌─ not_implemented_operators.clm:3:9
   3 │      n = n[0..1];
     │          ^ expected an array or a slice

@@ -1,0 +1,15 @@
+// c-testsuite 00082
+// Origin: git://git.simple-cc.org/scc tests/scc/execute/0085-ulonglong.c
+// Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
+
+int
+main()
+{
+	unsigned long long x;
+	
+	x = 0;
+	x = x + 1;
+	if (x != 1)
+		return 1;
+	return 0;
+}

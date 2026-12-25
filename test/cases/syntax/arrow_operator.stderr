@@ -1,20 +1,20 @@
 error: invalid operator `->`
-    ┌─ arrow_operator.c6:2:14
+    ┌─ arrow_operator.clm:2:14
   2 │      int a = p->value;
     │               ^^ not an operator
     = help: use `.` to access a member through a pointer
 error: invalid operator `->`
-    ┌─ arrow_operator.c6:3:6
+    ┌─ arrow_operator.clm:3:6
   3 │      p->next->value = 1;
     │       ^^ not an operator
     = help: use `.` to access a member through a pointer
 error: invalid operator `->`
-    ┌─ arrow_operator.c6:3:12
+    ┌─ arrow_operator.clm:3:12
   3 │      p->next->value = 1;
     │             ^^ not an operator
     = help: use `.` to access a member through a pointer
 error: invalid operator `->`
-    ┌─ arrow_operator.c6:4:13
+    ┌─ arrow_operator.clm:4:13
   4 │      return p->size();
     │              ^^ not an operator
     = help: use `.` to access a member through a pointer

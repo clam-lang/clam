@@ -1,4 +1,4 @@
 error: cannot find `T` in this scope
-    ┌─ main.c6:1:7
+    ┌─ main.clm:1:7
   1 │  int f(T x) { return x; }
     │        ^ not found in this scope

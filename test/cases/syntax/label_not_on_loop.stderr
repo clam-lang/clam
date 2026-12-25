@@ -1,20 +1,20 @@
 error: label on a statement that is not a loop or a `switch`
-    ┌─ label_not_on_loop.c6:2:5
+    ┌─ label_not_on_loop.clm:2:5
   2 │      a: x = 1;
     │      ^ unexpected label
     = note: a label is what `break label;` and `continue label;` name; there is no `goto`
 error: label on a statement that is not a loop or a `switch`
-    ┌─ label_not_on_loop.c6:3:5
+    ┌─ label_not_on_loop.clm:3:5
   3 │      b: { g(); }
     │      ^ unexpected label
     = note: a label is what `break label;` and `continue label;` name; there is no `goto`
 error: label on a statement that is not a loop or a `switch`
-    ┌─ label_not_on_loop.c6:4:5
+    ┌─ label_not_on_loop.clm:4:5
   4 │      c: if (x) g();
     │      ^ unexpected label
     = note: a label is what `break label;` and `continue label;` name; there is no `goto`
 error: label on a statement that is not a loop or a `switch`
-    ┌─ label_not_on_loop.c6:5:5
+    ┌─ label_not_on_loop.clm:5:5
   5 │      d: int y;
     │      ^ unexpected label
     = note: a label is what `break label;` and `continue label;` name; there is no `goto`

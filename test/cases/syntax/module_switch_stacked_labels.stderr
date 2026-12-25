@@ -1,5 +1,5 @@
 error: multiple labels on one case of a module `switch`
-    ┌─ module_switch_stacked_labels.c6:3:5
+    ┌─ module_switch_stacked_labels.clm:3:5
   3 │      case target::OS_MACOS: unix;
     │      ^^^^ second label
     = help: write the module expression after each label

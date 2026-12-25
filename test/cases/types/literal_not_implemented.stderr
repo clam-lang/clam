@@ -1,17 +1,17 @@
 error: the suffix `wb` is not implemented yet
-    ┌─ literal_not_implemented.c6:1:9
+    ┌─ literal_not_implemented.clm:1:9
   1 │  int a = 5wb;
     │          ^^^ 
 error: this character constant is not implemented yet
-    ┌─ literal_not_implemented.c6:2:9
+    ┌─ literal_not_implemented.clm:2:9
   2 │  int b = 'é';
     │          ^^^ 
 error: constant does not fit in `int`
-    ┌─ literal_not_implemented.c6:4:9
+    ┌─ literal_not_implemented.clm:4:9
   4 │  int d = 1.5L;
     │          ^^^^ would become `1`
     = help: use `#cast(int, ...)` to convert it anyway
 error: mismatched types
-    ┌─ literal_not_implemented.c6:5:9
+    ┌─ literal_not_implemented.clm:5:9
   5 │  int e = "text";
     │          ^^^^^^ expected `int`, found `const char[]`

@@ -1,13 +1,13 @@
 error: a member cannot be `static`
-    ┌─ member_storage_class.c6:1:19
+    ┌─ member_storage_class.clm:1:19
   1 │  type S = struct { static int x; };
     │                    ^^^^^^ unexpected storage class
 error: a member cannot be `extern`
-    ┌─ member_storage_class.c6:4:5
+    ┌─ member_storage_class.clm:4:5
   4 │      extern int b;
     │      ^^^^^^ unexpected storage class
 error: expected `}`, found `static`
-    ┌─ member_storage_class.c6:8:1
+    ┌─ member_storage_class.clm:8:1
   6 │  type U = struct {
     │                  - unclosed `{`
   7 │      int a;

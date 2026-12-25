@@ -1,12 +1,12 @@
 error: expected a module path as a functor argument
-    ┌─ functor_argument_expression.c6:1:14
+    ┌─ functor_argument_expression.clm:1:14
   1 │  module a = f(1);
     │               ^ not a module path
 error: expected a module path as a functor argument
-    ┌─ functor_argument_expression.c6:2:14
+    ┌─ functor_argument_expression.clm:2:14
   2 │  module b = f(x + y, z);
     │               ^^^^^ not a module path
 error: expected a module path as a functor argument
-    ┌─ functor_argument_expression.c6:3:14
+    ┌─ functor_argument_expression.clm:3:14
   3 │  module c = f(&x);
     │               ^^ not a module path

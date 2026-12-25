@@ -4,33 +4,33 @@ What a build compiles again after a change.
   > #define LIMIT 3
   > static int extra(void) { return 0; }
   > EOF
-  $ cat > shape.c6i <<EOF
+  $ cat > shape.clmi <<EOF
   > int area(int n);
   > EOF
-  $ cat > shape.c6 <<EOF
+  $ cat > shape.clm <<EOF
   > int area(int n) { return n * n; }
   > EOF
-  $ cat > open.c6 <<EOF
+  $ cat > open.clm <<EOF
   > int twice(int n) { return n + n; }
   > EOF
-  $ cat > main.c6 <<EOF
+  $ cat > main.clm <<EOF
   > module shape = #include "shape";
   > module open = #include "open";
   > module limit = #include "limit.h";
   > int main() { return shape::area(limit::LIMIT) + open::twice(1) + limit::extra(); }
   > EOF
-  $ build() { c6 build -v -j1 main.c6 2>&1 | grep -v Entering; }
+  $ build() { clam build -v -j1 main.clm 2>&1 | grep -v Entering; }
 
 Everything, and then nothing:
 
   $ build
-  [1/9] c6c main.c6
-  [2/9] c6c shape.c6
-  [3/9] c6c open.c6
-  [4/9] c6c --runtime
-  [5/9] cc target/main/main-35f923f5.c
-  [6/9] cc target/main/shape-093e1375.c
-  [7/9] cc target/main/open-e1d6f7c4.c
+  [1/9] clamc main.clm
+  [2/9] clamc shape.clm
+  [3/9] clamc open.clm
+  [4/9] clamc --runtime
+  [5/9] cc target/main/main-3c4f3b90.c
+  [6/9] cc target/main/shape-f514f34f.c
+  [7/9] cc target/main/open-b63d2f69.c
   [8/9] cc target/main/runtime.c
   [9/9] link target/main/main
   $ build
@@ -40,35 +40,35 @@ Everything, and then nothing:
 
 A body, in a module with an interface and in one without:
 
-  $ echo 'int area(int n) { return n; }' > shape.c6
+  $ echo 'int area(int n) { return n; }' > shape.clm
   $ build
-  [1/3] c6c shape.c6
-  [2/3] cc target/main/shape-093e1375.c
+  [1/3] clamc shape.clm
+  [2/3] cc target/main/shape-f514f34f.c
   [3/3] link target/main/main
-  $ echo 'int twice(int n) { return 2 * n; }' > open.c6
+  $ echo 'int twice(int n) { return 2 * n; }' > open.clm
   $ build
-  [1/5] c6c main.c6
-  [2/4] c6c open.c6
-  [3/4] cc target/main/open-e1d6f7c4.c
+  [1/5] clamc main.clm
+  [2/4] clamc open.clm
+  [3/4] cc target/main/open-b63d2f69.c
   [4/4] link target/main/main
   $ ./target/main/main
   [5]
 
 A comment, which changes no C:
 
-  $ echo '// A comment.' >> open.c6
+  $ echo '// A comment.' >> open.clm
   $ build
-  [1/5] c6c main.c6
-  [2/4] c6c open.c6
+  [1/5] clamc main.clm
+  [2/4] clamc open.clm
 
 An interface:
 
-  $ echo 'int other();' >> shape.c6i
-  $ echo 'int other() { return 0; }' >> shape.c6
+  $ echo 'int other();' >> shape.clmi
+  $ echo 'int other() { return 0; }' >> shape.clm
   $ build
-  [1/5] c6c main.c6
-  [2/4] c6c shape.c6
-  [3/4] cc target/main/shape-093e1375.c
+  [1/5] clamc main.clm
+  [2/4] clamc shape.clm
+  [3/4] cc target/main/shape-f514f34f.c
   [4/4] link target/main/main
 
 A C header: a macro, and then a function's body, which is not in the C of ours
@@ -76,15 +76,15 @@ that includes it:
 
   $ sed 's/LIMIT 3/LIMIT 4/' limit.h > new.h && mv new.h limit.h
   $ build
-  [1/3] c6c main.c6
-  [2/3] cc target/main/main-35f923f5.c
+  [1/3] clamc main.clm
+  [2/3] cc target/main/main-3c4f3b90.c
   [3/3] link target/main/main
   $ ./target/main/main
   [6]
   $ sed 's/return 0/return 100/' limit.h > new.h && mv new.h limit.h
   $ build
-  [1/3] c6c main.c6
-  [2/3] cc target/main/main-35f923f5.c
+  [1/3] clamc main.clm
+  [2/3] cc target/main/main-3c4f3b90.c
   [3/3] link target/main/main
   $ ./target/main/main
   [106]
@@ -93,43 +93,43 @@ that includes it:
 
 An interface that is new, and one that is gone:
 
-  $ echo 'int twice(int n);' > open.c6i
+  $ echo 'int twice(int n);' > open.clmi
   $ build
-  [1/5] c6c main.c6
-  [2/4] c6c open.c6
-  $ rm open.c6i
+  [1/5] clamc main.clm
+  [2/4] clamc open.clm
+  $ rm open.clmi
   $ build
-  [1/5] c6c main.c6
-  [2/4] c6c open.c6
+  [1/5] clamc main.clm
+  [2/4] clamc open.clm
 
 An option:
 
-  $ c6 build -v -j1 -DUNUSED main.c6
-  [1/7] c6c main.c6
-  [2/7] c6c shape.c6
-  [3/6] c6c open.c6
-  [4/5] cc target/main/main-35f923f5.c
+  $ clam build -v -j1 -DUNUSED main.clm
+  [1/7] clamc main.clm
+  [2/7] clamc shape.clm
+  [3/6] clamc open.clm
+  [4/5] cc target/main/main-3c4f3b90.c
   [5/5] link target/main/main
 
 An error does not stop the others, and is reported once:
 
-  $ echo 'type Bad = missing; int twice(int n) { return n; }' > open.c6
-  $ echo 'int area(int n) { return unknown; } int other() { return 0; }' > shape.c6
-  $ c6 build -j1 main.c6
+  $ echo 'type Bad = missing; int twice(int n) { return n; }' > open.clm
+  $ echo 'int area(int n) { return unknown; } int other() { return 0; }' > shape.clm
+  $ clam build -j1 main.clm
   error: cannot find `unknown` in this scope
-      ┌─ shape.c6:1:26
+      ┌─ shape.clm:1:26
     1 │  int area(int n) { return unknown; } int other() { return 0; }
       │                           ^^^^^^^ not found in this scope
   error: cannot find `missing` in this scope
-      ┌─ open.c6:1:12
+      ┌─ open.clm:1:12
     1 │  type Bad = missing; int twice(int n) { return n; }
       │             ^^^^^^^ not found in this scope
   [2]
 
 A module that is no longer included is not compiled:
 
-  $ echo 'int main() { return 0; }' > main.c6
+  $ echo 'int main() { return 0; }' > main.clm
   $ build
-  [1/3] c6c main.c6
-  [2/3] cc target/main/main-35f923f5.c
+  [1/3] clamc main.clm
+  [2/3] cc target/main/main-3c4f3b90.c
   [3/3] link target/main/main

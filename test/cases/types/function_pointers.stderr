@@ -1,323 +1,323 @@
 error: cannot use a function type by value
-    ┌─ function_pointers.c6:8:1
+    ┌─ function_pointers.clm:8:1
   8 │  F variable;
     │  ^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: module-level variable without an initializer
-    ┌─ function_pointers.c6:8:3
+    ┌─ function_pointers.clm:8:3
   8 │  F variable;
     │    ^^^^^^^^ missing an initializer
 error: type `int(int)` cannot be optional
-    ┌─ function_pointers.c6:9:2
+    ┌─ function_pointers.clm:9:2
   9 │  F? optional;
     │   ^ expected a pointer before this `?`
 error: module-level variable without an initializer
-    ┌─ function_pointers.c6:9:4
+    ┌─ function_pointers.clm:9:4
   9 │  F? optional;
     │     ^^^^^^^^ missing an initializer
 error: cannot use a function type by value
-    ┌─ function_pointers.c6:10:1
+    ┌─ function_pointers.clm:10:1
  10 │  F[3] array;
     │  ^^^^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: module-level variable without an initializer
-    ┌─ function_pointers.c6:10:6
+    ┌─ function_pointers.clm:10:6
  10 │  F[3] array;
     │       ^^^^^ missing an initializer
 error: cannot use a function type by value
-    ┌─ function_pointers.c6:11:1
+    ┌─ function_pointers.clm:11:1
  11 │  F[] slice;
     │  ^^^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: module-level variable without an initializer
-    ┌─ function_pointers.c6:11:5
+    ┌─ function_pointers.clm:11:5
  11 │  F[] slice;
     │      ^^^^^ missing an initializer
 error: a function type cannot be `const`
-    ┌─ function_pointers.c6:12:1
+    ┌─ function_pointers.clm:12:1
  12 │  const F* constant;
     │  ^^^^^^^^ function type
     = help: write a `const` pointer to a function as `R(P)* const`
 error: module-level variable without an initializer
-    ┌─ function_pointers.c6:12:10
+    ┌─ function_pointers.clm:12:10
  12 │  const F* constant;
     │           ^^^^^^^^ missing an initializer
 error: a function type cannot be `const`
-    ┌─ function_pointers.c6:13:1
+    ┌─ function_pointers.clm:13:1
  13 │  int(int) const* constant_too;
     │  ^^^^^^^^^^^^^^^ function type
     = help: write a `const` pointer to a function as `R(P)* const`
 error: module-level variable without an initializer
-    ┌─ function_pointers.c6:13:17
+    ┌─ function_pointers.clm:13:17
  13 │  int(int) const* constant_too;
     │                  ^^^^^^^^^^^^ missing an initializer
 error: cannot use a function type by value
-    ┌─ function_pointers.c6:14:19
+    ┌─ function_pointers.clm:14:19
  14 │  type S = struct { F member; };
     │                    ^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: cannot use a function type by value
-    ┌─ function_pointers.c6:15:12
+    ┌─ function_pointers.clm:15:12
  15 │  void takes(F param) {}
     │             ^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: cannot use a function type by value
-    ┌─ function_pointers.c6:16:1
+    ┌─ function_pointers.clm:16:1
  16 │  F gives() { return f; }
     │  ^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: cannot use a function type by value
-    ┌─ function_pointers.c6:17:1
+    ┌─ function_pointers.clm:17:1
  17 │  int(int)(int)* gives_function;
     │  ^^^^^^^^^^^^^^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: module-level variable without an initializer
-    ┌─ function_pointers.c6:17:16
+    ┌─ function_pointers.clm:17:16
  17 │  int(int)(int)* gives_function;
     │                 ^^^^^^^^^^^^^^ missing an initializer
 error: cannot use a function type by value
-    ┌─ function_pointers.c6:18:5
+    ┌─ function_pointers.clm:18:5
  18 │  int(F)* takes_function;
     │      ^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: module-level variable without an initializer
-    ┌─ function_pointers.c6:18:9
+    ┌─ function_pointers.clm:18:9
  18 │  int(F)* takes_function;
     │          ^^^^^^^^^^^^^^ missing an initializer
 error: values of type `void` are not implemented yet
-    ┌─ function_pointers.c6:19:5
+    ┌─ function_pointers.clm:19:5
  19 │  int(void)* takes_void;
     │      ^^^^ 
 error: module-level variable without an initializer
-    ┌─ function_pointers.c6:19:12
+    ┌─ function_pointers.clm:19:12
  19 │  int(void)* takes_void;
     │             ^^^^^^^^^^ missing an initializer
 error: mismatched types
-    ┌─ function_pointers.c6:20:25
+    ┌─ function_pointers.clm:20:25
  20 │  int(int, ...)* from_c = f;
     │                          ^ expected `int(int, ...)*`, found `int(int)*`
 error: mismatched types
-    ┌─ function_pointers.c6:21:20
+    ┌─ function_pointers.clm:21:20
  21 │  int(int)* absent = nullptr;
     │                     ^^^^^^^ expected `int(int)*`, found `nullptr_t`
     = note: only a `T*?` can be null
 error: mismatched types
-    ┌─ function_pointers.c6:22:19
+    ┌─ function_pointers.clm:22:19
  22 │  int(int)* wrong = g;
     │                    ^ expected `int(int)*`, found `int(long)*`
 error: mismatched types
-    ┌─ function_pointers.c6:23:20
+    ┌─ function_pointers.clm:23:20
  23 │  int(int)* called = f(1);
     │                     ^^^^ expected `int(int)*`, found `int`
     = help: write the null pointer as `nullptr`
 error: mismatched types
-    ┌─ function_pointers.c6:26:9
+    ┌─ function_pointers.clm:26:9
  26 │      p = g;
     │          ^ expected `int(int)*`, found `int(long)*`
 error: mismatched types
-    ┌─ function_pointers.c6:27:9
+    ┌─ function_pointers.clm:27:9
  27 │      p = q;
     │          ^ expected `int(int)*`, found `int(int)*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ function_pointers.c6:28:9
+    ┌─ function_pointers.clm:28:9
  28 │      p = nullptr;
     │          ^^^^^^^ expected `int(int)*`, found `nullptr_t`
     = note: only a `T*?` can be null
 error: mismatched types
-    ┌─ function_pointers.c6:29:9
+    ┌─ function_pointers.clm:29:9
  29 │      p = 0;
     │          ^ expected `int(int)*`, found `int`
     = help: write the null pointer as `nullptr`
 error: mismatched types
-    ┌─ function_pointers.c6:30:9
+    ┌─ function_pointers.clm:30:9
  30 │      p = v;
     │          ^ expected `int(int)*`, found `void*`
 error: mismatched types
-    ┌─ function_pointers.c6:31:9
+    ┌─ function_pointers.clm:31:9
  31 │      v = p;
     │          ^ expected `void*`, found `int(int)*`
 error: mismatched types
-    ┌─ function_pointers.c6:32:9
+    ┌─ function_pointers.clm:32:9
  32 │      v = f;
     │          ^ expected `void*`, found `int(int)*`
 error: mismatched types
-    ┌─ function_pointers.c6:33:13
+    ┌─ function_pointers.clm:33:13
  33 │      untyped(f, q);
     │              ^ expected `void*`, found `int(int)*`
 error: mismatched types
-    ┌─ function_pointers.c6:33:16
+    ┌─ function_pointers.clm:33:16
  33 │      untyped(f, q);
     │                 ^ expected `void*?`, found `int(int)*?`
 error: mismatched types
-    ┌─ function_pointers.c6:34:9
+    ┌─ function_pointers.clm:34:9
  34 │      p = &p;
     │          ^^ expected `int(int)*`, found `int(int)**`
 error: mismatched types
-    ┌─ function_pointers.c6:35:9
+    ┌─ function_pointers.clm:35:9
  35 │      p = f(1);
     │          ^^^^ expected `int(int)*`, found `int`
     = help: write the null pointer as `nullptr`
 error: mismatched types
-    ┌─ function_pointers.c6:36:9
+    ┌─ function_pointers.clm:36:9
  36 │      q = none;
     │          ^^^^ expected `int(int)*?`, found `void()*`
 error: this function takes 1 argument but 0 arguments were supplied
-    ┌─ function_pointers.c6:37:5
+    ┌─ function_pointers.clm:37:5
  37 │      p();
     │      ^^^ expected 1, found 0
     = note: the function has type `int(int)`
 error: this function takes 1 argument but 2 arguments were supplied
-    ┌─ function_pointers.c6:38:5
+    ┌─ function_pointers.clm:38:5
  38 │      p(1, 2);
     │      ^^^^^^^ expected 1, found 2
     = note: the function has type `int(int)`
 error: constant does not fit in `int`
-    ┌─ function_pointers.c6:39:7
+    ┌─ function_pointers.clm:39:7
  39 │      p(1.5);
     │        ^^^ would become `1`
     = help: use `#cast(int, ...)` to convert it anyway
 error: cannot call a pointer that may be null
-    ┌─ function_pointers.c6:41:5
+    ┌─ function_pointers.clm:41:5
  41 │      q(1);
     │      ^ `int(int)*?` may be null
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: expected a function, found `int`
-    ┌─ function_pointers.c6:42:5
+    ┌─ function_pointers.clm:42:5
  42 │      n(1);
     │      ^ not a function
 error: expected a function, found `void*`
-    ┌─ function_pointers.c6:43:5
+    ┌─ function_pointers.clm:43:5
  43 │      v(1);
     │      ^ not a function
 error: expected a function, found `nullptr_t`
-    ┌─ function_pointers.c6:44:5
+    ┌─ function_pointers.clm:44:5
  44 │      nullptr(1);
     │      ^^^^^^^ not a function
 error: expected a function, found `const char[]`
-    ┌─ function_pointers.c6:45:5
+    ┌─ function_pointers.clm:45:5
  45 │      "text"(1);
     │      ^^^^^^ not a function
 error: expected a function, found `void`
-    ┌─ function_pointers.c6:46:5
+    ┌─ function_pointers.clm:46:5
  46 │      none()(1);
     │      ^^^^^^ not a function
 error: cannot assign to this expression
-    ┌─ function_pointers.c6:47:5
+    ┌─ function_pointers.clm:47:5
  47 │      f = p;
     │      ^ not assignable
 error: cannot assign to this expression
-    ┌─ function_pointers.c6:48:5
+    ┌─ function_pointers.clm:48:5
  48 │      *p = f;
     │      ^^ not assignable
 error: cannot assign to this expression
-    ┌─ function_pointers.c6:49:5
+    ┌─ function_pointers.clm:49:5
  49 │      *f = f;
     │      ^^ not assignable
 error: cannot assign to this expression
-    ┌─ function_pointers.c6:50:5
+    ┌─ function_pointers.clm:50:5
  50 │      f++;
     │      ^ not assignable
 error: cannot do arithmetic on `int(int)*`
-    ┌─ function_pointers.c6:51:5
+    ┌─ function_pointers.clm:51:5
  51 │      p + 1;
     │      ^ expected a number
 error: cannot do arithmetic on `int(int)*`
-    ┌─ function_pointers.c6:52:5
+    ┌─ function_pointers.clm:52:5
  52 │      p - p;
     │      ^ expected a number
 error: cannot do arithmetic on `int(int)*`
-    ┌─ function_pointers.c6:53:5
+    ┌─ function_pointers.clm:53:5
  53 │      p += 1;
     │      ^ expected a number
 error: cannot do arithmetic on `int(int)*`
-    ┌─ function_pointers.c6:54:5
+    ┌─ function_pointers.clm:54:5
  54 │      -p;
     │      ^^ expected a number
 error: cannot index or slice a pointer to a function
-    ┌─ function_pointers.c6:55:5
+    ┌─ function_pointers.clm:55:5
  55 │      p[0];
     │      ^ has type `int(int)*`
 error: cannot index into a value of type `int(int)`
-    ┌─ function_pointers.c6:56:5
+    ┌─ function_pointers.clm:56:5
  56 │      f[0];
     │      ^ expected an array, a slice, or a pointer
 error: cannot index or slice a pointer to a function
-    ┌─ function_pointers.c6:57:5
+    ┌─ function_pointers.clm:57:5
  57 │      p[0..1];
     │      ^ has type `int(int)*`
 error: type `int(int)` has no members
-    ┌─ function_pointers.c6:58:5
+    ┌─ function_pointers.clm:58:5
  58 │      p.x;
     │      ^ not a struct, a union, or a slice
 error: type `int(int)` has no members
-    ┌─ function_pointers.c6:59:5
+    ┌─ function_pointers.clm:59:5
  59 │      f.x;
     │      ^ not a struct, a union, or a slice
 error: cannot compare pointers to functions with `<`
-    ┌─ function_pointers.c6:60:5
+    ┌─ function_pointers.clm:60:5
  60 │      p < f;
     │      ^^^^^ pointers to functions have no order
 error: cannot compare pointers to functions with `>=`
-    ┌─ function_pointers.c6:61:5
+    ┌─ function_pointers.clm:61:5
  61 │      q >= q;
     │      ^^^^^^ pointers to functions have no order
 error: cannot apply `==` to `int(int)*` and `void*`
-    ┌─ function_pointers.c6:62:5
+    ┌─ function_pointers.clm:62:5
  62 │      p == v;
     │      ^^^^^^ the operands have different types
 error: cannot apply `==` to `int(int)*` and `void()*`
-    ┌─ function_pointers.c6:63:5
+    ┌─ function_pointers.clm:63:5
  63 │      p == none;
     │      ^^^^^^^^^ the operands have different types
 error: cannot apply `==` to `int(int)*` and `nullptr_t`
-    ┌─ function_pointers.c6:64:5
+    ┌─ function_pointers.clm:64:5
  64 │      p == nullptr;
     │      ^^^^^^^^^^^^ the operands have different types
     = note: a `T*` is never null
 error: cannot apply `?:` to `int(int)*` and `void()*`
-    ┌─ function_pointers.c6:65:5
+    ┌─ function_pointers.clm:65:5
  65 │      n ? p : none;
     │      ^^^^^^^^^^^^ the operands have different types
 error: cannot apply `?:` to `int(int)*` and `void*`
-    ┌─ function_pointers.c6:66:5
+    ┌─ function_pointers.clm:66:5
  66 │      n ? p : v;
     │      ^^^^^^^^^ the operands have different types
 error: mismatched types
-    ┌─ function_pointers.c6:67:13
+    ┌─ function_pointers.clm:67:13
  67 │      int x = p;
     │              ^ expected `int`, found `int(int)*`
 error: mismatched types
-    ┌─ function_pointers.c6:68:14
+    ┌─ function_pointers.clm:68:14
  68 │      bool b = p;
     │               ^ expected `bool`, found `int(int)*`
 error: casting `int(int)*` to `void*` is invalid
-    ┌─ function_pointers.c6:69:5
+    ┌─ function_pointers.clm:69:5
  69 │      #cast(void*, p);
     │      ^^^^^^^^^^^^^^^ invalid cast
 error: cannot use a function type by value
-    ┌─ function_pointers.c6:71:11
+    ┌─ function_pointers.clm:71:11
  71 │      #cast(F, p);
     │            ^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: casting `void*` to `int(int)*` is invalid
-    ┌─ function_pointers.c6:72:5
+    ┌─ function_pointers.clm:72:5
  72 │      #cast(F*, v);
     │      ^^^^^^^^^^^^ invalid cast
 error: cannot `switch` on a value of type `int(int)*`
-    ┌─ function_pointers.c6:73:12
+    ┌─ function_pointers.clm:73:12
  73 │      switch (p) { case 1: }
     │             ^^^ expected an integer, a `bool`, an enum, or an enum union
 error: mismatched types
-    ┌─ function_pointers.c6:75:9
+    ┌─ function_pointers.clm:75:9
  75 │      a = f;
     │          ^ expected `void()*`, found `int(int)*`
 error: cannot use a function type by value
-    ┌─ function_pointers.c6:76:5
+    ┌─ function_pointers.clm:76:5
  76 │      F local;
     │      ^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: used variable `unset` is possibly uninitialized
-    ┌─ function_pointers.c6:78:5
+    ┌─ function_pointers.clm:78:5
  78 │      unset(1);
     │      ^^^^^ `unset` used here but it is possibly uninitialized

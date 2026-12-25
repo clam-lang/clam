@@ -1,5 +1,5 @@
 error: `f` is ambiguous
-    ┌─ main.c6:8:18
+    ┌─ main.clm:8:18
   8 │  int h() { return f(); }
     │                   ^ ambiguous name
     = note: it is in both `a` and `b`

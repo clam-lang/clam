@@ -1,8 +1,8 @@
 error: expected a type in `alignof`, found an expression
-    ┌─ alignof_expression.c6:1:17
+    ┌─ alignof_expression.clm:1:17
   1 │  int a = alignof(1 + 2);
     │                  ^^^^^ not a type
 error: expected a type in `alignof`, found an expression
-    ┌─ alignof_expression.c6:2:17
+    ┌─ alignof_expression.clm:2:17
   2 │  int b = alignof(x.y);
     │                  ^^^ not a type

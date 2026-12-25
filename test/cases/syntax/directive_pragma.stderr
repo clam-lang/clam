@@ -1,11 +1,11 @@
 error: preprocessor directive `#pragma` is not supported
-    ┌─ directive_pragma.c6:1:1
+    ┌─ directive_pragma.clm:1:1
   1 │  #pragma once
     │  ^^^^^^^ there is no preprocessor
     = help: use an attribute, `[[...]]`, to annotate a declaration
     = note: a file needs no `#pragma once`, as a module is included by name
 error: preprocessor directive `#pragma` is not supported
-    ┌─ directive_pragma.c6:2:1
+    ┌─ directive_pragma.clm:2:1
   2 │  #pragma pack(push, 1)
     │  ^^^^^^^ there is no preprocessor
     = help: use an attribute, `[[...]]`, to annotate a declaration

@@ -1,5 +1,5 @@
 error: expected `]`, found `;`
-    ┌─ index_missing_closer.c6:1:13
+    ┌─ index_missing_closer.clm:1:13
   1 │  int x = xs[1;
     │            - ^ expected `]`
     │            │

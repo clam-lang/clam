@@ -1,17 +1,17 @@
 error: expected a name or `{`, found `;`
-    ┌─ using_missing_name.c6:1:10
+    ┌─ using_missing_name.clm:1:10
   1 │  using m::;
     │           ^ expected a name or `{`
 error: expected a name in a module or `module`, found `;`
-    ┌─ using_missing_name.c6:2:6
+    ┌─ using_missing_name.clm:2:6
   2 │  using;
     │       ^ expected a name in a module or `module`
 error: expected a module name, found `;`
-    ┌─ using_missing_name.c6:3:13
+    ┌─ using_missing_name.clm:3:13
   3 │  using module;
     │              ^ expected a module name
 error: expected a module name, found `int`
-    ┌─ using_missing_name.c6:4:14
+    ┌─ using_missing_name.clm:4:14
   4 │  using module int;
     │               ^^^ expected a module name
     = help: write `int` in backticks to use it as a name

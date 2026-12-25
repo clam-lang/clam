@@ -1,4 +1,4 @@
 error: expected `,` or `>`, found `;`
-    ┌─ path_type_args_missing_closer.c6:1:19
+    ┌─ path_type_args_missing_closer.clm:1:19
   1 │  int a = f::<int(x);
     │                    ^ expected `,` or `>`

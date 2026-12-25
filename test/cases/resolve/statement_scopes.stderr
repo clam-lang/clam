@@ -1,13 +1,13 @@
 error: cannot find `i` in this scope
-    ┌─ statement_scopes.c6:3:5
+    ┌─ statement_scopes.clm:3:5
   3 │      i = 1;
     │      ^ not found in this scope
 error: cannot find `d` in this scope
-    ┌─ statement_scopes.c6:4:30
+    ┌─ statement_scopes.clm:4:30
   4 │      do { int d = 1; } while (d);
     │                               ^ not found in this scope
 error: cannot use `c` from another case of the `switch`
-    ┌─ statement_scopes.c6:5:63
+    ┌─ statement_scopes.clm:5:63
   5 │      switch (int s = a; s) { case 1: int c = s; break; case 2: c = 1; }
     │                                          -                     ^ not in scope in this case
     │                                          │
@@ -15,15 +15,15 @@ error: cannot use `c` from another case of the `switch`
     = note: each case of a `switch` is its own scope
     = help: declare `c` before the `switch` to share it
 error: cannot find `s` in this scope
-    ┌─ statement_scopes.c6:6:5
+    ┌─ statement_scopes.clm:6:5
   6 │      s = 1;
     │      ^ not found in this scope
 error: cannot find `x` in this scope
-    ┌─ statement_scopes.c6:7:14
+    ┌─ statement_scopes.clm:7:14
   7 │      auto x = x;
     │               ^ not found in this scope
 error: the name `a` is declared multiple times
-    ┌─ statement_scopes.c6:8:9
+    ┌─ statement_scopes.clm:8:9
   1 │  int f(int a) {
     │            - previous declaration of `a` here
     ·  

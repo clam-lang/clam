@@ -1,94 +1,94 @@
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ volatile.c6:6:14
+    ┌─ volatile.clm:6:14
   6 │  int second = first;
     │               ^^^^^ non-constant value
 error: mismatched types
-    ┌─ volatile.c6:15:14
+    ┌─ volatile.clm:15:14
  15 │      int* a = p;
     │               ^ expected `int*`, found `volatile int*`
     = note: a conversion cannot remove `volatile`
 error: mismatched types
-    ┌─ volatile.c6:16:9
+    ┌─ volatile.clm:16:9
  16 │      a = &shared.x;
     │          ^^^^^^^^^ expected `int*`, found `volatile int*`
     = note: a conversion cannot remove `volatile`
 error: mismatched types
-    ┌─ volatile.c6:17:10
+    ┌─ volatile.clm:17:10
  17 │      take(p);
     │           ^ expected `int*`, found `volatile int*`
     = note: a conversion cannot remove `volatile`
 error: mismatched types
-    ┌─ volatile.c6:18:14
+    ┌─ volatile.clm:18:14
  18 │      take_any(p);
     │               ^ expected `void*`, found `volatile int*`
     = note: a conversion cannot remove `volatile`
 error: mismatched types
-    ┌─ volatile.c6:19:14
+    ┌─ volatile.clm:19:14
  19 │      take_all(xs);
     │               ^^ expected `int[]`, found `volatile int[]`
     = note: a conversion cannot remove `volatile`
 error: mismatched types
-    ┌─ volatile.c6:21:14
+    ┌─ volatile.clm:21:14
  21 │      take_all(ys);
     │               ^^ expected `int[]`, found `volatile int[2]`
     = note: a conversion cannot remove `volatile`
 error: mismatched types
-    ┌─ volatile.c6:22:14
+    ┌─ volatile.clm:22:14
  22 │      int* e = &ys[0];
     │               ^^^^^^ expected `int*`, found `volatile int*`
     = note: a conversion cannot remove `volatile`
 error: cannot assign to a `const` value
-    ┌─ volatile.c6:23:5
+    ┌─ volatile.clm:23:5
  23 │      *cp = 1;
     │      ^^^ has type `const volatile int`
 error: mismatched types
-    ┌─ volatile.c6:24:20
+    ┌─ volatile.clm:24:20
  24 │      const int* c = cp;
     │                     ^^ expected `const int*`, found `const volatile int*`
     = note: a conversion cannot remove `volatile`
 error: mismatched types
-    ┌─ volatile.c6:25:9
+    ┌─ volatile.clm:25:9
  25 │      c = p;
     │          ^ expected `const int*`, found `volatile int*`
     = note: a conversion cannot remove `volatile`
 error: mismatched types
-    ┌─ volatile.c6:26:9
+    ┌─ volatile.clm:26:9
  26 │      p = cp;
     │          ^^ expected `volatile int*`, found `const volatile int*`
     = note: a conversion cannot remove `const`
 error: mismatched types
-    ┌─ volatile.c6:27:27
+    ┌─ volatile.clm:27:27
  27 │      volatile int** deep = pp;
     │                            ^^ expected `volatile int**`, found `int**`
 error: cannot dereference a pointer that may be null
-    ┌─ volatile.c6:31:31
+    ┌─ volatile.clm:31:31
  31 │      if (maybe != nullptr) x = *maybe;
     │                                ^^^^^^ `int*?` may be null
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: cannot dereference a pointer that may be null
-    ┌─ volatile.c6:32:20
+    ┌─ volatile.clm:32:20
  32 │      if (maybe) x = *maybe;
     │                     ^^^^^^ `int*?` may be null
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: used variable `unset` is possibly uninitialized
-    ┌─ volatile.c6:36:9
+    ┌─ volatile.clm:36:9
  36 │      x = unset;
     │          ^^^^^ `unset` used here but it is possibly uninitialized
 error: misplaced `volatile` in the type of an optional pointer
-    ┌─ volatile.c6:37:18
+    ┌─ volatile.clm:37:18
  37 │      int* volatile? wrong = a;
     │                   ^ `?` after a `volatile` pointer
     = help: write `volatile` after the `?`: `T*? volatile`
 error: type `int*?` cannot be optional
-    ┌─ volatile.c6:38:25
+    ┌─ volatile.clm:38:25
  38 │      int*? const volatile? twice = a;
     │                          ^ expected a pointer before this `?`
 error: a function type cannot be `volatile`
-    ┌─ volatile.c6:39:5
+    ┌─ volatile.clm:39:5
  39 │      volatile Fn* fn = nullptr;
     │      ^^^^^^^^^^^^ function type
     = help: write a `volatile` pointer to a function as `R(P)* volatile`
 error: the qualifier `restrict` is not implemented yet
-    ┌─ volatile.c6:40:5
+    ┌─ volatile.clm:40:5
  40 │      int* restrict r = a;
     │      ^^^^^^^^^^^^^ 

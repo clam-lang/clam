@@ -1,2 +1,2 @@
-index_negative.c6:1:40: check failed: index out of bounds
+index_negative.clm:1:40: check failed: index out of bounds
 exit status 134

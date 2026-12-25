@@ -70,7 +70,7 @@ module type S = sig
   (** The first index that no symbol of the module's top level has. *)
 
   val included_module : Ast.decl -> string option
-  (** The name in [module m = #include "name";] when it is of a C6 module. *)
+  (** The name in [module m = #include "name";] when it is of a Clam module. *)
 
   val of_headers : tags:(string * tag) list -> (string * entity entry) list -> t
   (** The declarations of C headers. The last of a name counts. *)
@@ -83,7 +83,7 @@ module type S = sig
     include_:include_ ->
     Ast.file ->
     t * Source.Diagnostic.t list
-  (** What a [.c6i] declares. *)
+  (** What a [.clmi] declares. *)
 
   val of_implementation :
     Symbol.Module_id.t ->
@@ -91,6 +91,6 @@ module type S = sig
     include_:include_ ->
     Ast.file ->
     t * Source.Diagnostic.t list
-  (** What a [.c6] declares, together with its interface, checked to define what
-      the interface leaves open. Function bodies are not read. *)
+  (** What a [.clm] declares, together with its interface, checked to define
+      what the interface leaves open. Function bodies are not read. *)
 end

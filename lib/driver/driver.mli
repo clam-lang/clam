@@ -35,7 +35,7 @@ type analysis = {
       (** the root, and each file read for what it declares: the root's own
           interface and those of the modules it includes *)
   diagnostics : Source.Diagnostic.t list;  (** of the root only *)
-  uses : Resolve.t;  (** of the root, and empty for a [.c6i] *)
+  uses : Resolve.t;  (** of the root, and empty for a [.clmi] *)
   types : Interface.t;  (** of the root and of the modules it includes *)
   functions : Typed.fn list;  (** of the root *)
 }
@@ -46,11 +46,11 @@ val analyse :
   open_files:(string * string) list ->
   string ->
   (analysis, failure) result
-(** Check a [.c6] or a [.c6i]. A file in [open_files], which gives paths and
+(** Check a [.clm] or a [.clmi]. A file in [open_files], which gives paths and
     texts, is read from there and need not exist. *)
 
 val resolve : options -> string -> (unit outcome, failure) result
-(** Resolve the names of the module in a [.c6] file, against the interfaces of
+(** Resolve the names of the module in a [.clm] file, against the interfaces of
     the modules it includes. *)
 
 val check : options -> string -> (unit outcome, failure) result
@@ -79,6 +79,6 @@ type scanned = {
 }
 
 val scan : string -> (scanned list, failure) result
-(** The modules of the program whose root is a [.c6] file, the root first. The
+(** The modules of the program whose root is a [.clm] file, the root first. The
     files are only parsed. A module that cannot be found is left out, as
     compiling the one that includes it reports it. *)

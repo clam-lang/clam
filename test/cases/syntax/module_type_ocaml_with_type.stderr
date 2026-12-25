@@ -1,10 +1,10 @@
 error: `with type` is not supported
-    ┌─ module_type_ocaml_with_type.c6:1:14
+    ┌─ module_type_ocaml_with_type.clm:1:14
   1 │  module m : S with type Key = int { }
     │               ^^^^ OCaml syntax
     = help: define the abstract type in angle brackets: `S<N = T>`
 error: `with type` is not supported
-    ┌─ module_type_ocaml_with_type.c6:2:19
+    ┌─ module_type_ocaml_with_type.clm:2:19
   2 │  module type T = S with type Key = char*;
     │                    ^^^^ OCaml syntax
     = help: define the abstract type in angle brackets: `S<N = T>`

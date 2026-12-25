@@ -1,4 +1,4 @@
 error: expected a member, found `+`
-    ┌─ struct_member_stray_token.c6:1:26
+    ┌─ struct_member_stray_token.clm:1:26
   1 │  type P = struct { int x; + int y; float z; };
     │                           ^ expected a member
