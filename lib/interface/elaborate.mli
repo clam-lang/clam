@@ -51,9 +51,10 @@ val operand : t -> Ast.type_ -> Ty.slot
 (** The type of a compound literal or of a conversion, which must have a size.
 *)
 
-val param_qualifiers : t -> Ast.type_ -> Ty.qualifiers
+val param_qualifiers :
+  named:(Ast.path -> Ty.qualifiers) -> Ast.type_ -> Ty.qualifiers
 (** Whether a parameter is `const` in the body of the function, which its type
-    is not. For a type that [param] has given and has no error. *)
+    is not. [named] gives the qualifiers of a type by its name. *)
 
 val variable : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.slot
 (** The type of each variable that a type is written for, by its initializer,

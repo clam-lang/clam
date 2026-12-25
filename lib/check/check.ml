@@ -1,11 +1,21 @@
 open Ast
 open State
 
-let param (st : State.t) p ty : Typed.param =
+(* [Resolve] does not look up the types in a function's header. *)
+let qualifiers_named (st : State.t) module_ path =
+  match Modules.lookup path module_ with
+  | Ok (Some { symbol; _ }) ->
+      Symbols.find_opt symbol st.interface.types
+      |> Option.fold ~none:Ty.unqualified ~some:(fun (slot : Ty.slot) ->
+          slot.qualifiers)
+  | Ok None | Error _ -> Ty.unqualified
+
+let param (st : State.t) module_ p ty : Typed.param =
   let qualifiers =
     match Param.ty p with
     | Some written when not (Ty.is_error ty) ->
-        Interface.Elaborate.param_qualifiers st.elaborate written
+        Interface.Elaborate.param_qualifiers written
+          ~named:(qualifiers_named st module_)
     | Some _ | None -> Ty.unqualified
   in
   let slot = Ty.qualify qualifiers (Ty.mutable_ ty) in
@@ -53,7 +63,7 @@ let function_ st module_ decl : Typed.fn option =
   match (Fn_decl.body decl, top_level st module_ (Fn_decl.name decl)) with
   | Some block, Some (symbol, Function { params; result; _ })
     when List.compare_lengths params (Fn_decl.params decl) = 0 ->
-      let sized_param p ty = sized st (Param.ty p) ty |> param st p in
+      let sized_param p ty = sized st (Param.ty p) ty |> param st module_ p in
       let params = List.map2 sized_param (Fn_decl.params decl) params in
       let result = sized st (Fn_decl.result decl) result in
       Some { symbol; params; result; body = body st ~result block }

@@ -895,13 +895,13 @@ let finish t =
   t.declared <- [];
   declared
 
-(* The rest of the type has been elaborated, and is not reported again. *)
-let param_qualifiers t node =
+let param_qualifiers ~named node =
   let rec written : ty -> Ty.qualifiers = function
     | Ty_qualified { qualifiers; ty } ->
         Ty.both (qualifiers_of qualifiers) (written ty)
     | Ty_array { elem; _ } -> written elem
-    | Ty_specifier (Spec_name node) -> (named t node).qualifiers
+    | Ty_specifier (Spec_name node) ->
+        Ty_name.path node |> Option.fold ~none:Ty.unqualified ~some:named
     | Ty_specifier
         ( Spec_basic _ | Spec_error _ | Spec_struct _ | Spec_enum _
         | Spec_enum_union _ | Spec_tag _ | Spec_typeof _ )
