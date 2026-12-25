@@ -61,7 +61,8 @@ error: a C function cannot take or return an array by value
     ┌─ main.clm:9:14
   9 │  type Array = int[4];
     │               ^^^^^^ has type `int[4]`
-    = help: use a pointer to the first element, as C does: `T*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`
 error: the name `Twice` is declared multiple times
     ┌─ main.clm:11:6
  10 │  type Twice = int;

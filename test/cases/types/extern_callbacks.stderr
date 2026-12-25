@@ -1,0 +1,54 @@
+error: a function type shared with C cannot take or return an array by value
+    ┌─ extern_callbacks.clm:5:20
+  5 │  extern void direct(void(int[3])* f);
+    │                     ^^^^^^^^^^^^^ a function type in this takes or returns `int[3]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[3]*`
+error: a function type shared with C cannot take or return an array by value
+    ┌─ extern_callbacks.clm:6:20
+  6 │  extern void result(int[2]()* f);
+    │                     ^^^^^^^^^ a function type in this takes or returns `int[2]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[2]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[2]*`
+error: a function type shared with C cannot take or return an array by value
+    ┌─ extern_callbacks.clm:7:19
+  7 │  extern void named(Callback f);
+    │                    ^^^^^^^^ a function type in this takes or returns `int[3]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[3]*`
+error: a function type shared with C cannot take or return an array by value
+    ┌─ extern_callbacks.clm:8:22
+  8 │  extern void optional(void(int[3])*? f);
+    │                       ^^^^^^^^^^^^^^ a function type in this takes or returns `int[3]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[3]*`
+error: a function type shared with C cannot take or return an array by value
+    ┌─ extern_callbacks.clm:9:20
+  9 │  extern void nested(void(void(int[3])* inner)* outer);
+    │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `int[3]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[3]*`
+error: a function type shared with C cannot take or return an array by value
+    ┌─ extern_callbacks.clm:10:23
+ 10 │  extern void in_struct(Table* table);
+    │                        ^^^^^^ a function type in this takes or returns `int[3]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[3]*`
+error: a function type shared with C cannot take or return an array by value
+    ┌─ extern_callbacks.clm:11:8
+ 11 │  extern Callback get();
+    │         ^^^^^^^^ a function type in this takes or returns `int[3]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[3]*`
+error: a function type shared with C cannot take or return an array by value
+    ┌─ extern_callbacks.clm:12:8
+ 12 │  extern Callback handler;
+    │         ^^^^^^^^ a function type in this takes or returns `int[3]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[3]*`
+error: a function type shared with C cannot take or return an array by value
+    ┌─ extern_callbacks.clm:13:8
+ 13 │  extern Callback one, two;
+    │         ^^^^^^^^ a function type in this takes or returns `int[3]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[3]*`

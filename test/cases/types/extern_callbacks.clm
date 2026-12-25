@@ -1,0 +1,20 @@
+type Callback = void(int[3] xs)*;
+type Table = struct { int id; Callback*? first; Table*? next; };
+type Fine = void(int[3]* xs, int[] ys)*;
+
+extern void direct(void(int[3])* f);
+extern void result(int[2]()* f);
+extern void named(Callback f);
+extern void optional(void(int[3])*? f);
+extern void nested(void(void(int[3])* inner)* outer);
+extern void in_struct(Table* table);
+extern Callback get();
+extern Callback handler;
+extern Callback one, two;
+
+extern void fine(Fine f, int[3]* p, int[3]*? q);
+extern int[3] shared;
+
+void native(Callback f, Table* t) { f({ 1, 2, 3 }); }
+
+int main() { return 0; }

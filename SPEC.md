@@ -1092,7 +1092,7 @@ Declarations in a header are imported after macro expansion. A macro definition 
 - Every other native function and variable has a symbol chosen by the implementation, which C code cannot rely on.
 - A generic function and a functor cannot be exported. A function that uses one instance of them can.
 - Each type in the declaration of an exported function must have a specified layout.
-- An exported function cannot take or return an array by value, or a value of size 0. Neither can a function declared with `extern`.
+- An exported function cannot take or return an array by value, or a value of size 0. Neither can a function declared with `extern`, nor any function type in the type of what is declared with `extern`, behind a pointer or in a member: C passes a pointer there, so `int[3]*` is what to write.
 - **Unspecified**: whether a variable may be exported.
 
 ### `main`

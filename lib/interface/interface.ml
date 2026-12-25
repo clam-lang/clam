@@ -58,11 +58,28 @@ let type_differs name span ~earlier =
     ~label:(Format.asprintf "previously declared as `%a`" pp_kind earlier)
     (Format.asprintf "`%s` redeclared with a different type" name)
 
+let by_value_notes ty : Diagnostic.note list =
+  [
+    Note
+      (Format.asprintf
+         "C turns an array parameter into a pointer to its first element, but \
+          `%a` in Clam is the whole array, passed by value"
+         Ty.pp ty);
+    Help (Format.asprintf "use a pointer: `%a*`" Ty.pp ty);
+  ]
+
 let array_in_c span ty =
   Diagnostic.error span
     ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    ~notes:[ Help "use a pointer to the first element, as C does: `T*`" ]
+    ~notes:(by_value_notes ty)
     "a C function cannot take or return an array by value"
+
+let array_in_callback span ty =
+  Diagnostic.error span
+    ~label:
+      (Format.asprintf "a function type in this takes or returns `%a`" Ty.pp ty)
+    ~notes:(by_value_notes ty)
+    "a function type shared with C cannot take or return an array by value"
 
 let not_a_type span =
   Diagnostic.error span ~label:"not a type" "expected a type"
@@ -203,15 +220,20 @@ let define_value definition value =
 let define_field definition (field : Ty.field) =
   { field with slot = Ty.define definition field.slot }
 
-(* Whether a C function takes or returns an abstract type by value. *)
-let passes_to_c symbol value =
-  match value with
-  | { linkage = C_symbol; kind = Function { params; result; _ } } ->
-      result :: params
-      |> List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty))
-  | { linkage = Native | C_header _; _ }
-  | { kind = Variable _ | Constant _ | Expression _; _ } ->
-      false
+(* Whether a C function, or a function type shared with C, takes or returns an
+   abstract type by value. *)
+let passes_to_c structs symbol value =
+  let passed =
+    match value with
+    | { linkage = C_symbol; kind = Function signature } ->
+        Ty.passed_in structs (Function signature)
+    | { linkage = C_symbol; kind = Variable { ty; _ } } ->
+        Ty.passed_in structs ty
+    | { linkage = Native | C_header _; _ }
+    | { kind = Constant _ | Expression _; _ } ->
+        []
+  in
+  List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty)) passed
 
 (* The interface could not tell that the type is an array. *)
 let check_passed_to_c types elaborate declared decl =
@@ -219,7 +241,9 @@ let check_passed_to_c types elaborate declared decl =
     (declared_symbol types.module_ (Type_def.name decl), Type_def.ty decl)
   with
   | Some ({ symbol; kind = Type; _ }, _), Some written
-    when Symbol.Map.exists (fun _ -> passes_to_c symbol) declared.values -> (
+    when Symbol.Map.exists
+           (fun _ -> passes_to_c declared.structs symbol)
+           declared.values -> (
       match (settled types elaborate symbol, span written) with
       | { ty = Array _ as ty; _ }, Some span ->
           Elaborate.report elaborate (array_in_c span ty)
@@ -232,6 +256,9 @@ type state = {
   module_ : Modules.t;
   elaborate : Elaborate.t;
   mutable values : value Symbol.Map.t;
+  mutable shared : (Source.Span.t * Ty.t) list;
+      (** the types written in `extern` declarations, to be checked when the
+          members of every struct are known *)
 }
 
 let report st diagnostics =
@@ -286,11 +313,32 @@ let passed_to_c st node : Ty.t -> Ty.t = function
     | Slice _ | Error ) as ty ->
       ty
 
+let share st linkage node ty =
+  match (linkage, Option.bind node span) with
+  | C_symbol, Some span -> st.shared <- (span, ty) :: st.shared
+  | C_symbol, None | (Native | C_header _), _ -> ()
+
+let check_shared st =
+  let structs = Elaborate.structs st.elaborate in
+  let is_array : Ty.t -> bool = function
+    | Array _ -> true
+    | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+    | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+    | Slice _ | Error ->
+        false
+  in
+  let check (span, ty) =
+    Ty.passed_in structs ty |> List.find_opt is_array
+    |> Option.iter (fun array -> report st [ array_in_callback span array ])
+  in
+  List.rev st.shared |> List.iter check
+
 let function_ st decl =
   report st (Annotation.attributes (Fn_decl.attributes decl));
   report st (Annotation.alignas (Fn_decl.alignas decl));
   let linkage = linkage (Fn_decl.specifiers decl) in
   let passed node ty =
+    share st linkage node ty;
     match (linkage, node) with
     | C_symbol, Some node -> passed_to_c st node ty
     | C_symbol, None | (Native | C_header _), _ -> ty
@@ -317,9 +365,12 @@ let variables st decl =
   in
   let variable v =
     let slot = slot ~initializer_:(Variable.initializer_ v) in
-    add st (Variable.name v) { kind = Variable slot; linkage }
+    add st (Variable.name v) { kind = Variable slot; linkage };
+    slot.ty
   in
-  List.iter variable (Var_decl.variables decl)
+  match List.map variable (Var_decl.variables decl) with
+  | ty :: _ -> share st linkage (Var_decl.ty decl) ty
+  | [] -> ()
 
 let enumerator st ({ token; enum; value } : Elaborate.declared) =
   add st (Some token)
@@ -365,9 +416,10 @@ let read target module_ origin ~declared ~included ~constant file =
   List.iter (check_passed_to_c types elaborate declared) type_defs;
   let definition = settled types elaborate in
   let values = Symbol.Map.map (define_value definition) declared.values in
-  let st = { module_; elaborate; values } in
+  let st = { module_; elaborate; values; shared = [] } in
   List.iter (declaration st) decls;
   List.iter (enumerator st) (Elaborate.finish elaborate);
+  check_shared st;
   let is_own = Symbol.Module_id.equal (Modules.id module_) in
   let types =
     types.progress
