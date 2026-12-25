@@ -52,7 +52,11 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 - End-to-end cases live in `test/cases/<category>/` as `name.c6`, with the expected output in `name.stdout` and `name.stderr`, each only when non-empty. A case that needs several files is a directory, and `main.flags` there has options for the command, one on each line. A case that depends on the platform has a `name.only` (or `main.only`), with a line for each system it runs on, as `macosx`, `linux` or `linux arm64`. Categories so far: `syntax` and `c-testsuite` (run with `c6c -fparse-only`), `resolve` (`c6c -fresolve-only`), `types` (`c6c -fsyntax-only`), `run` (`c6 run`) and `same-as-c`, whose files are also compiled as C and must print the same. Every file under `examples/` is also run as a case that must print nothing.
 - Each new feature gets cases, and so does every diagnostic.
 - For every program a feature should accept there are many it should reject, so most of a feature's cases are programs that must not compile. Every "error that names the replacement" in `SPEC.md` gets a case.
-- A diagnostic has a short label on the span and, where it helps, a note or a related span. A message that states a rule says "must".
+- Phrase a diagnostic the way rustc does, and use rustc's own words where it has the same error: `mismatched types`, with the label ``expected `int`, found `bool` `` on the span. Its [style guide](https://rustc-dev-guide.rust-lang.org/diagnostics.html#diagnostic-output-style-guide) applies.
+  - The message says what is wrong and makes sense alone: "cannot assign to a `const` value", not the rule ("what is `const` must not be assigned to") and not the fix.
+  - The label is short and says what is wrong at that place. Where it helps, add a related span.
+  - A `Help` is something that the reader can change. A `Note` is any other fact.
+  - Start each in lower case, end it without a full stop, put code in backticks and use the Oxford comma.
 
 ## Process
 
