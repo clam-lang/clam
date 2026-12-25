@@ -518,6 +518,12 @@ outer: for (size_t i = 0; i < n; i++) {
 
 Error handling is result style: errors are values, a function that can fail says so in its return type, and there is a short form for propagating an error to the caller, which runs deferred statements. The short form is `try f()`, and ignoring an error is an error. The details are not designed yet.
 
+## Building
+
+There are two programs. `c6c` is the compiler: it turns one module into one C file, and starts no other program. `c6` builds a program: it finds the modules from the root's includes, writes a ninja file and runs ninja. Each module has two steps, `c6c` and then `cc`. Modules are compiled in parallel and, after a change, only those that read what changed. If the C of a module stays as it was, `cc` is not run on it.
+
+`c6c` reads the interfaces of included modules from source, and writes a list of the files it read for ninja, as C compilers do. There is no compiled form of an interface, as there is in OCaml, so no module waits for another. The cost is that an interface, and the C headers it includes, are read again for each module that includes it.
+
 ## Build modes
 
 There are three, as in Zig:

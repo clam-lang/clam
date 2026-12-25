@@ -3,6 +3,7 @@ let timeout = 15.
 
 type arguments = {
   c6c : string;
+  c6 : string;
   command : string;
   file : string;
   id : string;
@@ -18,15 +19,32 @@ let flags file =
     |> List.filter (fun line -> not (String.equal line ""))
   else []
 
-(* [run_case C6C COMMAND FILE ID KEEP...] runs [C6C COMMAND FILE] from FILE's directory
+(* The program that a case runs, and its arguments before the file. A program is
+   built with one job, so that the order of its errors is always the same. *)
+let invocation { c6c; c6; command; _ } ~build_dir =
+  match command with
+  | "parse" -> (c6c, [ "-fparse-only" ])
+  | "resolve" -> (c6c, [ "-fresolve-only" ])
+  | "check" -> (c6c, [ "-fsyntax-only" ])
+  | "run" -> (c6, [ "run"; "-j1"; "--build-dir"; build_dir ])
+  | _ -> invalid_arg "run_case: COMMAND is parse, resolve, check or run"
+
+let remove_directory directory =
+  if Sys.file_exists directory then (
+    Sys.readdir directory
+    |> Array.iter (fun name -> Sys.remove (Filename.concat directory name));
+    Sys.rmdir directory)
+
+(* [run_case C6C C6 COMMAND FILE ID KEEP...] runs COMMAND on FILE from its directory
    and leaves its output in [ID.stdout.actual] and [ID.stderr.actual]. An
    empty output file is removed unless its extension is in KEEP, so that a
    case with no expected file passes only when there is no output. *)
 let () =
-  let { c6c; command; file; id; keep } =
+  let ({ command; file; id; keep; _ } as arguments) =
     match Sys.args with
-    | c6c :: command :: file :: id :: keep -> { c6c; command; file; id; keep }
-    | _ -> invalid_arg "run_case: C6C COMMAND FILE ID KEEP..."
+    | c6c :: c6 :: command :: file :: id :: keep ->
+        { c6c; c6; command; file; id; keep }
+    | _ -> invalid_arg "run_case: C6C C6 COMMAND FILE ID KEEP..."
   in
   let stdout_file = Format.asprintf "%s.stdout.actual" id
   and stderr_file = Format.asprintf "%s.stderr.actual" id in
@@ -34,7 +52,12 @@ let () =
   let fd f = Unix.openfile f [ O_WRONLY; O_CREAT; O_TRUNC ] 0o644 in
   let o = fd stdout_file and e = fd stderr_file in
   let cwd = Sys.getcwd () in
-  let c6c = if Filename.is_relative c6c then Filename.concat cwd c6c else c6c in
+  let absolute path =
+    if Filename.is_relative path then Filename.concat cwd path else path
+  in
+  let build_dir = absolute (Format.asprintf "%s.build" id) in
+  let program, args = invocation arguments ~build_dir in
+  let program = absolute program in
   Sys.chdir (Filename.dirname file);
   let stdin = Unix.openfile "/dev/null" [ O_RDONLY ] 0 in
   let run_command prog args =
@@ -65,9 +88,9 @@ let () =
     in
     wait ()
   in
-  (* c6c exits 2 when the file has an error, and its diagnostics say so. Any
+  (* c6c and c6 exit 2 when the file has an error, and its diagnostics say so. Any
      other failure ends stderr with the exit status, so it can't pass for a
-     success. `c6c run` can also exit 2 because the program did. *)
+     success. `c6 run` can also exit 2 because the program did. *)
   let record_failure status =
     let line =
       match status with
@@ -81,7 +104,8 @@ let () =
         ignore (Unix.write_substring e msg 0 (String.length msg)))
   in
   let file = Filename.basename file in
-  record_failure (run_command c6c ((command :: flags file) @ [ file ]));
+  record_failure (run_command program (args @ flags file @ [ file ]));
+  remove_directory build_dir;
   Unix.close stdin;
   Sys.chdir cwd;
   Unix.close o;

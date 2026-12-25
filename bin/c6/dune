@@ -1,0 +1,7 @@
+(executable
+ (name main)
+ (public_name c6)
+ (package c6)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx cmdliner unix driver build_plan flags))

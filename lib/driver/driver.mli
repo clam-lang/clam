@@ -1,4 +1,4 @@
-(** Reads files, runs the phases over them and runs the C compiler. *)
+(** Reads files, and runs the phases over them. *)
 
 type source = {
   path : string;  (** as it was reached, for people *)
@@ -15,14 +15,11 @@ type 'a outcome = {
 type options = {
   include_paths : string list;  (** `-I`: where C headers are looked for *)
   defines : string list;  (** `-D`: macros defined before every C header *)
-  library_paths : string list;  (** `-L` *)
-  libraries : string list;  (** `-l` *)
 }
 (** As the C compiler has them. *)
 
 type failure = string
-(** What went wrong outside the language: a file that cannot be read, or a
-    failure of the C compiler. *)
+(** What went wrong outside the language: a file that cannot be read. *)
 
 val resolve : options -> string -> (unit outcome, failure) result
 (** Resolve the names of the module in a [.c6] file, against the interfaces of
@@ -31,11 +28,29 @@ val resolve : options -> string -> (unit outcome, failure) result
 val check : options -> string -> (unit outcome, failure) result
 (** The same, and type check it. *)
 
-val build : options -> string -> output:string -> (unit outcome, failure) result
-(** Check a file and every module it includes, each on its own, and link them
-    into an executable. The file is the program's root: it has the `main` that
-    the program starts at. *)
+(** Whether a module is the one with the `main` that a program starts at. *)
+type role = Module | Root
 
-val run : options -> string -> (int outcome, failure) result
-(** Build a file as [build] does, run it and give its exit status, which is 128
-    and the signal's number when a signal stops it. *)
+type compiled = {
+  c : string;
+  files : string list;  (** every file that was read, C headers too *)
+}
+
+val compile : options -> role -> string -> (compiled outcome, failure) result
+(** Check a module and compile it to C, against the interfaces of the modules it
+    includes. That of a [Root] ends with C's `main`. *)
+
+val runtime : string
+(** The C that every program needs once, whatever its modules. *)
+
+type scanned = {
+  implementation : string;
+  interfaces : string list;
+      (** the files that compiling it reads for the module's own interface and
+          for each module it includes itself *)
+}
+
+val scan : string -> (scanned list, failure) result
+(** The modules of the program whose root is a [.c6] file, the root first. The
+    files are only parsed. A module that cannot be found is left out, as
+    compiling the one that includes it reports it. *)

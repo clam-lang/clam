@@ -31,5 +31,8 @@ val combine :
 (** Whether one C file can include all that these need and have each mean what
     it does by itself. [root] is as for {!C_include.include_all}. *)
 
+val files : t -> string list
+(** Every header read so far, with those that other headers include. *)
+
 val types : t -> Interface.t
 (** Of everything in the modules given so far. *)

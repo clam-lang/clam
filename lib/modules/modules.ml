@@ -642,6 +642,24 @@ let bind_include include_ macro name st =
       | Ok m -> add_module name (Known m) st
       | Error diagnostic -> st |> report diagnostic |> add_module name Unknown)
 
+let included_module = function
+  | Decl_module decl -> (
+      match Module_decl.form decl with
+      | Some (Module_bound (Me_macro macro)) when Include.is_include macro -> (
+          match Include.of_macro macro with
+          | Module name -> Some name
+          | C_headers _ | System_module _ | Source_extension _ | Several_modules
+          | Malformed ->
+              None)
+      | Some
+          ( Module_bound _ | Module_with_body _ | Functor_with_body _
+          | Functor_declared _ )
+      | None ->
+          None)
+  | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _
+  | Decl_attr _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
+      None
+
 let module_not_implemented decl what st =
   st
   |> not_implemented_node decl what

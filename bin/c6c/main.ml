@@ -10,103 +10,190 @@ let report ({ path; text; diagnostics } : Driver.source) =
   |> List.iter (fun d ->
       prerr_endline (Report.render ~color:false ~file:path ~src:text d))
 
+let failed = 2
+
 let exit_status diagnostics =
-  if List.exists Source.Diagnostic.is_error diagnostics then 2 else 0
+  if List.exists Source.Diagnostic.is_error diagnostics then failed else 0
+
+let fail message =
+  Format.eprintf "c6c: %s@." message;
+  failed
 
 let parse path =
   match In_channel.with_open_bin path In_channel.input_all with
-  | exception Sys_error message ->
-      Format.eprintf "c6c: %s@." message;
-      2
+  | exception Sys_error message -> fail message
   | src ->
       let file = Filename.basename path in
       let diagnostics = Source.Diagnostic.sort_by_position (front_end src) in
       report { path = file; text = src; diagnostics };
       exit_status diagnostics
 
-(* Print what the driver found, and give the exit status: 2 for an error, and
-   otherwise what [status] makes of the result. *)
-let finish ~status = function
-  | Error message ->
-      Format.eprintf "c6c: %s@." message;
-      2
-  | Ok ({ sources; output } : _ Driver.outcome) ->
-      List.iter report sources;
-      Option.fold ~none:2 ~some:status output
+(* Whose errors are printed. *)
+type reported =
+  | Every_file
+  | Own_files  (** the module's and its interface's *)
 
-let succeed () = 0
-let resolve options path = Driver.resolve options path |> finish ~status:succeed
-let check options path = Driver.check options path |> finish ~status:succeed
+let is_reported reported ~module_ (source : Driver.source) =
+  match reported with
+  | Every_file -> true
+  | Own_files ->
+      String.equal
+        (Filename.remove_extension source.path)
+        (Filename.remove_extension module_)
 
-let build options path output =
-  Driver.build options path ~output |> finish ~status:succeed
+(* Print what the driver found, and do something with the result if there is
+   one. *)
+let finish reported path ~f = function
+  | Error message -> fail message
+  | Ok ({ sources; output } : _ Driver.outcome) -> (
+      List.filter (is_reported reported ~module_:path) sources
+      |> List.iter report;
+      match output with
+      | None -> failed
+      | Some output ->
+          f output;
+          0)
 
-let run options path = Driver.run options path |> finish ~status:Fun.id
+(* A path in a makefile, as a C compiler writes one. *)
+let escape path =
+  String.to_seq path
+  |> Seq.map (function
+    | (' ' | '#' | '\\') as c -> Format.asprintf "\\%c" c
+    | '$' -> "$$"
+    | c -> String.make 1 c)
+  |> List.of_seq |> String.concat ""
 
-let each letter ~docv ~doc =
-  Arg.(value & opt_all string [] & info [ letter ] ~docv ~doc)
+let write_depfile ~output files path =
+  Out_channel.with_open_bin path (fun channel ->
+      (escape output ^ ":") :: List.map escape files
+      |> String.concat " \\\n  "
+      |> Out_channel.output_string channel;
+      Out_channel.output_char channel '\n')
 
-let include_paths =
-  each "I" ~docv:"DIR"
-    ~doc:
-      "Look for C headers in $(docv), before the directories of the C compiler."
+type output = { path : string option; depfile : string option }
 
-let defines =
-  each "D" ~docv:"MACRO[=VALUE]"
-    ~doc:
-      "Define $(docv) before every C header. The value is 1 if there is none."
+let read path =
+  match In_channel.with_open_bin path In_channel.input_all with
+  | text -> Some text
+  | exception Sys_error _ -> None
 
-let library_paths = each "L" ~docv:"DIR" ~doc:"Look for libraries in $(docv)."
-let libraries = each "l" ~docv:"LIBRARY" ~doc:"Link with $(docv)."
+(* A file that has the text already keeps its time, so that a build knows that
+   nothing which is made from it changes. *)
+let write path text =
+  if read path <> Some text then
+    Out_channel.with_open_bin path (fun channel ->
+        Out_channel.output_string channel text)
 
-let options ~library_paths ~libraries =
-  let make include_paths defines library_paths libraries : Driver.options =
-    { include_paths; defines; library_paths; libraries }
+let write_output { path; _ } text =
+  match path with None -> print_string text | Some path -> write path text
+
+let compile options reported role output path =
+  Driver.compile options role path
+  |> finish reported path ~f:(fun ({ c; files } : Driver.compiled) ->
+      write_output output c;
+      match output with
+      | { path = Some output; depfile = Some depfile } ->
+          write_depfile ~output files depfile
+      | { path = None; _ } | { depfile = None; _ } -> ())
+
+let runtime output =
+  write_output output Driver.runtime;
+  0
+
+(* How far a file is taken. *)
+type action = Parse | Resolve | Check | Compile
+
+let run_on path action options reported role output =
+  match action with
+  | Parse -> parse path
+  | Resolve -> Driver.resolve options path |> finish reported path ~f:ignore
+  | Check -> Driver.check options path |> finish reported path ~f:ignore
+  | Compile -> compile options reported role output path
+
+type input = Runtime | Module_file
+
+let run input action options reported role output path =
+  match (input, path) with
+  | Runtime, None -> runtime output
+  | Module_file, Some path -> run_on path action options reported role output
+  | Runtime, Some _ -> fail "`--runtime` takes no file"
+  | Module_file, None -> fail "there is no file to compile"
+
+let action =
+  let stages =
+    [ ("syntax-only", Check); ("parse-only", Parse); ("resolve-only", Resolve) ]
   in
-  Term.(const make $ include_paths $ defines $ library_paths $ libraries)
+  Arg.(
+    value
+    & opt (enum stages) Compile
+    & info [ "f" ] ~docv:"STAGE"
+        ~doc:
+          "Only report errors: `-fsyntax-only` finds all of them, and \
+           `-fparse-only` and `-fresolve-only` stop earlier."
+        ~absent:"compile to C")
 
-let checking = options ~library_paths:(Term.const []) ~libraries:(Term.const [])
-let linking = options ~library_paths ~libraries
-let file = Arg.(required & pos 0 (some string) None & info [] ~docv:"FILE")
+let input =
+  Arg.(
+    value
+    & vflag Module_file
+        [
+          ( Runtime,
+            info [ "runtime" ]
+              ~doc:"Write the C that every program needs once. Takes no FILE."
+          );
+        ])
 
-let parse_cmd =
-  Cmd.v
-    (Cmd.info "parse" ~doc:"Parse FILE and print its diagnostics.")
-    Term.(const parse $ file)
+let options =
+  let make include_paths defines : Driver.options =
+    { include_paths; defines }
+  in
+  Term.(const make $ Flags.include_paths $ Flags.defines)
 
-let resolve_cmd =
-  Cmd.v
-    (Cmd.info "resolve"
-       ~doc:"Resolve the names in FILE and print its diagnostics.")
-    Term.(const resolve $ checking $ file)
+let reported =
+  Arg.(
+    value
+    & vflag Every_file
+        [
+          ( Own_files,
+            info [ "own-errors" ]
+              ~doc:
+                "Do not print the errors of the modules that FILE includes. \
+                 For a build that compiles those too." );
+        ])
 
-let check_cmd =
-  Cmd.v
-    (Cmd.info "check" ~doc:"Type check FILE and print its diagnostics.")
-    Term.(const check $ checking $ file)
+let role =
+  Arg.(
+    value
+    & vflag Driver.Module
+        [
+          ( Driver.Root,
+            info [ "root" ] ~doc:"The program starts at the `main` of FILE." );
+        ])
 
 let output =
-  Arg.(
-    required
-    & opt (some string) None
-    & info [ "o" ] ~docv:"OUT" ~doc:"Write the executable to $(docv).")
+  let path =
+    Arg.(
+      value
+      & opt (some string) None
+      & info [ "o" ] ~docv:"OUT"
+          ~doc:"Write the C to $(docv), if it is not there already.")
+  in
+  let depfile =
+    Arg.(
+      value
+      & opt (some string) None
+      & info [ "depfile" ] ~docv:"PATH"
+          ~doc:
+            "Write the files that were read to $(docv), as a makefile's rule \
+             (with `-o`).")
+  in
+  Term.(const (fun path depfile -> { path; depfile }) $ path $ depfile)
 
-let build_cmd =
-  Cmd.v
-    (Cmd.info "build"
-       ~doc:"Build the program whose root is FILE, in debug mode.")
-    Term.(const build $ linking $ file $ output)
-
-let run_cmd =
-  Cmd.v
-    (Cmd.info "run"
-       ~doc:
-         "Build the program whose root is FILE, run it and exit as it does. If \
-          a signal stops it, the exit status is 128 and the signal's number.")
-    Term.(const run $ linking $ file)
+let file = Arg.(value & pos 0 (some string) None & info [] ~docv:"FILE")
 
 let () =
-  Cmd.group
-    (Cmd.info "c6c" ~doc:"The C6 compiler.")
-    [ parse_cmd; resolve_cmd; check_cmd; build_cmd; run_cmd ]
+  Cmd.v
+    (Cmd.info "c6c" ~doc:"Compile one C6 module to C. `c6` builds a program.")
+    Term.(
+      const run $ input $ action $ options $ reported $ role $ output $ file)
   |> Cmd.eval' |> exit

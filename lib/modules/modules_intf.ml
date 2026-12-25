@@ -69,6 +69,9 @@ module type S = sig
   val next_index : t -> int
   (** The first index that no symbol of the module's top level has. *)
 
+  val included_module : Ast.decl -> string option
+  (** The name in [module m = #include "name";] when it is of a C6 module. *)
+
   val of_headers : tags:(string * tag) list -> (string * entity entry) list -> t
   (** The declarations of C headers. The last of a name counts. *)
 
