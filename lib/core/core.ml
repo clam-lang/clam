@@ -75,7 +75,9 @@ type expr =
   | Constant of constant
       (** One that is an address, a slice, an array, a struct or a union is only
           in the value of a variable, whose type it has. *)
-  | Load of place  (** the value there *)
+  | Load of place
+      (** the value there. That of a bit-field has the member's own type,
+          whatever it is laid out as. *)
   | Address_of of place
   | Member_of of { value : expr; member : member; ty : ty }
   | Make_struct of Symbol.Body_id.t * expr list  (** a value for each member *)
