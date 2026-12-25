@@ -1,0 +1,8 @@
+error: attempt to use a non-constant value in the initializer of a module-level variable
+    ┌─ main.clm:4:14
+  4 │  int global = own::TICK;
+    │               ^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in a `case` label
+    ┌─ main.clm:9:14
+  9 │          case own::TICK: return 2;
+    │               ^^^^^^^^^ non-constant value

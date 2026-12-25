@@ -1,0 +1,23 @@
+COMMA 3, ticks 1
+COMMA_FLOAT 1.5, ticks 2
+COMMA_CHAR 120, ticks 3
+COMMA_ENUM 1, ticks 4
+COMMA_TWICE 4, ticks 6
+TIMES_ZERO 0, ticks 7
+AND_ZERO 0, ticks 8
+ASSIGNS 100, ticks 100
+STEPS 100, ticks 101
+ADDS 6, ticks 106
+MEASURED 2.5, ticks 116
+NOT_CALLED 5, ticks 116
+SHORT_CIRCUIT 0, ticks 116
+SIZE_OF 4, ticks 116
+NUMBER 42, ticks 116
+SUM 7, ticks 116
+FROM_CONST 8, ticks 116
+REAL 0.75, ticks 116
+ENUM 1, ticks 116
+LETTER 97, ticks 116
+LARGE 18446744073709551615, ticks 116
+5 0
+a constant

@@ -1,0 +1,12 @@
+module own = #include "own.h";
+
+int constant = own::THREE;
+int global = own::TICK;
+
+int main(int n) {
+    switch (n) {
+        case own::THREE: return 1;
+        case own::TICK: return 2;
+        default: return 0;
+    }
+}
