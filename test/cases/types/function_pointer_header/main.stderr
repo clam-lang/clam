@@ -11,7 +11,7 @@ error: a pointer to a function that may be null must not be called
     ┌─ main.c6:12:5
  12 │      h.apply(1);
     │      ^^^^^^^ has type `int(int)*?`
-    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
 error: expected a value of type `either`
     ┌─ main.c6:13:13
  13 │      h.take!(1);

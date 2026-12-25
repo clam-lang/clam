@@ -2,12 +2,12 @@ error: expected a value of type `int*`
     ┌─ conditional_types.c6:4:14
   4 │      int* d = b;
     │               ^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
 error: expected a value of type `int*`
     ┌─ conditional_types.c6:6:22
   6 │      int* g = c ? p : q;
     │                       ^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
 error: the type of a braced initializer must be known where it is
     ┌─ conditional_types.c6:9:18
   9 │      auto j = c ? { 1 } : 2;

@@ -11,8 +11,8 @@ let pair a b =
 let use_nullptr = "the null pointer is written `nullptr`"
 
 let may_be_null =
-  "it may be null: check it first, as in `if (p)`, or write `p!` where it \
-   never is"
+  "it may be null: check it first, as in `if (p)`, or use `p!` if it is never \
+   null"
 
 let written_as ty =
   Format.asprintf "write the conversion: `#cast(%a, ...)`" Ty.pp ty
