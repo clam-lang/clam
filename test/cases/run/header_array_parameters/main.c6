@@ -1,0 +1,48 @@
+module own = #include "own.h";
+module c = #include("<stdio.h>", "<unistd.h>", "<stdlib.h>");
+
+int sum(int count, const int*? values) {
+    int total = 0;
+    for (int i = 0; i < count; i++) total += values![i];
+    return total;
+}
+
+int sum_sized(int count, int*? values) { return sum(count, values); }
+
+void swap(int*? p) {
+    int first = p![0];
+    p![0] = p![1];
+    p![1] = first;
+}
+
+int first(const int*? p) { return p![0]; }
+int corner(int[3]*? g) { return g![1][2]; }
+int apply(int(int)*? f, int x) { return f!(x); }
+int twice(int x) { return x * 2; }
+
+int main() {
+    int[2] ends = {};
+    if (c::pipe(&ends[0]) != 0) return 1;
+    c::write(ends[1], c"hello", 5);
+    char[6] text = {};
+    c::read(ends[0], &text[0], 5);
+    c::printf(c"%s\n", &text[0]);
+
+    double[3] load = {};
+    c::printf(c"%d\n", c::getloadavg(&load[0], 3));
+
+    int[2] pair = { 3, 4 };
+    own::change change = swap;
+    own::read_only read_only = first;
+    change!(&pair[0]);
+    c::printf(c"%d %d %d\n", pair[0], pair[1], read_only!(&pair[0]));
+    own::reduce reduce = sum;
+    own::reduce_sized reduce_sized = sum_sized;
+    c::printf(c"%d %d\n", reduce!(2, &pair[0]), reduce_sized!(2, &pair[0]));
+    int[2][3] grid = { { 1, 2, 3 }, { 4, 5, 6 } };
+    own::corner last = corner;
+    c::printf(c"%d\n", last!(&grid[0]));
+    own::apply applied = apply;
+    c::printf(c"%d\n", applied!(twice, 21));
+    return 0;
+}

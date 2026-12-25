@@ -154,12 +154,28 @@ let rec unsupported position ty =
     | Array { length; element }, _ ->
         if length > 0 then unsupported Value element else this
     | Function_type, Pointee ->
-        let { Clang.result; params; is_variadic = _ } = Clang.signature ty in
-        List.find_map (unsupported Pointee) (result :: params)
+        unsupported_in_signature ~result:Pointee ~parameter:Pointee ty
     | Function_type, (Value | Result) -> this
     | Enumeration cursor, _ ->
         if Option.is_some (integer_of_enum cursor) then None else this
-    | (Invalid | Unknown_shape), _ -> this
+    | (Unsized_array _ | Invalid | Unknown_shape), _ -> this
+
+and unsupported_in_signature ~result:position ~parameter ty =
+  let { Clang.result; params; is_variadic = _ } = Clang.signature ty in
+  match unsupported position result with
+  | Some _ as text -> text
+  | None -> List.find_map (unsupported_parameter parameter) params
+
+(* An array or a function there is a pointer to it. *)
+and unsupported_parameter position ty =
+  match Clang.shape ty with
+  | (Array _ | Unsized_array _) when Clang.is_volatile ty ->
+      Some (Clang.text ty)
+  | Array { element; _ } | Unsized_array element -> unsupported Pointee element
+  | Function_type -> unsupported Pointee ty
+  | Void | Bool | Integer _ | Floating _ | Pointer _ | Record _ | Enumeration _
+  | Invalid | Unknown_shape ->
+      unsupported position ty
 
 (* The fields of a struct or a union, if it can be used in full. *)
 and complete cursor =
@@ -244,14 +260,30 @@ let rec slot import ty : Ty.slot =
         match integer_of_enum cursor with
         | Some integer -> Ty.mutable_ (Integer integer)
         | None -> failwith "an enum with no enumerators")
-    | Invalid | Unknown_shape -> failwith "a C type that is not supported"
+    | Unsized_array _ | Invalid | Unknown_shape ->
+        failwith "a C type that is not supported"
   in
   Ty.qualify constness unqualified
 
 and signature import ty : Ty.signature =
   let { Clang.result; params; is_variadic } = Clang.signature ty in
-  let value ty = (slot import ty).ty |> Ty.copied in
-  { params = List.map value params; result = value result; is_variadic }
+  {
+    params = List.map (parameter import) params;
+    result = Ty.copied (slot import result).ty;
+    is_variadic;
+  }
+
+and parameter import ty : Ty.t =
+  match Clang.shape ty with
+  | Array { element; _ } | Unsized_array element ->
+      let constness : Ty.constness =
+        if Clang.is_const ty then Const else Mutable
+      in
+      Optional (Pointer (Ty.qualify constness (slot import element)))
+  | Function_type -> Optional (Pointer (slot import ty))
+  | Void | Bool | Integer _ | Floating _ | Pointer _ | Record _ | Enumeration _
+  | Invalid | Unknown_shape ->
+      Ty.copied (slot import ty).ty
 
 (* An enum keeps the sign that the C compiler gives it. *)
 and laid_out_as ty : Ty.t =
@@ -358,10 +390,8 @@ let linked import cursor name kind ~unsupported ~convert : entry =
 
 let function_ import cursor name =
   let ty = Clang.type_ cursor in
-  let { Clang.result; params; is_variadic = _ } = Clang.signature ty in
   let unsupported =
-    unsupported Result result :: List.map (unsupported Value) params
-    |> List.find_map Fun.id
+    unsupported_in_signature ~result:Result ~parameter:Value ty
   in
   let convert () : Interface.kind = Function (signature import ty) in
   linked import cursor name Function ~unsupported ~convert

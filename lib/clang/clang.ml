@@ -177,6 +177,7 @@ type shape =
   | Enumeration of cursor
   | Function_type
   | Array of { element : ty; length : int }
+  | Unsized_array of ty
   | Invalid
   | Unknown_shape
 
@@ -217,6 +218,8 @@ let rec shape ty =
       else if is T.constant_array then
         Array
           { element = F.element ty; length = Signed.LLong.to_int (F.length ty) }
+      else if is T.incomplete_array || is T.variable_array then
+        Unsized_array (F.element ty)
       else if is T.invalid then Invalid
       else
         (* Other ways of writing a type, such as `typeof`. *)

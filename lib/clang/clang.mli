@@ -102,6 +102,8 @@ type shape =
   | Enumeration of cursor
   | Function_type
   | Array of { element : ty; length : int }
+  | Unsized_array of ty
+      (** of these elements, with no length or one that is not constant *)
   | Invalid  (** of a declaration with an error *)
   | Unknown_shape
 

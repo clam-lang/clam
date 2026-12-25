@@ -110,4 +110,6 @@ module Types (F : Ctypes.TYPE) = struct
   let function_proto = int_constant "CXType_FunctionProto"
   let function_no_proto = int_constant "CXType_FunctionNoProto"
   let constant_array = int_constant "CXType_ConstantArray"
+  let incomplete_array = int_constant "CXType_IncompleteArray"
+  let variable_array = int_constant "CXType_VariableArray"
 end
