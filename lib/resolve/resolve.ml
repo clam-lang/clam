@@ -410,8 +410,13 @@ let run module_ file =
 let definition (token : Token.t) t =
   Offsets.find_opt token.span.start t.definitions
 
-let use p t =
-  Option.bind (span p) (fun span -> Offsets.find_opt span.start t.uses)
+let definition_start symbol t =
+  Offsets.to_seq t.definitions
+  |> Seq.find_map (fun (start, defined) ->
+      if Symbol.equal defined symbol then Some start else None)
+
+let use_at start t = Offsets.find_opt start t.uses
+let use p t = Option.bind (span p) (fun span -> use_at span.start t)
 
 let pp ppf t =
   let entries what symbols =

@@ -9,3 +9,6 @@ type position = { line : int; column : int }
 
 val position : t -> int -> position
 (** Of an offset in the text. *)
+
+val start : t -> int -> int option
+(** The offset that a line starts at, by its number from 1. *)

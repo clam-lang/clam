@@ -11,6 +11,23 @@ type 'a outcome = { sources : source list; output : 'a option }
 type options = { include_paths : string list; defines : string list }
 type failure = string
 
+type file = {
+  path : string;
+  text : string;
+  tree : Ast.file;
+  origin : Symbol.Body_id.origin;
+  names : Modules.t;
+}
+
+type analysis = {
+  root : file;
+  files : file list;
+  diagnostics : Source.Diagnostic.t list;
+  uses : Resolve.t;
+  types : Interface.t;
+  functions : Typed.fn list;
+}
+
 exception Failed of failure
 
 type interface = { names : Modules.t; types : Interface.t }
@@ -18,8 +35,10 @@ type interface = { names : Modules.t; types : Interface.t }
 
 type state = {
   options : options;
+  open_files : string String.Map.t;  (** the text of each, by its path *)
   mutable read : source list;  (** the last one first *)
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
+  mutable trees : file list;  (** those of the modules read so far *)
   headers : C_headers.t;
 }
 
@@ -35,6 +54,29 @@ let included_types st ~by =
     (Ids.remove by st.interfaces)
     (Interface.union (C_headers.types st.headers) (Interface.prelude target))
 
+(* A path with symbolic links followed. The file itself need not exist, since one
+   that is open in an editor may not be saved yet. *)
+let canonical path =
+  match Unix.realpath path with
+  | path -> path
+  | exception Unix.Unix_error (ENOENT, _, _) ->
+      Filename.concat
+        (Unix.realpath (Filename.dirname path))
+        (Filename.basename path)
+
+let canonical_opt path =
+  match canonical path with
+  | path -> Some path
+  | exception Unix.Unix_error _ -> None
+
+let open_text st path =
+  if String.Map.is_empty st.open_files then None
+  else
+    canonical_opt path
+    |> Option.and_then (fun path -> String.Map.find_opt path st.open_files)
+
+let exists st path = Option.is_some (open_text st path) || Sys.file_exists path
+
 type parsed = {
   path : string;
   text : string;
@@ -42,10 +84,13 @@ type parsed = {
   parse_diagnostics : Source.Diagnostic.t list;
 }
 
-let read path = In_channel.with_open_bin path In_channel.input_all
+let read st path =
+  match open_text st path with
+  | Some text -> text
+  | None -> In_channel.with_open_bin path In_channel.input_all
 
-let parse path =
-  let text = read path in
+let parse st path =
+  let text = read st path in
   let lexed = Lexer.run text in
   let tree, diagnostics = Parser.parse_file lexed.tokens in
   match Ast.file (Cst.Node.root tree) with
@@ -70,9 +115,11 @@ let interface_of base = Format.asprintf "%s.c6i" base
 let origin_of path : Symbol.Body_id.origin =
   if Filename.check_suffix path ".c6i" then Interface else Implementation
 
+let file_of ({ path; text; file; _ } : parsed) names =
+  { path; text; tree = file; origin = origin_of path; names }
+
 (* The module of a file, by the path without the extension. *)
-let id_of path =
-  Module_id.of_path (Filename.remove_extension (Unix.realpath path))
+let id_of path = Module_id.of_path (Filename.remove_extension (canonical path))
 
 (* From the first time a module is in the path of includes that led here, back
    to itself. *)
@@ -134,7 +181,7 @@ let rec include_ st ~including ~from :
 and include_module st ~including ~from name =
   let base = beside from name in
   match
-    List.find_opt Sys.file_exists [ interface_of base; implementation_of base ]
+    List.find_opt (exists st) [ interface_of base; implementation_of base ]
   with
   | None -> Modules.Not_found
   | Some path -> (
@@ -147,7 +194,7 @@ and include_module st ~including ~from name =
 
 (* A module as others see it: its [.c6i], or its [.c6] when it has none. *)
 and read_interface st ~including id path =
-  let parsed = parse path in
+  let parsed = parse st path in
   let include_ = include_ st ~including:(id :: including) ~from:path in
   let names, name_diagnostics =
     if Filename.check_suffix path ".c6i" then
@@ -160,13 +207,14 @@ and read_interface st ~including id path =
       parsed.file
   in
   finish st parsed (name_diagnostics @ type_diagnostics);
+  st.trees <- file_of parsed names :: st.trees;
   let interface = { names; types } in
   st.interfaces <- Ids.add id interface st.interfaces;
   interface
 
 let own_interface st id path =
   let path = interface_of (Filename.remove_extension path) in
-  match (Sys.file_exists path, Ids.find_opt id st.interfaces) with
+  match (exists st path, Ids.find_opt id st.interfaces) with
   | false, _ -> None
   | true, Some interface -> Some interface
   | true, None -> Some (read_interface st ~including:[] id path)
@@ -188,7 +236,7 @@ let resolve_module st path =
   require_implementation path;
   let id = id_of path in
   let interface = own_interface st id path in
-  let parsed = parse path in
+  let parsed = parse st path in
   let include_ = include_ st ~including:[ id ] ~from:path in
   let names, name_diagnostics =
     Modules.of_implementation id
@@ -245,16 +293,21 @@ let catching f =
   | exception Unix.Unix_error (error, _, file) ->
       Error (Format.asprintf "%s: %s" file (Unix.error_message error))
 
-let start options f =
+let with_state options ~open_files f =
   let st =
     {
       options;
+      open_files;
       read = [];
       interfaces = Ids.empty;
+      trees = [];
       headers = C_headers.create ();
     }
   in
-  catching @@ fun () ->
+  catching @@ fun () -> f st
+
+let start options f =
+  with_state options ~open_files:String.Map.empty @@ fun st ->
   let output = f st in
   outcome st output
 
@@ -263,6 +316,52 @@ let resolve options path =
   let { parsed; diagnostics; _ } = resolve_module st path in
   finish st parsed diagnostics;
   Some ()
+
+let diagnostics_of st path =
+  st.read
+  |> List.find_opt (fun (s : source) -> String.equal s.path path)
+  |> Option.fold ~none:[] ~some:(fun (s : source) -> s.diagnostics)
+
+let analyse_implementation st path =
+  let { module_ = { parsed; names; uses; types; _ }; typed } =
+    check_module st path
+  in
+  let root = file_of parsed names in
+  {
+    root;
+    files = root :: st.trees;
+    diagnostics = diagnostics_of st path;
+    uses;
+    types;
+    functions = typed.functions;
+  }
+
+let analyse_interface st path =
+  let id = id_of path in
+  let ({ types; _ } : interface) = read_interface st ~including:[] id path in
+  match st.trees with
+  | [] -> failwith "an interface that was read has no tree"
+  | root :: _ ->
+      {
+        root;
+        files = st.trees;
+        diagnostics = diagnostics_of st path;
+        uses = Resolve.empty;
+        types = Interface.union types (included_types st ~by:id);
+        functions = [];
+      }
+
+let analyse options ~open_files path =
+  let open_files =
+    open_files |> List.to_seq
+    |> Seq.filter_map (fun (path, text) ->
+        canonical_opt path |> Option.map (fun path -> (path, text)))
+    |> String.Map.of_seq
+  in
+  with_state options ~open_files @@ fun st ->
+  match origin_of path with
+  | Interface -> analyse_interface st path
+  | Implementation -> analyse_implementation st path
 
 let entry_error st (parsed : parsed) message =
   finish st parsed [ Source.Diagnostic.file_error message ];
@@ -372,8 +471,8 @@ let module_without_code base =
           (implementation_of base) (interface_of base)))
 
 (* The paths of the modules a file includes, each without its extension. *)
-let included_by path =
-  Ast.File.decls (parse path).file
+let included_by st path =
+  Ast.File.decls (parse st path).file
   |> List.filter_map Modules.included_module
   |> List.map (beside path)
 
@@ -388,11 +487,11 @@ let require_code base =
 let interface_file base =
   List.find_opt Sys.file_exists [ interface_of base; implementation_of base ]
 
-let scan_module base =
+let scan_module st base =
   let own_interface = List.filter Sys.file_exists [ interface_of base ] in
   let included =
     own_interface @ [ implementation_of base ]
-    |> List.concat_map included_by
+    |> List.concat_map (included_by st)
     |> List.filter (fun base -> Option.is_some (interface_file base))
   in
   let interfaces =
@@ -402,14 +501,15 @@ let scan_module base =
   ({ implementation = implementation_of base; interfaces }, included)
 
 let scan path =
-  catching @@ fun () ->
+  with_state { include_paths = []; defines = [] } ~open_files:String.Map.empty
+  @@ fun st ->
   require_implementation path;
   let rec visit (seen, modules) base =
     require_code base;
     let id = id_of (implementation_of base) in
     if Ids.mem id seen then (seen, modules)
     else
-      let module_, included = scan_module base in
+      let module_, included = scan_module st base in
       List.fold ~init:(Ids.add id () seen, module_ :: modules) visit included
   in
   let _, modules = visit (Ids.empty, []) (Filename.remove_extension path) in

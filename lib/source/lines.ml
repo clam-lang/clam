@@ -17,3 +17,7 @@ let position starts offset =
   in
   let line = find 0 (Array.length starts) in
   { line = line + 1; column = offset - starts.(line) + 1 }
+
+let start starts line =
+  if line >= 1 && line <= Array.length starts then Some starts.(line - 1)
+  else None
