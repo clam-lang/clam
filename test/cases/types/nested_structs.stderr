@@ -1,0 +1,14 @@
+error: a struct, a union or an enum union must not contain itself
+    ┌─ nested_structs.c6:46:45
+ 46 │  type Itself = struct { S40 a; S40 b; Itself c; };
+    │                                              ^ has the type in it
+    = a pointer to it has a fixed size: `T*` or `T*?`
+error: what is `const` must not be assigned to
+    ┌─ nested_structs.c6:51:5
+ 51 │      *r = *r;
+    │      ^^ `HasConstant` has a `const` member
+error: a braced initializer must give every member a value
+    ┌─ nested_structs.c6:52:10
+ 52 │      *s = {};
+    │           ^^ missing `a`, `b`, `c`
+    = `{}` cannot make every member zero: `c` is of type `int*`, which has no zero
