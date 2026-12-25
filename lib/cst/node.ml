@@ -1,5 +1,5 @@
 type t = { green : Green.t; parent : t option; index : int }
-type token = { token : Token.t; owner : t; position : int }
+type token = { token : Token.t; owner : t }
 type element = Node of t | Token of token
 
 let root green = { green; parent = None; index = 0 }
@@ -13,16 +13,12 @@ let equal a b =
   | None, None -> true
   | Some _, None | None, Some _ -> false
 
-let element parent index = function
-  | Green.Tree green -> Node { green; parent = Some parent; index }
-  | Green.Token token -> Token { token; owner = parent; position = index }
-
 let children n =
   let parent = Some n in
   n.green.children
   |> List.mapi (fun index -> function
     | Green.Tree green -> Node { green; parent; index }
-    | Green.Token token -> Token { token; owner = n; position = index })
+    | Green.Token token -> Token { token; owner = n })
 
 let child_nodes n =
   let parent = Some n in
@@ -47,13 +43,10 @@ let find_child_node f n =
   go 0 n.green.children
 
 let tokens n =
-  let rec go position = function
-    | [] -> []
-    | Green.Token token :: rest ->
-        { token; owner = n; position } :: go (position + 1) rest
-    | Green.Tree _ :: rest -> go (position + 1) rest
-  in
-  go 0 n.green.children
+  n.green.children
+  |> List.filter_map (function
+    | Green.Token token -> Some { token; owner = n }
+    | Green.Tree _ -> None)
 
 let parent n = n.parent
 
@@ -61,14 +54,6 @@ let rec ancestors n =
   n :: (match n.parent with Some p -> ancestors p | None -> [])
 
 let token_ancestors t = ancestors t.owner
-
-let sibling n delta =
-  Option.bind n.parent @@ fun p ->
-  let i = n.index + delta in
-  List.nth_opt p.green.children i |> Option.map (element p i)
-
-let next_sibling n = sibling n 1
-let prev_sibling n = if n.index = 0 then None else sibling n (-1)
 
 let rec edge_token pick (g : Green.t) =
   g.children |> pick
