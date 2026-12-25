@@ -34,10 +34,14 @@ val combine :
 val files : t -> Path.t list
 (** Every header read so far, with those that other headers include. *)
 
-val places : t -> C_include.place Symbol.Map.t
-(** Where the headers declare each name in the modules given so far: at its
-    definition if they have it. What a macro declares is where the macro is
-    used. *)
+type places = {
+  declared : C_include.place;  (** the first time *)
+  defined : C_include.place option;  (** if the headers have its definition *)
+}
+
+val places : t -> places Symbol.Map.t
+(** Where each name in the modules given so far is. What a macro declares is
+    where the macro is used. *)
 
 val types : t -> Interface.t
 (** Of everything in the modules given so far. *)

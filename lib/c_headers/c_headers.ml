@@ -23,11 +23,13 @@ end
 
 module Keys = Map.Make (Key)
 
+type places = { declared : C_include.place; defined : C_include.place option }
+
 type t = {
   mutable indexes : int Keys.t;
   mutable interface : Interface.t;
   mutable files : Path.t list;
-  mutable places : C_include.place Symbol.Map.t;
+  mutable places : places Symbol.Map.t;
 }
 
 type configuration = {
@@ -418,17 +420,20 @@ let place_of cursor : C_include.place option =
   let { Clang.file; offset; _ } = Clang.place cursor in
   Option.map (fun file : C_include.place -> { file; offset }) file
 
-(* A definition is preferred to the first declaration. *)
+(* The first declaration counts, and a definition from any import. *)
 let locate import symbol cursor =
   let shared = import.shared in
-  let set cursor =
-    place_of cursor
-    |> Option.iter (fun place ->
-        shared.places <- Symbol.Map.add symbol place shared.places)
+  let defined = Clang.definition cursor |> Option.and_then place_of in
+  let places =
+    match Symbol.Map.find_opt symbol shared.places with
+    | Some ({ defined = None; _ } as earlier) -> Some { earlier with defined }
+    | Some { defined = Some _; _ } as earlier -> earlier
+    | None ->
+        place_of cursor |> Option.map (fun declared -> { declared; defined })
   in
-  match Clang.definition cursor with
-  | Some definition -> set definition
-  | None -> if not (Symbol.Map.mem symbol shared.places) then set cursor
+  places
+  |> Option.iter (fun places ->
+      shared.places <- Symbol.Map.add symbol places shared.places)
 
 (* Functions and variables. The C that uses one includes its headers. *)
 

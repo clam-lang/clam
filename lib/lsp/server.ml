@@ -52,7 +52,7 @@ let publish ~(notify_back : Rpc.notify_back) ?version uri diagnostics =
 
 class server =
   object (self)
-    inherit Rpc.server
+    inherit Rpc.server as super
     val checked : (Types.DocumentUri.t, Document.t) Hashtbl.t = Hashtbl.create 8
     method spawn_query_handler f = f ()
 
@@ -62,14 +62,38 @@ class server =
     method! config_hover = Some (`Bool true)
     method! config_definition = Some (`Bool true)
 
+    method! config_modify_capabilities capabilities =
+      {
+        capabilities with
+        declarationProvider = Some (`Bool true);
+        implementationProvider = Some (`Bool true);
+      }
+
     method! on_req_hover ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_ _ =
       Hashtbl.find_opt checked uri
       |> Option.and_then (fun doc -> Hover.at doc pos)
 
     method! on_req_definition ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_
         ~partialResultToken:_ _ =
+      self#locations Definition.Definition uri pos
+
+    method private locations goal uri position : Types.Locations.t option =
       Hashtbl.find_opt checked uri
-      |> Option.map (fun doc -> `Location (Definition.at doc pos))
+      |> Option.map (fun doc -> `Location (Definition.at goal doc position))
+
+    (* Those that [linol] has no method for. *)
+    method! on_request_unhandled : type r.
+        notify_back:Rpc.notify_back ->
+        id:Linol.Server.Req_id.t ->
+        r Linol.Lsp.Client_request.t ->
+        r =
+      fun ~notify_back ~id request ->
+        match request with
+        | TextDocumentDeclaration { textDocument; position; _ } ->
+            self#locations Definition.Declaration textDocument.uri position
+        | TextDocumentImplementation { textDocument; position; _ } ->
+            self#locations Definition.Definition textDocument.uri position
+        | _ -> super#on_request_unhandled ~notify_back ~id request
 
     (* Every open file is checked again, as any can include the one that
        changed. *)

@@ -1,5 +1,6 @@
 module Types = Linol.Lsp.Types
 
+type goal = Declaration | Definition
 type target = { path : Path.t; text : string; span : Source.Span.t }
 
 let in_source ({ path; text; _ } : Driver.file) span = { path; text; span }
@@ -18,33 +19,68 @@ let in_function (analysis : Driver.analysis) symbol =
   |> Option.map (fun (at : Cst.Node.token) ->
       in_source analysis.root at.token.span)
 
-(* The last declaration, as that is where a function that is declared first has
-   its body. *)
-let in_file symbol file =
-  Declarations.in_file file |> List.rev
-  |> List.find_map (fun (declared, (token : Token.t)) ->
+let first = function [] -> None | found :: _ -> Some found
+let last found = first (List.rev found)
+
+let symbol_in symbol file =
+  Declarations.in_file file
+  |> List.filter_map (fun (declared, (token : Token.t)) ->
       if Symbol.equal declared symbol then Some (in_source file token.span)
       else None)
 
-(* The root comes first, so its own definitions are found before its
-   interface's declarations. *)
-let of_symbol (analysis : Driver.analysis) symbol =
+let module_in module_ (file : Driver.file) =
+  if Symbol.Module_id.equal (Modules.id file.names) (Modules.id module_) then
+    [ in_source file (Source.Span.make 0 0) ]
+  else []
+
+(* [find] gives the places of something in a file, in order. *)
+
+let split files =
+  List.partition
+    (fun (file : Driver.file) -> file.origin = Symbol.Body_id.Interface)
+    files
+
+let declaration files find =
+  let interfaces, implementations = split files in
+  List.find_map (fun file -> first (find file)) (interfaces @ implementations)
+
+(* The last place in a file, as that is where a function that is declared first
+   has its body. What only the interface has, as a type can be, is defined
+   there. *)
+let definition doc files find =
+  let interfaces, implementations = split files in
+  let from_interface interface =
+    last (find interface)
+    |> Option.map (fun declared ->
+        Document.implementation doc interface
+        |> Option.and_then (fun file -> last (find file))
+        |> Option.value ~default:declared)
+  in
+  match List.find_map (fun file -> last (find file)) implementations with
+  | Some target -> Some target
+  | None -> List.find_map from_interface interfaces
+
+let in_files goal doc (analysis : Driver.analysis) find =
+  match goal with
+  | Declaration -> declaration analysis.files find
+  | Definition -> definition doc analysis.files find
+
+let header_place goal ({ declared; defined } : C_headers.places) =
+  match goal with
+  | Declaration -> declared
+  | Definition -> Option.value ~default:declared defined
+
+let of_symbol goal doc (analysis : Driver.analysis) symbol =
   match in_function analysis symbol with
   | Some target -> Some target
   | None -> (
       match Symbol.Map.find_opt symbol analysis.header_places with
-      | Some place -> in_header place
-      | None -> List.find_map (in_file symbol) analysis.files)
+      | Some places -> in_header (header_place goal places)
+      | None -> in_files goal doc analysis (symbol_in symbol))
 
-let of_clam_module (analysis : Driver.analysis) module_ =
-  analysis.files
-  |> List.find_opt (fun (file : Driver.file) ->
-      Symbol.Module_id.equal (Modules.id file.names) (Modules.id module_))
-  |> Option.map (fun file -> in_source file (Source.Span.make 0 0))
-
-let of_module analysis module_ =
+let of_module goal doc analysis module_ =
   match Modules.header_files module_ with
-  | [] -> of_clam_module analysis module_ |> Option.to_list
+  | [] -> in_files goal doc analysis (module_in module_) |> Option.to_list
   | files -> List.filter_map (fun file -> in_header { file; offset = 0 }) files
 
 let location encoding { path; text; span } =
@@ -52,13 +88,14 @@ let location encoding { path; text; span } =
     ~uri:(Types.DocumentUri.of_path (Path.to_string path))
     ~range:(Text_pos.range (Text_pos.make encoding text) span)
 
-let at (doc : Document.t) position =
+let at goal (doc : Document.t) position =
   Result.to_option doc.analysis
   |> Option.and_then (fun analysis ->
       Cursor.at analysis (Text_pos.offset doc.positions position)
       |> Option.map (fun ({ subject; _ } : Cursor.t) ->
           match subject with
-          | Symbol symbol -> of_symbol analysis symbol |> Option.to_list
-          | Module module_ -> of_module analysis module_))
+          | Symbol symbol ->
+              of_symbol goal doc analysis symbol |> Option.to_list
+          | Module module_ -> of_module goal doc analysis module_))
   |> Option.value ~default:[]
   |> List.map (location (Text_pos.encoding doc.positions))

@@ -15,6 +15,7 @@
   typed
   modules
   c_include
+  c_headers
   interface
   resolve
   driver

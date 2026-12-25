@@ -16,7 +16,6 @@
   target
   ty
   modules
-  c_include
   c_headers
   resolve
   interface

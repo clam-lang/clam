@@ -148,8 +148,8 @@ let%expect_test "hover" =
     };
     |}]
 
-let%expect_test "definition" =
-  definition files places;
+let%expect_test "declaration" =
+  declaration files places;
   [%expect
     {|
     shape -> shape.clmi:1:1-1:1
@@ -163,10 +163,37 @@ let%expect_test "definition" =
     Point -> shape.clmi:1:6-1:11
     p, Id -> main.clm:12:24-12:25
     i++ -> main.clm:13:14-13:15
-    twice(i) -> main.clm:8:5-8:10
-    (i) -> main.clm:8:5-8:10
+    twice(i) -> main.clm:6:5-6:10
+    (i) -> main.clm:6:5-6:10
     shape::sum -> shape.clmi:1:1-1:1
     sum -> shape.clmi:2:5-2:8
+    copy.x -> main.clm:14:10-14:14
+    x + id -> nothing
+    return -> nothing
+    Point -> shape.clmi:1:6-1:11
+    sum -> shape.clmi:2:5-2:8
+    Point -> shape.clmi:1:6-1:11
+    |}]
+
+let%expect_test "definition" =
+  definition files places;
+  [%expect
+    {|
+    shape -> shape.clm:1:1-1:1
+    shape" -> shape.clm:1:1-1:1
+    Id -> main.clm:3:6-3:8
+    Id -> main.clm:3:6-3:8
+    RED -> main.clm:4:8-4:11
+    colour -> main.clm:4:21-4:27
+    n * 2 -> main.clm:8:15-8:16
+    shape::Point -> shape.clm:1:1-1:1
+    Point -> shape.clmi:1:6-1:11
+    p, Id -> main.clm:12:24-12:25
+    i++ -> main.clm:13:14-13:15
+    twice(i) -> main.clm:8:5-8:10
+    (i) -> main.clm:8:5-8:10
+    shape::sum -> shape.clm:1:1-1:1
+    sum -> shape.clm:1:5-1:8
     copy.x -> main.clm:14:10-14:14
     x + id -> nothing
     return -> nothing
@@ -243,7 +270,7 @@ int main() { return c::twice(c::other()); }
         "module s = #include \"shape.h\";\nint g(struct s::point* p);\n" );
     ]
   in
-  definition ~headers files
+  let places =
     [
       place "main.clm" "c = ";
       place "main.clm" "c::area";
@@ -259,7 +286,27 @@ int main() { return c::twice(c::other()); }
       place "main.clm" "other()";
       place "user.clmi" "s = ";
       place "user.clmi" "point";
-    ];
+    ]
+  in
+  declaration ~saved:headers files places;
+  [%expect
+    {|
+    c =  -> shape.h:1:1-1:1, other.h:1:1-1:1
+    c::area -> shape.h:1:1-1:1, other.h:1:1-1:1
+    Size -> size.h:1:27-1:27
+    point -> shape.h:6:8-6:8
+    area -> shape.h:7:5-7:5
+    LIMIT -> shape.h:2:9-2:9
+    TOTAL -> shape.h:3:9-3:9
+    COUNT -> shape.h:10:12-10:12
+    GREEN -> shape.h:9:13-9:13
+    made -> shape.h:11:1-11:1
+    twice -> shape.h:12:12-12:12
+    other() -> other.h:1:5-1:5
+    s =  -> shape.h:1:1-1:1
+    point -> shape.h:6:8-6:8
+    |}];
+  definition ~saved:headers files places;
   [%expect
     {|
     c =  -> shape.h:1:1-1:1, other.h:1:1-1:1
@@ -276,4 +323,144 @@ int main() { return c::twice(c::other()); }
     other() -> other.h:1:5-1:5
     s =  -> shape.h:1:1-1:1
     point -> shape.h:8:8-8:8
+    |}]
+
+let store =
+  {|type Key;
+type Entry = struct { int value; };
+int limit;
+int get(Key* key);
+int missing();
+extern int puts(const char* s);
+|}
+
+let store_code =
+  {|type Key = struct { int id; };
+int limit = 3;
+int helper(int n);
+int get(Key* key) { return helper(key->id); }
+int helper(int n) { return n; }
+|}
+
+let user =
+  {|module store = #include "store";
+int f(store::Key* key, store::Entry e) {
+    return store::get(key) + store::limit + store::missing();
+}
+|}
+
+let in_store =
+  [
+    place "main.clm" "store = ";
+    place "main.clm" "Key";
+    place "main.clm" "Entry";
+    place "main.clm" "get";
+    place "main.clm" "limit";
+    place "main.clm" "missing";
+  ]
+
+let%expect_test "another module, whose code is only on disk" =
+  let saved = [ ("store.clm", store_code) ] in
+  let files = [ ("store.clmi", store); ("main.clm", user) ] in
+  let places =
+    in_store @ [ place "store.clmi" "get"; place "store.clmi" "Key" ]
+  in
+  declaration ~saved files places;
+  [%expect
+    {|
+    store =  -> store.clmi:1:1-1:1
+    Key -> store.clmi:1:6-1:9
+    Entry -> store.clmi:2:6-2:11
+    get -> store.clmi:4:5-4:8
+    limit -> store.clmi:3:5-3:10
+    missing -> store.clmi:5:5-5:12
+    get -> store.clmi:4:5-4:8
+    Key -> store.clmi:1:6-1:9
+    |}];
+  definition ~saved files places;
+  [%expect
+    {|
+    store =  -> store.clm:1:1-1:1
+    Key -> store.clm:1:6-1:9
+    Entry -> store.clmi:2:6-2:11
+    get -> store.clm:4:5-4:8
+    limit -> store.clm:2:5-2:10
+    missing -> store.clmi:5:5-5:12
+    get -> store.clm:4:5-4:8
+    Key -> store.clm:1:6-1:9
+    |}];
+  implementation ~saved files places;
+  [%expect
+    {|
+    store =  -> store.clm:1:1-1:1
+    Key -> store.clm:1:6-1:9
+    Entry -> store.clmi:2:6-2:11
+    get -> store.clm:4:5-4:8
+    limit -> store.clm:2:5-2:10
+    missing -> store.clmi:5:5-5:12
+    get -> store.clm:4:5-4:8
+    Key -> store.clm:1:6-1:9
+    |}]
+
+let%expect_test "in the code of a module with an interface" =
+  let files = [ ("store.clmi", store); ("store.clm", store_code) ] in
+  let places =
+    [
+      place "store.clm" "Key* key";
+      place "store.clm" "get";
+      place "store.clm" "helper(key";
+      place "store.clm" "key->id";
+    ]
+  in
+  declaration files places;
+  [%expect
+    {|
+    Key* key -> store.clmi:1:6-1:9
+    get -> store.clmi:4:5-4:8
+    helper(key -> store.clm:3:5-3:11
+    key->id -> store.clm:4:14-4:17
+    |}];
+  definition files places;
+  [%expect
+    {|
+    Key* key -> store.clm:1:6-1:9
+    get -> store.clm:4:5-4:8
+    helper(key -> store.clm:5:5-5:11
+    key->id -> store.clm:4:14-4:17
+    |}]
+
+let%expect_test "another module with no code" =
+  let files = [ ("store.clmi", store); ("main.clm", user) ] in
+  definition files in_store;
+  [%expect
+    {|
+    store =  -> store.clmi:1:1-1:1
+    Key -> store.clmi:1:6-1:9
+    Entry -> store.clmi:2:6-2:11
+    get -> store.clmi:4:5-4:8
+    limit -> store.clmi:3:5-3:10
+    missing -> store.clmi:5:5-5:12
+    |}]
+
+let%expect_test "another module with no interface" =
+  let files = [ ("store.clm", store_code); ("main.clm", user) ] in
+  declaration files in_store;
+  [%expect
+    {|
+    store =  -> store.clm:1:1-1:1
+    Key -> store.clm:1:6-1:9
+    Entry -> nothing
+    get -> store.clm:4:5-4:8
+    limit -> store.clm:2:5-2:10
+    missing -> nothing
+    |}];
+  definition files in_store;
+  [%expect
+    {|
+    store =  -> store.clm:1:1-1:1
+    Key -> store.clm:1:6-1:9
+    Entry -> nothing
+    get -> store.clm:4:5-4:8
+    limit -> store.clm:2:5-2:10
+    missing -> nothing
     |}]

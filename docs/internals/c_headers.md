@@ -7,7 +7,7 @@
 - The headers are read as one file that does not exist, in the directory of the including file.
 - Every declaration is in the module `Module_id.c`, whichever import it came from. `C_headers.t` keeps the index of each: a function, a variable or a tag by its name, a struct with no tag by the place of its body, or by what it is inside of and which of the types there it is. A macro can declare several in one place.
 - What two imports declare differently is an error in the second.
-- `C_headers.places` has where each symbol is declared, for the language server: its definition if the headers have one, and otherwise its first declaration (`locate`). A macro that is only another name goes to what it names, so `stdout` goes to `__stdoutp` on macOS.
+- `C_headers.places` has where each symbol is first declared, and where it is defined if the headers have that, for the language server (`locate`). A macro that is only another name goes to what it names, so `stdout` goes to `__stdoutp` on macOS.
 
 ## Types
 
