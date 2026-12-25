@@ -1,5 +1,5 @@
-error: `*` must be written in the type: every name in a declaration has the type written before the first
+error: C declarator syntax is not supported
     ┌─ for_c_declarator.c6:2:23
   2 │      for (int *p = xs, *q = ys; p; p++) g();
-    │                        ^ a C declarator
-    = `int* a, b;` declares two pointers
+    │                        ^ `*` on one name
+    = help: write `*` in the type, which every name in the declaration has: `int* a, b;` declares two pointers

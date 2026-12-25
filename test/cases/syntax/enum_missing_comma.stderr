@@ -1,4 +1,4 @@
 error: expected `,` or `}`, found `b`
     ┌─ enum_missing_comma.c6:1:19
   1 │  type E = enum { a b, c };
-    │                    ^ expected `,` or `}` here
+    │                    ^ expected `,` or `}`

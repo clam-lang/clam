@@ -1,10 +1,10 @@
-error: nothing named `missing` is in scope
+error: cannot find `missing` in this scope
     ┌─ other.c6:1:12
   1 │  type Bad = missing;
-    │             ^^^^^^^ not declared
-error: a struct, a union or an enum union must not contain itself
+    │             ^^^^^^^ not found in this scope
+error: recursive type has infinite size
     ┌─ other.c6:2:31
   2 │  type Itself = struct { Itself inside; };
-    │                                ^^^^^^ has the type in it
-    = a pointer to it has a fixed size: `T*` or `T*?`
+    │                                ^^^^^^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
 exit status 2

@@ -1,6 +1,6 @@
 error: expected `)`, found `g`
     ┌─ while_missing_closer.c6:2:14
   2 │      while (x g();
-    │            -  ^ expected `)` here
+    │            -  ^ expected `)`
     │            │
     │            unclosed `(`

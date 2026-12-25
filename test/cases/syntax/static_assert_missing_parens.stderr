@@ -1,4 +1,4 @@
 error: expected `(`, found `1`
     ┌─ static_assert_missing_parens.c6:1:15
   1 │  static_assert 1 == 1;
-    │                ^ expected `(` here
+    │                ^ expected `(`

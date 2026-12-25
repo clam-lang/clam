@@ -1,5 +1,5 @@
 error: expected an enumerator, found `default`
     ┌─ enum_keyword_enumerator.c6:1:17
   1 │  type E = enum { default, other };
-    │                  ^^^^^^^ expected an enumerator here
-    = to use `default` as a name, write it in backticks, as a raw identifier
+    │                  ^^^^^^^ expected an enumerator
+    = help: write `default` in backticks to use it as a name

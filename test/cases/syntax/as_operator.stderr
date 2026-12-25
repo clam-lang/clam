@@ -1,12 +1,15 @@
-error: a cast must be written with the macro `#cast`: `#cast(long, x)`
+error: invalid operator `as`
     ┌─ as_operator.c6:2:16
   2 │      long a = x as long;
     │                 ^^ not an operator
-error: a cast must be written with the macro `#cast`: `#cast(T*, p)`
+    = help: use the macro `#cast`: `#cast(long, x)`
+error: invalid operator `as`
     ┌─ as_operator.c6:3:14
   3 │      T* b = p as T*;
     │               ^^ not an operator
-error: a cast must be written with the macro `#cast`: `#cast(int, (a + b))`
+    = help: use the macro `#cast`: `#cast(T*, p)`
+error: invalid operator `as`
     ┌─ as_operator.c6:4:21
   4 │      int c = (a + b) as int;
     │                      ^^ not an operator
+    = help: use the macro `#cast`: `#cast(int, (a + b))`

@@ -1,4 +1,4 @@
 error: expected `=`, found `int`
     ┌─ type_def_missing_equals.c6:1:8
   1 │  type N int;
-    │         ^^^ expected `=` here
+    │         ^^^ expected `=`

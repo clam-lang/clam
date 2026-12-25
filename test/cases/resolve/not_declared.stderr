@@ -1,20 +1,20 @@
-error: nothing named `second` is in scope
+error: cannot find `second` in this scope
     ┌─ not_declared.c6:4:17
   4 │      int first = second;
-    │                  ^^^^^^ not declared
-error: nothing named `missing` is in scope
+    │                  ^^^^^^ not found in this scope
+error: cannot find `missing` in this scope
     ┌─ not_declared.c6:6:5
   6 │      missing(a, inner, h);
-    │      ^^^^^^^ not declared
-error: nothing named `inner` is in scope
+    │      ^^^^^^^ not found in this scope
+error: cannot find `inner` in this scope
     ┌─ not_declared.c6:6:16
   6 │      missing(a, inner, h);
-    │                 ^^^^^ not declared
-error: nothing named `h` is in scope
+    │                 ^^^^^ not found in this scope
+error: cannot find `h` in this scope
     ┌─ not_declared.c6:6:23
   6 │      missing(a, inner, h);
-    │                        ^ not declared
-error: no module named `nowhere` is in scope
+    │                        ^ not found in this scope
+error: cannot find module `nowhere` in this scope
     ┌─ not_declared.c6:7:12
   7 │      return nowhere::f + a;
-    │             ^^^^^^^ not a module
+    │             ^^^^^^^ not found in this scope

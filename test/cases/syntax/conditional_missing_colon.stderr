@@ -1,4 +1,4 @@
 error: expected `:`, found `;`
     ┌─ conditional_missing_colon.c6:1:14
   1 │  int x = c ? 1;
-    │               ^ expected `:` here
+    │               ^ expected `:`

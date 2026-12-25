@@ -6,15 +6,15 @@ error: the type `_Complex double` is not implemented yet
     ┌─ floating_not_implemented.c6:2:1
   2 │  _Complex double e;
     │  ^^^^^^^^^^^^^^^ 
-error: a module's variable must have an initializer
+error: module-level variable without an initializer
     ┌─ floating_not_implemented.c6:2:17
   2 │  _Complex double e;
-    │                  ^ no initializer
+    │                  ^ missing an initializer
 error: the type `_Decimal64` is not implemented yet
     ┌─ floating_not_implemented.c6:3:1
   3 │  _Decimal64 g;
     │  ^^^^^^^^^^ 
-error: a module's variable must have an initializer
+error: module-level variable without an initializer
     ┌─ floating_not_implemented.c6:3:12
   3 │  _Decimal64 g;
-    │             ^ no initializer
+    │             ^ missing an initializer

@@ -1,6 +1,6 @@
-error: the brackets of an array must be written in the type, before the name
+error: C declarator syntax is not supported
     ┌─ function_param_c_array.c6:1:15
   1 │  int sum(int xs[], int n);
-    │                ^^ a C array declarator
-    = `int[] xs` is a slice: a pointer and a length
-    = `int* xs` is the pointer that C makes of a parameter declared as an array
+    │                ^^ brackets after the name
+    = help: write `int[] xs` for a slice, which is a pointer and a length
+    = help: write `int* xs` for the pointer that C makes of an array parameter

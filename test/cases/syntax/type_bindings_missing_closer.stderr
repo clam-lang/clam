@@ -1,4 +1,4 @@
 error: expected `,` or `>`, found `{`
     ┌─ type_bindings_missing_closer.c6:1:24
   1 │  module m : S<Key = int { }
-    │                         ^ expected `,` or `>` here
+    │                         ^ expected `,` or `>`

@@ -1,4 +1,4 @@
 error: expected `;` or a function body, found `int`
     ┌─ recover_function_without_brace.c6:3:5
   3 │      int y = x + 1;
-    │      ^^^ expected `;` or a function body here
+    │      ^^^ expected `;` or a function body

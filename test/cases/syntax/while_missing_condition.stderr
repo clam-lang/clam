@@ -1,4 +1,4 @@
 error: expected an expression, found `)`
     ┌─ while_missing_condition.c6:2:12
   2 │      while () g();
-    │             ^ expected an expression here
+    │             ^ expected an expression

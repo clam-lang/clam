@@ -1,4 +1,5 @@
-error: a module with a body must be written without `=`: `module m { ... }`
+error: module body after `=`
     ┌─ module_body_after_eq.c6:1:12
   1 │  module m = { int x; };
-    │             ^ a body after `=`
+    │             ^ unexpected body
+    = help: remove the `=`: `module m { ... }`

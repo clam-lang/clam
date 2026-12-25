@@ -1,13 +1,13 @@
-error: expected a value of type `int*?`
+error: mismatched types
     ┌─ optional_coercion.c6:7:9
   7 │      p = v;
-    │          ^ has type `void*?`
-error: expected a value of type `void*`
+    │          ^ expected `int*?`, found `void*?`
+error: mismatched types
     ┌─ optional_coercion.c6:8:9
   8 │      w = p;
-    │          ^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
-error: expected a value of type `void*?*`
+    │          ^ expected `void*`, found `int*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
     ┌─ optional_coercion.c6:10:17
  10 │      void*?* a = &p;
-    │                  ^^ has type `int*?*`
+    │                  ^^ expected `void*?*`, found `int*?*`

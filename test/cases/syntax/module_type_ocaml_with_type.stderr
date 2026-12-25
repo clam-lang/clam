@@ -1,8 +1,10 @@
-error: an abstract type of a module type must be defined in angle brackets: `S<N = T>`
+error: `with type` is not supported
     ┌─ module_type_ocaml_with_type.c6:1:14
   1 │  module m : S with type Key = int { }
-    │               ^^^^ OCaml's `with type`
-error: an abstract type of a module type must be defined in angle brackets: `S<N = T>`
+    │               ^^^^ OCaml syntax
+    = help: define the abstract type in angle brackets: `S<N = T>`
+error: `with type` is not supported
     ┌─ module_type_ocaml_with_type.c6:2:19
   2 │  module type T = S with type Key = char*;
-    │                    ^^^^ OCaml's `with type`
+    │                    ^^^^ OCaml syntax
+    = help: define the abstract type in angle brackets: `S<N = T>`

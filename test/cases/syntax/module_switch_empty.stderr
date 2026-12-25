@@ -1,4 +1,4 @@
 error: expected `case` or `default`, found `}`
     ┌─ module_switch_empty.c6:1:35
   1 │  module os = switch (target::os) { };
-    │                                    ^ expected `case` or `default` here
+    │                                    ^ expected `case` or `default`

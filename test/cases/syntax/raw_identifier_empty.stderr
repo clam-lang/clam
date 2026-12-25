@@ -1,4 +1,4 @@
 error: empty raw identifier
     ┌─ raw_identifier_empty.c6:1:5
   1 │  int `` = 1;
-    │      ^^ must hold a name between the backticks
+    │      ^^ expected a name between the backticks

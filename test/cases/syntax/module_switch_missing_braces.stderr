@@ -1,4 +1,4 @@
 error: expected `{`, found `;`
     ┌─ module_switch_missing_braces.c6:1:32
   1 │  module os = switch (target::os);
-    │                                 ^ expected `{` here
+    │                                 ^ expected `{`

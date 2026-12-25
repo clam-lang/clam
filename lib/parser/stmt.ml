@@ -17,55 +17,57 @@ module Make (E : EXPR) (D : DECL) = struct
     | _ -> false
 
   let declaration_as_body st span =
-    error_at st span ~label:"a declaration with no block around it"
-      ~notes:[ "write it in a block: `{ ... }`" ]
-      "the body of a statement must not be a declaration"
+    error_at st span ~label:"declaration with no block around it"
+      ~notes:[ Help "write it in a block: `{ ... }`" ]
+      "expected a statement, found a declaration"
 
   let declaration_in_do_while st span =
-    error_at st span ~label:"a declaration"
+    error_at st span ~label:"not an expression"
       ~notes:
         [
-          "the condition comes after the body, where the variable would not be \
-           in scope";
-          "`while (...) { }` can declare a variable in its parentheses";
+          Note
+            "the condition of `do`-`while` comes after the body, where the \
+             variable would not be in scope";
+          Help "use `while (...) { }` to declare a variable in the condition";
         ]
-      "the condition of `do`-`while` must be an expression"
+      "expected an expression, found a declaration"
 
   let label_outside_switch st =
-    error st ~label:"not directly in a `switch`"
-      (Format.asprintf "%a must be directly inside the braces of a `switch`"
-         pp_described (nth st 0))
+    error st ~label:"not directly in the braces of a `switch`"
+      (Format.asprintf "%a outside of a `switch`" pp_described (nth st 0))
 
   let statement_before_label st =
-    error st ~label:"before the first label"
-      "a statement in a `switch` must come after a `case` or `default` label"
+    error st ~label:"expected `case` or `default`"
+      "statement before the first label of a `switch`"
 
   let label_not_on_loop st span =
-    error_at st span ~label:"a label on another statement"
+    error_at st span ~label:"unexpected label"
       ~notes:
         [
-          "a label is what `break label;` and `continue label;` name; there is \
-           no `goto`";
+          Note
+            "a label is what `break label;` and `continue label;` name; there \
+             is no `goto`";
         ]
-      "a label must name a loop or a `switch`"
+      "label on a statement that is not a loop or a `switch`"
 
   let label_on_label st span =
-    error_at st span ~label:"a label before another label"
-      "a loop or a `switch` must have only one label"
+    error_at st span ~label:"another label follows this one"
+      "multiple labels on one statement"
 
   let goto_removed st =
     error st ~label:"not part of the language"
       ~notes:
         [
-          "label a loop or a `switch`, as in `outer: while (...)`, then leave \
-           it with `break outer;` or start its next iteration with `continue \
-           outer;`";
-          "code that must run when a block is left is written `defer statement`";
+          Help
+            "label a loop or a `switch`, as in `outer: while (...)`, then \
+             leave it with `break outer;` or start its next iteration with \
+             `continue outer;`";
+          Help "use `defer` to run code when a block is left";
         ]
-      "there is no `goto`: write a labeled `break` or `continue`, or `defer`"
+      "`goto` is not supported"
 
   let else_without_if st =
-    error st ~label:"no `if` before it" "`else` must follow the body of an `if`"
+    error st ~label:"no `if` before this" "`else` without an `if`"
 
   let empty st m =
     advance st;

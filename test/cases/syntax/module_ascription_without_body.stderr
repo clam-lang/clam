@@ -1,4 +1,4 @@
 error: expected `{` or `=`, found `int`
     ┌─ module_ascription_without_body.c6:2:1
   2 │  int after;
-    │  ^^^ expected `{` or `=` here
+    │  ^^^ expected `{` or `=`

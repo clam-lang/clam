@@ -76,92 +76,104 @@ let pp_kind ppf = function
 (* Diagnostics *)
 
 let declared_twice name span ~earlier =
-  Diagnostic.error span ~label:"declared again here"
-    ~related:[ (earlier, "first declared here") ]
-    (Format.asprintf "`%s` is declared twice" name)
+  Diagnostic.redeclared ~what:"name" name span ~earlier
 
 let supplied_by_interface name span =
   Diagnostic.error span ~label:"defined again here"
-    (Format.asprintf
-       "`%s` is defined by the module's interface and must not be defined again"
-       name)
+    (Format.asprintf "`%s` is already defined by the module's interface" name)
 
 let extern_not_in_interface name span =
   Diagnostic.error span ~label:"not `extern` in the interface"
-    ~notes:[ "modules that see only the interface need to know it is C's" ]
-    (Format.asprintf
-       "`%s` must be declared `extern` in the module's interface too" name)
+    ~notes:
+      [
+        Note "modules that see only the interface need to know it is C's";
+        Help "declare it `extern` in the interface too";
+      ]
+    (Format.asprintf "`%s` is `extern` here but not in the module's interface"
+       name)
 
 let kind_differs name span ~interface_kind =
   Diagnostic.error span
-    ~label:(Format.asprintf "not %a" pp_kind interface_kind)
-    (Format.asprintf "`%s` must be %a, as the module's interface declares it"
-       name pp_kind interface_kind)
+    ~label:(Format.asprintf "expected %a" pp_kind interface_kind)
+    (Format.asprintf "`%s` is declared as %a in the module's interface" name
+       pp_kind interface_kind)
 
 let never_defined name span =
-  Diagnostic.error span ~label:"has no definition"
-    ~notes:[ "a function defined in C is declared with `extern`" ]
+  Diagnostic.error span ~label:"missing a definition"
+    ~notes:[ Help "declare a function that is defined in C with `extern`" ]
     (Format.asprintf "`%s` is declared but not defined" name)
 
 let interface_not_satisfied name kind =
   Diagnostic.file_error
     (Format.asprintf
-       "the module must define `%s`, %a that its interface declares" name
-       pp_kind kind)
+       "missing definition of `%s`, %a that the module's interface declares"
+       name pp_kind kind)
 
 let abstract_type_in_module span =
-  Diagnostic.error span ~label:"has no definition"
-    ~notes:[ "a type is defined with `type N = T;`" ]
-    "an abstract type must be declared in an interface or a module type"
+  Diagnostic.error span ~label:"missing a definition"
+    ~notes:[ Help "define it with `type N = T;`" ]
+    "abstract type outside of an interface or a module type"
 
 let body_in_interface span =
   Diagnostic.error span ~label:"defined here"
-    ~notes:[ "define it in the `.c6` file" ]
-    "an interface must not define a function"
+    ~notes:[ Help "define it in the `.c6` file" ]
+    "function defined in an interface"
 
 let module_not_found name span =
-  Diagnostic.error span ~label:"not found"
-    (Format.asprintf "there is no `%s.c6i` or `%s.c6`" name name)
+  Diagnostic.error span ~label:"module not found"
+    (Format.asprintf "cannot find `%s.c6i` or `%s.c6`" name name)
 
 let headers_failed errors span =
-  Diagnostic.error span ~label:"cannot be read as C" ~notes:errors
-    "a header must be found, and must have no errors"
+  Diagnostic.error span ~label:"cannot be read as C"
+    ~notes:(List.map (fun error -> Diagnostic.Note error) errors)
+    "failed to read C headers"
 
 let include_cycle ids span =
   Diagnostic.error span ~label:"closes the cycle"
-    ~notes:[ ids |> List.map Module_id.name |> String.concat " includes " ]
-    "includes must not form a cycle"
+    ~notes:
+      [ Note (ids |> List.map Module_id.name |> String.concat " includes ") ]
+    "cycle detected when including a module"
 
 let source_extension extension span =
-  Diagnostic.error span ~label:"has an extension"
-    (Format.asprintf "a module must be included without its extension, `%s`"
-       extension)
+  Diagnostic.error span
+    ~label:(Format.asprintf "unexpected `%s`" extension)
+    ~notes:
+      [
+        Help
+          (Format.asprintf "include the module without its extension, `%s`"
+             extension);
+      ]
+    "unexpected extension in the name of a module"
 
 let several_modules span =
   Diagnostic.error span ~label:"more than one name"
-    "only C headers can be included together"
+    ~notes:[ Note "only C headers can be included together" ]
+    "cannot include several modules at once"
 
 let malformed_include span =
-  Diagnostic.error span ~label:"not a plain string"
-    "`#include` must be given the name of a module or a header as a string"
+  Diagnostic.error span
+    ~label:"expected the name of a module or a header as a plain string"
+    "invalid argument to `#include`"
 
 (* Paths *)
 
 let not_declared name span =
-  Diagnostic.error span ~label:"not declared"
-    (Format.asprintf "nothing named `%s` is in scope" name)
+  Diagnostic.error span ~label:"not found in this scope"
+    (Format.asprintf "cannot find `%s` in this scope" name)
 
 let not_in_module name span ~module_name =
-  Diagnostic.error span ~label:"not found"
-    (Format.asprintf "module `%s` has nothing named `%s`" module_name name)
+  Diagnostic.error span
+    ~label:(Format.asprintf "not found in `%s`" module_name)
+    (Format.asprintf "cannot find `%s` in module `%s`" name module_name)
 
 let no_module name span =
-  Diagnostic.error span ~label:"not a module"
-    (Format.asprintf "no module named `%s` is in scope" name)
+  Diagnostic.error span ~label:"not found in this scope"
+    (Format.asprintf "cannot find module `%s` in this scope" name)
 
 let no_module_in name span ~module_name =
-  Diagnostic.error span ~label:"not found"
-    (Format.asprintf "module `%s` has no module `%s`" module_name name)
+  Diagnostic.error span
+    ~label:(Format.asprintf "not found in `%s`" module_name)
+    (Format.asprintf "cannot find module `%s` in module `%s`" name module_name)
 
 let pp_tag_kind ppf : tag_kind -> unit = function
   | Tag_struct -> Format.pp_print_string ppf "struct"
@@ -170,35 +182,49 @@ let pp_tag_kind ppf : tag_kind -> unit = function
 
 (* A typedef can have the name that was meant for a tag. *)
 let no_tag kind name span ~module_name ~is_name =
-  let notes =
+  let notes : Diagnostic.note list =
     if is_name then
       [
-        Format.asprintf "`%s::%s` is a name of its own, written without `%a`"
-          module_name name pp_tag_kind kind;
+        Help
+          (Format.asprintf "write the name `%s::%s` without `%a`" module_name
+             name pp_tag_kind kind);
       ]
     else []
   in
-  Diagnostic.error span ~label:"not found" ~notes
-    (Format.asprintf "module `%s` has no `%a %s`" module_name pp_tag_kind kind
-       name)
+  Diagnostic.error span
+    ~label:(Format.asprintf "not found in `%s`" module_name)
+    ~notes
+    (Format.asprintf "cannot find `%a %s` in module `%s`" pp_tag_kind kind name
+       module_name)
 
 let tag_kind_differs name span ~written ~declared =
   Diagnostic.error span
-    ~label:(Format.asprintf "written with `%a`" pp_tag_kind written)
-    (Format.asprintf "`%s` must be written with `%a`, as its header declares it"
-       name pp_tag_kind declared)
+    ~label:
+      (Format.asprintf "expected `%a`, found `%a`" pp_tag_kind declared
+         pp_tag_kind written)
+    (Format.asprintf "`%s` is declared with `%a` in its header" name pp_tag_kind
+       declared)
 
 let ambiguous name span a b =
-  Diagnostic.error span ~label:"in more than one module"
-    ~notes:[ Format.asprintf "`using %s::%s;` names one of them" a name ]
-    (Format.asprintf
-       "`%s` must be written with its path, as it is in both `%s` and `%s`" name
-       a b)
+  Diagnostic.error span ~label:"ambiguous name"
+    ~notes:
+      [
+        Note (Format.asprintf "it is in both `%s` and `%s`" a b);
+        Help
+          (Format.asprintf "write its path, or choose one with `using %s::%s;`"
+             a name);
+      ]
+    (Format.asprintf "`%s` is ambiguous" name)
 
 let tag_in_using name span ~module_name kind =
-  Diagnostic.error span ~label:"a tag"
-    (Format.asprintf "a tag must be named with its path: `%a %s::%s`"
-       pp_tag_kind kind module_name name)
+  Diagnostic.error span ~label:"not a name"
+    ~notes:
+      [
+        Help
+          (Format.asprintf "write the tag with its path: `%a %s::%s`"
+             pp_tag_kind kind module_name name);
+      ]
+    "cannot bring a tag into scope with `using`"
 
 let entity_of (token : Token.t) = function
   | Known entity -> Ok (Some entity)

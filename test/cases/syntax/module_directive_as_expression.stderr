@@ -1,5 +1,5 @@
-error: `#if` is a preprocessor directive, and there is no preprocessor
+error: preprocessor directive `#if` is not supported
     ┌─ module_directive_as_expression.c6:1:12
   1 │  module m = #if X
-    │             ^^^ a preprocessor directive
-    = code for one target goes in a module of its own, chosen with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`
+    │             ^^^ there is no preprocessor
+    = help: put code for one target in a module of its own, and choose it with a `switch` on a constant of the `target` module: `module os = switch (target::os) { case target::OS_LINUX: #include "os_linux"; ... };`

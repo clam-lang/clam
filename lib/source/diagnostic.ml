@@ -1,12 +1,13 @@
 type severity = Error | Warning
 type location = In_file | At of Span.t
+type note = Note of string | Help of string
 
 type t = {
   severity : severity;
   location : location;
   message : string;
   label : string option;
-  notes : string list;
+  notes : note list;
   related : (Span.t * string) list;
 }
 
@@ -19,18 +20,26 @@ let warning = make Warning
 let not_implemented span what =
   error span (Format.asprintf "%s not implemented yet" what)
 
-let not_decided ?notes span what =
-  error ?notes span
-    (Format.asprintf "%s not supported: the language has not decided this yet"
-       what)
+let undecided = Note "the language has not decided this yet"
 
-let file_error message =
+let not_decided ?(notes = []) span what =
+  error ~notes:(undecided :: notes) span
+    (Format.asprintf "%s not supported" what)
+
+let redeclared ~what name span ~earlier =
+  error span
+    ~label:(Format.asprintf "`%s` redeclared here" name)
+    ~related:
+      [ (earlier, Format.asprintf "previous declaration of `%s` here" name) ]
+    (Format.asprintf "the %s `%s` is declared multiple times" what name)
+
+let file_error ?(notes = []) message =
   {
     severity = Error;
     location = In_file;
     message;
     label = None;
-    notes = [];
+    notes;
     related = [];
   }
 
@@ -48,6 +57,10 @@ let shift by d =
       (match d.location with In_file -> In_file | At sp -> At (move sp));
     related = List.map (fun (sp, text) -> (move sp, text)) d.related;
   }
+
+let pp_note ppf = function
+  | Note text -> Format.fprintf ppf "note: %s" text
+  | Help text -> Format.fprintf ppf "help: %s" text
 
 let pp_severity ppf severity =
   Format.pp_print_string ppf

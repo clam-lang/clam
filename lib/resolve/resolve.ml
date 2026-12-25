@@ -38,9 +38,7 @@ let not_implemented_expr st expr what =
 (* Diagnostics *)
 
 let declared_twice name span ~earlier =
-  Diagnostic.error span ~label:"declared again here"
-    ~related:[ (earlier, "first declared here") ]
-    (Format.asprintf "`%s` is declared twice" name)
+  Diagnostic.redeclared ~what:"name" name span ~earlier
 
 (* Definitions and uses *)
 

@@ -29,19 +29,23 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   let expected_function_end st = expected st "`;` or a function body"
 
   let function_in_block st =
-    error st ~label:"inside a function"
+    error st ~label:"not at module level"
       ~notes:
         [
-          "a name declared at module level can be used before its declaration, \
-           so a function needs none ahead of its use";
+          Note
+            "a name declared at module level can be used before its \
+             declaration, so a function needs none ahead of its use";
         ]
-      "a function must be declared at module level"
+      "cannot declare a function inside a function"
 
   let c_pointer_declarator st =
-    error st ~label:"a C declarator"
-      ~notes:[ "`int* a, b;` declares two pointers" ]
-      "`*` must be written in the type: every name in a declaration has the \
-       type written before the first"
+    c_declarator st (current st).span ~label:"`*` on one name"
+      ~notes:
+        [
+          Help
+            "write `*` in the type, which every name in the declaration has: \
+             `int* a, b;` declares two pointers";
+        ]
 
   (* After `int (x)` the type is the function type `int(x)`, and no name
      follows. *)
@@ -51,30 +55,31 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         expected st "a variable name"
           ~notes:
             [
-              "a declared name must not be in parentheses: what comes before \
-               this is a function type";
+              Note "what comes before this is a function type";
+              Help "if the parentheses hold the name, remove them";
             ]
     | Some _ | None -> expected_name st "a variable name"
 
   let condition_without_initializer st =
-    error st ~label:"no initializer"
+    error st ~label:"missing an initializer"
       ~notes:
         [
-          "`if (int n = f())` tests `n`, and `if (int n = f(); n > 0)` tests \
-           what follows the `;`";
+          Note
+            "`if (int n = f())` tests `n`, and `if (int n = f(); n > 0)` tests \
+             what follows the `;`";
         ]
-      "a declaration that is a condition must have an initializer"
+      "declaration in a condition without an initializer"
 
   let conditional_as_declaration st ~ty ~place =
     expected st
       (match place with Item -> "`;`" | In_header -> "`)`")
       ~notes:
         [
-          Format.asprintf
-            "this begins as a declaration of `%a` with the type `%a`"
-            Token.pp_spelling (kind_at st ty.last) (pp_spelled st) ty;
-          "an assignment must be a statement of its own, so this is not a \
-           conditional expression either";
+          Note
+            (Format.asprintf
+               "this is read as a declaration of `%a` with type `%a`"
+               Token.pp_spelling (kind_at st ty.last) (pp_spelled st) ty);
+          Note "a conditional expression cannot have an assignment in it";
         ]
 
   let typedef_removed st span ~replacement =
@@ -82,21 +87,23 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       ~notes:
         [
           (match replacement with
-          | Some written -> Format.asprintf "write `%s`" written
+          | Some written -> Help (Format.asprintf "write `%s`" written)
           | None ->
-              "the name comes first and the whole type after the `=`: for \
-               example, `type Handler = void(int)*;`");
+              Help
+                "use `type`, with the name first and the whole type after the \
+                 `=`: for example, `type Handler = void(int)*;`");
         ]
-      "there is no `typedef`: a type must be named with `type`"
+      "`typedef` is not supported"
 
   let c_header_name st =
-    error st ~label:"a C header name"
+    error st ~label:"C header name"
       ~notes:
         [
-          "a header is included as a module: `module stdio = #include \
-           \"<stdio.h>\";`";
+          Help
+            "include a header as a module: `module stdio = #include \
+             \"<stdio.h>\";`";
         ]
-      "a file must be named by a string literal"
+      "expected a string literal, found a C header name"
 
   let static_assert st m =
     advance st;
@@ -121,8 +128,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     finish st m C.ErrorTree
 
   let macro_declaration_end st =
-    expect_semi st
-      ~rule:"a macro invocation used as a declaration must end with `;`"
+    expect_semi st ~rule:"expected `;` after a macro used as a declaration"
 
   (* `#name(args);`. What it expands to is the macro's business. *)
   let macro_decl st m =
@@ -379,7 +385,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
      there is before the next declaration. *)
   let statement_among_declarations st =
     expected st "a declaration"
-      ~notes:[ "a statement must be inside a function" ]
+      ~notes:[ Note "statements can only be inside a function" ]
 
   (* Statements here are most likely the rest of a function that lost its
      header or its `{`, so they are read as the items of a block. *)

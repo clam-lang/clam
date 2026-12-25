@@ -1,12 +1,12 @@
 error: expected an enumerator, found `}`
     ┌─ enum_empty.c6:1:17
   1 │  type E = enum { };
-    │                  ^ expected an enumerator here
+    │                  ^ expected an enumerator
 error: expected a member, found `}`
     ┌─ enum_empty.c6:2:23
   2 │  type U = enum union { };
-    │                        ^ expected a member here
+    │                        ^ expected a member
 error: expected an enumerator, found `}`
     ┌─ enum_empty.c6:3:14
   3 │  enum : int { } e;
-    │               ^ expected an enumerator here
+    │               ^ expected an enumerator

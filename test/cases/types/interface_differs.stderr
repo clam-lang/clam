@@ -1,8 +1,8 @@
-error: every declaration of `f` must give it the same type
+error: `f` redeclared with a different type
     ┌─ interface_differs.c6:1:5
   1 │  int f(int a) { return a; }
-    │      ^ declared as `int(bool)` before
-error: every declaration of `x` must give it the same type
+    │      ^ previously declared as `int(bool)`
+error: `x` redeclared with a different type
     ┌─ interface_differs.c6:2:6
   2 │  bool x = true;
-    │       ^ declared as `int` before
+    │       ^ previously declared as `int`

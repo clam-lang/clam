@@ -1,8 +1,8 @@
 error: expected `:`, found `linux_impl`
     ┌─ module_switch_case_missing_colon.c6:2:27
   2 │      case target::OS_LINUX linux_impl;
-    │                            ^^^^^^^^^^ expected `:` here
+    │                            ^^^^^^^^^^ expected `:`
 error: expected `:`, found `generic`
     ┌─ module_switch_case_missing_colon.c6:3:13
   3 │      default generic;
-    │              ^^^^^^^ expected `:` here
+    │              ^^^^^^^ expected `:`

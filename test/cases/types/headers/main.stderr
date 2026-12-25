@@ -1,125 +1,132 @@
-error: a header must be found, and must have no errors
+error: failed to read C headers
     ┌─ main.c6:3:18
   3 │  module missing = #include "missing.h";
     │                   ^^^^^^^^^^^^^^^^^^^^ cannot be read as C
-    = 'missing.h' file not found
-error: a header must be found, and must have no errors
+    = note: 'missing.h' file not found
+error: failed to read C headers
     ┌─ main.c6:4:17
   4 │  module broken = #include "broken.h";
     │                  ^^^^^^^^^^^^^^^^^^^ cannot be read as C
-    = ./broken.h:2: unknown type name 'unknown_type'
-    = ./broken.h:3: expected parameter declarator
-    = ./broken.h:3: expected ')'
-error: a header must be found, and must have no errors
+    = note: ./broken.h:2: unknown type name 'unknown_type'
+    = note: ./broken.h:3: expected parameter declarator
+    = note: ./broken.h:3: expected ')'
+error: failed to read C headers
     ┌─ main.c6:5:16
   5 │  module other = #include "other.h";
     │                 ^^^^^^^^^^^^^^^^^^ cannot be read as C
-    = `struct Shared` is not declared as it is by headers included before
-error: this C type must be used behind a pointer
+    = note: `struct Shared` is declared differently by the headers before it
+error: the size of `struct opaque` is not known
     ┌─ main.c6:7:1
   7 │  own::Opaque value;
-    │  ^^^^^^^^^^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: a module's variable must have an initializer
+    │  ^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: module-level variable without an initializer
     ┌─ main.c6:7:13
   7 │  own::Opaque value;
-    │              ^^^^^ no initializer
-error: expected a value of type `struct opaque*`
+    │              ^^^^^ missing an initializer
+error: mismatched types
     ┌─ main.c6:10:22
  10 │      own::Opaque* o = own::make();
-    │                       ^^^^^^^^^^^ has type `struct opaque*?`
-    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
-error: this C type must be used behind a pointer
+    │                       ^^^^^^^^^^^ expected `struct opaque*`, found `struct opaque*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: the size of `struct opaque` is not known
     ┌─ main.c6:14:5
  14 │      *own::sure();
-    │      ^^^^^^^^^^^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: expected a value of type `Bits`
+    │      ^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: mismatched types
     ┌─ main.c6:17:19
  17 │      own::by_value(1);
-    │                    ^ has type `int`
+    │                    ^ expected `Bits`, found `int`
 error: `real`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:18:10
  18 │      own::real();
     │           ^^^^ 
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ main.c6:24:5
  24 │      own::constant = 2;
     │      ^^^^^^^^^^^^^ has type `const int`
-error: only a variable, a member, an element or what a pointer points to can be assigned to
+error: cannot assign to this expression
     ┌─ main.c6:25:5
  25 │      own::ONE = 2;
-    │      ^^^^^^^^ cannot be assigned to
-error: `&` must be applied to a variable, a member, an element or what a pointer points to
+    │      ^^^^^^^^ not assignable
+error: cannot take the address of this expression
     ┌─ main.c6:26:6
  26 │      &own::ONE;
     │       ^^^^^^^^ has no address
-error: only a function can be called
+error: expected a function, found `int`
     ┌─ main.c6:27:5
  27 │      own::ONE();
     │      ^^^^^^^^ not a function
-error: module `own` has nothing named `TWICE`
+error: cannot find `TWICE` in module `own`
     ┌─ main.c6:31:10
  31 │      own::TWICE(1);
-    │           ^^^^^ not found
-error: module `own` has nothing named `KEYWORD`
+    │           ^^^^^ not found in `own`
+error: cannot find `KEYWORD` in module `own`
     ┌─ main.c6:32:10
  32 │      own::KEYWORD;
-    │           ^^^^^^^ not found
-error: module `own` has nothing named `EMPTY`
+    │           ^^^^^^^ not found in `own`
+error: cannot find `EMPTY` in module `own`
     ┌─ main.c6:33:10
  33 │      own::EMPTY;
-    │           ^^^^^ not found
-error: module `own` has nothing named `nothing`
+    │           ^^^^^ not found in `own`
+error: cannot find `nothing` in module `own`
     ┌─ main.c6:34:10
  34 │      own::nothing;
-    │           ^^^^^^^ not found
-error: expected a value of type `const char*?`
+    │           ^^^^^^^ not found in `own`
+error: mismatched types
     ┌─ main.c6:36:13
  36 │      c::puts("a");
-    │              ^^^ has type `const char[]`
-    = a slice has no NUL after it: a C string is written `c"..."`
-error: a function of type `int(const char*?)` must be called with 1 argument
+    │              ^^^ expected `const char*?`, found `const char[]`
+    = note: a slice has no NUL after it
+    = help: write a C string as `c"..."`
+error: this function takes 1 argument but 0 arguments were supplied
     ┌─ main.c6:37:5
  37 │      c::puts();
-    │      ^^^^^^^^^ 0 given
-error: a function of type `int(const char*?)` must be called with 1 argument
+    │      ^^^^^^^^^ expected 1, found 0
+    = note: the function has type `int(const char*?)`
+error: this function takes 1 argument but 2 arguments were supplied
     ┌─ main.c6:38:5
  38 │      c::puts(c"a", c"b");
-    │      ^^^^^^^^^^^^^^^^^^^ 2 given
-error: a function of type `int(const char*?, ...)` must be called with at least 1 argument
+    │      ^^^^^^^^^^^^^^^^^^^ expected 1, found 2
+    = note: the function has type `int(const char*?)`
+error: this function takes at least 1 argument but 0 arguments were supplied
     ┌─ main.c6:39:5
  39 │      c::printf();
-    │      ^^^^^^^^^^^ 0 given
-error: expected a value of type `const char*?`
+    │      ^^^^^^^^^^^ expected 1, found 0
+    = note: the function has type `int(const char*?, ...)`
+error: mismatched types
     ┌─ main.c6:40:15
  40 │      c::printf("a");
-    │                ^^^ has type `const char[]`
-    = a slice has no NUL after it: a C string is written `c"..."`
-error: an argument for `...` must be a number, a `bool`, a pointer or a struct
+    │                ^^^ expected `const char*?`, found `const char[]`
+    = note: a slice has no NUL after it
+    = help: write a C string as `c"..."`
+error: cannot pass `const char[]` to a variadic function
     ┌─ main.c6:41:21
  41 │      c::printf(c"a", "b", main, void_result());
-    │                      ^^^ has type `const char[]`
-    = a C string is written `c"..."`
-error: a value of type `void` must not be used
+    │                      ^^^ expected a number, a `bool`, a pointer, or a struct
+    = help: write a C string as `c"..."`
+error: cannot use a value of type `void`
     ┌─ main.c6:41:32
  41 │      c::printf(c"a", "b", main, void_result());
     │                                 ^^^^^^^^^^^^^ has type `void`
-error: an argument for `...` must be a number, a `bool`, a pointer or a struct
+error: cannot pass `int[2]` to a variadic function
     ┌─ main.c6:43:21
  43 │      c::printf(c"a", xs, xs[..]);
-    │                      ^^ has type `int[2]`
-error: an argument for `...` must be a number, a `bool`, a pointer or a struct
+    │                      ^^ expected a number, a `bool`, a pointer, or a struct
+error: cannot pass `int[]` to a variadic function
     ┌─ main.c6:43:25
  43 │      c::printf(c"a", xs, xs[..]);
-    │                          ^^^^^^ has type `int[]`
-    = a pointer to the elements is `.ptr`
+    │                          ^^^^^^ expected a number, a `bool`, a pointer, or a struct
+    = help: use `.ptr` for a pointer to the elements
 error: `Real`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:47:10
  47 │      own::Real r;
     │           ^^^^ 
-error: a constant must fit the type it is converted to
+error: constant does not fit in `int`
     ┌─ main.c6:48:13
  48 │      int x = own::FAR;
-    │              ^^^^^^^^ becomes 0 as `int`
-    = `#cast(int, ...)` converts it all the same
+    │              ^^^^^^^^ would become `0`
+    = help: use `#cast(int, ...)` to convert it anyway

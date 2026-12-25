@@ -1,5 +1,5 @@
-error: there is no `typedef`: a type must be named with `type`
+error: `typedef` is not supported
     ┌─ typedef_in_block.c6:2:5
   2 │      typedef int local;
     │      ^^^^^^^ not part of the language
-    = write `type local = int;`
+    = help: write `type local = int;`

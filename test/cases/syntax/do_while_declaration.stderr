@@ -1,24 +1,24 @@
-error: the condition of `do`-`while` must be an expression
+error: expected an expression, found a declaration
     ┌─ do_while_declaration.c6:2:19
   2 │      do { } while (int m = g());
-    │                    ^^^^^^^^^^^ a declaration
-    = the condition comes after the body, where the variable would not be in scope
-    = `while (...) { }` can declare a variable in its parentheses
-error: the condition of `do`-`while` must be an expression
+    │                    ^^^^^^^^^^^ not an expression
+    = note: the condition of `do`-`while` comes after the body, where the variable would not be in scope
+    = help: use `while (...) { }` to declare a variable in the condition
+error: expected an expression, found a declaration
     ┌─ do_while_declaration.c6:3:19
   3 │      do { } while (int c = next(); c != end);
-    │                    ^^^^^^^^^^^^^^^ a declaration
-    = the condition comes after the body, where the variable would not be in scope
-    = `while (...) { }` can declare a variable in its parentheses
-error: the condition of `do`-`while` must be an expression
+    │                    ^^^^^^^^^^^^^^^ not an expression
+    = note: the condition of `do`-`while` comes after the body, where the variable would not be in scope
+    = help: use `while (...) { }` to declare a variable in the condition
+error: expected an expression, found a declaration
     ┌─ do_while_declaration.c6:4:19
   4 │      do { } while (a ? b = c : d);
-    │                    ^^^^^^^^^ a declaration
-    = the condition comes after the body, where the variable would not be in scope
-    = `while (...) { }` can declare a variable in its parentheses
+    │                    ^^^^^^^^^ not an expression
+    = note: the condition of `do`-`while` comes after the body, where the variable would not be in scope
+    = help: use `while (...) { }` to declare a variable in the condition
 error: expected `)`, found `:`
     ┌─ do_while_declaration.c6:4:29
   4 │      do { } while (a ? b = c : d);
-    │                              ^ expected `)` here
-    = this begins as a declaration of `b` with the type `a ?`
-    = an assignment must be a statement of its own, so this is not a conditional expression either
+    │                              ^ expected `)`
+    = note: this is read as a declaration of `b` with type `a ?`
+    = note: a conditional expression cannot have an assignment in it

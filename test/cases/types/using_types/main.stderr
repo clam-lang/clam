@@ -1,26 +1,26 @@
-error: expected a value of type `int`
+error: mismatched types
     ┌─ main.c6:13:17
  13 │      int wrong = p;
-    │                  ^ has type `Point`
-error: expected the name of a type
+    │                  ^ expected `int`, found `Point`
+error: expected a type
     ┌─ main.c6:14:5
  14 │      f v = 1;
     │      ^ not a type
-error: nothing named `missing` is in scope
+error: cannot find `missing` in this scope
     ┌─ main.c6:18:1
  18 │  missing h();
-    │  ^^^^^^^ not declared
+    │  ^^^^^^^ not found in this scope
 error: `h` is declared but not defined
     ┌─ main.c6:18:9
  18 │  missing h();
-    │          ^ has no definition
-    = a function defined in C is declared with `extern`
-error: expected the name of a type
+    │          ^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: expected a type
     ┌─ main.c6:19:1
  19 │  f i();
     │  ^ not a type
 error: `i` is declared but not defined
     ┌─ main.c6:19:3
  19 │  f i();
-    │    ^ has no definition
-    = a function defined in C is declared with `extern`
+    │    ^ missing a definition
+    = help: declare a function that is defined in C with `extern`

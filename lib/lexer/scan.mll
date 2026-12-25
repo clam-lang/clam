@@ -31,63 +31,65 @@ let is_digit c = c >= '0' && c <= '9'
 
 let unterminated_block_comment st span =
   report st
-    (Diagnostic.error ~label:"must be closed with `*/`" span
+    (Diagnostic.error ~label:"missing closing `*/`" span
        "unterminated block comment")
 
 let unterminated_string st span =
   report st
     (Diagnostic.error ~label:"missing closing `\"`"
-       ~notes:[ "a string literal must end on the line it starts on" ]
+       ~notes:[ Note "a string literal must end on the line it starts on" ]
        span "unterminated string literal")
 
 let unterminated_char st span =
   report st
     (Diagnostic.error ~label:"missing closing `'`"
-       ~notes:[ "a character constant must end on the line it starts on" ]
+       ~notes:[ Note "a character constant must end on the line it starts on" ]
        span "unterminated character constant")
 
 let empty_char st span =
   report st
-    (Diagnostic.error ~label:"must hold a character" span
+    (Diagnostic.error ~label:"expected a character" span
        "empty character constant")
 
 let undecided_prefix st span prefix =
   let other = prefix |> String.split_on_char 'c' |> String.concat "" in
   report st
     (Diagnostic.error
-       ~label:(Format.asprintf "write `c\"...\"` or `%s\"...\"`" other)
+       ~label:"unsupported prefix"
+       ~notes:
+         [
+           Diagnostic.undecided;
+           Help (Format.asprintf "use `c\"...\"` or `%s\"...\"`" other);
+         ]
        span
-       (Format.asprintf
-          "the string prefix `%s` is not supported: whether `c` combines with \
-           another prefix is not decided yet"
-          prefix))
+       (Format.asprintf "unsupported string prefix `%s`" prefix))
 
 let lone_hash st span =
   report st
-    (Diagnostic.error ~label:"no name follows this `#`" span
-       "`#` must be directly followed by a macro name, as in `#include`")
+    (Diagnostic.error ~label:"no name after this `#`" span
+       "expected the name of a macro after `#`")
 
 let spaced_hash st span name =
   report st
-    (Diagnostic.error ~label:"white space after this `#`" span
-       (Format.asprintf
-          "`#` must be directly followed by the macro name: `#%s`" name))
+    (Diagnostic.error ~label:"white space after this `#`"
+       ~notes:[ Help (Format.asprintf "write `#%s`" name) ]
+       span "unexpected white space between `#` and the name of a macro")
 
 let token_paste st span =
   report st
-    (Diagnostic.error ~label:"a preprocessor operator" span
-       "`##` joins tokens in the preprocessor, and there is no preprocessor")
+    (Diagnostic.error ~label:"there is no preprocessor" span
+       "preprocessor operator `##` is not supported")
 
 let empty_raw st span =
   report st
-    (Diagnostic.error ~label:"must hold a name between the backticks" span
+    (Diagnostic.error ~label:"expected a name between the backticks" span
        "empty raw identifier")
 
 let malformed_raw st span =
   report st
-    (Diagnostic.error span
-       "a raw identifier must be one name: a letter or `_`, then letters, \
-        digits and `_`")
+    (Diagnostic.error
+       ~label:"expected a letter or `_`, then letters, digits, and `_`" span
+       "invalid raw identifier")
 
 let unterminated_raw st span =
   report st
@@ -100,9 +102,9 @@ let show_char s =
   else s
 
 let unexpected_character_label s =
-  if s = "\\" then Some "a `\\` must be directly followed by a newline"
+  if s = "\\" then Some "expected a newline after this `\\`"
   else if String.length s > 1 then
-    Some "a name must be ASCII letters, digits and `_`"
+    Some "names can only have ASCII letters, digits, and `_`"
   else None
 
 let unexpected_character st span s =
@@ -122,24 +124,23 @@ let number_problem s ~valid ~body =
     s |> String.take valid |> String.for_all (fun c -> is_digit c || c = '\'')
   in
   if starts "0x" && valid = 1 then
-    "`0x` must be followed by hexadecimal digits"
+    "expected hexadecimal digits after `0x`"
   else if starts "0b" && valid = 1 then
-    "`0b` must be followed by binary digits"
+    "expected binary digits after `0b`"
   else if starts "0b" && rest_starts is_digit then
-    "a binary constant must hold only the digits `0` and `1`"
+    "invalid digit for a binary constant"
   else if starts "0" && plain_digits && rest_starts is_digit then
-    "a constant that starts with `0` is octal and must hold only the digits \
-     `0` to `7`"
+    "invalid digit for a constant that starts with `0`, which is octal"
   else if rest_starts (Char.equal '_') then
     "digits are separated with `'`, as in `1'000`"
   else if List.mem rest [ "e"; "E"; "p"; "P" ] then
-    "an exponent must have digits"
+    "expected at least one digit in the exponent"
   else
-    Format.asprintf "`%s` is not a valid suffix"
+    Format.asprintf "invalid suffix `%s`"
       (String.drop body s)
 
 let hex_float_problem =
-  "a hexadecimal floating constant must have an exponent, as in `0x1.8p0`"
+  "expected an exponent, as in `0x1.8p0`"
 
 let invalid_number st span s ~label =
   report st

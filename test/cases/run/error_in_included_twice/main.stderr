@@ -1,5 +1,5 @@
-error: nothing named `missing` is in scope
+error: cannot find `missing` in this scope
     ┌─ cell.c6:1:22
   1 │  type Cell = struct { missing value; };
-    │                       ^^^^^^^ not declared
+    │                       ^^^^^^^ not found in this scope
 exit status 2

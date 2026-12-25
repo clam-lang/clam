@@ -1,10 +1,10 @@
-error: a function with `...` in its parameter list cannot be declared yet
+error: a function with `...` cannot be declared yet
     ┌─ function_variadic_not_supported.c6:1:23
   1 │  int printf(char* fmt, ...);
     │                        ^^^ not supported yet
-    = a variadic function from a C header can still be called
-error: a function with `...` in its parameter list cannot be declared yet
+    = note: a variadic function from a C header can still be called
+error: a function with `...` cannot be declared yet
     ┌─ function_variadic_not_supported.c6:2:20
   2 │  int log(char* fmt, ...) { return 0; }
     │                     ^^^ not supported yet
-    = a variadic function from a C header can still be called
+    = note: a variadic function from a C header can still be called

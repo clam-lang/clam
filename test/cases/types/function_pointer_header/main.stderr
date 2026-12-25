@@ -1,39 +1,39 @@
-error: a function type must be used behind a pointer
+error: cannot use a function type by value
     ┌─ main.c6:7:5
   7 │      c::callback variable;
-    │      ^^^^^^^^^^^ the type of a function
-    = a pointer to the function is `int(int)*`
-error: expected a value of type `int(int)*?`
+    │      ^^^^^^^^^^^ not a pointer
+    = help: use a pointer to the function: `int(int)*`
+error: mismatched types
     ┌─ main.c6:10:10
  10 │      ok = h.close;
-    │           ^^^^^^^ has type `void()*?`
-error: a pointer to a function that may be null must not be called
+    │           ^^^^^^^ expected `int(int)*?`, found `void()*?`
+error: cannot call a pointer that may be null
     ┌─ main.c6:12:5
  12 │      h.apply(1);
-    │      ^^^^^^^ has type `int(int)*?`
-    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
-error: expected a value of type `either`
+    │      ^^^^^^^ `int(int)*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
     ┌─ main.c6:13:13
  13 │      h.take!(1);
-    │              ^ has type `int`
-error: expected a value of type `void(const void*?, const void*?)*?`
+    │              ^ expected `either`, found `int`
+error: mismatched types
     ┌─ main.c6:14:12
  14 │      c::set(compare);
-    │             ^^^^^^^ has type `void(const void*, const void*)*`
-error: expected a value of type `void(const void*?, const void*?)*?`
+    │             ^^^^^^^ expected `void(const void*?, const void*?)*?`, found `void(const void*, const void*)*`
+error: mismatched types
     ┌─ main.c6:15:12
  15 │      c::set(f);
-    │             ^ has type `int(int)*`
-error: expected a value of type `int(int)*`
+    │             ^ expected `void(const void*?, const void*?)*?`, found `int(int)*`
+error: mismatched types
     ┌─ main.c6:16:15
  16 │      c::sure = nullptr;
-    │                ^^^^^^^ has type `nullptr_t`
-    = a pointer that may be null is a `T*?`
+    │                ^^^^^^^ expected `int(int)*`, found `nullptr_t`
+    = note: only a `T*?` can be null
 error: `wide`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:19:8
  19 │      c::wide;
     │         ^^^^ 
-error: only a variable, a member, an element or what a pointer points to can be assigned to
+error: cannot assign to this expression
     ┌─ main.c6:20:5
  20 │      c::set = nullptr;
-    │      ^^^^^^ cannot be assigned to
+    │      ^^^^^^ not assignable

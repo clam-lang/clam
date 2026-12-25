@@ -127,12 +127,6 @@ let name_in_constant (use : Interface.Elaborate.use) span =
         "a name in the value of an enumerator, other than one before it, is"
     | Width -> "a name in the width of a bit-field is")
 
-let not_an_integer (use : Interface.Elaborate.use) =
-  match use with
-  | Length -> Errors.length_not_integer
-  | Enumerator -> Errors.enumerator_not_integer
-  | Width -> Errors.width_not_integer
-
 let not_a_constant (use : Interface.Elaborate.use) =
   match use with
   | Length -> Errors.length_not_constant
@@ -148,7 +142,7 @@ let integer_constant st use e =
       None
   | (Integer _ | Bool | Error), _, _ -> None
   | ty, _, _ ->
-      ignore (reject st e (fun span -> not_an_integer use span ty));
+      ignore (reject st e (fun span -> Errors.not_an_integer span ty));
       None
 
 (* What the names in a constant expression stand for. *)

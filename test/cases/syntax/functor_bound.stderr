@@ -1,4 +1,5 @@
-error: a functor must have a body: `module f(p : S) { ... }`
+error: a functor cannot be bound with `=`
     ┌─ functor_bound.c6:1:17
   1 │  module f(p : S) = g;
-    │                  ^ a functor bound with `=`
+    │                  ^ expected a body
+    = help: write the body in braces: `module f(p : S) { ... }`

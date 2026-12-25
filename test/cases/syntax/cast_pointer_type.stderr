@@ -1,16 +1,20 @@
-error: a cast must be written with the macro `#cast`: `#cast(T*, p)`
+error: C cast syntax is not supported
     ┌─ cast_pointer_type.c6:2:12
   2 │      T* a = (T*)p;
-    │             ^^^^ a C cast
-error: a cast must be written with the macro `#cast`: `#cast(const T*, &x)`
+    │             ^^^^ C cast
+    = help: use the macro `#cast`: `#cast(T*, p)`
+error: C cast syntax is not supported
     ┌─ cast_pointer_type.c6:3:18
   3 │      const T* b = (const T*)&x;
-    │                   ^^^^^^^^^^ a C cast
-error: a cast must be written with the macro `#cast`: `#cast(Vec<int>, v)`
+    │                   ^^^^^^^^^^ C cast
+    = help: use the macro `#cast`: `#cast(const T*, &x)`
+error: C cast syntax is not supported
     ┌─ cast_pointer_type.c6:4:18
   4 │      Vec<int> c = (Vec<int>)v;
-    │                   ^^^^^^^^^^ a C cast
-error: a cast must be written with the macro `#cast`: `#cast(T?, *q)`
+    │                   ^^^^^^^^^^ C cast
+    = help: use the macro `#cast`: `#cast(Vec<int>, v)`
+error: C cast syntax is not supported
     ┌─ cast_pointer_type.c6:5:12
   5 │      T? d = (T?)*q;
-    │             ^^^^ a C cast
+    │             ^^^^ C cast
+    = help: use the macro `#cast`: `#cast(T?, *q)`

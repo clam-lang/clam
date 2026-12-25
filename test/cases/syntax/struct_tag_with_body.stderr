@@ -1,4 +1,4 @@
-error: a tag from a C header must not be given a body
+error: a tag from a C header cannot have a body
     ┌─ struct_tag_with_body.c6:1:19
   1 │  struct libc::stat { int x; } s;
-    │                    ^ a body
+    │                    ^ unexpected body

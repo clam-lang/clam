@@ -1,4 +1,4 @@
-error: module `a` has nothing named `hidden`
+error: cannot find `hidden` in module `a`
     ┌─ main.c6:4:10
   4 │  using a::hidden;
-    │           ^^^^^^ not found
+    │           ^^^^^^ not found in `a`

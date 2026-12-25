@@ -1,12 +1,12 @@
-error: a `using` must be at module level
+error: `using` inside a function
     ┌─ using_in_function.c6:2:5
   2 │      using m::a;
-    │      ^^^^^ inside a function
-error: a `using` must be at module level
+    │      ^^^^^ not at module level
+error: `using` inside a function
     ┌─ using_in_function.c6:3:5
   3 │      using m::{a, b};
-    │      ^^^^^ inside a function
-error: a `using` must be at module level
+    │      ^^^^^ not at module level
+error: `using` inside a function
     ┌─ using_in_function.c6:4:5
   4 │      using module m;
-    │      ^^^^^ inside a function
+    │      ^^^^^ not at module level

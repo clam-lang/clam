@@ -1,27 +1,27 @@
-error: nothing named `i` is in scope
+error: cannot find `i` in this scope
     ┌─ statement_scopes.c6:3:5
   3 │      i = 1;
-    │      ^ not declared
-error: nothing named `d` is in scope
+    │      ^ not found in this scope
+error: cannot find `d` in this scope
     ┌─ statement_scopes.c6:4:30
   4 │      do { int d = 1; } while (d);
-    │                               ^ not declared
-error: nothing named `c` is in scope
+    │                               ^ not found in this scope
+error: cannot find `c` in this scope
     ┌─ statement_scopes.c6:5:56
   5 │      switch (int s = a; s) { case 1: int c = s; case 2: c = 1; }
-    │                                                         ^ not declared
-error: nothing named `s` is in scope
+    │                                                         ^ not found in this scope
+error: cannot find `s` in this scope
     ┌─ statement_scopes.c6:6:5
   6 │      s = 1;
-    │      ^ not declared
-error: nothing named `x` is in scope
+    │      ^ not found in this scope
+error: cannot find `x` in this scope
     ┌─ statement_scopes.c6:7:14
   7 │      auto x = x;
-    │               ^ not declared
-error: `a` is declared twice
+    │               ^ not found in this scope
+error: the name `a` is declared multiple times
     ┌─ statement_scopes.c6:8:9
   1 │  int f(int a) {
-    │            - first declared here
+    │            - previous declaration of `a` here
     ·  
   8 │      int a = 1;
-    │          ^ declared again here
+    │          ^ `a` redeclared here

@@ -81,9 +81,9 @@ let%expect_test "raw identifiers that are not names" =
     {|
     1:0 a `` b `a b` c `1x` d `é` e EOF
     error 2..4: empty raw identifier
-    error 7..12: a raw identifier must be one name: a letter or `_`, then letters, digits and `_`
-    error 15..19: a raw identifier must be one name: a letter or `_`, then letters, digits and `_`
-    error 22..26: a raw identifier must be one name: a letter or `_`, then letters, digits and `_`
+    error 7..12: invalid raw identifier
+    error 15..19: invalid raw identifier
+    error 22..26: invalid raw identifier
     |}]
 
 let%expect_test "unterminated raw identifiers" =
@@ -201,14 +201,14 @@ let%expect_test "c with another prefix is not decided" =
   [%expect
     {|
     1:0 c"a" c"a" c"a" c"a" c"a" c"a" c"a" c"a" EOF
-    error 0..3: the string prefix `cu8` is not supported: whether `c` combines with another prefix is not decided yet
-    error 7..9: the string prefix `cu` is not supported: whether `c` combines with another prefix is not decided yet
-    error 13..15: the string prefix `cU` is not supported: whether `c` combines with another prefix is not decided yet
-    error 19..21: the string prefix `cL` is not supported: whether `c` combines with another prefix is not decided yet
-    error 25..28: the string prefix `u8c` is not supported: whether `c` combines with another prefix is not decided yet
-    error 32..34: the string prefix `uc` is not supported: whether `c` combines with another prefix is not decided yet
-    error 38..40: the string prefix `Uc` is not supported: whether `c` combines with another prefix is not decided yet
-    error 44..46: the string prefix `Lc` is not supported: whether `c` combines with another prefix is not decided yet
+    error 0..3: unsupported string prefix `cu8`
+    error 7..9: unsupported string prefix `cu`
+    error 13..15: unsupported string prefix `cU`
+    error 19..21: unsupported string prefix `cL`
+    error 25..28: unsupported string prefix `u8c`
+    error 32..34: unsupported string prefix `uc`
+    error 38..40: unsupported string prefix `Uc`
+    error 44..46: unsupported string prefix `Lc`
     |}]
 
 let%expect_test "unterminated strings" =
@@ -238,11 +238,11 @@ let%expect_test "a lone #" =
   [%expect
     {|
     1:0 #include 1 "x" EOF
-    error 0..1: `#` must be directly followed by the macro name: `#include`
-    error 10..11: `#` must be directly followed by a macro name, as in `#include`
-    error 14..15: `#` must be directly followed by a macro name, as in `#include`
-    error 19..21: `##` joins tokens in the preprocessor, and there is no preprocessor
-    error 22..23: `#` must be directly followed by a macro name, as in `#include`
+    error 0..1: unexpected white space between `#` and the name of a macro
+    error 10..11: expected the name of a macro after `#`
+    error 14..15: expected the name of a macro after `#`
+    error 19..21: preprocessor operator `##` is not supported
+    error 22..23: expected the name of a macro after `#`
     |}]
 
 let%expect_test "C23 punctuators" =

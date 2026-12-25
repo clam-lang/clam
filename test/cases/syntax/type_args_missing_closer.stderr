@@ -1,4 +1,4 @@
 error: expected `,` or `>`, found `v`
     ┌─ type_args_missing_closer.c6:1:9
   1 │  Vec<int v;
-    │          ^ expected `,` or `>` here
+    │          ^ expected `,` or `>`

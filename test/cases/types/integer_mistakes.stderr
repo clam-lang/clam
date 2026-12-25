@@ -1,70 +1,70 @@
-error: there is no type `short long`
+error: invalid type `short long`
     ┌─ integer_mistakes.c6:1:1
   1 │  short long a = 1;
-    │  ^^^^^^^^^^ not a type of C's
-error: there is no type `unsigned signed`
+    │  ^^^^^^^^^^ not a type
+error: invalid type `unsigned signed`
     ┌─ integer_mistakes.c6:2:1
   2 │  unsigned signed b = 1;
-    │  ^^^^^^^^^^^^^^^ not a type of C's
-error: there is no type `long char`
+    │  ^^^^^^^^^^^^^^^ not a type
+error: invalid type `long char`
     ┌─ integer_mistakes.c6:3:1
   3 │  long char c = 'c';
-    │  ^^^^^^^^^ not a type of C's
-error: there is no type `long long long`
+    │  ^^^^^^^^^ not a type
+error: invalid type `long long long`
     ┌─ integer_mistakes.c6:4:1
   4 │  long long long d = 1;
-    │  ^^^^^^^^^^^^^^ not a type of C's
-error: there is no type `int int`
+    │  ^^^^^^^^^^^^^^ not a type
+error: invalid type `int int`
     ┌─ integer_mistakes.c6:5:1
   5 │  int int e = 1;
-    │  ^^^^^^^ not a type of C's
-error: a constant must fit the type it is converted to
+    │  ^^^^^^^ not a type
+error: constant does not fit in `signed char`
     ┌─ integer_mistakes.c6:7:12
   7 │  int8_t f = 128;
-    │             ^^^ becomes -128 as `signed char`
-    = `#cast(signed char, ...)` converts it all the same
-error: a constant must fit the type it is converted to
+    │             ^^^ would become `-128`
+    = help: use `#cast(signed char, ...)` to convert it anyway
+error: constant does not fit in `signed char`
     ┌─ integer_mistakes.c6:8:12
   8 │  int8_t g = -129;
-    │             ^^^^ becomes 127 as `signed char`
-    = `#cast(signed char, ...)` converts it all the same
-error: a constant must fit the type it is converted to
+    │             ^^^^ would become `127`
+    = help: use `#cast(signed char, ...)` to convert it anyway
+error: constant does not fit in `unsigned char`
     ┌─ integer_mistakes.c6:9:13
   9 │  uint8_t h = 256;
-    │              ^^^ becomes 0 as `unsigned char`
-    = `#cast(unsigned char, ...)` converts it all the same
-error: the value of a literal must fit an integer type
+    │              ^^^ would become `0`
+    = help: use `#cast(unsigned char, ...)` to convert it anyway
+error: integer literal is too large
     ┌─ integer_mistakes.c6:10:14
  10 │  uint64_t i = 18446744073709551616;
-    │               ^^^^^^^^^^^^^^^^^^^^ does not fit
-    = a decimal literal is signed unless it ends in `u`
-error: a constant must fit the type it is converted to
+    │               ^^^^^^^^^^^^^^^^^^^^ does not fit in any integer type
+    = note: a decimal literal is signed unless it ends in `u`
+error: constant does not fit in `signed char`
     ┌─ integer_mistakes.c6:11:12
  11 │  int8_t j = 0x80;
-    │             ^^^^ becomes -128 as `signed char`
-    = `#cast(signed char, ...)` converts it all the same
-error: expected a value of type `int*`
+    │             ^^^^ would become `-128`
+    = help: use `#cast(signed char, ...)` to convert it anyway
+error: mismatched types
     ┌─ integer_mistakes.c6:30:9
  30 │      p = byte;
-    │          ^^^^ has type `unsigned char`
-    = the null pointer is written `nullptr`
-error: expected a value of type `unsigned long*`
+    │          ^^^^ expected `int*`, found `unsigned char`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
     ┌─ integer_mistakes.c6:38:21
  38 │      size_t* wrong = &l;
-    │                      ^^ has type `long*`
-error: expected a value of type `long*`
+    │                      ^^ expected `unsigned long*`, found `long*`
+error: mismatched types
     ┌─ integer_mistakes.c6:39:24
  39 │      long* also_wrong = &ll;
-    │                         ^^^ has type `long long*`
-error: no module named `size_t` is in scope
+    │                         ^^^ expected `long*`, found `long long*`
+error: cannot find module `size_t` in this scope
     ┌─ integer_mistakes.c6:42:1
  42 │  size_t::x y = 1;
-    │  ^^^^^^ not a module
-error: expected a value
+    │  ^^^^^^ not found in this scope
+error: expected a value, found a type
     ┌─ integer_mistakes.c6:43:17
  43 │  void shadow() { size_t = 1; }
-    │                  ^^^^^^ a type
-error: expected a value
+    │                  ^^^^^^ not a value
+error: expected a value, found a type
     ┌─ integer_mistakes.c6:44:15
  44 │  void call() { size_t(1); }
-    │                ^^^^^^ a type
+    │                ^^^^^^ not a value

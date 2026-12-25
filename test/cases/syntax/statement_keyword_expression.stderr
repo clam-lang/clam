@@ -1,14 +1,14 @@
 error: expected an expression, found `while`
     ┌─ statement_keyword_expression.c6:2:9
   2 │      x = while;
-    │          ^^^^^ expected an expression here
-    = to use `while` as a name, write it in backticks, as a raw identifier
+    │          ^^^^^ expected an expression
+    = help: write `while` in backticks to use it as a name
 error: expected an expression, found `if`
     ┌─ statement_keyword_expression.c6:3:13
   3 │      y = 1 + if;
-    │              ^^ expected an expression here
-    = to use `if` as a name, write it in backticks, as a raw identifier
+    │              ^^ expected an expression
+    = help: write `if` in backticks to use it as a name
 error: expected an argument, found `for`
     ┌─ statement_keyword_expression.c6:4:7
   4 │      g(for);
-    │        ^^^ expected an argument here
+    │        ^^^ expected an argument

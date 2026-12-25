@@ -1,10 +1,10 @@
-error: there is no `?.`
+error: invalid operator `?.`
     ┌─ optional_access.c6:2:15
   2 │      auto a = p?.next?.value;
     │                ^ not an operator
-    = check that the pointer is not null first, as in `if (p) p.x;`, or use `p!.x` if it is never null
-error: there is no `?.`
+    = help: check that the pointer is not null first, as in `if (p) p.x;`, or use `p!.x` if it is never null
+error: invalid operator `?.`
     ┌─ optional_access.c6:2:21
   2 │      auto a = p?.next?.value;
     │                      ^ not an operator
-    = check that the pointer is not null first, as in `if (p) p.x;`, or use `p!.x` if it is never null
+    = help: check that the pointer is not null first, as in `if (p) p.x;`, or use `p!.x` if it is never null

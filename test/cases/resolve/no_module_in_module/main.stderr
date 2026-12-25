@@ -1,4 +1,4 @@
-error: module `m` has no module `n`
+error: cannot find module `n` in module `m`
     ┌─ main.c6:3:21
   3 │  int f() { return m::n::g(); }
-    │                      ^ not found
+    │                      ^ not found in `m`

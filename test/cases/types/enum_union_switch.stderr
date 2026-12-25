@@ -1,179 +1,181 @@
-error: a `switch` on an enum union must have a case for each of its cases, or a `default`
+error: non-exhaustive `switch`: `empty` not covered
     ┌─ enum_union_switch.c6:20:12
  20 │      switch (s) { case .circle: case .rect: }
-    │             ^^^ missing `empty`
-    = `default:` is for all of the others
-error: nothing named `r` is in scope
+    │             ^^^ `empty` not covered
+    = note: the operand has type `Shape`
+    = help: add the missing cases, or a `default` for all of the others
+error: cannot find `r` in this scope
     ┌─ enum_union_switch.c6:21:55
  21 │      switch (s) { case .circle(r): n = r; default: n = r; }
-    │                                                        ^ not declared
-error: a label that binds what its case holds must be the only one of its body
+    │                                                        ^ not found in this scope
+error: cannot bind a value in a case with multiple labels
     ┌─ enum_union_switch.c6:22:31
  22 │      switch (s) { case .circle(r): case .rect: case .empty: }
-    │                                ^ beside another label
-error: a label that binds what its case holds must be the only one of its body
+    │                                ^ shares its body with another label
+error: cannot bind a value in a case with multiple labels
     ┌─ enum_union_switch.c6:23:31
  23 │      switch (s) { case .circle(r): case .rect(r): default: }
-    │                                ^ beside another label
-error: `r` is declared twice
+    │                                ^ shares its body with another label
+error: the name `r` is declared multiple times
     ┌─ enum_union_switch.c6:23:46
  23 │      switch (s) { case .circle(r): case .rect(r): default: }
-    │                                -              ^ declared again here
+    │                                -              ^ `r` redeclared here
     │                                │
-    │                                first declared here
-error: a label that binds what its case holds must be the only one of its body
+    │                                previous declaration of `r` here
+error: cannot bind a value in a case with multiple labels
     ┌─ enum_union_switch.c6:23:46
  23 │      switch (s) { case .circle(r): case .rect(r): default: }
-    │                                               ^ beside another label
-error: the case `empty` is `void`, and holds nothing
+    │                                               ^ shares its body with another label
+error: cannot bind the value of the `void` case `empty`
     ┌─ enum_union_switch.c6:24:30
  24 │      switch (s) { case .empty(e): n = 0; default: }
     │                               ^ nothing to bind
-error: the case `empty` is `void`, and holds nothing
+error: cannot bind the value of the `void` case `empty`
     ┌─ enum_union_switch.c6:25:31
  25 │      switch (s) { case .empty(*e): n = 0; default: }
     │                                ^ nothing to bind
-error: `Shape` has no case `square`
+error: no case `square` on type `Shape`
     ┌─ enum_union_switch.c6:26:24
  26 │      switch (s) { case .square: default: }
-    │                         ^^^^^^ no such case
-error: `Shape` has no case `square`
+    │                         ^^^^^^ unknown case
+error: no case `square` on type `Shape`
     ┌─ enum_union_switch.c6:27:24
  27 │      switch (s) { case .square(x): default: }
-    │                         ^^^^^^ no such case
-error: a label of a `switch` on `Shape` must name one of its cases
+    │                         ^^^^^^ unknown case
+error: expected a case of `Shape`
     ┌─ enum_union_switch.c6:28:23
  28 │      switch (s) { case 1: default: }
     │                        ^ not a case
-    = the forms are `case .c:`, `case .c(x):` and `case .c(*x):`
-error: a label of a `switch` on `Shape` must name one of its cases
+    = help: write `case .c:`, `case .c(x):`, or `case .c(*x):`
+error: expected a case of `Shape`
     ┌─ enum_union_switch.c6:29:23
  29 │      switch (s) { case (circle): default: }
     │                        ^^^^^^^^ not a case
-    = the forms are `case .c:`, `case .c(x):` and `case .c(*x):`
-error: nothing named `circle` is in scope
+    = help: write `case .c:`, `case .c(x):`, or `case .c(*x):`
+error: cannot find `circle` in this scope
     ┌─ enum_union_switch.c6:29:24
  29 │      switch (s) { case (circle): default: }
-    │                         ^^^^^^ not declared
+    │                         ^^^^^^ not found in this scope
 error: expected a name to bind, found `1`
     ┌─ enum_union_switch.c6:30:31
  30 │      switch (s) { case .circle(1): default: }
-    │                                ^ expected a name to bind here
-error: a label that binds what its case holds must be the only one of its body
+    │                                ^ expected a name to bind
+error: cannot bind a value in a case with multiple labels
     ┌─ enum_union_switch.c6:31:31
  31 │      switch (s) { case .circle(a, b): default: }
-    │                                ^ beside another label
+    │                                ^ shares its body with another label
 error: expected `)`, found `,`
     ┌─ enum_union_switch.c6:31:32
  31 │      switch (s) { case .circle(a, b): default: }
-    │                               - ^ expected `)` here
+    │                               - ^ expected `)`
     │                               │
     │                               unclosed `(`
 error: expected a name to bind, found `)`
     ┌─ enum_union_switch.c6:32:31
  32 │      switch (s) { case .circle(): default: }
-    │                                ^ expected a name to bind here
+    │                                ^ expected a name to bind
 error: expected a name to bind, found `&`
     ┌─ enum_union_switch.c6:33:31
  33 │      switch (s) { case .circle(&r): default: }
-    │                                ^ expected a name to bind here
-error: each `case` of a `switch` must have a different value
+    │                                ^ expected a name to bind
+error: duplicate `case` value
     ┌─ enum_union_switch.c6:34:32
  34 │      switch (s) { case .circle: case .circle: default: }
-    │                   ------------- ^^^^^^^^^^^^^ the same value again
+    │                   ------------- ^^^^^^^^^^^^^ value already used
     │                   │
     │                   first used here
-error: `r` is declared twice
+error: the name `r` is declared multiple times
     ┌─ enum_union_switch.c6:35:39
  35 │      switch (s) { case .circle(r): int r = 1; default: }
-    │                                -       ^ declared again here
+    │                                -       ^ `r` redeclared here
     │                                │
-    │                                first declared here
-error: `fallthrough;` must not lead to a case that binds
+    │                                previous declaration of `r` here
+error: cannot fall through to a case that binds a value
     ┌─ enum_union_switch.c6:36:39
  36 │      switch (s) { case .circle: n = 1; fallthrough; case .rect(r): n = 2; default: }
-    │                                        ^^^^^^^^^^^^ goes to a case that binds what it holds
-error: the operand of the `switch` must be in a variable to bind a pointer into it
+    │                                        ^^^^^^^^^^^^ the next case binds a value
+error: cannot bind a pointer into a value that is in no variable
     ┌─ enum_union_switch.c6:38:37
  38 │      switch (make()) { case .circle(*r): n = 0; default: }
-    │                                      ^ points into the operand
-error: what is `const` must not be assigned to
+    │                                      ^ points into the operand of the `switch`
+    = help: assign the operand to a variable first
+error: cannot assign to a `const` value
     ┌─ enum_union_switch.c6:40:36
  40 │      switch (c) { case .circle(*r): *r = 1; default: }
     │                                     ^^ has type `const int`
-error: `case .c:` must be in a `switch` on an enum union
+error: case of an enum union in a `switch` on another type
     ┌─ enum_union_switch.c6:42:23
  42 │      switch (n) { case .circle(r): n = r; default: }
-    │                        ^^^^^^^^^^ in a `switch` on `int`
-error: the value of a `case` must be a constant expression
+    │                        ^^^^^^^^^^ `int` is not an enum union
+error: attempt to use a non-constant value in a `case` label
     ┌─ enum_union_switch.c6:43:23
  43 │      switch (n) { case main(1): default: }
-    │                        ^^^^^^^ not constant
-error: expected a value of type `char*[]`
+    │                        ^^^^^^^ non-constant value
+error: mismatched types
     ┌─ enum_union_switch.c6:43:28
  43 │      switch (n) { case main(1): default: }
-    │                             ^ has type `int`
-error: `case .c:` must be in a `switch` on an enum union
+    │                             ^ expected `char*[]`, found `int`
+error: case of an enum union in a `switch` on another type
     ┌─ enum_union_switch.c6:44:23
  44 │      switch (n) { case .other(1): default: }
-    │                        ^^^^^^^^^ in a `switch` on `int`
+    │                        ^^^^^^^^^ `int` is not an enum union
 error: expected a name to bind, found `1`
     ┌─ enum_union_switch.c6:44:30
  44 │      switch (n) { case .other(1): default: }
-    │                               ^ expected a name to bind here
-error: `case .c:` must be in a `switch` on an enum union
+    │                               ^ expected a name to bind
+error: case of an enum union in a `switch` on another type
     ┌─ enum_union_switch.c6:45:23
  45 │      switch (n) { case .circle: default: }
-    │                        ^^^^^^^ in a `switch` on `int`
-error: nothing named `missing` is in scope
+    │                        ^^^^^^^ `int` is not an enum union
+error: cannot find `missing` in this scope
     ┌─ enum_union_switch.c6:46:13
  46 │      switch (missing) { case .circle(r): n = r; case .other: default: }
-    │              ^^^^^^^ not declared
+    │              ^^^^^^^ not found in this scope
 error: a braced initializer for `int` is not implemented yet
     ┌─ enum_union_switch.c6:47:39
  47 │      switch (s) { case .circle(r): r = { 1 }; case .rect(r): r = 1; default: }
     │                                        ^^^^^ 
-error: expected a value of type `Size`
+error: mismatched types
     ┌─ enum_union_switch.c6:47:65
  47 │      switch (s) { case .circle(r): r = { 1 }; case .rect(r): r = 1; default: }
-    │                                                                  ^ has type `int`
-error: nothing named `circle` is in scope
+    │                                                                  ^ expected `Size`, found `int`
+error: cannot find `circle` in this scope
     ┌─ enum_union_switch.c6:48:23
  48 │      switch (s) { case circle: case rect(r): n = r; default: }
-    │                        ^^^^^^ not declared
-error: a label of a `switch` on `Shape` must name one of its cases
+    │                        ^^^^^^ not found in this scope
+error: expected a case of `Shape`
     ┌─ enum_union_switch.c6:48:23
  48 │      switch (s) { case circle: case rect(r): n = r; default: }
     │                        ^^^^^^ not a case
-    = the forms are `case .c:`, `case .c(x):` and `case .c(*x):`
-error: nothing named `rect` is in scope
+    = help: write `case .c:`, `case .c(x):`, or `case .c(*x):`
+error: cannot find `rect` in this scope
     ┌─ enum_union_switch.c6:48:36
  48 │      switch (s) { case circle: case rect(r): n = r; default: }
-    │                                     ^^^^ not declared
-error: a label of a `switch` on `Shape` must name one of its cases
+    │                                     ^^^^ not found in this scope
+error: expected a case of `Shape`
     ┌─ enum_union_switch.c6:48:36
  48 │      switch (s) { case circle: case rect(r): n = r; default: }
     │                                     ^^^^^^^ not a case
-    = the forms are `case .c:`, `case .c(x):` and `case .c(*x):`
-error: nothing named `r` is in scope
+    = help: write `case .c:`, `case .c(x):`, or `case .c(*x):`
+error: cannot find `r` in this scope
     ┌─ enum_union_switch.c6:48:41
  48 │      switch (s) { case circle: case rect(r): n = r; default: }
-    │                                          ^ not declared
-error: nothing named `r` is in scope
+    │                                          ^ not found in this scope
+error: cannot find `r` in this scope
     ┌─ enum_union_switch.c6:48:49
  48 │      switch (s) { case circle: case rect(r): n = r; default: }
-    │                                                  ^ not declared
-error: `case .c:` must be in a `switch` on an enum union
+    │                                                  ^ not found in this scope
+error: case of an enum union in a `switch` on another type
     ┌─ enum_union_switch.c6:49:25
  49 │      switch (RED) { case .RED: case .BLUE(x): n = x; }
-    │                          ^^^^ in a `switch` on `Color`
-    = an enumerator is written without the dot: `case c:`
-error: `case .c:` must be in a `switch` on an enum union
+    │                          ^^^^ `Color` is not an enum union
+    = help: write an enumerator without the dot: `case c:`
+error: case of an enum union in a `switch` on another type
     ┌─ enum_union_switch.c6:49:36
  49 │      switch (RED) { case .RED: case .BLUE(x): n = x; }
-    │                                     ^^^^^^^^ in a `switch` on `Color`
-    = an enumerator is written without the dot: `case c:`
+    │                                     ^^^^^^^^ `Color` is not an enum union
+    = help: write an enumerator without the dot: `case c:`
 error: expected `:`, found `.`
     ┌─ enum_union_switch.c6:50:54
  50 │      switch (s) { case .circle(*r): *r = 1; case .rect.w: default: }
-    │                                                       ^ expected `:` here
+    │                                                       ^ expected `:`

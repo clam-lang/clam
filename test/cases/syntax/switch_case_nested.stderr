@@ -1,8 +1,8 @@
-error: `case` must be directly inside the braces of a `switch`
+error: `case` outside of a `switch`
     ┌─ switch_case_nested.c6:5:17
   5 │                  case 2: g();
-    │                  ^^^^ not directly in a `switch`
-error: `default` must be directly inside the braces of a `switch`
+    │                  ^^^^ not directly in the braces of a `switch`
+error: `default` outside of a `switch`
     ┌─ switch_case_nested.c6:7:23
   7 │              while (z) default: h();
-    │                        ^^^^^^^ not directly in a `switch`
+    │                        ^^^^^^^ not directly in the braces of a `switch`

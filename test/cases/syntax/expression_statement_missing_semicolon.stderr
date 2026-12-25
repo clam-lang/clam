@@ -1,4 +1,4 @@
 error: expected `;`, found `y`
     ┌─ expression_statement_missing_semicolon.c6:2:11
   2 │      x = 1 y = 2;
-    │            ^ expected `;` here
+    │            ^ expected `;`

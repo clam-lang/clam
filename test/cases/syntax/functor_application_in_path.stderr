@@ -1,20 +1,24 @@
-error: whether a functor application may be used in a path is not decided yet
+error: a functor application cannot be used in a path
     ┌─ functor_application_in_path.c6:1:16
   1 │  module m = f(a)::inner;
-    │                 ^^ after a functor application
-    = bind the application first: `module m = f(a);`
-error: whether a functor application may be used in a path is not decided yet
+    │                 ^^ not allowed here
+    = note: the language has not decided this yet
+    = help: bind the application first: `module m = f(a);`
+error: a functor application cannot be used in a path
     ┌─ functor_application_in_path.c6:2:5
   2 │  f(a)::T x;
-    │      ^^ after a functor application
-    = bind the application first: `module m = f(a);`
-error: whether a functor application may be used in a path is not decided yet
+    │      ^^ not allowed here
+    = note: the language has not decided this yet
+    = help: bind the application first: `module m = f(a);`
+error: a functor application cannot be used in a path
     ┌─ functor_application_in_path.c6:4:9
   4 │      f(a)::T y;
-    │          ^^ after a functor application
-    = bind the application first: `module m = f(a);`
-error: whether a functor application may be used in a path is not decided yet
+    │          ^^ not allowed here
+    = note: the language has not decided this yet
+    = help: bind the application first: `module m = f(a);`
+error: a functor application cannot be used in a path
     ┌─ functor_application_in_path.c6:5:16
   5 │      return f(a)::size();
-    │                 ^^ after a functor application
-    = bind the application first: `module m = f(a);`
+    │                 ^^ not allowed here
+    = note: the language has not decided this yet
+    = help: bind the application first: `module m = f(a);`

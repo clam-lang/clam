@@ -1,38 +1,42 @@
-error: a file must be named by a string literal
+error: expected a string literal, found a C header name
     ┌─ mistakes_mixed.c6:2:22
   2 │  module io = #include <stdio.h>;
-    │                       ^ a C header name
-    = a header is included as a module: `module stdio = #include "<stdio.h>";`
-error: an array's length must be written in the type, before the name: `char[64] data`
+    │                       ^ C header name
+    = help: include a header as a module: `module stdio = #include "<stdio.h>";`
+error: C declarator syntax is not supported
     ┌─ mistakes_mixed.c6:3:33
   3 │  type Buffer = struct { char data[64]; size_t len; };
-    │                                  ^^^^ a C array declarator
-error: a functor must have a body: `module f(p : S) { ... }`
+    │                                  ^^^^ brackets after the name
+    = help: write the length in the type, before the name: `char[64] data`
+error: a functor cannot be bound with `=`
     ┌─ mistakes_mixed.c6:4:25
   4 │  module cache(key : Ord) = make(key);
-    │                          ^ a functor bound with `=`
+    │                          ^ expected a body
+    = help: write the body in braces: `module f(p : S) { ... }`
 error: expected `;`, found `for`
     ┌─ mistakes_mixed.c6:6:16
   6 │      int sum = 0
-    │                 ^ expected `;` here
-error: `->` must be written `.`
+    │                 ^ expected `;`
+error: invalid operator `->`
     ┌─ mistakes_mixed.c6:7:41
   7 │      for (int i = 0; i < n; i++) sum += b->len;
     │                                          ^^ not an operator
-    = `.` reaches a member through a pointer
-error: a cast must be written with the macro `#cast`: `#cast(int, sum)`
+    = help: use `.` to access a member through a pointer
+error: C cast syntax is not supported
     ┌─ mistakes_mixed.c6:8:26
   8 │      if (sum > 10) return (int)sum;
-    │                           ^^^^^ a C cast
-error: a cast must be written with the macro `#cast`: `#cast(int, sum)`
+    │                           ^^^^^ C cast
+    = help: use the macro `#cast`: `#cast(int, sum)`
+error: invalid operator `as`
     ┌─ mistakes_mixed.c6:9:21
   9 │      else return sum as int
     │                      ^^ not an operator
+    = help: use the macro `#cast`: `#cast(int, sum)`
 error: expected `;`, found `}`
     ┌─ mistakes_mixed.c6:9:27
   9 │      else return sum as int
-    │                            ^ expected `;` here
+    │                            ^ expected `;`
 error: expected `;` or a function body, found `}`
     ┌─ mistakes_mixed.c6:11:41
  11 │  module type Sink { void write(char[] s) }
-    │                                          ^ expected `;` or a function body here
+    │                                          ^ expected `;` or a function body

@@ -1,8 +1,8 @@
-error: only an array, a slice or a pointer can be indexed
+error: cannot index into a value of type `int`
     ┌─ not_implemented_operators.c6:2:9
   2 │      n = n[0];
-    │          ^ has type `int`
-error: only an array or a slice can be sliced
+    │          ^ expected an array, a slice, or a pointer
+error: cannot slice a value of type `int`
     ┌─ not_implemented_operators.c6:3:9
   3 │      n = n[0..1];
-    │          ^ has type `int`
+    │          ^ expected an array or a slice

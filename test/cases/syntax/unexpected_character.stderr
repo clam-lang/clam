@@ -9,8 +9,8 @@ error: unexpected character `@`
 error: unexpected character `\`
     ┌─ unexpected_character.c6:3:11
   3 │  int c = 5 \;
-    │            ^ a `\` must be directly followed by a newline
+    │            ^ expected a newline after this `\`
 error: unexpected character `π`
     ┌─ unexpected_character.c6:4:11
   4 │  int d = 3 π;
-    │            ^ a name must be ASCII letters, digits and `_`
+    │            ^ names can only have ASCII letters, digits, and `_`

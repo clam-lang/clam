@@ -1,15 +1,15 @@
-error: the initializer of a module's variable must be a constant expression
+error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ main.c6:4:16
   4 │  int at_start = c::errno;
-    │                 ^^^^^^^^ not constant
-error: the initializer of a module's variable must be a constant expression
+    │                 ^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ main.c6:5:16
   5 │  int* address = &c::errno;
-    │                 ^^^^^^^^^ not constant
-error: the initializer of a module's variable must be a constant expression
+    │                 ^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ main.c6:6:16
   6 │  int constant = own::FIXED;
-    │                 ^^^^^^^^^^ not constant
+    │                 ^^^^^^^^^^ non-constant value
 error: `real`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:10:10
  10 │      own::real();
@@ -22,48 +22,48 @@ error: `REAL`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:12:10
  12 │      own::REAL;
     │           ^^^^ 
-error: module `own` has nothing named `NOT_AN_EXPRESSION`
+error: cannot find `NOT_AN_EXPRESSION` in module `own`
     ┌─ main.c6:13:10
  13 │      own::NOT_AN_EXPRESSION;
-    │           ^^^^^^^^^^^^^^^^^ not found
-error: module `own` has nothing named `NOTHING`
+    │           ^^^^^^^^^^^^^^^^^ not found in `own`
+error: cannot find `NOTHING` in module `own`
     ┌─ main.c6:14:10
  14 │      own::NOTHING;
-    │           ^^^^^^^ not found
-error: module `own` has nothing named `UNKNOWN`
+    │           ^^^^^^^ not found in `own`
+error: cannot find `UNKNOWN` in module `own`
     ┌─ main.c6:15:10
  15 │      own::UNKNOWN;
-    │           ^^^^^^^ not found
-error: what is `const` must not be assigned to
+    │           ^^^^^^^ not found in `own`
+error: cannot assign to a `const` value
     ┌─ main.c6:16:5
  16 │      own::FIXED = 4;
     │      ^^^^^^^^^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ main.c6:17:5
  17 │      own::fixed = 4;
     │      ^^^^^^^^^^ has type `const int`
-error: only a variable, a member, an element or what a pointer points to can be assigned to
+error: cannot assign to this expression
     ┌─ main.c6:18:5
  18 │      own::NUMBER = 1;
-    │      ^^^^^^^^^^^ cannot be assigned to
-error: `&` must be applied to a variable, a member, an element or what a pointer points to
+    │      ^^^^^^^^^^^ not assignable
+error: cannot take the address of this expression
     ┌─ main.c6:19:6
  19 │      &own::NUMBER;
     │       ^^^^^^^^^^^ has no address
-error: expected a value of type `int`
+error: mismatched types
     ┌─ main.c6:21:17
  21 │      int wrong = own::SPLIT;
-    │                  ^^^^^^^^^^ has type `const char*`
-error: expected a value of type `char*`
+    │                  ^^^^^^^^^^ expected `int`, found `const char*`
+error: mismatched types
     ┌─ main.c6:22:18
  22 │      char* text = own::SPLIT;
-    │                   ^^^^^^^^^^ has type `const char*`
-    = a conversion must not remove `const`
-error: expected a value of type `int`
+    │                   ^^^^^^^^^^ expected `char*`, found `const char*`
+    = note: a conversion cannot remove `const`
+error: mismatched types
     ┌─ main.c6:23:16
  23 │      c::errno = c"text";
-    │                 ^^^^^^^ has type `const char*`
-error: only a function can be called
+    │                 ^^^^^^^ expected `int`, found `const char*`
+error: expected a function, found `int`
     ┌─ main.c6:24:5
  24 │      c::errno();
     │      ^^^^^^^^ not a function
@@ -71,7 +71,7 @@ error: `NOT_CONSTANT`, whose value a function cannot return, is not implemented 
     ┌─ main.c6:25:10
  25 │      own::NOT_CONSTANT;
     │           ^^^^^^^^^^^^ 
-error: module `own` has nothing named `LOW`
+error: cannot find `LOW` in module `own`
     ┌─ main.c6:26:10
  26 │      own::LOW;
-    │           ^^^ not found
+    │           ^^^ not found in `own`

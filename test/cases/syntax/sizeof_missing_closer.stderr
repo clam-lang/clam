@@ -1,12 +1,12 @@
 error: expected `)`, found `;`
     ┌─ sizeof_missing_closer.c6:1:19
   1 │  int a = sizeof(int;
-    │                -   ^ expected `)` here
+    │                -   ^ expected `)`
     │                │
     │                unclosed `(`
 error: expected `)`, found `;`
     ┌─ sizeof_missing_closer.c6:2:17
   2 │  int b = sizeof(x;
-    │                - ^ expected `)` here
+    │                - ^ expected `)`
     │                │
     │                unclosed `(`

@@ -410,12 +410,12 @@ auto g = (x)(y) + (a) - b;
 typedef int word;|xx};
   [%expect
     {|
-    t:1:11: error: `->` must be written `.`
-    t:1:17: error: a cast must be written with the macro `#cast`: `#cast(int, y)`
-    t:1:26: error: a cast must be written with the macro `#cast`: `#cast(T, z)`
-    t:2:12: error: a cast must be written with the macro `#cast`: `#cast(long, c)`
-    t:3:12: error: there is no comma operator
-    t:5:1: error: there is no `typedef`: a type must be named with `type`
+    t:1:11: error: invalid operator `->`
+    t:1:17: error: C cast syntax is not supported
+    t:1:26: error: C cast syntax is not supported
+    t:2:12: error: invalid operator `as`
+    t:3:12: error: invalid operator `,`
+    t:5:1: error: `typedef` is not supported
     (var auto inferred (a (+ (+ (. p x) <error>) <error>)))
     (var auto inferred (b <error>))
     (var auto inferred (d (paren <error>)))
@@ -469,7 +469,7 @@ void g() { if (x) { } ) }|xx};
     t:5:7: error: expected `]`, found `;`
     t:6:14: error: expected an expression, found `;`
     t:7:12: error: expected `)`, found `;`
-    t:8:5: error: a declared name must not be in parentheses
+    t:8:5: error: C declarator syntax is not supported
     t:9:1: error: expected a declaration, found `)`
     t:10:23: error: expected a statement, found `)`
     (var int ?)

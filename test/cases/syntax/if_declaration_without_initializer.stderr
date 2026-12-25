@@ -1,5 +1,5 @@
-error: a declaration that is a condition must have an initializer
+error: declaration in a condition without an initializer
     ┌─ if_declaration_without_initializer.c6:2:14
   2 │      if (int n) g();
-    │               ^ no initializer
-    = `if (int n = f())` tests `n`, and `if (int n = f(); n > 0)` tests what follows the `;`
+    │               ^ missing an initializer
+    = note: `if (int n = f())` tests `n`, and `if (int n = f(); n > 0)` tests what follows the `;`

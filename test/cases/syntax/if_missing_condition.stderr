@@ -1,4 +1,4 @@
 error: expected an expression, found `)`
     ┌─ if_missing_condition.c6:2:9
   2 │      if () g();
-    │          ^ expected an expression here
+    │          ^ expected an expression

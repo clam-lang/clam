@@ -1,91 +1,96 @@
-error: `Again` is declared twice
+error: the name `Again` is declared multiple times
     ┌─ main.c6i:13:6
  12 │  type Again;
-    │       ----- first declared here
+    │       ----- previous declaration of `Again` here
  13 │  type Again;
-    │       ^^^^^ declared again here
-error: `Both` is declared twice
+    │       ^^^^^ `Again` redeclared here
+error: the name `Both` is declared multiple times
     ┌─ main.c6i:15:6
  14 │  type Both;
-    │       ---- first declared here
+    │       ---- previous declaration of `Both` here
  15 │  type Both = int;
-    │       ^^^^ declared again here
-error: an abstract type has no size outside the module that defines it
+    │       ^^^^ `Both` redeclared here
+error: the size of `Defined` is not known
     ┌─ main.c6i:16:1
  16 │  Defined variable;
-    │  ^^^^^^^ `Defined` is abstract
-    = only `main.c6` knows what it is: elsewhere it is used behind a pointer, `Defined*`
-error: an abstract type has no size outside the module that defines it
+    │  ^^^^^^^ abstract type
+    = note: only `main.c6` knows its definition
+    = help: use it behind a pointer: `Defined*`
+error: the size of `Defined` is not known
     ┌─ main.c6i:17:24
  17 │  type Holder = struct { Defined member; };
-    │                         ^^^^^^^ `Defined` is abstract
-    = only `main.c6` knows what it is: elsewhere it is used behind a pointer, `Defined*`
-error: an abstract type has no size outside the module that defines it
+    │                         ^^^^^^^ abstract type
+    = note: only `main.c6` knows its definition
+    = help: use it behind a pointer: `Defined*`
+error: the size of `Defined` is not known
     ┌─ main.c6i:18:13
  18 │  type Many = Defined[];
-    │              ^^^^^^^^^ `Defined` is abstract
-    = only `main.c6` knows what it is: elsewhere it is used behind a pointer, `Defined*`
-error: the module must define `Again`, a type that its interface declares
+    │              ^^^^^^^^^ abstract type
+    = note: only `main.c6` knows its definition
+    = help: use it behind a pointer: `Defined*`
+error: missing definition of `Again`, a type that the module's interface declares
     = in main.c6
-error: the module must define `Both`, a type that its interface declares
+error: missing definition of `Both`, a type that the module's interface declares
     = in main.c6
-error: the module must define `Missing`, a type that its interface declares
+error: missing definition of `Missing`, a type that the module's interface declares
     = in main.c6
-error: the module must define `variable`, a variable that its interface declares
+error: missing definition of `variable`, a variable that the module's interface declares
     = in main.c6
-error: an abstract type must be declared in an interface or a module type
+error: abstract type outside of an interface or a module type
     ┌─ main.c6:2:1
   2 │  type NotDefined;
-    │  ^^^^^^^^^^^^^^^^ has no definition
-    = a type is defined with `type N = T;`
-error: a type must not be defined as itself
+    │  ^^^^^^^^^^^^^^^^ missing a definition
+    = help: define it with `type N = T;`
+error: type is defined as itself
     ┌─ main.c6:3:16
   3 │  type Pointer = Pointer*;
-    │                 ^^^^^^^ the type being defined
-error: a type must not be defined as itself
+    │                 ^^^^^^^ refers to the type being defined
+error: type is defined as itself
     ┌─ main.c6:5:15
   5 │  type Second = First*;
-    │                ^^^^^ the type being defined
+    │                ^^^^^ refers to the type being defined
 error: values of type `void` are not implemented yet
     ┌─ main.c6:6:16
   6 │  type Nothing = void;
     │                 ^^^^ 
-error: `Function` must be a type, as the module's interface declares it
+error: `Function` is declared as a type in the module's interface
     ┌─ main.c6:8:6
   8 │  void Function() { }
-    │       ^^^^^^^^ not a type
-error: a C function must not take or return an array by value
+    │       ^^^^^^^^ expected a type
+error: a C function cannot take or return an array by value
     ┌─ main.c6:9:14
   9 │  type Array = int[4];
     │               ^^^^^^ has type `int[4]`
-    = C passes a pointer to the first element, a `T*`
-error: `Twice` is declared twice
+    = help: use a pointer to the first element, as C does: `T*`
+error: the name `Twice` is declared multiple times
     ┌─ main.c6:11:6
  10 │  type Twice = int;
-    │       ----- first declared here
+    │       ----- previous declaration of `Twice` here
  11 │  type Twice = int;
-    │       ^^^^^ declared again here
-error: an abstract type must be declared in an interface or a module type
+    │       ^^^^^ `Twice` redeclared here
+error: abstract type outside of an interface or a module type
     ┌─ main.c6:12:1
  12 │  type Private;
-    │  ^^^^^^^^^^^^^ has no definition
-    = a type is defined with `type N = T;`
-error: an abstract type has no size outside the module that defines it
+    │  ^^^^^^^^^^^^^ missing a definition
+    = help: define it with `type N = T;`
+error: the size of `Hidden` is not known
     ┌─ main.c6:15:1
  15 │  Other by_value(Other* other) { return *other; }
-    │  ^^^^^ `Hidden` is abstract
-    = only `o.c6` knows what it is: elsewhere it is used behind a pointer, `Hidden*`
-error: an abstract type has no size outside the module that defines it
+    │  ^^^^^ abstract type
+    = note: only `o.c6` knows its definition
+    = help: use it behind a pointer: `Hidden*`
+error: the size of `Hidden` is not known
     ┌─ main.c6:15:39
  15 │  Other by_value(Other* other) { return *other; }
-    │                                        ^^^^^^ `Hidden` is abstract
-    = only `o.c6` knows what it is: elsewhere it is used behind a pointer, `Hidden*`
-error: an abstract type must be declared in an interface or a module type
+    │                                        ^^^^^^ abstract type
+    = note: only `o.c6` knows its definition
+    = help: use it behind a pointer: `Hidden*`
+error: abstract type outside of an interface or a module type
     ┌─ main.c6:16:36
  16 │  Defined f(Missing* m, Defined d) { type Local; return d; }
-    │                                     ^^^^^^^^^^^ has no definition
-    = a type is defined with `type N = T;`
-error: nothing named `m` is in scope
+    │                                     ^^^^^^^^^^^ missing a definition
+    = help: define it with `type N = T;`
+error: cannot find `m` in this scope
     ┌─ main.c6:17:23
  17 │  int main() { return f(m, 1); }
-    │                        ^ not declared
+    │                        ^ not found in this scope

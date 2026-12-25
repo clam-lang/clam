@@ -1,5 +1,5 @@
 error: expected a module type name, found `int`
     ┌─ module_type_keyword_as_name.c6:1:13
   1 │  module type int { type T; }
-    │              ^^^ expected a module type name here
-    = to use `int` as a name, write it in backticks, as a raw identifier
+    │              ^^^ expected a module type name
+    = help: write `int` in backticks to use it as a name

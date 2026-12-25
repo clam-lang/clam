@@ -1,8 +1,8 @@
 error: expected a declaration, found `)`
     ┌─ stray_token_at_file_level.c6:2:1
   2 │  ) ;
-    │  ^ expected a declaration here
+    │  ^ expected a declaration
 error: expected a declaration, found `+`
     ┌─ stray_token_at_file_level.c6:4:1
   4 │  + 1;
-    │  ^ expected a declaration here
+    │  ^ expected a declaration

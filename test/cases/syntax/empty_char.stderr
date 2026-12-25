@@ -1,4 +1,4 @@
 error: empty character constant
     ┌─ empty_char.c6:1:10
   1 │  char c = '';
-    │           ^^ must hold a character
+    │           ^^ expected a character

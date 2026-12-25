@@ -49,8 +49,8 @@ let%expect_test "an error, its label and its note" =
   [%expect
     {|
     main.c6:
-      1:5-1:6 `f` is declared but not defined | has no definition | note: a function defined in C is declared with `extern`
-      3:12-3:19 nothing named `missing` is in scope | not declared
+      1:5-1:6 `f` is declared but not defined | missing a definition | help: declare a function that is defined in C with `extern`
+      3:12-3:19 cannot find `missing` in this scope | not found in this scope
     |}]
 
 let%expect_test "a change to an interface checks what includes it again" =
@@ -65,9 +65,9 @@ let%expect_test "a change to an interface checks what includes it again" =
     shape.c6:
     shape.c6i:
     main.c6:
-      15:19-15:22 module `shape` has nothing named `sum` | not found
+      15:19-15:22 cannot find `sum` in module `shape` | not found in `shape`
     shape.c6:
-      1:36-1:37 `Point` has no member `y` | not a member
+      1:36-1:37 no member `y` on type `Point` | unknown member
     shape.c6i:
     |}]
 
@@ -76,7 +76,7 @@ let%expect_test "a module that is not there" =
   [%expect
     {|
     main.c6:
-      1:12-1:24 there is no `m.c6i` or `m.c6` | not found
+      1:12-1:24 cannot find `m.c6i` or `m.c6` | module not found
     |}]
 
 let%expect_test "characters are UTF-16 code units" =
@@ -84,7 +84,7 @@ let%expect_test "characters are UTF-16 code units" =
   [%expect
     {|
     main.c6:
-      1:19-1:20 nothing named `y` is in scope | not declared
+      1:19-1:20 cannot find `y` in this scope | not found in this scope
     |}]
 
 let places =

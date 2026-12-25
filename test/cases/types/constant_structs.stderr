@@ -1,28 +1,28 @@
-error: the initializer of a module's variable must be a constant expression
+error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ constant_structs.c6:4:7
   4 │  P b = { n, nullptr };
-    │        ^^^^^^^^^^^^^^ not constant
-error: the initializer of a module's variable must be a constant expression
+    │        ^^^^^^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ constant_structs.c6:5:7
   5 │  P c = a;
-    │        ^ not constant
-error: the initializer of a module's variable must be a constant expression
+    │        ^ non-constant value
+error: evaluation of the initializer of a module-level variable failed
     ┌─ constant_structs.c6:6:7
   6 │  P d = { 1 / 0, nullptr };
-    │        ^^^^^^^^^^^^^^^^^^ divides by zero
-error: the initializer of a module's variable must be a constant expression
+    │        ^^^^^^^^^^^^^^^^^^ this divides by zero
+error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ constant_structs.c6:7:11
   7 │  int*? e = a.p;
-    │            ^^^ not constant
-error: the initializer of a module's variable must be a constant expression
+    │            ^^^ non-constant value
+error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ constant_structs.c6:9:9
   9 │  int g = (P){ 1, nullptr }.x;
-    │          ^^^^^^^^^^^^^^^^^^^ not constant
-error: the initializer of a module's variable must be a constant expression
+    │          ^^^^^^^^^^^^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ constant_structs.c6:11:10
  11 │  bool i = &n == &n;
-    │           ^^^^^^^^ not constant
-error: the initializer of a module's variable must be a constant expression
+    │           ^^^^^^^^ non-constant value
+error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ constant_structs.c6:14:7
  14 │  P l = { k(), nullptr };
-    │        ^^^^^^^^^^^^^^^^ not constant
+    │        ^^^^^^^^^^^^^^^^ non-constant value

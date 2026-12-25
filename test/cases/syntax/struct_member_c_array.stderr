@@ -1,4 +1,5 @@
-error: an array's length must be written in the type, before the name: `char[16] data`
+error: C declarator syntax is not supported
     ┌─ struct_member_c_array.c6:1:28
   1 │  type B = struct { char data[16]; int n; };
-    │                             ^^^^ a C array declarator
+    │                             ^^^^ brackets after the name
+    = help: write the length in the type, before the name: `char[16] data`

@@ -1,20 +1,20 @@
-error: expected a value of type `int*`
+error: mismatched types
     ┌─ conditional_types.c6:4:14
   4 │      int* d = b;
-    │               ^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
-error: expected a value of type `int*`
+    │               ^ expected `int*`, found `int*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
     ┌─ conditional_types.c6:6:22
   6 │      int* g = c ? p : q;
-    │                       ^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
-error: the type of a braced initializer must be known where it is
+    │                       ^ expected `int*`, found `int*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: type annotation needed
     ┌─ conditional_types.c6:9:18
   9 │      auto j = c ? { 1 } : 2;
-    │                   ^^^^^ of no known type
-    = write the type before it: `(T){ ... }`
-error: both operands of `?:` must have the same type
+    │                   ^^^^^ cannot infer the type of this braced initializer
+    = help: write the type before it: `(T){ ... }`
+error: cannot apply `?:` to `int*` and `int`
     ┌─ conditional_types.c6:10:13
  10 │      int k = c ? p : 1;
-    │              ^^^^^^^^^ `int*` and `int`
-    = the null pointer is written `nullptr`
+    │              ^^^^^^^^^ the operands have different types
+    = help: write the null pointer as `nullptr`

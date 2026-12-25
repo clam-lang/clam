@@ -1,5 +1,5 @@
-error: a case of a module switch must be a module expression
+error: expected a module expression in a case of a module `switch`
     ┌─ module_switch_function_body.c6:2:28
   2 │      case target::OS_LINUX: int f() { return 1; }
     │                             ^^^ not a module expression
-    = a `switch` after `module m =` selects a module: `case target::OS_LINUX: #include "os_linux";`
+    = note: a `switch` after `module m =` selects a module: `case target::OS_LINUX: #include "os_linux";`

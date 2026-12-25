@@ -11,30 +11,32 @@ module Make (E : EXPR) (D : DECL) = struct
 
   let native_tag st ~keyword =
     let name = nth st 0 in
-    error st ~label:"a tag"
+    error st ~label:"unexpected tag"
       ~notes:
         [
-          Format.asprintf "a type is named with `type`: `type %a = %s { ... };`"
-            Token.pp_spelling name keyword;
+          Help
+            (Format.asprintf
+               "name the type with `type`: `type %a = %s { ... };`"
+               Token.pp_spelling name keyword);
         ]
-      (Format.asprintf "`%s` with a body must not have a tag" keyword)
+      (Format.asprintf "`%s` with a body cannot have a tag" keyword)
 
   let tag_without_module st ~keyword =
     let name = nth st 0 in
-    error st ~label:"a tag with no module"
+    error st ~label:"missing a module"
       ~notes:
         [
-          Format.asprintf
-            "`%s %a` can only refer to a tag from a C header: to use a type \
-             named with `type`, write `%a` alone"
-            keyword Token.pp_spelling name Token.pp_spelling name;
+          Note "only a C header can declare a tag";
+          Help
+            (Format.asprintf
+               "write `%s m::%a` for a tag from the header `m`, or `%a` alone \
+                for a type named with `type`"
+               keyword Token.pp_spelling name Token.pp_spelling name);
         ]
-      (Format.asprintf
-         "a tag must be qualified by the module of its C header: `%s m::%a`"
-         keyword Token.pp_spelling name)
+      "tag without the module of its C header"
 
   let tag_with_body st =
-    error st ~label:"a body" "a tag from a C header must not be given a body"
+    error st ~label:"unexpected body" "a tag from a C header cannot have a body"
 
   (* `enum union m::name`: C has no enum unions, so no header declares one. *)
   let enum_union_tag st =
@@ -44,59 +46,66 @@ module Make (E : EXPR) (D : DECL) = struct
     let last = position st in
     error_at st
       (span_of st { first; last })
-      ~label:"a tag"
+      ~label:"unexpected tag"
       ~notes:
         [
-          Format.asprintf
-            "an enum union is named with `type`: `type %a = enum union { ... \
-             };`"
-            (pp_spelled st)
-            { first = last - 1; last };
+          Note "C has no enum unions, so no C header declares one";
+          Help
+            (Format.asprintf
+               "name the type with `type`: `type %a = enum union { ... };`"
+               (pp_spelled st)
+               { first = last - 1; last });
         ]
-      "`enum union` must not have a tag: C has no enum unions, so no C header \
-       declares one";
+      "`enum union` cannot have a tag";
     finish st m C.ErrorTree
 
   let optional_twice st =
-    error st ~label:"a second `?`" "the type before `?` must be a pointer"
+    error st ~label:"second `?`" "a type cannot be optional twice"
 
   let qualifier_in_array_run st =
-    error st ~label:"after a qualifier"
-      ~notes:[ "write the qualifier after the last bracket" ]
-      "what a qualifier between two bracket suffixes applies to is not decided \
-       yet"
+    error st ~label:"brackets after a qualifier"
+      ~notes:
+        [
+          Source.Diagnostic.undecided;
+          Help "write the qualifier after the last bracket";
+        ]
+      "a qualifier between two bracket suffixes is not supported"
 
   let c_function_pointer_declarator st (opening : Token.t) ~written =
-    error_at st opening.span ~label:"a C declarator"
+    c_declarator st opening.span ~label:"name in parentheses"
       ~notes:
         [
           (match written with
-          | Some written -> Format.asprintf "write %s" written
+          | Some written -> Help (Format.asprintf "write %s" written)
           | None ->
-              "a pointer to a function is written as a whole type before the \
-               name: for example, `int (*f)(int)` is written `int(int)* f`");
+              Help
+                "write a pointer to a function as a whole type before the \
+                 name: for example, `int (*f)(int)` is `int(int)* f`");
         ]
-      "a declared name must not be in parentheses"
 
   (* `int[3] xs`, from the tokens of `int xs[3]` *)
   let respelled st ~ty ~suffix ~name =
     Format.asprintf "`%a%s %a`" (pp_spelled st) ty suffix (pp_spelled st)
       { first = name; last = name + 1 }
 
-  let c_array_declarator_error st ~brackets ?notes message =
-    error_at st (span_of st brackets) ~label:"a C array declarator" ?notes
-      message
+  let c_array_declarator_error st ~brackets ~notes =
+    c_declarator st (span_of st brackets) ~label:"brackets after the name"
+      ~notes
 
   let sized_array_declarator st ~brackets ~ty ~name =
     c_array_declarator_error st ~brackets
-      (Format.asprintf
-         "an array's length must be written in the type, before the name: %s"
-         (respelled st ~ty ~suffix:(spelled st brackets) ~name))
+      ~notes:
+        [
+          Help
+            (Format.asprintf "write the length in the type, before the name: %s"
+               (respelled st ~ty ~suffix:(spelled st brackets) ~name));
+        ]
 
-  let pointer_parameter_note st ~ty ~name =
-    Format.asprintf
-      "%s is the pointer that C makes of a parameter declared as an array"
-      (respelled st ~ty ~suffix:"*" ~name)
+  let pointer_parameter_help st ~ty ~name : Source.Diagnostic.note =
+    Help
+      (Format.asprintf
+         "write %s for the pointer that C makes of an array parameter"
+         (respelled st ~ty ~suffix:"*" ~name))
 
   (* C adjusts `int xs[3]` to a pointer, and `int[3] xs` is an array passed
      by value, so neither is said to be what was meant. *)
@@ -104,33 +113,30 @@ module Make (E : EXPR) (D : DECL) = struct
     c_array_declarator_error st ~brackets
       ~notes:
         [
-          Format.asprintf "%s is an array, which is passed by value"
-            (respelled st ~ty ~suffix:(spelled st brackets) ~name);
-          pointer_parameter_note st ~ty ~name;
+          Help
+            (Format.asprintf "write %s for an array, which is passed by value"
+               (respelled st ~ty ~suffix:(spelled st brackets) ~name));
+          pointer_parameter_help st ~ty ~name;
         ]
-      "an array's length must be written in the type, before the name"
 
-  let slice_note st ~ty ~name =
-    Format.asprintf "%s is a slice: a pointer and a length"
-      (respelled st ~ty ~suffix:"[]" ~name)
+  let slice_help st ~ty ~name : Source.Diagnostic.note =
+    Help
+      (Format.asprintf "write %s for a slice, which is a pointer and a length"
+         (respelled st ~ty ~suffix:"[]" ~name))
+
+  let counted_array_help st ~ty ~name : Source.Diagnostic.note =
+    Help
+      (Format.asprintf
+         "write %s for an array that takes its length from its initializer"
+         (respelled st ~ty ~suffix:"[*]" ~name))
 
   let array_of_initializer st ~brackets ~ty ~name =
     c_array_declarator_error st ~brackets
-      (Format.asprintf
-         "an array that takes its length from its initializer must be written \
-          with `[*]` in the type, before the name: %s"
-         (respelled st ~ty ~suffix:"[*]" ~name))
+      ~notes:[ counted_array_help st ~ty ~name ]
 
   let array_without_length st ~brackets ~ty ~name =
     c_array_declarator_error st ~brackets
-      ~notes:
-        [
-          Format.asprintf
-            "%s is an array that takes its length from its initializer"
-            (respelled st ~ty ~suffix:"[*]" ~name);
-          slice_note st ~ty ~name;
-        ]
-      "the brackets of an array must be written in the type, before the name"
+      ~notes:[ counted_array_help st ~ty ~name; slice_help st ~ty ~name ]
 
   (* At what follows the brackets of `int a[]`. *)
   let unsized_array_variable st ~brackets ~ty ~name =
@@ -139,23 +145,23 @@ module Make (E : EXPR) (D : DECL) = struct
 
   let unsized_array_parameter st ~brackets ~ty ~name =
     c_array_declarator_error st ~brackets
-      ~notes:[ slice_note st ~ty ~name; pointer_parameter_note st ~ty ~name ]
-      "the brackets of an array must be written in the type, before the name"
+      ~notes:[ slice_help st ~ty ~name; pointer_parameter_help st ~ty ~name ]
 
   let flexible_array_member st ~brackets ~ty ~name =
-    error_at st (span_of st brackets) ~label:"a flexible array member"
+    error_at st (span_of st brackets) ~label:"flexible array member"
       ~notes:
         [
-          Format.asprintf
-            "%s is a slice, a pointer and a length, and not storage at the end \
-             of the struct"
-            (respelled st ~ty ~suffix:"[]" ~name);
+          Note
+            (Format.asprintf
+               "%s is a slice (a pointer and a length), not storage at the end \
+                of the struct"
+               (respelled st ~ty ~suffix:"[]" ~name));
         ]
       "flexible array members are not supported yet"
 
   let array_declarator_on_type_name st ~brackets =
     c_array_declarator_error st ~brackets
-      "the brackets of an array type must be written in the type, after the `=`"
+      ~notes:[ Help "write the brackets in the type, after the `=`" ]
 
   (* `name[3]`, `name[]`: C's declarator, after the name. What to write for
      it depends on what is declared and on whether a length is given. *)
@@ -178,21 +184,21 @@ module Make (E : EXPR) (D : DECL) = struct
     | Type_name, (Sized | Unsized) -> array_declarator_on_type_name st ~brackets
 
   let storage_class_on_member st =
-    error st ~label:"a storage class"
-      (Format.asprintf "a member must not be declared %a" pp_described
-         (nth st 0))
+    error st ~label:"unexpected storage class"
+      (Format.asprintf "a member cannot be %a" pp_described (nth st 0))
 
   let variadic_not_last st =
-    error st ~label:"after `...`" "`...` must be the last parameter"
+    error st ~label:"expected `)` after `...`"
+      "`...` must be the last parameter"
 
   let variadic_alone st =
-    error st ~label:"no parameter before it"
-      "`...` must come after at least one parameter"
+    error st ~label:"expected a parameter before this"
+      "`...` without a parameter before it"
 
   let variadic_definition st =
     error st ~label:"not supported yet"
-      ~notes:[ "a variadic function from a C header can still be called" ]
-      "a function with `...` in its parameter list cannot be declared yet"
+      ~notes:[ Note "a variadic function from a C header can still be called" ]
+      "a function with `...` cannot be declared yet"
 
   (* `_Atomic`, `_Atomic(T)`, `_BitInt(N)` *)
   let unsupported_with_argument st =

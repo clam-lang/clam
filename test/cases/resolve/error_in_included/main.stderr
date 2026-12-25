@@ -1,6 +1,6 @@
-error: `twice` is declared twice
+error: the name `twice` is declared multiple times
     ┌─ math.c6:2:5
   1 │  int twice(int a) { return a; }
-    │      ----- first declared here
+    │      ----- previous declaration of `twice` here
   2 │  int twice(int a) { return a; }
-    │      ^^^^^ declared again here
+    │      ^^^^^ `twice` redeclared here

@@ -1,8 +1,8 @@
 error: expected a variable name, found `;`
     ┌─ declaration_without_name.c6:1:4
   1 │  int;
-    │     ^ expected a variable name here
+    │     ^ expected a variable name
 error: expected a variable name, found `;`
     ┌─ declaration_without_name.c6:2:9
   2 │  static x;
-    │          ^ expected a variable name here
+    │          ^ expected a variable name

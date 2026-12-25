@@ -116,14 +116,14 @@ An error does not stop the others, and is reported once:
   $ echo 'type Bad = missing; int twice(int n) { return n; }' > open.c6
   $ echo 'int area(int n) { return unknown; } int other() { return 0; }' > shape.c6
   $ c6 build -j1 main.c6
-  error: nothing named `unknown` is in scope
+  error: cannot find `unknown` in this scope
       ┌─ shape.c6:1:26
     1 │  int area(int n) { return unknown; } int other() { return 0; }
-      │                           ^^^^^^^ not declared
-  error: nothing named `missing` is in scope
+      │                           ^^^^^^^ not found in this scope
+  error: cannot find `missing` in this scope
       ┌─ open.c6:1:12
     1 │  type Bad = missing; int twice(int n) { return n; }
-      │             ^^^^^^^ not declared
+      │             ^^^^^^^ not found in this scope
   [2]
 
 A module that is no longer included is not compiled:

@@ -1,5 +1,6 @@
 error: expected a variable name, found `;`
     ┌─ parenthesised_name.c6:1:8
   1 │  int (x);
-    │         ^ expected a variable name here
-    = a declared name must not be in parentheses: what comes before this is a function type
+    │         ^ expected a variable name
+    = note: what comes before this is a function type
+    = help: if the parentheses hold the name, remove them

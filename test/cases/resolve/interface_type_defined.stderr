@@ -1,4 +1,4 @@
-error: `A` is defined by the module's interface and must not be defined again
+error: `A` is already defined by the module's interface
     ┌─ interface_type_defined.c6:1:6
   1 │  type A = struct { int x; };
     │       ^ defined again here

@@ -44,8 +44,10 @@ let render ~color ~file ~src (d : Source.Diagnostic.t) =
       | In_file -> [ Format.asprintf "in %s" file ]
     in
     let notes =
-      [ where; d.notes; List.map (fun (_, text) -> text) touching ]
-      |> List.concat
+      where
+      @ (d.notes
+         @ List.map (fun (_, text) -> Source.Diagnostic.Note text) touching
+        |> List.map (Format.asprintf "%a" Source.Diagnostic.pp_note))
       |> List.map G.Diagnostic.Message.create
     in
     G.Diagnostic.create ~notes ~labels severity

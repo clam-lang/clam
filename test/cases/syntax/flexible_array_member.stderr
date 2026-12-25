@@ -1,5 +1,5 @@
 error: flexible array members are not supported yet
     ┌─ flexible_array_member.c6:1:37
   1 │  type S = struct { int len; char data[]; };
-    │                                      ^^ a flexible array member
-    = `char[] data` is a slice, a pointer and a length, and not storage at the end of the struct
+    │                                      ^^ flexible array member
+    = note: `char[] data` is a slice (a pointer and a length), not storage at the end of the struct

@@ -1,6 +1,6 @@
-error: `m` is declared twice
+error: the name `m` is declared multiple times
     ┌─ main.c6:2:8
   1 │  module m = #include "other";
-    │         - first declared here
+    │         - previous declaration of `m` here
   2 │  module m = #include "other";
-    │         ^ declared again here
+    │         ^ `m` redeclared here

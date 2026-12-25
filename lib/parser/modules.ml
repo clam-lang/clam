@@ -6,117 +6,144 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
   type parameters = Functor | Not_functor
   type ascribed = Ascribed | Unascribed
 
+  let use_functor : Source.Diagnostic.note =
+    Help "use a functor, which takes modules: `module f(p : S) { ... }`"
+
+  let ocaml_syntax st syntax ~help =
+    error st ~label:"OCaml syntax" ~notes:[ Help help ]
+      (Format.asprintf "`%s` is not supported" syntax)
+
   let module_in_function st =
-    error st ~label:"inside a function"
-      "a module must not be declared inside a function"
+    error st ~label:"not at module level"
+      "cannot declare a module inside a function"
 
   let dot_in_module_path st =
-    error st ~label:"not `::`"
-      ~notes:[ "`.` reaches a member of a value" ]
-      "the names of a module path must be separated by `::`"
+    error st ~label:"expected `::`"
+      ~notes:[ Note "`.` accesses a member of a value" ]
+      "expected `::` in a module path, found `.`"
 
   let parameters_on_module_type st =
-    error st ~label:"parameters"
+    error st ~label:"unexpected parameters"
       ~notes:
         [
-          "a functor takes modules: `module f(p : S) { ... }`";
-          "an abstract type of a module type is defined where the module type \
-           is used: `S<N = T>`";
+          use_functor;
+          Help
+            "define an abstract type of a module type where the module type is \
+             used: `S<N = T>`";
         ]
-      "a module type must not have parameters"
+      "a module type cannot have parameters"
 
   let type_parameters_on_module st =
-    error st ~label:"type parameters"
-      ~notes:[ "a functor takes modules: `module f(p : S) { ... }`" ]
-      "a module must not have type parameters"
+    error st ~label:"unexpected type parameters" ~notes:[ use_functor ]
+      "a module cannot have type parameters"
 
   let ocaml_with_type st =
-    error st ~label:"OCaml's `with type`"
-      "an abstract type of a module type must be defined in angle brackets: \
-       `S<N = T>`"
+    ocaml_syntax st "with type"
+      ~help:"define the abstract type in angle brackets: `S<N = T>`"
 
   let malformed_type_binding st ~label =
-    error st ~label "a type binding must be written `name = type`"
+    error st ~label
+      ~notes:[ Help "write a type binding as `name = type`" ]
+      "invalid type binding"
 
   let functor_parameter_without_type st parameter ~written =
-    error_at st (span_of st parameter) ~label:"no module type"
+    error_at st (span_of st parameter) ~label:"missing a module type"
       ~notes:
-        (written |> Option.to_list |> List.map (Format.asprintf "write `%s`"))
-      "a functor parameter must be a name, `:` and a module type"
+        [
+          Help
+            (Format.asprintf "write `%s`"
+               (Option.value written ~default:"name : S"));
+        ]
+      "functor parameter without a module type"
 
   let argument_not_a_module_path st argument =
     error_at st (span_of st argument) ~label:"not a module path"
-      "a functor argument must be a module path"
+      "expected a module path as a functor argument"
 
   let ocaml_functor st =
-    error st ~label:"OCaml's `functor`"
-      "the parameters of a functor must be written after its name: `module f(p \
-       : S) { ... }`"
+    ocaml_syntax st "functor"
+      ~help:"write the parameters after the name: `module f(p : S) { ... }`"
 
   let ocaml_struct st =
-    error st ~label:"OCaml's `struct ... end`"
-      "the body of a module must be written in braces after its name: `module \
-       m { ... }`"
+    ocaml_syntax st "struct ... end"
+      ~help:"write the body in braces after the name: `module m { ... }`"
 
   let body_after_eq st =
-    error st ~label:"a body after `=`"
-      "a module with a body must be written without `=`: `module m { ... }`"
+    error st ~label:"unexpected body"
+      ~notes:[ Help "remove the `=`: `module m { ... }`" ]
+      "module body after `=`"
 
   let functor_bound st =
-    error st ~label:"a functor bound with `=`"
-      "a functor must have a body: `module f(p : S) { ... }`"
+    error st ~label:"expected a body"
+      ~notes:[ Help "write the body in braces: `module f(p : S) { ... }`" ]
+      "a functor cannot be bound with `=`"
 
   let functor_without_module_type st =
-    error st ~label:"no module type"
-      "a functor declared without its body must have a module type: `module \
-       f(p : S) : T;`"
+    error st ~label:"missing a module type"
+      ~notes:
+        [ Help "write the module type of its body: `module f(p : S) : T;`" ]
+      "functor declared without a body or a module type"
 
   let module_without_body st =
-    error st ~label:"no body"
+    error st ~label:"expected `{ ... }` or `=`"
       ~notes:
         [
-          "only a functor can be declared without its body: `module f(p : S) : \
-           T;`";
+          Note
+            "only a functor can be declared without its body: `module f(p : S) \
+             : T;`";
         ]
-      "a module must have a body, `{ ... }`, or be bound with `=`"
+      "module without a body"
 
   let case_without_module st =
     error st ~label:"not a module expression"
       ~notes:
         [
-          "a `switch` after `module m =` selects a module: `case \
-           target::OS_LINUX: #include \"os_linux\";`";
+          Note
+            "a `switch` after `module m =` selects a module: `case \
+             target::OS_LINUX: #include \"os_linux\";`";
         ]
-      "a case of a module switch must be a module expression"
+      "expected a module expression in a case of a module `switch`"
 
   let stacked_module_case st =
-    error st ~label:"a second label"
-      ~notes:[ "write the module expression after each label" ]
-      "a case of a module switch must have exactly one label"
+    error st ~label:"second label"
+      ~notes:[ Help "write the module expression after each label" ]
+      "multiple labels on one case of a module `switch`"
 
   let using_in_function st =
-    error st ~label:"inside a function" "a `using` must be at module level"
+    error st ~label:"not at module level" "`using` inside a function"
 
   let using_without_module st =
     error_at st
       (span_of st { first = position st - 1; last = position st })
-      ~label:"no module"
-      ~notes:[ "`using module m;` brings in every name of the module `m`" ]
-      "a `using` must give the path of a name in a module: `using m::name;`"
+      ~label:"expected a path"
+      ~notes:
+        [
+          Help
+            "write `using m::name;` for one name of the module `m`, or `using \
+             module m;` for every name";
+        ]
+      "`using` without a module"
 
   let cpp_type_alias st =
-    error st ~label:"C++'s type alias"
-      "a type must be named with `type`: `type N = T;`"
+    error st ~label:"C++ syntax"
+      ~notes:[ Help "use `type`: `type N = T;`" ]
+      "cannot define a type with `using`"
 
   let cpp_using_namespace st =
-    error st ~label:"a second name"
-      "every name of a module must be brought in with `using module m;`"
+    error st ~label:"unexpected second name"
+      ~notes:[ Help "use `using module m;` to bring in every name of a module" ]
+      "expected one path after `using`"
 
   let using_star st path =
     error st ~label:"not a name"
-      (Format.asprintf
-         "every name of a module must be brought in with `using module %a;`"
-         (pp_spelled st) path)
+      ~notes:
+        [
+          Help
+            (Format.asprintf
+               "use `using module %a;` to bring in every name of the module"
+               (pp_spelled st) path);
+        ]
+      "expected a name after `::`, found `*`"
 
   let expected_body_or_binding st = expected st "`{` or `=`"
   let expected_case st = expected st "`case` or `default`"

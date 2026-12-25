@@ -1,4 +1,4 @@
 error: expected `,` or `)`, found `;`
     ┌─ function_type_missing_closer.c6:1:23
   1 │  int(int, char* handler;
-    │                        ^ expected `,` or `)` here
+    │                        ^ expected `,` or `)`

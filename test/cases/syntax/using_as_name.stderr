@@ -1,5 +1,5 @@
 error: expected a name, found `using`
     ┌─ using_as_name.c6:1:5
   1 │  int using = 1;
-    │      ^^^^^ expected a name here
-    = to use `using` as a name, write it in backticks, as a raw identifier
+    │      ^^^^^ expected a name
+    = help: write `using` in backticks to use it as a name

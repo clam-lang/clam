@@ -1,16 +1,16 @@
-error: every declaration of `shared` must give it the same type
+error: `shared` redeclared with a different type
     ┌─ const_declarations.c6:2:12
   2 │  extern int shared;
-    │             ^^^^^^ declared as `const int` before
-error: every declaration of `puts` must give it the same type
+    │             ^^^^^^ previously declared as `const int`
+error: `puts` redeclared with a different type
     ┌─ const_declarations.c6:4:12
   4 │  extern int puts(char* s);
-    │             ^^^^ declared as `int(const char*)` before
+    │             ^^^^ previously declared as `int(const char*)`
 error: a name in the length of an array is not implemented yet
     ┌─ const_declarations.c6:8:5
   8 │  int[size] sized;
     │      ^^^^ 
-error: a module's variable must have an initializer
+error: module-level variable without an initializer
     ┌─ const_declarations.c6:8:11
   8 │  int[size] sized;
-    │            ^^^^^ no initializer
+    │            ^^^^^ missing an initializer

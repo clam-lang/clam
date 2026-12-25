@@ -1,16 +1,16 @@
-error: expected a value of type `int*?`
+error: mismatched types
     ┌─ main.c6:6:19
   6 │      own::by_array(a);
-    │                    ^ has type `int[2]`
-error: expected a value of type `int*?`
+    │                    ^ expected `int*?`, found `int[2]`
+error: mismatched types
     ┌─ main.c6:7:19
   7 │      own::by_array(&a);
-    │                    ^^ has type `int[2]*`
-error: expected a value of type `int*?`
+    │                    ^^ expected `int*?`, found `int[2]*`
+error: mismatched types
     ┌─ main.c6:8:19
   8 │      own::by_array(&b[0]);
-    │                    ^^^^^ has type `const int*`
-    = a conversion must not remove `const`
+    │                    ^^^^^ expected `int*?`, found `const int*`
+    = note: a conversion cannot remove `const`
 error: `by_grid`, which uses the C type `int[count]`, is not implemented yet
     ┌─ main.c6:11:10
  11 │      own::by_grid(1, nullptr);

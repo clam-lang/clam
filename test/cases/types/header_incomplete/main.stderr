@@ -1,108 +1,129 @@
-error: this C type must be used behind a pointer
+error: the size of `struct opaque` is not known
     ┌─ main.c6:4:5
   4 │      p.x;
-    │      ^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:5:5
   5 │      p.x = 1;
-    │      ^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:6:5
   6 │      p.x();
-    │      ^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:7:6
   7 │      (*p).x;
-    │       ^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │       ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:8:6
   8 │      (*p).x();
-    │       ^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │       ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:9:5
   9 │      *p = *q;
-    │      ^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:9:10
   9 │      *p = *q;
-    │           ^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │           ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:10:5
  10 │      *p = {};
-    │      ^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:11:5
  11 │      *p = { 1 };
-    │      ^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:12:5
  12 │      *p = { .x = 1 };
-    │      ^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:13:6
  13 │      (struct h::opaque){};
-    │       ^^^^^^^^^^^^^^^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │       ^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:14:6
  14 │      (struct h::opaque){ .x = 1 };
-    │       ^^^^^^^^^^^^^^^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │       ^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:15:5
  15 │      struct h::opaque local;
-    │      ^^^^^^^^^^^^^^^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:16:5
  16 │      struct h::opaque set = {};
-    │      ^^^^^^^^^^^^^^^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:17:5
  17 │      struct h::opaque[2] many = {};
-    │      ^^^^^^^^^^^^^^^^^^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^^^^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:18:17
  18 │      auto copy = *p;
-    │                  ^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │                  ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:19:5
  19 │      p[0];
-    │      ^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:20:5
  20 │      p[0].x;
-    │      ^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:21:9
  21 │      if (*p) {}
-    │          ^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │          ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:22:5
  22 │      *p == *q;
-    │      ^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │      ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
+error: the size of `struct opaque` is not known
     ┌─ main.c6:22:11
  22 │      *p == *q;
-    │            ^^ `struct opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
+    │            ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`
 error: `give`, which uses the C type `struct opaque`, is not implemented yet
     ┌─ main.c6:23:8
  23 │      h::give();
@@ -111,13 +132,13 @@ error: `give`, which uses the C type `struct opaque`, is not implemented yet
     ┌─ main.c6:24:8
  24 │      h::give().x;
     │         ^^^^ 
-error: a pointer that may be null must not be dereferenced
+error: cannot dereference a pointer that may be null
     ┌─ main.c6:25:5
  25 │      r.inside.x;
-    │      ^^^^^^^^ has type `struct opaque*?`
-    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
-error: a pointer that may be null must not be dereferenced
+    │      ^^^^^^^^ `struct opaque*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: cannot dereference a pointer that may be null
     ┌─ main.c6:26:5
  26 │      *r.inside = {};
-    │      ^^^^^^^^^ has type `struct opaque*?`
-    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
+    │      ^^^^^^^^^ `struct opaque*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null

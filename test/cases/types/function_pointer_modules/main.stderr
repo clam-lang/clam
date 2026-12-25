@@ -1,18 +1,20 @@
-error: an abstract type has no size outside the module that defines it
+error: the size of `Shape` is not known
     ┌─ main.c6:8:5
   8 │      show(1);
-    │      ^^^^ `Shape` is abstract
-    = only `shape.c6` knows what it is: elsewhere it is used behind a pointer, `Shape*`
-error: an abstract type has no size outside the module that defines it
+    │      ^^^^ abstract type
+    = note: only `shape.c6` knows its definition
+    = help: use it behind a pointer: `Shape*`
+error: the size of `Shape` is not known
     ┌─ main.c6:9:5
   9 │      shape::shower()(1);
-    │      ^^^^^^^^^^^^^^^ `Shape` is abstract
-    = only `shape.c6` knows what it is: elsewhere it is used behind a pointer, `Shape*`
-error: expected a value of type `void(Shape)*`
+    │      ^^^^^^^^^^^^^^^ abstract type
+    = note: only `shape.c6` knows its definition
+    = help: use it behind a pointer: `Shape*`
+error: mismatched types
     ┌─ main.c6:10:18
  10 │      shape::visit(f);
-    │                   ^ has type `int(int)*`
-error: expected a value of type `int(Hidden*)*`
+    │                   ^ expected `void(Shape)*`, found `int(int)*`
+error: mismatched types
     ┌─ main.c6:12:30
  12 │      int(shape::Hidden*)* p = f;
-    │                               ^ has type `int(int)*`
+    │                               ^ expected `int(Hidden*)*`, found `int(int)*`

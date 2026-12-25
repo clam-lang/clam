@@ -1,13 +1,13 @@
-error: `f` is declared twice
+error: the name `f` is declared multiple times
     ┌─ main.c6:5:10
   4 │  using a::f;
-    │           - first declared here
+    │           - previous declaration of `f` here
   5 │  using b::f;
-    │           ^ declared again here
-error: `only_b` is declared twice
+    │           ^ `f` redeclared here
+error: the name `only_b` is declared multiple times
     ┌─ main.c6:7:10
   7 │  using b::only_b;
-    │           ^^^^^^ declared again here
+    │           ^^^^^^ `only_b` redeclared here
   8 │  
   9 │  int only_b() { return 3; }
-    │      ------ first declared here
+    │      ------ previous declaration of `only_b` here

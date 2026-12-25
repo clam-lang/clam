@@ -1,4 +1,4 @@
 error: expected `;`, found `)`
     ┌─ if_declaration_list_without_condition.c6:2:21
   2 │      if (int x = 1, y) { }
-    │                      ^ expected `;` here
+    │                      ^ expected `;`

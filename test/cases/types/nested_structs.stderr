@@ -1,14 +1,14 @@
-error: a struct, a union or an enum union must not contain itself
+error: recursive type has infinite size
     ┌─ nested_structs.c6:46:45
  46 │  type Itself = struct { S40 a; S40 b; Itself c; };
-    │                                              ^ has the type in it
-    = a pointer to it has a fixed size: `T*` or `T*?`
-error: what is `const` must not be assigned to
+    │                                              ^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: cannot assign to a `const` value
     ┌─ nested_structs.c6:51:5
  51 │      *r = *r;
     │      ^^ `HasConstant` has a `const` member
-error: a braced initializer must give every member a value
+error: missing members in initializer of `NoZero`
     ┌─ nested_structs.c6:52:10
  52 │      *s = {};
-    │           ^^ missing `a`, `b`, `c`
-    = `{}` cannot make every member zero: `c` is of type `int*`, which has no zero
+    │           ^^ missing `a`, `b`, and `c`
+    = note: `{}` cannot make every member zero: `c` has type `int*`, which has no zero

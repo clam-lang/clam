@@ -1,68 +1,68 @@
-error: the type that an enum is based on must be an integer type
+error: invalid underlying type for an enum
     ┌─ enum_bodies.c6:2:17
   2 │  type A = enum : float { A1 };
-    │                  ^^^^^ `float`
-error: the type that an enum is based on must be an integer type
+    │                  ^^^^^ expected an integer type, found `float`
+error: invalid underlying type for an enum
     ┌─ enum_bodies.c6:3:17
   3 │  type B = enum : Color { B1 };
-    │                  ^^^^^ `Color`
-error: the type that an enum is based on must be an integer type
+    │                  ^^^^^ expected an integer type, found `Color`
+error: invalid underlying type for an enum
     ┌─ enum_bodies.c6:4:17
   4 │  type C = enum : int* { C1 };
-    │                  ^^^^ not one
-error: the value of `D2` must fit the type of its enum, `unsigned char`
+    │                  ^^^^ expected an integer type
+error: enumerator `D2` does not fit in `unsigned char`
     ┌─ enum_bodies.c6:5:43
   5 │  type D = enum : unsigned char { D1 = 255, D2 };
-    │                                            ^^ is 256
-error: the value of `E1` must fit the type of its enum, `unsigned char`
+    │                                            ^^ has the value `256`
+error: enumerator `E1` does not fit in `unsigned char`
     ┌─ enum_bodies.c6:6:33
   6 │  type E = enum : unsigned char { E1 = -1 };
-    │                                  ^^ is -1
-error: the values of an enum must all fit one integer type
+    │                                  ^^ has the value `-1`
+error: no integer type can hold every enumerator of this enum
     ┌─ enum_bodies.c6:7:10
   7 │  type F = enum { F1 = -1, F2 = 18446744073709551615u };
-    │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ its values do not
+    │           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ its values do not all fit in one type
 error: a name in the value of an enumerator, other than one before it, is not implemented yet
     ┌─ enum_bodies.c6:8:22
   8 │  type G = enum { G1 = GREEN };
     │                       ^^^^^ 
-error: the value of an enumerator must be an integer
+error: mismatched types
     ┌─ enum_bodies.c6:9:22
   9 │  type H = enum { H1 = 1.5, H2 = true };
-    │                       ^^^ has type `double`
-error: the value of an enumerator must be a constant expression
+    │                       ^^^ expected an integer, found `double`
+error: evaluation of an enumerator failed
     ┌─ enum_bodies.c6:10:22
  10 │  type I = enum { I1 = 1 / 0 };
-    │                       ^^^^^ divides by zero
+    │                       ^^^^^ this divides by zero
 error: a name in the value of an enumerator, other than one before it, is not implemented yet
     ┌─ enum_bodies.c6:11:31
  11 │  type J = enum { J1, J2 = J1 + J3, J3 };
     │                                ^^ 
-error: the type that an enum is based on must be an integer type
+error: invalid underlying type for an enum
     ┌─ enum_bodies.c6:13:17
  13 │  type L = enum : enum { L1 } { L2 };
-    │                  ^^^^^^^^^^^ not one
-error: an `enum` body in the type of a parameter, a result or an operand is not implemented yet
+    │                  ^^^^^^^^^^^ expected an integer type
+error: an `enum` body in the type of a parameter, a result, or an operand is not implemented yet
     ┌─ enum_bodies.c6:14:7
  14 │  int M(enum { M1 } m) { return 0; }
     │        ^^^^^^^^^^^ 
-error: an `enum` body in the type of a parameter, a result or an operand is not implemented yet
+error: an `enum` body in the type of a parameter, a result, or an operand is not implemented yet
     ┌─ enum_bodies.c6:15:1
  15 │  enum { N1 } N() { return N1; }
     │  ^^^^^^^^^^^ 
-error: nothing named `N1` is in scope
+error: cannot find `N1` in this scope
     ┌─ enum_bodies.c6:15:26
  15 │  enum { N1 } N() { return N1; }
-    │                           ^^ not declared
-error: an `enum` body in the type of a parameter, a result or an operand is not implemented yet
+    │                           ^^ not found in this scope
+error: an `enum` body in the type of a parameter, a result, or an operand is not implemented yet
     ┌─ enum_bodies.c6:19:23
  19 │      auto o = #to_enum(enum { O1 }, 0);
     │                        ^^^^^^^^^^^ 
-error: an `enum` body in the type of a parameter, a result or an operand is not implemented yet
+error: an `enum` body in the type of a parameter, a result, or an operand is not implemented yet
     ┌─ enum_bodies.c6:20:15
  20 │      auto p = (struct { enum { P1 } kind; }){ P1 };
     │                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
-error: nothing named `P1` is in scope
+error: cannot find `P1` in this scope
     ┌─ enum_bodies.c6:20:46
  20 │      auto p = (struct { enum { P1 } kind; }){ P1 };
-    │                                               ^^ not declared
+    │                                               ^^ not found in this scope

@@ -1,8 +1,8 @@
-error: `##` joins tokens in the preprocessor, and there is no preprocessor
+error: preprocessor operator `##` is not supported
     ┌─ token_paste.c6:2:11
   2 │      x = a ## b;
-    │            ^^ a preprocessor operator
+    │            ^^ there is no preprocessor
 error: expected `;`, found `b`
     ┌─ token_paste.c6:2:14
   2 │      x = a ## b;
-    │               ^ expected `;` here
+    │               ^ expected `;`

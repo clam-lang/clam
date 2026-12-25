@@ -1,8 +1,8 @@
-error: a macro invocation used as a declaration must end with `;`
+error: expected `;` after a macro used as a declaration
     ┌─ macro_declaration_missing_semicolon.c6:1:20
   1 │  #error "not ported"
-    │                     ^ expected `;` here
-error: a macro invocation used as a declaration must end with `;`
+    │                     ^ expected `;`
+error: expected `;` after a macro used as a declaration
     ┌─ macro_declaration_missing_semicolon.c6:3:19
   3 │  #include "stdio.h"
-    │                    ^ expected `;` here
+    │                    ^ expected `;`

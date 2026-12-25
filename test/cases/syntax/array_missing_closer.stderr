@@ -1,6 +1,6 @@
 error: expected `]`, found `x`
     ┌─ array_missing_closer.c6:1:7
   1 │  int[3 x;
-    │     -  ^ expected `]` here
+    │     -  ^ expected `]`
     │     │
     │     unclosed `[`

@@ -1,4 +1,5 @@
-error: every name of a module must be brought in with `using module m;`
+error: expected one path after `using`
     ┌─ using_namespace.c6:1:17
   1 │  using namespace std;
-    │                  ^^^ a second name
+    │                  ^^^ unexpected second name
+    = help: use `using module m;` to bring in every name of a module

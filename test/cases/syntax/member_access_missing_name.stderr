@@ -1,4 +1,4 @@
 error: expected a member name, found `;`
     ┌─ member_access_missing_name.c6:2:11
   2 │      x = a.;
-    │            ^ expected a member name here
+    │            ^ expected a member name

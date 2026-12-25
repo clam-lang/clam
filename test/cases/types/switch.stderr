@@ -1,54 +1,54 @@
-error: a `switch` must be on an integer, a `bool`, an enum or an enum union
+error: cannot `switch` on a value of type `void`
     ┌─ switch.c6:4:12
   4 │      switch (nothing()) {}
-    │             ^^^^^^^^^^^ has type `void`
-error: each `case` of a `switch` must have a different value
+    │             ^^^^^^^^^^^ expected an integer, a `bool`, an enum, or an enum union
+error: duplicate `case` value
     ┌─ switch.c6:6:34
   6 │      switch (b) { case 2: case 1: case true: }
-    │                           ------- ^^^^^^^^^^ the same value again
+    │                           ------- ^^^^^^^^^^ value already used
     │                           │
     │                           first used here
-error: the value of a `case` must be a constant expression
+error: attempt to use a non-constant value in a `case` label
     ┌─ switch.c6:7:23
   7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
-    │                        ^ not constant
-error: expected a value of type `int`
+    │                        ^ non-constant value
+error: mismatched types
     ┌─ switch.c6:7:31
   7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
-    │                                ^^^^^^^ has type `void`
-error: the value of a `case` must be a constant expression
+    │                                ^^^^^^^ expected `int`, found `void`
+error: evaluation of a `case` label failed
     ┌─ switch.c6:7:45
   7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
-    │                                              ^^^^^ divides by zero
-error: each `case` of a `switch` must have a different value
+    │                                              ^^^^^ this divides by zero
+error: duplicate `case` value
     ┌─ switch.c6:11:9
   9 │          case 1:
     │          ------- first used here
  10 │          case 2:
  11 │          case 1:
-    │          ^^^^^^^ the same value again
-error: each `case` of a `switch` must have a different value
+    │          ^^^^^^^ value already used
+error: duplicate `case` value
     ┌─ switch.c6:13:9
  10 │          case 2:
     │          ------- first used here
     ·  
  13 │          case 3 - 1:
-    │          ^^^^^^^^^^^ the same value again
-error: a `switch` must have at most one `default`
+    │          ^^^^^^^^^^^ value already used
+error: multiple `default` labels in one `switch`
     ┌─ switch.c6:14:9
  12 │          default:
-    │          -------- the first one
+    │          -------- first `default` here
  13 │          case 3 - 1:
  14 │          default:
-    │          ^^^^^^^^ a second `default`
-error: nothing named `missing` is in scope
+    │          ^^^^^^^^ second `default`
+error: cannot find `missing` in this scope
     ┌─ switch.c6:16:23
  16 │      switch (n) { case missing: }
-    │                        ^^^^^^^ not declared
-error: nothing named `x` is in scope
+    │                        ^^^^^^^ not found in this scope
+error: cannot find `x` in this scope
     ┌─ switch.c6:17:45
  17 │      switch (n) { case 1: int x = 1; case 2: x = 2; }
-    │                                              ^ not declared
+    │                                              ^ not found in this scope
 error: attributes are not implemented yet
     ┌─ switch.c6:18:18
  18 │      switch (n) { [[maybe_unused]] case 1: }

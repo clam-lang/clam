@@ -1,32 +1,32 @@
-error: `break` must be inside a loop or a `switch`
+error: `break` outside of a loop or a `switch`
     ┌─ break_and_continue.c6:2:5
   2 │      break;
-    │      ^^^^^^ nothing to leave
-error: `continue` must be inside a loop
+    │      ^^^^^^ nothing to `break` out of
+error: `continue` outside of a loop
     ┌─ break_and_continue.c6:3:5
   3 │      continue;
-    │      ^^^^^^^^^ no loop to continue
-error: `break` must be inside a loop or a `switch`
+    │      ^^^^^^^^^ no loop to `continue`
+error: `break` outside of a loop or a `switch`
     ┌─ break_and_continue.c6:4:14
   4 │      if (n) { break; }
-    │               ^^^^^^ nothing to leave
-error: `continue` must be inside a loop
+    │               ^^^^^^ nothing to `break` out of
+error: `continue` outside of a loop
     ┌─ break_and_continue.c6:5:26
   5 │      switch (n) { case 1: continue; }
-    │                           ^^^^^^^^^ no loop to continue
-error: no loop or `switch` around this is labeled `missing`
+    │                           ^^^^^^^^^ no loop to `continue`
+error: cannot find an enclosing label `missing`
     ┌─ break_and_continue.c6:6:23
   6 │      while (n) { break missing; continue missing; }
-    │                        ^^^^^^^ not a label around this
-error: no loop or `switch` around this is labeled `missing`
+    │                        ^^^^^^^ no loop or `switch` around this has this label
+error: cannot find an enclosing label `missing`
     ┌─ break_and_continue.c6:6:41
   6 │      while (n) { break missing; continue missing; }
-    │                                          ^^^^^^^ not a label around this
-error: no loop or `switch` around this is labeled `first`
+    │                                          ^^^^^^^ no loop or `switch` around this has this label
+error: cannot find an enclosing label `first`
     ┌─ break_and_continue.c6:8:23
   8 │      while (n) { break first; }
-    │                        ^^^^^ not a label around this
-error: `continue chosen;` must name a loop
+    │                        ^^^^^ no loop or `switch` around this has this label
+error: `continue` to a labeled `switch`
     ┌─ break_and_continue.c6:10:38
  10 │          case 1: while (n) { continue chosen; }
-    │                                       ^^^^^^ labels a `switch`
+    │                                       ^^^^^^ `chosen` labels a `switch`, not a loop

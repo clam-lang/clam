@@ -1,15 +1,16 @@
-error: `enum` with a body must not have a tag
+error: `enum` with a body cannot have a tag
     ┌─ enum_tag_in_native_code.c6:1:6
   1 │  enum color { red, green };
-    │       ^^^^^ a tag
-    = a type is named with `type`: `type color = enum { ... };`
-error: `enum` with a body must not have a tag
+    │       ^^^^^ unexpected tag
+    = help: name the type with `type`: `type color = enum { ... };`
+error: `enum` with a body cannot have a tag
     ┌─ enum_tag_in_native_code.c6:2:6
   2 │  enum small : unsigned char { a } s;
-    │       ^^^^^ a tag
-    = a type is named with `type`: `type small = enum { ... };`
-error: a tag must be qualified by the module of its C header: `enum m::color`
+    │       ^^^^^ unexpected tag
+    = help: name the type with `type`: `type small = enum { ... };`
+error: tag without the module of its C header
     ┌─ enum_tag_in_native_code.c6:3:6
   3 │  enum color c;
-    │       ^^^^^ a tag with no module
-    = `enum color` can only refer to a tag from a C header: to use a type named with `type`, write `color` alone
+    │       ^^^^^ missing a module
+    = note: only a C header can declare a tag
+    = help: write `enum m::color` for a tag from the header `m`, or `color` alone for a type named with `type`

@@ -1,112 +1,112 @@
-error: expected a value of type `P`
+error: mismatched types
     ┌─ structs.c6:8:9
   8 │      p = q;
-    │          ^ has type `Q`
-error: `P` has no member `z`
+    │          ^ expected `P`, found `Q`
+error: no member `z` on type `P`
     ┌─ structs.c6:10:7
  10 │      p.z = 1;
-    │        ^ not a member
-error: `P` has no member `z`
+    │        ^ unknown member
+error: no member `z` on type `P`
     ┌─ structs.c6:11:7
  11 │      r.z = 1;
-    │        ^ not a member
-error: only a struct or a slice has members
+    │        ^ unknown member
+error: type `int` has no members
     ┌─ structs.c6:12:5
  12 │      n.x = 1;
-    │      ^ has type `int`
-error: only a struct or a slice has members
+    │      ^ not a struct, a union, or a slice
+error: type `void` has no members
     ┌─ structs.c6:13:5
  13 │      nothing().x;
-    │      ^^^^^^^^^ has type `void`
-error: expected a value of type `P`
+    │      ^^^^^^^^^ not a struct, a union, or a slice
+error: mismatched types
     ┌─ structs.c6:14:14
  14 │      l.from = r;
-    │               ^ has type `P*`
-error: the operands of `==` must be numbers, `bool`s or pointers
+    │               ^ expected `P`, found `P*`
+error: cannot apply `==` to `P`
     ┌─ structs.c6:16:5
  16 │      p == p;
-    │      ^^^^^^ compares two `P`
-error: the operands of an arithmetic operator must be numbers
+    │      ^^^^^^ expected numbers, `bool`s, or pointers
+error: cannot do arithmetic on `P`
     ┌─ structs.c6:17:5
  17 │      p + p;
-    │      ^ arithmetic on `P`
-error: the operands of an arithmetic operator must be numbers
+    │      ^ expected a number
+error: cannot do arithmetic on `P`
     ┌─ structs.c6:18:5
  18 │      -p;
-    │      ^^ arithmetic on `P`
-error: the operands of an arithmetic operator must be numbers
+    │      ^^ expected a number
+error: cannot do arithmetic on `P`
     ┌─ structs.c6:19:5
  19 │      p++;
-    │      ^ arithmetic on `P`
-error: the operands of an arithmetic operator must be numbers
+    │      ^ expected a number
+error: cannot do arithmetic on `P`
     ┌─ structs.c6:20:5
  20 │      p += p;
-    │      ^ arithmetic on `P`
-error: a condition must be a number, a `bool` or a pointer
+    │      ^ expected a number
+error: mismatched types
     ┌─ structs.c6:21:9
  21 │      if (p) {}
-    │          ^ has type `P`
-error: a condition must be a number, a `bool` or a pointer
+    │          ^ expected a number, a `bool`, or a pointer, found `P`
+error: mismatched types
     ┌─ structs.c6:22:8
  22 │      if (P t = p) {}
-    │         ^^^^^^^^^ has type `P`
-error: a condition must be a number, a `bool` or a pointer
+    │         ^^^^^^^^^ expected a number, a `bool`, or a pointer, found `P`
+error: mismatched types
     ┌─ structs.c6:23:5
  23 │      p ? 1 : 2;
-    │      ^ has type `P`
-error: a condition must be a number, a `bool` or a pointer
+    │      ^ expected a number, a `bool`, or a pointer, found `P`
+error: mismatched types
     ┌─ structs.c6:24:6
  24 │      !p;
-    │       ^ has type `P`
-error: a `switch` must be on an integer, a `bool`, an enum or an enum union
+    │       ^ expected a number, a `bool`, or a pointer, found `P`
+error: cannot `switch` on a value of type `P`
     ┌─ structs.c6:25:12
  25 │      switch (p) {}
-    │             ^^^ has type `P`
-error: expected a value of type `P`
+    │             ^^^ expected an integer, a `bool`, an enum, or an enum union
+error: mismatched types
     ┌─ structs.c6:26:9
  26 │      p = 1;
-    │          ^ has type `int`
-error: expected a value of type `int`
+    │          ^ expected `P`, found `int`
+error: mismatched types
     ┌─ structs.c6:27:9
  27 │      n = p;
-    │          ^ has type `P`
-error: expected a value
+    │          ^ expected `int`, found `P`
+error: expected a value, found a type
     ┌─ structs.c6:28:5
  28 │      P;
-    │      ^ a type
-error: expected a value
+    │      ^ not a value
+error: expected a value, found a type
     ┌─ structs.c6:29:5
  29 │      P();
-    │      ^ a type
-error: expected a value
+    │      ^ not a value
+error: expected a value, found a type
     ┌─ structs.c6:30:9
  30 │      n = P + 1;
-    │          ^ a type
-error: expected a value
+    │          ^ not a value
+error: expected a value, found a type
     ┌─ structs.c6:31:6
  31 │      &P;
-    │       ^ a type
-error: expected a value
+    │       ^ not a value
+error: expected a value, found a type
     ┌─ structs.c6:32:5
  32 │      P = p;
-    │      ^ a type
-error: expected a value of type `Q`
+    │      ^ not a value
+error: mismatched types
     ┌─ structs.c6:34:13
  34 │      f(1, p, p, l, r);
-    │              ^ has type `P`
-error: every path through a function that returns `P` must return a value
+    │              ^ expected `Q`, found `P`
+error: missing `return` in a function that returns `P`
     ┌─ structs.c6:36:10
  36 │  P get() {}
-    │           ^ the end can be reached
-error: a function that returns `P` must return a value
+    │           ^ the end of the function can be reached
+error: `return;` in a function that returns `P`
     ┌─ structs.c6:37:16
  37 │  P no_value() { return; }
-    │                 ^^^^^^^ no value
-error: only a variable, a member, an element or what a pointer points to can be assigned to
+    │                 ^^^^^^^ missing a value
+error: cannot assign to this expression
     ┌─ structs.c6:38:16
  38 │  int member() { get().x = 1; return get().x; }
-    │                 ^^^^^^^ cannot be assigned to
-error: `&` must be applied to a variable, a member, an element or what a pointer points to
+    │                 ^^^^^^^ not assignable
+error: cannot take the address of this expression
     ┌─ structs.c6:39:24
  39 │  P* address() { return &get(); }
     │                         ^^^^^ has no address

@@ -3,4 +3,4 @@ error: expected `}`, found the end of the file
   2 │      switch (x) {
     │                 - unclosed `{`
   3 │          case 1: g();
-    │                       ^ expected `}` here
+    │                       ^ expected `}`

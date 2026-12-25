@@ -1,4 +1,4 @@
 error: expected a declaration, found `+`
     ┌─ module_stray_token_in_body.c6:3:5
   3 │      + 3;
-    │      ^ expected a declaration here
+    │      ^ expected a declaration

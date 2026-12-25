@@ -1,14 +1,14 @@
 error: expected `,` or `)`, found `;`
     ┌─ recover_closing_bracket_on_line.c6:2:18
   2 │  int a = #cast(int; x);
-    │                   ^ expected `,` or `)` here
+    │                   ^ expected `,` or `)`
 error: expected `,` or `)`, found `2`
     ┌─ recover_closing_bracket_on_line.c6:3:13
   3 │  int b = f(1 2 3, 4);
-    │              ^ expected `,` or `)` here
+    │              ^ expected `,` or `)`
 error: expected `]`, found `2`
     ┌─ recover_closing_bracket_on_line.c6:4:14
   4 │  int c = xs[1 2];
-    │            -  ^ expected `]` here
+    │            -  ^ expected `]`
     │            │
     │            unclosed `[`

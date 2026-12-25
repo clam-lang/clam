@@ -1,92 +1,92 @@
-error: expected a value of type `Color`
+error: mismatched types
     ┌─ enums.c6:5:15
   5 │      Color c = 1;
-    │                ^ has type `int`
-    = `#to_enum(Color, ...)` converts an integer, and checks that an enumerator has its value
-error: expected a value of type `int`
+    │                ^ expected `Color`, found `int`
+    = help: use `#to_enum(Color, ...)`, which checks that an enumerator has the value
+error: mismatched types
     ┌─ enums.c6:6:13
   6 │      int n = RED;
-    │              ^^^ has type `Color`
-    = write the conversion: `#cast(int, ...)`
-error: expected a value of type `float`
+    │              ^^^ expected `int`, found `Color`
+    = help: write the conversion: `#cast(int, ...)`
+error: mismatched types
     ┌─ enums.c6:7:15
   7 │      float f = RED;
-    │                ^^^ has type `Color`
-    = write the conversion: `#cast(float, ...)`
-error: expected a value of type `bool`
+    │                ^^^ expected `float`, found `Color`
+    = help: write the conversion: `#cast(float, ...)`
+error: mismatched types
     ┌─ enums.c6:8:14
   8 │      bool b = c;
-    │               ^ has type `Color`
-    = write the conversion: `#cast(bool, ...)`
-error: expected a value of type `Color`
+    │               ^ expected `bool`, found `Color`
+    = help: write the conversion: `#cast(bool, ...)`
+error: mismatched types
     ┌─ enums.c6:9:9
   9 │      c = ONLY;
-    │          ^^^^ has type `Other`
-error: the operands of an arithmetic operator must be numbers
+    │          ^^^^ expected `Color`, found `Other`
+error: cannot do arithmetic on `Color`
     ┌─ enums.c6:10:9
  10 │      c = RED | BLUE;
-    │          ^^^ arithmetic on `Color`
-    = convert it to an integer first: `#cast(int, ...)`
-error: the operands of an arithmetic operator must be numbers
+    │          ^^^ expected a number
+    = help: convert it to an integer first: `#cast(int, ...)`
+error: cannot do arithmetic on `Color`
     ┌─ enums.c6:11:5
  11 │      c += 1;
-    │      ^ arithmetic on `Color`
-    = convert it to an integer first: `#cast(int, ...)`
-error: the operands of an arithmetic operator must be numbers
+    │      ^ expected a number
+    = help: convert it to an integer first: `#cast(int, ...)`
+error: cannot do arithmetic on `Color`
     ┌─ enums.c6:12:5
  12 │      c++;
-    │      ^ arithmetic on `Color`
-    = convert it to an integer first: `#cast(int, ...)`
-error: the operands of an arithmetic operator must be numbers
+    │      ^ expected a number
+    = help: convert it to an integer first: `#cast(int, ...)`
+error: cannot do arithmetic on `Color`
     ┌─ enums.c6:13:9
  13 │      n = -c;
-    │          ^^ arithmetic on `Color`
-    = convert it to an integer first: `#cast(int, ...)`
-error: the operands of an arithmetic operator must be numbers
+    │          ^^ expected a number
+    = help: convert it to an integer first: `#cast(int, ...)`
+error: cannot do arithmetic on `Color`
     ┌─ enums.c6:14:9
  14 │      n = ~c;
-    │          ^^ arithmetic on `Color`
-    = convert it to an integer first: `#cast(int, ...)`
-error: only a variable, a member, an element or what a pointer points to can be assigned to
+    │          ^^ expected a number
+    = help: convert it to an integer first: `#cast(int, ...)`
+error: cannot assign to this expression
     ┌─ enums.c6:15:5
  15 │      RED = c;
-    │      ^^^ cannot be assigned to
-error: `&` must be applied to a variable, a member, an element or what a pointer points to
+    │      ^^^ not assignable
+error: cannot take the address of this expression
     ┌─ enums.c6:16:17
  16 │      Color* p = &RED;
     │                  ^^^ has no address
-error: both operands of `==` must have the same type
+error: cannot apply `==` to `Color` and `int`
     ┌─ enums.c6:17:9
  17 │      b = c == 1;
-    │          ^^^^^^ `Color` and `int`
-    = convert it to an integer first: `#cast(int, ...)`
-error: both operands of `==` must have the same type
+    │          ^^^^^^ the operands have different types
+    = help: convert it to an integer first: `#cast(int, ...)`
+error: cannot apply `==` to `Color` and `Other`
     ┌─ enums.c6:18:9
  18 │      b = c == ONLY;
-    │          ^^^^^^^^^ `Color` and `Other`
-error: both operands of `<` must have the same type
+    │          ^^^^^^^^^ the operands have different types
+error: cannot apply `<` to `int` and `Color`
     ┌─ enums.c6:19:9
  19 │      b = 1 < c;
-    │          ^^^^^ `int` and `Color`
-    = convert it to an integer first: `#cast(int, ...)`
+    │          ^^^^^ the operands have different types
+    = help: convert it to an integer first: `#cast(int, ...)`
 error: a braced initializer for `Color` is not implemented yet
     ┌─ enums.c6:21:20
  21 │      Color braced = { RED };
     │                     ^^^^^^^ 
-error: an index must be an integer
+error: mismatched types
     ┌─ enums.c6:23:12
  23 │      n = xs[RED];
-    │             ^^^ has type `Color`
-error: only a struct or a slice has members
+    │             ^^^ expected an integer, found `Color`
+error: type `Color` has no members
     ┌─ enums.c6:24:5
  24 │      c.x = 1;
-    │      ^ has type `Color`
-error: only a function can be called
+    │      ^ not a struct, a union, or a slice
+error: expected a function, found `Color`
     ┌─ enums.c6:25:5
  25 │      c();
     │      ^ not a function
-error: expected a value of type `int`
+error: mismatched types
     ┌─ enums.c6:26:12
  26 │      return RED;
-    │             ^^^ has type `Color`
-    = write the conversion: `#cast(int, ...)`
+    │             ^^^ expected `int`, found `Color`
+    = help: write the conversion: `#cast(int, ...)`

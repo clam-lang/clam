@@ -1,4 +1,4 @@
 error: expected `,` or `)`, found `x`
     ┌─ macro_argument_missing_comma.c6:1:19
   1 │  int a = #cast(int x);
-    │                    ^ expected `,` or `)` here
+    │                    ^ expected `,` or `)`

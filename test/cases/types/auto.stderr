@@ -1,16 +1,16 @@
-error: a variable declared with `auto` must have an initializer
+error: `auto` variable without an initializer
     ┌─ auto.c6:4:10
   4 │      auto a;
-    │           ^ no initializer
-error: a value of type `void` must not be used
+    │           ^ cannot infer its type
+error: cannot use a value of type `void`
     ┌─ auto.c6:5:14
   5 │      auto b = nothing();
     │               ^^^^^^^^^ has type `void`
-error: a declaration with `auto` must declare one variable
+error: `auto` cannot declare more than one variable
     ┌─ auto.c6:6:17
   6 │      auto c = 1, d = 2;
-    │                  ^^^^^ a second variable
-error: nothing named `e` is in scope
+    │                  ^^^^^ second variable
+error: cannot find `e` in this scope
     ┌─ auto.c6:7:14
   7 │      auto e = e;
-    │               ^ not declared
+    │               ^ not found in this scope

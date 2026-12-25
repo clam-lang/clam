@@ -1,19 +1,19 @@
-error: there must not be more values than `P` has members
+error: too many values for `P`
     ┌─ braced.c6:8:19
   8 │      P a = { 1, 2, 3 };
-    │                    ^ no member left for this
-error: `P` has no member `z`
+    │                    ^ no member left for this value
+error: no member `z` on type `P`
     ┌─ braced.c6:10:14
  10 │      P c = { .z = 1 };
-    │               ^ not a member
+    │               ^ unknown member
 error: giving a member a second value is not implemented yet
     ┌─ braced.c6:11:21
  11 │      P d = { .x = 1, .x = 2 };
     │                      ^^^^^^ 
-error: there must not be more values than `P` has members
+error: too many values for `P`
     ┌─ braced.c6:12:21
  12 │      P e = { .y = 1, 2 };
-    │                      ^ no member left for this
+    │                      ^ no member left for this value
 error: giving a member a second value is not implemented yet
     ┌─ braced.c6:13:16
  13 │      P g = { 1, .x = 2 };
@@ -38,76 +38,76 @@ error: a braced initializer for `int*` is not implemented yet
     ┌─ braced.c6:18:14
  18 │      int* l = {};
     │               ^^ 
-error: a braced initializer must give every member a value
+error: missing members in initializer of `R`
     ┌─ braced.c6:19:11
  19 │      R m = {};
-    │            ^^ missing `p`, `n`
-    = `{}` cannot make every member zero: `p` is of type `int*`, which has no zero
-error: a braced initializer must give every member a value
+    │            ^^ missing `p` and `n`
+    = note: `{}` cannot make every member zero: `p` has type `int*`, which has no zero
+error: missing member in initializer of `R`
     ┌─ braced.c6:20:11
  20 │      R o = { .n = 1 };
     │            ^^^^^^^^^^ missing `p`
-error: a braced initializer must give every member a value
+error: missing member in initializer of `R`
     ┌─ braced.c6:21:11
  21 │      R q = { pointer };
     │            ^^^^^^^^^^^ missing `n`
-error: a braced initializer must give every member a value
+error: missing member in initializer of `R`
     ┌─ braced.c6:22:22
  22 │      N r = { .inner = { .n = 1 } };
     │                       ^^^^^^^^^^ missing `p`
-error: a braced initializer must give every member a value
+error: missing member in initializer of `N`
     ┌─ braced.c6:23:11
  23 │      N s = {};
     │            ^^ missing `inner`
-    = `{}` cannot make every member zero: `inner` is of type `R`, which has no zero
-error: the type of a braced initializer must be known where it is
+    = note: `{}` cannot make every member zero: `inner` has type `R`, which has no zero
+error: type annotation needed
     ┌─ braced.c6:24:14
  24 │      auto t = { 1, 2 };
-    │               ^^^^^^^^ of no known type
-    = write the type before it: `(T){ ... }`
-error: a braced initializer must give every member a value
+    │               ^^^^^^^^ cannot infer the type of this braced initializer
+    = help: write the type before it: `(T){ ... }`
+error: missing member in initializer of `P`
     ┌─ braced.c6:26:9
  26 │      a = { 5 };
     │          ^^^^^ missing `y`
-    = `{}` makes every member zero
-error: the type of a braced initializer must be known where it is
+    = help: use `{}` to make every member zero
+error: type annotation needed
     ┌─ braced.c6:27:10
  27 │      a == { 1, 2 };
-    │           ^^^^^^^^ of no known type
-    = write the type before it: `(T){ ... }`
-error: nothing named `missing` is in scope
+    │           ^^^^^^^^ cannot infer the type of this braced initializer
+    = help: write the type before it: `(T){ ... }`
+error: cannot find `missing` in this scope
     ┌─ braced.c6:28:13
  28 │      P u = { missing, 1, true };
-    │              ^^^^^^^ not declared
-error: there must not be more values than `P` has members
+    │              ^^^^^^^ not found in this scope
+error: too many values for `P`
     ┌─ braced.c6:28:25
  28 │      P u = { missing, 1, true };
-    │                          ^^^^ no member left for this
+    │                          ^^^^ no member left for this value
 error: a braced initializer for `int` is not implemented yet
     ┌─ braced.c6:29:10
  29 │      (int){ 1 };
     │           ^^^^^ 
-error: nothing named `nowhere` is in scope
+error: cannot find `nowhere` in this scope
     ┌─ braced.c6:30:6
  30 │      (nowhere){ 1 };
-    │       ^^^^^^^ not declared
-error: expected the name of a type
+    │       ^^^^^^^ not found in this scope
+error: expected a type
     ┌─ braced.c6:31:6
  31 │      (n){ 1 };
     │       ^ not a type
-error: only a variable, a member, an element or what a pointer points to can be assigned to
+error: cannot assign to this expression
     ┌─ braced.c6:34:5
  34 │      (P){ 1, 2 }.x = 2;
-    │      ^^^^^^^^^^^^^ cannot be assigned to
+    │      ^^^^^^^^^^^^^ not assignable
 error: changing or pointing to a compound literal is not implemented yet
     ┌─ braced.c6:35:13
  35 │      P* v = &(P){ 1, 2 };
     │              ^^^^^^^^^^^ 
-error: expected a value of type `int`
+error: mismatched types
     ┌─ braced.c6:36:13
  36 │      int w = (P){ 1, 2 };
-    │              ^^^^^^^^^^^ has type `P`
-error: there must not be more values than `P` has members
+    │              ^^^^^^^^^^^ expected `int`, found `P`
+error: too many values for `P`
     ┌─ braced.c6:39:26
  39 │  P bad() { return { 1, 2, 3 }; }
-    │                           ^ no member left for this
+    │                           ^ no member left for this value
