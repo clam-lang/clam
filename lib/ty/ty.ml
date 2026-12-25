@@ -252,34 +252,45 @@ let rec has_any_alignment = function
   | Struct _ | Union _ | Enum_union _ | Abstract _ | Slice _ | Error ->
       false
 
-let holds_by_value structs target ty =
-  let rec go seen = function
-    | (Struct id | Union id | Enum_union id) when Body_id.equal id target ->
-        true
+(* The structs, unions and enum unions that a value has in it, each once. A
+   struct in a pointer or a slice is not. *)
+let held_by_value structs ty =
+  let rec add held = function
+    | (Struct id | Union id | Enum_union id) when Body_id.Set.mem id held ->
+        held
     | Struct id | Union id | Enum_union id ->
-        (not (List.exists (Body_id.equal id) seen))
-        && List.exists
-             (fun field -> go (id :: seen) field.slot.ty)
-             (fields structs id)
-    | Optional ty | Array { element = { ty; _ }; _ } -> go seen ty
+        fields structs id
+        |> List.fold ~init:(Body_id.Set.add id held) (fun held field ->
+            add held field.slot.ty)
+    | Optional ty | Array { element = { ty; _ }; _ } -> add held ty
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Slice _ | Nullptr
     | Function _ | Enum _ | Abstract _ | Error ->
-        false
+        held
   in
-  go [] ty
+  add Body_id.Set.empty ty
 
-(* Not of a struct in a pointer or a slice, so this ends. *)
-let rec is_assignable structs { ty; qualifiers } =
-  match (qualifiers.constness, ty) with
-  | Const, _ -> false
-  | Mutable, (Struct id | Union id | Enum_union id) ->
-      fields structs id
-      |> List.for_all (fun field -> is_assignable structs field.slot)
-  | Mutable, Array { element; _ } -> is_assignable structs element
-  | ( Mutable,
-      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Slice _ | Abstract _ | Error ) ) ->
-      true
+let holds_by_value structs target ty =
+  held_by_value structs ty |> Body_id.Set.mem target
+
+(* [holds] is asked of the value, and of each member of what it has in it. *)
+let for_all_parts structs slot ~holds =
+  holds slot
+  && held_by_value structs slot.ty
+     |> Body_id.Set.for_all (fun id ->
+         fields structs id |> List.for_all (fun field -> holds field.slot))
+
+let is_assignable structs slot =
+  let rec holds { ty; qualifiers } =
+    match (qualifiers.constness, ty) with
+    | Const, _ -> false
+    | Mutable, Array { element; _ } -> holds element
+    | ( Mutable,
+        ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
+        | Nullptr | Function _ | Enum _ | Struct _ | Union _ | Enum_union _
+        | Slice _ | Abstract _ | Error ) ) ->
+        true
+  in
+  for_all_parts structs slot ~holds
 
 type bracket = Fixed of int | Unknown_length
 
@@ -367,18 +378,23 @@ let pp_with pp_module =
   in
   { pp; pp_slot; pp_signature }
 
-let rec has_zero structs enums = function
-  | Integer _ | Floating _ | Bool | Optional _ | Error -> true
-  | Array { element; _ } -> has_zero structs enums element.ty
-  | Struct id | Union id -> Option.is_none (field_without_zero structs enums id)
-  | Enum { id; _ } ->
-      Body_id.Map.find_opt id enums
-      |> Option.exists (List.exists (fun { value; _ } -> Z.equal value Z.zero))
-  | Void | Pointer _ | Nullptr | Function _ | Enum_union _ | Abstract _
-  | Slice _ ->
-      false
+let has_zero structs enums ty =
+  let rec holds { ty; _ } =
+    match ty with
+    | Integer _ | Floating _ | Bool | Optional _ | Struct _ | Union _ | Error ->
+        true
+    | Array { element; _ } -> holds element
+    | Enum { id; _ } ->
+        Body_id.Map.find_opt id enums
+        |> Option.exists
+             (List.exists (fun { value; _ } -> Z.equal value Z.zero))
+    | Void | Pointer _ | Nullptr | Function _ | Enum_union _ | Abstract _
+    | Slice _ ->
+        false
+  in
+  for_all_parts structs (mutable_ ty) ~holds
 
-and field_without_zero structs enums id =
+let rec field_without_zero structs enums id =
   fields structs id
   |> List.find_opt (fun { slot; _ } -> not (has_zero structs enums slot.ty))
   |> Option.map (fun field ->

@@ -1,0 +1,53 @@
+type S0 = struct { int a; };
+type S1 = struct { S0 a; S0 b; };
+type S2 = struct { S1 a; S1 b; };
+type S3 = struct { S2 a; S2 b; };
+type S4 = struct { S3 a; S3 b; };
+type S5 = struct { S4 a; S4 b; };
+type S6 = struct { S5 a; S5 b; };
+type S7 = struct { S6 a; S6 b; };
+type S8 = struct { S7 a; S7 b; };
+type S9 = struct { S8 a; S8 b; };
+type S10 = struct { S9 a; S9 b; };
+type S11 = struct { S10 a; S10 b; };
+type S12 = struct { S11 a; S11 b; };
+type S13 = struct { S12 a; S12 b; };
+type S14 = struct { S13 a; S13 b; };
+type S15 = struct { S14 a; S14 b; };
+type S16 = struct { S15 a; S15 b; };
+type S17 = struct { S16 a; S16 b; };
+type S18 = struct { S17 a; S17 b; };
+type S19 = struct { S18 a; S18 b; };
+type S20 = struct { S19 a; S19 b; };
+type S21 = struct { S20 a; S20 b; };
+type S22 = struct { S21 a; S21 b; };
+type S23 = struct { S22 a; S22 b; };
+type S24 = struct { S23 a; S23 b; };
+type S25 = struct { S24 a; S24 b; };
+type S26 = struct { S25 a; S25 b; };
+type S27 = struct { S26 a; S26 b; };
+type S28 = struct { S27 a; S27 b; };
+type S29 = struct { S28 a; S28 b; };
+type S30 = struct { S29 a; S29 b; };
+type S31 = struct { S30 a; S30 b; };
+type S32 = struct { S31 a; S31 b; };
+type S33 = struct { S32 a; S32 b; };
+type S34 = struct { S33 a; S33 b; };
+type S35 = struct { S34 a; S34 b; };
+type S36 = struct { S35 a; S35 b; };
+type S37 = struct { S36 a; S36 b; };
+type S38 = struct { S37 a; S37 b; };
+type S39 = struct { S38 a; S38 b; };
+type S40 = struct { S39 a; S39 b; };
+
+type Constant = struct { const int a; };
+type HasConstant = struct { S40 a; Constant[2] b; };
+type NoZero = struct { S40 a; struct { int b; int* c; }; };
+type Itself = struct { S40 a; S40 b; Itself c; };
+
+void f(S40* p, S40* q, HasConstant* r, NoZero* s) {
+    *p = *q;
+    *p = {};
+    *r = *r;
+    *s = {};
+}
