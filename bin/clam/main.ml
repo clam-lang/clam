@@ -25,7 +25,10 @@ let find_compiler () =
   | Some path when Fs.is_executable path -> path
   | Some _ | None -> require "clamc"
 
-let find_tools () = { compiler = find_compiler (); ninja = require "ninja" }
+(* The paths stay right in another working directory. *)
+let find_tools () =
+  let absolute = Path.join (Fs.working_directory ()) in
+  { compiler = absolute (find_compiler ()); ninja = absolute (require "ninja") }
 
 (* Running ninja *)
 
@@ -81,7 +84,7 @@ let run_ninja ninja ~manifest ~targets ~jobs ~detail =
 (* So that two builds do not run ninja in one directory at once. The system
    releases the lock when the program ends, in any way. *)
 let with_lock directory f =
-  let path = Path.(directory / "lock") in
+  let path = Path.(directory / "build.lock") in
   let lock =
     Unix.openfile (Path.to_string path) [ O_RDWR; O_CREAT; O_CLOEXEC ] 0o666
   in
@@ -141,6 +144,48 @@ let build_file goal settings ~output file =
   | Some name -> build goal (find_tools ()) settings ~output ~name file
   | None -> raise (Failed (Format.asprintf "`%a` is not a file" Path.pp file))
 
+let or_fail pp_error = function
+  | Ok value -> value
+  | Error error -> raise (Failed (Format.asprintf "%a" pp_error error))
+
+(* The paths in the settings, which are from the directory that the command was
+   given in. *)
+let settings_from directory settings =
+  let absolute = Path.join directory in
+  let { include_paths; library_paths; _ } : Build_plan.options =
+    settings.options
+  in
+  {
+    settings with
+    options =
+      {
+        settings.options with
+        include_paths = List.map absolute include_paths;
+        library_paths = List.map absolute library_paths;
+      };
+    build_dir = Option.map absolute settings.build_dir;
+  }
+
+(* A package is built in its own directory, so that its build is the same from
+   each directory in it. *)
+let build_package goal settings ~output =
+  let here = Fs.working_directory () in
+  let ({ root; manifest } : Project.t) =
+    Project.find ~from:here |> or_fail Project.pp_error
+  in
+  let tools = find_tools () in
+  let output = Option.map (Path.join here) output in
+  let name = Manifest.Name.to_string manifest.package.name in
+  Fs.in_directory root (fun () ->
+      build goal tools
+        (settings_from here settings)
+        ~output ~name Project.main_file)
+  |> Result.map (Path.join root)
+
+let build_program goal settings ~output = function
+  | Some file -> build_file goal settings ~output file
+  | None -> build_package goal settings ~output
+
 let reporting f =
   let fail message =
     Format.eprintf "clam: %s@." message;
@@ -154,7 +199,7 @@ let reporting f =
 
 let build_command goal settings output file =
   reporting @@ fun () ->
-  match build_file goal settings ~output file with
+  match build_program goal settings ~output file with
   | Ok _ -> 0
   | Error () -> failed
 
@@ -173,7 +218,7 @@ let execute program =
 
 let run_command settings file =
   reporting @@ fun () ->
-  match build_file Executable settings ~output:None file with
+  match build_program Executable settings ~output:None file with
   | Ok program -> execute program
   | Error () -> failed
 
@@ -216,7 +261,14 @@ let settings =
     const make $ paths Flags.include_paths $ Flags.defines $ library_paths
     $ libraries $ build_dir $ jobs $ detail)
 
-let file = Arg.(required & pos 0 some_path None & info [] ~docv:"FILE")
+let file =
+  Arg.(
+    value & pos 0 some_path None
+    & info [] ~docv:"FILE"
+        ~doc:
+          "The root module of the program. Without it, the program is the \
+           package that the working directory is in, and its root module is \
+           `src/main.clm`.")
 
 let output =
   Arg.(
@@ -226,27 +278,28 @@ let output =
 
 let build_cmd =
   Cmd.v
-    (Cmd.info "build" ~doc:"Build the program whose root is FILE.")
+    (Cmd.info "build" ~doc:"Build a package, or the program whose root is FILE.")
     Term.(const (build_command Executable) $ settings $ output $ file)
 
 let check_cmd =
   Cmd.v
     (Cmd.info "check"
        ~doc:
-         "Report the errors in the program whose root is FILE, without making \
-          an executable.")
+         "Report the errors in a package, or in the program whose root is \
+          FILE, without making an executable.")
     Term.(const (build_command Check) $ settings $ const None $ file)
 
 let run_cmd =
   Cmd.v
     (Cmd.info "run"
        ~doc:
-         "Build the program whose root is FILE, run it and exit as it does. If \
-          a signal stops it, the exit status is 128 and the signal's number.")
+         "Build a package, or the program whose root is FILE, run it and exit \
+          as it does. If a signal stops it, the exit status is 128 and the \
+          signal's number.")
     Term.(const run_command $ settings $ file)
 
 let () =
   Cmd.group
-    (Cmd.info "clam" ~doc:"Build Clam programs, with ninja.")
+    (Cmd.info "clam" ~doc:"Build and run Clam programs.")
     [ check_cmd; build_cmd; run_cmd ]
   |> Cmd.eval' |> exit

@@ -521,7 +521,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - `extern` declares a C symbol that has no header, such as a function written in assembly: `extern void context_switch(void* from, void* to);`. It is not needed for anything that comes from an `#include`. It works for variables too, such as a symbol defined by a linker script: `extern char __bss_start;`.
 - The initialiser of a module-level variable must be a constant expression, as in C. No code runs before `main` to initialise globals.
 - `main` can take its arguments as a slice, `int main(char*[] args)`, or none. C's `argc` and `argv` are an error, since `argv` ends in a null pointer that its type would have to allow.
-- `main` is a special case: it is the program's entry point and is exported under that name without an attribute. The program's root module is the file given to the compiler to build.
+- `main` is a special case: it is the program's entry point and is exported under that name without an attribute. The program's root module is the file given to the compiler to build, which for a package is `src/main.clm`.
 
 ## Defer
 
@@ -540,6 +540,15 @@ Error handling is result style: errors are values, a function that can fail says
 There are two programs. `clamc` is the compiler: it turns one module into one C file, and starts no other program. `clam` builds a program: it finds the modules from the root's includes, writes a ninja file and runs ninja. Each module has two steps, `clamc` and then `cc`. Modules are compiled in parallel and, after a change, only those that read what changed. If the C of a module stays as it was, `cc` is not run on it. `clam check` only does the first step of each module, which finds every error in the Clam code.
 
 `clamc` reads the interfaces of included modules from source, and writes a list of the files it read for ninja, as C compilers do. There is no compiled form of an interface, as there is in OCaml, so no module waits for another. The cost is that an interface, and the C headers it includes, are read again for each module that includes it.
+
+A package is a directory with a `clam.toml`, and its root module is `src/main.clm`. `clam check`, `clam build` and `clam run` without a file take the one that the working directory is in, as cargo does. A program of one file needs no package: its root is given by name.
+
+```toml
+[package]
+name = "hello"
+```
+
+The name is that of the executable. It starts with a letter and has only letters, digits, `-` and `_`. There are no other keys yet, and one that is not known is an error, so that a misspelt key is not ignored. A manifest rather than a convention alone marks where a package starts, and is where its libraries and dependencies can be named later.
 
 ## Build modes
 

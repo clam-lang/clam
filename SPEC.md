@@ -1098,7 +1098,7 @@ Declarations in a header are imported after macro expansion. A macro definition 
 
 ### `main`
 
-A function named `main` at the top level of the program's root module is the entry point. It has the C symbol `main` without `[[export]]`, and the type `int()` or `int(char*[] args)`. `args` has the `argc` elements of C's `argv`, starting with the program's name, without the null pointer after them. C's `int main(int argc, char* argv[])` is an error that names the second form. The root module is the file given to the compiler to build.
+A function named `main` at the top level of the program's root module is the entry point. It has the C symbol `main` without `[[export]]`, and the type `int()` or `int(char*[] args)`. `args` has the `argc` elements of C's `argv`, starting with the program's name, without the null pointer after them. C's `int main(int argc, char* argv[])` is an error that names the second form. The root module is the file given to the compiler to build, which for a package is `src/main.clm`.
 
 ## 10. Conditional compilation
 

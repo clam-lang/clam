@@ -14,6 +14,7 @@
   cmdliner
   grace
   zarith
+  otoml
   linol
   logs
   (yojson :with-test)

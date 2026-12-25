@@ -1,0 +1,8 @@
+(library
+ (name manifest_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx manifest)
+ (preprocess
+  (pps ppx_expect)))
