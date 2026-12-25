@@ -15,4 +15,5 @@
   ty
   interface
   typed
-  core))
+  core
+  core_type))

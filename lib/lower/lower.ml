@@ -108,12 +108,30 @@ let direct_callee st symbol : Core.callee =
 let variable_place st symbol : Core.place =
   match Symbols.find_opt symbol st.locals with
   | Some local -> Local local
-  | None -> Global (global st symbol)
+  | None -> (
+      match use st symbol with
+      | { kind = Variable slot; _ } as value ->
+          Global { global = global_of symbol value; ty = ty slot.ty }
+      | { kind = Function _ | Constant _ | Expression _; _ } ->
+          failwith "the place of what is not a variable")
 
 let member
     ({ index; name; is_bit_field; range = _; is_unaligned = _ } : Typed.member)
     : Core.member =
   { index; name; is_bit_field }
+
+(* The type of a member, or of the payload of a case, of what is in the place. *)
+let member_ty st outer ({ index; _ } : Typed.member) =
+  match Core_type.of_place outer with
+  | Struct id ->
+      let field = List.nth (Ty.fields st.structs id) index in
+      ty field.slot.ty
+  | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
+  | Array _ | Slice _ ->
+      failwith "a member of another type"
+
+let member_place st place m : Core.place =
+  Member { place; member = member m; ty = member_ty st place m }
 
 (* C reads a bit-field as an `int` if that has its values, and as a type of its
    own if not. *)
@@ -124,7 +142,8 @@ let read (t : Ty.t) ({ is_bit_field; _ } : Core.member) value =
 
 let load t (place : Core.place) =
   match place with
-  | Member (_, m) | Volatile (Member (_, m)) -> read t m (Core.Load place)
+  | Member { member = m; _ } | Volatile (Member { member = m; _ }) ->
+      read t m (Core.Load place)
   | _ -> Load place
 
 (* The type of the tag of an enum union. *)
@@ -141,7 +160,7 @@ let rec constant st : Typed.constant -> Core.constant = function
   | Int_value { ty; value } -> Integer_value { ty; value }
   | Floating_value { ty; value } -> Floating_value { ty; value }
   | Bool_value b -> Bool_value b
-  | Null_value -> Null
+  | Null_value t -> Null (ty t)
   | Function_address symbol -> Function (global st symbol)
   | Address a -> Address (address st a)
   | Text_value { element; units } -> Text { element; units }
@@ -185,10 +204,8 @@ let rec laid_out values : Typed.layout -> Core.expr = function
 
 (* Expressions *)
 
-let size : Integer.t = Ranked (Long, Unsigned)
-
 let constant_size length =
-  Core.Constant (Integer_value { ty = size; value = Z.of_int length })
+  Core.Constant (Integer_value { ty = Core_type.size; value = Z.of_int length })
 
 let element_type : Ty.t -> Ty.t = function
   | Array { element; _ } | Slice element -> element.ty
@@ -207,7 +224,8 @@ let array_length : Ty.t -> int = function
 (* Whether reading a place twice costs no more than keeping what is in it. *)
 let rec is_cheap_place : Core.place -> bool = function
   | Local _ | Global _ -> true
-  | Member (place, _) | Tag place | Payload (place, _) -> is_cheap_place place
+  | Member { place; _ } | Tag { place; _ } | Payload { place; _ } ->
+      is_cheap_place place
   | Deref pointer -> is_cheap pointer
   | Volatile _ | Element _ | Pointed_element _ -> false
 
@@ -218,11 +236,11 @@ and is_cheap : Core.expr -> bool = function
 let pure value = { before = []; value }
 
 (* Hold a value in a temporary, so that later effects do not change it. *)
-let hold st ty { before; value } =
+let hold st { before; value } =
   match value with
   | Core.Constant _ -> { before; value }
   | _ ->
-      let local = temporary st ty in
+      let local = temporary st (Core_type.of_expr value) in
       {
         before = before @ [ Core.Declare (local, Some value) ];
         value = Load (Local local);
@@ -231,8 +249,8 @@ let hold st ty { before; value } =
 (* Expressions evaluated one after another: a value is held when a later one
    has effects. *)
 let in_order st operands =
-  let step (ty, lowered) (effects_follow, rest) =
-    let lowered = if effects_follow then hold st ty lowered else lowered in
+  let step lowered (effects_follow, rest) =
+    let lowered = if effects_follow then hold st lowered else lowered in
     let has_effects = not (List.is_empty lowered.before) in
     (effects_follow || has_effects, lowered :: rest)
   in
@@ -298,7 +316,9 @@ let floating_operator op =
 
 let arith st (t : Ty.t) op lhs rhs ~at : Core.expr =
   match t with
-  | Floating _ -> Floating_arith (floating_operator op, lhs, rhs)
+  | Floating _ ->
+      Floating_arith
+        { op = floating_operator op; ty = floating_type t; lhs; rhs }
   | _ -> Arith { op; ty = integer_type t; lhs; rhs; at = position st at }
 
 let negate st (t : Ty.t) value ~at : Core.expr =
@@ -338,13 +358,13 @@ let rec expr st (e : Typed.expr) =
   | Int value -> pure (integer e.ty value)
   | Floating value -> pure (floating e.ty value)
   | Bool b -> pure (Constant (Bool_value b))
-  | Null -> pure (Constant Null)
+  | Null -> pure (Constant (Null (ty e.ty)))
   | Function symbol -> pure (Constant (Function (global st symbol)))
   | Text units -> pure (text e.ty units)
   (* It is an effect, which happens once and in order. *)
   | Load (Volatile _ as p) ->
       let { setup; place } = place st p in
-      hold st (ty e.ty) { before = setup; value = load e.ty place }
+      hold st { before = setup; value = load e.ty place }
   | Load p ->
       let { setup; place } = place st p in
       { before = setup; value = load e.ty place }
@@ -353,7 +373,8 @@ let rec expr st (e : Typed.expr) =
       { before = setup; value = Address_of place }
   | Member_of { value; member = m } ->
       map (expr st value) (fun value ->
-          read e.ty (member m) (Core.Member_of (value, member m)))
+          let member = member m in
+          read e.ty member (Core.Member_of { value; member; ty = ty e.ty }))
   | Members { values; layout } -> make_members st values layout
   | Case_of { case; payload } -> make_case st e.ty case payload
   | Elements elements -> make_array st e.ty elements
@@ -378,22 +399,21 @@ let rec expr st (e : Typed.expr) =
   | Arith { op; lhs; rhs; at } -> binary st lhs rhs (arith st e.ty op ~at)
   | Compare (op, a, b) -> binary st a b (fun a b -> Core.Compare (op, a, b))
   | And (a, b) ->
-      select st Core.Bool (condition st a) ~then_:(condition st b)
+      select st (condition st a) ~then_:(condition st b)
         ~else_:(pure (Constant (Bool_value false)))
   | Or (a, b) ->
-      select st Core.Bool (condition st a)
+      select st (condition st a)
         ~then_:(pure (Constant (Bool_value true)))
         ~else_:(condition st b)
   | Conditional { condition = c; then_; else_ } ->
-      select st (ty e.ty) (condition st c) ~then_:(expr st then_)
-        ~else_:(expr st else_)
+      select st (condition st c) ~then_:(expr st then_) ~else_:(expr st else_)
   | Assert_present { pointer; at } ->
       map (expr st pointer) (fun value ->
           Core.Assert_present
             { ty = ty pointer.ty; pointer = value; at = position st at })
   | Default { value; default } ->
-      let value = expr st value |> hold st (operand_ty value) in
-      select st (ty e.ty)
+      let value = expr st value |> hold st in
+      select st
         (map value (fun value -> Core.Is_nonzero value))
         ~then_:(pure value.value) ~else_:(expr st default)
   | Step { target; direction; value; at } ->
@@ -416,7 +436,7 @@ and place st : Typed.place -> lowered_place = function
       { setup = before; place = Deref value }
   | Member (outer, m) ->
       let { setup; place } = place st outer in
-      { setup; place = Member (place, member m) }
+      { setup; place = member_place st place m }
   | Element { base; index; at } -> element st base index ~at ~held:false
 
 (* A place that later effects do not move: the pointer that leads to it, if
@@ -427,11 +447,11 @@ and held_place st : Typed.place -> lowered_place = function
       { setup; place = Volatile place }
   | Variable symbol -> { setup = []; place = variable_place st symbol }
   | Deref pointer ->
-      let { before; value } = expr st pointer |> hold st (operand_ty pointer) in
+      let { before; value } = expr st pointer |> hold st in
       { setup = before; place = Deref value }
   | Member (outer, m) ->
       let { setup; place } = held_place st outer in
-      { setup; place = Member (place, member m) }
+      { setup; place = member_place st place m }
   | Element { base; index; at } -> element st base index ~at ~held:true
 
 (* [held] is whether later effects must not move the place. *)
@@ -439,15 +459,12 @@ and element st base (index : Typed.expr) ~at ~held =
   let lowered = expr st index in
   let effects_follow = held || not (List.is_empty lowered.before) in
   let { setup; element; length } = sequence st base ~held:effects_follow in
-  let position_ty, lowered =
+  let lowered =
     match length with
-    | None -> (operand_ty index, lowered)
-    | Some limit ->
-        (Core.Integer size, map lowered (check st Index index.ty ~limit ~at))
+    | None -> lowered
+    | Some limit -> map lowered (check st Index index.ty ~limit ~at)
   in
-  let { before; value } =
-    if held then hold st position_ty lowered else lowered
-  in
+  let { before; value } = if held then hold st lowered else lowered in
   { setup = setup @ before; place = element value }
 
 and sequence st (base : Typed.sequence) ~held =
@@ -462,8 +479,7 @@ and sequence st (base : Typed.sequence) ~held =
   | In_slice slice ->
       let lowered = expr st slice in
       let { before; value } =
-        if held || not (is_cheap lowered.value) then
-          hold st (operand_ty slice) lowered
+        if held || not (is_cheap lowered.value) then hold st lowered
         else lowered
       in
       {
@@ -473,9 +489,7 @@ and sequence st (base : Typed.sequence) ~held =
       }
   | At_pointer pointer ->
       let lowered = expr st pointer in
-      let { before; value } =
-        if held then hold st (operand_ty pointer) lowered else lowered
-      in
+      let { before; value } = if held then hold st lowered else lowered in
       {
         setup = before;
         element = (fun index -> Pointed_element (value, index));
@@ -485,7 +499,7 @@ and sequence st (base : Typed.sequence) ~held =
 (* An element of an array that is not in a place, which is put in one. *)
 and element_of st (array : Typed.expr) index ~at =
   let { before; value } = expr st array in
-  let local = temporary st (operand_ty array) in
+  let local = temporary st (Core_type.of_expr value) in
   let limit = constant_size (array_length array.ty) in
   let index = map (expr st index) (check st Index index.ty ~limit ~at) in
   {
@@ -503,7 +517,7 @@ and part st t base low high ~at =
   in
   let low =
     if has_effects high then
-      Option.map (fun (e, lowered) -> (e, hold st (operand_ty e) lowered)) low
+      Option.map (fun (e, lowered) -> (e, hold st lowered)) low
     else low
   in
   let { setup; element; length } =
@@ -518,7 +532,7 @@ and part st t base low high ~at =
     match bound with
     | None -> pure default
     | Some ((e : Typed.expr), { value; _ }) ->
-        pure (check st kind e.ty value ~limit ~at) |> hold st (Integer size)
+        pure (check st kind e.ty value ~limit ~at) |> hold st
   in
   let effects = function Some (_, { before; _ }) -> before | None -> [] in
   let high_end = checked Slice_end high ~limit:length ~default:length in
@@ -532,7 +546,7 @@ and part st t base low high ~at =
         Arith
           {
             op = Sub;
-            ty = size;
+            ty = Core_type.size;
             lhs = high_end.value;
             rhs = start.value;
             at = position st at;
@@ -550,9 +564,7 @@ and part st t base low high ~at =
   }
 
 and make_array st t elements =
-  let before, values =
-    elements |> List.map (fun e -> (operand_ty e, expr st e)) |> in_order st
-  in
+  let before, values = elements |> List.map (expr st) |> in_order st in
   { before; value = Make_array { element = ty (element_type t); values } }
 
 (* A statement that goes to [failed] where the check fails, and what does it. *)
@@ -561,7 +573,7 @@ and or_fail st failed stmt failure ~at : Core.stmt list =
 
 and to_enum st into (operand : Typed.expr) enumerators ~at =
   let from = integer_type operand.ty in
-  let { before; value } = expr st operand |> hold st (operand_ty operand) in
+  let { before; value } = expr st operand |> hold st in
   let found = new_label st in
   let failed = new_label st in
   let constants =
@@ -603,14 +615,12 @@ and slice_literal st t elements =
 (* Optional pointers are pointers here, and a null is of every type. *)
 and coerce from into (value : Core.expr) : Core.expr =
   match value with
-  | Constant Null -> value
+  | Constant (Null _) -> Constant (Null (ty into))
   | _ when ty from = ty into -> value
   | _ -> Cast (ty into, value)
 
 and make_members st values layout =
-  let before, values =
-    values |> List.map (fun e -> (operand_ty e, expr st e)) |> in_order st
-  in
+  let before, values = values |> List.map (expr st) |> in_order st in
   { before; value = laid_out (Array.of_list values) layout }
 
 and make_case st t case payload =
@@ -628,23 +638,20 @@ and map { before; value } (f : Core.expr -> Core.expr) =
   { before; value = f value }
 
 and binary st a b (f : Core.expr -> Core.expr -> Core.expr) =
-  match
-    in_order st [ (operand_ty a, expr st a); (operand_ty b, expr st b) ]
-  with
+  match in_order st [ expr st a; expr st b ] with
   | before, [ a; b ] -> { before; value = f a b }
   | _ -> failwith "two operands became another number"
 
-and operand_ty (e : Typed.expr) = ty e.ty
 and condition st e = map (expr st e) (truth e)
 
 (* Only the selected side is evaluated, so its effects go in a branch. *)
-and select st ty condition ~then_ ~else_ =
+and select st condition ~then_ ~else_ =
   match (then_.before, else_.before) with
   | [], [] ->
       map condition (fun condition ->
           Core.Select { condition; then_ = then_.value; else_ = else_.value })
   | _ ->
-      let result = temporary st ty in
+      let result = temporary st (Core_type.of_expr then_.value) in
       let side { before; value } =
         before @ [ Core.Assign (Local result, value) ]
       in
@@ -694,13 +701,12 @@ and step st t target direction value ~at =
 
 (* The function is found before the arguments, and called after them. *)
 and call st ~result (callee : Typed.expr) args : Core.stmt list =
-  let operand e = (operand_ty e, expr st e) in
   match callee.desc with
   | Function symbol ->
-      let before, args = List.map operand args |> in_order st in
+      let before, args = List.map (expr st) args |> in_order st in
       before @ [ Call { result; callee = direct_callee st symbol; args } ]
   | _ -> (
-      match List.map operand (callee :: args) |> in_order st with
+      match List.map (expr st) (callee :: args) |> in_order st with
       | before, pointer :: args ->
           let callee = Core.Through { pointer; signature = called callee.ty } in
           before @ [ Call { result; callee; args } ]
@@ -758,7 +764,7 @@ let union_place st (e : Typed.expr) =
   | Load place -> held_place st place
   | _ ->
       let ({ before; value } : lowered) = expr st e in
-      let local = temporary st (operand_ty e) in
+      let local = temporary st (Core_type.of_expr value) in
       {
         setup = before @ [ Core.Declare (local, Some value) ];
         place = Local local;
@@ -772,7 +778,7 @@ let switched st (h : Typed.header) : switched_on =
       let { setup; place } = union_place st h.condition in
       {
         first = declared @ setup;
-        selector = Load (Tag place);
+        selector = Load (Tag { place; ty = tag_of st h.condition.ty });
         union = Some place;
       }
   | _ ->
@@ -794,9 +800,7 @@ let assign st target compound (value : Typed.expr) : Core.stmt list =
       let old =
         pure (convert st target_ty computed_in (load target_ty place) ~at)
       in
-      match
-        in_order st [ (ty computed_in, old); (operand_ty value, expr st value) ]
-      with
+      match in_order st [ old; expr st value ] with
       | before, [ old; value ] ->
           let result = arith st computed_in op old value ~at in
           let changed = convert st computed_in target_ty result ~at in
@@ -891,7 +895,7 @@ and return_value st exits e deferred =
   let lowered = expr st e in
   let deferred = stmts st exits deferred in
   let { before; value } =
-    if List.is_empty deferred then lowered else hold st (ty e.ty) lowered
+    if List.is_empty deferred then lowered else hold st lowered
   in
   before @ deferred @ [ Return (Some value) ]
 
@@ -964,7 +968,8 @@ and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) :
     Core.stmt =
   let payload : Core.place =
     match union with
-    | Some place -> Payload (place, member case)
+    | Some place ->
+        Payload { place; member = member case; ty = member_ty st place case }
     | None -> failwith "a payload of what is not an enum union"
   in
   let value : Core.expr =

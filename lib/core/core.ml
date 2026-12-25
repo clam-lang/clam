@@ -34,7 +34,7 @@ type constant =
   | Integer_value of { ty : Integer.t; value : Z.t }
   | Floating_value of { ty : Floating.t; value : Floating.value }
   | Bool_value of bool
-  | Null
+  | Null of ty  (** of this pointer type *)
   | Function of global  (** a pointer to it *)
   | Address of address
   | Text of { element : Integer.t; units : int list }
@@ -69,11 +69,15 @@ type failure =
   | No_enumerator  (** has the operand of a [#to_enum] as its value *)
   | No_case  (** is for the value of a [switch] on an enum or an enum union *)
 
+(** An expression or a place has its type in it where its parts do not give one.
+    {!Core_type} works out the others. *)
 type expr =
   | Constant of constant
+      (** One that is an address, a slice, an array, a struct or a union is only
+          in the value of a variable, whose type it has. *)
   | Load of place  (** the value there *)
   | Address_of of place
-  | Member_of of expr * member
+  | Member_of of { value : expr; member : member; ty : ty }
   | Make_struct of Symbol.Body_id.t * expr list  (** a value for each member *)
   | Make_union of { id : Symbol.Body_id.t; member : member; value : expr }
   | Make_case of {
@@ -131,9 +135,14 @@ type expr =
           that is unsigned wraps. What C23 leaves undefined for the operator is
           a failed check. *)
   | Bit_not of Integer.t * expr
-  | Floating_arith of Floating.operator * expr * expr
+  | Floating_arith of {
+      op : Floating.operator;
+      ty : Floating.t;
+      lhs : expr;
+      rhs : expr;
+    }
       (** as IEEE 754 has it, which leaves nothing undefined: both operands and
-          the result have one type, to which the result is rounded *)
+          the result have the type, to which the result is rounded *)
   | Floating_negate of expr  (** of a zero too, which has a sign *)
   | Compare of Operator.compare * expr * expr
   | Is_nonzero of expr  (** of a number or a pointer, as a [Bool] *)
@@ -143,14 +152,18 @@ type expr =
 
 and place =
   | Local of local
-  | Global of global
+  | Global of { global : global; ty : ty }  (** a variable *)
   | Volatile of place
       (** the same place, whose reads and writes each happen, once and in order.
           What is in it is so too. *)
   | Deref of expr
-  | Member of place * member
-  | Tag of place  (** of an enum union: the index of the case it holds *)
-  | Payload of place * member  (** of the case that an enum union holds *)
+  | Member of { place : place; member : member; ty : ty }
+      (** [ty] is the member's own type. A bit-field can be laid out as another
+          one. *)
+  | Tag of { place : place; ty : Integer.t }
+      (** of an enum union: the index of the case it holds *)
+  | Payload of { place : place; member : member; ty : ty }
+      (** of the case that an enum union holds *)
   | Element of place * expr  (** of an array, unchecked *)
   | Pointed_element of expr * expr
       (** what is that many elements after the one pointed to, unchecked *)

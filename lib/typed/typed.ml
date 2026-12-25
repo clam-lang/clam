@@ -188,7 +188,7 @@ and constant =
   | Int_value of { ty : Integer.t; value : Z.t }
   | Floating_value of { ty : Floating.t; value : Floating.value }
   | Bool_value of bool
-  | Null_value
+  | Null_value of Ty.t  (** of this type *)
   | Function_address of Symbol.t
   | Address of address
   | Text_value of { element : Integer.t; units : int list }
