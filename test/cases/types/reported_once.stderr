@@ -26,7 +26,7 @@ error: cannot find `missing` in this scope
     ┌─ reported_once.clm:8:12
   8 │      while (missing) {}
     │             ^^^^^^^ not found in this scope
-error: `defer` is not implemented yet
-    ┌─ reported_once.clm:12:5
- 12 │      defer n = 1;
-    │      ^^^^^^^^^^^^ 
+error: cannot find `missing` in this scope
+    ┌─ reported_once.clm:12:15
+ 12 │      defer n = missing;
+    │                ^^^^^^^ not found in this scope

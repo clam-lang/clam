@@ -1,0 +1,60 @@
+module stdio = #include "<stdio.h>";
+
+void say(const char* text) { stdio::printf(c"%s", text); }
+
+// The examples of ISO/IEC TS 25755 that have no goto.
+
+int not_reached() {
+    say(c"cat says\n");
+    return 1;
+    defer say(c" meow\n");
+}
+
+int braces() {
+    {
+        defer { say(c" meow\n"); }
+        if (true)
+            defer say(c"cat");
+        say(c" says");
+    }
+    return 0;
+}
+
+int loop() {
+    const char*[3] names = { c"cat", c"kitty", c"ferocious little baby" };
+    defer { say(c" meow\n"); }
+    for (unsigned int i = 0; i < 3; ++i)
+        defer stdio::printf(c"my %s,\n", names[i]);
+    say(c"says");
+    return 0;
+}
+
+int nested() {
+    int r = 0;
+    {
+        defer {
+            defer r *= 4;
+            r *= 2;
+            defer {
+                r += 3;
+            }
+        }
+        defer r += 1;
+    }
+    return r;
+}
+
+int before_the_value() {
+    int r = 4;
+    int* p = &r;
+    defer { *p = 5; }
+    return *p;
+}
+
+int main() {
+    not_reached();
+    braces();
+    loop();
+    stdio::printf(c"%d %d\n", nested(), before_the_value());
+    return 0;
+}

@@ -1,0 +1,14 @@
+module stdio = #include "<stdio.h>";
+
+void say(const char* text) { stdio::printf(c"%s", text); }
+
+int half(int n) {
+    int zero = 0;
+    defer {
+        n = n / zero;
+    }
+    if (n == 1) return 1;
+    return 0;
+}
+
+int main() { return half(1); }

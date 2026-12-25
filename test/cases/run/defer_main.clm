@@ -1,0 +1,9 @@
+module stdio = #include "<stdio.h>";
+
+void say(const char* text) { stdio::printf(c"%s", text); }
+
+int main() {
+    defer say(c"after main\n");
+    say(c"in main\n");
+    return 0;
+}

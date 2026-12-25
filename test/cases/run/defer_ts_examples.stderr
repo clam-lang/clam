@@ -1,0 +1,13 @@
+warning: `defer` is the only statement in its block
+    ┌─ defer_ts_examples.clm:17:13
+ 17 │              defer say(c"cat");
+    │              ^^^^^^^^^^^^^^^^^^ runs at once
+    = note: the body of an `if` or a loop is a block, even without braces
+    = help: to test the condition when the enclosing block is left, write `defer if (...) ...`
+    = help: if this is intended, put braces around the `defer`
+warning: `defer` is the only statement in its block
+    ┌─ defer_ts_examples.clm:27:9
+ 27 │          defer stdio::printf(c"my %s,\n", names[i]);
+    │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ runs at once
+    = note: the body of an `if` or a loop is a block, even without braces
+    = help: if this is intended, put braces around the `defer`

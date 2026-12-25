@@ -22,14 +22,14 @@ source -> lex -> parse -> CST/AST
 Core is structured: blocks, `if`, `loop`, `switch` and `break` to a named block, with mutable locals whose address can be taken. Clam has no `goto`, so this expresses every function. The LLVM backend will emit locals as stack slots and leave SSA to `mem2reg`.
 
 - `lower` removes sugar: `for` and `while` become `loop`, method calls become calls, and coercions and bounds checks are explicit.
-- `defer` bodies are copied to each exit from their scope, innermost first, after a return value is computed. Which ones run at an exit is known from the source. If the copies get too big, exits can share one copy and switch on a saved destination.
+- `defer` bodies are copied to each exit from their scope, innermost first, after a return value is computed. `check` makes the copies, as what is known differs at each exit. Which ones run at an exit is known from the source. If the copies get too big, exits can share one copy and switch on a saved destination.
 - There is no control-flow graph. If something needs one (our own optimiser, a native backend, coroutines, lifetime analysis), it is built from Core after `mono`.
 
 ## Order of work
 
 A thin slice goes through every phase to a running program first. Features are then added one at a time, each through every phase and with end-to-end cases.
 
-1. The slice: functions, `int` and `bool`, locals, statements except `defer`, calls, `extern`, two files joined by `#include` with a `.clmi` for one of them, and the C backend.
+1. The slice: functions, `int` and `bool`, locals, statements, calls, `extern`, two files joined by `#include` with a `.clmi` for one of them, and the C backend.
 2. Structs and pointers.
 3. Every integer type, with `#cast`.
 4. Arrays and slices.

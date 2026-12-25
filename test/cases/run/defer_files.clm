@@ -1,0 +1,19 @@
+module stdio = #include "<stdio.h>";
+
+int copy(const char* from, const char* to) {
+    auto in = stdio::fopen(from, c"r");
+    if (!in) return 1;
+    defer stdio::fclose(in);
+    auto out = stdio::fopen(to, c"w");
+    if (!out) return 2;
+    defer stdio::fclose(out);
+    while (int c = stdio::getc(in); c != -1) stdio::putc(c, out);
+    return 0;
+}
+
+int main() {
+    stdio::printf(c"%d", copy(c"/no/such/file", c"/dev/null"));
+    stdio::printf(c" %d", copy(c"/dev/null", c"/no/such/file"));
+    stdio::printf(c" %d\n", copy(c"/dev/null", c"/dev/null"));
+    return 0;
+}

@@ -1,0 +1,69 @@
+module stdio = #include "<stdio.h>";
+
+void say(const char* text) { stdio::printf(c"%s", text); }
+
+void at_end() {
+    defer say(c"1");
+    defer say(c"2");
+    defer say(c"3");
+    say(c"body ");
+}
+
+void by_block() {
+    defer say(c"outer ");
+    {
+        defer say(c"inner ");
+        say(c"in ");
+    }
+    say(c"after ");
+}
+
+void only_reached(int n) {
+    defer say(c"a");
+    if (n == 0) return;
+    defer say(c"b");
+    if (n == 1) return;
+    defer say(c"c");
+}
+
+void reads_late() {
+    int n = 1;
+    defer stdio::printf(c"%d ", n);
+    n = 2;
+    defer stdio::printf(c"%d ", n);
+    n = 3;
+}
+
+void shadowed() {
+    int n = 1;
+    defer stdio::printf(c"%d ", n);
+    {
+        int n = 2;
+        if (n == 2) return;
+    }
+}
+
+void deferred_defer() {
+    defer defer defer say(c"deep ");
+    say(c"first ");
+}
+
+void empty() {
+    defer ;
+    defer { }
+    _Defer say(c"spelled as in C");
+}
+
+void line() { say(c"\n"); }
+
+int main() {
+    at_end(); line();
+    by_block(); line();
+    for (int i = 0; i < 3; i++) { only_reached(i); say(c" "); }
+    line();
+    reads_late(); line();
+    shadowed(); line();
+    deferred_defer(); line();
+    empty(); line();
+    return 0;
+}

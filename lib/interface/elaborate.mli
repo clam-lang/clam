@@ -80,3 +80,6 @@ val structs : t -> Ty.structs
 val enums : t -> Ty.enums
 val report : t -> Source.Diagnostic.t -> unit
 val diagnostics : t -> Source.Diagnostic.t list
+
+val collecting : t -> (unit -> 'a) -> 'a * Source.Diagnostic.t list
+(** What a function gives, and what it reports, which is only given here. *)

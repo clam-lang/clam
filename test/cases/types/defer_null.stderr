@@ -1,0 +1,45 @@
+error: mismatched types
+    ┌─ defer_null.clm:4:15
+  4 │      defer use(p);
+    │                ^ expected `int*`, found `int*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ defer_null.clm:9:15
+  9 │      defer use(p);
+    │                ^ expected `int*`, found `int*?`
+ 10 │      if (!p) return 1;
+    │              --------- the deferred statement runs here
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ defer_null.clm:16:15
+ 16 │      defer use(p);
+    │                ^ expected `int*`, found `int*?`
+ 17 │      p = q;
+ 18 │      return 0;
+    │      --------- the deferred statement runs here
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ defer_null.clm:23:15
+ 23 │      defer use(p);
+    │                ^ expected `int*`, found `int*?`
+ 24 │      if (b) { p = q; return 2; }
+    │                      --------- the deferred statement runs here
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ defer_null.clm:31:19
+ 31 │          defer use(p);
+    │                    ^ expected `int*`, found `int*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ defer_null.clm:40:9
+ 40 │      use(p);
+    │          ^ expected `int*`, found `int*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
+    ┌─ defer_null.clm:45:15
+ 45 │      defer use(p);
+    │                ^ expected `int*`, found `int*?`
+ 46 │      defer p = nullptr;
+ 47 │  }
+    │  - the deferred statement runs here
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null

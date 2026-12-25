@@ -1,0 +1,56 @@
+void in_function() {
+    defer return;
+}
+
+int with_value(int n) {
+    defer { if (n) return 1; }
+    return 0;
+}
+
+void in_loop() {
+    while (true) {
+        defer break;
+        defer continue;
+        defer { if (true) { break; } }
+    }
+}
+
+void in_switch(int n) {
+    switch (n) {
+        case 0: defer break;
+        default: defer { switch (n) { default: continue; } }
+    }
+    for (;;) {
+        defer switch (n) { default: continue; }
+    }
+}
+
+void named() {
+    outer: for (;;) {
+        defer {
+            inner: for (;;) {
+                if (true) break outer;
+                if (true) continue outer;
+                break inner;
+            }
+        }
+    }
+    other: switch (1) {
+        default: defer { while (true) { break other; } }
+    }
+}
+
+void nested() {
+    for (;;) {
+        defer {
+            defer break;
+            for (;;) { defer break; }
+        }
+    }
+}
+
+void nothing_around() {
+    defer break;
+    defer continue;
+    defer { while (true) { break missing; } }
+}

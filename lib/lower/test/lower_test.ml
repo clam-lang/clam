@@ -395,3 +395,70 @@ let%expect_test "volatile" =
       int tmp.28 = volatile(x.27)
       return ((tmp.31 + tmp.28) + copy.25.a)
     |}]
+
+let%expect_test "what is deferred is at each exit, after the value" =
+  show
+    {|
+    int f(int a) {
+        defer a = f(1);
+        defer { int b = a; f(b); }
+        if (a > 0) return a;
+        while (a < 0) { defer a++; if (a == -2) continue; if (a == -3) break; }
+        return 3;
+    }
+    void g() { defer f(1); }
+    |};
+  [%expect
+    {|
+    import f#0: int(int)
+    import g#1: void()
+    int f#0(int a.0)
+      block
+        if (a.0 > 0)
+          int tmp.4 = a.0
+          block
+            block
+              int b.1
+              b.1 = a.0
+              int tmp.2 = f#0(b.1)
+          block
+            int tmp.3 = f#0(1)
+            a.0 = tmp.3
+          return tmp.4
+        else
+      loop L5
+        if (a.0 < 0)
+        else
+          break L5
+        block L6
+          block
+            block
+              if (a.0 == -2)
+                block
+                  int tmp.7 = a.0
+                  a.0 = (tmp.7 + 1)
+                break L6
+              else
+            block
+              if (a.0 == -3)
+                block
+                  int tmp.8 = a.0
+                  a.0 = (tmp.8 + 1)
+                break L5
+              else
+            block
+              int tmp.9 = a.0
+              a.0 = (tmp.9 + 1)
+      block
+        block
+          int b.10
+          b.10 = a.0
+          int tmp.11 = f#0(b.10)
+      block
+        int tmp.12 = f#0(1)
+        a.0 = tmp.12
+      return 3
+    void g#1()
+      block
+        int tmp.13 = f#0(1)
+    |}]

@@ -322,7 +322,8 @@ and closed_stmt st scope = function
       let scope = header_opt st scope (Switch_stmt.header s) in
       Switch_stmt.clauses s |> List.fold ~init:scope (case_clause st) |> ignore
   | Stmt_labeled s -> Option.iter (closed_stmt st scope) (Labeled_stmt.body s)
-  | Stmt_defer s -> not_implemented st s "`defer` is"
+  | Stmt_defer s ->
+      Option.iter (closed_stmt st (enter scope)) (Defer_stmt.body s)
   (* [Check] finds what a label names, which is not an ordinary name. *)
   | Stmt_break _ | Stmt_continue _ -> ()
   | Stmt_empty _ | Stmt_error _ -> ()

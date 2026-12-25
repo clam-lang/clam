@@ -1,0 +1,2 @@
+defer_failed_check.clm:9:14: check failed: index out of bounds
+exit status 134

@@ -1,0 +1,99 @@
+module stdio = #include "<stdio.h>";
+
+void say(const char* text) { stdio::printf(c"%s", text); }
+
+void each_iteration() {
+    for (int i = 0; i < 5; i++) {
+        defer stdio::printf(c"d%d ", i);
+        if (i == 1) continue;
+        if (i == 3) break;
+        stdio::printf(c"b%d ", i);
+    }
+    say(c"end\n");
+}
+
+void whiles() {
+    int i = 0;
+    while (i < 3) {
+        defer i++;
+        if (i == 1) continue;
+        stdio::printf(c"w%d ", i);
+    }
+    do {
+        defer i--;
+        if (i == 2) continue;
+        stdio::printf(c"d%d ", i);
+    } while (i > 0);
+    stdio::printf(c"%d\n", i);
+}
+
+// Only what is inside the loop that is left runs.
+int named() {
+    defer say(c"function\n");
+    outer: for (int i = 0; i < 3; i++) {
+        defer stdio::printf(c"outer%d ", i);
+        for (int j = 0; j < 3; j++) {
+            defer stdio::printf(c"inner%d ", j);
+            if (i == 0 && j == 1) continue outer;
+            if (i == 1) break outer;
+            if (j == 0) continue;
+        }
+    }
+    say(c"after ");
+    return 0;
+}
+
+int leaves_all() {
+    defer say(c"3\n");
+    while (true) {
+        defer say(c"2");
+        {
+            defer say(c"1");
+            for (;;) {
+                defer say(c"0");
+                return 7;
+            }
+        }
+    }
+}
+
+// A deferred statement can have loops of its own, and leave them.
+void inside() {
+    for (int i = 0; i < 2; i++) {
+        defer {
+            again: for (int j = 0; ; j++) {
+                switch (j) {
+                    case 0: continue;
+                    case 3: break again;
+                    default: break;
+                }
+                stdio::printf(c"%d%d ", i, j);
+            }
+        }
+        if (i == 0) continue;
+        say(c"last ");
+    }
+    say(c"\n");
+}
+
+// The declaration in the condition is still there.
+void in_header() {
+    int left = 3;
+    while (int n = left; n > 0) {
+        defer stdio::printf(c"%d ", n);
+        left--;
+    }
+    if (int n = left; n == 0) {
+        defer stdio::printf(c"%d\n", n);
+    }
+}
+
+int main() {
+    each_iteration();
+    whiles();
+    named();
+    leaves_all();
+    inside();
+    in_header();
+    return 0;
+}

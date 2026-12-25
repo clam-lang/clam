@@ -1,0 +1,2 @@
+defer_fails.clm:8:15: check failed: division by zero
+exit status 134

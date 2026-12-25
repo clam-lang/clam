@@ -61,8 +61,14 @@ val define_type : t -> Symbol.t -> Ast.type_ -> unit
 val report : t -> Diagnostic.t -> unit
 val diagnostics : t -> Diagnostic.t list
 
+val collecting : t -> (unit -> 'a) -> 'a * Diagnostic.t list
+(** As {!Interface.Elaborate.collecting}. *)
+
 val operator_span : _ Ast.node -> Source.Span.t
 (** Where the operator of an expression or an assignment that has one is. *)
+
+val closing_brace : _ Ast.node -> Source.Span.t option
+(** Of a block. [None] where it is missing. *)
 
 val macro_span : Ast.expr_macro -> Source.Span.t
 

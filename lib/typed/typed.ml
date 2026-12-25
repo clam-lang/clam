@@ -137,7 +137,8 @@ type stmt =
   | Local of local
   | Assign of { target : place; compound : compound option; value : expr }
   | Expr of expr
-  | Return of expr option
+  | Return of { value : expr option; deferred : stmt list }
+      (** [deferred] runs once the value is known, and does not change it. *)
   | Block of stmt list
   | If of { header : header; then_ : stmt list; else_ : stmt list }
   | While of { label : label; header : header; body : stmt list }

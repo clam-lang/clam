@@ -514,7 +514,11 @@ outer: for (size_t i = 0; i < n; i++) {
 
 ## Defer
 
-`defer` follows the C defer technical specification: block scoped, runs in reverse order at scope exit, reads variables when it runs, and its body cannot jump out.
+`defer` follows the C defer technical specification: block scoped, runs in reverse order at scope exit, reads variables when it runs, and its body cannot jump out. Where a question about it comes up, the specification answers it.
+
+- It is a rewrite. Each exit from the block has the deferred statements written before it, and `return e;` keeps the value of `e` first. The checks on null and on variables with no value follow from that, with no rules of their own. Only names are not rewritten: they are those at the `defer`, so an inner variable of the same name is not captured.
+- An error in a deferred statement is shown at the statement, once, with the exit where it happens if that is the reason for it.
+- `if (f) defer fclose(f);` runs at once, as in C, since the body of an `if` is a block. It is accepted with a warning: it is an easy mistake where `f` is an optional. `defer if (f) fclose(f);` is what is usually meant.
 
 ## Error handling
 

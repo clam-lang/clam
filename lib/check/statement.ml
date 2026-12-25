@@ -174,9 +174,9 @@ let assignment st s =
       ignore (Expression.sub st ~expected:Error value);
       []
 
-let return st s ~(result : Ty.t) : Typed.stmt =
+let returned st s ~(result : Ty.t) : Typed.expr option =
   match (Return_stmt.value s, result) with
-  | None, (Void | Error) -> Return None
+  | None, (Void | Error) -> None
   | ( None,
       ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
       | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
@@ -184,18 +184,21 @@ let return st s ~(result : Ty.t) : Typed.stmt =
       span s
       |> Option.iter (fun span ->
           report st (Errors.return_without_value span result));
-      Return None
+      None
   | Some e, Void ->
       ignore (reject st e Errors.return_with_value);
-      Return None
+      None
   | ( Some e,
       ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
       | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
       | Array _ | Slice _ | Error ) ) ->
-      Return (Some (Expression.expr st ~expected:result e))
+      Some (Expression.expr st ~expected:result e)
 
-(* Those of a declaration are its own, which [locals] reports. *)
-let attributes_before = function Stmt_decl _ -> [] | s -> stmt_attributes s
+(* Those of a declaration are its own, which [locals] reports, and [defer]
+   reports those of a `defer`. *)
+let attributes_before = function
+  | Stmt_decl _ | Stmt_defer _ -> []
+  | s -> stmt_attributes s
 
 (* What a `break` or a `continue` can name. *)
 
@@ -206,23 +209,55 @@ type enclosing = {
   name : string option;
   kind : kind;
   leave : Flow.point;
+  deferred_outside : Deferred.t list;  (** that leaving it does not run *)
 }
+
+type within =
+  | Function_body
+  | Deferred_statement of { outside : enclosing list }
+
+type next = Next_case | Another_statement
 
 type context = {
   result : Ty.t;
+  within : within;
   enclosing : enclosing list;
-  next_case : Flow.point option;
+  deferred : Deferred.t list;
+  next : next;
 }
-(** The function's result, the loops and `switch`es around a statement, the
-    innermost first, and the case that comes right after the statement, if one
-    does. *)
+(** The function's result, the loops and `switch`es around a statement and what
+    is deferred in the blocks around it, the innermost first, and whether a case
+    comes right after the statement. In a deferred statement these are only
+    those inside it. *)
 
 let inside label ~name kind ~leave context =
   {
     context with
-    enclosing = { label; name; kind; leave } :: context.enclosing;
-    next_case = None;
+    enclosing =
+      { label; name; kind; leave; deferred_outside = context.deferred }
+      :: context.enclosing;
+    next = Another_statement;
   }
+
+let inside_deferred context =
+  let outside =
+    match context.within with
+    | Function_body -> context.enclosing
+    | Deferred_statement { outside } -> context.enclosing @ outside
+  in
+  {
+    context with
+    within = Deferred_statement { outside };
+    enclosing = [];
+    deferred = [];
+    next = Another_statement;
+  }
+
+(* What control can only get to by leaving a deferred statement. *)
+let out_of_reach context =
+  match context.within with
+  | Function_body -> []
+  | Deferred_statement { outside } -> outside
 
 let is_named name enclosing =
   Option.equal String.equal enclosing.name (Some name)
@@ -233,56 +268,89 @@ let invalid_stmt (st : State.t) : Typed.stmt =
   Flow.stop st.flow;
   Invalid_stmt
 
-let break_to (st : State.t) { label; leave; _ } : Typed.stmt =
-  Flow.goto st.flow leave;
-  Break label
+let rejected_jump st s diagnostic =
+  report_at st s diagnostic;
+  [ invalid_stmt st ]
 
-let break st context s : Typed.stmt =
+(* What is deferred inside the loop or `switch` that a jump leaves or continues
+   runs before the jump. *)
+let jump_to (st : State.t) context s { deferred_outside; _ } point jump :
+    Typed.stmt list =
+  let rec inside deferred =
+    match deferred with
+    | first :: rest when List.compare_lengths deferred deferred_outside > 0 ->
+        first :: inside rest
+    | _ -> []
+  in
+  let deferred = Deferred.run st ~at:(span s) (inside context.deferred) in
+  Flow.goto st.flow point;
+  deferred @ [ jump ]
+
+let break_to st context s enclosing =
+  jump_to st context s enclosing enclosing.leave (Break enclosing.label)
+
+let no_label st context s (token : Token.t) name ~leaves =
+  if List.exists (is_named name) (out_of_reach context) then
+    rejected_jump st s leaves
+  else (
+    report st (Errors.no_such_label token.span name);
+    [ invalid_stmt st ])
+
+let break st context s =
+  let leaves = Errors.leaves_deferred "break" in
   match (Break_stmt.label s, context.enclosing) with
-  | None, innermost :: _ -> break_to st innermost
+  | None, innermost :: _ -> break_to st context s innermost
   | None, [] ->
-      report_at st s Errors.nothing_to_leave;
-      invalid_stmt st
+      rejected_jump st s
+        (if List.is_empty (out_of_reach context) then Errors.nothing_to_leave
+         else leaves)
   | Some token, enclosing -> (
       match Token.name token with
-      | None -> invalid_stmt st
+      | None -> [ invalid_stmt st ]
       | Some name -> (
           match List.find_opt (is_named name) enclosing with
-          | Some enclosing -> break_to st enclosing
-          | None ->
-              report st (Errors.no_such_label token.span name);
-              invalid_stmt st))
+          | Some enclosing -> break_to st context s enclosing
+          | None -> no_label st context s token name ~leaves))
 
-let continue_to (st : State.t) label next : Typed.stmt =
-  Flow.goto st.flow next;
-  Continue label
+let continue_to st context s enclosing next =
+  jump_to st context s enclosing next (Continue enclosing.label)
 
 (* The innermost loop. *)
 let loop_of enclosing =
   enclosing
-  |> List.find_map (fun { label; kind; _ } ->
-      match kind with Loop { next } -> Some (label, next) | Switch_ -> None)
+  |> List.find_map (fun ({ kind; _ } as enclosing) ->
+      match kind with
+      | Loop { next } -> Some (enclosing, next)
+      | Switch_ -> None)
 
-let continue st context s : Typed.stmt =
+let continue st context s =
+  let leaves = Errors.leaves_deferred "continue" in
   match Continue_stmt.label s with
   | None -> (
-      match loop_of context.enclosing with
-      | Some (label, next) -> continue_to st label next
-      | None ->
-          report_at st s Errors.nothing_to_continue;
-          invalid_stmt st)
+      match (loop_of context.enclosing, loop_of (out_of_reach context)) with
+      | Some (enclosing, next), _ -> continue_to st context s enclosing next
+      | None, Some _ -> rejected_jump st s leaves
+      | None, None -> rejected_jump st s Errors.nothing_to_continue)
   | Some token -> (
       match Token.name token with
-      | None -> invalid_stmt st
+      | None -> [ invalid_stmt st ]
       | Some name -> (
           match List.find_opt (is_named name) context.enclosing with
-          | Some { label; kind = Loop { next }; _ } -> continue_to st label next
+          | Some ({ kind = Loop { next }; _ } as enclosing) ->
+              continue_to st context s enclosing next
           | Some { kind = Switch_; _ } ->
               report st (Errors.continue_of_switch token.span name);
-              invalid_stmt st
-          | None ->
-              report st (Errors.no_such_label token.span name);
-              invalid_stmt st))
+              [ invalid_stmt st ]
+          | None -> no_label st context s token name ~leaves))
+
+let return (st : State.t) context s : Typed.stmt list =
+  match context.within with
+  | Deferred_statement _ -> rejected_jump st s (Errors.leaves_deferred "return")
+  | Function_body ->
+      let value = returned st s ~result:context.result in
+      let deferred = Deferred.run st ~at:(span s) context.deferred in
+      Flow.stop st.flow;
+      [ Return { value; deferred } ]
 
 (* What a `switch` is on *)
 
@@ -328,27 +396,37 @@ let switchable st h ({ value; _ } as operand : Cases.operand) : Cases.operand =
 let attribute_declaration st context decl : Typed.stmt list =
   let meaning, diagnostics = Interface.Annotation.declaration decl in
   List.iter (report st) diagnostics;
-  match (meaning, context.next_case) with
+  match (meaning, context.next) with
   | Nothing, _ -> []
-  | Fallthrough _, Some next ->
-      Flow.goto st.flow next;
+  | Fallthrough _, Next_case ->
+      Flow.mark_fallthrough st.flow;
       []
-  | Fallthrough span, None ->
+  | Fallthrough span, Another_statement ->
       report st (Interface.Annotation.misplaced_fallthrough span);
       [ invalid_stmt st ]
 
-(* Control comes to a clause from the end of the one before it, or from a
-   `[[fallthrough]];` in it, which goes to [entry]. *)
-let fall_into (st : State.t) entry cases written =
-  let is_unmarked = Flow.is_reachable st.flow in
-  Flow.arrive st.flow entry;
+(* Control comes to a clause from the end of the one before it. *)
+let fall_into (st : State.t) cases written =
   let report_here diagnostic =
     Case_clause.labels written |> List.find_map span
     |> Option.iter (fun span -> report st (diagnostic span))
   in
-  if Flow.is_reachable st.flow && List.exists Cases.binds cases then
-    report_here Errors.falls_into_binding
-  else if is_unmarked then report_here Errors.falls_through
+  (match Flow.falls_through st.flow with
+  | Some (Marked | Unmarked) when List.exists Cases.binds cases ->
+      report_here Errors.falls_into_binding
+  | Some Unmarked -> report_here Errors.falls_through
+  | Some Marked | None -> ());
+  Flow.enter_case st.flow
+
+(* As in C, the body of an `if` or a loop is a block without braces too, so a
+   `defer` that is all of it runs at once. *)
+let warn_of_lone_defer st body s =
+  match s with
+  | Stmt_defer s -> report_at st s (Errors.defer_alone body)
+  | _ -> ()
+
+let then_body s : Errors.body =
+  match If_stmt.else_ s with None -> If_without_else | Some _ -> Other_body
 
 (* Statements *)
 
@@ -365,11 +443,8 @@ and named_stmt st context ~name s : Typed.stmt list =
   match s with
   | Stmt_decl (Decl_attr decl) -> attribute_declaration st context decl
   | Stmt_decl decl -> List.map (fun l -> Typed.Local l) (locals st decl)
-  | Stmt_block b -> [ Block (stmts st context (Block.stmts b)) ]
-  | Stmt_return s ->
-      let return = return st s ~result:context.result in
-      Flow.stop st.flow;
-      [ return ]
+  | Stmt_block b -> [ Block (block st context b) ]
+  | Stmt_return s -> return st context s
   | Stmt_expr s -> [ Expr (Expression.infer st (Expr_stmt.expr s)) ]
   | Stmt_assign s -> assignment st s
   | Stmt_if s -> [ if_ st context s ]
@@ -377,33 +452,56 @@ and named_stmt st context ~name s : Typed.stmt list =
   | Stmt_do s -> [ do_ st context ~name s ]
   | Stmt_for s -> [ for_ st context ~name s ]
   | Stmt_switch s -> [ switch st context ~name s ]
-  | Stmt_break s -> [ break st context s ]
-  | Stmt_continue s -> [ continue st context s ]
+  | Stmt_break s -> break st context s
+  | Stmt_continue s -> continue st context s
   | Stmt_labeled s ->
       let name = Option.bind (Labeled_stmt.label s) Token.name in
       Labeled_stmt.body s
       |> Option.fold ~none:[] ~some:(named_stmt st context ~name)
-  (* [Resolve] has reported `defer`. *)
-  | Stmt_defer _ | Stmt_error _ -> [ invalid_stmt st ]
+  | Stmt_defer s -> defer st context ~ends:None s []
+  | Stmt_error _ -> [ invalid_stmt st ]
   | Stmt_empty _ -> []
 
-and stmt_opt st context s = Option.fold ~none:[] ~some:(stmt st context) s
+(* The statement that is the body of another is a block of its own. *)
+and body_of st context ~of_ s =
+  Option.iter (warn_of_lone_defer st of_) s;
+  stmts st context ~ends:None (Option.to_list s)
 
-and stmts st context = function
+and block st context b =
+  stmts st context ~ends:(closing_brace b) (Block.stmts b)
+
+(* All of a block. [ends] is what shows its end. *)
+and stmts st context ~ends = function
   | [] -> []
+  | Stmt_defer s :: rest -> defer st context ~ends s rest
   | [ last ] -> stmt st context last
   | s :: rest ->
-      let first = stmt st { context with next_case = None } s in
-      first @ stmts st context rest
+      let first = stmt st { context with next = Another_statement } s in
+      first @ stmts st context ~ends rest
+
+(* [rest] is what comes after it in its block. *)
+and defer st context ~ends s rest =
+  List.iter (report st)
+    (Interface.Annotation.attributes (stmt_attributes (Stmt_defer s)));
+  let check () : Typed.stmt list =
+    let body = Option.to_list (Defer_stmt.body s) in
+    [ Block (stmts st (inside_deferred context) ~ends:None body) ]
+  in
+  let deferred = Deferred.create st check in
+  let context = { context with deferred = deferred :: context.deferred } in
+  let rest = stmts st context ~ends rest in
+  let at_end = Deferred.run st ~at:ends [ deferred ] in
+  Deferred.conclude st deferred;
+  rest @ at_end
 
 and if_ st context s : Typed.stmt =
   let header, { Expression.holds; fails } = header_opt st (If_stmt.header s) in
   let after = Flow.point st.flow in
   Flow.go_on st.flow holds;
-  let then_ = stmt_opt st context (If_stmt.then_ s) in
+  let then_ = body_of st context ~of_:(then_body s) (If_stmt.then_ s) in
   Flow.goto st.flow after;
   Flow.go_on st.flow fails;
-  let else_ = stmt_opt st context (If_stmt.else_ s) in
+  let else_ = body_of st context ~of_:Other_body (If_stmt.else_ s) in
   Flow.arrive st.flow after;
   If { header; then_; else_ }
 
@@ -411,13 +509,13 @@ and while_ st context ~name s : Typed.stmt =
   in_loop st context ~name s @@ fun label ~next:_ ~leave context ->
   let header, outcomes = header_opt st (While_stmt.header s) in
   loop_while st leave header.condition outcomes;
-  let body = stmt_opt st context (While_stmt.body s) in
+  let body = body_of st context ~of_:Other_body (While_stmt.body s) in
   Flow.stop st.flow;
   Typed.While { label; header; body }
 
 and do_ st context ~name s : Typed.stmt =
   in_loop st context ~name s @@ fun label ~next ~leave context ->
-  let body = stmt_opt st context (Do_stmt.body s) in
+  let body = body_of st context ~of_:Other_body (Do_stmt.body s) in
   Flow.arrive st.flow next;
   let { Typed.condition; _ }, outcomes = header_opt st (Do_stmt.header s) in
   loop_while st leave condition outcomes;
@@ -440,7 +538,7 @@ and for_ st context ~name s : Typed.stmt =
         loop_while st leave condition outcomes;
         condition)
   in
-  let body = stmt_opt st context (For_stmt.body s) in
+  let body = body_of st context ~of_:Other_body (For_stmt.body s) in
   Flow.arrive st.flow next;
   let step = List.concat_map (for_item st) (For_stmt.step s) in
   Flow.stop st.flow;
@@ -497,8 +595,7 @@ and switch st context ~name s : Typed.stmt =
   let context = inside label ~name Switch_ ~leave context in
   Flow.stop st.flow;
   let clauses =
-    in_clauses st context operand ~start ~entry:(Flow.point st.flow)
-      (List.combine cases clauses)
+    in_clauses st context operand ~start (List.combine cases clauses)
   in
   Flow.goto st.flow leave;
   (match otherwise with
@@ -508,17 +605,15 @@ and switch st context ~name s : Typed.stmt =
   Flow.arrive st.flow leave;
   Switch { label; header; clauses; otherwise }
 
-(* [entry] is where a `[[fallthrough]];` in the clause before goes. *)
-and in_clauses st context operand ~start ~entry = function
+and in_clauses st context operand ~start = function
   | [] -> []
   | (cases, written) :: rest ->
-      let next = Flow.point st.flow in
-      let next_case = if List.is_empty rest then None else Some next in
-      fall_into st entry cases written;
+      let next = if List.is_empty rest then Another_statement else Next_case in
+      fall_into st cases written;
       let clause =
-        clause st { context with next_case } operand ~start cases written
+        clause st { context with next } operand ~start cases written
       in
-      clause :: in_clauses st context operand ~start ~entry:next rest
+      clause :: in_clauses st context operand ~start rest
 
 and clause st context operand ~start cases written : Typed.clause =
   Flow.go_on st.flow (Flow.either (Flow.here st.flow) start);
@@ -528,7 +623,7 @@ and clause st context operand ~start cases written : Typed.clause =
         bind st (Some token) (Ty.mutable_ ty)
         |> Option.map (fun symbol -> { Typed.symbol; case; ty; by }))
   in
-  let body = stmts st context (Case_clause.body written) in
+  let body = stmts st context ~ends:None (Case_clause.body written) in
   {
     cases = List.map (fun ({ case; _ } : Cases.t) -> case) cases;
     bound = (match bound with [ bound ] -> Some bound | _ -> None);
@@ -557,6 +652,14 @@ let report_repeated_labels st block =
   |> List.fold ~init:String.Map.empty check
   |> ignore
 
-let body st ~result block =
-  report_repeated_labels st block;
-  stmts st { result; enclosing = []; next_case = None } (Block.stmts block)
+let body st ~result written =
+  report_repeated_labels st written;
+  block st
+    {
+      result;
+      within = Function_body;
+      enclosing = [];
+      deferred = [];
+      next = Another_statement;
+    }
+    written

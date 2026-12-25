@@ -1,0 +1,58 @@
+type P = struct { int x; };
+
+int reported_once(int n) {
+    defer n = nullptr;
+    defer missing(n);
+    defer n + ;
+    if (n == 1) return 1;
+    if (n == 2) return 2;
+    return 0;
+}
+
+void never_reached(P p) {
+    return;
+    defer p.y = 1;
+}
+
+void never_left(P p) {
+    defer p.y = 1;
+    while (true) { }
+}
+
+void own_names() {
+    defer { int inside = 1; inside++; }
+    inside = 2;
+}
+
+void declared_after() {
+    defer after = 1;
+    int after = 2;
+}
+
+void constness(const int n) {
+    defer n = 1;
+}
+
+int fails(int n) {
+    defer n = n / 0;
+    if (n) return 1;
+    return 0;
+}
+
+int still_returns(bool b) {
+    defer while (true) { }
+    if (b) return 1;
+}
+
+[[noreturn]] void stop();
+
+void attribute() {
+    [[unknown]] defer stop();
+    [[fallthrough]] defer stop();
+    defer [[fallthrough]];
+}
+
+int bad_value() {
+    defer stop();
+    return nullptr;
+}

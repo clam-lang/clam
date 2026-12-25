@@ -1,0 +1,13 @@
+int f(int n) {
+    defer { int n = 1; n++; int own = n; }
+    own = 1;
+    defer later = 1;
+    int later = 2;
+    defer { type T = int; T x = 1; x++; }
+    T y = 1;
+    switch (n) {
+        case 0: int shared = 1; defer shared++; break;
+        case 1: defer shared = 2; break;
+    }
+    return n;
+}

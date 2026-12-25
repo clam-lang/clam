@@ -1,0 +1,13 @@
+void f() { }
+
+void unmarked(int n) {
+    switch (n) {
+        case 0: defer f();
+        case 1: defer { switch (n) { case 0: f(); default: f(); } } break;
+        case 2: { defer f(); if (n) break; }
+        case 3: defer f(); [[fallthrough]];
+        case 4: [[fallthrough]]; defer f();
+        case 5: { defer f(); if (n) { [[fallthrough]]; } else f(); }
+        default: f();
+    }
+}

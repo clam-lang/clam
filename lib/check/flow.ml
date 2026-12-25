@@ -2,7 +2,15 @@ module Set = Symbol.Set
 module Points = Map.Make (Int)
 
 type reach = Reachable | Unreachable
-type facts = { reach : reach; unset : Set.t; present : Set.t }
+type fallthrough = Unmarked | Marked
+
+type facts = {
+  reach : reach;
+  unset : Set.t;
+  present : Set.t;
+  fallthrough : fallthrough;
+}
+
 type point = int
 
 type t = {
@@ -11,7 +19,14 @@ type t = {
   mutable next : point;
 }
 
-let nothing = { reach = Reachable; unset = Set.empty; present = Set.empty }
+let nothing =
+  {
+    reach = Reachable;
+    unset = Set.empty;
+    present = Set.empty;
+    fallthrough = Unmarked;
+  }
+
 let create () = { here = nothing; waiting = Points.empty; next = 0 }
 let here t = t.here
 let go_on t facts = t.here <- facts
@@ -27,6 +42,10 @@ let either a b =
         reach = Reachable;
         unset = Set.union a.unset b.unset;
         present = Set.inter a.present b.present;
+        fallthrough =
+          (match (a.fallthrough, b.fallthrough) with
+          | Marked, Marked -> Marked
+          | Unmarked, _ | _, Unmarked -> Unmarked);
       }
 
 let point t =
@@ -46,6 +65,12 @@ let arrive t point = go_on t (from_gotos t point t.here)
 
 let is_reachable t =
   match t.here.reach with Reachable -> true | Unreachable -> false
+
+let mark_fallthrough t = go_on t { t.here with fallthrough = Marked }
+let enter_case t = go_on t { t.here with fallthrough = Unmarked }
+
+let falls_through t : fallthrough option =
+  if is_reachable t then Some t.here.fallthrough else None
 
 let with_present symbol facts =
   { facts with present = Set.add symbol facts.present }

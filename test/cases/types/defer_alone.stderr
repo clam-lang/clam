@@ -1,0 +1,57 @@
+warning: `defer` is the only statement in its block
+    ┌─ defer_alone.clm:4:12
+  4 │      if (b) defer f(1);
+    │             ^^^^^^^^^^^ runs at once
+    = note: the body of an `if` or a loop is a block, even without braces
+    = help: to test the condition when the enclosing block is left, write `defer if (...) ...`
+    = help: if this is intended, put braces around the `defer`
+warning: `defer` is the only statement in its block
+    ┌─ defer_alone.clm:5:12
+  5 │      if (b) defer f(1); else f(2);
+    │             ^^^^^^^^^^^ runs at once
+    = note: the body of an `if` or a loop is a block, even without braces
+    = help: if this is intended, put braces around the `defer`
+warning: `defer` is the only statement in its block
+    ┌─ defer_alone.clm:6:23
+  6 │      if (b) f(1); else defer f(2);
+    │                        ^^^^^^^^^^^ runs at once
+    = note: the body of an `if` or a loop is a block, even without braces
+    = help: if this is intended, put braces around the `defer`
+warning: `defer` is the only statement in its block
+    ┌─ defer_alone.clm:7:15
+  7 │      while (b) defer f(3);
+    │                ^^^^^^^^^^^ runs at once
+    = note: the body of an `if` or a loop is a block, even without braces
+    = help: if this is intended, put braces around the `defer`
+warning: `defer` is the only statement in its block
+    ┌─ defer_alone.clm:8:8
+  8 │      do defer f(4); while (b);
+    │         ^^^^^^^^^^^ runs at once
+    = note: the body of an `if` or a loop is a block, even without braces
+    = help: if this is intended, put braces around the `defer`
+warning: `defer` is the only statement in its block
+    ┌─ defer_alone.clm:9:15
+  9 │      for (;b;) defer f(5);
+    │                ^^^^^^^^^^^ runs at once
+    = note: the body of an `if` or a loop is a block, even without braces
+    = help: if this is intended, put braces around the `defer`
+warning: `defer` is the only statement in its block
+    ┌─ defer_alone.clm:10:21
+ 10 │      loop: while (b) defer f(6);
+    │                      ^^^^^^^^^^^ runs at once
+    = note: the body of an `if` or a loop is a block, even without braces
+    = help: if this is intended, put braces around the `defer`
+warning: `defer` is the only statement in its block
+    ┌─ defer_alone.clm:11:31
+ 11 │      if (b) f(1); else if (!b) defer f(7);
+    │                                ^^^^^^^^^^^ runs at once
+    = note: the body of an `if` or a loop is a block, even without braces
+    = help: to test the condition when the enclosing block is left, write `defer if (...) ...`
+    = help: if this is intended, put braces around the `defer`
+warning: `defer` is the only statement in its block
+    ┌─ defer_alone.clm:12:18
+ 12 │      defer if (b) defer f(8);
+    │                   ^^^^^^^^^^^ runs at once
+    = note: the body of an `if` or a loop is a block, even without braces
+    = help: to test the condition when the enclosing block is left, write `defer if (...) ...`
+    = help: if this is intended, put braces around the `defer`

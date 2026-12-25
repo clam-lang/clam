@@ -1,0 +1,9 @@
+module stdio = #include "<stdio.h>";
+module stdlib = #include "<stdlib.h>";
+
+int main() {
+    defer stdio::printf(c"never\n");
+    stdio::printf(c"exits\n");
+    stdlib::exit(0);
+    return 1;
+}
