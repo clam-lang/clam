@@ -329,3 +329,78 @@ let%expect_test "string literals" =
       slice(char) t.4
       t.4 = ((s.0.len == 0) ? slice{text(), 0} : s.0)
     |}]
+
+(* Each `volatile(...)` below is one access of the program. *)
+let%expect_test "volatile" =
+  show
+    {|type S = struct { int a; int[4] c; };
+      int f(volatile int* p, volatile S* s, volatile int* volatile* q, int n) {
+        *p;
+        *p = 1;
+        *p += *p;
+        (*p)++;
+        n = ++*p;
+        n = n + *p * n;
+        n = *p > 0 && *p < 5 ? *p : 3;
+        while (*p != 0) {}
+        s.c[n]--;
+        S copy = *s;
+        volatile int x = 1;
+        return **q + x + copy.a;
+      }|};
+  [%expect
+    {|
+    S {int, array(int, 4)}
+    import f#1: int(int*, S*, int**, int)
+    int f#1(int* p.0, S* s.1, int** q.2, int n.3)
+      int tmp.4 = volatile((*p.0))
+      volatile((*p.0)) = 1
+      int* tmp.5 = p.0
+      int tmp.7 = volatile((*tmp.5))
+      int tmp.6 = volatile((*p.0))
+      volatile((*tmp.5)) = (tmp.7 + tmp.6)
+      int* tmp.8 = p.0
+      int tmp.9 = volatile((*tmp.8))
+      volatile((*tmp.8)) = (tmp.9 + 1)
+      int* tmp.10 = p.0
+      int tmp.11 = (volatile((*tmp.10)) + 1)
+      volatile((*tmp.10)) = tmp.11
+      n.3 = tmp.11
+      int tmp.13 = n.3
+      int tmp.12 = volatile((*p.0))
+      n.3 = (tmp.13 + (tmp.12 * n.3))
+      int tmp.16 = volatile((*p.0))
+      bool tmp.17
+      if (tmp.16 > 0)
+        int tmp.15 = volatile((*p.0))
+        tmp.17 = (tmp.15 < 5)
+      else
+        tmp.17 = false
+      int tmp.18
+      if tmp.17
+        int tmp.14 = volatile((*p.0))
+        tmp.18 = tmp.14
+      else
+        tmp.18 = 3
+      n.3 = tmp.18
+      loop L19
+        int tmp.21 = volatile((*p.0))
+        if (tmp.21 != 0)
+        else
+          break L19
+        block
+      S* tmp.22 = s.1
+      unsigned long tmp.23 = index(n.3, 4)
+      int tmp.24 = volatile((*tmp.22).c[tmp.23])
+      volatile((*tmp.22).c[tmp.23]) = (tmp.24 - 1)
+      S copy.25
+      S tmp.26 = volatile((*s.1))
+      copy.25 = tmp.26
+      int x.27
+      volatile(x.27) = 1
+      int* tmp.29 = volatile((*q.2))
+      int tmp.30 = volatile((*tmp.29))
+      int tmp.31 = tmp.30
+      int tmp.28 = volatile(x.27)
+      return ((tmp.31 + tmp.28) + copy.25.a)
+    |}]
