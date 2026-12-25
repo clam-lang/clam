@@ -58,6 +58,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 - Do each change in its own git worktree on its own branch, under `.claude/worktrees/<name>`. Such a worktree sits inside the main checkout, so pass `--root .` to every dune command there.
 - Commit as you go, one change per commit. Don't sweep unrelated files into a commit.
 - Never push or open a pull request unless the user asks.
+- After a pull request is merged, always clean up: remove its worktree and delete its branch, locally and on the remote. Check first that the worktree has no uncommitted changes and that the branch's tip is the pull request's last commit (`headRefOid` in `gh pr view`). A rebase merge changes the commits, so `git branch -d` and `git cherry` can say that a merged branch is not.
 - A pull request's description explains the patch in detail: what was wrong or missing, what changes and how it works. It has several examples, each a short piece of C6 with what the compiler did before and what it does now, including programs that are rejected.
 - `docs/internals/` records how the compiler works, one document per phase. Read a phase's document before changing it, and update it in the same commit when you change how it works.
 - `editors/tree-sitter-c6` is kept in sync with the compiler's grammar, always. A change to what the parser accepts also changes `grammar.js`, its tests and the generated `src/parser.c`, on the same branch, and `test/accept.sh` must pass.
