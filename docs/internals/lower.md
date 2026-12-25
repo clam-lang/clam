@@ -12,7 +12,7 @@ An expression becomes the statements that have its effects, then a Core expressi
 - What is read from a bit-field is converted to the type of the member (`load`), as C may read it as an `int`.
 - A union is a `Core.Struct` whose body is `Alternatives`. In C it is a struct with one unnamed union in it, which has the same layout and is passed the same way.
 - An enum union is a `Core.Struct` whose body is `Cases`. A `switch` on one is on its `Tag`, and a payload is a `Payload` of the place it is in, so an operand that is in no place is put in a temporary first.
-- A `Core.Switch` only selects a label to break to. The `switch` is inside a block for its first clause, whose body follows it, both are inside a block for the second, and so on. The end of a body runs into the next one, as in C, and `break` is a `Break` out of the whole.
+- A `Core.Switch` only selects a label to break to. The `switch` is inside a block for its first clause, whose body follows it, both are inside a block for the second, and so on. The end of a body runs into the next one, as in C, and `break` is a `Break` out of the whole. The variables of the bodies are declared in front of all of that (`hoisted`), as they last until the end of the `switch`.
 - A `Return` with something deferred holds its value in a temporary first (`return_value`). The rest of `defer` is done by `Check`, so the same statement can be lowered several times, each with its own locals and labels.
 - An operation that can fail a check has the position of its operator, for the message.
 - `p ?? q` becomes a `Select`, with `p` held in a temporary, as it is both tested and used.
