@@ -124,11 +124,16 @@ val coerces : from:t -> into:t -> bool
 (** Whether a value converts without being asked to. Not true of types that
     agree, which need no conversion. *)
 
-val converts : from:t -> into:t -> bool
-(** Whether `#as` converts between the two, of which the first is a type of
-    numbers, `bool` or an enum, and the second a type of numbers: to an integer
-    type that has every value of the first, or to any floating type. This is
-    true of such a type and itself. *)
+val is_arithmetic : t -> bool
+(** Whether it is a type of numbers or `bool`. A value of one converts to any
+    other without being asked to, which {!coerces} does not say. *)
+
+val promoted : t -> t
+(** By C's integer promotions, if it is an integer type or `bool`. *)
+
+val common : t -> t -> t
+(** The type that arithmetic on two promoted types of numbers is in: C's usual
+    arithmetic conversions. *)
 
 val reconcile : t -> t -> t
 (** What two types that should be one stand for: [Error] when they differ. *)

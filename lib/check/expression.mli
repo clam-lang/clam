@@ -28,16 +28,31 @@ val target : State.t -> Ast.expr -> (Typed.place * Ty.t) option
 val changed : State.t -> Ast.expr -> (Typed.place * Ty.t) option
 (** The same, for what is read first. *)
 
-type operands =
-  | Numbers
-  | Integers of { operator : string }  (** and which operator says so *)
+type side = { written : Ast.expr; value : Typed.expr }
+(** An operand of a binary operator. *)
 
-val operands_of : Operator.arith -> operands
+type operation = {
+  lhs : Typed.expr;
+  rhs : Typed.expr;
+  computed_in : Ty.t;  (** the type of the result *)
+}
 
-val arithmetic :
-  State.t -> Ast.expr -> on:operands -> Typed.desc -> Ty.t -> Typed.expr
-(** Give an expression the type of its operands, if there is arithmetic on it.
+val operation :
+  State.t ->
+  Operator.arith ->
+  side ->
+  side ->
+  at:Source.Span.t ->
+  operation option
+(** The operands as C converts them: by its usual arithmetic conversions, or
+    each promoted for a shift. [None] if one is not a number, which is reported.
 *)
+
+val promote : Typed.expr -> at:Source.Span.t -> Typed.expr
+(** By C's integer promotions, if it is an integer or a [bool]. *)
+
+val require : State.t -> Ast.expr -> expected:Ty.t -> Typed.expr -> Typed.expr
+(** What was found, as a value of the type required. *)
 
 val arithmetic_operator : Ast.binary_op -> Operator.arith option
 

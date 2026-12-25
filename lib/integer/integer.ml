@@ -67,10 +67,17 @@ let position = function
   | Long -> 3
   | Long_long -> 4
 
+let promoted ty =
+  match rank ty with Char | Short -> int | Int | Long | Long_long -> ty
+
 let wider a b =
-  match Stdlib.Int.compare (position (rank a)) (position (rank b)) with
-  | 0 -> ( match sign a with Unsigned -> a | Signed -> b)
-  | order -> if order > 0 then a else b
+  let higher, lower =
+    if position (rank a) >= position (rank b) then (a, b) else (b, a)
+  in
+  match (sign higher, sign lower) with
+  | Unsigned, _ | Signed, Signed -> higher
+  | Signed, Unsigned ->
+      if contains higher lower then higher else unsigned higher
 
 let pp_rank ppf rank =
   Format.pp_print_string ppf

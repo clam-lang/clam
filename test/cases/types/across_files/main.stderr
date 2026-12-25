@@ -1,18 +1,4 @@
-error: expected a value of type `int`
-    ┌─ main.c6:5:15
-  5 │      math::add(b, 2);
-    │                ^ has type `bool`
-    = write the conversion: `#as(int, ...)`
 error: a function of type `int(int, int)` must be called with 2 arguments
     ┌─ main.c6:6:5
   6 │      math::add(1);
     │      ^^^^^^^^^^^^ 1 given
-error: the value of a literal must fit its type, `bool`
-    ┌─ main.c6:7:18
-  7 │      math::flag = 5;
-    │                   ^ does not fit
-error: expected a value of type `int`
-    ┌─ main.c6:8:12
-  8 │      return math::flag;
-    │             ^^^^^^^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`

@@ -29,7 +29,7 @@ error: the operands of `==` must be numbers, `bool`s or pointers
 error: the operands of an arithmetic operator must be numbers
     ┌─ structs.c6:17:5
  17 │      p + p;
-    │      ^^^^^ arithmetic on `P`
+    │      ^ arithmetic on `P`
 error: the operands of an arithmetic operator must be numbers
     ┌─ structs.c6:18:5
  18 │      -p;
@@ -90,11 +90,6 @@ error: expected a value
     ┌─ structs.c6:32:5
  32 │      P = p;
     │      ^ a type
-error: expected a value of type `int`
-    ┌─ structs.c6:33:14
- 33 │      (*r).x = true;
-    │               ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
 error: expected a value of type `Q`
     ┌─ structs.c6:34:13
  34 │      f(1, p, p, l, r);

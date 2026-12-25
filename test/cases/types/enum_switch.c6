@@ -44,6 +44,6 @@ int main() {
     switch (c) { case 0: case GREEN: }
     switch (c) { case FIRST: default: }
     switch (c) { case c: default: }
-    switch (#as(int, c)) { case RED: }
+    switch (#cast(int, c)) { case RED: }
     switch (c) { case RED: case RED: default: }
 }

@@ -100,7 +100,7 @@ error: the order of pointers is not implemented yet
 error: the operands of an arithmetic operator must be numbers
     ┌─ pointers.c6:29:5
  29 │      nullptr + nullptr;
-    │      ^^^^^^^^^^^^^^^^^ arithmetic on `nullptr_t`
+    │      ^^^^^^^ arithmetic on `nullptr_t`
 error: only a variable, a member, an element or what a pointer points to can be assigned to
     ┌─ pointers.c6:30:5
  30 │      nullptr = p;

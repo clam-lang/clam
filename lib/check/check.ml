@@ -142,11 +142,11 @@ let not_a_constant (use : Interface.Elaborate.use) =
 let integer_constant st use e =
   let value = Expression.infer st (Some e) in
   match (value.ty, Constant.eval value, Cst.Node.span (expr_syntax e)) with
-  | Integer _, Ok constant, _ -> Some (Constant.int_of constant)
-  | Integer _, Error error, Some span ->
+  | (Integer _ | Bool), Ok constant, _ -> Some (Constant.int_of constant)
+  | (Integer _ | Bool), Error error, Some span ->
       not_a_constant use span error |> Option.iter (report st);
       None
-  | (Integer _ | Error), _, _ -> None
+  | (Integer _ | Bool | Error), _, _ -> None
   | ty, _, _ ->
       ignore (reject st e (fun span -> not_an_integer use span ty));
       None

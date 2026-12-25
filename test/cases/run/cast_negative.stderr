@@ -1,0 +1,2 @@
+cast_negative.c6:3:5: check failed: the value does not fit in the integer type
+exit status 134

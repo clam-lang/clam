@@ -18,6 +18,6 @@ int main() {
     c::printf(c"%u %d\n", device.ready, device.plain);
     c::signal(c::SIGUSR1, on_signal);
     c::raise(c::SIGUSR1);
-    c::printf(c"%d\n", #as(int, caught == c::SIGUSR1));
+    c::printf(c"%d\n", #cast(int, caught == c::SIGUSR1));
     return 0;
 }

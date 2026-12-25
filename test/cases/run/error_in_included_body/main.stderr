@@ -1,6 +1,5 @@
 error: expected a value of type `int`
     ┌─ other.c6:1:18
-  1 │  int f() { return true; }
-    │                   ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
+  1 │  int f() { return nullptr; }
+    │                   ^^^^^^^ has type `nullptr_t`
 exit status 2

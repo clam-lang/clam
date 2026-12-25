@@ -118,8 +118,3 @@ error: `Real`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:47:10
  47 │      own::Real r;
     │           ^^^^ 
-error: expected a value of type `int`
-    ┌─ main.c6:48:13
- 48 │      int x = own::FAR;
-    │              ^^^^^^^^ has type `long`
-    = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits

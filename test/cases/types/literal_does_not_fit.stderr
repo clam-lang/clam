@@ -1,28 +1,5 @@
-error: the value of a literal must fit its type, `int`
-    ┌─ literal_does_not_fit.c6:2:9
-  2 │  int b = 2147483648;
-    │          ^^^^^^^^^^ does not fit
-error: the value of a literal must fit its type, `int`
-    ┌─ literal_does_not_fit.c6:3:9
-  3 │  int c = 0xffffffff;
-    │          ^^^^^^^^^^ does not fit
-error: the value of a literal must fit its type, `bool`
-    ┌─ literal_does_not_fit.c6:4:10
-  4 │  bool d = 2;
-    │           ^ does not fit
 error: the value of a literal must fit an integer type
     ┌─ literal_does_not_fit.c6:5:9
   5 │  int e = 99999999999999999999;
     │          ^^^^^^^^^^^^^^^^^^^^ does not fit
-error: the value of a literal must fit its type, `int`
-    ┌─ literal_does_not_fit.c6:8:9
-  8 │      n = 3000000000;
-    │          ^^^^^^^^^^ does not fit
-error: the value of a literal must fit its type, `int`
-    ┌─ literal_does_not_fit.c6:9:13
-  9 │      n = n + 3000000000;
-    │              ^^^^^^^^^^ does not fit
-error: the value of a literal must fit its type, `int`
-    ┌─ literal_does_not_fit.c6:10:11
- 10 │      f(1 + 3000000000);
-    │            ^^^^^^^^^^ does not fit
+    = a decimal literal is signed unless it ends in `u`

@@ -147,31 +147,29 @@ let negate = function
   | Int_value { ty; value } -> result ty (Z.neg value)
   | _ -> failwith "the negative of what is not a number"
 
+let truncate ty value =
+  Floating.truncate ty value
+  |> Option.fold ~none:(Error (Undefined Does_not_fit)) ~some:(fun value ->
+      Ok (int_value ty value))
+
 let convert (into : Ty.t) value =
   match (into, value) with
-  | Integer ty, _ -> int_value ty (Integer.wrap ty (int_of value))
+  | Bool, _ -> Ok (Bool_value (truth value))
+  | Integer ty, Floating_value { value; _ } -> truncate ty value
+  | Integer ty, (Int_value _ | Bool_value _) ->
+      Ok (int_value ty (Integer.wrap ty (int_of value)))
   | Floating ty, Floating_value { value; _ } ->
-      floating_value ty (Floating.round ty value)
-  | Floating ty, _ -> floating_value ty (Floating.of_integer ty (int_of value))
-  | _ -> failwith "a conversion to what is not a number"
-
-let narrow ty = function
-  | Floating_value { value; _ } ->
-      Floating.to_integer ty value
-      |> Option.fold ~none:(Error (Undefined Does_not_fit)) ~some:(fun value ->
-          Ok (int_value ty value))
-  | value -> checked ty (int_of value) ~otherwise:Does_not_fit
+      Ok (floating_value ty (Floating.round ty value))
+  | Floating ty, (Int_value _ | Bool_value _) ->
+      Ok (floating_value ty (Floating.of_integer ty (int_of value)))
+  (* Of a pointer and an integer, or to `void`. *)
+  | _ -> Error Not_constant
 
 let is_enumerator (enumerators : Ty.enumerator list) value =
   let value = int_of value in
   enumerators
   |> List.exists (fun ({ value = other; _ } : Ty.enumerator) ->
       Z.equal value other)
-
-let truncate ty value =
-  Floating.truncate ty (floating_of value)
-  |> Option.fold ~none:(Error (Undefined Does_not_fit)) ~some:(fun value ->
-      Ok (int_value ty value))
 
 let arith_on (ty : Ty.t) op a b =
   match (ty, Floating.operator op) with
@@ -218,12 +216,9 @@ let rec eval (e : expr) =
       let* value = eval operand in
       let ty = integer_type e in
       Ok (int_value ty (Integer.wrap ty (Z.lognot (int_of value))))
-  | Convert operand ->
-      let* value = eval operand in
-      Ok (convert e.ty value)
-  | Narrow { value; _ } ->
+  | Convert { value; _ } ->
       let* value = eval value in
-      narrow (integer_type e) value
+      convert e.ty value
   | In_range { value; range; _ } ->
       let* value = eval value in
       if Integer.is_in range (int_of value) then Ok value
@@ -231,9 +226,6 @@ let rec eval (e : expr) =
   | Assert_present { pointer; _ } ->
       let* pointer = eval pointer in
       if truth pointer then Ok pointer else Error (Undefined Null_pointer)
-  | Truncate { value; _ } ->
-      let* value = eval value in
-      truncate (integer_type e) value
   | To_enum { value; enumerators; _ } ->
       let* value = eval value in
       if is_enumerator enumerators value then

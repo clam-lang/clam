@@ -1,0 +1,2 @@
+cast_null.c6:3:35: check failed: the operand of `!` is null
+exit status 134

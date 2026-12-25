@@ -1,16 +1,16 @@
-error: a conversion must be written with the macro `#as`: `#as(T*, p)`
+error: a cast must be written with the macro `#cast`: `#cast(T*, p)`
     ┌─ cast_pointer_type.c6:2:12
   2 │      T* a = (T*)p;
     │             ^^^^ a C cast
-error: a conversion must be written with the macro `#as`: `#as(const T*, &x)`
+error: a cast must be written with the macro `#cast`: `#cast(const T*, &x)`
     ┌─ cast_pointer_type.c6:3:18
   3 │      const T* b = (const T*)&x;
     │                   ^^^^^^^^^^ a C cast
-error: a conversion must be written with the macro `#as`: `#as(Vec<int>, v)`
+error: a cast must be written with the macro `#cast`: `#cast(Vec<int>, v)`
     ┌─ cast_pointer_type.c6:4:18
   4 │      Vec<int> c = (Vec<int>)v;
     │                   ^^^^^^^^^^ a C cast
-error: a conversion must be written with the macro `#as`: `#as(T?, *q)`
+error: a cast must be written with the macro `#cast`: `#cast(T?, *q)`
     ┌─ cast_pointer_type.c6:5:12
   5 │      T? d = (T?)*q;
     │             ^^^^ a C cast

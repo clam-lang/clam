@@ -3,7 +3,7 @@
 // Translated to C6 from c-testsuite; original (c) the scc authors, ISC licence
 
 type myint = int;
-myint x = #as(myint, 1);
+myint x = #cast(myint, 1);
 
 int
 main()

@@ -13,7 +13,7 @@ int main()
 	i = -1u;
 	i = -1ll;
 	i = 32766 + 1 & 3;
-	i = #as(int, 32768) < 0;
+	i = #cast(int, 32768) < 0;
 	i = -1u < 0;
 
 	u = 1;
@@ -21,7 +21,7 @@ int main()
 	u = -1l;
 	u = -1u;
 	u = -1ll;
-	u = #as(unsigned, 32768) < 0;
+	u = #cast(unsigned, 32768) < 0;
 	u = 32766 + 1 & 3;
 	u = -1u < 0;
 	return 0;

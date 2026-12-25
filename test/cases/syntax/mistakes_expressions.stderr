@@ -3,11 +3,11 @@ error: `->` must be written `.`
   3 │      int a = p->x;
     │               ^^ not an operator
     = `.` reaches a member through a pointer
-error: a conversion must be written with the macro `#as`: `#as(long, a)`
+error: a cast must be written with the macro `#cast`: `#cast(long, a)`
     ┌─ mistakes_expressions.c6:4:14
   4 │      long b = (long)a;
     │               ^^^^^^ a C cast
-error: a conversion must be written with the macro `#as`: `#as(int, a)`
+error: a cast must be written with the macro `#cast`: `#cast(int, a)`
     ┌─ mistakes_expressions.c6:5:15
   5 │      int c = a as int;
     │                ^^ not an operator

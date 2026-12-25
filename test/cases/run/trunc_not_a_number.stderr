@@ -1,2 +1,0 @@
-trunc_not_a_number.c6:3:12: check failed: the operand of `#trunc` does not fit
-exit status 134

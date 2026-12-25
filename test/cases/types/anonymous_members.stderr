@@ -78,11 +78,6 @@ error: `Event` has no member `z`
     ┌─ anonymous_members.c6:24:7
  24 │      e.z;
     │        ^ not a member
-error: expected a value of type `int`
-    ┌─ anonymous_members.c6:25:13
- 25 │      e.key = 1.5;
-    │              ^^^ has type `double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: what is `const` must not be assigned to
     ┌─ anonymous_members.c6:26:5
  26 │      fixed.f = 1;

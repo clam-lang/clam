@@ -1,24 +1,24 @@
-error: a conversion must be written with the macro `#as`: `#as(T, x)`
+error: a cast must be written with the macro `#cast`: `#cast(T, x)`
     ┌─ cast_named_type.c6:2:11
   2 │      T a = (T)x;
     │            ^^^ a C cast
-error: a conversion must be written with the macro `#as`: `#as(T, 1)`
+error: a cast must be written with the macro `#cast`: `#cast(T, 1)`
     ┌─ cast_named_type.c6:3:11
   3 │      T b = (T)1;
     │            ^^^ a C cast
-error: a conversion must be written with the macro `#as`: `#as(m::T, "s")`
+error: a cast must be written with the macro `#cast`: `#cast(m::T, "s")`
     ┌─ cast_named_type.c6:4:14
   4 │      m::T c = (m::T)"s";
     │               ^^^^^^ a C cast
-error: a conversion must be written with the macro `#as`: `#as(T, !x)`
+error: a cast must be written with the macro `#cast`: `#cast(T, !x)`
     ┌─ cast_named_type.c6:5:11
   5 │      T d = (T)!x + (T)~y + (T)sizeof(int);
     │            ^^^ a C cast
-error: a conversion must be written with the macro `#as`: `#as(T, ~y)`
+error: a cast must be written with the macro `#cast`: `#cast(T, ~y)`
     ┌─ cast_named_type.c6:5:19
   5 │      T d = (T)!x + (T)~y + (T)sizeof(int);
     │                    ^^^ a C cast
-error: a conversion must be written with the macro `#as`: `#as(T, sizeof(int))`
+error: a cast must be written with the macro `#cast`: `#cast(T, sizeof(int))`
     ┌─ cast_named_type.c6:5:27
   5 │      T d = (T)!x + (T)~y + (T)sizeof(int);
     │                            ^^^ a C cast

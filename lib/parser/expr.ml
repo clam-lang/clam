@@ -105,7 +105,7 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   let conversion_macro st ~ty ~operand =
     Format.asprintf
-      "a conversion must be written with the macro `#as`: `#as(%s, %a)`"
+      "a cast must be written with the macro `#cast`: `#cast(%s, %a)`"
       (if ty.first = ty.last then "T" else spelled st ty)
       (pp_spelled st) operand
 

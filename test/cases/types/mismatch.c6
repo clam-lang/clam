@@ -1,16 +1,30 @@
-int f(int n, bool b) {
-    int x = b;
-    bool y = n;
-    n = b;
-    b = n;
-    f(b, n);
-    n += b;
-    if (b) return b;
-    return n < 1;
+type P = struct { int x; };
+type Q = struct { int x; };
+type Color = enum { RED };
+
+void f(int n, double d, bool b, P p, Q q, Color c, int* r, int*? s) {
+    int x = r;
+    n = p;
+    p = n;
+    p = q;
+    r = n;
+    r = 0;
+    s = d;
+    b = r;
+    d = r;
+    n = c;
+    b = c;
+    c = n;
+    c = b;
+    c = 0;
+    n = nullptr;
+    n = "text";
+    n += r;
+    n -= p;
+    n *= c;
+    n = b ? n : p;
+    if (n == r) {}
+    if (n < c) {}
 }
 
-bool g(int n) { return n; }
-
-int from_bool = true;
-bool from_comparison = 1 < 2;
-int h = 1 < 2;
+int g(int* r) { return r; }

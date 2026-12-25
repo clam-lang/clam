@@ -1,4 +1,4 @@
 int main() {
     double d = 2147483648;
-    return #trunc(int, d);
+    return #cast(int, d);
 }

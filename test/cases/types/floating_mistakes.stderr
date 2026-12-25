@@ -1,55 +1,12 @@
-error: expected a value of type `int`
-    ┌─ floating_mistakes.c6:1:20
-  1 │  int from_literal = 1.5;
-    │                     ^^^ has type `double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
-error: expected a value of type `bool`
-    ┌─ floating_mistakes.c6:2:14
-  2 │  bool truth = 1.0;
-    │               ^^^ has type `double`
-    = compare it: `... != 0`
-error: a division of integer literals must not be used as a `double`
-    ┌─ floating_mistakes.c6:3:15
-  3 │  double half = 1 / 2;
-    │                ^^^^^ divides two integers
-    = write `1.0 / 2` to divide as floating numbers
-error: a division of integer literals must not be used as a `double`
-    ┌─ floating_mistakes.c6:4:27
-  4 │  double also_half = 3.0 * (1 / 2);
-    │                            ^^^^^ divides two integers
-    = write `1.0 / 2` to divide as floating numbers
-error: a division of integer literals must not be used as a `float`
-    ┌─ floating_mistakes.c6:5:30
-  5 │  float converted = #as(float, 1 / 2);
-    │                               ^^^^^ divides two integers
-    = write `1.0 / 2` to divide as floating numbers
-error: the value of a literal must fit its type, `float`
-    ┌─ floating_mistakes.c6:6:19
-  6 │  float too_large = 1e39;
-    │                    ^^^^ does not fit
 error: the value of a literal must fit its type, `double`
     ┌─ floating_mistakes.c6:7:25
   7 │  double much_too_large = 1e309;
     │                          ^^^^^ does not fit
-error: an integer literal must have its exact value
-    ┌─ floating_mistakes.c6:8:19
-  8 │  float not_exact = 16777217;
-    │                    ^^^^^^^^ `float` does not have this value
-    = with a `.0` after it, it is the nearest value
-error: an integer literal must have its exact value
-    ┌─ floating_mistakes.c6:9:27
-  9 │  double not_exact_double = 9007199254740993;
-    │                            ^^^^^^^^^^^^^^^^ `double` does not have this value
-    = with a `.0` after it, it is the nearest value
-error: an integer literal must have its exact value
-    ┌─ floating_mistakes.c6:10:29
- 10 │  float negative_not_exact = -16777217;
-    │                              ^^^^^^^^ `float` does not have this value
-    = with a `.0` after it, it is the nearest value
 error: the value of a literal must fit an integer type
     ┌─ floating_mistakes.c6:11:26
  11 │  double too_many_digits = 99999999999999999999;
     │                           ^^^^^^^^^^^^^^^^^^^^ does not fit
+    = a decimal literal is signed unless it ends in `u`
 error: expected a value of type `double`
     ┌─ floating_mistakes.c6:12:15
  12 │  double text = "1.5";
@@ -62,108 +19,14 @@ error: the length of an array must be an integer
     ┌─ floating_mistakes.c6:15:5
  15 │  int[2.0] array = { 1, 2 };
     │      ^^^ has type `double`
-error: expected a value of type `float`
-    ┌─ floating_mistakes.c6:18:9
- 18 │      x = d;
-    │          ^ has type `double`
-    = write the conversion: `#as(float, ...)`
-error: expected a value of type `double`
-    ┌─ floating_mistakes.c6:19:9
- 19 │      d = x;
-    │          ^ has type `float`
-    = write the conversion: `#as(double, ...)`
-error: expected a value of type `double`
-    ┌─ floating_mistakes.c6:20:9
- 20 │      d = n;
-    │          ^ has type `int`
-    = write the conversion: `#as(double, ...)`
-error: expected a value of type `double`
-    ┌─ floating_mistakes.c6:21:9
- 21 │      d = l;
-    │          ^ has type `long`
-    = write the conversion: `#as(double, ...)`
-error: expected a value of type `double`
-    ┌─ floating_mistakes.c6:22:9
- 22 │      d = b;
-    │          ^ has type `bool`
-    = write the conversion: `#as(double, ...)`
-error: expected a value of type `int`
-    ┌─ floating_mistakes.c6:23:9
- 23 │      n = d;
-    │          ^ has type `double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
-error: expected a value of type `bool`
-    ┌─ floating_mistakes.c6:24:9
- 24 │      b = d;
-    │          ^ has type `double`
-    = compare it: `... != 0`
 error: expected a value of type `int*`
     ┌─ floating_mistakes.c6:25:9
  25 │      p = 0.0;
     │          ^^^ has type `double`
-error: both operands of `+` must have the same type
-    ┌─ floating_mistakes.c6:26:5
- 26 │      x + d;
-    │      ^^^^^ `float` and `double`
-    = write the conversion: `#as(double, ...)`
-error: both operands of `+` must have the same type
-    ┌─ floating_mistakes.c6:27:5
- 27 │      n + d;
-    │      ^^^^^ `int` and `double`
-    = write the conversion: `#as(double, ...)`
-error: both operands of `*` must have the same type
-    ┌─ floating_mistakes.c6:28:5
- 28 │      n * 0.5 + d;
-    │      ^^^^^^^ `int` and `double`
-    = write the conversion: `#as(double, ...)`
-error: both operands of `*` must have the same type
-    ┌─ floating_mistakes.c6:29:6
- 29 │      (d * n);
-    │       ^^^^^ `double` and `int`
-    = write the conversion: `#as(double, ...)`
-error: both operands of `*` must have the same type
-    ┌─ floating_mistakes.c6:30:6
- 30 │      (l * d);
-    │       ^^^^^ `long` and `double`
-    = write the conversion: `#as(double, ...)`
-error: both operands of `*` must have the same type
-    ┌─ floating_mistakes.c6:31:6
- 31 │      (n * 0.5);
-    │       ^^^^^^^ `int` and `double`
-    = write the conversion: `#as(double, ...)`
-error: both operands of `*` must have the same type
-    ┌─ floating_mistakes.c6:32:6
- 32 │      (n * 1.0);
-    │       ^^^^^^^ `int` and `double`
-    = write the conversion: `#as(double, ...)`
-error: expected a value of type `int`
-    ┌─ floating_mistakes.c6:33:10
- 33 │      n += 1.0;
-    │           ^^^ has type `double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
-error: both operands of `==` must have the same type
-    ┌─ floating_mistakes.c6:34:5
- 34 │      b == 1.0;
-    │      ^^^^^^^^ `bool` and `double`
-error: both operands of `==` must have the same type
-    ┌─ floating_mistakes.c6:35:5
- 35 │      n == 1.0;
-    │      ^^^^^^^^ `int` and `double`
-    = write the conversion: `#as(double, ...)`
-error: both operands of `<` must have the same type
-    ┌─ floating_mistakes.c6:37:5
- 37 │      d < 1.0f;
-    │      ^^^^^^^^ `double` and `float`
-    = write the conversion: `#as(double, ...)`
-error: both operands of `?:` must have the same type
-    ┌─ floating_mistakes.c6:39:5
- 39 │      b ? n : 1.0;
-    │      ^^^^^^^^^^^ `int` and `double`
-    = write the conversion: `#as(double, ...)`
 error: the operands of `%` must be integers
     ┌─ floating_mistakes.c6:40:5
  40 │      d % 2;
-    │      ^^^^^ of `double`
+    │      ^ of `double`
 error: the operands of `%` must be integers
     ┌─ floating_mistakes.c6:41:5
  41 │      d %= 2;
@@ -171,7 +34,7 @@ error: the operands of `%` must be integers
 error: the operands of `<<` must be integers
     ┌─ floating_mistakes.c6:42:5
  42 │      d << 1;
-    │      ^^^^^^ of `double`
+    │      ^ of `double`
 error: the operands of `<<` must be integers
     ┌─ floating_mistakes.c6:43:5
  43 │      d <<= 1;
@@ -179,7 +42,7 @@ error: the operands of `<<` must be integers
 error: the operands of `&` must be integers
     ┌─ floating_mistakes.c6:44:6
  44 │      (d & d);
-    │       ^^^^^ of `double`
+    │       ^ of `double`
 error: the operands of `|` must be integers
     ┌─ floating_mistakes.c6:45:5
  45 │      d |= 1;
@@ -187,11 +50,11 @@ error: the operands of `|` must be integers
 error: the operands of `^` must be integers
     ┌─ floating_mistakes.c6:46:5
  46 │      d ^ 1;
-    │      ^^^^^ of `double`
+    │      ^ of `double`
 error: the operands of `>>` must be integers
     ┌─ floating_mistakes.c6:47:5
  47 │      d >> 1;
-    │      ^^^^^^ of `double`
+    │      ^ of `double`
 error: the operands of `~` must be integers
     ┌─ floating_mistakes.c6:48:5
  48 │      ~d;
@@ -203,16 +66,7 @@ error: the operands of `~` must be integers
 error: the operands of `%` must be integers
     ┌─ floating_mistakes.c6:50:5
  50 │      1.5 % 2;
-    │      ^^^^^^^ of `double`
-error: the operands of `<<` must be integers
-    ┌─ floating_mistakes.c6:51:22
- 51 │      double shifted = 1 << 3;
-    │                       ^^^^^^ of `double`
-error: a division of integer literals must not be used as a `double`
-    ┌─ floating_mistakes.c6:52:10
- 52 │      d += 1 / 2;
-    │           ^^^^^ divides two integers
-    = write `1.0 / 2` to divide as floating numbers
+    │      ^^^ of `double`
 error: only a function can be called
     ┌─ floating_mistakes.c6:55:5
  55 │      d();
@@ -241,16 +95,10 @@ error: a `switch` must be on an integer, a `bool`, an enum or an enum union
     ┌─ floating_mistakes.c6:61:12
  61 │      switch (d) { }
     │             ^^^ has type `double`
-error: expected a value of type `int`
+error: the value of a `case` must be an integer
     ┌─ floating_mistakes.c6:62:23
  62 │      switch (n) { case 1.0: }
     │                        ^^^ has type `double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
-error: expected a value of type `int`
-    ┌─ floating_mistakes.c6:63:7
- 63 │      f(1.0, 1, 1, 1, true, p);
-    │        ^^^ has type `double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: what is `const` must not be assigned to
     ┌─ floating_mistakes.c6:65:5
  65 │      fixed = 2;
@@ -271,11 +119,6 @@ error: a braced initializer for `double` is not implemented yet
     ┌─ floating_mistakes.c6:69:9
  69 │      d = { 1 };
     │          ^^^^^ 
-error: expected a value of type `int`
-    ┌─ floating_mistakes.c6:72:23
- 72 │  int result() { return 0.0; }
-    │                        ^^^ has type `double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: every path through a function that returns `double` must return a value
     ┌─ floating_mistakes.c6:73:20
  73 │  double missing() { }

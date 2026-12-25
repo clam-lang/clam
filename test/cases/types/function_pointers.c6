@@ -66,10 +66,10 @@ void h(int(int)* p, int(int)*? q, void* v, int n, S s) {
     n ? p : v;
     int x = p;
     bool b = p;
-    #as(void*, p);
-    #as(long, p);
-    #as(F, p);
-    #as(F*, v);
+    #cast(void*, p);
+    #cast(long, p);
+    #cast(F, p);
+    #cast(F*, v);
     switch (p) { case 1: }
     auto a = none;
     a = f;

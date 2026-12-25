@@ -29,7 +29,6 @@ let rec expr (e : expr) =
   | Load p | Address_of p | Step { target = p; _ } -> place p
   | Member_of { value = operand; _ }
   | Coerce operand
-  | Convert operand
   | Bit_not operand
   | Not operand
   | Length_of operand
@@ -40,8 +39,7 @@ let rec expr (e : expr) =
   | Case_of { payload; _ } -> option payload
   | Call { callee; args } -> List.concat_map expr (callee :: args)
   | Compare (_, a, b) -> expr a @ expr b
-  | Narrow { value; at }
-  | Truncate { value; at }
+  | Convert { value; at }
   | In_range { value; at; _ }
   | To_enum { value; at; _ }
   | Negate { operand = value; at }
@@ -125,9 +123,8 @@ let local ({ initializer_; _ } : local) = option initializer_
 let header { declared; condition } =
   List.concat_map local declared @ expr condition
 
-(* The right operand of `/=` is of the type of the result. *)
-let compound ({ op; at } : compound) (value : expr) =
-  with_one_known value.ty op ~lhs:None ~rhs:(constant value) ~at
+let compound ({ op; at; computed_in; _ } : compound) (value : expr) =
+  with_one_known computed_in op ~lhs:None ~rhs:(constant value) ~at
 
 let rec stmt = function
   | Local l -> local l

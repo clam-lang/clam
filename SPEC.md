@@ -922,7 +922,7 @@ generic-function-name:
 - They are written explicitly only when neither determines them. If they are neither written nor determined, it is an error.
 - Type arguments are written for all of the type parameters or for none. In a written list, `auto` in place of a type means that argument is inferred: `map::<int, auto>(&v, widen)`.
 - Matching is exact. An argument whose type mentions a type parameter must have exactly the parameter's type once the type arguments are filled in; no coercion is applied to it. `fill(arr, 0)` with `int[4] arr` and a parameter `T[]` is an error, and is written `fill(arr[..], 0)` or `fill::<int>(arr, 0)`.
-- A literal with no type of its own does not determine a type parameter. It takes the type the other arguments determine: in `v.push(1)` with `Vec<int> v`, `T` is `int` and `1` is an `int`.
+- **Unspecified**: whether a literal determines a type parameter. A literal has C's type (section 4), so by the rule above `v.push(1)` with `Vec<uint8_t> v` would be an error, as `1` is an `int`.
 - With type arguments written in full, arguments are passed as to any other function, coercions included.
 
 ### Instantiation
@@ -1106,6 +1106,7 @@ Modules:
 Generics:
 
 - Whether inference should look through coercions (exact matching is the starting rule).
+- Whether a literal determines a type parameter.
 
 C interoperation:
 

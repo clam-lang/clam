@@ -41,14 +41,12 @@ and desc =
       (** an enum union that holds this case. One that is [Void] has no payload.
       *)
   | Coerce of expr  (** to the type of the whole *)
-  | Convert of expr
-      (** a number or a `bool` to the type of the whole. An integer type keeps
-          the low bits, and a floating type has the nearest value. *)
-  | Narrow of { value : expr; at : Span.t }
-      (** a number to the integer type of the whole, checked to have it *)
-  | Truncate of { value : expr; at : Span.t }
-      (** a floating number to the integer type of the whole, without its
-          fraction, and checked to fit *)
+  | Convert of { value : expr; at : Span.t }
+      (** as C's cast to the type of the whole. An integer type keeps the low
+          bits of an integer, and drops the fraction of a floating number, which
+          is checked to fit. A floating type has the nearest value, and `bool`
+          is whether there is one other than zero. To `void`, the value is
+          dropped. *)
   | In_range of { value : expr; range : Integer.range; at : Span.t }
       (** what is stored in a bit-field, checked to be a value it has *)
   | To_enum of { value : expr; enumerators : Ty.enumerator list; at : Span.t }
@@ -73,7 +71,11 @@ and desc =
   | Bit_not of expr
   | Not of expr  (** of a condition, as the operands of [And] and [Or] are *)
   | Arith of { op : Operator.arith; lhs : expr; rhs : expr; at : Span.t }
+      (** The operands have the type of the whole, except that the count of a
+          shift has an integer type of its own. *)
   | Compare of Operator.compare * expr * expr
+      (** This, [Not], [And] and [Or] are of type [Bool], and are converted to
+          C's `int` where they are not conditions. *)
   | And of expr * expr
   | Or of expr * expr
   | Conditional of { condition : expr; then_ : expr; else_ : expr }
@@ -113,7 +115,12 @@ and sequence =
   | In_slice of expr
   | At_pointer of expr
 
-type compound = { op : Operator.arith; at : Span.t }
+type compound = {
+  op : Operator.arith;
+  at : Span.t;
+  target_ty : Ty.t;
+  computed_in : Ty.t;  (** which the target's value converts to and back from *)
+}
 (** The operator of [+=] and the like. *)
 
 (** Names a loop or a `switch`, unique in a function. *)

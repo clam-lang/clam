@@ -7,7 +7,7 @@ error: empty raw identifier
     ┌─ raw_identifier_empty_in_message.c6:1:18
   1 │  typedef unsigned `` x;
     │                   ^^ must hold a name between the backticks
-error: a conversion must be written with the macro `#as`: `#as(T, ``)`
+error: a cast must be written with the macro `#cast`: `#cast(T, ``)`
     ┌─ raw_identifier_empty_in_message.c6:2:16
   2 │  void f() { x = (T) ``; }
     │                 ^^^ a C cast

@@ -22,8 +22,3 @@ error: both operands of `==` must have the same type
     ┌─ main.c6:14:12
  14 │      return p == q;
     │             ^^^^^^ `main::P` and `a::P`
-error: expected a value of type `int`
-    ┌─ main.c6:14:12
- 14 │      return p == q;
-    │             ^^^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`

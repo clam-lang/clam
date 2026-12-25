@@ -15,19 +15,7 @@ let may_be_null =
    never is"
 
 let written_as ty =
-  Format.asprintf "write the conversion: `#as(%a, ...)`" Ty.pp ty
-
-let may_lose ty =
-  Format.asprintf
-    "a value may not fit: `#narrow(%a, ...)` checks that it does, and `#trunc` \
-     keeps its low bits"
-    Ty.pp ty
-
-let may_lose_fraction ty =
-  Format.asprintf
-    "a value may not fit: `#trunc(%a, ...)` drops its fraction, and `#narrow` \
-     checks that it has none"
-    Ty.pp ty
+  Format.asprintf "write the conversion: `#cast(%a, ...)`" Ty.pp ty
 
 let written_to_enum ty =
   Format.asprintf
@@ -36,20 +24,8 @@ let written_to_enum ty =
     Ty.pp ty
 
 let through_integer underlying =
-  Format.asprintf "convert it to an integer first: `#as(%a, ...)`" Integer.pp
+  Format.asprintf "convert it to an integer first: `#cast(%a, ...)`" Integer.pp
     underlying
-
-(* What can be said of a number that is converted to another type of number. *)
-let number_note ~(from : Ty.t) ~(into : Ty.t) =
-  match (from, into) with
-  | _ when Ty.converts ~from ~into -> [ written_as into ]
-  | _, Enum _ -> [ written_to_enum into ]
-  | Enum { underlying; _ }, Integer _ -> [ through_integer underlying ]
-  | Integer _, Integer _ -> [ may_lose into ]
-  | Floating _, Integer _ -> [ may_lose_fraction into ]
-  | _ -> []
-
-let compare_with_zero = "compare it: `... != 0`"
 
 (* Whether the types would convert if what is pointed to had no qualifiers. *)
 let loses_qualifiers ~expected ~found =
@@ -88,10 +64,8 @@ let is_char ({ ty; _ } : Ty.slot) =
 
 let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   match (expected, found) with
-  | (Integer _ | Floating _), (Integer _ | Floating _ | Bool | Enum _)
-  | Enum _, Integer _ ->
-      number_note ~from:found ~into:expected
-  | Bool, (Integer _ | Floating _) -> [ compare_with_zero ]
+  | (Integer _ | Floating _ | Bool), Enum _ -> [ written_as expected ]
+  | Enum _, Integer _ -> [ written_to_enum expected ]
   | (Pointer _ | Optional _), Integer _ -> [ use_nullptr ]
   | Pointer _, Optional _ -> [ may_be_null ]
   | (Pointer a | Optional (Pointer a)), Slice b when is_char a && is_char b ->
@@ -126,12 +100,6 @@ let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
   match (lhs, rhs) with
   | (Pointer _ | Optional _), Integer _ | Integer _, (Pointer _ | Optional _) ->
       [ use_nullptr ]
-  | Integer a, Integer b when Integer.contains a b -> [ written_as lhs ]
-  | Integer a, Integer b when Integer.contains b a -> [ written_as rhs ]
-  | Integer _, Integer _ -> [ "neither type has every value of the other" ]
-  | Floating a, Floating b -> [ written_as (Floating (Floating.wider a b)) ]
-  | Floating _, Integer _ -> [ written_as lhs ]
-  | Integer _, Floating _ -> [ written_as rhs ]
   | Enum { underlying; _ }, Integer _ | Integer _, Enum { underlying; _ } ->
       [ through_integer underlying ]
   | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
@@ -286,6 +254,9 @@ let length_not_integer span ty =
 let enumerator_not_integer span ty =
   has_type span ty "the value of an enumerator must be an integer"
 
+let case_not_integer span ty =
+  has_type span ty "the value of a `case` must be an integer"
+
 let width_not_integer span ty =
   has_type span ty "the width of a bit-field must be an integer"
 
@@ -376,26 +347,9 @@ let no_member_given span ~without_zero ty =
 let several_members span ty =
   one_member span ~label:"a second value" ~notes:[] ty
 
-let arithmetic_on_bool span =
-  Diagnostic.error span ~label:"arithmetic on `bool`"
-    ~notes:[ "convert it first: `#as(int, ...)`" ]
-    "the operands of an arithmetic operator must not be `bool`"
-
-let does_not_fit span ty =
+let literal_too_large span ty =
   Diagnostic.error span ~label:"does not fit"
     (Format.asprintf "the value of a literal must fit its type, `%a`" Ty.pp ty)
-
-let not_exact span ty =
-  Diagnostic.error span
-    ~label:(Format.asprintf "`%a` does not have this value" Ty.pp ty)
-    ~notes:[ "with a `.0` after it, it is the nearest value" ]
-    "an integer literal must have its exact value"
-
-let integer_division span ty =
-  Diagnostic.error span ~label:"divides two integers"
-    ~notes:[ "write `1.0 / 2` to divide as floating numbers" ]
-    (Format.asprintf "a division of integer literals must not be used as a `%a`"
-       Ty.pp ty)
 
 let text span (error : Text.error) =
   let label, message =
@@ -414,6 +368,7 @@ let text span (error : Text.error) =
 
 let too_large span =
   Diagnostic.error span ~label:"does not fit"
+    ~notes:[ "a decimal literal is signed unless it ends in `u`" ]
     "the value of a literal must fit an integer type"
 
 (* Conversions *)
@@ -426,30 +381,29 @@ let conversion_arguments span macro =
 let no_conversion span ~(from : Ty.t) ~(into : Ty.t) =
   let notes =
     match (from, into) with
-    | (Integer _ | Floating _ | Enum _), Integer _ | Integer _, Enum _ ->
-        number_note ~from ~into
-    | (Integer _ | Floating _), Bool -> [ compare_with_zero ]
-    | Optional _, Pointer _ -> [ may_be_null ]
+    | (Integer _ | Floating _ | Bool), Enum _ -> [ written_to_enum into ]
     | _ -> []
   in
   let from, into = pair from into in
   Diagnostic.error span
     ~label:(Format.asprintf "from `%s` to `%s`" from into)
-    ~notes "`#as` must be given a type that has every value of its operand's"
+    ~notes "`#cast` must be given types that C casts between"
 
-let not_integers span macro ~(from : Ty.t) ~(into : Ty.t) =
+let casts_away_null span ~(from : Ty.t) ~into =
   let notes =
-    match (from, into) with
-    | (Integer _ | Floating _), Bool -> [ compare_with_zero ]
-    | _ when Ty.converts ~from ~into -> [ written_as into ]
-    | Integer _, Enum _ | Enum _, Integer _ -> number_note ~from ~into
-    | _ -> []
+    match from with
+    | Optional _ ->
+        [
+          Format.asprintf
+            "cast to `%a?` and check that, or write `p!` where it never is"
+            Ty.pp into;
+        ]
+    | _ -> [ Format.asprintf "cast to `%a?` and check that" Ty.pp into ]
   in
   let from, into = pair from into in
   Diagnostic.error span
     ~label:(Format.asprintf "from `%s` to `%s`" from into)
-    ~notes
-    (Format.asprintf "`%s` must convert a number to an integer type" macro)
+    ~notes "`#cast` must not make what may be null a pointer that never is"
 
 let not_to_enum span ty =
   Diagnostic.error span

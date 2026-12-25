@@ -1,0 +1,35 @@
+module c = #include "<stdio.h>";
+
+type Pair = struct { int first; int second; };
+
+int calls = 0;
+int called() { calls++; return calls; }
+
+int main() {
+    Pair pair = { 1, 2 };
+    int* second = &pair.second;
+    uintptr_t address = #cast(uintptr_t, second);
+    int* found = #cast(int*?, address)!;
+    *found = 7;
+    c::printf(c"%d %d\n", pair.second, #cast(int*?, address) == second);
+
+    void* untyped = &pair;
+    Pair* typed = #cast(Pair*, untyped);
+    c::printf(c"%d\n", typed.second);
+
+    const int* fixed = &pair.first;
+    *#cast(int*, fixed) = 9;
+    c::printf(c"%d\n", pair.first);
+
+    int*? absent = nullptr;
+    int n = 3;
+    c::printf(c"%d %d %d\n", #cast(bool, absent), #cast(bool, n), #cast(bool, nullptr));
+
+    #cast(void, called());
+    c::printf(c"%d\n", calls);
+
+    int()*? unknown = #cast(int()*?, called);
+    if (unknown) c::printf(c"%d\n", unknown());
+    c::printf(c"%d %d\n", #cast(uint8_t, 300), #cast(int, -3.7));
+    return 0;
+}

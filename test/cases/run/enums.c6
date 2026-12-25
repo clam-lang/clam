@@ -9,7 +9,7 @@ type Item = struct { enum { PLAIN, FANCY } kind; int count; };
 enum : short { NEGATIVE = -3, POSITIVE = 3 } sign = NEGATIVE;
 Color favourite = GREEN;
 Color[3] all = { RED, GREEN, BLUE };
-int six = #as(int, BLUE);
+int six = #cast(int, BLUE);
 Color converted = #to_enum(Color, 6);
 
 Color next(Color c) {
@@ -35,9 +35,9 @@ int or_default(Color c) {
 }
 
 int main() {
-    stdio::printf(c"%d %d %d\n", #as(int, RED), #as(int, GREEN), #as(int, BLUE));
-    stdio::printf(c"%d %d %d\n", #as(int, SMALL), #as(int, MEDIUM), #as(int, LARGE));
-    stdio::printf(c"%ld %ld\n", #as(long, LOW), #as(long, HIGH));
+    stdio::printf(c"%d %d %d\n", #cast(int, RED), #cast(int, GREEN), #cast(int, BLUE));
+    stdio::printf(c"%d %d %d\n", #cast(int, SMALL), #cast(int, MEDIUM), #cast(int, LARGE));
+    stdio::printf(c"%ld %ld\n", #cast(long, LOW), #cast(long, HIGH));
     stdio::printf(c"%d %d %d\n", sign, six, converted);
 
     Color c = RED;

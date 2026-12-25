@@ -35,7 +35,6 @@ let rec of_expr : expr -> ty list = function
   | Slice_pointer e
   | Slice_length e
   | Floating_negate e
-  | Narrow { value = e; _ }
   | In_range { value = e; _ }
   | Floating_to_integer { value = e; _ } ->
       of_expr e

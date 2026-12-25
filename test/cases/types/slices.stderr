@@ -10,16 +10,10 @@ error: the initializer of a module's variable must be a constant expression
     ┌─ slices.c6:4:16
   4 │  int[] copied = past;
     │                 ^^^^ not constant
-error: expected a value of type `int`
-    ┌─ slices.c6:5:20
-  5 │  int[] wrong = { 1, true };
-    │                     ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
-error: expected a value of type `int`
+error: the initializer of a module's variable must be a constant expression
     ┌─ slices.c6:6:13
   6 │  int count = numbers[..].len;
-    │              ^^^^^^^^^^^^^^^ has type `unsigned long`
-    = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits
+    │              ^^^^^^^^^^^^^^^ not constant
 error: expected a value of type `int*`
     ┌─ slices.c6:12:9
  12 │      p = xs;
@@ -57,10 +51,6 @@ error: only an array or a slice can be sliced
     ┌─ slices.c6:21:5
  21 │      c[0..1];
     │      ^ has type `bool`
-error: an index must be an integer
-    ┌─ slices.c6:22:8
- 22 │      xs[c..];
-    │         ^ has type `bool`
 error: an index must be an integer
     ┌─ slices.c6:23:10
  23 │      xs[..p];
@@ -117,10 +107,10 @@ error: the operands of `==` must be numbers, `bool`s or pointers
     ┌─ slices.c6:35:5
  35 │      xs == xs;
     │      ^^^^^^^^ compares two `int[]`
-error: both operands of `+` must have the same type
+error: the operands of an arithmetic operator must be numbers
     ┌─ slices.c6:36:5
  36 │      xs + 1;
-    │      ^^^^^^ `int[]` and `int`
+    │      ^^ arithmetic on `int[]`
 error: a condition must be a number, a `bool` or a pointer
     ┌─ slices.c6:37:6
  37 │      !xs;

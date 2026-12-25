@@ -188,13 +188,26 @@ let rec coerces ~from ~into =
       | Slice _ | Error ) ) ->
       false
 
-let converts ~from ~into =
-  match (from, into) with
-  | (Integer from | Enum { underlying = from; _ }), Integer into ->
-      Integer.contains into from
-  | (Integer _ | Floating _ | Bool | Enum _), Floating _ | Bool, Integer _ ->
-      true
-  | _ -> false
+let is_arithmetic = function
+  | Integer _ | Floating _ | Bool -> true
+  | Void | Pointer _ | Optional _ | Nullptr | Function _ | Enum _ | Struct _
+  | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error ->
+      false
+
+let promoted = function
+  | Integer ty -> Integer (Integer.promoted ty)
+  | Bool -> Integer Integer.int
+  | ( Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _ | Enum _
+    | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error
+      ) as ty ->
+      ty
+
+let common a b =
+  match (a, b) with
+  | Floating a, Floating b -> Floating (Floating.wider a b)
+  | (Floating _ as ty), _ | _, (Floating _ as ty) -> ty
+  | Integer a, Integer b -> Integer (Integer.wider a b)
+  | _ -> failwith "the common type of what is not a number"
 
 let points_to_function = function
   | Pointer { ty = Function _; _ } | Optional (Pointer { ty = Function _; _ })

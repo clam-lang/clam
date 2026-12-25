@@ -30,7 +30,7 @@ int main() {
     n = sizeof(struct own::forward);
     enum own::color z = own::RED;
     n = q.z;
-    #as(struct own::point, 1);
+    #cast(struct own::point, 1);
     struct own::forward*? m = nullptr;
     m!.x;
     *m!;

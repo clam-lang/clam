@@ -14,9 +14,9 @@ int main() {
     c::printf(c"%d %c %s %d %llu\n", 42, 'x', c"text", small, 18446744073709551615ull);
     show(c"EOF", c::EOF);
     show(c"INT_MIN", c::INT_MIN);
-    show(c"strlen", #narrow(int, c::strlen(c"four")));
+    show(c"strlen", #cast(int, c::strlen(c"four")));
     size_t same = string::strlen(c"abc");
-    show(c"same", #narrow(int, same));
+    show(c"same", #cast(int, same));
 
     char*? home = c::getenv(c"C6_NOT_SET");
     show(c"null", home == nullptr ? 1 : 0);
@@ -29,8 +29,8 @@ int main() {
     own::Point p = { 1, 2, { 3, 4, 5 }, nullptr };
     again::Point q = p;
     own::Point linked = { 6, 7, { 8, 9, 10 }, &q };
-    show(c"y", #narrow(int, linked.next!.y));
-    show(c"rest", #as(int, linked.next!.rest[2]));
+    show(c"y", #cast(int, linked.next!.y));
+    show(c"rest", #cast(int, linked.next!.rest[2]));
     c::div_t d = c::div(17, 5);
     show(c"quot", d.quot);
     show(c"rem", d.rem);
@@ -43,8 +43,8 @@ int main() {
     c::printf(c"BIG %llu\n", own::BIG);
     show(c"LETTER", own::LETTER);
     own::count n = 5;
-    show(c"count", #narrow(int, n));
-    show(c"own strlen", #narrow(int, own::strlen(c"12345")));
+    show(c"count", #cast(int, n));
+    show(c"own strlen", #cast(int, own::strlen(c"12345")));
     switch (3) { case own::LIMIT: break; case own::GREEN + 1: c::puts(c"case"); break; default: }
     c::fflush(c::stdout);
     return 0;

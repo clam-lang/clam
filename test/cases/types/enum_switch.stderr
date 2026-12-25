@@ -42,10 +42,10 @@ error: the value of a `case` must be a constant expression
  46 │      switch (c) { case c: default: }
     │                        ^ not constant
 error: expected a value of type `int`
-    ┌─ enum_switch.c6:47:33
- 47 │      switch (#as(int, c)) { case RED: }
-    │                                  ^^^ has type `Color`
-    = write the conversion: `#as(int, ...)`
+    ┌─ enum_switch.c6:47:35
+ 47 │      switch (#cast(int, c)) { case RED: }
+    │                                    ^^^ has type `Color`
+    = write the conversion: `#cast(int, ...)`
 error: each `case` of a `switch` must have a different value
     ┌─ enum_switch.c6:48:28
  48 │      switch (c) { case RED: case RED: default: }

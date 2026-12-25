@@ -16,7 +16,7 @@ Small[2] table = { { .b = 7 }, { .text = { 'h', 'i', '!' } } };
 float area(Shape s) {
     switch (s) {
         case .circle(r): return 3.0 * r * r;
-        case .rect(r): return #as(float, r.w * r.h);
+        case .rect(r): return #cast(float, r.w * r.h);
         case .empty: return 0;
     }
 }

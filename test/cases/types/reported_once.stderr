@@ -14,11 +14,6 @@ error: nothing named `missing` is in scope
     ┌─ reported_once.c6:5:5
   5 │      missing(x, true + 1);
     │      ^^^^^^^ not declared
-error: the operands of an arithmetic operator must not be `bool`
-    ┌─ reported_once.c6:5:16
-  5 │      missing(x, true + 1);
-    │                 ^^^^^^^^ arithmetic on `bool`
-    = convert it first: `#as(int, ...)`
 error: nothing named `missing` is in scope
     ┌─ reported_once.c6:6:9
   6 │      x = missing ? 1 : 2;

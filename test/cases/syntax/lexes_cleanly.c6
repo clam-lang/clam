@@ -14,7 +14,7 @@ int main(int argc, char*[] argv) {
     auto u = { u8"c", u"d", U"e", L"f" };
     int[] xs = v[0][1..2];
     int n = argc >> 1 >= 2 ? xs.len : -1;
-    n >>= #as(int, n);
+    n >>= #cast(int, n);
     long line = 1 + \
         2;
     return n;

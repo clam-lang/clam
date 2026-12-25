@@ -1,4 +1,0 @@
-int main() {
-    int n = 256;
-    uint8_t small = #narrow(uint8_t, n);
-}

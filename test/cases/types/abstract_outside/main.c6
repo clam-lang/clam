@@ -25,7 +25,7 @@ int main() {
     t + 1;
     sizeof(m::T);
     sizeof(Alias);
-    #as(m::T, 1);
+    #cast(m::T, 1);
     &*t;
     m::by_value(1);
     m::returned();

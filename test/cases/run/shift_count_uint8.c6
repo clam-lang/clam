@@ -1,5 +1,0 @@
-int main() {
-    uint8_t n = 1;
-    uint8_t count = 8;
-    n = n << count;
-}

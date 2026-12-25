@@ -44,19 +44,19 @@ int main() {
 
     Any a = { .many = { 1, 2, 3, 4 } };
     a = {};
-    c::printf(c"%ld %ld %d\n", a.many[0], a.many[3], #as(int, a.pointer == nullptr));
+    c::printf(c"%ld %ld %d\n", a.many[0], a.many[3], #cast(int, a.pointer == nullptr));
     a.point = { 3, 4 };
     a.point.y += 1;
     Any b = a;
     a.point.x = 0;
-    c::printf(c"%d %d %d\n", b.point.x, b.point.y, #as(int, zero.pointer == nullptr));
+    c::printf(c"%d %d %d\n", b.point.x, b.point.y, #cast(int, zero.pointer == nullptr));
 
     show({ true, { .f = 0.25 } });
     show({ .number = { trace(3) }, .is_float = false });
 
     Link last = { .value = 0 };
     Link start = { .next = &last };
-    c::printf(c"%d\n", #as(int, start.next! == &last));
+    c::printf(c"%d\n", #cast(int, start.next! == &last));
 
     Outer o = { .inner = { .i = 8 } };
     o = { { .i = trace(o.inner.i) } };

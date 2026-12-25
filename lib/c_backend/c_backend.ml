@@ -255,15 +255,9 @@ let rec pp_expr ppf = function
       Format.fprintf ppf "((%a)c6_present(%a, %a))" pp_ty ty pp_expr pointer
         pp_position at
   | Arith { op; ty; lhs; rhs; at } -> pp_arith ppf (spelling op) ty lhs rhs ~at
-  | Narrow { from; into; value; at } ->
-      let range : Integer.range =
-        { from = Integer.min into; to_ = Integer.max into }
-      in
-      pp_in_range ppf "narrow" from into range value ~at
-  | In_range { ty; value; range; at } ->
-      pp_in_range ppf "stored" ty ty range value ~at
-  | Floating_to_integer { from; into; fraction; value; at } ->
-      pp_to_integer ppf from into fraction value ~at
+  | In_range { ty; value; range; at } -> pp_in_range ppf ty range value ~at
+  | Floating_to_integer { from; into; value; at } ->
+      pp_to_integer ppf from into value ~at
   (* C promotes the operand, which gives bits the type does not have. *)
   | Bit_not (ty, e) -> Format.fprintf ppf "((%a)~%a)" Integer.pp ty pp_expr e
   | Floating_arith (op, a, b) ->
@@ -313,29 +307,28 @@ and pp_volatile ppf : place -> unit = function
       Format.fprintf ppf "%a.c6_0[%a]" pp_volatile place pp_expr index
 
 (* The checks are made in the widest type of the operand's sign. *)
-and pp_in_range ppf name from into { Integer.from = min; to_ = max } value ~at =
+and pp_in_range ppf ty { Integer.from = min; to_ = max } value ~at =
   let widest sign : Integer.t = Ranked (Long_long, sign) in
   let pp_max ppf () = pp_integer ppf (widest Unsigned) max in
-  match Integer.sign from with
+  match Integer.sign ty with
   | Signed ->
-      Format.fprintf ppf "((%a)c6_%s_signed(%a, %a, %a, %a))" Integer.pp into
-        name pp_expr value
+      Format.fprintf ppf "((%a)c6_stored_signed(%a, %a, %a, %a))" Integer.pp ty
+        pp_expr value
         (fun ppf -> pp_integer ppf (widest Signed))
         min pp_max () pp_position at
   | Unsigned ->
-      Format.fprintf ppf "((%a)c6_%s_unsigned(%a, %a, %a))" Integer.pp into name
+      Format.fprintf ppf "((%a)c6_stored_unsigned(%a, %a, %a))" Integer.pp ty
         pp_expr value pp_max () pp_position at
 
 (* The checks of a `float` are made as a `double`, which has its values. *)
-and pp_to_integer ppf from into fraction value ~at =
+and pp_to_integer ppf from into value ~at =
   let from, long =
     match (from : Floating.t) with
     | Float | Double -> (Floating.Double, "")
     | Long_double _ -> (from, "_long")
   in
   let { Floating.above; below } = Floating.truncatable into ~from in
-  let name = match fraction with Dropped -> "trunc" | Rejected -> "exact" in
-  Format.fprintf ppf "((%a)c6_%s%s_%s(%a, %a, %a, %a))" Integer.pp into name
+  Format.fprintf ppf "((%a)c6_to_integer%s_%s(%a, %a, %a, %a))" Integer.pp into
     long (sign_suffix into) pp_expr value (pp_floating from) above
     (pp_floating from) below pp_position at
 

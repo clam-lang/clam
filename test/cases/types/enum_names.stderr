@@ -41,8 +41,3 @@ error: expected the name of a type
     ┌─ enum_names.c6:12:5
  12 │      RED r;
     │      ^^^ not a type
-error: expected a value of type `int`
-    ┌─ enum_names.c6:13:12
- 13 │      return BLUE == RED;
-    │             ^^^^^^^^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`

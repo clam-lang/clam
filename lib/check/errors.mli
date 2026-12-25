@@ -11,6 +11,7 @@ val no_arithmetic : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_comparable : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
 val functions_in_order : Source.Span.t -> operator:string -> Diagnostic.t
 val not_a_condition : Source.Span.t -> Ty.t -> Diagnostic.t
+val case_not_integer : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_switchable : Source.Span.t -> Ty.t -> Diagnostic.t
 val type_as_value : Source.Span.t -> Diagnostic.t
 val not_a_pointer : Source.Span.t -> Ty.t -> Diagnostic.t
@@ -63,15 +64,8 @@ val no_member_given :
   Source.Span.t -> without_zero:Ty.field option -> Ty.t -> Diagnostic.t
 
 val several_members : Source.Span.t -> Ty.t -> Diagnostic.t
-val arithmetic_on_bool : Source.Span.t -> Diagnostic.t
 val not_for_floating : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
-val does_not_fit : Source.Span.t -> Ty.t -> Diagnostic.t
-
-val not_exact : Source.Span.t -> Ty.t -> Diagnostic.t
-(** Of an integer literal of a floating type that does not have its value. *)
-
-val integer_division : Source.Span.t -> Ty.t -> Diagnostic.t
-(** Of literals, where a floating type is required. *)
+val literal_too_large : Source.Span.t -> Ty.t -> Diagnostic.t
 
 val not_for_c : Source.Span.t -> Ty.t -> Diagnostic.t
 (** For the `...` of a C function. *)
@@ -85,11 +79,7 @@ val conversion_arguments : Source.Span.t -> string -> Diagnostic.t
 (** Of the macro of that name. *)
 
 val no_conversion : Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
-
-val not_integers :
-  Source.Span.t -> string -> from:Ty.t -> into:Ty.t -> Diagnostic.t
-(** The macro of that name converts to integer types only. *)
-
+val casts_away_null : Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
 val not_a_value : Source.Span.t -> Diagnostic.t
 val not_a_function : Source.Span.t -> Diagnostic.t
 val optional_function : Source.Span.t -> Ty.t -> Diagnostic.t

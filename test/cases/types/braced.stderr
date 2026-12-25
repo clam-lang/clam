@@ -2,11 +2,6 @@ error: there must not be more values than `P` has members
     ┌─ braced.c6:8:19
   8 │      P a = { 1, 2, 3 };
     │                    ^ no member left for this
-error: expected a value of type `int`
-    ┌─ braced.c6:9:13
-  9 │      P b = { true, 2 };
-    │              ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
 error: `P` has no member `z`
     ┌─ braced.c6:10:14
  10 │      P c = { .z = 1 };
@@ -70,11 +65,6 @@ error: the type of a braced initializer must be known where it is
  24 │      auto t = { 1, 2 };
     │               ^^^^^^^^ of no known type
     = write the type before it: `(T){ ... }`
-error: expected a value of type `int`
-    ┌─ braced.c6:25:15
- 25 │      take({ 1, true });
-    │                ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
 error: a braced initializer must give every member a value
     ┌─ braced.c6:26:9
  26 │      a = { 5 };
@@ -105,11 +95,6 @@ error: expected the name of a type
     ┌─ braced.c6:31:6
  31 │      (n){ 1 };
     │       ^ not a type
-error: expected a value of type `int`
-    ┌─ braced.c6:32:15
- 32 │      (P){ .x = true, .y = 1 };
-    │                ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
 error: only a variable, a member, an element or what a pointer points to can be assigned to
     ┌─ braced.c6:34:5
  34 │      (P){ 1, 2 }.x = 2;

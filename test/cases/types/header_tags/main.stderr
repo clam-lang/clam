@@ -154,10 +154,10 @@ error: `struct point` has no member `z`
     ┌─ main.c6:32:11
  32 │      n = q.z;
     │            ^ not a member
-error: `#as` must be given a type that has every value of its operand's
+error: `#cast` must be given types that C casts between
     ┌─ main.c6:33:5
- 33 │      #as(struct own::point, 1);
-    │      ^^^^^^^^^^^^^^^^^^^^^^^^^ from `int` to `struct point`
+ 33 │      #cast(struct own::point, 1);
+    │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^ from `int` to `struct point`
 error: this C type must be used behind a pointer
     ┌─ main.c6:35:5
  35 │      m!.x;
@@ -177,11 +177,6 @@ error: nothing named `unknown` is in scope
     ┌─ main.c6:38:5
  38 │      unknown* s = nullptr;
     │      ^^^^^^^ not declared
-error: expected a value of type `int`
-    ┌─ main.c6:39:25
- 39 │      enum own::color t = 1.5;
-    │                          ^^^ has type `double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: module `own` has no `enum empty`
     ┌─ main.c6:40:15
  40 │      enum own::empty u;
@@ -190,7 +185,7 @@ error: expected a value of type `int`
     ┌─ main.c6:42:25
  42 │      enum own::color v = ONE;
     │                          ^^^ has type `Mine`
-    = write the conversion: `#as(int, ...)`
+    = write the conversion: `#cast(int, ...)`
 error: expected a value of type `Mine`
     ┌─ main.c6:43:14
  43 │      Mine w = own::RED;

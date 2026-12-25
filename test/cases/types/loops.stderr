@@ -1,27 +1,3 @@
-error: expected a value of type `int`
-    ┌─ loops.c6:2:18
-  2 │      for (int i = true; i < n; i++) {}
-    │                   ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
-error: both operands of `<` must have the same type
-    ┌─ loops.c6:3:21
-  3 │      for (int i = 0; i < true; i++) {}
-    │                      ^^^^^^^^ `int` and `bool`
-error: the operands of an arithmetic operator must not be `bool`
-    ┌─ loops.c6:4:28
-  4 │      for (bool b = false; ; b++) {}
-    │                             ^ arithmetic on `bool`
-    = convert it first: `#as(int, ...)`
-error: expected a value of type `int`
-    ┌─ loops.c6:5:14
-  5 │      for (n = true; ; n = false) {}
-    │               ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
-error: expected a value of type `int`
-    ┌─ loops.c6:5:26
-  5 │      for (n = true; ; n = false) {}
-    │                           ^^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
 error: a value of type `void` must not be used
     ┌─ loops.c6:6:12
   6 │      for (; g(); g()) {}

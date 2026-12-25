@@ -8,17 +8,13 @@ error: expected a value of type `int*`
   6 │      int* g = c ? p : q;
     │                       ^ has type `int*?`
     = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
-error: expected a value of type `int`
-    ┌─ conditional_types.c6:7:21
-  7 │      int h = c ? 1 : true;
-    │                      ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
 error: the type of a braced initializer must be known where it is
     ┌─ conditional_types.c6:9:18
   9 │      auto j = c ? { 1 } : 2;
     │                   ^^^^^ of no known type
     = write the type before it: `(T){ ... }`
-error: expected a value of type `int`
-    ┌─ conditional_types.c6:10:17
+error: both operands of `?:` must have the same type
+    ┌─ conditional_types.c6:10:13
  10 │      int k = c ? p : 1;
-    │                  ^ has type `int*`
+    │              ^^^^^^^^^ `int*` and `int`
+    = the null pointer is written `nullptr`

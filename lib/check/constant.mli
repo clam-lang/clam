@@ -1,12 +1,13 @@
 (** Constant expressions, as the initializer of a module's variable must be. *)
 
-(** What C23 leaves undefined for the operators on integers, and a [#narrow]. *)
+(** What C23 leaves undefined for the operators on integers, and what else is
+    checked. *)
 type undefined =
   | Overflow
   | Division_by_zero
   | Shift_count  (** negative, or not less than the width *)
   | Shift_of_negative  (** to the left *)
-  | Does_not_fit  (** in the type of a [#narrow] *)
+  | Does_not_fit  (** in the integer type a floating number is converted to *)
   | No_enumerator  (** has the operand of a [#to_enum] as its value *)
   | Out_of_bounds  (** of an array *)
   | Outside of Integer.range  (** the values of a bit-field *)

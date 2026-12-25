@@ -86,16 +86,6 @@ error: what is `const` must not be assigned to
     ┌─ bit_fields.c6:30:5
  30 │      o.a = 1;
     │      ^^^ has type `const int`
-error: expected a value of type `int`
-    ┌─ bit_fields.c6:31:11
- 31 │      p.a = true;
-    │            ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
-error: expected a value of type `int`
-    ┌─ bit_fields.c6:32:11
- 32 │      p.a = 1.5;
-    │            ^^^ has type `double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: only a function can be called
     ┌─ bit_fields.c6:33:5
  33 │      p.a();

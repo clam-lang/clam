@@ -1,2 +1,2 @@
-string_index.c6:1:53: check failed: index out of bounds
+string_index.c6:1:55: check failed: index out of bounds
 exit status 134

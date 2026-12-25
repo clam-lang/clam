@@ -16,11 +16,6 @@ error: a braced initializer must give every element a value
     ┌─ arrays.c6:7:19
   7 │  int*[2] no_null = {};
     │                    ^^ 0 of 2
-error: expected a value of type `int`
-    ┌─ arrays.c6:8:21
-  8 │  int[2] mixed = { 1, true };
-    │                      ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
 error: there must not be more values than `int[2][2]` has elements
     ┌─ arrays.c6:9:26
   9 │  int[2][2] flat = { 1, 2, 3, 4 };
@@ -57,10 +52,10 @@ error: the operands of `==` must be numbers, `bool`s or pointers
     ┌─ arrays.c6:21:5
  21 │      a == a;
     │      ^^^^^^ compares two `int[3]`
-error: both operands of `+` must have the same type
+error: the operands of an arithmetic operator must be numbers
     ┌─ arrays.c6:22:5
  22 │      a + 1;
-    │      ^^^^^ `int[3]` and `int`
+    │      ^ arithmetic on `int[3]`
 error: a condition must be a number, a `bool` or a pointer
     ┌─ arrays.c6:23:6
  23 │      !a;
@@ -82,10 +77,6 @@ error: expected a value of type `int*`
  27 │      p = a;
     │          ^ has type `int[3]`
 error: an index must be an integer
-    ┌─ arrays.c6:28:7
- 28 │      a[c];
-    │        ^ has type `bool`
-error: an index must be an integer
     ┌─ arrays.c6:29:7
  29 │      a[p];
     │        ^ has type `int*`
@@ -93,11 +84,6 @@ error: an index must be an integer
     ┌─ arrays.c6:30:7
  30 │      a[nullptr];
     │        ^^^^^^^ has type `nullptr_t`
-error: expected a value of type `int`
-    ┌─ arrays.c6:31:12
- 31 │      a[0] = true;
-    │             ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
 error: only a struct or a slice has members
     ┌─ arrays.c6:32:5
  32 │      a.len;
