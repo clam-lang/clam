@@ -38,8 +38,8 @@ type analysis = {
   uses : Resolve.t;  (** of the root, and empty for a [.clmi] *)
   types : Interface.t;  (** of the root and of the modules it includes *)
   functions : Typed.fn list;  (** of the root *)
-  header_places : C_include.place Symbol.Map.t;
-      (** where the C headers it includes declare their names *)
+  header_places : C_headers.places Symbol.Map.t;
+      (** where the names of the C headers it includes are *)
 }
 (** What an editor asks about a file. It is there when the file has errors. *)
 

@@ -144,11 +144,11 @@ let save directory (name, text) =
   Out_channel.with_open_bin (Filename.concat directory name) (fun channel ->
       output_string channel text)
 
-(* Open files and print the reply to a request at each place. C headers are only
-   on disk. *)
-let ask ?(headers = []) method_ files places =
+(* Open files and print the reply to a request at each place. Those that are
+   [saved] are only on disk. *)
+let ask ?(saved = []) method_ files places =
   in_directory @@ fun directory ->
-  List.iter (save directory) headers;
+  List.iter (save directory) saved;
   let ask i place = request (i + 1) method_ (position directory files place) in
   let replies =
     List.map (did_open directory) files @ List.mapi ask places
@@ -162,5 +162,11 @@ let ask ?(headers = []) method_ files places =
 
 let hover files places = ask "textDocument/hover" files places
 
-let definition ?headers files places =
-  ask ?headers "textDocument/definition" files places
+let definition ?saved files places =
+  ask ?saved "textDocument/definition" files places
+
+let declaration ?saved files places =
+  ask ?saved "textDocument/declaration" files places
+
+let implementation ?saved files places =
+  ask ?saved "textDocument/implementation" files places

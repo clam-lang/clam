@@ -26,7 +26,7 @@ type analysis = {
   uses : Resolve.t;
   types : Interface.t;
   functions : Typed.fn list;
-  header_places : C_include.place Symbol.Map.t;
+  header_places : C_headers.places Symbol.Map.t;
 }
 
 exception Failed of failure
