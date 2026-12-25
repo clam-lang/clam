@@ -26,6 +26,7 @@ Every declaration of a name must have the same type. The parts that differ becom
 - A braced initializer becomes `Members`, with every member once, in the order written. One that is left out is reported. For an array it becomes `Elements`, or `Zeroes` for `{}`, and for a slice a `Slice_literal`.
 - `Typed.sequence` is what can be indexed: an array in a place, a slice or a pointer. An array that is converted to a slice becomes a `Part` with no bounds, the same as `xs[..]`.
 - The type that is required of a `?:` is required of each branch, so that a branch can be a braced initializer.
+- A string literal becomes a `Text` of its units, which `Text.units` decodes. Its type says whether it is a slice of them or, for `c"..."`, a pointer to them.
 - A literal, or arithmetic on nothing but literals, is *untyped* (`is_untyped`). It takes the type its context requires, or the other operand's. With neither it is the widest of the types that C gives its literals (`own_type`). A `-` directly before a literal is part of its value, since the smallest value of a type has no literal of its own.
 - `Constant.eval` evaluates the initializer of a module's variable, which can be a struct, an array, a slice, or the address of a module's variable or of a part of one. It rejects what a check would stop at run time.
 - `Statement` gives each loop and `switch` a `Typed.label`, and finds the one that each `break` and `continue` means. `fallthrough;` becomes the `ending` of its clause.

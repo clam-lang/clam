@@ -1,0 +1,49 @@
+extern int puts(const char* s);
+
+char[] mutable = "a";
+const char* pointer = "a";
+const char*? maybe = "a";
+char* c_mutable = c"a";
+const char[] slice = c"a";
+char[2] array = "a";
+char[*] counted = "a";
+const unsigned char[] bytes = "a";
+const char[] utf8 = u8"a";
+const char8_t[] good = u8"a";
+char one = "a";
+
+const char[] unknown = "\q";
+const char[] no_digits = "\x";
+const char[] short_name = "\u12";
+const char[] surrogate = "\uD800";
+const char[] beyond = "\U00110000";
+const char[] large = "\x100";
+const char[] large_octal = "\777";
+const char16_t[] fits = u"\x100";
+const char16_t[] large_wide = u"\x10000";
+const char[] mixed = "a" c"b";
+const char[] mixed_wide = u"a" "b";
+int character = '\q';
+int large_character = '\x100';
+
+void f(const char[] s, const char* p) {
+    puts("a");
+    puts(s);
+    puts(s.ptr);
+    "a"[0] = 'b';
+    c"a"[0] = 'b';
+    s[0] = 'b';
+    "a" = s;
+    &"a";
+    "a" == "a";
+    "a" + "b";
+    "a" + 1;
+    if ("a") {}
+    !"a";
+    *"a";
+    "a".size;
+    switch ("a") { default: }
+    p = s;
+    s = p;
+    #as(const char*, s);
+}

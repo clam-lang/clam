@@ -1,0 +1,167 @@
+error: expected a value of type `char[]`
+    ┌─ strings.c6:3:18
+  3 │  char[] mutable = "a";
+    │                   ^^^ has type `const char[]`
+    = a conversion must not remove `const`
+error: expected a value of type `const char*`
+    ┌─ strings.c6:4:23
+  4 │  const char* pointer = "a";
+    │                        ^^^ has type `const char[]`
+    = a slice has no NUL after it: a C string is written `c"..."`
+error: expected a value of type `const char*?`
+    ┌─ strings.c6:5:22
+  5 │  const char*? maybe = "a";
+    │                       ^^^ has type `const char[]`
+    = a slice has no NUL after it: a C string is written `c"..."`
+error: expected a value of type `char*`
+    ┌─ strings.c6:6:19
+  6 │  char* c_mutable = c"a";
+    │                    ^^^^ has type `const char*`
+    = a conversion must not remove `const`
+error: expected a value of type `const char[]`
+    ┌─ strings.c6:7:22
+  7 │  const char[] slice = c"a";
+    │                       ^^^^ has type `const char*`
+error: expected a value of type `char[2]`
+    ┌─ strings.c6:8:17
+  8 │  char[2] array = "a";
+    │                  ^^^ has type `const char[]`
+error: counting the elements of this initializer is not implemented yet
+    ┌─ strings.c6:9:5
+  9 │  char[*] counted = "a";
+    │      ^^^ 
+error: expected a value of type `const unsigned char[]`
+    ┌─ strings.c6:10:31
+ 10 │  const unsigned char[] bytes = "a";
+    │                                ^^^ has type `const char[]`
+error: expected a value of type `const char[]`
+    ┌─ strings.c6:11:21
+ 11 │  const char[] utf8 = u8"a";
+    │                      ^^^^^ has type `const unsigned char[]`
+error: expected a value of type `char`
+    ┌─ strings.c6:13:12
+ 13 │  char one = "a";
+    │             ^^^ has type `const char[]`
+error: an escape sequence must be one of C's
+    ┌─ strings.c6:15:24
+ 15 │  const char[] unknown = "\q";
+    │                         ^^^^ `\q`
+error: an escape sequence must be one of C's
+    ┌─ strings.c6:16:26
+ 16 │  const char[] no_digits = "\x";
+    │                           ^^^^ `\x`
+error: an escape sequence must be one of C's
+    ┌─ strings.c6:17:27
+ 17 │  const char[] short_name = "\u12";
+    │                            ^^^^^^ `\u12`
+error: `\u` and `\U` must name a Unicode character
+    ┌─ strings.c6:18:26
+ 18 │  const char[] surrogate = "\uD800";
+    │                           ^^^^^^^^ `\uD800` is no character
+error: `\u` and `\U` must name a Unicode character
+    ┌─ strings.c6:19:23
+ 19 │  const char[] beyond = "\U00110000";
+    │                        ^^^^^^^^^^^^ `\U00110000` is no character
+error: a numeric escape must fit an element of the literal
+    ┌─ strings.c6:20:22
+ 20 │  const char[] large = "\x100";
+    │                       ^^^^^^^ `\x100` is too large
+error: a numeric escape must fit an element of the literal
+    ┌─ strings.c6:21:28
+ 21 │  const char[] large_octal = "\777";
+    │                             ^^^^^^ `\777` is too large
+error: a numeric escape must fit an element of the literal
+    ┌─ strings.c6:23:31
+ 23 │  const char16_t[] large_wide = u"\x10000";
+    │                                ^^^^^^^^^^ `\x10000` is too large
+error: whether adjacent string literals with different prefixes are concatenated is not decided yet
+    ┌─ strings.c6:24:26
+ 24 │  const char[] mixed = "a" c"b";
+    │                           ^^^^ a different prefix
+error: whether adjacent string literals with different prefixes are concatenated is not decided yet
+    ┌─ strings.c6:25:32
+ 25 │  const char[] mixed_wide = u"a" "b";
+    │                                 ^^^ a different prefix
+error: an escape sequence must be one of C's
+    ┌─ strings.c6:26:17
+ 26 │  int character = '\q';
+    │                  ^^^^ `\q`
+error: a numeric escape must fit an element of the literal
+    ┌─ strings.c6:27:23
+ 27 │  int large_character = '\x100';
+    │                        ^^^^^^^ `\x100` is too large
+error: expected a value of type `const char*`
+    ┌─ strings.c6:30:10
+ 30 │      puts("a");
+    │           ^^^ has type `const char[]`
+    = a slice has no NUL after it: a C string is written `c"..."`
+error: expected a value of type `const char*`
+    ┌─ strings.c6:31:10
+ 31 │      puts(s);
+    │           ^ has type `const char[]`
+    = a slice has no NUL after it: a C string is written `c"..."`
+error: what is `const` must not be assigned to
+    ┌─ strings.c6:33:5
+ 33 │      "a"[0] = 'b';
+    │      ^^^^^^ has type `const char`
+error: what is `const` must not be assigned to
+    ┌─ strings.c6:34:5
+ 34 │      c"a"[0] = 'b';
+    │      ^^^^^^^ has type `const char`
+error: what is `const` must not be assigned to
+    ┌─ strings.c6:35:5
+ 35 │      s[0] = 'b';
+    │      ^^^^ has type `const char`
+error: only a variable, a member, an element or what a pointer points to can be assigned to
+    ┌─ strings.c6:36:5
+ 36 │      "a" = s;
+    │      ^^^ cannot be assigned to
+error: `&` must be applied to a variable, a member, an element or what a pointer points to
+    ┌─ strings.c6:37:6
+ 37 │      &"a";
+    │       ^^^ has no address
+error: the operands of `==` must be numbers, `bool`s or pointers
+    ┌─ strings.c6:38:5
+ 38 │      "a" == "a";
+    │      ^^^^^^^^^^ compares two `const char[]`
+error: the operands of an arithmetic operator must be numbers
+    ┌─ strings.c6:39:5
+ 39 │      "a" + "b";
+    │      ^^^^^^^^^ arithmetic on `const char[]`
+error: both operands of `+` must have the same type
+    ┌─ strings.c6:40:5
+ 40 │      "a" + 1;
+    │      ^^^^^^^ `const char[]` and `int`
+error: a condition must be a number, a `bool` or a pointer
+    ┌─ strings.c6:41:9
+ 41 │      if ("a") {}
+    │          ^^^ has type `const char[]`
+error: a condition must be a number, a `bool` or a pointer
+    ┌─ strings.c6:42:6
+ 42 │      !"a";
+    │       ^^^ has type `const char[]`
+error: only a pointer can be dereferenced
+    ┌─ strings.c6:43:5
+ 43 │      *"a";
+    │      ^^^^ has type `const char[]`
+error: a slice has `ptr` and `len`, and no member `size`
+    ┌─ strings.c6:44:9
+ 44 │      "a".size;
+    │          ^^^^ not a member
+error: a condition must be a number, a `bool` or a pointer
+    ┌─ strings.c6:45:13
+ 45 │      switch ("a") { default: }
+    │              ^^^ has type `const char[]`
+error: expected a value of type `const char*`
+    ┌─ strings.c6:46:9
+ 46 │      p = s;
+    │          ^ has type `const char[]`
+    = a slice has no NUL after it: a C string is written `c"..."`
+error: expected a value of type `const char[]`
+    ┌─ strings.c6:47:9
+ 47 │      s = p;
+    │          ^ has type `const char*`
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ strings.c6:48:5
+ 48 │      #as(const char*, s);
+    │      ^^^^^^^^^^^^^^^^^^^ from `const char[]` to `const char*`

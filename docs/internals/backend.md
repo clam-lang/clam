@@ -11,6 +11,7 @@
 - An array is a C struct with a C array as its one member, so that it can be assigned, passed and returned. A slice is a struct of a pointer and an `unsigned long`. Their tags are made from the type of the elements (`c6_array3_int`, `c6_slice_int`).
 - `Aggregates.used` finds every struct, array and slice type a module uses, and puts each after those it has in it by value, as C needs.
 - An index calls `c6_index_signed` or `c6_index_unsigned`, and a bound of a slice `c6_slice_end_` or `c6_slice_start_`.
+- A string literal is C's, with a cast to a pointer to its elements. One with elements of 16 or 32 bits is `u"\x..."` or `U"\x..."`, with a literal for each unit, as a hexadecimal escape has no end.
 - An empty slice literal points to the address `alignof(T)`, which is not null.
 - When both operands of an operator fail a check, C decides which one is reported.
 - The program's C `main` is generated and calls the root module's, with a slice of `argv` if it takes one.

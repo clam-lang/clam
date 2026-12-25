@@ -1,5 +1,10 @@
 type number = { value : Z.t; suffixed : bool; types : Integer.t list }
-type t = Number of number | Not_implemented of string | Malformed
+
+type t =
+  | Number of number
+  | Not_implemented of string
+  | Wrong of Text.error
+  | Malformed
 
 let is_digit = function '0' .. '9' -> true | _ -> false
 
@@ -82,26 +87,16 @@ let integer text =
 let ty { value; types; _ } =
   List.find_opt (fun ty -> Integer.fits ty value) types
 
-let escape = function
-  | 'n' -> Some '\n'
-  | 't' -> Some '\t'
-  | 'r' -> Some '\r'
-  | '0' -> Some '\000'
-  | ('\\' | '\'' | '"') as c -> Some c
-  | _ -> None
-
-let of_character c =
-  Number
-    {
-      value = Z.of_int (Char.code c);
-      suffixed = false;
-      types = [ Integer.int ];
-    }
-
+(* One of ASCII, which has the same value whatever its type and its prefix. *)
 let character text =
-  let not_implemented = Not_implemented "this character constant is" in
-  match List.of_seq (String.to_seq text) with
-  | [ '\''; c; '\'' ] when Char.code c < 128 -> of_character c
-  | [ '\''; '\\'; c; '\'' ] ->
-      escape c |> Option.fold ~none:not_implemented ~some:of_character
-  | _ -> not_implemented
+  let quoted =
+    if String.length text >= 2 && text.[0] = '\'' then
+      Some (String.sub text 1 (String.length text - 2))
+    else None
+  in
+  match Option.map (Text.units Bits8) quoted with
+  | Some (Ok [ unit ]) when unit < 128 ->
+      Number
+        { value = Z.of_int unit; suffixed = false; types = [ Integer.int ] }
+  | Some (Error error) -> Wrong error
+  | Some (Ok _) | None -> Not_implemented "this character constant is"

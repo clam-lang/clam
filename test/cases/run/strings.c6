@@ -1,0 +1,66 @@
+extern int puts(const char* s);
+extern int putchar(int c);
+extern size_t strlen(const char* s);
+
+type Entry = struct { const char[] name; const char* c_name; };
+
+const char[] greeting = "hello";
+const char* c_greeting = c"hello, " c"C";
+Entry[2] entries = { { "one", c"one" }, { "three", c"three" } };
+const char[][] words = { "a", "", "bcd" };
+const char16_t[] wide = u"h\u00e9\U0001F600";
+
+void print(const char[] text) {
+    for (size_t i = 0; i < text.len; i++) putchar(#as(int, text[i]));
+    putchar('\n');
+}
+
+void number(size_t n) {
+    if (n >= 10) number(n / 10);
+    putchar(#as(int, "0123456789"[n % 10]));
+}
+
+void line(size_t n) { number(n); putchar('\n'); }
+
+const char[] name(int n) { return n == 1 ? "one" : "many"; }
+
+int main() {
+    print(greeting);
+    print("");
+    print("two " "parts");
+    print("quote \" slash \\ tab\tend \x41\102\u0043");
+    print("é?" "\?");
+    print("abc"[1..]);
+    print(name(1));
+    print(name(2));
+    puts(c_greeting);
+    puts(c"from C");
+    puts(entries[1].c_name);
+    print(entries[0].name);
+
+    line(greeting.len);
+    line("a\0b".len);
+    line(strlen(c"a\0b"));
+    line("é".len);
+    line(u8"é".len);
+    line(words.len);
+    line(words[2].len);
+    line(wide.len);
+    line(#as(size_t, wide[1]));
+    line(#as(size_t, wide[2]));
+    line(U"\U0001F600".len);
+    line(#as(size_t, U"\U0001F600"[0]));
+    line(#trunc(size_t, L"é"[0]));
+    line(#trunc(size_t, 'a'));
+    line("\x7f" "1"[1] == '1' ? 1 : 0);
+    line(#narrow(size_t, c"xyz"[3]));
+
+    const char[] later;
+    later = "later";
+    print(later);
+    auto inferred = "inferred";
+    print(inferred);
+    const void* any = c"any";
+    if (any == c_greeting) return 1;
+    return 0;
+}

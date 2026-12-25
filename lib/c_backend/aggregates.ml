@@ -10,7 +10,8 @@ type t =
    expression is one of these or is inside one. *)
 
 let rec of_constant : constant -> ty list = function
-  | Bool_value _ | Integer_value _ | Null | Zero_value | Address _ -> []
+  | Bool_value _ | Integer_value _ | Null | Zero_value | Address _ | Text _ ->
+      []
   | Struct_value values | Array_value values ->
       List.concat_map of_constant values
   | Slice_value { element; elements; _ } ->
@@ -18,7 +19,7 @@ let rec of_constant : constant -> ty list = function
       ::
       (match elements with
       | Unnamed values -> List.concat_map of_constant values
-      | Starting_at _ -> [])
+      | Starting_at _ | Text_units _ -> [])
 
 let rec of_expr : expr -> ty list = function
   | Constant constant -> of_constant constant

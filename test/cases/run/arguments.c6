@@ -1,0 +1,6 @@
+extern int puts(const char* s);
+
+int main(char*[] args) {
+    for (size_t i = 1; i < args.len; i++) puts(args[i]);
+    return args.len == 1 ? 0 : 1;
+}

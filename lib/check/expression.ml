@@ -42,15 +42,24 @@ type literal =
   | Number of Literal.t
   | Boolean of bool
   | Null_pointer
+  | Strings of string_literal list  (** next to each other, to be joined *)
   | Unsupported
 
+and string_literal = { prefix : Token.string_prefix; text : string }
+
+let string_literal : Token.t -> string_literal option = function
+  | { kind = String { prefix; text }; _ } -> Some { prefix; text }
+  | _ -> None
+
 let literal l =
-  match Expr_lit.tokens l |> List.map (fun (t : Token.t) -> t.kind) with
+  let tokens = Expr_lit.tokens l in
+  match List.map (fun (t : Token.t) -> t.kind) tokens with
   | [ Int_const text ] -> Number (Literal.integer text)
   | [ Char_const text ] -> Number (Literal.character text)
   | [ True ] -> Boolean true
   | [ False ] -> Boolean false
   | [ Nullptr ] -> Null_pointer
+  | String _ :: _ -> Strings (List.filter_map string_literal tokens)
   | _ -> Unsupported
 
 let for_all_present f a b =
@@ -62,8 +71,8 @@ let rec is_untyped = function
   | Expr_lit l -> (
       match literal l with
       | Number (Number { suffixed; _ }) -> not suffixed
-      | Number (Not_implemented _ | Malformed) -> true
-      | Boolean _ | Null_pointer | Unsupported -> false)
+      | Number (Not_implemented _ | Wrong _ | Malformed) -> true
+      | Boolean _ | Null_pointer | Strings _ | Unsupported -> false)
   | Expr_paren e ->
       Option.fold ~none:false ~some:is_untyped (Expr_paren.inner e)
   | Expr_prefix e -> (
@@ -90,8 +99,8 @@ let rec literals_in e =
   | Expr_lit l -> (
       match literal l with
       | Number (Number number) -> [ number ]
-      | Number (Not_implemented _ | Malformed)
-      | Boolean _ | Null_pointer | Unsupported ->
+      | Number (Not_implemented _ | Wrong _ | Malformed)
+      | Boolean _ | Null_pointer | Strings _ | Unsupported ->
           [])
   | Expr_paren e -> of_operand (Expr_paren.inner e)
   | Expr_prefix e -> of_operand (Expr_prefix.operand e)
@@ -138,8 +147,54 @@ let number_value st e (ty : Ty.t) (number : Literal.number) =
 let number st e ty : Literal.t -> Typed.expr = function
   | Number number -> number_value st e ty number
   | Malformed -> invalid
+  | Wrong error -> reject st e (fun span -> Errors.text span error)
   | Not_implemented what ->
       reject st e (fun span -> Diagnostic.not_implemented span what)
+
+let string_element (st : State.t) : Token.string_prefix -> Integer.t = function
+  | Plain | C_string -> Plain_char st.target.char
+  | Utf8 -> Ranked (Char, Unsigned)
+  | Utf16 -> Ranked (Short, Unsigned)
+  | Utf32 -> Ranked (Int, Unsigned)
+  | Wide -> st.target.wchar
+
+let text_width element : Text.width =
+  match Integer.width element with
+  | 8 -> Bits8
+  | 16 -> Bits16
+  | 32 -> Bits32
+  | _ -> failwith "a character of another width"
+
+(* Each literal is decoded alone, so that an escape ends with it. *)
+let units_of width strings =
+  strings
+  |> List.fold ~init:(Ok []) (fun units { text; _ } ->
+      Result.bind units (fun units ->
+          Text.units width text
+          |> Result.map (fun more -> List.rev_append more units)))
+  |> Result.map List.rev
+
+let string_of_prefix st e prefix strings =
+  let element = string_element st prefix in
+  let slot = Ty.qualify Const (Ty.mutable_ (Integer element)) in
+  let ty : Ty.t =
+    match (prefix : Token.string_prefix) with
+    | C_string -> Pointer slot
+    | Plain | Utf8 | Utf16 | Utf32 | Wide -> Slice slot
+  in
+  match units_of (text_width element) strings with
+  | Ok units -> typed (Text units) ty
+  | Error error -> reject st e (fun span -> Errors.text span error)
+
+let string st e strings =
+  match strings with
+  | { prefix; _ } :: rest
+    when List.for_all
+           (fun (other : string_literal) -> other.prefix = prefix)
+           rest ->
+      string_of_prefix st e prefix strings
+  (* The parser has reported prefixes that differ. *)
+  | _ -> invalid
 
 (* The value of a `-` directly before a literal, if a signed type has it. The
    smallest value of a type has no literal of its own. *)
@@ -323,7 +378,7 @@ and untyped st ty e =
   | Expr_lit l -> (
       match literal l with
       | Number value -> number st e ty value
-      | Boolean _ | Null_pointer | Unsupported ->
+      | Boolean _ | Null_pointer | Strings _ | Unsupported ->
           failwith "a literal with a type of its own")
   | Expr_paren p -> sub (Expr_paren.inner p)
   | Expr_prefix p -> (
@@ -370,6 +425,7 @@ and typed_literal st e l =
   | Boolean b -> typed (Bool b) Bool
   | Number value -> number st e (own_type [ e ]) value
   | Null_pointer -> typed Null Nullptr
+  | Strings strings -> string st e strings
   | Unsupported ->
       reject st e (fun span ->
           Diagnostic.not_implemented span "this kind of literal is")

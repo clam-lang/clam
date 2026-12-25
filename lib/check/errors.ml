@@ -41,6 +41,10 @@ let loses_const ~expected ~found =
   let from = without_const found in
   Ty.agrees from expected || Ty.coerces ~from ~into:expected
 
+(* A character of a C string, which can be `const`. *)
+let is_char ({ ty; _ } : Ty.slot) =
+  match ty with Integer (Plain_char _) -> true | _ -> false
+
 let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   match (expected, found) with
   | Integer _, Bool -> [ written_as expected ]
@@ -48,6 +52,8 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   | Bool, Integer _ -> [ compare_with_zero ]
   | (Pointer _ | Optional _), Integer _ -> [ use_nullptr ]
   | Pointer _, Optional _ -> [ may_be_null ]
+  | (Pointer a | Optional (Pointer a)), Slice b when is_char a && is_char b ->
+      [ "a slice has no NUL after it: a C string is written `c\"...\"`" ]
   | (Pointer _ | Optional _ | Slice _), _ when loses_const ~expected ~found ->
       [ "a conversion must not remove `const`" ]
   | Pointer _, Nullptr -> [ "a pointer that may be null is a `T*?`" ]
@@ -239,6 +245,21 @@ let arithmetic_on_bool span =
 let does_not_fit span ty =
   Diagnostic.error span ~label:"does not fit"
     (Format.asprintf "the value of a literal must fit its type, `%a`" Ty.pp ty)
+
+let text span (error : Text.error) =
+  let label, message =
+    match error with
+    | Unknown_escape escape ->
+        (Format.asprintf "`%s`" escape, "an escape sequence must be one of C's")
+    | Too_large escape ->
+        ( Format.asprintf "`%s` is too large" escape,
+          "a numeric escape must fit an element of the literal" )
+    | Not_a_character escape ->
+        ( Format.asprintf "`%s` is no character" escape,
+          "`\\u` and `\\U` must name a Unicode character" )
+    | Not_utf8 -> ("not UTF-8", "the text of a literal must be UTF-8")
+  in
+  Diagnostic.error span ~label message
 
 let too_large span =
   Diagnostic.error span ~label:"does not fit"

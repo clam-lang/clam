@@ -11,6 +11,7 @@ type number = {
 type t =
   | Number of number
   | Not_implemented of string  (** what is not, with its verb *)
+  | Wrong of Text.error
   | Malformed  (** which the lexer has reported *)
 
 val integer : string -> t

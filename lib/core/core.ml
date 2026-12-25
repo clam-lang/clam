@@ -28,6 +28,9 @@ type constant =
   | Bool_value of bool
   | Null
   | Address of address
+  | Text of { element : Integer.t; units : int list }
+      (** a pointer to the first of these units, which last as long as the
+          program and have a zero after them *)
   | Struct_value of constant list
   | Array_value of constant list
   | Zero_value  (** an array *)
@@ -41,6 +44,7 @@ and step = To_member of member | To_element of int
 and elements =
   | Unnamed of constant list  (** an array of their own *)
   | Starting_at of address
+  | Text_units of int list  (** as in [Text] *)
 
 (** What a checked position must not be greater than, or for an [Index] not even
     equal to. *)

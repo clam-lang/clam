@@ -311,3 +311,20 @@ let%expect_test "slices" =
       array(int, 3) tmp.16 = tmp.15
       discard (tmp.18 + tmp.16[index(i.2, 3)])
     |}]
+
+let%expect_test "string literals" =
+  show
+    {|extern int puts(const char* s); void f(const char[] s, int i) {
+      puts(c"a"); f("ab", 1); "ab"[i]; const char[] t = s.len == 0 ? "" : s; }|};
+  [%expect
+    {|
+    import extern:puts: int(char*)
+    import f#1: void(slice(char), int)
+    void f#1(slice(char) s.0, int i.1)
+      int tmp.2 = extern:puts(text(97))
+      f#1(slice{text(97, 98), 2}, 1)
+      slice(char) tmp.3 = slice{text(97, 98), 2}
+      discard tmp.3.ptr[index(i.1, tmp.3.len)]
+      slice(char) t.4
+      t.4 = ((s.0.len == 0) ? slice{text(), 0} : s.0)
+    |}]

@@ -277,3 +277,26 @@ let%expect_test "arrays and slices" =
         return c6_add_int(c6_4_tmp, c6_3_tmp.c6_0[c6_index_unsigned(c6_1_i, c6_3_tmp.c6_1, 1, 211)], 1, 203);
     }
     |}]
+
+let%expect_test "string literals" =
+  show
+    {|const char[] a = "a\"\n1?"; const char16_t[] b = u"é1"; const char* c = c"";
+      void f(const char[] s) { f("x"); }|};
+  [%expect
+    {|
+    struct c6_slice_char;
+    struct c6_slice_ushort;
+    struct c6_slice_char { char* c6_0; unsigned long c6_1; };
+    struct c6_slice_ushort { unsigned short* c6_0; unsigned long c6_1; };
+    extern struct c6_slice_char c6_main_fad58de7_a;
+    extern struct c6_slice_ushort c6_main_fad58de7_b;
+    extern char* c6_main_fad58de7_c;
+    extern void c6_main_fad58de7_f(struct c6_slice_char);
+    struct c6_slice_char c6_main_fad58de7_a = {((char*)"a\"\0121?"), 5UL};
+    struct c6_slice_ushort c6_main_fad58de7_b = {((unsigned short*)u"" u"\xe9" u"\x31"), 2UL};
+    char* c6_main_fad58de7_c = ((char*)"");
+
+    void c6_main_fad58de7_f(struct c6_slice_char c6_0_s) {
+        c6_main_fad58de7_f((struct c6_slice_char){((char*)"x"), 1UL});
+    }
+    |}]

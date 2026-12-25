@@ -3,12 +3,21 @@ let rec pp_constant ppf : Typed.constant -> unit = function
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null_value -> Format.pp_print_string ppf "null"
   | Address address -> pp_address ppf address
+  | Text_value { units; _ } -> pp_units ppf units
   | Struct_value values | Array_value values -> pp_braced ppf values
   | Zero_value -> Format.pp_print_string ppf "{}"
   | Slice_value { elements = Unnamed values; length; _ } ->
       Format.fprintf ppf "%a (%d)" pp_braced values length
   | Slice_value { elements = Starting_at address; length; _ } ->
       Format.fprintf ppf "%a (%d)" pp_address address length
+  | Slice_value { elements = Text_units units; length; _ } ->
+      Format.fprintf ppf "%a (%d)" pp_units units length
+
+and pp_units ppf units =
+  let pp_sep ppf () = Format.pp_print_string ppf " " in
+  Format.fprintf ppf "text[%a]"
+    (Format.pp_print_list ~pp_sep Format.pp_print_int)
+    units
 
 and pp_braced ppf values =
   let pp_sep ppf () = Format.pp_print_string ppf ", " in
@@ -146,4 +155,25 @@ let%expect_test "arrays and slices" =
     k#11 = &j#10[1].xs[0] (2)
     l#12 = {}
     m#13 = {}
+    |}]
+
+let%expect_test "string literals" =
+  show
+    {|const char[] a = "hi" "!"; const char* b = c"a\0b"; const char[] c = "";
+      const char16_t[] d = u"\U0001F600"; const char32_t[] e = U"\x7fffffff";
+      const char8_t[] f = u8"é"; const wchar_t[] g = L"a"; int h = '\x41';
+      const char*? i = c"x"; bool j = !c"x"; const char[2][] k = { "a", "b" };|};
+  [%expect
+    {|
+    a#0 = text[104 105 33] (3)
+    b#1 = text[97 0 98]
+    c#2 = text[] (0)
+    d#3 = text[55357 56832] (2)
+    e#4 = text[2147483647] (1)
+    f#5 = text[195 169] (2)
+    g#6 = text[97] (1)
+    h#7 = 65
+    i#8 = text[120]
+    j#9 = false
+    k#10 = {text[97] (1), text[98] (1)}
     |}]

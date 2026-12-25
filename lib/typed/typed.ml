@@ -18,6 +18,9 @@ and desc =
   | Int of Z.t  (** of the type of the whole, which has the value *)
   | Bool of bool
   | Null
+  | Text of int list
+      (** a string literal, by its units: a slice of them, or a pointer to them
+          with a zero after them, by the type of the whole *)
   | Load of place  (** the value a place has *)
   | Address_of of place
   | Member_of of { value : expr; member : member }
@@ -124,6 +127,8 @@ and constant =
   | Bool_value of bool
   | Null_value
   | Address of address
+  | Text_value of { element : Integer.t; units : int list }
+      (** a pointer to the units, which have a zero after them *)
   | Array_value of constant list
   | Zero_value  (** an array *)
   | Slice_value of { element : Ty.t; elements : elements; length : int }
@@ -138,6 +143,7 @@ and step = To_member of member | To_element of int
 and elements =
   | Unnamed of constant list  (** an array of their own *)
   | Starting_at of address  (** of the first *)
+  | Text_units of int list
 
 type param = { symbol : Symbol.t option; ty : Ty.t }
 (** [symbol] is [None] for a parameter with no name. *)

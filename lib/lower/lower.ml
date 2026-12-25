@@ -81,6 +81,7 @@ let rec constant st : Typed.constant -> Core.constant = function
   | Bool_value b -> Bool_value b
   | Null_value -> Null
   | Address a -> Address (address st a)
+  | Text_value { element; units } -> Text { element; units }
   | Array_value values -> Array_value (List.map (constant st) values)
   | Zero_value -> Zero_value
   | Slice_value { element; elements; length } ->
@@ -102,6 +103,7 @@ and address st { variable; path } : Core.address =
 and constant_elements st : Typed.elements -> Core.elements = function
   | Unnamed values -> Unnamed (List.map (constant st) values)
   | Starting_at first -> Starting_at (address st first)
+  | Text_units units -> Text_units units
 
 (* Expressions *)
 
@@ -176,6 +178,18 @@ let integer (t : Ty.t) value =
 let arith st (t : Ty.t) op lhs rhs ~at : Core.expr =
   Arith { op; ty = integer_type t; lhs; rhs; at = position st at }
 
+let text (t : Ty.t) units : Core.expr =
+  match t with
+  | Pointer { ty = Integer element; _ } -> Constant (Text { element; units })
+  | Slice { ty = Integer element; _ } ->
+      Make_slice
+        {
+          element = Integer element;
+          pointer = Constant (Text { element; units });
+          length = constant_size (List.length units);
+        }
+  | _ -> failwith "a string literal of another type"
+
 let check st kind (t : Ty.t) value ~limit ~at : Core.expr =
   Check_position
     { kind; ty = integer_type t; value; limit; at = position st at }
@@ -196,6 +210,7 @@ let rec expr st (e : Typed.expr) =
   | Int value -> pure (integer e.ty value)
   | Bool b -> pure (Constant (Bool_value b))
   | Null -> pure (Constant Null)
+  | Text units -> pure (text e.ty units)
   | Load p ->
       let { setup; place } = place st p in
       { before = setup; value = Load place }

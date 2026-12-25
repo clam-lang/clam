@@ -5,6 +5,7 @@ module Elaborate = Interface.Elaborate
 type local_type = Being_defined | Defined of Ty.slot
 
 type t = {
+  target : Target.t;
   resolved : Resolve.t;
   interface : Interface.t;
   elaborate : Elaborate.t;
@@ -41,6 +42,7 @@ let create target module_ ~resolved ~interface ~length ~addressed =
   let rec st =
     lazy
       {
+        target;
         resolved;
         interface;
         elaborate =

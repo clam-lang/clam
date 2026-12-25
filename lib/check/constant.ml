@@ -75,15 +75,15 @@ let truth = function
   | Int_value { value; _ } -> not (Z.equal value Z.zero)
   | Bool_value b -> b
   | Null_value -> false
-  | Address _ -> true
+  | Address _ | Text_value _ -> true
   | Struct_value _ | Array_value _ | Zero_value | Slice_value _ ->
       failwith "a condition that is not a number or a pointer"
 
 let int_of = function
   | Int_value { value; _ } -> value
   | Bool_value b -> Z.of_int (Bool.to_int b)
-  | Null_value | Address _ | Struct_value _ | Array_value _ | Zero_value
-  | Slice_value _ ->
+  | Null_value | Address _ | Struct_value _ | Text_value _ | Array_value _
+  | Zero_value | Slice_value _ ->
       failwith "arithmetic on what is not a number"
 
 (* Whether two addresses are equal is left to the program. *)
@@ -91,10 +91,18 @@ let compare_constants op a b =
   match (a, b) with
   | (Int_value _ | Bool_value _), (Int_value _ | Bool_value _) ->
       Ok (Bool_value (holds op (Z.compare (int_of a) (int_of b))))
-  | ( ( Int_value _ | Bool_value _ | Null_value | Address _ | Struct_value _
-      | Array_value _ | Zero_value | Slice_value _ ),
+  | ( ( Int_value _ | Bool_value _ | Null_value | Address _ | Text_value _
+      | Struct_value _ | Array_value _ | Zero_value | Slice_value _ ),
       _ ) ->
       Error Not_constant
+
+let text (ty : Ty.t) units =
+  match ty with
+  | Pointer { ty = Integer element; _ } -> Text_value { element; units }
+  | Slice { ty = element; _ } ->
+      let length = List.length units in
+      Slice_value { element; elements = Text_units units; length }
+  | _ -> failwith "a string literal of another type"
 
 let step_into address step = { address with path = address.path @ [ step ] }
 
@@ -137,6 +145,7 @@ let rec eval (e : expr) =
       let* value = eval condition in
       eval (if truth value then then_ else else_)
   | Null -> Ok Null_value
+  | Text units -> Ok (text e.ty units)
   | Address_of place ->
       let* address = address place in
       Ok (Address address)
@@ -180,8 +189,8 @@ and address = function
       let* pointer = eval pointer in
       match pointer with
       | Address address -> Ok address
-      | Int_value _ | Bool_value _ | Null_value | Struct_value _ | Array_value _
-      | Zero_value | Slice_value _ ->
+      | Int_value _ | Bool_value _ | Null_value | Text_value _ | Struct_value _
+      | Array_value _ | Zero_value | Slice_value _ ->
           Error Not_constant)
   | Member (place, member) ->
       let* base = address place in

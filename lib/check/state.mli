@@ -7,6 +7,7 @@ module Symbols = Symbol.Map
 type local_type = Being_defined | Defined of Ty.slot
 
 type t = {
+  target : Target.t;
   resolved : Resolve.t;
   interface : Interface.t;
   elaborate : Interface.Elaborate.t;

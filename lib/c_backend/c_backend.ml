@@ -95,11 +95,38 @@ let pp_integer ppf ty value =
     Format.fprintf ppf "(%a%s - 1)" Z.pp_print (Z.succ value) suffix
   else Format.fprintf ppf "(%a%s)" Z.pp_print value suffix
 
+let pp_string ppf text =
+  let pp_char ppf = function
+    | ('"' | '\\') as c -> Format.fprintf ppf "\\%c" c
+    | ' ' .. '~' as c -> Format.pp_print_char ppf c
+    | c -> Format.fprintf ppf "\\%03o" (Char.code c)
+  in
+  Format.fprintf ppf "\"%a\"" (fun ppf -> String.iter (pp_char ppf)) text
+
+(* Hexadecimal escapes have no end of their own, so each unit is a literal,
+   and C joins them. *)
+let pp_wide_units prefix ppf units =
+  Format.fprintf ppf "%s\"\"" prefix;
+  List.iter (Format.fprintf ppf " %s\"\\x%x\"" prefix) units
+
+let pp_text ppf element units =
+  let pp_units ppf units =
+    match Integer.width element with
+    | 8 ->
+        units |> List.map Char.chr |> List.to_seq |> String.of_seq
+        |> pp_string ppf
+    | 16 -> pp_wide_units "u" ppf units
+    | 32 -> pp_wide_units "U" ppf units
+    | _ -> failwith "a character of another width"
+  in
+  Format.fprintf ppf "((%a*)%a)" Integer.pp element pp_units units
+
 let rec pp_constant ppf = function
   | Bool_value b -> Format.pp_print_bool ppf b
   | Integer_value { ty; value } -> pp_integer ppf ty value
   | Null -> Format.pp_print_string ppf "((void*)0)"
   | Address address -> pp_address ppf address
+  | Text { element; units } -> pp_text ppf element units
   | Struct_value values ->
       Format.fprintf ppf "{%a}" (pp_commas pp_constant) values
   | Array_value values ->
@@ -125,6 +152,10 @@ and pp_elements element ppf = function
       Format.fprintf ppf "(%a[]){%a}" pp_ty element (pp_commas pp_constant)
         values
   | Starting_at address -> pp_address ppf address
+  | Text_units units -> (
+      match element with
+      | Integer element -> pp_text ppf element units
+      | _ -> failwith "text of what is not a character")
 
 and pp_pointer_to_nothing ppf element =
   Format.fprintf ppf "((%a*)alignof(%a))" pp_ty element pp_ty element
@@ -309,14 +340,6 @@ let pp_type_definition ppf aggregate =
 let pp_function ppf { symbol; params; result; body } =
   Format.fprintf ppf "@,%a %a(%a) %a@," pp_result result pp_native symbol
     (pp_commas pp_declaration) params pp_block body
-
-let pp_string ppf text =
-  let pp_char ppf = function
-    | ('"' | '\\') as c -> Format.fprintf ppf "\\%c" c
-    | ' ' .. '~' as c -> Format.pp_print_char ppf c
-    | c -> Format.fprintf ppf "\\%03o" (Char.code c)
-  in
-  Format.fprintf ppf "\"%a\"" (fun ppf -> String.iter (pp_char ppf)) text
 
 let pp_all pp ppf list = List.iter (pp ppf) list
 
