@@ -1,0 +1,75 @@
+error: `auto` at module level is not implemented yet
+    ┌─ auto_qualified.clm:3:7
+  3 │  const auto at_module = 1;
+    │        ^^^^ 
+error: cannot assign to a `const` value
+    ┌─ auto_qualified.clm:12:5
+ 12 │      n = 2;
+    │      ^ has type `const int`
+error: cannot assign to a `const` value
+    ┌─ auto_qualified.clm:13:5
+ 13 │      n++;
+    │      ^ has type `const int`
+error: cannot assign to a `const` value
+    ┌─ auto_qualified.clm:14:5
+ 14 │      m += 1;
+    │      ^ has type `const int`
+error: cannot assign to a `const` value
+    ┌─ auto_qualified.clm:15:5
+ 15 │      twice = 2;
+    │      ^^^^^ has type `const int`
+error: mismatched types
+    ┌─ auto_qualified.clm:16:10
+ 16 │      take(&n);
+    │           ^^ expected `int*`, found `const int*`
+    = note: a conversion cannot remove `const`
+error: cannot assign to a `const` value
+    ┌─ auto_qualified.clm:22:5
+ 22 │      p.x = 1;
+    │      ^^^ has type `const int`
+error: cannot assign to a `const` value
+    ┌─ auto_qualified.clm:23:5
+ 23 │      p = s;
+    │      ^ has type `const P`
+error: cannot assign to a `const` value
+    ┌─ auto_qualified.clm:25:5
+ 25 │      xs[0] = 1;
+    │      ^^^^^ has type `const int`
+error: mismatched types
+    ┌─ auto_qualified.clm:26:14
+ 26 │      take_all(xs);
+    │               ^^ expected `int[]`, found `const int[2]`
+    = note: a conversion cannot remove `const`
+error: cannot assign to a `const` value
+    ┌─ auto_qualified.clm:30:5
+ 30 │      pointer = nullptr;
+    │      ^^^^^^^ has type `int* const`
+error: cannot assign to a `const` value
+    ┌─ auto_qualified.clm:33:9
+ 33 │          found = maybe;
+    │          ^^^^^ has type `int*? const`
+error: mismatched types
+    ┌─ auto_qualified.clm:38:10
+ 38 │      take(&v);
+    │           ^^ expected `int*`, found `volatile int*`
+    = note: a conversion cannot remove `volatile`
+error: cannot assign to a `const` value
+    ┌─ auto_qualified.clm:41:5
+ 41 │      both = 2;
+    │      ^^^^ has type `const volatile int`
+error: `auto` variable without an initializer
+    ┌─ auto_qualified.clm:43:16
+ 43 │      const auto unset;
+    │                 ^^^^^ cannot infer its type
+error: `auto` cannot declare more than one variable
+    ┌─ auto_qualified.clm:44:23
+ 44 │      const auto a = 1, b = 2;
+    │                        ^^^^^ second variable
+error: cannot find `self` in this scope
+    ┌─ auto_qualified.clm:45:23
+ 45 │      const auto self = self;
+    │                        ^^^^ not found in this scope
+error: the qualifier `restrict` is not implemented yet
+    ┌─ auto_qualified.clm:46:5
+ 46 │      restrict auto r = &copy;
+    │      ^^^^^^^^^^^^^^^^^^^^^^^^ 

@@ -3,7 +3,7 @@ open Grammar_intf
 module C = Cst
 
 module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
-  type auto = Auto_seen | No_auto
+  type auto = Lookahead.auto = Auto_seen | No_auto
   type start = C_tag_definition | Other_start
 
   (* Where a declaration is: one in the parentheses of `if` or `switch` can
@@ -342,15 +342,19 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         C_tag_definition
     | _ -> Other_start
 
-  (* C23's `auto x = e;` has no type. A C tag definition needs no name after
-     it, as it has been reported. *)
+  (* C23's `const auto x = e;` has no type, and what is written in place of one
+     belongs to the declaration. *)
+  let auto_type st =
+    ignore (T.qualifiers st);
+    ignore (specifiers st);
+    ignore (T.qualifiers st)
+
+  (* A C tag definition needs no name after it, as it has been reported. *)
   let typed_declaration st m ~level ~place =
     let auto = specifiers st in
     let start = at_c_tag_definition st in
     let first = position st in
-    (match (auto, nth st 0, nth st 1) with
-    | Auto_seen, Token.Ident _, (Token.Eq | Token.Semi | Token.Comma) -> ()
-    | (Auto_seen | No_auto), _, _ -> T.type_ st);
+    if Lookahead.infers_type st first ~auto then auto_type st else T.type_ st;
     match (start, nth st 0) with
     | C_tag_definition, Token.Semi ->
         advance st;

@@ -1,0 +1,49 @@
+type P = struct { int x; int y; };
+
+const auto at_module = 1;
+
+void take(int* p) {}
+void take_all(int[] xs) {}
+
+void f(int*? maybe, P s, int[2] array) {
+    const auto n = 1;
+    auto const m = 1;
+    const auto const twice = 1;
+    n = 2;
+    n++;
+    m += 1;
+    twice = 2;
+    take(&n);
+    const int* fine = &n;
+    int copy = n;
+    copy = 2;
+
+    const auto p = s;
+    p.x = 1;
+    p = s;
+    const auto xs = array;
+    xs[0] = 1;
+    take_all(xs);
+
+    const auto pointer = &copy;
+    *pointer = 3;
+    pointer = nullptr;
+    if (const auto found = maybe) {
+        *found = 1;
+        found = maybe;
+    }
+
+    volatile auto v = 1;
+    v = 2;
+    take(&v);
+    volatile int* seen = &v;
+    const volatile auto both = 1;
+    both = 2;
+
+    const auto unset;
+    const auto a = 1, b = 2;
+    const auto self = self;
+    restrict auto r = &copy;
+    auto unqualified = n;
+    unqualified = 2;
+}

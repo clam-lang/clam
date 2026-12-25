@@ -55,6 +55,46 @@ type Box<T>;
       (ty_basic))))
 
 ============================================================
+An inferred type with qualifiers
+============================================================
+
+const auto a = 1;
+static auto volatile const b = 2;
+const auto static c = 3;
+auto const int d = 4;
+
+------------------------------------------------------------
+
+(file
+  (var_decl
+    (qualifier)
+    (variable
+      (identifier)
+      (e_lit
+        (number))))
+  (var_decl
+    (qualifier)
+    (qualifier)
+    (variable
+      (identifier)
+      (e_lit
+        (number))))
+  (var_decl
+    (qualifier)
+    (variable
+      (identifier)
+      (e_lit
+        (number))))
+  (var_decl
+    (type
+      (qualifier)
+      (ty_basic))
+    (variable
+      (identifier)
+      (e_lit
+        (number)))))
+
+============================================================
 Variables
 ============================================================
 

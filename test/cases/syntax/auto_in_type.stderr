@@ -1,0 +1,28 @@
+error: expected a type, found `auto`
+    ┌─ auto_in_type.clm:1:7
+  1 │  const auto* a = b;
+    │        ^^^^ expected a type
+error: expected a type, found `*`
+    ┌─ auto_in_type.clm:2:11
+  2 │  auto const* c = d;
+    │            ^ expected a type
+error: expected a type, found `auto`
+    ┌─ auto_in_type.clm:3:7
+  3 │  const auto[2] e = f;
+    │        ^^^^ expected a type
+error: expected `;`, found `[`
+    ┌─ auto_in_type.clm:3:11
+  3 │  const auto[2] e = f;
+    │            ^ expected `;`
+error: expected a type, found `auto`
+    ┌─ auto_in_type.clm:4:7
+  4 │  const auto? g = h;
+    │        ^^^^ expected a type
+error: expected a type, found `auto`
+    ┌─ auto_in_type.clm:5:7
+  5 │  const auto int i = 1;
+    │        ^^^^ expected a type
+error: expected a type, found `auto`
+    ┌─ auto_in_type.clm:6:14
+  6 │  void j(const auto k) {}
+    │               ^^^^ expected a type

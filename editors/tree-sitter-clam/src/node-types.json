@@ -2866,6 +2866,10 @@
           "named": true
         },
         {
+          "type": "qualifier",
+          "named": true
+        },
+        {
           "type": "type",
           "named": true
         },

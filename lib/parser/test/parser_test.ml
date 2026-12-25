@@ -803,6 +803,86 @@ type Box<T>;
         ';'
     |}]
 
+let%expect_test "an inferred type with qualifiers" =
+  parse
+    {xx|const auto a = 1;
+static auto volatile const b = 2;
+const auto static c = 3;
+auto const int d = 4;|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        'const'
+        'auto'
+        Variable
+          'a'
+          '='
+          ELit '1'
+        ';'
+      VarDecl
+        'static'
+        'auto'
+        'volatile'
+        'const'
+        Variable
+          'b'
+          '='
+          ELit '2'
+        ';'
+      VarDecl
+        'const'
+        'auto'
+        'static'
+        Variable
+          'c'
+          '='
+          ELit '3'
+        ';'
+      VarDecl
+        'auto'
+        Type
+          'const'
+          TyBasic 'int'
+        Variable
+          'd'
+          '='
+          ELit '4'
+        ';'
+    |}]
+
+let%expect_test "`auto` inside a larger type" =
+  parse {xx|const auto* a = 1;
+auto const* b = 2;
+const auto int c = 3;|xx};
+  [%expect
+    {|
+    File
+      VarDecl
+        Type 'const'
+        Variable
+        ErrorTree 'auto' '*' 'a' '=' '1'
+        ';'
+      VarDecl
+        'auto'
+        Type
+          'const'
+          PointerSuffix '*'
+        Variable
+          'b'
+          '='
+          ELit '2'
+        ';'
+      VarDecl
+        Type 'const'
+        Variable
+        ErrorTree 'auto' 'int' 'c' '=' '3'
+        ';'
+    t:1:7: error: expected a type, found `auto`
+    t:2:11: error: expected a type, found `*`
+    t:3:7: error: expected a type, found `auto`
+    |}]
+
 let%expect_test "variables" =
   parse
     {xx|int a;

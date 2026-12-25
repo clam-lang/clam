@@ -204,7 +204,9 @@ static thread_local int d = 0;
 extern int e;
 constexpr int f = 3;
 auto g = 1;
-register auto int h;|xx};
+register auto int h;
+static const auto volatile i = 1;
+auto const int j = 1;|xx};
   [%expect
     {|
     (var int a)
@@ -214,6 +216,8 @@ register auto int h;|xx};
     (var constexpr int (f 3))
     (var auto inferred (g 1))
     (var register auto int h)
+    (var static auto const volatile inferred (i 1))
+    (var auto (const int) (j 1))
     |}]
 
 let%expect_test "functions" =

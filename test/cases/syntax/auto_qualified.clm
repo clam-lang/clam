@@ -1,0 +1,13 @@
+const auto a = 1;
+auto const b = 1;
+static const auto c = 1;
+const auto static alignas(16) d = 1;
+const volatile auto const e = 1;
+auto const int f = 1;
+
+void g(int* p) {
+    volatile auto a = 1;
+    for (const auto i = 0; i < 1;) {}
+    if (const auto q = p) {}
+    if (auto const q = p; q == p) {}
+}

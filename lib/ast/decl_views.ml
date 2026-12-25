@@ -64,6 +64,7 @@ module Var_decl = struct
   let attributes = attributes
   let specifiers n = kid_tokens is_specifier n
   let alignas = children Cst.Alignas
+  let qualifiers n = kid_tokens is_qualifier n
   let ty n = child Cst.Type n
   let variables = children Cst.Variable
 end

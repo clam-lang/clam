@@ -392,6 +392,10 @@ module type DECL_VIEWS = sig
 
     val alignas : var_decl -> alignas list
 
+    val qualifiers : var_decl -> Token.t list
+    (** Those beside an [auto] that stands for the type, as in
+        [const auto x = 1;]. Those of a type that is written are in [ty]. *)
+
     val ty : var_decl -> type_ option
     (** [None] when the type is inferred, as in C23's [auto x = 1;]. *)
 
