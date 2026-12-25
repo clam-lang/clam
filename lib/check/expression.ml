@@ -229,6 +229,16 @@ let rec find_member st id name =
 let is_conditional e =
   match without_parens e with Expr_cond _ -> true | _ -> false
 
+(* Whether an expression is a braced initializer, or a `?:` that can give one, so
+   that it needs a type from what is around it. *)
+let rec can_be_braced e =
+  match without_parens e with
+  | Expr_braced _ -> true
+  | Expr_cond c ->
+      [ Expr_cond.then_ c; Expr_cond.else_ c ]
+      |> List.exists (Option.fold ~none:false ~some:can_be_braced)
+  | _ -> false
+
 let is_pointer : Ty.t -> bool = function
   | (Pointer _ | Optional _) as ty -> not (Ty.points_to_function ty)
   | Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
@@ -1222,7 +1232,7 @@ and given_to path value item =
 and member_value st item (ty : Ty.t) =
   match (ty, Init_item.value item) with
   | _, None -> Some invalid
-  | _, Some (Expr_braced _ as e) -> Some (expr st ~expected:ty e)
+  | _, Some e when can_be_braced e -> Some (expr st ~expected:ty e)
   | ( (Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _),
       Some e ) -> (
       let found = infer_present st e in

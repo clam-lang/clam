@@ -1,0 +1,40 @@
+error: missing member in initializer of `P`
+    ┌─ braced_conditional_members.clm:8:28
+  8 │      W missing = { .p = c ? { 1 } : { 3, 4 } };
+    │                             ^^^^^ missing `y`
+    = help: use `{}` to make every member zero
+error: too many values for `P`
+    ┌─ braced_conditional_members.clm:9:43
+  9 │      W too_many = { c ? { 1, 2 } : { 3, 4, 5 } };
+    │                                            ^ no member left for this value
+error: leaving out inner braces is not implemented yet
+    ┌─ braced_conditional_members.clm:10:19
+ 10 │      W numbers = { c ? 1 : 2 };
+    │                    ^^^^^^^^^ 
+error: mismatched types
+    ┌─ braced_conditional_members.clm:11:42
+ 11 │      W one_number = { .p = c ? { 1, 2 } : 3 };
+    │                                           ^ expected `P`, found `int`
+error: mismatched types
+    ┌─ braced_conditional_members.clm:12:40
+ 12 │      W other_struct = { (c ? { 1, 2 } : n) };
+    │                                         ^ expected `P`, found `N`
+error: no member `z` on type `P`
+    ┌─ braced_conditional_members.clm:13:30
+ 13 │      P[1] elements = { c ? { .z = 1 } : b };
+    │                               ^ unknown member
+error: missing member in initializer of `P`
+    ┌─ braced_conditional_members.clm:14:46
+ 14 │      Shape shape = { .corner = c ? { 1, 2 } : { 3 } };
+    │                                               ^^^^^ missing `y`
+    = help: use `{}` to make every member zero
+error: type annotation needed
+    ┌─ braced_conditional_members.clm:15:22
+ 15 │      N scalar = { c ? { 1 } : 2 };
+    │                       ^^^^^ cannot infer the type of this braced initializer
+    = help: write the type before it: `(T){ ... }`
+error: type annotation needed
+    ┌─ braced_conditional_members.clm:16:20
+ 16 │      auto unknown = { c ? { 1, 2 } : { 3, 4 } };
+    │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot infer the type of this braced initializer
+    = help: write the type before it: `(T){ ... }`
