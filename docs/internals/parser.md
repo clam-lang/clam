@@ -154,7 +154,6 @@ Where both fit, the type wins, so a macro argument or operand `a < b > (c)` is t
 Each is reported with what to write, and read far enough that the next mistake is still found:
 
 - `p->x` is read as `p.x`, with the `->` left in the `EField`, so `Expr_field.access` is `None`.
-- `x as T` is read as an operand, `as` and a type, in an error tree. The message spells the conversion with what was written, `(T)x` (`Expr.as_cast`).
 - `x?.m` is read as an operand and three tokens in an error tree. `?.` is not a token, so `a?.5:b` keeps its C meaning.
 - `T*??` is read as a type with a second `?`, which is reported. `p ?? q` never starts a type: only what could not be an expression can be followed by `??` in one.
 - `f<int>(x)`: `<` then a keyword that only a type starts with is reported as type arguments with no `::`. With a named type, `f<T>(x)` is two comparisons.

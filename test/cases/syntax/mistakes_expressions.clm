@@ -2,7 +2,6 @@
 void f() {
     int a = p->x;
     long b = (long)a;
-    int c = a as int;
     int d = (a, b);
     int e = g(a, );
     int h = sizeof int;

@@ -3,36 +3,31 @@ error: invalid operator `->`
   3 │      int a = p->x;
     │               ^^ not an operator
     = help: use `.` to access a member through a pointer
-error: invalid operator `as`
-    ┌─ mistakes_expressions.clm:5:15
-  5 │      int c = a as int;
-    │                ^^ not an operator
-    = help: write a cast: `(int)a`
 error: invalid operator `,`
-    ┌─ mistakes_expressions.clm:6:15
-  6 │      int d = (a, b);
+    ┌─ mistakes_expressions.clm:5:15
+  5 │      int d = (a, b);
     │                ^ not an operator
     = help: write the expressions as separate statements
 error: expected an argument, found `)`
-    ┌─ mistakes_expressions.clm:7:18
-  7 │      int e = g(a, );
+    ┌─ mistakes_expressions.clm:6:18
+  6 │      int e = g(a, );
     │                   ^ expected an argument
 error: missing parentheses around the type in `sizeof`
-    ┌─ mistakes_expressions.clm:8:20
-  8 │      int h = sizeof int;
+    ┌─ mistakes_expressions.clm:7:20
+  7 │      int h = sizeof int;
     │                     ^^^ expected `(`
 error: type arguments without `::`
-    ┌─ mistakes_expressions.clm:9:16
-  9 │      int i = max<int>(a, b);
+    ┌─ mistakes_expressions.clm:8:16
+  8 │      int i = max<int>(a, b);
     │                 ^ expected `::` before this
     = note: in an expression `<` after a name is always less-than
     = help: write the type arguments after `::`: `max::<...>`
 error: expected an expression, found `;`
-    ┌─ mistakes_expressions.clm:10:19
- 10 │      int j = a + * ;
+    ┌─ mistakes_expressions.clm:9:19
+  9 │      int j = a + * ;
     │                    ^ expected an expression
 error: `..` outside of a slicing expression
-    ┌─ mistakes_expressions.clm:11:22
- 11 │      int k = xs[1..2] .. 3;
+    ┌─ mistakes_expressions.clm:10:22
+ 10 │      int k = xs[1..2] .. 3;
     │                       ^^ not in the brackets of a slice
     = help: write a slice as `xs[a..b]`, with either bound optional

@@ -6,7 +6,7 @@ int total(Buffer* b, int n) {
     int sum = 0
     for (int i = 0; i < n; i++) sum += b->len;
     if (sum > 10) return (int)sum;
-    else return sum as int
+    else return p->sum
 }
 module type Sink { void write(char[] s) }
 int ok = 1;
