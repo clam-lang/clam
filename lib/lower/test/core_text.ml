@@ -46,6 +46,8 @@ let rec pp_constant ppf = function
   | Text { units; _ } -> pp_units ppf units
   | Struct_value values | Array_value values ->
       Format.fprintf ppf "{%a}" (pp_commas pp_constant) values
+  | Union_value { member; value } ->
+      Format.fprintf ppf "{%a = %a}" pp_member member pp_constant value
   | Case_value { case; payload; _ } ->
       Format.fprintf ppf "{%a%a}" pp_member case
         (Format.pp_print_option (fun ppf ->
@@ -82,6 +84,9 @@ let rec pp_expr ppf = function
   | Address_of place -> Format.fprintf ppf "&%a" pp_place place
   | Member_of (e, member) ->
       Format.fprintf ppf "%a%a" pp_expr e pp_member member
+  | Make_union { id; member; value } ->
+      Format.fprintf ppf "%a{%a = %a}" pp_struct id pp_member member pp_expr
+        value
   | Make_case { id; case; payload; _ } ->
       Format.fprintf ppf "%a{%a%a}" pp_struct id pp_member case
         (Format.pp_print_option (fun ppf -> Format.fprintf ppf " = %a" pp_expr))
@@ -207,6 +212,9 @@ let pp_struct_definition ppf { id; body } =
   match body with
   | Members members ->
       Format.fprintf ppf "%a {%a}@," pp_struct id (pp_commas pp_ty) members
+  | Alternatives members ->
+      Format.fprintf ppf "%a one of {%a}@," pp_struct id (pp_commas pp_ty)
+        members
   | Cases { tag; payloads } ->
       let pp_payload =
         Format.pp_print_option

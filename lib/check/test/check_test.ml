@@ -7,6 +7,8 @@ let rec pp_constant ppf : Typed.constant -> unit = function
   | Address address -> pp_address ppf address
   | Text_value { units; _ } -> pp_units ppf units
   | Struct_value values | Array_value values -> pp_braced ppf values
+  | Union_value { member; value } ->
+      Format.fprintf ppf "{.%s = %a}" member.name pp_constant value
   | Case_value { case; payload; _ } ->
       Format.fprintf ppf "{.%s%a}" case.name
         (Format.pp_print_option (fun ppf ->

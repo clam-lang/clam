@@ -11,7 +11,7 @@ type ty =
   | Pointer of ty  (** may be null; the checker has kept nulls away *)
   | Void_pointer
   | Function_pointer  (** to a function of any type; it may be null *)
-  | Struct of Symbol.Body_id.t  (** a struct or an enum union *)
+  | Struct of Symbol.Body_id.t  (** a struct, a union or an enum union *)
   | Array of { element : ty; length : int }
   | Slice of ty  (** a pointer to the first element, and a [size_t] *)
 
@@ -37,9 +37,10 @@ type constant =
       (** a pointer to the first of these units, which last as long as the
           program and have a zero after them *)
   | Struct_value of constant list
+  | Union_value of { member : member; value : constant }
   | Case_value of { case : member; tag : Integer.t; payload : constant option }
   | Array_value of constant list
-  | Zero_value  (** an array or a struct *)
+  | Zero_value  (** an array, a struct or a union *)
   | Slice_value of { element : ty; elements : elements; length : int }
 
 and address = { global : global; path : step list }
@@ -73,6 +74,7 @@ type expr =
   | Address_of of place
   | Member_of of expr * member
   | Make_struct of Symbol.Body_id.t * expr list  (** a value for each member *)
+  | Make_union of { id : Symbol.Body_id.t; member : member; value : expr }
   | Make_case of {
       id : Symbol.Body_id.t;
       case : member;
@@ -80,7 +82,7 @@ type expr =
       payload : expr option;
     }  (** an enum union that holds the case. Its tag has this type. *)
   | Make_array of { element : ty; values : expr list }
-  | Zero of ty  (** an array or a struct *)
+  | Zero of ty  (** an array, a struct or a union *)
   | Make_slice of { element : ty; pointer : expr; length : expr }
   | Pointer_to_nothing of ty
       (** what an empty slice starts at: not null, and never read *)
@@ -190,6 +192,7 @@ type struct_ = { id : Symbol.Body_id.t; body : body }
 
 and body =
   | Members of ty list
+  | Alternatives of ty list  (** a union *)
   | Cases of { tag : Integer.t; payloads : ty option list }
       (** an enum union, laid out as a struct of the tag and an unnamed union of
           the payloads. A case can have none. *)

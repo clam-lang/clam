@@ -125,7 +125,7 @@ let otherwise st ({ value = { ty; _ }; _ } : operand) ~at cases :
   | Enum enum -> must_cover (missing_enumerators st enum known)
   | Enum_union id -> must_cover (missing_cases st id known)
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Function _ | Struct _ | Union _ | Abstract _ | Array _ | Slice _ | Error ->
       Nothing
 
 type bound = { token : Token.t; ty : Ty.t; case : Typed.member; by : Typed.by }

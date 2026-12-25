@@ -9,7 +9,10 @@ type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
 type constant =
   use -> names:named list -> expr -> (Z.t, Diagnostic.t list) result
 
-type body_kind = Struct_body | Union_body of { tag : Integer.t }
+type body_kind =
+  | Struct_body
+  | Union_body
+  | Enum_union_body of { tag : Integer.t }
 
 type waiting = { id : Body_id.t; kind : body_kind; members : member_item list }
 (** A body whose members have not been read. *)
@@ -98,7 +101,7 @@ let nothing_to_count span =
 let contains_itself span =
   Diagnostic.error span ~label:"has the type in it"
     ~notes:[ "a pointer to it has a fixed size: `T*` or `T*?`" ]
-    "a struct or an enum union must not contain itself"
+    "a struct, a union or an enum union must not contain itself"
 
 let function_as_value ty span =
   Diagnostic.error span ~label:"the type of a function"
@@ -163,12 +166,13 @@ let incomplete t (ty : Ty.t) =
   match ty with
   | Abstract symbol ->
       Some (incomplete_in_module (Symbol.module_ symbol) (Symbol.name symbol))
-  | Struct id
+  | (Struct id | Union id)
     when Symbol.Module_id.equal (Body_id.module_ id) Symbol.Module_id.c
          && not (Body_id.Map.mem id t.structs) ->
       Some (incomplete_in_c ty)
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Enum_union _ | Array _ | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Array _ | Slice _
+  | Error ->
       None
 
 (* Types *)
@@ -212,13 +216,15 @@ let basic t node =
   | _ -> not_implemented t node (Format.asprintf "the type `%s` is" name)
 
 let struct_ t ~name node : Ty.t =
+  let body kind start =
+    let id = Body_id.make t.module_ t.origin ~start ~name in
+    let members = Ty_struct.members node in
+    t.waiting <- { id; kind; members } :: t.waiting;
+    id
+  in
   match (Ty_struct.kind node, span node) with
-  | Some Struct, Some { start; _ } ->
-      let id = Body_id.make t.module_ t.origin ~start ~name in
-      let members = Ty_struct.members node in
-      t.waiting <- { id; kind = Struct_body; members } :: t.waiting;
-      Struct id
-  | Some Union, _ -> not_implemented t node "unions are"
+  | Some Struct, Some { start; _ } -> Struct (body Struct_body start)
+  | Some Union, Some { start; _ } -> Union (body Union_body start)
   | None, _ | _, None -> Error
 
 (* Enum unions *)
@@ -234,7 +240,7 @@ let enum_union t fixed_type ~name node : Ty.t =
   | Some tag, Some { start; _ } ->
       let id = Body_id.make t.module_ t.origin ~start ~name in
       let members = Ty_enum_union.members node in
-      t.waiting <- { id; kind = Union_body { tag }; members } :: t.waiting;
+      t.waiting <- { id; kind = Enum_union_body { tag }; members } :: t.waiting;
       Enum_union id
   | None, _ | _, None -> Error
 
@@ -332,7 +338,8 @@ let fixed_type t node : Integer.t option =
     | Integer ty -> Some ty
     | Error -> None
     | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
-    | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ ->
+    | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
+    | Slice _ ->
         not_integer ty
   in
   match Type.structure node with
@@ -366,8 +373,8 @@ let pointer (slot : Ty.slot) =
   match slot.ty with
   | Error -> Ty.mutable_ Error
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-  | Slice _ ->
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+  | Array _ | Slice _ ->
       Ty.mutable_ (Pointer slot)
 
 let optional t suffix ({ ty; constness } : Ty.slot) : Ty.t =
@@ -376,8 +383,8 @@ let optional t suffix ({ ty; constness } : Ty.slot) : Ty.t =
   | Pointer _, Mutable -> Optional ty
   | Error, _ -> Error
   | ( (( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr
-       | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-       | Slice _ ) as inner),
+       | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+       | Array _ | Slice _ ) as inner),
       _ ) ->
       rejected t suffix (fun span -> optional_of_other span inner)
 
@@ -385,7 +392,8 @@ let not_function t node (slot : Ty.slot) =
   match slot.ty with
   | Function _ as ty -> Ty.mutable_ (rejected t node (function_as_value ty))
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
+  | Error ->
       slot
 
 (* The type of a value, though its size need not be known. *)
@@ -393,8 +401,8 @@ let object_ t node (slot : Ty.slot) =
   match slot.ty with
   | Void -> Ty.mutable_ (not_implemented t node "values of type `void` are")
   | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-  | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+  | Array _ | Slice _ | Error ->
       not_function t node slot
 
 let complete t node (slot : Ty.slot) =
@@ -418,8 +426,8 @@ let rec element_count : Ty.t -> Z.t = function
   | Array { element; length } ->
       Z.mul (Z.of_int length) (element_count element.ty)
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Slice _ | Error
-    ->
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+  | Slice _ | Error ->
       Z.one
 
 (* What C compilers accept is a number of bytes, and is larger than this for
@@ -542,7 +550,7 @@ let either t node =
   Type_or_expr.as_type node
   |> Option.fold ~none:(Ty.mutable_ Error) ~some:structure
 
-(* Structs *)
+(* Structs and unions *)
 
 type member = { field : Ty.field; span : Source.Span.t }
 
@@ -559,8 +567,8 @@ let member t slot node =
 let member_type t kind node =
   let slot = any t node ~name:None in
   match (kind, slot.ty) with
-  | Union_body _, Void -> Ty.mutable_ Void
-  | (Struct_body | Union_body _), _ -> complete t node slot
+  | Enum_union_body _, Void -> Ty.mutable_ Void
+  | (Struct_body | Union_body | Enum_union_body _), _ -> complete t node slot
 
 let members t kind = function
   | Member_static_assert node ->
@@ -602,15 +610,16 @@ let define t { id; kind; _ } fields =
   let body : Ty.body =
     match kind with
     | Struct_body -> Members fields
-    | Union_body { tag } -> Cases { tag; cases = fields }
+    | Union_body -> Alternatives fields
+    | Enum_union_body { tag } -> Cases { tag; cases = fields }
   in
   t.structs <- Body_id.Map.add id body t.structs
 
 (* The tag of a case is its place among them. *)
 let check_tags t kind members =
   match kind with
-  | Struct_body -> ()
-  | Union_body { tag } ->
+  | Struct_body | Union_body -> ()
+  | Enum_union_body { tag } ->
       members
       |> List.iteri (fun index { span; _ } ->
           if Z.equal (Z.of_int index) (Z.succ (Integer.max tag)) then

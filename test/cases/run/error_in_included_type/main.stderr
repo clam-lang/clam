@@ -2,7 +2,7 @@ error: nothing named `missing` is in scope
     ┌─ other.c6:1:12
   1 │  type Bad = missing;
     │             ^^^^^^^ not declared
-error: a struct or an enum union must not contain itself
+error: a struct, a union or an enum union must not contain itself
     ┌─ other.c6:2:31
   2 │  type Itself = struct { Itself inside; };
     │                                ^^^^^^ has the type in it

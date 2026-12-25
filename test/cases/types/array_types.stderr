@@ -158,7 +158,7 @@ error: a module's variable must have an initializer
     ┌─ array_types.c6:23:9
  23 │  int[3]? optional_array;
     │          ^^^^^^^^^^^^^^ no initializer
-error: a struct or an enum union must not contain itself
+error: a struct, a union or an enum union must not contain itself
     ┌─ array_types.c6:24:30
  24 │  type Self = struct { Self[2] inside; };
     │                               ^^^^^^ has the type in it

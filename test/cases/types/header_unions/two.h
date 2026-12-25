@@ -1,0 +1,1 @@
+union same { int a; };

@@ -11,6 +11,7 @@ type t =
    expression is one of these or is inside one. *)
 
 let rec of_constant : constant -> ty list = function
+  | Union_value { value; _ } -> of_constant value
   | Case_value { payload; _ } -> Option.fold ~none:[] ~some:of_constant payload
   | Bool_value _ | Integer_value _ | Floating_value _ | Null | Zero_value
   | Function _ | Address _ | Text _ ->
@@ -39,6 +40,7 @@ let rec of_expr : expr -> ty list = function
       of_expr e
   | Cast (ty, e) | Assert_present { ty; pointer = e; _ } -> ty :: of_expr e
   | Make_struct (_, values) -> List.concat_map of_expr values
+  | Make_union { value; _ } -> of_expr value
   | Make_case { payload; _ } -> Option.fold ~none:[] ~some:of_expr payload
   | Make_array { element; values } ->
       Array { element; length = List.length values }
@@ -102,7 +104,7 @@ let of_variable ({ ty; value; _ } : variable) = ty :: of_constant value
 
 let members_of { body; _ } =
   match body with
-  | Members members -> members
+  | Members members | Alternatives members -> members
   | Cases { tag; payloads } -> Integer tag :: List.filter_map Fun.id payloads
 
 let written { structs; imports; variables; functions; file = _ } =

@@ -61,11 +61,12 @@ let round_up n ~multiple = (n + multiple - 1) / multiple * multiple
    attribute, a pragma or a member that is not among the fields. *)
 let has_plain_layout cursor fields =
   let whole = Clang.type_ cursor in
+  let is_union = Clang.kind cursor = Union in
   let place (stop, alignment, plain) field =
     let ty = Clang.type_ field in
     let own = Clang.alignment ty in
-    let start = round_up stop ~multiple:own in
-    ( start + Clang.size ty,
+    let start = if is_union then 0 else round_up stop ~multiple:own in
+    ( Int.max stop (start + Clang.size ty),
       Int.max alignment own,
       plain && Clang.offset field = 8 * start )
   in
@@ -121,18 +122,23 @@ let rec unsupported position ty =
         if Option.is_some (integer_of_enum cursor) then None else this
     | (Invalid | Unknown_shape), _ -> this
 
-(* The fields of a struct, if it can be used in full. *)
+(* The fields of a struct or a union, if it can be used in full. *)
 and complete cursor =
   match Clang.definition cursor with
-  | Some cursor when Clang.kind cursor = Struct -> (
+  | Some cursor when List.mem (Clang.kind cursor) [ Clang.Struct; Union ] -> (
       let is_plain field =
         (not (Clang.is_bit_field field))
         && (not (String.equal (Clang.name field) ""))
         && Option.is_none (unsupported Value (Clang.type_ field))
       in
+      let has_unnamed =
+        Clang.children cursor |> List.exists Clang.is_anonymous_member
+      in
       match fields_of cursor with
       | _ :: _ as fields
-        when List.for_all is_plain fields && has_plain_layout cursor fields ->
+        when (not has_unnamed)
+             && List.for_all is_plain fields
+             && has_plain_layout cursor fields ->
           Some fields
       | _ -> None)
   | Some _ | None -> None
@@ -159,18 +165,16 @@ let same_fields (a : Ty.field list) (b : Ty.field list) =
          String.equal a.name b.name && Ty.slots_agree a.slot b.slot)
        a b
 
-let same_body (body : Ty.body) fields =
-  match body with
-  | Members earlier -> same_fields earlier fields
-  | Cases _ -> failwith "an enum union of C's"
+let same_body (a : Ty.body) (b : Ty.body) =
+  match (a, b) with
+  | Members a, Members b | Alternatives a, Alternatives b -> same_fields a b
+  | Members _, Alternatives _ | Alternatives _, Members _ -> false
+  | Cases _, _ | _, Cases _ -> failwith "an enum union of C's"
 
-let add_struct import id fields =
+let add_body import id body =
   let interface = import.shared.interface in
   import.shared.interface <-
-    {
-      interface with
-      structs = Structs.add id (Ty.Members fields) interface.structs;
-    }
+    { interface with structs = Structs.add id body interface.structs }
 
 (* Of a type that is supported. *)
 let rec slot import ty : Ty.slot =
@@ -211,22 +215,25 @@ and record import cursor : Ty.t =
   |> Option.iter (fun fields ->
       if not (List.exists (Body_id.equal id) import.structs) then (
         import.structs <- id :: import.structs;
-        define import id fields));
-  Struct id
+        define import id (Clang.kind definition) fields));
+  match Clang.kind definition with Union -> Union id | _ -> Struct id
 
-(* The struct is known before its fields are, which can point to it. *)
-and define import id fields =
+(* The type is known before its fields are, which can point to it. *)
+and define import id kind fields =
   let field cursor : Ty.field =
     { name = Clang.name cursor; slot = slot import (Clang.type_ cursor) }
   in
   let fields = List.map field fields in
+  let body : Ty.body =
+    match kind with Clang.Union -> Alternatives fields | _ -> Members fields
+  in
   match Structs.find_opt id import.shared.interface.structs with
-  | Some earlier when not (same_body earlier fields) ->
+  | Some earlier when not (same_body earlier body) ->
       Body_id.name id
-      |> Option.value ~default:"struct { ... }"
+      |> Option.value ~default:"an unnamed type"
       |> conflict import
   | Some _ -> ()
-  | None -> add_struct import id fields
+  | None -> add_body import id body
 
 (* Declarations *)
 

@@ -1,4 +1,4 @@
-error: a struct or an enum union must not contain itself
+error: a struct, a union or an enum union must not contain itself
     ┌─ enum_union_types.c6:1:45
   1 │  type Itself = enum union { int leaf; Itself node; };
     │                                              ^^^^ has the type in it

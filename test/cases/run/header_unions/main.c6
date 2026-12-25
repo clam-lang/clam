@@ -1,0 +1,23 @@
+module own = #include "own.h";
+module c = #include("<stdio.h>", "<sys/wait.h>", "<pthread.h>");
+
+union own::number twice(union own::number n) { return { .f = n.f * 2.0 }; }
+
+int main() {
+    struct own::event e = {};
+    e.kind = 1;
+    e.data.at = 1.5;
+    e.numbers[1] = { .f = 0.5 };
+    c::printf(c"%g %g %d\n", e.data.at, e.numbers[1].f, e.numbers[0].i);
+    own::convert by = twice;
+    c::printf(c"%g\n", by!({ .f = 4.0 }).f);
+
+    own::word w = { .p = &e };
+    c::printf(c"%d\n", #as(int, w.l != 0));
+    union own::nested nested = { .both = { 'a', 6 } };
+    c::printf(c"%ld\n", nested.both.b);
+    union own::list end = { .last = 3 };
+    union own::list list = { &end };
+    c::printf(c"%d\n", list.next!.last);
+    return 0;
+}

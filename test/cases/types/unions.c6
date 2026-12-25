@@ -1,0 +1,57 @@
+type U = union { int i; float f; };
+type V = union { int i; float f; };
+type NotNull = union { int i; int* p; };
+type Const = union { const int c; int i; };
+type Itself = union { int i; Itself u; };
+type Twice = union { int a; float a; };
+type Nothing = union { void v; int i; };
+type Bits = union { int b : 3; };
+type Hidden = union { struct { int x; }; int y; };
+type Empty = union { };
+
+U none;
+U both = { .i = 1, .f = 2.0 };
+U positional = { 1, 2 };
+U wrong = { .f = true };
+U second = { 1.5 };
+U other = { .z = 1 };
+NotNull no_zero = {};
+Empty empty = {};
+Empty full = { 1 };
+U designated = { [0] = 1 };
+U read = { .i = both.i };
+
+void take(U u) {}
+
+int f(U u, V v, int n, NotNull p, Const c) {
+    u = v;
+    u = n;
+    n = u;
+    u == u;
+    u + 1;
+    !u;
+    if (u) {}
+    switch (u) { default: }
+    u.z;
+    u[0];
+    u();
+    u->i;
+    take({ .f = 1.0, 1 });
+    take({ true });
+    take(1);
+    U unset;
+    unset.i = 1;
+    U later;
+    n = later.i;
+    p = {};
+    c.i = 1;
+    c = { .i = 1 };
+    #as(int, u);
+    #as(U, 1);
+    union { int i; } a = { 1 };
+    union { int i; } b = a;
+    U braces = { { 1 } };
+    U nested = { .i.x = 1 };
+    (U){ 1 }.i = 2;
+    return u;
+}

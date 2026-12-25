@@ -10,7 +10,7 @@
 ## Types
 
 - A pointer is `T*?` unless it is marked `_Nonnull`.
-- A struct or a union is a `Ty.Struct`. It has a body when each member can be used and is where C puts it with no attribute or bit-field. One with no body, which every union is for now, can still be pointed to (`Elaborate.incomplete`).
+- A struct is a `Ty.Struct` and a union a `Ty.Union`. Either has a body when each member can be used and is where C puts it with no attribute or bit-field. One with no body can still be pointed to (`Elaborate.incomplete`).
 - All imports share the bodies, so a struct that one header only declares is complete for every module read after another header has given its members.
 - A pointer to a function takes and returns structs that need not be complete, so a struct can have a pointer to a function that takes the struct itself.
 - `Modules.t` keeps tags apart from other names, for `struct m::name`. As in C, one declared inside a struct is in the same scope as the struct, as are the enumerators there. An enum is the integer type that `integer_of_enum` gives.

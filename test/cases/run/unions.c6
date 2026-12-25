@@ -1,0 +1,67 @@
+module c = #include "<stdio.h>";
+
+type Number = union { int i; float f; unsigned char[4] bytes; };
+type Point = struct { int x; int y; };
+type Any = union { char small; Point point; long[4] many; int*? pointer; };
+type Tagged = struct { bool is_float; Number number; };
+type Link = union { Link*? next; long value; };
+type Outer = union { Number inner; double wide; };
+
+Number one = { .f = 1.0 };
+Number first = { 7 };
+Number[2] pair = { { .i = 1 }, { .f = 2.0 } };
+Any zero = {};
+int* inside = &one.i;
+
+int trace(int n) {
+    c::printf(c"<%d>", n);
+    return n;
+}
+
+Number of_int(int i) { return { i }; }
+float as_float(Number n) { return n.f; }
+
+void show(Tagged t) {
+    if (t.is_float) c::printf(c"%g\n", t.number.f);
+    else c::printf(c"%d\n", t.number.i);
+}
+
+int main() {
+    c::printf(c"%#x %d %d %g\n", one.i, first.i, pair[0].i, pair[1].f);
+    c::printf(c"%#x\n", *inside);
+
+    Number n = { .f = 1.0 };
+    c::printf(c"%#x %d %d\n", n.i, n.bytes[3], n.bytes[2]);
+    n.i = 5;
+    n.i += 1;
+    n.i++;
+    c::printf(c"%d %d\n", n.i, of_int(9).i);
+    n = { .bytes = { 0, 0, 0x80, 0x3f } };
+    c::printf(c"%g %g\n", n.f, as_float({ .f = 2.5 }));
+    float* f = &n.f;
+    *f = 0.5;
+    c::printf(c"%#x\n", n.i);
+
+    Any a = { .many = { 1, 2, 3, 4 } };
+    a = {};
+    c::printf(c"%ld %ld %d\n", a.many[0], a.many[3], #as(int, a.pointer == nullptr));
+    a.point = { 3, 4 };
+    a.point.y += 1;
+    Any b = a;
+    a.point.x = 0;
+    c::printf(c"%d %d %d\n", b.point.x, b.point.y, #as(int, zero.pointer == nullptr));
+
+    show({ true, { .f = 0.25 } });
+    show({ .number = { trace(3) }, .is_float = false });
+
+    Link last = { .value = 0 };
+    Link start = { .next = &last };
+    c::printf(c"%d\n", #as(int, start.next! == &last));
+
+    Outer o = { .inner = { .i = 8 } };
+    o = { { .i = trace(o.inner.i) } };
+    Number chosen = o.inner.i > 0 ? { .i = 1 } : { .f = 1.0 };
+    union { short s; char ch; } local = { .ch = 'x' };
+    c::printf(c"%d %d %c\n", o.inner.i, chosen.i, local.ch);
+    return 0;
+}

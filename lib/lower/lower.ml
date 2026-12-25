@@ -32,7 +32,7 @@ let rec ty : Ty.t -> Core.ty = function
   | Pointer pointee -> Pointer (ty pointee.ty)
   | Optional (Pointer _ as pointer) -> ty pointer
   | Optional _ -> failwith "an optional that is not a pointer"
-  | Struct id | Enum_union id -> Struct id
+  | Struct id | Union id | Enum_union id -> Struct id
   | Array { element; length } -> Array { element = ty element.ty; length }
   | Slice element -> Slice (ty element.ty)
   | Function _ -> failwith "a value of a function type"
@@ -43,8 +43,8 @@ let rec ty : Ty.t -> Core.ty = function
 let result_ty : Ty.t -> Core.ty option = function
   | Void -> None
   | ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-    | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-    | Slice _ | Error ) as t ->
+    | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+    | Array _ | Slice _ | Error ) as t ->
       Some (ty t)
 
 let signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
@@ -97,7 +97,8 @@ let tag_of st (t : Ty.t) =
   | Enum_union id -> (
       match Ty.Body_id.Map.find_opt id st.structs with
       | Some (Cases { tag; _ }) -> tag
-      | Some (Members _) | None -> failwith "an enum union with no cases")
+      | Some (Members _ | Alternatives _) | None ->
+          failwith "an enum union with no cases")
   | _ -> failwith "the tag of another type"
 
 let rec constant st : Typed.constant -> Core.constant = function
@@ -118,6 +119,8 @@ let rec constant st : Typed.constant -> Core.constant = function
           length;
         }
   | Struct_value values -> Struct_value (List.map (constant st) values)
+  | Union_value { member = m; value } ->
+      Union_value { member = member m; value = constant st value }
   | Case_value { union; case; payload } ->
       Case_value
         {
@@ -148,14 +151,15 @@ let constant_size length =
 let element_type : Ty.t -> Ty.t = function
   | Array { element; _ } | Slice element -> element.ty
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Error ->
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Error
+    ->
       failwith "elements of another type"
 
 let array_length : Ty.t -> int = function
   | Array { length; _ } -> length
   | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
-  | Nullptr | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Error
-    ->
+  | Nullptr | Function _ | Enum _ | Struct _ | Union _ | Enum_union _
+  | Abstract _ | Error ->
       failwith "the length of another type"
 
 (* Whether reading a place twice costs no more than keeping what is in it. *)
@@ -199,14 +203,15 @@ let truth : Typed.expr -> Core.expr -> Core.expr =
   match typed.ty with
   | Integer _ | Floating _ | Enum _ | Pointer _ | Optional _ | Nullptr ->
       Is_nonzero value
-  | Bool | Void | Function _ | Struct _ | Enum_union _ | Abstract _ | Array _
-  | Slice _ | Error ->
+  | Bool | Void | Function _ | Struct _ | Union _ | Enum_union _ | Abstract _
+  | Array _ | Slice _ | Error ->
       value
 
 let integer_type : Ty.t -> Integer.t = function
   | Integer ty | Enum { underlying = ty; _ } -> ty
   | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
-  | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error
+    ->
       failwith "an integer of another type"
 
 let integer (t : Ty.t) value =
@@ -215,7 +220,8 @@ let integer (t : Ty.t) value =
 let floating_type : Ty.t -> Floating.t = function
   | Floating ty -> ty
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
-  | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
+  | Error ->
       failwith "a floating number of another type"
 
 let floating (t : Ty.t) value =
@@ -299,6 +305,7 @@ let rec expr st (e : Typed.expr) =
   | Member_of { value; member = m } ->
       map (expr st value) (fun value -> Core.Member_of (value, member m))
   | Members members -> make_struct st e.ty members
+  | One_member { member; value } -> make_union st e.ty member value
   | Case_of { case; payload } -> make_case st e.ty case payload
   | Elements elements -> make_array st e.ty elements
   | Zeroes -> pure (Core.Zero (ty e.ty))
@@ -565,6 +572,13 @@ and make_struct st t members =
   match t with
   | Struct id -> { before; value = Make_struct (id, values) }
   | _ -> failwith "members of what is not a struct"
+
+and make_union st t union_member value =
+  match t with
+  | Union id ->
+      map (expr st value) (fun value ->
+          Core.Make_union { id; member = member union_member; value })
+  | _ -> failwith "one member of what is not a union"
 
 and make_case st t case payload =
   let make payload : Core.expr =
@@ -922,6 +936,8 @@ let struct_ id (body : Ty.body) : Core.struct_ =
     match body with
     | Members members ->
         Members (List.map (fun field -> ty (ty_of field)) members)
+    | Alternatives members ->
+        Alternatives (List.map (fun field -> ty (ty_of field)) members)
     | Cases { tag; cases } ->
         Cases
           {

@@ -26,9 +26,10 @@ and desc =
   | Load of place  (** the value a place has *)
   | Address_of of place
   | Member_of of { value : expr; member : member }
-      (** of a struct that is not in a place *)
+      (** of a struct or a union that is not in a place *)
   | Members of (member * expr) list
       (** a struct, with every member once, in the order of evaluation *)
+  | One_member of { member : member; value : expr }  (** a union *)
   | Case_of of { case : member; payload : expr option }
       (** an enum union that holds this case. One that is [Void] has no payload.
       *)
@@ -45,7 +46,7 @@ and desc =
       (** an integer to the enum of the whole, checked to be the value of one of
           these *)
   | Elements of expr list  (** an array, every element in order *)
-  | Zeroes  (** an array or a struct *)
+  | Zeroes  (** an array, a struct or a union *)
   | Slice_literal of expr list  (** a slice of an unnamed array of these *)
   | Element_of of { array : expr; index : expr; at : Span.t }
       (** of an array that is not in a place *)
@@ -169,9 +170,10 @@ and constant =
   | Text_value of { element : Integer.t; units : int list }
       (** a pointer to the units, which have a zero after them *)
   | Array_value of constant list
-  | Zero_value  (** an array or a struct *)
+  | Zero_value  (** an array, a struct or a union *)
   | Slice_value of { element : Ty.t; elements : elements; length : int }
   | Struct_value of constant list
+  | Union_value of { member : member; value : constant }
   | Case_value of {
       union : Ty.Body_id.t;
       case : member;

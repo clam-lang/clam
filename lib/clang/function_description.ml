@@ -73,6 +73,7 @@ module Functions (F : Ctypes.FOREIGN) = struct
   let is_null = of_cursor "clang_Cursor_isNull" int
   let is_function_like = of_cursor "clang_Cursor_isMacroFunctionLike" uint
   let is_anonymous = of_cursor "clang_Cursor_isAnonymous" uint
+  let is_anonymous_member = of_cursor "clang_Cursor_isAnonymousRecordDecl" uint
   let is_bit_field = of_cursor "clang_Cursor_isBitField" uint
   let is_inline = of_cursor "clang_Cursor_isFunctionInlined" uint
   let storage = of_cursor "clang_Cursor_getStorageClass" int

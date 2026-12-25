@@ -83,9 +83,13 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
     when Option.is_none (Ty.Body_id.name a)
          && Option.is_none (Ty.Body_id.name b) ->
       [ "each `struct { ... }` that is written is a type of its own" ]
+  | Union a, Union b
+    when Option.is_none (Ty.Body_id.name a)
+         && Option.is_none (Ty.Body_id.name b) ->
+      [ "each `union { ... }` that is written is a type of its own" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-      | Slice _ | Error ),
+      | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+      | Array _ | Slice _ | Error ),
       _ ) ->
       []
 
@@ -110,8 +114,8 @@ let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
       [ through_integer underlying ]
   | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-      | Slice _ | Error ),
+      | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+      | Array _ | Slice _ | Error ),
       _ ) ->
       []
 
@@ -127,8 +131,8 @@ let no_arithmetic span (ty : Ty.t) =
     match ty with
     | Enum { underlying; _ } -> [ through_integer underlying ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _
-    | Error ->
+    | Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
+    | Slice _ | Error ->
         []
   in
   Diagnostic.error span
@@ -190,6 +194,7 @@ let not_optional span ~operator ty =
 let unset span name (ty : Ty.t) =
   let notes =
     match ty with
+    | Union _ -> [ "a union is assigned to as a whole: `{ .member = ... }`" ]
     | Struct _ -> [ "a struct is assigned to as a whole, not by its members" ]
     | Array _ -> [ "an array is assigned to as a whole, not by its elements" ]
     | Enum_union _ | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _
@@ -214,7 +219,8 @@ let no_members span (ty : Ty.t) =
     | Enum_union _ ->
         [ "what an enum union holds is read with `switch`: `case .c(x):`" ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+    | Function _ | Enum _ | Struct _ | Union _ | Abstract _ | Array _ | Slice _
+    | Error ->
         []
   in
   Diagnostic.error span
@@ -293,23 +299,36 @@ let too_many_members span ty =
     (Format.asprintf "there must not be more values than `%a` has members" Ty.pp
        ty)
 
-let missing_members span ~is_empty ~(without_zero : Ty.field option) names =
+(* Why empty braces are not enough, or that they are. *)
+let zero_note (without_zero : Ty.field option) =
+  match without_zero with
+  | None -> "`{}` makes every member zero"
+  | Some { name; slot } ->
+      Format.asprintf
+        "`{}` cannot make every member zero: `%s` is of type `%a`, which has \
+         no zero"
+        name Ty.pp_slot slot
+
+let missing_members span ~is_empty ~without_zero names =
   let missing = names |> List.map (Format.asprintf "`%s`") in
   let notes =
     match without_zero with
-    | None -> [ "`{}` makes every member zero" ]
-    | Some { name; slot } when is_empty ->
-        [
-          Format.asprintf
-            "`{}` cannot make every member zero: `%s` is of type `%a`, which \
-             has no zero"
-            name Ty.pp_slot slot;
-        ]
-    | Some _ -> []
+    | Some _ when not is_empty -> []
+    | None | Some _ -> [ zero_note without_zero ]
   in
   Diagnostic.error span
     ~label:(Format.asprintf "missing %s" (String.concat ", " missing))
     ~notes "a braced initializer must give every member a value"
+
+let one_member span ~label ~notes ty =
+  Diagnostic.error span ~label ~notes
+    (Format.asprintf "a value of `%a`, a union, must give one member" Ty.pp ty)
+
+let no_member_given span ~without_zero ty =
+  one_member span ~label:"gives no member" ~notes:[ zero_note without_zero ] ty
+
+let several_members span ty =
+  one_member span ~label:"a second value" ~notes:[] ty
 
 let arithmetic_on_bool span =
   Diagnostic.error span ~label:"arithmetic on `bool`"
@@ -431,8 +450,8 @@ let not_for_c span (ty : Ty.t) =
         [ "a C string is written `c\"...\"`" ]
     | Slice _ -> [ "a pointer to the elements is `.ptr`" ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-    | Error ->
+    | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+    | Array _ | Error ->
         []
   in
   Diagnostic.error span
@@ -582,8 +601,8 @@ let case_of_other span (ty : Ty.t) =
     match ty with
     | Enum _ -> [ "an enumerator is written without the dot: `case c:`" ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _
-    | Error ->
+    | Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
+    | Slice _ | Error ->
         []
   in
   Diagnostic.error span

@@ -14,6 +14,7 @@ type t =
   | Optional of t
   | Nullptr  (** the type of [nullptr] *)
   | Struct of Body_id.t
+  | Union of Body_id.t  (** untagged, as C's are *)
   | Enum_union of Body_id.t
   | Abstract of Symbol.t
       (** the type of that name, seen from outside the module that defines it:
@@ -42,12 +43,13 @@ type field = { name : string; slot : slot }
 
 type body =
   | Members of field list  (** of a struct *)
+  | Alternatives of field list  (** the members of a union *)
   | Cases of { tag : Integer.t; cases : field list }
       (** of an enum union. The type of one with no payload is [Void]. *)
 
 type structs = body Body_id.Map.t
-(** The bodies of structs and enum unions, in order. A member that a [t] has the
-    index of is found here. *)
+(** The bodies of structs, unions and enum unions, in order. A member that a [t]
+    has the index of is found here. *)
 
 type enumerator = { name : string; value : Z.t }
 
@@ -94,7 +96,7 @@ val reconcile : t -> t -> t
 val reconcile_slots : slot -> slot -> slot
 
 val holds_by_value : structs -> Body_id.t -> t -> bool
-(** Whether a value of the type has one of the struct in it. *)
+(** Whether a value of the type has one of the struct or union in it. *)
 
 val has_zero : structs -> enums -> t -> bool
 (** Whether every part of a value of the type can be zero, `false` or null, so
@@ -102,7 +104,7 @@ val has_zero : structs -> enums -> t -> bool
     enumerators does. *)
 
 val field_without_zero : structs -> enums -> Body_id.t -> field option
-(** The first member that keeps a struct from having a zero. *)
+(** The first member that keeps a struct or a union from having a zero. *)
 
 val is_error : t -> bool
 (** Whether it, or what an array holds, has been reported. *)

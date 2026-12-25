@@ -11,6 +11,7 @@ type t =
   | Optional of t
   | Nullptr
   | Struct of Body_id.t
+  | Union of Body_id.t
   | Enum_union of Body_id.t
   | Abstract of Symbol.t
   | Array of { element : slot; length : int }
@@ -27,6 +28,7 @@ type field = { name : string; slot : slot }
 
 type body =
   | Members of field list
+  | Alternatives of field list
   | Cases of { tag : Integer.t; cases : field list }
 
 type structs = body Body_id.Map.t
@@ -41,8 +43,8 @@ let rec as_const { ty; _ } =
     match ty with
     | Array { element; length } -> Array { element = as_const element; length }
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Slice _
-    | Error ->
+    | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+    | Slice _ | Error ->
         ty
   in
   { ty; constness = Const }
@@ -57,8 +59,8 @@ let rec copied = function
   | Array { element; length } ->
       Array { element = mutable_ (copied element.ty); length }
   | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Slice _
-    | Error ) as ty ->
+    | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+    | Slice _ | Error ) as ty ->
       ty
 
 let rec define definition = function
@@ -73,7 +75,7 @@ let rec define definition = function
         | Optional ty -> Optional (define definition (mutable_ ty)).ty
         | Function signature -> Function (define_signature definition signature)
         | ( Integer _ | Floating _ | Bool | Void | Nullptr | Enum _ | Struct _
-          | Enum_union _ | Abstract _ | Error ) as ty ->
+          | Union _ | Enum_union _ | Abstract _ | Error ) as ty ->
             ty
       in
       { ty; constness }
@@ -86,7 +88,8 @@ let rec is_error = function
   | Error -> true
   | Array { element; _ } -> is_error element.ty
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Slice _ ->
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+  | Slice _ ->
       false
 
 let has_unknown_params { params; _ } = List.exists is_error params
@@ -99,14 +102,15 @@ let rec agrees a b =
   | Bool, Bool | Void, Void | Nullptr, Nullptr -> true
   | Optional a, Optional b -> agrees a b
   | Pointer a, Pointer b | Slice a, Slice b -> slots_agree a b
-  | Struct a, Struct b | Enum_union a, Enum_union b -> Body_id.equal a b
+  | Struct a, Struct b | Union a, Union b | Enum_union a, Enum_union b ->
+      Body_id.equal a b
   | Abstract a, Abstract b -> Symbol.equal a b
   | Array a, Array b -> a.length = b.length && slots_agree a.element b.element
   | Function a, Function b -> signatures_agree a b
   | Enum a, Enum b -> Body_id.equal a.id b.id
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-      | Slice _ ),
+      | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+      | Array _ | Slice _ ),
       _ ) ->
       false
 
@@ -135,7 +139,8 @@ let sees_untyped ~from ~into =
   match from.ty with
   | Function _ -> false
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
+  | Error ->
       sees ~from:{ from with ty = Void } ~into
 
 let rec coerces ~from ~into =
@@ -154,8 +159,8 @@ let rec coerces ~from ~into =
       && (agrees from inner || coerces ~from ~into:inner)
   | ( _,
       ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
-      | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _
-      | Error ) ) ->
+      | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
+      | Slice _ | Error ) ) ->
       false
 
 let converts ~from ~into =
@@ -171,14 +176,15 @@ let points_to_function = function
     ->
       true
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-  | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+  | Array _ | Slice _ | Error ->
       false
 
 let abstract = function
   | Abstract symbol -> Some symbol
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Enum_union _ | Array _ | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Array _ | Slice _
+  | Error ->
       None
 
 let reconcile a b = if agrees a b then a else Error
@@ -186,17 +192,20 @@ let reconcile_slots a b = if slots_agree a b then a else mutable_ Error
 
 let map_fields f = function
   | Members members -> Members (List.map f members)
+  | Alternatives members -> Alternatives (List.map f members)
   | Cases { tag; cases } -> Cases { tag; cases = List.map f cases }
 
 let fields structs id =
   match Body_id.Map.find_opt id structs with
-  | Some (Members fields | Cases { cases = fields; _ }) -> fields
+  | Some (Members fields | Alternatives fields | Cases { cases = fields; _ }) ->
+      fields
   | None -> []
 
 let holds_by_value structs target ty =
   let rec go seen = function
-    | (Struct id | Enum_union id) when Body_id.equal id target -> true
-    | Struct id | Enum_union id ->
+    | (Struct id | Union id | Enum_union id) when Body_id.equal id target ->
+        true
+    | Struct id | Union id | Enum_union id ->
         (not (List.exists (Body_id.equal id) seen))
         && List.exists
              (fun field -> go (id :: seen) field.slot.ty)
@@ -212,7 +221,7 @@ let holds_by_value structs target ty =
 let rec is_assignable structs { ty; constness } =
   match (constness, ty) with
   | Const, _ -> false
-  | Mutable, (Struct id | Enum_union id) ->
+  | Mutable, (Struct id | Union id | Enum_union id) ->
       fields structs id
       |> List.for_all (fun field -> is_assignable structs field.slot)
   | Mutable, Array { element; _ } -> is_assignable structs element
@@ -235,8 +244,8 @@ let rec bracketed slot =
   | {
    ty =
      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-     | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Slice _
-     | Error );
+     | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+     | Slice _ | Error );
    _;
   } ->
       ([], slot)
@@ -265,6 +274,7 @@ let pp_with pp_module =
     | Optional ty -> Format.fprintf ppf "%a?" pp ty
     | Nullptr -> Format.pp_print_string ppf "nullptr_t"
     | Struct id -> pp_body ~unnamed:"struct { ... }" ppf id
+    | Union id -> pp_body ~unnamed:"union { ... }" ppf id
     | Enum_union id -> pp_body ~unnamed:"enum union { ... }" ppf id
     | Enum { id; _ } -> pp_body ~unnamed:"enum { ... }" ppf id
     | Abstract symbol ->
@@ -281,7 +291,7 @@ let pp_with pp_module =
     | Mutable, _ | Const, (Array _ | Error) -> pp ppf ty
     | ( Const,
         ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
-        | Struct _ | Enum_union _ | Abstract _ ) ) ->
+        | Struct _ | Union _ | Enum_union _ | Abstract _ ) ) ->
         Format.fprintf ppf "const %a" pp ty
     | Const, (Pointer _ | Optional _ | Slice _) ->
         Format.fprintf ppf "%a const" pp ty
@@ -302,7 +312,7 @@ let pp_with pp_module =
 let rec has_zero structs enums = function
   | Integer _ | Floating _ | Bool | Optional _ | Error -> true
   | Array { element; _ } -> has_zero structs enums element.ty
-  | Struct id -> Option.is_none (field_without_zero structs enums id)
+  | Struct id | Union id -> Option.is_none (field_without_zero structs enums id)
   | Enum { id; _ } ->
       Body_id.Map.find_opt id enums
       |> Option.exists (List.exists (fun { value; _ } -> Z.equal value Z.zero))

@@ -323,7 +323,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 - `static` is valid only on a variable declared in a block, where it means what it means in C23.
 - A local variable may be declared with no initializer, and must be assigned before it is used, as in Rust: `int n; if (c) n = 1; else n = 2;`. Using it is an error where some path to that point has not assigned to it. It is assigned as a whole: assigning to a member or an element of it first, or taking its address, is a use. **Unspecified**: how a variable is left uninitialized on purpose.
 - A variable at module level must have an initializer, except one that is only declared, in a `.c6i` or with `extern`.
-- There is no zero initialization (C23 6.7.11). A braced initializer must give a value to every member of a struct and every element of an array. The one exception is `{}` for an array or a struct whose type has a *zero value*: every element or member then has its own. The zero value of a number is 0, of `bool` `false`, of an optional pointer null, and of an enumerated type the value 0, if one of its enumerators has it. An array has one if its elements do, and a struct if every member does. No other type has one.
+- There is no zero initialization (C23 6.7.11). A braced initializer must give a value to every member of a struct and every element of an array. The one exception is `{}` for an array, a struct or a union whose type has a *zero value*: every element or member then has its own. The zero value of a number is 0, of `bool` `false`, of an optional pointer null, and of an enumerated type the value 0, if one of its enumerators has it. An array has one if its elements do, and a struct or a union if every member does. No other type has one.
 - `constexpr` and `auto` are C23's. A declaration with no type but `auto` declares one variable, which has an initializer and is not in scope in it.
 - The initializer of a variable declared at module level is a constant expression. No code runs before `main`.
 - A braced initializer takes its meaning from the declared type (section 4).
@@ -484,7 +484,7 @@ A braced initializer is an expression where its type is known from context: as a
 | Type | Meaning |
 |---|---|
 | struct | members, as in C23, but every one must be given. `{}` zeroes the struct, if it has a zero value (section 3) |
-| union | exactly one member |
+| union | exactly one member: `{ .m = 1 }`, or `{ 1 }` for the first, as in C23. `{}` zeroes the union, if it has a zero value (section 3) |
 | `T[N]` | elements, as in C23, but every one must be given. `{}` zeroes the array, if its elements have a zero value (section 3). `{ 0 }` for a longer array is an error that names `{}` |
 | `T[]` | elements of an unnamed array (section 2) |
 | enum union | exactly one designated case: `{ .rect = { 2, 3 } }` |
@@ -534,6 +534,7 @@ A failed check writes the position of its operator in the source and its reason 
 ### Member access
 
 - `x.m` is the member `m` of the struct or union `x`. For a slice, `x.ptr` and `x.len` are its parts.
+- As in C23, a member of a union that is not the one last stored has the value that the stored bytes represent in its type. Nothing checks that they represent one: a `T*` read this way can be null.
 - If `x` is a pointer, `.` applies to what it points to, through any number of levels: with `Point** pp`, `pp.x` is `(**pp).x`. An optional pointer is not dereferenced this way.
 - There is no optional access. `x?.m` is an error.
 

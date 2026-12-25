@@ -1,0 +1,46 @@
+error: a header must be found, and must have no errors
+    ┌─ main.c6:2:14
+  2 │  module two = #include "two.h";
+    │               ^^^^^^^^^^^^^^^^ cannot be read as C
+    = `union same` is not declared as it is by headers included before
+error: this C type must be used behind a pointer
+    ┌─ main.c6:4:1
+  4 │  union one::bits a = {};
+    │  ^^^^^^^^^^^^^^^ `union bits` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: this C type must be used behind a pointer
+    ┌─ main.c6:5:1
+  5 │  union one::packed b = {};
+    │  ^^^^^^^^^^^^^^^^^ `union packed` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: this C type must be used behind a pointer
+    ┌─ main.c6:6:1
+  6 │  union one::hidden c = {};
+    │  ^^^^^^^^^^^^^^^^^ `union hidden` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: this C type must be used behind a pointer
+    ┌─ main.c6:7:1
+  7 │  union one::forward d = {};
+    │  ^^^^^^^^^^^^^^^^^^ `union forward` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: `number` must be written with `union`, as its header declares it
+    ┌─ main.c6:8:13
+  8 │  struct one::number e = {};
+    │              ^^^^^^ written with `struct`
+error: a value of `union number`, a union, must give one member
+    ┌─ main.c6:9:33
+  9 │  union one::number f = { .i = 1, .f = 1.0 };
+    │                                  ^^^^^^^^ a second value
+error: expected a value of type `union number`
+    ┌─ main.c6:13:27
+ 13 │      union one::number n = 1;
+    │                            ^ has type `int`
+error: `union number` has no member `z`
+    ┌─ main.c6:15:7
+ 15 │      n.z;
+    │        ^ not a member
+error: this C type must be used behind a pointer
+    ┌─ main.c6:16:5
+ 16 │      p!.x;
+    │      ^^ `union forward` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet

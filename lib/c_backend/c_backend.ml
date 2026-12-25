@@ -157,6 +157,8 @@ let rec pp_constant ppf = function
   | Text { element; units } -> pp_text ppf element units
   | Struct_value values ->
       Format.fprintf ppf "{%a}" (pp_commas pp_constant) values
+  | Union_value { member; value } ->
+      Format.fprintf ppf "{.%a = %a}" pp_member member pp_constant value
   | Case_value { case; tag; payload } ->
       pp_case pp_constant ppf case tag payload
   | Array_value values ->
@@ -223,6 +225,9 @@ let rec pp_expr ppf = function
       Format.fprintf ppf "%a.%a" pp_expr e pp_member member
   | Make_struct (id, values) ->
       Format.fprintf ppf "(%a){%a}" pp_struct id (pp_commas pp_expr) values
+  | Make_union { id; member; value } ->
+      Format.fprintf ppf "(%a){.%a = %a}" pp_struct id pp_member member pp_expr
+        value
   | Make_case { id; case; tag; payload } ->
       Format.fprintf ppf "(%a)" pp_struct id;
       pp_case pp_expr ppf case tag payload
@@ -390,6 +395,11 @@ let pp_members ppf : Aggregates.t -> unit = function
   | Opaque _ -> ()
   | Struct { body = Members members; _ } ->
       List.iteri (fun index ty -> pp_numbered ppf index ty) members
+  (* Every type that has a body is a struct in C. *)
+  | Struct { body = Alternatives members; _ } ->
+      Format.fprintf ppf " union {%a };"
+        (fun ppf -> List.iteri (pp_numbered ppf))
+        members
   | Struct { body = Cases { tag; payloads }; _ } ->
       Format.fprintf ppf " %a c6_tag;" Integer.pp tag;
       (* C has no empty union. *)

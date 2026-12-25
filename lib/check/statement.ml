@@ -78,8 +78,9 @@ let locals st = function
 let variable_condition st h ({ symbol; ty; initializer_ } : Typed.local) =
   let condition =
     match (ty, initializer_) with
-    | (Function _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _), _
-      ->
+    | ( ( Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
+        | Slice _ ),
+        _ ) ->
         report_at st h (fun span -> Errors.not_a_condition span ty);
         invalid
     | _, None ->
@@ -161,8 +162,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
   | None, (Void | Error) -> Return None
   | ( None,
       ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-      | Slice _ ) ) ->
+      | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+      | Array _ | Slice _ ) ) ->
       span s
       |> Option.iter (fun span ->
           report st (Errors.return_without_value span result));
@@ -172,8 +173,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
       Return None
   | ( Some e,
       ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-      | Slice _ | Error ) ) ->
+      | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+      | Array _ | Slice _ | Error ) ) ->
       Return (Some (Expression.expr st ~expected:result e))
 
 (* Those of a declaration are its own, which [locals] reports. *)
@@ -286,7 +287,7 @@ let switchable st h ({ value; _ } as operand : Cases.operand) : Cases.operand =
   match value.ty with
   | Integer _ | Bool | Enum _ | Enum_union _ | Error -> operand
   | ( Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _
-    | Struct _ | Abstract _ | Array _ | Slice _ ) as ty ->
+    | Struct _ | Union _ | Abstract _ | Array _ | Slice _ ) as ty ->
       report_at st h (fun span -> Errors.not_switchable span ty);
       { operand with value = invalid }
 

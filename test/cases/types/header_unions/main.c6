@@ -1,0 +1,18 @@
+module one = #include "one.h";
+module two = #include "two.h";
+
+union one::bits a = {};
+union one::packed b = {};
+union one::hidden c = {};
+union one::forward d = {};
+struct one::number e = {};
+union one::number f = { .i = 1, .f = 1.0 };
+
+int main() {
+    union one::forward*? p = nullptr;
+    union one::number n = 1;
+    struct one::same s = {};
+    n.z;
+    p!.x;
+    return 0;
+}

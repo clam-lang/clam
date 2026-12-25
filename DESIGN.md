@@ -323,7 +323,7 @@ An optional is unwrapped by flow narrowing, so that idiomatic C works: after `if
 
 - A variable must be assigned before it is used, as in Rust. It may be declared first and assigned later, on every path: `int n; if (c) n = 1; else n = 2;`. It is assigned as a whole, so `Point p; p.x = 1;` is an error, and so is `&n` before `n` has a value. A module's variable must have an initializer. A way to leave one uninitialised on purpose, like Zig's `undefined`, is decided on and is to come, with its syntax still open: it is needed for large buffers, and for filling an array of structs in a loop.
 - A braced initializer must give every member and element, as in Rust, so a member added to a struct is an error everywhere it is not given. The one exception is `{}`. `int[] xs = {};` is still an empty slice.
-- `{}` zeroes an array or a struct, as in C23, if zero is a value of everything in it: `char[4096] buf = {};` and `struct libc::stat st = {};`, whose address C can then be given to fill it in. Numbers, `bool` and optional pointers have a zero, and so does an enum with an enumerator that is 0. A `T*`, a slice and an enum union have none. Any other list that is too short is an error, as in Zig and C3. That includes C's `{ 0 }`, which would otherwise be a special form.
+- `{}` zeroes an array, a struct or a union, as in C23, if zero is a value of everything in it: `char[4096] buf = {};` and `struct libc::stat st = {};`, whose address C can then be given to fill it in. Numbers, `bool` and optional pointers have a zero, and so does an enum with an enumerator that is 0. A `T*`, a slice and an enum union have none. Any other list that is too short is an error, as in Zig and C3. That includes C's `{ 0 }`, which would otherwise be a special form.
 
 ### Function pointers
 
@@ -492,7 +492,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - There is no comma operator, as `m[1, 2]` and `if (a, b)` are more often mistakes. The first and last parts of a `for` may be lists: `i++, j--`.
 - There is no strict aliasing rule: pointers of different types may point to the same object, as with `-fno-strict-aliasing`.
 - There is no `goto`. `defer` covers cleanup, and named `break` and `continue` cover nested loops. A label can only name a loop or a `switch`.
-- Untagged unions stay in the language, for interop.
+- Untagged unions stay in the language, for interop. They are C's: any member can be read, whichever was stored, and nothing checks it. A braced initializer gives exactly one member, and one that gives two is an error, where in C the last one wins.
 - Bit-fields, `volatile`, `restrict` and `alignas` are kept as in C23.
 - `const` is unchanged: everything is mutable unless declared `const`. It is placed as in C: `const char*` or `char const*` is a pointer to `const char`, and `char* const` is a `const` pointer.
 - `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.c6i` leaves it out.

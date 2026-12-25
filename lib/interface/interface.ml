@@ -263,8 +263,8 @@ let passed_to_c st node : Ty.t -> Ty.t = function
           Elaborate.report st.elaborate (array_in_c span ty));
       Error
   | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Slice _
-    | Error ) as ty ->
+    | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+    | Slice _ | Error ) as ty ->
       ty
 
 let function_ st decl =

@@ -55,6 +55,10 @@ val missing_members :
   Diagnostic.t
 (** [without_zero] is a member that empty braces cannot give a value. *)
 
+val no_member_given :
+  Source.Span.t -> without_zero:Ty.field option -> Ty.t -> Diagnostic.t
+
+val several_members : Source.Span.t -> Ty.t -> Diagnostic.t
 val arithmetic_on_bool : Source.Span.t -> Diagnostic.t
 val not_for_floating : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
 val does_not_fit : Source.Span.t -> Ty.t -> Diagnostic.t

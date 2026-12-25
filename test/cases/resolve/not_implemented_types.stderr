@@ -2,15 +2,11 @@ error: the type before `?` must be a pointer
     ┌─ not_implemented_types.c6:1:4
   1 │  int? c;
     │     ^ after `int`
-error: unions are not implemented yet
-    ┌─ not_implemented_types.c6:4:1
-  4 │  union { int x; } g;
-    │  ^^^^^^^^^^^^^^^^ 
 error: `typeof` is not implemented yet
-    ┌─ not_implemented_types.c6:5:1
-  5 │  typeof(c) j;
+    ┌─ not_implemented_types.c6:4:1
+  4 │  typeof(c) j;
     │  ^^^^^^^^^ 
 error: no module named `m` is in scope
-    ┌─ not_implemented_types.c6:7:8
-  7 │  struct m::t l;
+    ┌─ not_implemented_types.c6:6:8
+  6 │  struct m::t l;
     │         ^ not a module

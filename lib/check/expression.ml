@@ -142,7 +142,7 @@ let type_beside (ty : Ty.t) e : Ty.t =
   | Integer _ | Bool ->
       if List.is_empty (reals_in e) then ty else own_type [ e ]
   | Void | Pointer _ | Optional _ | Nullptr | Function _ | Enum _ | Struct _
-  | Enum_union _ | Abstract _ | Array _ | Slice _ ->
+  | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ ->
       own_type [ e ]
 
 let whole_value st e (ty : Ty.t) (whole : Literal.whole) =
@@ -158,7 +158,7 @@ let whole_value st e (ty : Ty.t) (whole : Literal.whole) =
   | Floating _, Some _ -> reject st e (fun span -> Errors.not_exact span ty)
   | Error, _ -> invalid
   | ( ( Void | Pointer _ | Optional _ | Nullptr | Function _ | Enum _ | Struct _
-      | Enum_union _ | Abstract _ | Array _ | Slice _ ),
+      | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ ),
       _ ) ->
       failwith "a number where a number cannot be"
 
@@ -170,7 +170,8 @@ let real_value st e (ty : Ty.t) ({ digits; _ } : Literal.real) =
       else reject st e (fun span -> Errors.does_not_fit span ty)
   | Error -> invalid
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
-  | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ ->
+  | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
+    ->
       failwith "a floating literal of another type"
 
 let number_value st e ty ({ value; _ } : Literal.number) =
@@ -308,7 +309,8 @@ let is_conditional e =
 let is_pointer : Ty.t -> bool = function
   | (Pointer _ | Optional _) as ty -> not (Ty.points_to_function ty)
   | Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
-  | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error
+    ->
       false
 
 let pointer_arithmetic st e =
@@ -336,8 +338,8 @@ let arithmetic st e ~on desc (ty : Ty.t) =
   | (Pointer _ | Optional _) as ty when Ty.points_to_function ty ->
       reject st e (fun span -> Errors.no_arithmetic span ty)
   | Pointer _ | Optional _ -> pointer_arithmetic st e
-  | Nullptr | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _
-  | Array _ | Slice _ ->
+  | Nullptr | Function _ | Enum _ | Struct _ | Union _ | Enum_union _
+  | Abstract _ | Array _ | Slice _ ->
       reject st e (fun span -> Errors.no_arithmetic span ty)
   | Error -> invalid
 
@@ -431,11 +433,12 @@ let located_ty = function
 let rec is_method st (token : Token.t) (ty : Ty.t) =
   match (ty, Token.name token) with
   | Pointer { ty; _ }, _ -> is_method st token ty
-  | Struct id, Some name -> Option.is_none (find_member st id name)
+  | (Struct id | Union id), Some name -> Option.is_none (find_member st id name)
   | Slice _, Some name -> not (List.mem name [ "len"; "ptr" ])
   | Abstract _, _ -> true
   | ( ( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr | Struct _
-      | Enum_union _ | Function _ | Enum _ | Array _ | Slice _ | Error ),
+      | Union _ | Enum_union _ | Function _ | Enum _ | Array _ | Slice _ | Error
+        ),
       _ ) ->
       false
 
@@ -588,7 +591,8 @@ and dereference st e (pointer : Typed.expr) =
       | None -> In_place (Deref pointer, slot))
   | Optional _ as ty -> rejected (fun span -> Errors.optional_pointer span ty)
   | ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
-    | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ ) as ty ->
+    | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ ) as ty
+    ->
       rejected (fun span -> Errors.not_a_pointer span ty)
   | Error -> Value invalid
 
@@ -666,7 +670,7 @@ and sequence st e ~otherwise =
       | None -> Some (Sequence (At_pointer (load located), element)))
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
   | ( ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
-      | Struct _ | Enum_union _ | Abstract _ ),
+      | Struct _ | Union _ | Enum_union _ | Abstract _ ),
       _ ) ->
       rejected (fun span -> otherwise span ty)
   | Error, _ -> None
@@ -701,7 +705,7 @@ and member st base (token : Token.t) (ty : Ty.t) =
     None
   in
   match (ty, Token.name token) with
-  | Struct id, Some name -> (
+  | (Struct id | Union id), Some name -> (
       match (incomplete st ty, find_member st id name) with
       | Some diagnostic, _ -> rejected diagnostic
       | None, Some found -> Some found
@@ -855,10 +859,12 @@ and convert_integer st e conversion into (value : Typed.expr) ~desc =
 
 and braced st b ~(expected : Ty.t) =
   match (expected, span b) with
-  | Struct id, Some span -> (
-      match (Expr_braced.items b, without_zero st id) with
-      | [], None -> typed Zeroes expected
-      | _ -> braced_struct st b span id)
+  | (Struct id | Union id), Some _
+    when List.is_empty (Expr_braced.items b)
+         && Option.is_none (without_zero st id) ->
+      typed Zeroes expected
+  | Struct id, Some span -> braced_struct st b span id
+  | Union id, Some span -> braced_union st b span id
   | Enum_union id, Some span -> braced_case st b span id
   | Array { element; length }, Some span ->
       braced_array st b span expected element.ty ~length
@@ -910,16 +916,37 @@ and values_alone st b =
   |> List.iter (fun item ->
       ignore (sub st ~expected:Error (Init_item.value item)))
 
-and braced_struct st b span id =
-  let members =
-    Ty.fields (structs st) id
-    |> List.mapi (fun index ({ name; slot } : Ty.field) ->
-        ({ Typed.index; name }, slot))
+and members_of st id =
+  Ty.fields (structs st) id
+  |> List.mapi (fun index ({ name; slot } : Ty.field) ->
+      ({ Typed.index; name }, slot))
+
+(* As in C, a value with no designator is for the first member. *)
+and braced_union st b span id =
+  let ty : Ty.t = Union id in
+  let rejected diagnostic =
+    values_alone st b;
+    report st diagnostic;
+    invalid
   in
+  match Expr_braced.items b with
+  | [] ->
+      rejected
+        (Errors.no_member_given span ty ~without_zero:(without_zero st id))
+  | [ item ] ->
+      initialized st ty id item ~rest:(Known (members_of st id)) ~given:[]
+      |> Option.fold ~none:invalid ~some:(fun (member, value) ->
+          typed (One_member { member; value }) ty)
+  | _ :: second :: _ ->
+      let at = Option.value (Ast.span second) ~default:span in
+      rejected (Errors.several_members at ty)
+
+and braced_struct st b span id =
+  let members = members_of st id in
   let given, _ =
     Expr_braced.items b
     |> List.fold ~init:([], Known members) (fun (given, rest) item ->
-        match initialized st id item ~rest ~given with
+        match initialized st (Struct id) id item ~rest ~given with
         | Some (member, value) ->
             ((member, value) :: given, Known (members_after member members))
         | None -> (given, Unknown))
@@ -1000,11 +1027,11 @@ and members_after (member : Typed.member) members =
 
 (* The member that an item gives a value, and the value. [None] when the item
    was reported, after which the member that comes next is not known. *)
-and initialized st id item ~rest ~given =
+and initialized st ty id item ~rest ~given =
   let member =
     match Init_item.designators item with
-    | [] -> positional st id item ~rest
-    | [ designator ] -> designated st (Struct id) id designator
+    | [] -> positional st ty item ~rest
+    | [ designator ] -> designated st ty id designator
     | _ :: _ :: _ -> not_implemented_at st item "nested designators are"
   in
   match member with
@@ -1023,10 +1050,11 @@ and member_value st item (ty : Ty.t) =
   match (ty, Init_item.value item) with
   | _, None -> Some invalid
   | _, Some (Expr_braced _ as e) -> Some (expr st ~expected:ty e)
-  | (Function _ | Struct _ | Enum_union _ | Abstract _ | Array _), Some e -> (
+  | ( (Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _),
+      Some e ) -> (
       let found = infer_present st e in
       match found.ty with
-      | Struct _ | Enum_union _ | Array _ | Slice _ | Error ->
+      | Struct _ | Union _ | Enum_union _ | Array _ | Slice _ | Error ->
           Some (require st e ~expected:ty found)
       | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
       | Function _ | Enum _ | Abstract _ ->
@@ -1034,13 +1062,12 @@ and member_value st item (ty : Ty.t) =
   | _, Some e -> Some (expr st ~expected:ty e)
 
 (* As in C, a value with no designator is for the member after the last one. *)
-and positional st id item ~rest =
+and positional st ty item ~rest =
   match rest with
   | Known (next :: _) -> Some next
   | Known [] ->
       span item
-      |> Option.iter (fun span ->
-          report st (Errors.too_many_members span (Struct id)));
+      |> Option.iter (fun span -> report st (Errors.too_many_members span ty));
       None
   | Unknown -> None
 
@@ -1088,13 +1115,13 @@ and condition st e : Typed.expr * outcomes =
 and simple_condition st e =
   let value : Typed.expr = value st e in
   match (value.ty, e) with
-  | ( ((Function _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _)
-       as ty),
+  | ( (( Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
+       | Slice _ ) as ty),
       Some e ) ->
       reject st e (fun span -> Errors.not_a_condition span ty)
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-      | Slice _ | Error ),
+      | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+      | Array _ | Slice _ | Error ),
       _ ) ->
       value
 
@@ -1138,8 +1165,8 @@ and value st e =
   match (value.ty, e) with
   | Void, Some e -> reject st e Errors.not_a_value
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-      | Slice _ | Error ),
+      | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+      | Array _ | Slice _ | Error ),
       _ ) ->
       value
 
@@ -1184,8 +1211,8 @@ and assert_present st e ~at (value : Typed.expr) =
   | Optional ty -> typed (Assert_present { pointer = value; at }) ty
   | Error -> invalid
   | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
-    | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ ) as ty
-    ->
+    | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
+    | Slice _ ) as ty ->
       reject st e (fun span -> Errors.not_optional span ~operator:"!" ty)
 
 (* The place of something read and then assigned to. *)
@@ -1241,8 +1268,8 @@ and default st e (value : Typed.expr) rhs =
       | Error -> invalid
       | _ -> typed (Default { value; default }) ty)
   | ( (( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
-       | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ ) as
-       ty),
+       | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
+       | Slice _ ) as ty),
       Some _ ) ->
       reject st e (fun span -> Errors.not_optional span ~operator:"??" ty)
 
@@ -1260,7 +1287,8 @@ and comparison st e op lhs rhs =
       | Lt | Gt | Le | Ge ->
           reject st e (fun span ->
               Diagnostic.not_implemented span "the order of pointers is"))
-  | Function _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ ->
+  | Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
+  | Slice _ ->
       reject st e (fun span -> Errors.not_comparable span ~operator ty)
   | Void -> reject st e Errors.not_a_value
   | Error -> typed Invalid Bool
@@ -1337,8 +1365,8 @@ and call st c =
           arguments_alone st c;
           invalid
       | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
-      | Slice _ ->
+      | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+      | Array _ | Slice _ ->
           rejected Errors.not_a_function)
 
 (* [x.f(a)] calls the member [f] if there is one. *)
@@ -1384,7 +1412,7 @@ and variable_argument st e =
   let found = value st (Some e) in
   match found.ty with
   | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Enum_union _ | Error ->
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Error ->
       found
   | (Array _ | Slice _ | Abstract _ | Void) as ty ->
       reject st e (fun span -> Errors.not_for_c span ty)
