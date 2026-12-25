@@ -21,6 +21,34 @@ type options = {
 type failure = string
 (** What went wrong outside the language: a file that cannot be read. *)
 
+type file = {
+  path : string;  (** as it was reached *)
+  text : string;
+  tree : Ast.file;
+  origin : Symbol.Body_id.origin;
+  names : Modules.t;  (** what it declares, with its interface if it has one *)
+}
+
+type analysis = {
+  root : file;
+  files : file list;
+      (** the root, and each file read for what it declares: the root's own
+          interface and those of the modules it includes *)
+  diagnostics : Source.Diagnostic.t list;  (** of the root only *)
+  uses : Resolve.t;  (** of the root, and empty for a [.c6i] *)
+  types : Interface.t;  (** of the root and of the modules it includes *)
+  functions : Typed.fn list;  (** of the root *)
+}
+(** What an editor asks about a file. It is there when the file has errors. *)
+
+val analyse :
+  options ->
+  open_files:(string * string) list ->
+  string ->
+  (analysis, failure) result
+(** Check a [.c6] or a [.c6i]. A file in [open_files], which gives paths and
+    texts, is read from there and need not exist. *)
+
 val resolve : options -> string -> (unit outcome, failure) result
 (** Resolve the names of the module in a [.c6] file, against the interfaces of
     the modules it includes. *)
