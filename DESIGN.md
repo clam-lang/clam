@@ -5,7 +5,8 @@ Status: first draft, 2026-12-24. The name is an anagram of Caml that starts with
 ## Goals
 
 - An evolution of C23: same expressions, statements, types, layout and calling convention.
-- Code that compiles as both C and Clam must behave the same in both. Clam may be stricter and reject what C allows, but must not give it another meaning.- ABI compatible with C. Calling C is direct; being called from C is explicit. Not a source superset.
+- Code that compiles as both C and Clam must behave the same in both. Clam may be stricter and reject what C allows, but must not give it another meaning.
+- ABI compatible with C. Calling C is direct; being called from C is explicit. Not a source superset.
 - An OCaml-style module system: structures, signatures, functors.
 - Fix the well-known problems: null, untagged unions, NUL-terminated strings, cleanup, error handling.
 - Borrow from Zig and C3 where they have already solved something.
