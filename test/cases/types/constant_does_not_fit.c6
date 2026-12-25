@@ -1,0 +1,54 @@
+type S = struct { unsigned char c; int n; };
+type E = enum : unsigned char { RED };
+
+unsigned char global = 300;
+int large = 5000000000;
+int bits = 0xffffffff;
+signed char high = 200;
+int fraction = 3.7;
+float huge = 1e300;
+unsigned char[] bytes = { 1, 256 };
+S member = { .c = 1000, .n = 1 };
+
+unsigned char returned() { return 256; }
+void takes(unsigned char c, float f) {}
+
+void f(int n, bool b) {
+    unsigned char a = 200 + 100;
+    a = 256;
+    a = -129;
+    a = ~0x80;
+    unsigned u = -5000000000;
+    u = -0.5;
+    n = #cast(long, 1) << 40;
+    a = true ? 300 : 1;
+    takes(300, 1e39);
+    s: switch (n) { case 5000000000: break; default: break; }
+}
+
+unsigned all = -1;
+unsigned long ones = ~0;
+unsigned char mask = ~0x0f;
+unsigned char lowest = -128;
+unsigned char largest = 255;
+unsigned char cast = #cast(unsigned char, 300);
+int cast_fraction = #cast(int, 3.7);
+int whole = 3.0;
+int letter = 'a';
+float rounded = 0.1;
+float nearest = 16777217;
+double infinite = 1e308 * 10;
+float also_infinite = 1e308 * 10;
+bool truth = 2;
+
+void g(int n, bool b) {
+    unsigned char a = n;
+    a = b ? 1 : 2;
+    a += 300;
+    n = 3.0 * 2;
+    a = b;
+    takes(255, 1e38);
+    if (-1 < 1u) return;
+}
+
+int main() { return 0; }

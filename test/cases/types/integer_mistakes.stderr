@@ -18,11 +18,31 @@ error: there is no type `int int`
     ┌─ integer_mistakes.c6:5:1
   5 │  int int e = 1;
     │  ^^^^^^^ not a type of C's
+error: a constant must fit the type it is converted to
+    ┌─ integer_mistakes.c6:7:12
+  7 │  int8_t f = 128;
+    │             ^^^ becomes -128 as `signed char`
+    = `#cast(signed char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ integer_mistakes.c6:8:12
+  8 │  int8_t g = -129;
+    │             ^^^^ becomes 127 as `signed char`
+    = `#cast(signed char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ integer_mistakes.c6:9:13
+  9 │  uint8_t h = 256;
+    │              ^^^ becomes 0 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
 error: the value of a literal must fit an integer type
     ┌─ integer_mistakes.c6:10:14
  10 │  uint64_t i = 18446744073709551616;
     │               ^^^^^^^^^^^^^^^^^^^^ does not fit
     = a decimal literal is signed unless it ends in `u`
+error: a constant must fit the type it is converted to
+    ┌─ integer_mistakes.c6:11:12
+ 11 │  int8_t j = 0x80;
+    │             ^^^^ becomes -128 as `signed char`
+    = `#cast(signed char, ...)` converts it all the same
 error: expected a value of type `int*`
     ┌─ integer_mistakes.c6:30:9
  30 │      p = byte;

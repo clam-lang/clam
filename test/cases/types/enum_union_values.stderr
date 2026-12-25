@@ -21,6 +21,11 @@ error: `Shape` has no case `square`
     ┌─ enum_union_values.c6:11:12
  11 │      s = { .square = 1 };
     │             ^^^^^^ no such case
+error: a constant must fit the type it is converted to
+    ┌─ enum_union_values.c6:12:21
+ 12 │      s = { .circle = 1.5 };
+    │                      ^^^ becomes 1 as `int`
+    = `#cast(int, ...)` converts it all the same
 error: expected `=`, found `}`
     ┌─ enum_union_values.c6:13:19
  13 │      s = { .circle };

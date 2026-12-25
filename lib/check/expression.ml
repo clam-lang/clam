@@ -376,10 +376,20 @@ let operation st (op : Operator.arith) lhs rhs ~at =
         let lhs, rhs, computed_in = usual_conversions lhs.value rhs.value ~at in
         Some { lhs; rhs; computed_in }
 
+(* A number that converts without a `#cast`. *)
+let converted_implicitly st e (found : Typed.expr) into =
+  match
+    Constant.eval found |> Result.to_option
+    |> Option.and_then (Constant.converted_badly ~into)
+  with
+  | Some becomes ->
+      reject st e (fun span -> Errors.constant_does_not_fit span ~becomes into)
+  | None -> converted_at e found into
+
 let require st e ~expected (found : Typed.expr) =
   if Ty.agrees expected found.ty then found
   else if Ty.is_arithmetic expected && Ty.is_arithmetic found.ty then
-    converted_at e found expected
+    converted_implicitly st e found expected
   else if Ty.coerces ~from:found.ty ~into:expected then
     coerce st e found ~into:expected
   else reject st e (fun span -> Errors.mismatch span ~expected ~found:found.ty)

@@ -347,6 +347,18 @@ let no_member_given span ~without_zero ty =
 let several_members span ty =
   one_member span ~label:"a second value" ~notes:[] ty
 
+let constant_does_not_fit span ~(becomes : Typed.constant) ty =
+  let label =
+    match becomes with
+    | Int_value { value; _ } ->
+        Format.asprintf "becomes %a as `%a`" Z.pp_print value Ty.pp ty
+    | _ -> Format.asprintf "is too large for `%a`" Ty.pp ty
+  in
+  Diagnostic.error span ~label
+    ~notes:
+      [ Format.asprintf "`#cast(%a, ...)` converts it all the same" Ty.pp ty ]
+    "a constant must fit the type it is converted to"
+
 let literal_too_large span ty =
   Diagnostic.error span ~label:"does not fit"
     (Format.asprintf "the value of a literal must fit its type, `%a`" Ty.pp ty)

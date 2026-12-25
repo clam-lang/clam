@@ -6,6 +6,11 @@ error: this character constant is not implemented yet
     ┌─ literal_not_implemented.c6:2:9
   2 │  int b = 'é';
     │          ^^^ 
+error: a constant must fit the type it is converted to
+    ┌─ literal_not_implemented.c6:4:9
+  4 │  int d = 1.5L;
+    │          ^^^^ becomes 1 as `int`
+    = `#cast(int, ...)` converts it all the same
 error: expected a value of type `int`
     ┌─ literal_not_implemented.c6:5:9
   5 │  int e = "text";

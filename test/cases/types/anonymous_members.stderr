@@ -78,6 +78,11 @@ error: `Event` has no member `z`
     ┌─ anonymous_members.c6:24:7
  24 │      e.z;
     │        ^ not a member
+error: a constant must fit the type it is converted to
+    ┌─ anonymous_members.c6:25:13
+ 25 │      e.key = 1.5;
+    │              ^^^ becomes 1 as `int`
+    = `#cast(int, ...)` converts it all the same
 error: what is `const` must not be assigned to
     ┌─ anonymous_members.c6:26:5
  26 │      fixed.f = 1;

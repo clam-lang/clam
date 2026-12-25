@@ -177,6 +177,11 @@ error: nothing named `unknown` is in scope
     ┌─ main.c6:38:5
  38 │      unknown* s = nullptr;
     │      ^^^^^^^ not declared
+error: a constant must fit the type it is converted to
+    ┌─ main.c6:39:25
+ 39 │      enum own::color t = 1.5;
+    │                          ^^^ becomes 1 as `int`
+    = `#cast(int, ...)` converts it all the same
 error: module `own` has no `enum empty`
     ┌─ main.c6:40:15
  40 │      enum own::empty u;

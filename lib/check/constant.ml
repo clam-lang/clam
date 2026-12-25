@@ -165,6 +165,25 @@ let convert (into : Ty.t) value =
   (* Of a pointer and an integer, or to `void`. *)
   | _ -> Error Not_constant
 
+let fits (into : Ty.t) value =
+  match (into, value) with
+  | Integer ty, Int_value { value; _ } -> (
+      Integer.fits ty value
+      ||
+      match Integer.sign ty with
+      | Signed -> false
+      | Unsigned ->
+          Z.sign value < 0 && Z.numbits (Z.lognot value) < Integer.width ty)
+  | Integer ty, Floating_value { value; _ } ->
+      Option.is_some (Floating.to_integer ty value)
+  | Floating ty, Floating_value { value; _ } ->
+      Floating.is_finite (Floating.round ty value)
+      || not (Floating.is_finite value)
+  | _ -> true
+
+let converted_badly value ~into =
+  if fits into value then None else Result.to_option (convert into value)
+
 let is_enumerator (enumerators : Ty.enumerator list) value =
   let value = int_of value in
   enumerators
