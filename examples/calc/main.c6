@@ -95,8 +95,14 @@ int main(char*[] args) {
         stdio::fprintf(stdio::stderr, c"usage: %s EXPRESSION\n", args[0]);
         return 2;
     }
-    Lexer l = { .text = args[1], .pos = 0 };
-    switch (evaluate(&l)) {
+    Lexer*? l = lexer::new(args[1]);
+    if (!l) {
+        stdio::fputs(c"error: out of memory\n", stdio::stderr);
+        return 1;
+    }
+    Result result = evaluate(l);
+    lexer::free(l);
+    switch (result) {
         case .value(n):
             stdio::printf(c"%ld\n", n);
             return 0;

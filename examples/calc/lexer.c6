@@ -1,4 +1,19 @@
 module ctype = #include "<ctype.h>";
+module stdlib = #include "<stdlib.h>";
+
+// TODO: make `text` a `const char[]` when a slice can be made from a C string, or
+// drop `pos` when there is pointer arithmetic.
+type Lexer = struct { const char* text; size_t pos; };
+
+Lexer*? new(const char* text) {
+    // TODO: `sizeof(Lexer)`, when there is `sizeof`.
+    Lexer*? lexer = #cast(Lexer*?, stdlib::malloc(16));
+    if (!lexer) return nullptr;
+    *lexer = { .text = text, .pos = 0 };
+    return lexer;
+}
+
+void free(Lexer* lexer) { stdlib::free(lexer); }
 
 bool is_space(char c) { return ctype::isspace(c) != 0; }
 bool is_digit(char c) { return ctype::isdigit(c) != 0; }
