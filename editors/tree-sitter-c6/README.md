@@ -9,7 +9,7 @@ Node names follow the reference parser's kinds in `lib/cst/green.ml`, in snake_c
 - `grammar.js`: the grammar.
 - `src/`: the generated parser. It is committed so that an editor can build it with a C compiler alone. Do not edit it; regenerate it.
 - `queries/highlights.scm`, `queries/locals.scm`: the queries.
-- `queries/indents.scm`: indents, for nvim-treesitter's `indentexpr` only.
+- `queries/indents.scm`: indents, for nvim-treesitter's `indentexpr` and zi.
 - `test/corpus`, `test/highlight`: tree-sitter's tests.
 - `test/accept.sh`: parses every program the reference parser accepts.
 
