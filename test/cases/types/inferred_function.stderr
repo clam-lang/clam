@@ -2,7 +2,7 @@ error: a pointer to a function that may be null must not be called
     ┌─ inferred_function.c6:4:5
   4 │      p(1);
     │      ^ has type `int(int)*?`
-    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
 error: expected a value of type `int(int)*`
     ┌─ inferred_function.c6:8:9
   8 │      q = nullptr;

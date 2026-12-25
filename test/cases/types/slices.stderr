@@ -46,7 +46,7 @@ error: a pointer that may be null must not be dereferenced
     ┌─ slices.c6:20:5
  20 │      q[0..1];
     │      ^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
 error: only an array or a slice can be sliced
     ┌─ slices.c6:21:5
  21 │      c[0..1];

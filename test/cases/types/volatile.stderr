@@ -64,12 +64,12 @@ error: a pointer that may be null must not be dereferenced
     ┌─ volatile.c6:31:31
  31 │      if (maybe != nullptr) x = *maybe;
     │                                ^^^^^^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
 error: a pointer that may be null must not be dereferenced
     ┌─ volatile.c6:32:20
  32 │      if (maybe) x = *maybe;
     │                     ^^^^^^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
 error: `unset` must be assigned before it is used
     ┌─ volatile.c6:36:9
  36 │      x = unset;

@@ -2,9 +2,9 @@ error: there is no `?.`
     ┌─ optional_access.c6:2:15
   2 │      auto a = p?.next?.value;
     │                ^ not an operator
-    = find that the pointer is not null first, as in `if (p) p.x;`, or write `p!.x` where it never is
+    = check that the pointer is not null first, as in `if (p) p.x;`, or use `p!.x` if it is never null
 error: there is no `?.`
     ┌─ optional_access.c6:2:21
   2 │      auto a = p?.next?.value;
     │                      ^ not an operator
-    = find that the pointer is not null first, as in `if (p) p.x;`, or write `p!.x` where it never is
+    = check that the pointer is not null first, as in `if (p) p.x;`, or use `p!.x` if it is never null

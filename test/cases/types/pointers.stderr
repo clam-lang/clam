@@ -2,7 +2,7 @@ error: expected a value of type `int*`
     ┌─ pointers.c6:4:9
   4 │      p = q;
     │          ^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
 error: expected a value of type `int*`
     ┌─ pointers.c6:5:9
   5 │      p = nullptr;
@@ -22,7 +22,7 @@ error: expected a value of type `void*`
     ┌─ pointers.c6:9:9
   9 │      v = q;
     │          ^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
 error: expected a value of type `int*`
     ┌─ pointers.c6:11:9
  11 │      p = v;
@@ -51,7 +51,7 @@ error: a pointer that may be null must not be dereferenced
     ┌─ pointers.c6:17:5
  17 │      *q = 1;
     │      ^^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
 error: a `void*` must not be dereferenced
     ┌─ pointers.c6:18:5
  18 │      *v = 1;
@@ -64,7 +64,7 @@ error: a pointer that may be null must not be dereferenced
     ┌─ pointers.c6:20:5
  20 │      maybe.x = 1;
     │      ^^^^^ has type `P*?`
-    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
 error: only a struct or a slice has members
     ┌─ pointers.c6:21:5
  21 │      p.x = 1;

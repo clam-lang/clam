@@ -98,8 +98,8 @@ module Make (T : Grammar_intf.TYPES) = struct
     error st ~label:"not an operator"
       ~notes:
         [
-          "find that the pointer is not null first, as in `if (p) p.x;`, or \
-           write `p!.x` where it never is";
+          "check that the pointer is not null first, as in `if (p) p.x;`, or \
+           use `p!.x` if it is never null";
         ]
       "there is no `?.`"
 
