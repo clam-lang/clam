@@ -38,6 +38,7 @@
 
 (e_field member: (identifier) @property)
 (designator member: (identifier) @property)
+(case_pattern case: (identifier) @property)
 (e_call function: (e_path (path (identifier) @function.call .)))
 (e_call function: (e_field member: (identifier) @function.method.call))
 

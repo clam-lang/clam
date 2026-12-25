@@ -212,7 +212,7 @@ let no_members span (ty : Ty.t) =
   let notes =
     match ty with
     | Enum_union _ ->
-        [ "what an enum union holds is read with `switch`: `case c(x):`" ]
+        [ "what an enum union holds is read with `switch`: `case .c(x):`" ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
     | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
         []
@@ -561,14 +561,22 @@ let no_case span name ty =
 
 let not_a_case_label span ty =
   Diagnostic.error span ~label:"not a case"
-    ~notes:[ "the forms are `case c:`, `case c(x):` and `case c(*x):`" ]
+    ~notes:[ "the forms are `case .c:`, `case .c(x):` and `case .c(*x):`" ]
     (Format.asprintf "a label of a `switch` on `%a` must name one of its cases"
        Ty.pp ty)
 
-let binds_no_case span ty =
+let case_of_other span (ty : Ty.t) =
+  let notes =
+    match ty with
+    | Enum _ -> [ "an enumerator is written without the dot: `case c:`" ]
+    | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+    | Function _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _
+    | Error ->
+        []
+  in
   Diagnostic.error span
     ~label:(Format.asprintf "in a `switch` on `%a`" Ty.pp ty)
-    "only a case of an enum union can bind what it holds"
+    ~notes "`case .c:` must be in a `switch` on an enum union"
 
 let binds_nothing span name =
   Diagnostic.error span ~label:"nothing to bind"

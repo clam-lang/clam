@@ -456,10 +456,20 @@ and clause_s c =
 
 and label_s l =
   let attrs = attrs_s (Case_label.attributes l) in
-  match Case_label.case l with
-  | Some (Case e) -> form "case" [ attrs; expr_s e ]
-  | Some Default -> form "default" [ attrs ]
+  match Case_label.label l with
+  | Some (Label_value e) -> form "case" [ attrs; expr_s e ]
+  | Some (Label_pattern p) -> form "case" [ attrs; pattern_s p ]
+  | Some Label_default -> form "default" [ attrs ]
   | None -> "?"
+
+and pattern_s p =
+  let name token = Option.value (Token.name token) ~default:"?" in
+  form
+    ("." ^ opt name (Case_pattern.name p))
+    (match Case_pattern.binding p with
+    | Some (Copy token) -> [ name token ]
+    | Some (Pointer_to token) -> [ form "*" [ name token ] ]
+    | None -> [])
 
 and assign_s a =
   form

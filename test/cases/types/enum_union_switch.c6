@@ -3,11 +3,13 @@ type Shape = enum union { int circle; Size rect; void empty; };
 
 Shape make() { return { .empty = {} }; }
 
+type Color = enum { RED, BLUE };
+
 int covered(Shape s) {
     switch (s) {
-        case circle(r): return r;
-        case rect(r): return r.w;
-        case empty: return 0;
+        case .circle(r): return r;
+        case .rect(r): return r.w;
+        case .empty: return 0;
     }
 }
 
@@ -15,33 +17,36 @@ int main(char*[] args) {
     Shape s = make();
     const Shape c = make();
     int n = 0;
-    switch (s) { case circle: case rect: }
-    switch (s) { case circle(r): n = r; default: n = r; }
-    switch (s) { case circle(r): case rect: case empty: }
-    switch (s) { case circle(r): case rect(r): default: }
-    switch (s) { case empty(e): n = 0; default: }
-    switch (s) { case empty(*e): n = 0; default: }
-    switch (s) { case square: default: }
-    switch (s) { case square(x): default: }
+    switch (s) { case .circle: case .rect: }
+    switch (s) { case .circle(r): n = r; default: n = r; }
+    switch (s) { case .circle(r): case .rect: case .empty: }
+    switch (s) { case .circle(r): case .rect(r): default: }
+    switch (s) { case .empty(e): n = 0; default: }
+    switch (s) { case .empty(*e): n = 0; default: }
+    switch (s) { case .square: default: }
+    switch (s) { case .square(x): default: }
     switch (s) { case 1: default: }
     switch (s) { case (circle): default: }
-    switch (s) { case circle(1): default: }
-    switch (s) { case circle(a, b): default: }
-    switch (s) { case circle(): default: }
-    switch (s) { case circle(&r): default: }
-    switch (s) { case circle: case circle: default: }
-    switch (s) { case circle(r): int r = 1; default: }
-    switch (s) { case circle: n = 1; fallthrough; case rect(r): n = 2; default: }
-    switch (s) { case circle(r): n = 1; fallthrough; case rect: n = 2; default: }
-    switch (make()) { case circle(*r): n = 0; default: }
-    switch (make()) { case circle(r): n = r; default: }
-    switch (c) { case circle(*r): *r = 1; default: }
-    switch (c) { case circle(r): r = 1; default: }
-    switch (n) { case circle(r): n = r; default: }
+    switch (s) { case .circle(1): default: }
+    switch (s) { case .circle(a, b): default: }
+    switch (s) { case .circle(): default: }
+    switch (s) { case .circle(&r): default: }
+    switch (s) { case .circle: case .circle: default: }
+    switch (s) { case .circle(r): int r = 1; default: }
+    switch (s) { case .circle: n = 1; fallthrough; case .rect(r): n = 2; default: }
+    switch (s) { case .circle(r): n = 1; fallthrough; case .rect: n = 2; default: }
+    switch (make()) { case .circle(*r): n = 0; default: }
+    switch (make()) { case .circle(r): n = r; default: }
+    switch (c) { case .circle(*r): *r = 1; default: }
+    switch (c) { case .circle(r): r = 1; default: }
+    switch (n) { case .circle(r): n = r; default: }
     switch (n) { case main(1): default: }
-    switch (n) { case other(1): default: }
-    switch (n) { case circle: default: }
-    switch (missing) { case circle(r): n = r; case other: default: }
-    switch (s) { case circle(r): r = { 1 }; case rect(r): r = 1; default: }
+    switch (n) { case .other(1): default: }
+    switch (n) { case .circle: default: }
+    switch (missing) { case .circle(r): n = r; case .other: default: }
+    switch (s) { case .circle(r): r = { 1 }; case .rect(r): r = 1; default: }
+    switch (s) { case circle: case rect(r): n = r; default: }
+    switch (RED) { case .RED: case .BLUE(x): n = x; }
+    switch (s) { case .circle(*r): *r = 1; case .rect.w: default: }
     return n;
 }

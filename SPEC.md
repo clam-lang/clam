@@ -216,7 +216,7 @@ Enumerations are C23's, with or without a fixed underlying type, but are written
 - With no *enum-type-specifier* the tag type is compatible with `int`. With one, it has that underlying type, which must be an integer type and not an enumeration.
 - The tag always identifies the case that was last stored.
 - A case is read only by a `switch` that binds it (section 5). `.` does not apply to an enum union, and the tag is not a member. A case is stored by assigning a whole value, as in `s = { .rect = { 2, 3 } };`.
-- A payload is modified in place through a pointer binding, `case rect(*r):` (section 5).
+- A payload is modified in place through a pointer binding, `case .rect(*r):` (section 5).
 
 ### Type identity
 
@@ -613,7 +613,13 @@ case-label-list:
 
 case-label:
     attribute-specifier-sequence(opt) case expression :
+    attribute-specifier-sequence(opt) case case-pattern :
     attribute-specifier-sequence(opt) default :
+
+case-pattern:
+    . identifier
+    . identifier ( identifier )
+    . identifier ( * identifier )
 ```
 
 - The body of a case is its *block-item-list*. It is a block: a name declared in it is in scope only there. When control reaches the end of the body, the `switch` is left.
@@ -625,17 +631,11 @@ case-label:
 
 #### Enum unions
 
-When the operand has an enum union type, the expression of each `case` label has one of these forms, where the first identifier names a case of that type:
+When the operand has an enum union type, each `case` label has a *case-pattern*, whose first identifier names a case of that type. A *case-pattern* is valid only there: a label of any other `switch` has an expression.
 
-```
-identifier
-identifier ( identifier )
-identifier ( * identifier )
-```
-
-- `case c:` selects the case `c` and binds nothing.
-- `case c(x):` also declares `x` in the body, with the type of the payload of `c`, initialised with a copy of the payload. A case of type `void` has no payload to bind.
-- `case c(*x):` declares `x` as a pointer to the payload inside the operand. The operand must be an lvalue. Where it is `const`, so is what `x` points to.
+- `case .c:` selects the case `c` and binds nothing.
+- `case .c(x):` also declares `x` in the body, with the type of the payload of `c`, initialised with a copy of the payload. A case of type `void` has no payload to bind.
+- `case .c(*x):` declares `x` as a pointer to the payload inside the operand. The operand must be an lvalue. Where it is `const`, so is what `x` points to.
 - A label that binds cannot share a body with another label.
 - The case name is looked up among the cases of the operand's type, not in the enclosing scope.
 
@@ -643,9 +643,9 @@ With `Shape s` as in section 2,
 
 ```c
 switch (s) {
-    case circle(r): area = 3.14159f * r * r;
-    case rect(*r):  r.w = 0;
-    case empty:     area = 0;
+    case .circle(r): area = 3.14159f * r * r;
+    case .rect(*r):  r.w = 0;
+    case .empty:     area = 0;
 }
 ```
 

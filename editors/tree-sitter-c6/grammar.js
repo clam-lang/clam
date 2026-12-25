@@ -465,7 +465,13 @@ module.exports = grammar({
     switch_stmt: ($) => seq(optional($._attrs), 'switch', $.cond_header, '{', repeat($.case_clause), '}'),
     case_clause: ($) => seq(repeat1($.case_label), repeat($._block_item)),
     case_label: ($) =>
-      seq(optional($._attrs), choice(seq('case', field('value', $._expression)), 'default'), ':'),
+      seq(optional($._attrs), choice(seq('case', choice(field('value', $._expression), $.case_pattern)), 'default'), ':'),
+    case_pattern: ($) =>
+      seq(
+        '.',
+        field('case', $.identifier),
+        optional(seq('(', optional('*'), field('binding', $.identifier), ')')),
+      ),
 
     while_stmt: ($) => seq(optional($._attrs), 'while', $.cond_header, field('body', $._statement)),
     do_stmt: ($) =>

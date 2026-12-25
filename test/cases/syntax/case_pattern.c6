@@ -1,0 +1,16 @@
+void f() {
+    switch (s) { case .: default: }
+    switch (s) { case .1: default: }
+    switch (s) { case .circle(): default: }
+    switch (s) { case .circle(1): default: }
+    switch (s) { case .circle(a, b): default: }
+    switch (s) { case .circle(int x): default: }
+    switch (s) { case .circle(&x): default: }
+    switch (s) { case .circle(**x): default: }
+    switch (s) { case .circle(x: default: }
+    switch (s) { case .circle(x) default: }
+    switch (s) { case .circle(.b): default: }
+    switch (s) { case .circle + 1: default: }
+    switch (s) { case shape::circle.x: default: }
+    switch (s) { case .if: default: }
+}

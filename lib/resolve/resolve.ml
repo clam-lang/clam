@@ -6,18 +6,9 @@ module Names = String.Map
 (* Within one file, where a name starts identifies it. *)
 module Offsets = Map.Make (Int)
 
-type t = {
-  definitions : Symbol.t Offsets.t;
-  uses : Symbol.t Offsets.t;
-  undeclared : Diagnostic.t Offsets.t;  (** the names of cases *)
-}
+type t = { definitions : Symbol.t Offsets.t; uses : Symbol.t Offsets.t }
 
-let empty =
-  {
-    definitions = Offsets.empty;
-    uses = Offsets.empty;
-    undeclared = Offsets.empty;
-  }
+let empty = { definitions = Offsets.empty; uses = Offsets.empty }
 
 type state = {
   module_ : Modules.t;
@@ -86,14 +77,14 @@ let bind st scope (token : Token.t option) =
 
 (* Paths *)
 
-let in_module st p ~undeclared =
+let in_module st p =
   match (Modules.lookup p st.module_, span p) with
   | Ok (Some entity), Some span -> record_use st span entity.symbol
   | Ok _, _ -> ()
-  | Error diagnostic, _ -> undeclared diagnostic
+  | Error diagnostic, _ -> report st diagnostic
 
 (* A path of one name can be a local's. *)
-let path_or st scope p ~undeclared =
+let path st scope p =
   let local =
     match Path.segments p with
     | [ token ] ->
@@ -103,22 +94,7 @@ let path_or st scope p ~undeclared =
   in
   match (local, span p) with
   | Some symbol, Some span -> record_use st span symbol
-  | _ -> in_module st p ~undeclared
-
-let path st scope p = path_or st scope p ~undeclared:(report st)
-
-(* It can be the name of a case of an enum union, which [Check] knows. *)
-let case_name st scope p =
-  let undeclared diagnostic =
-    match span p with
-    | None -> ()
-    | Some span ->
-        let undeclared =
-          Offsets.add span.start diagnostic st.resolved.undeclared
-        in
-        st.resolved <- { st.resolved with undeclared }
-  in
-  path_or st scope p ~undeclared
+  | _ -> in_module st p
 
 (* Types: only the names in them. [Interface.Elaborate] reports what a type
    must not be. *)
@@ -355,21 +331,15 @@ and for_item st scope = function
    is for [Check] to say. *)
 and case_clause st scope clause =
   let label inner node =
-    match (Case_label.pattern node, Case_label.case node) with
-    | Some { name; binding = Binds_nothing }, _ ->
-        case_name st scope name;
-        inner
-    | Some { binding = Binds (Copy token | Pointer_to token); _ }, _ ->
-        bind st inner (Some token)
-    | Some { name; binding = Other_arguments }, Some (Case (Expr_call call)) ->
-        case_name st scope name;
-        List.iter (expr st scope) (Expr_call.args call);
-        inner
-    | (Some { binding = Other_arguments; _ } | None), Some (Case e) ->
+    match Case_label.label node with
+    | Some (Label_value e) ->
         expr st scope e;
         inner
-    | (Some { binding = Other_arguments; _ } | None), (Some Default | None) ->
-        inner
+    | Some (Label_pattern pattern) -> (
+        match Case_pattern.binding pattern with
+        | Some (Copy token | Pointer_to token) -> bind st inner (Some token)
+        | None -> inner)
+    | Some Label_default | None -> inner
   in
   let inner =
     Case_clause.labels clause |> List.fold ~init:(enter scope) label
@@ -429,9 +399,6 @@ let run module_ file =
   in
   List.iter (declaration st) (File.decls file);
   (st.resolved, List.rev st.diagnostics)
-
-let undeclared p t =
-  Option.bind (span p) (fun span -> Offsets.find_opt span.start t.undeclared)
 
 let definition (token : Token.t) t =
   Offsets.find_opt token.span.start t.definitions

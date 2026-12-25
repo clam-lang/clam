@@ -49,11 +49,11 @@ int main(char*[] args) {
 
     scan: while (true) {
         switch (s.next()) {
-            case word(w):
+            case .word(w):
                 size_t*? slot = seen.find(w);
                 if (slot) (*slot)++;
                 else if (!seen.insert(w, 1)) return 1;
-            case end:
+            case .end:
                 break scan;
         }
     }

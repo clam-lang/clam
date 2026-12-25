@@ -505,9 +505,9 @@ Switch on an enum union
 
 void f() {
   switch (s) {
-    case circle(r): area = r;
-    case rect(*r): r.w = 0;
-    case empty: area = 0;
+    case .circle(r): area = r;
+    case .rect(*r): r.w = 0;
+    case .empty: area = 0;
     case n ? 1 : 2: return;
   }
 }
@@ -528,14 +528,9 @@ void f() {
               (identifier))))
         (case_clause
           (case_label
-            (e_call
-              (e_path
-                (path
-                  (identifier)))
-              (arg_list
-                (e_path
-                  (path
-                    (identifier))))))
+            (case_pattern
+              (identifier)
+              (identifier)))
           (assign_stmt
             (e_path
               (path
@@ -545,15 +540,9 @@ void f() {
                 (identifier)))))
         (case_clause
           (case_label
-            (e_call
-              (e_path
-                (path
-                  (identifier)))
-              (arg_list
-                (e_prefix
-                  (e_path
-                    (path
-                      (identifier)))))))
+            (case_pattern
+              (identifier)
+              (identifier)))
           (assign_stmt
             (e_field
               (e_path
@@ -564,9 +553,8 @@ void f() {
               (number))))
         (case_clause
           (case_label
-            (e_path
-              (path
-                (identifier))))
+            (case_pattern
+              (identifier)))
           (assign_stmt
             (e_path
               (path

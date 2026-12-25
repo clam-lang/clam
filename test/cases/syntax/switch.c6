@@ -2,9 +2,9 @@
 float area(Shape s, int n) {
     float area = 0;
     switch (s) {
-        case circle(r): area = 3.14159f * r * r;
-        case rect(*r):  r.w = 0;
-        case empty:     area = 0;
+        case .circle(r): area = 3.14159f * r * r;
+        case .rect(*r):  r.w = 0;
+        case .empty:     area = 0;
     }
     switch (n) {
         case 0:

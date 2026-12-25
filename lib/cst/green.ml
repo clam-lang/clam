@@ -80,7 +80,10 @@ type kind =
           condition, either of which can be missing *)
   | SwitchStmt  (** [switch], a [CondHeader], then [CaseClause]s in braces *)
   | CaseClause  (** [CaseLabel]s, then the block items they share *)
-  | CaseLabel  (** [case e:] or [default:], after its attributes *)
+  | CaseLabel
+      (** [case e:], [case p:] with a [CasePattern], or [default:], after its
+          attributes *)
+  | CasePattern  (** [.c], [.c(x)] or [.c( *x)] *)
   | WhileStmt
   | DoStmt
   | ForStmt

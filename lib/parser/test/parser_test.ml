@@ -2098,8 +2098,8 @@ let%expect_test "switch" =
   parse
     {xx|void f() {
   switch (s) {
-    case circle(r): area = r * r;
-    case rect(*r): r.w = 0; fallthrough;
+    case .circle(r): area = r * r;
+    case .rect(*r): r.w = 0; fallthrough;
     case 1: case 2: [[a]] default: int x = 1; break;
   }
   switch (int k = kind(); k) { }
@@ -2125,14 +2125,7 @@ let%expect_test "switch" =
             CaseClause
               CaseLabel
                 'case'
-                ECall
-                  EPath
-                    Path 'circle'
-                  ArgList
-                    '('
-                    EPath
-                      Path 'r'
-                    ')'
+                CasePattern '.' 'circle' '(' 'r' ')'
                 ':'
               AssignStmt
                 EPath
@@ -2148,16 +2141,7 @@ let%expect_test "switch" =
             CaseClause
               CaseLabel
                 'case'
-                ECall
-                  EPath
-                    Path 'rect'
-                  ArgList
-                    '('
-                    EPrefix
-                      '*'
-                      EPath
-                        Path 'r'
-                    ')'
+                CasePattern '.' 'rect' '(' '*' 'r' ')'
                 ':'
               AssignStmt
                 EField
@@ -5078,8 +5062,8 @@ void h() {
     outer: while (1) { inner: for (;;) { break outer; continue inner; } }
     defer { close(fd); }
     switch (s) {
-        case circle(r): area = r * r;
-        case rect(*r): r.w = 0; fallthrough;
+        case .circle(r): area = r * r;
+        case .rect(*r): r.w = 0; fallthrough;
         case 1: case 2: [[a]] default: int x = 1; g(x); break;
     }
     L: switch (int k = kind(); k) { }
@@ -5140,7 +5124,7 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
   [%expect
     {|
     1314 inputs, 0 failed
-    2027 inputs, 0 failed
+    2031 inputs, 0 failed
     1214 inputs, 0 failed
     |}]
 

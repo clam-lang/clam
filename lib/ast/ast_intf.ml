@@ -56,6 +56,7 @@ module Types = struct
   type switch_stmt = [ `Switch_stmt ] node
   type case_clause = [ `Case_clause ] node
   type case_label = [ `Case_label ] node
+  type case_pattern = [ `Case_pattern ] node
   type while_stmt = [ `While_stmt ] node
   type do_stmt = [ `Do_stmt ] node
   type for_stmt = [ `For_stmt ] node
@@ -226,18 +227,17 @@ module Types = struct
 
   (** How a name is bound to what a case of an enum union holds. *)
   type binding =
-    | Copy of Token.t  (** [c(x)] *)
-    | Pointer_to of Token.t  (** [c( *x)] *)
+    | Copy of Token.t  (** [.c(x)] *)
+    | Pointer_to of Token.t  (** [.c( *x)] *)
 
-  type pattern_arguments =
-    | Binds_nothing  (** [c] *)
-    | Binds of binding
-    | Other_arguments  (** which only a call can have *)
-
-  type pattern = { name : path; binding : pattern_arguments }
-  (** The label of a case of an enum union. *)
-
+  (** A label of a [switch] between modules. *)
   type case = Case of expr  (** [case e:] *) | Default  (** [default:] *)
+
+  (** A label of a [switch] statement. *)
+  type label =
+    | Label_value of expr  (** [case e:] *)
+    | Label_pattern of case_pattern  (** [case .c:] *)
+    | Label_default  (** [default:] *)
 
   (** One of a list in the first or last clause of a [for]. *)
   type for_item = Item_expr of expr | Item_assign of assign_stmt
@@ -662,11 +662,12 @@ module type STMT_VIEWS = sig
 
   module Case_label : sig
     val attributes : case_label -> attr_spec list
-    val case : case_label -> case option
+    val label : case_label -> label option
+  end
 
-    val pattern : case_label -> pattern option
-    (** What the label is if the [switch] is on an enum union. [None] if it can
-        only be a value. *)
+  module Case_pattern : sig
+    val name : case_pattern -> Token.t option
+    val binding : case_pattern -> binding option
   end
 
   module While_stmt : sig

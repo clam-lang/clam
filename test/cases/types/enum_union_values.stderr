@@ -64,17 +64,17 @@ error: only a struct or a slice has members
     ┌─ enum_union_values.c6:22:13
  22 │      int n = s.circle;
     │              ^ has type `Shape`
-    = what an enum union holds is read with `switch`: `case c(x):`
+    = what an enum union holds is read with `switch`: `case .c(x):`
 error: only a struct or a slice has members
     ┌─ enum_union_values.c6:23:5
  23 │      s.circle = 1;
     │      ^ has type `Shape`
-    = what an enum union holds is read with `switch`: `case c(x):`
+    = what an enum union holds is read with `switch`: `case .c(x):`
 error: only a struct or a slice has members
     ┌─ enum_union_values.c6:24:9
  24 │      n = s.tag;
     │          ^ has type `Shape`
-    = what an enum union holds is read with `switch`: `case c(x):`
+    = what an enum union holds is read with `switch`: `case .c(x):`
 error: expected a value of type `Other`
     ┌─ enum_union_values.c6:25:15
  25 │      Other o = s;

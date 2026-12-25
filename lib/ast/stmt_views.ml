@@ -56,57 +56,29 @@ end
 
 module Case_label = struct
   let attributes = attributes
-  let case = case
 
-  (* The name that a payload is bound to in [c(x)], or [c( *x)]. *)
-  let bound argument =
-    let name e =
-      match e with
-      | Expr_path p -> (
-          match
-            (Expr_views.Expr_path.path p, Expr_views.Expr_path.type_args p)
-          with
-          | Some path, None -> (
-              match Type_views.Path.segments path with
-              | [ token ] -> Some token
-              | _ -> None)
-          | _ -> None)
-      | _ -> None
-    in
-    match argument with
-    | Expr_prefix p when Expr_views.Expr_prefix.op p = Some Dereference ->
-        Expr_views.Expr_prefix.operand p
-        |> Option.and_then name
-        |> Option.map (fun token -> Pointer_to token)
-    | e -> name e |> Option.map (fun token -> Copy token)
+  let label n =
+    match (child Cst.CasePattern n, case n) with
+    | Some pattern, _ -> Some (Label_pattern pattern)
+    | None, Some (Case e) -> Some (Label_value e)
+    | None, Some Default -> Some Label_default
+    | None, None -> None
+end
 
-  let case_name e =
-    match e with
-    | Some (Expr_path p) when Option.is_none (Expr_views.Expr_path.type_args p)
-      -> (
-        match Expr_views.Expr_path.path p with
-        | Some path as name when List.length (Type_views.Path.segments path) = 1
-          ->
-            name
-        | _ -> None)
-    | _ -> None
+module Case_pattern = struct
+  let ident_in =
+    List.find_map (function
+      | Node.Token t when is_ident t.token.kind -> Some t.token
+      | Node.Token _ | Node.Node _ -> None)
 
-  let binding_of arguments =
-    match List.map bound arguments with
-    | [ Some binding ] -> Binds binding
-    | _ -> Other_arguments
+  let name n = kids n |> take_until [ Token.LParen ] |> ident_in
 
-  let pattern n =
-    let named e binding =
-      case_name e |> Option.map (fun name -> { name; binding })
-    in
-    match case n with
-    | Some (Case (Expr_path _ as e)) -> named (Some e) Binds_nothing
-    | Some (Case (Expr_call call)) ->
-        named
-          (Expr_views.Expr_call.callee call)
-          (binding_of (Expr_views.Expr_call.args call))
-    | Some (Case _ | Default) | None -> None
+  let binding n =
+    let inside = after [ Token.LParen ] n in
+    let is_pointer = List.exists (is_tok [ Token.Star ]) inside in
+    ident_in inside
+    |> Option.map (fun token ->
+        if is_pointer then Pointer_to token else Copy token)
 end
 
 module Case_clause = struct

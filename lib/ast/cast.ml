@@ -174,9 +174,9 @@ let category (n : Node.t) =
   | Cst.Member | Cst.Field | Cst.EnumeratorList | Cst.Enumerator | Cst.ArgList
   | Cst.InitItem | Cst.Designator | Cst.NeutralIndex | Cst.NeutralArgs
   | Cst.MacroArgs | Cst.CondHeader | Cst.CaseClause | Cst.CaseLabel
-  | Cst.ForHeader | Cst.ForList | Cst.ModuleBody | Cst.FunctorParams
-  | Cst.FunctorParam | Cst.ModuleAscription | Cst.TypeBindings | Cst.TypeBinding
-  | Cst.ModuleArgs | Cst.ModuleCase ->
+  | Cst.CasePattern | Cst.ForHeader | Cst.ForList | Cst.ModuleBody
+  | Cst.FunctorParams | Cst.FunctorParam | Cst.ModuleAscription
+  | Cst.TypeBindings | Cst.TypeBinding | Cst.ModuleArgs | Cst.ModuleCase ->
       Part
 
 let of_kind kind (n : Node.t) =

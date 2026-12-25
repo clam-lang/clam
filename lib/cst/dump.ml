@@ -68,6 +68,7 @@ let kind_name = function
   | SwitchStmt -> "SwitchStmt"
   | CaseClause -> "CaseClause"
   | CaseLabel -> "CaseLabel"
+  | CasePattern -> "CasePattern"
   | WhileStmt -> "WhileStmt"
   | DoStmt -> "DoStmt"
   | ForStmt -> "ForStmt"

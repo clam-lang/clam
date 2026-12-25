@@ -25,6 +25,8 @@ val drop_through :
   Token.kind list -> Cst.Node.element list -> Cst.Node.element list
 (** The children after the first token of one of these kinds. *)
 
+val is_tok : Token.kind list -> Cst.Node.element -> bool
+
 val after : Token.kind list -> _ node -> Cst.Node.element list
 (** [drop_through] over a view's children. *)
 

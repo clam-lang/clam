@@ -117,8 +117,27 @@ module Make (E : EXPR) (D : DECL) = struct
     | Some after -> case_label_first (kind_at st after)
     | None -> false
 
+  (* What a case of an enum union binds: a name, or `*` and a name. *)
+  let case_binding st =
+    let opening = current st in
+    advance st;
+    ignore (eat st Token.Star);
+    if is_ident (nth st 0) then advance st
+    else expected_name st "a name to bind";
+    expect_closing st Token.RParen opening
+
+  (* `.c`, `.c(x)` or `.c( *x)`. No expression starts with a `.`. *)
+  let case_pattern st =
+    let m = open_ st in
+    advance st;
+    if is_ident (nth st 0) then advance st else expected_name st "a case name";
+    if at st Token.LParen then case_binding st;
+    finish st m C.CasePattern
+
   let label_after_attributes st =
-    if eat st Token.Case then E.expression st else advance st
+    if not (eat st Token.Case) then advance st
+    else if at st Token.Dot then case_pattern st
+    else E.expression st
 
   let case_label st =
     let m = open_ st in

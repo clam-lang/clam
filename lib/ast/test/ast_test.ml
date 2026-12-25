@@ -307,15 +307,15 @@ let%expect_test "switch" =
   show
     {xx|void f() {
   switch (s) {
-    case circle(r): area = r * r;
-    case rect(*r): r.w = 0; fallthrough;
+    case .circle(r): area = r * r;
+    case .rect(*r): r.w = 0; fallthrough;
     case 1: case 2: [[a]] default: int x = 1; g(x); break;
-    [[b]] case empty: { }
+    [[b]] case .empty: { }
   }
   L: switch (int k = kind(); k) { }
 }|xx};
   [%expect
-    {| (fn f (params) void (block (switch (header s) (clause (case (call circle r)) (= area (* r r))) (clause (case (call rect (* r))) (= (. r w) 0) (fallthrough)) (clause (case 1) (case 2) (default (attrs a)) (var int (x 1)) (expr (call g x)) (break)) (clause (case (attrs b) empty) (block))) (label L (switch (header (var int (k (call kind))) k))))) |}]
+    {| (fn f (params) void (block (switch (header s) (clause (case (.circle r)) (= area (* r r))) (clause (case (.rect (* r))) (= (. r w) 0) (fallthrough)) (clause (case 1) (case 2) (default (attrs a)) (var int (x 1)) (expr (call g x)) (break)) (clause (case (attrs b) (.empty)) (block))) (label L (switch (header (var int (k (call kind))) k))))) |}]
 
 let%expect_test "expressions" =
   show

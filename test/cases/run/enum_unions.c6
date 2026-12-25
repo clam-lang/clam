@@ -15,23 +15,23 @@ Small[2] table = { { .b = 7 }, { .text = { 'h', 'i', '!' } } };
 
 float area(Shape s) {
     switch (s) {
-        case circle(r): return 3.0 * r * r;
-        case rect(r): return #as(float, r.w * r.h);
-        case empty: return 0;
+        case .circle(r): return 3.0 * r * r;
+        case .rect(r): return #as(float, r.w * r.h);
+        case .empty: return 0;
     }
 }
 
 int sum(Tree* t) {
     switch (*t) {
-        case leaf(n): return n;
-        case node(n): return sum(n.left) + sum(n.right);
+        case .leaf(n): return n;
+        case .node(n): return sum(n.left) + sum(n.right);
     }
 }
 
 Flag flip(Flag f) {
     switch (f) {
-        case on: return { .off = {} };
-        case off: return { .on = {} };
+        case .on: return { .off = {} };
+        case .off: return { .on = {} };
     }
 }
 
@@ -41,14 +41,14 @@ int main() {
 
     s = { .rect = { 2, 3 } };
     switch (s) {
-        case rect(*r): r.w = 10;
-        case circle:
-        case empty:
+        case .rect(*r): r.w = 10;
+        case .circle:
+        case .empty:
     }
     stdio::printf(c"%g\n", area(s));
 
     switch (s) {
-        case rect(r):
+        case .rect(r):
             s = { .circle = 1 };
             r.w++;
             stdio::printf(c"%d %d %g\n", r.w, r.h, area(s));
@@ -63,18 +63,18 @@ int main() {
     int i = 0;
     while (i < 2) {
         switch (table[i++]) {
-            case a(x): stdio::printf(c"a %d %d\n", x, i);
-            case b(x): stdio::printf(c"b %d %d\n", x, i);
-            case text(x): stdio::printf(c"%c %d\n", x[2], i);
+            case .a(x): stdio::printf(c"a %d %d\n", x, i);
+            case .b(x): stdio::printf(c"b %d %d\n", x, i);
+            case .text(x): stdio::printf(c"%c %d\n", x[2], i);
         }
     }
 
     switch ((Shape){ .circle = 1.5 }) {
-        case circle(r): stdio::printf(c"%g\n", r);
+        case .circle(r): stdio::printf(c"%g\n", r);
         default:
     }
     switch (Shape made = global) {
-        case rect(*p):
+        case .rect(*p):
             p.h++;
             stdio::printf(c"%d\n", p.h);
         default:
@@ -82,11 +82,11 @@ int main() {
 
     int empty = 1;
     switch (none) {
-        case empty: stdio::printf(c"%d\n", empty);
+        case .empty: stdio::printf(c"%d\n", empty);
         default:
     }
     switch (flip(flip({ .on = {} }))) {
-        case on: stdio::puts(c"on");
-        case off: stdio::puts(c"off");
+        case .on: stdio::puts(c"on");
+        case .off: stdio::puts(c"off");
     }
 }

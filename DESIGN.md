@@ -430,9 +430,9 @@ type Shape = enum union : uint8_t { ... };    // one-byte tag
 
 ```c
 switch (s) {
-    case circle(r): area = 3.14159f * r * r;
-    case rect(r):   area = r.w * r.h;
-    case empty:     area = 0;
+    case .circle(r): area = 3.14159f * r * r;
+    case .rect(r):   area = r.w * r.h;
+    case .empty:     area = 0;
 }
 ```
 
@@ -451,7 +451,8 @@ switch (s.tag) {
 - `fallthrough;` as the last statement of a case continues into the next case, as in Go. It cannot fall into a case that binds a payload.
 - Consecutive case labels with no body between them share one body: `case 1: case 2: ...`. Cases that bind payloads cannot be grouped this way.
 - A switch over an enum or enum union must cover every case or have a `default`.
-- Payload bindings are copies, like any other C binding. `case rect(*r):` binds `r` as a pointer to the payload instead, as Zig's `|*r|` does, so `r.w = 3;` changes the value switched on.
+- A case of an enum union is written with a dot, `case .rect(r):`, as in Zig and Swift and as in the value `{ .rect = ... }`. A bare `rect(r)` would read as a call, would need the type of the operand before its names could be resolved, and would leave no way to tell a name to bind from a case if patterns are ever nested. An enumerator is an ordinary name in scope, as in C, and has no dot.
+- Payload bindings are copies, like any other C binding. `case .rect(*r):` binds `r` as a pointer to the payload instead, as Zig's `|*r|` does, so `r.w = 3;` changes the value switched on.
 - An explicit `break` in a case exits the switch, as in C. To leave an enclosing loop, name it, as in C2y's named loops (N3355):
 
 ```c
@@ -599,7 +600,7 @@ Only built-in macros exist in the first version.
 - Implicit module arguments, where the compiler finds the module for a functor or function by its module type (`xs.sort()` finding the ordering for `int`). Until then, functors are applied explicitly.
 - User-defined macros. They would be declared with a signature, invoked with `#name` like the built-in ones, and be semantic and hygienic, not token based. How one is implemented (a substitution template as in C3, or code run by the compiler as in Swift) is undecided.
 - A macro for setting the reported source position, as C's `#line` does.
-- Destructuring a struct payload in a switch case: `case rect({w, h}):`.
+- Destructuring a struct payload in a switch case: `case .rect({w, h}):`.
 - An existing enum as the tag of an enum union: `enum union : ShapeKind { ... }`.
 - C23 features the first version rejects, to be decided later: `_Atomic`, `_Generic`, `_BitInt`, variadic function definitions, flexible array members and variable-length arrays.
 - An easy way to make a distinct type that is held by value, such as a `Fd` that is an `int` underneath but does not mix with one. An abstract type is used only behind a pointer, and a struct with one member works but is clumsy.

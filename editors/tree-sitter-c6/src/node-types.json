@@ -525,8 +525,38 @@
         {
           "type": "attr_spec",
           "named": true
+        },
+        {
+          "type": "case_pattern",
+          "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "case_pattern",
+    "named": true,
+    "fields": {
+      "binding": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "case": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {

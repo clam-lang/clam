@@ -109,7 +109,7 @@ val several_cases : Source.Span.t -> Ty.t -> Diagnostic.t
 val payload_of_void : string -> Source.Span.t -> Diagnostic.t
 val no_case : Source.Span.t -> string -> Ty.t -> Diagnostic.t
 val not_a_case_label : Source.Span.t -> Ty.t -> Diagnostic.t
-val binds_no_case : Source.Span.t -> Ty.t -> Diagnostic.t
+val case_of_other : Source.Span.t -> Ty.t -> Diagnostic.t
 val binds_nothing : Source.Span.t -> string -> Diagnostic.t
 val shared_binding : Source.Span.t -> Diagnostic.t
 val pointer_into_value : Source.Span.t -> Diagnostic.t

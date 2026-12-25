@@ -22,57 +22,41 @@ let case_value st ~ty e =
 
 let bound_token = function Copy token | Pointer_to token -> token
 
-(* The label of a `switch` on an enum union names a case of its type. *)
-let union_case st (ty : Ty.t) id e (pattern : pattern option) =
-  let named name binding =
-    match (Path.segments name, span name) with
-    | [ token ], Some at -> (
-        let text = Option.value (Token.name token) ~default:"" in
-        match Expression.find_member st id text with
-        | Some (member, payload) -> Some (Typed.Case member, binding, payload)
-        | None ->
-            report st (Errors.no_case at text ty);
-            None)
-    | _ -> None
-  in
-  match pattern with
-  | Some { name; binding = Binds_nothing } -> named name None
-  | Some { name; binding = Binds binding } -> named name (Some binding)
-  | Some { binding = Other_arguments; _ } | None ->
+(* A label of a `switch` on an enum union names a case of its type. *)
+let union_case st (ty : Ty.t) id pattern =
+  match Case_pattern.name pattern with
+  | None -> None
+  | Some token -> (
+      let name = Option.value (Token.name token) ~default:"" in
+      match Expression.find_member st id name with
+      | Some (member, payload) ->
+          Some (Typed.Case member, Case_pattern.binding pattern, payload)
+      | None ->
+          report st (Errors.no_case token.span name ty);
+          None)
+
+let case_of st (ty : Ty.t) label :
+    (Typed.case * binding option * Ty.slot) option =
+  let nothing = Ty.mutable_ Void in
+  match (label, ty) with
+  | Label_default, _ -> Some (Default, None, nothing)
+  | Label_pattern pattern, Enum_union id -> union_case st ty id pattern
+  | Label_pattern _, Error -> None
+  | Label_pattern pattern, _ ->
+      span pattern
+      |> Option.iter (fun span -> report st (Errors.case_of_other span ty));
+      None
+  | Label_value e, Enum_union _ ->
       ignore (reject st e (fun span -> Errors.not_a_case_label span ty));
       None
+  | Label_value e, _ ->
+      case_value st ~ty e |> Option.map (fun case -> (case, None, nothing))
 
-(* On anything else it is a constant. *)
-let constant_case st (ty : Ty.t) e (pattern : pattern option) =
-  let undeclared ({ name; _ } : pattern) =
-    Resolve.undeclared name st.resolved
-  in
-  match (ty, pattern) with
-  | Error, Some _ -> None
-  | _, Some { binding = Binds binding; _ } ->
-      report st (Errors.binds_no_case (bound_token binding).span ty);
-      None
-  | _, (Some { binding = Binds_nothing | Other_arguments; _ } | None) -> (
-      match Option.bind pattern undeclared with
-      | Some diagnostic ->
-          report st diagnostic;
-          None
-      | None ->
-          case_value st ~ty e
-          |> Option.map (fun case -> (case, None, Ty.mutable_ Void)))
-
-let read st ({ value = { ty; _ }; _ } : operand) label =
+let read st ({ value = { ty; _ }; _ } : operand) node =
   List.iter (report st)
-    (Interface.Annotation.attributes (Case_label.attributes label));
-  let pattern = Case_label.pattern label in
-  let found =
-    match (Case_label.case label, ty) with
-    | None, _ -> None
-    | Some Default, _ -> Some (Typed.Default, None, Ty.mutable_ Void)
-    | Some (Case e), Enum_union id -> union_case st ty id e pattern
-    | Some (Case e), _ -> constant_case st ty e pattern
-  in
-  match (found, span label) with
+    (Interface.Annotation.attributes (Case_label.attributes node));
+  let found = Case_label.label node |> Option.and_then (case_of st ty) in
+  match (found, span node) with
   | Some (case, binding, payload), Some span ->
       Some { case; span; binding; payload }
   | _ -> None
