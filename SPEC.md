@@ -49,7 +49,7 @@ Keywords:
 
 ```
 keyword: one of, in addition to C23
-    defer  fallthrough  module  type
+    defer  fallthrough  module  type  using
 ```
 
 `as` is reserved for a possible conversion operator. Using it is an error that names `#as`.
@@ -258,6 +258,7 @@ declaration:
     function-declaration
     function-definition
     module-declaration
+    using-declaration
     static_assert-declaration
     attribute-declaration
 
@@ -296,7 +297,7 @@ type-parameters:
     < identifier-list >
 ```
 
-- *module-declaration* is given in section 6. *initializer*, *static_assert-declaration*, *attribute-declaration* and *attribute-specifier-sequence* are C23's.
+- *module-declaration* and *using-declaration* are given in section 6. *initializer*, *static_assert-declaration*, *attribute-declaration* and *attribute-specifier-sequence* are C23's.
 - Every name in a *variable-list* has the type written before the list. `int* a, b;` declares two variables of type `int*`, where C declares a pointer and an `int`.
 - A function definition cannot be variadic in the first version: a *parameter-list* does not end in `...`. A variadic function imported from C can still be called.
 
@@ -882,6 +883,25 @@ In a module type:
 - The prelude is a module whose names are in scope everywhere, as OCaml's `Stdlib` is.
 - A type may refer to itself only through a pointer, slice or function pointer, as in C23. A constant whose value depends on itself, and a module alias that leads back to itself, are errors.
 - The prelude contains only the predeclared types (section 2).
+
+### `using`
+
+```
+using-declaration:
+    attribute-specifier-sequence(opt) using module-path :: identifier ;
+    attribute-specifier-sequence(opt) using module-path :: { identifier-list } ;
+    attribute-specifier-sequence(opt) using module module-path ;
+```
+
+- A *using-declaration* appears at module level only. In a block it is an error.
+- The first form brings the name into the scope of the module that the declaration is in, the second each name of the list, and the third every name of the module. The name denotes what the path denotes.
+- A name is brought in as everything it names in the module: an entity, a module and a module type. It must name at least one of them. A tag (section 9) is not brought in, and naming one is an error.
+- The names are in scope in the whole module, before the declaration too. The path of one *using-declaration* does not see what another brings in.
+- The names are not members of the module, so `m::name` does not find them. Those of a `.c6i` are not in scope in the `.c6`.
+- A name brought in by the first two forms is declared in the module: declaring it there again, or bringing in another entity with that name in the same way, is an error.
+- A name brought in by `using module` is hidden by one that is declared in the module or brought in by the first two forms. It hides the names of the scopes around the module.
+- If two *using-declarations* with `module` bring in different entities with one name, using that name is an error unless something hides both.
+- Bringing in the same entity more than once is not an error.
 
 ### Separate compilation
 

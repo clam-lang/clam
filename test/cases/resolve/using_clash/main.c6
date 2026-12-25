@@ -1,0 +1,9 @@
+module a = #include "a";
+module b = #include "b";
+
+using a::f;
+using b::f;
+using a::{only_a, only_a};
+using b::only_b;
+
+int only_b() { return 3; }

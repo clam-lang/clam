@@ -74,7 +74,7 @@ let locals st = function
       local_type st decl;
       []
   | Decl_fn _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
-  | Decl_module _ | Decl_module_type _ | Decl_error _ ->
+  | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
       []
 
 let load_variable ({ symbol; ty; volatility; _ } : Typed.local) =

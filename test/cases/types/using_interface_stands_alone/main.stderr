@@ -1,0 +1,4 @@
+error: nothing named `T` is in scope
+    ┌─ main.c6:1:7
+  1 │  int f(T x) { return x; }
+    │        ^ not declared

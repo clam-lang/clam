@@ -272,6 +272,7 @@ C spellings are recognised where that is cheap and reported with the C6 spelling
 
 - `ModuleDecl` is `module`, a name, then `FunctorParams` when it is a functor, a `ModuleAscription`, and one of: a `ModuleBody`; `=`, a module expression and `;`; or `;` alone, for a functor declared without its body.
 - `ModuleTypeDecl` is `module type`, a name, then an `MtBody`, or `=`, a module type and `;`.
+- `UsingDecl` is `using`, then `module` and a `Path`, or a `Path` of two names or more, or a `Path`, `::` and `UsingNames` (`{a, b}`). One in a function body is reported and then read as usual, as a `module` is.
 - A module type is `MtPath` (a `Path`), `MtWith` (a `Path` and `TypeBindings`, each `TypeBinding` being `N = type`) or `MtBody` (`{ declarations }`).
 - A module expression is `MePath`, an `EMacro`, `MeApply` (a `Path` and `ModuleArgs`, whose arguments are `Path`s) or `MeSwitch`, which holds `ModuleCase`s: `case e:` or `default:`, a module expression and `;`.
 
@@ -309,6 +310,7 @@ Rejected, each in a named helper:
 - `module m;` and `module m : S;`: the grammar gives no such form. A functor declared without its body must have an ascription, as the grammar requires.
 - A functor bound with `=`, a body after `=`, type parameters on a module, parameters on a module type, a functor with no parameters.
 - A functor argument that is not a module path.
+- `using name;`, `using m::*;`, and C++'s `using T = int;` and `using namespace m;`, the last recognised as two names in a row.
 - `Undecided` holds what `SPEC.md` leaves open: an application as an argument (`f(g(x))`) and an application in a path (`f(a)::T`). The second is recognised after the arguments of a functor application, after a function suffix in a type, and after a call in an expression. `Lookahead.type_` takes it for part of the type, since `name(args)::` is nothing else either.
 - A `module` in a function body is reported and then read as usual.
 - OCaml's spellings, recognised by shape and not by name, since `functor`, `with`, `sig` and `end` are ordinary identifiers: `= struct`, `name (name :` as a module expression, a name and `type` after a module type, and `.` between the names of a module path. `sig ... end` has no shape of its own and gets the error for a missing `;`.

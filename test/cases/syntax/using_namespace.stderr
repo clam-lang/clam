@@ -1,0 +1,4 @@
+error: every name of a module must be brought in with `using module m;`
+    ┌─ using_namespace.c6:1:17
+  1 │  using namespace std;
+    │                  ^^^ a second name

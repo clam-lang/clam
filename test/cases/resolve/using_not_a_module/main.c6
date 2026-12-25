@@ -1,0 +1,4 @@
+module a = #include "a";
+
+using module a::f;
+using a::f::g;

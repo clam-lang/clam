@@ -18,7 +18,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   type before = After_declaration | After_stray
 
   let declaration_only_first : Token.kind -> bool = function
-    | Token.Alignas | Type | Static_assert | Module | Typedef -> true
+    | Token.Alignas | Type | Static_assert | Module | Using | Typedef -> true
     | k -> type_only_first k || storage_first k
 
   let declaration_first st =
@@ -362,6 +362,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Token.Typedef, (Attributed | Bare) -> typedef st m
     | Token.Static_assert, (Attributed | Bare) -> static_assert st m
     | Token.Module, (Attributed | Bare) -> M.module_declaration st m ~level
+    | Token.Using, (Attributed | Bare) -> M.using_declaration st m ~level
     | Token.Macro_name _, (Attributed | Bare) when Directive.at_removed st ->
         Directive.line st m
     | Token.Macro_name _, (Attributed | Bare) -> macro_decl st m

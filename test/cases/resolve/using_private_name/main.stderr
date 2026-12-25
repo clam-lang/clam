@@ -1,0 +1,4 @@
+error: module `a` has nothing named `hidden`
+    ┌─ main.c6:4:10
+  4 │  using a::hidden;
+    │           ^^^^^^ not found

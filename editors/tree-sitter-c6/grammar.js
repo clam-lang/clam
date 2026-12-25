@@ -45,7 +45,7 @@ const KEYWORDS = [
   'false', 'float', 'for', 'if', 'inline', 'int', 'long', 'module', 'nullptr', 'register',
   'restrict', 'return', 'short', 'signed', 'sizeof', 'static', 'static_assert', 'struct',
   'switch', 'thread_local', 'true', 'type', 'typeof', 'typeof_unqual', 'union', 'unsigned',
-  'void', 'volatile', 'while', '_Alignas', '_Alignof', '_Bool', '_Complex', '_Decimal128',
+  'using', 'void', 'volatile', 'while', '_Alignas', '_Alignof', '_Bool', '_Complex', '_Decimal128',
   '_Decimal32', '_Decimal64', '_Imaginary', '_Noreturn', '_Static_assert', '_Thread_local',
 ];
 
@@ -224,6 +224,7 @@ module.exports = grammar({
         $.fn_decl,
         $.module_decl,
         $.module_type_decl,
+        $.using_decl,
         $.static_assert,
         $.attr_decl,
         $.macro_decl,
@@ -523,6 +524,20 @@ module.exports = grammar({
         field('name', $.identifier),
         choice($.mt_body, seq('=', $._module_type, ';')),
       ),
+
+    using_decl: ($) =>
+      seq(
+        optional($._attrs),
+        'using',
+        choice(
+          seq('module', field('module', $.path)),
+          alias($._qualified_path, $.path),
+          seq(alias($._path, $.path), '::', $.using_names),
+        ),
+        ';',
+      ),
+    _qualified_path: ($) => seq($._path, '::', $.identifier),
+    using_names: ($) => seq('{', commaSep1($.identifier), '}'),
 
     module_body: ($) => seq('{', repeat($._declaration), '}'),
 

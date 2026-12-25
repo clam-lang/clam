@@ -1,0 +1,2 @@
+int shown();
+module n = #include "n";

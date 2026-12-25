@@ -91,3 +91,17 @@ let%expect_test "a variable of a header is in scope in both branches" =
     40 uses main:n#2
     55 uses main:n#2
     |}]
+
+let%expect_test "a name that a using brings in is the module's symbol" =
+  show
+    ~included:[ ("m", "int a; int g(int x);") ]
+    {|module m = #include "m"; using m::g; using module m; int f() { int x = g(a); int a = x; return a; }|};
+  [%expect
+    {|
+    67 defines main:x#1
+    71 uses m:g#1
+    73 uses m:a#0
+    81 defines main:a#2
+    85 uses main:x#1
+    95 uses main:a#2
+    |}]

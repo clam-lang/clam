@@ -332,6 +332,8 @@ let declaration st = function
   | Decl_var decl -> variables st decl
   | Decl_attr decl ->
       report st (Annotation.attributes (Attr_decl.attributes decl))
+  | Decl_using decl ->
+      report st (Annotation.attributes (Using_decl.attributes decl))
   | Decl_fn _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
   | Decl_module _ | Decl_module_type _ | Decl_error _ ->
       ()

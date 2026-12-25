@@ -1,0 +1,5 @@
+error: `k` must be written with its path, as it is in both `a` and `b`
+    ┌─ main.c6:7:18
+  7 │  int h() { return k::x; }
+    │                   ^ in more than one module
+    = `using a::k;` names one of them

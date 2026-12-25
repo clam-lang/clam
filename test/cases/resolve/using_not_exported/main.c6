@@ -1,0 +1,4 @@
+module a = #include "a";
+
+int g() { return a::only_b(); }
+int h() { return a::b::f(); }

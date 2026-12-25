@@ -28,6 +28,7 @@ let decl_syntax = function
   | Decl_attr n -> syntax n
   | Decl_module n -> syntax n
   | Decl_module_type n -> syntax n
+  | Decl_using n -> syntax n
   | Decl_error n -> syntax n
 
 let module_type_syntax = function
@@ -118,6 +119,7 @@ let category (n : Node.t) =
   | Cst.AttrDecl -> Decl (Decl_attr (view n))
   | Cst.ModuleDecl -> Decl (Decl_module (view n))
   | Cst.ModuleTypeDecl -> Decl (Decl_module_type (view n))
+  | Cst.UsingDecl -> Decl (Decl_using (view n))
   | Cst.MtPath -> Module_type (Mt_path (view n))
   | Cst.MtWith -> Module_type (Mt_with (view n))
   | Cst.MtBody -> Module_type (Mt_body (view n))
@@ -176,7 +178,8 @@ let category (n : Node.t) =
   | Cst.MacroArgs | Cst.CondHeader | Cst.CaseClause | Cst.CaseLabel
   | Cst.CasePattern | Cst.ForHeader | Cst.ForList | Cst.ModuleBody
   | Cst.FunctorParams | Cst.FunctorParam | Cst.ModuleAscription
-  | Cst.TypeBindings | Cst.TypeBinding | Cst.ModuleArgs | Cst.ModuleCase ->
+  | Cst.TypeBindings | Cst.TypeBinding | Cst.ModuleArgs | Cst.ModuleCase
+  | Cst.UsingNames ->
       Part
 
 let of_kind kind (n : Node.t) =
@@ -273,7 +276,7 @@ let member_item n =
   | Part -> of_kind Cst.Member n |> Option.map (fun m -> Member_fields m)
   | Decl
       ( Decl_type _ | Decl_var _ | Decl_fn _ | Decl_macro _ | Decl_attr _
-      | Decl_module _ | Decl_module_type _ | Decl_error _ )
+      | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ )
   | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Stmt _ | Either _
   | Module_type _ | Module_expr _ ->
       None

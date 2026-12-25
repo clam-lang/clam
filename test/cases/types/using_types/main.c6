@@ -1,0 +1,19 @@
+module a = #include "a";
+
+using a::Point;
+using module a;
+
+type Line = struct { Point from; Point to; };
+
+int width(Line line) { return line.to.x - line.from.x; }
+
+int g() {
+    Colour c = red;
+    Point p = { 1, 2 };
+    int wrong = p;
+    f v = 1;
+    return p.x;
+}
+
+missing h();
+f i();

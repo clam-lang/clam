@@ -1,0 +1,8 @@
+error: module `a` has no module `f`
+    ┌─ main.c6:3:17
+  3 │  using module a::f;
+    │                  ^ not found
+error: module `a` has no module `f`
+    ┌─ main.c6:4:10
+  4 │  using a::f::g;
+    │           ^ not found

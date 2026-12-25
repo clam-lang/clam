@@ -1,0 +1,6 @@
+module b = #include "b";
+
+using b::only_b;
+using module b;
+
+int g() { return only_b() + f(); }

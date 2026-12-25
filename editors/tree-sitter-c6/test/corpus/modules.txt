@@ -302,3 +302,31 @@ module os : OS = switch (target::os) {
           (module_args
             (path
               (identifier))))))))
+
+================================================================================
+Using
+================================================================================
+
+using m::a;
+using m::n::{a, b};
+using module m::n;
+
+
+--------------------------------------------------------------------------------
+
+(file
+  (using_decl
+    (path
+      (identifier)
+      (identifier)))
+  (using_decl
+    (path
+      (identifier)
+      (identifier))
+    (using_names
+      (identifier)
+      (identifier)))
+  (using_decl
+    (path
+      (identifier)
+      (identifier))))

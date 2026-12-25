@@ -1,0 +1,4 @@
+error: a type must be named with `type`: `type N = T;`
+    ┌─ using_alias.c6:1:9
+  1 │  using T = int;
+    │          ^ C++'s type alias

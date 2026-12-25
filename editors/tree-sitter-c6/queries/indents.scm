@@ -6,6 +6,7 @@
   (enumerator_list)
   (module_body)
   (mt_body)
+  (using_names)
   (e_braced)
   (switch_stmt)
   (me_switch)

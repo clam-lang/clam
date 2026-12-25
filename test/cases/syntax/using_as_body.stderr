@@ -1,0 +1,4 @@
+error: a `using` must be at module level
+    ┌─ using_as_body.c6:1:19
+  1 │  void f() { if (1) using m::a; }
+    │                    ^^^^^ inside a function

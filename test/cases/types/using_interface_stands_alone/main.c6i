@@ -1,0 +1,5 @@
+module a = #include "a";
+
+using a::T;
+
+int f(T x);

@@ -1,0 +1,8 @@
+module a = #include "a";
+module b = #include "b";
+
+module n = #include "n";
+
+using a::n;
+using a::k;
+using b::k;

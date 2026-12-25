@@ -324,7 +324,19 @@ let rec decl_s = function
           tok (Module_type_decl.name t);
           opt module_type_s (Module_type_decl.module_type t);
         ]
+  | Decl_using u ->
+      form "using"
+        [
+          attrs_s (Using_decl.attributes u);
+          opt using_form_s (Using_decl.form u);
+        ]
   | Decl_error _ -> "<error>"
+
+and using_form_s = function
+  | Using_module path -> form "module" [ path_s path ]
+  | Using_name path -> path_s path
+  | Using_names { path; names } ->
+      form "names" (path_s path :: List.map text names)
 
 and module_s m =
   form "module"

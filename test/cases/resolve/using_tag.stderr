@@ -1,0 +1,4 @@
+error: a tag must be named with its path: `struct time::tm`
+    ┌─ using_tag.c6:4:13
+  4 │  using time::tm;
+    │              ^^ a tag

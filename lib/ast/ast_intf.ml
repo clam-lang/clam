@@ -13,6 +13,7 @@ module Types = struct
   type attr_decl = [ `Attr_decl ] node
   type module_decl = [ `Module_decl ] node
   type module_type_decl = [ `Module_type_decl ] node
+  type using_decl = [ `Using_decl ] node
   type module_body = [ `Module_body ] node
   type functor_param = [ `Functor_param ] node
   type module_ascription = [ `Module_ascription ] node
@@ -95,6 +96,7 @@ module Types = struct
     | Decl_attr of attr_decl
     | Decl_module of module_decl  (** a module or a functor *)
     | Decl_module_type of module_type_decl
+    | Decl_using of using_decl
     | Decl_error of error
 
   type module_type =
@@ -118,6 +120,13 @@ module Types = struct
     | Functor_declared of functor_param list
         (** [module f(p : S) : T;], without its body *)
     | Module_bound of module_expr  (** [module m = e;] *)
+
+  (** The forms of a [using]. *)
+  type using_form =
+    | Using_module of path  (** [using module m;] *)
+    | Using_name of path  (** [using m::a;] *)
+    | Using_names of { path : path; names : Token.t list }
+        (** [using m::{a, b};] *)
 
   (** What a type starts with, under its qualifiers and suffixes. *)
   type specifier =
@@ -461,6 +470,11 @@ module type MODULE_VIEWS = sig
 
     val module_type : module_type_decl -> module_type option
     (** [Mt_body] for [module type S { ... }]. *)
+  end
+
+  module Using_decl : sig
+    val attributes : using_decl -> attr_spec list
+    val form : using_decl -> using_form option
   end
 
   module Mt_path : sig

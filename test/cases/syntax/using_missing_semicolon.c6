@@ -1,0 +1,3 @@
+using m::a
+using module m
+int x;

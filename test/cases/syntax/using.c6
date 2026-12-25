@@ -1,0 +1,8 @@
+using m::a;
+using m::n::a;
+using m::{a};
+using m::n::{a, b};
+using module m;
+using module m::n;
+
+int f() { return a; }
