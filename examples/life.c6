@@ -3,6 +3,8 @@
 
 module stdio = #include "<stdio.h>";
 
+// TODO: make this `constexpr`, and use it for the lengths in `Grid`, when a name
+// can be the length of an array.
 const int SIZE = 8;
 
 type Grid = struct { bool[8][8] cells; };
