@@ -1,0 +1,19 @@
+(library
+ (name c6_lsp)
+ (flags
+  (:standard -open Stdx))
+ (libraries
+  stdx
+  source
+  token
+  cst
+  ast
+  symbol
+  integer
+  ty
+  typed
+  modules
+  interface
+  resolve
+  driver
+  linol))

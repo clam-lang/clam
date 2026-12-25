@@ -1,0 +1,158 @@
+(* A client that sends its messages in a file and reads the replies from
+   another. *)
+
+module Json = Yojson.Safe
+module Get = Yojson.Safe.Util
+
+let message fields = `Assoc (("jsonrpc", `String "2.0") :: fields)
+
+let request id method_ params =
+  message
+    [ ("id", `Int id); ("method", `String method_); ("params", `Assoc params) ]
+
+let notification method_ params =
+  message [ ("method", `String method_); ("params", `Assoc params) ]
+
+let frame json =
+  let body = Json.to_string json in
+  Format.asprintf "Content-Length: %d\r\n\r\n%s" (String.length body) body
+
+let rec frames channel =
+  match In_channel.input_line channel with
+  | None -> []
+  | Some header ->
+      let length = Scanf.sscanf header "Content-Length: %d" Fun.id in
+      ignore (In_channel.input_line channel);
+      let body = really_input_string channel length in
+      Json.from_string body :: frames channel
+
+let in_directory f =
+  let directory = Unix.realpath (Filename.temp_dir "c6-lsp" "") in
+  let remove () =
+    Sys.readdir directory
+    |> Array.iter (fun name -> Sys.remove (Filename.concat directory name));
+    Sys.rmdir directory
+  in
+  Fun.protect ~finally:remove @@ fun () -> f directory
+
+let replies directory messages =
+  let input = Filename.concat directory "input" in
+  let output = Filename.concat directory "output" in
+  let initialize = request 0 "initialize" [ ("capabilities", `Assoc []) ] in
+  Out_channel.with_open_bin input (fun channel ->
+      initialize :: messages
+      |> List.iter (fun m -> output_string channel (frame m)));
+  In_channel.with_open_bin input (fun ic ->
+      Out_channel.with_open_bin output (fun oc -> C6_lsp.Server.run ic oc));
+  In_channel.with_open_bin output frames
+
+(* Where a client is, by the [n]th place a text is in a file. *)
+type place = { file : string; text : string; nth : int }
+
+let place ?(nth = 0) file text = { file; text; nth }
+
+let offset_of source { text; nth; _ } =
+  let rec find from left =
+    let here = String.slice ~start:from ~stop:(from + String.length text) in
+    match (String.equal (here source) text, left) with
+    | true, 0 -> from
+    | true, _ -> find (from + 1) (left - 1)
+    | false, _ -> find (from + 1) left
+  in
+  find 0 nth
+
+let uri directory name = `String ("file://" ^ Filename.concat directory name)
+
+let position directory files place =
+  let source = List.assoc place.file files in
+  let { Source.Lines.line; column } =
+    Source.Lines.position (Source.Lines.of_text source) (offset_of source place)
+  in
+  [
+    ("textDocument", `Assoc [ ("uri", uri directory place.file) ]);
+    ( "position",
+      `Assoc [ ("line", `Int (line - 1)); ("character", `Int (column - 1)) ] );
+  ]
+
+let did_open directory (name, text) =
+  notification "textDocument/didOpen"
+    [
+      ( "textDocument",
+        `Assoc
+          [
+            ("uri", uri directory name);
+            ("languageId", `String "c6");
+            ("version", `Int 1);
+            ("text", `String text);
+          ] );
+    ]
+
+let did_change directory (name, text) =
+  notification "textDocument/didChange"
+    [
+      ( "textDocument",
+        `Assoc [ ("uri", uri directory name); ("version", `Int 2) ] );
+      ("contentChanges", `List [ `Assoc [ ("text", `String text) ] ]);
+    ]
+
+let base json = Filename.basename (Get.to_string json)
+
+let show_range json =
+  let point name =
+    let point = Get.member name json in
+    Format.asprintf "%d:%d"
+      (Get.to_int (Get.member "line" point) + 1)
+      (Get.to_int (Get.member "character" point) + 1)
+  in
+  point "start" ^ "-" ^ point "end"
+
+let show_diagnostic json =
+  Format.printf "  %s %s@."
+    (show_range (Get.member "range" json))
+    (Get.to_string (Get.member "message" json)
+    |> String.split_on_char '\n' |> String.concat " | ")
+
+let show_published reply =
+  match Get.member "method" reply with
+  | `String "textDocument/publishDiagnostics" ->
+      let params = Get.member "params" reply in
+      Format.printf "%s:@." (base (Get.member "uri" params));
+      List.iter show_diagnostic (Get.to_list (Get.member "diagnostics" params))
+  | _ -> ()
+
+let show_location json =
+  Format.asprintf "%s:%s"
+    (base (Get.member "uri" json))
+    (show_range (Get.member "range" json))
+
+let show_result = function
+  | `Null -> "nothing"
+  | `List locations -> String.concat ", " (List.map show_location locations)
+  | hover ->
+      Get.member "contents" hover
+      |> Get.member "value" |> Get.to_string |> String.split_on_char '\n'
+      |> List.filter (fun line -> not (String.starts_with ~prefix:"```" line))
+      |> String.concat "\n"
+
+(* Print the diagnostics that files get when they are opened, and then changed. *)
+let diagnostics ?(changes = []) files =
+  in_directory @@ fun directory ->
+  List.map (did_open directory) files @ List.map (did_change directory) changes
+  |> replies directory |> List.iter show_published
+
+(* Open files and print the reply to a request at each place. *)
+let ask method_ files places =
+  in_directory @@ fun directory ->
+  let ask i place = request (i + 1) method_ (position directory files place) in
+  let replies =
+    List.map (did_open directory) files @ List.mapi ask places
+    |> replies directory
+  in
+  places
+  |> List.iteri (fun i { text; _ } ->
+      let is_reply reply = Get.member "id" reply = `Int (i + 1) in
+      let reply = List.find is_reply replies in
+      Format.printf "%s -> %s@." text (show_result (Get.member "result" reply)))
+
+let hover = ask "textDocument/hover"
+let definition = ask "textDocument/definition"
