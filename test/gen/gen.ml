@@ -15,6 +15,14 @@ let rule ~command ~id ~base ~input ~deps =
      %s.stderr.actual))))\n"
     deps command input id pp_keep ".stdout" pp_keep ".stderr" base id base id
 
+(* The same file is a C program too, which must print the same. *)
+let rule_as_c ~id ~base ~input =
+  Format.printf
+    "(rule (alias runtest) (action (progn (with-stdout-to %s.as_c.actual \
+     (system \"cc -x c -std=c23 -w -ffp-contract=off -o %s.as_c %%{dep:../%s} \
+     && ./%s.as_c\")) (diff ../%s.stdout %s.as_c.actual))))\n"
+    id id input id base id
+
 (* What a case's files have in common, without an extension. *)
 let base dir f =
   let path = Filename.concat dir f in
@@ -31,13 +39,14 @@ let case ~command dir f =
   let name = Filename.remove_extension f in
   let base = Filename.concat dir name in
   let id name = Format.asprintf "%s.%s" dir name in
-  if Filename.check_suffix f ".c6" then
+  if Filename.check_suffix f ".c6" then (
     let interface = Format.asprintf "%s.c6i" base in
     let deps =
       if Sys.file_exists interface then Format.asprintf " ../%s" interface
       else ""
     in
-    rule ~id:(id name) ~base ~input:path ~deps
+    rule ~id:(id name) ~base ~input:path ~deps;
+    if dir = "same-as-c" then rule_as_c ~id:(id name) ~base ~input:path)
   else if Filename.check_suffix f ".c6i" then (
     if not (Sys.file_exists (Format.asprintf "%s.c6" base)) then
       rule ~id:(id name) ~base ~input:path ~deps:"")
@@ -82,7 +91,7 @@ let runs_on ~system ~architecture base =
 let command = function
   | "resolve" -> "resolve"
   | "types" -> "check"
-  | "run" -> "run"
+  | "run" | "same-as-c" -> "run"
   | _ -> "parse"
 
 (* [gen SYSTEM ARCHITECTURE CASES... --examples TREE...] *)

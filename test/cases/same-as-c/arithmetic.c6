@@ -1,0 +1,231 @@
+extern int putchar(int c);
+
+bool check_float_eq_0_1() { float x = 0.1; return x == 0.1; }
+bool check_float_times_0_1_compared() { float x = 3.0f; float y = 0.3f; return x * 0.1 == y; }
+bool check_float_sum_of_literal_gt() { float x = 16777216.0f; return x + 1.0 > x; }
+bool check_float_plus_int_literal() { float x = 16777216.0f; return x + 1 > x; }
+bool check_float_times_literal_times_literal() { float x = 1e30f; return x * 1e30f * 1e-30f < 1e31f; }
+bool check_float_times_1e30_times_1e_30() { float x = 1e30f; return x * 1e30 * 1e-30 < 1e31f; }
+bool check_u8_sum_gt_255() { unsigned char a = 200; unsigned char b = 100; return a + b > 255; }
+bool check_u8_average() { unsigned char a = 200; unsigned char b = 100; unsigned char c = (a + b) / 2; return c == 150; }
+bool check_u8_not() { unsigned char a = 0; return ~a == 255; }
+bool check_u8_negate() { unsigned char a = 1; return -a < 0; }
+bool check_u8_minus() { unsigned char a = 1; unsigned char b = 2; return a - b < 0; }
+bool check_u8_shift_back() { unsigned char a = 255; return (a << 4) >> 4 == 255; }
+bool check_u8_literal_add() { unsigned char a = 255; return a + 1 == 0; }
+bool check_u16_multiply() { unsigned short a = 300; return a * a == 90000; }
+bool check_signed_char_add() { signed char a = 100; signed char b = 100; return a + b == 200; }
+bool check_char_plus_1() { char c = 127; return c + 1 == 128; }
+bool check_u8_inc_value() { unsigned char a = 255; a++; return a == 0; }
+bool check_u8_add_set() { unsigned char a = 200; a += 100; return a == 44; }
+bool check_signed_char_inc() { signed char a = 127; a++; return a == -128; }
+bool check_signed_char_add_set() { signed char a = 100; a += 100; return a == -56; }
+bool check_u8_div_set_after() { unsigned char a = 200; a /= 3; return a == 66; }
+bool check_u8_gtge() { unsigned char a = 200; a >>= 1; return a == 100; }
+bool check_long_from_unsigned_literal_wrap() { long x = 0xffffffff + 1; return x == 0; }
+bool check_long_from_not0xffffffff() { long x = ~0xffffffff; return x == 0; }
+bool check_ulong_from_not0() { unsigned long x = ~0; return x == 0xffffffffffffffff; }
+bool check_ulong_from_literal_minus() { unsigned long x = 0 - 1; return x == 0xffffffffffffffff; }
+bool check_long_minus_unsigned_literal() { long x = 1 - 0x80000000; return x > 0; }
+bool check_long_plus_unsigned_literals() { long y = 1; return y + (0xffffffff + 1) == 1; }
+bool check_long_literal_shift() { long x = 0x80000000 << 1; return x == 0; }
+bool check_literal_compare_mixed_sign() { return -1 < 0x80000000; }
+bool check_literal_compare_mixed_sign_long() { return -1 < 0x8000000000000000; }
+bool check_uint_vs_1() { unsigned int u = 0xffffffff; return u == -1; }
+bool check_uint_gt_1() { unsigned int u = 1; return u > -1; }
+bool check_double_from_int_literal_expr() { double d = 7 / 2 * 2; return d == 7.0; }
+bool check_double_from_literal_rem() { double d = 1 + 1; return d == 2.0; }
+bool check_double_from_wrap() { double d = 0xffffffff + 1; return d == 0.0; }
+bool check_float_from_literal_sum() { float f = 16777216 + 1; return f == 16777216.0f; }
+bool check_float_literal_sum() { float f = 16777216.0 + 1.0; return f == 16777216.0f; }
+bool check_float_literal_rounding_twice() { float f = 0.1 + 0.2; return f == 0.3f; }
+bool check_float_two_roundings() { float f = 1.00000005960464477540; return f == 1.0f; }
+bool check_float_overflow_in_literals() { float f = 1e38 * 10.0 / 10.0; return f < 2e38f; }
+bool check_auto_of_float_times_literal() { float x = 3.0f; auto y = x * 0.1; return y == 0.30000000000000004; }
+bool check_cond_literal_type() { bool c = true; float f = 0.1f; return (c ? f : 0.1) == f; }
+bool check_cond_literal_mix() { bool c = true; return (c ? -1 : 0x80000000) > 0; }
+bool check_int_div_literal() { int n = -7; return n / 2 == -3; }
+bool check_int_rem_literal() { int n = -7; return n % 2 == -1; }
+bool check_shift_of_int_neg() { int n = -8; return n >> 1 == -4; }
+bool check_octal() { return 010 == 8; }
+bool check_precedence() { int a = 1; return (a & 1 == 1) == 1; }
+bool check_uint_wrap() { unsigned int u = 0; return u - 1 > 0; }
+bool check_nested_for_scope() { int i = 1; for (int i = 5; i < 6; i++) {} return i == 1; }
+bool check_switch_u8() { unsigned char a = 255; switch (a + 1) { case 256: return true; default: return false; } }
+bool check_ushort_compare_literal() { unsigned short a = 65535; return a + 1 > 65535; }
+bool check_bool_compare() { bool a = true; bool b = false; return a > b; }
+bool check_struct_copy() { struct { int x; } a = { 1 }; return a.x == 1; }
+bool check_trigraph() { return '?' == 63; }
+bool check_hex_float() { return 0x1p-1 == 0.5; }
+bool check_double_literal_exact() { double d = 9007199254740993; return d == 9007199254740992.0; }
+bool check_long_to_float_literal() { float f = 0.1f; return f + 0.2 == 0.30000000149011612; }
+bool check_nan_compare() { double z = 0.0; double n = z / z; return n != n; }
+bool check_int_min() { int n = -2147483648; return n < 0; }
+bool check_negated_literal() { return -2147483648 < 0; }
+bool check_uint_lit() { unsigned int x = 5 - 10; return x == 4294967291; }
+bool check_u8_lit_wrap() { unsigned char x = 200 + 100; return x == 44; }
+bool check_char_mult_literal() { unsigned char a = 100; return a * 3 == 300; }
+bool check_ternary_chain() { int a = 0; return a ? 1 : 0 ? 2 : 3; }
+bool check_unary_minus_uint() { unsigned int a = 1; return -a > 0; }
+bool check_not_eq_bang() { int a = 1; int b = 2; return a!=b; }
+bool check_break_in_switch_in_loop() { int n = 0; for (int i = 0; i < 3; i++) { switch (i) { case 1: break; default: n++; } } return n == 2; }
+bool check_continue_in_switch() { int n = 0; for (int i = 0; i < 3; i++) { switch (i) { case 1: continue; default: break; } n++; } return n == 2; }
+bool check_switch_multiple_labels() { int n = 1; switch (n) { case 1: case 2: return true; default: return false; } }
+bool check_default_first() { int n = 3; switch (n) { default: n = 9; break; case 1: n = 1; } return n == 9; }
+bool check_decl_in_case() { int n = 2; switch (n) { case 2: { int k = 4; n = k; } } return n == 4; }
+bool check_empty_for() { int i = 0; for (;;) { if (i > 3) break; i++; } return i == 4; }
+bool check_dangling_else() { int a = 0; if (a) if (a) return false; else return false; return true; }
+bool check_char_escape() { return '\n' == 10; }
+bool check_typedef_shadow() { int c = 1; return c * 2 == 2; }
+bool check_char_escape_above_127() { char c = '\xff'; return c == '\xff'; }
+bool check_char_escape_is_a_char() { char c = 200; return (c < 0) == ('\xc8' < 0); }
+bool check_bool_increment() { bool b = true; b++; return b == 1; }
+bool check_bool_decrement() { bool b = false; b--; return b == 1; }
+bool check_bool_sum() { bool a = true; bool b = true; return a + b == 2; }
+bool check_bool_from_half() { bool b = 0.5; return b; }
+bool check_bool_from_pointer_sized_value() { bool b = 256; return b; }
+bool check_comparison_is_an_int() { int a = 3; return (a > 1) + (a > 2) + (a > 3) == 2; }
+bool check_not_is_an_int() { return -!0 < 0; }
+bool check_minus_of_comparison() { int a = 1; return -(a == 1) == -1; }
+bool check_float_to_int_drops_the_fraction() { int n = 3.99; int m = -3.99; return n == 3 && m == -3; }
+bool check_int_to_float_rounds() { int n = 16777217; float f = n; return f == 16777216.0f; }
+bool check_narrowing_keeps_low_bits() { int n = 0x12345678; short s = n; unsigned char b = n; return s == 0x5678 && b == 0x78; }
+bool check_shift_has_the_type_of_its_left() { int n = 1; return n << 3L == 8 && (1u << 31) > 0; }
+bool check_shift_by_unsigned() { int n = -16; unsigned int by = 2; return n >> by == -4; }
+bool check_int_add_set_double() { int n = 10; n += 0.9; return n == 10; }
+bool check_int_mul_set_double() { int n = 10; n *= 0.25; return n == 2; }
+bool check_int_int_plus_double() { int n = -1; n = n + 0.5; return n == 0; }
+bool check_short_add_set_int_wraps() { short s = 32767; s += 1; return s == -32768; }
+bool check_uchar_shl_set() { unsigned char c = 255; c <<= 4; return c == 240; }
+bool check_int_add_set_unsigned() { int n = -5; n += 3u; return n == -2; }
+bool check_int_div_set_unsigned() { int n = -4; n /= 2u; return n == 2147483646; }
+bool check_bool_add_set_int() { bool b = true; b += 5; return b == 1; }
+bool check_double_inc() { double d = 0.5; d++; return d == 1.5; }
+bool check_char_switch() { char c = 'b'; switch (c) { case 98: return true; default: return false; } }
+bool check_switch_label_converted() { unsigned int u = 4294967295; switch (u) { case -1: return true; default: return false; } }
+bool check_conditional_converts() { int c = 1; return (c ? 1 : 2.0) / 2 == 0.5; }
+bool check_conditional_unsigned() { int c = 0; return (c ? 0u : -1) > 0; }
+bool check_logical_on_doubles() { double d = 0.25; return d && !0.0; }
+bool check_int_argument_of_long_long_literal() { long long x = 1LL << 40; return x == 1099511627776; }
+
+void number(int n) {
+    if (n >= 10) number(n / 10);
+    putchar('0' + n % 10);
+}
+
+void show(int line, bool holds) {
+    number(line);
+    putchar(' ');
+    putchar(holds ? 'y' : 'n');
+    putchar('\n');
+}
+
+int main() {
+    show(3, check_float_eq_0_1());
+    show(4, check_float_times_0_1_compared());
+    show(5, check_float_sum_of_literal_gt());
+    show(6, check_float_plus_int_literal());
+    show(7, check_float_times_literal_times_literal());
+    show(8, check_float_times_1e30_times_1e_30());
+    show(9, check_u8_sum_gt_255());
+    show(10, check_u8_average());
+    show(11, check_u8_not());
+    show(12, check_u8_negate());
+    show(13, check_u8_minus());
+    show(14, check_u8_shift_back());
+    show(15, check_u8_literal_add());
+    show(16, check_u16_multiply());
+    show(17, check_signed_char_add());
+    show(18, check_char_plus_1());
+    show(19, check_u8_inc_value());
+    show(20, check_u8_add_set());
+    show(21, check_signed_char_inc());
+    show(22, check_signed_char_add_set());
+    show(23, check_u8_div_set_after());
+    show(24, check_u8_gtge());
+    show(25, check_long_from_unsigned_literal_wrap());
+    show(26, check_long_from_not0xffffffff());
+    show(27, check_ulong_from_not0());
+    show(28, check_ulong_from_literal_minus());
+    show(29, check_long_minus_unsigned_literal());
+    show(30, check_long_plus_unsigned_literals());
+    show(31, check_long_literal_shift());
+    show(32, check_literal_compare_mixed_sign());
+    show(33, check_literal_compare_mixed_sign_long());
+    show(34, check_uint_vs_1());
+    show(35, check_uint_gt_1());
+    show(36, check_double_from_int_literal_expr());
+    show(37, check_double_from_literal_rem());
+    show(38, check_double_from_wrap());
+    show(39, check_float_from_literal_sum());
+    show(40, check_float_literal_sum());
+    show(41, check_float_literal_rounding_twice());
+    show(42, check_float_two_roundings());
+    show(43, check_float_overflow_in_literals());
+    show(44, check_auto_of_float_times_literal());
+    show(45, check_cond_literal_type());
+    show(46, check_cond_literal_mix());
+    show(47, check_int_div_literal());
+    show(48, check_int_rem_literal());
+    show(49, check_shift_of_int_neg());
+    show(50, check_octal());
+    show(51, check_precedence());
+    show(52, check_uint_wrap());
+    show(53, check_nested_for_scope());
+    show(54, check_switch_u8());
+    show(55, check_ushort_compare_literal());
+    show(56, check_bool_compare());
+    show(57, check_struct_copy());
+    show(58, check_trigraph());
+    show(59, check_hex_float());
+    show(60, check_double_literal_exact());
+    show(61, check_long_to_float_literal());
+    show(62, check_nan_compare());
+    show(63, check_int_min());
+    show(64, check_negated_literal());
+    show(65, check_uint_lit());
+    show(66, check_u8_lit_wrap());
+    show(67, check_char_mult_literal());
+    show(68, check_ternary_chain());
+    show(69, check_unary_minus_uint());
+    show(70, check_not_eq_bang());
+    show(71, check_break_in_switch_in_loop());
+    show(72, check_continue_in_switch());
+    show(73, check_switch_multiple_labels());
+    show(74, check_default_first());
+    show(75, check_decl_in_case());
+    show(76, check_empty_for());
+    show(77, check_dangling_else());
+    show(78, check_char_escape());
+    show(79, check_typedef_shadow());
+    show(80, check_char_escape_above_127());
+    show(81, check_char_escape_is_a_char());
+    show(82, check_bool_increment());
+    show(83, check_bool_decrement());
+    show(84, check_bool_sum());
+    show(85, check_bool_from_half());
+    show(86, check_bool_from_pointer_sized_value());
+    show(87, check_comparison_is_an_int());
+    show(88, check_not_is_an_int());
+    show(89, check_minus_of_comparison());
+    show(90, check_float_to_int_drops_the_fraction());
+    show(91, check_int_to_float_rounds());
+    show(92, check_narrowing_keeps_low_bits());
+    show(93, check_shift_has_the_type_of_its_left());
+    show(94, check_shift_by_unsigned());
+    show(95, check_int_add_set_double());
+    show(96, check_int_mul_set_double());
+    show(97, check_int_int_plus_double());
+    show(98, check_short_add_set_int_wraps());
+    show(99, check_uchar_shl_set());
+    show(100, check_int_add_set_unsigned());
+    show(101, check_int_div_set_unsigned());
+    show(102, check_bool_add_set_int());
+    show(103, check_double_inc());
+    show(104, check_char_switch());
+    show(105, check_switch_label_converted());
+    show(106, check_conditional_converts());
+    show(107, check_conditional_unsigned());
+    show(108, check_logical_on_doubles());
+    show(109, check_int_argument_of_long_long_literal());
+}
