@@ -1,0 +1,15 @@
+type Node = struct { Node*? next; int value; };
+
+void f(Node*? p, Node*? q, Node* r) {
+    auto a = p!;
+    auto b = p!.next!.value;
+    auto c = (p)!.value;
+    auto d = (p)! == r;
+    auto e = p ?? q ?? r;
+    auto g = p ?? q != nullptr ? 1 : 2;
+    auto h = a.value || b ?? c;
+    p!.next = nullptr;
+    p!.value++;
+    if (p!=q) { }
+    if (!p!.next) { }
+}

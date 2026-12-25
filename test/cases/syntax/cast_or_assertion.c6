@@ -1,0 +1,5 @@
+void f() {
+    auto a = (T)!x;
+    auto b = (T)!(x);
+    auto c = (x)!;
+}

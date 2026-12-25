@@ -291,20 +291,18 @@ and for_ st scope s =
   let scope =
     match For_stmt.init s with
     | Some (For_declaration decl) -> local_declaration st scope decl
-    | Some (For_expr e) ->
-        expr st scope e;
-        scope
-    | Some (For_assign s) ->
-        assignment st scope s;
+    | Some (For_items items) ->
+        List.iter (for_item st scope) items;
         scope
     | Some For_nothing | None -> scope
   in
   expr_opt st scope (For_stmt.condition s);
-  (match For_stmt.step s with
-  | Some (Step_expr e) -> expr st scope e
-  | Some (Step_assign s) -> assignment st scope s
-  | None -> ());
+  List.iter (for_item st scope) (For_stmt.step s);
   Option.iter (closed_stmt st scope) (For_stmt.body s)
+
+and for_item st scope = function
+  | Item_expr e -> expr st scope e
+  | Item_assign s -> assignment st scope s
 
 (* The value of a `case` is an ordinary expression while a `switch` is only on
    an `int` or a `bool`. *)

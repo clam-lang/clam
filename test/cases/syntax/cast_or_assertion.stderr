@@ -1,0 +1,8 @@
+error: a conversion must be written with the macro `#as`: `#as(T, !x)`
+    ┌─ cast_or_assertion.c6:2:14
+  2 │      auto a = (T)!x;
+    │               ^^^ a C cast
+error: a conversion must be written with the macro `#as`: `#as(T, !(x))`
+    ┌─ cast_or_assertion.c6:3:14
+  3 │      auto b = (T)!(x);
+    │               ^^^ a C cast

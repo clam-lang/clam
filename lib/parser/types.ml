@@ -57,6 +57,9 @@ module Make (E : EXPR) (D : DECL) = struct
        declares one";
     finish st m C.ErrorTree
 
+  let optional_twice st =
+    error st ~label:"a second `?`" "the type before `?` must be a pointer"
+
   let qualifier_in_array_run st =
     error st ~label:"after a qualifier"
       ~notes:[ "write the qualifier after the last bracket" ]
@@ -499,6 +502,10 @@ module Make (E : EXPR) (D : DECL) = struct
         suffixes st ~previous:Not_bracket
     | Token.Question, _ ->
         ignore (leaf st C.OptionalSuffix);
+        suffixes st ~previous:Not_bracket
+    | Token.QuestionQuestion, _ ->
+        optional_twice st;
+        ignore (leaf st C.ErrorTree);
         suffixes st ~previous:Not_bracket
     | Token.LBracket, _ ->
         array_suffix st;

@@ -109,7 +109,7 @@ let text ~name = function
   | AmpAmp -> "&&"
   | BarBar -> "||"
   | Question -> "?"
-  | QuestionDot -> "?."
+  | QuestionQuestion -> "??"
   | Colon -> ":"
   | ColonColon -> "::"
   | Semi -> ";"
@@ -228,9 +228,9 @@ let classify = function
   | LBracket | RBracket | LParen | RParen | LBrace | RBrace | Dot | DotDot
   | Ellipsis | Arrow | PlusPlus | MinusMinus | Amp | Star | Plus | Minus | Tilde
   | Bang | Slash | Percent | Shl | Lt | Gt | Le | EqEq | Ne | Caret | Bar
-  | AmpAmp | BarBar | Question | QuestionDot | Colon | ColonColon | Semi | Eq
-  | StarEq | SlashEq | PercentEq | PlusEq | MinusEq | ShlEq | AmpEq | CaretEq
-  | BarEq | Comma ->
+  | AmpAmp | BarBar | Question | QuestionQuestion | Colon | ColonColon | Semi
+  | Eq | StarEq | SlashEq | PercentEq | PlusEq | MinusEq | ShlEq | AmpEq
+  | CaretEq | BarEq | Comma ->
       Punctuator_token
   | Eof -> End_token
 

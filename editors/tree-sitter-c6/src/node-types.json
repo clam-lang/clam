@@ -773,6 +773,10 @@
             "named": false
           },
           {
+            "type": "??",
+            "named": false
+          },
+          {
             "type": "^",
             "named": false
           },
@@ -1559,11 +1563,7 @@
         "required": false,
         "types": [
           {
-            "type": "_expression",
-            "named": true
-          },
-          {
-            "type": "assign_stmt",
+            "type": "for_list",
             "named": true
           }
         ]
@@ -1574,19 +1574,34 @@
       "required": true,
       "types": [
         {
-          "type": "assign_stmt",
-          "named": true
-        },
-        {
           "type": "empty_stmt",
           "named": true
         },
         {
-          "type": "expr_stmt",
+          "type": "for_list",
           "named": true
         },
         {
           "type": "var_decl",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "for_list",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "assign_stmt",
           "named": true
         }
       ]
@@ -2928,6 +2943,10 @@
   },
   {
     "type": "?",
+    "named": false
+  },
+  {
+    "type": "??",
     "named": false
   },
   {

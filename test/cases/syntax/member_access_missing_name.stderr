@@ -2,7 +2,3 @@ error: expected a member name, found `;`
     ┌─ member_access_missing_name.c6:2:11
   2 │      x = a.;
     │            ^ expected a member name here
-error: expected a member name, found `;`
-    ┌─ member_access_missing_name.c6:3:12
-  3 │      y = a?.;
-    │             ^ expected a member name here

@@ -38,6 +38,7 @@ let binary_op : Token.kind list -> binary_op option = function
   | [ Bar ] -> Some Bit_or
   | [ AmpAmp ] -> Some And
   | [ BarBar ] -> Some Or
+  | [ QuestionQuestion ] -> Some Default_to
   | _ -> None
 
 let prefix_op : Token.kind list -> prefix_op option = function
@@ -54,6 +55,7 @@ let prefix_op : Token.kind list -> prefix_op option = function
 let postfix_op : Token.kind list -> postfix_op option = function
   | [ Token.PlusPlus ] -> Some Post_increment
   | [ MinusMinus ] -> Some Post_decrement
+  | [ Bang ] -> Some Assert_present
   | _ -> None
 
 module Expr_prefix = struct
@@ -90,15 +92,6 @@ end
 
 module Expr_field = struct
   let base n = first_kid expr n
-
-  let access n =
-    token_as
-      (function
-        | Token.Dot -> Some Access
-        | Token.QuestionDot -> Some Optional_access
-        | _ -> None)
-      n
-
   let name = ident
 end
 

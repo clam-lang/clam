@@ -8,6 +8,7 @@ type binary =
   | Comparison of Operator.compare
   | Logical_and
   | Logical_or
+  | Default
 
 let classify : binary_op -> binary = function
   | Mul -> Arithmetic Mul
@@ -28,11 +29,12 @@ let classify : binary_op -> binary = function
   | Ne -> Comparison Ne
   | And -> Logical_and
   | Or -> Logical_or
+  | Default_to -> Default
 
 let arithmetic_operator op =
   match classify op with
   | Arithmetic op -> Some op
-  | Comparison _ | Logical_and | Logical_or -> None
+  | Comparison _ | Logical_and | Logical_or | Default -> None
 
 (* Literals *)
 
@@ -86,7 +88,8 @@ let rec is_untyped = function
       match Option.map classify (Expr_binary.op e) with
       | Some (Arithmetic _) ->
           for_all_present is_untyped (Expr_binary.lhs e) (Expr_binary.rhs e)
-      | Some (Comparison _ | Logical_and | Logical_or) | None -> false)
+      | Some (Comparison _ | Logical_and | Logical_or | Default) | None -> false
+      )
   | Expr_cond e ->
       for_all_present is_untyped (Expr_cond.then_ e) (Expr_cond.else_ e)
   | Expr_path _ | Expr_postfix _ | Expr_call _ | Expr_index _ | Expr_field _
@@ -255,7 +258,7 @@ and untyped st context e =
       let rhs = sub (Expr_binary.rhs b) in
       match Option.map classify (Expr_binary.op b) with
       | Some (Arithmetic op) -> arithmetic st e (Arith (op, lhs, rhs)) ty
-      | Some (Comparison _ | Logical_and | Logical_or) | None ->
+      | Some (Comparison _ | Logical_and | Logical_or | Default) | None ->
           failwith "an operator that gives a type of its own")
   | Expr_cond c ->
       let condition = condition st (Expr_cond.condition c) in
@@ -273,7 +276,7 @@ and infer_present st e =
     | Expr_path _ | Expr_field _ -> load (locate st e)
     | Expr_paren p -> infer st (Expr_paren.inner p)
     | Expr_prefix p -> prefix st e p
-    | Expr_postfix p -> postfix st p
+    | Expr_postfix p -> postfix st e p
     | Expr_binary b -> binary st e b
     | Expr_cond c -> conditional st e c
     | Expr_call c -> call st c
@@ -311,7 +314,7 @@ and locate st e =
   | Expr_prefix p when Expr_prefix.op p = Some Dereference ->
       let pointer = infer st (Expr_prefix.operand p) in
       dereference st e pointer
-  | Expr_field f -> locate_member st e f
+  | Expr_field f -> locate_member st f
   | _ -> Value (infer_present st e)
 
 and locate_path st e p =
@@ -345,9 +348,9 @@ and through_pointers st e located =
       through_pointers st e (dereference st e (load located))
   | In_place _ | Value _ -> located
 
-and locate_member st e f =
-  match (Expr_field.base f, Expr_field.access f, Expr_field.name f) with
-  | Some base, Some Access, Some token -> (
+and locate_member st f =
+  match (Expr_field.base f, Expr_field.name f) with
+  | Some base, Some token -> (
       let located = locate st base |> through_pointers st base in
       let ty = match located with In_place (_, ty) | Value { ty; _ } -> ty in
       match member st base token ty with
@@ -356,9 +359,6 @@ and locate_member st e f =
           match located with
           | In_place (place, _) -> In_place (Member (place, member), ty)
           | Value value -> Value (typed (Member_of { value; member }) ty)))
-  | _, Some Optional_access, _ ->
-      Value
-        (reject st e (fun span -> Diagnostic.not_implemented span "`?.` is"))
   | _ -> Value invalid
 
 (* The member that a token names in a value of type [ty], which [base] has. *)
@@ -589,12 +589,15 @@ and prefix st e p =
   | Some Dereference -> load (locate st e)
   | None -> invalid
 
-and postfix st p =
+and postfix st e p =
   match Expr_postfix.op p with
   | Some Post_increment ->
       step st (Expr_postfix.operand p) Typed.Up Typed.Before
   | Some Post_decrement ->
       step st (Expr_postfix.operand p) Typed.Down Typed.Before
+  | Some Assert_present ->
+      reject st e (fun span ->
+          Diagnostic.not_implemented span "a postfix `!` is")
   | None -> invalid
 
 and step st operand direction value =
@@ -612,6 +615,8 @@ and binary st e b =
   | None -> invalid
   | Some Logical_and -> typed (And (condition st lhs, condition st rhs)) Bool
   | Some Logical_or -> typed (Or (condition st lhs, condition st rhs)) Bool
+  | Some Default ->
+      reject st e (fun span -> Diagnostic.not_implemented span "`??` is")
   | Some (Arithmetic op) ->
       let lhs, rhs = operands st lhs rhs in
       if is_pointer lhs.ty || is_pointer rhs.ty then pointer_arithmetic st e

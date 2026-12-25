@@ -1946,21 +1946,23 @@ let%expect_test "loops" =
                 EPath
                   Path 'n'
               ';'
-              EPostfix
-                EPath
-                  Path 'i'
-                '++'
+              ForList
+                EPostfix
+                  EPath
+                    Path 'i'
+                  '++'
               ')'
             ContinueStmt 'continue' ';'
           ForStmt
             'for'
             ForHeader
               '('
-              AssignStmt
-                EPath
-                  Path 'i'
-                '='
-                ELit '0'
+              ForList
+                AssignStmt
+                  EPath
+                    Path 'i'
+                  '='
+                  ELit '0'
                 ';'
               ';'
               ')'
@@ -1991,15 +1993,16 @@ let%expect_test "loops" =
               EPath
                 Path 'p'
               ';'
-              AssignStmt
-                EPath
-                  Path 'p'
-                '='
-                EField
+              ForList
+                AssignStmt
                   EPath
                     Path 'p'
-                  '.'
-                  'next'
+                  '='
+                  EField
+                    EPath
+                      Path 'p'
+                    '.'
+                    'next'
               ')'
             Block '{' '}'
           '}'
@@ -2859,7 +2862,7 @@ let%expect_test "assignment" =
 
 let%expect_test "postfix expressions" =
   parse
-    {xx|auto a = f(1, g(2))[3].x?.y++;
+    {xx|auto a = f(1, g(2))[3].x!.y++;
 auto b = (x)--;
 auto c = m::f(x);
 auto d = alloc::<int, auto>(a);
@@ -2874,29 +2877,31 @@ auto e = xs[i][j];|xx};
           '='
           EPostfix
             EField
-              EField
-                EIndex
-                  ECall
-                    EPath
-                      Path 'f'
-                    ArgList
-                      '('
-                      ELit '1'
-                      ','
-                      ECall
-                        EPath
-                          Path 'g'
-                        ArgList
-                          '('
-                          ELit '2'
-                          ')'
-                      ')'
-                  '['
-                  ELit '3'
-                  ']'
-                '.'
-                'x'
-              '?.'
+              EPostfix
+                EField
+                  EIndex
+                    ECall
+                      EPath
+                        Path 'f'
+                      ArgList
+                        '('
+                        ELit '1'
+                        ','
+                        ECall
+                          EPath
+                            Path 'g'
+                          ArgList
+                            '('
+                            ELit '2'
+                            ')'
+                        ')'
+                    '['
+                    ELit '3'
+                    ']'
+                  '.'
+                  'x'
+                '!'
+              '.'
               'y'
             '++'
         ';'
@@ -4020,20 +4025,21 @@ void f() {
             'for'
             ForHeader
               '('
-              AssignStmt
-                EPath
-                  Path 'i'
-                '='
-                ErrorTree
+              ForList
+                AssignStmt
+                  EPath
+                    Path 'i'
+                  '='
                   ELit '0'
-                  ','
+                ','
+                AssignStmt
                   EPath
                     Path 'j'
                   '='
                   ELit '0'
                 ';'
               ';'
-              ErrorTree
+              ForList
                 EPostfix
                   EPath
                     Path 'i'
@@ -4076,9 +4082,7 @@ void f() {
     t:4:19: error: a conversion must be written with the macro `#as`: `#as(T, z)`
     t:4:26: error: a conversion must be written with the macro `#as`: `#as(T*, q)`
     t:5:9: error: a conversion must be written with the macro `#as`: `#as(long, b)`
-    t:6:9: error: the comma operator is not supported yet
-    t:7:13: error: the comma operator is not supported yet
-    t:7:27: error: the comma operator is not supported yet
+    t:6:9: error: there is no comma operator
     t:8:10: error: explicit type arguments must be written after `::`: `max::<...>`
     t:9:3: error: there is no `typedef`: a type must be named with `type`
     |}]
@@ -5033,7 +5037,7 @@ static_assert(1 + 1 == 2, "arithmetic");
 T id<T, U>(T x, Vec<Vec<U>> ys) { return x; }
 int main(int argc, char*[] argv) {
     static int calls = 0;
-    auto n = add(argc, 1) >> 2 >= 3 ? xs[1].a?.b : -1;
+    auto n = add(argc, 1) >> 2 >= 3 ? xs[1].a!.b : -1;
     Pair<int, char*> p = { .first = n, [0].y = { 1, 2 } };
     T * x; foo(a, b) * c; a < b > d; T (x); xs[i] = 3; a * g(c);
     { int inner = xs[0]; inner >>= 1; }
@@ -5135,7 +5139,7 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
     programs;
   [%expect
     {|
-    1313 inputs, 0 failed
+    1314 inputs, 0 failed
     2027 inputs, 0 failed
     1214 inputs, 0 failed
     |}]

@@ -99,23 +99,19 @@ error: expected a value of type `Q`
     ┌─ structs.c6:34:13
  34 │      f(1, p, p, l, r);
     │              ^ has type `P`
-error: `?.` is not implemented yet
-    ┌─ structs.c6:35:5
- 35 │      r?.x;
-    │      ^^^^ 
 error: every path through a function that returns `P` must return a value
-    ┌─ structs.c6:37:10
- 37 │  P get() {}
+    ┌─ structs.c6:36:10
+ 36 │  P get() {}
     │           ^ the end can be reached
 error: a function that returns `P` must return a value
-    ┌─ structs.c6:38:16
- 38 │  P no_value() { return; }
+    ┌─ structs.c6:37:16
+ 37 │  P no_value() { return; }
     │                 ^^^^^^^ no value
 error: only a variable, a member or what a pointer points to can be assigned to
-    ┌─ structs.c6:39:16
- 39 │  int member() { get().x = 1; return get().x; }
+    ┌─ structs.c6:38:16
+ 38 │  int member() { get().x = 1; return get().x; }
     │                 ^^^^^^^ cannot be assigned to
 error: `&` must be applied to a variable, a member or what a pointer points to
-    ┌─ structs.c6:40:24
- 40 │  P* address() { return &get(); }
+    ┌─ structs.c6:39:24
+ 39 │  P* address() { return &get(); }
     │                         ^^^^^ has no address

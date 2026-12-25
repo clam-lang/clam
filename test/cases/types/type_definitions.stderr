@@ -42,10 +42,10 @@ error: bit-fields are not implemented yet
     ┌─ type_definitions.c6:10:50
  10 │  type J = struct { void v; struct { int a; }; int bits : 3; };
     │                                                   ^^^^^^^^ 
-error: optionals of anything but a pointer are not implemented yet
+error: the type before `?` must be a pointer
     ┌─ type_definitions.c6:11:31
  11 │  type K = struct { int*? p; int? q; };
-    │                                ^ 
+    │                                ^ after `int`
 error: generic types are not implemented yet
     ┌─ type_definitions.c6:12:8
  12 │  type L<T> = struct { T t; };

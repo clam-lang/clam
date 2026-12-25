@@ -1,9 +1,9 @@
-error: the comma operator is not supported yet
+error: there is no comma operator
     ┌─ sizeof_comma.c6:1:17
   1 │  int a = sizeof(x, y);
     │                  ^ the comma operator
     = write the expressions as separate statements
-error: the comma operator is not supported yet
+error: there is no comma operator
     ┌─ sizeof_comma.c6:2:17
   2 │  int b = sizeof(x, y, z)[0];
     │                  ^ the comma operator

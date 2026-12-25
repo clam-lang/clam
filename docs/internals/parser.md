@@ -139,14 +139,14 @@ Where both fit, the type wins, so a macro argument or operand `a < b > (c)` is t
 
 ## Expressions
 
-`Expr` is a precedence climber over C23's levels, without the cast level. `E.expr` is any expression. Assignment is not an operator: `E.expression_or_assignment` reads the target as a conditional-expression and, when an assignment operator follows, the operator and the value. `Stmt` calls it for an expression statement and for the first and last clauses of a `for`, and closes an `AssignStmt` in place of an `ExprStmt`. An assignment operator met anywhere else is reported once by `Expr.misplaced_assignment`, which reads the whole chain into an `ErrorTree` so that nothing follows from it (`assignment_in_expression.c6`).
+`Expr` is a precedence climber over C23's levels, without the cast level. `E.expr` is any expression. Assignment is not an operator: `E.expression_or_assignment` reads the target as a conditional-expression and, when an assignment operator follows, the operator and the value. `Stmt` calls it for an expression statement, and closes an `AssignStmt` in place of an `ExprStmt`. `E.item` is the same for one of a list in a `for`, and leaves a comma to `Stmt`. An assignment operator met anywhere else is reported once by `Expr.misplaced_assignment`, which reads the whole chain into an `ErrorTree` so that nothing follows from it (`assignment_in_expression.c6`).
 
 - `sizeof` takes a unary expression or a parenthesised `type_or_expr` (`ESizeof`). A comma after an expression operand, `sizeof(a, b)`, is reported as the comma operator. `alignof` takes a parenthesised `type_or_expr`, and an operand that can only be an expression is an error, as C23 gives `alignof` a type.
 - `xs[i]` is `EIndex` and `xs[a..b]` is `ESlice`, with either bound missing. `..` anywhere else is reported by `Expr.whole`, which every expression that is not an operand of another goes through.
 - A compound literal is `ECompound`: `(`, a `Type` or `TypeOrExpr`, `)`, then an `EBraced`. A parenthesised type that is only a type and has no `{` after it is an error.
 - A braced initializer is a primary expression, so it parses wherever an expression does. Whether its type is known there is checked later.
 - A run of adjacent string literals with one prefix is one `ELit`. A run with different prefixes is reported as not decided.
-- `E.expression` is C23's expression, used where a comma would be the comma operator: an expression statement, `return`, parentheses, an index, a condition, a `for` clause, a `case` label. A comma there is reported as not supported yet.
+- `E.expression` is C23's expression, used where a comma would be the comma operator: an expression statement, `return`, parentheses, an index, a condition, a `case` label. A comma there is reported: there is no comma operator.
 
 ### C spellings
 
@@ -154,6 +154,9 @@ Each is reported with what to write, and read far enough that the next mistake i
 
 - `p->x` is read as `p.x`, with the `->` left in the `EField`, so `Expr_field.access` is `None`.
 - `x as T` is read as an operand, `as` and a type, in an error tree. The message spells the conversion with what was written, `#as(T, x)`, as the one for a cast does (`Expr.conversion_macro`).
+- `x?.m` is read as an operand and three tokens in an error tree. `?.` is not a token, so `a?.5:b` keeps its C meaning.
+- `(x)!` is a postfix `!` unless something that starts an expression follows, as in the C cast `(T)!x`.
+- `T*??` is read as a type with a second `?`, which is reported. `p ?? q` never starts a type: only what could not be an expression can be followed by `??` in one.
 - A cast is `(`, a type, `)` and then an operand. After a type that is only a type (`(int)x`, `(T*)p`) anything that starts an expression is the operand. After a type that could be an expression (`(T)`), only what cannot go on from an operand makes it a cast: a name, a literal, `!`, `~`, `sizeof`, `alignof`, a macro. So `(T)x` and `(T)1` are casts, and `(x)(y)`, `(a) - b` and `(a) * b` keep their C meaning as expressions: a call, a subtraction, a multiplication. `(T)-1` and `(T)(x)` are therefore not reported here.
 - `f<int>(x)`: `<` then a keyword that only a type starts with is reported as type arguments with no `::`. With a named type, `f<T>(x)` is two comparisons.
 - `typedef`, at file level and in a block, is skipped to its `;`. When it is a plain type and a name on one line, the note gives the `type` definition to write.
@@ -164,7 +167,7 @@ Each is reported with what to write, and read far enough that the next mistake i
 `Stmt.block_item` reads attributes, then a declaration or a statement. A name starts a label when `:` follows it, and otherwise a declaration or an expression statement, by how it begins (use 1 under "Looking ahead"). `Stmt.statement` is the body of `if`, `else`, a loop, `defer` or a label: it is a block item, and a declaration there is reported, as C23 does not allow one without a block.
 
 - `if`, `switch`, `while` and `do` hold a `CondHeader`: the parentheses, with a declaration, a condition, or both (C2y's selection header). `if (int n = f(); n > 0)` has a `VarDecl` ending in `;` and then an expression. `if (T*? p = g())` has only a `VarDecl`, with no `;`; it declares one variable, which must have an initializer. `while` takes the same header (`while (int c = next(); c != end)`). `do` reads the same header after its `while` and reports a declaration in it (`Stmt.declaration_in_do_while`), after the `)`, so that an error where the declaration ends is reported once.
-- `for` holds a `ForHeader`: the first clause is always a node (a declaration, an `ExprStmt`, an `AssignStmt` or an `EmptyStmt`, each with its `;`), then the condition, `;` and the step. The step is an expression or an `AssignStmt` that has no `;`.
+- `for` holds a `ForHeader`: the first clause is always a node (a declaration, a `ForList` or an `EmptyStmt`, each with its `;`), then the condition, `;` and the step, a `ForList` with no `;`. A `ForList` holds expressions and `AssignStmt`s with no `;`, separated by commas.
 - `switch` holds `CaseClause`s directly in its braces. A clause is one or more `CaseLabel`s and then the block items they share. A label is attributes, then `case expression :` or `default :`. `case rect(*r):` is a call with a dereferenced argument as far as the parser goes. A `case` or `default` reached as a block item is somewhere else, and is reported. A block item before the first label is reported once.
 - A `LabeledStmt` is `name :` and a loop or a `switch`. A label on anything else is reported and what follows is read as a block item.
 - `break` and `continue` take an optional label. `defer` takes a statement. `fallthrough;` is `FallthroughStmt`.

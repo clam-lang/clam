@@ -9,9 +9,11 @@ module Make (T : Grammar_intf.TYPES) = struct
         (** [width] tokens make the operator; a higher [level] binds tighter *)
     | Assignment of { width : int }
     | Conditional
+    | Default
 
   let assignment_level = 1
   let conditional_level = 2
+  let default_level = 3
   let binary level = Some (Binary { width = 1; level })
 
   (* `>` is always one token. `>>`, `>=` and `>>=` are `>` and `=` tokens with
@@ -19,23 +21,24 @@ module Make (T : Grammar_intf.TYPES) = struct
   let gt_operator st =
     match (joined st 1 Token.Gt, joined st 1 Token.Eq) with
     | true, _ when joined st 2 Token.Eq -> Assignment { width = 3 }
-    | true, _ -> Binary { width = 2; level = 10 }
-    | false, true -> Binary { width = 2; level = 9 }
-    | false, false -> Binary { width = 1; level = 9 }
+    | true, _ -> Binary { width = 2; level = 11 }
+    | false, true -> Binary { width = 2; level = 10 }
+    | false, false -> Binary { width = 1; level = 10 }
 
   let infix st =
     match nth st 0 with
-    | Token.Star | Slash | Percent -> binary 12
-    | Plus | Minus -> binary 11
-    | Shl -> binary 10
+    | Token.Star | Slash | Percent -> binary 13
+    | Plus | Minus -> binary 12
+    | Shl -> binary 11
     | Gt -> Some (gt_operator st)
-    | Lt | Le -> binary 9
-    | EqEq | Ne -> binary 8
-    | Amp -> binary 7
-    | Caret -> binary 6
-    | Bar -> binary 5
-    | AmpAmp -> binary 4
-    | BarBar -> binary 3
+    | Lt | Le -> binary 10
+    | EqEq | Ne -> binary 9
+    | Amp -> binary 8
+    | Caret -> binary 7
+    | Bar -> binary 6
+    | AmpAmp -> binary 5
+    | BarBar -> binary 4
+    | QuestionQuestion -> Some Default
     | Question -> Some Conditional
     | Eq | StarEq | SlashEq | PercentEq | PlusEq | MinusEq | ShlEq | AmpEq
     | CaretEq | BarEq ->
@@ -91,6 +94,15 @@ module Make (T : Grammar_intf.TYPES) = struct
       ~notes:[ "`.` reaches a member through a pointer" ]
       "`->` must be written `.`"
 
+  let optional_access st =
+    error st ~label:"not an operator"
+      ~notes:
+        [
+          "find that the pointer is not null first, as in `if (p) p.x;`, or \
+           write `p!.x` where it never is";
+        ]
+      "there is no `?.`"
+
   let conversion_macro st ~ty ~operand =
     Format.asprintf
       "a conversion must be written with the macro `#as`: `#as(%s, %a)`"
@@ -108,7 +120,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   let comma_operator st =
     error st ~label:"the comma operator"
       ~notes:[ "write the expressions as separate statements" ]
-      "the comma operator is not supported yet"
+      "there is no comma operator"
 
   let c_cast st ~parens ~operand =
     let ty = { first = parens.first + 1; last = parens.last - 1 } in
@@ -147,8 +159,8 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   (* What goes on a postfix expression. *)
   let postfix_first : Token.kind -> bool = function
-    | Token.LParen | LBracket | Dot | QuestionDot | Arrow | PlusPlus
-    | MinusMinus | As ->
+    | Token.LParen | LBracket | Dot | Arrow | PlusPlus | MinusMinus | Bang | As
+      ->
         true
     | _ -> false
 
@@ -159,6 +171,11 @@ module Make (T : Grammar_intf.TYPES) = struct
       ->
         true
     | k -> literal_first k
+
+  (* `(p)!` has nothing after it that a C cast would have, as in `(T)!x`. *)
+  let asserts st position =
+    kind_at st position = Token.Bang
+    && not (expr_first (kind_at st (position + 1)))
 
   let closes_paren k = k = Token.RParen
 
@@ -204,11 +221,13 @@ module Make (T : Grammar_intf.TYPES) = struct
     match infix st with
     | Some (Binary b) when b.level >= level ->
         infix_loop st (binary_expr st lhs ~width:b.width ~level:b.level) level
+    | Some Default when default_level >= level ->
+        infix_loop st (default_expr st lhs) level
     | Some Conditional when conditional_level >= level ->
         infix_loop st (conditional st lhs) level
     | Some (Assignment _) when assignment_level >= level ->
         infix_loop st (misplaced_assignment st lhs) level
-    | Some (Binary _ | Conditional | Assignment _) | None -> lhs
+    | Some (Binary _ | Default | Conditional | Assignment _) | None -> lhs
 
   (* C23's expression. A comma after it would be the comma operator. *)
   and expression_at st =
@@ -228,6 +247,12 @@ module Make (T : Grammar_intf.TYPES) = struct
     let m = open_before st lhs in
     advance_n st width;
     ignore (expr_at st (level + 1));
+    close st m C.EBinary
+
+  and default_expr st lhs =
+    let m = open_before st lhs in
+    advance st;
+    ignore (right_operand st default_level);
     close st m C.EBinary
 
   and conditional st lhs =
@@ -257,9 +282,10 @@ module Make (T : Grammar_intf.TYPES) = struct
         advance_n st width;
         ignore (right_operand st conditional_level);
         assignments st
-    | Some (Binary _ | Conditional) | None -> ()
+    | Some (Binary _ | Default | Conditional) | None -> ()
 
-  (* The operand that makes `a ? b : c ? d : e` nest to the right. *)
+  (* The operand that makes `a ? b : c ? d : e` and `a ?? b ?? c` nest to the
+     right. *)
   and right_operand st level =
     nested st ~too_deep:(fun () -> skip_element st) (fun () -> expr_at st level)
 
@@ -293,9 +319,11 @@ module Make (T : Grammar_intf.TYPES) = struct
     match nth st 0 with
     | Token.LParen -> postfix st (after_call st (call st lhs))
     | LBracket when not (Attrs.at_attributes st) -> postfix st (index st lhs)
-    | Dot | QuestionDot | Arrow -> postfix st (member st lhs)
+    | Dot | Arrow -> postfix st (member st lhs)
+    | Question when joined st 1 Token.Dot && is_ident (nth st 2) ->
+        postfix st (optional_member st lhs)
     | As -> postfix st (conversion st lhs)
-    | PlusPlus | MinusMinus ->
+    | PlusPlus | MinusMinus | Bang ->
         let m = open_before st lhs in
         advance st;
         postfix st (close st m C.EPostfix)
@@ -427,8 +455,10 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Some { shape = Type_only; stop = _ } -> paren_type st
     | Some { shape = Name_like | Call_like; stop } ->
         let after = kind_at st (stop + 1) in
-        if after = Token.LBrace || operand_only_first after then
-          paren_neutral st
+        if
+          after = Token.LBrace
+          || (operand_only_first after && not (asserts st (stop + 1)))
+        then paren_neutral st
         else paren_expr st
     | None -> paren_expr st
 
@@ -500,6 +530,13 @@ module Make (T : Grammar_intf.TYPES) = struct
     if is_ident (nth st 0) then advance st else expected_member_name st;
     close st m C.EField
 
+  (* `x?.m`, which the language does not have *)
+  and optional_member st lhs =
+    let m = open_before st lhs in
+    optional_access st;
+    advance_n st 3;
+    close st m C.ErrorTree
+
   (* `x as T`, which the language does not have *)
   and conversion st lhs =
     let operand = { first = token_at st lhs; last = position st } in
@@ -554,16 +591,21 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   (* The target is read as a conditional-expression, which stops before an
      assignment operator. *)
-  let expression_or_assignment st =
+  let item_then st ~after =
     let target = whole st conditional_level in
     match infix st with
     | Some (Assignment { width }) ->
         advance_n st width;
-        ignore (expression_at st);
+        after (whole st assignment_level);
         Assignment_read
-    | Some (Binary _ | Conditional) | None ->
-        if at st Token.Comma then ignore (comma st target);
+    | Some (Binary _ | Default | Conditional) | None ->
+        after target;
         Expression_read
+
+  let item st = item_then st ~after:ignore
+
+  let expression_or_assignment st =
+    item_then st ~after:(fun e -> if at st Token.Comma then ignore (comma st e))
 
   let constant_expr st = ignore (whole st conditional_level)
 end

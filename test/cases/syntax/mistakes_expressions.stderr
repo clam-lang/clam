@@ -11,7 +11,7 @@ error: a conversion must be written with the macro `#as`: `#as(int, a)`
     ┌─ mistakes_expressions.c6:5:15
   5 │      int c = a as int;
     │                ^^ not an operator
-error: the comma operator is not supported yet
+error: there is no comma operator
     ┌─ mistakes_expressions.c6:6:15
   6 │      int d = (a, b);
     │                ^ the comma operator

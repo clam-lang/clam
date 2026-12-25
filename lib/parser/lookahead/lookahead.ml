@@ -150,6 +150,9 @@ and suffixes st ~depth ({ stop; shape } as scanned) =
   match (kind_at st stop, kind_at st (stop + 1)) with
   | (Token.Star | Token.Question), _ ->
       suffixes st ~depth (only_a_type (stop + 1))
+  (* `T*??` cannot go on as an expression, as `p ?? q` does. *)
+  | Token.QuestionQuestion, _ when shape = Type_only ->
+      suffixes st ~depth (only_a_type (stop + 1))
   | Token.LBracket, _ -> suffix st ~depth ~shape (array_suffix st stop)
   | Token.LParen, Token.Star -> Some scanned
   | Token.LParen, _ ->

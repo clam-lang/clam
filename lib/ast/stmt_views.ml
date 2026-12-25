@@ -87,19 +87,20 @@ module For_stmt = struct
     | Some (Node.Node init :: rest) -> Some (init, rest)
     | Some (Node.Token _ :: _) | Some [] | None -> None
 
+  let item c =
+    match expr c with
+    | Some e -> Some (Item_expr e)
+    | None -> of_kind Cst.AssignStmt c |> Option.map (fun a -> Item_assign a)
+
+  let list c =
+    of_kind Cst.ForList c |> Option.map (fun list -> all_kids item list)
+
   let init_of c =
-    match category c with
-    | Decl d -> Some (For_declaration d)
-    | Stmt (Stmt_expr e) -> Option.map (fun e -> For_expr e) (Expr_stmt.expr e)
-    | Stmt (Stmt_assign a) -> Some (For_assign a)
-    | Stmt (Stmt_empty _) -> Some For_nothing
-    | Stmt
-        ( Stmt_decl _ | Stmt_block _ | Stmt_return _ | Stmt_if _ | Stmt_switch _
-        | Stmt_while _ | Stmt_do _ | Stmt_for _ | Stmt_break _ | Stmt_continue _
-        | Stmt_defer _ | Stmt_fallthrough _ | Stmt_labeled _ | Stmt_error _ )
-    | Error_tree _ | Whole_type _ | Specifier _ | Suffix _ | Expr _ | Either _
-    | Module_type _ | Module_expr _ | Part ->
-        None
+    match (list c, decl c, of_kind Cst.EmptyStmt c) with
+    | Some items, _, _ -> Some (For_items items)
+    | None, Some d, _ -> Some (For_declaration d)
+    | None, None, Some _ -> Some For_nothing
+    | None, None, None -> None
 
   let init n = clauses n |> Option.and_then (fun (init, _) -> init_of init)
 
@@ -108,15 +109,11 @@ module For_stmt = struct
     |> Option.and_then (fun (_, rest) ->
         rest |> take_until [ Token.Semi ] |> first expr)
 
-  let step_of c =
-    match expr c with
-    | Some e -> Some (Step_expr e)
-    | None -> of_kind Cst.AssignStmt c |> Option.map (fun a -> Step_assign a)
-
   let step n =
     clauses n
     |> Option.and_then (fun (_, rest) ->
-        rest |> drop_through [ Token.Semi ] |> first step_of)
+        rest |> drop_through [ Token.Semi ] |> first list)
+    |> Option.value ~default:[]
 
   let body n = first_kid stmt n
 end

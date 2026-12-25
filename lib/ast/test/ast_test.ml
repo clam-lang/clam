@@ -325,10 +325,11 @@ auto c = x <= y != y >= z;
 auto d = a & b ^ c | d && e || f;
 auto e = c ? x : d ? y : z;
 auto f = -x + !y - ~z + *p + &q + ++i + --j;
-auto g = f(1, g(2))[3].x?.y++;
+auto g = f(1, g(2))[3].x!.y++;
 auto h = (x)--;
 auto i = alloc::<int, auto>(a);
-auto j = "s" "t";|xx};
+auto j = "s" "t";
+auto k = p ?? q ?? r || s ? 1 : 2;|xx};
   [%expect
     {|
     (var auto inferred (a (- (+ 1 (* 2 3)) (% (/ 4 5) 6))))
@@ -337,10 +338,11 @@ auto j = "s" "t";|xx};
     (var auto inferred (d (|| (&& (| (^ (& a b) c) d) e) f)))
     (var auto inferred (e (?: c x (?: d y z))))
     (var auto inferred (f (+ (+ (+ (+ (- (+ (- x) (! y)) (~ z)) (* p)) (& q)) (pre++ i)) (pre-- j))))
-    (var auto inferred (g (post++ (?. (. (index (call f 1 (call g 2)) 3) x) y))))
+    (var auto inferred (g (post++ (. (post! (. (index (call f 1 (call g 2)) 3) x)) y))))
     (var auto inferred (h (post-- (paren x))))
     (var auto inferred (i (call (alloc::<> int auto) a)))
     (var auto inferred (j "s" "t"))
+    (var auto inferred (k (?: (?? p (?? q (|| r s))) 1 2)))
     |}]
 
 let%expect_test "sizeof, alignof, slices and compound literals" =
@@ -412,9 +414,9 @@ typedef int word;|xx};
     t:1:17: error: a conversion must be written with the macro `#as`: `#as(int, y)`
     t:1:26: error: a conversion must be written with the macro `#as`: `#as(T, z)`
     t:2:12: error: a conversion must be written with the macro `#as`: `#as(long, c)`
-    t:3:12: error: the comma operator is not supported yet
+    t:3:12: error: there is no comma operator
     t:5:1: error: there is no `typedef`: a type must be named with `type`
-    (var auto inferred (a (+ (+ (? p x) <error>) <error>)))
+    (var auto inferred (a (+ (+ (. p x) <error>) <error>)))
     (var auto inferred (b <error>))
     (var auto inferred (d (paren <error>)))
     (var auto inferred (g (- (+ (call (paren x) y) (paren a)) b)))

@@ -573,15 +573,16 @@ void f() {
           (e_path
             (path
               (identifier)))
-          (assign_stmt
-            (e_path
-              (path
-                (identifier)))
-            (e_field
+          (for_list
+            (assign_stmt
               (e_path
                 (path
                   (identifier)))
-              (identifier))))
+              (e_field
+                (e_path
+                  (path
+                    (identifier)))
+                (identifier)))))
         (block)))))
 
 ============================================================

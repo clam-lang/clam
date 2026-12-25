@@ -1,0 +1,16 @@
+error: the type before `?` must be a pointer
+    ┌─ optional_twice.c6:1:6
+  1 │  Node*?? a = nullptr;
+    │       ^^ a second `?`
+error: the type before `?` must be a pointer
+    ┌─ optional_twice.c6:3:13
+  3 │  void f(Node*?? p) {
+    │              ^^ a second `?`
+error: the type before `?` must be a pointer
+    ┌─ optional_twice.c6:4:10
+  4 │      Node*?? q = p;
+    │           ^^ a second `?`
+error: expected an expression, found `;`
+    ┌─ optional_twice.c6:5:21
+  5 │      Node*? r = p ?? ;
+    │                      ^ expected an expression here

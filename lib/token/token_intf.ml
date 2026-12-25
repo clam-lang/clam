@@ -114,7 +114,7 @@ module Types = struct
     | AmpAmp
     | BarBar
     | Question
-    | QuestionDot
+    | QuestionQuestion
     | Colon
     | ColonColon
     | Semi

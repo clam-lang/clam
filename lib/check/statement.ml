@@ -247,6 +247,10 @@ let split_ending ~is_last body =
 
 (* Statements *)
 
+let for_item st : for_item -> Typed.stmt list = function
+  | Item_expr e -> [ Expr (Expression.infer st (Some e)) ]
+  | Item_assign s -> assignment st s
+
 let rec stmt st context s : Typed.stmt list = named_stmt st context ~name:None s
 
 (* [name] is the label written before it, which only a loop or a `switch` can
@@ -306,20 +310,14 @@ and for_ st context ~name s : Typed.stmt =
     match For_stmt.init s with
     | Some (For_declaration decl) ->
         List.map (fun l -> Typed.Local l) (locals st decl)
-    | Some (For_expr e) -> [ Expr (Expression.infer st (Some e)) ]
-    | Some (For_assign s) -> assignment st s
+    | Some (For_items items) -> List.concat_map (for_item st) items
     | Some For_nothing | None -> []
   in
   let condition =
     For_stmt.condition s
     |> Option.map (fun e -> Expression.condition st (Some e))
   in
-  let step : Typed.stmt list =
-    match For_stmt.step s with
-    | Some (Step_expr e) -> [ Expr (Expression.infer st (Some e)) ]
-    | Some (Step_assign s) -> assignment st s
-    | None -> []
-  in
+  let step = List.concat_map (for_item st) (For_stmt.step s) in
   let body = stmt_opt st (inside label ~name Loop context) (For_stmt.body s) in
   For { label; init; condition; step; body }
 

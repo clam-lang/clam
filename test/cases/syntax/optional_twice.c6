@@ -1,0 +1,6 @@
+Node*?? a = nullptr;
+
+void f(Node*?? p) {
+    Node*?? q = p;
+    Node*? r = p ?? ;
+}

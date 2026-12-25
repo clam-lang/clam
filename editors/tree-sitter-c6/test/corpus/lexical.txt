@@ -189,10 +189,10 @@ int a = 1 + \
   (comment))
 
 ============================================================
-Question mark then dot
+Question marks and exclamation marks
 ============================================================
 
-auto a = x?.y;
+auto a = x ?? y ?? z || w ? p! : p!=q;
 auto b = x?.5:y;
 auto c = x ? .5 : y;
 
@@ -202,11 +202,33 @@ auto c = x ? .5 : y;
   (var_decl
     (variable
       (identifier)
-      (e_field
-        (e_path
-          (path
-            (identifier)))
-        (identifier))))
+      (e_cond
+        (e_binary
+          (e_path
+            (path
+              (identifier)))
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_binary
+              (e_path
+                (path
+                  (identifier)))
+              (e_path
+                (path
+                  (identifier))))))
+        (e_postfix
+          (e_path
+            (path
+              (identifier))))
+        (e_binary
+          (e_path
+            (path
+              (identifier)))
+          (e_path
+            (path
+              (identifier)))))))
   (var_decl
     (variable
       (identifier)

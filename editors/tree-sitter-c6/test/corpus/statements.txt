@@ -247,10 +247,11 @@ void f() {
             (e_path
               (path
                 (identifier))))
-          (e_postfix
-            (e_path
-              (path
-                (identifier)))))
+          (for_list
+            (e_postfix
+              (e_path
+                (path
+                  (identifier))))))
         (assign_stmt
           (e_path
             (path
@@ -282,29 +283,32 @@ void f() {
             (e_path
               (path
                 (identifier))))
-          (e_postfix
-            (e_path
-              (path
-                (identifier)))))
+          (for_list
+            (e_postfix
+              (e_path
+                (path
+                  (identifier))))))
         (block))
       (for_stmt
         (for_header
-          (assign_stmt
-            (e_path
-              (path
-                (identifier)))
-            (e_lit
-              (number)))
+          (for_list
+            (assign_stmt
+              (e_path
+                (path
+                  (identifier)))
+              (e_lit
+                (number))))
           (e_binary
             (e_path
               (path
                 (identifier)))
             (e_lit
               (number)))
-          (e_postfix
-            (e_path
-              (path
-                (identifier)))))
+          (for_list
+            (e_postfix
+              (e_path
+                (path
+                  (identifier))))))
         (empty_stmt))
       (for_stmt
         (for_header
@@ -673,6 +677,8 @@ void f() { do { } while (int c = next()); }
 
 ------------------------------------------------------------
 
+
+
 ============================================================
 A do-while does not take a declaration and a condition
 :error
@@ -681,3 +687,5 @@ A do-while does not take a declaration and a condition
 void f() { do { } while (int c = next(); c != end); }
 
 ------------------------------------------------------------
+
+

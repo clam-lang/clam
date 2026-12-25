@@ -72,6 +72,7 @@ let kind_name = function
   | DoStmt -> "DoStmt"
   | ForStmt -> "ForStmt"
   | ForHeader -> "ForHeader"
+  | ForList -> "ForList"
   | BreakStmt -> "BreakStmt"
   | ContinueStmt -> "ContinueStmt"
   | DeferStmt -> "DeferStmt"

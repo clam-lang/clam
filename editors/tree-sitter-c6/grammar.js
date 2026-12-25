@@ -8,18 +8,19 @@
 
 const PREC = {
   cond: 2,
-  logical_or: 3,
-  logical_and: 4,
-  bit_or: 5,
-  bit_xor: 6,
-  bit_and: 7,
-  equality: 8,
-  relational: 9,
-  shift: 10,
-  additive: 11,
-  multiplicative: 12,
-  prefix: 13,
-  postfix: 14,
+  default: 3,
+  logical_or: 4,
+  logical_and: 5,
+  bit_or: 6,
+  bit_xor: 7,
+  bit_and: 8,
+  equality: 9,
+  relational: 10,
+  shift: 11,
+  additive: 12,
+  multiplicative: 13,
+  prefix: 14,
+  postfix: 15,
 };
 
 // Dynamic precedence picks between readings that both parse (SPEC.md section 3
@@ -80,8 +81,6 @@ module.exports = grammar({
     // An operand of sizeof, typeof, alignas or a macro can also be the form that is both.
     [$.ty_name, $.e_path, $.type_or_expr],
     [$.ty_name, $.type_or_expr],
-    // `?` then `.` is `?.`, and `?` then `.5` is a conditional: the token after `?` decides.
-    [$._expression, $.e_field],
     // `[[` after a case body starts the attributes of its next statement or of the next label.
     [$.case_clause],
   ],
@@ -344,9 +343,9 @@ module.exports = grammar({
       ),
 
     e_field: ($) =>
-      seq($._postfix_operand, choice('.', seq('?', token.immediate('.'))), field('member', $.identifier)),
+      seq($._postfix_operand, '.', field('member', $.identifier)),
 
-    e_postfix: ($) => seq($._postfix_operand, choice('++', '--')),
+    e_postfix: ($) => seq($._postfix_operand, choice('++', '--', '!')),
 
     e_prefix: ($) =>
       prec.right(PREC.prefix, seq(choice('++', '--', '&', '*', '+', '-', '~', '!'), $._expression)),
@@ -386,6 +385,10 @@ module.exports = grammar({
             precedence,
             seq(field('left', $._expression), field('operator', operator), field('right', $._expression)),
           ),
+        ),
+        prec.right(
+          PREC.default,
+          seq(field('left', $._expression), field('operator', '??'), field('right', $._expression)),
         ),
       ),
 
@@ -434,7 +437,7 @@ module.exports = grammar({
     expr_stmt: ($) => seq(optional($._attrs), $._expression, ';'),
     // Assignment is a statement, never an expression (SPEC.md section 5).
     assign_stmt: ($) => seq(optional($._attrs), assignment($), ';'),
-    _for_step_assignment: ($) => assignment($),
+    _for_assignment: ($) => assignment($),
     empty_stmt: (_) => ';',
 
     if_stmt: ($) =>
@@ -472,12 +475,15 @@ module.exports = grammar({
     for_header: ($) =>
       seq(
         '(',
-        choice($.var_decl, $.expr_stmt, $.assign_stmt, $.empty_stmt),
+        choice($.var_decl, alias($._for_init_list, $.for_list), $.empty_stmt),
         optional(field('condition', $._expression)),
         ';',
-        optional(field('step', choice($._expression, alias($._for_step_assignment, $.assign_stmt)))),
+        optional(field('step', $.for_list)),
         ')',
       ),
+    for_list: ($) => commaSep1($._for_item),
+    _for_init_list: ($) => seq(commaSep1($._for_item), ';'),
+    _for_item: ($) => choice($._expression, alias($._for_assignment, $.assign_stmt)),
 
     break_stmt: ($) => seq(optional($._attrs), 'break', optional(field('label', $.identifier)), ';'),
     continue_stmt: ($) => seq(optional($._attrs), 'continue', optional(field('label', $.identifier)), ';'),

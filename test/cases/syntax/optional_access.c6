@@ -1,0 +1,4 @@
+void f(Node*? p) {
+    auto a = p?.next?.value;
+    auto b = p ? .5 : 1.5;
+}

@@ -18,10 +18,12 @@ let structs t = t.structs
 let diagnostics t = List.rev t.diagnostics
 let report t diagnostic = t.diagnostics <- diagnostic :: t.diagnostics
 
-let not_implemented t node what : Ty.t =
-  span node
-  |> Option.iter (fun span -> report t (Diagnostic.not_implemented span what));
+let rejected t node diagnostic : Ty.t =
+  span node |> Option.iter (fun span -> report t (diagnostic span));
   Error
+
+let not_implemented t node what =
+  rejected t node (fun span -> Diagnostic.not_implemented span what)
 
 (* Diagnostics *)
 
@@ -29,6 +31,11 @@ let member_twice name span ~earlier =
   Diagnostic.error span ~label:"declared again here"
     ~related:[ (earlier, "first declared here") ]
     (Format.asprintf "the member `%s` is declared twice" name)
+
+let optional_of_other span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "after `%a`" Ty.pp ty)
+    "the type before `?` must be a pointer"
 
 let contains_itself span =
   Diagnostic.error span ~label:"has the struct in it"
@@ -74,8 +81,8 @@ let specifier t ~name = function
 let optional t suffix : Ty.t -> Ty.t = function
   | Pointer _ as inner -> Optional inner
   | Error -> Error
-  | Int | Bool | Void | Optional _ | Nullptr | Struct _ ->
-      not_implemented t suffix "optionals of anything but a pointer are"
+  | (Int | Bool | Void | Optional _ | Nullptr | Struct _) as inner ->
+      rejected t suffix (fun span -> optional_of_other span inner)
 
 (* [name] is for a struct that is the whole of the type. *)
 let rec structure t node ~name = function

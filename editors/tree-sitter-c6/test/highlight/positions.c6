@@ -76,7 +76,7 @@ module sorted(key : Ord) : SetOf<Key = key::Key> { }
 //                        ^ constant.builtin
 //                                   ^ function.macro
 //                                       ^ type.builtin
-    return q?.x; // done
+    return q!.x; // done
 //  ^ keyword.return
 //            ^ property
 //               ^ comment

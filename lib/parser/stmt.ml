@@ -127,18 +127,26 @@ module Make (E : EXPR) (D : DECL) = struct
     expect st Token.Colon;
     finish st m C.CaseLabel
 
-  let for_init_expr st m =
-    let kind = statement_kind (E.expression_or_assignment st) in
-    expect st Token.Semi;
-    finish st m kind
-
-  (* The last clause of a `for`. An assignment there is a node of its own,
-     with no `;`. *)
-  let for_step st =
+  (* An assignment in a list is a node of its own, with no `;`. *)
+  let for_item st =
     let start = mark st in
-    match E.expression_or_assignment st with
+    match E.item st with
     | Assignment_read -> finish st (open_before st start) C.AssignStmt
     | Expression_read -> ()
+
+  let rec for_items st =
+    for_item st;
+    if eat st Token.Comma then for_items st
+
+  let for_init_list st m =
+    for_items st;
+    expect st Token.Semi;
+    finish st m C.ForList
+
+  let for_step st =
+    let m = open_ st in
+    for_items st;
+    finish st m C.ForList
 
   (* A statement that starts with a name is a declaration by how it begins,
      and is read once, as what it is. *)
@@ -152,7 +160,7 @@ module Make (E : EXPR) (D : DECL) = struct
     if at st Token.Semi then empty st m
     else if declares st then
       D.declaration_after_attributes st m ~attributes:Bare ~level:Block_level
-    else for_init_expr st m
+    else for_init_list st m
 
   (* A clause can be empty, and none starts with the `{` of the body. *)
   let clause_end st =

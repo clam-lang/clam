@@ -232,15 +232,14 @@ module Types = struct
 
   type case = Case of expr  (** [case e:] *) | Default  (** [default:] *)
 
+  (** One of a list in the first or last clause of a [for]. *)
+  type for_item = Item_expr of expr | Item_assign of assign_stmt
+
   (** The first clause of a [for]. *)
   type for_init =
     | For_declaration of decl
-    | For_expr of expr
-    | For_assign of assign_stmt
+    | For_items of for_item list
     | For_nothing
-
-  (** The last clause of a [for]. *)
-  type for_step = Step_expr of expr | Step_assign of assign_stmt
 
   type member_item =
     | Member_fields of member
@@ -251,7 +250,6 @@ module Types = struct
   type tag_kind = Tag_struct | Tag_union | Tag_enum
   type typeof_kind = Typeof | Typeof_unqual
   type designation = Designate_member of Token.t | Designate_index of expr
-  type member_access = Access  (** [.] *) | Optional_access  (** [?.] *)
 
   type prefix_op =
     | Pre_increment
@@ -263,7 +261,10 @@ module Types = struct
     | Bit_not
     | Not
 
-  type postfix_op = Post_increment | Post_decrement
+  type postfix_op =
+    | Post_increment
+    | Post_decrement
+    | Assert_present  (** [p!] *)
 
   type binary_op =
     | Mul
@@ -284,6 +285,7 @@ module Types = struct
     | Bit_or
     | And
     | Or
+    | Default_to  (** [p ?? q] *)
 
   type assign_op = Assign  (** [=] *) | Compound of binary_op  (** [+=] *)
 end
@@ -659,7 +661,7 @@ module type STMT_VIEWS = sig
   module For_stmt : sig
     val init : for_stmt -> for_init option
     val condition : for_stmt -> expr option
-    val step : for_stmt -> for_step option
+    val step : for_stmt -> for_item list
     val body : for_stmt -> stmt option
   end
 
@@ -733,7 +735,6 @@ module type EXPR_VIEWS = sig
 
   module Expr_field : sig
     val base : expr_field -> expr option
-    val access : expr_field -> member_access option
     val name : expr_field -> Token.t option
   end
 

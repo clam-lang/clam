@@ -25,7 +25,6 @@ The token list always ends with `Eof`.
 - `>` is always one `Gt` token. `>>`, `>=` and `>>=` are not tokens. `spacing` is `Joined` when a token starts exactly where the one before it ends, and the parser joins `Gt` and `Eq` tokens on that. This is what lets `Vec<Vec<int>>` close two lists.
 - There are no pp-numbers. A number is the longest valid C23 constant; if letters or digits follow it directly, the whole run is one invalid number.
 - A floating constant gives back a final `.` when another `.` follows, so `1..2` is `1`, `..`, `2`.
-- `?.` gives back its `.` when a digit follows, so `a?.5:b` is `a`, `?`, `.5`, `:`, `b`.
 - `c` together with another string prefix (`cu8"..."`) is not decided in the spec. It is reported and lexed as a `c` string.
 
 ## Example

@@ -93,7 +93,7 @@
 [
   "=" "+=" "-=" "*=" "/=" "%=" "<<=" ">>=" "&=" "^=" "|="
   "+" "-" "*" "/" "%" "<<" ">>" "&" "|" "^" "~" "!"
-  "==" "!=" "<" ">" "<=" ">=" "&&" "||" "++" "--" "?" ".."
+  "==" "!=" "<" ">" "<=" ">=" "&&" "||" "++" "--" "?" "??" ".."
 ] @operator
 
 ["(" ")" "[" "]" "{" "}"] @punctuation.bracket
@@ -102,7 +102,6 @@
 (type_bindings ["<" ">"] @punctuation.bracket)
 
 [";" "," ":" "::" "."] @punctuation.delimiter
-(e_field "?" @punctuation.delimiter)
 (variadic) @punctuation.special
 (pointer_suffix) @operator
 (optional_suffix) @operator

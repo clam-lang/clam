@@ -2,7 +2,7 @@
 
 A tree-sitter grammar and highlight queries for C6 (`.c6` and `.c6i`).
 
-Node names follow the reference parser's kinds in `lib/cst/green.ml`, in snake_case (`FnDecl` is `fn_decl`, `TyName` is `ty_name`). The grammar never looks at how a name is spelled. A block item that begins with a type, a name and then `=`, `;` or `,` is a `var_decl`; anything else that starts with a name is an `expr_stmt` or an `assign_stmt` (`SPEC.md` section 3). Assignment is a statement: an `assign_stmt` is a block item, a statement, or the first or last clause of a `for`, and `=` anywhere else is an error. An operand of `sizeof`, `typeof`, `alignas` or a macro that reads as both a type and an expression is a `type_or_expr`.
+Node names follow the reference parser's kinds in `lib/cst/green.ml`, in snake_case (`FnDecl` is `fn_decl`, `TyName` is `ty_name`). The grammar never looks at how a name is spelled. A block item that begins with a type, a name and then `=`, `;` or `,` is a `var_decl`; anything else that starts with a name is an `expr_stmt` or an `assign_stmt` (`SPEC.md` section 3). Assignment is a statement: an `assign_stmt` is a block item, a statement, or one of the list in the first or last clause of a `for`, and `=` anywhere else is an error. An operand of `sizeof`, `typeof`, `alignas` or a macro that reads as both a type and an expression is a `type_or_expr`.
 
 ## Files
 
@@ -30,7 +30,7 @@ tree-sitter test
 - It is a highlighter's grammar: it accepts some programs the compiler rejects, such as `struct name` with no module path, a member with no name, or a variadic function definition.
 - `typedef`, `goto`, `as`, `_Atomic`, `_BitInt` and `_Generic` are plain names here, so `goto done;` reads as a declaration.
 - Attribute arguments are read as a list of types and expressions, not as balanced tokens.
-- `?.` is two tokens, `?` and a `.` directly after it. A float that ends in a `.` (`1.`) is a number token and a `.` directly after it, so that `xs[1..2]` is a slice.
+- A float that ends in a `.` (`1.`) is a number token and a `.` directly after it, so that `xs[1..2]` is a slice.
 
 ## Capture names
 

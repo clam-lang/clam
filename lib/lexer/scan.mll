@@ -248,11 +248,7 @@ and token st = parse
         spaced_hash st (Span.make start (start + String.length h)) s;
         Tok (Token.Macro_name (Name s)) }
   | hash { lone_hash st (lexeme_span lexbuf); Skip }
-  | "?."
-      { (* [a?.5:b] keeps its C meaning. *)
-        match next_char st lexbuf with
-        | Some c when is_digit c -> retreat lexbuf 1; Tok Token.Question
-        | Some _ | None -> Tok Token.QuestionDot }
+  | "??" { Tok Token.QuestionQuestion }
   | "..." { Tok Token.Ellipsis }
   | ".." { Tok Token.DotDot }
   | "<<=" { Tok Token.ShlEq }

@@ -252,12 +252,12 @@ let%expect_test "C23 punctuators" =
     {| 1:0 [ ] ( ) { } . -> ++ -- & * + - ~ ! / % << < > <= == != ^ | && || ? : :: ; ... = *= /= %= += -= <<= &= ^= |= , EOF |}]
 
 let%expect_test "added punctuators" =
-  dump {xx|.. ?. a?.b a..b|xx};
-  [%expect {| 1:0 .. ?. a ?. b a .. b EOF |}]
+  dump {xx|.. ?? a ?? b a..b p!=q p! = q|xx};
+  [%expect {| 1:0 .. ?? a ?? b a .. b p != q p ! = q EOF |}]
 
-let%expect_test "?. is not a token before a digit" =
-  dump_joined {xx|a?.5:b a?.b a?.x5 a ?. 5 a?..5|xx};
-  [%expect {| 1:0 a ^? ^.5 ^: ^b a ^?. ^b a ^?. ^x5 a ?. 5 a ^?. ^.5 EOF |}]
+let%expect_test "? before a dot is a token of its own" =
+  dump_joined {xx|a?.5:b a?.b a???b|xx};
+  [%expect {| 1:0 a ^? ^.5 ^: ^b a ^? ^. ^b a ^?? ^? ^b EOF |}]
 
 let%expect_test "digraphs" =
   dump {xx|<: :> <% %> %:as|xx};

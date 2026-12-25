@@ -35,6 +35,7 @@ let binary_op_s = function
   | Bit_and -> "&"
   | Bit_xor -> "^"
   | Bit_or -> "|"
+  | Default_to -> "??"
   | And -> "&&"
   | Or -> "||"
 
@@ -55,6 +56,7 @@ let prefix_op_s = function
 let postfix_op_s = function
   | Post_increment -> "post++"
   | Post_decrement -> "post--"
+  | Assert_present -> "post!"
 
 let attr_s a =
   let name =
@@ -234,12 +236,7 @@ and expr_s = function
       form "index"
         [ opt expr_s (Expr_index.base i); opt expr_s (Expr_index.index i) ]
   | Expr_field f ->
-      form
-        (match Expr_field.access f with
-        | Some Access -> "."
-        | Some Optional_access -> "?."
-        | None -> "?")
-        [ opt expr_s (Expr_field.base f); tok (Expr_field.name f) ]
+      form "." [ opt expr_s (Expr_field.base f); tok (Expr_field.name f) ]
   | Expr_slice s ->
       form "slice"
         [
@@ -437,7 +434,7 @@ and bare_stmt_s = function
         [
           opt for_init_s (For_stmt.init f);
           Option.fold ~none:"_" ~some:expr_s (For_stmt.condition f);
-          Option.fold ~none:"_" ~some:for_step_s (For_stmt.step f);
+          for_items_s (For_stmt.step f);
           opt stmt_s (For_stmt.body f);
         ]
   | Stmt_break b ->
@@ -478,13 +475,17 @@ and assign_s a =
 
 and for_init_s = function
   | For_declaration d -> decl_s d
-  | For_expr e -> expr_s e
-  | For_assign a -> assign_s a
+  | For_items items -> for_items_s items
   | For_nothing -> "_"
 
-and for_step_s = function
-  | Step_expr e -> expr_s e
-  | Step_assign a -> assign_s a
+and for_items_s = function
+  | [] -> "_"
+  | [ item ] -> for_item_s item
+  | items -> form "list" (List.map for_item_s items)
+
+and for_item_s = function
+  | Item_expr e -> expr_s e
+  | Item_assign a -> assign_s a
 
 let show src =
   match file (Cst.Node.root (parse src)) with

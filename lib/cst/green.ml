@@ -71,7 +71,7 @@ type kind =
   | ExprStmt
   | AssignStmt
       (** a target, an assignment operator and a value, then [;] unless it is
-          the last clause of a [for] *)
+          one of a [ForList] *)
   | EmptyStmt
   | IfStmt
       (** [if], a [CondHeader], a statement, then [else] and a statement *)
@@ -85,8 +85,11 @@ type kind =
   | DoStmt
   | ForStmt
   | ForHeader
-      (** [(], a declaration or an [ExprStmt] or an [EmptyStmt], a condition,
-          [;], a step, [)] *)
+      (** [(], a declaration or a [ForList] or an [EmptyStmt], a condition, [;],
+          a [ForList], [)] *)
+  | ForList
+      (** expressions and [AssignStmt]s separated by commas, then [;] in the
+          first clause *)
   | BreakStmt
   | ContinueStmt
   | DeferStmt

@@ -32,7 +32,6 @@ void f(int n, P p, Q q, L l, P* r) {
     P = p;
     (*r).x = true;
     f(1, p, p, l, r);
-    r?.x;
 }
 P get() {}
 P no_value() { return; }

@@ -21,7 +21,7 @@ int f(int[] xs, Point* p, Point?* q) {
     ys = xs[..][0..1];
     Point c = (Point){ .x = 1, .y = 2 };
     int d = (int[]){ 1, 2, 3 }[0] + (Point){ 1, 2 }.x + (a) + (g)(a) - (a);
-    c = { .x = xs[0], .y = q?.y };
+    c = { .x = xs[0], .y = q!.y };
     char[] s = "one" "two"
         "three";
     char* t = c"one" c"two";
