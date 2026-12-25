@@ -7,6 +7,7 @@ let in_directory path f =
   Fun.protect ~finally:(fun () -> change_directory previous) f
 
 let exists path = Sys.file_exists (Path.to_string path)
+let canonicalize path = Path.to_string path |> Unix.realpath |> Path.of_string
 
 let is_executable path =
   let path = Path.to_string path in

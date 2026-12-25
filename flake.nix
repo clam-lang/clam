@@ -31,7 +31,10 @@
             pkgs.ocamlPackages.ctypes-foreign
             pkgs.llvmPackages.libclang
           ];
-          nativeCheckInputs = [ pkgs.ninja ];
+          nativeCheckInputs = [
+            pkgs.ninja
+            pkgs.git
+          ];
           doCheck = true;
         };
       });

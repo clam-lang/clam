@@ -25,6 +25,8 @@ Without a file, `clam check`, `clam build` and `clam run` take a package.
 - The build runs in the package's directory, whichever one the command was given in, so the paths in the ninja file and in errors are always the same. The paths in the command's options are made absolute first, as they are from where it was given. The program then runs in that directory too.
 - The build's files are in `target/NAME`, as for a file of that name.
 
+`clam new` and `clam init` are `Scaffold`. Both write what is missing of `src/main.clm`, a git repository, `target/` in `.gitignore` and `clam.toml`. There is no new repository inside another one, or without git. `clam.toml` is written last, so that `clam init` can be run again after a failure. `new` only differs in that the directory must not exist.
+
 ## C headers
 
 A step reads the C headers that its module, and the interfaces it includes, name. Several modules that include the same headers each read them, and so does `cc` for each, as in C.
