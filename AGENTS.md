@@ -15,7 +15,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 ## Build and test
 
 - `nix develop -c dune build @all`, `nix develop -c dune runtest`, then `dune promote` to accept new expect output, and `dune fmt`. Plain `dune build` builds only `clamc`.
-- `dune runtest` must finish in under 30 seconds. A slower run is a bug to find and fix, not a reason to raise a timeout. Run it with a timeout of about a minute.
+- Keep `dune runtest` as fast as you can. It has no fixed limit, as it grows with the number of tests, but a change that makes it much slower than its new tests explain is a bug to find and fix. Run it with a timeout of a few minutes.
 - New files must be `git add`ed before the flake sees them.
 
 ## Code
