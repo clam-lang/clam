@@ -76,6 +76,10 @@ let spelling (op : Operator.arith) =
   | Shr -> Helper "c6_shr"
   | Bit_and | Bit_xor | Bit_or -> Infix (Operator.arith_text op)
 
+(* As the last arguments of a helper that makes a check. *)
+let pp_position ppf ({ line; column } : position) =
+  Format.fprintf ppf "%d, %d" line column
+
 let rec pp_expr ppf = function
   | Constant constant -> pp_constant ppf constant
   | Load place -> pp_place ppf place
@@ -85,9 +89,10 @@ let rec pp_expr ppf = function
   | Make_struct (id, values) ->
       Format.fprintf ppf "(%a){%a}" pp_struct id (pp_commas pp_expr) values
   | Cast (ty, e) -> Format.fprintf ppf "((%a)%a)" pp_ty ty pp_expr e
-  | Assert_present (ty, e) ->
-      Format.fprintf ppf "((%a)c6_present(%a))" pp_ty ty pp_expr e
-  | Arith (op, a, b) -> pp_arith ppf (spelling op) a b
+  | Assert_present { ty; pointer; at } ->
+      Format.fprintf ppf "((%a)c6_present(%a, %a))" pp_ty ty pp_expr pointer
+        pp_position at
+  | Arith { op; lhs; rhs; at } -> pp_arith ppf (spelling op) lhs rhs ~at
   | Bit_not e -> Format.fprintf ppf "(~%a)" pp_expr e
   | Compare (op, a, b) ->
       Format.fprintf ppf "(%a %s %a)" pp_expr a (Operator.compare_text op)
@@ -105,10 +110,12 @@ and pp_place ppf : place -> unit = function
   | Member (place, member) ->
       Format.fprintf ppf "%a.%a" pp_place place pp_member member
 
-and pp_arith ppf spelling a b =
+and pp_arith ppf spelling a b ~at =
   match spelling with
   | Infix text -> Format.fprintf ppf "(%a %s %a)" pp_expr a text pp_expr b
-  | Helper name -> Format.fprintf ppf "%s(%a, %a)" name pp_expr a pp_expr b
+  | Helper name ->
+      Format.fprintf ppf "%s(%a, %a, %a)" name pp_expr a pp_expr b pp_position
+        at
 
 let pp_declaration ppf (local : local) =
   Format.fprintf ppf "%a %a" pp_ty local.ty pp_local local
@@ -182,14 +189,24 @@ let pp_function ppf { symbol; params; result; body } =
   Format.fprintf ppf "@,%a %a(%a) %a@," pp_result result pp_native symbol
     (pp_commas pp_declaration) params pp_block body
 
+let pp_string ppf text =
+  let pp_char ppf = function
+    | ('"' | '\\') as c -> Format.fprintf ppf "\\%c" c
+    | ' ' .. '~' as c -> Format.pp_print_char ppf c
+    | c -> Format.fprintf ppf "\\%03o" (Char.code c)
+  in
+  Format.fprintf ppf "\"%a\"" (fun ppf -> String.iter (pp_char ppf)) text
+
 let pp_all pp ppf list = List.iter (pp ppf) list
 
 (* The margin is out of reach, so that lines break only where asked. *)
-let emit { structs; imports; variables; functions } =
+let emit { file; structs; imports; variables; functions } =
   let buffer = Buffer.create 1024 in
   let ppf = Format.formatter_of_buffer buffer in
   Format.pp_set_geometry ppf ~max_indent:100_000 ~margin:100_001;
-  Format.fprintf ppf "%s@.@[<v>%a%a%a%a%a@]@." Prelude.text
+  Format.fprintf ppf
+    "static const char c6_file[] = %a;@.%s@.@[<v>%a%a%a%a%a@]@." pp_string file
+    Prelude.text
     (pp_all pp_struct_declaration)
     structs
     (pp_all pp_struct_definition)

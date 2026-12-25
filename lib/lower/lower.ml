@@ -4,6 +4,7 @@ type values = Interface.value Symbols.t
 
 type state = {
   values : values;
+  lines : Source.Lines.t;
   mutable next : int;  (** the next index of a local or a label *)
   mutable locals : Core.local Symbols.t;
   mutable used : values;  (** the top-level names used so far *)
@@ -30,6 +31,9 @@ let result_ty : Ty.t -> Core.ty option = function
   | Void -> None
   | (Int | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error) as t ->
       Some (ty t)
+
+let position st (span : Source.Span.t) =
+  Source.Lines.position st.lines span.start
 
 let fresh st =
   let index = st.next in
@@ -105,6 +109,9 @@ let truth : Typed.expr -> Core.expr -> Core.expr =
   | Int | Pointer _ | Optional _ | Nullptr -> Is_nonzero value
   | Bool | Void | Struct _ | Error -> value
 
+let arith st op lhs rhs ~at : Core.expr =
+  Arith { op; lhs; rhs; at = position st at }
+
 let rec expr st (e : Typed.expr) =
   match e.desc with
   | Int n -> pure (Constant (Int32_value n))
@@ -120,12 +127,12 @@ let rec expr st (e : Typed.expr) =
       map (expr st value) (fun value -> Core.Member_of (value, member m))
   | Members members -> make_struct st e.ty members
   | Coerce operand -> map (expr st operand) (coerce operand.ty e.ty)
-  | Negate operand ->
+  | Negate { operand; at } ->
       map (expr st operand) (fun value ->
-          Core.Arith (Sub, Constant (Int32_value 0), value))
+          arith st Sub (Constant (Int32_value 0)) value ~at)
   | Bit_not operand -> map (expr st operand) (fun value -> Core.Bit_not value)
   | Not operand -> map (condition st operand) (fun value -> Core.Not value)
-  | Arith (op, a, b) -> binary st a b (fun a b -> Core.Arith (op, a, b))
+  | Arith { op; lhs; rhs; at } -> binary st lhs rhs (arith st op ~at)
   | Compare (op, a, b) -> binary st a b (fun a b -> Core.Compare (op, a, b))
   | And (a, b) ->
       select st Core.Bool (condition st a) ~then_:(condition st b)
@@ -137,15 +144,17 @@ let rec expr st (e : Typed.expr) =
   | Conditional { condition = c; then_; else_ } ->
       select st (ty e.ty) (condition st c) ~then_:(expr st then_)
         ~else_:(expr st else_)
-  | Assert_present operand ->
-      map (expr st operand) (fun value ->
-          Core.Assert_present (ty operand.ty, value))
+  | Assert_present { pointer; at } ->
+      map (expr st pointer) (fun value ->
+          Core.Assert_present
+            { ty = ty pointer.ty; pointer = value; at = position st at })
   | Default { value; default } ->
       let value = expr st value |> hold st (operand_ty value) in
       select st (ty e.ty)
         (map value (fun value -> Core.Is_nonzero value))
         ~then_:(pure value.value) ~else_:(expr st default)
-  | Step { target; direction; value } -> step st e.ty target direction value
+  | Step { target; direction; value; at } ->
+      step st e.ty target direction value ~at
   | Call { callee; args } ->
       let result = temporary st (ty e.ty) in
       {
@@ -236,11 +245,11 @@ and select st ty condition ~then_ ~else_ =
         value = Load (Local result);
       }
 
-and step st t target direction value =
+and step st t target direction value ~at =
   let { setup; place } = held_place st target in
   let op : Operator.arith = match direction with Up -> Add | Down -> Sub in
   let change by_place =
-    Core.Assign (place, Arith (op, by_place, Constant (Int32_value 1)))
+    Core.Assign (place, arith st op by_place (Constant (Int32_value 1)) ~at)
   in
   let kept = temporary st (ty t) in
   match value with
@@ -303,8 +312,8 @@ let header = header_with condition
 let switched = header_with expr
 
 (* The place is found before the right side is evaluated. *)
-let assign st target op (value : Typed.expr) : Core.stmt list =
-  match op with
+let assign st target compound (value : Typed.expr) : Core.stmt list =
+  match (compound : Typed.compound option) with
   | None ->
       let right = expr st value in
       let { setup; place } =
@@ -312,13 +321,13 @@ let assign st target op (value : Typed.expr) : Core.stmt list =
         else held_place st target
       in
       setup @ right.before @ [ Assign (place, right.value) ]
-  | Some op -> (
+  | Some { op; at } -> (
       let { setup; place } = held_place st target in
       let t = operand_ty value in
       let old = pure (Core.Load place) in
       match in_order st [ (t, old); (t, expr st value) ] with
       | before, [ old; value ] ->
-          setup @ before @ [ Assign (place, Arith (op, old, value)) ]
+          setup @ before @ [ Assign (place, arith st op old value ~at) ]
       | _ -> failwith "two operands became another number")
 
 (* Where `break` and `continue` lead. *)
@@ -361,7 +370,7 @@ let leave_unless label condition : Core.stmt =
 
 let rec stmt st exits : Typed.stmt -> Core.stmt list = function
   | Local l -> local st l
-  | Assign { target; op; value } -> assign st target op value
+  | Assign { target; compound; value } -> assign st target compound value
   | Expr e -> effects st e
   | Return None -> [ Return None ]
   | Return (Some e) ->
@@ -515,11 +524,12 @@ let import symbol (value : Interface.value) : Core.import =
       Import_function
         (global, { params = List.map ty params; result = result_ty result })
 
-let run ~(interface : Interface.t) ({ functions; variables; structs } : Typed.t)
-    : Core.t =
+let run ~(interface : Interface.t) ~file ~text
+    ({ functions; variables; structs } : Typed.t) : Core.t =
   let st =
     {
       values = interface.values;
+      lines = Source.Lines.of_text text;
       next = 0;
       locals = Symbols.empty;
       used = Symbols.empty;
@@ -532,4 +542,4 @@ let run ~(interface : Interface.t) ({ functions; variables; structs } : Typed.t)
     Symbols.bindings st.used
     |> List.map (fun (symbol, value) -> import symbol value)
   in
-  { structs; imports; variables; functions }
+  { file; structs; imports; variables; functions }

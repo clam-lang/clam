@@ -1,0 +1,4 @@
+int by(int a, int b) {
+    return a
+        / b;
+}

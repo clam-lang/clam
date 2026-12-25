@@ -2,4 +2,4 @@
  (name core)
  (flags
   (:standard -open Stdx))
- (libraries stdx symbol operator))
+ (libraries stdx source symbol operator))

@@ -1,2 +1,2 @@
-check failed: shift count out of range
+shift_count_too_large.c6:4:7: check failed: shift count out of range
 exit status 134

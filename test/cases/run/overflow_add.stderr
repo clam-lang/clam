@@ -1,2 +1,2 @@
-check failed: signed integer overflow
+overflow_add.c6:4:20: check failed: signed integer overflow
 exit status 134

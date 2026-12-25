@@ -276,7 +276,8 @@ and untyped st context e =
       let lhs = sub (Expr_binary.lhs b) in
       let rhs = sub (Expr_binary.rhs b) in
       match Option.map classify (Expr_binary.op b) with
-      | Some (Arithmetic op) -> arithmetic st e (Arith (op, lhs, rhs)) ty
+      | Some (Arithmetic op) ->
+          arithmetic st e (Arith { op; lhs; rhs; at = operator_span b }) ty
       | Some (Comparison _ | Logical_and | Logical_or | Default) | None ->
           failwith "an operator that gives a type of its own")
   | Expr_cond c ->
@@ -647,36 +648,41 @@ and prefix_arithmetic st e p ~operand =
   let value : Typed.expr = operand (Expr_prefix.operand p) in
   let desc : Typed.desc =
     match Expr_prefix.op p with
-    | Some Negate -> Negate value
+    | Some Negate -> Negate { operand = value; at = operator_span p }
     | Some Bit_not -> Bit_not value
     | _ -> value.desc
   in
   arithmetic st e desc value.ty
 
 and prefix st e p =
+  let step direction value =
+    step st (Expr_prefix.operand p) ~at:(operator_span p) direction value
+  in
   match Expr_prefix.op p with
   | Some (Plus | Negate | Bit_not) ->
       prefix_arithmetic st e p ~operand:(infer st)
   | Some Not -> truth_value st e
-  | Some Pre_increment -> step st (Expr_prefix.operand p) Typed.Up Typed.After
-  | Some Pre_decrement -> step st (Expr_prefix.operand p) Typed.Down Typed.After
+  | Some Pre_increment -> step Typed.Up Typed.After
+  | Some Pre_decrement -> step Typed.Down Typed.After
   | Some Address_of -> address_of st (Expr_prefix.operand p)
   | Some Dereference -> load (locate st e)
   | None -> invalid
 
 and postfix st e p =
+  let step direction value =
+    step st (Expr_postfix.operand p) ~at:(operator_span p) direction value
+  in
   match Expr_postfix.op p with
-  | Some Post_increment ->
-      step st (Expr_postfix.operand p) Typed.Up Typed.Before
-  | Some Post_decrement ->
-      step st (Expr_postfix.operand p) Typed.Down Typed.Before
+  | Some Post_increment -> step Typed.Up Typed.Before
+  | Some Post_decrement -> step Typed.Down Typed.Before
   | Some Assert_present ->
-      assert_present st e (infer st (Expr_postfix.operand p))
+      infer st (Expr_postfix.operand p)
+      |> assert_present st e ~at:(operator_span p)
   | None -> invalid
 
-and assert_present st e (value : Typed.expr) =
+and assert_present st e ~at (value : Typed.expr) =
   match value.ty with
-  | Optional ty -> typed (Assert_present value) ty
+  | Optional ty -> typed (Assert_present { pointer = value; at }) ty
   | Error -> invalid
   | (Int | Bool | Void | Pointer _ | Nullptr | Struct _) as ty ->
       reject st e (fun span -> Errors.not_optional span ~operator:"!" ty)
@@ -689,14 +695,14 @@ and changed st e =
       None
   | target, _ -> target
 
-and step st operand direction value =
+and step st operand ~at direction value =
   match operand with
   | None -> invalid
   | Some e -> (
       match changed st e with
       | None -> invalid
       | Some (target, ty) ->
-          arithmetic st e (Step { target; direction; value }) ty)
+          arithmetic st e (Step { target; direction; value; at }) ty)
 
 and binary st e b =
   let lhs = Expr_binary.lhs b and rhs = Expr_binary.rhs b in
@@ -710,7 +716,7 @@ and binary st e b =
       else
         let operator = Operator.arith_text op in
         let lhs, rhs, ty = common_type st e ~operator lhs rhs in
-        arithmetic st e (Arith (op, lhs, rhs)) ty
+        arithmetic st e (Arith { op; lhs; rhs; at = operator_span b }) ty
   | Some (Comparison op) -> comparison st e op lhs rhs
 
 (* [rhs] is evaluated only when [value] is null. *)

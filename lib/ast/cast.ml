@@ -6,6 +6,12 @@ let syntax n = (n : _ View.t :> Node.t)
 let span n = Node.span (syntax n)
 let text (t : Token.t) = Token.to_string t.kind
 
+(* The tokens directly in the node are the operator, then perhaps a `;`. *)
+let operator_span n =
+  match Node.tokens (syntax n) with
+  | { token; _ } :: _ -> Some token.span
+  | [] -> None
+
 let find_all f n =
   let rec go acc n =
     let acc = match f n with Some x -> x :: acc | None -> acc in

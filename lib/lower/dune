@@ -2,4 +2,4 @@
  (name lower)
  (flags
   (:standard -open Stdx))
- (libraries stdx symbol operator ty interface typed core))
+ (libraries stdx source symbol operator ty interface typed core))

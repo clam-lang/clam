@@ -38,6 +38,9 @@ val define_type : t -> Symbol.t -> Ast.type_ -> unit
 val report : t -> Diagnostic.t -> unit
 val diagnostics : t -> Diagnostic.t list
 
+val operator_span : _ Ast.node -> Source.Span.t
+(** Where the operator of an expression or an assignment that has one is. *)
+
 val invalid : Typed.expr
 (** What stands for an expression that has been reported. *)
 

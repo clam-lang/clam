@@ -1,6 +1,8 @@
 (** A module after checking: every name is a symbol, every expression has a type
     and every literal has a value. *)
 
+module Span = Source.Span
+
 type direction = Up | Down
 
 (** Which value [++] or [--] gives: [x++] the one before, [++x] the one after.
@@ -24,23 +26,32 @@ and desc =
       (** a struct, with every member once, in the order of evaluation *)
   | Coerce of expr  (** to the type of the whole *)
   | Call of { callee : Symbol.t; args : expr list }
-  | Negate of expr
+  | Negate of { operand : expr; at : Span.t }
   | Bit_not of expr
   | Not of expr  (** of a condition, as the operands of [And] and [Or] are *)
-  | Arith of Operator.arith * expr * expr
+  | Arith of { op : Operator.arith; lhs : expr; rhs : expr; at : Span.t }
   | Compare of Operator.compare * expr * expr
   | And of expr * expr
   | Or of expr * expr
   | Conditional of { condition : expr; then_ : expr; else_ : expr }
-  | Assert_present of expr  (** [p!], of an optional *)
+  | Assert_present of { pointer : expr; at : Span.t }
+      (** [p!], of an optional *)
   | Default of { value : expr; default : expr }
       (** [p ?? q]: [value] is an optional, and [default] has the type of the
           whole *)
-  | Step of { target : place; direction : direction; value : step_value }
+  | Step of {
+      target : place;
+      direction : direction;
+      value : step_value;
+      at : Span.t;
+    }
   | Invalid  (** what was here has been reported *)
 
 (** What can be assigned to and pointed to: an lvalue. *)
 and place = Variable of Symbol.t | Deref of expr | Member of place * member
+
+type compound = { op : Operator.arith; at : Span.t }
+(** The operator of [+=] and the like. *)
 
 (** Names a loop or a `switch`, unique in a function. *)
 type label = Label of int
@@ -49,11 +60,7 @@ type local = { symbol : Symbol.t; ty : Ty.t; initializer_ : expr option }
 
 type stmt =
   | Local of local
-  | Assign of {
-      target : place;
-      op : Operator.arith option;  (** [Some Add] for [+=] *)
-      value : expr;
-    }
+  | Assign of { target : place; compound : compound option; value : expr }
   | Expr of expr
   | Return of expr option
   | Block of stmt list

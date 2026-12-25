@@ -110,19 +110,18 @@ let compound_operator op =
   | Some op -> op
   | None -> failwith "a compound assignment that is not arithmetic"
 
-let assign st written target ty op value : Typed.stmt list =
+let assign st written target ty op ~at value : Typed.stmt list =
   match (op : assign_op) with
   | Assign ->
-      [
-        Assign
-          { target; op = None; value = Expression.sub st ~expected:ty value };
-      ]
+      let value = Expression.sub st ~expected:ty value in
+      [ Assign { target; compound = None; value } ]
   | Compound op ->
       let ({ ty; _ } : Typed.expr) =
         Expression.arithmetic st written (Load target) ty
       in
       let value = Expression.sub st ~expected:ty value in
-      [ Assign { target; op = Some (compound_operator op); value } ]
+      let compound = Some { Typed.op = compound_operator op; at } in
+      [ Assign { target; compound; value } ]
 
 (* [op=] reads its target first, and [=] does not. *)
 let assign_target st op target =
@@ -136,7 +135,8 @@ let assignment st s =
   | Some written, Some op ->
       let assignment =
         match assign_target st op written with
-        | Some (target, ty) -> assign st written target ty op value
+        | Some (target, ty) ->
+            assign st written target ty op ~at:(operator_span s) value
         | None ->
             ignore (Expression.sub st ~expected:Error value);
             []

@@ -1,0 +1,3 @@
+module divide = #include "divide";
+
+int main() { return divide::by(1, 0); }

@@ -210,7 +210,8 @@ let check path =
   Some ()
 
 let generate { module_; typed } =
-  Lower.run ~interface:module_.types typed |> C_backend.emit
+  let { path; text; _ } = module_.parsed in
+  Lower.run ~interface:module_.types ~file:path ~text typed |> C_backend.emit
 
 (* The program *)
 

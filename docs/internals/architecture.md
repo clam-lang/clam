@@ -30,7 +30,7 @@ Core is structured: blocks, `if`, `loop`, `switch` and `break` to a named block,
 A thin slice goes through every phase to a running program first. Features are then added one at a time, each through every phase and with end-to-end cases.
 
 1. The slice: functions, `int` and `bool`, locals, statements except `defer`, calls, `extern`, two files joined by `#include` with a `.c6i` for one of them, and the C backend.
-2. Structs and pointers. Still missing: unions, pointer arithmetic, comparing the order of pointers, function pointers, method calls, `?.`, anonymous members, bit-fields, nested designators, and using a `T*?` as a `T*`, which waits for the narrowing rules.
+2. Structs and pointers. Still missing: unions, pointer arithmetic, comparing the order of pointers, function pointers, method calls, anonymous members, bit-fields, nested designators, and using a `T*?` as a `T*`, which waits for the narrowing rules.
 3. Abstract types.
 4. C headers.
 5. Generics.

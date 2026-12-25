@@ -64,11 +64,11 @@ let rec eval (e : expr) =
   match e.desc with
   | Int n -> Ok (Int_value n)
   | Bool b -> Ok (Bool_value b)
-  | Negate e -> unary (fun n -> int32 (-n)) e
+  | Negate { operand; _ } -> unary (fun n -> int32 (-n)) operand
   | Bit_not e -> unary (fun n -> int32 (lnot n)) e
-  | Arith (op, a, b) ->
-      let* a = eval a in
-      let* b = eval b in
+  | Arith { op; lhs; rhs; _ } ->
+      let* a = eval lhs in
+      let* b = eval rhs in
       arith op (int_of a) (int_of b)
   | Compare (op, a, b) ->
       let* a = eval a in

@@ -49,9 +49,10 @@ let rec pp_expr ppf = function
       Format.fprintf ppf "%a%a" pp_expr e pp_member member
   | Make_struct (id, values) ->
       Format.fprintf ppf "%a{%a}" pp_struct id (pp_commas pp_expr) values
-  | Assert_present (_, e) -> Format.fprintf ppf "present(%a)" pp_expr e
+  | Assert_present { pointer; _ } ->
+      Format.fprintf ppf "present(%a)" pp_expr pointer
   | Cast (ty, e) -> Format.fprintf ppf "cast(%a, %a)" pp_ty ty pp_expr e
-  | Arith (op, a, b) -> pp_infix ppf (Operator.arith_text op) a b
+  | Arith { op; lhs; rhs; _ } -> pp_infix ppf (Operator.arith_text op) lhs rhs
   | Bit_not e -> Format.fprintf ppf "~%a" pp_expr e
   | Compare (op, a, b) -> pp_infix ppf (Operator.compare_text op) a b
   | Is_nonzero e -> Format.fprintf ppf "nonzero(%a)" pp_expr e
@@ -125,7 +126,7 @@ let pp_function ppf { symbol; params; result; body } =
 let pp_struct_definition ppf { id; members } =
   Format.fprintf ppf "%a {%a}@," pp_struct id (pp_commas pp_ty) members
 
-let pp ppf { structs; imports; variables; functions } =
+let pp ppf { structs; imports; variables; functions; file = _ } =
   let all pp ppf = List.iter (pp ppf) in
   Format.fprintf ppf "@[<v>%a%a%a%a@]" (all pp_struct_definition) structs
     (all pp_import) imports (all pp_variable) variables (all pp_function)

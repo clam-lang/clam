@@ -63,21 +63,14 @@ let pp ppf d =
 
 let to_string = Format.asprintf "%a" pp
 
-let line_col src offset =
-  let line = ref 1 and line_start = ref 0 in
-  for i = 0 to min offset (String.length src) - 1 do
-    if src.[i] = '\n' then (
-      incr line;
-      line_start := i + 1)
-  done;
-  (!line, offset - !line_start + 1)
-
 let render ~file ~src d =
   let pp_where ppf = function
     | In_file -> Format.pp_print_string ppf file
     | At (span : Span.t) ->
-        let line, col = line_col src span.start in
-        Format.fprintf ppf "%s:%d:%d" file line col
+        let { Lines.line; column } =
+          Lines.position (Lines.of_text src) span.start
+        in
+        Format.fprintf ppf "%s:%d:%d" file line column
   in
   Format.asprintf "%a: %a: %s" pp_where d.location pp_severity d.severity
     d.message

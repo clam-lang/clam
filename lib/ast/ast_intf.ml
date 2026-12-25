@@ -297,6 +297,10 @@ module type CAST = sig
   val syntax : _ node -> Cst.Node.t
   val span : _ node -> Source.Span.t option
   val text : Token.t -> string
+
+  val operator_span : _ node -> Source.Span.t option
+  (** The first token of the operator of an expression or an assignment. *)
+
   val decl_syntax : decl -> Cst.Node.t
   val specifier_syntax : specifier -> Cst.Node.t
   val module_type_syntax : module_type -> Cst.Node.t

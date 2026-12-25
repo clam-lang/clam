@@ -57,8 +57,5 @@ val pp : Format.formatter -> t -> unit
 val to_string : t -> string
 (** What [pp] prints. *)
 
-val line_col : string -> int -> int * int
-(** The line and column, both from 1, of an offset in a source text. *)
-
 val render : file:string -> src:string -> t -> string
 (** [file:line:col: severity: message], with no label or note. *)

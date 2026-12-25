@@ -504,7 +504,7 @@ A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast. In 
 - a null operand of a postfix `!`;
 - a value that does not fit in a `#narrow`.
 
-A failed check writes its position in the source and its reason to standard error, as in `main.c6:12:9: check failed: division by zero`, and calls `abort`.
+A failed check writes the position of its operator in the source and its reason to standard error, as in `main.c6:12:9: check failed: division by zero`, and calls `abort`.
 
 - In ReleaseFast none is checked, and the behaviour is undefined, as C23 has it.
 - Unsigned arithmetic wraps in every mode, as in C23.

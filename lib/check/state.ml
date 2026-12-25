@@ -76,6 +76,11 @@ let new_label st =
   st.next_label <- label + 1;
   Typed.Label label
 
+let operator_span node =
+  match Ast.operator_span node with
+  | Some span -> span
+  | None -> failwith "an operator with no token"
+
 let invalid : Typed.expr = { desc = Invalid; ty = Error }
 let typed desc ty : Typed.expr = { desc; ty }
 

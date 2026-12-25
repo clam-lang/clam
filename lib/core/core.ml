@@ -2,6 +2,8 @@
     backends. Expressions have no effects, except that evaluating one can fail a
     check. Everything else is a statement, in the order it happens. *)
 
+type position = Source.Lines.position
+
 type ty =
   | Int32
   | Bool
@@ -35,9 +37,9 @@ type expr =
   | Make_struct of Symbol.Struct_id.t * expr list
       (** a value for each member *)
   | Cast of ty * expr  (** from a pointer to another pointer type *)
-  | Assert_present of ty * expr
+  | Assert_present of { ty : ty; pointer : expr; at : position }
       (** a pointer of that type. One that is null is a failed check. *)
-  | Arith of Operator.arith * expr * expr
+  | Arith of { op : Operator.arith; lhs : expr; rhs : expr; at : position }
       (** on [Int32]. What C23 leaves undefined for the operator is a failed
           check. *)
   | Bit_not of expr
@@ -94,6 +96,7 @@ type import =
   | Import_variable of global * ty
 
 type t = {
+  file : string;  (** that the positions are in, as a failed check names it *)
   structs : struct_ list;
       (** each after those that its members have in them by value *)
   imports : import list;

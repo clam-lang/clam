@@ -1,8 +1,7 @@
 (* The whole C of one module, with what every module starts with. *)
 let%expect_test "a module" =
-  let { Front_end.interface; typed } =
-    Front_end.check
-      {|extern int putchar(int c);
+  let src =
+    {|extern int putchar(int c);
 int count = -2147483647 - 1;
 bool on = false;
 int f(int int_, bool b) {
@@ -11,41 +10,57 @@ int f(int int_, bool b) {
     return count << 1;
 }|}
   in
-  print_string (C_backend.emit (Lower.run ~interface typed));
+  let { Front_end.interface; typed } = Front_end.check src in
+  print_string
+    (C_backend.emit (Lower.run ~interface ~file:"a\\\"b.c6" ~text:src typed));
   [%expect
     {|
-    [[noreturn]] extern void c6_fail(const char* reason);
+    static const char c6_file[] = "a\\\"b.c6";
+    [[noreturn]] extern void c6_fail(const char* file, int line, int column, const char* reason);
+
+    #define C6_AT int line, int column
+    #define C6_CHECK(condition, reason) \
+        if (!(condition)) c6_fail(c6_file, line, column, reason)
 
     #define C6_CHECKED(name, builtin) \
-        static inline int name(int a, int b) { \
+        static inline int name(int a, int b, C6_AT) { \
             int result; \
-            if (builtin(a, b, &result)) c6_fail("signed integer overflow"); \
+            C6_CHECK(!builtin(a, b, &result), "signed integer overflow"); \
             return result; \
         }
     C6_CHECKED(c6_add, __builtin_sadd_overflow)
     C6_CHECKED(c6_sub, __builtin_ssub_overflow)
     C6_CHECKED(c6_mul, __builtin_smul_overflow)
 
-    static inline void c6_check_division(int a, int b) {
-        if (b == 0) c6_fail("division by zero");
-        if (a == -2147483647 - 1 && b == -1) c6_fail("signed integer overflow");
+    static inline void c6_check_division(int a, int b, C6_AT) {
+        C6_CHECK(b != 0, "division by zero");
+        C6_CHECK(a != -2147483647 - 1 || b != -1, "signed integer overflow");
     }
-    static inline int c6_div(int a, int b) { c6_check_division(a, b); return a / b; }
-    static inline int c6_rem(int a, int b) { c6_check_division(a, b); return a % b; }
+    static inline int c6_div(int a, int b, C6_AT) {
+        c6_check_division(a, b, line, column);
+        return a / b;
+    }
+    static inline int c6_rem(int a, int b, C6_AT) {
+        c6_check_division(a, b, line, column);
+        return a % b;
+    }
 
-    static inline void c6_check_shift(int b) {
-        if (b < 0 || b > 31) c6_fail("shift count out of range");
+    static inline void c6_check_shift(int b, C6_AT) {
+        C6_CHECK(b >= 0 && b <= 31, "shift count out of range");
     }
-    static inline int c6_shl(int a, int b) {
-        c6_check_shift(b);
-        if (a < 0) c6_fail("left shift of a negative number");
-        if (a > 2147483647 >> b) c6_fail("signed integer overflow");
+    static inline int c6_shl(int a, int b, C6_AT) {
+        c6_check_shift(b, line, column);
+        C6_CHECK(a >= 0, "left shift of a negative number");
+        C6_CHECK(a <= 2147483647 >> b, "signed integer overflow");
         return a << b;
     }
-    static inline int c6_shr(int a, int b) { c6_check_shift(b); return a >> b; }
+    static inline int c6_shr(int a, int b, C6_AT) {
+        c6_check_shift(b, line, column);
+        return a >> b;
+    }
 
-    static inline void* c6_present(const void* pointer) {
-        if (!pointer) c6_fail("the operand of `!` is null");
+    static inline void* c6_present(const void* pointer, C6_AT) {
+        C6_CHECK(pointer, "the operand of `!` is null");
         return (void*)pointer;
     }
 
@@ -65,7 +80,7 @@ int f(int int_, bool b) {
             {
                 {
                     if ((c6_1_b ? (!c6_main_fad58de7_on) : false)) {
-                        c6_main_fad58de7_count = c6_add(c6_main_fad58de7_count, c6_0_int_);
+                        c6_main_fad58de7_count = c6_add(c6_main_fad58de7_count, c6_0_int_, 5, 45);
                     } else {
                         return (~c6_0_int_);
                     }
@@ -74,17 +89,25 @@ int f(int int_, bool b) {
         }
         c6_end_2:;
         int c6_4_tmp = putchar((c6_1_b ? 1 : 2));
-        return c6_shl(c6_main_fad58de7_count, 1);
+        return c6_shl(c6_main_fad58de7_count, 1, 7, 18);
     }
     |}]
 
 (* What [emit] adds after the part that every module starts with. *)
 let show src =
   let { Front_end.interface; typed } = Front_end.check src in
-  let c = C_backend.emit (Lower.run ~interface typed) in
+  let c =
+    C_backend.emit (Lower.run ~interface ~file:"main.c6" ~text:src typed)
+  in
   let empty =
     C_backend.emit
-      { structs = []; imports = []; variables = []; functions = [] }
+      {
+        file = "main.c6";
+        structs = [];
+        imports = [];
+        variables = [];
+        functions = [];
+      }
   in
   print_string (String.drop (String.length (String.trim empty)) c)
 
