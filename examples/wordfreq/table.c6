@@ -2,6 +2,10 @@ module string = #include "<string.h>";
 
 // A slot with a count of 0 is free. At least half of them are, so a search is
 // short.
+//
+// TODO: allocate the slots and the letters, and let them grow, when there is
+// `sizeof`. Until then, make `SLOTS` `constexpr` and use it for the length of
+// `slots` when a name can be the length of an array.
 const size_t SLOTS = 2048;
 Entry[2048] slots = {};
 size_t used = 0;
