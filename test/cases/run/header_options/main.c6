@@ -1,0 +1,8 @@
+module lib = #include("<lib/first.h>", "both.h");
+module c = #include("<stdio.h>", "<math.h>");
+
+int main() {
+    c::printf(c"%d %d %d %d\n", lib::limit(), lib::SECOND, lib::THIRD, lib::FOUR);
+    c::printf(c"%s %d %g\n", lib::BOTH, lib::FLAG, c::cos(0.0));
+    return 0;
+}

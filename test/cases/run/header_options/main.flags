@@ -1,0 +1,9 @@
+-Iinclude
+-I
+more
+-DLIMIT=40 + 2
+-DFLAG
+-DEMPTY=
+-DDOUBLE(x)=((x) * 2)
+-L.
+-lm

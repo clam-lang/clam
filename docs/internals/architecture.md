@@ -46,7 +46,7 @@ A construct that parses but is not implemented yet is an error that says so. Wha
 
 ## Command line
 
-`c6c` has a subcommand for each thing it does (`parse`, `resolve`, `check`, `build`, `run`). It is to be made much more like clang's: `c6c main.c6 -o main`, `-c`, `-fsyntax-only`, `-O2`. This is not done, and which options it takes is not decided.
+`c6c` has a subcommand for each thing it does (`parse`, `resolve`, `check`, `build`, `run`). It is to be made much more like clang's: `c6c main.c6 -o main`, `-c`, `-fsyntax-only`, `-O2`. This is not done, and which options it takes is not decided. It does take clang's `-I` and `-D`, which are for C headers only, and `-L` and `-l`, which it gives to the linker.
 
 ## Interfaces
 

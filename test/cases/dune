@@ -18,6 +18,7 @@
   (glob_files_rec run/*.c6)
   (glob_files_rec run/*.c6i)
   (glob_files_rec run/*.h)
+  (glob_files_rec run/*.flags)
   (glob_files_rec run/*.stdout)
   (glob_files_rec run/*.stderr)
   (glob_files_rec c-testsuite/*.c6)

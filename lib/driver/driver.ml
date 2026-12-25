@@ -8,6 +8,14 @@ type source = {
 }
 
 type 'a outcome = { sources : source list; output : 'a option }
+
+type options = {
+  include_paths : string list;
+  defines : string list;
+  library_paths : string list;
+  libraries : string list;
+}
+
 type failure = string
 
 exception Failed of failure
@@ -16,6 +24,7 @@ type interface = { names : Modules.t; types : Interface.t }
 (** A module as those that include it see it. *)
 
 type state = {
+  options : options;
   mutable read : source list;  (** the last one first *)
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
   mutable files : string Ids.t;
@@ -114,9 +123,12 @@ let header_directories =
      |> List.filter Sys.file_exists)
 
 let include_headers st ~from names =
-  let search = Lazy.force header_directories in
+  let { include_paths; defines; _ } = st.options in
+  let system_paths = Lazy.force header_directories in
   match
-    C_headers.import st.headers ~search ~directory:(Filename.dirname from) names
+    C_headers.import st.headers
+      { include_paths; system_paths; defines }
+      ~directory:(Filename.dirname from) names
   with
   | Ok module_ -> Modules.Included module_
   | Error errors -> Modules.Headers_failed errors
@@ -234,9 +246,10 @@ let outcome st output =
     output = (if has_errors st then None else output);
   }
 
-let start f =
+let start options f =
   let st =
     {
+      options;
       read = [];
       interfaces = Ids.empty;
       files = Ids.empty;
@@ -250,14 +263,14 @@ let start f =
   | exception Unix.Unix_error (error, _, file) ->
       Error (Format.asprintf "%s: %s" file (Unix.error_message error))
 
-let resolve path =
-  start @@ fun st ->
+let resolve options path =
+  start options @@ fun st ->
   let { parsed; diagnostics; _ } = resolve_module st path in
   finish st parsed diagnostics;
   Some ()
 
-let check path =
-  start @@ fun st ->
+let check options path =
+  start options @@ fun st ->
   ignore (check_module st path);
   Some ()
 
@@ -351,23 +364,29 @@ let execute program args =
   let _, status = Unix.waitpid [] pid in
   status
 
-let run_c_compiler ~output files =
+let run_c_compiler { include_paths; library_paths; libraries; defines = _ }
+    ~output files =
   let flags =
     [ "-std=c23"; "-w"; "-fno-strict-aliasing"; "-ffp-contract=off" ]
   in
-  match execute "cc" (flags @ [ "-o"; output ] @ files) with
+  let each flag values = List.map (Format.asprintf "%s%s" flag) values in
+  let options =
+    each "-I" include_paths @ files @ each "-L" library_paths
+    @ each "-l" libraries
+  in
+  match execute "cc" (flags @ [ "-o"; output ] @ options) with
   | WEXITED 0 -> ()
   | WEXITED _ | WSIGNALED _ | WSTOPPED _ ->
       raise (Failed "the C compiler could not build the program")
 
-let link sources ~output =
+let link options sources ~output =
   in_temporary_directory @@ fun directory ->
   sources
   |> List.mapi (fun i text ->
       let path = Filename.concat directory (Format.asprintf "%d.c" i) in
       write path text;
       path)
-  |> run_c_compiler ~output
+  |> run_c_compiler options ~output
 
 (* The C sources of the program whose root is [path], or [None] when one of its
    modules has an error. *)
@@ -391,18 +410,21 @@ let program st path =
         :: List.map C_backend.emit modules
         @ C_wrapper.sources ~root:(Sys.getcwd ()) wrappers)
 
-let build path ~output =
-  start @@ fun st -> program st path |> Option.map (link ~output)
+let build options path ~output =
+  start options @@ fun st ->
+  program st path |> Option.map (link options ~output)
 
 (* As a shell reports it. *)
 let exit_status : Unix.process_status -> int = function
   | WEXITED status -> status
   | WSIGNALED signal | WSTOPPED signal -> 128 + Sys.signal_to_int signal
 
-let link_and_execute sources =
+let link_and_execute options sources =
   in_temporary_directory @@ fun directory ->
   let program = Filename.concat directory "program" in
-  link sources ~output:program;
+  link options sources ~output:program;
   execute program [] |> exit_status
 
-let run path = start @@ fun st -> program st path |> Option.map link_and_execute
+let run options path =
+  start options @@ fun st ->
+  program st path |> Option.map (link_and_execute options)

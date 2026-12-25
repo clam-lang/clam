@@ -7,16 +7,21 @@ type t
 
 val create : unit -> t
 
+type configuration = {
+  include_paths : string list;  (** as `-I` gives them, looked in first *)
+  system_paths : string list;  (** where the C compiler looks by itself *)
+  defines : string list;  (** as in {!C_wrapper.headers} *)
+}
+
 val import :
   t ->
-  search:string list ->
+  configuration ->
   directory:string ->
   string list ->
   (Modules.t, string list) result
-(** The module of some headers, read together in the order given. [search] is
-    the directories that a name in angle brackets is looked up in, and
-    [directory] is where one with no brackets is looked up first. The strings of
-    an [Error] say what is wrong with the headers. *)
+(** The module of some headers, read together in the order given. [directory] is
+    where one with no brackets is looked up first. The strings of an [Error] say
+    what is wrong with the headers. *)
 
 val types : t -> Interface.t
 (** Of everything in the modules given so far. *)

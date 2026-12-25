@@ -1,0 +1,1 @@
+#define BOTH "from include"

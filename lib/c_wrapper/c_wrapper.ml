@@ -1,4 +1,8 @@
-type headers = { directory : string; names : string list }
+type headers = {
+  directory : string;
+  names : string list;
+  defines : string list;
+}
 
 let is_bracketed = String.starts_with ~prefix:"<"
 
@@ -6,8 +10,16 @@ let include_line name =
   if is_bracketed name then Format.asprintf "#include %s\n" name
   else Format.asprintf "#include \"%s\"\n" name
 
-let include_lines { names; directory = _ } =
-  names |> List.map include_line |> String.concat ""
+(* As in C, one with no value is 1. *)
+let define_line define =
+  match String.index_opt define '=' with
+  | None -> Format.asprintf "#define %s 1\n" define
+  | Some at ->
+      let value = String.sub define (at + 1) (String.length define - at - 1) in
+      Format.asprintf "#define %s %s\n" (String.sub define 0 at) value
+
+let include_lines { names; defines; directory = _ } =
+  List.map define_line defines @ List.map include_line names |> String.concat ""
 
 type t = { headers : headers; symbol : string; code : string }
 
@@ -31,8 +43,10 @@ let include_from ~root directory name =
     Format.asprintf "#if __has_include(\"%s\")\n%s#else\n%s#endif\n" path
       (include_line path) (include_line name)
 
-let source ~root { directory; names } wrappers =
-  let includes = List.map (include_from ~root directory) names in
+let source ~root { directory; names; defines } wrappers =
+  let includes =
+    List.map define_line defines @ List.map (include_from ~root directory) names
+  in
   let code =
     wrappers
     |> List.sort_uniq (fun a b -> String.compare a.symbol b.symbol)

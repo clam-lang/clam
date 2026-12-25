@@ -4,9 +4,13 @@
 type headers = {
   directory : string;  (** where a name with no brackets is looked up first *)
   names : string list;  (** in the order they are included *)
+  defines : string list;
+      (** macros defined before them, each as `-D` takes it: `NAME`,
+          `NAME=VALUE` or `NAME(x)=VALUE` *)
 }
 
 val include_lines : headers -> string
+(** With the lines that define the macros. *)
 
 type t = private {
   headers : headers;  (** what the code is written after *)

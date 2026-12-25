@@ -9,6 +9,15 @@ type arguments = {
   keep : string list;
 }
 
+(* The options in [main.flags], one on each line, if the case has it. *)
+let flags file =
+  let path = Format.asprintf "%s.flags" (Filename.remove_extension file) in
+  if Sys.file_exists path then
+    In_channel.with_open_text path In_channel.input_all
+    |> String.split_on_char '\n'
+    |> List.filter (fun line -> not (String.equal line ""))
+  else []
+
 (* [run_case C6C COMMAND FILE ID KEEP...] runs [C6C COMMAND FILE] from FILE's directory
    and leaves its output in [ID.stdout.actual] and [ID.stderr.actual]. An
    empty output file is removed unless its extension is in KEEP, so that a
@@ -71,7 +80,8 @@ let () =
     |> Option.iter (fun msg ->
         ignore (Unix.write_substring e msg 0 (String.length msg)))
   in
-  record_failure (run_command c6c [ command; Filename.basename file ]);
+  let file = Filename.basename file in
+  record_failure (run_command c6c ((command :: flags file) @ [ file ]));
   Unix.close stdin;
   Sys.chdir cwd;
   Unix.close o;

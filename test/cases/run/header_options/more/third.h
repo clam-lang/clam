@@ -1,0 +1,1 @@
+enum { THIRD = 3 };

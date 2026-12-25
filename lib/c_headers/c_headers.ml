@@ -24,6 +24,12 @@ module Keys = Map.Make (Key)
 
 type t = { mutable indexes : int Keys.t; mutable interface : Interface.t }
 
+type configuration = {
+  include_paths : string list;
+  system_paths : string list;
+  defines : string list;
+}
+
 let create () = { indexes = Keys.empty; interface = Interface.empty }
 let types t = t.interface
 
@@ -727,11 +733,12 @@ let describe path ({ message; place } : Clang.error) =
       Format.asprintf "%s:%d: %s" file place.line message
   | Some _ | None -> message
 
-let parse ~search ~warnings ~path text =
+let parse { include_paths; system_paths; defines = _ } ~warnings ~path text =
   let args =
     [ "-xc"; "-std=c23"; "-nostdinc"; "-ferror-limit=0" ]
     @ warnings
-    @ List.concat_map (fun directory -> [ "-isystem"; directory ]) search
+    @ List.concat_map (fun directory -> [ "-I"; directory ]) include_paths
+    @ List.concat_map (fun directory -> [ "-isystem"; directory ]) system_paths
   in
   Clang.parse ~args ~path text
 
@@ -753,8 +760,8 @@ let valid_functions ~path unit_ =
 (* The headers are read again with this after them. A wrapper must not return a
    pointer to a variable of its own, as to a compound literal, which is only a
    warning in C. *)
-let second_reading ~search ~path (headers : C_wrapper.headers) declarations
-    macros =
+let second_reading configuration ~path (headers : C_wrapper.headers)
+    declarations macros =
   let wrappers =
     List.filter_map (wrapper_of headers) declarations
     @ List.concat_map
@@ -769,7 +776,7 @@ let second_reading ~search ~path (headers : C_wrapper.headers) declarations
   in
   let probes = List.concat (List.mapi probes_of macros) in
   C_wrapper.include_lines headers ^ String.concat "" (probes @ code)
-  |> parse ~search ~path
+  |> parse configuration ~path
        ~warnings:[ "-Wno-everything"; "-Werror=return-stack-address" ]
   |> Option.fold ~none:String.Map.empty ~some:(valid_functions ~path)
 
@@ -786,11 +793,14 @@ let declare import declarations macros =
   in
   declared @ List.filter replaces macros
 
-let import shared ~search ~directory names =
+let import shared configuration ~directory names =
   let path = Filename.concat directory "c6-headers.c" in
-  let headers : C_wrapper.headers = { directory; names } in
+  let headers : C_wrapper.headers =
+    { directory; names; defines = configuration.defines }
+  in
   match
-    C_wrapper.include_lines headers |> parse ~search ~path ~warnings:[ "-w" ]
+    C_wrapper.include_lines headers
+    |> parse configuration ~path ~warnings:[ "-w" ]
   with
   | None -> Error [ "clang could not read them" ]
   | Some unit_ -> (
@@ -802,7 +812,7 @@ let import shared ~search ~directory names =
           in
           let macros = macro_names declarations in
           let valid =
-            second_reading ~search ~path headers declarations macros
+            second_reading configuration ~path headers declarations macros
           in
           let import =
             { shared; headers; valid; structs = []; conflicts = [] }

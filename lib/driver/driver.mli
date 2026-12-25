@@ -12,22 +12,30 @@ type 'a outcome = {
   output : 'a option;  (** [None] when a source has an error *)
 }
 
+type options = {
+  include_paths : string list;  (** `-I`: where C headers are looked for *)
+  defines : string list;  (** `-D`: macros defined before every C header *)
+  library_paths : string list;  (** `-L` *)
+  libraries : string list;  (** `-l` *)
+}
+(** As the C compiler has them. *)
+
 type failure = string
 (** What went wrong outside the language: a file that cannot be read, or a
     failure of the C compiler. *)
 
-val resolve : string -> (unit outcome, failure) result
+val resolve : options -> string -> (unit outcome, failure) result
 (** Resolve the names of the module in a [.c6] file, against the interfaces of
     the modules it includes. *)
 
-val check : string -> (unit outcome, failure) result
+val check : options -> string -> (unit outcome, failure) result
 (** The same, and type check it. *)
 
-val build : string -> output:string -> (unit outcome, failure) result
+val build : options -> string -> output:string -> (unit outcome, failure) result
 (** Check a file and every module it includes, each on its own, and link them
     into an executable. The file is the program's root: it has the `main` that
     the program starts at. *)
 
-val run : string -> (int outcome, failure) result
+val run : options -> string -> (int outcome, failure) result
 (** Build a file as [build] does, run it and give its exit status, which is 128
     and the signal's number when a signal stops it. *)
