@@ -382,7 +382,7 @@ c = #to_enum(Color, n);     // checked: some enumerator has the value
 ```
 
 - There is no implicit conversion in either direction. `c = 1;`, `c == 1` and `RED | BLUE` are errors.
-- `#as` converts an enum to an integer type that has every value of the type it is based on.
+- `#as` converts an enum to a number.
 - `#to_enum(T, n)` is the only way from an integer to an enum. C lets an enum hold a value that no enumerator has, which a `switch` that covers every enumerator would miss. It is a macro of its own, and not a `#narrow`, since what is checked is the names and not the range.
 - Two values of one enum are compared, also with `<`, and used as a condition, as in C.
 - C code can still return a value that no enumerator has. A `switch` with no `default` checks that its value has a case.
@@ -472,9 +472,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - `typedef` and `goto` stay reserved. Using one is an error that names the replacement.
 - Besides those between numbers, coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, adding `const`, any pointer to `void*`, and an array to a slice. They apply to an initializer, an assignment, an argument, a `return` and the parts of a braced initializer, and they chain: an `int*` can be passed as a `void*?`, and so can an `int*?`, as to C's `free`. As in C, pointers compared with `==` or `!=`, or selected by `?:`, may differ in type when one coerces to the other.
 - Arithmetic is C's in full: the promotions, the conversions between operands of different types and on assignment, the types of literals and constants, `bool` as a number, and `int` as the type of a comparison. Stricter rules were tried, with no promotions, no implicit numeric conversions and literals that take their type from context. Each either gave the same text another result than C or needed exceptions of its own. What C leaves undefined is still checked, such as signed overflow and a floating value too large for the integer type it is converted to.
-- What `#as` and `#trunc` are for between numbers is open, now that these conversions need not be written. Before that: `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy one says what happens to a value that does not fit: `#trunc(T, x)` keeps the low bits, and `#narrow(T, x)` checks that it fits. An integer becomes an enum with `#to_enum(T, x)` (see Enums). From a floating type to an integer one, `#trunc` drops the fraction, as C's cast does, and `#narrow` checks that there is none. Both check that the result fits, which C leaves undefined.
-- `#as` to a floating type is the exception: it rounds to the nearest value, as in `#as(double, l)` for a `long l`. Rounding is what floating numbers do everywhere, and the conversion is still written.
-- `#as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers are functions in a library module, `ptr`, as in Rust: `int* p = ptr::cast(raw);`.
+- `#as(T, x)` is C's cast in another syntax, with the same semantics, also between pointer types, between integers and pointers, and to remove `const`. An earlier draft had it make only safe conversions, with `#trunc` and a `ptr` module for the rest. Once numbers convert as in C, that split has little left to protect. Two macros check instead: `#narrow(T, x)` that an integer type has the value, and `#to_enum(T, x)` that an enumerator does (see Enums).
 - `.` reaches a member through a pointer, through any number of levels: `p.x`, and `pp.x` for a `Point**`. There is no `->`; writing it is an error that names `.`.
 - Operands and arguments are evaluated from left to right. C leaves the order open, so the same program can behave differently with another compiler.
 - Control must not be able to reach the end of a function that must return a value. The rule looks only at the shape of the body, and at whether a loop's condition is a constant that is true, as in `while (true)` with no `break`. `main` is the exception: it returns 0 there, as in C.
@@ -512,7 +510,7 @@ There are three, as in Zig:
 | ReleaseSafe | kept | yes |
 | ReleaseFast | removed, and the operation is undefined, as in C | yes |
 
-The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, an index out of bounds, a null operand of `!`, a value that does not fit in a `#narrow` or in the bit-field it is stored in, a floating one that does not fit in a `#trunc`, and a value that is no enumerator's in a `#to_enum` or a `switch` on an enum. One that fails writes its position in the source and the reason to standard error, in both modes that have checks, and calls `abort`, which stops the program the same way on every target.
+The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, an index out of bounds, a null operand of `!`, a value that does not fit in a `#narrow` or in the bit-field it is stored in, a floating one that does not fit in the integer type it is converted to, and a value that is no enumerator's in a `#to_enum` or a `switch` on an enum. One that fails writes its position in the source and the reason to standard error, in both modes that have checks, and calls `abort`, which stops the program the same way on every target.
 
 A check that constants make certain to fail, as in `x / 0`, is an error at compile time. As many mistakes as can be found then should be. Code that a constant condition leaves out is not looked at, so that a program can choose by `sizeof`.
 
@@ -576,12 +574,11 @@ Built-in macros:
 | `#embed "path"` | The contents of a file, as `const unsigned char[]` |
 | `#error "msg"`, `#warning "msg"` | A compile error or warning if the code is reached by the compiler |
 | `#file`, `#line`, `#func` | The current file name, line number and function name |
-| `#as(T, x)` | `x` converted to `T`, for conversions that lose nothing, and rounded for a floating type |
-| `#trunc(T, x)` | The low bits of the integer `x`, or the floating `x` without its fraction, as a `T` |
-| `#narrow(T, x)` | `x` as a `T`, checked to fit |
+| `#as(T, x)` | C's cast, `(T)x` |
+| `#narrow(T, x)` | `x` as the integer type `T`, checked to fit |
 | `#to_enum(T, x)` | The integer `x` as the enum `T`, checked to be the value of an enumerator |
 
-Reinterpreting the bits of a value, `#bitcast(T, x)`, will also be a macro. As with Zig's `@bitCast`, the two types must have the same size and neither may be a pointer. Pointer conversions are functions in the `ptr` module.
+Reinterpreting the bits of a value, `#bitcast(T, x)`, will also be a macro. As with Zig's `@bitCast`, the two types must have the same size and neither may be a pointer.
 
 `#line` reads the current line, unlike C's directive of the same name, which sets it. `#define`, `#if`, `#ifdef`, `#pragma` and C's form of `#line` are errors that name the replacement.
 
