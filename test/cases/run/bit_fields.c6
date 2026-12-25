@@ -1,0 +1,68 @@
+module c = #include "<stdio.h>";
+
+type Color = enum { RED, GREEN, BLUE, WHITE };
+type Below = enum { UNDER = -1, OVER };
+type Flags = struct {
+    unsigned int ready : 1;
+    unsigned int mode : 3;
+    int level : 4;
+    bool on : 1;
+    Color color : 2;
+    Below below : 1;
+    unsigned int : 4;
+    unsigned char small : 5, other : 3;
+    unsigned int : 0;
+    unsigned long long wide : 40;
+    int whole;
+};
+type Bytes = union { Flags flags; unsigned char[24] bytes; };
+type Either = union { unsigned int low : 4; unsigned int all; };
+type Inside = struct { struct { unsigned int a : 4; unsigned int b : 4; }; const int fixed : 3; };
+
+Flags global = { 1, 5, -8, true, WHITE, UNDER, 17, 6, 0xabcdef0123, 9 };
+
+unsigned int trace(unsigned int n) {
+    c::printf(c"<%u>", n);
+    return n;
+}
+
+void show(const Flags* f) {
+    c::printf(c"%u %u %d %d %d %d ", f.ready, f.mode, f.level, #as(int, f.on), #as(int, f.color), #as(int, f.below));
+    c::printf(c"%d %d %llx %d\n", f.small, f.other, f.wide, f.whole);
+}
+
+int main() {
+    show(&global);
+    Bytes b = {};
+    b.flags = global;
+    for (int i = 0; i < 24; i++) c::printf(c"%02x", b.bytes[i]);
+    c::printf(c"\n");
+
+    Flags f = {};
+    f.mode = 6;
+    f.mode++;
+    c::printf(c"%u\n", f.mode);
+    f.mode++;
+    c::printf(c"%u %u\n", f.mode, f.ready);
+    f.level = 7;
+    f.level += 1;
+    f.color = BLUE;
+    f.wide = 0xffffffffff;
+    f.wide -= 1;
+    f.on = f.color == BLUE;
+    show(&f);
+    switch (f.color) {
+        case RED: case GREEN: case WHITE: c::printf(c"other\n");
+        case BLUE: c::printf(c"blue\n");
+    }
+    unsigned int before = f.mode--;
+    c::printf(c"%u %u\n", before, f.mode);
+    c::printf(c"%d\n", #as(int, f.mode - 7 == 0));
+
+    Either e = { .all = 0xff };
+    e.low = 0;
+    c::printf(c"%x\n", e.all);
+    Inside i = { .b = trace(2), .a = trace(1), .fixed = -3 };
+    c::printf(c"%u %u %d\n", i.a, i.b, i.fixed);
+    return 0;
+}

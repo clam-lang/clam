@@ -1,0 +1,34 @@
+type Color = enum { RED, GREEN, BLUE };
+type Below = enum { UNDER = -1, OVER = 1 };
+type A = struct { float f : 3; };
+type B = struct { int* p : 3; };
+type C = struct { int a : 33; };
+type D = struct { int a : -1; };
+type E = struct { int a : 0; };
+type F = struct { bool b : 2; };
+type G = struct { int a : 1.5; };
+type H = struct { int a : RED; };
+type I = struct { int a : 1 / 0; };
+type J = struct { Color c : 1; };
+type K = struct { Below b : 1; };
+type L = struct { int a : 3; int a; };
+type M = struct { missing a : 3; };
+type N = enum union { int a : 3; };
+type O = struct { const int a : 3; int b : 3; };
+type P = struct { int : 3; int a : 3; };
+type Q = struct { char : 9; };
+
+P one = { 1 };
+P two = { 1, 2 };
+P zero = {};
+O wrong = { .a = 1 };
+
+void f(O o, P* p) {
+    int* a = &o.b;
+    const int* b = &p.a;
+    int c = &p.a;
+    o.a = 1;
+    p.a = true;
+    p.a = 1.5;
+    p.a();
+}

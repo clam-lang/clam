@@ -22,7 +22,7 @@ type global =
   | Native of Symbol.t
   | C_symbol of string  (** a function or variable of that name in C *)
 
-type member = { index : int; name : string option }
+type member = { index : int; name : string option; is_bit_field : bool }
 (** Of a struct, or a case of an enum union, by its place among the members; the
     name is for people. *)
 
@@ -191,11 +191,16 @@ type variable = { symbol : Symbol.t; ty : ty; value : constant }
 type struct_ = { id : Symbol.Body_id.t; body : body }
 
 and body =
-  | Members of ty list
-  | Alternatives of ty list  (** a union *)
+  | Members of field list
+  | Alternatives of field list  (** a union *)
   | Cases of { tag : Integer.t; payloads : ty option list }
       (** an enum union, laid out as a struct of the tag and an unnamed union of
           the payloads. A case can have none. *)
+
+and field =
+  | Whole of ty
+  | Bits of { ty : ty; width : int }
+  | Padding of { ty : ty; width : int }  (** a bit-field that is no member *)
 
 type import =
   | Import_function of global * signature

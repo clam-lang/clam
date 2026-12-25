@@ -7,3 +7,5 @@ union number { int i; float f; };
 struct shifted { char c; struct { int i; }; } __attribute__((packed, aligned(4)));
 struct aligned { char c; struct { char i; } __attribute__((aligned(4))); };
 struct inner_bits { struct { int a : 3; }; int b; };
+struct packed_bits { char c; int a : 20; int b : 20; } __attribute__((packed));
+struct aligned_bits { int a : 3; int b : 3 __attribute__((aligned(4))); };

@@ -9,6 +9,8 @@ struct one::number e = {};
 struct one::shifted g = {};
 struct one::aligned h = {};
 struct one::inner_bits i = {};
+struct one::packed_bits j = {};
+struct one::aligned_bits k = {};
 union one::number f = { .i = 1, .f = 1.0 };
 
 int main() {

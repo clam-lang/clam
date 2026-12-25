@@ -101,10 +101,11 @@ let of_import = function
   | Import_address _ -> []
 
 let of_variable ({ ty; value; _ } : variable) = ty :: of_constant value
+let ty_of_field = function Whole ty | Bits { ty; _ } | Padding { ty; _ } -> ty
 
 let members_of { body; _ } =
   match body with
-  | Members members | Alternatives members -> members
+  | Members members | Alternatives members -> List.map ty_of_field members
   | Cases { tag; payloads } -> Integer tag :: List.filter_map Fun.id payloads
 
 let written { structs; imports; variables; functions; file = _ } =

@@ -34,6 +34,17 @@ let max ty =
 
 let fits ty value = Z.leq (min ty) value && Z.leq value (max ty)
 
+let fits_in ty ~bits value =
+  match sign ty with
+  | Signed ->
+      let limit = power (bits - 1) in
+      Z.leq (Z.neg limit) value && Z.lt value limit
+  | Unsigned -> Z.sign value >= 0 && Z.lt value (power bits)
+
+let unsigned = function
+  | Plain_char _ -> Ranked (Char, Unsigned)
+  | Ranked (rank, _) -> Ranked (rank, Unsigned)
+
 let wrap ty value =
   match sign ty with
   | Signed -> Z.signed_extract value 0 (width ty)

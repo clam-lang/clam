@@ -292,7 +292,8 @@ let symbol_of_path (st : State.t) p =
 
 (* Members *)
 
-let field_member index ({ name; _ } : Ty.field) = { Typed.index; name }
+let field_member index ({ name; bits; _ } : Ty.field) =
+  { Typed.index; name; is_bit_field = Option.is_some bits }
 
 type found = {
   through : (Typed.member * Ty.slot) list;
@@ -466,7 +467,9 @@ let positions st (ty : Ty.t) =
   match ty with
   | Struct id | Union id ->
       Ty.fields (structs st) id
-      |> List.mapi (fun index (field : Ty.field) ->
+      |> List.mapi (fun index field -> (index, field))
+      |> List.filter (fun (_, field) -> not (Ty.is_padding field))
+      |> List.map (fun (index, (field : Ty.field)) ->
           { path = [ field_member index field ]; slot = field.slot })
   | _ -> failwith "the members of another type"
 
@@ -895,6 +898,8 @@ and address_of st operand =
       | Function_at pointer -> pointer
       | located -> (
           match place_of st e located ~otherwise:Errors.no_address with
+          | Some (Member (_, { is_bit_field = true; _ }), _) ->
+              reject st e Errors.address_of_bits
           | Some (place, slot) -> typed (Address_of place) (Pointer slot)
           | None -> invalid))
 

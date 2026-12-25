@@ -391,14 +391,19 @@ let pp_type_declaration ppf aggregate =
 
 let pp_numbered ppf index ty = Format.fprintf ppf " %a c6_%d;" pp_ty ty index
 
+let pp_field ppf index = function
+  | Whole ty -> pp_numbered ppf index ty
+  | Bits { ty; width } ->
+      Format.fprintf ppf " %a c6_%d : %d;" pp_ty ty index width
+  | Padding { ty; width } -> Format.fprintf ppf " %a : %d;" pp_ty ty width
+
 let pp_members ppf : Aggregates.t -> unit = function
   | Opaque _ -> ()
-  | Struct { body = Members members; _ } ->
-      List.iteri (fun index ty -> pp_numbered ppf index ty) members
+  | Struct { body = Members members; _ } -> List.iteri (pp_field ppf) members
   (* Every type that has a body is a struct in C. *)
   | Struct { body = Alternatives members; _ } ->
       Format.fprintf ppf " union {%a };"
-        (fun ppf -> List.iteri (pp_numbered ppf))
+        (fun ppf -> List.iteri (pp_field ppf))
         members
   | Struct { body = Cases { tag; payloads }; _ } ->
       Format.fprintf ppf " %a c6_tag;" Integer.pp tag;

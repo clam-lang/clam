@@ -2,7 +2,7 @@ open Ast
 module Diagnostic = Source.Diagnostic
 module Body_id = Symbol.Body_id
 
-type use = Length | Enumerator
+type use = Length | Enumerator | Width
 type named = { name : string; ty : Integer.t; value : Z.t }
 type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
 
@@ -48,6 +48,10 @@ let create target module_ origin ~structs ~enums ~constant ~name ~tag =
 
 let structs t = t.structs
 let enums t = t.enums
+
+let enumerators_of t id =
+  Body_id.Map.find_opt id t.enums |> Option.value ~default:[]
+
 let diagnostics t = List.rev t.diagnostics
 let report t diagnostic = t.diagnostics <- diagnostic :: t.diagnostics
 
@@ -98,6 +102,27 @@ let const_before_optional span =
 let length_not_positive span =
   Diagnostic.error span ~label:"not greater than zero"
     "an array must have at least one element"
+
+let not_for_bits ty span =
+  Diagnostic.error span
+    ~label:(Format.asprintf "of a `%a`" Ty.pp ty)
+    "a bit-field must be of an integer type, `bool` or an enum"
+
+let width_out_of_range ty ~most span =
+  Diagnostic.error span
+    ~label:(Format.asprintf "not from 0 to %d" most)
+    (Format.asprintf "the width of a bit-field must be one that `%a` has" Ty.pp
+       ty)
+
+let no_width span =
+  Diagnostic.error span ~label:"no bits"
+    ~notes:[ "`: 0` with no name starts a new unit" ]
+    "a bit-field with a name must have at least one bit"
+
+let too_narrow_for_enum ty span =
+  Diagnostic.error span ~label:"too few bits"
+    (Format.asprintf "a bit-field of `%a` must have room for every enumerator"
+       Ty.pp ty)
 
 let nothing_to_count span =
   Diagnostic.error span ~label:"no initializer to count"
@@ -559,14 +584,85 @@ let either t node =
 
 type member = { field : Ty.field; span : Source.Span.t }
 
-let member t slot node =
-  match (Field.width node, Option.map Token.name (Field.name node)) with
-  | Some _, _ ->
+(* As in C compilers, an enum with no negative value is laid out as unsigned, so
+   that no bit is lost to a sign. *)
+let laid_out_as t (ty : Ty.t) =
+  match ty with
+  | Integer _ | Bool -> Some ty
+  | Enum { id; underlying } ->
+      let is_negative ({ value; _ } : Ty.enumerator) = Z.sign value < 0 in
+      if List.exists is_negative (enumerators_of t id) then
+        Some (Integer underlying)
+      else Some (Integer (Integer.unsigned underlying))
+  | Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _ | Struct _
+  | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error ->
+      None
+
+let widest : Ty.t -> int = function
+  | Integer integer -> Integer.width integer
+  | _ -> 1
+
+let has_every_enumerator t (ty : Ty.t) ~(laid_out_as : Ty.t) ~width =
+  match (ty, laid_out_as) with
+  | Enum { id; _ }, Integer integer ->
+      enumerators_of t id
+      |> List.for_all (fun ({ value; _ } : Ty.enumerator) ->
+          Integer.fits_in integer ~bits:width value)
+  | _ -> true
+
+(* The bits of a member, unless something is wrong with them. *)
+let bits t ~name (slot : Ty.slot) width : Ty.bits option =
+  let at = Cst.Node.span (expr_syntax width) in
+  let rejected diagnostic =
+    at |> Option.iter (fun span -> report t (diagnostic span));
+    None
+  in
+  match (laid_out_as t slot.ty, t.constant Width ~names:[] width) with
+  | None, _ when Ty.is_error slot.ty -> None
+  | None, _ -> rejected (not_for_bits slot.ty)
+  | Some _, Error diagnostics ->
+      List.iter (report t) diagnostics;
+      None
+  | Some laid_out_as, Ok width -> (
+      let most = widest laid_out_as in
+      if Z.sign width < 0 || Z.gt width (Z.of_int most) then
+        rejected (width_out_of_range slot.ty ~most)
+      else
+        let width = Z.to_int width in
+        match name with
+        | Some _ when width = 0 -> rejected no_width
+        | Some _ when not (has_every_enumerator t slot.ty ~laid_out_as ~width)
+          ->
+            rejected (too_narrow_for_enum slot.ty)
+        | Some _ | None -> Some { width; laid_out_as })
+
+let bit_field t kind slot node width =
+  match (kind, span node) with
+  | _, None -> None
+  | Enum_union_body _, _ ->
       ignore (not_implemented t node "bit-fields are");
       None
+  | (Struct_body | Union_body), Some span -> (
+      let name = Option.bind (Field.name node) Token.name in
+      match (bits t ~name slot width, name) with
+      | Some bits, Some _ ->
+          Some { field = { name; slot; bits = Some bits }; span }
+      | Some bits, None ->
+          let slot = Ty.mutable_ slot.ty in
+          Some { field = { name; slot; bits = Some bits }; span }
+      (* It is still a member, so that its uses are not reported. *)
+      | None, Some _ ->
+          let slot = Ty.mutable_ Error in
+          Some { field = { name; slot; bits = None }; span }
+      | None, None -> None)
+
+let member t kind slot node =
+  match (Field.width node, Option.map Token.name (Field.name node)) with
+  | Some width, _ -> bit_field t kind slot node width
   | None, Some (Some name) ->
       span node
-      |> Option.map (fun span -> { field = { name = Some name; slot }; span })
+      |> Option.map (fun span ->
+          { field = { name = Some name; slot; bits = None }; span })
   | None, (Some None | None) -> None
 
 (* A case that holds nothing is `void`. *)
@@ -592,7 +688,7 @@ let anonymous_body node =
 let anonymous t kind slot node =
   match (kind, anonymous_body node, span node) with
   | (Struct_body | Union_body), Some _, Some span ->
-      [ { field = { name = None; slot }; span } ]
+      [ { field = { name = None; slot; bits = None }; span } ]
   | Enum_union_body _, Some _, Some span ->
       report t (case_without_name span);
       []
@@ -612,7 +708,7 @@ let members t kind = function
       in
       match Member.fields node with
       | [] -> anonymous t kind slot node
-      | fields -> List.filter_map (member t slot) fields)
+      | fields -> List.filter_map (member t kind slot) fields)
 
 (* The names that a body declares, each once, with those in its anonymous
    members. One that is declared twice in an anonymous member is reported for

@@ -24,7 +24,10 @@ and slot = { ty : t; constness : constness }
 and signature = { params : t list; result : t; is_variadic : bool }
 and enum = { id : Body_id.t; underlying : Integer.t }
 
-type field = { name : string option; slot : slot }
+type bits = { width : int; laid_out_as : t }
+type field = { name : string option; slot : slot; bits : bits option }
+
+let is_padding { name; bits; _ } = Option.is_none name && Option.is_some bits
 
 type body =
   | Members of field list
@@ -325,7 +328,7 @@ and field_without_zero structs enums id =
   |> List.find_opt (fun { slot; _ } -> not (has_zero structs enums slot.ty))
   |> Option.map (fun field ->
       match field with
-      | { name = None; slot = { ty = Struct inner | Union inner; _ } } ->
+      | { name = None; slot = { ty = Struct inner | Union inner; _ }; _ } ->
           field_without_zero structs enums inner |> Option.value ~default:field
       | { name = Some _ | None; _ } -> field)
 

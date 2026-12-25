@@ -28,7 +28,7 @@ let pp_global ppf = function
 let pp_local ppf ({ index; name; _ } : local) =
   Format.fprintf ppf "%s.%d" name index
 
-let pp_member ppf ({ index; name } : member) =
+let pp_member ppf ({ index; name; _ } : member) =
   match name with
   | Some name -> Format.fprintf ppf ".%s" name
   | None -> Format.fprintf ppf ".%d" index
@@ -212,12 +212,17 @@ let pp_function ppf { symbol; params; result; body } =
   Format.fprintf ppf "%a %a(%a)%a@," pp_result result Symbol.pp symbol
     (pp_commas pp_declared) params pp_body body
 
+let pp_field ppf = function
+  | Whole ty -> pp_ty ppf ty
+  | Bits { ty; width } -> Format.fprintf ppf "%a : %d" pp_ty ty width
+  | Padding { ty; width } -> Format.fprintf ppf "_ %a : %d" pp_ty ty width
+
 let pp_struct_definition ppf { id; body } =
   match body with
   | Members members ->
-      Format.fprintf ppf "%a {%a}@," pp_struct id (pp_commas pp_ty) members
+      Format.fprintf ppf "%a {%a}@," pp_struct id (pp_commas pp_field) members
   | Alternatives members ->
-      Format.fprintf ppf "%a one of {%a}@," pp_struct id (pp_commas pp_ty)
+      Format.fprintf ppf "%a one of {%a}@," pp_struct id (pp_commas pp_field)
         members
   | Cases { tag; payloads } ->
       let pp_payload =

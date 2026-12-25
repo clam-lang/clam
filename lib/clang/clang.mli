@@ -64,7 +64,8 @@ val is_anonymous : cursor -> bool
 val is_anonymous_member : cursor -> bool
 (** Whether it is a struct or a union that is a member with no name. *)
 
-val is_bit_field : cursor -> bool
+val bit_width : cursor -> int option
+(** Of a member that is a bit-field. *)
 
 type linkage =
   | External  (** there is a symbol to link against, in some other file *)

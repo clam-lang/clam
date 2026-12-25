@@ -8,7 +8,7 @@
 type t
 
 (** What a constant expression in a type is for. *)
-type use = Length | Enumerator
+type use = Length | Enumerator | Width  (** of a bit-field *)
 
 type named = { name : string; ty : Integer.t; value : Z.t }
 (** An enumerator, for the values of those after it. *)

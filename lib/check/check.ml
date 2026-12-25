@@ -124,17 +124,20 @@ let name_in_constant (use : Interface.Elaborate.use) span =
     (match use with
     | Length -> "a name in the length of an array is"
     | Enumerator ->
-        "a name in the value of an enumerator, other than one before it, is")
+        "a name in the value of an enumerator, other than one before it, is"
+    | Width -> "a name in the width of a bit-field is")
 
 let not_an_integer (use : Interface.Elaborate.use) =
   match use with
   | Length -> Errors.length_not_integer
   | Enumerator -> Errors.enumerator_not_integer
+  | Width -> Errors.width_not_integer
 
 let not_a_constant (use : Interface.Elaborate.use) =
   match use with
   | Length -> Errors.length_not_constant
   | Enumerator -> Errors.enumerator_not_constant
+  | Width -> Errors.width_not_constant
 
 let integer_constant st use e =
   let value = Expression.infer st (Some e) in

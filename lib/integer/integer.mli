@@ -24,6 +24,12 @@ val max : t -> Z.t
 val fits : t -> Z.t -> bool
 (** Whether the type has the value. *)
 
+val fits_in : t -> bits:int -> Z.t -> bool
+(** Whether a bit-field of the type, with so many bits, has the value. *)
+
+val unsigned : t -> t
+(** The unsigned type of the same rank. *)
+
 val wrap : t -> Z.t -> Z.t
 (** The value of the type with the same low bits. *)
 

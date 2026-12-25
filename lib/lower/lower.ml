@@ -89,7 +89,20 @@ let variable_place st symbol : Core.place =
   | Some local -> Local local
   | None -> Global (global st symbol)
 
-let member ({ index; name } : Typed.member) : Core.member = { index; name }
+let member ({ index; name; is_bit_field } : Typed.member) : Core.member =
+  { index; name; is_bit_field }
+
+(* C reads a bit-field as an `int` if that has its values, and as a type of its
+   own if not. *)
+let read (t : Ty.t) ({ is_bit_field; _ } : Core.member) value =
+  match t with
+  | (Integer _ | Enum _) when is_bit_field -> Core.Cast (ty t, value)
+  | _ -> value
+
+let load t (place : Core.place) =
+  match place with
+  | Member (_, m) -> read t m (Core.Load place)
+  | _ -> Load place
 
 (* The type of the tag of an enum union. *)
 let tag_of st (t : Ty.t) =
@@ -304,12 +317,13 @@ let rec expr st (e : Typed.expr) =
   | Text units -> pure (text e.ty units)
   | Load p ->
       let { setup; place } = place st p in
-      { before = setup; value = Load place }
+      { before = setup; value = load e.ty place }
   | Address_of p ->
       let { setup; place } = place st p in
       { before = setup; value = Address_of place }
   | Member_of { value; member = m } ->
-      map (expr st value) (fun value -> Core.Member_of (value, member m))
+      map (expr st value) (fun value ->
+          read e.ty (member m) (Core.Member_of (value, member m)))
   | Members { values; layout } -> make_members st values layout
   | Case_of { case; payload } -> make_case st e.ty case payload
   | Elements elements -> make_array st e.ty elements
@@ -619,10 +633,11 @@ and step st t target direction value ~at =
       {
         before =
           setup
-          @ [ Declare (kept, Some (Load place)); change (Load (Local kept)) ];
+          @ [ Declare (kept, Some (load t place)); change (Load (Local kept)) ];
         value = Load (Local kept);
       }
-  | After -> { before = setup @ [ change (Load place) ]; value = Load place }
+  | After ->
+      { before = setup @ [ change (load t place) ]; value = load t place }
 
 (* The function is found before the arguments, and called after them. *)
 and call st ~result (callee : Typed.expr) args : Core.stmt list =
@@ -718,7 +733,7 @@ let assign st target compound (value : Typed.expr) : Core.stmt list =
       let { setup; place } = held_place st target in
       let right_ty = value.ty in
       let t = operand_ty value in
-      let old = pure (Core.Load place) in
+      let old = pure (load right_ty place) in
       match in_order st [ (t, old); (t, expr st value) ] with
       | before, [ old; value ] ->
           setup @ before
@@ -918,12 +933,17 @@ module Body_id = Symbol.Body_id
 
 let struct_ id (body : Ty.body) : Core.struct_ =
   let ty_of (field : Ty.field) = field.slot.ty in
+  let field ({ name; slot; bits } : Ty.field) : Core.field =
+    match (bits, name) with
+    | None, _ -> Whole (ty slot.ty)
+    | Some { width; laid_out_as }, Some _ -> Bits { ty = ty laid_out_as; width }
+    | Some { width; laid_out_as }, None ->
+        Padding { ty = ty laid_out_as; width }
+  in
   let body : Core.body =
     match body with
-    | Members members ->
-        Members (List.map (fun field -> ty (ty_of field)) members)
-    | Alternatives members ->
-        Alternatives (List.map (fun field -> ty (ty_of field)) members)
+    | Members members -> Members (List.map field members)
+    | Alternatives members -> Alternatives (List.map field members)
     | Cases { tag; cases } ->
         Cases
           {

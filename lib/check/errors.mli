@@ -117,6 +117,9 @@ val label_twice :
 val misplaced_fallthrough : Source.Span.t -> Diagnostic.t
 val case_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
 val default_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
+val width_not_integer : Source.Span.t -> Ty.t -> Diagnostic.t
+val width_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
+val address_of_bits : Source.Span.t -> Diagnostic.t
 val length_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
 val case_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
 

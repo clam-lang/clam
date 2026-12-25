@@ -123,7 +123,9 @@ let referenced = F.referenced
 let is_function_like cursor = is_set (F.is_function_like cursor)
 let is_anonymous cursor = is_set (F.is_anonymous cursor)
 let is_anonymous_member cursor = is_set (F.is_anonymous_member cursor)
-let is_bit_field cursor = is_set (F.is_bit_field cursor)
+
+let bit_width cursor =
+  if is_set (F.is_bit_field cursor) then Some (F.bit_width cursor) else None
 
 type linkage = External | Internal
 

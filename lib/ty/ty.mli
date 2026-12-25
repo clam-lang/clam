@@ -39,8 +39,19 @@ and signature = {
 
 and enum = { id : Body_id.t; underlying : Integer.t }
 
-type field = { name : string option; slot : slot }
-(** An anonymous member has no name, and is a struct or a union. *)
+type bits = {
+  width : int;  (** none only for padding: what is after it is in a new unit *)
+  laid_out_as : t;
+      (** the type that C is given, of numbers or `bool`. Its sign can be
+          another than that of the member's type. *)
+}
+(** Of a bit-field. *)
+
+type field = { name : string option; slot : slot; bits : bits option }
+(** One with no name is an anonymous member, which is a struct or a union, or
+    padding, which is a bit-field. *)
+
+val is_padding : field -> bool
 
 type body =
   | Members of field list  (** of a struct *)

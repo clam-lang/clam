@@ -68,9 +68,11 @@ let fields_of cursor =
       Clang.kind child = Clang.Field || Clang.is_anonymous_member child)
 
 let rec first_name field =
-  if Clang.is_anonymous_member field then
-    List.find_map first_name (fields_of field)
-  else Some (Clang.name field)
+  match Clang.name field with
+  | _ when Clang.is_anonymous_member field ->
+      List.find_map first_name (fields_of field)
+  | "" -> None
+  | name -> Some name
 
 (* C has no offset of an anonymous member, but it has those of its members. *)
 let offset_in whole field =
@@ -86,18 +88,35 @@ let offset_in whole field =
 let has_plain_layout cursor fields =
   let whole = Clang.type_ cursor in
   let is_union = Clang.kind cursor = Union in
+  (* In bits, as [stop] is. *)
   let place (stop, alignment, plain) field =
     let ty = Clang.type_ field in
-    let own = Clang.alignment ty in
-    let start = if is_union then 0 else round_up stop ~multiple:own in
-    ( Int.max stop (start + Clang.size ty),
-      Int.max alignment own,
-      plain && offset_in whole field = Some (8 * start) )
+    let own = 8 * Clang.alignment ty in
+    let size = 8 * Clang.size ty in
+    let aligned = round_up stop ~multiple:own in
+    let start, width =
+      match Clang.bit_width field with
+      | _ when is_union ->
+          (0, Clang.bit_width field |> Option.value ~default:size)
+      | None -> (aligned, size)
+      | Some 0 -> (aligned, 0)
+      (* One that would cross into another unit of its type starts there. *)
+      | Some width when stop / size <> (stop + width - 1) / size ->
+          (aligned, width)
+      | Some width -> (stop, width)
+    in
+    let is_padding =
+      Option.is_some (Clang.bit_width field)
+      && String.equal (Clang.name field) ""
+    in
+    ( Int.max stop (start + width),
+      (if is_padding then alignment else Int.max alignment own),
+      plain && offset_in whole field = Some start )
   in
-  let stop, alignment, plain = List.fold ~init:(0, 1, true) place fields in
+  let stop, alignment, plain = List.fold ~init:(0, 8, true) place fields in
   plain
-  && Clang.alignment whole = alignment
-  && Clang.size whole = round_up stop ~multiple:alignment
+  && 8 * Clang.alignment whole = alignment
+  && 8 * Clang.size whole = round_up stop ~multiple:alignment
 
 let enumerators_of enum =
   Clang.children enum
@@ -147,9 +166,9 @@ and complete cursor =
   match Clang.definition cursor with
   | Some cursor when List.mem (Clang.kind cursor) [ Clang.Struct; Union ] -> (
       let is_plain field =
-        (not (Clang.is_bit_field field))
-        && (Clang.is_anonymous_member field
-           || not (String.equal (Clang.name field) ""))
+        (Option.is_some (Clang.bit_width field)
+        || Clang.is_anonymous_member field
+        || not (String.equal (Clang.name field) ""))
         && Option.is_none (unsupported Value (Clang.type_ field))
       in
       match fields_of cursor with
@@ -183,11 +202,16 @@ let rec record_key cursor : Key.t =
       let { Clang.file; offset; _ } = Clang.place cursor in
       Untagged { file; offset; name = written_name cursor }
 
+let same_bits (a : Ty.bits) (b : Ty.bits) =
+  a.width = b.width && Ty.agrees a.laid_out_as b.laid_out_as
+
 let same_fields (a : Ty.field list) (b : Ty.field list) =
   List.compare_lengths a b = 0
   && List.for_all2
        (fun (a : Ty.field) (b : Ty.field) ->
-         Option.equal String.equal a.name b.name && Ty.slots_agree a.slot b.slot)
+         Option.equal String.equal a.name b.name
+         && Ty.slots_agree a.slot b.slot
+         && Option.equal same_bits a.bits b.bits)
        a b
 
 let same_body (a : Ty.body) (b : Ty.body) =
@@ -229,6 +253,18 @@ and signature import ty : Ty.signature =
   let value ty = (slot import ty).ty |> Ty.copied in
   { params = List.map value params; result = value result; is_variadic }
 
+(* An enum keeps the sign that the C compiler gives it. *)
+and laid_out_as ty : Ty.t =
+  match Clang.shape ty with
+  | Enumeration cursor -> (
+      let enum = Clang.definition cursor |> Option.value ~default:cursor in
+      match Clang.shape (Clang.enum_type enum) with
+      | Integer integer -> Integer integer
+      | _ -> failwith "an enum that is not an integer")
+  | Bool -> Bool
+  | Integer integer -> Integer integer
+  | _ -> failwith "a bit-field of another type"
+
 (* One that cannot be used in full has no body, unless another import gives it
    one. *)
 and record import cursor : Ty.t =
@@ -248,9 +284,15 @@ and define import id kind fields =
   let field cursor : Ty.field =
     {
       name =
-        (if Clang.is_anonymous_member cursor then None
-         else Some (Clang.name cursor));
+        (match Clang.name cursor with
+        | _ when Clang.is_anonymous_member cursor -> None
+        | "" -> None
+        | name -> Some name);
       slot = slot import (Clang.type_ cursor);
+      bits =
+        Clang.bit_width cursor
+        |> Option.map (fun width : Ty.bits ->
+            { width; laid_out_as = laid_out_as (Clang.type_ cursor) });
     }
   in
   let fields = List.map field fields in

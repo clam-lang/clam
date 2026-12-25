@@ -1,4 +1,4 @@
-let pp_member ppf ({ index; name } : Typed.member) =
+let pp_member ppf ({ index; name; _ } : Typed.member) =
   match name with
   | Some name -> Format.fprintf ppf ".%s" name
   | None -> Format.fprintf ppf ".%d" index

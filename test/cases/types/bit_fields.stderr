@@ -1,0 +1,102 @@
+error: a bit-field must be of an integer type, `bool` or an enum
+    ┌─ bit_fields.c6:3:29
+  3 │  type A = struct { float f : 3; };
+    │                              ^ of a `float`
+error: a bit-field must be of an integer type, `bool` or an enum
+    ┌─ bit_fields.c6:4:28
+  4 │  type B = struct { int* p : 3; };
+    │                             ^ of a `int*`
+error: the width of a bit-field must be one that `int` has
+    ┌─ bit_fields.c6:5:27
+  5 │  type C = struct { int a : 33; };
+    │                            ^^ not from 0 to 32
+error: the width of a bit-field must be one that `int` has
+    ┌─ bit_fields.c6:6:27
+  6 │  type D = struct { int a : -1; };
+    │                            ^^ not from 0 to 32
+error: a bit-field with a name must have at least one bit
+    ┌─ bit_fields.c6:7:27
+  7 │  type E = struct { int a : 0; };
+    │                            ^ no bits
+    = `: 0` with no name starts a new unit
+error: the width of a bit-field must be one that `bool` has
+    ┌─ bit_fields.c6:8:28
+  8 │  type F = struct { bool b : 2; };
+    │                             ^ not from 0 to 1
+error: the width of a bit-field must be an integer
+    ┌─ bit_fields.c6:9:27
+  9 │  type G = struct { int a : 1.5; };
+    │                            ^^^ has type `double`
+error: a name in the width of a bit-field is not implemented yet
+    ┌─ bit_fields.c6:10:27
+ 10 │  type H = struct { int a : RED; };
+    │                            ^^^ 
+error: the width of a bit-field must be a constant expression
+    ┌─ bit_fields.c6:11:27
+ 11 │  type I = struct { int a : 1 / 0; };
+    │                            ^^^^^ divides by zero
+error: a bit-field of `Color` must have room for every enumerator
+    ┌─ bit_fields.c6:12:29
+ 12 │  type J = struct { Color c : 1; };
+    │                              ^ too few bits
+error: a bit-field of `Below` must have room for every enumerator
+    ┌─ bit_fields.c6:13:29
+ 13 │  type K = struct { Below b : 1; };
+    │                              ^ too few bits
+error: the member `a` is declared twice
+    ┌─ bit_fields.c6:14:34
+ 14 │  type L = struct { int a : 3; int a; };
+    │                        -----      ^ declared again here
+    │                        │
+    │                        first declared here
+error: nothing named `missing` is in scope
+    ┌─ bit_fields.c6:15:19
+ 15 │  type M = struct { missing a : 3; };
+    │                    ^^^^^^^ not declared
+error: bit-fields are not implemented yet
+    ┌─ bit_fields.c6:16:27
+ 16 │  type N = enum union { int a : 3; };
+    │                            ^^^^^ 
+error: the width of a bit-field must be one that `char` has
+    ┌─ bit_fields.c6:19:26
+ 19 │  type Q = struct { char : 9; };
+    │                           ^ not from 0 to 8
+error: there must not be more values than `P` has members
+    ┌─ bit_fields.c6:22:14
+ 22 │  P two = { 1, 2 };
+    │               ^ no member left for this
+error: a braced initializer must give every member a value
+    ┌─ bit_fields.c6:24:11
+ 24 │  O wrong = { .a = 1 };
+    │            ^^^^^^^^^^ missing `b`
+    = `{}` makes every member zero
+error: a bit-field has no address, and must not be pointed to
+    ┌─ bit_fields.c6:27:15
+ 27 │      int* a = &o.b;
+    │                ^^^ a bit-field
+error: a bit-field has no address, and must not be pointed to
+    ┌─ bit_fields.c6:28:21
+ 28 │      const int* b = &p.a;
+    │                      ^^^ a bit-field
+error: a bit-field has no address, and must not be pointed to
+    ┌─ bit_fields.c6:29:14
+ 29 │      int c = &p.a;
+    │               ^^^ a bit-field
+error: what is `const` must not be assigned to
+    ┌─ bit_fields.c6:30:5
+ 30 │      o.a = 1;
+    │      ^^^ has type `const int`
+error: expected a value of type `int`
+    ┌─ bit_fields.c6:31:11
+ 31 │      p.a = true;
+    │            ^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `int`
+    ┌─ bit_fields.c6:32:11
+ 32 │      p.a = 1.5;
+    │            ^^^ has type `double`
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
+error: only a function can be called
+    ┌─ bit_fields.c6:33:5
+ 33 │      p.a();
+    │      ^^^ not a function

@@ -81,6 +81,7 @@ module Functions (F : Ctypes.FOREIGN) = struct
   let is_anonymous = of_cursor "clang_Cursor_isAnonymous" uint
   let is_anonymous_member = of_cursor "clang_Cursor_isAnonymousRecordDecl" uint
   let is_bit_field = of_cursor "clang_Cursor_isBitField" uint
+  let bit_width = of_cursor "clang_getFieldDeclBitWidth" int
   let is_inline = of_cursor "clang_Cursor_isFunctionInlined" uint
   let storage = of_cursor "clang_Cursor_getStorageClass" int
   let offset = of_cursor "clang_Cursor_getOffsetOfField" llong

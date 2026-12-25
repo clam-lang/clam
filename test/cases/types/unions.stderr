@@ -13,10 +13,6 @@ error: values of type `void` are not implemented yet
     ┌─ unions.c6:7:24
   7 │  type Nothing = union { void v; int i; };
     │                         ^^^^ 
-error: bit-fields are not implemented yet
-    ┌─ unions.c6:8:25
-  8 │  type Bits = union { int b : 3; };
-    │                          ^^^^^ 
 error: a module's variable must have an initializer
     ┌─ unions.c6:12:3
  12 │  U none;

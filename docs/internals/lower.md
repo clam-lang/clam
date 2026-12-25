@@ -7,6 +7,7 @@ An expression becomes the statements that have its effects, then a Core expressi
 - `&&`, `||` and `?:` become a `Select`, or an `If` when a side that may not be evaluated has effects.
 - Every loop becomes a `Loop`, with its condition before or after the body and a `Break` when it is false. `continue` is a `Break` out of a `Labeled` block around the body alone, so that the step of a `for` still runs.
 - An enum is an integer of its underlying type. `#to_enum` is a `Core.Switch` with the values of the enumerators, whose default leads to a `Fail`.
+- What is read from a bit-field is converted to the type of the member (`load`), as C may read it as an `int`.
 - A union is a `Core.Struct` whose body is `Alternatives`. In C it is a struct with one unnamed union in it, which has the same layout and is passed the same way.
 - An enum union is a `Core.Struct` whose body is `Cases`. A `switch` on one is on its `Tag`, and a payload is a `Payload` of the place it is in, so an operand that is in no place is put in a temporary first.
 - A `Core.Switch` only selects a label to break to. The `switch` is inside a block for its first clause, whose body follows it, both are inside a block for the second, and so on. A clause ends with a `Break` out of the whole, unless it falls through.

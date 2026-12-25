@@ -213,6 +213,10 @@ let no_address span =
     "`&` must be applied to a variable, a member, an element or what a pointer \
      points to"
 
+let address_of_bits span =
+  Diagnostic.error span ~label:"a bit-field"
+    "a bit-field has no address, and must not be pointed to"
+
 let no_members span (ty : Ty.t) =
   let notes =
     match ty with
@@ -254,6 +258,9 @@ let length_not_integer span ty =
 
 let enumerator_not_integer span ty =
   has_type span ty "the value of an enumerator must be an integer"
+
+let width_not_integer span ty =
+  has_type span ty "the width of a bit-field must be an integer"
 
 let slice_of_value span =
   Diagnostic.not_decided span
@@ -304,7 +311,7 @@ let zero_note (without_zero : Ty.field option) =
   match without_zero with
   | None -> "`{}` makes every member zero"
   | Some { name = None; _ } -> failwith "an anonymous member with no zero"
-  | Some { name = Some name; slot } ->
+  | Some { name = Some name; slot; _ } ->
       Format.asprintf
         "`{}` cannot make every member zero: `%s` is of type `%a`, which has \
          no zero"
@@ -567,6 +574,7 @@ let not_constant = must_be_constant "the initializer of a module's variable"
 let length_not_constant = must_be_constant "the length of an array"
 let case_not_constant = must_be_constant "the value of a `case`"
 let enumerator_not_constant = must_be_constant "the value of an enumerator"
+let width_not_constant = must_be_constant "the width of a bit-field"
 
 let missing_cases span (ty : Ty.t) names =
   let text = names |> List.map (Format.asprintf "`%s`") in

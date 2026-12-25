@@ -34,15 +34,10 @@ error: this C type must be used behind a pointer
  14 │      *own::sure();
     │      ^^^^^^^^^^^^ `struct opaque` has no size here
     = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
-    ┌─ main.c6:15:5
- 15 │      own::Bits b;
-    │      ^^^^^^^^^ `Bits` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: `by_value`, which uses the C type `Bits`, is not implemented yet
-    ┌─ main.c6:17:10
+error: expected a value of type `Bits`
+    ┌─ main.c6:17:19
  17 │      own::by_value(1);
-    │           ^^^^^^^^ 
+    │                    ^ has type `int`
 error: `real`, which uses the C type `long double`, is not implemented yet
     ┌─ main.c6:18:10
  18 │      own::real();
