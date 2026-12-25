@@ -11,6 +11,6 @@
 
 ## Driver
 
-`c6c build` checks the root, then each module that it includes, directly or not, and reports every error. If there are none it writes the C files to a temporary directory and runs `cc -std=c23` on them once.
+`c6c build` checks the root, then each module that it includes, directly or not, and reports every error. If there are none it writes the C files to a temporary directory and runs `cc -std=c23` on them once. Strict aliasing is off, as the language has no such rule.
 
 `c6c run` builds into a temporary directory and runs the program. Its exit status is the program's, or 128 and the signal's number if a signal stops it: 134 for a failed check.

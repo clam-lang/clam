@@ -276,7 +276,8 @@ let execute program args =
   status
 
 let run_c_compiler ~output files =
-  match execute "cc" ([ "-std=c23"; "-w"; "-o"; output ] @ files) with
+  let flags = [ "-std=c23"; "-w"; "-fno-strict-aliasing" ] in
+  match execute "cc" (flags @ [ "-o"; output ] @ files) with
   | WEXITED 0 -> ()
   | WEXITED _ | WSIGNALED _ | WSTOPPED _ ->
       raise (Failed "the C compiler could not build the program")
