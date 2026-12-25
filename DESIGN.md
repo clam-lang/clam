@@ -537,7 +537,7 @@ Error handling is result style: errors are values, a function that can fail says
 
 ## Building
 
-There are two programs. `clamc` is the compiler: it turns one module into one C file, and starts no other program. `clam` builds a program: it finds the modules from the root's includes, writes a ninja file and runs ninja. Each module has two steps, `clamc` and then `cc`. Modules are compiled in parallel and, after a change, only those that read what changed. If the C of a module stays as it was, `cc` is not run on it.
+There are two programs. `clamc` is the compiler: it turns one module into one C file, and starts no other program. `clam` builds a program: it finds the modules from the root's includes, writes a ninja file and runs ninja. Each module has two steps, `clamc` and then `cc`. Modules are compiled in parallel and, after a change, only those that read what changed. If the C of a module stays as it was, `cc` is not run on it. `clam check` only does the first step of each module, which finds every error in the Clam code.
 
 `clamc` reads the interfaces of included modules from source, and writes a list of the files it read for ninja, as C compilers do. There is no compiled form of an interface, as there is in OCaml, so no module waits for another. The cost is that an interface, and the C headers it includes, are read again for each module that includes it.
 

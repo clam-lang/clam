@@ -113,6 +113,14 @@ let link_rule { options = { library_paths; libraries; _ }; _ } =
 
 let modules t = t.root :: t.others
 let warnings t = List.map (fun m -> warnings_file (base t m)) (modules t)
+let checked t = Filename.concat t.build_dir "modules.checked"
+
+(* No file has this name. The target stands for the C of the modules. *)
+let check t =
+  let files = List.map (fun m -> c_file (base t m)) (modules t) in
+  Format.asprintf "build %s: phony %s\n"
+    (path (checked t))
+    (String.concat " " files)
 
 let link t =
   let bases = List.map (base t) (modules t) @ [ runtime t ] in
@@ -131,6 +139,7 @@ let ninja t =
     String.concat ""
       (compile t ~role:"--root" t.root :: List.map (compile t ~role:"") t.others);
     compile_runtime t;
+    check t;
     link t;
   ]
   |> String.concat "\n"
