@@ -12,3 +12,15 @@
   target
   operator
   core))
+
+; The two files as strings, so that the compiler has them in it.
+
+(rule
+ (with-stdout-to
+  prelude.ml
+  (progn
+   (echo "let header = {file|")
+   (cat clam.h)
+   (echo "|file}\n\nlet runtime = {file|")
+   (cat runtime.c)
+   (echo "|file}\n"))))

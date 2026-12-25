@@ -31,16 +31,24 @@ let invocation { clamc; clam; command; _ } ~build_dir =
   | _ ->
       invalid_arg "run_case: COMMAND is parse, resolve, check, compile or run"
 
-(* Keep only what a module itself becomes. There is no C if it has an error. *)
-let show_own_c ~directory path =
-  match In_channel.with_open_bin path In_channel.input_all with
-  | "" -> ()
-  | c ->
-      let own =
-        Generated_c.(c |> without_prelude |> portable ~directory) |> String.trim
-      in
-      Out_channel.with_open_bin path (fun channel ->
-          Out_channel.output_string channel (own ^ "\n"))
+let is_hex = function '0' .. '9' | 'a' .. 'f' -> true | _ -> false
+
+(* A part of a name, between two `_`. *)
+let is_hash part = String.length part = 8 && String.for_all is_hex part
+
+(* The C is made the same in every checkout: without the hash of a module's path
+   that each name has, as in `clam_main_f`, and with the paths of headers
+   relative to the module's directory. *)
+let portable ~directory c =
+  String.replace_all ~sub:(directory ^ "/") ~by:"" c
+  |> String.split_on_char '_'
+  |> List.filter (fun part -> not (is_hash part))
+  |> String.concat "_"
+
+let make_portable ~directory path =
+  let c = In_channel.with_open_bin path In_channel.input_all in
+  Out_channel.with_open_bin path (fun channel ->
+      Out_channel.output_string channel (portable ~directory c))
 
 let remove_directory directory =
   if Sys.file_exists directory then (
@@ -124,7 +132,7 @@ let () =
   Sys.chdir cwd;
   Unix.close o;
   Unix.close e;
-  if String.equal command "compile" then show_own_c ~directory stdout_file;
+  if String.equal command "compile" then make_portable ~directory stdout_file;
   outputs
   |> List.iter (fun (ext, f) ->
       if (Unix.stat f).st_size = 0 && not (List.mem ext keep) then Sys.remove f)

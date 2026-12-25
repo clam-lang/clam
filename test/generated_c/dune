@@ -1,5 +1,0 @@
-(library
- (name generated_c)
- (flags
-  (:standard -open Stdx))
- (libraries stdx symbol core c_backend))

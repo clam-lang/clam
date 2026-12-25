@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "bit_fields.clm";
+
 struct clam_bit_fields_m13;
 struct clam_bit_fields_m13 { unsigned int clam_0 : 1; int clam_1 : 4; };
 extern void clam_bit_fields_set(struct clam_bit_fields_m13*, int);
@@ -9,3 +12,4 @@ void clam_bit_fields_set(struct clam_bit_fields_m13* clam_0_f, int clam_1_level)
     int clam_3_tmp = ((int)(*clam_2_tmp).clam_1);
     (*clam_2_tmp).clam_1 = ((int)clam_stored_signed(clam_add_int(clam_3_tmp, 1, 6, 12), (-8LL), 7ULL, 6, 12));
 }
+

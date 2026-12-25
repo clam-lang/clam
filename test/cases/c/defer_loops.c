@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "defer_loops.clm";
+
 extern void clam_extern_done(int) CLAM_SYMBOL("done");
 extern void clam_defer_loops_each(int);
 extern void clam_defer_loops_outer(bool);
@@ -91,3 +94,4 @@ void clam_defer_loops_outer(bool clam_5_b) {
     }
     clam_end_6:;
 }
+

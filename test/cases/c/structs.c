@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "structs.clm";
+
 struct clam_structs_m13;
 struct clam_structs_m51;
 struct clam_structs_m98;
@@ -25,3 +28,4 @@ void clam_structs_move(struct clam_structs_m13* clam_2_p, int clam_3_by) {
 struct clam_structs_m98 clam_structs_nothing(struct clam_structs_m98 clam_5_e) {
     return clam_5_e;
 }
+

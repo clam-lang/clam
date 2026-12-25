@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "defer_return.clm";
+
 extern void clam_extern_done(int) CLAM_SYMBOL("done");
 extern int clam_defer_return_value_first();
 extern int clam_defer_return_exits(int);
@@ -41,3 +44,4 @@ int clam_defer_return_exits(int clam_2_n) {
     }
     return clam_3_tmp;
 }
+

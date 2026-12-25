@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "evaluation_order.clm";
+
 struct clam_array4_int;
 struct clam_array4_int { int clam_0[4]; };
 extern int clam_evaluation_order_next(int);
@@ -29,3 +32,4 @@ void clam_evaluation_order_place(struct clam_array4_int clam_9_xs, int clam_10_i
     int clam_11_tmp = clam_evaluation_order_next(clam_10_i);
     clam_9_xs.clam_0[clam_12_tmp] = clam_11_tmp;
 }
+

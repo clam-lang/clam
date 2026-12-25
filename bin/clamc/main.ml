@@ -96,8 +96,18 @@ let compile options reported role output path =
           write_depfile ~output files depfile
       | { path = None; _ } | { depfile = None; _ } -> ())
 
-let runtime output =
-  write_output output Driver.runtime;
+(* What every program needs, whatever its modules. *)
+type shared = Runtime | Header
+
+let shared_option = function
+  | Runtime -> "--runtime"
+  | Header -> "--runtime-header"
+
+let write_shared output shared =
+  let text =
+    match shared with Runtime -> Driver.runtime | Header -> Driver.header
+  in
+  write_output output text;
   0
 
 (* How far a file is taken. *)
@@ -110,13 +120,14 @@ let run_on path action options reported role output =
   | Check -> Driver.check options path |> finish reported path ~f:ignore
   | Compile -> compile options reported role output path
 
-type input = Runtime | Module_file
+type input = Shared of shared | Module_file
 
 let run input action options reported role output path =
   match (input, path) with
-  | Runtime, None -> runtime output
+  | Shared shared, None -> write_shared output shared
   | Module_file, Some path -> run_on path action options reported role output
-  | Runtime, Some _ -> fail "`--runtime` takes no file"
+  | Shared shared, Some _ ->
+      fail (Format.asprintf "`%s` takes no file" (shared_option shared))
   | Module_file, None -> fail "there is no file to compile"
 
 let action =
@@ -137,10 +148,15 @@ let input =
     value
     & vflag Module_file
         [
-          ( Runtime,
+          ( Shared Runtime,
             info [ "runtime" ]
               ~doc:"Write the C that every program needs once. Takes no FILE."
           );
+          ( Shared Header,
+            info [ "runtime-header" ]
+              ~doc:
+                "Write `clam.h`, which the C of every module includes. Takes \
+                 no FILE." );
         ])
 
 let options =

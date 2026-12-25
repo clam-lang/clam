@@ -460,6 +460,7 @@ let compile options role path =
           { c; files = files_read st }))
 
 let runtime = C_backend.runtime target
+let header = C_backend.header
 
 (* The modules of a program *)
 

@@ -24,15 +24,16 @@ What a build compiles again after a change.
 Everything, and then nothing:
 
   $ build
-  [1/9] clamc main.clm
-  [2/9] clamc shape.clm
-  [3/9] clamc open.clm
-  [4/9] clamc --runtime
-  [5/9] cc target/main/main-3c4f3b90.c
-  [6/9] cc target/main/shape-f514f34f.c
-  [7/9] cc target/main/open-b63d2f69.c
-  [8/9] cc target/main/runtime.c
-  [9/9] link target/main/main
+  [1/10] clamc main.clm
+  [2/10] clamc shape.clm
+  [3/10] clamc open.clm
+  [4/10] clamc --runtime-header
+  [5/10] clamc --runtime
+  [6/10] cc target/main/main-3c4f3b90.c
+  [7/10] cc target/main/shape-f514f34f.c
+  [8/10] cc target/main/open-b63d2f69.c
+  [9/10] cc target/main/runtime.c
+  [10/10] link target/main/main
   $ build
   ninja: no work to do.
   $ ./target/main/main
@@ -88,6 +89,26 @@ that includes it:
   [3/3] link target/main/main
   $ ./target/main/main
   [106]
+  $ build
+  ninja: no work to do.
+
+The header that all of the C includes, when it is gone and when it has changed:
+
+  $ rm target/main/clam.h
+  $ build
+  [1/6] clamc --runtime-header
+  [2/6] cc target/main/main-3c4f3b90.c
+  [3/6] cc target/main/shape-f514f34f.c
+  [4/6] cc target/main/open-b63d2f69.c
+  [5/6] cc target/main/runtime.c
+  [6/6] link target/main/main
+  $ echo '// Another.' >> target/main/clam.h
+  $ build
+  [1/5] cc target/main/main-3c4f3b90.c
+  [2/5] cc target/main/shape-f514f34f.c
+  [3/5] cc target/main/open-b63d2f69.c
+  [4/5] cc target/main/runtime.c
+  [5/5] link target/main/main
   $ build
   ninja: no work to do.
 

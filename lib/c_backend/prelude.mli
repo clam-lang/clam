@@ -1,10 +1,11 @@
-(** C source that does not depend on the program. *)
+(** The C source that does not depend on the program, from the files of the same
+    names here. *)
 
-val text : string
-(** What every module's C starts with: the operations that C leaves undefined in
-    some cases, as functions that check for them. *)
+val header : string
+(** `clam.h`, which every file includes: the operations that C leaves undefined
+    in some cases, as functions that check for them. *)
 
 val runtime : string
-(** What those functions call when a check fails. It is apart from the modules
-    so that they include no C headers, whose declarations could conflict with a
-    program's own [extern] ones. *)
+(** `runtime.c`: what those functions call when a check fails. It is apart from
+    the header so that the modules include no C headers, whose declarations
+    could conflict with a program's own [extern] ones. *)

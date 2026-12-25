@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "globals.clm";
+
 struct clam_array3_int;
 struct clam_array3_int { int clam_0[3]; };
 extern int clam_globals_count;
@@ -14,3 +17,4 @@ int clam_globals_next() {
     clam_globals_count = clam_add_int(clam_globals_count, 1, 6, 21);
     return clam_globals_count;
 }
+

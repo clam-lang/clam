@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "optionals.clm";
+
 struct clam_optionals_m12;
 struct clam_optionals_m12 { int clam_0; struct clam_optionals_m12* clam_1; };
 extern int clam_optionals_asserted(struct clam_optionals_m12*);
@@ -40,3 +43,4 @@ int clam_optionals_length(struct clam_optionals_m12* clam_5_n) {
     clam_end_7:;
     return clam_6_count;
 }
+

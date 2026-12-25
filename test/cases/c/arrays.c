@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "arrays.clm";
+
 struct clam_array3_int;
 struct clam_array2_array3_int;
 struct clam_array3_int { int clam_0[3]; };
@@ -22,3 +25,4 @@ int clam_arrays_fixed(struct clam_array3_int clam_3_xs) {
 int clam_arrays_grid(struct clam_array2_array3_int clam_4_xs, int clam_5_i) {
     return clam_4_xs.clam_0[clam_index_signed(clam_5_i, 2UL, 4, 42)].clam_0[clam_index_signed(1, 3UL, 4, 45)];
 }
+

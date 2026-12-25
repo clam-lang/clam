@@ -71,6 +71,9 @@ val compile : options -> role -> string -> (compiled outcome, failure) result
 val runtime : string
 (** The C that every program needs once, whatever its modules. *)
 
+val header : string
+(** `clam.h`, which the C of every module and {!runtime} include. *)
+
 type scanned = {
   implementation : string;
   interfaces : string list;

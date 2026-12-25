@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "short_circuit.clm";
+
 extern bool clam_short_circuit_check(int);
 extern bool clam_short_circuit_plain(bool, bool);
 extern bool clam_short_circuit_effects(int);
@@ -26,3 +29,4 @@ bool clam_short_circuit_effects(int clam_3_n) {
 int clam_short_circuit_chosen(bool clam_7_up, int clam_8_n) {
     return (clam_7_up ? clam_add_int(clam_8_n, 1, 5, 44) : clam_sub_int(clam_8_n, 1, 5, 52));
 }
+

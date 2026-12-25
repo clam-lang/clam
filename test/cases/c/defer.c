@@ -1,3 +1,6 @@
+#include "clam.h"
+static const char* clam_file = "defer.clm";
+
 extern void clam_extern_done(int) CLAM_SYMBOL("done");
 extern void clam_defer_order(bool);
 extern void clam_defer_block();
@@ -32,3 +35,4 @@ void clam_defer_block() {
     }
     clam_extern_done(2);
 }
+

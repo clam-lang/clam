@@ -17,6 +17,21 @@ The compiler takes one module.
   $ clamc --runtime f.clm
   clamc: `--runtime` takes no file
   [2]
+  $ clamc --runtime-header f.clm
+  clamc: `--runtime-header` takes no file
+  [2]
+
+What it writes compiles with `clam.h` beside it:
+
+  $ mkdir by_hand && clamc f.clm -o by_hand/f.c
+  $ clamc --runtime -o by_hand/runtime.c
+  $ clamc --runtime-header -o by_hand/clam.h
+  $ (cd by_hand && cc -std=c23 -c f.c runtime.c && ls)
+  clam.h
+  f.c
+  f.o
+  runtime.c
+  runtime.o
 
 What is already there keeps its time:
 

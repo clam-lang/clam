@@ -40,11 +40,15 @@ let base t ({ implementation; _ } : Driver.scanned) =
     (Format.asprintf "%s-%s" name (String.take 8 digest))
 
 let runtime t = Filename.concat t.build_dir "runtime"
+let header t = path (Filename.concat t.build_dir "clam.h")
 let c_file base = path (base ^ ".c")
 let object_file base = path (base ^ ".o")
 
-let compile_c base =
-  Format.asprintf "build %s: cc %s\n" (object_file base) (c_file base)
+(* The header has to be there for the first build. After that the depfile says
+   which files include it. *)
+let compile_c t base =
+  Format.asprintf "build %s: cc %s || %s\n" (object_file base) (c_file base)
+    (header t)
 
 (* What a module includes is an input too, and not only in the depfile, so that
    an interface which is new is noticed. *)
@@ -53,12 +57,20 @@ let compile t ~role (scanned : Driver.scanned) =
   Format.asprintf "build %s: clamc %s | %s\n  role = %s\n%s" (c_file base)
     (path scanned.implementation)
     (paths (scanned.interfaces @ [ t.compiler ]))
-    role (compile_c base)
+    role (compile_c t base)
 
 let compile_runtime t =
   let base = runtime t in
-  Format.asprintf "build %s: runtime | %s\n%s" (c_file base) (path t.compiler)
-    (compile_c base)
+  let write file ~option =
+    Format.asprintf "build %s: runtime | %s\n  option = %s\n" file
+      (path t.compiler) option
+  in
+  String.concat ""
+    [
+      write (header t) ~option:"--runtime-header";
+      write (c_file base) ~option:"--runtime";
+      compile_c t base;
+    ]
 
 (* `restat` is for what clamc leaves as it was. *)
 let clamc_rules { compiler; options = { include_paths; defines; _ }; _ } =
@@ -70,9 +82,9 @@ let clamc_rules { compiler; options = { include_paths; defines; _ }; _ } =
     \  restat = 1\n\
     \  description = clamc $in\n\n\
      rule runtime\n\
-    \  command = %s --runtime -o $out\n\
+    \  command = %s $option -o $out\n\
     \  restat = 1\n\
-    \  description = clamc --runtime\n"
+    \  description = clamc $option\n"
     (word compiler)
     (words (flags "I" include_paths @ flags "D" defines))
     (word compiler)
