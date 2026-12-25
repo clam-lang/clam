@@ -1,0 +1,32 @@
+extern int putchar(int c);
+
+bool check_binds_tighter_than_times() { return (int)2.9 * 2 == 4; }
+bool check_of_unary() { unsigned char c = 1; return (unsigned char)-c == 255; }
+bool check_under_unary() { return -(unsigned char)300 == -44; }
+bool check_not() { return !(int)0.5; }
+bool check_two() { return (unsigned char)(int)300.9 == 44; }
+bool check_of_step() { int n = 7; int m = (int)n++; return m == 7 && n == 8; }
+bool check_of_condition() { return (unsigned char)(1 ? 257 : 0) == 1; }
+bool check_long_first() { int n = 2147483647; return (long long)n + 1 == 2147483648; }
+bool check_float() { return (float)0.1 != 0.1; }
+bool check_bool() { return (bool)256 && (bool)0.5; }
+
+void show(bool holds) {
+    putchar(holds ? 'y' : 'n');
+    putchar('\n');
+}
+
+int main() {
+    show(check_binds_tighter_than_times());
+    show(check_of_unary());
+    show(check_under_unary());
+    show(check_not());
+    show(check_two());
+    show(check_of_step());
+    show(check_of_condition());
+    show(check_long_first());
+    show(check_float());
+    show(check_bool());
+    (void)0;
+    return 0;
+}

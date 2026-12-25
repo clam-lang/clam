@@ -38,7 +38,7 @@ One line per test of `tests/single-exec` that has no `.clm` here.
 - 00141: tests only the preprocessor (token pasting)
 - 00142: tests only the preprocessor (`defined` in `#elif`)
 - 00143: Duff's device: `case` labels inside a nested statement
-- 00144: depends on null pointer constants written as casts (`(void *) 0`, `(const void *) 0`) and an integer-pointer cast (`(int) q`); the first has no `#cast` form, as a `void*` is never null
+- 00144: depends on null pointer constants written as casts (`(void *) 0`, `(const void *) 0`) and an integer-pointer cast (`(int) q`); the first is an error, as a `void*` is never null
 - 00145: tests only the preprocessor (`#if` short-circuit evaluation)
 - 00152: tests only the preprocessor (`#line`, `__LINE__`)
 - 00153: tests only the preprocessor (macros expanding to member names)

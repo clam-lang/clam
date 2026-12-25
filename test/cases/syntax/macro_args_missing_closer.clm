@@ -1,2 +1,2 @@
-int a = #cast(int, x;
+int a = #to_enum(int, x;
 int ok;

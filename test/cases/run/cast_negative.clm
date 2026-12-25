@@ -1,5 +1,5 @@
 int main() {
     float f = -1;
-    #cast(unsigned, f);
+    (unsigned)f;
     return 0;
 }

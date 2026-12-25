@@ -9,7 +9,7 @@ int main() {
     c::printf(c"%d %d\n", a::VALUE, b::VALUE);
     c::printf(c"%d %d\n", a::CONSTANT, b::CONSTANT);
     c::fflush(c::stdout);
-    putchar(#cast(int, 'x'));
+    putchar((int)'x');
     putchar(10);
     return 0;
 }

@@ -82,7 +82,7 @@ error: constant does not fit in `int`
     ┌─ anonymous_members.clm:25:13
  25 │      e.key = 1.5;
     │              ^^^ would become `1`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway
 error: cannot assign to a `const` value
     ┌─ anonymous_members.clm:26:5
  26 │      fixed.f = 1;

@@ -7,17 +7,17 @@ error: mismatched types
     ┌─ enums.clm:6:13
   6 │      int n = RED;
     │              ^^^ expected `int`, found `Color`
-    = help: write the conversion: `#cast(int, ...)`
+    = help: write the conversion: `(int)(...)`
 error: mismatched types
     ┌─ enums.clm:7:15
   7 │      float f = RED;
     │                ^^^ expected `float`, found `Color`
-    = help: write the conversion: `#cast(float, ...)`
+    = help: write the conversion: `(float)(...)`
 error: mismatched types
     ┌─ enums.clm:8:14
   8 │      bool b = c;
     │               ^ expected `bool`, found `Color`
-    = help: write the conversion: `#cast(bool, ...)`
+    = help: write the conversion: `(bool)(...)`
 error: mismatched types
     ┌─ enums.clm:9:9
   9 │      c = ONLY;
@@ -26,27 +26,27 @@ error: cannot do arithmetic on `Color`
     ┌─ enums.clm:10:9
  10 │      c = RED | BLUE;
     │          ^^^ expected a number
-    = help: convert it to an integer first: `#cast(int, ...)`
+    = help: convert it to an integer first: `(int)(...)`
 error: cannot do arithmetic on `Color`
     ┌─ enums.clm:11:5
  11 │      c += 1;
     │      ^ expected a number
-    = help: convert it to an integer first: `#cast(int, ...)`
+    = help: convert it to an integer first: `(int)(...)`
 error: cannot do arithmetic on `Color`
     ┌─ enums.clm:12:5
  12 │      c++;
     │      ^ expected a number
-    = help: convert it to an integer first: `#cast(int, ...)`
+    = help: convert it to an integer first: `(int)(...)`
 error: cannot do arithmetic on `Color`
     ┌─ enums.clm:13:9
  13 │      n = -c;
     │          ^^ expected a number
-    = help: convert it to an integer first: `#cast(int, ...)`
+    = help: convert it to an integer first: `(int)(...)`
 error: cannot do arithmetic on `Color`
     ┌─ enums.clm:14:9
  14 │      n = ~c;
     │          ^^ expected a number
-    = help: convert it to an integer first: `#cast(int, ...)`
+    = help: convert it to an integer first: `(int)(...)`
 error: cannot assign to this expression
     ┌─ enums.clm:15:5
  15 │      RED = c;
@@ -59,7 +59,7 @@ error: cannot apply `==` to `Color` and `int`
     ┌─ enums.clm:17:9
  17 │      b = c == 1;
     │          ^^^^^^ the operands have different types
-    = help: convert it to an integer first: `#cast(int, ...)`
+    = help: convert it to an integer first: `(int)(...)`
 error: cannot apply `==` to `Color` and `Other`
     ┌─ enums.clm:18:9
  18 │      b = c == ONLY;
@@ -68,7 +68,7 @@ error: cannot apply `<` to `int` and `Color`
     ┌─ enums.clm:19:9
  19 │      b = 1 < c;
     │          ^^^^^ the operands have different types
-    = help: convert it to an integer first: `#cast(int, ...)`
+    = help: convert it to an integer first: `(int)(...)`
 error: a braced initializer for `Color` is not implemented yet
     ┌─ enums.clm:21:20
  21 │      Color braced = { RED };
@@ -89,4 +89,4 @@ error: mismatched types
     ┌─ enums.clm:26:12
  26 │      return RED;
     │             ^^^ expected `int`, found `Color`
-    = help: write the conversion: `#cast(int, ...)`
+    = help: write the conversion: `(int)(...)`

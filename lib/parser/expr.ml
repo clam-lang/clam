@@ -106,15 +106,14 @@ module Make (T : Grammar_intf.TYPES) = struct
              use `p!.x` if it is never null";
         ]
 
-  let conversion_macro st ~ty ~operand : Source.Diagnostic.note =
+  let as_cast st ~ty ~operand : Source.Diagnostic.note =
     Help
-      (Format.asprintf "use the macro `#cast`: `#cast(%s, %a)`"
+      (Format.asprintf "write a cast: `(%s)%a`"
          (if ty.first = ty.last then "T" else spelled st ty)
          (pp_spelled st) operand)
 
   let as_operator st (keyword : Token.t) ~ty ~operand =
-    invalid_operator st keyword.span "as"
-      ~notes:[ conversion_macro st ~ty ~operand ]
+    invalid_operator st keyword.span "as" ~notes:[ as_cast st ~ty ~operand ]
 
   let assignment_in_expression st =
     error st ~label:"an assignment has no value"
@@ -124,12 +123,6 @@ module Make (T : Grammar_intf.TYPES) = struct
   let comma_operator st =
     invalid_operator st (current st).span ","
       ~notes:[ Help "write the expressions as separate statements" ]
-
-  let c_cast st ~parens ~operand =
-    let ty = { first = parens.first + 1; last = parens.last - 1 } in
-    error_at st (span_of st parens) ~label:"C cast"
-      ~notes:[ conversion_macro st ~ty ~operand ]
-      "C cast syntax is not supported"
 
   let type_arguments_without_colons st ~callee =
     error st ~label:"expected `::` before this"
@@ -173,19 +166,33 @@ module Make (T : Grammar_intf.TYPES) = struct
     | _ -> false
 
   (* What starts an operand and cannot go on from one: after `(T)` it shows a
-     C cast, where `(T) - x` and `(T)(x)` are a subtraction and a call. *)
+     cast, where `(T) - x` and `(T)(x)` are a subtraction and a call. *)
   let operand_only_first : Token.kind -> bool = function
     | Token.Ident _ | Bang | Tilde | Sizeof | Alignof | Generic | Macro_name _
       ->
         true
     | k -> literal_first k
 
-  (* `(p)!` has nothing after it that a C cast would have, as in `(T)!x`. *)
+  (* `(T)!x` is a cast. `(p)!`, `(p)! - x` and `(p)!(x)` are not. *)
   let asserts st position =
     kind_at st position = Token.Bang
-    && not (expr_first (kind_at st (position + 1)))
+    && not (operand_only_first (kind_at st (position + 1)))
 
   let closes_paren k = k = Token.RParen
+
+  (* Whether what is at [position], after `(T)`, makes that a cast or the type
+     of a compound literal, whatever `T` is. In `(T)(U)x` it does, as no
+     operand follows a call. *)
+  let rec shows_type st position =
+    match kind_at st position with
+    | Token.LBrace -> true
+    | LParen -> (
+        match Lookahead.type_before st (position + 1) ~stop:closes_paren with
+        | Some { shape = Type_only; stop = _ } -> true
+        | Some { shape = Name_like | Call_like; stop } ->
+            shows_type st (stop + 1)
+        | None -> false)
+    | k -> operand_only_first k && not (asserts st position)
 
   let path_expr st =
     let m = open_ st in
@@ -426,7 +433,7 @@ module Make (T : Grammar_intf.TYPES) = struct
         ignore (T.type_or_expr st ~stop:(fun _ -> true)));
     close st m C.EAlignof
 
-  (* `(e)`, or the type of a compound literal, `(T){ ... }` *)
+  (* `(e)`, or the type of a compound literal, `(T){ ... }`, or of a cast *)
   and paren st =
     match nth st 1 with
     | Token.Ident _ -> paren_name st
@@ -456,18 +463,13 @@ module Make (T : Grammar_intf.TYPES) = struct
       else close st m C.ErrorTree)
 
   (* What is in the parentheses starts with a name. A type there that is
-     also an expression is a type only before `{`, and before what only a C
+     also an expression is a type only before `{`, and before what only a
      cast would have after it. *)
   and paren_name st =
     match Lookahead.type_before st (position st + 1) ~stop:closes_paren with
     | Some { shape = Type_only; stop = _ } -> paren_type st
     | Some { shape = Name_like | Call_like; stop } ->
-        let after = kind_at st (stop + 1) in
-        if
-          after = Token.LBrace
-          || (operand_only_first after && not (asserts st (stop + 1)))
-        then paren_neutral st
-        else paren_expr st
+        if shows_type st (stop + 1) then paren_neutral st else paren_expr st
     | None -> paren_expr st
 
   and paren_neutral st =
@@ -482,17 +484,14 @@ module Make (T : Grammar_intf.TYPES) = struct
   and after_paren_type st m ~first =
     let parens = { first; last = position st } in
     if at st Token.LBrace then compound_literal st m
-    else if expr_first (nth st 0) then cast st m ~parens
+    else if expr_first (nth st 0) then cast st m
     else (
       parenthesised_type st parens;
       close st m C.ErrorTree)
 
-  (* `(int)x`: C's cast, reported with its operand. *)
-  and cast st m ~parens =
-    let first = position st in
+  and cast st m =
     ignore (unary st);
-    c_cast st ~parens ~operand:{ first; last = position st };
-    close st m C.ErrorTree
+    close st m C.ECast
 
   and compound_literal st m =
     ignore (braced st);

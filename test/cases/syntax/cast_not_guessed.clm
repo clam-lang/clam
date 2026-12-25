@@ -4,5 +4,6 @@ int f() {
     int b = (a) - b;
     int c = (a) * b;
     int d = (a) + (b)[0] + (c).m;
+    int e = (p)! - q + (g)!(1);
     return (a)++;
 }

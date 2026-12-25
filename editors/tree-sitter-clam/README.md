@@ -2,7 +2,7 @@
 
 A tree-sitter grammar and highlight queries for Clam (`.clm` and `.clmi`).
 
-Node names follow the reference parser's kinds in `lib/cst/green.ml`, in snake_case (`FnDecl` is `fn_decl`, `TyName` is `ty_name`). The grammar never looks at how a name is spelled. A block item that begins with a type, a name and then `=`, `;` or `,` is a `var_decl`; anything else that starts with a name is an `expr_stmt` or an `assign_stmt` (`SPEC.md` section 3). Assignment is a statement: an `assign_stmt` is a block item, a statement, or one of the list in the first or last clause of a `for`, and `=` anywhere else is an error. An operand of `sizeof`, `typeof`, `alignas` or a macro that reads as both a type and an expression is a `type_or_expr`.
+Node names follow the reference parser's kinds in `lib/cst/green.ml`, in snake_case (`FnDecl` is `fn_decl`, `TyName` is `ty_name`). The grammar never looks at how a name is spelled. A block item that begins with a type, a name and then `=`, `;` or `,` is a `var_decl`; anything else that starts with a name is an `expr_stmt` or an `assign_stmt` (`SPEC.md` section 3). Assignment is a statement: an `assign_stmt` is a block item, a statement, or one of the list in the first or last clause of a `for`, and `=` anywhere else is an error. `(T)x` is an `e_cast` only where nothing else parses, so `(T)(x)` is an `e_call` and `(T)-x` an `e_binary`. An operand of `sizeof`, `typeof`, `alignas` or a macro that reads as both a type and an expression is a `type_or_expr`.
 
 ## Files
 

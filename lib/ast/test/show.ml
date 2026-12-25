@@ -245,6 +245,9 @@ and expr_s = function
           opt operand_s (Expr_compound.ty c);
           opt (fun b -> expr_s (Expr_braced b)) (Expr_compound.initializer_ c);
         ]
+  | Expr_cast c ->
+      form "cast"
+        [ opt operand_s (Expr_cast.ty c); opt expr_s (Expr_cast.operand c) ]
   | Expr_macro m -> macro_s m
   | Expr_braced b -> form "braced" (List.map init_item_s (Expr_braced.items b))
   | Expr_error _ -> "<error>"

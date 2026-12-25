@@ -3,7 +3,7 @@
 // Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
 
 type myint = int;
-myint x = #cast(myint, 1);
+myint x = (myint)1;
 
 int
 main()

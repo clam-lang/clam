@@ -62,6 +62,10 @@
         "named": true
       },
       {
+        "type": "e_cast",
+        "named": true
+      },
+      {
         "type": "e_compound",
         "named": true
       },
@@ -956,6 +960,29 @@
       "types": [
         {
           "type": "arg_list",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "e_cast",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "_expression",
+          "named": true
+        },
+        {
+          "type": "type",
+          "named": true
+        },
+        {
+          "type": "type_or_expr",
           "named": true
         }
       ]

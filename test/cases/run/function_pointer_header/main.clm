@@ -9,7 +9,7 @@ int never(const void*? a, const void*? b) { return 1; }
 
 int main() {
     c::ops ops = { c"name", twice, nullptr };
-    stdio::printf(c"%d %d\n", ops.apply!(5), #cast(int, ops.close == nullptr));
+    stdio::printf(c"%d %d\n", ops.apply!(5), (int)(ops.close == nullptr));
     ops.close = closed;
     if (void(c::ops*?)*? close = ops.close) close(&ops);
     c::callback* own = twice;
@@ -20,6 +20,6 @@ int main() {
     c::variadic print = stdio::printf;
     print!(c"%s %d\n", c"variadic", 7);
     int[3] xs = { 1, 2, 3 };
-    stdio::printf(c"%d\n", #cast(int, stdlib::bsearch(&xs[0], &xs[0], 3, 4, never) == nullptr));
+    stdio::printf(c"%d\n", (int)(stdlib::bsearch(&xs[0], &xs[0], 3, 4, never) == nullptr));
     return 0;
 }

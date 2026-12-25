@@ -45,5 +45,5 @@ void f(const char[] s, const char* p) {
     switch ("a") { default: }
     p = s;
     s = p;
-    #cast(const char*, s);
+    (const char*)s;
 }

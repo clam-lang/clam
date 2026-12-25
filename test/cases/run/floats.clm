@@ -4,7 +4,7 @@ type Sample = struct { float low; double high; };
 
 double third = 1.0 / 3;
 float third_float = 1.0 / 3;
-double from_float = #cast(double, 0.1f);
+double from_float = (double)0.1f;
 double negative = -(2.5 + 1);
 double infinite = 1 / 0.0;
 double not_a_number = 0.0 / 0.0;
@@ -36,15 +36,15 @@ const char* sign(double x) { return x < 0 ? c"negative" : x > 0 ? c"positive" : 
 
 int main() {
     show(c"third", third);
-    show(c"third_float", #cast(double, third_float));
+    show(c"third_float", (double)third_float);
     show(c"from_float", from_float);
     show(c"negative", negative);
     show(c"infinite", infinite);
     show(c"minus infinite", -infinite);
     c::printf(c"%d %d %d\n", not_a_number == not_a_number, not_a_number != not_a_number, not_a_number < 1);
     c::printf(c"%d %d\n", ordered, chosen);
-    show(c"zeroes", #cast(double, zeroes[2]));
-    show(c"low", #cast(double, samples[1].low));
+    show(c"zeroes", (double)zeroes[2]);
+    show(c"low", (double)samples[1].low);
     show(c"high", samples[1].high);
 
     show(c"hex", 0x1.8p-3);
@@ -53,8 +53,8 @@ int main() {
     show(c"no digits after", 5.);
     show(c"smallest", 4.9e-324 * 0x1p+100);
     show(c"rounded once", 1.00000017881393432617187499f);
-    show(c"rounded twice", #cast(float, 1.00000017881393432617187499));
-    show(c"suffixed", #cast(double, 0.1F));
+    show(c"rounded twice", (float)1.00000017881393432617187499);
+    show(c"suffixed", (double)0.1F);
     show(c"integer", 9007199254740992);
     show(c"integers", 1 + 2 * 3);
 
@@ -68,14 +68,14 @@ int main() {
 
     float f = 0.1;
     f += 0.2;
-    show(c"sum of floats", #cast(double, f));
-    show(c"product of floats", #cast(double, f * f));
+    show(c"sum of floats", (double)f);
+    show(c"product of floats", (double)(f * f));
     f++;
     --f;
-    show(c"stepped", #cast(double, f));
-    show(c"half", #cast(double, half(1)));
+    show(c"stepped", (double)f);
+    show(c"half", (double)half(1));
     f = 16777216;
-    show(c"no wider than a float", #cast(double, f + 1 - f));
+    show(c"no wider than a float", (double)(f + 1 - f));
     double d = 1e308;
     show(c"too large", d * 10);
     d *= 0;
@@ -86,10 +86,10 @@ int main() {
     show(c"after", d);
     show(c"stepped first", ++d);
 
-    show(c"from int", #cast(double, 1 << 4 == 16 ? #cast(int32_t, 16l) : 0));
+    show(c"from int", (double)(1 << 4 == 16 ? (int32_t)16l : 0));
     int16_t small = -300;
-    show(c"from int16_t", #cast(double, #cast(float, small)));
-    show(c"from bool", #cast(double, true));
+    show(c"from int16_t", (double)(float)small);
+    show(c"from bool", (double)true);
 
     if (zero()) c::puts(c"zero is true");
     if (!zero()) c::puts(c"zero is false");
@@ -108,11 +108,11 @@ int main() {
     show(c"sqrt", c::sqrt(2));
     show(c"floor", c::floor(-1.5));
     show(c"strtod", c::strtod(c"2.5", nullptr));
-    show(c"powf", #cast(double, c::powf(2, 0.5)));
+    show(c"powf", (double)c::powf(2, 0.5));
     show(c"M_PI", c::M_PI);
     show(c"DBL_MAX", c::DBL_MAX);
-    show(c"FLT_MIN", #cast(double, c::FLT_MIN));
+    show(c"FLT_MIN", (double)c::FLT_MIN);
     show(c"HUGE_VAL", c::HUGE_VAL);
-    c::printf(c"%d %g %g\n", 1, #cast(float, 1.5), 2.5f);
+    c::printf(c"%d %g %g\n", 1, (float)1.5, 2.5f);
     return 0;
 }

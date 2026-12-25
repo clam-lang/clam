@@ -1,0 +1,107 @@
+error: expected a value, found a type
+    ┌─ cast_misread.clm:6:5
+  6 │      (Word)-n;
+    │      ^^^^^^ not a value
+    = help: put the operand of a cast in parentheses, as in `(T)(-x)`
+error: expected a value, found a type
+    ┌─ cast_misread.clm:7:5
+  7 │      (Word)+n;
+    │      ^^^^^^ not a value
+    = help: put the operand of a cast in parentheses, as in `(T)(-x)`
+error: expected a value, found a type
+    ┌─ cast_misread.clm:8:5
+  8 │      (Word)*p;
+    │      ^^^^^^ not a value
+    = help: put the operand of a cast in parentheses, as in `(T)(-x)`
+error: pointer arithmetic is not implemented yet
+    ┌─ cast_misread.clm:8:5
+  8 │      (Word)*p;
+    │      ^^^^^^^^ 
+error: expected a value, found a type
+    ┌─ cast_misread.clm:9:5
+  9 │      (uintptr_t)&n;
+    │      ^^^^^^^^^^^ not a value
+    = help: put the operand of a cast in parentheses, as in `(T)(-x)`
+error: expected a value, found a type
+    ┌─ cast_misread.clm:10:9
+ 10 │      n * (Word)-n;
+    │          ^^^^^^ not a value
+    = help: put the operand of a cast in parentheses, as in `(T)(-x)`
+error: expected a value, found a type
+    ┌─ cast_misread.clm:11:5
+ 11 │      (Word) == n;
+    │      ^^^^^^ not a value
+    = help: put the operand of a cast in parentheses, as in `(T)(-x)`
+error: ambiguous cast
+    ┌─ cast_misread.clm:12:5
+ 12 │      (Word)(point).x;
+    │      ^^^^^^^^^^^^^ in C the cast applies to what follows too
+    = help: add parentheses to say what is cast, as in `((T)(x)).y` or `(T)((x).y)`
+error: ambiguous cast
+    ┌─ cast_misread.clm:13:5
+ 13 │      (Address)(at).x;
+    │      ^^^^^^^^^^^^^ in C the cast applies to what follows too
+    = help: add parentheses to say what is cast, as in `((T)(x)).y` or `(T)((x).y)`
+error: ambiguous cast
+    ┌─ cast_misread.clm:14:5
+ 14 │      (Address)(p)[0];
+    │      ^^^^^^^^^^^^ in C the cast applies to what follows too
+    = help: add parentheses to say what is cast, as in `((T)(x)).y` or `(T)((x).y)`
+error: ambiguous cast
+    ┌─ cast_misread.clm:15:5
+ 15 │      (Word)(n)++;
+    │      ^^^^^^^^^ in C the cast applies to what follows too
+    = help: add parentheses to say what is cast, as in `((T)(x)).y` or `(T)((x).y)`
+error: ambiguous cast
+    ┌─ cast_misread.clm:16:5
+ 16 │      (Address)(p)[0..1];
+    │      ^^^^^^^^^^^^ in C the cast applies to what follows too
+    = help: add parentheses to say what is cast, as in `((T)(x)).y` or `(T)((x).y)`
+error: ambiguous cast
+    ┌─ cast_misread.clm:17:5
+ 17 │      (Word)(n)(n);
+    │      ^^^^^^^^^ in C the cast applies to what follows too
+    = help: add parentheses to say what is cast, as in `((T)(x)).y` or `(T)((x).y)`
+error: ambiguous cast
+    ┌─ cast_misread.clm:18:5
+ 18 │      (Word)(uint8_t)(n);
+    │      ^^^^^^^^^^^^^^^ in C the cast applies to what follows too
+    = help: add parentheses to say what is cast, as in `((T)(x)).y` or `(T)((x).y)`
+error: ambiguous cast
+    ┌─ cast_misread.clm:19:5
+ 19 │      (Address)(at).f(n);
+    │      ^^^^^^^^^^^^^ in C the cast applies to what follows too
+    = help: add parentheses to say what is cast, as in `((T)(x)).y` or `(T)((x).y)`
+error: ambiguous cast
+    ┌─ cast_misread.clm:20:5
+ 20 │      (Address)(at).x = 1;
+    │      ^^^^^^^^^^^^^ in C the cast applies to what follows too
+    = help: add parentheses to say what is cast, as in `((T)(x)).y` or `(T)((x).y)`
+error: invalid operand of a cast
+    ┌─ cast_misread.clm:21:5
+ 21 │      (Word)();
+    │      ^^^^^^^^ expected one value
+error: invalid operand of a cast
+    ┌─ cast_misread.clm:22:5
+ 22 │      (Word)(n, n);
+    │      ^^^^^^^^^^^^ expected one value
+error: casting `Point` to `int` is invalid
+    ┌─ cast_misread.clm:23:5
+ 23 │      (Word)(point);
+    │      ^^^^^^^^^^^^^ invalid cast
+error: expected a function, found `int`
+    ┌─ cast_misread.clm:24:6
+ 24 │      (n)(p);
+    │       ^ not a function
+error: expected a value, found a type
+    ┌─ cast_misread.clm:25:5
+ 25 │      Word(n);
+    │      ^^^^ not a value
+error: expected a value, found a type
+    ┌─ cast_misread.clm:26:7
+ 26 │      ((Word))(n);
+    │        ^^^^ not a value
+error: this macro is not implemented yet
+    ┌─ cast_misread.clm:27:5
+ 27 │      #cast(Word, n);
+    │      ^^^^^^^^^^^^^^ 

@@ -29,7 +29,7 @@ error: constant does not fit in `int`
     ┌─ unions.clm:16:14
  16 │  U second = { 1.5 };
     │               ^^^ would become `1`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway
 error: no member `z` on type `U`
     ┌─ unions.clm:17:14
  17 │  U other = { .z = 1 };
@@ -129,12 +129,12 @@ error: cannot assign to a `const` value
     │      ^ `Const` has a `const` member
 error: casting `U` to `int` is invalid
     ┌─ unions.clm:49:5
- 49 │      #cast(int, u);
-    │      ^^^^^^^^^^^^^ invalid cast
+ 49 │      (int)u;
+    │      ^^^^^^ invalid cast
 error: casting `int` to `U` is invalid
     ┌─ unions.clm:50:5
- 50 │      #cast(U, 1);
-    │      ^^^^^^^^^^^ invalid cast
+ 50 │      (U)1;
+    │      ^^^^ invalid cast
 error: mismatched types
     ┌─ unions.clm:52:26
  52 │      union { int i; } b = a;

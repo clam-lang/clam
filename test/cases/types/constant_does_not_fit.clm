@@ -20,7 +20,7 @@ void f(int n, bool b) {
     a = ~0x80;
     unsigned u = -5000000000;
     u = -0.5;
-    n = #cast(long, 1) << 40;
+    n = (long)1 << 40;
     a = true ? 300 : 1;
     takes(300, 1e39);
     s: switch (n) { case 5000000000: break; default: break; }
@@ -31,8 +31,8 @@ unsigned long ones = ~0;
 unsigned char mask = ~0x0f;
 unsigned char lowest = -128;
 unsigned char largest = 255;
-unsigned char cast = #cast(unsigned char, 300);
-int cast_fraction = #cast(int, 3.7);
+unsigned char cast = (unsigned char)300;
+int cast_fraction = (int)3.7;
 int whole = 3.0;
 int letter = 'a';
 float rounded = 0.1;

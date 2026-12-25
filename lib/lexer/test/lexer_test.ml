@@ -229,9 +229,9 @@ let%expect_test "adjacent string literals are separate tokens" =
 
 let%expect_test "macro names" =
   dump_joined
-    {xx|#cast(int, x) #include "x" #if #else #sizeof #type #_x1 #`type` %:as|xx};
+    {xx|#to_enum(int, x) #include "x" #if #else #sizeof #type #_x1 #`type` %:as|xx};
   [%expect
-    {| 1:0 #cast ^( ^int ^, x ^) #include "x" #if #else #sizeof #type #_x1 #type #as EOF |}]
+    {| 1:0 #to_enum ^( ^int ^, x ^) #include "x" #if #else #sizeof #type #_x1 #type #as EOF |}]
 
 let%expect_test "a lone #" =
   dump {xx|# include # 1 #"x" ## #|xx};

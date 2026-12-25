@@ -1,0 +1,9 @@
+// No operand follows a call, so `(T)(U)x` is two casts.
+void f() {
+    auto a = (T)(U)x;
+    auto b = (T)(int)-1;
+    auto c = (T)(m::U)(V)"s";
+    auto d = (T)(U){ 1 };
+    auto e = (T)(U*)&x;
+    auto g = (int)(T)x.y[0];
+}

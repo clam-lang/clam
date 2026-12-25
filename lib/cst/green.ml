@@ -117,6 +117,7 @@ type kind =
           [TypeOrExpr] *)
   | EAlignof
   | ECompound  (** [(T){ ... }]: a [Type] or [TypeOrExpr], then an [EBraced] *)
+  | ECast  (** [(T)x]: a [Type] or [TypeOrExpr], then an expression *)
   | EField
   | EMacro  (** [#name], [#name "string"] or [#name(a, T)] *)
   | MacroArgs  (** each a [Type], a [TypeOrExpr] or an expression *)

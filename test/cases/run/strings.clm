@@ -11,13 +11,13 @@ const char[][] words = { "a", "", "bcd" };
 const char16_t[] wide = u"h\u00e9\U0001F600";
 
 void print(const char[] text) {
-    for (size_t i = 0; i < text.len; i++) putchar(#cast(int, text[i]));
+    for (size_t i = 0; i < text.len; i++) putchar((int)text[i]);
     putchar('\n');
 }
 
 void number(size_t n) {
     if (n >= 10) number(n / 10);
-    putchar(#cast(int, "0123456789"[n % 10]));
+    putchar((int)"0123456789"[n % 10]);
 }
 
 void line(size_t n) { number(n); putchar('\n'); }
@@ -46,14 +46,14 @@ int main() {
     line(words.len);
     line(words[2].len);
     line(wide.len);
-    line(#cast(size_t, wide[1]));
-    line(#cast(size_t, wide[2]));
+    line((size_t)wide[1]);
+    line((size_t)wide[2]);
     line(U"\U0001F600".len);
-    line(#cast(size_t, U"\U0001F600"[0]));
-    line(#cast(size_t, L"é"[0]));
-    line(#cast(size_t, 'a'));
+    line((size_t)U"\U0001F600"[0]);
+    line((size_t)L"é"[0]);
+    line((size_t)'a');
     line("\x7f" "1"[1] == '1' ? 1 : 0);
-    line(#cast(size_t, c"xyz"[3]));
+    line((size_t)c"xyz"[3]);
 
     const char[] later;
     later = "later";

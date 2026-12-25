@@ -76,7 +76,7 @@ The grammar is context free: the parser never needs to know whether a name is a 
 - There are no declarators. A declaration is a type written whole, then a name: `int* p`, `char[4096] buf`, `bool(int)* pred`. The `*` belongs to the type, not the name.
 - One declaration can declare several variables, and all of them have the written type: `int* a, b;` is two `int*`, unlike C.
 - A declared name is never in parentheses. `T (x);` is always a call.
-- There is no C cast syntax and no conversion operator. A cast is written `#cast(T, x)`, a built-in macro. Its type is one macro argument, so there is no question of where it ends.
+- A cast is C's, `(T)x`. The parser does not know whether `T` is a type, so it goes by what is around the name, as C# does. `(int)x` and `(T*)x` can only be casts, and so can a name in parentheses with only an operand after it, as in `(T)x` and `(T)1`. `(T)(x)` has the tree of a call, and is a cast if `T` turns out to be a type. `(T)-x`, `(T)+x`, `(T)*x` and `(T)&x` are always binary operators. If `T` is a type that is an error, and the cast is written `(T)(-x)`. So is `(T)(x).y`, where C casts `(x).y`. Accepting these as C does would mean applying precedence after names are resolved, which is not worth it for a pair of parentheses. An earlier draft had a macro, `#cast(T, x)`, instead.
 - Type suffixes stay postfix, `T*`, `T*?`, `T[]`. Prefix forms (`*T`, `?*T`, `[]T`) would be easier to parse, but declarations would no longer read as C, and with `type name` order that matters more.
 - The operand of `sizeof` is parsed as type-or-expression and resolved during name resolution.
 - `<` opens a type argument list only where a type is expected, or after `::`. In `Vec<Vec<int>>` the `>>` closes two lists.
@@ -404,13 +404,13 @@ An enum is C's, except that it is a type of its own and does not mix with intege
 type Color = enum { RED, GREEN, BLUE };
 
 Color c = RED;              // RED is a Color
-int n = #cast(int, c);
+int n = (int)c;
 c = #to_enum(Color, n);     // checked: some enumerator has the value
 ```
 
 - There is no implicit conversion in either direction. `c = 1;`, `c == 1` and `RED | BLUE` are errors.
-- `#cast` converts an enum to a number.
-- `#to_enum(T, n)` is the only way from an integer to an enum. C lets an enum hold a value that no enumerator has, which a `switch` that covers every enumerator would miss. It is a macro of its own, and not a `#cast`, since it is checked.
+- A cast converts an enum to a number.
+- `#to_enum(T, n)` is the only way from an integer to an enum. C lets an enum hold a value that no enumerator has, which a `switch` that covers every enumerator would miss. It is a macro, and not a cast, since it is checked.
 - Two values of one enum are compared, also with `<`, and used as a condition, as in C.
 - C code can still return a value that no enumerator has. A `switch` with no `default` checks that its value has a case.
 - An enum that comes from a C header is an integer type, for now, and so are its enumerators: `enum m::color` is another name for `int`. C headers use enums for sets of flags, `READ | WRITE`, whose value no enumerator has, and nothing in a header says which kind an enum is. This is not consistent with the enums written here, and may change.
@@ -501,8 +501,8 @@ outer: for (size_t i = 0; i < n; i++) {
 - `typedef` and `goto` stay reserved. Using one is an error that names the replacement.
 - Besides those between numbers, coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, adding `const`, any pointer to `void*`, and an array to a slice. They apply to an initializer, an assignment, an argument, a `return` and the parts of a braced initializer, and they chain: an `int*` can be passed as a `void*?`, and so can an `int*?`, as to C's `free`. As in C, pointers compared with `==` or `!=`, or selected by `?:`, may differ in type when one coerces to the other.
 - Arithmetic is C's in full: the promotions, the conversions between operands of different types and on assignment, the types of literals and constants, `bool` as a number, and `int` as the type of a comparison. Stricter rules were tried, with no promotions, no implicit numeric conversions and literals that take their type from context. Each either gave the same text another result than C or needed exceptions of its own. What C leaves undefined is still checked, such as signed overflow and a floating value too large for the integer type it is converted to.
-- A constant that does not fit the type it is assigned to is an error, as in `uint8_t c = 300;`, and `#cast` says that it is meant. What is obviously wrong should fail. The value of a variable converts as in C, since nothing says that it is wrong. `unsigned all = -1;` stays valid, being C's way to write every bit. A bit-field is stricter for the same reason: it stops the program for a variable too.
-- `#cast(T, x)` is C's cast in another syntax, with the same semantics, also between pointer types, between integers and pointers, and to remove `const`. An earlier draft had it make only safe conversions, with `#trunc` and a `ptr` module for the rest. Once numbers convert as in C, that split has little left to protect. It does not remove a check for null: what may be null, a `T*?` or an integer, converts only to a type that may be null too, so `#cast(int*, malloc(n))` is an error.
+- A constant that does not fit the type it is assigned to is an error, as in `uint8_t c = 300;`, and a cast says that it is meant. What is obviously wrong should fail. The value of a variable converts as in C, since nothing says that it is wrong. `unsigned all = -1;` stays valid, being C's way to write every bit. A bit-field is stricter for the same reason: it stops the program for a variable too.
+- A cast has C's semantics, also between pointer types, between integers and pointers, and to remove `const`. An earlier draft had casts make only safe conversions, with `#trunc` and a `ptr` module for the rest. Once numbers convert as in C, that split has little left to protect. A cast does not remove a check for null: what may be null, a `T*?` or an integer, converts only to a type that may be null too, so `(int*)malloc(n)` is an error.
 - `.` reaches a member through a pointer, through any number of levels: `p.x`, and `pp.x` for a `Point**`. There is no `->`; writing it is an error that names `.`.
 - Operands and arguments are evaluated from left to right. C leaves the order open, so the same program can behave differently with another compiler.
 - Control must not be able to reach the end of a function that must return a value. The rule looks only at the shape of the body, and at whether a loop's condition is a constant that is true, as in `while (true)` with no `break`. This includes `main`: C returns 0 at its end, but that would be a special case for one name, and leaving out the `return` is an error here rather than another meaning.
@@ -589,7 +589,6 @@ module stdio = #include "<stdio.h>";
 const unsigned char[] logo = #embed "logo.png";
 log(#file, #line, "starting");
 float f = #bitcast(float, bits);
-long n = #cast(long, i);
 ```
 
 An invocation has one of three forms, so the parser never needs to know which macro it is looking at:
@@ -614,7 +613,6 @@ Built-in macros:
 | `#embed "path"` | The contents of a file, as `const unsigned char[]` |
 | `#error "msg"`, `#warning "msg"` | A compile error or warning if the code is reached by the compiler |
 | `#file`, `#line`, `#func` | The current file name, line number and function name |
-| `#cast(T, x)` | C's cast, `(T)x` |
 | `#to_enum(T, x)` | The integer `x` as the enum `T`, checked to be the value of an enumerator |
 
 Reinterpreting the bits of a value, `#bitcast(T, x)`, will also be a macro. As with Zig's `@bitCast`, the two types must have the same size and neither may be a pointer.
@@ -636,7 +634,7 @@ Only built-in macros exist in the first version.
 - C23 features the first version rejects, to be decided later: `_Atomic`, `_Generic`, `_BitInt`, variadic function definitions, flexible array members and variable-length arrays.
 - An easy way to make a distinct type that is held by value, such as a `Fd` that is an `int` underneath but does not mix with one. An abstract type is used only behind a pointer, and a struct with one member works but is clumsy.
 - A NUL-terminated slice type, as in Zig, so that a string known to be terminated can be passed to C without copying. Until then the `cstr` module copies.
-- An `as` operator, `x as T`, as a shorter spelling of `#cast(T, x)`. `as` is reserved for it. It needs a rule for where the type ends; the candidate is Rust's precedence (tighter than `*`, looser than unary) with a suffixed type in parentheses, `x as (int*?)`.
+- An `as` operator, `x as T`, as another spelling of `(T)x`. `as` is reserved for it. It needs a rule for where the type ends; the candidate is Rust's precedence (tighter than `*`, looser than unary) with a suffixed type in parentheses, `x as (int*?)`.
 - Conditional compilation below the level of a module. An attribute, `[[cfg(expr)]]`, was in an earlier draft and has been removed; a built-in macro may do this instead.
 
 Nothing in the first version may depend on these. In particular, formatted printing uses C variadics with a compiler-checked format string.

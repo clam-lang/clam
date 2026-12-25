@@ -25,7 +25,7 @@ error: constant does not fit in `int`
     ┌─ enum_union_values.clm:12:21
  12 │      s = { .circle = 1.5 };
     │                      ^^^ would become `1`
-    = help: use `#cast(int, ...)` to convert it anyway
+    = help: use `(int)(...)` to convert it anyway
 error: expected `=`, found `}`
     ┌─ enum_union_values.clm:13:19
  13 │      s = { .circle };
@@ -98,8 +98,8 @@ error: cannot do arithmetic on `Shape`
     │          ^ expected a number
 error: casting `Shape` to `int` is invalid
     ┌─ enum_union_values.clm:30:9
- 30 │      n = #cast(int, s);
-    │          ^^^^^^^^^^^^^ invalid cast
+ 30 │      n = (int)s;
+    │          ^^^^^^ invalid cast
 error: missing elements in initializer of `Shape[2]`
     ┌─ enum_union_values.clm:31:21
  31 │      Shape[2] many = {};

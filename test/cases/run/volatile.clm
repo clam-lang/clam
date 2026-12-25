@@ -70,7 +70,7 @@ int main() {
         default:
     }
     switch (shape) {
-        case .side(side): c::printf(c"%d %d\n", side, #cast(int, color == BLUE)); break;
+        case .side(side): c::printf(c"%d %d\n", side, (int)(color == BLUE)); break;
         default:
     }
     volatile bool on = x > 0 && ticks != 0;
@@ -78,6 +78,6 @@ int main() {
     Shared shared = parameter(1);
     volatile double half = 0.5;
     half *= 3;
-    c::printf(c"%d %d %g\n", shared, #cast(int, on), half);
+    c::printf(c"%d %d %g\n", shared, (int)on, half);
     return 0;
 }

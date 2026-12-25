@@ -171,5 +171,5 @@ error: mismatched types
     │          ^ expected `const char[]`, found `const char*`
 error: casting `const char[]` to `const char*` is invalid
     ┌─ strings.clm:48:5
- 48 │      #cast(const char*, s);
-    │      ^^^^^^^^^^^^^^^^^^^^^ invalid cast
+ 48 │      (const char*)s;
+    │      ^^^^^^^^^^^^^^ invalid cast

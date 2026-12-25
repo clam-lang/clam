@@ -182,6 +182,9 @@ let rec expr st scope e =
   | Expr_compound e ->
       Option.iter (operand st scope) (Expr_compound.ty e);
       Option.iter (braced st scope) (Expr_compound.initializer_ e)
+  | Expr_cast e ->
+      Option.iter (operand st scope) (Expr_cast.ty e);
+      sub (Expr_cast.operand e)
   | Expr_macro m -> macro st scope e m
   | Expr_braced e -> braced st scope e
 

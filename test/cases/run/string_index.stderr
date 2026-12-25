@@ -1,2 +1,2 @@
-string_index.clm:1:55: check failed: index out of bounds
+string_index.clm:1:49: check failed: index out of bounds
 exit status 134

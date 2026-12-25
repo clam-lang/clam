@@ -387,7 +387,7 @@ let%expect_test "macro invocations" =
   show
     {xx|#error "unsupported";
 [[a]] #check(int, 1 + 2);
-auto a = #cast(long, n) + #line - #bitcast(float, bits[0]);
+auto a = #to_enum(long, n) + #line - #bitcast(float, bits[0]);
 auto b = #embed "logo" "png";
 auto c = #embed("a")[0] + #sizeof_like(f(x), T*, { 1 });
 void f() { #warning "todo"; log(#file, #func); #trace(); }|xx};
@@ -395,7 +395,7 @@ void f() { #warning "todo"; log(#file, #func); #trace(); }|xx};
     {|
     (macro-declaration (#error "unsupported"))
     (macro-declaration (attrs a) (#check (type int) (expr (+ 1 2))))
-    (var auto inferred (a (- (+ (#cast (type long) (either (type n) (expr n))) (#line)) (#bitcast (type float) (either (type (array 0 bits)) (expr (index bits 0)))))))
+    (var auto inferred (a (- (+ (#to_enum (type long) (either (type n) (expr n))) (#line)) (#bitcast (type float) (either (type (array 0 bits)) (expr (index bits 0)))))))
     (var auto inferred (b (#embed "logo" "png")))
     (var auto inferred (c (+ (index (#embed (expr "a")) 0) (#sizeof_like (either (type (fn f x)) (expr (call f x))) (type (ptr T)) (expr (braced 1))))))
     (fn f (params) void (block (expr (#warning "todo")) (expr (call log (#file) (#func))) (expr (#trace))))
@@ -411,12 +411,10 @@ typedef int word;|xx};
   [%expect
     {|
     t:1:11: error: invalid operator `->`
-    t:1:17: error: C cast syntax is not supported
-    t:1:26: error: C cast syntax is not supported
     t:2:12: error: invalid operator `as`
     t:3:12: error: invalid operator `,`
     t:5:1: error: `typedef` is not supported
-    (var auto inferred (a (+ (+ (. p x) <error>) <error>)))
+    (var auto inferred (a (+ (+ (. p x) (cast (type int) y)) (cast (either (type T) (expr T)) z))))
     (var auto inferred (b <error>))
     (var auto inferred (d (paren <error>)))
     (var auto inferred (g (- (+ (call (paren x) y) (paren a)) b)))

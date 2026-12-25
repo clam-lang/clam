@@ -13,6 +13,16 @@ val functions_in_order : Source.Span.t -> operator:string -> Diagnostic.t
 val not_a_condition : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_switchable : Source.Span.t -> Ty.t -> Diagnostic.t
 val type_as_value : Source.Span.t -> Diagnostic.t
+
+val type_in_parens : Source.Span.t -> Diagnostic.t
+(** `(T)` where a value must be, as in `(T)-x`, which C reads as a cast. *)
+
+val cast_before_postfix : Source.Span.t -> Diagnostic.t
+(** `(T)(x)` in `(T)(x).y`. *)
+
+val cast_operands : Source.Span.t -> Diagnostic.t
+(** `(T)()` and `(T)(x, y)`. *)
+
 val not_a_pointer : Source.Span.t -> Ty.t -> Diagnostic.t
 val void_pointer : Source.Span.t -> Diagnostic.t
 val optional_pointer : Source.Span.t -> Ty.t -> Diagnostic.t

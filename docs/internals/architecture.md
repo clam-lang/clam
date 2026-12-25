@@ -31,7 +31,7 @@ A thin slice goes through every phase to a running program first. Features are t
 
 1. The slice: functions, `int` and `bool`, locals, statements, calls, `extern`, two files joined by `#include` with a `.clmi` for one of them, and the C backend.
 2. Structs and pointers.
-3. Every integer type, with `#cast`.
+3. Every integer type, with casts.
 4. Arrays and slices.
 5. `const` and string literals.
 6. Abstract types of a `.clmi`. Those of a module type come with functors.

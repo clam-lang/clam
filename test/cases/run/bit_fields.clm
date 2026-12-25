@@ -27,7 +27,7 @@ unsigned int trace(unsigned int n) {
 }
 
 void show(const Flags* f) {
-    c::printf(c"%u %u %d %d %d %d ", f.ready, f.mode, f.level, #cast(int, f.on), #cast(int, f.color), #cast(int, f.below));
+    c::printf(c"%u %u %d %d %d %d ", f.ready, f.mode, f.level, (int)f.on, (int)f.color, (int)f.below);
     c::printf(c"%d %d %llx %d\n", f.small, f.other, f.wide, f.whole);
 }
 
@@ -57,7 +57,7 @@ int main() {
     }
     unsigned int before = f.mode++;
     c::printf(c"%u %u\n", before, f.mode);
-    c::printf(c"%d\n", #cast(int, f.mode - 7 == 0));
+    c::printf(c"%d\n", (int)(f.mode - 7 == 0));
 
     Either e = { .all = 0xff };
     e.low = 0;

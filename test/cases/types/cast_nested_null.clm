@@ -1,31 +1,31 @@
 void rejected(int*?* p, int*?*? maybe, int*?** deep, int*?[4]* array,
               int*?[]* slices, void*?* untyped, const int*?* fixed,
               void(int)*?* handlers) {
-    #cast(int**, p);
-    #cast(int**?, p);
-    #cast(char**, p);
-    #cast(int**?, maybe);
-    #cast(int***, deep);
-    #cast(int*[4]*, array);
-    #cast(int*[]*, slices);
-    #cast(char**, untyped);
-    #cast(int**, fixed);
-    #cast(void(int)**, handlers);
+    (int**)p;
+    (int**?)p;
+    (char**)p;
+    (int**?)maybe;
+    (int***)deep;
+    (int*[4]*)array;
+    (int*[]*)slices;
+    (char**)untyped;
+    (int**)fixed;
+    (void(int)**)handlers;
 }
 
 void accepted(int*?* p, int** never, int*?*? maybe, const int*?* fixed,
               int(int*?)* takes, int*?(int)* gives) {
-    #cast(char*?*, p);
-    #cast(int*?*?, p);
-    #cast(int*?*, fixed);
-    #cast(char*?*?, maybe);
-    #cast(int*?*, never);
-    #cast(void*, p);
-    #cast(int**, #cast(void*, p));
-    #cast(long*, p);
-    #cast(int*, (*p)!);
-    #cast(int(int*)*, takes);
-    #cast(int*(int)*, gives);
+    (char*?*)p;
+    (int*?*?)p;
+    (int*?*)fixed;
+    (char*?*?)maybe;
+    (int*?*)never;
+    (void*)p;
+    (int**)((void*)p);
+    (long*)p;
+    (int*)(*p)!;
+    (int(int*)*)takes;
+    (int*(int)*)gives;
 }
 
 int main() { return 0; }

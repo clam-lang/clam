@@ -4,7 +4,7 @@ Invocation forms
 
 auto a = #line;
 auto b = #embed "logo.png";
-auto c = #cast(long, i);
+auto c = #to_enum(Color, i);
 auto d = #table "data" [0] + #count(a, b).len;
 
 ------------------------------------------------------------
@@ -29,8 +29,9 @@ auto d = #table "data" [0] + #count(a, b).len;
       (e_macro
         (macro_name)
         (macro_args
-          (type
-            (ty_basic))
+          (type_or_expr
+            (path
+              (identifier)))
           (type_or_expr
             (path
               (identifier)))))))

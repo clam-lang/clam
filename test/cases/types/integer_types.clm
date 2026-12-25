@@ -30,20 +30,20 @@ int8_t in_function() {
 int id(int n) { return n; }
 
 void conversions(char c, int n, unsigned u, bool b) {
-    long l = #cast(long, n);
-    l = #cast(long, u);
-    l = #cast(long, id(n));
-    l = #cast(long, id(id(n)) + 1);
-    l = #cast(long, 5);
-    l = #cast(long, b);
-    int8_t s = #cast(int8_t, -128);
-    n = #cast(int, n);
-    n = #cast(int, c);
-    n = #cast(int, b) + #cast(int, b);
-    n = #cast(int, l);
-    n = #cast(int, l);
-    void*? v = #cast(void*?, &n);
-    int*? null = #cast(int*?, nullptr);
+    long l = (long)n;
+    l = (long)u;
+    l = (long)id(n);
+    l = (long)(id(id(n)) + 1);
+    l = (long)5;
+    l = (long)b;
+    int8_t s = (int8_t)(-128);
+    n = (int)n;
+    n = (int)c;
+    n = (int)b + (int)b;
+    n = (int)l;
+    n = (int)l;
+    void*? v = (void*?)&n;
+    int*? null = (int*?)nullptr;
     u = -1;
     bool one = 1;
     auto wide = 3000000000;

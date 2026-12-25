@@ -3,16 +3,11 @@ error: invalid operator `->`
   3 │      int a = p->x;
     │               ^^ not an operator
     = help: use `.` to access a member through a pointer
-error: C cast syntax is not supported
-    ┌─ mistakes_expressions.clm:4:14
-  4 │      long b = (long)a;
-    │               ^^^^^^ C cast
-    = help: use the macro `#cast`: `#cast(long, a)`
 error: invalid operator `as`
     ┌─ mistakes_expressions.clm:5:15
   5 │      int c = a as int;
     │                ^^ not an operator
-    = help: use the macro `#cast`: `#cast(int, a)`
+    = help: write a cast: `(int)a`
 error: invalid operator `,`
     ┌─ mistakes_expressions.clm:6:15
   6 │      int d = (a, b);

@@ -1,5 +1,5 @@
 // What is between a mistake and the closing bracket on its line is skipped.
-int a = #cast(int; x);
+int a = #to_enum(int; x);
 int b = f(1 2 3, 4);
 int c = xs[1 2];
 int ok = 1;

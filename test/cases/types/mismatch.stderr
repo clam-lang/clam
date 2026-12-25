@@ -40,12 +40,12 @@ error: mismatched types
     ┌─ mismatch.clm:15:9
  15 │      n = c;
     │          ^ expected `int`, found `Color`
-    = help: write the conversion: `#cast(int, ...)`
+    = help: write the conversion: `(int)(...)`
 error: mismatched types
     ┌─ mismatch.clm:16:9
  16 │      b = c;
     │          ^ expected `bool`, found `Color`
-    = help: write the conversion: `#cast(bool, ...)`
+    = help: write the conversion: `(bool)(...)`
 error: mismatched types
     ┌─ mismatch.clm:17:9
  17 │      c = n;
@@ -80,7 +80,7 @@ error: cannot do arithmetic on `Color`
     ┌─ mismatch.clm:24:10
  24 │      n *= c;
     │           ^ expected a number
-    = help: convert it to an integer first: `#cast(int, ...)`
+    = help: convert it to an integer first: `(int)(...)`
 error: cannot apply `?:` to `int` and `P`
     ┌─ mismatch.clm:25:9
  25 │      n = b ? n : p;
@@ -94,7 +94,7 @@ error: cannot apply `<` to `int` and `Color`
     ┌─ mismatch.clm:27:9
  27 │      if (n < c) {}
     │          ^^^^^ the operands have different types
-    = help: convert it to an integer first: `#cast(int, ...)`
+    = help: convert it to an integer first: `(int)(...)`
 error: mismatched types
     ┌─ mismatch.clm:30:24
  30 │  int g(int* r) { return r; }

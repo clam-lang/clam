@@ -27,7 +27,7 @@ int f(int x, int[] slice, Flags* p) {
     x = 1e10;
     x = 'a' + 2147483647;
     x = (1 == 1) / (1 == 2);
-    x = #cast(int, 1e10);
+    x = (int)1e10;
     p.mode = 8;
     p.level = -9;
     p.level = 8;

@@ -43,13 +43,13 @@ int main() {
     c::printf(c"%d %d\n", fold(xs, 0, add), fold(xs, 0, sub));
     c::printf(c"%d %d\n", count(xs, is_even), count(xs, &is_small));
     for (int i = 0; i < 2; i++)
-        c::printf(c"%c %d\n", #cast(int, table[i].symbol), table[i].apply(7, 2));
+        c::printf(c"%c %d\n", (int)table[i].symbol, table[i].apply(7, 2));
     c::printf(c"%d %d\n", choose(true)(1, 2), chooser()(false)(1, 2));
     auto f = add;
     c::printf(c"%d %d %d %d\n", f(1, 2), (*f)(1, 2), (**f)(1, 2), (&*f)(1, 2));
     f = fixed;
     c::printf(c"%d\n", (f)(1, 2));
-    c::printf(c"%d %d %d\n", #cast(int, f == sub), #cast(int, f != &sub), #cast(int, f == add));
+    c::printf(c"%d %d %d\n", (int)(f == sub), (int)(f != &sub), (int)(f == add));
     if (nothing) c::printf(c"not here\n");
     c::printf(c"%d %d\n", (nothing ?? sub)(5, 1), something!(5, 1));
     int(int, int)*? maybe = something;
@@ -73,7 +73,7 @@ int main() {
     void()* greet = is_even(xs[0]) ? hello : hellos[1];
     greet();
     float(float, double)* mixed = scaled;
-    c::printf(c"%g\n", #cast(double, mixed(1.5, 2)));
+    c::printf(c"%g\n", (double)mixed(1.5, 2));
     int(const char*?, ...)* print = c::printf;
     print(c"%d %s\n", 3, c"variable");
     int(int, int)*[2] both = { add, sub };
@@ -84,4 +84,4 @@ int main() {
     c::printf(c"\n");
     return 0;
 }
-float scaled(float x, double by) { return x * #cast(float, by); }
+float scaled(float x, double by) { return x * (float)by; }

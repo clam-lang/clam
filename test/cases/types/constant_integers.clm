@@ -9,8 +9,8 @@ uint8_t h = 1 << 7;
 uint8_t i = 1 << 8;
 unsigned j = 1u / 0;
 int8_t k = -(-128);
-int8_t l = #cast(int8_t, 128);
-uint8_t m = #cast(uint8_t, -1);
+int8_t l = (int8_t)128;
+uint8_t m = (uint8_t)(-1);
 
 void f1(uint8_t n, long l) {
     switch (n) {

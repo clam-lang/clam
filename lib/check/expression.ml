@@ -381,7 +381,7 @@ let report_written st written diagnostic =
   |> Option.and_then (fun e -> Cst.Node.span (expr_syntax e))
   |> Option.iter (fun span -> report st (diagnostic span))
 
-(* A number that converts without a `#cast`. *)
+(* A number that converts without a cast. *)
 let converted_implicitly st e (found : Typed.expr) into =
   match
     Constant.eval found |> Result.to_option
@@ -590,6 +590,51 @@ let not_implemented_at st node what =
   |> Option.iter (fun span -> report st (Diagnostic.not_implemented span what));
   None
 
+(* `(T)` where `T` names a type. The parser cannot tell it from a value. *)
+let type_in_parens st e =
+  match e with
+  | Expr_paren parens -> (
+      match
+        Uses.named st.resolved e
+        |> Option.and_then (fun symbol -> kind_of st symbol)
+      with
+      | Some Type_name ->
+          Expr_paren.as_type parens |> Option.map (fun ty -> (parens, ty))
+      | Some
+          ( Local_or_global _ | Function_name _ | Constant_name _
+          | Expression_name _ )
+      | None ->
+          None)
+  | _ -> None
+
+let postfix_base = function
+  | Expr_call c -> Expr_call.callee c
+  | Expr_index i -> Expr_index.base i
+  | Expr_field f -> Expr_field.base f
+  | Expr_slice s -> Expr_slice.base s
+  | Expr_postfix p -> Expr_postfix.operand p
+  | Expr_lit _ | Expr_path _ | Expr_paren _ | Expr_prefix _ | Expr_binary _
+  | Expr_cond _ | Expr_sizeof _ | Expr_alignof _ | Expr_compound _ | Expr_cast _
+  | Expr_macro _ | Expr_braced _ | Expr_error _ ->
+      None
+
+let is_cast_call st = function
+  | Expr_call c ->
+      Expr_call.callee c
+      |> Option.and_then (type_in_parens st)
+      |> Option.is_some
+  | _ -> false
+
+(* What C reads as a cast in another way than the tree has it, and why that is
+   rejected: `(T)-x` is a subtraction here, and `(T)(x).y` a member of
+   `(T)(x)`. *)
+let misread_cast st e =
+  match (type_in_parens st e, postfix_base e) with
+  | Some _, _ -> Some (e, Errors.type_in_parens)
+  | None, Some base when is_cast_call st base ->
+      Some (base, Errors.cast_before_postfix)
+  | None, _ -> None
+
 (* An expression where a type is required. *)
 let rec expr st ~(expected : Ty.t) e =
   match e with
@@ -607,6 +652,11 @@ and sub st ~expected e = Option.fold ~none:invalid ~some:(expr st ~expected) e
 
 (* An expression with nothing around it that requires a type. *)
 and infer_present st e =
+  match misread_cast st e with
+  | Some (at, diagnostic) -> reject st at diagnostic
+  | None -> infer_as_read st e
+
+and infer_as_read st e =
   match e with
   | Expr_lit l -> typed_literal st e l
   | Expr_path _ | Expr_field _ | Expr_index _ -> load (locate st e)
@@ -617,6 +667,11 @@ and infer_present st e =
   | Expr_cond c -> conditional st e c
   | Expr_call c -> call st c
   | Expr_compound c -> compound st c
+  | Expr_cast c ->
+      let into =
+        Expr_cast.ty c |> Option.fold ~none:Ty.Error ~some:(converted_to st)
+      in
+      infer st (Expr_cast.operand c) |> cast st e into ~at:(operator_span c)
   | Expr_macro m -> macro st e m
   | Expr_braced _ -> reject st e Errors.braced_unknown
   | Expr_slice s -> part st s
@@ -644,6 +699,11 @@ and load = function
   | Function_at value | Value value -> value
 
 and locate st e =
+  match misread_cast st e with
+  | Some (at, diagnostic) -> Value (reject st at diagnostic)
+  | None -> locate_as_read st e
+
+and locate_as_read st e =
   match e with
   | Expr_path p -> locate_path st e p
   | Expr_paren p ->
@@ -945,9 +1005,7 @@ and macro st e m =
 
 and convert st e m (conversion : Macro.conversion) (into : Ty.t) operand =
   let value = infer_present st operand in
-  match conversion with
-  | Cast -> cast st e into value ~at:(macro_span m)
-  | To_enum -> to_enum st e into value ~at:(macro_span m)
+  match conversion with To_enum -> to_enum st e into value ~at:(macro_span m)
 
 (* Of a constant, what the check finds is known already. *)
 and to_enum st e into (value : Typed.expr) ~at =
@@ -1473,7 +1531,23 @@ and conditional st e c =
   in
   typed (Conditional { condition; then_; else_ }) ty
 
+(* `(T)(x)` is a cast if `T` is a type. *)
 and call st c =
+  match Expr_call.callee c |> Option.and_then (type_in_parens st) with
+  | Some (parens, ty) ->
+      cast_call st c
+        (converted_to st (Operand_either ty))
+        ~at:(operator_span parens)
+  | None -> call_value st c
+
+and cast_call st c into ~at =
+  match Expr_call.args c with
+  | [ operand ] -> infer_present st operand |> cast st (Expr_call c) into ~at
+  | [] | _ :: _ :: _ ->
+      arguments_alone st c;
+      reject st (Expr_call c) Errors.cast_operands
+
+and call_value st c =
   match Option.map without_parens (Expr_call.callee c) with
   | None -> invalid
   | Some written -> (
@@ -1497,6 +1571,11 @@ and call st c =
 
 (* [x.f(a)] calls the member [f] if there is one. *)
 and called st written =
+  match misread_cast st written with
+  | Some (at, diagnostic) -> Value (reject st at diagnostic)
+  | None -> called_as_read st written
+
+and called_as_read st written =
   match written with
   | Expr_field f -> (
       match (Expr_field.base f, Expr_field.name f) with

@@ -58,7 +58,7 @@ void f(const int k, const int[2] ks, const int* p, int* const q, const int[] xs,
     int*? maybe = p;
     const void* any = p;
     v = any;
-    #cast(int*, p);
+    (int*)p;
     p == q;
     v == p;
 

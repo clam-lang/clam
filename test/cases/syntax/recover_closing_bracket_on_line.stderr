@@ -1,7 +1,7 @@
 error: expected `,` or `)`, found `;`
-    ┌─ recover_closing_bracket_on_line.clm:2:18
-  2 │  int a = #cast(int; x);
-    │                   ^ expected `,` or `)`
+    ┌─ recover_closing_bracket_on_line.clm:2:21
+  2 │  int a = #to_enum(int; x);
+    │                      ^ expected `,` or `)`
 error: expected `,` or `)`, found `2`
     ┌─ recover_closing_bracket_on_line.clm:3:13
   3 │  int b = f(1 2 3, 4);

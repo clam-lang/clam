@@ -116,9 +116,9 @@ error: `sizeof` is not implemented yet
  27 │      sizeof(Alias);
     │      ^^^^^^^^^^^^^ 
 error: the size of `T` is not known
-    ┌─ main.clm:28:11
- 28 │      #cast(m::T, 1);
-    │            ^^^^ abstract type
+    ┌─ main.clm:28:6
+ 28 │      (m::T)1;
+    │       ^^^^ abstract type
     = note: only `m.clm` knows its definition
     = help: use it behind a pointer: `T*`
 error: the size of `T` is not known
