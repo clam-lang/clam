@@ -1,0 +1,21 @@
+extern int putchar(int c);
+
+enum { BIG = 3000000000, MINUS_BIG = 0 - BIG, MINUS_BIG_IS_NEGATIVE = MINUS_BIG < 0 } big = BIG;
+enum { DOUBLED_FROM = 3000000000, DOUBLED = DOUBLED_FROM * 2, DOUBLED_IS = DOUBLED == 6000000000 } doubled = DOUBLED_FROM;
+enum { BIG_UNSIGNED = 3000000000u, WRAPS = 0 - BIG_UNSIGNED, WRAPS_IS = WRAPS == 1294967296 } big_unsigned = BIG_UNSIGNED;
+enum { SMALL_UNSIGNED = 1u, BELOW = SMALL_UNSIGNED - 2, BELOW_IS_NEGATIVE = BELOW < 0 } small_unsigned = SMALL_UNSIGNED;
+enum { MAX_INT = 2147483647, AFTER_INT, AFTER_INT_IS = 0 - AFTER_INT < 0 } after_int = MAX_INT;
+enum { MAX_UINT = 4294967295u, AFTER_UINT, AFTER_UINT_IS = 0 - AFTER_UINT > 0 } after_uint = MAX_UINT;
+enum { ZERO, ONE, ONE_IS = 0 - ONE < 0 } plain = ZERO;
+
+int main() {
+    putchar(MINUS_BIG_IS_NEGATIVE ? 'y' : 'n');
+    putchar(DOUBLED_IS ? 'y' : 'n');
+    putchar(WRAPS_IS ? 'y' : 'n');
+    putchar(BELOW_IS_NEGATIVE ? 'y' : 'n');
+    putchar(AFTER_INT_IS ? 'y' : 'n');
+    putchar(AFTER_UINT_IS ? 'y' : 'n');
+    putchar(ONE_IS ? 'y' : 'n');
+    putchar('\n');
+    return 0;
+}

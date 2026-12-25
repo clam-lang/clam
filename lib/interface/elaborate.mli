@@ -10,11 +10,16 @@ type t
 (** What a constant expression in a type is for. *)
 type use = Length | Enumerator | Width  (** of a bit-field *)
 
-type named = { name : string; ty : Integer.t; value : Z.t }
+type constant_value = { ty : Integer.t; value : Z.t }
+
+type named = { name : string; known : constant_value }
 (** An enumerator, for the values of those after it. *)
 
 type constant =
-  use -> names:named list -> Ast.expr -> (Z.t, Source.Diagnostic.t list) result
+  use ->
+  names:named list ->
+  Ast.expr ->
+  (constant_value, Source.Diagnostic.t list) result
 (** The value of a constant expression, or what is wrong with it. [names] are
     those it can have in it. *)
 
