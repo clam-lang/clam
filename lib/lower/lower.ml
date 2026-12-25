@@ -133,19 +133,6 @@ let member_ty st outer ({ index; _ } : Typed.member) =
 let member_place st place m : Core.place =
   Member { place; member = member m; ty = member_ty st place m }
 
-(* C reads a bit-field as an `int` if that has its values, and as a type of its
-   own if not. *)
-let read (t : Ty.t) ({ is_bit_field; _ } : Core.member) value =
-  match t with
-  | (Integer _ | Enum _) when is_bit_field -> Core.Cast (ty t, value)
-  | _ -> value
-
-let load t (place : Core.place) =
-  match place with
-  | Member { member = m; _ } | Volatile (Member { member = m; _ }) ->
-      read t m (Core.Load place)
-  | _ -> Load place
-
 (* The type of the tag of an enum union. *)
 let tag_of st (t : Ty.t) =
   match t with
@@ -364,17 +351,16 @@ let rec expr st (e : Typed.expr) =
   (* It is an effect, which happens once and in order. *)
   | Load (Volatile _ as p) ->
       let { setup; place } = place st p in
-      hold st { before = setup; value = load e.ty place }
+      hold st { before = setup; value = Load place }
   | Load p ->
       let { setup; place } = place st p in
-      { before = setup; value = load e.ty place }
+      { before = setup; value = Load place }
   | Address_of p ->
       let { setup; place } = place st p in
       { before = setup; value = Address_of place }
   | Member_of { value; member = m } ->
       map (expr st value) (fun value ->
-          let member = member m in
-          read e.ty member (Core.Member_of { value; member; ty = ty e.ty }))
+          Core.Member_of { value; member = member m; ty = ty e.ty })
   | Members { values; layout } -> make_members st values layout
   | Case_of { case; payload } -> make_case st e.ty case payload
   | Elements elements -> make_array st e.ty elements
@@ -677,7 +663,7 @@ and step st t target direction value ~at =
         before =
           setup
           @ [
-              Declare (kept, Some (load t place));
+              Declare (kept, Some (Load place));
               Assign (place, changed (Load (Local kept)));
             ];
         value = Load (Local kept);
@@ -688,15 +674,15 @@ and step st t target direction value ~at =
         before =
           setup
           @ [
-              Declare (kept, Some (changed (load t place)));
+              Declare (kept, Some (changed (Load place)));
               Assign (place, Load (Local kept));
             ];
         value = Load (Local kept);
       }
   | After, (Variable _ | Deref _ | Member _ | Element _) ->
       {
-        before = setup @ [ Assign (place, changed (load t place)) ];
-        value = load t place;
+        before = setup @ [ Assign (place, changed (Load place)) ];
+        value = Load place;
       }
 
 (* The function is found before the arguments, and called after them. *)
@@ -797,9 +783,7 @@ let assign st target compound (value : Typed.expr) : Core.stmt list =
       setup @ right.before @ [ Assign (place, right.value) ]
   | Some { op; at; target_ty; computed_in } -> (
       let { setup; place } = held_place st target in
-      let old =
-        pure (convert st target_ty computed_in (load target_ty place) ~at)
-      in
+      let old = pure (convert st target_ty computed_in (Core.Load place) ~at) in
       match in_order st [ old; expr st value ] with
       | before, [ old; value ] ->
           let result = arith st computed_in op old value ~at in

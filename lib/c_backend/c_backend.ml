@@ -233,12 +233,25 @@ let sign_suffix ty =
 let pp_position ppf ({ line; column } : position) =
   Format.fprintf ppf "%d, %d" line column
 
+(* C reads a bit-field as an `int` if that has its values, and as a type of its
+   own if not. *)
+let pp_read (member : member) ty pp ppf value =
+  match ty with
+  | Integer ty when member.is_bit_field ->
+      Format.fprintf ppf "((%a)%a)" Integer.pp ty pp value
+  | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
+  | Struct _ | Array _ | Slice _ ->
+      pp ppf value
+
 let rec pp_expr tags ppf = function
   | Constant constant -> pp_constant tags ppf constant
-  | Load place -> pp_place tags ppf place
+  | Load place -> pp_load tags ppf place
   | Address_of place -> Format.fprintf ppf "(&%a)" (pp_place tags) place
-  | Member_of { value; member; _ } ->
-      Format.fprintf ppf "%a.%a" (pp_expr tags) value pp_member member
+  | Member_of { value; member; ty } ->
+      let pp ppf value =
+        Format.fprintf ppf "%a.%a" (pp_expr tags) value pp_member member
+      in
+      pp_read member ty pp ppf value
   | Make_struct (id, values) ->
       Format.fprintf ppf "(%a){%a}" (pp_struct tags) id
         (pp_commas (pp_expr tags))
@@ -291,6 +304,14 @@ let rec pp_expr tags ppf = function
   | Select { condition; then_; else_ } ->
       Format.fprintf ppf "(%a ? %a : %a)" (pp_expr tags) condition
         (pp_expr tags) then_ (pp_expr tags) else_
+
+and pp_load tags ppf place =
+  match place with
+  | Member { member; ty; _ } | Volatile (Member { member; ty; _ }) ->
+      pp_read member ty (pp_place tags) ppf place
+  | Local _ | Global _ | Volatile _ | Deref _ | Tag _ | Payload _ | Element _
+  | Pointed_element _ ->
+      pp_place tags ppf place
 
 and pp_place tags ppf : place -> unit = function
   | Local local -> pp_local ppf local
