@@ -48,6 +48,11 @@ val type_ : cursor -> ty
 val definition : cursor -> cursor option
 (** Of a struct or an enum, the declaration that has its members. *)
 
+val parent : cursor -> cursor
+(** What it is written in: a struct, or the whole file. *)
+
+val equal : cursor -> cursor -> bool
+
 val referenced : cursor -> cursor
 (** What a [Reference] names. *)
 

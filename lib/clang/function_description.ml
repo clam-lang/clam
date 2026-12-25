@@ -70,6 +70,12 @@ module Functions (F : Ctypes.FOREIGN) = struct
   let cursor_type = of_cursor "clang_getCursorType" Types.ty
   let referenced = of_cursor "clang_getCursorReferenced" Types.cursor
   let definition = of_cursor "clang_getCursorDefinition" Types.cursor
+  let parent = of_cursor "clang_getCursorLexicalParent" Types.cursor
+
+  let are_equal =
+    foreign "clang_equalCursors"
+      (Types.cursor @-> Types.cursor @-> returning uint)
+
   let is_null = of_cursor "clang_Cursor_isNull" int
   let is_function_like = of_cursor "clang_Cursor_isMacroFunctionLike" uint
   let is_anonymous = of_cursor "clang_Cursor_isAnonymous" uint

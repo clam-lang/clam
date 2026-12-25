@@ -117,6 +117,8 @@ let definition cursor =
   let found = F.definition cursor in
   if F.is_null found <> 0 then None else Some found
 
+let parent = F.parent
+let equal a b = is_set (F.are_equal a b)
 let referenced = F.referenced
 let is_function_like cursor = is_set (F.is_function_like cursor)
 let is_anonymous cursor = is_set (F.is_anonymous cursor)

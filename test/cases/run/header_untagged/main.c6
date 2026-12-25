@@ -1,0 +1,15 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+int main() {
+    struct own::macros m = {};
+    m.one_s.one = 1;
+    m.two_s = { 2, 1.5 };
+    m.three_o.in.three = 3;
+    m.four_o.in.four = 4;
+    own::five_t five = { 5 };
+    own::six_t six = { 0x600000000 };
+    c::printf(c"%d %ld %g\n", m.one_s.one, m.two_s.two, m.two_s.z);
+    c::printf(c"%d %d %d %lx\n", m.three_o.in.three, m.four_o.in.four, five.five, six.six);
+    return 0;
+}

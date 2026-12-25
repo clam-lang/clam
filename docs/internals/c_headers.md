@@ -4,7 +4,7 @@
 
 - The driver asks `cc` for the directories it looks in, so that the headers are the ones the C compiler would use.
 - The headers are read as one file that does not exist, in the directory of the including file.
-- Every declaration is in the module `Module_id.c`, whichever import it came from. `C_headers.t` keeps the index of each: a function, a variable or a tag by its name, a struct with no tag by the place of its body.
+- Every declaration is in the module `Module_id.c`, whichever import it came from. `C_headers.t` keeps the index of each: a function, a variable or a tag by its name, a struct with no tag by the place of its body, or by what it is inside of and which of the types there it is. A macro can declare several in one place.
 - What two imports declare differently is an error in the second.
 
 ## Types

@@ -10,7 +10,11 @@ module Key = struct
     | Typedef of { name : string; written : string }
     | Constant of { name : string; ty : string; value : string }
     | Tag of string
-    | Untagged of { file : string option; offset : int }
+    | Untagged of { file : string option; offset : int; name : string option }
+        (** The name is what a typedef gives it. A macro can declare several in
+            one place. *)
+    | Inside of { parent : t; index : int }
+        (** of the types with no tag that a struct or a union declares *)
 
   let compare = Stdlib.compare
 end
@@ -152,11 +156,20 @@ let written_name cursor =
 let has_tag cursor =
   written_name cursor |> Option.exists (fun name -> String.contains name ' ')
 
-let record_key cursor : Key.t =
-  if has_tag cursor then Tag (Clang.name cursor)
-  else
-    let { Clang.file; offset; _ } = Clang.place cursor in
-    Untagged { file; offset }
+let rec record_key cursor : Key.t =
+  let parent = Clang.parent cursor in
+  match Clang.kind parent with
+  | _ when has_tag cursor -> Tag (Clang.name cursor)
+  | Struct | Union ->
+      let index =
+        Clang.children parent
+        |> List.find_index (Clang.equal cursor)
+        |> Option.get
+      in
+      Inside { parent = record_key parent; index }
+  | _ ->
+      let { Clang.file; offset; _ } = Clang.place cursor in
+      Untagged { file; offset; name = written_name cursor }
 
 let same_fields (a : Ty.field list) (b : Ty.field list) =
   List.compare_lengths a b = 0
