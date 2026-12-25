@@ -3,8 +3,8 @@
 
 type t = private { green : Green.t; parent : t option; index : int }
 
-type token = private { token : Token.t; owner : t; position : int }
-(** A token with the node that holds it, [position] being which child it is. *)
+type token = private { token : Token.t; owner : t }
+(** A token with the node that holds it. *)
 
 type element = Node of t | Token of token
 
@@ -29,8 +29,6 @@ val ancestors : t -> t list
 (** A node, then its parent, up to the root. *)
 
 val token_ancestors : token -> t list
-val next_sibling : t -> element option
-val prev_sibling : t -> element option
 
 val span : t -> Source.Span.t option
 (** From a node's first token to its last; [None] for a node with no token. *)
