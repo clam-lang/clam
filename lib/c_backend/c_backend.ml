@@ -387,6 +387,9 @@ let rec pp_stmt tags ppf = function
   | If { condition; then_; else_ = [] } ->
       Format.fprintf ppf "if (%a) %a" (pp_expr tags) condition (pp_block tags)
         then_
+  | If { condition; then_; else_ = [ (If _ as next) ] } ->
+      Format.fprintf ppf "if (%a) %a else %a" (pp_expr tags) condition
+        (pp_block tags) then_ (pp_stmt tags) next
   | If { condition; then_; else_ } ->
       Format.fprintf ppf "if (%a) %a else %a" (pp_expr tags) condition
         (pp_block tags) then_ (pp_block tags) else_

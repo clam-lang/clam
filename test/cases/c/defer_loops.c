@@ -15,32 +15,26 @@ void clam_defer_loops_each(int clam_0_n) {
                 goto clam_end_2;
             }
             {
-                {
-                    if ((clam_1_i == 1)) {
-                        {
-                            clam_extern_done(1);
-                        }
-                        goto clam_end_3;
+                if ((clam_1_i == 1)) {
+                    {
+                        clam_extern_done(1);
                     }
+                    goto clam_end_3;
                 }
-                {
-                    if ((clam_1_i == 2)) {
-                        {
-                            clam_extern_done(1);
-                        }
-                        goto clam_end_2;
+                if ((clam_1_i == 2)) {
+                    {
+                        clam_extern_done(1);
                     }
+                    goto clam_end_2;
                 }
-                {
-                    if ((clam_1_i == 3)) {
-                        {
-                            clam_extern_done(1);
-                        }
-                        {
-                            clam_extern_done(0);
-                        }
-                        return;
+                if ((clam_1_i == 3)) {
+                    {
+                        clam_extern_done(1);
                     }
+                    {
+                        clam_extern_done(0);
+                    }
+                    return;
                 }
                 clam_extern_done(2);
                 {
@@ -71,16 +65,14 @@ void clam_defer_loops_outer(bool clam_5_b) {
                     goto clam_end_8;
                 }
                 {
-                    {
-                        if (clam_5_b) {
-                            {
-                                clam_extern_done(2);
-                            }
-                            {
-                                clam_extern_done(1);
-                            }
-                            goto clam_end_6;
+                    if (clam_5_b) {
+                        {
+                            clam_extern_done(2);
                         }
+                        {
+                            clam_extern_done(1);
+                        }
+                        goto clam_end_6;
                     }
                     {
                         clam_extern_done(2);

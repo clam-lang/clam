@@ -83,11 +83,10 @@ let%expect_test "an int as a condition is compared with zero" =
     {|
     import f#0: int(int)
     int f#0(int n.0)
-      block
-        if nonzero(n.0)
-          return (!nonzero(n.0) ? 1 : 2)
-        else
-          return 3
+      if nonzero(n.0)
+        return (!nonzero(n.0) ? 1 : 2)
+      else
+        return 3
     |}]
 
 let%expect_test "compound assignment reads the variable first" =
@@ -151,10 +150,9 @@ let%expect_test "continue leaves the body, and the step still runs" =
             break L2
           block L3
             block
-              block
-                if nonzero(i.1)
-                  break L3
-                else
+              if nonzero(i.1)
+                break L3
+              else
               f#0(i.1)
           int tmp.4 = i.1
           i.1 = (tmp.4 + 1)
@@ -168,10 +166,9 @@ let%expect_test "do tests its condition after the body" =
     void f#0(int n.0)
       loop L1
         block
-          block
-            if nonzero(n.0)
-              break L1
-            else
+          if nonzero(n.0)
+            break L1
+          else
         int tmp.3 = n.0
         n.0 = (tmp.3 - 1)
         if nonzero(tmp.3)
@@ -226,10 +223,9 @@ let%expect_test "structs and pointers" =
       B* tmp.8 = p.0
       B tmp.7 = extern:g()
       (*tmp.8) = B{A{p.0, 1}, tmp.7.b}
-      block
-        if nonzero((*p.0).a.next)
-          block
-        else
+      if nonzero((*p.0).a.next)
+        block
+      else
       B* tmp.9 = p.0
       int tmp.10 = (*tmp.9).a.n
       (*tmp.9).a.n = (tmp.10 + 1)
@@ -413,39 +409,36 @@ let%expect_test "what is deferred is at each exit, after the value" =
     import f#0: int(int)
     import g#1: void()
     int f#0(int a.0)
-      block
-        if (a.0 > 0)
-          int tmp.4 = a.0
+      if (a.0 > 0)
+        int tmp.4 = a.0
+        block
           block
-            block
-              int b.1
-              b.1 = a.0
-              int tmp.2 = f#0(b.1)
-          block
-            int tmp.3 = f#0(1)
-            a.0 = tmp.3
-          return tmp.4
-        else
+            int b.1
+            b.1 = a.0
+            int tmp.2 = f#0(b.1)
+        block
+          int tmp.3 = f#0(1)
+          a.0 = tmp.3
+        return tmp.4
+      else
       loop L5
         if (a.0 < 0)
         else
           break L5
         block L6
           block
-            block
-              if (a.0 == -2)
-                block
-                  int tmp.7 = a.0
-                  a.0 = (tmp.7 + 1)
-                break L6
-              else
-            block
-              if (a.0 == -3)
-                block
-                  int tmp.8 = a.0
-                  a.0 = (tmp.8 + 1)
-                break L5
-              else
+            if (a.0 == -2)
+              block
+                int tmp.7 = a.0
+                a.0 = (tmp.7 + 1)
+              break L6
+            else
+            if (a.0 == -3)
+              block
+                int tmp.8 = a.0
+                a.0 = (tmp.8 + 1)
+              break L5
+            else
             block
               int tmp.9 = a.0
               a.0 = (tmp.9 + 1)

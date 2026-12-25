@@ -852,7 +852,9 @@ let rec stmt st exits : Typed.stmt -> Core.stmt list = function
       let before, condition = header st h in
       let then_ = stmts st exits then_ in
       let else_ = stmts st exits else_ in
-      [ Block (before @ [ If { condition; then_; else_ } ]) ]
+      let choose = Core.If { condition; then_; else_ } in
+      if List.is_empty before then [ choose ]
+      else [ Block (before @ [ choose ]) ]
   | While { label; header = h; body } ->
       let before leave =
         let before, condition = header st h in

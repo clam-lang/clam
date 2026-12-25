@@ -31,10 +31,8 @@ int clam_main_f() {
     {
         struct clam_array2_struct_main_3_Pair clam_3_pairs;
         clam_3_pairs = (struct clam_array2_struct_main_3_Pair){};
-        {
-            if (clam_0_pair.clam_0) {
-                return clam_3_pairs.clam_0[clam_index_signed(1, 2UL, 12, 35)].clam_0.clam_0[clam_index_signed(0, 2UL, 12, 44)];
-            }
+        if (clam_0_pair.clam_0) {
+            return clam_3_pairs.clam_0[clam_index_signed(1, 2UL, 12, 35)].clam_0.clam_0[clam_index_signed(0, 2UL, 12, 44)];
         }
     }
     return clam_1_other.clam_0.clam_1.clam_0;
