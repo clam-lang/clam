@@ -1,0 +1,11 @@
+type Color = enum { RED, GREEN = 5 };
+type Small = enum : unsigned char { LOW, HIGH = 255 };
+
+Color flipped(Color c) {
+    switch (c) {
+        case RED: return GREEN;
+        case GREEN: return RED;
+    }
+}
+int number(Small s) { return (int)s; }
+Color checked(int n) { return #to_enum(Color, n); }

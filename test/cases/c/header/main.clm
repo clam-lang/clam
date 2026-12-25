@@ -1,0 +1,4 @@
+module own = #include "own.h";
+
+int sum(struct own::point p) { return own::add(p.x, p.y) + own::LIMIT; }
+void clear(struct own::point* p) { *p = {}; }

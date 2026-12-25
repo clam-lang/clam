@@ -1,0 +1,4 @@
+volatile int ticks = 0;
+
+int twice() { return ticks + ticks; }
+void step(volatile int* at) { *at += 1; }

@@ -1,0 +1,4 @@
+double area(double r) { return 3.5 * r * r; }
+float negative(float x) { return -x; }
+int truncated(double x) { return (int)x; }
+double widened(int n) { return n / 2.0; }

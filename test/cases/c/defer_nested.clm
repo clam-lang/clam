@@ -1,0 +1,10 @@
+extern void done(int n);
+
+void nested(bool b) {
+    defer {
+        defer done(1);
+        done(2);
+    }
+    if (b) return;
+    done(3);
+}

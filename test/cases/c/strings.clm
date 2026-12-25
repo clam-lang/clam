@@ -1,0 +1,3 @@
+const char* c_string() { return c"a\n\"b\""; }
+const char[] slice() { return "abc"; }
+char first(const char[] s) { return s[0]; }

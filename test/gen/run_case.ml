@@ -26,8 +26,21 @@ let invocation { clamc; clam; command; _ } ~build_dir =
   | "parse" -> (clamc, [ "-fparse-only" ])
   | "resolve" -> (clamc, [ "-fresolve-only" ])
   | "check" -> (clamc, [ "-fsyntax-only" ])
+  | "compile" -> (clamc, [])
   | "run" -> (clam, [ "run"; "-j1"; "--build-dir"; build_dir ])
-  | _ -> invalid_arg "run_case: COMMAND is parse, resolve, check or run"
+  | _ ->
+      invalid_arg "run_case: COMMAND is parse, resolve, check, compile or run"
+
+(* Keep only what a module itself becomes. There is no C if it has an error. *)
+let show_own_c ~directory path =
+  match In_channel.with_open_bin path In_channel.input_all with
+  | "" -> ()
+  | c ->
+      let own =
+        Generated_c.(c |> without_prelude |> portable ~directory) |> String.trim
+      in
+      Out_channel.with_open_bin path (fun channel ->
+          Out_channel.output_string channel (own ^ "\n"))
 
 let remove_directory directory =
   if Sys.file_exists directory then (
@@ -59,6 +72,7 @@ let () =
   let program, args = invocation arguments ~build_dir in
   let program = absolute program in
   Sys.chdir (Filename.dirname file);
+  let directory = Sys.getcwd () in
   let stdin = Unix.openfile "/dev/null" [ O_RDONLY ] 0 in
   let run_command prog args =
     let pid =
@@ -110,6 +124,7 @@ let () =
   Sys.chdir cwd;
   Unix.close o;
   Unix.close e;
+  if String.equal command "compile" then show_own_c ~directory stdout_file;
   outputs
   |> List.iter (fun (ext, f) ->
       if (Unix.stat f).st_size = 0 && not (List.mem ext keep) then Sys.remove f)

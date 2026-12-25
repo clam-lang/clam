@@ -1,0 +1,6 @@
+type Op = int(int, int)*;
+
+int add(int a, int b) { return a + b; }
+int apply(Op op, int n) { return op(n, 1); }
+int called() { return apply(add, 2); }
+int perhaps(int(int, int)*? op) { return op ? op(1, 2) : 0; }

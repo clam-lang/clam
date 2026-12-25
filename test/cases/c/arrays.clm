@@ -1,0 +1,4 @@
+int[3] made(int n) { return { n, n + 1, 2 }; }
+int element(int[3] xs, size_t i) { return xs[i]; }
+int fixed(int[3] xs) { return xs[2]; }
+int grid(int[2][3] xs, int i) { return xs[i][1]; }

@@ -1,0 +1,15 @@
+type Shape = enum union { int circle; struct { int w; int h; } rect; void empty; };
+
+int area(Shape s) {
+    switch (s) {
+        case .circle(r): return 3 * r * r;
+        case .rect(r): return r.w * r.h;
+        case .empty: return 0;
+    }
+}
+void grow(Shape* s) {
+    switch (*s) {
+        case .rect(*r): r.w++; break;
+        default: *s = { .empty = {} };
+    }
+}

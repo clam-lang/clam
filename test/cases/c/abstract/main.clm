@@ -1,0 +1,3 @@
+module stack = #include "stack";
+
+void add(stack::Stack* s) { stack::push(s, 1); }

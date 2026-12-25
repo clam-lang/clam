@@ -171,22 +171,8 @@ int f(int int_, bool b) {
 (* What [emit] adds after the part that every module starts with. *)
 let show src =
   let { Front_end.interface; typed } = Front_end.check src in
-  let c =
-    C_backend.emit ~root:"/"
-      (Lower.run ~interface ~file:"main.clm" ~text:src typed)
-  in
-  let empty =
-    C_backend.emit ~root:"/"
-      {
-        file = "main.clm";
-        structs = Symbol.Body_id.Map.empty;
-        imports = [];
-        headers = [];
-        variables = [];
-        functions = [];
-      }
-  in
-  print_string (String.drop (String.length (String.trim empty)) c)
+  Lower.run ~interface ~file:"main.clm" ~text:src typed
+  |> C_backend.emit ~root:"/" |> Generated_c.without_prelude |> print_string
 
 let%expect_test "switch and continue" =
   show

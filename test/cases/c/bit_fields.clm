@@ -1,0 +1,7 @@
+type Flags = struct { unsigned int ready : 1; int level : 4; };
+
+void set(Flags* f, int level) {
+    f.ready = 1;
+    f.level = level;
+    f.level++;
+}

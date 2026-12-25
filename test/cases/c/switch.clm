@@ -1,0 +1,17 @@
+int plain(int n) {
+    switch (n) {
+        case 1: case 2: return 10;
+        case 3: n = 4; break;
+        default: n = 5;
+    }
+    return n;
+}
+
+int falls(int n) {
+    int total = 0;
+    switch (n) {
+        case 1: total += 1; [[fallthrough]];
+        case 2: total += 2;
+    }
+    return total;
+}

@@ -1,0 +1,5 @@
+bool check(int n) { return n > 0; }
+
+bool plain(bool a, bool b) { return a && b || !a; }
+bool effects(int n) { return check(n) && check(n - 1); }
+int chosen(bool up, int n) { return up ? n + 1 : n - 1; }

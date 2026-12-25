@@ -1,0 +1,5 @@
+int next(int n) { return n + 1; }
+
+int calls(int a) { return next(a) - next(next(a)); }
+int changed(int a) { return a + a++; }
+void place(int[4] xs, int i) { xs[i] = next(i); }

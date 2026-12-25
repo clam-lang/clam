@@ -1,0 +1,12 @@
+extern void done(int n);
+
+void order(bool early) {
+    defer done(1);
+    defer done(2);
+    if (early) return;
+    done(0);
+}
+void block() {
+    { defer done(1); done(0); }
+    done(2);
+}
