@@ -6,10 +6,14 @@ error: cannot find `d` in this scope
     ┌─ statement_scopes.c6:4:30
   4 │      do { int d = 1; } while (d);
     │                               ^ not found in this scope
-error: cannot find `c` in this scope
+error: cannot use `c` from another case of the `switch`
     ┌─ statement_scopes.c6:5:63
   5 │      switch (int s = a; s) { case 1: int c = s; break; case 2: c = 1; }
-    │                                                                ^ not found in this scope
+    │                                          -                     ^ not in scope in this case
+    │                                          │
+    │                                          declared in this case
+    = note: each case of a `switch` is its own scope
+    = help: declare `c` before the `switch` to share it
 error: cannot find `s` in this scope
     ┌─ statement_scopes.c6:6:5
   6 │      s = 1;
