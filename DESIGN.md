@@ -476,7 +476,7 @@ switch (s.tag) {
 
 - A case falls through into the next one unless something ends it, as in C. An earlier draft ended each case automatically and had a `fallthrough;` statement. That gave C text another meaning, which is not worth the `break`s it saves.
 - The compiler warns where control falls through into a case. C23's `[[fallthrough]];` says that it is meant.
-- Each case is a scope of its own, with or without braces. In C the whole `switch` is one scope, so a case can use a variable that an earlier one declares. That is not useful and a footgun: the `switch` can jump straight to the later case, past the initializer. Using such a name in a later case is an error, also when there is an outer variable of that name, so C text does not change its meaning.
+- Each case is a scope of its own, with or without braces. In C the whole `switch` is one scope, so a case can use a variable that an earlier one declares. That is not useful and a footgun: the `switch` can jump straight to the later case, past the initializer. Using such a name in a later case is an error, also when there is an outer variable of that name, so C text does not change its meaning. Only the scope is different: the variable itself lasts until the end of the `switch`, as in C, so a pointer to it is still good after control falls through into the next case.
 - A case label sits directly inside the switch braces, never inside a nested statement, so Duff's device cannot be written.
 - Control cannot fall through into a case that binds a payload, with or without `[[fallthrough]];`, since the value does not hold that case.
 - Consecutive case labels with no body between them share one body: `case 1: case 2: ...`. Cases that bind payloads cannot be grouped this way.

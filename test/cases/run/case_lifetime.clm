@@ -1,0 +1,18 @@
+module stdio = #include "<stdio.h>";
+
+int main() {
+    int first = 1;
+    int* p = &first;
+    int[] s = {};
+    switch (first) {
+        case 1:
+            int five = 5;
+            p = &five;
+            s = { 1, 2 };
+            [[fallthrough]];
+        case 2:
+            int[4] noise = { 7, 7, 7, 7 };
+            stdio::printf(c"%d %d %d %d\n", *p, s[0], s[1], noise[first]);
+    }
+    return 0;
+}

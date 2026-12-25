@@ -1,0 +1,14 @@
+int f(int n) {
+    int* p = &n;
+    switch (n) {
+        case 1:
+            int five = 5;
+            p = &five;
+            [[fallthrough]];
+        case 2: {
+            int seven = 7;
+            return *p + seven;
+        }
+    }
+    return 0;
+}

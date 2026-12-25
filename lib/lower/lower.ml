@@ -907,7 +907,9 @@ and loop st exits label ~before ~body ~after : Core.stmt =
    body comes after that block:
    {v
      leave: { second: { first: { switch ... } body of first } body of second }
-   v} *)
+   v}
+   What a body declares without a value is declared before them all, as it lasts
+   until the end of the `switch` in C. *)
 and switch st exits label h clauses otherwise : Core.stmt =
   let leave = new_label st in
   let exits = add label { leave; continue = None } exits in
@@ -917,9 +919,11 @@ and switch st exits label h clauses otherwise : Core.stmt =
       (fun ({ cases; bound; body } : Typed.clause) ->
         let entry = new_label st in
         let bound = Option.map (bind_payload st union) bound in
-        (entry, cases, clause_body st exits ~bound body))
+        let declared, body = hoisted (stmts st exits body) in
+        (declared, (entry, cases, Core.Block (Option.to_list bound @ body))))
       clauses
   in
+  let declared, clauses = List.split clauses in
   let default, unmatched =
     match (default_of clauses, otherwise) with
     | Some entry, _ -> (entry, None)
@@ -946,7 +950,8 @@ and switch st exits label h clauses otherwise : Core.stmt =
     | Some at -> or_fail st default dispatch No_case ~at
   in
   let enter inner (entry, _, body) = [ Core.Labeled (entry, inner); body ] in
-  Labeled (leave, first @ List.fold ~init:dispatched enter clauses)
+  let clauses = List.fold ~init:dispatched enter clauses in
+  Labeled (leave, first @ List.concat declared @ clauses)
 
 (* The variable for what the case holds, which its body starts with. *)
 and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) :
@@ -960,9 +965,6 @@ and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) :
     match by with Copy -> Load payload | Pointer_to -> Address_of payload
   in
   Declare (bind st symbol t, Some value)
-
-and clause_body st exits ~bound body : Core.stmt =
-  Block (Option.to_list bound @ stmts st exits body)
 
 and constants st t cases =
   cases
