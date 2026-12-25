@@ -114,10 +114,6 @@ error: expected a value of type `int`
  32 │      n = p;
     │          ^ has type `int*`
 error: both operands of `==` must have the same type
-    ┌─ pointers.c6:39:5
- 39 │      q == u;
-    │      ^^^^^^ `int*?` and `void*?`
-error: both operands of `==` must have the same type
     ┌─ pointers.c6:40:5
  40 │      p == nullptr;
     │      ^^^^^^^^^^^^ `int*` and `nullptr_t`
@@ -149,10 +145,6 @@ error: a `switch` must be on an integer or a `bool`
     ┌─ pointers.c6:51:12
  51 │      switch (p) { case 1: }
     │             ^^^ has type `int*`
-error: expected a value of type `void*?`
-    ┌─ pointers.c6:54:9
- 54 │      u = q;
-    │          ^ has type `int*?`
 error: a function that returns `int*` must return a value
     ┌─ pointers.c6:57:19
  57 │  int* no_value() { return; }

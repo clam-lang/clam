@@ -442,11 +442,12 @@ A coercion is a conversion the compiler inserts. These are all of them:
 | `R(P)*` | `R(P)*?` |
 | `T` | `const T`, at any level of a pointer or slice type where C23 allows it |
 | any object pointer type | `void*` |
+| any optional object pointer type | `void*?` |
 | `T[N]` | `T[]` |
 
 - `nullptr` has type `nullptr_t` and converts to any optional pointer or optional function pointer type.
 - A coercion is applied to an initializer, the right operand of an assignment, an argument, the operand of `return`, and a member or element of a braced initializer, when the type required there differs from the type of the expression.
-- Coercions chain: any number may be applied in a row. `int*` coerces to `void*?`.
+- Coercions chain: any number may be applied in a row. `int*` coerces to `void*?`, and so does `int*?`.
 
 ### Literals
 

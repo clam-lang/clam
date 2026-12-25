@@ -29,6 +29,7 @@ let rec coerces ~from ~into =
   match (from, into) with
   | Pointer _, Pointer Void -> not (agrees from into)
   | Nullptr, Optional (Pointer _) -> true
+  | Optional from, Optional into -> coerces ~from ~into
   | _, Optional inner ->
       (not (agrees from into))
       && (agrees from inner || coerces ~from ~into:inner)

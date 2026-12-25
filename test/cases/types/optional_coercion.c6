@@ -1,0 +1,11 @@
+type P = struct { int x; };
+
+void f(int*? p, P*? s, void*? v, void* w, int** q) {
+    v = p;
+    v = s;
+    v = q;
+    p = v;
+    w = p;
+    v == p;
+    void*?* a = &p;
+}
