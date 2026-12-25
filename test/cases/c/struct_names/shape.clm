@@ -1,0 +1,6 @@
+type Hidden = struct { int n; };
+Pair pair() {
+    Hidden hidden = { 1 };
+    struct { int value; } unnamed = { 2 };
+    return { hidden.n, { unnamed.value } };
+}

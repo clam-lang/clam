@@ -1,0 +1,15 @@
+module shape = #include "shape";
+
+type Pair = struct { bool set; };
+
+int f() {
+    Pair pair = { true };
+    type Pair = struct { shape::Pair inner; };
+    Pair other = { shape::pair() };
+    {
+        type Pair = struct { int[2] items; };
+        Pair[2] pairs = {};
+        if (pair.set) return pairs[1].items[0];
+    }
+    return other.inner.second.value;
+}
