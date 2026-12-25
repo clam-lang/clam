@@ -24,6 +24,7 @@
 The macros with no parameters are found in a first reading. A second (`second_reading`) has functions after the headers, each on one line, and what has an error in its line is not valid.
 
 - `void clam_value_0(void) { __auto_type value = (EOF); }` gives the type, and the value of a number or a string. A macro with an error here is no expression and is left out.
+- `clam_constant_0` has the macro as the initializer of a `static` variable. A number is a constant only if this is valid, as clang gives a value for `(f(), 3)` too, and the call would be lost.
 - `clam_null_0` is valid only for a null pointer constant.
 - A macro that is only the name of a function or variable, as `stdout` is, is that function or variable.
 - Any other is an `Interface.Expression`. `clam_place_0` is valid if it has an address, and `clam_result_0` if a function can return its value. One that is neither is `Not_implemented`.

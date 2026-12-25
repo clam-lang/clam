@@ -1,0 +1,59 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+int main() {
+    c::printf(c"COMMA %d", own::COMMA);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"COMMA_FLOAT %g", own::COMMA_FLOAT);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"COMMA_CHAR %d", own::COMMA_CHAR);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"COMMA_ENUM %d", own::COMMA_ENUM);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"COMMA_TWICE %d", own::COMMA_TWICE);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"TIMES_ZERO %d", own::TIMES_ZERO);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"AND_ZERO %d", own::AND_ZERO);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"ASSIGNS %d", own::ASSIGNS);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"STEPS %d", own::STEPS);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"ADDS %d", own::ADDS);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"MEASURED %g", own::MEASURED);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"NOT_CALLED %d", own::NOT_CALLED);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"SHORT_CIRCUIT %d", own::SHORT_CIRCUIT);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"SIZE_OF %zu", own::SIZE_OF);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"NUMBER %d", own::NUMBER);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"SUM %d", own::SUM);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"FROM_CONST %d", own::FROM_CONST);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"REAL %g", own::REAL);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"ENUM %d", own::ENUM);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"LETTER %d", own::LETTER);
+    c::printf(c", ticks %d\n", own::ticks);
+    c::printf(c"LARGE %lu", own::LARGE);
+    c::printf(c", ticks %d\n", own::ticks);
+
+    int before = own::ticks;
+    for (int i = 0; i < 3; i++) own::COMMA;
+    bool once = own::COMMA == 3 && own::COMMA == 4 && own::COMMA == 3;
+    c::printf(c"%d %d\n", own::ticks - before, (int)once);
+
+    switch (42) {
+        case own::NUMBER: c::printf(c"a constant\n"); break;
+        case own::SUM: break;
+        default: break;
+    }
+    return 0;
+}

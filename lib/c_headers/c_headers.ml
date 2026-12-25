@@ -552,6 +552,7 @@ let rec tags import cursor =
 (* Macros *)
 
 let value_probe = Format.asprintf "clam_value_%d"
+let constant_probe = Format.asprintf "clam_constant_%d"
 let null_probe = Format.asprintf "clam_null_%d"
 let place_probe = Format.asprintf "clam_place_%d"
 let result_probe = Format.asprintf "clam_result_%d"
@@ -564,15 +565,18 @@ let text_macros =
 
 (* C finds what a macro stands for, as the initializer of a variable, each on a
    line of its own. One that is no expression is an error there. The variable is
-   in a function, where its initializer need not be constant. The second is an
-   error unless the macro is a null pointer constant or an `int*`: no other
-   pointer makes a conditional an `int*`. The third is one if it is not a place,
-   and the fourth if a function cannot return it: after a comma, what is an
-   array or a function in C is a pointer. The last has its expansion as text. *)
+   in a function, where its initializer need not be constant. That of the second
+   must be, so what has an effect is an error there. The third is one unless the
+   macro is a null pointer constant or an `int*`: no other pointer makes a
+   conditional an `int*`. The fourth is one if it is not a place, and the fifth
+   if a function cannot return it: after a comma, what is an array or a function
+   in C is a pointer. The last has its expansion as text. *)
 let probes_of i name =
   [
     Format.asprintf "void %s(void) { __auto_type value = (%s); }\n"
       (value_probe i) name;
+    Format.asprintf "void %s(void) { static __auto_type value = (%s); }\n"
+      (constant_probe i) name;
     Format.asprintf "void %s(void) { _Generic(1 ? (%s) : (int*)0, int*: 0); }\n"
       (null_probe i) name;
     Format.asprintf "typeof((%s))* %s(void) { return &(%s); }\n" name
@@ -655,9 +659,12 @@ let c_string cursor : Interface.constant option =
       | _ -> None)
   | _ -> None
 
+(* Clang can give the value of what has an effect too, as `(f(), 3)`. *)
 let macro_constant import i probe : Interface.constant option =
-  let is_null () = String.Map.mem (null_probe i) import.valid in
+  let is_valid probe = String.Map.mem (probe i) import.valid in
+  let is_null () = is_valid null_probe in
   match Clang.shape (Clang.type_ probe) with
+  | (Integer _ | Floating _) when not (is_valid constant_probe) -> None
   | Integer ty ->
       Clang.integer_value probe
       |> Option.map (fun value -> Interface.Integer_constant { ty; value })
