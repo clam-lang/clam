@@ -310,9 +310,10 @@ Types, functions, variables, enumeration constants and type parameters share the
 
 ### Variables
 
-- A variable is declared by its type, then its name, then its initializer.
+- A variable is declared by its type, then its name, then an optional initializer.
 - `static` is valid only on a variable declared in a block, where it means what it means in C23.
-- Every variable must have an initializer, except one that is only declared, in a `.c6i` or with `extern`. `int n;` in a function is an error. **Unspecified**: how a variable is left uninitialized on purpose.
+- A local variable may be declared with no initializer, and must be assigned before it is used, as in Rust: `int n; if (c) n = 1; else n = 2;`. Using it is an error where some path to that point has not assigned to it. It is assigned as a whole: assigning to a member or an element of it first, or taking its address, is a use. **Unspecified**: how a variable is left uninitialized on purpose.
+- A variable at module level must have an initializer, except one that is only declared, in a `.c6i` or with `extern`.
 - There is no zero initialization (C23 6.7.11). A braced initializer must give a value to every member of a struct and every element of an array. The one exception is `{}` for an array of numbers, `bool`, optional pointers or arrays of these: every element is zero, `false` or null.
 - `constexpr` and `auto` are C23's. A declaration with no type but `auto` declares one variable, which has an initializer and is not in scope in it.
 - The initializer of a variable declared at module level is a constant expression. No code runs before `main`.

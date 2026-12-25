@@ -321,7 +321,7 @@ An optional is unwrapped by flow narrowing, so that idiomatic C works: after `if
 
 ### Uninitialised and zero values
 
-- Every variable must have an initializer, local ones included, as in Zig: `int n;` in a function is an error. The compiler then never has to work out whether a variable has been set. A way to leave one uninitialised on purpose, like Zig's `undefined`, is to come: it is needed for large buffers, and for filling an array of structs in a loop.
+- A variable must be assigned before it is used, as in Rust. It may be declared first and assigned later, on every path: `int n; if (c) n = 1; else n = 2;`. It is assigned as a whole, so `Point p; p.x = 1;` is an error, and so is `&n` before `n` has a value. A module's variable must have an initializer. A way to leave one uninitialised on purpose, like Zig's `undefined`, is to come: it is needed for large buffers, and for filling an array of structs in a loop.
 - There is no zero initialisation for now, as in Rust: a braced initializer must give every member and element. A `T*` or a slice therefore needs no zero value, and a member added to a struct is an error everywhere it is not given. `int[] xs = {};` is still an empty slice.
 - `{}` zeroes an array whose elements are numbers, `bool` or optional pointers, as in C23 and C3: `char[4096] buf = {};`. Any other list that is too short is an error, as in Zig and C3. That includes C's `{ 0 }`, which would otherwise be a special form.
 
