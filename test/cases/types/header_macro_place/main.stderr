@@ -1,0 +1,60 @@
+error: `FUNCTION`, which has a meaning only inside a C function, is not implemented yet
+    ┌─ main.clm:4:10
+  4 │      own::FUNCTION;
+    │           ^^^^^^^^ 
+error: `OLD_FUNCTION`, which has a meaning only inside a C function, is not implemented yet
+    ┌─ main.clm:5:10
+  5 │      own::OLD_FUNCTION;
+    │           ^^^^^^^^^^^^ 
+error: `PRETTY`, which has a meaning only inside a C function, is not implemented yet
+    ┌─ main.clm:6:10
+  6 │      own::PRETTY;
+    │           ^^^^^^ 
+error: `IN_PARENTHESES`, which has a meaning only inside a C function, is not implemented yet
+    ┌─ main.clm:7:10
+  7 │      own::IN_PARENTHESES;
+    │           ^^^^^^^^^^^^^^ 
+error: `FIRST_LETTER`, which has a meaning only inside a C function, is not implemented yet
+    ┌─ main.clm:8:10
+  8 │      own::FIRST_LETTER;
+    │           ^^^^^^^^^^^^ 
+error: `LENGTH`, which has a meaning only inside a C function, is not implemented yet
+    ┌─ main.clm:9:10
+  9 │      own::LENGTH;
+    │           ^^^^^^ 
+error: `LINE`, whose value depends on where it is used, is not implemented yet
+    ┌─ main.clm:10:10
+ 10 │      own::LINE;
+    │           ^^^^ 
+error: `NEXT_LINE`, whose value depends on where it is used, is not implemented yet
+    ┌─ main.clm:11:10
+ 11 │      own::NEXT_LINE;
+    │           ^^^^^^^^^ 
+error: `FILE_NAME`, whose value depends on where it is used, is not implemented yet
+    ┌─ main.clm:12:10
+ 12 │      own::FILE_NAME;
+    │           ^^^^^^^^^ 
+error: `COUNT`, whose value depends on where it is used, is not implemented yet
+    ┌─ main.clm:13:10
+ 13 │      own::COUNT;
+    │           ^^^^^ 
+error: `LINE_AS_TEXT`, whose value depends on where it is used, is not implemented yet
+    ┌─ main.clm:14:10
+ 14 │      own::LINE_AS_TEXT;
+    │           ^^^^^^^^^^^^ 
+error: `THROUGH`, whose value depends on where it is used, is not implemented yet
+    ┌─ main.clm:15:10
+ 15 │      own::THROUGH;
+    │           ^^^^^^^ 
+error: `STATEMENTS`, which has a meaning only inside a C function, is not implemented yet
+    ┌─ main.clm:16:10
+ 16 │      own::STATEMENTS;
+    │           ^^^^^^^^^^ 
+error: `CALL`, which has a meaning only inside a C function, is not implemented yet
+    ┌─ main.clm:17:10
+ 17 │      own::CALL;
+    │           ^^^^ 
+error: `CALL_LINE`, whose value depends on where it is used, is not implemented yet
+    ┌─ main.clm:18:10
+ 18 │      own::CALL_LINE;
+    │           ^^^^^^^^^ 

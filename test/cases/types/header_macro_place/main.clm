@@ -1,0 +1,20 @@
+module own = #include "own.h";
+
+int main() {
+    own::FUNCTION;
+    own::OLD_FUNCTION;
+    own::PRETTY;
+    own::IN_PARENTHESES;
+    own::FIRST_LETTER;
+    own::LENGTH;
+    own::LINE;
+    own::NEXT_LINE;
+    own::FILE_NAME;
+    own::COUNT;
+    own::LINE_AS_TEXT;
+    own::THROUGH;
+    own::STATEMENTS;
+    own::CALL;
+    own::CALL_LINE;
+    return 0;
+}
