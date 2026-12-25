@@ -1,0 +1,34 @@
+module stack = #include "stack";
+module table = #include "table";
+
+extern int putchar(int c);
+
+type Handle = stack::Stack*;
+
+void number(int n) {
+    if (n >= 10) number(n / 10);
+    putchar(48 + n % 10);
+}
+void line(int n) { number(n); putchar('\n'); }
+
+int main() {
+    Handle s = stack::shared();
+    stack::push(s, 3);
+    stack::push(s, 4);
+    line(stack::sum(s));
+    line(stack::view.depth);
+    line(stack::sum(stack::view.of));
+    stack::Stack*? maybe = s;
+    if (maybe) line(stack::pop(maybe));
+    const stack::Stack* reader = s;
+    line(stack::peek(reader));
+    void* any = s;
+    line(any == s ? 1 : 0);
+    stack::Stack*[2] both = { s, stack::shared() };
+    line(both[0] == both[1] ? 1 : 0);
+    line(*stack::raw(stack::code()));
+    table::fill(table::get(), 7);
+    line(table::total(table::get()));
+    line(table::owned(table::owner()));
+    return 0;
+}

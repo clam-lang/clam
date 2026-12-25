@@ -13,6 +13,9 @@ type t =
   | Optional of t
   | Nullptr  (** the type of [nullptr] *)
   | Struct of Struct_id.t
+  | Abstract of Symbol.t
+      (** the type of that name, seen from outside the module that defines it:
+          an incomplete type, equal to no other *)
   | Array of { element : slot; length : int }
   | Slice of slot  (** a pointer to the first element, and how many there are *)
   | Error  (** of something that has been reported; it agrees with any type *)
@@ -39,6 +42,9 @@ val array : slot -> int -> slot
 val copied : t -> t
 (** The type of a copy, whose elements can be assigned to. *)
 
+val define : (Symbol.t -> slot) -> slot -> slot
+(** With what each abstract type stands for in its place. *)
+
 val agrees : t -> t -> bool
 val slots_agree : slot -> slot -> bool
 
@@ -64,6 +70,9 @@ val has_zero : t -> bool
 val is_error : t -> bool
 (** Whether it, or what an array holds, has been reported. *)
 
+val abstract : t -> Symbol.t option
+(** The abstract type it is, if it is one. *)
+
 val has_unknown_params : signature -> bool
 (** Whether the type of a parameter was reported, as in `f(void)`. The number of
     parameters says nothing then. *)
@@ -73,7 +82,7 @@ val pp : Format.formatter -> t -> unit
 val pp_slot : Format.formatter -> slot -> unit
 
 val pp_qualified : Format.formatter -> t -> unit
-(** With the module that each struct is from. *)
+(** With the module that each struct and each abstract type is from. *)
 
 val pp_signature : Format.formatter -> signature -> unit
 (** As the language writes a function type: [int(int, bool)]. *)

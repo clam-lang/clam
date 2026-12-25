@@ -1,0 +1,35 @@
+module m = #include "m";
+
+m::T global = 1;
+m::T* pointer(m::T* t) { return t; }
+m::T result();
+int takes(m::T t) { return t; }
+m::T returns(m::T* t) { return *t; }
+type S = struct { m::T member; m::T* fine; };
+type A = m::T[3];
+type L = m::T[];
+type Alias = m::T;
+type Q = m::T?;
+
+int main() {
+    m::T* t = m::make();
+    m::U* u = m::make();
+    int* n = t;
+    t = n;
+    m::T local = *t;
+    auto copy = *t;
+    *t = 1;
+    t.x;
+    t[0];
+    t[0..1];
+    t + 1;
+    sizeof(m::T);
+    sizeof(Alias);
+    #as(m::T, 1);
+    &*t;
+    m::by_value(1);
+    m::returned();
+    m::T[2] array = {};
+    m::view.t.x;
+    return 0;
+}

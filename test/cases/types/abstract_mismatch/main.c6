@@ -1,0 +1,6 @@
+type Id = int;
+type Shape = struct { int sides; };
+long read(Id id) { return 1; }
+int draw(int* shape) { return 1; }
+int count(int id) { return id; }
+int main() { return 0; }

@@ -15,6 +15,14 @@
 
 Every declaration of a name must have the same type. The parts that differ become `Ty.Error`, which agrees with every type, so that the difference is reported once.
 
+### Abstract types
+
+`Ty.Abstract` is a type seen from outside the module that defines it, and has that type's symbol. It equals only itself.
+
+- While a `.c6` is read, each type its interface declares abstract gets its definition, and `Ty.define` puts the definition in the types the interface gave. Nothing after `Interface.read` meets one of the module's own abstract types.
+- One that the `.c6` does not define has been reported by `Modules`, and becomes `Error`.
+- `Elaborate` rejects an abstract type where a size is needed. A parameter or a result can have one, so `Check` rejects defining and calling such a function.
+
 ## Check
 
 `Check.run` turns a `.c6` into a `Typed.t`: symbols instead of names, a type on every expression and a value for every literal, with no syntax. What was reported becomes `Typed.Invalid` or `Invalid_stmt`, and nothing is reported about those again.

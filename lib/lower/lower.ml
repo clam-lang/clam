@@ -25,7 +25,7 @@ type lowered_sequence = {
 let rec ty : Ty.t -> Core.ty = function
   | Integer ty -> Integer ty
   | Bool -> Bool
-  | Pointer { ty = Void; _ } | Nullptr -> Void_pointer
+  | Pointer { ty = Void | Abstract _; _ } | Nullptr -> Void_pointer
   | Pointer pointee -> Pointer (ty pointee.ty)
   | Optional (Pointer _ as pointer) -> ty pointer
   | Optional _ -> failwith "an optional that is not a pointer"
@@ -33,12 +33,13 @@ let rec ty : Ty.t -> Core.ty = function
   | Array { element; length } -> Array { element = ty element.ty; length }
   | Slice element -> Slice (ty element.ty)
   | Void -> failwith "a value of type void"
+  | Abstract _ -> failwith "a value of an abstract type"
   | Error -> failwith "a type that was reported reached Lower"
 
 let result_ty : Ty.t -> Core.ty option = function
   | Void -> None
-  | ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
-    | Slice _ | Error ) as t ->
+  | ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _
+    | Abstract _ | Array _ | Slice _ | Error ) as t ->
       Some (ty t)
 
 let position st (span : Source.Span.t) =
@@ -115,13 +116,13 @@ let constant_size length =
 let element_type : Ty.t -> Ty.t = function
   | Array { element; _ } | Slice element -> element.ty
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Error ->
+  | Abstract _ | Error ->
       failwith "elements of another type"
 
 let array_length : Ty.t -> int = function
   | Array { length; _ } -> length
   | Slice _ | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Struct _ | Error ->
+  | Struct _ | Abstract _ | Error ->
       failwith "the length of another type"
 
 (* Whether reading a place twice costs no more than keeping what is in it. *)
@@ -164,12 +165,12 @@ let truth : Typed.expr -> Core.expr -> Core.expr =
  fun typed value ->
   match typed.ty with
   | Integer _ | Pointer _ | Optional _ | Nullptr -> Is_nonzero value
-  | Bool | Void | Struct _ | Array _ | Slice _ | Error -> value
+  | Bool | Void | Struct _ | Abstract _ | Array _ | Slice _ | Error -> value
 
 let integer_type : Ty.t -> Integer.t = function
   | Integer ty -> ty
-  | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
-  | Slice _ | Error ->
+  | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _
+  | Array _ | Slice _ | Error ->
       failwith "an integer of another type"
 
 let integer (t : Ty.t) value =

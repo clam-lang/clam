@@ -42,8 +42,8 @@ module type S = sig
     t * Source.Diagnostic.t list
   (** The types of what a file declares. [declared] is what the module's
       interface has given, which the file must agree with; it is part of the
-      result. [included] is that of the modules the file includes. [length] is
-      as for [Elaborate.create]. *)
+      result, with the types it leaves abstract defined. [included] is that of
+      the modules the file includes. [length] is as for [Elaborate.create]. *)
 
   val not_a_type : Source.Span.t -> Source.Diagnostic.t
   val defined_as_itself : Source.Span.t -> Source.Diagnostic.t

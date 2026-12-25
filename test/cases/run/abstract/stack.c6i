@@ -1,0 +1,13 @@
+type Stack;
+type Code;
+type Ref = Stack*;
+type View = struct { Ref of; int depth; };
+Ref shared();
+void push(Stack* s, int value);
+int pop(Ref s);
+int sum(const Stack* s);
+int peek(const Stack* s);
+View view;
+Code* code();
+const int* raw(Code* c);
+Code same(Code c);

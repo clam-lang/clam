@@ -83,6 +83,11 @@ let interface_not_satisfied name kind =
        "the module must define `%s`, %a that its interface declares" name
        pp_kind kind)
 
+let abstract_type_in_module span =
+  Diagnostic.error span ~label:"has no definition"
+    ~notes:[ "a type is defined with `type N = T;`" ]
+    "an abstract type must be declared in an interface or a module type"
+
 let body_in_interface span =
   Diagnostic.error span ~label:"defined here"
     ~notes:[ "define it in the `.c6` file" ]
@@ -207,6 +212,7 @@ let clashes earlier declared =
   earlier.kind <> declared.kind
   ||
   match (earlier.role, declared.role) with
+  | _ when declared.kind = Type -> true
   | Defines, (Defines | Declares_extern)
   | Declares, Declares_extern
   | Declares_extern, (Declares | Defines) ->
@@ -295,13 +301,19 @@ let variables decl st =
   |> List.fold ~init:(specifiers written st) (fun st variable ->
       declare_token (Variable.name variable) ~kind:Variable ~role st)
 
+let abstract_type decl name st =
+  match (st.file_kind, span decl) with
+  | Interface, _ -> declare_token name ~kind:Type ~role:Declares st
+  | Implementation, Some span ->
+      st |> report (abstract_type_in_module span) |> add_unknown name
+  | Implementation, None -> add_unknown name st
+
 let type_ decl st =
   let name = Type_def.name decl in
   match (Type_def.type_params decl, Type_def.ty decl) with
   | param :: _, _ ->
       st |> not_implemented_node param "generic types are" |> add_unknown name
-  | [], None ->
-      st |> not_implemented_node decl "abstract types are" |> add_unknown name
+  | [], None -> abstract_type decl name st
   | [], Some _ -> declare_token name ~kind:Type ~role:Defines st
 
 (* Modules *)

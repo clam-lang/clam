@@ -39,6 +39,9 @@ module type S = sig
   (** What a path stands for at the top level of the module, every name but the
       last being a module. [None] when that has been reported. *)
 
+  val abstract_type_in_module : Source.Span.t -> Source.Diagnostic.t
+  (** Of a `type N;` outside an interface. *)
+
   val next_index : t -> int
   (** The first index that no symbol of the module's top level has. *)
 

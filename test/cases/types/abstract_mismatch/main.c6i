@@ -1,0 +1,5 @@
+type Id;
+type Shape;
+int read(Id id);
+int draw(Shape* shape);
+int count(Id id);

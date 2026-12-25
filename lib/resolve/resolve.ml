@@ -218,7 +218,9 @@ let local_type st scope decl =
       not_implemented st param "generic types are";
       scope
   | [], None ->
-      not_implemented st decl "abstract types are";
+      span decl
+      |> Option.iter (fun span ->
+          report st (Modules.abstract_type_in_module span));
       scope
   | [], Some ty ->
       let scope = bind st scope (Type_def.name decl) in

@@ -124,7 +124,8 @@ let own_type es : Ty.t =
 let type_beside (ty : Ty.t) e : Ty.t =
   match ty with
   | Integer _ | Bool | Error -> ty
-  | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Array _ | Slice _ ->
+  | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _ | Array _
+  | Slice _ ->
       own_type [ e ]
 
 let number_value st e (ty : Ty.t) (number : Literal.number) =
@@ -141,7 +142,8 @@ let number_value st e (ty : Ty.t) (number : Literal.number) =
       typed (Bool (Z.equal number.value Z.one)) ty
   | Integer _ | Bool -> fails ()
   | Error -> invalid
-  | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Array _ | Slice _ ->
+  | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _ | Array _
+  | Slice _ ->
       failwith "a number where a number cannot be"
 
 let number st e ty : Literal.t -> Typed.expr = function
@@ -257,7 +259,8 @@ let is_conditional e =
 
 let is_pointer : Ty.t -> bool = function
   | Pointer _ | Optional _ -> true
-  | Integer _ | Bool | Void | Nullptr | Struct _ | Array _ | Slice _ | Error ->
+  | Integer _ | Bool | Void | Nullptr | Struct _ | Abstract _ | Array _
+  | Slice _ | Error ->
       false
 
 let pointer_arithmetic st e =
@@ -270,7 +273,7 @@ let arithmetic st e desc (ty : Ty.t) =
   | Bool -> reject st e Errors.arithmetic_on_bool
   | Void -> reject st e Errors.not_a_value
   | Pointer _ | Optional _ -> pointer_arithmetic st e
-  | Nullptr | Struct _ | Array _ | Slice _ ->
+  | Nullptr | Struct _ | Abstract _ | Array _ | Slice _ ->
       reject st e (fun span -> Errors.no_arithmetic span ty)
   | Error -> invalid
 
@@ -474,9 +477,12 @@ and dereference st e (pointer : Typed.expr) =
   let rejected diagnostic = Value (reject st e diagnostic) in
   match pointer.ty with
   | Pointer { ty = Void; _ } -> rejected Errors.void_pointer
+  | Pointer { ty = Abstract symbol; _ } ->
+      rejected (Interface.Elaborate.incomplete symbol)
   | Pointer slot -> In_place (Deref pointer, slot)
   | Optional _ as ty -> rejected (fun span -> Errors.optional_pointer span ty)
-  | (Integer _ | Bool | Void | Nullptr | Struct _ | Array _ | Slice _) as ty ->
+  | ( Integer _ | Bool | Void | Nullptr | Struct _ | Abstract _ | Array _
+    | Slice _ ) as ty ->
       rejected (fun span -> Errors.not_a_pointer span ty)
   | Error -> Value invalid
 
@@ -542,9 +548,11 @@ and sequence st e ~otherwise =
   | Array { element; _ }, Value array -> Some (Array_alone (array, element))
   | Slice element, _ -> Some (Sequence (In_slice (load located), element))
   | Pointer { ty = Void; _ }, _ -> rejected Errors.void_pointer
+  | Pointer { ty = Abstract symbol; _ }, _ ->
+      rejected (Interface.Elaborate.incomplete symbol)
   | Pointer element, _ -> Some (Sequence (At_pointer (load located), element))
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
-  | (Integer _ | Bool | Void | Nullptr | Struct _), _ ->
+  | (Integer _ | Bool | Void | Nullptr | Struct _ | Abstract _), _ ->
       rejected (fun span -> otherwise span ty)
   | Error, _ -> None
 
@@ -585,7 +593,9 @@ and member st base (token : Token.t) (ty : Ty.t) =
           report st (Errors.no_member token.span ~name ty);
           None)
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
-  | (Integer _ | Bool | Void | Pointer _ | Nullptr | Array _ | Slice _), _ ->
+  | ( ( Integer _ | Bool | Void | Pointer _ | Nullptr | Abstract _ | Array _
+      | Slice _ ),
+      _ ) ->
       rejected (fun span -> Errors.no_members span ty)
   | Error, _ | _, None -> None
 
@@ -710,7 +720,8 @@ and braced st b ~(expected : Ty.t) =
       braced_array st b span expected element.ty ~length
   | Slice element, Some _ ->
       typed (Slice_literal (elements st b element.ty)) expected
-  | (Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr), Some span ->
+  | ( (Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Abstract _),
+      Some span ) ->
       values_alone st b;
       report st (Errors.braced_scalar span expected);
       invalid
@@ -820,12 +831,13 @@ and member_value st item (ty : Ty.t) =
   match (ty, Init_item.value item) with
   | _, None -> Some invalid
   | _, Some (Expr_braced _ as e) -> Some (expr st ~expected:ty e)
-  | (Struct _ | Array _), Some e -> (
+  | (Struct _ | Abstract _ | Array _), Some e -> (
       let found = infer_present st e in
       match found.ty with
       | Struct _ | Array _ | Slice _ | Error ->
           Some (require st e ~expected:ty found)
-      | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr ->
+      | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Abstract _
+        ->
           not_implemented_at st item "leaving out inner braces is")
   | _, Some e -> Some (expr st ~expected:ty e)
 
@@ -881,10 +893,10 @@ and condition st e : Typed.expr * outcomes =
 and simple_condition st e =
   let value : Typed.expr = value st e in
   match (value.ty, e) with
-  | ((Struct _ | Array _ | Slice _) as ty), Some e ->
+  | ((Struct _ | Abstract _ | Array _ | Slice _) as ty), Some e ->
       reject st e (fun span -> Errors.not_a_condition span ty)
   | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Array _ | Slice _ | Error ),
+      | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       value
 
@@ -919,7 +931,7 @@ and value st e =
   match (value.ty, e) with
   | Void, Some e -> reject st e Errors.not_a_value
   | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Array _ | Slice _ | Error ),
+      | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       value
 
@@ -963,8 +975,8 @@ and assert_present st e ~at (value : Typed.expr) =
   match value.ty with
   | Optional ty -> typed (Assert_present { pointer = value; at }) ty
   | Error -> invalid
-  | ( Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _ | Array _
-    | Slice _ ) as ty ->
+  | ( Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _ | Abstract _
+    | Array _ | Slice _ ) as ty ->
       reject st e (fun span -> Errors.not_optional span ~operator:"!" ty)
 
 (* The place of something read and then assigned to. *)
@@ -1016,8 +1028,8 @@ and default st e (value : Typed.expr) rhs =
       match default.ty with
       | Error -> invalid
       | _ -> typed (Default { value; default }) ty)
-  | ( (( Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _ | Array _
-       | Slice _ ) as ty),
+  | ( (( Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _ | Abstract _
+       | Array _ | Slice _ ) as ty),
       Some _ ) ->
       reject st e (fun span -> Errors.not_optional span ~operator:"??" ty)
 
@@ -1032,7 +1044,7 @@ and comparison st e op lhs rhs =
       | Lt | Gt | Le | Ge ->
           reject st e (fun span ->
               Diagnostic.not_implemented span "the order of pointers is"))
-  | Struct _ | Array _ | Slice _ ->
+  | Struct _ | Abstract _ | Array _ | Slice _ ->
       reject st e (fun span -> Errors.not_comparable span ~operator ty)
   | Void -> reject st e Errors.not_a_value
   | Error -> typed Invalid Bool
@@ -1100,7 +1112,7 @@ and call st c =
             kind_of st symbol |> Option.map (fun kind -> (symbol, kind)))
       with
       | Some (symbol, Function_name signature) ->
-          call_function st c symbol signature
+          call_sized st c callee symbol signature
       | Some (_, Local_or_global _) ->
           arguments_alone st c;
           reject st callee Errors.not_a_function
@@ -1119,6 +1131,14 @@ and call st c =
    has no type to take, which is not an error of its own. *)
 and arguments_alone st c =
   Expr_call.args c |> List.iter (fun e -> ignore (expr st ~expected:Error e))
+
+(* What is passed and returned by value must have a size. *)
+and call_sized st c written callee signature =
+  match List.find_map Ty.abstract (signature.result :: signature.params) with
+  | Some symbol ->
+      arguments_alone st c;
+      reject st written (Interface.Elaborate.incomplete symbol)
+  | None -> call_function st c callee signature
 
 and call_function st c callee signature =
   let args = Expr_call.args c in

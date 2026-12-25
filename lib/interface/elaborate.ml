@@ -71,6 +71,20 @@ let contains_itself span =
     ~notes:[ "a pointer to it has a fixed size: `T*` or `T*?`" ]
     "a struct must not contain itself"
 
+let incomplete symbol span =
+  let name = Symbol.name symbol in
+  Diagnostic.error span
+    ~label:(Format.asprintf "`%s` is abstract" name)
+    ~notes:
+      [
+        Format.asprintf
+          "only `%s.c6` knows what it is: elsewhere it is used behind a \
+           pointer, `%s*`"
+          (Symbol.Module_id.name (Symbol.module_ symbol))
+          name;
+      ]
+    "an abstract type has no size outside the module that defines it"
+
 (* Types *)
 
 (* As in C, the keywords of an integer type can be in any order. *)
@@ -140,17 +154,24 @@ let optional t suffix ({ ty; constness } : Ty.slot) : Ty.t =
   | Pointer _, Const -> rejected t suffix const_before_optional
   | Pointer _, Mutable -> Optional ty
   | Error, _ -> Error
-  | ( (( Integer _ | Bool | Void | Optional _ | Nullptr | Struct _ | Array _
-       | Slice _ ) as inner),
+  | ( (( Integer _ | Bool | Void | Optional _ | Nullptr | Struct _ | Abstract _
+       | Array _ | Slice _ ) as inner),
       _ ) ->
       rejected t suffix (fun span -> optional_of_other span inner)
 
 let not_void t node (slot : Ty.slot) =
   match slot.ty with
   | Void -> Ty.mutable_ (not_implemented t node "values of type `void` are")
-  | Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
-  | Slice _ | Error ->
+  | Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _
+  | Array _ | Slice _ | Error ->
       slot
+
+let complete t node (slot : Ty.slot) =
+  match slot.ty with
+  | Abstract symbol -> Ty.mutable_ (rejected t node (incomplete symbol))
+  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+  | Array _ | Slice _ | Error ->
+      not_void t node slot
 
 (* The `const` among the qualifiers written at one level of a type. *)
 let constness t node qualifiers : Ty.constness =
@@ -168,7 +189,7 @@ let rec element_count : Ty.t -> Z.t = function
   | Array { element; length } ->
       Z.mul (Z.of_int length) (element_count element.ty)
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Slice _ | Error ->
+  | Abstract _ | Slice _ | Error ->
       Z.one
 
 (* What C compilers accept is a number of bytes, and is larger than this for
@@ -212,7 +233,7 @@ let rec structure t node ~name = function
       Ty.mutable_ (not_implemented t suffix "function types are")
 
 and element t node written =
-  structure t node ~name:None written |> not_void t node
+  structure t node ~name:None written |> complete t node
 
 let any t node ~name =
   Type.structure node
@@ -220,8 +241,13 @@ let any t node ~name =
 
 let result t node = Ty.copied (any t node ~name:None).ty
 let definition t ~name node = any t node ~name:(Some name)
-let value t node = any t node ~name:None |> not_void t node
-let value_named t path = t.name t path |> not_void t path
+
+let definition_of_abstract t ~name node =
+  definition t ~name node |> not_void t node
+
+let param t node = any t node ~name:None |> not_void t node
+let value t node = any t node ~name:None |> complete t node
+let value_named t path = t.name t path |> complete t path
 
 (* The number of values that an initializer gives an array. *)
 let counted_array t suffix initializer_ element =

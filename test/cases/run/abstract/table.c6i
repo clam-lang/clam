@@ -1,0 +1,7 @@
+type Table;
+Table* get();
+void fill(Table* t, int value);
+int total(const Table* t);
+type Owner;
+Owner* owner();
+int owned(Owner* o);

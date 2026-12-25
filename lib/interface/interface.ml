@@ -53,7 +53,10 @@ let defined_as_itself span =
 
 (* Types *)
 
-type definition = { name : string; written : type_ }
+(** What a definition is to the module's interface. *)
+type role = New | Completes_abstract
+
+type definition = { name : string; written : type_; role : role }
 
 (** How far the definition of a type is. *)
 type progress = Waiting of definition | Being_defined | Defined of Ty.slot
@@ -63,19 +66,28 @@ type types = { module_ : Modules.t; mutable progress : progress Symbol.Map.t }
 let set types symbol progress =
   types.progress <- Symbol.Map.add symbol progress types.progress
 
-let define types elaborate symbol { name; written } =
+let define types elaborate symbol { name; written; role } =
   set types symbol Being_defined;
-  let ty = Elaborate.definition elaborate ~name written in
+  let ty =
+    match role with
+    | New -> Elaborate.definition elaborate ~name written
+    | Completes_abstract ->
+        Elaborate.definition_of_abstract elaborate ~name written
+  in
   set types symbol (Defined ty);
   ty
 
-let type_of types elaborate span symbol =
+let stays_abstract symbol (slot : Ty.slot) =
+  Option.exists (Symbol.equal symbol) (Ty.abstract slot.ty)
+
+(* What the interface has given can have an abstract type in it that this file
+   defines. *)
+let rec type_of types elaborate ~cyclic symbol =
   match Symbol.Map.find_opt symbol types.progress with
-  | Some (Defined slot) -> slot
+  | Some (Defined slot) when stays_abstract symbol slot -> slot
+  | Some (Defined slot) -> Ty.define (type_of types elaborate ~cyclic) slot
   | Some (Waiting definition) -> define types elaborate symbol definition
-  | Some Being_defined ->
-      Elaborate.report elaborate (defined_as_itself span);
-      Ty.mutable_ Error
+  | Some Being_defined -> cyclic ()
   | None -> failwith "a type with no definition"
 
 let named types elaborate path =
@@ -85,7 +97,11 @@ let named types elaborate path =
       Elaborate.report elaborate diagnostic;
       unknown
   | Ok (Some { kind = Type; symbol; _ }), Some span ->
-      type_of types elaborate span symbol
+      let cyclic () =
+        Elaborate.report elaborate (defined_as_itself span);
+        unknown
+      in
+      type_of types elaborate ~cyclic symbol
   | Ok (Some { kind = Function | Variable; _ }), Some span ->
       Elaborate.report elaborate (not_a_type span);
       unknown
@@ -106,10 +122,29 @@ let add_definition types decl =
   match
     (declared_symbol types.module_ (Type_def.name decl), Type_def.ty decl)
   with
-  | Some ({ symbol; kind = Type; _ }, name), Some written
-    when not (Symbol.Map.mem symbol types.progress) ->
-      set types symbol (Waiting { name; written })
+  | Some ({ symbol; kind = Type; _ }, name), Some written -> (
+      let wait role = set types symbol (Waiting { name; written; role }) in
+      match Symbol.Map.find_opt symbol types.progress with
+      | None -> wait New
+      | Some (Defined slot) when stays_abstract symbol slot ->
+          wait Completes_abstract
+      | Some (Defined _ | Waiting _ | Being_defined) -> ())
+  | Some ({ symbol; kind = Type; _ }, _), None ->
+      set types symbol (Defined (Ty.mutable_ (Abstract symbol)))
   | _ -> ()
+
+(* An abstract type of the module's own that nothing defines has been
+   reported. *)
+let give_up_undefined types =
+  types.progress <-
+    types.progress
+    |> Symbol.Map.mapi (fun symbol -> function
+      | Defined slot
+        when stays_abstract symbol slot
+             && Symbol.Module_id.equal (Symbol.module_ symbol)
+                  (Modules.id types.module_) ->
+          Defined (Ty.mutable_ Error)
+      | (Defined _ | Waiting _ | Being_defined) as progress -> progress)
 
 let define_waiting types elaborate =
   types.progress
@@ -122,11 +157,44 @@ let define_waiting types elaborate =
         | Being_defined | Defined _ -> ())
     | Being_defined | Defined _ -> ())
 
-let defined types =
-  types.progress
-  |> Symbol.Map.filter_map (fun _ -> function
-    | Defined ty -> Some ty
-    | Waiting _ | Being_defined -> None)
+(* For when every definition has been read. *)
+let settled types elaborate =
+  let cyclic () = failwith "a definition that is still being read" in
+  type_of types elaborate ~cyclic
+
+let define_value definition value =
+  let passed ty = (Ty.define definition (Ty.mutable_ ty)).ty |> Ty.copied in
+  let kind =
+    match value.kind with
+    | Function { params; result } ->
+        Function { params = List.map passed params; result = passed result }
+    | Variable slot -> Variable (Ty.define definition slot)
+  in
+  { value with kind }
+
+let define_field definition (field : Ty.field) =
+  { field with slot = Ty.define definition field.slot }
+
+(* Whether a C function takes or returns an abstract type by value. *)
+let passes_to_c symbol value =
+  match value with
+  | { linkage = C_symbol; kind = Function { params; result } } ->
+      result :: params
+      |> List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty))
+  | { linkage = Native; _ } | { kind = Variable _; _ } -> false
+
+(* The interface could not tell that the type is an array. *)
+let check_passed_to_c types elaborate declared decl =
+  match
+    (declared_symbol types.module_ (Type_def.name decl), Type_def.ty decl)
+  with
+  | Some ({ symbol; kind = Type; _ }, _), Some written
+    when Symbol.Map.exists (fun _ -> passes_to_c symbol) declared.values -> (
+      match (settled types elaborate symbol, span written) with
+      | { ty = Array _ as ty; _ }, Some span ->
+          Elaborate.report elaborate (array_in_c span ty)
+      | _ -> ())
+  | _ -> ()
 
 (* Functions and variables *)
 
@@ -184,7 +252,7 @@ let passed_to_c st node : Ty.t -> Ty.t = function
           Elaborate.report st.elaborate (array_in_c span ty));
       Error
   | ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-    | Slice _ | Error ) as ty ->
+    | Abstract _ | Slice _ | Error ) as ty ->
       ty
 
 let function_ st decl =
@@ -198,7 +266,7 @@ let function_ st decl =
   let param p =
     report st (Annotation.attributes (Param.attributes p));
     let value node =
-      (Elaborate.value st.elaborate node).ty |> Ty.copied |> passed node
+      (Elaborate.param st.elaborate node).ty |> Ty.copied |> passed node
     in
     elaborated value (Param.ty p)
   in
@@ -245,21 +313,31 @@ let read target module_ origin ~declared ~included ~length file =
       ~length ~name:(named types)
   in
   let decls = File.decls file in
-  decls
-  |> List.iter (function
-    | Decl_type decl ->
-        List.iter
-          (Elaborate.report elaborate)
-          (Annotation.attributes (Type_def.attributes decl));
-        add_definition types decl
-    | _ -> ());
+  let type_defs =
+    decls
+    |> List.filter_map (function Decl_type decl -> Some decl | _ -> None)
+  in
+  type_defs
+  |> List.iter (fun decl ->
+      List.iter
+        (Elaborate.report elaborate)
+        (Annotation.attributes (Type_def.attributes decl));
+      add_definition types decl);
+  (match (origin : Symbol.Struct_id.origin) with
+  | Implementation -> give_up_undefined types
+  | Interface -> ());
   define_waiting types elaborate;
-  let st = { module_; elaborate; values = declared.values } in
+  List.iter (check_passed_to_c types elaborate declared) type_defs;
+  let definition = settled types elaborate in
+  let values = Symbol.Map.map (define_value definition) declared.values in
+  let st = { module_; elaborate; values } in
   List.iter (declaration st) decls;
   Elaborate.finish elaborate;
   ( {
       values = st.values;
-      types = defined types;
-      structs = Elaborate.structs elaborate;
+      types = Symbol.Map.mapi (fun symbol _ -> definition symbol) types.progress;
+      structs =
+        Elaborate.structs elaborate
+        |> Symbol.Struct_id.Map.map (List.map (define_field definition));
     },
     Elaborate.diagnostics elaborate )

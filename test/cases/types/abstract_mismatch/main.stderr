@@ -1,0 +1,8 @@
+error: every declaration of `read` must give it the same type
+    ┌─ main.c6:3:6
+  3 │  long read(Id id) { return 1; }
+    │       ^^^^ declared as `int(int)` before
+error: every declaration of `draw` must give it the same type
+    ┌─ main.c6:4:5
+  4 │  int draw(int* shape) { return 1; }
+    │      ^^^^ declared as `int(Shape*)` before

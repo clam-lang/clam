@@ -21,12 +21,16 @@ val create :
 val result : t -> Ast.type_ -> Ty.t
 (** The type of what a function returns, which can be `void`. *)
 
+val param : t -> Ast.type_ -> Ty.slot
+(** The type of a parameter, which can be an abstract type, as the result can.
+*)
+
 val value : t -> Ast.type_ -> Ty.slot
-(** The type of a parameter or a member. *)
+(** The type of a member or an operand, which must have a size. *)
 
 val param_constness : t -> Ast.type_ -> Ty.constness
 (** Whether a parameter is `const` in the body of the function, which its type
-    is not. For a type that [value] has given and has no error. *)
+    is not. For a type that [param] has given and has no error. *)
 
 val variable : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.slot
 (** The type of each variable that a type is written for, by its initializer,
@@ -41,6 +45,13 @@ val value_named : t -> Ast.path -> Ty.slot
 
 val definition : t -> name:string -> Ast.type_ -> Ty.slot
 (** The type that a `type` gives a name. *)
+
+val definition_of_abstract : t -> name:string -> Ast.type_ -> Ty.slot
+(** The same, for a name that the interface declares abstract. It must not be
+    `void`, as functions can take it by value. *)
+
+val incomplete : Symbol.t -> Source.Span.t -> Source.Diagnostic.t
+(** What is said where an abstract type needs a size. *)
 
 val finish : t -> unit
 (** Elaborate the members of every struct seen since the last time. *)

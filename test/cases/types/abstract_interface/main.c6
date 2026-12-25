@@ -1,0 +1,17 @@
+type Defined = int;
+type NotDefined;
+type Pointer = Pointer*;
+type First = Second*;
+type Second = First*;
+type Nothing = void;
+type Other = o::Hidden;
+void Function() { }
+type Array = int[4];
+type Twice = int;
+type Twice = int;
+type Private;
+module o = #include "o";
+
+Other by_value(Other* other) { return *other; }
+Defined f(Missing* m, Defined d) { type Local; return d; }
+int main() { return f(m, 1); }

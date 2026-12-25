@@ -78,7 +78,7 @@ let locals st = function
 let variable_condition st h ({ symbol; ty; initializer_ } : Typed.local) =
   let condition =
     match (ty, initializer_) with
-    | (Struct _ | Array _ | Slice _), _ ->
+    | (Struct _ | Abstract _ | Array _ | Slice _), _ ->
         report_at st h (fun span -> Errors.not_a_condition span ty);
         invalid
     | _, None ->
@@ -155,8 +155,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
   match (Return_stmt.value s, result) with
   | None, (Void | Error) -> Return None
   | ( None,
-      ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
-      | Slice _ ) ) ->
+      ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _
+      | Abstract _ | Array _ | Slice _ ) ) ->
       span s
       |> Option.iter (fun span ->
           report st (Errors.return_without_value span result));
@@ -165,8 +165,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
       ignore (reject st e Errors.return_with_value);
       Return None
   | ( Some e,
-      ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
-      | Slice _ | Error ) ) ->
+      ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _
+      | Abstract _ | Array _ | Slice _ | Error ) ) ->
       Return (Some (Expression.expr st ~expected:result e))
 
 (* Those of a declaration are its own, which [locals] reports. *)
@@ -416,8 +416,8 @@ and loop_while (st : State.t) leave condition
 and switchable st h (header : Typed.header) : Typed.header =
   match header.condition.ty with
   | Integer _ | Bool | Error -> header
-  | (Void | Pointer _ | Optional _ | Nullptr | Struct _ | Array _ | Slice _) as
-    ty ->
+  | ( Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _ | Array _
+    | Slice _ ) as ty ->
       h
       |> Option.iter (fun h ->
           report_at st h (fun span -> Errors.not_switchable span ty));

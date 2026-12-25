@@ -62,7 +62,7 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
          && Option.is_none (Ty.Struct_id.name b) ->
       [ "each `struct { ... }` that is written is a type of its own" ]
   | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Array _ | Slice _ | Error ),
+      | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       []
 
@@ -82,7 +82,7 @@ let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
   | Integer _, Integer _ -> [ "neither type has every value of the other" ]
   | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
   | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Array _ | Slice _ | Error ),
+      | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       []
 
@@ -145,7 +145,7 @@ let unset span name (ty : Ty.t) =
     | Struct _ -> [ "a struct is assigned to as a whole, not by its members" ]
     | Array _ -> [ "an array is assigned to as a whole, not by its elements" ]
     | Slice _ | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Error ->
+    | Abstract _ | Error ->
         []
   in
   Diagnostic.error span ~label:"may not have a value yet" ~notes

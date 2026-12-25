@@ -822,7 +822,9 @@ In a module type:
 
 - Outside `m`, only what `S` declares can be named. Everything else in the module is hidden.
 - A type that `S` declares abstract is, outside `m`, a type different from every other type, including the type it is defined as inside `m`. This is how a type distinct from its representation is made.
-- Outside `m`, a type that `S` declares abstract is an incomplete type (C23 6.2.5). A pointer to it can be formed, copied and passed. It has no size, so it cannot be the type of a variable or member, the element type of an array or slice, a type argument, or the operand of `sizeof`, and a pointer to it cannot be dereferenced or used in pointer arithmetic. As in C23, a function may be declared with it as a parameter or return type, as `compare` is in `Ord`, but such a function cannot be defined or called where the type is incomplete. The same holds for a type that a `.c6i` declares abstract, outside its module.
+- Outside `m`, a type that `S` declares abstract is an incomplete type (C23 6.2.5). A pointer to it can be formed, copied and passed. It has no size, so it cannot be the type of a variable or member, the element type of an array or slice, a type argument, or the operand of `sizeof`, and a pointer to it cannot be dereferenced or used in pointer arithmetic. As in C23, a function may be declared with it as a parameter or return type, as `compare` is in `Ord`, but such a function cannot be defined or called where the type is incomplete. The same holds for a type that a `.c6i` declares abstract, outside its module, and in the `.c6i` itself.
+- A module can define an abstract type as one that another module declares abstract, as in OCaml. It is then incomplete inside the module too.
+- As in OCaml, a `.c6i` or a module type must not declare a type twice, even when one of the declarations is abstract.
 - The check follows OCaml. For each declaration in `S`, `m` must provide an entity of the same name and kind:
   - for an abstract type, a type with the same number of type parameters;
   - for a function or a variable, a definition with the same type;

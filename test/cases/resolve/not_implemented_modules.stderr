@@ -34,10 +34,11 @@ error: generic types are not implemented yet
     ┌─ not_implemented_modules.c6:9:8
   9 │  type T<A> = A;
     │         ^ 
-error: abstract types are not implemented yet
+error: an abstract type must be declared in an interface or a module type
     ┌─ not_implemented_modules.c6:10:1
  10 │  type U;
-    │  ^^^^^^^ 
+    │  ^^^^^^^ has no definition
+    = a type is defined with `type N = T;`
 error: generic functions are not implemented yet
     ┌─ not_implemented_modules.c6:11:11
  11 │  void swap<A>(A* a, A* b) { }

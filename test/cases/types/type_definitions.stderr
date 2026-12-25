@@ -50,10 +50,11 @@ error: generic types are not implemented yet
     ┌─ type_definitions.c6:12:8
  12 │  type L<T> = struct { T t; };
     │         ^ 
-error: abstract types are not implemented yet
+error: an abstract type must be declared in an interface or a module type
     ┌─ type_definitions.c6:13:1
  13 │  type M;
-    │  ^^^^^^^ 
+    │  ^^^^^^^ has no definition
+    = a type is defined with `type N = T;`
 error: expected the name of a type
     ┌─ type_definitions.c6:17:1
  17 │  f wrong = 1;

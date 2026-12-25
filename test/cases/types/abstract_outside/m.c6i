@@ -1,0 +1,7 @@
+type T;
+type U;
+type View = struct { T* t; };
+View view;
+T* make();
+void by_value(T t);
+T returned();

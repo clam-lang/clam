@@ -1,0 +1,15 @@
+module stack = #include "stack";
+
+type Table = int[4];
+type Owner = stack::Stack;
+Owner* owner() { return stack::shared(); }
+int owned(Owner* o) { return stack::sum(o); }
+
+Table only = {};
+Table* get() { return &only; }
+void fill(Table* t, int value) { for (int i = 0; i < 4; i++) (*t)[i] = value; }
+int total(const Table* t) {
+    int sum = 0;
+    for (int i = 0; i < 4; i++) sum += (*t)[i];
+    return sum;
+}

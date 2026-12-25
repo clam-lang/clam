@@ -51,15 +51,15 @@ let arith ty (op : Operator.arith) a b =
 let integer_type (e : expr) =
   match e.ty with
   | Integer ty -> ty
-  | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
-  | Slice _ | Error ->
+  | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _
+  | Array _ | Slice _ | Error ->
       failwith "an integer of another type"
 
 let element_type (e : expr) =
   match e.ty with
   | Slice { ty; _ } -> ty
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Array _ | Error ->
+  | Abstract _ | Array _ | Error ->
       failwith "a slice of another type"
 
 let holds (op : Operator.compare) order =

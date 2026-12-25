@@ -34,8 +34,8 @@ let ending st name ~(result : Ty.t) body : Typed.stmt list =
   | Void | Error -> []
   | Integer ty when Integer.equal ty Integer.int && String.equal name "main" ->
       [ Return (Some (typed (Int Z.zero) result)) ]
-  | Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
-  | Slice _ ->
+  | Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _
+  | Array _ | Slice _ ->
       closing_brace body
       |> Option.iter (fun span ->
           report st (Errors.end_without_return span result));
@@ -48,11 +48,22 @@ let body (st : State.t) symbol ~result block =
     body @ ending st (Symbol.name symbol) ~result block
   else body
 
+(* What a body takes and returns must have a size. *)
+let sized st node ty =
+  match (Ty.abstract ty, Option.bind node span) with
+  | Some symbol, Some span ->
+      report st (Interface.Elaborate.incomplete symbol span);
+      Ty.Error
+  | Some _, None -> Error
+  | None, _ -> ty
+
 let function_ st module_ decl : Typed.fn option =
   match (Fn_decl.body decl, top_level st module_ (Fn_decl.name decl)) with
   | Some block, Some (symbol, Function { params; result })
     when List.compare_lengths params (Fn_decl.params decl) = 0 ->
-      let params = List.map2 (param st) (Fn_decl.params decl) params in
+      let sized_param p ty = sized st (Param.ty p) ty |> param st p in
+      let params = List.map2 sized_param (Fn_decl.params decl) params in
+      let result = sized st (Fn_decl.result decl) result in
       Some { symbol; params; result; body = body st symbol ~result block }
   | _ -> None
 

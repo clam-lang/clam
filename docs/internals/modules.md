@@ -16,7 +16,7 @@ An entity is `Complete` or `Needs_definition`. A function declared without a bod
 
 A name is `extern` in every declaration of it or in none, and in both the `.c6i` and the `.c6`. A module that sees only the `.c6i` would otherwise link against the wrong symbol.
 
-Two definitions of a name are an error, and so are two declarations of one variable. C23 allows `int x; int x;` at file scope as tentative definitions.
+Two definitions of a name are an error, and so are two declarations of one variable. C23 allows `int x; int x;` at file scope as tentative definitions. Two declarations of one type are an error too, as in OCaml. `type N;` declares an abstract type and is only for a `.c6i`.
 
 ## Errors
 
