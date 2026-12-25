@@ -28,7 +28,8 @@ The macros with no parameters are found in a first reading. A second (`second_re
 - `clam_null_0` is valid only for a null pointer constant.
 - A macro that is only the name of a function or variable, as `stdout` is, is that function or variable.
 - Any other is an `Interface.Expression`. `clam_place_0` is valid if it has an address, and `clam_result_0` if a function can return its value. One that is neither is `Not_implemented`.
-- `clam_text_0` has the expansion of the macro as a string.
+- `clam_text_0` has the expansion of the macro as a string. `clam_elsewhere_0` has it again after a `#line` that names another file. If the two differ, as for `__LINE__` and `__FILE__`, the macro depends on where it is used and is `Not_implemented`.
+- `clam_outside_0` has the macro outside of any function. One that is an error there, as `__func__` is, is `Not_implemented` too, since it would be the name of a probe.
 
 ## Use
 

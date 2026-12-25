@@ -1,0 +1,12 @@
+module own = #include "own.h";
+module c = #include("<stdio.h>", "<limits.h>", "<float.h>", "<errno.h>", "<signal.h>");
+
+int main() {
+    c::printf(c"%s\n", own::ONLY_TEXT);
+    c::printf(c"%d %d\n", own::LINES, own::PLAIN_CALL);
+    c::printf(c"%d %d %d\n", c::EOF, (int)(c::INT_MAX == 2147483647), (int)(c::DBL_MAX > 1e308));
+    c::errno = 3;
+    c::printf(c"%d\n", c::errno);
+    c::fprintf(c::stdout, c"%d\n", (int)(c::SIG_IGN != c::SIG_DFL));
+    return 0;
+}

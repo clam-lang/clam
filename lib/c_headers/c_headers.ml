@@ -566,6 +566,8 @@ let null_probe = Format.asprintf "clam_null_%d"
 let place_probe = Format.asprintf "clam_place_%d"
 let result_probe = Format.asprintf "clam_result_%d"
 let text_probe = Format.asprintf "clam_text_%d"
+let outside_probe = Format.asprintf "clam_outside_%d"
+let elsewhere_probe = Format.asprintf "clam_elsewhere_%d"
 
 (* The arguments of the first are expanded before the second makes them text. *)
 let text_macros =
@@ -579,7 +581,8 @@ let text_macros =
    macro is a null pointer constant or an `int*`: no other pointer makes a
    conditional an `int*`. The fourth is one if it is not a place, and the fifth
    if a function cannot return it: after a comma, what is an array or a function
-   in C is a pointer. The last has its expansion as text. *)
+   in C is a pointer. The next has its expansion as text. The last is outside of
+   any function, where `__func__` is an error. *)
 let probes_of i name =
   [
     Format.asprintf "void %s(void) { __auto_type value = (%s); }\n"
@@ -594,7 +597,18 @@ let probes_of i name =
       (result_probe i) name;
     Format.asprintf "void %s(void) { __auto_type text = CLAM_TEXT_OF(%s); }\n"
       (text_probe i) name;
+    Format.asprintf "void %s(typeof((%s))* value);\n" (outside_probe i) name;
   ]
+
+(* The expansions again, on other lines and as if in another file. *)
+let probes_elsewhere names =
+  "#line 1 \"clam-elsewhere.c\"\n"
+  :: List.mapi
+       (fun i name ->
+         Format.asprintf
+           "void %s(void) { __auto_type text = CLAM_TEXT_OF(%s); }\n"
+           (elsewhere_probe i) name)
+       names
 
 let is_from_file cursor = Option.is_some (Clang.place cursor).file
 
@@ -698,13 +712,27 @@ let place_type import i =
           Some pointee
       | _ -> None)
 
-(* With no macro left in it, it means the same after other headers. *)
-let expansion import i =
-  String.Map.find_opt (text_probe i) import.valid
+let expansion_in probe import i =
+  String.Map.find_opt (probe i) import.valid
   |> Option.and_then text_inside
   |> Option.map (fun literal ->
       Clang.name literal |> units_written |> List.map Char.chr |> List.to_seq
       |> String.of_seq)
+
+(* With no macro left in it, it means the same after other headers. *)
+let expansion = expansion_in text_probe
+
+(* Why a macro cannot be evaluated here for the place that uses it: `__LINE__`
+   is another number there, and `__func__` another name. *)
+let depends_on_place import i =
+  if not (String.Map.mem (outside_probe i) import.valid) then
+    Some "which has a meaning only inside a C function"
+  else if
+    not
+      (Option.equal String.equal (expansion import i)
+         (expansion_in elsewhere_probe import i))
+  then Some "whose value depends on where it is used"
+  else None
 
 let macro_expression import i cursor name probe =
   let expression text ty gives =
@@ -737,10 +765,13 @@ let macro import declared i (name, cursor) =
         Clang.children probe |> List.find_map names
         |> Option.and_then (fun name -> List.assoc_opt name declared)
       in
-      match (alias, macro_constant import i probe) with
+      match (alias, depends_on_place import i) with
       | Some entry, _ -> (name, entry)
-      | None, Some value -> (name, constant import cursor name value)
-      | None, None -> (name, macro_expression import i cursor name probe))
+      | None, Some reason -> (name, not_implemented name reason)
+      | None, None -> (
+          match macro_constant import i probe with
+          | Some value -> (name, constant import cursor name value)
+          | None -> (name, macro_expression import i cursor name probe)))
 
 (* Files *)
 
@@ -781,10 +812,17 @@ let valid_functions ~path unit_ =
    return a pointer to a variable of its own, as to a compound literal, which is
    only a warning in C. *)
 let second_reading configuration ~path headers names =
-  let probes = List.concat (List.mapi probes_of names) in
+  let probes =
+    List.concat (List.mapi probes_of names) @ probes_elsewhere names
+  in
   C_include.include_lines headers ^ text_macros ^ String.concat "" probes
   |> parse configuration ~path
-       ~warnings:[ "-Wno-everything"; "-Werror=return-stack-address" ]
+       ~warnings:
+         [
+           "-Wno-everything";
+           "-Werror=return-stack-address";
+           "-Werror=predefined-identifier-outside-function";
+         ]
   |> Option.fold ~none:String.Map.empty ~some:(valid_functions ~path)
 
 let declare import declarations macros =
