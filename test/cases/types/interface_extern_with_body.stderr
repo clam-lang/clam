@@ -1,0 +1,12 @@
+error: `extern` function with a body
+    ┌─ interface_extern_with_body.clmi:1:21
+  1 │  extern int f(int x) { return x; }
+    │                      ^^^^^^^^^^^^^ cannot have a body
+    = note: `extern` declares what is defined outside of the program
+    = help: remove `extern` if this module defines it
+error: `extern` variable with an initializer
+    ┌─ interface_extern_with_body.clmi:2:22
+  2 │  extern int counter = 5;
+    │                       ^ cannot have an initializer
+    = note: `extern` declares what is defined outside of the program
+    = help: remove `extern` if this module defines it

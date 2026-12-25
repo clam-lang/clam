@@ -1,0 +1,18 @@
+error: `extern` function with a body
+    ┌─ extern_with_body.clm:1:21
+  1 │  extern int f(int x) { return x; }
+    │                      ^^^^^^^^^^^^^ cannot have a body
+    = note: `extern` declares what is defined outside of the program
+    = help: remove `extern` if this module defines it
+error: `extern` variable with an initializer
+    ┌─ extern_with_body.clm:2:22
+  2 │  extern int counter = 5;
+    │                       ^ cannot have an initializer
+    = note: `extern` declares what is defined outside of the program
+    = help: remove `extern` if this module defines it
+error: `extern` variable with an initializer
+    ┌─ extern_with_body.clm:3:26
+  3 │  extern int fine, wrong = 1;
+    │                           ^ cannot have an initializer
+    = note: `extern` declares what is defined outside of the program
+    = help: remove `extern` if this module defines it

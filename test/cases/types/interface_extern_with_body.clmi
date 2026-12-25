@@ -1,0 +1,2 @@
+extern int f(int x) { return x; }
+extern int counter = 5;
