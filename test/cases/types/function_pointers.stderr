@@ -170,6 +170,11 @@ error: a function of type `int(int)` must be called with 1 argument
     ┌─ function_pointers.c6:38:5
  38 │      p(1, 2);
     │      ^^^^^^^ 2 given
+error: a constant must fit the type it is converted to
+    ┌─ function_pointers.c6:39:7
+ 39 │      p(1.5);
+    │        ^^^ becomes 1 as `int`
+    = `#cast(int, ...)` converts it all the same
 error: a pointer to a function that may be null must not be called
     ┌─ function_pointers.c6:41:5
  41 │      q(1);

@@ -65,6 +65,10 @@ val no_member_given :
 
 val several_members : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_for_floating : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
+
+val constant_does_not_fit :
+  Source.Span.t -> becomes:Typed.constant -> Ty.t -> Diagnostic.t
+
 val literal_too_large : Source.Span.t -> Ty.t -> Diagnostic.t
 
 val not_for_c : Source.Span.t -> Ty.t -> Diagnostic.t

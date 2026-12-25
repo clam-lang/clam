@@ -25,6 +25,11 @@ error: a value of `U`, a union, must give one member
     ┌─ unions.c6:14:21
  14 │  U positional = { 1, 2 };
     │                      ^ a second value
+error: a constant must fit the type it is converted to
+    ┌─ unions.c6:16:14
+ 16 │  U second = { 1.5 };
+    │               ^^^ becomes 1 as `int`
+    = `#cast(int, ...)` converts it all the same
 error: `U` has no member `z`
     ┌─ unions.c6:17:14
  17 │  U other = { .z = 1 };

@@ -63,7 +63,7 @@ bool check_nan_compare() { double z = 0.0; double n = z / z; return n != n; }
 bool check_int_min() { int n = -2147483648; return n < 0; }
 bool check_negated_literal() { return -2147483648 < 0; }
 bool check_uint_lit() { unsigned int x = 5 - 10; return x == 4294967291; }
-bool check_u8_lit_wrap() { unsigned char x = 200 + 100; return x == 44; }
+bool check_u8_lit_wrap() { int n = 200 + 100; unsigned char x = n; return x == 44; }
 bool check_char_mult_literal() { unsigned char a = 100; return a * 3 == 300; }
 bool check_ternary_chain() { int a = 0; return a ? 1 : 0 ? 2 : 3; }
 bool check_unary_minus_uint() { unsigned int a = 1; return -a > 0; }
@@ -78,7 +78,7 @@ bool check_dangling_else() { int a = 0; if (a) if (a) return false; else return 
 bool check_char_escape() { return '\n' == 10; }
 bool check_typedef_shadow() { int c = 1; return c * 2 == 2; }
 bool check_char_escape_above_127() { char c = '\xff'; return c == '\xff'; }
-bool check_char_escape_is_a_char() { char c = 200; return (c < 0) == ('\xc8' < 0); }
+bool check_char_escape_is_a_char() { int n = 200; char c = n; return (c < 0) == ('\xc8' < 0); }
 bool check_bool_increment() { bool b = true; b++; return b == 1; }
 bool check_bool_decrement() { bool b = false; b--; return b == 1; }
 bool check_bool_sum() { bool a = true; bool b = true; return a + b == 2; }
@@ -87,7 +87,7 @@ bool check_bool_from_pointer_sized_value() { bool b = 256; return b; }
 bool check_comparison_is_an_int() { int a = 3; return (a > 1) + (a > 2) + (a > 3) == 2; }
 bool check_not_is_an_int() { return -!0 < 0; }
 bool check_minus_of_comparison() { int a = 1; return -(a == 1) == -1; }
-bool check_float_to_int_drops_the_fraction() { int n = 3.99; int m = -3.99; return n == 3 && m == -3; }
+bool check_float_to_int_drops_the_fraction() { double d = 3.99; int n = d; int m = -d; return n == 3 && m == -3; }
 bool check_int_to_float_rounds() { int n = 16777217; float f = n; return f == 16777216.0f; }
 bool check_narrowing_keeps_low_bits() { int n = 0x12345678; short s = n; unsigned char b = n; return s == 0x5678 && b == 0x78; }
 bool check_shift_has_the_type_of_its_left() { int n = 1; return n << 3L == 8 && (1u << 31) > 0; }

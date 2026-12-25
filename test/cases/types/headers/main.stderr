@@ -118,3 +118,8 @@ error: `Real`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.c6:47:10
  47 │      own::Real r;
     │           ^^^^ 
+error: a constant must fit the type it is converted to
+    ┌─ main.c6:48:13
+ 48 │      int x = own::FAR;
+    │              ^^^^^^^^ becomes 0 as `int`
+    = `#cast(int, ...)` converts it all the same

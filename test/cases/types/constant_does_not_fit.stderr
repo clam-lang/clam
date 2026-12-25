@@ -1,0 +1,100 @@
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:4:24
+  4 │  unsigned char global = 300;
+    │                         ^^^ becomes 44 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:5:13
+  5 │  int large = 5000000000;
+    │              ^^^^^^^^^^ becomes 705032704 as `int`
+    = `#cast(int, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:6:12
+  6 │  int bits = 0xffffffff;
+    │             ^^^^^^^^^^ becomes -1 as `int`
+    = `#cast(int, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:7:20
+  7 │  signed char high = 200;
+    │                     ^^^ becomes -56 as `signed char`
+    = `#cast(signed char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:8:16
+  8 │  int fraction = 3.7;
+    │                 ^^^ becomes 3 as `int`
+    = `#cast(int, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:9:14
+  9 │  float huge = 1e300;
+    │               ^^^^^ is too large for `float`
+    = `#cast(float, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:10:30
+ 10 │  unsigned char[] bytes = { 1, 256 };
+    │                               ^^^ becomes 0 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:11:19
+ 11 │  S member = { .c = 1000, .n = 1 };
+    │                    ^^^^ becomes 232 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:13:35
+ 13 │  unsigned char returned() { return 256; }
+    │                                    ^^^ becomes 0 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:17:23
+ 17 │      unsigned char a = 200 + 100;
+    │                        ^^^^^^^^^ becomes 44 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:18:9
+ 18 │      a = 256;
+    │          ^^^ becomes 0 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:19:9
+ 19 │      a = -129;
+    │          ^^^^ becomes 127 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:20:9
+ 20 │      a = ~0x80;
+    │          ^^^^^ becomes 127 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:21:18
+ 21 │      unsigned u = -5000000000;
+    │                   ^^^^^^^^^^^ becomes 3589934592 as `unsigned int`
+    = `#cast(unsigned int, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:22:9
+ 22 │      u = -0.5;
+    │          ^^^^ becomes 0 as `unsigned int`
+    = `#cast(unsigned int, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:23:9
+ 23 │      n = #cast(long, 1) << 40;
+    │          ^^^^^^^^^^^^^^^^^^^^ becomes 0 as `int`
+    = `#cast(int, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:24:9
+ 24 │      a = true ? 300 : 1;
+    │          ^^^^^^^^^^^^^^ becomes 44 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:25:11
+ 25 │      takes(300, 1e39);
+    │            ^^^ becomes 44 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:25:16
+ 25 │      takes(300, 1e39);
+    │                 ^^^^ is too large for `float`
+    = `#cast(float, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_does_not_fit.c6:26:26
+ 26 │      s: switch (n) { case 5000000000: break; default: break; }
+    │                           ^^^^^^^^^^ becomes 705032704 as `int`
+    = `#cast(int, ...)` converts it all the same

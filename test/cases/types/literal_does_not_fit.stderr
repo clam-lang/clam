@@ -1,5 +1,25 @@
+error: a constant must fit the type it is converted to
+    ┌─ literal_does_not_fit.c6:2:9
+  2 │  int b = 2147483648;
+    │          ^^^^^^^^^^ becomes -2147483648 as `int`
+    = `#cast(int, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ literal_does_not_fit.c6:3:9
+  3 │  int c = 0xffffffff;
+    │          ^^^^^^^^^^ becomes -1 as `int`
+    = `#cast(int, ...)` converts it all the same
 error: the value of a literal must fit an integer type
     ┌─ literal_does_not_fit.c6:5:9
   5 │  int e = 99999999999999999999;
     │          ^^^^^^^^^^^^^^^^^^^^ does not fit
     = a decimal literal is signed unless it ends in `u`
+error: a constant must fit the type it is converted to
+    ┌─ literal_does_not_fit.c6:8:9
+  8 │      n = 3000000000;
+    │          ^^^^^^^^^^ becomes -1294967296 as `int`
+    = `#cast(int, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ literal_does_not_fit.c6:10:7
+ 10 │      f(1 + 3000000000);
+    │        ^^^^^^^^^^^^^^ becomes -1294967295 as `int`
+    = `#cast(int, ...)` converts it all the same

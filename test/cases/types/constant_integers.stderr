@@ -1,3 +1,18 @@
+error: a constant must fit the type it is converted to
+    ┌─ constant_integers.c6:1:13
+  1 │  uint8_t a = 255 + 1;
+    │              ^^^^^^^ becomes 0 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_integers.c6:3:12
+  3 │  int8_t c = 127 + 1;
+    │             ^^^^^^^ becomes -128 as `signed char`
+    = `#cast(signed char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_integers.c6:4:12
+  4 │  int8_t d = -128 / -1;
+    │             ^^^^^^^^^ becomes -128 as `signed char`
+    = `#cast(signed char, ...)` converts it all the same
 error: the initializer of a module's variable must be a constant expression
     ┌─ constant_integers.c6:5:10
   5 │  long e = 9223372036854775807 + 1;
@@ -7,10 +22,25 @@ error: the value of a literal must fit an integer type
   6 │  uint64_t f = 18446744073709551615 + 1;
     │               ^^^^^^^^^^^^^^^^^^^^ does not fit
     = a decimal literal is signed unless it ends in `u`
+error: a constant must fit the type it is converted to
+    ┌─ constant_integers.c6:7:12
+  7 │  int8_t g = 1 << 7;
+    │             ^^^^^^ becomes -128 as `signed char`
+    = `#cast(signed char, ...)` converts it all the same
+error: a constant must fit the type it is converted to
+    ┌─ constant_integers.c6:9:13
+  9 │  uint8_t i = 1 << 8;
+    │              ^^^^^^ becomes 0 as `unsigned char`
+    = `#cast(unsigned char, ...)` converts it all the same
 error: the initializer of a module's variable must be a constant expression
     ┌─ constant_integers.c6:10:14
  10 │  unsigned j = 1u / 0;
     │               ^^^^^^ divides by zero
+error: a constant must fit the type it is converted to
+    ┌─ constant_integers.c6:11:12
+ 11 │  int8_t k = -(-128);
+    │             ^^^^^^^ becomes -128 as `signed char`
+    = `#cast(signed char, ...)` converts it all the same
 error: each `case` of a `switch` must have a different value
     ┌─ constant_integers.c6:25:9
  24 │          case 3000000000:

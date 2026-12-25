@@ -28,6 +28,11 @@ val undefined_with :
   undefined option
 (** What is undefined with one known operand, whatever the other is. *)
 
+val converted_badly : Typed.constant -> into:Ty.t -> Typed.constant option
+(** What a number becomes in a type of numbers that it does not fit. Rounding is
+    not that, nor is making a `bool`. A negative integer fits an unsigned type
+    if the signed one of that width has it, as in `unsigned all = -1;`. *)
+
 val position : Typed.expr -> at_most:int -> (int, error) result
 (** An index, or a bound of a slice. *)
 
