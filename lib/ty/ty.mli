@@ -19,6 +19,8 @@ type t =
           an incomplete type, equal to no other *)
   | Array of { element : slot; length : int }
   | Slice of slot  (** a pointer to the first element, and how many there are *)
+  | Function of signature
+      (** not the type of any value: what a pointer to a function points to *)
   | Error  (** of something that has been reported; it agrees with any type *)
 
 and slot = private { ty : t; constness : constness }
@@ -26,8 +28,8 @@ and slot = private { ty : t; constness : constness }
     a type of C's with its `const`. An array and its elements are `const`
     together. *)
 
-type signature = {
-  params : t list;
+and signature = {
+  params : t list;  (** each as [copied] gives it, and the result too *)
   result : t;
   is_variadic : bool;  (** declared with `...`, which only a C function is *)
 }
@@ -51,6 +53,7 @@ val copied : t -> t
 val define : (Symbol.t -> slot) -> slot -> slot
 (** With what each abstract type stands for in its place. *)
 
+val define_signature : (Symbol.t -> slot) -> signature -> signature
 val agrees : t -> t -> bool
 val slots_agree : slot -> slot -> bool
 
@@ -80,6 +83,9 @@ val has_zero : t -> bool
 
 val is_error : t -> bool
 (** Whether it, or what an array holds, has been reported. *)
+
+val points_to_function : t -> bool
+(** Whether it is a pointer to a function, which may be null. *)
 
 val abstract : t -> Symbol.t option
 (** The abstract type it is, if it is one. *)

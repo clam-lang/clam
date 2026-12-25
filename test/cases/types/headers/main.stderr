@@ -47,10 +47,6 @@ error: `real`, which uses the C type `long double`, is not implemented yet
     ┌─ main.c6:18:10
  18 │      own::real();
     │           ^^^^ 
-error: `callback`, which uses the C type `void (int)`, is not implemented yet
-    ┌─ main.c6:19:10
- 19 │      own::callback(nullptr);
-    │           ^^^^^^^^ 
 error: `color`, which uses the C type `enum e`, is not implemented yet
     ┌─ main.c6:20:10
  20 │      own::color();
@@ -146,10 +142,6 @@ error: an argument for `...` must be a number, a `bool`, a pointer or a struct
  42 │      c::printf(c"a", "b", main, void_result());
     │                      ^^^ has type `const char[]`
     = a C string is written `c"..."`
-error: function pointers are not implemented yet
-    ┌─ main.c6:42:26
- 42 │      c::printf(c"a", "b", main, void_result());
-    │                           ^^^^ 
 error: a value of type `void` must not be used
     ┌─ main.c6:42:32
  42 │      c::printf(c"a", "b", main, void_result());

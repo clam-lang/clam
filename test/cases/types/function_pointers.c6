@@ -1,0 +1,79 @@
+type F = int(int);
+type G = void();
+int f(int n) { return n; }
+int g(long n) { return 0; }
+void none() {}
+void untyped(void* p, void*? q) {}
+
+F variable;
+F? optional;
+F[3] array;
+F[] slice;
+const F* constant;
+int(int) const* constant_too;
+type S = struct { F member; };
+void takes(F param) {}
+F gives() { return f; }
+int(int)(int)* gives_function;
+int(F)* takes_function;
+int(void)* takes_void;
+int(int, ...)* from_c = f;
+int(int)* absent = nullptr;
+int(int)* wrong = g;
+int(int)* called = f(1);
+
+void h(int(int)* p, int(int)*? q, void* v, int n, S s) {
+    p = g;
+    p = q;
+    p = nullptr;
+    p = 0;
+    p = v;
+    v = p;
+    v = f;
+    untyped(f, q);
+    p = &p;
+    p = f(1);
+    q = none;
+    p();
+    p(1, 2);
+    p(1.5);
+    p(true);
+    q(1);
+    n(1);
+    v(1);
+    nullptr(1);
+    "text"(1);
+    none()(1);
+    f = p;
+    *p = f;
+    *f = f;
+    f++;
+    p + 1;
+    p - p;
+    p += 1;
+    -p;
+    p[0];
+    f[0];
+    p[0..1];
+    p.x;
+    f.x;
+    p < f;
+    q >= q;
+    p == v;
+    p == none;
+    p == nullptr;
+    n ? p : none;
+    n ? p : v;
+    int x = p;
+    bool b = p;
+    #as(void*, p);
+    #as(long, p);
+    #as(F, p);
+    #as(F*, v);
+    switch (p) { case 1: }
+    auto a = none;
+    a = f;
+    F local;
+    int(int)* unset;
+    unset(1);
+}

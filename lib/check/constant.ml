@@ -51,8 +51,8 @@ let arith ty (op : Operator.arith) a b =
 let integer_type (e : expr) =
   match e.ty with
   | Integer ty -> ty
-  | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Abstract _ | Array _ | Slice _ | Error ->
+  | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
+  | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
       failwith "an integer of another type"
 
 let floating_value ty value = Floating_value { ty; value }
@@ -61,7 +61,7 @@ let element_type (e : expr) =
   match e.ty with
   | Slice { ty; _ } -> ty
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Struct _ | Abstract _ | Array _ | Error ->
+  | Function _ | Struct _ | Abstract _ | Array _ | Error ->
       failwith "a slice of another type"
 
 let holds (op : Operator.compare) order =
@@ -78,21 +78,23 @@ let truth = function
   | Floating_value { value; _ } -> Floating.compare Ne value 0.
   | Bool_value b -> b
   | Null_value -> false
-  | Address _ | Text_value _ -> true
+  | Function_address _ | Address _ | Text_value _ -> true
   | Struct_value _ | Array_value _ | Zero_value | Slice_value _ ->
       failwith "a condition that is not a number or a pointer"
 
 let int_of = function
   | Int_value { value; _ } -> value
   | Bool_value b -> Z.of_int (Bool.to_int b)
-  | Floating_value _ | Null_value | Address _ | Struct_value _ | Text_value _
-  | Array_value _ | Zero_value | Slice_value _ ->
+  | Floating_value _ | Null_value | Function_address _ | Address _
+  | Struct_value _ | Text_value _ | Array_value _ | Zero_value | Slice_value _
+    ->
       failwith "an integer of another type"
 
 let floating_of = function
   | Floating_value { value; _ } -> value
-  | Int_value _ | Bool_value _ | Null_value | Address _ | Struct_value _
-  | Text_value _ | Array_value _ | Zero_value | Slice_value _ ->
+  | Int_value _ | Bool_value _ | Null_value | Function_address _ | Address _
+  | Struct_value _ | Text_value _ | Array_value _ | Zero_value | Slice_value _
+    ->
       failwith "a floating number of another type"
 
 (* Whether two addresses are equal is left to the program. *)
@@ -102,9 +104,9 @@ let compare_constants op a b =
       Ok (Bool_value (holds op (Z.compare (int_of a) (int_of b))))
   | Floating_value a, Floating_value b ->
       Ok (Bool_value (Floating.compare op a.value b.value))
-  | ( ( Int_value _ | Floating_value _ | Bool_value _ | Null_value | Address _
-      | Text_value _ | Struct_value _ | Array_value _ | Zero_value
-      | Slice_value _ ),
+  | ( ( Int_value _ | Floating_value _ | Bool_value _ | Null_value
+      | Function_address _ | Address _ | Text_value _ | Struct_value _
+      | Array_value _ | Zero_value | Slice_value _ ),
       _ ) ->
       Error Not_constant
 
@@ -194,6 +196,7 @@ let rec eval (e : expr) =
       let* value = eval condition in
       eval (if truth value then then_ else else_)
   | Null -> Ok Null_value
+  | Function symbol -> Ok (Function_address symbol)
   | Text units -> Ok (text e.ty units)
   | Address_of place ->
       let* address = address place in
@@ -239,8 +242,8 @@ and address = function
       match pointer with
       | Address address -> Ok address
       | Int_value _ | Floating_value _ | Bool_value _ | Null_value
-      | Text_value _ | Struct_value _ | Array_value _ | Zero_value
-      | Slice_value _ ->
+      | Function_address _ | Text_value _ | Struct_value _ | Array_value _
+      | Zero_value | Slice_value _ ->
           Error Not_constant)
   | Member (place, member) ->
       let* base = address place in

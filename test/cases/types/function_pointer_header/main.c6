@@ -1,0 +1,21 @@
+module c = #include "own.h";
+
+int f(int n) { return n; }
+void compare(const void* a, const void* b) {}
+
+void g(c::holder h, c::holder*? maybe) {
+    c::callback variable;
+    c::callback*? ok = f;
+    ok = h.apply;
+    ok = h.close;
+    h.apply = f;
+    h.apply(1);
+    h.take!(1);
+    c::set(compare);
+    c::set(f);
+    c::sure = nullptr;
+    c::sure(1);
+    c::sure = f;
+    c::wide;
+    c::set = nullptr;
+}

@@ -11,7 +11,7 @@ type t =
 
 let rec of_constant : constant -> ty list = function
   | Bool_value _ | Integer_value _ | Floating_value _ | Null | Zero_value
-  | Address _ | Text _ ->
+  | Function _ | Address _ | Text _ ->
       []
   | Struct_value values | Array_value values ->
       List.concat_map of_constant values
@@ -59,11 +59,19 @@ and of_place : place -> ty list = function
   | Element (place, index) -> of_place place @ of_expr index
   | Pointed_element (pointer, index) -> of_expr pointer @ of_expr index
 
+let of_signature { params; result; is_variadic = _ } =
+  params @ Option.to_list result
+
+let of_callee = function
+  | Direct _ -> []
+  | Through { pointer; signature } -> of_expr pointer @ of_signature signature
+
 let rec of_stmt = function
   | Declare ({ ty; _ }, value) -> ty :: of_option of_expr value
   | Assign (place, e) -> of_place place @ of_expr e
-  | Call { result; args; _ } ->
+  | Call { result; callee; args } ->
       of_option (fun (local : local) -> [ local.ty ]) result
+      @ of_callee callee
       @ List.concat_map of_expr args
   | Discard e -> of_expr e
   | If { condition; then_; else_ } ->
@@ -84,8 +92,8 @@ let of_function { params; result; body; _ } =
 
 let of_import = function
   | Import_variable (_, ty) -> [ ty ]
-  | Import_function (_, { params; result; is_variadic = _ }) ->
-      params @ Option.to_list result
+  | Import_function (_, signature) -> of_signature signature
+  | Import_address _ -> []
 
 let of_variable ({ ty; value; _ } : variable) = ty :: of_constant value
 
@@ -113,7 +121,9 @@ type progress = { seen : unit Types.t; defined : t list  (** the last first *) }
 let used ({ structs; _ } as core) =
   let rec by_value progress (ty : ty) =
     match ty with
-    | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer -> progress
+    | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
+    | Function_pointer ->
+        progress
     | (Struct _ | Array _ | Slice _) when Types.mem ty progress.seen -> progress
     | Struct id ->
         let struct_ = Struct_id.Map.find id structs in
@@ -129,7 +139,9 @@ let used ({ structs; _ } as core) =
   let rec all progress (ty : ty) =
     let progress = by_value progress ty in
     match ty with
-    | Integer _ | Floating _ | Bool | Void_pointer | Struct _ -> progress
+    | Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Struct _
+      ->
+        progress
     | Pointer inside | Array { element = inside; _ } | Slice inside ->
         all progress inside
   in

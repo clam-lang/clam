@@ -1,0 +1,17 @@
+type V = struct { int n; int(int)* f; };
+int f(int n) { return n; }
+void push(V* v, int n) {}
+void g(V v, V* p, V*? q, V[] xs, int n) {
+    v.f(1);
+    p.f(1);
+    v.n(1);
+    v.f();
+    v.push(1);
+    p.push(1);
+    q.push(1);
+    q.f(1);
+    xs.push(1);
+    xs.len(1);
+    n.push(1);
+    v.push;
+}

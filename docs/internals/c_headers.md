@@ -10,7 +10,8 @@
 ## Types
 
 - A pointer is `T*?` unless it is marked `_Nonnull`.
-- A struct is a `Ty.Struct` when each member can be used and is where C puts it with no attribute or bit-field. Any other is a `Ty.Abstract`, which can still be pointed to: a `FILE` has function pointers in it on macOS.
+- A struct is a `Ty.Struct` when each member can be used and is where C puts it with no attribute or bit-field. Any other is a `Ty.Abstract`, which can still be pointed to.
+- A pointer to a function takes and returns structs that need not be complete, so a struct can have a pointer to a function that takes the struct itself.
 - A struct that one import has the members of and another does not is two types. This is not what `SPEC.md` says, and is to be fixed.
 - A name whose type is not implemented is in the module as `Not_implemented`, and only a use of it is an error.
 

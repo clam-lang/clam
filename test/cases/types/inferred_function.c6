@@ -1,0 +1,9 @@
+int twice(int n) { return n * 2; }
+void f(bool b) {
+    auto p = b ? twice : nullptr;
+    p(1);
+    if (p) p(1);
+    p!(1);
+    auto q = &twice;
+    q = nullptr;
+}

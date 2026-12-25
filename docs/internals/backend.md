@@ -11,6 +11,7 @@
 - A floating number becomes an integer after a check that it is between two `double`s, the nearest on each side that do not fit (`Floating.truncatable`), since the largest `long` is not a `double`.
 - `Prelude.runtime` is preceded by `static_assert`s that C's types are those of `Target`, so that a mismatch stops the C compiler.
 - An array is a C struct with a C array as its one member, so that it can be assigned, passed and returned. A slice is a struct of a pointer and an `unsigned long`. Their tags are made from the type of the elements (`c6_array3_int`, `c6_slice_int`).
+- Every pointer to a function has the C type `c6_function`, and a call converts it back to the type of the function. The C types of the parameters are then needed only where it is called, so a pointer can be to a function that takes an abstract type.
 - `Aggregates.used` finds every struct, array and slice type a module uses, and puts each after those it has in it by value, as C needs.
 - An index calls `c6_index_signed` or `c6_index_unsigned`, and a bound of a slice `c6_slice_end_` or `c6_slice_start_`.
 - A string literal is C's, with a cast to a pointer to its elements. One with elements of 16 or 32 bits is `u"\x..."` or `U"\x..."`, with a literal for each unit, as a hexadecimal escape has no end.

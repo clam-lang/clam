@@ -33,6 +33,7 @@ Every declaration of a name must have the same type. The parts that differ becom
 - `Floating.t` is `float` or `double`. A value of either is an OCaml `float`, and `Floating.of_literal` rounds a constant once. `Ty.converts` says which conversions between numbers `#as` makes.
 - `#as`, `#trunc` and `#narrow` become a `Convert`, a `Narrow`, a `Truncate` or a `Coerce`. `Macro.conversion` says which one a macro is. An argument such as `f(x)`, which the parser cannot tell from a type, is read as an expression with `Type_or_expr.as_expr`.
 - A braced initializer becomes `Members`, with every member once, in the order written. One that is left out is reported. For an array it becomes `Elements`, or `Zeroes` for `{}`, and for a slice a `Slice_literal`.
+- A function is located as `Function_at`, with a pointer to it, which is its value. `Typed.Call` has a pointer to call, and `Lower` makes a call of a function's name a direct one.
 - `Typed.sequence` is what can be indexed: an array in a place, a slice or a pointer. An array that is converted to a slice becomes a `Part` with no bounds, the same as `xs[..]`.
 - The type that is required of a `?:` is required of each branch, so that a branch can be a braced initializer.
 - A string literal becomes a `Text` of its units, which `Text.units` decodes. Its type says whether it is a slice of them or, for `c"..."`, a pointer to them.

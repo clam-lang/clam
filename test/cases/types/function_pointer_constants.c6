@@ -1,0 +1,10 @@
+int f(int n) { return n; }
+int(int)* pointer = f;
+int(int)* copy = pointer;
+int(int)*? chosen = true ? f : nullptr;
+int(int)*? defaulted = nullptr ?? f;
+bool same = f == f;
+int called = f(1);
+int(int)*[2] both = { f };
+int[f] sized;
+void g(int n) { switch (n) { case f: } }

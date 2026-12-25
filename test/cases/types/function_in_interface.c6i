@@ -1,0 +1,5 @@
+type Hidden;
+type Shape;
+void visit(void(Shape)* f);
+int(int)* pick(bool b);
+int(Shape*)* measure;

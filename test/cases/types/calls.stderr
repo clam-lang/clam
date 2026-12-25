@@ -18,11 +18,11 @@ error: only a function can be called
     ┌─ calls.c6:10:5
  10 │      n(1);
     │      ^ not a function
-error: calls of anything but a function's name are not implemented yet
+error: only a function can be called
     ┌─ calls.c6:12:5
  12 │      f(1, 2)(3);
-    │      ^^^^^^^ 
-error: calls of anything but a function's name are not implemented yet
+    │      ^^^^^^^ not a function
+error: only a function can be called
     ┌─ calls.c6:13:5
  13 │      1(2);
-    │      ^ 
+    │      ^ not a function

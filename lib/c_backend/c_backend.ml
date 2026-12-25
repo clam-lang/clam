@@ -57,6 +57,7 @@ let rec pp_tag ppf = function
   | Floating ty -> Floating.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
   | Void_pointer -> Format.pp_print_string ppf "pointer"
+  | Function_pointer -> Format.pp_print_string ppf "function"
   | Pointer ty -> Format.fprintf ppf "to_%a" pp_tag ty
   | Struct id -> Format.fprintf ppf "struct_%a" pp_struct_name id
   | Array { element; length } ->
@@ -69,6 +70,7 @@ let rec pp_ty ppf = function
   | Bool -> Format.pp_print_string ppf "bool"
   | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
   | Void_pointer -> Format.pp_print_string ppf "void*"
+  | Function_pointer -> Format.pp_print_string ppf "c6_function"
   | Struct id -> pp_struct ppf id
   | (Array _ | Slice _) as ty -> Format.fprintf ppf "struct c6_%a" pp_tag ty
 
@@ -137,6 +139,7 @@ let rec pp_constant ppf = function
   | Integer_value { ty; value } -> pp_integer ppf ty value
   | Floating_value { ty; value } -> pp_floating ppf ty value
   | Null -> Format.pp_print_string ppf "((void*)0)"
+  | Function global -> Format.fprintf ppf "((c6_function)%a)" pp_global global
   | Address address -> pp_address ppf address
   | Text { element; units } -> pp_text ppf element units
   | Struct_value values ->
@@ -280,6 +283,10 @@ and pp_arith ppf spelling ty a b ~at =
       Format.fprintf ppf "%s_%s(%a, %a, %a)" name (helper_suffix ty) pp_expr a
         pp_expr b pp_position at
 
+let pp_params ppf { params; is_variadic; result = _ } =
+  let rest = if is_variadic then ", ..." else "" in
+  Format.fprintf ppf "(%a%s)" (pp_commas pp_ty) params rest
+
 let pp_declaration ppf (local : local) =
   Format.fprintf ppf "%a %a" pp_ty local.ty pp_local local
 
@@ -320,8 +327,14 @@ and pp_switch ppf value cases default =
 
 and pp_call ppf result callee args =
   let pp_result ppf = Option.iter (Format.fprintf ppf "%a = " pp_declaration) in
-  Format.fprintf ppf "%a%a(%a);" pp_result result pp_global callee
+  Format.fprintf ppf "%a%a(%a);" pp_result result pp_callee callee
     (pp_commas pp_expr) args
+
+and pp_callee ppf = function
+  | Direct global -> pp_global ppf global
+  | Through { pointer; signature = { result; _ } as signature } ->
+      Format.fprintf ppf "((%a (*)%a)%a)" pp_result result pp_params signature
+        pp_expr pointer
 
 and pp_block ppf body =
   Format.fprintf ppf "{%a@,}"
@@ -329,10 +342,11 @@ and pp_block ppf body =
     body
 
 let pp_import ppf = function
-  | Import_function (global, { params; result; is_variadic }) ->
-      let rest = if is_variadic then ", ..." else "" in
-      Format.fprintf ppf "extern %a %a(%a%s);@," pp_result result pp_global
-        global (pp_commas pp_ty) params rest
+  | Import_function (global, ({ result; _ } as signature)) ->
+      Format.fprintf ppf "extern %a %a%a;@," pp_result result pp_global global
+        pp_params signature
+  | Import_address global ->
+      Format.fprintf ppf "extern void %a();@," pp_global global
   | Import_variable (global, ty) ->
       Format.fprintf ppf "extern %a %a;@," pp_ty ty pp_global global
 

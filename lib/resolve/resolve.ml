@@ -112,9 +112,12 @@ let rec ty st scope = function
   | Ty_pointer { pointee = inner; _ }
   | Ty_optional { inner; _ }
   | Ty_array { elem = inner; _ }
-  | Ty_slice { elem = inner; _ }
-  | Ty_function { result = inner; _ } ->
+  | Ty_slice { elem = inner; _ } ->
       ty st scope inner
+  | Ty_function { suffix; result } ->
+      ty st scope result;
+      Fn_suffix.params suffix
+      |> List.iter (fun p -> Option.iter (type_ st scope) (Param.ty p))
 
 and member st scope = function
   | Member_fields m -> Option.iter (type_ st scope) (Member.ty m)

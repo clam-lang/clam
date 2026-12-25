@@ -26,7 +26,7 @@ error: only a variable, a member, an element or what a pointer points to can be 
     ┌─ not_a_variable.c6:9:5
   9 │      n++ ++;
     │      ^^^ cannot be assigned to
-error: function pointers are not implemented yet
+error: expected a value of type `int`
     ┌─ not_a_variable.c6:10:9
  10 │      n = f;
-    │          ^ 
+    │          ^ has type `int(int)*`

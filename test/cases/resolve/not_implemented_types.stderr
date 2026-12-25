@@ -18,10 +18,6 @@ error: `typeof` is not implemented yet
     ┌─ not_implemented_types.c6:7:1
   7 │  typeof(c) j;
     │  ^^^^^^^^^ 
-error: function types are not implemented yet
-    ┌─ not_implemented_types.c6:8:4
-  8 │  int(int)* k;
-    │     ^^^^^ 
 error: C tags are not implemented yet
     ┌─ not_implemented_types.c6:9:1
   9 │  struct m::t l;

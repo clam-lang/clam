@@ -165,12 +165,9 @@ let settled types elaborate =
   type_of types elaborate ~cyclic
 
 let define_value definition value =
-  let passed ty = (Ty.define definition (Ty.mutable_ ty)).ty |> Ty.copied in
   let kind =
     match value.kind with
-    | Function { params; result; is_variadic } ->
-        let params = List.map passed params in
-        Function { params; result = passed result; is_variadic }
+    | Function signature -> Function (Ty.define_signature definition signature)
     | Variable slot -> Variable (Ty.define definition slot)
     | Constant _ as constant -> constant
   in
@@ -256,27 +253,24 @@ let passed_to_c st node : Ty.t -> Ty.t = function
           Elaborate.report st.elaborate (array_in_c span ty));
       Error
   | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Struct _ | Abstract _ | Slice _ | Error ) as ty ->
+    | Function _ | Struct _ | Abstract _ | Slice _ | Error ) as ty ->
       ty
 
 let function_ st decl =
-  let elaborated elaborate = Option.fold ~none:Ty.Error ~some:elaborate in
   report st (Annotation.attributes (Fn_decl.attributes decl));
   report st (Annotation.alignas (Fn_decl.alignas decl));
   let linkage = linkage (Fn_decl.specifiers decl) in
   let passed node ty =
-    match linkage with C_symbol -> passed_to_c st node ty | Native -> ty
+    match (linkage, node) with
+    | C_symbol, Some node -> passed_to_c st node ty
+    | C_symbol, None | Native, _ -> ty
   in
-  let param p =
-    report st (Annotation.attributes (Param.attributes p));
-    let value node =
-      (Elaborate.param st.elaborate node).ty |> Ty.copied |> passed node
-    in
-    elaborated value (Param.ty p)
-  in
+  let param p = Elaborate.param st.elaborate p |> passed (Param.ty p) in
   let result =
-    let result node = Elaborate.result st.elaborate node |> passed node in
-    elaborated result (Fn_decl.result decl)
+    let written = Fn_decl.result decl in
+    written
+    |> Option.fold ~none:Ty.Error ~some:(Elaborate.result st.elaborate)
+    |> passed written
   in
   let params = List.map param (Fn_decl.params decl) in
   add st (Fn_decl.name decl)

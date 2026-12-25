@@ -3,6 +3,7 @@ let rec pp_constant ppf : Typed.constant -> unit = function
   | Floating_value { value; _ } -> Format.fprintf ppf "%h" value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null_value -> Format.pp_print_string ppf "null"
+  | Function_address symbol -> Format.fprintf ppf "&%s" (Symbol.name symbol)
   | Address address -> pp_address ppf address
   | Text_value { units; _ } -> pp_units ppf units
   | Struct_value values | Array_value values -> pp_braced ppf values

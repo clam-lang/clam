@@ -39,10 +39,10 @@ error: `&` must be applied to a variable, a member, an element or what a pointer
     ┌─ pointers.c6:14:10
  14 │      p = &(n + 1);
     │           ^^^^^^^ has no address
-error: function pointers are not implemented yet
-    ┌─ pointers.c6:15:10
+error: expected a value of type `int*`
+    ┌─ pointers.c6:15:9
  15 │      p = &f;
-    │           ^ 
+    │          ^^ has type `void(int, int*, int*?, void*, bool, P, P*?)*`
 error: only a pointer can be dereferenced
     ┌─ pointers.c6:16:5
  16 │      *n = 1;

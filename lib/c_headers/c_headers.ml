@@ -52,7 +52,8 @@ let conflict import name =
 
 (* Types *)
 
-(* Where a type is. A struct is needed in full only for its value. *)
+(* Where a type is. A struct is needed in full only for its value, and not for
+   what a pointer to a function takes. *)
 type position = Value | Pointee | Result
 
 let round_up n ~multiple = (n + multiple - 1) / multiple * multiple
@@ -93,7 +94,11 @@ let rec unsupported position ty =
         if Option.is_some (complete cursor) then None else this
     | Array { length; element }, _ ->
         if length > 0 then unsupported Value element else this
-    | (Enum_type | Function_type | Invalid | Unknown_shape), _ -> this
+    | Function_type, Pointee ->
+        let { Clang.result; params; is_variadic = _ } = Clang.signature ty in
+        List.find_map (unsupported Pointee) (result :: params)
+    | Function_type, (Value | Result) -> this
+    | (Enum_type | Invalid | Unknown_shape), _ -> this
 
 (* The fields of a struct, if it can be used in full. *)
 and complete cursor =
@@ -161,10 +166,16 @@ let rec slot import ty : Ty.slot =
         Ty.mutable_ (if Clang.is_non_null ty then pointer else Optional pointer)
     | Record cursor -> Ty.mutable_ (record import cursor)
     | Array { element; length } -> Ty.array (slot import element) length
-    | Enum_type | Function_type | Invalid | Unknown_shape ->
+    | Function_type -> Ty.mutable_ (Function (signature import ty))
+    | Enum_type | Invalid | Unknown_shape ->
         failwith "a C type that is not supported"
   in
   Ty.qualify constness unqualified
+
+and signature import ty : Ty.signature =
+  let { Clang.result; params; is_variadic } = Clang.signature ty in
+  let value ty = (slot import ty).ty |> Ty.copied in
+  { params = List.map value params; result = value result; is_variadic }
 
 and record import cursor : Ty.t =
   let name = Option.value (tag cursor) ~default:"struct { ... }" in
@@ -193,8 +204,6 @@ and define import id name fields =
   | Some earlier when not (same_fields earlier fields) -> conflict import name
   | Some _ -> ()
   | None -> add_struct import id fields
-
-let value import ty = (slot import ty).ty |> Ty.copied
 
 (* Declarations *)
 
@@ -246,17 +255,13 @@ let linked import cursor name kind ~unsupported ~convert : entry =
       known kind symbol
 
 let function_ import cursor name =
-  let { Clang.result; params; is_variadic } =
-    Clang.signature (Clang.type_ cursor)
-  in
+  let ty = Clang.type_ cursor in
+  let { Clang.result; params; is_variadic = _ } = Clang.signature ty in
   let unsupported =
     unsupported Result result :: List.map (unsupported Value) params
     |> List.find_map Fun.id
   in
-  let convert () : Interface.kind =
-    let params = List.map (value import) params in
-    Function { params; result = value import result; is_variadic }
-  in
+  let convert () : Interface.kind = Function (signature import ty) in
   linked import cursor name Function ~unsupported ~convert
 
 let variable import cursor name =

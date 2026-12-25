@@ -27,12 +27,14 @@ let rec ty : Ty.t -> Core.ty = function
   | Floating ty -> Floating ty
   | Bool -> Bool
   | Pointer { ty = Void | Abstract _; _ } | Nullptr -> Void_pointer
+  | Pointer { ty = Function _; _ } -> Function_pointer
   | Pointer pointee -> Pointer (ty pointee.ty)
   | Optional (Pointer _ as pointer) -> ty pointer
   | Optional _ -> failwith "an optional that is not a pointer"
   | Struct id -> Struct id
   | Array { element; length } -> Array { element = ty element.ty; length }
   | Slice element -> Slice (ty element.ty)
+  | Function _ -> failwith "a value of a function type"
   | Void -> failwith "a value of type void"
   | Abstract _ -> failwith "a value of an abstract type"
   | Error -> failwith "a type that was reported reached Lower"
@@ -40,8 +42,16 @@ let rec ty : Ty.t -> Core.ty = function
 let result_ty : Ty.t -> Core.ty option = function
   | Void -> None
   | ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-    | Struct _ | Abstract _ | Array _ | Slice _ | Error ) as t ->
+    | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ) as t ->
       Some (ty t)
+
+let signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
+    =
+  { params = List.map ty params; result = result_ty result; is_variadic }
+
+let called : Ty.t -> Core.signature = function
+  | Pointer { ty = Function called; _ } -> signature called
+  | _ -> failwith "a call of what is not a function"
 
 let position st (span : Source.Span.t) =
   Source.Lines.position st.lines span.start
@@ -83,6 +93,7 @@ let rec constant st : Typed.constant -> Core.constant = function
   | Floating_value { ty; value } -> Floating_value { ty; value }
   | Bool_value b -> Bool_value b
   | Null_value -> Null
+  | Function_address symbol -> Function (global st symbol)
   | Address a -> Address (address st a)
   | Text_value { element; units } -> Text { element; units }
   | Array_value values -> Array_value (List.map (constant st) values)
@@ -118,13 +129,13 @@ let constant_size length =
 let element_type : Ty.t -> Ty.t = function
   | Array { element; _ } | Slice element -> element.ty
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Struct _ | Abstract _ | Error ->
+  | Function _ | Struct _ | Abstract _ | Error ->
       failwith "elements of another type"
 
 let array_length : Ty.t -> int = function
   | Array { length; _ } -> length
   | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
-  | Nullptr | Struct _ | Abstract _ | Error ->
+  | Nullptr | Function _ | Struct _ | Abstract _ | Error ->
       failwith "the length of another type"
 
 (* Whether reading a place twice costs no more than keeping what is in it. *)
@@ -168,12 +179,14 @@ let truth : Typed.expr -> Core.expr -> Core.expr =
   match typed.ty with
   | Integer _ | Floating _ | Pointer _ | Optional _ | Nullptr ->
       Is_nonzero value
-  | Bool | Void | Struct _ | Abstract _ | Array _ | Slice _ | Error -> value
+  | Bool | Void | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error
+    ->
+      value
 
 let integer_type : Ty.t -> Integer.t = function
   | Integer ty -> ty
-  | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Abstract _ | Array _ | Slice _ | Error ->
+  | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
+  | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
       failwith "an integer of another type"
 
 let integer (t : Ty.t) value =
@@ -181,8 +194,8 @@ let integer (t : Ty.t) value =
 
 let floating_type : Ty.t -> Floating.t = function
   | Floating ty -> ty
-  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Abstract _ | Array _ | Slice _ | Error ->
+  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
+  | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
       failwith "a floating number of another type"
 
 let floating (t : Ty.t) value =
@@ -255,6 +268,7 @@ let rec expr st (e : Typed.expr) =
   | Floating value -> pure (floating e.ty value)
   | Bool b -> pure (Constant (Bool_value b))
   | Null -> pure (Constant Null)
+  | Function symbol -> pure (Constant (Function (global st symbol)))
   | Text units -> pure (text e.ty units)
   | Load p ->
       let { setup; place } = place st p in
@@ -550,11 +564,19 @@ and step st t target direction value ~at =
       }
   | After -> { before = setup @ [ change (Load place) ]; value = Load place }
 
-and call st ~result callee args : Core.stmt list =
-  let before, args =
-    args |> List.map (fun e -> (operand_ty e, expr st e)) |> in_order st
-  in
-  before @ [ Call { result; callee = global st callee; args } ]
+(* The function is found before the arguments, and called after them. *)
+and call st ~result (callee : Typed.expr) args : Core.stmt list =
+  let operand e = (operand_ty e, expr st e) in
+  match callee.desc with
+  | Function symbol ->
+      let before, args = List.map operand args |> in_order st in
+      before @ [ Call { result; callee = Direct (global st symbol); args } ]
+  | _ -> (
+      match List.map operand (callee :: args) |> in_order st with
+      | before, pointer :: args ->
+          let callee = Core.Through { pointer; signature = called callee.ty } in
+          before @ [ Call { result; callee; args } ]
+      | _, [] -> failwith "a call of nothing")
 
 (* An expression whose value is not used, which may have none. *)
 let rec effects st (e : Typed.expr) : Core.stmt list =
@@ -780,10 +802,12 @@ let import symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
   match value.kind with
   | Variable slot -> Import_variable (global, ty slot.ty)
-  | Function { params; result; is_variadic } ->
-      let params = List.map ty params in
-      Import_function
-        (global, { params; result = result_ty result; is_variadic })
+  | Function { params; result; _ }
+    when List.exists
+           (fun ty -> Option.is_some (Ty.abstract ty))
+           (result :: params) ->
+      Import_address global
+  | Function called -> Import_function (global, signature called)
   | Constant _ -> failwith "a constant that is linked against"
 
 let run ~(interface : Interface.t) ~file ~text

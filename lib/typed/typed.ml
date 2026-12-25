@@ -22,6 +22,7 @@ and desc =
   | Text of int list
       (** a string literal, by its units: a slice of them, or a pointer to them
           with a zero after them, by the type of the whole *)
+  | Function of Symbol.t  (** a pointer to it *)
   | Load of place  (** the value a place has *)
   | Address_of of place
   | Member_of of { value : expr; member : member }
@@ -50,7 +51,8 @@ and desc =
     }  (** a slice: [xs[low..high]] *)
   | Length_of of expr  (** of a slice *)
   | Pointer_of of expr  (** of a slice, to its first element *)
-  | Call of { callee : Symbol.t; args : expr list }
+  | Call of { callee : expr; args : expr list }
+      (** [callee] is a pointer to a function *)
   | Negate of { operand : expr; at : Span.t }
   | Bit_not of expr
   | Not of expr  (** of a condition, as the operands of [And] and [Or] are *)
@@ -131,6 +133,7 @@ and constant =
   | Floating_value of { ty : Floating.t; value : float }
   | Bool_value of bool
   | Null_value
+  | Function_address of Symbol.t
   | Address of address
   | Text_value of { element : Integer.t; units : int list }
       (** a pointer to the units, which have a zero after them *)

@@ -1,0 +1,10 @@
+type Shape;
+type Handler = struct { int by; int(Shape*, int)* run; };
+
+Shape* make(int size);
+int scale(Shape* s, int by);
+void show(Shape s);
+void(Shape)* shower();
+void visit(Shape* s, void(Shape)* visitor);
+int apply(Handler h, Shape* s);
+int(Shape*, int)* fallback;

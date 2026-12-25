@@ -1,0 +1,40 @@
+error: a function type must be used behind a pointer
+    ┌─ main.c6:7:5
+  7 │      c::callback variable;
+    │      ^^^^^^^^^^^ the type of a function
+    = a pointer to the function is `int(int)*`
+error: expected a value of type `int(int)*?`
+    ┌─ main.c6:10:10
+ 10 │      ok = h.close;
+    │           ^^^^^^^ has type `void()*?`
+error: a pointer to a function that may be null must not be called
+    ┌─ main.c6:12:5
+ 12 │      h.apply(1);
+    │      ^^^^^^^ has type `int(int)*?`
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+error: this C type must be used behind a pointer
+    ┌─ main.c6:13:5
+ 13 │      h.take!(1);
+    │      ^^^^^^^ `either` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet: it is used behind a pointer, `either*`
+error: expected a value of type `void(const void*?, const void*?)*?`
+    ┌─ main.c6:14:12
+ 14 │      c::set(compare);
+    │             ^^^^^^^ has type `void(const void*, const void*)*`
+error: expected a value of type `void(const void*?, const void*?)*?`
+    ┌─ main.c6:15:12
+ 15 │      c::set(f);
+    │             ^ has type `int(int)*`
+error: expected a value of type `int(int)*`
+    ┌─ main.c6:16:15
+ 16 │      c::sure = nullptr;
+    │                ^^^^^^^ has type `nullptr_t`
+    = a pointer that may be null is a `T*?`
+error: `wide`, which uses the C type `long double`, is not implemented yet
+    ┌─ main.c6:19:8
+ 19 │      c::wide;
+    │         ^^^^ 
+error: only a variable, a member, an element or what a pointer points to can be assigned to
+    ┌─ main.c6:20:5
+ 20 │      c::set = nullptr;
+    │      ^^^^^^ cannot be assigned to

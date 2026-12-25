@@ -11,6 +11,7 @@ let rec pp_ty ppf = function
   | Bool -> Format.pp_print_string ppf "bool"
   | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
   | Void_pointer -> Format.pp_print_string ppf "void*"
+  | Function_pointer -> Format.pp_print_string ppf "function*"
   | Struct id -> pp_struct ppf id
   | Array { element; length } ->
       Format.fprintf ppf "array(%a, %d)" pp_ty element length
@@ -40,6 +41,7 @@ let rec pp_constant ppf = function
   | Floating_value { value; _ } -> Format.fprintf ppf "%h" value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null -> Format.pp_print_string ppf "null"
+  | Function global -> Format.fprintf ppf "&%a" pp_global global
   | Address address -> pp_address ppf address
   | Text { units; _ } -> pp_units ppf units
   | Struct_value values | Array_value values ->
@@ -122,6 +124,15 @@ and pp_place ppf : place -> unit = function
 
 and pp_infix ppf op a b = Format.fprintf ppf "(%a %s %a)" pp_expr a op pp_expr b
 
+let pp_signature ppf { params; result; is_variadic } =
+  Format.fprintf ppf "%a(%a%s)" pp_result result (pp_commas pp_ty) params
+    (if is_variadic then ", ..." else "")
+
+let pp_callee ppf = function
+  | Direct global -> pp_global ppf global
+  | Through { pointer; signature } ->
+      Format.fprintf ppf "(%a as %a)" pp_expr pointer pp_signature signature
+
 let pp_declared ppf (local : local) =
   Format.fprintf ppf "%a %a" pp_ty local.ty pp_local local
 
@@ -156,16 +167,17 @@ let rec pp_stmt ppf = function
   | Return (Some e) -> Format.fprintf ppf "return %a" pp_expr e
 
 and pp_call ppf callee args =
-  Format.fprintf ppf "%a(%a)" pp_global callee (pp_commas pp_expr) args
+  Format.fprintf ppf "%a(%a)" pp_callee callee (pp_commas pp_expr) args
 
 and pp_body ppf body =
   List.iter (Format.fprintf ppf "@;<0 2>@[<v>%a@]" pp_stmt) body
 
 let pp_import ppf = function
-  | Import_function (global, { params; result; is_variadic }) ->
-      let rest = if is_variadic then ", ..." else "" in
-      Format.fprintf ppf "import %a: %a(%a%s)@," pp_global global pp_result
-        result (pp_commas pp_ty) params rest
+  | Import_function (global, signature) ->
+      Format.fprintf ppf "import %a: %a@," pp_global global pp_signature
+        signature
+  | Import_address global ->
+      Format.fprintf ppf "import %a: function@," pp_global global
   | Import_variable (global, ty) ->
       Format.fprintf ppf "import %a: %a@," pp_global global pp_ty ty
 

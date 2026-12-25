@@ -18,6 +18,9 @@ int f(int int_, bool b) {
     static const char c6_file[] = "a\\\"b.c6";
     [[noreturn]] extern void c6_fail(const char* file, int line, int column, const char* reason);
 
+    /* A pointer to a function of any type, which a call converts back. */
+    typedef void (*c6_function)();
+
     #define C6_AT int line, int column
     #define C6_CHECK(condition, reason) \
         if (!(condition)) c6_fail(c6_file, line, column, reason)

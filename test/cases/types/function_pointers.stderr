@@ -1,0 +1,331 @@
+error: a function type must be used behind a pointer
+    ┌─ function_pointers.c6:8:1
+  8 │  F variable;
+    │  ^ the type of a function
+    = a pointer to the function is `int(int)*`
+error: a module's variable must have an initializer
+    ┌─ function_pointers.c6:8:3
+  8 │  F variable;
+    │    ^^^^^^^^ no initializer
+error: the type before `?` must be a pointer
+    ┌─ function_pointers.c6:9:2
+  9 │  F? optional;
+    │   ^ after `int(int)`
+error: a module's variable must have an initializer
+    ┌─ function_pointers.c6:9:4
+  9 │  F? optional;
+    │     ^^^^^^^^ no initializer
+error: a function type must be used behind a pointer
+    ┌─ function_pointers.c6:10:1
+ 10 │  F[3] array;
+    │  ^^^^ the type of a function
+    = a pointer to the function is `int(int)*`
+error: a module's variable must have an initializer
+    ┌─ function_pointers.c6:10:6
+ 10 │  F[3] array;
+    │       ^^^^^ no initializer
+error: a function type must be used behind a pointer
+    ┌─ function_pointers.c6:11:1
+ 11 │  F[] slice;
+    │  ^^^ the type of a function
+    = a pointer to the function is `int(int)*`
+error: a module's variable must have an initializer
+    ┌─ function_pointers.c6:11:5
+ 11 │  F[] slice;
+    │      ^^^^^ no initializer
+error: a function type must not be `const`
+    ┌─ function_pointers.c6:12:1
+ 12 │  const F* constant;
+    │  ^^^^^^^^ of the type of a function
+    = a `const` pointer to a function is written `R(P)* const`
+error: a module's variable must have an initializer
+    ┌─ function_pointers.c6:12:10
+ 12 │  const F* constant;
+    │           ^^^^^^^^ no initializer
+error: a function type must not be `const`
+    ┌─ function_pointers.c6:13:1
+ 13 │  int(int) const* constant_too;
+    │  ^^^^^^^^^^^^^^^ of the type of a function
+    = a `const` pointer to a function is written `R(P)* const`
+error: a module's variable must have an initializer
+    ┌─ function_pointers.c6:13:17
+ 13 │  int(int) const* constant_too;
+    │                  ^^^^^^^^^^^^ no initializer
+error: a function type must be used behind a pointer
+    ┌─ function_pointers.c6:14:19
+ 14 │  type S = struct { F member; };
+    │                    ^ the type of a function
+    = a pointer to the function is `int(int)*`
+error: a function type must be used behind a pointer
+    ┌─ function_pointers.c6:15:12
+ 15 │  void takes(F param) {}
+    │             ^ the type of a function
+    = a pointer to the function is `int(int)*`
+error: a function type must be used behind a pointer
+    ┌─ function_pointers.c6:16:1
+ 16 │  F gives() { return f; }
+    │  ^ the type of a function
+    = a pointer to the function is `int(int)*`
+error: a function type must be used behind a pointer
+    ┌─ function_pointers.c6:17:1
+ 17 │  int(int)(int)* gives_function;
+    │  ^^^^^^^^^^^^^^ the type of a function
+    = a pointer to the function is `int(int)*`
+error: a module's variable must have an initializer
+    ┌─ function_pointers.c6:17:16
+ 17 │  int(int)(int)* gives_function;
+    │                 ^^^^^^^^^^^^^^ no initializer
+error: a function type must be used behind a pointer
+    ┌─ function_pointers.c6:18:5
+ 18 │  int(F)* takes_function;
+    │      ^ the type of a function
+    = a pointer to the function is `int(int)*`
+error: a module's variable must have an initializer
+    ┌─ function_pointers.c6:18:9
+ 18 │  int(F)* takes_function;
+    │          ^^^^^^^^^^^^^^ no initializer
+error: values of type `void` are not implemented yet
+    ┌─ function_pointers.c6:19:5
+ 19 │  int(void)* takes_void;
+    │      ^^^^ 
+error: a module's variable must have an initializer
+    ┌─ function_pointers.c6:19:12
+ 19 │  int(void)* takes_void;
+    │             ^^^^^^^^^^ no initializer
+error: expected a value of type `int(int, ...)*`
+    ┌─ function_pointers.c6:20:25
+ 20 │  int(int, ...)* from_c = f;
+    │                          ^ has type `int(int)*`
+error: expected a value of type `int(int)*`
+    ┌─ function_pointers.c6:21:20
+ 21 │  int(int)* absent = nullptr;
+    │                     ^^^^^^^ has type `nullptr_t`
+    = a pointer that may be null is a `T*?`
+error: expected a value of type `int(int)*`
+    ┌─ function_pointers.c6:22:19
+ 22 │  int(int)* wrong = g;
+    │                    ^ has type `int(long)*`
+error: expected a value of type `int(int)*`
+    ┌─ function_pointers.c6:23:20
+ 23 │  int(int)* called = f(1);
+    │                     ^^^^ has type `int`
+    = the null pointer is written `nullptr`
+error: expected a value of type `int(int)*`
+    ┌─ function_pointers.c6:26:9
+ 26 │      p = g;
+    │          ^ has type `int(long)*`
+error: expected a value of type `int(int)*`
+    ┌─ function_pointers.c6:27:9
+ 27 │      p = q;
+    │          ^ has type `int(int)*?`
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+error: expected a value of type `int(int)*`
+    ┌─ function_pointers.c6:28:9
+ 28 │      p = nullptr;
+    │          ^^^^^^^ has type `nullptr_t`
+    = a pointer that may be null is a `T*?`
+error: expected a value of type `int(int)*`
+    ┌─ function_pointers.c6:29:9
+ 29 │      p = 0;
+    │          ^ has type `int`
+    = the null pointer is written `nullptr`
+error: expected a value of type `int(int)*`
+    ┌─ function_pointers.c6:30:9
+ 30 │      p = v;
+    │          ^ has type `void*`
+error: expected a value of type `void*`
+    ┌─ function_pointers.c6:31:9
+ 31 │      v = p;
+    │          ^ has type `int(int)*`
+error: expected a value of type `void*`
+    ┌─ function_pointers.c6:32:9
+ 32 │      v = f;
+    │          ^ has type `int(int)*`
+error: expected a value of type `void*`
+    ┌─ function_pointers.c6:33:13
+ 33 │      untyped(f, q);
+    │              ^ has type `int(int)*`
+error: expected a value of type `void*?`
+    ┌─ function_pointers.c6:33:16
+ 33 │      untyped(f, q);
+    │                 ^ has type `int(int)*?`
+error: expected a value of type `int(int)*`
+    ┌─ function_pointers.c6:34:9
+ 34 │      p = &p;
+    │          ^^ has type `int(int)**`
+error: expected a value of type `int(int)*`
+    ┌─ function_pointers.c6:35:9
+ 35 │      p = f(1);
+    │          ^^^^ has type `int`
+    = the null pointer is written `nullptr`
+error: expected a value of type `int(int)*?`
+    ┌─ function_pointers.c6:36:9
+ 36 │      q = none;
+    │          ^^^^ has type `void()*`
+error: a function of type `int(int)` must be called with 1 argument
+    ┌─ function_pointers.c6:37:5
+ 37 │      p();
+    │      ^^^ 0 given
+error: a function of type `int(int)` must be called with 1 argument
+    ┌─ function_pointers.c6:38:5
+ 38 │      p(1, 2);
+    │      ^^^^^^^ 2 given
+error: expected a value of type `int`
+    ┌─ function_pointers.c6:39:7
+ 39 │      p(1.5);
+    │        ^^^ has type `double`
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
+error: expected a value of type `int`
+    ┌─ function_pointers.c6:40:7
+ 40 │      p(true);
+    │        ^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: a pointer to a function that may be null must not be called
+    ┌─ function_pointers.c6:41:5
+ 41 │      q(1);
+    │      ^ has type `int(int)*?`
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+error: only a function can be called
+    ┌─ function_pointers.c6:42:5
+ 42 │      n(1);
+    │      ^ not a function
+error: only a function can be called
+    ┌─ function_pointers.c6:43:5
+ 43 │      v(1);
+    │      ^ not a function
+error: only a function can be called
+    ┌─ function_pointers.c6:44:5
+ 44 │      nullptr(1);
+    │      ^^^^^^^ not a function
+error: only a function can be called
+    ┌─ function_pointers.c6:45:5
+ 45 │      "text"(1);
+    │      ^^^^^^ not a function
+error: only a function can be called
+    ┌─ function_pointers.c6:46:5
+ 46 │      none()(1);
+    │      ^^^^^^ not a function
+error: only a variable, a member, an element or what a pointer points to can be assigned to
+    ┌─ function_pointers.c6:47:5
+ 47 │      f = p;
+    │      ^ cannot be assigned to
+error: only a variable, a member, an element or what a pointer points to can be assigned to
+    ┌─ function_pointers.c6:48:5
+ 48 │      *p = f;
+    │      ^^ cannot be assigned to
+error: only a variable, a member, an element or what a pointer points to can be assigned to
+    ┌─ function_pointers.c6:49:5
+ 49 │      *f = f;
+    │      ^^ cannot be assigned to
+error: only a variable, a member, an element or what a pointer points to can be assigned to
+    ┌─ function_pointers.c6:50:5
+ 50 │      f++;
+    │      ^ cannot be assigned to
+error: both operands of `+` must have the same type
+    ┌─ function_pointers.c6:51:5
+ 51 │      p + 1;
+    │      ^^^^^ `int(int)*` and `int`
+    = the null pointer is written `nullptr`
+error: the operands of an arithmetic operator must be numbers
+    ┌─ function_pointers.c6:52:5
+ 52 │      p - p;
+    │      ^^^^^ arithmetic on `int(int)*`
+error: the operands of an arithmetic operator must be numbers
+    ┌─ function_pointers.c6:53:5
+ 53 │      p += 1;
+    │      ^ arithmetic on `int(int)*`
+error: the operands of an arithmetic operator must be numbers
+    ┌─ function_pointers.c6:54:5
+ 54 │      -p;
+    │      ^^ arithmetic on `int(int)*`
+error: a pointer to a function must not be indexed or sliced
+    ┌─ function_pointers.c6:55:5
+ 55 │      p[0];
+    │      ^ has type `int(int)*`
+error: only an array, a slice or a pointer can be indexed
+    ┌─ function_pointers.c6:56:5
+ 56 │      f[0];
+    │      ^ has type `int(int)`
+error: a pointer to a function must not be indexed or sliced
+    ┌─ function_pointers.c6:57:5
+ 57 │      p[0..1];
+    │      ^ has type `int(int)*`
+error: only a struct or a slice has members
+    ┌─ function_pointers.c6:58:5
+ 58 │      p.x;
+    │      ^ has type `int(int)`
+error: only a struct or a slice has members
+    ┌─ function_pointers.c6:59:5
+ 59 │      f.x;
+    │      ^ has type `int(int)`
+error: `<` must not compare pointers to functions, which have no order
+    ┌─ function_pointers.c6:60:5
+ 60 │      p < f;
+    │      ^^^^^ compares pointers to functions
+error: `>=` must not compare pointers to functions, which have no order
+    ┌─ function_pointers.c6:61:5
+ 61 │      q >= q;
+    │      ^^^^^^ compares pointers to functions
+error: both operands of `==` must have the same type
+    ┌─ function_pointers.c6:62:5
+ 62 │      p == v;
+    │      ^^^^^^ `int(int)*` and `void*`
+error: both operands of `==` must have the same type
+    ┌─ function_pointers.c6:63:5
+ 63 │      p == none;
+    │      ^^^^^^^^^ `int(int)*` and `void()*`
+error: both operands of `==` must have the same type
+    ┌─ function_pointers.c6:64:5
+ 64 │      p == nullptr;
+    │      ^^^^^^^^^^^^ `int(int)*` and `nullptr_t`
+    = a `T*` is never null
+error: both operands of `?:` must have the same type
+    ┌─ function_pointers.c6:65:5
+ 65 │      n ? p : none;
+    │      ^^^^^^^^^^^^ `int(int)*` and `void()*`
+error: both operands of `?:` must have the same type
+    ┌─ function_pointers.c6:66:5
+ 66 │      n ? p : v;
+    │      ^^^^^^^^^ `int(int)*` and `void*`
+error: expected a value of type `int`
+    ┌─ function_pointers.c6:67:13
+ 67 │      int x = p;
+    │              ^ has type `int(int)*`
+error: expected a value of type `bool`
+    ┌─ function_pointers.c6:68:14
+ 68 │      bool b = p;
+    │               ^ has type `int(int)*`
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ function_pointers.c6:69:5
+ 69 │      #as(void*, p);
+    │      ^^^^^^^^^^^^^ from `int(int)*` to `void*`
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ function_pointers.c6:70:5
+ 70 │      #as(long, p);
+    │      ^^^^^^^^^^^^ from `int(int)*` to `long`
+error: a function type must be used behind a pointer
+    ┌─ function_pointers.c6:71:9
+ 71 │      #as(F, p);
+    │          ^ the type of a function
+    = a pointer to the function is `int(int)*`
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ function_pointers.c6:72:5
+ 72 │      #as(F*, v);
+    │      ^^^^^^^^^^ from `void*` to `int(int)*`
+error: a `switch` must be on an integer or a `bool`
+    ┌─ function_pointers.c6:73:12
+ 73 │      switch (p) { case 1: }
+    │             ^^^ has type `int(int)*`
+error: expected a value of type `void()*`
+    ┌─ function_pointers.c6:75:9
+ 75 │      a = f;
+    │          ^ has type `int(int)*`
+error: a function type must be used behind a pointer
+    ┌─ function_pointers.c6:76:5
+ 76 │      F local;
+    │      ^ the type of a function
+    = a pointer to the function is `int(int)*`
+error: `unset` must be assigned before it is used
+    ┌─ function_pointers.c6:78:5
+ 78 │      unset(1);
+    │      ^^^^^ may not have a value yet

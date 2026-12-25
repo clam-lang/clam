@@ -1,0 +1,32 @@
+error: the initializer of a module's variable must be a constant expression
+    ┌─ function_pointer_constants.c6:3:18
+  3 │  int(int)* copy = pointer;
+    │                   ^^^^^^^ not constant
+error: the operand of `??` must be a pointer that may be null
+    ┌─ function_pointer_constants.c6:5:24
+  5 │  int(int)*? defaulted = nullptr ?? f;
+    │                         ^^^^^^^^^^^^ has type `nullptr_t`
+error: the initializer of a module's variable must be a constant expression
+    ┌─ function_pointer_constants.c6:6:13
+  6 │  bool same = f == f;
+    │              ^^^^^^ not constant
+error: the initializer of a module's variable must be a constant expression
+    ┌─ function_pointer_constants.c6:7:14
+  7 │  int called = f(1);
+    │               ^^^^ not constant
+error: a braced initializer must give every element a value
+    ┌─ function_pointer_constants.c6:8:21
+  8 │  int(int)*[2] both = { f };
+    │                      ^^^^^ 1 of 2
+error: a name in the length of an array is not implemented yet
+    ┌─ function_pointer_constants.c6:9:5
+  9 │  int[f] sized;
+    │      ^ 
+error: a module's variable must have an initializer
+    ┌─ function_pointer_constants.c6:9:8
+  9 │  int[f] sized;
+    │         ^^^^^ no initializer
+error: expected a value of type `int`
+    ┌─ function_pointer_constants.c6:10:35
+ 10 │  void g(int n) { switch (n) { case f: } }
+    │                                    ^ has type `int(int)*`

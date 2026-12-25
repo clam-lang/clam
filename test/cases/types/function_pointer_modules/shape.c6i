@@ -1,0 +1,5 @@
+type Shape;
+type Hidden;
+void show(Shape s);
+void(Shape)* shower();
+void visit(void(Shape)* f);

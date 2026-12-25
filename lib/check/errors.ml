@@ -71,7 +71,7 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
          && Option.is_none (Ty.Struct_id.name b) ->
       [ "each `struct { ... }` that is written is a type of its own" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
+      | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       []
 
@@ -94,7 +94,7 @@ let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
   | Integer _, Floating _ -> [ written_as rhs ]
   | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
+      | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       []
 
@@ -119,6 +119,12 @@ let not_comparable span ~operator ty =
   Diagnostic.error span
     ~label:(Format.asprintf "compares two `%a`" Ty.pp ty)
     (Format.asprintf "the operands of `%s` must be numbers, `bool`s or pointers"
+       operator)
+
+let functions_in_order span ~operator =
+  Diagnostic.error span ~label:"compares pointers to functions"
+    (Format.asprintf
+       "`%s` must not compare pointers to functions, which have no order"
        operator)
 
 let not_a_condition span ty =
@@ -162,7 +168,7 @@ let unset span name (ty : Ty.t) =
     | Struct _ -> [ "a struct is assigned to as a whole, not by its members" ]
     | Array _ -> [ "an array is assigned to as a whole, not by its elements" ]
     | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
-    | Nullptr | Abstract _ | Error ->
+    | Nullptr | Function _ | Abstract _ | Error ->
         []
   in
   Diagnostic.error span ~label:"may not have a value yet" ~notes
@@ -198,6 +204,9 @@ let not_indexable span ty =
 
 let not_sliceable span ty =
   has_type span ty "only an array or a slice can be sliced"
+
+let no_elements_of_function span ty =
+  has_type span ty "a pointer to a function must not be indexed or sliced"
 
 let not_an_index span ty = has_type span ty "an index must be an integer"
 
@@ -334,8 +343,11 @@ let not_a_value span =
 let not_a_function span =
   Diagnostic.error span ~label:"not a function" "only a function can be called"
 
-let not_a_name span =
-  Diagnostic.not_implemented span "calls of anything but a function's name are"
+let optional_function span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
+    ~notes:[ may_be_null ]
+    "a pointer to a function that may be null must not be called"
 
 let argument_count span ~(signature : Ty.signature) ~found =
   Diagnostic.error span
@@ -354,7 +366,7 @@ let not_for_c span (ty : Ty.t) =
         [ "a C string is written `c\"...\"`" ]
     | Slice _ -> [ "a pointer to the elements is `.ptr`" ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Struct _ | Abstract _ | Array _ | Error ->
+    | Function _ | Struct _ | Abstract _ | Array _ | Error ->
         []
   in
   Diagnostic.error span

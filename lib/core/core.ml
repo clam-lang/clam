@@ -10,6 +10,7 @@ type ty =
   | Bool
   | Pointer of ty  (** may be null; the checker has kept nulls away *)
   | Void_pointer
+  | Function_pointer  (** to a function of any type; it may be null *)
   | Struct of Symbol.Struct_id.t
   | Array of { element : ty; length : int }
   | Slice of ty  (** a pointer to the first element, and a [size_t] *)
@@ -29,6 +30,7 @@ type constant =
   | Floating_value of { ty : Floating.t; value : float }
   | Bool_value of bool
   | Null
+  | Function of global  (** a pointer to it *)
   | Address of address
   | Text of { element : Integer.t; units : int list }
       (** a pointer to the first of these units, which last as long as the
@@ -129,6 +131,13 @@ and place =
   | Pointed_element of expr * expr
       (** what is that many elements after the one pointed to, unchecked *)
 
+type signature = { params : ty list; result : ty option; is_variadic : bool }
+
+type callee =
+  | Direct of global
+  | Through of { pointer : expr; signature : signature }
+      (** a [Function_pointer], to a function of this type *)
+
 (** Names a loop or a block, for [Break]. Unique in a function. *)
 type label = Label of int
 
@@ -136,7 +145,7 @@ type stmt =
   | Declare of local * expr option
       (** a new variable each time it is reached *)
   | Assign of place * expr
-  | Call of { result : local option; callee : global; args : expr list }
+  | Call of { result : local option; callee : callee; args : expr list }
       (** declares [result] *)
   | Discard of expr
   | If of { condition : expr; then_ : stmt list; else_ : stmt list }
@@ -153,8 +162,6 @@ type stmt =
   | Block of stmt list
   | Return of expr option
 
-type signature = { params : ty list; result : ty option; is_variadic : bool }
-
 type fn = {
   symbol : Symbol.t;
   params : local list;
@@ -167,6 +174,9 @@ type struct_ = { id : Symbol.Struct_id.t; members : ty list }
 
 type import =
   | Import_function of global * signature
+  | Import_address of global
+      (** a function that is only pointed to, as its type has one in it that
+          this module does not know *)
   | Import_variable of global * ty
 
 type t = {

@@ -141,8 +141,8 @@ let type_beside (ty : Ty.t) e : Ty.t =
   | Floating _ | Error -> ty
   | Integer _ | Bool ->
       if List.is_empty (reals_in e) then ty else own_type [ e ]
-  | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _ | Array _
-  | Slice _ ->
+  | Void | Pointer _ | Optional _ | Nullptr | Function _ | Struct _ | Abstract _
+  | Array _ | Slice _ ->
       own_type [ e ]
 
 let whole_value st e (ty : Ty.t) (whole : Literal.whole) =
@@ -157,8 +157,8 @@ let whole_value st e (ty : Ty.t) (whole : Literal.whole) =
       reject st e (fun span -> Errors.does_not_fit span ty)
   | Floating _, Some _ -> reject st e (fun span -> Errors.not_exact span ty)
   | Error, _ -> invalid
-  | ( ( Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _
-      | Array _ | Slice _ ),
+  | ( ( Void | Pointer _ | Optional _ | Nullptr | Function _ | Struct _
+      | Abstract _ | Array _ | Slice _ ),
       _ ) ->
       failwith "a number where a number cannot be"
 
@@ -169,8 +169,8 @@ let real_value st e (ty : Ty.t) ({ digits; _ } : Literal.real) =
       if Float.is_finite value then typed (Floating value) ty
       else reject st e (fun span -> Errors.does_not_fit span ty)
   | Error -> invalid
-  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Abstract _ | Array _ | Slice _ ->
+  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
+  | Struct _ | Abstract _ | Array _ | Slice _ ->
       failwith "a floating literal of another type"
 
 let number_value st e ty ({ value; _ } : Literal.number) =
@@ -307,9 +307,9 @@ let is_conditional e =
   match without_parens e with Expr_cond _ -> true | _ -> false
 
 let is_pointer : Ty.t -> bool = function
-  | Pointer _ | Optional _ -> true
-  | Integer _ | Floating _ | Bool | Void | Nullptr | Struct _ | Abstract _
-  | Array _ | Slice _ | Error ->
+  | (Pointer _ | Optional _) as ty -> not (Ty.points_to_function ty)
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Struct _
+  | Abstract _ | Array _ | Slice _ | Error ->
       false
 
 let pointer_arithmetic st e =
@@ -334,8 +334,10 @@ let arithmetic st e ~on desc (ty : Ty.t) =
           reject st e (fun span -> Errors.not_for_floating span ~operator ty))
   | Bool -> reject st e Errors.arithmetic_on_bool
   | Void -> reject st e Errors.not_a_value
+  | (Pointer _ | Optional _) as ty when Ty.points_to_function ty ->
+      reject st e (fun span -> Errors.no_arithmetic span ty)
   | Pointer _ | Optional _ -> pointer_arithmetic st e
-  | Nullptr | Struct _ | Abstract _ | Array _ | Slice _ ->
+  | Nullptr | Function _ | Struct _ | Abstract _ | Array _ | Slice _ ->
       reject st e (fun span -> Errors.no_arithmetic span ty)
   | Error -> invalid
 
@@ -401,6 +403,7 @@ let simple_outcomes (st : State.t) (condition : Typed.expr) =
 
 (* What an expression is before it is used. *)
 type located =
+  | Function_at of Typed.expr  (** a function, by a pointer to it *)
   | In_place of Typed.place * Ty.slot
   | Value of Typed.expr  (** in no place of its own, as what a call returns *)
 
@@ -414,7 +417,27 @@ let size = Ty.Integer (Ranked (Long, Unsigned))
 (* The members that a value with no designator can be for, the next one first. *)
 type rest = Known of (Typed.member * Ty.slot) list | Unknown
 
-let located_ty = function In_place (_, { ty; _ }) | Value { ty; _ } -> ty
+let pointee (pointer : Typed.expr) =
+  match pointer.ty with
+  | Pointer { ty; _ } -> ty
+  | _ -> failwith "a function that nothing points to"
+
+let located_ty = function
+  | In_place (_, { ty; _ }) | Value { ty; _ } -> ty
+  | Function_at pointer -> pointee pointer
+
+(* Whether [x.f(a)] can only be a method call, for the type of [x]: one with a
+   module of its own that has no member of that name. *)
+let rec is_method st (token : Token.t) (ty : Ty.t) =
+  match (ty, Token.name token) with
+  | Pointer { ty; _ }, _ -> is_method st token ty
+  | Struct id, Some name -> Option.is_none (find_member st id name)
+  | Slice _, Some name -> not (List.mem name [ "len"; "ptr" ])
+  | Abstract _, _ -> true
+  | ( ( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr | Struct _
+      | Function _ | Array _ | Slice _ | Error ),
+      _ ) ->
+      false
 
 let not_implemented_at st node what =
   span node
@@ -510,7 +533,8 @@ and typed_literal st e l =
 
 and load = function
   | In_place (place, { ty; _ }) -> typed (Load place) ty
-  | Value value -> value
+  (* As in C, a function that is used as a value is a pointer to it. *)
+  | Function_at value | Value value -> value
 
 and locate st e =
   match e with
@@ -540,10 +564,9 @@ and locate_path st e p =
     when Flow.is_present st.flow symbol ->
       In_place (Variable symbol, Ty.qualify constness (Ty.mutable_ ty))
   | Some (symbol, Local_or_global slot) -> In_place (Variable symbol, slot)
-  | Some (_, Function_name _) ->
-      Value
-        (reject st e (fun span ->
-             Diagnostic.not_implemented span "function pointers are"))
+  | Some (symbol, Function_name signature) ->
+      let ty = Ty.mutable_ (Function signature) in
+      Function_at (typed (Function symbol) (Pointer ty))
   | Some (_, Constant_name (Integer_constant { ty; value })) ->
       Value (typed (Int value) (Integer ty))
   | Some (_, Constant_name (Floating_constant { ty; value })) ->
@@ -556,10 +579,11 @@ and dereference st e (pointer : Typed.expr) =
   | Pointer { ty = Void; _ } -> rejected Errors.void_pointer
   | Pointer { ty = Abstract symbol; _ } ->
       rejected (Interface.Elaborate.incomplete symbol)
+  | Pointer { ty = Function _; _ } -> Function_at pointer
   | Pointer slot -> In_place (Deref pointer, slot)
   | Optional _ as ty -> rejected (fun span -> Errors.optional_pointer span ty)
-  | ( Integer _ | Floating _ | Bool | Void | Nullptr | Struct _ | Abstract _
-    | Array _ | Slice _ ) as ty ->
+  | ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Struct _
+    | Abstract _ | Array _ | Slice _ ) as ty ->
       rejected (fun span -> Errors.not_a_pointer span ty)
   | Error -> Value invalid
 
@@ -568,20 +592,23 @@ and through_pointers st e located =
   match located with
   | In_place (_, { ty = Pointer _; _ }) | Value { ty = Pointer _; _ } ->
       through_pointers st e (dereference st e (load located))
-  | In_place _ | Value _ -> located
+  | In_place _ | Function_at _ | Value _ -> located
 
 and locate_member st f =
   match (Expr_field.base f, Expr_field.name f) with
-  | Some base, Some token -> (
-      let located = locate st base |> through_pointers st base in
-      match located_ty located with
-      | Slice element -> Value (slice_member st token (load located) element)
-      | ty -> member_of st base token located ty)
+  | Some base, Some token -> locate st base |> member_at st base token
   | _ -> Value invalid
+
+and member_at st base token located =
+  let located = through_pointers st base located in
+  match located_ty located with
+  | Slice element -> Value (slice_member st token (load located) element)
+  | ty -> member_of st base token located ty
 
 and member_of st base token located ty =
   match (member st base token ty, located) with
   | None, _ -> Value invalid
+  | Some _, Function_at _ -> failwith "a member of a function"
   (* As in C, a member of what is `const` is `const` too. *)
   | Some (member, slot), In_place (place, { constness; _ }) ->
       In_place (Member (place, member), Ty.qualify constness slot)
@@ -623,14 +650,18 @@ and sequence st e ~otherwise =
   | Array { element; length }, In_place (place, _) ->
       Some (Sequence (In_array { place; length }, element))
   | Array { element; _ }, Value array -> Some (Array_alone (array, element))
+  | Array _, Function_at _ -> failwith "a function that is an array"
   | Slice element, _ -> Some (Sequence (In_slice (load located), element))
   | Pointer { ty = Void; _ }, _ -> rejected Errors.void_pointer
   | Pointer { ty = Abstract symbol; _ }, _ ->
       rejected (Interface.Elaborate.incomplete symbol)
+  | Pointer { ty = Function _; _ }, _ ->
+      rejected (fun span -> Errors.no_elements_of_function span ty)
   | Pointer element, _ -> Some (Sequence (At_pointer (load located), element))
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
-  | (Integer _ | Floating _ | Bool | Void | Nullptr | Struct _ | Abstract _), _
-    ->
+  | ( ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Struct _
+      | Abstract _ ),
+      _ ) ->
       rejected (fun span -> otherwise span ty)
   | Error, _ -> None
 
@@ -671,15 +702,17 @@ and member st base (token : Token.t) (ty : Ty.t) =
           report st (Errors.no_member token.span ~name ty);
           None)
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
-  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Abstract _
-      | Array _ | Slice _ ),
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
+      | Abstract _ | Array _ | Slice _ ),
       _ ) ->
       rejected (fun span -> Errors.no_members span ty)
   | Error, _ | _, None -> None
 
 (* The place of an expression, which must have one: [otherwise] says so. *)
-and place st e ~otherwise =
-  match (locate st e, without_parens e) with
+and place st e ~otherwise = place_of st e (locate st e) ~otherwise
+
+and place_of st e located ~otherwise =
+  match (located, without_parens e) with
   | In_place (place, slot), _ -> Some (place, slot)
   | Value { ty = Error; _ }, _ -> None
   | Value { desc = Length_of _ | Pointer_of _; _ }, _ ->
@@ -691,7 +724,7 @@ and place st e ~otherwise =
              Diagnostic.not_implemented span
                "changing or pointing to a compound literal is"));
       None
-  | Value _, _ ->
+  | (Function_at _ | Value _), _ ->
       ignore (reject st e otherwise);
       None
 
@@ -723,9 +756,12 @@ and address_of st operand =
   match operand with
   | None -> invalid
   | Some e -> (
-      match place st e ~otherwise:Errors.no_address with
-      | Some (place, slot) -> typed (Address_of place) (Pointer slot)
-      | None -> invalid)
+      match locate st e with
+      | Function_at pointer -> pointer
+      | located -> (
+          match place_of st e located ~otherwise:Errors.no_address with
+          | Some (place, slot) -> typed (Address_of place) (Pointer slot)
+          | None -> invalid))
 
 (* Braced initializers *)
 
@@ -803,7 +839,7 @@ and braced st b ~(expected : Ty.t) =
   | Slice element, Some _ ->
       typed (Slice_literal (elements st b element.ty)) expected
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Abstract _ ),
+      | Function _ | Abstract _ ),
       Some span ) ->
       values_alone st b;
       report st (Errors.braced_scalar span expected);
@@ -914,13 +950,13 @@ and member_value st item (ty : Ty.t) =
   match (ty, Init_item.value item) with
   | _, None -> Some invalid
   | _, Some (Expr_braced _ as e) -> Some (expr st ~expected:ty e)
-  | (Struct _ | Abstract _ | Array _), Some e -> (
+  | (Function _ | Struct _ | Abstract _ | Array _), Some e -> (
       let found = infer_present st e in
       match found.ty with
       | Struct _ | Array _ | Slice _ | Error ->
           Some (require st e ~expected:ty found)
       | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Abstract _ ->
+      | Function _ | Abstract _ ->
           not_implemented_at st item "leaving out inner braces is")
   | _, Some e -> Some (expr st ~expected:ty e)
 
@@ -976,10 +1012,10 @@ and condition st e : Typed.expr * outcomes =
 and simple_condition st e =
   let value : Typed.expr = value st e in
   match (value.ty, e) with
-  | ((Struct _ | Abstract _ | Array _ | Slice _) as ty), Some e ->
+  | ((Function _ | Struct _ | Abstract _ | Array _ | Slice _) as ty), Some e ->
       reject st e (fun span -> Errors.not_a_condition span ty)
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
+      | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       value
 
@@ -1014,7 +1050,7 @@ and value st e =
   match (value.ty, e) with
   | Void, Some e -> reject st e Errors.not_a_value
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
+      | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       value
 
@@ -1058,8 +1094,8 @@ and assert_present st e ~at (value : Typed.expr) =
   match value.ty with
   | Optional ty -> typed (Assert_present { pointer = value; at }) ty
   | Error -> invalid
-  | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Struct _
-    | Abstract _ | Array _ | Slice _ ) as ty ->
+  | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
+    | Struct _ | Abstract _ | Array _ | Slice _ ) as ty ->
       reject st e (fun span -> Errors.not_optional span ~operator:"!" ty)
 
 (* The place of something read and then assigned to. *)
@@ -1114,8 +1150,8 @@ and default st e (value : Typed.expr) rhs =
       match default.ty with
       | Error -> invalid
       | _ -> typed (Default { value; default }) ty)
-  | ( (( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Struct _
-       | Abstract _ | Array _ | Slice _ ) as ty),
+  | ( (( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
+       | Struct _ | Abstract _ | Array _ | Slice _ ) as ty),
       Some _ ) ->
       reject st e (fun span -> Errors.not_optional span ~operator:"??" ty)
 
@@ -1127,10 +1163,12 @@ and comparison st e op lhs rhs =
   | Pointer _ | Optional _ | Nullptr -> (
       match op with
       | Eq | Ne -> typed (Compare (op, lhs, rhs)) Bool
+      | (Lt | Gt | Le | Ge) when Ty.points_to_function ty ->
+          reject st e (fun span -> Errors.functions_in_order span ~operator)
       | Lt | Gt | Le | Ge ->
           reject st e (fun span ->
               Diagnostic.not_implemented span "the order of pointers is"))
-  | Struct _ | Abstract _ | Array _ | Slice _ ->
+  | Function _ | Struct _ | Abstract _ | Array _ | Slice _ ->
       reject st e (fun span -> Errors.not_comparable span ~operator ty)
   | Void -> reject st e Errors.not_a_value
   | Error -> typed Invalid Bool
@@ -1191,27 +1229,39 @@ and conditional st e c =
 
 and call st c =
   match Option.map without_parens (Expr_call.callee c) with
-  | Some (Expr_path p as callee) -> (
-      match
-        symbol_of_path st p
-        |> Option.and_then (fun symbol ->
-            kind_of st symbol |> Option.map (fun kind -> (symbol, kind)))
-      with
-      | Some (symbol, Function_name signature) ->
-          call_sized st c callee symbol signature
-      | Some (_, (Local_or_global _ | Constant_name _)) ->
-          arguments_alone st c;
-          reject st callee Errors.not_a_function
-      | Some (_, Type_name) ->
-          arguments_alone st c;
-          reject st callee Errors.type_as_value
-      | None ->
-          arguments_alone st c;
-          invalid)
-  | Some callee ->
-      arguments_alone st c;
-      reject st callee Errors.not_a_name
   | None -> invalid
+  | Some written -> (
+      let callee = called st written |> load in
+      let rejected diagnostic =
+        arguments_alone st c;
+        reject st written diagnostic
+      in
+      match callee.ty with
+      | Pointer { ty = Function signature; _ } ->
+          call_sized st c written callee signature
+      | Optional (Pointer { ty = Function _; _ }) as ty ->
+          rejected (fun span -> Errors.optional_function span ty)
+      | Error ->
+          arguments_alone st c;
+          invalid
+      | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Function _ | Struct _ | Abstract _ | Array _ | Slice _ ->
+          rejected Errors.not_a_function)
+
+(* [x.f(a)] calls the member [f] if there is one. *)
+and called st written =
+  match written with
+  | Expr_field f -> (
+      match (Expr_field.base f, Expr_field.name f) with
+      | Some base, Some token ->
+          let located = locate st base in
+          if is_method st token (located_ty located) then
+            Value
+              (reject st written (fun span ->
+                   Diagnostic.not_implemented span "method calls are"))
+          else member_at st base token located
+      | _ -> Value invalid)
+  | _ -> locate st written
 
 (* The arguments of a call whose function is not known. A literal among them
    has no type to take, which is not an error of its own. *)
@@ -1238,8 +1288,8 @@ and arguments st params args =
 and variable_argument st e =
   let found = value st (Some e) in
   match found.ty with
-  | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _
-  | Error ->
+  | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
+  | Function _ | Struct _ | Error ->
       found
   | (Array _ | Slice _ | Abstract _ | Void) as ty ->
       reject st e (fun span -> Errors.not_for_c span ty)

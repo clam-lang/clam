@@ -21,7 +21,7 @@ val create :
 val result : t -> Ast.type_ -> Ty.t
 (** The type of what a function returns, which can be `void`. *)
 
-val param : t -> Ast.type_ -> Ty.slot
+val param : t -> Ast.param -> Ty.t
 (** The type of a parameter, which can be an abstract type, as the result can.
 *)
 

@@ -345,7 +345,8 @@ type Handler = void(Request* req, Response* res)*;    // named
 ```
 
 - Parameter names in the type are optional.
-- A function's name used as a value is a pointer to it.
+- A function's name used as a value is a pointer to it, and `&f` and `*f` are the same pointer, as in C.
+- A function pointer does not convert to `void*`, as in C.
 - A function type without the `*` is not a value type, as in C. It has no size and cannot be the type of a variable, parameter, field or return value. It only appears as what a function pointer points to.
 - `foo(a, b) * c;` is a declaration under the declaration-wins rule.
 

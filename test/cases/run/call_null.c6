@@ -1,0 +1,5 @@
+int main() {
+    void()*? f = nullptr;
+    f!();
+    return 0;
+}

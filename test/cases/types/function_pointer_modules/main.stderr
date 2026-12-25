@@ -1,0 +1,18 @@
+error: an abstract type has no size outside the module that defines it
+    ┌─ main.c6:8:5
+  8 │      show(1);
+    │      ^^^^ `Shape` is abstract
+    = only `shape.c6` knows what it is: elsewhere it is used behind a pointer, `Shape*`
+error: an abstract type has no size outside the module that defines it
+    ┌─ main.c6:9:5
+  9 │      shape::shower()(1);
+    │      ^^^^^^^^^^^^^^^ `Shape` is abstract
+    = only `shape.c6` knows what it is: elsewhere it is used behind a pointer, `Shape*`
+error: expected a value of type `void(Shape)*`
+    ┌─ main.c6:10:18
+ 10 │      shape::visit(f);
+    │                   ^ has type `int(int)*`
+error: expected a value of type `int(Hidden*)*`
+    ┌─ main.c6:12:30
+ 12 │      int(shape::Hidden*)* p = f;
+    │                               ^ has type `int(int)*`

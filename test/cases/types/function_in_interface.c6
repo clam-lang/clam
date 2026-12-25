@@ -1,0 +1,7 @@
+type Hidden = int(int);
+type Shape = struct { int size; };
+void visit(void(int)* f) {}
+int(int)*? pick(bool b) { return nullptr; }
+int size(Shape* s) { return s.size; }
+int(Shape*)* measure = size;
+extern int(int[2])* from_c(void(int) f);

@@ -1,0 +1,14 @@
+module shape = #include "shape";
+
+int f(int n) { return n; }
+
+int main() {
+    auto show = shape::show;
+    void(shape::Shape)* same = show;
+    show(1);
+    shape::shower()(1);
+    shape::visit(f);
+    shape::visit(show);
+    int(shape::Hidden*)* p = f;
+    return 0;
+}

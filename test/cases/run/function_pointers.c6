@@ -1,0 +1,87 @@
+module c = #include "<stdio.h>";
+
+extern void qsort(int* base, size_t count, size_t size, int(const int*, const int*)* compare);
+
+type Binary = int(int, int)*;
+type Op = struct { char symbol; Binary apply; };
+type Predicate = bool(int);
+type Self = struct { int n; int(Self* self, int by)* add; };
+
+int descending(const int* a, const int* b) { return *a < *b ? 1 : *a > *b ? -1 : 0; }
+int add(int a, int b) { return a + b; }
+int sub(int a, int b) { return a - b; }
+bool is_even(int n) { return n % 2 == 0; }
+bool is_small(int n) { return n < 3; }
+void hello() { c::printf(c"hello\n"); }
+int add_to(Self* self, int by) { self.n += by; return self.n; }
+int sum(int[] xs) { int total = 0; for (size_t i = 0; i < xs.len; i++) total += xs[i]; return total; }
+int[2] pair(int a, int b) { return { a, b }; }
+Op swapped(Op op, int[2] unused) { return { op.symbol, sub }; }
+
+Op[2] table = { { '+', add }, { '-', sub } };
+int(int, int)*? nothing = nullptr;
+int(int, int)*? something = add;
+const Binary fixed = sub;
+void()*[] hellos = { hello, &hello };
+
+int fold(int[] xs, int start, int(int, int)* f) {
+    for (size_t i = 0; i < xs.len; i++) start = f(start, xs[i]);
+    return start;
+}
+int count(int[] xs, Predicate* wanted) {
+    int found = 0;
+    for (size_t i = 0; i < xs.len; i++) if (wanted(xs[i])) found++;
+    return found;
+}
+Binary choose(bool up) { return up ? add : sub; }
+int(int, int)*(bool)* chooser() { return choose; }
+Binary noisy(Binary f) { c::printf(c"callee "); return f; }
+int loud(int n) { c::printf(c"%d ", n); return n; }
+
+int main() {
+    int[4] xs = { 1, 2, 3, 4 };
+    c::printf(c"%d %d\n", fold(xs, 0, add), fold(xs, 0, sub));
+    c::printf(c"%d %d\n", count(xs, is_even), count(xs, &is_small));
+    for (int i = 0; i < 2; i++)
+        c::printf(c"%c %d\n", #as(int, table[i].symbol), table[i].apply(7, 2));
+    c::printf(c"%d %d\n", choose(true)(1, 2), chooser()(false)(1, 2));
+    auto f = add;
+    c::printf(c"%d %d %d %d\n", f(1, 2), (*f)(1, 2), (**f)(1, 2), (&*f)(1, 2));
+    f = fixed;
+    c::printf(c"%d\n", (f)(1, 2));
+    c::printf(c"%d %d %d\n", #as(int, f == sub), #as(int, f != &sub), #as(int, f == add));
+    if (nothing) c::printf(c"not here\n");
+    c::printf(c"%d %d\n", (nothing ?? sub)(5, 1), something!(5, 1));
+    int(int, int)*? maybe = something;
+    if (maybe) c::printf(c"%d\n", maybe(2, 2));
+    if (maybe == nullptr || maybe(1, 1) != 2) return 1;
+    for (size_t i = 0; i < hellos.len; i++) hellos[i]();
+    Self s = { 40, add_to };
+    c::printf(c"%d\n", s.add(&s, 2));
+    Self* p = &s;
+    c::printf(c"%d\n", p.add(p, 1));
+    c::printf(c"%d\n", noisy(add)(loud(1), loud(2)));
+    int(int[])* total = sum;
+    int[2](int, int)* make = pair;
+    int[2] made = make(8, 9);
+    c::printf(c"%d %d\n", total(xs), total(made));
+    Op(Op, int[2])* swap = swapped;
+    c::printf(c"%d\n", swap(table[0], made).apply(1, 1));
+    int(int, int)** where = &f;
+    *where = add;
+    c::printf(c"%d %d\n", (*where)(1, 1), f(2, 2));
+    void()* greet = is_even(xs[0]) ? hello : hellos[1];
+    greet();
+    float(float, double)* mixed = scaled;
+    c::printf(c"%g\n", #as(double, mixed(1.5, 2)));
+    int(const char*?, ...)* print = c::printf;
+    print(c"%d %s\n", 3, c"variable");
+    int(int, int)*[2] both = { add, sub };
+    both[0] = both[1];
+    c::printf(c"%d\n", both[0](9, 1));
+    qsort(&xs[0], 4, 4, descending);
+    for (int i = 0; i < 4; i++) c::printf(c"%d ", xs[i]);
+    c::printf(c"\n");
+    return 0;
+}
+float scaled(float x, double by) { return x * #as(float, by); }

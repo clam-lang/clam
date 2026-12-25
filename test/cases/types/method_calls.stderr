@@ -1,0 +1,42 @@
+error: only a function can be called
+    ┌─ method_calls.c6:7:5
+  7 │      v.n(1);
+    │      ^^^ not a function
+error: a function of type `int(int)` must be called with 1 argument
+    ┌─ method_calls.c6:8:5
+  8 │      v.f();
+    │      ^^^^^ 0 given
+error: method calls are not implemented yet
+    ┌─ method_calls.c6:9:5
+  9 │      v.push(1);
+    │      ^^^^^^ 
+error: method calls are not implemented yet
+    ┌─ method_calls.c6:10:5
+ 10 │      p.push(1);
+    │      ^^^^^^ 
+error: a pointer that may be null must not be dereferenced
+    ┌─ method_calls.c6:11:5
+ 11 │      q.push(1);
+    │      ^ has type `V*?`
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+error: a pointer that may be null must not be dereferenced
+    ┌─ method_calls.c6:12:5
+ 12 │      q.f(1);
+    │      ^ has type `V*?`
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+error: method calls are not implemented yet
+    ┌─ method_calls.c6:13:5
+ 13 │      xs.push(1);
+    │      ^^^^^^^ 
+error: only a function can be called
+    ┌─ method_calls.c6:14:5
+ 14 │      xs.len(1);
+    │      ^^^^^^ not a function
+error: only a struct or a slice has members
+    ┌─ method_calls.c6:15:5
+ 15 │      n.push(1);
+    │      ^ has type `int`
+error: `V` has no member `push`
+    ┌─ method_calls.c6:16:7
+ 16 │      v.push;
+    │        ^^^^ not a member

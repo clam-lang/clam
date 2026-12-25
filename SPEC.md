@@ -185,6 +185,7 @@ parameter-type:
 
 - `R(P1, P2)` is the type of a function that takes `P1` and `P2` and returns `R`. `R()` takes no parameters. A parameter name in a function type has no meaning.
 - A function type is not the type of any value. It has no size, and it appears only as the type a function pointer points to.
+- A function type is not qualified: `const` on one is an error. The type that defines an abstract type (section 6) cannot be a function type.
 - `R(P1, P2)*` is a pointer to such a function, and is never null. `R(P1, P2)*?` may be null and has the representation of the C function pointer.
 
 ### Structs and `void`
@@ -417,7 +418,9 @@ type-argument:
 
 - A *path* names an entity in a module (section 6).
 - `path::<T, U>` gives explicit type arguments to a generic function (section 7). In an expression, `<` directly after a name is always the less-than operator.
-- A function's name used as a value is a pointer to the function.
+- A function's name used as a value is a pointer to the function. As in C23 (6.3.2.1), so is what a pointer to a function points to: `f`, `&f` and `*f` are the same value.
+- The function in a call is any expression whose type is a pointer to a function: `f(1)`, `(*p)(1)`, `table[i].apply(1)`. It is evaluated before the arguments. A pointer that may be null is not called.
+- Pointers to functions are compared with `==` and `!=` only.
 - *macro-invocation* is given in section 8.
 - The operand of `sizeof` and `typeof` is parsed as either a type or an expression, and which it is is settled when its names are resolved. A path never refers to a tag: `typeof(libc::stat)` refers to the function `stat`, and `sizeof(struct libc::stat)` to the struct.
 

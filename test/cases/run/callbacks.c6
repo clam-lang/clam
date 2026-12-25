@@ -1,0 +1,19 @@
+module stdlib = #include "<stdlib.h>";
+module signal = #include "<signal.h>";
+module stdio = #include "<stdio.h>";
+
+int calls = 0;
+int same(const void*? a, const void*? b) { calls++; return 0; }
+void at_exit() { stdio::puts(c"bye"); stdio::fflush(stdio::stdout); }
+void on_signal(int number) { stdio::printf(c"signal %d\n", #as(int, number == signal::SIGUSR1)); }
+
+int main() {
+    int[5] xs = { 3, 1, 4, 1, 5 };
+    stdlib::qsort(&xs[0], 5, 4, same);
+    stdio::printf(c"%d\n", #as(int, calls > 0));
+    void(int)*? before = signal::signal(signal::SIGUSR1, on_signal);
+    signal::raise(signal::SIGUSR1);
+    before = signal::signal(signal::SIGUSR1, before);
+    stdio::printf(c"%d\n", #as(int, before == on_signal));
+    return stdlib::atexit(at_exit);
+}

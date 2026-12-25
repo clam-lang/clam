@@ -1,0 +1,5 @@
+type Shape = struct { int size; };
+type Hidden = struct { int n; };
+void show(Shape s) {}
+void(Shape)* shower() { return show; }
+void visit(void(Shape)* f) {}

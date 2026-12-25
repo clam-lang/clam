@@ -71,6 +71,16 @@ let contains_itself span =
     ~notes:[ "a pointer to it has a fixed size: `T*` or `T*?`" ]
     "a struct must not contain itself"
 
+let function_as_value ty span =
+  Diagnostic.error span ~label:"the type of a function"
+    ~notes:[ Format.asprintf "a pointer to the function is `%a*`" Ty.pp ty ]
+    "a function type must be used behind a pointer"
+
+let const_function span =
+  Diagnostic.error span ~label:"of the type of a function"
+    ~notes:[ "a `const` pointer to a function is written `R(P)* const`" ]
+    "a function type must not be `const`"
+
 let incomplete_in_c name span =
   Diagnostic.error span
     ~label:(Format.asprintf "`%s` has no size here" name)
@@ -172,24 +182,32 @@ let optional t suffix ({ ty; constness } : Ty.slot) : Ty.t =
   | Pointer _, Const -> rejected t suffix const_before_optional
   | Pointer _, Mutable -> Optional ty
   | Error, _ -> Error
-  | ( (( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr | Struct _
-       | Abstract _ | Array _ | Slice _ ) as inner),
+  | ( (( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr
+       | Function _ | Struct _ | Abstract _ | Array _ | Slice _ ) as inner),
       _ ) ->
       rejected t suffix (fun span -> optional_of_other span inner)
 
-let not_void t node (slot : Ty.slot) =
+let not_function t node (slot : Ty.slot) =
+  match slot.ty with
+  | Function _ as ty -> Ty.mutable_ (rejected t node (function_as_value ty))
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+      slot
+
+(* The type of a value, though its size need not be known. *)
+let object_ t node (slot : Ty.slot) =
   match slot.ty with
   | Void -> Ty.mutable_ (not_implemented t node "values of type `void` are")
-  | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _
-  | Abstract _ | Array _ | Slice _ | Error ->
-      slot
+  | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
+  | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+      not_function t node slot
 
 let complete t node (slot : Ty.slot) =
   match slot.ty with
   | Abstract symbol -> Ty.mutable_ (rejected t node (incomplete symbol))
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Struct _ | Array _ | Slice _ | Error ->
-      not_void t node slot
+  | Function _ | Struct _ | Array _ | Slice _ | Error ->
+      object_ t node slot
 
 (* The `const` among the qualifiers written at one level of a type. *)
 let constness t node qualifiers : Ty.constness =
@@ -207,7 +225,7 @@ let rec element_count : Ty.t -> Z.t = function
   | Array { element; length } ->
       Z.mul (Z.of_int length) (element_count element.ty)
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Struct _ | Abstract _ | Slice _ | Error ->
+  | Function _ | Struct _ | Abstract _ | Slice _ | Error ->
       Z.one
 
 (* What C compilers accept is a number of bytes, and is larger than this for
@@ -232,11 +250,17 @@ let written_array t e element =
       List.iter (report t) diagnostics;
       Ty.mutable_ Error
 
+let qualified t node (constness : Ty.constness) (slot : Ty.slot) =
+  match (constness, slot.ty) with
+  | Const, Function _ -> Ty.mutable_ (rejected t node const_function)
+  | (Const | Mutable), _ -> Ty.qualify constness slot
+
 (* [name] is for a struct that is the whole of the type. *)
 let rec structure t node ~name = function
   | Ty_specifier s -> specifier t ~name s
   | Ty_qualified { qualifiers; ty } ->
-      Ty.qualify (constness t node qualifiers) (structure t node ~name ty)
+      let constness = constness t node qualifiers in
+      structure t node ~name ty |> qualified t node constness
   | Ty_pointer { pointee; _ } ->
       Ty.mutable_ (Pointer (structure t node ~name:None pointee))
   | Ty_optional { suffix; inner } ->
@@ -247,23 +271,38 @@ let rec structure t node ~name = function
       ignore (element t node elem);
       Ty.mutable_ (rejected t suffix nothing_to_count)
   | Ty_slice { elem; _ } -> Ty.mutable_ (Slice (element t node elem))
-  | Ty_function { suffix; _ } ->
-      Ty.mutable_ (not_implemented t suffix "function types are")
+  | Ty_function { suffix; result } ->
+      Ty.mutable_ (Function (signature t node suffix result))
 
 and element t node written =
   structure t node ~name:None written |> complete t node
 
-let any t node ~name =
+and signature t node suffix result : Ty.signature =
+  let result = structure t node ~name:None result |> not_function t node in
+  {
+    result = Ty.copied result.ty;
+    params = List.map (param t) (Fn_suffix.params suffix);
+    is_variadic = Option.is_some (Fn_suffix.variadic suffix);
+  }
+
+and param t node =
+  List.iter (report t) (Annotation.attributes (Param.attributes node));
+  match Param.ty node with
+  | None -> Error
+  | Some ty -> (any t ty ~name:None |> object_ t ty).ty |> Ty.copied
+
+and any t node ~name =
   Type.structure node
   |> Option.fold ~none:(Ty.mutable_ Error) ~some:(structure t node ~name)
 
-let result t node = Ty.copied (any t node ~name:None).ty
+let result t node =
+  (any t node ~name:None |> not_function t node).ty |> Ty.copied
+
 let definition t ~name node = any t node ~name:(Some name)
 
 let definition_of_abstract t ~name node =
-  definition t ~name node |> not_void t node
+  definition t ~name node |> object_ t node
 
-let param t node = any t node ~name:None |> not_void t node
 let value t node = any t node ~name:None |> complete t node
 let value_named t path = t.name t path |> complete t path
 
@@ -293,8 +332,12 @@ let either t node =
     | Either_array { length = None; _ } -> Ty.mutable_ Error
     | Either_array { length = Some length; elem } ->
         written_array t length (structure elem)
-    | Either_function _ ->
-        Ty.mutable_ (not_implemented t node "function types are")
+    | Either_function { result; params } ->
+        let passed ty = Ty.copied (structure ty).ty in
+        let params = List.map passed params in
+        let result = passed result in
+        Ty.mutable_ (Function { params; result; is_variadic = false })
+        |> complete t node
   in
   Type_or_expr.as_type node
   |> Option.fold ~none:(Ty.mutable_ Error) ~some:structure

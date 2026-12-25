@@ -14,11 +14,12 @@ type t =
   | Abstract of Symbol.t
   | Array of { element : slot; length : int }
   | Slice of slot
+  | Function of signature
   | Error
 
 and slot = { ty : t; constness : constness }
+and signature = { params : t list; result : t; is_variadic : bool }
 
-type signature = { params : t list; result : t; is_variadic : bool }
 type field = { name : string; slot : slot }
 type structs = field list Struct_id.Map.t
 
@@ -30,7 +31,7 @@ let rec as_const { ty; _ } =
     match ty with
     | Array { element; length } -> Array { element = as_const element; length }
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Struct _ | Abstract _ | Slice _ | Error ->
+    | Function _ | Struct _ | Abstract _ | Slice _ | Error ->
         ty
   in
   { ty; constness = Const }
@@ -45,7 +46,7 @@ let rec copied = function
   | Array { element; length } ->
       Array { element = mutable_ (copied element.ty); length }
   | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Struct _ | Abstract _ | Slice _ | Error ) as ty ->
+    | Function _ | Struct _ | Abstract _ | Slice _ | Error ) as ty ->
       ty
 
 let rec define definition = function
@@ -58,11 +59,25 @@ let rec define definition = function
         | Array { element; length } ->
             Array { element = define definition element; length }
         | Optional ty -> Optional (define definition (mutable_ ty)).ty
+        | Function signature -> Function (define_signature definition signature)
         | ( Integer _ | Floating _ | Bool | Void | Nullptr | Struct _
           | Abstract _ | Error ) as ty ->
             ty
       in
       { ty; constness }
+
+and define_signature definition { params; result; is_variadic } =
+  let passed ty = copied (define definition (mutable_ ty)).ty in
+  { params = List.map passed params; result = passed result; is_variadic }
+
+let rec is_error = function
+  | Error -> true
+  | Array { element; _ } -> is_error element.ty
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Function _ | Struct _ | Abstract _ | Slice _ ->
+      false
+
+let has_unknown_params { params; _ } = List.exists is_error params
 
 let rec agrees a b =
   match (a, b) with
@@ -75,8 +90,9 @@ let rec agrees a b =
   | Struct a, Struct b -> Struct_id.equal a b
   | Abstract a, Abstract b -> Symbol.equal a b
   | Array a, Array b -> a.length = b.length && slots_agree a.element b.element
+  | Function a, Function b -> signatures_agree a b
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Struct _ | Abstract _ | Array _ | Slice _ ),
+      | Function _ | Struct _ | Abstract _ | Array _ | Slice _ ),
       _ ) ->
       false
 
@@ -84,6 +100,13 @@ and slots_agree a b =
   match (a.ty, b.ty) with
   | Error, _ | _, Error -> true
   | _ -> a.constness = b.constness && agrees a.ty b.ty
+
+and signatures_agree a b =
+  has_unknown_params a || has_unknown_params b
+  || List.compare_lengths a.params b.params = 0
+     && a.is_variadic = b.is_variadic
+     && List.for_all2 agrees a.params b.params
+     && agrees a.result b.result
 
 (* Whether what is pointed to can be seen as [into]: `const` can be added, and
    not deeper than this, as in C. *)
@@ -93,11 +116,19 @@ let sees ~from ~into =
     | Const, Const | Mutable, (Const | Mutable) -> true)
   && agrees (copied from.ty) (copied into.ty)
 
+(* As `void*`, which can point to anything but a function. *)
+let sees_untyped ~from ~into =
+  match from.ty with
+  | Function _ -> false
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+      sees ~from:{ from with ty = Void } ~into
+
 let rec coerces ~from ~into =
   match (from, into) with
   | Pointer from, Pointer into ->
       (not (slots_agree from into))
-      && (sees ~from ~into || sees ~from:{ from with ty = Void } ~into)
+      && (sees ~from ~into || sees_untyped ~from ~into)
   | Slice from, Slice into -> (not (slots_agree from into)) && sees ~from ~into
   | Array { element; _ }, Slice into -> sees ~from:element ~into
   | Array _, Array _ ->
@@ -108,8 +139,8 @@ let rec coerces ~from ~into =
       (not (agrees from into))
       && (agrees from inner || coerces ~from ~into:inner)
   | ( _,
-      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Struct _
-      | Abstract _ | Array _ | Slice _ | Error ) ) ->
+      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Function _
+      | Struct _ | Abstract _ | Array _ | Slice _ | Error ) ) ->
       false
 
 let converts ~from ~into =
@@ -118,27 +149,19 @@ let converts ~from ~into =
   | (Integer _ | Floating _ | Bool), Floating _ | Bool, Integer _ -> true
   | _ -> false
 
-let rec is_error = function
-  | Error -> true
-  | Array { element; _ } -> is_error element.ty
+let points_to_function = function
+  | Pointer { ty = Function _; _ } | Optional (Pointer { ty = Function _; _ })
+    ->
+      true
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Struct _ | Abstract _ | Slice _ ->
+  | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
       false
 
 let abstract = function
   | Abstract symbol -> Some symbol
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Struct _ | Array _ | Slice _ | Error ->
+  | Function _ | Struct _ | Array _ | Slice _ | Error ->
       None
-
-let has_unknown_params { params; _ } = List.exists is_error params
-
-let signatures_agree a b =
-  has_unknown_params a || has_unknown_params b
-  || List.compare_lengths a.params b.params = 0
-     && a.is_variadic = b.is_variadic
-     && List.for_all2 agrees a.params b.params
-     && agrees a.result b.result
 
 let reconcile a b = if agrees a b then a else Error
 let reconcile_slots a b = if slots_agree a b then a else mutable_ Error
@@ -156,7 +179,7 @@ let holds_by_value structs target ty =
              (fields structs id)
     | Optional ty | Array { element = { ty; _ }; _ } -> go seen ty
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Slice _ | Nullptr
-    | Abstract _ | Error ->
+    | Function _ | Abstract _ | Error ->
         false
   in
   go [] ty
@@ -171,7 +194,7 @@ let rec is_assignable structs { ty; constness } =
   | Mutable, Array { element; _ } -> is_assignable structs element
   | ( Mutable,
       ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Slice _ | Abstract _ | Error ) ) ->
+      | Function _ | Slice _ | Abstract _ | Error ) ) ->
       true
 
 type bracket = Fixed of int | Unknown_length
@@ -188,7 +211,7 @@ let rec bracketed slot =
   | {
    ty =
      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-     | Struct _ | Abstract _ | Slice _ | Error );
+     | Function _ | Struct _ | Abstract _ | Slice _ | Error );
    _;
   } ->
       ([], slot)
@@ -200,6 +223,7 @@ let pp_bracket ppf = function
 type printers = {
   pp : Format.formatter -> t -> unit;
   pp_slot : Format.formatter -> slot -> unit;
+  pp_signature : Format.formatter -> signature -> unit;
 }
 
 let pp_with pp_module =
@@ -223,37 +247,38 @@ let pp_with pp_module =
         let brackets, element = bracketed (mutable_ ty) in
         pp_slot ppf element;
         List.iter (pp_bracket ppf) brackets
+    | Function signature -> pp_signature ppf signature
     | Error -> Format.pp_print_string ppf "<error>"
   and pp_slot ppf { ty; constness } =
     match (constness, ty) with
     | Mutable, _ | Const, (Array _ | Error) -> pp ppf ty
     | ( Const,
-        (Integer _ | Floating _ | Bool | Void | Nullptr | Struct _ | Abstract _)
-      ) ->
+        ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Struct _
+        | Abstract _ ) ) ->
         Format.fprintf ppf "const %a" pp ty
     | Const, (Pointer _ | Optional _ | Slice _) ->
         Format.fprintf ppf "%a const" pp ty
+  and pp_signature ppf { params; result; is_variadic } =
+    let pp_sep ppf () = Format.pp_print_string ppf ", " in
+    let rest =
+      match (is_variadic, params) with
+      | true, [] -> "..."
+      | true, _ :: _ -> ", ..."
+      | false, _ -> ""
+    in
+    Format.fprintf ppf "%a(%a%s)" pp result
+      (Format.pp_print_list ~pp_sep pp)
+      params rest
   in
-  { pp; pp_slot }
+  { pp; pp_slot; pp_signature }
 
 let rec has_zero = function
   | Integer _ | Floating _ | Bool | Optional _ | Error -> true
   | Array { element; _ } -> has_zero element.ty
-  | Void | Pointer _ | Nullptr | Struct _ | Abstract _ | Slice _ -> false
+  | Void | Pointer _ | Nullptr | Function _ | Struct _ | Abstract _ | Slice _ ->
+      false
 
-let { pp; pp_slot } = pp_with (fun _ _ -> ())
+let { pp; pp_slot; pp_signature } = pp_with (fun _ _ -> ())
 
 let { pp = pp_qualified; _ } =
   pp_with (fun ppf id -> Format.fprintf ppf "%s::" (Symbol.Module_id.name id))
-
-let pp_signature ppf { params; result; is_variadic } =
-  let pp_sep ppf () = Format.pp_print_string ppf ", " in
-  let pp_rest ppf =
-    match (is_variadic, params) with
-    | true, [] -> Format.pp_print_string ppf "..."
-    | true, _ :: _ -> Format.pp_print_string ppf ", ..."
-    | false, _ -> ()
-  in
-  Format.fprintf ppf "%a(%a%t)" pp result
-    (Format.pp_print_list ~pp_sep pp)
-    params pp_rest
