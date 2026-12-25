@@ -312,7 +312,8 @@ Types, functions, variables, enumeration constants and type parameters share the
 
 - A variable is declared by its type, then its name, then an optional initializer.
 - `static` is valid only on a variable declared in a block, where it means what it means in C23.
-- A local variable with no initializer must be assigned before it is used: reading it is an error if some path to that point has not assigned to it. Taking its address counts as assigning to it. This holds for every type. **Unspecified**: whether a struct can be assigned one member at a time.
+- A local variable with no initializer must be assigned before it is used: reading it is an error if some path to that point has not assigned to it. Taking its address counts as assigning to it. This holds for every type.
+- A struct can be assigned one member at a time. Each member, and each member of a struct inside it, is tracked as a variable is: `p.x` can be read once it has been assigned, and `p` once all its members have been. Taking the address of a member counts as assigning to that member. A union is assigned as a whole when any of its members is.
 - Zero initialization, from `{}`, from a member that a braced initializer leaves out, or from a module's variable with no initializer, is an error for a type that is or contains a `T*` or a function pointer that is not optional. **Unspecified**: what it means for a `T[]`.
 - `constexpr` and `auto` are C23's. A declaration with no type but `auto` declares one variable, which has an initializer and is not in scope in it.
 - The initializer of a variable declared at module level is a constant expression. No code runs before `main`.
@@ -1052,7 +1053,6 @@ Lexical:
 Types:
 
 - Zero initialisation of a `T[]`.
-- Whether a struct variable with no initializer can be assigned one member at a time.
 
 Modules:
 
