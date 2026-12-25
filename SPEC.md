@@ -58,10 +58,8 @@ Punctuators:
 
 ```
 punctuator: one of, in addition to C23
-    ..  ?.
+    ..  ??
 ```
-
-`?.` is not a token when a digit follows it, so `a?.5:b` keeps its C23 meaning.
 
 Macro names:
 
@@ -148,7 +146,7 @@ parameter-type:
 
 - `void` is the empty struct type (see Structs and `void`).
 - `size_t`, `ptrdiff_t`, `intptr_t`, `uintptr_t`, `int8_t` to `uint64_t`, and the character types `char8_t`, `char16_t`, `char32_t` and `wchar_t` are declared in every module without an include. Each is the same type as the one C's headers declare.
-- These type names are not keywords. They are declared in the prelude, whose names are in a scope that encloses every module, and a declaration in a module or block may shadow one. **Unspecified**: what else the prelude declares and how it is defined.
+- These type names are not keywords. They are declared in the prelude, whose names are in a scope that encloses every module, and a declaration in a module or block may shadow one. The prelude declares nothing else. **Unspecified**: how it is defined.
 
 ### Pointers
 
@@ -159,13 +157,11 @@ parameter-type:
 
 ### Optionals
 
-- `T?` is an optional `T`. It holds either a value of type `T` or nothing.
-- `T` may be any type that has a size, including another optional. `T??` and `T?` are different types.
-- When `T` is a pointer or function pointer type, `T?` has the size, alignment and representation of `T`.
-- When `T` is a slice type, `T?` has the layout of `T`, and the empty value is the one whose `ptr` is null.
-- **Unspecified**: the size, alignment and representation of any other optional, and how its empty value is written.
-- **Unspecified**: what zero initialisation (`= {}`, static storage with no initializer, memory from `calloc`) means for a type with no all-zero value, such as `T*` or `T[]`.
-- **Unspecified**: the rules under which a `T?` is used as a `T` after a check.
+- `T?` is an optional `T`: either a value of type `T` or nothing. `T` must be a pointer or a function pointer type. An optional of any other type, including a slice or another optional, is an error.
+- `T?` has the size, alignment and representation of `T`, with the null pointer as the empty value, written `nullptr`.
+- **Narrowing**: a local variable or parameter of type `T?` whose address is never taken is read as a `T` wherever every path to that point has found that it is not null, and has not assigned to it since. It is found not to be null by a condition: `p` or `p != nullptr` being true, or `!p` or `p == nullptr` being false, also as an operand of `!`, `&&` or `||`. So after `if (p == nullptr) return;`, `p` is a `T`.
+- A narrowed variable has type `T` in every use except as the target of an assignment: `auto q = p;` declares a `T`.
+- Nothing else is narrowed. A member is first copied to a variable: `if (Node*? n = p.next)`.
 
 ### Arrays
 
@@ -316,6 +312,8 @@ Types, functions, variables, enumeration constants and type parameters share the
 
 - A variable is declared by its type, then its name, then an optional initializer.
 - `static` is valid only on a variable declared in a block, where it means what it means in C23.
+- A local variable with no initializer must be assigned before it is used: reading it is an error if some path to that point has not assigned to it. Taking its address counts as assigning to it. This holds for every type. **Unspecified**: whether a struct can be assigned one member at a time.
+- Zero initialization, from `{}`, from a member that a braced initializer leaves out, or from a module's variable with no initializer, is an error for a type that is or contains a `T*` or a function pointer that is not optional. **Unspecified**: what it means for a `T[]`.
 - `constexpr` and `auto` are C23's. A declaration with no type but `auto` declares one variable, which has an initializer and is not in scope in it.
 - The initializer of a variable declared at module level is a constant expression. No code runs before `main`.
 - A braced initializer takes its meaning from the declared type (section 4).
@@ -360,12 +358,13 @@ C23 6.5 (expressions) and 6.3 (conversions) apply with the changes below.
 
 - The cast operator (6.5.5). A conversion is written with the `#as` macro.
 - The usual arithmetic conversions (6.3.1.8) between operands of different types. Both operands of a binary arithmetic operator have the same type.
-- The integer promotion (6.3.1.1) of `bool`. An operand of an arithmetic, bitwise or shift operator, of `++` or `--`, or of a compound assignment must not have type `bool`: `true + true` is an error, written with `#as(int, ...)`. **Unspecified**: whether the promotions still apply to the other types narrower than `int`.
+- The integer promotions (6.3.1.1). Arithmetic on values of a type gives that type: the sum of two `uint8_t` is a `uint8_t`, which wraps at 8 bits, and signed overflow is checked at the width of the type. An operand of an arithmetic, bitwise or shift operator, of `++` or `--`, or of a compound assignment must not have type `bool`: `true + true` is an error, written with `#as(int, ...)`.
 - Implicit conversion between arithmetic types on assignment, initialisation, argument passing and `return`.
 - Implicit conversion from `void*` to another pointer type, from an integer constant to a pointer, and from an array to a pointer.
 - The `->` operator. `.` is used through a pointer, and `->` is an error that names `.`.
 - Assignment as an expression (6.5.17). `=` and the compound assignment operators are not operators. An assignment is a statement (section 5), and one inside an expression is an error.
-- The comma operator and `_Generic`. They are not in the first version and may return.
+- The comma operator. A `for` may have a list in its first and last parts (section 5).
+- `_Generic`. It is not in the first version and may return.
 
 ### Precedence
 
@@ -373,7 +372,7 @@ Existing operators keep C23's precedence and associativity, with the cast level 
 
 | Level | Operators | Associativity |
 |---|---|---|
-| 1 | postfix: `()` `[]` `.` `?.` `++` `--`, compound literal | left |
+| 1 | postfix: `()` `[]` `.` `!` `++` `--`, compound literal | left |
 | 2 | prefix: `++` `--` `&` `*` `+` `-` `~` `!` `sizeof` `alignof` | right |
 | 3 | `*` `/` `%` | left |
 | 4 | `+` `-` | left |
@@ -387,7 +386,7 @@ Existing operators keep C23's precedence and associativity, with the cast level 
 | 12 | `\|\|` | left |
 | 13 | `?:` | right |
 
-`..` is not an operator. It appears only between the brackets of a slicing expression, and each bound is an *expression*. `::` joins the parts of a path and is not an operator either. The comma operator is not in the first version.
+`..` is not an operator. It appears only between the brackets of a slicing expression, and each bound is an *expression*. `::` joins the parts of a path and is not an operator either. There is no comma operator. **Unspecified**: the precedence and associativity of `??`.
 
 ### Names and paths
 
@@ -422,7 +421,10 @@ type-argument:
 `#as(T, x)` converts `x` to type `T`. It is a built-in macro (section 8); there is no conversion operator.
 
 - It is valid when every value of the type of `x` has a value in `T`, or when `x` coerces to `T`.
-- Any other conversion is an error. **Unspecified**: how a lossy numeric conversion (narrowing, change of sign, floating to integer) is written, and what it does with a value that does not fit.
+- Any other conversion is an error. A numeric conversion that can lose information is written with one of two other macros:
+  - `#trunc(T, x)` converts an integer to the integer type `T` by keeping its low bits, as a conversion to an unsigned type does in C23.
+  - `#narrow(T, x)` gives the same value in `T`. That `T` can represent it is checked (see Checks).
+- **Unspecified**: how these apply to floating types.
 - `#as` does not convert one pointer type to another, remove `const`, or convert between integers and pointers. Those are library functions (the `ptr` module).
 
 ### Coercions
@@ -432,22 +434,21 @@ A coercion is a conversion the compiler inserts. These are all of them:
 | From | To |
 |---|---|
 | `T*` | `T*?` |
-| `T` | `T?` |
+| `R(P)*` | `R(P)*?` |
 | `T` | `const T`, at any level of a pointer or slice type where C23 allows it |
 | any object pointer type | `void*` |
 | `T[N]` | `T[]` |
 
 - `nullptr` has type `nullptr_t` and converts to any optional pointer or optional function pointer type.
 - A coercion is applied to an initializer, the right operand of an assignment, an argument, the operand of `return`, and a member or element of a braced initializer, when the type required there differs from the type of the expression.
-- Coercions chain: any number may be applied in a row. `int[4]` coerces to `const int[]`, and `int` to `int??`.
-- **Unspecified**: how the empty value of an optional that is not a pointer is written.
+- Coercions chain: any number may be applied in a row. `int*` coerces to `void*?`.
 
 ### Literals
 
 - A numeric literal with no suffix has no type of its own. It takes the type its context requires, which may be any arithmetic type: `long l = 5;`, `float f = 1;`. If the value does not fit that type, it is an error.
 - A numeric literal with a suffix has the type C23 gives it (6.4.4): `1.0f` is a `float` and `5UL` an `unsigned long`. It does not take another type from context.
 - A character constant behaves as an unsuffixed integer literal with the character's value: `char c = 'a';` and `int ch = 'a';` are both valid.
-- Where the context does not require a type, an unsuffixed numeric literal has the type C23 gives it (6.4.4): an integer literal is an `int` if its value fits and otherwise a wider type, starting with `long`, and a floating literal is a `double`. A character constant is an `int`. Examples are `auto x = 5;`, `while (1)` and `1 < 2`. **Unspecified**: the type when two such literals are operands of one operator and C23 gives them different types, as in `1 < 3000000000`.
+- Where the context does not require a type, an unsuffixed numeric literal has the type C23 gives it (6.4.4): an integer literal is an `int` if its value fits and otherwise a wider type, starting with `long`, and a floating literal is a `double`. A character constant is an `int`. Examples are `auto x = 5;`, `while (1)` and `1 < 2`. When both operands of an operator are such literals, both take the wider of the two types: `1 < 3000000000` compares two `long`s, and `1 + 0.5` adds two `double`s.
 - `"hello"` has type `const char[]`. It is a slice of 5 elements with static storage duration, and no NUL follows it.
 - `c"hello"` has type `const char*` and points to the 6 bytes of a C23 string literal, including the terminating NUL.
 - A string literal with an encoding prefix is likewise a slice with static storage duration and no terminator. `u8"..."` has type `const char8_t[]`, `u"..."` `const char16_t[]`, `U"..."` `const char32_t[]` and `L"..."` `const wchar_t[]`.
@@ -464,13 +465,15 @@ A braced initializer is an expression where its type is known from context: as a
 | enum union | exactly one designated case: `{ .rect = { 2, 3 } }` |
 | empty struct, `void` | `{}` |
 
-Where the type is not known it is written first, as a C23 compound literal: `(Point){ .x = 1, .y = 2 }`. **Unspecified**: exactly when the type counts as known.
+Where the type is not known it is written first, as a C23 compound literal: `(Point){ .x = 1, .y = 2 }`. The type is known in the places above, for a value inside another braced initializer, and for the second and third operands of a `?:` that is itself in such a place: `Point p = c ? { 1, 2 } : q;`. It is not known anywhere else, such as in `auto p = { 1, 2 };` or beside `==`.
 
 ### Comparisons and logical operators
 
 The operators `<`, `>`, `<=`, `>=`, `==`, `!=`, `!`, `&&` and `||` give a `bool`, not C's `int`. `int n = a < b;` is therefore an error, written `int n = #as(int, a < b);`.
 
-As C23 has it for pointers (6.5.10, 6.5.16), the operands of `==` and `!=`, and the second and third of `?:`, may have different pointer types when one coerces to the type of the other, which is then the type of both. **Unspecified**: the type of `c ? p : nullptr` when `p` is a `T*`, as neither coerces to the other.
+As C23 has it for pointers (6.5.10, 6.5.16), the operands of `==` and `!=`, and the second and third of `?:`, may have different pointer types when one coerces to the type of the other, which is then the type of both. Where one side of a `?:` is a `T*` and the other is `nullptr`, the type is `T*?`. The same holds for a function pointer.
+
+Where a type is required of a `?:`, it is required of both the second and the third operand.
 
 ### Conditions
 
@@ -480,6 +483,10 @@ The controlling expression of `if`, `while`, `do`, `for` and `?:`, and the opera
 
 Operands and arguments are evaluated from left to right, where C23 leaves the order open (6.5.1). A compound assignment reads its target before it evaluates its right side.
 
+### Aliasing
+
+The rule of C23 6.5.1 on the types through which an object may be accessed does not apply. Pointers of any types may point to the same object.
+
 ### Checks
 
 A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast. In Debug and ReleaseSafe these are checked:
@@ -488,9 +495,11 @@ A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast. In 
 - division by zero, and the remainder of it, for integers;
 - a shift by a negative count or by one not less than the width of the type;
 - a left shift of a signed operand that is negative, or whose result does not fit;
-- an index or slice bound that is out of range (see Indexing and slicing).
+- an index or slice bound that is out of range (see Indexing and slicing);
+- a null operand of a postfix `!`;
+- a value that does not fit in a `#narrow`.
 
-A failed check writes its reason to standard error and calls `abort`.
+A failed check writes its position in the source and its reason to standard error, as in `main.c6:12:9: check failed: division by zero`, and calls `abort`.
 
 - In ReleaseFast none is checked, and the behaviour is undefined, as C23 has it.
 - Unsigned arithmetic wraps in every mode, as in C23.
@@ -499,8 +508,12 @@ A failed check writes its reason to standard error and calls `abort`.
 
 - `x.m` is the member `m` of the struct or union `x`. For a slice, `x.ptr` and `x.len` are its parts.
 - If `x` is a pointer, `.` applies to what it points to, through any number of levels: with `Point** pp`, `pp.x` is `(**pp).x`. An optional pointer is not dereferenced this way.
-- `x?.m`, where `x` is an optional, is empty when `x` is empty and otherwise holds `x.m` for the value in `x`. If `m` has type `M`, `x?.m` has type `M?`, except that when `M` is itself an optional `U?` the result is flattened and has type `U?`.
-- `x?.f(a)` is the same for a method call: it is empty when `x` is empty, and `f` is not called; otherwise it holds the result of the call on the value in `x`, flattened in the same way.
+- There is no optional access. `x?.m` is an error.
+
+### Optional operators
+
+- `p!`, where `p` has type `T?`, is its value as a `T`. That `p` is not null is checked. `p != q` and `p!=q` are both the comparison.
+- `p ?? q`, where `p` has type `T?`, is the value of `p` if it is not null and otherwise `q`, which is evaluated only then. The type is `T` if `q` is a `T`, and `T?` if `q` is a `T?`.
 
 ### Indexing and slicing
 
@@ -523,7 +536,7 @@ postfix-expression: in addition to C23
 - If `x` has more pointer levels than the first parameter, it is dereferenced down to the parameter's type, provided that type is still a pointer: with `Vec** x`, `x.push(1)` is `vec::push(*x, 1)`.
 - A pointer is never dereferenced to a parameter passed by value. With `Vec* x` and `size_t len(Vec v)`, `x.len()` is an error and is written `(*x).len()`.
 - An optional pointer is not dereferenced.
-- For `T[]`, `T*` and `T?`, `m` is a library module for that type constructor: `xs.reverse()` is `slice::reverse(xs)`.
+- For `T[]` and `T*`, `m` is a library module for that type constructor: `xs.reverse()` is `slice::reverse(xs)`.
 - Nothing else is searched. There is no dynamic dispatch and no separate name space for methods.
 - A member is found first. If `x` has a member `f`, `x.f(a)` calls that member as in C23, and is an error if the member cannot be called. The function `m::f` is then reached only by its path.
 - `m` depends on the type and never on the name used for it. For a struct, union, enum or enum union it is the module that contains the body, or the applied module when the body is inside a functor. For an abstract type it is the module that was sealed. An arithmetic type has no `m`, so it has no method calls.
@@ -652,6 +665,16 @@ defer-statement:
 ### `return`
 
 In a function whose return type is `void`, `return;` means `return {};` (section 3). The operand of `return` may be a braced initializer (section 4).
+
+### `for`
+
+The first part of a `for`, when it is not a declaration, and the last part may each be a list of expressions and assignments separated by commas, evaluated in order:
+
+```c
+for (int i = 0, j = n - 1; i < j; i++, j -= 1) { ... }
+```
+
+The comma is a separator here, not an operator. The condition is a single expression.
 
 ### Declarations in conditions
 
@@ -788,7 +811,7 @@ In a module type:
 
 - Outside `m`, only what `S` declares can be named. Everything else in the module is hidden.
 - A type that `S` declares abstract is, outside `m`, a type different from every other type, including the type it is defined as inside `m`. This is how a type distinct from its representation is made.
-- Outside `m`, a type that `S` declares abstract is an incomplete type (C23 6.2.5). A pointer to it can be formed, copied and passed. It has no size, so it cannot be the type of a variable or member, the element type of an array or slice, the `T` of `T?`, a type argument, or the operand of `sizeof`, and a pointer to it cannot be dereferenced or used in pointer arithmetic. As in C23, a function may be declared with it as a parameter or return type, as `compare` is in `Ord`, but such a function cannot be defined or called where the type is incomplete. The same holds for a type that a `.c6i` declares abstract, outside its module.
+- Outside `m`, a type that `S` declares abstract is an incomplete type (C23 6.2.5). A pointer to it can be formed, copied and passed. It has no size, so it cannot be the type of a variable or member, the element type of an array or slice, a type argument, or the operand of `sizeof`, and a pointer to it cannot be dereferenced or used in pointer arithmetic. As in C23, a function may be declared with it as a parameter or return type, as `compare` is in `Ord`, but such a function cannot be defined or called where the type is incomplete. The same holds for a type that a `.c6i` declares abstract, outside its module.
 - The check follows OCaml. For each declaration in `S`, `m` must provide an entity of the same name and kind:
   - for an abstract type, a type with the same number of type parameters;
   - for a function or a variable, a definition with the same type;
@@ -817,7 +840,7 @@ In a module type:
 - A name is looked up in the innermost scope first: the block, then the function with its parameters and type parameters, then the module, then each module around it, then the prelude. A nested module sees the names of the modules around it, as in OCaml.
 - The prelude is a module whose names are in scope everywhere, as OCaml's `Stdlib` is.
 - A type may refer to itself only through a pointer, slice or function pointer, as in C23. A constant whose value depends on itself, and a module alias that leads back to itself, are errors.
-- **Unspecified**: what the prelude contains besides the predeclared types.
+- The prelude contains only the predeclared types (section 2).
 
 ### Separate compilation
 
@@ -831,7 +854,7 @@ C23 has no generics. `_Generic` is a separate matter (see the list at the end).
 
 A function definition, function declaration or type definition may have *type-parameters* after its name (section 3): `void swap<T>(T* a, T* b)`, `type Vec<T> = struct { T[] items; size_t len; };`.
 
-- Inside the definition a type parameter `T` is a type that has a size and is otherwise opaque. A value of type `T` can be declared, initialised from another `T`, assigned, passed and returned. `T` can be used to form other types, such as `T*`, `T[]`, `T?` and `Vec<T>`, and can be the operand of `sizeof`.
+- Inside the definition a type parameter `T` is a type that has a size and is otherwise opaque. A value of type `T` can be declared, initialised from another `T`, assigned, passed and returned. `T` can be used to form other types, such as `T*`, `T*?`, `T[]` and `Vec<T>`, and can be the operand of `sizeof`.
 - Nothing else applies to a value of type `T`: no arithmetic, no comparison, no member access and no method call.
 - The definition is checked once, where it is written. No error can arise from the body at a use.
 - A function that needs an operation on `T` takes it as a parameter, or is written in a functor (section 6).
@@ -914,6 +937,7 @@ macro-argument:
 | `#line` | An integer literal: the current line number |
 | `#func` | A string literal: the name of the enclosing function |
 | `#as(T, x)` | An expression of type `T`: `x` converted to `T` (section 4) |
+| `#trunc(T, x)`, `#narrow(T, x)` | An expression of type `T`: `x` converted to `T`, which can lose information (section 4) |
 | `#bitcast(T, x)` | An expression of type `T` with the same bits as `x` |
 
 - The compiler reaches an invocation unless it is in an arm of a *module-switch* that is not selected (section 10).
@@ -974,13 +998,13 @@ Declarations in a header are imported after macro expansion. A macro definition 
 
 - Every other native function and variable has a symbol chosen by the implementation, which C code cannot rely on.
 - A generic function and a functor cannot be exported. A function that uses one instance of them can.
-- Each type in the declaration of an exported function must have a specified layout. An optional that is not a pointer, function pointer or slice does not.
+- Each type in the declaration of an exported function must have a specified layout.
 - An exported function cannot take or return an array by value, or a value of size 0.
 - **Unspecified**: whether a variable may be exported.
 
 ### `main`
 
-A function named `main` at the top level of the program's root module is the entry point. It has the C symbol `main` without `[[export]]`, and one of the two types C23 allows (5.1.2.3.2). The root module is the file given to the compiler to build. **Unspecified**: how the type of the `argv` parameter is written.
+A function named `main` at the top level of the program's root module is the entry point. It has the C symbol `main` without `[[export]]`, and the type `int()` or `int(char*[] args)`. `args` has the `argc` elements of C's `argv`, starting with the program's name, without the null pointer after them. C's `int main(int argc, char* argv[])` is an error that names the second form. The root module is the file given to the compiler to build.
 
 ## 10. Conditional compilation
 
@@ -1024,8 +1048,8 @@ Lexical:
 
 Types:
 
-- Zero initialisation of a type with no all-zero value, such as `T*` or `T[]`.
-- The layout of an optional that is not a pointer or a slice.
+- Zero initialisation of a `T[]`.
+- Whether a struct variable with no initializer can be assigned one member at a time.
 
 Modules:
 
@@ -1039,7 +1063,6 @@ C interoperation:
 
 - Importing declarations that use flexible array members, variable-length arrays, `_Atomic` or `_BitInt`.
 - Whether a variable may be exported.
-- The type of `main`'s `argv`.
 
 Conditional compilation:
 
@@ -1048,29 +1071,16 @@ Conditional compilation:
 
 Syntax:
 
+- The precedence and associativity of `??`.
 
 C23 features not in the first version, to be decided later (bit-fields, `volatile`, `restrict` and `alignas` are kept as in C23):
 
 - Variadic function definitions (`...`, `va_list`).
 - Flexible array members and variable-length arrays.
 - `_Atomic`, `_Generic`, `_BitInt`.
-- The comma operator.
-
-Semantics inherited from C by default:
-
-- Strict aliasing.
-- Reading an uninitialised variable.
-
-Rules stated loosely in `DESIGN.md`:
-
-- Exactly when the type of a braced initializer is known from context.
-- The type of `c ? p : nullptr` when `p` is a `T*`.
 
 Open questions carried from `DESIGN.md`:
 
-- The contents of the prelude.
-- Error handling.
-- Optionals: narrowing rules, unwrapping by assertion, defaults, and the empty value for a non-pointer optional.
-- A NUL-terminated slice type.
-- Lossy numeric conversions.
-- Integer promotion of types other than `bool`, and the common type of two literals that have no context.
+- Error handling, except that it uses a result type and `try`.
+- `#trunc` and `#narrow` of floating types.
+- Whether part of a program can choose its own build mode.

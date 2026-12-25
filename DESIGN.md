@@ -30,7 +30,7 @@ int connect(Addr* addr) { ... }
 
 - Every other symbol is mangled. The scheme is an implementation detail and not meant to be used from C.
 - Exposing a library to C means writing exported wrapper functions, as in Rust. Generic functions and functors cannot be exported; a wrapper that uses a concrete instance can.
-- A type can appear in an exported declaration only if its layout is specified. Layouts that are not specified yet, such as non-pointer optionals, are not ABI safe.
+- A type can appear in an exported declaration only if its layout is specified. Layouts that are not specified yet, such as those of abstract types, are not ABI safe.
 
 ### Importing C headers
 
@@ -67,7 +67,7 @@ The grammar is context free: the parser never needs to know whether a name is a 
 - One declaration can declare several variables, and all of them have the written type: `int* a, b;` is two `int*`, unlike C.
 - A declared name is never in parentheses. `T (x);` is always a call.
 - There is no C cast syntax and no conversion operator. A conversion is written `#as(T, x)`, a built-in macro, as Zig's `@as` is. Its type is one macro argument, so there is no question of where it ends.
-- Type suffixes stay postfix, `T*`, `T?`, `T[]`. Prefix forms (`*T`, `?T`, `[]T`) would be easier to parse, but declarations would no longer read as C, and with `type name` order that matters more.
+- Type suffixes stay postfix, `T*`, `T*?`, `T[]`. Prefix forms (`*T`, `?*T`, `[]T`) would be easier to parse, but declarations would no longer read as C, and with `type name` order that matters more.
 - The operand of `sizeof` is parsed as type-or-expression and resolved during name resolution.
 - `<` opens a type argument list only where a type is expected, or after `::`. In `Vec<Vec<int>>` the `>>` closes two lists.
 
@@ -80,7 +80,7 @@ module type IntStack {
     type Stack;
     Stack* new();
     void push(Stack* s, int x);
-    int? pop(Stack* s);
+    bool pop(Stack* s, int* out);
 }
 
 module array_stack : IntStack {
@@ -192,7 +192,7 @@ module vec {
     type Vec<T> = struct { T[] items; size_t len; };
 
     void push<T>(Vec<T>* v, T x) { ... }
-    T? pop<T>(Vec<T>* v) { ... }
+    bool pop<T>(Vec<T>* v, T* out) { ... }
     Vec<B> map<A, B>(Vec<A>* v, B(A)* f) { ... }
 }
 
@@ -214,7 +214,7 @@ swap(&x, &y);
 
 ### Built-in type constructors
 
-The operations on `T[]`, `T*` and `T?` are generic functions in ordinary library modules, and the method sugar resolves to them:
+The operations on `T[]` and `T*` are generic functions in ordinary library modules, and the method sugar resolves to them:
 
 ```c
 int[] xs = ...;
@@ -239,7 +239,7 @@ type Node = struct { int value; Node*? next; };   // recursive, no forward decla
 
 `type` is always an alias. It names whatever type the right-hand side denotes and never creates one. This is an axiom: replacing an alias with the type it names never changes what a program means. Whether two types are the same depends on the kind of type expression:
 
-- **Structural**: `T*`, `T[]`, `T[4]`, `T?`, `R(A)*`, `const T`. Two of these are the same type when their parts are the same.
+- **Structural**: `T*`, `T*?`, `T[]`, `T[4]`, `R(A)*`, `const T`. Two of these are the same type when their parts are the same.
 - **Generative**: `struct { ... }`, `union { ... }`, `enum { ... }`, `enum union { ... }`. Each body written in the source is a new type, distinct from every other, whatever its members are.
 
 ```c
@@ -285,7 +285,7 @@ void log(char[] msg) { ... return; }    // return; is return {};
 
 ### Struct values
 
-A braced initializer can be used as a value wherever the type is known from context: an initializer, an assignment, a `return`, or an argument to a parameter of known type.
+A braced initializer can be used as a value wherever the type is known from context: an initializer, an assignment, a `return`, or an argument to a parameter of known type. The type also reaches into nested braces and the branches of a `?:`.
 
 ```c
 return { .end = {} };
@@ -296,7 +296,7 @@ Where the type is not known, it is written first, as in C: `(Point){ .x = 1, .y 
 
 ### Predeclared types
 
-The sized integer types have their C names and need no include: `size_t`, `ptrdiff_t`, `intptr_t`, `uintptr_t`, `int8_t` to `uint64_t`, and the character types `char8_t`, `char16_t`, `char32_t` and `wchar_t`. They are the same types as the ones C headers declare. They are ordinary names and can be shadowed, as in Rust and Go. They come from a prelude module whose names are in scope in every module (see Open questions).
+The sized integer types have their C names and need no include: `size_t`, `ptrdiff_t`, `intptr_t`, `uintptr_t`, `int8_t` to `uint64_t`, and the character types `char8_t`, `char16_t`, `char32_t` and `wchar_t`. They are the same types as the ones C headers declare. They are ordinary names and can be shadowed, as in Rust and Go. They come from a prelude module whose names are in scope in every module. It has nothing else in it, so that a file shows where every other name comes from.
 
 ### Pointers and null
 
@@ -307,13 +307,22 @@ The sized integer types have their C names and need no include: `size_t`, `ptrdi
 
 ### Optionals
 
-`T?` is allowed for any `T` that has a size. It is a wrapper type, like Rust's `Option<T>`, so it nests: `T??` is a different type from `T?`.
+`?` is only for pointers and function pointers for now: `T*?` and `R(P)*?`. Optionals of other types, such as `int?` and `T[]?`, and optional access, `x?.m`, were in earlier drafts and are removed. They may return.
 
-An optional is unwrapped by flow narrowing, so that idiomatic C works: after a check such as `if (p == nullptr) return;`, a local variable or parameter can be used as its non-optional type. The exact rules are not designed yet.
+`T*?` has the same layout as `T*`, with null as the empty value, and the same holds for function pointers.
 
-`x?.m` is optional access: empty if `x` is empty, otherwise the member, as in Swift and C#. If the member is already optional the result is flattened, so it is `U?`, not `U??`. `x?.f(a)` does the same for a method call, and does not call `f` when `x` is empty.
+An optional is unwrapped by flow narrowing, so that idiomatic C works: after `if (p == nullptr) return;`, `p` is a `T*`.
 
-The only layout guarantees are that `T*?` has the same layout as `T*`, with null as the empty value, and that `T[]?` has the same layout as `T[]`, with a null `ptr` as the empty value, as in Zig. The same holds for function pointers. The layout of any other optional is unspecified for now, so it is not ABI safe and cannot appear in a declaration exported to C.
+- Only a local variable or parameter whose address is never taken is narrowed, until it is assigned again. Nothing else in the program can then change it. A member is copied to a variable first: `if (Node*? n = p.next)`. Narrowing `p.next` itself would have to end at every call, so that adding a call could break code further down.
+- A narrowed `p` simply is a `T*`, so `auto q = p;` declares a `T*`.
+- `p!` asserts that `p` is not null, as in Swift. A null is a failed check.
+- `p ?? q` is `p`, or `q` when `p` is null, as in Swift and C#.
+- `c ? p : nullptr` is a `T*?` when `p` is a `T*`.
+
+### Uninitialised and zero values
+
+- Reading a local variable that some path has not assigned is an error, for every type, as in Java, C# and Rust. Taking its address counts as assigning to it, so that it can be passed to a function that fills it in.
+- Zero initialisation of a type with a `T*` in it is an error, whether it comes from `= {}`, a member left out or a module's variable with no initializer. Otherwise a `T*` could be null.
 
 ### Function pointers
 
@@ -343,7 +352,7 @@ type Handler = void(Request* req, Response* res)*;    // named
 
 - `T[]` is a pointer and a length, read as `xs.ptr` and `xs.len`. Indexing is bounds checked.
 - Access is checked wherever the length is known: indexing a slice or an array, and taking a slice. Indexing a raw pointer is not.
-- A slice has the layout of the C struct `struct { T* ptr; size_t len; }`, so it is ABI safe. `xs.ptr` is a `T*` and is never null, even for an empty slice. A slice that may be absent is `T[]?`.
+- A slice has the layout of the C struct `struct { T* ptr; size_t len; }`, so it is ABI safe. `xs.ptr` is a `T*` and is never null, even for an empty slice.
 - A braced list where a slice is expected is a slice literal: `int[] xs = { 1, 2, 3 };`, `sum({ 1, 2, 3 })`. It makes an unnamed array with the lifetime of a C compound literal: static at module level, the enclosing block inside a function. Braces for a slice are always elements; a slice is built from a pointer and a length by a library function.
 - `xs[a..b]` is the slice from index `a` up to but not including `b`. Either bound can be left out: `xs[a..]`, `xs[..b]`, `xs[..]`. An array is sliced the same way; a raw pointer cannot be. A `.` followed by another `.` does not continue a number, so `xs[1..2]` is `1`, `..`, `2`.
 - An array type is written `T[N]`, with the size in the type: `char[4096] buf;`, not C's `char buf[4096];`. An array coerces to a slice.
@@ -438,11 +447,12 @@ outer: for (size_t i = 0; i < n; i++) {
 - `type T = <type>;` replaces `typedef` and tags (see Type definitions).
 - C23's standard attributes are kept, except `[[fallthrough]]`, which is an error that names the `fallthrough;` statement.
 - `typedef` and `goto` stay reserved. Using one is an error that names the replacement.
-- Coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, `T` to `T?`, adding `const`, any pointer to `void*`, and an array to a slice. They apply to an initializer, an assignment, an argument, a `return` and the parts of a braced initializer, and they chain: an `int[4]` can be passed as a `const int[]?`. As in C, pointers compared with `==` or `!=`, or selected by `?:`, may differ in type when one coerces to the other.
+- Coercions are a fixed set of conversions that lose nothing. The compiler inserts them automatically: `T*` to `T*?`, adding `const`, any pointer to `void*`, and an array to a slice. They apply to an initializer, an assignment, an argument, a `return` and the parts of a braced initializer, and they chain: an `int*` can be passed as a `void*?`. As in C, pointers compared with `==` or `!=`, or selected by `?:`, may differ in type when one coerces to the other.
 - There are no implicit numeric conversions. `int` to `long` is written `#as(long, i)`, and mixed arithmetic needs both operands converted to one type.
-- `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy conversion (narrowing, sign change, float to integer) is an error for now. How they are spelled is open.
+- `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy one says what happens to a value that does not fit: `#trunc(T, x)` keeps the low bits, and `#narrow(T, x)` checks that it fits.
+- There are no integer promotions. `uint8_t + uint8_t` is a `uint8_t`, as in Rust, Zig and Go, so that `c = a + b` needs no conversion. It wraps where C would have computed in `int`, as in `(a + b) / 2`.
 - A numeric literal has no fixed type. It takes the type its context requires, so `long l = 5;` and `float f = 1;` need no conversion. It is an error if the value does not fit.
-- Where the context requires no type, as in `auto x = 5;` or `while (1)`, a literal has the type C gives it: an integer literal is an `int`, or a `long` if it does not fit, and a floating literal is a `double`.
+- Where the context requires no type, as in `auto x = 5;` or `while (1)`, a literal has the type C gives it: an integer literal is an `int`, or a `long` if it does not fit, and a floating literal is a `double`. Two literals of different types take the wider: `1 < 3000000000` compares two `long`s.
 - A suffix fixes the type, as in C: `1.0f` is a `float` and `5UL` an `unsigned long`.
 - A character constant adapts the same way as an unsuffixed integer literal: `char c = 'a';` and `int ch = 'a';` both work. It is not an `int` as in C.
 - `#as` never does anything unsafe. Reinterpreting a pointer as another pointer type, removing `const`, and converting between integers and pointers are functions in a library module, `ptr`, as in Rust: `int* p = ptr::cast(raw);`.
@@ -455,6 +465,8 @@ outer: for (size_t i = 0; i < n; i++) {
 - Conditions accept what C accepts: a pointer, an optional or a number can be used directly in `if`, `while`, `!`, `&&` and `||`.
 - `if` and `switch` can declare a variable in their condition, as in C2y (N3356): `if (int n = read(fd, buf); n > 0)` and `if (FILE*? f = open(path))`.
 - `while` takes a declaration the same way: `while (int c = next(); c != end)` and `while (T*? p = next())`. Assignment is a statement, so the value that C assigns inside the condition needs somewhere to go. The declaration is evaluated before each iteration, as the condition is, and the variable is a new one each time. `do ... while (e);` does not take one: its condition comes after the body, where the variable would not be in scope.
+- There is no comma operator, as `m[1, 2]` and `if (a, b)` are more often mistakes. The first and last parts of a `for` may be lists: `i++, j--`.
+- There is no strict aliasing rule: pointers of different types may point to the same object, as with `-fno-strict-aliasing`.
 - There is no `goto`. `defer` covers cleanup, and named `break` and `continue` cover nested loops. A label can only name a loop or a `switch`.
 - Untagged unions stay in the language, for interop.
 - Bit-fields, `volatile`, `restrict` and `alignas` are kept as in C23.
@@ -462,6 +474,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.c6i` leaves it out.
 - `extern` declares a C symbol that has no header, such as a function written in assembly: `extern void context_switch(void* from, void* to);`. It is not needed for anything that comes from an `#include`. It works for variables too, such as a symbol defined by a linker script: `extern char __bss_start;`.
 - The initialiser of a module-level variable must be a constant expression, as in C. No code runs before `main` to initialise globals.
+- `main` can take its arguments as a slice, `int main(char*[] args)`, or none. C's `argc` and `argv` are an error, since `argv` ends in a null pointer that its type would have to allow.
 - `main` is a special case: it is the program's entry point and is exported under that name without an attribute. The program's root module is the file given to the compiler to build.
 
 ## Defer
@@ -470,7 +483,7 @@ outer: for (size_t i = 0; i < n; i++) {
 
 ## Error handling
 
-Not designed yet. The working assumption is result-style error handling: errors are values, a function that can fail says so in its return type, and there is a short form for propagating an error to the caller, which runs deferred statements. Zig's error union with `try` is the leading candidate.
+Error handling is result style: errors are values, a function that can fail says so in its return type, and there is a short form for propagating an error to the caller, which runs deferred statements. The short form is `try f()`, and ignoring an error is an error. The details are not designed yet.
 
 ## Build modes
 
@@ -482,7 +495,7 @@ There are three, as in Zig:
 | ReleaseSafe | kept | yes |
 | ReleaseFast | removed, and the operation is undefined, as in C | yes |
 
-The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, and an index out of bounds. One that fails writes the reason to standard error and calls `abort`, which stops the program the same way on every target.
+The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, an index out of bounds, a null operand of `!`, and a value that does not fit in a `#narrow`. One that fails writes its position in the source and the reason to standard error, in both modes that have checks, and calls `abort`, which stops the program the same way on every target.
 
 A program that never fails a check behaves the same in all three. Unsigned arithmetic wraps in every mode, as in C.
 
@@ -545,6 +558,8 @@ Built-in macros:
 | `#error "msg"`, `#warning "msg"` | A compile error or warning if the code is reached by the compiler |
 | `#file`, `#line`, `#func` | The current file name, line number and function name |
 | `#as(T, x)` | `x` converted to `T`, for conversions that lose nothing |
+| `#trunc(T, x)` | The low bits of the integer `x`, as a `T` |
+| `#narrow(T, x)` | `x` as a `T`, checked to fit |
 
 Reinterpreting the bits of a value, `#bitcast(T, x)`, will also be a macro. As with Zig's `@bitCast`, the two types must have the same size and neither may be a pointer. Pointer conversions are functions in the `ptr` module.
 
@@ -562,20 +577,19 @@ Only built-in macros exist in the first version.
 - A macro for setting the reported source position, as C's `#line` does.
 - Destructuring a struct payload in a switch case: `case rect({w, h}):`.
 - An existing enum as the tag of an enum union: `enum union : ShapeKind { ... }`.
-- C23 features the first version rejects, to be decided later: `_Atomic`, `_Generic`, `_BitInt`, variadic function definitions, flexible array members, variable-length arrays and the comma operator.
+- C23 features the first version rejects, to be decided later: `_Atomic`, `_Generic`, `_BitInt`, variadic function definitions, flexible array members and variable-length arrays.
 - An easy way to make a distinct type that is held by value, such as a `Fd` that is an `int` underneath but does not mix with one. An abstract type is used only behind a pointer, and a struct with one member works but is clumsy.
-- An `as` operator, `x as T`, as a shorter spelling of `#as(T, x)`. `as` is reserved for it. It needs a rule for where the type ends; the candidate is Rust's precedence (tighter than `*`, looser than unary) with a suffixed type in parentheses, `x as (int?)`.
+- A NUL-terminated slice type, as in Zig, so that a string known to be terminated can be passed to C without copying. Until then the `cstr` module copies.
+- An `as` operator, `x as T`, as a shorter spelling of `#as(T, x)`. `as` is reserved for it. It needs a rule for where the type ends; the candidate is Rust's precedence (tighter than `*`, looser than unary) with a suffixed type in parentheses, `x as (int*?)`.
 - Conditional compilation below the level of a module. An attribute, `[[cfg(expr)]]`, was in an earlier draft and has been removed; a built-in macro may do this instead.
 
 Nothing in the first version may depend on these. In particular, formatted printing uses C variadics with a compiler-checked format string.
 
 ## Open questions
 
-1. Error handling: the result type and its syntax, what an error is (any enum, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
-2. Optionals: the exact narrowing rules (which variables qualify, what `auto q = p` gives after a check), unwrapping by assertion, supplying a default, the empty value for non-pointers.
-3. Whether to add a NUL-terminated slice type, as in Zig, so that a string known to be terminated can be passed to C without copying. Until then the `cstr` module copies.
-4. Lossy numeric conversions: how they are spelled and what they do when a value does not fit (truncate, trap, or both under different names). Ordinary C such as `fgetc` and `printf("%.*s")` needs them. The safe ones are `#as`; the lossy ones are likely to be built-in macros beside `#bitcast`, such as `#trunc(T, x)`.
-5. Whether small integers other than `bool` are still promoted to `int` in arithmetic as in C (`uint8_t + uint8_t`), and the type of an expression whose only operands are literals of different types (`1 < 3000000000`).
-6. Zero initialisation: what `= {}`, static storage and `calloc` mean for a type with no all-zero value, such as `T*` or `T[]`.
-7. Checks: whether a failed one reports its position in the source, and whether part of a program can choose its own mode, as with Zig's `@setRuntimeSafety`.
-8. The prelude: it is a module opened everywhere, as OCaml's `Stdlib` is. What it contains besides the predeclared types is open.
+1. Error handling: the spelling of the result type, what an error is (any enum, any type, or a member of a global set as in Zig), the layout (one candidate: a plain enum with zero reserved for success), and whether to take `catch` and `errdefer`.
+2. Lossy conversions between floating and integer types.
+3. Zero initialisation of a `T[]`.
+4. Whether a struct with no initializer can be assigned one member at a time.
+5. Checks: whether part of a program can choose its own mode, as with Zig's `@setRuntimeSafety`.
+6. The precedence of `??`.
