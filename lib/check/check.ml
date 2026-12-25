@@ -28,26 +28,22 @@ let closing_brace body =
   | { token = { kind = RBrace; span; _ }; _ } :: _ -> Some span
   | _ -> None
 
-(* What follows the end of a function's body, when it can be reached. *)
-let ending st name ~(result : Ty.t) body : Typed.stmt list =
+(* For a body whose end can be reached. *)
+let check_end st ~(result : Ty.t) body =
   match result with
-  | Void | Error -> []
-  | Integer ty when Integer.equal ty Integer.int && String.equal name "main" ->
-      [ Return (Some (typed (Int Z.zero) result)) ]
+  | Void | Error -> ()
   | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
   | Array _ | Slice _ ->
       closing_brace body
       |> Option.iter (fun span ->
-          report st (Errors.end_without_return span result));
-      []
+          report st (Errors.end_without_return span result))
 
-let body (st : State.t) symbol ~result block =
+let body (st : State.t) ~result block =
   Flow.start st.flow;
   let body = Statement.body st ~result block in
-  if Flow.is_reachable st.flow then
-    body @ ending st (Symbol.name symbol) ~result block
-  else body
+  if Flow.is_reachable st.flow then check_end st ~result block;
+  body
 
 (* What a body takes and returns must have a size. *)
 let sized st node ty =
@@ -65,7 +61,7 @@ let function_ st module_ decl : Typed.fn option =
       let sized_param p ty = sized st (Param.ty p) ty |> param st p in
       let params = List.map2 sized_param (Fn_decl.params decl) params in
       let result = sized st (Fn_decl.result decl) result in
-      Some { symbol; params; result; body = body st symbol ~result block }
+      Some { symbol; params; result; body = body st ~result block }
   | _ -> None
 
 let constant st span value =

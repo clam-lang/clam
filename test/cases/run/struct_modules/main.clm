@@ -33,4 +33,5 @@ int main() {
     print(cell::read(&c));
     shape::shared.x = 9;
     print(shape::sum(shape::shared));
+    return 0;
 }

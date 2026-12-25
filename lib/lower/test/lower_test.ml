@@ -236,14 +236,6 @@ let%expect_test "structs and pointers" =
       return tmp.10
     |}]
 
-let%expect_test "main returns 0 at its end" =
-  show "int main() {}";
-  [%expect {|
-    import main#0: int()
-    int main#0()
-      return 0
-    |}]
-
 let%expect_test "elements are checked, and held when effects follow" =
   show
     "int g(int[] xs); void f(int[3] a, int[] xs, int* p, int i) { a[i] = xs[i] \

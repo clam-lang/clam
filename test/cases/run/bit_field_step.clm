@@ -4,4 +4,5 @@ int main() {
     Flags f = { 6, 0 };
     f.mode++;
     f.mode++;
+    return 0;
 }

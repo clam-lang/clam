@@ -28,5 +28,3 @@ int break_not_reached(int n) {
 int block(int n) {
     { return n; }
 }
-
-int main() {}

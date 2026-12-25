@@ -28,4 +28,5 @@ int main() {
     on = !on;
     if (on) print(2);
     print(smallest);
+    return 0;
 }

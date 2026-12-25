@@ -62,4 +62,5 @@ int main() {
     h.us[0] = h.us[1];
     n = 0;
     stdio::printf(c"%d %d\n", f(&h.us[0]), n);
+    return 0;
 }

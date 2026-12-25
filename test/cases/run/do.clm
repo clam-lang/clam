@@ -23,4 +23,5 @@ int main() {
     } while (n < 20);
     print(n);
     do { int once = 50; print(once); } while (false);
+    return 0;
 }

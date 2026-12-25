@@ -2,4 +2,5 @@ int main() {
     long double x = 9223372036854775808.0;
     long y = #cast(long, -x);
     y = #cast(long, x);
+    return 0;
 }

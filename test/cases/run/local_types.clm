@@ -32,4 +32,5 @@ int main() {
     Empty e = {};
     e = {};
     print(7);
+    return 0;
 }

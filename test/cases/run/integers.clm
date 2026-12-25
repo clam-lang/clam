@@ -106,4 +106,5 @@ int main() {
     print(#cast(int64_t, kind('\n')));
     print(#cast(int64_t, kind('z')));
     end();
+    return 0;
 }

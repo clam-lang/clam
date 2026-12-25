@@ -36,4 +36,5 @@ int main() {
     n &= 15;
     n ^= 2;
     print(n);
+    return 0;
 }

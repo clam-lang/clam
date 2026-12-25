@@ -13,4 +13,5 @@ int main() {
     p.x++;
     putchar('0' + p.x);
     putchar('\n');
+    return 0;
 }

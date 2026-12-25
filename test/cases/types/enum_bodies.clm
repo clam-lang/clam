@@ -18,4 +18,5 @@ int main() {
     int n = #cast(int, K1);
     auto o = #to_enum(enum { O1 }, 0);
     auto p = (struct { enum { P1 } kind; }){ P1 };
+    return 0;
 }

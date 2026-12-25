@@ -34,4 +34,5 @@ int main() {
     print(i);
     i = i++ + i;
     print(i);
+    return 0;
 }

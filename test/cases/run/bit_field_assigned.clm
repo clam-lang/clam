@@ -6,4 +6,5 @@ int main() {
     f.level = n;
     n = 8;
     f.level = n;
+    return 0;
 }

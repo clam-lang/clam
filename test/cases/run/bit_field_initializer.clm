@@ -5,4 +5,5 @@ Flags make(unsigned int mode) { return { .level = 1, .mode = mode }; }
 int main() {
     make(7);
     make(8);
+    return 0;
 }

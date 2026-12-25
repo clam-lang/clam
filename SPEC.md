@@ -342,7 +342,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 - With *type-parameters*, the function is generic (section 7).
 - In a function whose return type is `void`, `return;` means `return {};`, and reaching the end of the body returns `{}`.
 - A function type or an array type written as a parameter type is not adjusted to a pointer (6.7.7.4). An array parameter is passed by value, and a parameter cannot have a function type.
-- In a function with any other return type, the end of the body must not be reachable, or it is an error. Reaching the end of a function named `main` that returns `int` returns 0, as in C23 (5.1.2.3.4).
+- In a function with any other return type, the end of the body must not be reachable, or it is an error. This includes `main`, where C23 returns 0 (5.1.2.3.4).
 - The end of a block is reachable when the end of each of its statements is. The end of a statement is taken to be reachable, except for:
   - `return`, `break` and `continue`;
   - a loop whose controlling expression is missing or is a constant expression that is true, when no `break` that can be reached leaves it;

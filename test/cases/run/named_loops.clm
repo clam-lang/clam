@@ -38,4 +38,5 @@ int main() {
             while (true) { print(n); break chosen; }
             print(-2);
     }
+    return 0;
 }
