@@ -91,6 +91,8 @@ let with_lock directory f =
   Unix.lockf lock F_LOCK 0;
   f ()
 
+let read path = In_channel.with_open_bin path In_channel.input_all
+
 let write path text =
   Out_channel.with_open_bin path (fun channel ->
       Out_channel.output_string channel text)
@@ -110,6 +112,12 @@ let scan path =
   | Ok [] -> failwith "a program has no modules"
   | Error message -> raise (Failed message)
 
+(* Those of every module, also of one that did not have to be compiled again. *)
+let print_warnings plan =
+  Build_plan.warnings plan
+  |> List.filter Sys.file_exists
+  |> List.iter (fun path -> prerr_string (read path))
+
 (* The path of the executable, if there are no errors. *)
 let build { options; build_dir; jobs; detail } ~output file =
   let name = Filename.remove_extension (Filename.basename file) in
@@ -126,7 +134,9 @@ let build { options; build_dir; jobs; detail } ~output file =
   with_lock build_dir @@ fun () ->
   let manifest = Filename.concat build_dir "build.ninja" in
   write manifest (Build_plan.ninja plan);
-  run_ninja ~manifest ~jobs ~detail |> Result.map (fun () -> output)
+  let result = run_ninja ~manifest ~jobs ~detail in
+  print_warnings plan;
+  Result.map (fun () -> output) result
 
 let reporting f =
   let fail message =
