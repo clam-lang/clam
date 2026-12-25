@@ -119,6 +119,19 @@ let body_in_interface span =
     ~notes:[ Help "define it in the `.clm` file" ]
     "function defined in an interface"
 
+let extern_with ~what name_of span =
+  Diagnostic.error span
+    ~label:(Format.asprintf "cannot have %s" what)
+    ~notes:
+      [
+        Note "`extern` declares what is defined outside of the program";
+        Help "remove `extern` if this module defines it";
+      ]
+    (Format.asprintf "`extern` %s with %s" name_of what)
+
+let extern_with_body = extern_with ~what:"a body" "function"
+let extern_with_initializer = extern_with ~what:"an initializer" "variable"
+
 let module_not_found name span =
   Diagnostic.error span ~label:"module not found"
     (Format.asprintf "cannot find `%s.clmi` or `%s.clm`" name name)
@@ -560,18 +573,27 @@ let specifiers tokens st =
         (Format.asprintf "`%a` at module level is" Token.pp_kind token.kind)
         st)
 
-(* A body in an interface is reported, and the function is then taken to be
+(* A body that cannot be there is reported, and the function is then taken to be
    declared there. *)
 let function_role decl file_kind ~extern =
-  match (Fn_decl.body decl, file_kind, extern) with
-  | Some _, Implementation, _ -> Defines
-  | _, _, true -> Declares_extern
-  | None, _, false | Some _, Interface, false -> Declares
+  match (extern, Fn_decl.body decl, file_kind) with
+  | true, _, _ -> Declares_extern
+  | false, Some _, Implementation -> Defines
+  | false, None, _ | false, Some _, Interface -> Declares
 
-let interface_body decl st =
-  match (st.file_kind, Option.bind (Fn_decl.body decl) span) with
-  | Interface, Some span -> report (body_in_interface span) st
-  | Interface, None | Implementation, _ -> st
+let misplaced_body decl ~extern st =
+  match (Option.bind (Fn_decl.body decl) span, extern, st.file_kind) with
+  | Some span, true, _ -> report (extern_with_body span) st
+  | Some span, false, Interface -> report (body_in_interface span) st
+  | Some _, false, Implementation | None, _, _ -> st
+
+let extern_initializer variable st =
+  match
+    Option.bind (Variable.initializer_ variable) (fun e ->
+        Cst.Node.span (expr_syntax e))
+  with
+  | Some span -> report (extern_with_initializer span) st
+  | None -> st
 
 let add_unknown token st =
   match declared_name token with
@@ -589,7 +611,8 @@ let function_ decl st =
   | [] ->
       let extern = List.exists is_extern written in
       let role = function_role decl st.file_kind ~extern in
-      st |> specifiers written |> interface_body decl
+      st |> specifiers written
+      |> misplaced_body decl ~extern
       |> declare_token name ~kind:Function ~role
 
 let variable_role st ~extern =
@@ -600,11 +623,14 @@ let variable_role st ~extern =
 
 let variables decl st =
   let written = Var_decl.specifiers decl in
-  let role = variable_role st ~extern:(List.exists is_extern written) in
+  let extern = List.exists is_extern written in
+  let role = variable_role st ~extern in
   let st = st |> specifiers written |> enumerators (Var_decl.ty decl) in
   Var_decl.variables decl
   |> List.fold ~init:st (fun st variable ->
-      declare_token (Variable.name variable) ~kind:Variable ~role st)
+      st
+      |> (if extern then extern_initializer variable else Fun.id)
+      |> declare_token (Variable.name variable) ~kind:Variable ~role)
 
 let abstract_type decl name st =
   match (st.file_kind, span decl) with

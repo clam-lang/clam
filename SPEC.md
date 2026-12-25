@@ -352,7 +352,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 
 ### `extern`
 
-`extern` on a function declaration with no body, or on a variable declaration with no initializer, declares a function or variable defined outside the program's native code, under exactly that name as a C symbol. It is not used for anything declared by an imported header.
+`extern` on a function declaration with no body, or on a variable declaration with no initializer, declares a function or variable defined outside the program's native code, under exactly that name as a C symbol. With a body or an initializer it is an error, where C23 ignores the `extern`. It is not used for anything declared by an imported header.
 
 A module must not declare a name with `extern` and also declare or define it without. A name that a module's `.clmi` declares must be `extern` in both files or in neither.
 

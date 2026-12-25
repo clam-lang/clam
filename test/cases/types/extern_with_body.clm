@@ -1,0 +1,6 @@
+extern int f(int x) { return x; }
+extern int counter = 5;
+extern int fine, wrong = 1;
+extern int g(int x);
+
+int main() { return f(counter) + g(fine) + wrong; }

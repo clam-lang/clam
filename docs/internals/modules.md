@@ -14,7 +14,7 @@ A `Symbol.t` is a module and an index in it. The module is identified by the pat
 
 An entity is `Complete` or `Needs_definition`. A function declared without a body needs one, and so does everything a `.clmi` declares, except with `extern`. What is still owed at the end of the `.clm` is an error.
 
-A name is `extern` in every declaration of it or in none, and in both the `.clmi` and the `.clm`. A module that sees only the `.clmi` would otherwise link against the wrong symbol.
+A name is `extern` in every declaration of it or in none, and in both the `.clmi` and the `.clm`. A module that sees only the `.clmi` would otherwise link against the wrong symbol. One with a body or an initializer is reported here too, and still counts as only a declaration.
 
 Two definitions of a name are an error, and so are two declarations of one variable. C23 allows `int x; int x;` at file scope as tentative definitions. Two declarations of one type are an error too, as in OCaml. `type N;` declares an abstract type and is only for a `.clmi`.
 
