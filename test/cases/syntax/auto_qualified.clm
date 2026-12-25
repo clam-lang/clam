@@ -3,6 +3,8 @@ auto const b = 1;
 static const auto c = 1;
 const auto static alignas(16) d = 1;
 const volatile auto const e = 1;
+const static auto g = 1;
+auto const static h = 1;
 auto const int f = 1;
 
 void g(int* p) {

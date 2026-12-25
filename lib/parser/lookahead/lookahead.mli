@@ -31,13 +31,10 @@ val begins_declaration : Machinery.state -> int -> bool
     what they are: C's array declarator after two names in a row, [T xs[3]], and
     a function definition, [T f(U x) {]. *)
 
-type auto = Auto_seen | No_auto
-
-val infers_type : Machinery.state -> int -> auto:auto -> bool
-(** Whether a declaration whose first specifiers end at a position has `auto`
-    for its type: what is left is qualifiers on either side of an `auto`, or
-    after the one that [auto] says was among those specifiers, and then a name
-    with [=], [;] or [,] after it. *)
+val infers_type : Machinery.state -> int -> bool
+(** Whether a declaration that starts at a position has `auto` for its type:
+    before its name there is an `auto` and otherwise only storage classes,
+    `alignas` and qualifiers, and after it [=], [;] or [,]. *)
 
 val attributes : Machinery.state -> int -> int option
 (** Where the attribute specifiers that start at a position end, going by their
