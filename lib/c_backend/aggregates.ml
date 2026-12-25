@@ -11,10 +11,11 @@ type t =
    expression is one of these or is inside one. *)
 
 let rec of_constant : constant -> ty list = function
+  | Null ty -> [ ty ]
   | Union_value { value; _ } -> of_constant value
   | Case_value { payload; _ } -> Option.fold ~none:[] ~some:of_constant payload
-  | Bool_value _ | Integer_value _ | Floating_value _ | Null | Zero_value
-  | Function _ | Address _ | Text _ ->
+  | Bool_value _ | Integer_value _ | Floating_value _ | Zero_value | Function _
+  | Address _ | Text _ ->
       []
   | Struct_value values | Array_value values ->
       List.concat_map of_constant values
@@ -28,7 +29,7 @@ let rec of_constant : constant -> ty list = function
 let rec of_expr : expr -> ty list = function
   | Constant constant -> of_constant constant
   | Load place | Address_of place -> of_place place
-  | Member_of (e, _)
+  | Member_of { value = e; _ }
   | Bit_not (_, e)
   | Is_nonzero e
   | Not e
@@ -51,7 +52,7 @@ let rec of_expr : expr -> ty list = function
   | Pointer_to_nothing element -> [ element ]
   | Check_position { value = a; limit = b; _ }
   | Arith { lhs = a; rhs = b; _ }
-  | Floating_arith (_, a, b)
+  | Floating_arith { lhs = a; rhs = b; _ }
   | Compare (_, a, b) ->
       of_expr a @ of_expr b
   | Select { condition; then_; else_ } ->
@@ -60,7 +61,10 @@ let rec of_expr : expr -> ty list = function
 and of_place : place -> ty list = function
   | Local _ | Global _ -> []
   | Deref e -> of_expr e
-  | Volatile place | Member (place, _) | Tag place | Payload (place, _) ->
+  | Volatile place
+  | Member { place; _ }
+  | Tag { place; _ }
+  | Payload { place; _ } ->
       of_place place
   | Element (place, index) -> of_place place @ of_expr index
   | Pointed_element (pointer, index) -> of_expr pointer @ of_expr index

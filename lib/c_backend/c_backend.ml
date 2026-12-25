@@ -164,7 +164,7 @@ let rec pp_constant tags ppf = function
   | Bool_value b -> Format.pp_print_bool ppf b
   | Integer_value { ty; value } -> pp_integer ppf ty value
   | Floating_value { ty; value } -> pp_floating ty ppf value
-  | Null -> Format.pp_print_string ppf "((void*)0)"
+  | Null _ -> Format.pp_print_string ppf "((void*)0)"
   | Function global ->
       Format.fprintf ppf "((clam_function)%a)" (pp_global tags) global
   | Address address -> pp_address tags ppf address
@@ -237,8 +237,8 @@ let rec pp_expr tags ppf = function
   | Constant constant -> pp_constant tags ppf constant
   | Load place -> pp_place tags ppf place
   | Address_of place -> Format.fprintf ppf "(&%a)" (pp_place tags) place
-  | Member_of (e, member) ->
-      Format.fprintf ppf "%a.%a" (pp_expr tags) e pp_member member
+  | Member_of { value; member; _ } ->
+      Format.fprintf ppf "%a.%a" (pp_expr tags) value pp_member member
   | Make_struct (id, values) ->
       Format.fprintf ppf "(%a){%a}" (pp_struct tags) id
         (pp_commas (pp_expr tags))
@@ -278,10 +278,10 @@ let rec pp_expr tags ppf = function
   (* C promotes the operand, which gives bits the type does not have. *)
   | Bit_not (ty, e) ->
       Format.fprintf ppf "((%a)~%a)" Integer.pp ty (pp_expr tags) e
-  | Floating_arith (op, a, b) ->
-      Format.fprintf ppf "(%a %s %a)" (pp_expr tags) a
+  | Floating_arith { op; lhs; rhs; _ } ->
+      Format.fprintf ppf "(%a %s %a)" (pp_expr tags) lhs
         (Floating.operator_text op)
-        (pp_expr tags) b
+        (pp_expr tags) rhs
   | Floating_negate e -> Format.fprintf ppf "(-%a)" (pp_expr tags) e
   | Compare (op, a, b) ->
       Format.fprintf ppf "(%a %s %a)" (pp_expr tags) a
@@ -294,12 +294,12 @@ let rec pp_expr tags ppf = function
 
 and pp_place tags ppf : place -> unit = function
   | Local local -> pp_local ppf local
-  | Global global -> pp_global tags ppf global
+  | Global { global; _ } -> pp_global tags ppf global
   | Volatile place -> pp_volatile tags ppf place
   | Deref e -> Format.fprintf ppf "(*%a)" (pp_expr tags) e
-  | Member (place, member) | Payload (place, member) ->
+  | Member { place; member; _ } | Payload { place; member; _ } ->
       Format.fprintf ppf "%a.%a" (pp_place tags) place pp_member member
-  | Tag place -> Format.fprintf ppf "%a.clam_tag" (pp_place tags) place
+  | Tag { place; _ } -> Format.fprintf ppf "%a.clam_tag" (pp_place tags) place
   | Element (place, index) ->
       Format.fprintf ppf "%a.clam_0[%a]" (pp_place tags) place (pp_expr tags)
         index
@@ -320,9 +320,10 @@ and pp_volatile tags ppf : place -> unit = function
   | Pointed_element (pointer, index) ->
       Format.fprintf ppf "((volatile typeof(*%a)*)%a)[%a]" (pp_expr tags)
         pointer (pp_expr tags) pointer (pp_expr tags) index
-  | Member (place, member) | Payload (place, member) ->
+  | Member { place; member; _ } | Payload { place; member; _ } ->
       Format.fprintf ppf "%a.%a" (pp_volatile tags) place pp_member member
-  | Tag place -> Format.fprintf ppf "%a.clam_tag" (pp_volatile tags) place
+  | Tag { place; _ } ->
+      Format.fprintf ppf "%a.clam_tag" (pp_volatile tags) place
   | Element (place, index) ->
       Format.fprintf ppf "%a.clam_0[%a]" (pp_volatile tags) place (pp_expr tags)
         index

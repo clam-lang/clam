@@ -46,7 +46,7 @@ let rec pp_constant ppf = function
   | Integer_value { value; _ } -> Z.pp_print ppf value
   | Floating_value { value; _ } -> Floating.pp_value ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
-  | Null -> Format.pp_print_string ppf "null"
+  | Null _ -> Format.pp_print_string ppf "null"
   | Function global -> Format.fprintf ppf "&%a" pp_global global
   | Address address -> pp_address ppf address
   | Text { units; _ } -> pp_units ppf units
@@ -88,8 +88,8 @@ let rec pp_expr ppf = function
   | Constant constant -> pp_constant ppf constant
   | Load place -> pp_place ppf place
   | Address_of place -> Format.fprintf ppf "&%a" pp_place place
-  | Member_of (e, member) ->
-      Format.fprintf ppf "%a%a" pp_expr e pp_member member
+  | Member_of { value; member; _ } ->
+      Format.fprintf ppf "%a%a" pp_expr value pp_member member
   | Make_union { id; member; value } ->
       Format.fprintf ppf "%a{%a = %a}" pp_struct id pp_member member pp_expr
         value
@@ -119,7 +119,8 @@ let rec pp_expr ppf = function
   | Floating_to_integer { into; value; _ } ->
       Format.fprintf ppf "truncate(%a, %a)" Integer.pp into pp_expr value
   | Bit_not (_, e) -> Format.fprintf ppf "~%a" pp_expr e
-  | Floating_arith (op, a, b) -> pp_infix ppf (Floating.operator_text op) a b
+  | Floating_arith { op; lhs; rhs; _ } ->
+      pp_infix ppf (Floating.operator_text op) lhs rhs
   | Floating_negate e -> Format.fprintf ppf "-%a" pp_expr e
   | Compare (op, a, b) -> pp_infix ppf (Operator.compare_text op) a b
   | Is_nonzero e -> Format.fprintf ppf "nonzero(%a)" pp_expr e
@@ -130,12 +131,12 @@ let rec pp_expr ppf = function
 
 and pp_place ppf : place -> unit = function
   | Local local -> pp_local ppf local
-  | Global global -> pp_global ppf global
+  | Global { global; _ } -> pp_global ppf global
   | Volatile place -> Format.fprintf ppf "volatile(%a)" pp_place place
   | Deref e -> Format.fprintf ppf "(*%a)" pp_expr e
-  | Member (place, member) | Payload (place, member) ->
+  | Member { place; member; _ } | Payload { place; member; _ } ->
       Format.fprintf ppf "%a%a" pp_place place pp_member member
-  | Tag place -> Format.fprintf ppf "tag(%a)" pp_place place
+  | Tag { place; _ } -> Format.fprintf ppf "tag(%a)" pp_place place
   | Element (place, index) ->
       Format.fprintf ppf "%a[%a]" pp_place place pp_expr index
   | Pointed_element (pointer, index) ->

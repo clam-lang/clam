@@ -7,7 +7,7 @@ let rec pp_constant ppf : Typed.constant -> unit = function
   | Int_value { value; _ } -> Z.pp_print ppf value
   | Floating_value { value; _ } -> Floating.pp_value ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
-  | Null_value -> Format.pp_print_string ppf "null"
+  | Null_value _ -> Format.pp_print_string ppf "null"
   | Function_address symbol -> Format.fprintf ppf "&%s" (Symbol.name symbol)
   | Address address -> pp_address ppf address
   | Text_value { units; _ } -> pp_units ppf units

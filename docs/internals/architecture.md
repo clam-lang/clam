@@ -23,6 +23,7 @@ Core is structured: blocks, `if`, `loop`, `switch` and `break` to a named block,
 
 - `lower` removes sugar: `for` and `while` become `loop`, method calls become calls, and coercions and bounds checks are explicit.
 - `defer` bodies are copied to each exit from their scope, innermost first, after a return value is computed. `check` makes the copies, as what is known differs at each exit. Which ones run at an exit is known from the source. If the copies get too big, exits can share one copy and switch on a saved destination.
+- A type is stored in an expression or a place only where its parts do not give one: on a null, a global variable, a member and a cast, for example. `Core_type.of_expr` and `Core_type.of_place` work out the others, from the expression alone. So a backend never has to look a type up, and a stored type can seldom disagree with what it is stored on.
 - There is no control-flow graph. If something needs one (our own optimiser, a native backend, coroutines, lifetime analysis), it is built from Core after `mono`.
 
 ## Order of work

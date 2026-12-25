@@ -98,7 +98,7 @@ let truth = function
   | Int_value { value; _ } -> not (Z.equal value Z.zero)
   | Floating_value { value; _ } -> Floating.compare Ne value Floating.zero
   | Bool_value b -> b
-  | Null_value -> false
+  | Null_value _ -> false
   | Function_address _ | Address _ | Text_value _ -> true
   | Struct_value _ | Union_value _ | Case_value _ | Array_value _ | Zero_value
   | Slice_value _ ->
@@ -107,14 +107,14 @@ let truth = function
 let int_of = function
   | Int_value { value; _ } -> value
   | Bool_value b -> Z.of_int (Bool.to_int b)
-  | Floating_value _ | Null_value | Function_address _ | Address _
+  | Floating_value _ | Null_value _ | Function_address _ | Address _
   | Struct_value _ | Union_value _ | Case_value _ | Text_value _ | Array_value _
   | Zero_value | Slice_value _ ->
       failwith "an integer of another type"
 
 let floating_of = function
   | Floating_value { value; _ } -> value
-  | Int_value _ | Bool_value _ | Null_value | Function_address _ | Address _
+  | Int_value _ | Bool_value _ | Null_value _ | Function_address _ | Address _
   | Struct_value _ | Union_value _ | Case_value _ | Text_value _ | Array_value _
   | Zero_value | Slice_value _ ->
       failwith "a floating number of another type"
@@ -126,7 +126,7 @@ let compare_constants op a b =
       Ok (Bool_value (holds op (Z.compare (int_of a) (int_of b))))
   | Floating_value a, Floating_value b ->
       Ok (Bool_value (Floating.compare op a.value b.value))
-  | ( ( Int_value _ | Floating_value _ | Bool_value _ | Null_value
+  | ( ( Int_value _ | Floating_value _ | Bool_value _ | Null_value _
       | Function_address _ | Address _ | Text_value _ | Struct_value _
       | Union_value _ | Case_value _ | Array_value _ | Zero_value
       | Slice_value _ ),
@@ -270,13 +270,20 @@ let rec eval (e : expr) =
   | Conditional { condition; then_; else_ } ->
       let* value = eval condition in
       eval (if truth value then then_ else else_)
-  | Null -> Ok Null_value
+  | Null -> Ok (Null_value e.ty)
   | Function symbol -> Ok (Function_address symbol)
   | Text units -> Ok (text e.ty units)
   | Address_of place ->
       let* address = address place in
       Ok (Address address)
-  | Coerce e -> eval e
+  | Coerce operand -> (
+      let* value = eval operand in
+      match value with
+      | Null_value _ -> Ok (Null_value e.ty)
+      | Int_value _ | Floating_value _ | Bool_value _ | Function_address _
+      | Address _ | Text_value _ | Struct_value _ | Union_value _ | Case_value _
+      | Array_value _ | Zero_value | Slice_value _ ->
+          Ok value)
   | Members { values; layout } ->
       let* values = eval_all values in
       Ok (laid_out (Array.of_list values) layout)
@@ -324,7 +331,7 @@ and address = function
       let* pointer = eval pointer in
       match pointer with
       | Address address -> Ok address
-      | Int_value _ | Floating_value _ | Bool_value _ | Null_value
+      | Int_value _ | Floating_value _ | Bool_value _ | Null_value _
       | Function_address _ | Text_value _ | Struct_value _ | Union_value _
       | Case_value _ | Array_value _ | Zero_value | Slice_value _ ->
           Error Not_constant)
