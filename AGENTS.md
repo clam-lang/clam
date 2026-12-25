@@ -16,6 +16,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 
 - `nix develop -c dune build @all`, `nix develop -c dune runtest`, then `dune promote` to accept new expect output, and `dune fmt`. Plain `dune build` builds only `clamc`.
 - Keep `dune runtest` as fast as you can. It has no fixed limit, as it grows with the number of tests, but a change that makes it much slower than its new tests explain is a bug to find and fix. Run it with a timeout of a few minutes.
+- `test/sanitized.sh` runs the tests with the address and undefined behaviour sanitizers, on Linux only. It is how CI runs them.
 - New files must be `git add`ed before the flake sees them.
 
 ## Code
