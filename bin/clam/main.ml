@@ -56,12 +56,12 @@ let print_output detail channel =
   | Only_errors -> print_errors channel
   | Each_step -> In_channel.input_all channel |> prerr_string
 
-let run_ninja ~manifest ~jobs ~detail =
+let run_ninja ~manifest ~targets ~jobs ~detail =
   let jobs = Option.to_list jobs |> List.map (Format.asprintf "-j%d") in
   let quiet =
     match detail with Only_errors -> [ "--quiet" ] | Each_step -> []
   in
-  let args = [ "ninja"; "-k"; "0"; "-f"; manifest ] @ quiet @ jobs in
+  let args = [ "ninja"; "-k"; "0"; "-f"; manifest ] @ quiet @ jobs @ targets in
   let read, write = Unix.pipe ~cloexec:true () in
   let pid =
     Unix.create_process (find_program "ninja") (Array.of_list args) Unix.stdin
@@ -118,8 +118,12 @@ let print_warnings plan =
   |> List.filter Sys.file_exists
   |> List.iter (fun path -> prerr_string (read path))
 
-(* The path of the executable, if there are no errors. *)
-let build { options; build_dir; jobs; detail } ~output file =
+(* How far a program is built. *)
+type goal = Check | Executable
+
+(* The path of the executable, if there are no errors. It is only made if that
+   is the goal. *)
+let build goal { options; build_dir; jobs; detail } ~output file =
   let name = Filename.remove_extension (Filename.basename file) in
   let build_dir =
     Option.value build_dir ~default:(Filename.concat "target" name)
@@ -134,7 +138,10 @@ let build { options; build_dir; jobs; detail } ~output file =
   with_lock build_dir @@ fun () ->
   let manifest = Filename.concat build_dir "build.ninja" in
   write manifest (Build_plan.ninja plan);
-  let result = run_ninja ~manifest ~jobs ~detail in
+  let targets =
+    match goal with Check -> [ Build_plan.checked plan ] | Executable -> []
+  in
+  let result = run_ninja ~manifest ~targets ~jobs ~detail in
   print_warnings plan;
   Result.map (fun () -> output) result
 
@@ -149,9 +156,9 @@ let reporting f =
   | exception Unix.Unix_error (error, _, file) ->
       fail (Format.asprintf "%s: %s" file (Unix.error_message error))
 
-let build_command settings output file =
+let build_command goal settings output file =
   reporting @@ fun () ->
-  match build settings ~output file with Ok _ -> 0 | Error () -> failed
+  match build goal settings ~output file with Ok _ -> 0 | Error () -> failed
 
 (* As a shell reports it. *)
 let exit_status : Unix.process_status -> int = function
@@ -172,7 +179,7 @@ let execute program =
 
 let run_command settings file =
   reporting @@ fun () ->
-  match build settings ~output:None file with
+  match build Executable settings ~output:None file with
   | Ok program -> execute program
   | Error () -> failed
 
@@ -222,7 +229,15 @@ let output =
 let build_cmd =
   Cmd.v
     (Cmd.info "build" ~doc:"Build the program whose root is FILE.")
-    Term.(const build_command $ settings $ output $ file)
+    Term.(const (build_command Executable) $ settings $ output $ file)
+
+let check_cmd =
+  Cmd.v
+    (Cmd.info "check"
+       ~doc:
+         "Report the errors in the program whose root is FILE, without making \
+          an executable.")
+    Term.(const (build_command Check) $ settings $ const None $ file)
 
 let run_cmd =
   Cmd.v
@@ -235,5 +250,5 @@ let run_cmd =
 let () =
   Cmd.group
     (Cmd.info "clam" ~doc:"Build Clam programs, with ninja.")
-    [ build_cmd; run_cmd ]
+    [ check_cmd; build_cmd; run_cmd ]
   |> Cmd.eval' |> exit

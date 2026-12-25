@@ -17,6 +17,10 @@ type t = {
   output : string;  (** the executable *)
 }
 
+val checked : t -> string
+(** The target that compiles every module to C and goes no further. The default
+    one makes the executable. *)
+
 val warnings : t -> string list
 (** For each module, the file with its warnings, the root's first. A module with
     an error has none. *)
