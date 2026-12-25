@@ -52,6 +52,9 @@ type found = {
   slot : Ty.slot;
 }
 
+val stored : Typed.member -> Typed.expr -> at:Source.Span.t -> Typed.expr
+(** A value that a member is given, checked if it is a bit-field. *)
+
 val find_member : State.t -> Ty.Body_id.t -> string -> found option
 (** The member of a struct or a union, or the case of an enum union, with this
     name. *)

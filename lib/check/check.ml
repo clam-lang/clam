@@ -205,4 +205,8 @@ let run target module_ ~resolved ~interface file =
       | Decl_fn decl -> function_ st module_ decl
       | _ -> None)
   in
+  functions
+  |> List.concat_map Failures.in_function
+  |> List.iter (fun ({ at; undefined } : Failures.t) ->
+      report st (Errors.always_fails at undefined));
   ({ Typed.functions; variables; structs = structs st }, diagnostics st)

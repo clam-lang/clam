@@ -295,8 +295,23 @@ let symbol_of_path (st : State.t) p =
 
 (* Members *)
 
-let field_member index ({ name; bits; is_unaligned; _ } : Ty.field) =
-  { Typed.index; name; is_bit_field = Option.is_some bits; is_unaligned }
+(* A C enum's bits have another sign than its type. *)
+let range_of ({ slot; bits; _ } : Ty.field) =
+  match (bits, slot.ty) with
+  | Some { width; laid_out_as = Integer laid_out_as }, Integer ty
+    when width > 0 && width < Integer.width ty ->
+      Some (Integer.range laid_out_as ~bits:width)
+  | _ -> None
+
+let field_member index ({ name; bits; is_unaligned; _ } as field : Ty.field) =
+  let is_bit_field = Option.is_some bits in
+  { Typed.index; name; is_bit_field; range = range_of field; is_unaligned }
+
+(* A value that a member is given. *)
+let stored (member : Typed.member) (value : Typed.expr) ~at =
+  match (member.range, value.ty) with
+  | Some range, Integer _ -> typed (In_range { value; range; at }) value.ty
+  | _ -> value
 
 type found = {
   through : (Typed.member * Ty.slot) list;
@@ -1180,7 +1195,7 @@ and initialized st ty id item ~rest ~given =
       match clash st ty path given with
       | Distinct ->
           member_value st item slot.ty
-          |> Option.map (fun value -> (path, value))
+          |> Option.map (fun value -> (path, given_to path value item))
       | Same_member ->
           ignore (rejected ());
           not_implemented_at st item "giving a member a second value is"
@@ -1189,6 +1204,11 @@ and initialized st ty id item ~rest ~given =
           |> Option.iter (fun span ->
               report st (Errors.several_members span union));
           rejected ())
+
+and given_to path value item =
+  match (List.rev path, span item) with
+  | member :: _, Some at -> stored member value ~at
+  | _ -> value
 
 (* C lets the braces of a member or an element that is a struct or an array be
    left out. *)

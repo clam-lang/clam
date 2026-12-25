@@ -13,6 +13,8 @@ type member = {
   index : int;
   name : string option;
   is_bit_field : bool;
+  range : Integer.range option;
+      (** the values that a bit-field has, if they are not all of its type's *)
   is_unaligned : bool;  (** as in {!Ty.field} *)
 }
 (** Of a struct, by its place among the members. *)
@@ -46,6 +48,8 @@ and desc =
   | Truncate of { value : expr; at : Span.t }
       (** a floating number to the integer type of the whole, without its
           fraction, and checked to fit *)
+  | In_range of { value : expr; range : Integer.range; at : Span.t }
+      (** what is stored in a bit-field, checked to be a value it has *)
   | To_enum of { value : expr; enumerators : Ty.enumerator list; at : Span.t }
       (** an integer to the enum of the whole, checked to be the value of one of
           these *)

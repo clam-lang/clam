@@ -493,7 +493,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - There is no strict aliasing rule: pointers of different types may point to the same object, as with `-fno-strict-aliasing`.
 - There is no `goto`. `defer` covers cleanup, and named `break` and `continue` cover nested loops. A label can only name a loop or a `switch`.
 - Untagged unions stay in the language, for interop. They are C's: any member can be read, whichever was stored, and nothing checks it. A braced initializer gives exactly one member, and one that gives two is an error, where in C the last one wins.
-- Bit-fields, `volatile`, `restrict` and `alignas` are kept as in C23.
+- Bit-fields, `volatile`, `restrict` and `alignas` are kept as in C23, except that a value stored in a bit-field must fit. C drops the high bits silently. `x & 7` drops them on purpose.
 - `const` is unchanged: everything is mutable unless declared `const`. It is placed as in C: `const char*` or `char const*` is a pointer to `const char`, and `char* const` is a `const` pointer.
 - `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.c6i` leaves it out.
 - `extern` declares a C symbol that has no header, such as a function written in assembly: `extern void context_switch(void* from, void* to);`. It is not needed for anything that comes from an `#include`. It works for variables too, such as a symbol defined by a linker script: `extern char __bss_start;`.
@@ -519,7 +519,9 @@ There are three, as in Zig:
 | ReleaseSafe | kept | yes |
 | ReleaseFast | removed, and the operation is undefined, as in C | yes |
 
-The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, an index out of bounds, a null operand of `!`, a value that does not fit in a `#narrow`, a floating one that does not fit in a `#trunc`, and a value that is no enumerator's in a `#to_enum` or a `switch` on an enum. One that fails writes its position in the source and the reason to standard error, in both modes that have checks, and calls `abort`, which stops the program the same way on every target.
+The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, an index out of bounds, a null operand of `!`, a value that does not fit in a `#narrow` or in the bit-field it is stored in, a floating one that does not fit in a `#trunc`, and a value that is no enumerator's in a `#to_enum` or a `switch` on an enum. One that fails writes its position in the source and the reason to standard error, in both modes that have checks, and calls `abort`, which stops the program the same way on every target.
+
+A check that constants make certain to fail, as in `x / 0`, is an error at compile time. As many mistakes as can be found then should be. Code that a constant condition leaves out is not looked at, so that a program can choose by `sizeof`.
 
 A program that never fails a check behaves the same in all three. Unsigned arithmetic wraps in every mode, as in C. Floating arithmetic follows IEEE 754, as in C's Annex F, and has no checks. `a * b + c` is never fused into one operation, which C allows, so that it gives the same result in every mode.
 

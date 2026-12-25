@@ -34,12 +34,19 @@ let max ty =
 
 let fits ty value = Z.leq (min ty) value && Z.leq value (max ty)
 
-let fits_in ty ~bits value =
+type range = { from : Z.t; to_ : Z.t }
+
+let range ty ~bits =
   match sign ty with
   | Signed ->
       let limit = power (bits - 1) in
-      Z.leq (Z.neg limit) value && Z.lt value limit
-  | Unsigned -> Z.sign value >= 0 && Z.lt value (power bits)
+      { from = Z.neg limit; to_ = Z.pred limit }
+  | Unsigned -> { from = Z.zero; to_ = Z.pred (power bits) }
+
+let is_in { from; to_ } value = Z.leq from value && Z.leq value to_
+
+let pp_range ppf { from; to_ } =
+  Format.fprintf ppf "%a to %a" Z.pp_print from Z.pp_print to_
 
 let unsigned = function
   | Plain_char _ -> Ranked (Char, Unsigned)

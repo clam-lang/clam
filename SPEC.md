@@ -192,7 +192,7 @@ parameter-type:
 
 - A struct or union type is written `struct { ... }` or `union { ... }`, with no tag. Each member is declared as a type followed by a name.
 - A member that is a `struct { ... }` or `union { ... }` with no name is C23's anonymous member: its members are named as if they were members of what it is in. In a braced initializer they are given by name, or together as the value of the anonymous member: `{ .key = 1 }` or `{ { .key = 1 } }`.
-- A bit-field is C23's: `unsigned int ready : 1;`. Its type is an integer type, `bool` or an enumerated type. A value stored in it keeps the low bits, as in C23, and a read has the declared type. It has no address. One with no name is padding, and `: 0` starts a new unit.
+- A bit-field is C23's: `unsigned int ready : 1;`. Its type is an integer type, `bool` or an enumerated type. That a value stored in it is one it can represent is checked (see Checks), where C23 keeps the low bits: `f.mode = x & 7` keeps them. A read has the declared type. It has no address. One with no name is padding, and `: 0` starts a new unit.
 - A bit-field of an enumerated type must have room for every enumerator. It is laid out as unsigned if no enumerator is negative.
 - `struct {}` is valid. It has size 0 and exactly one value, written `{}`.
 - `void` denotes one empty struct type, as if every module contained `type void = struct {};`. It is a complete object type: `sizeof(void)` is 0, and a variable, member or parameter may have type `void`.
@@ -527,9 +527,12 @@ A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast. In 
 - an index or slice bound that is out of range (see Indexing and slicing);
 - a null operand of a postfix `!`;
 - a value that does not fit in a `#narrow`, or a floating one that does not fit in a `#trunc`;
+- a value stored in a bit-field that cannot represent it, by an initializer, an assignment, `++` or `--`;
 - a value that no enumerator has, as the operand of a `#to_enum`, or of a `switch` on an enum that has no `default`. The second can only come from C.
 
-A failed check writes the position of its operator in the source and its reason to standard error, as in `main.c6:12:9: check failed: division by zero`, and calls `abort`.
+A checked operation whose constant operands make it certain to fail is an error at compile time, in every mode: `1 / 0`, `x / 0`, `x << 32` for an `int`, `xs[3]` on an `int[3]`, or 8 stored in an `unsigned int` bit-field of 3 bits. It is not an error in an operand, a branch or a loop body that a constant condition leaves out, as in `false ? x / 0 : 1`.
+
+A failed check writes the position of its operator, or of the value stored in a bit-field, in the source and its reason to standard error, as in `main.c6:12:9: check failed: division by zero`, and calls `abort`.
 
 - In ReleaseFast none is checked, and the behaviour is undefined, as C23 has it.
 - Unsigned arithmetic wraps in every mode, as in C23.

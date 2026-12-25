@@ -607,7 +607,7 @@ let has_every_enumerator t (ty : Ty.t) ~(laid_out_as : Ty.t) ~width =
   | Enum { id; _ }, Integer integer ->
       enumerators_of t id
       |> List.for_all (fun ({ value; _ } : Ty.enumerator) ->
-          Integer.fits_in integer ~bits:width value)
+          Integer.is_in (Integer.range integer ~bits:width) value)
   | _ -> true
 
 (* The bits of a member, unless something is wrong with them. *)

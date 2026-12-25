@@ -1,0 +1,8 @@
+type Flags = struct { unsigned int mode : 3; int level : 4; };
+
+Flags make(unsigned int mode) { return { .level = 1, .mode = mode }; }
+
+int main() {
+    make(7);
+    make(8);
+}

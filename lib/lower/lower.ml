@@ -90,8 +90,9 @@ let variable_place st symbol : Core.place =
   | Some local -> Local local
   | None -> Global (global st symbol)
 
-let member ({ index; name; is_bit_field; is_unaligned = _ } : Typed.member) :
-    Core.member =
+let member
+    ({ index; name; is_bit_field; range = _; is_unaligned = _ } : Typed.member)
+    : Core.member =
   { index; name; is_bit_field }
 
 (* C reads a bit-field as an `int` if that has its values, and as a type of its
@@ -267,6 +268,15 @@ let narrow st (from : Ty.t) (into : Ty.t) value ~at : Core.expr =
           at = position st at;
         }
 
+let in_range st (t : Ty.t) range value ~at =
+  Core.In_range { ty = integer_type t; value; range; at = position st at }
+
+(* A result that is stored where it was read. *)
+let stored st (target : Typed.place) t value ~at =
+  match target with
+  | Member (_, { range = Some range; _ }) -> in_range st t range value ~at
+  | Member (_, { range = None; _ }) | Variable _ | Deref _ | Element _ -> value
+
 let floating_operator op =
   match Floating.operator op with
   | Some op -> op
@@ -346,6 +356,8 @@ let rec expr st (e : Typed.expr) =
       map (expr st operand) (fun value -> Core.Cast (ty e.ty, value))
   | Narrow { value = operand; at } ->
       map (expr st operand) (narrow st operand.ty e.ty ~at)
+  | In_range { value; range; at } ->
+      map (expr st value) (in_range st e.ty range ~at)
   | Truncate { value; at } ->
       map (expr st value) (to_integer st e.ty Dropped ~at)
   | To_enum { value; enumerators; at } -> to_enum st e.ty value enumerators ~at
@@ -627,7 +639,8 @@ and step st t target direction value ~at =
   let { setup; place } = held_place st target in
   let op : Operator.arith = match direction with Up -> Add | Down -> Sub in
   let change by_place =
-    Core.Assign (place, arith st t op by_place (one t) ~at)
+    let changed = arith st t op by_place (one t) ~at in
+    Core.Assign (place, stored st target t changed ~at)
   in
   let kept = temporary st (ty t) in
   match value with
@@ -738,8 +751,9 @@ let assign st target compound (value : Typed.expr) : Core.stmt list =
       let old = pure (load right_ty place) in
       match in_order st [ (t, old); (t, expr st value) ] with
       | before, [ old; value ] ->
+          let changed = arith st right_ty op old value ~at in
           setup @ before
-          @ [ Assign (place, arith st right_ty op old value ~at) ]
+          @ [ Assign (place, stored st target right_ty changed ~at) ]
       | _ -> failwith "two operands became another number")
 
 (* Where `break` and `continue` lead. *)

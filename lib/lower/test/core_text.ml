@@ -112,6 +112,8 @@ let rec pp_expr ppf = function
       Format.fprintf ppf "present(%a)" pp_expr pointer
   | Cast (ty, e) -> Format.fprintf ppf "cast(%a, %a)" pp_ty ty pp_expr e
   | Arith { op; lhs; rhs; _ } -> pp_infix ppf (Operator.arith_text op) lhs rhs
+  | In_range { value; range; _ } ->
+      Format.fprintf ppf "in_range(%a, %a)" pp_expr value Integer.pp_range range
   | Narrow { into; value; _ } ->
       Format.fprintf ppf "narrow(%a, %a)" Integer.pp into pp_expr value
   | Floating_to_integer { into; fraction; value; _ } ->

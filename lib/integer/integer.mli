@@ -24,8 +24,14 @@ val max : t -> Z.t
 val fits : t -> Z.t -> bool
 (** Whether the type has the value. *)
 
-val fits_in : t -> bits:int -> Z.t -> bool
-(** Whether a bit-field of the type, with so many bits, has the value. *)
+type range = { from : Z.t; to_ : Z.t }
+(** with both ends *)
+
+val range : t -> bits:int -> range
+(** The values of a bit-field of the type, with so many bits. *)
+
+val is_in : range -> Z.t -> bool
+val pp_range : Format.formatter -> range -> unit
 
 val unsigned : t -> t
 (** The unsigned type of the same rank. *)

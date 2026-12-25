@@ -8,6 +8,8 @@ type undefined =
   | Does_not_fit
   | No_enumerator
   | Out_of_bounds
+  | Outside of Integer.range
+  | Null_pointer
 
 type error = Not_constant | Undefined of undefined | Already_reported
 
@@ -171,6 +173,22 @@ let arith_on (ty : Ty.t) op a b =
            (Floating.apply ty op (floating_of a) (floating_of b)))
   | _ -> failwith "arithmetic on what is not a number"
 
+let undefined_with (ty : Ty.t) op ~lhs ~rhs =
+  match ty with
+  | Integer ty -> (
+      match (lhs, rhs) with
+      | None, Some rhs -> (
+          match arith ty op Z.one (int_of rhs) with
+          | Error (Undefined ((Division_by_zero | Shift_count) as undefined)) ->
+              Some undefined
+          | Ok _ | Error _ -> None)
+      | Some lhs, None -> (
+          match arith ty op (int_of lhs) Z.one with
+          | Error (Undefined (Shift_of_negative as undefined)) -> Some undefined
+          | Ok _ | Error _ -> None)
+      | None, None | Some _, Some _ -> None)
+  | _ -> None
+
 let step_into address step = { address with path = address.path @ [ step ] }
 
 let rec laid_out values = function
@@ -197,6 +215,13 @@ let rec eval (e : expr) =
   | Narrow { value; _ } ->
       let* value = eval value in
       narrow (integer_type e) value
+  | In_range { value; range; _ } ->
+      let* value = eval value in
+      if Integer.is_in range (int_of value) then Ok value
+      else Error (Undefined (Outside range))
+  | Assert_present { pointer; _ } ->
+      let* pointer = eval pointer in
+      if truth pointer then Ok pointer else Error (Undefined Null_pointer)
   | Truncate { value; _ } ->
       let* value = eval value in
       truncate (integer_type e) value
@@ -258,7 +283,7 @@ let rec eval (e : expr) =
            })
   | Part { base; low; high; _ } -> part base low high ~element:(element_type e)
   | Load _ | Member_of _ | Element_of _ | Length_of _ | Pointer_of _ | Call _
-  | Step _ | Assert_present _ ->
+  | Step _ ->
       Error Not_constant
   | Invalid -> Error Already_reported
 

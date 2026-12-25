@@ -107,6 +107,12 @@ type expr =
       value : expr;
       at : position;
     }  (** One that [into] does not have is a failed check. *)
+  | In_range of {
+      ty : Integer.t;
+      value : expr;
+      range : Integer.range;
+      at : position;
+    }  (** One outside of it is a failed check. *)
   | Floating_to_integer of {
       into : Integer.t;
       fraction : fraction;

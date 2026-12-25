@@ -42,10 +42,10 @@ int main() {
     f.mode = 6;
     f.mode++;
     c::printf(c"%u\n", f.mode);
-    f.mode++;
+    f.mode = f.mode + 1 & 7;
     c::printf(c"%u %u\n", f.mode, f.ready);
-    f.level = 7;
-    f.level += 1;
+    f.level = -7;
+    f.level += -1;
     f.color = BLUE;
     f.wide = 0xffffffffff;
     f.wide -= 1;
@@ -55,7 +55,7 @@ int main() {
         case RED: case GREEN: case WHITE: c::printf(c"other\n");
         case BLUE: c::printf(c"blue\n");
     }
-    unsigned int before = f.mode--;
+    unsigned int before = f.mode++;
     c::printf(c"%u %u\n", before, f.mode);
     c::printf(c"%d\n", #as(int, f.mode - 7 == 0));
 

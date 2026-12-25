@@ -119,6 +119,7 @@ val case_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
 val default_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
 val width_not_integer : Source.Span.t -> Ty.t -> Diagnostic.t
 val width_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
+val always_fails : Source.Span.t -> Constant.undefined -> Diagnostic.t
 val address_of_bits : Source.Span.t -> Diagnostic.t
 val address_of_unaligned : Source.Span.t -> Diagnostic.t
 val length_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option

@@ -519,6 +519,15 @@ let undefined_label : Constant.undefined -> string = function
   | Does_not_fit -> "does not fit in the type it is converted to"
   | No_enumerator -> "is the value of no enumerator"
   | Out_of_bounds -> "is out of bounds"
+  | Outside range ->
+      Format.asprintf "is not in the bit-field's range, %a" Integer.pp_range
+        range
+  | Null_pointer -> "is null"
+
+let always_fails span undefined =
+  Diagnostic.error span
+    ~label:(undefined_label undefined)
+    "a checked operation must not be certain to fail"
 
 let inferred_without_initializer span =
   Diagnostic.error span ~label:"no initializer"

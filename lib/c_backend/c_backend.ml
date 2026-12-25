@@ -249,7 +249,13 @@ let rec pp_expr ppf = function
       Format.fprintf ppf "((%a)c6_present(%a, %a))" pp_ty ty pp_expr pointer
         pp_position at
   | Arith { op; ty; lhs; rhs; at } -> pp_arith ppf (spelling op) ty lhs rhs ~at
-  | Narrow { from; into; value; at } -> pp_narrow ppf from into value ~at
+  | Narrow { from; into; value; at } ->
+      let range : Integer.range =
+        { from = Integer.min into; to_ = Integer.max into }
+      in
+      pp_in_range ppf "narrow" from into range value ~at
+  | In_range { ty; value; range; at } ->
+      pp_in_range ppf "stored" ty ty range value ~at
   | Floating_to_integer { into; fraction; value; at } ->
       pp_to_integer ppf into fraction value ~at
   (* C promotes the operand, which gives bits the type does not have. *)
@@ -281,17 +287,17 @@ and pp_place ppf : place -> unit = function
       Format.fprintf ppf "%a[%a]" pp_expr pointer pp_expr index
 
 (* The checks are made in the widest type of the operand's sign. *)
-and pp_narrow ppf from into value ~at =
+and pp_in_range ppf name from into { Integer.from = min; to_ = max } value ~at =
   let widest sign : Integer.t = Ranked (Long_long, sign) in
-  let pp_max ppf () = pp_integer ppf (widest Unsigned) (Integer.max into) in
+  let pp_max ppf () = pp_integer ppf (widest Unsigned) max in
   match Integer.sign from with
   | Signed ->
-      Format.fprintf ppf "((%a)c6_narrow_signed(%a, %a, %a, %a))" Integer.pp
-        into pp_expr value
+      Format.fprintf ppf "((%a)c6_%s_signed(%a, %a, %a, %a))" Integer.pp into
+        name pp_expr value
         (fun ppf -> pp_integer ppf (widest Signed))
-        (Integer.min into) pp_max () pp_position at
+        min pp_max () pp_position at
   | Unsigned ->
-      Format.fprintf ppf "((%a)c6_narrow_unsigned(%a, %a, %a))" Integer.pp into
+      Format.fprintf ppf "((%a)c6_%s_unsigned(%a, %a, %a))" Integer.pp into name
         pp_expr value pp_max () pp_position at
 
 and pp_to_integer ppf into fraction value ~at =

@@ -1,0 +1,44 @@
+type Flags = struct { unsigned int mode : 3; int level : 4; };
+type Color = enum { RED, GREEN };
+
+Flags global = { 8, 0 };
+
+int f(int x, int[] slice, Flags* p) {
+    int[3] xs = { 1, 2, 3 };
+    x = 1 / 0;
+    x = x / 0;
+    x = x % (1 - 1);
+    x /= 0;
+    x %= 0;
+    x = 2147483647 + 1;
+    x = -(-2147483647 - 1);
+    x = x << 32;
+    x >>= -1;
+    x = -1 << x;
+    x = xs[3];
+    x = xs[-1];
+    xs[3] = 1;
+    x = slice[-1];
+    slice = xs[1..4];
+    slice = xs[2..1];
+    slice = slice[3..2];
+    int* q = &xs[4];
+    x = *(true ? nullptr : &x)!;
+    int8_t small = #narrow(int8_t, 128);
+    x = #trunc(int, 1e10);
+    p.mode = 8;
+    p.level = -9;
+    p.level = 8;
+    p.level = x / 0;
+    Flags made = { .mode = 7, .level = 100 };
+    x = x > 0 ? 1 / 0 : 2;
+    if (x > 0) { return 1 / 0; }
+    while (x > 0) { x = 1 / 0; }
+    do { x = 1 / 0; } while (1 / 0 > x);
+    for (int i = 1 / 0; i < 1 / 0; i += 1 / 0) {}
+    switch (x) { case 1: x = 1 / 0; default: x = 1 % 0; }
+    f(1 / 0, { 1 / 0 }, p);
+    x = (1 / 0) / 0;
+    x = true ? 1 / 0 : 2;
+    return 1 / 0;
+}

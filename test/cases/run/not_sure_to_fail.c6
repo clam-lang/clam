@@ -1,0 +1,25 @@
+module c = #include "<stdio.h>";
+
+type Flags = struct { unsigned int mode : 3; int level : 4; };
+
+int main() {
+    int x = 5;
+    int[3] xs = { 1, 2, 3 };
+    int a = 32 == 64 ? x >> 32 : 1;
+    int b = 32 == 32 ? 2 : x >> 32;
+    bool c = false && xs[3] == 0;
+    bool d = true || x / 0 == 0;
+    if (1 > 2) x = xs[-1];
+    if (1 < 2) x = 6; else x = 1 / 0;
+    while (false) x %= 0;
+    for (; false; x <<= 32) x = xs[4];
+    int[] none = xs[3..3];
+    const int* p = &x;
+    int e = p[0];
+    unsigned int f = 0u - 1u;
+    Flags g = { 7, -8 };
+    g.level = 7;
+    c::printf(c"%d %d %d %d %d %d %d\n", a, b, #as(int, c), #as(int, d), x, e, #as(int, f == 4294967295u));
+    c::printf(c"%zu %u %d\n", none.len, g.mode, g.level);
+    return 0;
+}

@@ -110,6 +110,7 @@ let%expect_test "a value that is not used" =
   show "void f(int n) { n; n / 0; f(n); n ? f(1) : f(2); }";
   [%expect
     {|
+    error 21..22: a checked operation must not be certain to fail
     import f#0: void(int)
     void f#0(int n.0)
       discard (n.0 / 0)

@@ -120,7 +120,16 @@ let compound_operator op =
 let assign st written target ty op ~at value : Typed.stmt list =
   match (op : assign_op) with
   | Assign ->
+      let at =
+        Option.and_then (fun e -> Cst.Node.span (expr_syntax e)) value
+        |> Option.value ~default:at
+      in
       let value = Expression.sub st ~expected:ty value in
+      let value =
+        match target with
+        | Typed.Member (_, member) -> Expression.stored member value ~at
+        | Variable _ | Deref _ | Element _ -> value
+      in
       [ Assign { target; compound = None; value } ]
   | Compound op ->
       let op = compound_operator op in

@@ -86,14 +86,17 @@ C6_UNSIGNED(unsigned long, ulong)
 C6_UNSIGNED(unsigned long long, ullong)
 
 #define C6_FITS(condition) C6_CHECK(condition, "the operand of `#narrow` does not fit")
-static inline long long c6_narrow_signed(long long value, long long min, unsigned long long max, C6_AT) {
-    C6_FITS(value >= min && (value < 0 || (unsigned long long)value <= max));
-    return value;
-}
-static inline unsigned long long c6_narrow_unsigned(unsigned long long value, unsigned long long max, C6_AT) {
-    C6_FITS(value <= max);
-    return value;
-}
+#define C6_IN_RANGE(name, reason) \
+    static inline long long c6_##name##_signed(long long value, long long min, unsigned long long max, C6_AT) { \
+        C6_CHECK(value >= min && (value < 0 || (unsigned long long)value <= max), reason); \
+        return value; \
+    } \
+    static inline unsigned long long c6_##name##_unsigned(unsigned long long value, unsigned long long max, C6_AT) { \
+        C6_CHECK(value <= max, reason); \
+        return value; \
+    }
+C6_IN_RANGE(narrow, "the operand of `#narrow` does not fit")
+C6_IN_RANGE(stored, "the value does not fit in the bit-field")
 
 #define C6_TO_INTEGER(T, sign) \
     static inline T c6_trunc_##sign(double value, double above, double below, C6_AT) { \

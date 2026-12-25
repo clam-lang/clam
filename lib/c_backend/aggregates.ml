@@ -36,6 +36,7 @@ let rec of_expr : expr -> ty list = function
   | Slice_length e
   | Floating_negate e
   | Narrow { value = e; _ }
+  | In_range { value = e; _ }
   | Floating_to_integer { value = e; _ } ->
       of_expr e
   | Cast (ty, e) | Assert_present { ty; pointer = e; _ } -> ty :: of_expr e
