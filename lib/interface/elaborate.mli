@@ -7,6 +7,7 @@
 type t
 
 val create :
+  Target.t ->
   Symbol.Module_id.t ->
   Symbol.Struct_id.origin ->
   structs:Ty.structs ->

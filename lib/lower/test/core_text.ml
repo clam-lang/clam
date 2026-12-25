@@ -6,7 +6,7 @@ let pp_struct ppf id =
   | None -> Format.fprintf ppf "struct@%d" (Symbol.Struct_id.start id)
 
 let rec pp_ty ppf = function
-  | Int32 -> Format.pp_print_string ppf "int32"
+  | Integer ty -> Integer.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
   | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
   | Void_pointer -> Format.pp_print_string ppf "void*"
@@ -32,7 +32,7 @@ let pp_commas pp =
     pp
 
 let rec pp_constant ppf = function
-  | Int32_value n -> Format.pp_print_int ppf n
+  | Integer_value { value; _ } -> Z.pp_print ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null -> Format.pp_print_string ppf "null"
   | Address { global; members } ->
@@ -53,7 +53,9 @@ let rec pp_expr ppf = function
       Format.fprintf ppf "present(%a)" pp_expr pointer
   | Cast (ty, e) -> Format.fprintf ppf "cast(%a, %a)" pp_ty ty pp_expr e
   | Arith { op; lhs; rhs; _ } -> pp_infix ppf (Operator.arith_text op) lhs rhs
-  | Bit_not e -> Format.fprintf ppf "~%a" pp_expr e
+  | Narrow { into; value; _ } ->
+      Format.fprintf ppf "narrow(%a, %a)" Integer.pp into pp_expr value
+  | Bit_not (_, e) -> Format.fprintf ppf "~%a" pp_expr e
   | Compare (op, a, b) -> pp_infix ppf (Operator.compare_text op) a b
   | Is_nonzero e -> Format.fprintf ppf "nonzero(%a)" pp_expr e
   | Not e -> Format.fprintf ppf "!%a" pp_expr e

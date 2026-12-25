@@ -24,6 +24,7 @@
             pkgs.ocamlPackages.ppx_expect
             pkgs.ocamlPackages.cmdliner
             pkgs.ocamlPackages.grace
+            pkgs.ocamlPackages.zarith
           ];
           doCheck = true;
         };

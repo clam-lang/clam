@@ -1,7 +1,7 @@
 module Struct_id = Symbol.Struct_id
 
 type t =
-  | Int
+  | Integer of Integer.t
   | Bool
   | Void
   | Pointer of t
@@ -17,10 +17,12 @@ type structs = field list Struct_id.Map.t
 let rec agrees a b =
   match (a, b) with
   | Error, _ | _, Error -> true
-  | Int, Int | Bool, Bool | Void, Void | Nullptr, Nullptr -> true
+  | Integer a, Integer b -> Integer.equal a b
+  | Bool, Bool | Void, Void | Nullptr, Nullptr -> true
   | Pointer a, Pointer b | Optional a, Optional b -> agrees a b
   | Struct a, Struct b -> Struct_id.equal a b
-  | (Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _), _ ->
+  | (Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _), _
+    ->
       false
 
 let rec coerces ~from ~into =
@@ -30,11 +32,13 @@ let rec coerces ~from ~into =
   | _, Optional inner ->
       (not (agrees from into))
       && (agrees from inner || coerces ~from ~into:inner)
-  | _, (Int | Bool | Void | Pointer _ | Nullptr | Struct _ | Error) -> false
+  | _, (Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _ | Error) ->
+      false
 
 let is_error = function
   | Error -> true
-  | Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ -> false
+  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ ->
+      false
 
 let has_unknown_params { params; _ } = List.exists is_error params
 
@@ -58,13 +62,13 @@ let holds_by_value structs target ty =
              (fun field -> go (id :: seen) field.ty)
              (fields structs id)
     | Optional ty -> go seen ty
-    | Int | Bool | Void | Pointer _ | Nullptr | Error -> false
+    | Integer _ | Bool | Void | Pointer _ | Nullptr | Error -> false
   in
   go [] ty
 
 let pp_with pp_struct =
   let rec pp ppf = function
-    | Int -> Format.pp_print_string ppf "int"
+    | Integer ty -> Integer.pp ppf ty
     | Bool -> Format.pp_print_string ppf "bool"
     | Void -> Format.pp_print_string ppf "void"
     | Pointer ty -> Format.fprintf ppf "%a*" pp ty

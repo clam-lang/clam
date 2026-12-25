@@ -200,12 +200,6 @@ module Types = struct
     | Either_array of { length : expr option; elem : either_type }
     | Either_function of { result : either_type; params : either_type list }
 
-  (** A {!type_or_expr} read as an expression. *)
-  type either_expr =
-    | Either_path of path
-    | Either_index of { base : either_expr; index : expr option }
-    | Either_call of { callee : either_expr; args : either_expr list }
-
   type macro_arguments =
     | No_arguments  (** [#name] *)
     | String_argument of expr_lit  (** [#name "string"] *)
@@ -585,8 +579,10 @@ module type TYPE_VIEWS = sig
     (** [f(x)[3]] as an array of 3 functions that take an [x] and return an [f].
         [None] when the path is missing. *)
 
-    val as_expr : type_or_expr -> either_expr option
-    (** [f(x)[3]] as the call [f(x)], indexed. *)
+    val as_expr : type_or_expr -> expr option
+    (** [f(x)[3]] as the call [f(x)], indexed: what the parser gives where only
+        an expression can be. Its nodes are in a tree of their own, with the
+        tokens of this one. *)
   end
 
   module Neutral_index : sig

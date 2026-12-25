@@ -1,0 +1,4 @@
+int main() {
+    int8_t n = 127;
+    n = n + 1;
+}

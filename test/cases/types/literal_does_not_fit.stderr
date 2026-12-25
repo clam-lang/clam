@@ -10,7 +10,7 @@ error: the value of a literal must fit its type, `bool`
     ┌─ literal_does_not_fit.c6:4:10
   4 │  bool d = 2;
     │           ^ does not fit
-error: the value of a literal must fit its type, `int`
+error: the value of a literal must fit an integer type
     ┌─ literal_does_not_fit.c6:5:9
   5 │  int e = 99999999999999999999;
     │          ^^^^^^^^^^^^^^^^^^^^ does not fit

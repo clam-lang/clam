@@ -14,10 +14,6 @@ error: nothing named `e` is in scope
     ┌─ auto.c6:7:14
   7 │      auto e = e;
     │               ^ not declared
-error: literals that do not fit `int` are not implemented yet
-    ┌─ auto.c6:8:14
-  8 │      auto g = 3000000000;
-    │               ^^^^^^^^^^ 
 error: expected a value of type `int`
     ┌─ auto.c6:10:9
  10 │      h = true;

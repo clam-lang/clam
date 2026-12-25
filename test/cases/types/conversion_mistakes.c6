@@ -1,0 +1,39 @@
+type Point = struct { int x; int y; };
+
+int8_t a = #as(int8_t, 128);
+int8_t b = #narrow(int8_t, 128);
+int c = #as(int, 3000000000);
+
+void f(int8_t small, int n, unsigned u, long l, bool b, int* p, void* v,
+       int*? q, Point point) {
+    #as(int, l);
+    #as(unsigned, n);
+    #as(int, u);
+    #as(size_t, small);
+    #as(bool, n);
+    #as(int, p);
+    #as(int*, v);
+    #as(int*, q);
+    #as(Point, n);
+    #as(int, point);
+    #as(void, n);
+    #trunc(int, b);
+    #trunc(bool, n);
+    #trunc(int, p);
+    #narrow(int*, n);
+    #narrow(int8_t, b);
+    #as(int);
+    #as;
+    #as "int";
+    #as(int, n, n);
+    #as(int, int);
+    #as(n, n);
+    #as(n + 1, n);
+    #as(int, missing);
+    #as(missing, n);
+    #as(int, f(n));
+    #as(int8_t, n) = 1;
+    &#as(int, n);
+    int8_t wrong = #as(int, small);
+    #bitcast(int, u);
+}

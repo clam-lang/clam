@@ -7,10 +7,10 @@ let%expect_test "a value is held when a later operand has effects" =
   show "int f(int a) { return a + a++; }";
   [%expect
     {|
-    import f#0: int32(int32)
-    int32 f#0(int32 a.0)
-      int32 tmp.2 = a.0
-      int32 tmp.1 = a.0
+    import f#0: int(int)
+    int f#0(int a.0)
+      int tmp.2 = a.0
+      int tmp.1 = a.0
       a.0 = (tmp.1 + 1)
       return (tmp.2 + tmp.1)
     |}]
@@ -19,9 +19,9 @@ let%expect_test "a value is not held when nothing follows it" =
   show "int f(int a) { return a++ + a; }";
   [%expect
     {|
-    import f#0: int32(int32)
-    int32 f#0(int32 a.0)
-      int32 tmp.1 = a.0
+    import f#0: int(int)
+    int f#0(int a.0)
+      int tmp.1 = a.0
       a.0 = (tmp.1 + 1)
       return (tmp.1 + a.0)
     |}]
@@ -30,12 +30,12 @@ let%expect_test "calls happen in order, each into a temporary" =
   show "int f(int a) { return f(f(1) + a) - f(2); }";
   [%expect
     {|
-    import f#0: int32(int32)
-    int32 f#0(int32 a.0)
-      int32 tmp.3 = f#0(1)
-      int32 tmp.2 = f#0((tmp.3 + a.0))
-      int32 tmp.4 = tmp.2
-      int32 tmp.1 = f#0(2)
+    import f#0: int(int)
+    int f#0(int a.0)
+      int tmp.3 = f#0(1)
+      int tmp.2 = f#0((tmp.3 + a.0))
+      int tmp.4 = tmp.2
+      int tmp.1 = f#0(2)
       return (tmp.4 - tmp.1)
     |}]
 
@@ -63,11 +63,11 @@ let%expect_test "a condition is evaluated on each iteration" =
   show "void f(int n) { while (int m = n--; m > 1) { m = 0; } }";
   [%expect
     {|
-    import f#0: void(int32)
-    void f#0(int32 n.0)
+    import f#0: void(int)
+    void f#0(int n.0)
       loop L1
-        int32 m.3
-        int32 tmp.4 = n.0
+        int m.3
+        int tmp.4 = n.0
         n.0 = (tmp.4 - 1)
         m.3 = tmp.4
         if (m.3 > 1)
@@ -81,8 +81,8 @@ let%expect_test "an int as a condition is compared with zero" =
   show "int f(int n) { if (n) return !n ? 1 : 2; else return 3; }";
   [%expect
     {|
-    import f#0: int32(int32)
-    int32 f#0(int32 n.0)
+    import f#0: int(int)
+    int f#0(int n.0)
       block
         if nonzero(n.0)
           return (!nonzero(n.0) ? 1 : 2)
@@ -94,15 +94,15 @@ let%expect_test "compound assignment reads the variable first" =
   show "int x = 0; int f() { return 1; } void g() { x += f(); }";
   [%expect
     {|
-    import x#0: int32
-    import f#1: int32()
+    import x#0: int
+    import f#1: int()
     import g#2: void()
     x#0 = 0
-    int32 f#1()
+    int f#1()
       return 1
     void g#2()
-      int32 tmp.1 = x#0
-      int32 tmp.0 = f#1()
+      int tmp.1 = x#0
+      int tmp.0 = f#1()
       x#0 = (tmp.1 + tmp.0)
     |}]
 
@@ -110,8 +110,8 @@ let%expect_test "a value that is not used" =
   show "void f(int n) { n; n / 0; f(n); n ? f(1) : f(2); }";
   [%expect
     {|
-    import f#0: void(int32)
-    void f#0(int32 n.0)
+    import f#0: void(int)
+    void f#0(int n.0)
       discard (n.0 / 0)
       f#0(n.0)
       if nonzero(n.0)
@@ -126,11 +126,11 @@ let%expect_test "extern keeps the name" =
      putchar(errno); }";
   [%expect
     {|
-    import extern:putchar: int32(int32)
-    import extern:errno: int32
-    import f#2: int32()
-    int32 f#2()
-      int32 tmp.0 = extern:putchar(extern:errno)
+    import extern:putchar: int(int)
+    import extern:errno: int
+    import f#2: int()
+    int f#2()
+      int tmp.0 = extern:putchar(extern:errno)
       return tmp.0
     |}]
 
@@ -139,10 +139,10 @@ let%expect_test "continue leaves the body, and the step still runs" =
     "void f(int n) { for (int i = 0; i < n; i++) { if (i) continue; f(i); } }";
   [%expect
     {|
-    import f#0: void(int32)
-    void f#0(int32 n.0)
+    import f#0: void(int)
+    void f#0(int n.0)
       block
-        int32 i.1
+        int i.1
         i.1 = 0
         loop L2
           if (i.1 < n.0)
@@ -155,7 +155,7 @@ let%expect_test "continue leaves the body, and the step still runs" =
                   break L3
                 else
               f#0(i.1)
-          int32 tmp.4 = i.1
+          int tmp.4 = i.1
           i.1 = (tmp.4 + 1)
     |}]
 
@@ -163,15 +163,15 @@ let%expect_test "do tests its condition after the body" =
   show "void f(int n) { do { if (n) break; } while (n--); }";
   [%expect
     {|
-    import f#0: void(int32)
-    void f#0(int32 n.0)
+    import f#0: void(int)
+    void f#0(int n.0)
       loop L1
         block
           block
             if nonzero(n.0)
               break L1
             else
-        int32 tmp.3 = n.0
+        int tmp.3 = n.0
         n.0 = (tmp.3 - 1)
         if nonzero(tmp.3)
         else
@@ -184,8 +184,8 @@ let%expect_test "switch" =
      f(2); case 3: break; } }";
   [%expect
     {|
-    import f#0: void(int32)
-    void f#0(int32 n.0)
+    import f#0: void(int)
+    void f#0(int n.0)
       block L1
         block L4
           block L3
@@ -211,17 +211,17 @@ let%expect_test "structs and pointers" =
      *p = { .b = g().b, .a = { p, 1 } }; if (p.a.next) {} return p.a.n++; }";
   [%expect
     {|
-    A {B*, int32}
+    A {B*, int}
     B {A, bool}
     import extern:g: B()
-    import f#3: int32(B*, void*)
-    int32 f#3(B* p.0, void* v.1)
+    import f#3: int(B*, void*)
+    int f#3(B* p.0, void* v.1)
       B* tmp.3 = p.0
-      int32 tmp.2 = f#3(p.0, v.1)
+      int tmp.2 = f#3(p.0, v.1)
       (*tmp.3).a.n = tmp.2
       B* tmp.4 = p.0
-      int32 tmp.6 = (*tmp.4).a.n
-      int32 tmp.5 = f#3(p.0, cast(void*, p.0))
+      int tmp.6 = (*tmp.4).a.n
+      int tmp.5 = f#3(p.0, cast(void*, p.0))
       (*tmp.4).a.n = (tmp.6 + tmp.5)
       B* tmp.8 = p.0
       B tmp.7 = extern:g()
@@ -231,16 +231,15 @@ let%expect_test "structs and pointers" =
           block
         else
       B* tmp.9 = p.0
-      int32 tmp.10 = (*tmp.9).a.n
+      int tmp.10 = (*tmp.9).a.n
       (*tmp.9).a.n = (tmp.10 + 1)
       return tmp.10
     |}]
 
 let%expect_test "main returns 0 at its end" =
   show "int main() {}";
-  [%expect
-    {|
-    import main#0: int32()
-    int32 main#0()
+  [%expect {|
+    import main#0: int()
+    int main#0()
       return 0
     |}]

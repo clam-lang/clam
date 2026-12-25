@@ -20,7 +20,12 @@ type t = {
 }
 
 val create :
-  Modules.t -> resolved:Resolve.t -> interface:Interface.t -> Ast.file -> t
+  Target.t ->
+  Modules.t ->
+  resolved:Resolve.t ->
+  interface:Interface.t ->
+  Ast.file ->
+  t
 
 val new_label : t -> Typed.label
 
@@ -40,6 +45,8 @@ val diagnostics : t -> Diagnostic.t list
 
 val operator_span : _ Ast.node -> Source.Span.t
 (** Where the operator of an expression or an assignment that has one is. *)
+
+val macro_span : Ast.expr_macro -> Source.Span.t
 
 val invalid : Typed.expr
 (** What stands for an expression that has been reported. *)

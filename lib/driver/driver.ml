@@ -22,11 +22,14 @@ type state = {
       (** the path of each included module, without its extension *)
 }
 
+(* The only one so far. *)
+let target = Target.host
+
 let included_types st =
   Ids.fold
     (fun _ (interface : interface) types ->
       Interface.union interface.types types)
-    st.interfaces Interface.empty
+    st.interfaces (Interface.prelude target)
 
 type parsed = {
   path : string;
@@ -110,7 +113,7 @@ and read_interface st ~including id path =
     else Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
   let types, type_diagnostics =
-    Interface.read names (origin_of path) ~declared:Interface.empty
+    Interface.read target names (origin_of path) ~declared:Interface.empty
       ~included:(included_types st) parsed.file
   in
   finish st parsed (name_diagnostics @ type_diagnostics);
@@ -156,7 +159,7 @@ let resolve_module st path =
   in
   let included = included_types st in
   let types, type_diagnostics =
-    Interface.read names Implementation ~declared ~included parsed.file
+    Interface.read target names Implementation ~declared ~included parsed.file
   in
   let uses, use_diagnostics = Resolve.run names parsed.file in
   {
@@ -172,8 +175,8 @@ type checked = { module_ : resolved; typed : Typed.t }
 let check_module st path =
   let module_ = resolve_module st path in
   let typed, diagnostics =
-    Check.run module_.names ~resolved:module_.uses ~interface:module_.types
-      module_.parsed.file
+    Check.run target module_.names ~resolved:module_.uses
+      ~interface:module_.types module_.parsed.file
   in
   finish st module_.parsed (module_.diagnostics @ diagnostics);
   { module_; typed }
@@ -245,8 +248,12 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } =
   match Modules.find "main" names with
   | Some (Known { symbol; _ }) -> (
       match Symbol.Map.find_opt symbol types.values with
-      | Some { kind = Function { params = []; result = Int }; linkage = Native }
-        ->
+      | Some
+          {
+            kind = Function { params = []; result = Integer ty };
+            linkage = Native;
+          }
+        when Integer.equal ty Integer.int ->
           Some symbol
       | _ -> entry_error st parsed "`main` must be a function of type `int()`")
   | Some Unknown | None ->
@@ -304,7 +311,7 @@ let program st path =
           Ids.bindings checked
           |> List.map (fun (_, module_) -> generate module_)
         in
-        C_backend.runtime :: C_backend.entry_point ~main :: modules)
+        C_backend.runtime target :: C_backend.entry_point ~main :: modules)
 
 let build path ~output =
   start @@ fun st -> program st path |> Option.map (link ~output)

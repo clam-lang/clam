@@ -35,7 +35,7 @@ let pp_label ppf (Label index) = Format.fprintf ppf "c6_end_%d" index
 let pp_member ppf ({ index; _ } : member) = Format.fprintf ppf "c6_%d" index
 
 let rec pp_ty ppf = function
-  | Int32 -> Format.pp_print_string ppf "int"
+  | Integer ty -> Integer.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
   | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
   | Void_pointer -> Format.pp_print_string ppf "void*"
@@ -49,13 +49,26 @@ let pp_commas pp ppf list =
   let pp_sep ppf () = Format.pp_print_string ppf ", " in
   Format.pp_print_list ~pp_sep pp ppf list
 
-(* C has no negative constants, so its smallest `int` is written as a sum. *)
+(* A constant of a type narrower than `int` has no suffix, and C converts it. *)
+let suffix : Integer.t -> string = function
+  | Plain_char _ | Ranked ((Char | Short), _) | Ranked (Int, Signed) -> ""
+  | Ranked (Int, Unsigned) -> "U"
+  | Ranked (Long, Signed) -> "L"
+  | Ranked (Long, Unsigned) -> "UL"
+  | Ranked (Long_long, Signed) -> "LL"
+  | Ranked (Long_long, Unsigned) -> "ULL"
+
+(* C has no negative constants, so the smallest of a type is written as a sum. *)
+let pp_integer ppf ty value =
+  let suffix = suffix ty in
+  if Z.sign value >= 0 then Format.fprintf ppf "%a%s" Z.pp_print value suffix
+  else if Z.equal value (Integer.min ty) then
+    Format.fprintf ppf "(%a%s - 1)" Z.pp_print (Z.succ value) suffix
+  else Format.fprintf ppf "(%a%s)" Z.pp_print value suffix
+
 let rec pp_constant ppf = function
   | Bool_value b -> Format.pp_print_bool ppf b
-  | Int32_value n when n = -0x8000_0000 ->
-      Format.pp_print_string ppf "(-2147483647 - 1)"
-  | Int32_value n when n < 0 -> Format.fprintf ppf "(%d)" n
-  | Int32_value n -> Format.pp_print_int ppf n
+  | Integer_value { ty; value } -> pp_integer ppf ty value
   | Null -> Format.pp_print_string ppf "((void*)0)"
   | Address { global; members } ->
       let pp_members ppf = List.iter (Format.fprintf ppf ".%a" pp_member) in
@@ -64,6 +77,20 @@ let rec pp_constant ppf = function
       Format.fprintf ppf "{%a}" (pp_commas pp_constant) values
 
 type spelling = Infix of string | Helper of string
+
+(* The helpers for each type are defined in [Prelude]. *)
+let helper_suffix : Integer.t -> string = function
+  | Plain_char _ -> "char"
+  | Ranked (Char, Signed) -> "schar"
+  | Ranked (Char, Unsigned) -> "uchar"
+  | Ranked (Short, Signed) -> "short"
+  | Ranked (Short, Unsigned) -> "ushort"
+  | Ranked (Int, Signed) -> "int"
+  | Ranked (Int, Unsigned) -> "uint"
+  | Ranked (Long, Signed) -> "long"
+  | Ranked (Long, Unsigned) -> "ulong"
+  | Ranked (Long_long, Signed) -> "llong"
+  | Ranked (Long_long, Unsigned) -> "ullong"
 
 let spelling (op : Operator.arith) =
   match op with
@@ -92,8 +119,10 @@ let rec pp_expr ppf = function
   | Assert_present { ty; pointer; at } ->
       Format.fprintf ppf "((%a)c6_present(%a, %a))" pp_ty ty pp_expr pointer
         pp_position at
-  | Arith { op; lhs; rhs; at } -> pp_arith ppf (spelling op) lhs rhs ~at
-  | Bit_not e -> Format.fprintf ppf "(~%a)" pp_expr e
+  | Arith { op; ty; lhs; rhs; at } -> pp_arith ppf (spelling op) ty lhs rhs ~at
+  | Narrow { from; into; value; at } -> pp_narrow ppf from into value ~at
+  (* C promotes the operand, which gives bits the type does not have. *)
+  | Bit_not (ty, e) -> Format.fprintf ppf "((%a)~%a)" Integer.pp ty pp_expr e
   | Compare (op, a, b) ->
       Format.fprintf ppf "(%a %s %a)" pp_expr a (Operator.compare_text op)
         pp_expr b
@@ -110,12 +139,26 @@ and pp_place ppf : place -> unit = function
   | Member (place, member) ->
       Format.fprintf ppf "%a.%a" pp_place place pp_member member
 
-and pp_arith ppf spelling a b ~at =
+(* The checks are made in the widest type of the operand's sign. *)
+and pp_narrow ppf from into value ~at =
+  let widest sign : Integer.t = Ranked (Long_long, sign) in
+  let pp_max ppf () = pp_integer ppf (widest Unsigned) (Integer.max into) in
+  match Integer.sign from with
+  | Signed ->
+      Format.fprintf ppf "((%a)c6_narrow_signed(%a, %a, %a, %a))" Integer.pp
+        into pp_expr value
+        (fun ppf -> pp_integer ppf (widest Signed))
+        (Integer.min into) pp_max () pp_position at
+  | Unsigned ->
+      Format.fprintf ppf "((%a)c6_narrow_unsigned(%a, %a, %a))" Integer.pp into
+        pp_expr value pp_max () pp_position at
+
+and pp_arith ppf spelling ty a b ~at =
   match spelling with
   | Infix text -> Format.fprintf ppf "(%a %s %a)" pp_expr a text pp_expr b
   | Helper name ->
-      Format.fprintf ppf "%s(%a, %a, %a)" name pp_expr a pp_expr b pp_position
-        at
+      Format.fprintf ppf "%s_%s(%a, %a, %a)" name (helper_suffix ty) pp_expr a
+        pp_expr b pp_position at
 
 let pp_declaration ppf (local : local) =
   Format.fprintf ppf "%a %a" pp_ty local.ty pp_local local
@@ -214,7 +257,26 @@ let emit { file; structs; imports; variables; functions } =
     (pp_all pp_function) functions;
   Buffer.contents buffer
 
-let runtime = Prelude.runtime
+(* Stops the C compiler if its types are not those the program was checked
+   with. *)
+let pp_target ppf ({ char; int64; wchar } : Target.t) =
+  let pp_same ppf (macro, ty) =
+    Format.fprintf ppf
+      "static_assert(_Generic((%s)0, %a: true, default: false));@\n" macro
+      Integer.pp ty
+  in
+  Format.fprintf ppf
+    "static_assert(sizeof(int) == 4 && sizeof(long) == 8);@\n\
+     static_assert((char)-1 %s 0);@\n"
+    (match char with Signed -> "<" | Unsigned -> ">");
+  List.iter (pp_same ppf)
+    [
+      ("__SIZE_TYPE__", Integer.Ranked (Long, Unsigned));
+      ("__INT64_TYPE__", Ranked (int64, Signed));
+      ("__WCHAR_TYPE__", wchar);
+    ]
+
+let runtime target = Format.asprintf "%a%s" pp_target target Prelude.runtime
 
 let entry_point ~main =
   Format.asprintf "extern int %a();\nint main(void) { return %a(); }\n"

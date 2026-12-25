@@ -81,7 +81,8 @@ let variable_condition st h ({ symbol; ty; initializer_ } : Typed.local) =
     | _, None ->
         report_at st h (fun span -> Errors.unset span (Symbol.name symbol) ty);
         invalid
-    | (Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Error), Some _ ->
+    | ( (Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Error),
+        Some _ ) ->
         typed (Load (Variable symbol)) ty
   in
   (condition, Expression.simple_outcomes st condition)
@@ -150,7 +151,7 @@ let assignment st s =
 let return st s ~(result : Ty.t) : Typed.stmt =
   match (Return_stmt.value s, result) with
   | None, (Void | Error) -> Return None
-  | None, (Int | Bool | Pointer _ | Optional _ | Nullptr | Struct _) ->
+  | None, (Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _) ->
       span s
       |> Option.iter (fun span ->
           report st (Errors.return_without_value span result));
@@ -158,7 +159,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
   | Some e, Void ->
       ignore (reject st e Errors.return_with_value);
       Return None
-  | Some e, (Int | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error)
+  | ( Some e,
+      (Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error) )
     ->
       Return (Some (Expression.expr st ~expected:result e))
 
@@ -408,7 +410,7 @@ and loop_while (st : State.t) leave condition
 (* The enum unions that a `switch` can also be on are to come. *)
 and switchable st h (header : Typed.header) : Typed.header =
   match header.condition.ty with
-  | Int | Bool | Error -> header
+  | Integer _ | Bool | Error -> header
   | (Void | Pointer _ | Optional _ | Nullptr | Struct _) as ty ->
       h
       |> Option.iter (fun h ->

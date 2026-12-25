@@ -1,4 +1,5 @@
-type t = Value of int | Too_large | Suffixed of string | Not_implemented
+type number = { value : Z.t; suffixed : bool; types : Integer.t list }
+type t = Number of number | Not_implemented of string | Malformed
 
 let is_digit = function '0' .. '9' -> true | _ -> false
 
@@ -34,13 +35,52 @@ let split text =
   ( Format.asprintf "%s%s" radix (String.take length rest),
     String.drop length rest )
 
+type suffix = { unsigned : bool; rank : Integer.rank }
+
+let suffix_of text =
+  match String.lowercase_ascii text with
+  | "" -> Some { unsigned = false; rank = Int }
+  | "u" -> Some { unsigned = true; rank = Int }
+  | "l" -> Some { unsigned = false; rank = Long }
+  | "ul" | "lu" -> Some { unsigned = true; rank = Long }
+  | "ll" -> Some { unsigned = false; rank = Long_long }
+  | "ull" | "llu" -> Some { unsigned = true; rank = Long_long }
+  | _ -> None
+
+let ranks_from : Integer.rank -> Integer.rank list = function
+  | Long -> [ Long; Long_long ]
+  | Long_long -> [ Long_long ]
+  | Char | Short | Int -> [ Int; Long; Long_long ]
+
+(* C's table of types for a constant (6.4.4.2). One that is not decimal can be
+   unsigned without a suffix that says so. *)
+let types { unsigned; rank } ~decimal =
+  let signs : Integer.sign list =
+    match (unsigned, decimal) with
+    | true, _ -> [ Unsigned ]
+    | false, true -> [ Signed ]
+    | false, false -> [ Signed; Unsigned ]
+  in
+  ranks_from rank
+  |> List.concat_map (fun rank ->
+      List.map (fun sign -> Integer.Ranked (rank, sign)) signs)
+
+let is_decimal text = String.equal text "0" || text.[0] <> '0'
+
 let integer text =
-  match split text with
-  | digits, "" ->
-      int_of_string_opt digits
-      |> Option.fold ~none:Too_large ~some:(fun value ->
-          if value < 0 then Too_large else Value value)
-  | _, suffix -> Suffixed suffix
+  let digits, suffix = split text in
+  match (Z.of_string digits, String.lowercase_ascii suffix) with
+  | exception Invalid_argument _ -> Malformed
+  | _, ("wb" | "uwb" | "wbu") ->
+      Not_implemented (Format.asprintf "the suffix `%s` is" suffix)
+  | value, _ ->
+      suffix_of suffix
+      |> Option.fold ~none:Malformed ~some:(fun written ->
+          let types = types written ~decimal:(is_decimal digits) in
+          Number { value; suffixed = not (String.equal suffix ""); types })
+
+let ty { value; types; _ } =
+  List.find_opt (fun ty -> Integer.fits ty value) types
 
 let escape = function
   | 'n' -> Some '\n'
@@ -50,10 +90,18 @@ let escape = function
   | ('\\' | '\'' | '"') as c -> Some c
   | _ -> None
 
+let of_character c =
+  Number
+    {
+      value = Z.of_int (Char.code c);
+      suffixed = false;
+      types = [ Integer.int ];
+    }
+
 let character text =
+  let not_implemented = Not_implemented "this character constant is" in
   match List.of_seq (String.to_seq text) with
-  | [ '\''; c; '\'' ] when Char.code c < 128 -> Value (Char.code c)
+  | [ '\''; c; '\'' ] when Char.code c < 128 -> of_character c
   | [ '\''; '\\'; c; '\'' ] ->
-      escape c
-      |> Option.fold ~none:Not_implemented ~some:(fun c -> Value (Char.code c))
-  | _ -> Not_implemented
+      escape c |> Option.fold ~none:not_implemented ~some:of_character
+  | _ -> not_implemented

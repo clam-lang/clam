@@ -2,4 +2,4 @@
  (name typed)
  (flags
   (:standard -open Stdx))
- (libraries stdx source symbol ty operator))
+ (libraries stdx source symbol integer zarith ty operator))

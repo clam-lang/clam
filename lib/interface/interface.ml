@@ -11,6 +11,14 @@ let empty =
     structs = Symbol.Struct_id.Map.empty;
   }
 
+let prelude target =
+  let types =
+    Prelude.types target
+    |> List.map (fun (symbol, ty) -> (symbol, Ty.Integer ty))
+    |> List.to_seq |> Symbol.Map.of_seq
+  in
+  { empty with types }
+
 let union a b =
   let first _ a _ = Some a in
   {
@@ -202,13 +210,13 @@ let declaration st = function
   | Decl_module _ | Decl_module_type _ | Decl_error _ ->
       ()
 
-let read module_ origin ~declared ~included file =
+let read target module_ origin ~declared ~included file =
   let known = union declared included in
   let types : types =
     { module_; progress = Symbol.Map.map (fun ty -> Defined ty) known.types }
   in
   let elaborate =
-    Elaborate.create (Modules.id module_) origin ~structs:known.structs
+    Elaborate.create target (Modules.id module_) origin ~structs:known.structs
       ~name:(named types)
   in
   let decls = File.decls file in

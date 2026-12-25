@@ -156,8 +156,11 @@ let lookup path module_ =
   | first :: rest -> (
       match (Token.name first, rest) with
       | None, _ -> Ok None
-      | Some name, [] ->
-          find name module_ |> entry_or_missing (not_declared name first.span)
+      | Some name, [] -> (
+          match (find name module_, Prelude.find name) with
+          | None, Some symbol ->
+              Ok (Some { symbol; kind = Type; completeness = Complete })
+          | entry, _ -> entry_or_missing (not_declared name first.span) entry)
       | Some name, next :: rest ->
           find_module name module_
           |> through name next rest ~missing:(no_module name first.span))

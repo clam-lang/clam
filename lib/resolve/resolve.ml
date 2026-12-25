@@ -153,16 +153,22 @@ let rec expr st scope e =
   | Expr_compound e ->
       Option.iter (operand st scope) (Expr_compound.ty e);
       Option.iter (braced st scope) (Expr_compound.initializer_ e)
-  | Expr_macro _ -> not_implemented_expr st e "macros in expressions are"
+  | Expr_macro m -> macro st scope e m
   | Expr_braced e -> braced st scope e
 
 and braced st scope e =
   Expr_braced.items e
   |> List.iter (fun item -> Option.iter (expr st scope) (Init_item.value item))
 
+and macro st scope e m =
+  match (Macro.conversion m, Expr_macro.arguments m) with
+  | Some _, Arguments arguments -> List.iter (operand st scope) arguments
+  | Some _, (No_arguments | String_argument _) -> ()
+  | None, _ -> not_implemented_expr st e "this macro is"
+
 and operand st scope = function
   | Operand_type t -> type_ st scope t
-  | Operand_either e -> Option.iter (path st scope) (Type_or_expr.path e)
+  | Operand_either e -> Option.iter (expr st scope) (Type_or_expr.as_expr e)
   | Operand_expr e -> expr st scope e
 
 and expr_path st scope p =

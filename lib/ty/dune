@@ -2,4 +2,4 @@
  (name ty)
  (flags
   (:standard -open Stdx))
- (libraries stdx symbol))
+ (libraries stdx symbol integer))

@@ -22,41 +22,91 @@ int f(int int_, bool b) {
     #define C6_CHECK(condition, reason) \
         if (!(condition)) c6_fail(c6_file, line, column, reason)
 
-    #define C6_CHECKED(name, builtin) \
-        static inline int name(int a, int b, C6_AT) { \
-            int result; \
-            C6_CHECK(!builtin(a, b, &result), "signed integer overflow"); \
+    #define C6_EVERY(T, name) \
+        static inline void c6_check_shift_##name(T b, C6_AT) { \
+            C6_CHECK(b >= 0 && b < (T)(8 * sizeof(T)), "shift count out of range"); \
+        } \
+        static inline T c6_shr_##name(T a, T b, C6_AT) { \
+            c6_check_shift_##name(b, line, column); \
+            return a >> b; \
+        }
+
+    #define C6_CHECKED(T, name, op) \
+        static inline T c6_##op##_##name(T a, T b, C6_AT) { \
+            T result; \
+            C6_CHECK(!__builtin_##op##_overflow(a, b, &result), "signed integer overflow"); \
             return result; \
         }
-    C6_CHECKED(c6_add, __builtin_sadd_overflow)
-    C6_CHECKED(c6_sub, __builtin_ssub_overflow)
-    C6_CHECKED(c6_mul, __builtin_smul_overflow)
+    #define C6_SIGNED(T, name, max) \
+        C6_EVERY(T, name) \
+        C6_CHECKED(T, name, add) \
+        C6_CHECKED(T, name, sub) \
+        C6_CHECKED(T, name, mul) \
+        static inline void c6_check_division_##name(T a, T b, C6_AT) { \
+            C6_CHECK(b != 0, "division by zero"); \
+            C6_CHECK(a != -max - 1 || b != -1, "signed integer overflow"); \
+        } \
+        static inline T c6_div_##name(T a, T b, C6_AT) { \
+            c6_check_division_##name(a, b, line, column); \
+            return a / b; \
+        } \
+        static inline T c6_rem_##name(T a, T b, C6_AT) { \
+            c6_check_division_##name(a, b, line, column); \
+            return a % b; \
+        } \
+        static inline T c6_shl_##name(T a, T b, C6_AT) { \
+            c6_check_shift_##name(b, line, column); \
+            C6_CHECK(a >= 0, "left shift of a negative number"); \
+            C6_CHECK(a <= max >> b, "signed integer overflow"); \
+            return a << b; \
+        }
 
-    static inline void c6_check_division(int a, int b, C6_AT) {
-        C6_CHECK(b != 0, "division by zero");
-        C6_CHECK(a != -2147483647 - 1 || b != -1, "signed integer overflow");
-    }
-    static inline int c6_div(int a, int b, C6_AT) {
-        c6_check_division(a, b, line, column);
-        return a / b;
-    }
-    static inline int c6_rem(int a, int b, C6_AT) {
-        c6_check_division(a, b, line, column);
-        return a % b;
-    }
+    #define C6_WRAPPING(T, name, op, symbol) \
+        static inline T c6_##op##_##name(T a, T b, C6_AT) { \
+            return (T)((unsigned long long)a symbol b); \
+        }
+    #define C6_UNSIGNED(T, name) \
+        C6_EVERY(T, name) \
+        C6_WRAPPING(T, name, add, +) \
+        C6_WRAPPING(T, name, sub, -) \
+        C6_WRAPPING(T, name, mul, *) \
+        static inline T c6_div_##name(T a, T b, C6_AT) { \
+            C6_CHECK(b != 0, "division by zero"); \
+            return a / b; \
+        } \
+        static inline T c6_rem_##name(T a, T b, C6_AT) { \
+            C6_CHECK(b != 0, "division by zero"); \
+            return a % b; \
+        } \
+        static inline T c6_shl_##name(T a, T b, C6_AT) { \
+            c6_check_shift_##name(b, line, column); \
+            return (T)((unsigned long long)a << b); \
+        }
 
-    static inline void c6_check_shift(int b, C6_AT) {
-        C6_CHECK(b >= 0 && b <= 31, "shift count out of range");
+    #ifdef __CHAR_UNSIGNED__
+    C6_UNSIGNED(char, char)
+    #else
+    C6_SIGNED(char, char, __SCHAR_MAX__)
+    #endif
+    C6_SIGNED(signed char, schar, __SCHAR_MAX__)
+    C6_SIGNED(short, short, __SHRT_MAX__)
+    C6_SIGNED(int, int, __INT_MAX__)
+    C6_SIGNED(long, long, __LONG_MAX__)
+    C6_SIGNED(long long, llong, __LONG_LONG_MAX__)
+    C6_UNSIGNED(unsigned char, uchar)
+    C6_UNSIGNED(unsigned short, ushort)
+    C6_UNSIGNED(unsigned int, uint)
+    C6_UNSIGNED(unsigned long, ulong)
+    C6_UNSIGNED(unsigned long long, ullong)
+
+    #define C6_FITS(condition) C6_CHECK(condition, "the operand of `#narrow` does not fit")
+    static inline long long c6_narrow_signed(long long value, long long min, unsigned long long max, C6_AT) {
+        C6_FITS(value >= min && (value < 0 || (unsigned long long)value <= max));
+        return value;
     }
-    static inline int c6_shl(int a, int b, C6_AT) {
-        c6_check_shift(b, line, column);
-        C6_CHECK(a >= 0, "left shift of a negative number");
-        C6_CHECK(a <= 2147483647 >> b, "signed integer overflow");
-        return a << b;
-    }
-    static inline int c6_shr(int a, int b, C6_AT) {
-        c6_check_shift(b, line, column);
-        return a >> b;
+    static inline unsigned long long c6_narrow_unsigned(unsigned long long value, unsigned long long max, C6_AT) {
+        C6_FITS(value <= max);
+        return value;
     }
 
     static inline void* c6_present(const void* pointer, C6_AT) {
@@ -80,16 +130,16 @@ int f(int int_, bool b) {
             {
                 {
                     if ((c6_1_b ? (!c6_main_fad58de7_on) : false)) {
-                        c6_main_fad58de7_count = c6_add(c6_main_fad58de7_count, c6_0_int_, 5, 45);
+                        c6_main_fad58de7_count = c6_add_int(c6_main_fad58de7_count, c6_0_int_, 5, 45);
                     } else {
-                        return (~c6_0_int_);
+                        return ((int)~c6_0_int_);
                     }
                 }
             }
         }
         c6_end_2:;
         int c6_4_tmp = putchar((c6_1_b ? 1 : 2));
-        return c6_shl(c6_main_fad58de7_count, 1, 7, 18);
+        return c6_shl_int(c6_main_fad58de7_count, 1, 7, 18);
     }
     |}]
 

@@ -1,0 +1,168 @@
+error: there is no type `short long`
+    ┌─ integer_mistakes.c6:1:1
+  1 │  short long a = 1;
+    │  ^^^^^^^^^^ not a type of C's
+error: there is no type `unsigned signed`
+    ┌─ integer_mistakes.c6:2:1
+  2 │  unsigned signed b = 1;
+    │  ^^^^^^^^^^^^^^^ not a type of C's
+error: there is no type `long char`
+    ┌─ integer_mistakes.c6:3:1
+  3 │  long char c = 'c';
+    │  ^^^^^^^^^ not a type of C's
+error: there is no type `long long long`
+    ┌─ integer_mistakes.c6:4:1
+  4 │  long long long d = 1;
+    │  ^^^^^^^^^^^^^^ not a type of C's
+error: there is no type `int int`
+    ┌─ integer_mistakes.c6:5:1
+  5 │  int int e = 1;
+    │  ^^^^^^^ not a type of C's
+error: the value of a literal must fit its type, `signed char`
+    ┌─ integer_mistakes.c6:7:12
+  7 │  int8_t f = 128;
+    │             ^^^ does not fit
+error: the value of a literal must fit its type, `signed char`
+    ┌─ integer_mistakes.c6:8:13
+  8 │  int8_t g = -129;
+    │              ^^^ does not fit
+error: the value of a literal must fit its type, `unsigned char`
+    ┌─ integer_mistakes.c6:9:13
+  9 │  uint8_t h = 256;
+    │              ^^^ does not fit
+error: the value of a literal must fit an integer type
+    ┌─ integer_mistakes.c6:10:14
+ 10 │  uint64_t i = 18446744073709551616;
+    │               ^^^^^^^^^^^^^^^^^^^^ does not fit
+error: the value of a literal must fit its type, `char`
+    ┌─ integer_mistakes.c6:11:10
+ 11 │  char j = 0x80;
+    │           ^^^^ does not fit
+error: expected a value of type `int`
+    ┌─ integer_mistakes.c6:12:9
+ 12 │  int k = 5u;
+    │          ^^ has type `unsigned int`
+    = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits
+error: expected a value of type `int`
+    ┌─ integer_mistakes.c6:13:9
+ 13 │  int l = 10L;
+    │          ^^^ has type `long`
+    = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits
+error: the value of a literal must fit its type, `bool`
+    ┌─ integer_mistakes.c6:15:10
+ 15 │  bool n = 2;
+    │           ^ does not fit
+error: expected a value of type `int`
+    ┌─ integer_mistakes.c6:19:9
+ 19 │      n = small;
+    │          ^^^^^ has type `signed char`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `signed char`
+    ┌─ integer_mistakes.c6:20:13
+ 20 │      small = n;
+    │              ^ has type `int`
+    = a value may not fit: `#narrow(signed char, ...)` checks that it does, and `#trunc` keeps its low bits
+error: expected a value of type `int`
+    ┌─ integer_mistakes.c6:21:9
+ 21 │      n = l;
+    │          ^ has type `long`
+    = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits
+error: expected a value of type `long`
+    ┌─ integer_mistakes.c6:22:9
+ 22 │      l = n;
+    │          ^ has type `int`
+    = write the conversion: `#as(long, ...)`
+error: expected a value of type `long`
+    ┌─ integer_mistakes.c6:23:9
+ 23 │      l = ll;
+    │          ^^ has type `long long`
+    = write the conversion: `#as(long, ...)`
+error: expected a value of type `unsigned int`
+    ┌─ integer_mistakes.c6:24:9
+ 24 │      u = n;
+    │          ^ has type `int`
+    = a value may not fit: `#narrow(unsigned int, ...)` checks that it does, and `#trunc` keeps its low bits
+error: expected a value of type `int`
+    ┌─ integer_mistakes.c6:25:9
+ 25 │      n = u;
+    │          ^ has type `unsigned int`
+    = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits
+error: expected a value of type `char`
+    ┌─ integer_mistakes.c6:26:9
+ 26 │      c = s;
+    │          ^ has type `signed char`
+    = write the conversion: `#as(char, ...)`
+error: expected a value of type `int`
+    ┌─ integer_mistakes.c6:27:9
+ 27 │      n = c;
+    │          ^ has type `char`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `unsigned char`
+    ┌─ integer_mistakes.c6:28:12
+ 28 │      byte = b;
+    │             ^ has type `bool`
+    = write the conversion: `#as(unsigned char, ...)`
+error: expected a value of type `bool`
+    ┌─ integer_mistakes.c6:29:9
+ 29 │      b = byte;
+    │          ^^^^ has type `unsigned char`
+    = compare it: `... != 0`
+error: expected a value of type `int*`
+    ┌─ integer_mistakes.c6:30:9
+ 30 │      p = byte;
+    │          ^^^^ has type `unsigned char`
+    = the null pointer is written `nullptr`
+error: both operands of `+` must have the same type
+    ┌─ integer_mistakes.c6:31:5
+ 31 │      n + l;
+    │      ^^^^^ `int` and `long`
+    = write the conversion: `#as(long, ...)`
+error: both operands of `+` must have the same type
+    ┌─ integer_mistakes.c6:32:5
+ 32 │      l + n;
+    │      ^^^^^ `long` and `int`
+    = write the conversion: `#as(long, ...)`
+error: both operands of `+` must have the same type
+    ┌─ integer_mistakes.c6:33:5
+ 33 │      n + u;
+    │      ^^^^^ `int` and `unsigned int`
+    = neither type has every value of the other
+error: both operands of `==` must have the same type
+    ┌─ integer_mistakes.c6:34:5
+ 34 │      u == n;
+    │      ^^^^^^ `unsigned int` and `int`
+    = neither type has every value of the other
+error: both operands of `<<` must have the same type
+    ┌─ integer_mistakes.c6:35:5
+ 35 │      small << n;
+    │      ^^^^^^^^^^ `signed char` and `int`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `long`
+    ┌─ integer_mistakes.c6:36:10
+ 36 │      l += n;
+    │           ^ has type `int`
+    = write the conversion: `#as(long, ...)`
+error: the value of a literal must fit its type, `unsigned char`
+    ┌─ integer_mistakes.c6:37:12
+ 37 │      byte + 256;
+    │             ^^^ does not fit
+error: expected a value of type `unsigned long*`
+    ┌─ integer_mistakes.c6:38:21
+ 38 │      size_t* wrong = &l;
+    │                      ^^ has type `long*`
+error: expected a value of type `long*`
+    ┌─ integer_mistakes.c6:39:24
+ 39 │      long* also_wrong = &ll;
+    │                         ^^^ has type `long long*`
+error: no module named `size_t` is in scope
+    ┌─ integer_mistakes.c6:42:1
+ 42 │  size_t::x y = 1;
+    │  ^^^^^^ not a module
+error: expected a value
+    ┌─ integer_mistakes.c6:43:17
+ 43 │  void shadow() { size_t = 1; }
+    │                  ^^^^^^ a type
+error: expected a value
+    ┌─ integer_mistakes.c6:44:15
+ 44 │  void call() { size_t(1); }
+    │                ^^^^^^ a type

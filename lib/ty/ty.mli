@@ -3,7 +3,7 @@
 module Struct_id = Symbol.Struct_id
 
 type t =
-  | Int
+  | Integer of Integer.t
   | Bool
   | Void
   | Pointer of t  (** never null; to [Void], C's untyped pointer *)

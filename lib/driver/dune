@@ -11,6 +11,8 @@
   cst
   ast
   symbol
+  integer
+  target
   ty
   modules
   resolve

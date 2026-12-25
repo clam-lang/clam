@@ -1,0 +1,5 @@
+(library
+ (name macro)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx token ast))

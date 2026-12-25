@@ -6,7 +6,7 @@ error: `alignof` is not implemented yet
     ┌─ not_implemented_expressions.c6:3:9
   3 │      a = alignof(int);
     │          ^^^^^^^^^^^^ 
-error: macros in expressions are not implemented yet
+error: this macro is not implemented yet
     ┌─ not_implemented_expressions.c6:4:9
   4 │      a = #line;
     │          ^^^^^ 

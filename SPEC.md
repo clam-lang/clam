@@ -424,10 +424,11 @@ type-argument:
 
 `#as(T, x)` converts `x` to type `T`. It is a built-in macro (section 8); there is no conversion operator.
 
-- It is valid when every value of the type of `x` has a value in `T`, or when `x` coerces to `T`.
+- It is valid when every value of the type of `x` has a value in `T`, or when `x` coerces to `T`. `T` is the type required of `x`, so `#as(uint8_t, 5)` is valid and `#as(uint8_t, 300)` is an error.
 - Any other conversion is an error. A numeric conversion that can lose information is written with one of two other macros:
   - `#trunc(T, x)` converts an integer to the integer type `T` by keeping its low bits, as a conversion to an unsigned type does in C23.
-  - `#narrow(T, x)` gives the same value in `T`. That `T` can represent it is checked (see Checks).
+  - `#narrow(T, x)` gives the same value in `T`, both integer types. That `T` can represent it is checked (see Checks).
+  - Neither gives `x` a type: in `#trunc(uint8_t, 300)` the literal is an `int`. A `bool` is not an integer here, and is converted with `#as`.
 - **Unspecified**: how these apply to floating types.
 - `#as` does not convert one pointer type to another, remove `const`, or convert between integers and pointers. Those are library functions (the `ptr` module).
 
@@ -449,10 +450,10 @@ A coercion is a conversion the compiler inserts. These are all of them:
 
 ### Literals
 
-- A numeric literal with no suffix has no type of its own. It takes the type its context requires, which may be any arithmetic type: `long l = 5;`, `float f = 1;`. If the value does not fit that type, it is an error.
+- A numeric literal with no suffix has no type of its own. It takes the type its context requires, which may be any arithmetic type: `long l = 5;`, `float f = 1;`. If the value does not fit that type, it is an error. A `-` directly before an integer literal counts as part of its value where the type is signed, so `int8_t n = -128;` is valid, as in C.
 - A numeric literal with a suffix has the type C23 gives it (6.4.4): `1.0f` is a `float` and `5UL` an `unsigned long`. It does not take another type from context.
 - A character constant behaves as an unsuffixed integer literal with the character's value: `char c = 'a';` and `int ch = 'a';` are both valid.
-- Where the context does not require a type, an unsuffixed numeric literal has the type C23 gives it (6.4.4): an integer literal is an `int` if its value fits and otherwise a wider type, starting with `long`, and a floating literal is a `double`. A character constant is an `int`. Examples are `auto x = 5;`, `while (1)` and `1 < 2`. When both operands of an operator are such literals, both take the wider of the two types: `1 < 3000000000` compares two `long`s, and `1 + 0.5` adds two `double`s.
+- Where the context does not require a type, an unsuffixed numeric literal has the type C23 gives it (6.4.4): an integer literal is an `int` if its value fits and otherwise a wider type, starting with `long`, and a floating literal is a `double`. A character constant is an `int`. Examples are `auto x = 5;`, `while (1)` and `1 < 2`. When both operands of an operator are such literals, both take the wider of the two types: `1 < 3000000000` compares two `long`s, and `1 + 0x80000000` adds two `unsigned int`s, since of two types of one rank the unsigned one is the wider, as in C (6.3.1.8); and `1 + 0.5` adds two `double`s.
 - `"hello"` has type `const char[]`. It is a slice of 5 elements with static storage duration, and no NUL follows it.
 - `c"hello"` has type `const char*` and points to the 6 bytes of a C23 string literal, including the terminating NUL.
 - A string literal with an encoding prefix is likewise a slice with static storage duration and no terminator. `u8"..."` has type `const char8_t[]`, `u"..."` `const char16_t[]`, `U"..."` `const char32_t[]` and `L"..."` `const wchar_t[]`.

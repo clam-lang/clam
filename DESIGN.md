@@ -452,7 +452,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - There are no implicit numeric conversions. `int` to `long` is written `#as(long, i)`, and mixed arithmetic needs both operands converted to one type.
 - `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy one says what happens to a value that does not fit: `#trunc(T, x)` keeps the low bits, and `#narrow(T, x)` checks that it fits.
 - There are no integer promotions. `uint8_t + uint8_t` is a `uint8_t`, as in Rust, Zig and Go, so that `c = a + b` needs no conversion. It wraps where C would have computed in `int`, as in `(a + b) / 2`.
-- A numeric literal has no fixed type. It takes the type its context requires, so `long l = 5;` and `float f = 1;` need no conversion. It is an error if the value does not fit.
+- A numeric literal has no fixed type. It takes the type its context requires, so `long l = 5;` and `float f = 1;` need no conversion. It is an error if the value does not fit. `int8_t n = -128;` is valid, as in C, though 128 alone does not fit.
 - Where the context requires no type, as in `auto x = 5;` or `while (1)`, a literal has the type C gives it: an integer literal is an `int`, or a `long` if it does not fit, and a floating literal is a `double`. Two literals of different types take the wider: `1 < 3000000000` compares two `long`s.
 - A suffix fixes the type, as in C: `1.0f` is a `float` and `5UL` an `unsigned long`.
 - A character constant adapts the same way as an unsuffixed integer literal: `char c = 'a';` and `int ch = 'a';` both work. It is not an `int` as in C.

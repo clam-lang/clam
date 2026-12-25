@@ -1,9 +1,5 @@
-int a = 5u;
-int b = 10L;
+int a = 5wb;
+int b = 'é';
 int c = '\x41';
 int d = 1.5;
 int e = "text";
-
-void f() {
-    if (5u) {}
-}

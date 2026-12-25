@@ -1,0 +1,109 @@
+extern int putchar(int c);
+
+void digits(uint64_t n) {
+    if (n >= 10) digits(n / 10);
+    putchar('0' + #trunc(int, n % 10));
+}
+
+void print(int64_t n) {
+    if (n < 0) {
+        putchar('-');
+        digits(0 - #trunc(uint64_t, n));
+    } else digits(#trunc(uint64_t, n));
+    putchar(' ');
+}
+
+void print_unsigned(uint64_t n) {
+    digits(n);
+    putchar(' ');
+}
+
+void end() { putchar('\n'); }
+
+type Pixel = struct { uint8_t r; uint8_t g; int16_t depth; };
+
+int64_t smallest = -9223372036854775808;
+uint64_t largest = 18446744073709551615;
+int8_t constant_narrow = #narrow(int8_t, 100 + 27);
+uint8_t constant_trunc = #trunc(uint8_t, 0x1234);
+unsigned wrapped = 0 - 1;
+
+int kind(char c) {
+    switch (c) {
+        case 'a': case 'b': return 1;
+        case '\n': return 2;
+        default: return 3;
+    }
+}
+
+int main() {
+    print(smallest);
+    print_unsigned(largest);
+    print(#as(int64_t, constant_narrow));
+    print(#as(int64_t, constant_trunc));
+    print(#as(int64_t, wrapped));
+    end();
+
+    uint8_t a = 200;
+    uint8_t b = 100;
+    uint8_t sum = a + b;
+    print(#as(int64_t, sum));
+    print(#as(int64_t, (a + b) / 2));
+    print(#as(int64_t, ~a));
+    print(#as(int64_t, a << 1));
+    print(#as(int64_t, -b));
+    b -= 101;
+    print(#as(int64_t, b));
+    b++;
+    print(#as(int64_t, b));
+    uint16_t square = 65535;
+    square *= square;
+    print(#as(int64_t, square));
+    end();
+
+    int8_t low = -128;
+    print(#as(int64_t, low));
+    print(#as(int64_t, low >> 3));
+    print(#as(int64_t, low / 2));
+    print(#as(int64_t, low % 3));
+    low++;
+    print(#as(int64_t, -low));
+    end();
+
+    print(#as(int64_t, #trunc(int8_t, 200)));
+    print(#as(int64_t, #trunc(uint8_t, -1)));
+    print(#as(int64_t, #narrow(uint8_t, 255)));
+    print(#as(int64_t, #narrow(char, square)));
+    print(#as(int64_t, true));
+    end();
+
+    long l = 5000000000;
+    print(#as(int64_t, l * 2));
+    print(#as(int64_t, 1 << 20));
+    print(#as(int64_t, 5 + 3000000000));
+    print(#as(int64_t, 0xFFFFFFFF));
+    print(#as(int64_t, 10u / 3));
+    unsigned long long shifted = 1;
+    shifted <<= 63;
+    print_unsigned(#as(uint64_t, shifted));
+    size_t length = 3;
+    ptrdiff_t back = -3;
+    print(#as(int64_t, back));
+    print_unsigned(#trunc(uint64_t, length));
+    end();
+
+    if (1 < 3000000000) print(1);
+    if (3000000000) print(2);
+    if (l > 4999999999) print(3);
+    if (a > 127) print(4);
+    end();
+
+    Pixel p = { .r = 255, .g = a, .depth = -300 };
+    p.r += 2;
+    print(#as(int64_t, p.r));
+    print(#as(int64_t, p.depth));
+    print(#as(int64_t, kind('b')));
+    print(#as(int64_t, kind('\n')));
+    print(#as(int64_t, kind('z')));
+    end();
+}

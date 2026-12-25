@@ -146,7 +146,7 @@ and operand_s = function
       form "either"
         [
           form "type" [ opt either_type_s (Type_or_expr.as_type e) ];
-          form "expr" [ opt either_expr_s (Type_or_expr.as_expr e) ];
+          form "expr" [ opt expr_s (Type_or_expr.as_expr e) ];
         ]
 
 and either_type_s = function
@@ -155,13 +155,6 @@ and either_type_s = function
       form "array" [ opt expr_s length; either_type_s elem ]
   | Either_function { result; params } ->
       form "fn" (either_type_s result :: List.map either_type_s params)
-
-and either_expr_s = function
-  | Either_path p -> path_s p
-  | Either_index { base; index } ->
-      form "index" [ either_expr_s base; opt expr_s index ]
-  | Either_call { callee; args } ->
-      form "call" (either_expr_s callee :: List.map either_expr_s args)
 
 and alignas_s a = form "alignas" [ opt operand_s (Alignas.operand a) ]
 

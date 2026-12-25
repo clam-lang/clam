@@ -6,5 +6,6 @@ val emit : Core.t -> string
 val entry_point : main:Symbol.t -> string
 (** The C source of a `main` that calls the program's. *)
 
-val runtime : string
-(** The C source that every program needs once, whatever its modules. *)
+val runtime : Target.t -> string
+(** The C source that every program needs once, whatever its modules. It does
+    not compile where C's types are not those of the target. *)

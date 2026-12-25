@@ -1,0 +1,2 @@
+unsigned_divide_by_zero.c6:3:11: check failed: division by zero
+exit status 134

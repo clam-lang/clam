@@ -140,16 +140,29 @@ module Type_or_expr = struct
         let params = List.filter_map as_type (Neutral_args.args args) in
         apply_type (Either_function { result = ty; params }) rest
 
-  let rec as_expr n =
-    path n
-    |> Option.map (fun p ->
-        groups n |> List.fold ~init:(Either_path p) apply_expr)
+  let tree kind children : Cst.t = { kind; children }
 
-  and apply_expr e = function
-    | Group_index i -> Either_index { base = e; index = Neutral_index.expr i }
-    | Group_args args ->
-        let args = List.filter_map as_expr (Neutral_args.args args) in
-        Either_call { callee = e; args }
+  let rec expr_tree (n : Cst.t) =
+    match n.children with
+    | first :: groups ->
+        List.fold ~init:(tree Cst.EPath [ first ]) apply_expr groups
+    | [] -> tree Cst.EPath []
+
+  and apply_expr e : Cst.child -> Cst.t = function
+    | Tree { kind = NeutralIndex; children } ->
+        tree Cst.EIndex (Tree e :: children)
+    | Tree { kind = NeutralArgs; children } ->
+        let args = tree Cst.ArgList (List.map argument children) in
+        tree Cst.ECall [ Tree e; Tree args ]
+    | Tree _ | Token _ -> failwith "what follows the path is not a group"
+
+  and argument : Cst.child -> Cst.child = function
+    | Tree ({ kind = TypeOrExpr; _ } as n) -> Tree (expr_tree n)
+    | (Tree _ | Token _) as other -> other
+
+  let as_expr n =
+    path n
+    |> Option.and_then (fun _ -> expr (Node.root (expr_tree (syntax n).green)))
 end
 
 module Type = struct

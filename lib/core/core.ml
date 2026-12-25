@@ -5,7 +5,7 @@
 type position = Source.Lines.position
 
 type ty =
-  | Int32
+  | Integer of Integer.t
   | Bool
   | Pointer of ty  (** may be null; the checker has kept nulls away *)
   | Void_pointer
@@ -22,7 +22,7 @@ type member = { index : int; name : string }
 (** Of a struct, by its place among the members; the name is for people. *)
 
 type constant =
-  | Int32_value of int
+  | Integer_value of { ty : Integer.t; value : Z.t }
   | Bool_value of bool
   | Null
   | Address of { global : global; members : member list }
@@ -36,15 +36,30 @@ type expr =
   | Member_of of expr * member
   | Make_struct of Symbol.Struct_id.t * expr list
       (** a value for each member *)
-  | Cast of ty * expr  (** from a pointer to another pointer type *)
+  | Cast of ty * expr
+      (** from a pointer to another pointer type, or from an integer or a [Bool]
+          to an integer type, keeping the low bits *)
+  | Narrow of {
+      from : Integer.t;
+      into : Integer.t;
+      value : expr;
+      at : position;
+    }  (** One that [into] does not have is a failed check. *)
   | Assert_present of { ty : ty; pointer : expr; at : position }
       (** a pointer of that type. One that is null is a failed check. *)
-  | Arith of { op : Operator.arith; lhs : expr; rhs : expr; at : position }
-      (** on [Int32]. What C23 leaves undefined for the operator is a failed
-          check. *)
-  | Bit_not of expr
+  | Arith of {
+      op : Operator.arith;
+      ty : Integer.t;
+      lhs : expr;
+      rhs : expr;
+      at : position;
+    }
+      (** Both operands and the result have the type: there are no promotions.
+          One that is unsigned wraps. What C23 leaves undefined for the operator
+          is a failed check. *)
+  | Bit_not of Integer.t * expr
   | Compare of Operator.compare * expr * expr
-  | Is_nonzero of expr  (** of an [Int32] or a pointer, as a [Bool] *)
+  | Is_nonzero of expr  (** of an integer or a pointer, as a [Bool] *)
   | Not of expr  (** of a [Bool] *)
   | Select of { condition : expr; then_ : expr; else_ : expr }
       (** evaluates only the one it selects *)

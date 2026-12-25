@@ -10,6 +10,10 @@
   ast
   symbol
   operator
+  integer
+  zarith
+  target
+  macro
   ty
   modules
   resolve

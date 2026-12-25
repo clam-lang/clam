@@ -25,10 +25,14 @@ module type S = sig
 
   val empty : t
 
+  val prelude : Target.t -> t
+  (** The types that every module has without an include. *)
+
   val union : t -> t -> t
   (** Of different modules, or of a module and its own interface. *)
 
   val read :
+    Target.t ->
     Modules.t ->
     Symbol.Struct_id.origin ->
     declared:t ->

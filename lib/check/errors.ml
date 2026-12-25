@@ -14,19 +14,37 @@ let may_be_null =
   "it may be null: check it first, as in `if (p)`, or write `p!` where it \
    never is"
 
+let written_as ty =
+  Format.asprintf "write the conversion: `#as(%a, ...)`" Ty.pp ty
+
+let may_lose ty =
+  Format.asprintf
+    "a value may not fit: `#narrow(%a, ...)` checks that it does, and `#trunc` \
+     keeps its low bits"
+    Ty.pp ty
+
+(* How to convert to an integer type what does not have it. *)
+let integer_note (into : Integer.t) (from : Integer.t) =
+  if Integer.contains into from then written_as (Integer into)
+  else may_lose (Integer into)
+
+let compare_with_zero = "compare it: `... != 0`"
+
 let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   match (expected, found) with
-  | Int, Bool -> [ "write the conversion: `#as(int, ...)`" ]
-  | Bool, Int -> [ "compare it: `... != 0`" ]
-  | (Pointer _ | Optional _), Int -> [ use_nullptr ]
+  | Integer _, Bool -> [ written_as expected ]
+  | Integer into, Integer from -> [ integer_note into from ]
+  | Bool, Integer _ -> [ compare_with_zero ]
+  | (Pointer _ | Optional _), Integer _ -> [ use_nullptr ]
   | Pointer _, Optional _ -> [ may_be_null ]
   | Pointer _, Nullptr -> [ "a pointer that may be null is a `T*?`" ]
   | Struct a, Struct b
     when Option.is_none (Ty.Struct_id.name a)
          && Option.is_none (Ty.Struct_id.name b) ->
       [ "each `struct { ... }` that is written is a type of its own" ]
-  | (Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Error), _
-    ->
+  | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+      | Error ),
+      _ ) ->
       []
 
 let mismatch span ~expected ~found =
@@ -38,11 +56,15 @@ let mismatch span ~expected ~found =
 
 let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
   match (lhs, rhs) with
-  | (Pointer _ | Optional _), Int | Int, (Pointer _ | Optional _) ->
+  | (Pointer _ | Optional _), Integer _ | Integer _, (Pointer _ | Optional _) ->
       [ use_nullptr ]
+  | Integer a, Integer b when Integer.contains a b -> [ written_as lhs ]
+  | Integer a, Integer b when Integer.contains b a -> [ written_as rhs ]
+  | Integer _, Integer _ -> [ "neither type has every value of the other" ]
   | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
-  | (Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Error), _
-    ->
+  | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+      | Error ),
+      _ ) ->
       []
 
 let operands_differ span ~operator ~lhs ~rhs =
@@ -101,7 +123,7 @@ let unset span name (ty : Ty.t) =
   let notes =
     match ty with
     | Struct _ -> [ "a struct is assigned to as a whole, not by its members" ]
-    | Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Error -> []
+    | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Error -> []
   in
   Diagnostic.error span ~label:"may not have a value yet" ~notes
     (Format.asprintf "`%s` must be assigned before it is used" name)
@@ -154,6 +176,43 @@ let does_not_fit span ty =
   Diagnostic.error span ~label:"does not fit"
     (Format.asprintf "the value of a literal must fit its type, `%a`" Ty.pp ty)
 
+let too_large span =
+  Diagnostic.error span ~label:"does not fit"
+    "the value of a literal must fit an integer type"
+
+(* Conversions *)
+
+let conversion_arguments span macro =
+  Diagnostic.error span ~label:"not a type and a value"
+    (Format.asprintf "`%s` must be given a type and a value: `%s(T, x)`" macro
+       macro)
+
+let no_conversion span ~(from : Ty.t) ~(into : Ty.t) =
+  let notes =
+    match (from, into) with
+    | Integer _, Integer _ -> [ may_lose into ]
+    | Integer _, Bool -> [ compare_with_zero ]
+    | Optional _, Pointer _ -> [ may_be_null ]
+    | _ -> []
+  in
+  let from, into = pair from into in
+  Diagnostic.error span
+    ~label:(Format.asprintf "from `%s` to `%s`" from into)
+    ~notes "`#as` must be given a type that has every value of its operand's"
+
+let not_integers span macro ~(from : Ty.t) ~(into : Ty.t) =
+  let notes =
+    match (from, into) with
+    | Bool, Integer _ -> [ written_as into ]
+    | Integer _, Bool -> [ compare_with_zero ]
+    | _ -> []
+  in
+  let from, into = pair from into in
+  Diagnostic.error span
+    ~label:(Format.asprintf "from `%s` to `%s`" from into)
+    ~notes
+    (Format.asprintf "`%s` must convert an integer to an integer type" macro)
+
 let not_a_value span =
   Diagnostic.error span ~label:"has type `void`"
     "a value of type `void` must not be used"
@@ -196,6 +255,7 @@ let undefined_label : Constant.undefined -> string = function
   | Division_by_zero -> "divides by zero"
   | Shift_count -> "shifts by a count out of range"
   | Shift_of_negative -> "shifts a negative number left"
+  | Does_not_fit -> "does not fit in the type it is converted to"
 
 let inferred_without_initializer span =
   Diagnostic.error span ~label:"no initializer"

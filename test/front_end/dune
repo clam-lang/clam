@@ -10,6 +10,7 @@
   parser
   ast
   symbol
+  target
   modules
   interface
   resolve

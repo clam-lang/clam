@@ -6,6 +6,8 @@
 
 `Interface.Elaborate` turns a written type into a `Ty.t` and reports the types that are not implemented. `Check` uses it too, for the types in function bodies.
 
+- `Target` has what the machine decides: the sign of `char`, and which types `int64_t` and `wchar_t` are. The only target is the machine the compiler was built for.
+- `Prelude` has the names that every module has without an include, such as `size_t`. `Modules.lookup` finds them where the module has no such name, and `Interface.prelude` has their types.
 - A named type is only another name for its type, so `Ty.t` has no constructor for one. A type is defined when it is first used, which finds a type defined as itself.
 - A struct is known by the place of its body (`Symbol.Struct_id`): the module, whether it is in the `.c6` or the `.c6i`, and the offset. Its members are in a separate map, and are elaborated after the names are bound (`Elaborate.finish`), so that a struct can have a pointer to itself. A member that has its own struct in it by value is reported and becomes `Ty.Error`, so that later phases can walk a struct's members without a check for cycles.
 
@@ -17,9 +19,11 @@ Every declaration of a name must have the same type. The parts that differ becom
 
 - An expression is checked against a type (`expr`) or its type is found (`infer`). `expr` inserts a `Coerce` where the types differ and `Ty.coerces` allows it. `==`, `!=` and `?:` do the same to one operand.
 - `locate` says whether an expression is in a place, as a variable, a member of one or what a pointer points to is, or only a value. Reading, assigning to and taking the address of an expression all go through it.
+- `Integer.t` is every integer type of C, with its width, its sign and the values it has. Two are one type only if C says so. Values are arbitrary-precision (`Z.t`), in literals and in constants, and are checked or wrapped to the type after each operation.
+- `#as`, `#trunc` and `#narrow` become a `Convert`, a `Narrow` or a `Coerce`. `Macro.conversion` says which one a macro is. An argument such as `f(x)`, which the parser cannot tell from a type, is read as an expression with `Type_or_expr.as_expr`.
 - A braced initializer becomes `Members`, with every member once, in the order written. One that is left out is reported.
 - The type that is required of a `?:` is required of each branch, so that a branch can be a braced initializer.
-- A literal, or arithmetic on nothing but literals, is *untyped* (`is_untyped`). It takes the type its context requires, or the other operand's. With neither it is an `int`, and a literal that needs a wider type is not implemented.
+- A literal, or arithmetic on nothing but literals, is *untyped* (`is_untyped`). It takes the type its context requires, or the other operand's. With neither it is the widest of the types that C gives its literals (`own_type`). A `-` directly before a literal is part of its value, since the smallest value of a type has no literal of its own.
 - `Constant.eval` evaluates the initializer of a module's variable, which can be a struct or the address of a module's variable. It rejects what a check would stop at run time.
 - `Statement` gives each loop and `switch` a `Typed.label`, and finds the one that each `break` and `continue` means. `fallthrough;` becomes the `ending` of its clause.
 - `Flow` holds what is known at the point the check has reached: whether control can get there, which variables may have no value yet, and which optionals were found not to be null. `Statement` moves it along the paths of the function: `goto` and `arrive` join what is known where paths meet, as after a `break`. `Expression.condition` gives what is known where a condition holds and where it fails.

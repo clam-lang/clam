@@ -1,0 +1,29 @@
+uint8_t a = 255 + 1;
+uint8_t b = -1;
+int8_t c = 127 + 1;
+int8_t d = -128 / -1;
+long e = 9223372036854775807 + 1;
+uint64_t f = 18446744073709551615 + 1;
+int8_t g = 1 << 7;
+uint8_t h = 1 << 7;
+uint8_t i = 1 << 8;
+unsigned j = 1u / 0;
+int8_t k = -(-128);
+int8_t l = #trunc(int8_t, 128);
+uint8_t m = #narrow(uint8_t, -1);
+
+void f1(uint8_t n, long l) {
+    switch (n) {
+        case 1:
+        case 0 - 255:
+        case 256:
+        case -1:
+        default:
+    }
+    switch (l) {
+        case 3000000000:
+        case 3000000000:
+        case 1u:
+        default:
+    }
+}

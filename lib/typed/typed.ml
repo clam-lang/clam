@@ -15,7 +15,7 @@ type member = { index : int; name : string }
 type expr = { desc : desc; ty : Ty.t }
 
 and desc =
-  | Int of int
+  | Int of Z.t  (** of the type of the whole, which has the value *)
   | Bool of bool
   | Null
   | Load of place  (** the value a place has *)
@@ -25,6 +25,11 @@ and desc =
   | Members of (member * expr) list
       (** a struct, with every member once, in the order of evaluation *)
   | Coerce of expr  (** to the type of the whole *)
+  | Convert of expr
+      (** an integer or a `bool` to the integer type of the whole, keeping the
+          low bits *)
+  | Narrow of { value : expr; at : Span.t }
+      (** an integer to the integer type of the whole, checked to have it *)
   | Call of { callee : Symbol.t; args : expr list }
   | Negate of { operand : expr; at : Span.t }
   | Bit_not of expr
@@ -91,7 +96,7 @@ and case = Value of constant | Default
 and ending = Leaves | Falls_through
 
 and constant =
-  | Int_value of int
+  | Int_value of { ty : Integer.t; value : Z.t }
   | Bool_value of bool
   | Null_value
   | Address of { variable : Symbol.t; members : member list }

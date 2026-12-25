@@ -1,0 +1,11 @@
+(library
+ (name target)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx integer))
+
+(rule
+ (with-stdout-to
+  build_machine.ml
+  (echo
+   "let system = \"%{system}\"\nlet architecture = \"%{architecture}\"\n")))

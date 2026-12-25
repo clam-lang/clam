@@ -2,4 +2,4 @@
  (name resolve)
  (flags
   (:standard -open Stdx))
- (libraries stdx source token cst ast symbol modules))
+ (libraries stdx source token cst ast symbol macro modules))

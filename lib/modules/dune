@@ -2,4 +2,4 @@
  (name modules)
  (flags
   (:standard -open Stdx))
- (libraries stdx source token cst ast symbol))
+ (libraries stdx source token cst ast symbol prelude))

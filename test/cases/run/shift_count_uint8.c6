@@ -1,0 +1,4 @@
+int main() {
+    uint8_t n = 1;
+    n = n << 8;
+}

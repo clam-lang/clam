@@ -11,4 +11,5 @@
   dune
   cmdliner
   grace
+  zarith
   (ppx_expect :with-test)))

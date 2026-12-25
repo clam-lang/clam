@@ -3,6 +3,7 @@ module Diagnostic = Source.Diagnostic
 module Struct_id = Symbol.Struct_id
 
 type t = {
+  target : Target.t;
   module_ : Symbol.Module_id.t;
   origin : Struct_id.origin;
   name : t -> path -> Ty.t;
@@ -11,8 +12,8 @@ type t = {
   mutable diagnostics : Diagnostic.t list;  (** the last one first *)
 }
 
-let create module_ origin ~structs ~name =
-  { module_; origin; name; waiting = []; structs; diagnostics = [] }
+let create target module_ origin ~structs ~name =
+  { target; module_; origin; name; waiting = []; structs; diagnostics = [] }
 
 let structs t = t.structs
 let diagnostics t = List.rev t.diagnostics
@@ -32,6 +33,10 @@ let member_twice name span ~earlier =
     ~related:[ (earlier, "first declared here") ]
     (Format.asprintf "the member `%s` is declared twice" name)
 
+let not_a_type span name =
+  Diagnostic.error span ~label:"not a type of C's"
+    (Format.asprintf "there is no type `%s`" name)
+
 let optional_of_other span ty =
   Diagnostic.error span
     ~label:(Format.asprintf "after `%a`" Ty.pp ty)
@@ -44,14 +49,41 @@ let contains_itself span =
 
 (* Types *)
 
+(* As in C, the keywords of an integer type can be in any order. *)
+let integer t keywords : Integer.t option =
+  let count keyword = List.length (List.filter (( = ) keyword) keywords) in
+  let rank : Integer.rank option =
+    match (count Token.Char, count Short, count Long, count Int) with
+    | 1, 0, 0, 0 -> Some Char
+    | 0, 1, 0, (0 | 1) -> Some Short
+    | 0, 0, 0, (0 | 1) -> Some Int
+    | 0, 0, 1, (0 | 1) -> Some Long
+    | 0, 0, 2, (0 | 1) -> Some Long_long
+    | _ -> None
+  in
+  match (rank, count Signed, count Unsigned) with
+  | Some Char, 0, 0 -> Some (Plain_char t.target.char)
+  | Some rank, (0 | 1), 0 -> Some (Ranked (rank, Signed))
+  | Some rank, 0, 1 -> Some (Ranked (rank, Unsigned))
+  | _ -> None
+
+let is_of_integer : Token.kind -> bool = function
+  | Char | Short | Int | Long | Signed | Unsigned -> true
+  | _ -> false
+
 let basic t node =
-  match Ty_basic.keywords node |> List.map (fun (k : Token.t) -> k.kind) with
-  | [ Int ] | [ Signed ] | [ Signed; Int ] | [ Int; Signed ] -> Ty.Int
-  | [ Bool ] -> Bool
+  let keywords =
+    Ty_basic.keywords node |> List.map (fun (k : Token.t) -> k.kind)
+  in
+  let name = keywords |> List.map Token.to_string |> String.concat " " in
+  match keywords with
+  | [ Bool ] -> Ty.Bool
   | [ Void ] -> Void
-  | keywords ->
-      let name = keywords |> List.map Token.to_string |> String.concat " " in
-      not_implemented t node (Format.asprintf "the type `%s` is" name)
+  | _ when List.for_all is_of_integer keywords -> (
+      match integer t keywords with
+      | Some ty -> Integer ty
+      | None -> rejected t node (fun span -> not_a_type span name))
+  | _ -> not_implemented t node (Format.asprintf "the type `%s` is" name)
 
 let struct_ t ~name node : Ty.t =
   match (Ty_struct.kind node, span node) with
@@ -81,7 +113,7 @@ let specifier t ~name = function
 let optional t suffix : Ty.t -> Ty.t = function
   | Pointer _ as inner -> Optional inner
   | Error -> Error
-  | (Int | Bool | Void | Optional _ | Nullptr | Struct _) as inner ->
+  | (Integer _ | Bool | Void | Optional _ | Nullptr | Struct _) as inner ->
       rejected t suffix (fun span -> optional_of_other span inner)
 
 (* [name] is for a struct that is the whole of the type. *)
@@ -104,7 +136,8 @@ let definition t ~name node = any t node ~name:(Some name)
 
 let not_void t node : Ty.t -> Ty.t = function
   | Void -> not_implemented t node "values of type `void` are"
-  | (Int | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error) as ty ->
+  | (Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error) as
+    ty ->
       ty
 
 let value t node = result t node |> not_void t node

@@ -1,0 +1,2 @@
+overflow_int8.c6:3:11: check failed: signed integer overflow
+exit status 134

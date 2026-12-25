@@ -22,10 +22,13 @@ let check src =
     |> printed
   in
   let interface =
-    Interface.read names Implementation ~declared:Interface.empty
-      ~included:Interface.empty file
+    Interface.read Target.host names Implementation ~declared:Interface.empty
+      ~included:(Interface.prelude Target.host)
+      file
     |> printed
   in
   let resolved = Resolve.run names file |> printed in
-  let typed = Check.run names ~resolved ~interface file |> printed in
+  let typed =
+    Check.run Target.host names ~resolved ~interface file |> printed
+  in
   { interface; typed }

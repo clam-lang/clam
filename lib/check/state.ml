@@ -36,14 +36,14 @@ let named st path : Ty.t =
       | Some Being_defined, _ -> reported Interface.defined_as_itself
       | None, None -> reported Interface.not_a_type)
 
-let create module_ ~resolved ~interface file =
+let create target module_ ~resolved ~interface file =
   let rec st =
     lazy
       {
         resolved;
         interface;
         elaborate =
-          Elaborate.create (Modules.id module_) Implementation
+          Elaborate.create target (Modules.id module_) Implementation
             ~structs:interface.structs ~name:(fun _ path ->
               named (Lazy.force st) path);
         locals = Symbols.empty;
@@ -80,6 +80,11 @@ let operator_span node =
   match Ast.operator_span node with
   | Some span -> span
   | None -> failwith "an operator with no token"
+
+let macro_span macro =
+  match Ast.Expr_macro.name macro with
+  | Some token -> token.span
+  | None -> failwith "a macro with no name"
 
 let invalid : Typed.expr = { desc = Invalid; ty = Error }
 let typed desc ty : Typed.expr = { desc; ty }

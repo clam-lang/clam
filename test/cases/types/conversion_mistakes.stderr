@@ -1,0 +1,147 @@
+error: the value of a literal must fit its type, `signed char`
+    ┌─ conversion_mistakes.c6:3:24
+  3 │  int8_t a = #as(int8_t, 128);
+    │                         ^^^ does not fit
+error: the initializer of a module's variable must be a constant expression
+    ┌─ conversion_mistakes.c6:4:12
+  4 │  int8_t b = #narrow(int8_t, 128);
+    │             ^^^^^^^^^^^^^^^^^^^^ does not fit in the type it is converted to
+error: the value of a literal must fit its type, `int`
+    ┌─ conversion_mistakes.c6:5:18
+  5 │  int c = #as(int, 3000000000);
+    │                   ^^^^^^^^^^ does not fit
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:9:5
+  9 │      #as(int, l);
+    │      ^^^^^^^^^^^ from `long` to `int`
+    = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:10:5
+ 10 │      #as(unsigned, n);
+    │      ^^^^^^^^^^^^^^^^ from `int` to `unsigned int`
+    = a value may not fit: `#narrow(unsigned int, ...)` checks that it does, and `#trunc` keeps its low bits
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:11:5
+ 11 │      #as(int, u);
+    │      ^^^^^^^^^^^ from `unsigned int` to `int`
+    = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:12:5
+ 12 │      #as(size_t, small);
+    │      ^^^^^^^^^^^^^^^^^^ from `signed char` to `unsigned long`
+    = a value may not fit: `#narrow(unsigned long, ...)` checks that it does, and `#trunc` keeps its low bits
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:13:5
+ 13 │      #as(bool, n);
+    │      ^^^^^^^^^^^^ from `int` to `bool`
+    = compare it: `... != 0`
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:14:5
+ 14 │      #as(int, p);
+    │      ^^^^^^^^^^^ from `int*` to `int`
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:15:5
+ 15 │      #as(int*, v);
+    │      ^^^^^^^^^^^^ from `void*` to `int*`
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:16:5
+ 16 │      #as(int*, q);
+    │      ^^^^^^^^^^^^ from `int*?` to `int*`
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:17:5
+ 17 │      #as(Point, n);
+    │      ^^^^^^^^^^^^^ from `int` to `Point`
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:18:5
+ 18 │      #as(int, point);
+    │      ^^^^^^^^^^^^^^^ from `Point` to `int`
+error: values of type `void` are not implemented yet
+    ┌─ conversion_mistakes.c6:19:9
+ 19 │      #as(void, n);
+    │          ^^^^ 
+error: `#trunc` must convert an integer to an integer type
+    ┌─ conversion_mistakes.c6:20:5
+ 20 │      #trunc(int, b);
+    │      ^^^^^^^^^^^^^^ from `bool` to `int`
+    = write the conversion: `#as(int, ...)`
+error: `#trunc` must convert an integer to an integer type
+    ┌─ conversion_mistakes.c6:21:5
+ 21 │      #trunc(bool, n);
+    │      ^^^^^^^^^^^^^^^ from `int` to `bool`
+    = compare it: `... != 0`
+error: `#trunc` must convert an integer to an integer type
+    ┌─ conversion_mistakes.c6:22:5
+ 22 │      #trunc(int, p);
+    │      ^^^^^^^^^^^^^^ from `int*` to `int`
+error: `#narrow` must convert an integer to an integer type
+    ┌─ conversion_mistakes.c6:23:5
+ 23 │      #narrow(int*, n);
+    │      ^^^^^^^^^^^^^^^^ from `int` to `int*`
+error: `#narrow` must convert an integer to an integer type
+    ┌─ conversion_mistakes.c6:24:5
+ 24 │      #narrow(int8_t, b);
+    │      ^^^^^^^^^^^^^^^^^^ from `bool` to `signed char`
+    = write the conversion: `#as(signed char, ...)`
+error: `#as` must be given a type and a value: `#as(T, x)`
+    ┌─ conversion_mistakes.c6:25:5
+ 25 │      #as(int);
+    │      ^^^^^^^^ not a type and a value
+error: `#as` must be given a type and a value: `#as(T, x)`
+    ┌─ conversion_mistakes.c6:26:5
+ 26 │      #as;
+    │      ^^^ not a type and a value
+error: `#as` must be given a type and a value: `#as(T, x)`
+    ┌─ conversion_mistakes.c6:27:5
+ 27 │      #as "int";
+    │      ^^^^^^^^^ not a type and a value
+error: `#as` must be given a type and a value: `#as(T, x)`
+    ┌─ conversion_mistakes.c6:28:5
+ 28 │      #as(int, n, n);
+    │      ^^^^^^^^^^^^^^ not a type and a value
+error: expected a value
+    ┌─ conversion_mistakes.c6:29:5
+ 29 │      #as(int, int);
+    │      ^^^^^^^^^^^^^ a type
+error: expected the name of a type
+    ┌─ conversion_mistakes.c6:30:9
+ 30 │      #as(n, n);
+    │          ^ not a type
+error: expected the name of a type
+    ┌─ conversion_mistakes.c6:31:9
+ 31 │      #as(n + 1, n);
+    │          ^^^^^ not a type
+error: nothing named `missing` is in scope
+    ┌─ conversion_mistakes.c6:32:14
+ 32 │      #as(int, missing);
+    │               ^^^^^^^ not declared
+error: nothing named `missing` is in scope
+    ┌─ conversion_mistakes.c6:33:9
+ 33 │      #as(missing, n);
+    │          ^^^^^^^ not declared
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:34:5
+ 34 │      #as(int, f(n));
+    │      ^^^^^^^^^^^^^^ from `void` to `int`
+error: a function of type `void(signed char, int, unsigned int, long, bool, int*, void*, int*?, Point)` must be called with 9 arguments
+    ┌─ conversion_mistakes.c6:34:14
+ 34 │      #as(int, f(n));
+    │               ^^^^ 1 given
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ conversion_mistakes.c6:35:5
+ 35 │      #as(int8_t, n) = 1;
+    │      ^^^^^^^^^^^^^^ from `int` to `signed char`
+    = a value may not fit: `#narrow(signed char, ...)` checks that it does, and `#trunc` keeps its low bits
+error: `&` must be applied to a variable, a member or what a pointer points to
+    ┌─ conversion_mistakes.c6:36:6
+ 36 │      &#as(int, n);
+    │       ^^^^^^^^^^^ has no address
+error: expected a value of type `signed char`
+    ┌─ conversion_mistakes.c6:37:20
+ 37 │      int8_t wrong = #as(int, small);
+    │                     ^^^^^^^^^^^^^^^ has type `int`
+    = a value may not fit: `#narrow(signed char, ...)` checks that it does, and `#trunc` keeps its low bits
+error: this macro is not implemented yet
+    ┌─ conversion_mistakes.c6:38:5
+ 38 │      #bitcast(int, u);
+    │      ^^^^^^^^^^^^^^^^ 

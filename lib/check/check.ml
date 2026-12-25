@@ -25,9 +25,9 @@ let closing_brace body =
 let ending st name ~(result : Ty.t) body : Typed.stmt list =
   match result with
   | Void | Error -> []
-  | Int when String.equal name "main" ->
-      [ Return (Some (typed (Int 0) result)) ]
-  | Int | Bool | Pointer _ | Optional _ | Nullptr | Struct _ ->
+  | Integer ty when Integer.equal ty Integer.int && String.equal name "main" ->
+      [ Return (Some (typed (Int Z.zero) result)) ]
+  | Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ ->
       closing_brace body
       |> Option.iter (fun span ->
           report st (Errors.end_without_return span result));
@@ -74,8 +74,8 @@ let variables st module_ decl =
   if List.exists is_extern (Var_decl.specifiers decl) then []
   else List.filter_map (variable st module_) (Var_decl.variables decl)
 
-let run module_ ~resolved ~interface file =
-  let st = create module_ ~resolved ~interface file in
+let run target module_ ~resolved ~interface file =
+  let st = create target module_ ~resolved ~interface file in
   let decls = File.decls file in
   let variables =
     decls

@@ -30,6 +30,19 @@ val too_many_members : Source.Span.t -> Ty.t -> Diagnostic.t
 val missing_members : Source.Span.t -> string list -> Diagnostic.t
 val arithmetic_on_bool : Source.Span.t -> Diagnostic.t
 val does_not_fit : Source.Span.t -> Ty.t -> Diagnostic.t
+
+val too_large : Source.Span.t -> Diagnostic.t
+(** For any integer type. *)
+
+val conversion_arguments : Source.Span.t -> string -> Diagnostic.t
+(** Of the macro of that name. *)
+
+val no_conversion : Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
+
+val not_integers :
+  Source.Span.t -> string -> from:Ty.t -> into:Ty.t -> Diagnostic.t
+(** The macro of that name converts integers only. *)
+
 val not_a_value : Source.Span.t -> Diagnostic.t
 val not_a_function : Source.Span.t -> Diagnostic.t
 val not_a_name : Source.Span.t -> Diagnostic.t

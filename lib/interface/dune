@@ -2,4 +2,15 @@
  (name interface)
  (flags
   (:standard -open Stdx))
- (libraries stdx source token cst ast symbol ty modules))
+ (libraries
+  stdx
+  source
+  token
+  cst
+  ast
+  symbol
+  integer
+  target
+  prelude
+  ty
+  modules))

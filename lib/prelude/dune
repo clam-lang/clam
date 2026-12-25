@@ -1,0 +1,5 @@
+(library
+ (name prelude)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx integer symbol target))

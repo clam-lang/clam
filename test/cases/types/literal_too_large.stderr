@@ -1,0 +1,4 @@
+error: the value of a literal must fit an integer type
+    ┌─ literal_too_large.c6:4:5
+  4 │      99999999999999999999;
+    │      ^^^^^^^^^^^^^^^^^^^^ does not fit

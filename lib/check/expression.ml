@@ -44,21 +44,6 @@ type literal =
   | Null_pointer
   | Unsupported
 
-(* What a literal's surroundings say about its type. *)
-type context = Required of Ty.t | Not_required
-
-(* Where the type is none that a number has, a literal is what it would be
-   alone, and the two differ. *)
-let context_of : Ty.t -> context = function
-  | (Int | Bool | Error) as ty -> Required ty
-  | Void | Pointer _ | Optional _ | Nullptr | Struct _ -> Not_required
-
-(* C gives a literal that does not fit `int` a wider type, which [number]
-   reports until there is one. *)
-let type_in : context -> Ty.t = function
-  | Required ty -> ty
-  | Not_required -> Int
-
 let literal l =
   match Expr_lit.tokens l |> List.map (fun (t : Token.t) -> t.kind) with
   | [ Int_const text ] -> Number (Literal.integer text)
@@ -76,8 +61,9 @@ let for_all_present f a b =
 let rec is_untyped = function
   | Expr_lit l -> (
       match literal l with
-      | Number (Suffixed _) | Boolean _ | Null_pointer | Unsupported -> false
-      | Number (Value _ | Too_large | Not_implemented) -> true)
+      | Number (Number { suffixed; _ }) -> not suffixed
+      | Number (Not_implemented _ | Malformed) -> true
+      | Boolean _ | Null_pointer | Unsupported -> false)
   | Expr_paren e ->
       Option.fold ~none:false ~some:is_untyped (Expr_paren.inner e)
   | Expr_prefix e -> (
@@ -97,28 +83,74 @@ let rec is_untyped = function
   | Expr_macro _ | Expr_braced _ | Expr_error _ ->
       false
 
-let number st e context (value : Literal.t) =
-  match (type_in context, value) with
-  | Error, _ -> invalid
-  | (Void | Pointer _ | Optional _ | Nullptr | Struct _), _ ->
+(* The literals of an expression that [is_untyped]. *)
+let rec literals_in e =
+  let of_operand = Option.fold ~none:[] ~some:literals_in in
+  match e with
+  | Expr_lit l -> (
+      match literal l with
+      | Number (Number number) -> [ number ]
+      | Number (Not_implemented _ | Malformed)
+      | Boolean _ | Null_pointer | Unsupported ->
+          [])
+  | Expr_paren e -> of_operand (Expr_paren.inner e)
+  | Expr_prefix e -> of_operand (Expr_prefix.operand e)
+  | Expr_binary e ->
+      of_operand (Expr_binary.lhs e) @ of_operand (Expr_binary.rhs e)
+  | Expr_cond e ->
+      of_operand (Expr_cond.then_ e) @ of_operand (Expr_cond.else_ e)
+  | _ -> []
+
+(* The type of untyped expressions that nothing requires a type of: the widest
+   of those that C gives their literals. *)
+let own_type es : Ty.t =
+  Integer
+    (List.concat_map literals_in es
+    |> List.filter_map Literal.ty
+    |> List.fold ~init:Integer.int Integer.wider)
+
+(* The type for an untyped expression [e] where [ty] is that of what it is
+   used with. Where that is no type of a number, the literal is what it would
+   be alone, and the two differ. *)
+let type_beside (ty : Ty.t) e : Ty.t =
+  match ty with
+  | Integer _ | Bool | Error -> ty
+  | Void | Pointer _ | Optional _ | Nullptr | Struct _ -> own_type [ e ]
+
+let number_value st e (ty : Ty.t) (number : Literal.number) =
+  let fails () =
+    reject st e (fun span ->
+        match Literal.ty number with
+        | None -> Errors.too_large span
+        | Some _ -> Errors.does_not_fit span ty)
+  in
+  match ty with
+  | Integer integer when Integer.fits integer number.value ->
+      typed (Int number.value) ty
+  | Bool when Z.leq number.value Z.one ->
+      typed (Bool (Z.equal number.value Z.one)) ty
+  | Integer _ | Bool -> fails ()
+  | Error -> invalid
+  | Void | Pointer _ | Optional _ | Nullptr | Struct _ ->
       failwith "a number where a number cannot be"
-  | Int, Value n when n <= Constant.max_int32 -> typed (Int n) Int
-  | Bool, Value 0 -> typed (Bool false) Bool
-  | Bool, Value 1 -> typed (Bool true) Bool
-  | ((Int | Bool) as ty), (Value _ | Too_large) -> (
-      match context with
-      | Required _ -> reject st e (fun span -> Errors.does_not_fit span ty)
-      | Not_required ->
-          reject st e (fun span ->
-              Diagnostic.not_implemented span
-                "literals that do not fit `int` are"))
-  | (Int | Bool), Not_implemented ->
-      reject st e (fun span ->
-          Diagnostic.not_implemented span "this character constant is")
-  | (Int | Bool), Suffixed suffix ->
-      reject st e (fun span ->
-          Diagnostic.not_implemented span
-            (Format.asprintf "the suffix `%s` is" suffix))
+
+let number st e ty : Literal.t -> Typed.expr = function
+  | Number number -> number_value st e ty number
+  | Malformed -> invalid
+  | Not_implemented what ->
+      reject st e (fun span -> Diagnostic.not_implemented span what)
+
+(* The value of a `-` directly before a literal, if a signed type has it. The
+   smallest value of a type has no literal of its own. *)
+let negative_literal (ty : Ty.t) p =
+  match (ty, Expr_prefix.op p, Expr_prefix.operand p) with
+  | Integer integer, Some Negate, Some (Expr_lit l) -> (
+      match (Integer.sign integer, literal l) with
+      | Signed, Number (Number { value; _ })
+        when Integer.fits integer (Z.neg value) ->
+          Some (Z.neg value)
+      | _ -> None)
+  | _ -> None
 
 (* Names *)
 
@@ -169,16 +201,15 @@ let is_conditional e =
 
 let is_pointer : Ty.t -> bool = function
   | Pointer _ | Optional _ -> true
-  | Int | Bool | Void | Nullptr | Struct _ | Error -> false
+  | Integer _ | Bool | Void | Nullptr | Struct _ | Error -> false
 
 let pointer_arithmetic st e =
   reject st e (fun span ->
       Diagnostic.not_implemented span "pointer arithmetic is")
 
-(* Arithmetic is on `int` for now. *)
 let arithmetic st e desc (ty : Ty.t) =
   match ty with
-  | Int -> typed desc ty
+  | Integer _ -> typed desc ty
   | Bool -> reject st e Errors.arithmetic_on_bool
   | Void -> reject st e Errors.not_a_value
   | Pointer _ | Optional _ -> pointer_arithmetic st e
@@ -250,7 +281,7 @@ let rec expr st ~(expected : Ty.t) e =
       typed (Conditional { condition; then_; else_ }) expected
   | _ ->
       let found =
-        if is_untyped e then untyped st (context_of expected) e
+        if is_untyped e then untyped st (type_beside expected e) e
         else infer_present st e
       in
       require st e ~expected found
@@ -258,20 +289,22 @@ let rec expr st ~(expected : Ty.t) e =
 and sub st ~expected e = Option.fold ~none:invalid ~some:(expr st ~expected) e
 
 (* An expression that [is_untyped], given its type. *)
-and untyped st context e =
-  let sub = Option.fold ~none:invalid ~some:(untyped st context) in
-  let ty = type_in context in
+and untyped st ty e =
+  let sub = Option.fold ~none:invalid ~some:(untyped st ty) in
   match e with
   (* Before the operands, which would be reported too. *)
   | (Expr_prefix _ | Expr_binary _) when Ty.agrees ty Bool ->
       arithmetic st e Invalid ty
   | Expr_lit l -> (
       match literal l with
-      | Number value -> number st e context value
+      | Number value -> number st e ty value
       | Boolean _ | Null_pointer | Unsupported ->
           failwith "a literal with a type of its own")
   | Expr_paren p -> sub (Expr_paren.inner p)
-  | Expr_prefix p -> prefix_arithmetic st e p ~operand:sub
+  | Expr_prefix p -> (
+      match negative_literal ty p with
+      | Some value -> typed (Int value) ty
+      | None -> prefix_arithmetic st e p ~operand:sub)
   | Expr_binary b -> (
       let lhs = sub (Expr_binary.lhs b) in
       let rhs = sub (Expr_binary.rhs b) in
@@ -287,7 +320,7 @@ and untyped st context e =
 
 (* An expression with nothing around it that requires a type. *)
 and infer_present st e =
-  if is_untyped e then untyped st Not_required e
+  if is_untyped e then untyped st (own_type [ e ]) e
   else
     match e with
     | Expr_lit l -> typed_literal st e l
@@ -301,18 +334,19 @@ and infer_present st e =
     | Expr_index _ ->
         reject st e (fun span -> Diagnostic.not_implemented span "indexing is")
     | Expr_compound c -> compound st c
+    | Expr_macro m -> macro st e m
     | Expr_braced _ -> reject st e Errors.braced_unknown
     | Expr_slice _ ->
         reject st e (fun span -> Diagnostic.not_implemented span "slicing is")
     (* [Resolve] has reported these. *)
-    | Expr_sizeof _ | Expr_alignof _ | Expr_macro _ | Expr_error _ -> invalid
+    | Expr_sizeof _ | Expr_alignof _ | Expr_error _ -> invalid
 
 and infer st e = Option.fold ~none:invalid ~some:(infer_present st) e
 
 and typed_literal st e l =
   match literal l with
   | Boolean b -> typed (Bool b) Bool
-  | Number value -> number st e Not_required value
+  | Number value -> number st e (own_type [ e ]) value
   | Null_pointer -> typed Null Nullptr
   | Unsupported ->
       reject st e (fun span ->
@@ -362,7 +396,7 @@ and dereference st e (pointer : Typed.expr) =
   | Pointer Void -> rejected Errors.void_pointer
   | Pointer ty -> In_place (Deref pointer, ty)
   | Optional _ as ty -> rejected (fun span -> Errors.optional_pointer span ty)
-  | (Int | Bool | Void | Nullptr | Struct _) as ty ->
+  | (Integer _ | Bool | Void | Nullptr | Struct _) as ty ->
       rejected (fun span -> Errors.not_a_pointer span ty)
   | Error -> Value invalid
 
@@ -400,7 +434,7 @@ and member st base (token : Token.t) (ty : Ty.t) =
           report st (Errors.no_member token.span ~name ty);
           None)
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
-  | (Int | Bool | Void | Pointer _ | Nullptr), _ ->
+  | (Integer _ | Bool | Void | Pointer _ | Nullptr), _ ->
       rejected (fun span -> Errors.no_members span ty)
   | Error, _ | _, None -> None
 
@@ -445,11 +479,11 @@ and address_of st operand =
 (* Braced initializers *)
 
 and compound st c =
-  let ty = compound_type st (Expr_compound.ty c) in
+  let ty = written_type st (Expr_compound.ty c) in
   Expr_compound.initializer_ c
   |> Option.fold ~none:invalid ~some:(braced st ~expected:ty)
 
-and compound_type st : operand option -> Ty.t = function
+and written_type st : operand option -> Ty.t = function
   | Some (Operand_type written) -> value_type st written
   | Some (Operand_either operand) -> (
       match (Type_or_expr.groups operand, Type_or_expr.path operand) with
@@ -461,10 +495,62 @@ and compound_type st : operand option -> Ty.t = function
   | Some (Operand_expr e) -> (reject st e Interface.not_a_type).ty
   | None -> Error
 
+(* Conversions *)
+
+and macro st e m =
+  match (Macro.conversion m, Expr_macro.arguments m) with
+  (* [Resolve] has reported it. *)
+  | None, _ -> invalid
+  | Some conversion, Arguments [ ty; value ] -> (
+      let ty = written_type st (Some ty) in
+      match value with
+      | Operand_expr value -> convert st e m conversion ty value
+      | Operand_either value ->
+          Type_or_expr.as_expr value
+          |> Option.fold ~none:invalid ~some:(convert st e m conversion ty)
+      | Operand_type _ -> reject st e Errors.type_as_value)
+  | Some conversion, (No_arguments | String_argument _ | Arguments _) ->
+      reject st e (fun span ->
+          Errors.conversion_arguments span (Macro.text conversion))
+
+and convert st e m (conversion : Macro.conversion) (into : Ty.t) operand =
+  match conversion with
+  | As -> convert_exactly st e into (as_operand st into operand)
+  | Trunc ->
+      let value = infer_present st operand in
+      convert_integer st e conversion into value ~desc:(Typed.Convert value)
+  | Narrow ->
+      let value = infer_present st operand in
+      convert_integer st e conversion into value
+        ~desc:(Typed.Narrow { value; at = macro_span m })
+
+(* A literal takes the type it is converted to. *)
+and as_operand st into operand =
+  if is_untyped operand then untyped st (type_beside into operand) operand
+  else infer_present st operand
+
+and convert_exactly st e into (value : Typed.expr) =
+  match (value.ty, into) with
+  | Error, _ | _, Error -> invalid
+  | from, _ when Ty.agrees from into -> value
+  | Integer from, Integer to_ when Integer.contains to_ from ->
+      typed (Convert value) into
+  | Bool, Integer _ -> typed (Convert value) into
+  | from, _ when Ty.coerces ~from ~into -> typed (Coerce value) into
+  | from, _ -> reject st e (fun span -> Errors.no_conversion span ~from ~into)
+
+and convert_integer st e conversion into (value : Typed.expr) ~desc =
+  match (value.ty, into) with
+  | Error, _ | _, Error -> invalid
+  | Integer _, Integer _ -> typed desc into
+  | from, _ ->
+      reject st e (fun span ->
+          Errors.not_integers span (Macro.text conversion) ~from ~into)
+
 and braced st b ~(expected : Ty.t) =
   match (expected, span b) with
   | Struct id, Some span -> braced_struct st b span id
-  | (Int | Bool | Void | Pointer _ | Optional _ | Nullptr), Some span ->
+  | (Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr), Some span ->
       values_alone st b;
       report st (Errors.braced_scalar span expected);
       invalid
@@ -548,7 +634,7 @@ and member_value st item (ty : Ty.t) =
       let found = infer_present st e in
       match found.ty with
       | Struct _ | Error -> Some (require st e ~expected:ty found)
-      | Int | Bool | Void | Pointer _ | Optional _ | Nullptr ->
+      | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr ->
           not_implemented_at st item
             "leaving out the braces around the members of a struct is")
   | _, Some e -> Some (expr st ~expected:ty e)
@@ -606,8 +692,9 @@ and simple_condition st e =
   match (value.ty, e) with
   | (Struct _ as ty), Some e ->
       reject st e (fun span -> Errors.not_a_condition span ty)
-  | (Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Error), _
-    ->
+  | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+      | Error ),
+      _ ) ->
       value
 
 (* A condition whose value is what is wanted. *)
@@ -640,8 +727,9 @@ and value st e =
   let value : Typed.expr = infer st e in
   match (value.ty, e) with
   | Void, Some e -> reject st e Errors.not_a_value
-  | (Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Error), _
-    ->
+  | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+      | Error ),
+      _ ) ->
       value
 
 and prefix_arithmetic st e p ~operand =
@@ -684,7 +772,7 @@ and assert_present st e ~at (value : Typed.expr) =
   match value.ty with
   | Optional ty -> typed (Assert_present { pointer = value; at }) ty
   | Error -> invalid
-  | (Int | Bool | Void | Pointer _ | Nullptr | Struct _) as ty ->
+  | (Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _) as ty ->
       reject st e (fun span -> Errors.not_optional span ~operator:"!" ty)
 
 (* The place of something read and then assigned to. *)
@@ -736,14 +824,15 @@ and default st e (value : Typed.expr) rhs =
       match default.ty with
       | Error -> invalid
       | _ -> typed (Default { value; default }) ty)
-  | ((Int | Bool | Void | Pointer _ | Nullptr | Struct _) as ty), Some _ ->
+  | ((Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _) as ty), Some _
+    ->
       reject st e (fun span -> Errors.not_optional span ~operator:"??" ty)
 
 and comparison st e op lhs rhs =
   let operator = Operator.compare_text op in
   let lhs, rhs, ty = same_type st e ~operator lhs rhs in
   match ty with
-  | Int | Bool -> typed (Compare (op, lhs, rhs)) Bool
+  | Integer _ | Bool -> typed (Compare (op, lhs, rhs)) Bool
   | Pointer _ | Optional _ | Nullptr -> (
       match op with
       | Eq | Ne -> typed (Compare (op, lhs, rhs)) Bool
@@ -769,10 +858,14 @@ and operands_in st lhs rhs ~in_lhs ~in_rhs : Typed.expr * Typed.expr =
   match (lhs, rhs) with
   | Some a, Some b when is_untyped a && not (is_untyped b) ->
       let rhs : Typed.expr = in_rhs (fun () -> infer_present st b) in
-      (in_lhs (fun () -> untyped st (context_of rhs.ty) a), rhs)
+      (in_lhs (fun () -> untyped st (type_beside rhs.ty a) a), rhs)
   | Some a, Some b when is_untyped b && not (is_untyped a) ->
       let lhs : Typed.expr = in_lhs (fun () -> infer_present st a) in
-      (lhs, in_rhs (fun () -> untyped st (context_of lhs.ty) b))
+      (lhs, in_rhs (fun () -> untyped st (type_beside lhs.ty b) b))
+  | Some a, Some b when is_untyped a && is_untyped b ->
+      let ty = own_type [ a; b ] in
+      let lhs = in_lhs (fun () -> untyped st ty a) in
+      (lhs, in_rhs (fun () -> untyped st ty b))
   | _ ->
       let lhs = in_lhs (fun () -> infer st lhs) in
       (lhs, in_rhs (fun () -> infer st rhs))

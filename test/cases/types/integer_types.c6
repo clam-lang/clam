@@ -1,0 +1,55 @@
+type Everything = struct {
+    char a; signed char b; unsigned char c;
+    short d; short int e; signed short f; int unsigned short g;
+    int h; unsigned i; signed j;
+    long k; long int l; unsigned long m; long unsigned int n;
+    long long o; int long long p; unsigned long long q; long signed long r;
+};
+
+short s = 1;
+short int same_short = 1;
+
+void names(size_t a, ptrdiff_t b, intptr_t c, uintptr_t d, int8_t e, int16_t f,
+           int32_t g, int64_t h, uint8_t i, uint16_t j, uint32_t k, uint64_t l,
+           char8_t m, char16_t n, char32_t o, wchar_t p) {
+    signed char* same_int8 = &e;
+    short* same_int16 = &f;
+    int* same_int32 = &g;
+    unsigned long* same_size = &a;
+    unsigned char* same_uint8 = &m;
+}
+
+int shadowed(int size_t) { return size_t; }
+
+int8_t in_function() {
+    type size_t = int8_t;
+    size_t n = -128;
+    return n;
+}
+
+int id(int n) { return n; }
+
+void conversions(char c, int n, unsigned u, bool b) {
+    long l = #as(long, n);
+    l = #as(long, u);
+    l = #as(long, id(n));
+    l = #as(long, id(id(n)) + 1);
+    l = #as(long, 5);
+    l = #as(long, b);
+    int8_t s = #as(int8_t, -128);
+    n = #as(int, n);
+    n = #as(int, c);
+    n = #as(int, b) + #as(int, b);
+    n = #trunc(int, l);
+    n = #narrow(int, l);
+    void*? v = #as(void*?, &n);
+    int*? null = #as(int*?, nullptr);
+    u = -1;
+    bool one = 1;
+    auto wide = 3000000000;
+    wide = l;
+    auto hexadecimal = 0x80000000;
+    hexadecimal = u;
+    auto suffixed = 1ull;
+    unsigned long long* same = &suffixed;
+}

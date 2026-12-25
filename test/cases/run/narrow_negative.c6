@@ -1,0 +1,4 @@
+int main() {
+    long n = -1;
+    size_t size = #narrow(size_t, n);
+}

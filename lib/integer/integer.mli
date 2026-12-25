@@ -1,0 +1,38 @@
+(** C's integer types. Two are the same type only if C says so: `long` and `long
+    long` are different, though both have 64 bits. *)
+
+type sign = Signed | Unsigned
+type rank = Char | Short | Int | Long | Long_long
+
+type t =
+  | Plain_char of sign
+      (** `char`, with the sign it has on the target. It is neither `signed
+          char` nor `unsigned char`. *)
+  | Ranked of rank * sign
+
+val int : t
+val equal : t -> t -> bool
+
+val all : sign -> t list
+(** Every type, with the sign of `char`. *)
+
+val sign : t -> sign
+val width : t -> int
+val min : t -> Z.t
+val max : t -> Z.t
+
+val fits : t -> Z.t -> bool
+(** Whether the type has the value. *)
+
+val wrap : t -> Z.t -> Z.t
+(** The value of the type with the same low bits. *)
+
+val contains : t -> t -> bool
+(** Whether the first type has every value of the second. *)
+
+val wider : t -> t -> t
+(** The type C converts both to: the one of higher rank, or the unsigned one of
+    two of the same rank. For types no narrower than `int`. *)
+
+val pp : Format.formatter -> t -> unit
+(** As C writes it: [unsigned long]. *)
