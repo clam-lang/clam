@@ -8,7 +8,7 @@ type Registers = struct {
     int[2] data;
     struct { volatile int inner; };
 };
-type Shared = volatile int;
+type Shared = int;
 
 volatile int ticks = 0;
 volatile Registers device = { 0, 0, { 1, 2 }, { 3 } };
@@ -75,7 +75,7 @@ int main() {
     }
     volatile bool on = x > 0 && ticks != 0;
     while (on) on = false;
-    Shared shared = parameter(1);
+    volatile Shared shared = parameter(1);
     volatile double half = 0.5;
     half *= 3;
     c::printf(c"%d %d %g\n", shared, (int)on, half);

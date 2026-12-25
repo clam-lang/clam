@@ -1,0 +1,10 @@
+type A = const char*;
+type B = char const*?;
+type C = char* const*;
+type D = const char[];
+type E = const int[][3];
+type F = const int[3][];
+type G = const int[3]*;
+type H = void(const int n);
+type I = const char*(const char* const s)*;
+type J = struct { const int a; volatile int[2] b; char* const c; };

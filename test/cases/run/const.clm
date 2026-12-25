@@ -2,7 +2,7 @@ extern int putchar(int c);
 
 type Point = struct { int x; int y; };
 type Named = struct { const int id; int uses; };
-type Fixed = const int;
+type Fixed = int;
 
 const int zero = '0';
 const int[*] primes = { 2, 3, 5 };
@@ -63,7 +63,7 @@ int main() {
     Named named = { 2, 0 };
     named.uses++;
     digit(named.id + named.uses);
-    Fixed five = constant() + 1;
+    const Fixed five = constant() + 1;
     digit(five);
     int*? const maybe = &n;
     if (maybe) digit(*maybe);

@@ -1,0 +1,60 @@
+error: a type definition cannot be `const`
+    ┌─ type_definition_qualified.clm:1:10
+  1 │  type A = const int;
+    │           ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
+error: a type definition cannot be `const`
+    ┌─ type_definition_qualified.clm:2:14
+  2 │  type B = int const;
+    │               ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
+error: a type definition cannot be `volatile`
+    ┌─ type_definition_qualified.clm:3:10
+  3 │  type C = volatile unsigned int;
+    │           ^^^^^^^^ qualifies the type itself
+    = help: write `volatile` where the type is used instead
+error: a type definition cannot be `const`
+    ┌─ type_definition_qualified.clm:4:16
+  4 │  type D = char* const;
+    │                 ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
+error: a type definition cannot be `const`
+    ┌─ type_definition_qualified.clm:5:22
+  5 │  type E = const char* const;
+    │                       ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
+error: a type definition cannot be `volatile`
+    ┌─ type_definition_qualified.clm:6:16
+  6 │  type F = int*? volatile;
+    │                 ^^^^^^^^ qualifies the type itself
+    = help: write `volatile` where the type is used instead
+error: a type definition cannot be `const`
+    ┌─ type_definition_qualified.clm:7:10
+  7 │  type G = const int[3];
+    │           ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
+error: a type definition cannot be `const`
+    ┌─ type_definition_qualified.clm:8:20
+  8 │  type H = int[3][4] const;
+    │                     ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
+error: a type definition cannot be `const`
+    ┌─ type_definition_qualified.clm:9:10
+  9 │  type I = const volatile int;
+    │           ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
+error: a type definition cannot be `const`
+    ┌─ type_definition_qualified.clm:10:10
+ 10 │  type J = const struct { int x; };
+    │           ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
+error: a type definition cannot be `const`
+    ┌─ type_definition_qualified.clm:11:21
+ 11 │  type K = void(int)* const;
+    │                      ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
+error: a type definition cannot be `const`
+    ┌─ type_definition_qualified.clm:14:14
+ 14 │      type L = const int;
+    │               ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
