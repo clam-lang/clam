@@ -209,6 +209,21 @@ let common a b =
   | Integer a, Integer b -> Integer (Integer.wider a b)
   | _ -> failwith "the common type of what is not a number"
 
+let rec forgets_null ~from ~into =
+  match (from, into) with
+  | Optional _, Pointer _ -> true
+  | Optional from, Optional into -> forgets_null ~from ~into
+  | (Pointer _ as from), Optional into -> forgets_null ~from ~into
+  | Pointer from, Pointer into
+  | Slice from, Slice into
+  | Array { element = from; _ }, Array { element = into; _ } ->
+      forgets_null ~from:from.ty ~into:into.ty
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+      | Array _ | Slice _ | Error ),
+      _ ) ->
+      false
+
 let points_to_function = function
   | Pointer { ty = Function _; _ } | Optional (Pointer { ty = Function _; _ })
     ->

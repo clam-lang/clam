@@ -456,7 +456,7 @@ type-argument:
 - It converts any object pointer type to any other, any pointer to a function to any other, and an integer to a pointer and back, as C23 does (6.3.2.3). It can remove `const` and `volatile`.
 - `#cast(void, x)` evaluates `x` and discards it.
 - What coerces to `T` can be converted to it.
-- It never removes a check for null: a pointer that may be null, or an integer, converts only to a type that may be null too. `#cast(int*, malloc(n))` is an error, written `#cast(int*?, malloc(n))` and then tested, or `#cast(int*, malloc(n)!)`. An address is `#cast(Reg*?, 0x40000000)!`. The same holds for pointers to functions.
+- It never removes a check for null: a pointer that may be null, or an integer, converts only to a type that may be null too. `#cast(int*, malloc(n))` is an error, written `#cast(int*?, malloc(n))` and then tested, or `#cast(int*, malloc(n)!)`. An address is `#cast(Reg*?, 0x40000000)!`. The same holds for pointers to functions, and for a pointer that is behind another, so an `int*?*` does not convert to `int**`. What a function takes and returns is not compared, and `void*` says nothing of what it points to.
 
 `#to_enum(T, x)` converts `x`, of any integer type, to the enum `T`. That an enumerator of `T` has the value is checked (see Checks), and is an error at compile time where `x` is a constant expression. `#cast` does not convert to an enum.
 
