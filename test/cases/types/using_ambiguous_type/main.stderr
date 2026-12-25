@@ -1,5 +1,6 @@
-error: `T` must be written with its path, as it is in both `a` and `b`
+error: `T` is ambiguous
     ┌─ main.c6:7:1
   7 │  T f(U x) { return x; }
-    │  ^ in more than one module
-    = `using a::T;` names one of them
+    │  ^ ambiguous name
+    = note: it is in both `a` and `b`
+    = help: write its path, or choose one with `using a::T;`

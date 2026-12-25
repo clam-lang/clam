@@ -1,20 +1,20 @@
-error: `->` must be written `.`
+error: invalid operator `->`
     ┌─ arrow_operator.c6:2:14
   2 │      int a = p->value;
     │               ^^ not an operator
-    = `.` reaches a member through a pointer
-error: `->` must be written `.`
+    = help: use `.` to access a member through a pointer
+error: invalid operator `->`
     ┌─ arrow_operator.c6:3:6
   3 │      p->next->value = 1;
     │       ^^ not an operator
-    = `.` reaches a member through a pointer
-error: `->` must be written `.`
+    = help: use `.` to access a member through a pointer
+error: invalid operator `->`
     ┌─ arrow_operator.c6:3:12
   3 │      p->next->value = 1;
     │             ^^ not an operator
-    = `.` reaches a member through a pointer
-error: `->` must be written `.`
+    = help: use `.` to access a member through a pointer
+error: invalid operator `->`
     ┌─ arrow_operator.c6:4:13
   4 │      return p->size();
     │              ^^ not an operator
-    = `.` reaches a member through a pointer
+    = help: use `.` to access a member through a pointer

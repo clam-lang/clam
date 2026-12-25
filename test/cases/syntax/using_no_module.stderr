@@ -1,5 +1,5 @@
-error: a `using` must give the path of a name in a module: `using m::name;`
+error: `using` without a module
     ┌─ using_no_module.c6:1:7
   1 │  using name;
-    │        ^^^^ no module
-    = `using module m;` brings in every name of the module `m`
+    │        ^^^^ expected a path
+    = help: write `using m::name;` for one name of the module `m`, or `using module m;` for every name

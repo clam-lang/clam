@@ -1,10 +1,10 @@
-error: a declared name must not be in parentheses
+error: C declarator syntax is not supported
     ┌─ c_function_pointer_declarator.c6:1:5
   1 │  int (*f)(int);
-    │      ^ a C declarator
-    = write `int(int)* f`
-error: a declared name must not be in parentheses
+    │      ^ name in parentheses
+    = help: write `int(int)* f`
+error: C declarator syntax is not supported
     ┌─ c_function_pointer_declarator.c6:2:12
   2 │  void g(int (*callback)(void* data));
-    │             ^ a C declarator
-    = write `int(void* data)* callback`
+    │             ^ name in parentheses
+    = help: write `int(void* data)* callback`

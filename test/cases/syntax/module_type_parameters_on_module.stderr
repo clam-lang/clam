@@ -1,5 +1,5 @@
-error: a module must not have type parameters
+error: a module cannot have type parameters
     ┌─ module_type_parameters_on_module.c6:1:9
   1 │  module m<T> { T x; }
-    │          ^ type parameters
-    = a functor takes modules: `module f(p : S) { ... }`
+    │          ^ unexpected type parameters
+    = help: use a functor, which takes modules: `module f(p : S) { ... }`

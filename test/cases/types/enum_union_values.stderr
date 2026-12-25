@@ -1,40 +1,40 @@
 error: `make` is declared but not defined
     ┌─ enum_union_values.c6:5:7
   5 │  Shape make();
-    │        ^^^^ has no definition
-    = a function defined in C is declared with `extern`
-error: a value of `Shape` must be given by one of its cases
+    │        ^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: initializer of enum union `Shape` does not name a case
     ┌─ enum_union_values.c6:8:15
   8 │      Shape s = {};
-    │                ^^ names no case
-    = write which case it holds: `{ .name = ... }`
-error: a value of `Shape` must be given by one of its cases
+    │                ^^ missing the name of a case
+    = help: name the case that it holds: `{ .name = ... }`
+error: initializer of enum union `Shape` does not name a case
     ┌─ enum_union_values.c6:9:9
   9 │      s = { 1 };
-    │          ^^^^^ names no case
-    = write which case it holds: `{ .name = ... }`
-error: a value of `Shape` must hold one case
+    │          ^^^^^ missing the name of a case
+    = help: name the case that it holds: `{ .name = ... }`
+error: initializer of enum union `Shape` gives more than one case
     ┌─ enum_union_values.c6:10:24
  10 │      s = { .circle = 1, .empty = {} };
-    │                         ^^^^^^^^^^^ a second value
-error: `Shape` has no case `square`
+    │                         ^^^^^^^^^^^ second value
+error: no case `square` on type `Shape`
     ┌─ enum_union_values.c6:11:12
  11 │      s = { .square = 1 };
-    │             ^^^^^^ no such case
-error: a constant must fit the type it is converted to
+    │             ^^^^^^ unknown case
+error: constant does not fit in `int`
     ┌─ enum_union_values.c6:12:21
  12 │      s = { .circle = 1.5 };
-    │                      ^^^ becomes 1 as `int`
-    = `#cast(int, ...)` converts it all the same
+    │                      ^^^ would become `1`
+    = help: use `#cast(int, ...)` to convert it anyway
 error: expected `=`, found `}`
     ┌─ enum_union_values.c6:13:19
  13 │      s = { .circle };
-    │                    ^ expected `=` here
-error: a braced initializer must give every member a value
+    │                    ^ expected `=`
+error: missing member in initializer of `Size`
     ┌─ enum_union_values.c6:14:19
  14 │      s = { .rect = { 1 } };
     │                    ^^^^^ missing `h`
-    = `{}` makes every member zero
+    = help: use `{}` to make every member zero
 error: nested designators are not implemented yet
     ┌─ enum_union_values.c6:15:11
  15 │      s = { .rect.w = 1 };
@@ -43,73 +43,73 @@ error: leaving out inner braces is not implemented yet
     ┌─ enum_union_values.c6:16:11
  16 │      s = { .rect = 1 };
     │            ^^^^^^^^^ 
-error: the case `empty` is `void`, and must be given `{}`
+error: unexpected value for the `void` case `empty`
     ┌─ enum_union_values.c6:17:20
  17 │      s = { .empty = 1 };
-    │                     ^ a value
-    = write `.empty = {}`
-error: the case `empty` is `void`, and must be given `{}`
+    │                     ^ expected `{}`
+    = help: write `.empty = {}`
+error: unexpected value for the `void` case `empty`
     ┌─ enum_union_values.c6:18:20
  18 │      s = { .empty = { 1 } };
-    │                     ^^^^^ a value
-    = write `.empty = {}`
+    │                     ^^^^^ expected `{}`
+    = help: write `.empty = {}`
 error: designators of elements are not implemented yet
     ┌─ enum_union_values.c6:19:11
  19 │      s = { [0] = 1 };
     │            ^^^ 
-error: expected a value of type `Shape`
+error: mismatched types
     ┌─ enum_union_values.c6:20:9
  20 │      s = 1;
-    │          ^ has type `int`
-error: only a struct or a slice has members
+    │          ^ expected `Shape`, found `int`
+error: type `Shape` has no members
     ┌─ enum_union_values.c6:22:13
  22 │      int n = s.circle;
-    │              ^ has type `Shape`
-    = what an enum union holds is read with `switch`: `case .c(x):`
-error: only a struct or a slice has members
+    │              ^ not a struct, a union, or a slice
+    = help: read what an enum union holds with `switch`: `case .c(x):`
+error: type `Shape` has no members
     ┌─ enum_union_values.c6:23:5
  23 │      s.circle = 1;
-    │      ^ has type `Shape`
-    = what an enum union holds is read with `switch`: `case .c(x):`
-error: only a struct or a slice has members
+    │      ^ not a struct, a union, or a slice
+    = help: read what an enum union holds with `switch`: `case .c(x):`
+error: type `Shape` has no members
     ┌─ enum_union_values.c6:24:9
  24 │      n = s.tag;
-    │          ^ has type `Shape`
-    = what an enum union holds is read with `switch`: `case .c(x):`
-error: expected a value of type `Other`
+    │          ^ not a struct, a union, or a slice
+    = help: read what an enum union holds with `switch`: `case .c(x):`
+error: mismatched types
     ┌─ enum_union_values.c6:25:15
  25 │      Other o = s;
-    │                ^ has type `Shape`
-error: the operands of `==` must be numbers, `bool`s or pointers
+    │                ^ expected `Other`, found `Shape`
+error: cannot apply `==` to `Shape`
     ┌─ enum_union_values.c6:26:14
  26 │      bool b = s == s;
-    │               ^^^^^^ compares two `Shape`
-error: a condition must be a number, a `bool` or a pointer
+    │               ^^^^^^ expected numbers, `bool`s, or pointers
+error: mismatched types
     ┌─ enum_union_values.c6:27:9
  27 │      if (s) n = 1;
-    │          ^ has type `Shape`
-error: a condition must be a number, a `bool` or a pointer
+    │          ^ expected a number, a `bool`, or a pointer, found `Shape`
+error: mismatched types
     ┌─ enum_union_values.c6:28:10
  28 │      n = !s;
-    │           ^ has type `Shape`
-error: the operands of an arithmetic operator must be numbers
+    │           ^ expected a number, a `bool`, or a pointer, found `Shape`
+error: cannot do arithmetic on `Shape`
     ┌─ enum_union_values.c6:29:9
  29 │      n = s + 1;
-    │          ^ arithmetic on `Shape`
-error: `#cast` must be given types that C casts between
+    │          ^ expected a number
+error: casting `Shape` to `int` is invalid
     ┌─ enum_union_values.c6:30:9
  30 │      n = #cast(int, s);
-    │          ^^^^^^^^^^^^^ from `Shape` to `int`
-error: a braced initializer must give every element a value
+    │          ^^^^^^^^^^^^^ invalid cast
+error: missing elements in initializer of `Shape[2]`
     ┌─ enum_union_values.c6:31:21
  31 │      Shape[2] many = {};
-    │                      ^^ 0 of 2
-error: the type of a braced initializer must be known where it is
+    │                      ^^ expected 2 values, found 0
+error: type annotation needed
     ┌─ enum_union_values.c6:33:14
  33 │      auto x = { .circle = 1 };
-    │               ^^^^^^^^^^^^^^^ of no known type
-    = write the type before it: `(T){ ... }`
-error: `unset` must be assigned before it is used
+    │               ^^^^^^^^^^^^^^^ cannot infer the type of this braced initializer
+    = help: write the type before it: `(T){ ... }`
+error: used variable `unset` is possibly uninitialized
     ┌─ enum_union_values.c6:35:9
  35 │      s = unset;
-    │          ^^^^^ may not have a value yet
+    │          ^^^^^ `unset` used here but it is possibly uninitialized

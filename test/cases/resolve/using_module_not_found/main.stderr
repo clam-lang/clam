@@ -1,4 +1,4 @@
-error: there is no `a.c6i` or `a.c6`
+error: cannot find `a.c6i` or `a.c6`
     ┌─ main.c6:1:12
   1 │  module a = #include "a";
-    │             ^^^^^^^^^^^^ not found
+    │             ^^^^^^^^^^^^ module not found

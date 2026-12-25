@@ -1,10 +1,10 @@
-error: `*` must be written in the type: every name in a declaration has the type written before the first
+error: C declarator syntax is not supported
     ┌─ c_pointer_declarator.c6:1:9
   1 │  int *p, *q;
-    │          ^ a C declarator
-    = `int* a, b;` declares two pointers
-error: `*` must be written in the type: every name in a declaration has the type written before the first
+    │          ^ `*` on one name
+    = help: write `*` in the type, which every name in the declaration has: `int* a, b;` declares two pointers
+error: C declarator syntax is not supported
     ┌─ c_pointer_declarator.c6:2:10
   2 │  char* a, **b;
-    │           ^ a C declarator
-    = `int* a, b;` declares two pointers
+    │           ^ `*` on one name
+    = help: write `*` in the type, which every name in the declaration has: `int* a, b;` declares two pointers

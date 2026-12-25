@@ -1,16 +1,20 @@
-error: a cast must be written with the macro `#cast`: `#cast(size_t, xs[i].len)`
+error: invalid operator `as`
     ┌─ as_operator_operands.c6:2:24
   2 │      auto a = xs[i].len as size_t;
     │                         ^^ not an operator
-error: a cast must be written with the macro `#cast`: `#cast(unsigned long, x)`
+    = help: use the macro `#cast`: `#cast(size_t, xs[i].len)`
+error: invalid operator `as`
     ┌─ as_operator_operands.c6:3:17
   3 │      auto b = -x as unsigned long + 1;
     │                  ^^ not an operator
-error: a cast must be written with the macro `#cast`: `#cast(m::Vec<int>*, g(x, y))`
+    = help: use the macro `#cast`: `#cast(unsigned long, x)`
+error: invalid operator `as`
     ┌─ as_operator_operands.c6:4:22
   4 │      auto c = g(x, y) as m::Vec<int>*;
     │                       ^^ not an operator
-error: a cast must be written with the macro `#cast`: `#cast(T, x)`
+    = help: use the macro `#cast`: `#cast(m::Vec<int>*, g(x, y))`
+error: invalid operator `as`
     ┌─ as_operator_operands.c6:5:16
   5 │      auto d = x as;
     │                 ^^ not an operator
+    = help: use the macro `#cast`: `#cast(T, x)`

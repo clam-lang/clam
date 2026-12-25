@@ -1,12 +1,12 @@
-error: `A` is declared twice
+error: the name `A` is declared multiple times
     ┌─ type_twice.c6:2:6
   1 │  type A = int;
-    │       - first declared here
+    │       - previous declaration of `A` here
   2 │  type A = bool;
-    │       ^ declared again here
-error: `f` is declared twice
+    │       ^ `A` redeclared here
+error: the name `f` is declared multiple times
     ┌─ type_twice.c6:4:6
   3 │  type f = int;
-    │       - first declared here
+    │       - previous declaration of `f` here
   4 │  void f() {}
-    │       ^ declared again here
+    │       ^ `f` redeclared here

@@ -4,4 +4,4 @@ error: expected `}`, found `int`
     │                                  - unclosed `{`
   2 │      default: generic;
   3 │  int after;
-    │  ^^^ expected `}` here
+    │  ^^^ expected `}`

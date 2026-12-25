@@ -1,40 +1,40 @@
-error: the member `a` is declared twice
+error: the member `a` is declared multiple times
     ┌─ anonymous_members.c6:3:43
   3 │  type Twice = struct { int a; struct { int a; }; };
-    │                            -               ^ declared again here
+    │                            -               ^ `a` redeclared here
     │                            │
-    │                            first declared here
-error: the member `a` is declared twice
+    │                            previous declaration of `a` here
+error: the member `a` is declared multiple times
     ┌─ anonymous_members.c6:4:50
   4 │  type TwiceInside = struct { union { int a; float a; }; int b; };
-    │                                          -        ^ declared again here
+    │                                          -        ^ `a` redeclared here
     │                                          │
-    │                                          first declared here
-error: the member `a` is declared twice
+    │                                          previous declaration of `a` here
+error: the member `a` is declared multiple times
     ┌─ anonymous_members.c6:5:76
   5 │  type TwiceAcross = struct { struct { int a; }; union { int b; struct { int a; }; }; };
-    │                                           -                                 ^ declared again here
+    │                                           -                                 ^ `a` redeclared here
     │                                           │
-    │                                           first declared here
-error: a case of an enum union must have a name
+    │                                           previous declaration of `a` here
+error: case of an enum union without a name
     ┌─ anonymous_members.c6:6:26
   6 │  type Case = enum union { struct { int x; }; int y; };
-    │                           ^^^^^^^^^^^^^^^^^^ has no name
-    = a value is made with the name of its case: `{ .name = ... }`
-error: a struct, a union or an enum union must not contain itself
+    │                           ^^^^^^^^^^^^^^^^^^ missing a name
+    = note: a value is made with the name of its case: `{ .name = ... }`
+error: recursive type has infinite size
     ┌─ anonymous_members.c6:7:24
   7 │  type Itself = struct { struct { Itself i; }; };
-    │                         ^^^^^^^^^^^^^^^^^^^^^ has the type in it
-    = a pointer to it has a fixed size: `T*` or `T*?`
-error: a braced initializer must give every member a value
+    │                         ^^^^^^^^^^^^^^^^^^^^^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: missing member in initializer of `Event`
     ┌─ anonymous_members.c6:11:14
  11 │  Event none = { .kind = 1, .last = 2 };
     │               ^^^^^^^^^^^^^^^^^^^^^^^^ missing one of (`key`, `at`)
-    = `{}` makes every member zero
-error: a value of `union { ... }`, a union, must give one member
+    = help: use `{}` to make every member zero
+error: multiple members in initializer of union `union { ... }`
     ┌─ anonymous_members.c6:12:37
  12 │  Event both = { .kind = 1, .key = 1, .at = 2.0, .last = 3 };
-    │                                      ^^^^^^^^^ a second value
+    │                                      ^^^^^^^^^ second value
 error: giving a member a second value is not implemented yet
     ┌─ anonymous_members.c6:13:37
  13 │  Event same = { .kind = 1, .key = 1, .key = 2, .last = 3 };
@@ -47,61 +47,61 @@ error: leaving out inner braces is not implemented yet
     ┌─ anonymous_members.c6:15:19
  15 │  Event bare = { 1, 2, 3 };
     │                    ^ 
-error: there must not be more values than `Event` has members
+error: too many values for `Event`
     ┌─ anonymous_members.c6:16:27
  16 │  Event last = { .last = 1, 2 };
-    │                            ^ no member left for this
-error: a braced initializer must give every member a value
+    │                            ^ no member left for this value
+error: missing members in initializer of `Event`
     ┌─ anonymous_members.c6:17:14
  17 │  Event only = { 1 };
-    │               ^^^^^ missing one of (`key`, `at`), `last`
-    = `{}` makes every member zero
-error: a braced initializer must give every member a value
+    │               ^^^^^ missing one of (`key`, `at`) and `last`
+    = help: use `{}` to make every member zero
+error: missing member in initializer of `Vec2`
     ┌─ anonymous_members.c6:18:13
  18 │  Vec2 half = { .x = 1.0 };
     │              ^^^^^^^^^^^^ missing `y`
-    = `{}` makes every member zero
-error: a value of `Vec2`, a union, must give one member
+    = help: use `{}` to make every member zero
+error: multiple members in initializer of union `Vec2`
     ┌─ anonymous_members.c6:19:26
  19 │  Vec2 mixed = { .x = 1.0, .at = { 1.0, 2.0 } };
-    │                           ^^^^^^^^^^^^^^^^^^ a second value
-error: a value of `Vec2`, a union, must give one member
+    │                           ^^^^^^^^^^^^^^^^^^ second value
+error: multiple members in initializer of union `Vec2`
     ┌─ anonymous_members.c6:20:30
  20 │  Vec2 many = { .x = 1.0, 2.0, 3.0 };
-    │                               ^^^ a second value
-error: a braced initializer must give every member a value
+    │                               ^^^ second value
+error: missing members in initializer of `NoZero`
     ┌─ anonymous_members.c6:21:15
  21 │  NoZero zero = {};
-    │                ^^ missing `n`, `p`
-    = `{}` cannot make every member zero: `p` is of type `int*`, which has no zero
-error: `Event` has no member `z`
+    │                ^^ missing `n` and `p`
+    = note: `{}` cannot make every member zero: `p` has type `int*`, which has no zero
+error: no member `z` on type `Event`
     ┌─ anonymous_members.c6:24:7
  24 │      e.z;
-    │        ^ not a member
-error: a constant must fit the type it is converted to
+    │        ^ unknown member
+error: constant does not fit in `int`
     ┌─ anonymous_members.c6:25:13
  25 │      e.key = 1.5;
-    │              ^^^ becomes 1 as `int`
-    = `#cast(int, ...)` converts it all the same
-error: what is `const` must not be assigned to
+    │              ^^^ would become `1`
+    = help: use `#cast(int, ...)` to convert it anyway
+error: cannot assign to a `const` value
     ┌─ anonymous_members.c6:26:5
  26 │      fixed.f = 1;
     │      ^^^^^^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ anonymous_members.c6:27:5
  27 │      fixed = fixed;
     │      ^^^^^ `Fixed` has a `const` member
-error: a braced initializer must give every member a value
+error: missing members in initializer of `Event`
     ┌─ anonymous_members.c6:28:9
  28 │      e = { .at = 1.0 };
-    │          ^^^^^^^^^^^^^ missing `kind`, `last`
-    = `{}` makes every member zero
-error: `unset` must be assigned before it is used
+    │          ^^^^^^^^^^^^^ missing `kind` and `last`
+    = help: use `{}` to make every member zero
+error: used variable `unset` is possibly uninitialized
     ┌─ anonymous_members.c6:30:5
  30 │      unset.key = 1;
-    │      ^^^^^ may not have a value yet
-    = a struct is assigned to as a whole, not by its members
-error: `Case` has no case `x`
+    │      ^^^^^ `unset` used here but it is possibly uninitialized
+    = help: assign to the struct as a whole, not to its members
+error: no case `x` on type `Case`
     ┌─ anonymous_members.c6:31:17
  31 │      Case c = { .x = 1 };
-    │                  ^ no such case
+    │                  ^ unknown case

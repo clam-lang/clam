@@ -1,4 +1,5 @@
-error: a type binding must be written `name = type`
+error: invalid type binding
     ┌─ type_binding_missing_eq.c6:1:17
   1 │  module m : S<Key> { }
     │                  ^ no `=`
+    = help: write a type binding as `name = type`

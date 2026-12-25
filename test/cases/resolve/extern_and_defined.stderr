@@ -1,6 +1,6 @@
-error: `f` is declared twice
+error: the name `f` is declared multiple times
     ┌─ extern_and_defined.c6:2:5
   1 │  extern int f(int a);
-    │             - first declared here
+    │             - previous declaration of `f` here
   2 │  int f(int a) { return a; }
-    │      ^ declared again here
+    │      ^ `f` redeclared here

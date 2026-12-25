@@ -1,54 +1,58 @@
-error: a `switch` on an enum must have a case for each enumerator, or a `default`
+error: non-exhaustive `switch`: `BLUE` not covered
     ┌─ enum_switch.c6:23:12
  23 │      switch (c) {
-    │             ^^^ missing `BLUE`
-    = `default:` is for all of the others
-error: every path through a function that returns `int` must return a value
+    │             ^^^ `BLUE` not covered
+    = note: the operand has type `Color`
+    = help: add the missing cases, or a `default` for all of the others
+error: missing `return` in a function that returns `int`
     ┌─ enum_switch.c6:35:1
  35 │  }
-    │  ^ the end can be reached
-error: a `switch` on an enum must have a case for each enumerator, or a `default`
+    │  ^ the end of the function can be reached
+error: non-exhaustive `switch`: `RED`, `GREEN`, and `BLUE` not covered
     ┌─ enum_switch.c6:40:12
  40 │      switch (c) {}
-    │             ^^^ missing `RED`, `GREEN`, `BLUE`
-    = `default:` is for all of the others
-error: a `switch` on an enum must have a case for each enumerator, or a `default`
+    │             ^^^ `RED`, `GREEN`, and `BLUE` not covered
+    = note: the operand has type `Color`
+    = help: add the missing cases, or a `default` for all of the others
+error: non-exhaustive `switch`: `GREEN` not covered
     ┌─ enum_switch.c6:41:12
  41 │      switch (c) { case RED: case BLUE: }
-    │             ^^^ missing `GREEN`
-    = `default:` is for all of the others
-error: a `switch` on an enum must have a case for each enumerator, or a `default`
+    │             ^^^ `GREEN` not covered
+    = note: the operand has type `Color`
+    = help: add the missing cases, or a `default` for all of the others
+error: non-exhaustive `switch`: `FIRST` not covered
     ┌─ enum_switch.c6:42:12
  42 │      switch (t) { case SECOND: }
-    │             ^^^ missing `FIRST`
-    = `default:` is for all of the others
-error: each `case` of a `switch` must have a different value
+    │             ^^^ `FIRST` not covered
+    = note: the operand has type `Twice`
+    = help: add the missing cases, or a `default` for all of the others
+error: duplicate `case` value
     ┌─ enum_switch.c6:43:30
  43 │      switch (t) { case FIRST: case ALSO_FIRST: case SECOND: }
-    │                   ----------- ^^^^^^^^^^^^^^^^ the same value again
+    │                   ----------- ^^^^^^^^^^^^^^^^ value already used
     │                   │
     │                   first used here
-error: expected a value of type `Color`
+error: mismatched types
     ┌─ enum_switch.c6:44:23
  44 │      switch (c) { case 0: case GREEN: }
-    │                        ^ has type `int`
-    = `#to_enum(Color, ...)` converts an integer, and checks that an enumerator has its value
-error: expected a value of type `Color`
+    │                        ^ expected `Color`, found `int`
+    = help: use `#to_enum(Color, ...)`, which checks that an enumerator has the value
+error: mismatched types
     ┌─ enum_switch.c6:45:23
  45 │      switch (c) { case FIRST: default: }
-    │                        ^^^^^ has type `Twice`
-error: the value of a `case` must be a constant expression
+    │                        ^^^^^ expected `Color`, found `Twice`
+error: attempt to use a non-constant value in a `case` label
     ┌─ enum_switch.c6:46:23
  46 │      switch (c) { case c: default: }
-    │                        ^ not constant
-error: expected a value of type `int`
+    │                        ^ non-constant value
+error: mismatched types
     ┌─ enum_switch.c6:47:35
  47 │      switch (#cast(int, c)) { case RED: }
-    │                                    ^^^ has type `Color`
-    = write the conversion: `#cast(int, ...)`
-error: each `case` of a `switch` must have a different value
+    │                                    ^^^ expected `int`, found `Color`
+    = help: write the conversion: `#cast(int, ...)`
+error: duplicate `case` value
     ┌─ enum_switch.c6:48:28
  48 │      switch (c) { case RED: case RED: default: }
-    │                   --------- ^^^^^^^^^ the same value again
+    │                   --------- ^^^^^^^^^ value already used
     │                   │
     │                   first used here

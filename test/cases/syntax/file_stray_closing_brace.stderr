@@ -1,4 +1,4 @@
 error: expected a declaration, found `}`
     ┌─ file_stray_closing_brace.c6:2:1
   2 │  }
-    │  ^ expected a declaration here
+    │  ^ expected a declaration

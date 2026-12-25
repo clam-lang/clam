@@ -1,4 +1,4 @@
 error: expected an argument, found `)`
     ┌─ call_trailing_comma.c6:1:17
   1 │  int a = f(1, 2, );
-    │                  ^ expected an argument here
+    │                  ^ expected an argument

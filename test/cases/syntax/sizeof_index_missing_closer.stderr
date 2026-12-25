@@ -1,6 +1,6 @@
 error: expected `]`, found `)`
     ┌─ sizeof_index_missing_closer.c6:1:19
   1 │  int a = sizeof(x[1);
-    │                  - ^ expected `]` here
+    │                  - ^ expected `]`
     │                  │
     │                  unclosed `[`

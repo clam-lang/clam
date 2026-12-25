@@ -1,50 +1,51 @@
-error: a header must be found, and must have no errors
+error: failed to read C headers
     ┌─ main.c6:2:16
   2 │  module other = #include "other.h";
     │                 ^^^^^^^^^^^^^^^^^^ cannot be read as C
-    = `struct point` is not declared as it is by headers included before
-error: what may not be aligned must not be pointed to
+    = note: `struct point` is declared differently by the headers before it
+error: cannot take the address of a value that may be unaligned
     ┌─ main.c6:7:6
   7 │      &h.length;
-    │       ^^^^^^^^ in a packed C type
-    = copy it to a variable, and point to that
-error: what may not be aligned must not be pointed to
+    │       ^^^^^^^^ may be unaligned, as it is in a packed C type
+    = help: copy it to a variable, and point to that
+error: cannot take the address of a value that may be unaligned
     ┌─ main.c6:8:6
   8 │      &h.values;
-    │       ^^^^^^^^ in a packed C type
-    = copy it to a variable, and point to that
-error: what may not be aligned must not be pointed to
+    │       ^^^^^^^^ may be unaligned, as it is in a packed C type
+    = help: copy it to a variable, and point to that
+error: cannot take the address of a value that may be unaligned
     ┌─ main.c6:9:6
   9 │      &h.values[1];
-    │       ^^^^^^^^^^^ in a packed C type
-    = copy it to a variable, and point to that
-error: what may not be aligned must not be pointed to
+    │       ^^^^^^^^^^^ may be unaligned, as it is in a packed C type
+    = help: copy it to a variable, and point to that
+error: cannot take the address of a value that may be unaligned
     ┌─ main.c6:10:6
  10 │      &h.at;
-    │       ^^^^ in a packed C type
-    = copy it to a variable, and point to that
-error: what may not be aligned must not be pointed to
+    │       ^^^^ may be unaligned, as it is in a packed C type
+    = help: copy it to a variable, and point to that
+error: cannot take the address of a value that may be unaligned
     ┌─ main.c6:11:6
  11 │      &h.at.x;
-    │       ^^^^^^ in a packed C type
-    = copy it to a variable, and point to that
-error: what may not be aligned must not be pointed to
+    │       ^^^^^^ may be unaligned, as it is in a packed C type
+    = help: copy it to a variable, and point to that
+error: cannot take the address of a value that may be unaligned
     ┌─ main.c6:12:6
  12 │      &o.inner.length;
-    │       ^^^^^^^^^^^^^^ in a packed C type
-    = copy it to a variable, and point to that
-error: what may not be aligned must not be pointed to
+    │       ^^^^^^^^^^^^^^ may be unaligned, as it is in a packed C type
+    = help: copy it to a variable, and point to that
+error: cannot take the address of a value that may be unaligned
     ┌─ main.c6:13:5
  13 │      h.values[1..];
-    │      ^^^^^^^^ in a packed C type
-    = copy it to a variable, and point to that
-error: what may not be aligned must not be pointed to
+    │      ^^^^^^^^ may be unaligned, as it is in a packed C type
+    = help: copy it to a variable, and point to that
+error: cannot take the address of a value that may be unaligned
     ┌─ main.c6:14:10
  14 │      take(h.values);
-    │           ^^^^^^^^ in a packed C type
-    = copy it to a variable, and point to that
-error: this C type must be used behind a pointer
+    │           ^^^^^^^^ may be unaligned, as it is in a packed C type
+    = help: copy it to a variable, and point to that
+error: the size of `struct both` is not known
     ┌─ main.c6:24:1
  24 │  struct own::both b = {};
-    │  ^^^^^^^^^^^^^^^^ `struct both` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
+    │  ^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct both*`

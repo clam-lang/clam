@@ -1,10 +1,10 @@
-error: `struct` with a body must not have a tag
+error: `struct` with a body cannot have a tag
     ┌─ struct_tag_in_native_code.c6:1:8
   1 │  struct point { int x; int y; };
-    │         ^^^^^ a tag
-    = a type is named with `type`: `type point = struct { ... };`
-error: `union` with a body must not have a tag
+    │         ^^^^^ unexpected tag
+    = help: name the type with `type`: `type point = struct { ... };`
+error: `union` with a body cannot have a tag
     ┌─ struct_tag_in_native_code.c6:2:7
   2 │  union number { int i; float f; } n;
-    │        ^^^^^^ a tag
-    = a type is named with `type`: `type number = union { ... };`
+    │        ^^^^^^ unexpected tag
+    = help: name the type with `type`: `type number = union { ... };`

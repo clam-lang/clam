@@ -289,23 +289,26 @@ let error ?label ?notes ?related st message =
 
 let expected ?notes ?related st what =
   error ?notes ?related st
-    ~label:(Format.asprintf "expected %s here" what)
+    ~label:(Format.asprintf "expected %s" what)
     (Format.asprintf "expected %s, found %a" what pp_described (nth st 0))
 
 let is_keyword = Token.is_keyword
 
 (* Where a name was expected and a keyword found, how to make it a name. *)
-let raw_identifier_note (k : Token.kind) =
+let raw_identifier_help (k : Token.kind) : Diagnostic.note list =
   if is_keyword k then
     [
-      Format.asprintf
-        "to use %a as a name, write it in backticks, as a raw identifier"
-        pp_described k;
+      Help
+        (Format.asprintf "write %a in backticks to use it as a name"
+           pp_described k);
     ]
   else []
 
+let c_declarator st span ~label ~notes =
+  error_at st span ~label ~notes "C declarator syntax is not supported"
+
 let expected_name st what =
-  expected ~notes:(raw_identifier_note (nth st 0)) st what
+  expected ~notes:(raw_identifier_help (nth st 0)) st what
 
 let not_supported_yet st =
   error st ~label:"not supported yet"
@@ -632,7 +635,8 @@ let max_depth = 4096
 
 let nested_too_deeply st =
   error st ~label:"nested too deeply"
-    (Format.asprintf "nesting must not be more than %d levels deep" max_depth)
+    ~notes:[ Note (Format.asprintf "the limit is %d levels" max_depth) ]
+    "nesting limit reached"
 
 (* Whatever else is too deep before a level is left is one mistake. *)
 let overflow st =
@@ -691,7 +695,7 @@ let missing_semi ?rule st =
     | Some rule -> rule
     | None -> Format.asprintf "expected `;`, found %a" pp_described (nth st 0)
   in
-  let label = "expected `;` here" in
+  let label = "expected `;`" in
   match previous_token st with
   | Some previous when at_line_start st ->
       let line_end = Span.make previous.span.stop previous.span.stop in

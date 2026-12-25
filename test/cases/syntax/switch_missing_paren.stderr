@@ -1,4 +1,4 @@
 error: expected `(`, found `x`
     ┌─ switch_missing_paren.c6:2:12
   2 │      switch x { case 1: g(); }
-    │             ^ expected `(` here
+    │             ^ expected `(`

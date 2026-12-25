@@ -1,8 +1,8 @@
 error: expected `(`, found `{`
     ┌─ module_switch_missing_condition.c6:1:20
   1 │  module os = switch { default: generic; };
-    │                     ^ expected `(` here
+    │                     ^ expected `(`
 error: expected `(`, found `target`
     ┌─ module_switch_missing_condition.c6:2:21
   2 │  module os2 = switch target::os { default: generic; };
-    │                      ^^^^^^ expected `(` here
+    │                      ^^^^^^ expected `(`

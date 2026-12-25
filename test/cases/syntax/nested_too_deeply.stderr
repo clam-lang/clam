@@ -1,4 +1,5 @@
-error: nesting must not be more than 4096 levels deep
+error: nesting limit reached
     ┌─ nested_too_deeply.c6:61:36
  61 │  ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((
     │                                     ^ nested too deeply
+    = note: the limit is 4096 levels

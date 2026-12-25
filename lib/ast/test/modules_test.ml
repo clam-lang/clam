@@ -113,9 +113,9 @@ int after;|xx};
     t:1:8: error: expected a module name, found `=`
     t:2:10: error: expected `=`, found `b`
     t:3:13: error: expected `;`, found `module`
-    t:4:9: error: a module must have a body, `{ ... }`, or be bound with `=`
-    t:5:9: error: a module must not have type parameters
-    t:6:12: error: a module with a body must be written without `=`: `module m { ... }`
+    t:4:9: error: module without a body
+    t:5:9: error: a module cannot have type parameters
+    t:6:12: error: module body after `=`
     (module ? (= a))
     (module m ?)
     (module n (= c))
@@ -133,7 +133,7 @@ module e = switch (x) { f; default: g; };
 int after;|xx};
   [%expect
     {|
-    t:1:33: error: a case of a module switch must be a module expression
+    t:1:33: error: expected a module expression in a case of a module `switch`
     t:1:44: error: expected `:`, found `b`
     t:1:58: error: expected `;`, found `}`
     t:2:25: error: expected `case` or `default`, found `}`
@@ -149,7 +149,7 @@ let%expect_test "using" =
     {xx|using m::n::a; using m::{a, b}; using module m::n; using a; using m::;|xx};
   [%expect
     {|
-    t:1:58: error: a `using` must give the path of a name in a module: `using m::name;`
+    t:1:58: error: `using` without a module
     t:1:70: error: expected a name or `{`, found `;`
     (using m::n::a)
     (using (names m a b))

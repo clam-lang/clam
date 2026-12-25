@@ -1,36 +1,36 @@
-error: every path through a function that returns `int` must return a value
+error: missing `return` in a function that returns `int`
     ┌─ end_without_return.c6:1:14
   1 │  int empty() {}
-    │               ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │               ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ end_without_return.c6:5:1
   5 │  }
-    │  ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ end_without_return.c6:9:1
   9 │  }
-    │  ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ end_without_return.c6:13:1
  13 │  }
-    │  ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ end_without_return.c6:18:1
  18 │  }
-    │  ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ end_without_return.c6:22:1
  22 │  }
-    │  ^ the end can be reached
-error: every path through a function that returns `bool` must return a value
+    │  ^ the end of the function can be reached
+error: missing `return` in a function that returns `bool`
     ┌─ end_without_return.c6:26:1
  26 │  }
-    │  ^ the end can be reached
-error: a checked operation must not be certain to fail
+    │  ^ the end of the function can be reached
+error: this operation will fail at run time
     ┌─ end_without_return.c6:29:14
  29 │      while (1 / 0) {}
-    │               ^ divides by zero
-error: every path through a function that returns `int` must return a value
+    │               ^ this divides by zero
+error: missing `return` in a function that returns `int`
     ┌─ end_without_return.c6:30:1
  30 │  }
-    │  ^ the end can be reached
+    │  ^ the end of the function can be reached

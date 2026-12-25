@@ -2,11 +2,11 @@ error: `static` in a function is not implemented yet
     ┌─ not_implemented_statements.c6:2:5
   2 │      static int s;
     │      ^^^^^^ 
-error: an abstract type must be declared in an interface or a module type
+error: abstract type outside of an interface or a module type
     ┌─ not_implemented_statements.c6:3:5
   3 │      type U;
-    │      ^^^^^^^ has no definition
-    = a type is defined with `type N = T;`
+    │      ^^^^^^^ missing a definition
+    = help: define it with `type N = T;`
 error: generic types are not implemented yet
     ┌─ not_implemented_statements.c6:4:12
   4 │      type V<T> = T;

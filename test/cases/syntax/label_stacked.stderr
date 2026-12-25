@@ -1,4 +1,4 @@
-error: a loop or a `switch` must have only one label
+error: multiple labels on one statement
     ┌─ label_stacked.c6:2:5
   2 │      a: b: while (1) { }
-    │      ^ a label before another label
+    │      ^ another label follows this one

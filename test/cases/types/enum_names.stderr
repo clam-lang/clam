@@ -1,43 +1,43 @@
-error: `RED` is declared twice
+error: the name `RED` is declared multiple times
     ┌─ enum_names.c6:1:33
   1 │  type Color = enum { RED, GREEN, RED };
-    │                      ---         ^^^ declared again here
+    │                      ---         ^^^ `RED` redeclared here
     │                      │
-    │                      first declared here
-error: `GREEN` is declared twice
+    │                      previous declaration of `RED` here
+error: the name `GREEN` is declared multiple times
     ┌─ enum_names.c6:2:5
   1 │  type Color = enum { RED, GREEN, RED };
-    │                           ----- first declared here
+    │                           ----- previous declaration of `GREEN` here
   2 │  int GREEN = 1;
-    │      ^^^^^ declared again here
-error: `main` is declared twice
+    │      ^^^^^ `GREEN` redeclared here
+error: the name `main` is declared multiple times
     ┌─ enum_names.c6:5:5
   3 │  type Other = enum { BLUE, main };
-    │                            ---- first declared here
+    │                            ---- previous declaration of `main` here
   4 │  
   5 │  int main() {
-    │      ^^^^ declared again here
-error: `LOCAL` is declared twice
+    │      ^^^^ `main` redeclared here
+error: the name `LOCAL` is declared multiple times
     ┌─ enum_names.c6:7:12
   6 │      int LOCAL = 1;
-    │          ----- first declared here
+    │          ----- previous declaration of `LOCAL` here
   7 │      enum { LOCAL, TWICE, TWICE } x = TWICE;
-    │             ^^^^^ declared again here
-error: `TWICE` is declared twice
+    │             ^^^^^ `LOCAL` redeclared here
+error: the name `TWICE` is declared multiple times
     ┌─ enum_names.c6:7:26
   7 │      enum { LOCAL, TWICE, TWICE } x = TWICE;
-    │                    -----  ^^^^^ declared again here
+    │                    -----  ^^^^^ `TWICE` redeclared here
     │                    │
-    │                    first declared here
-error: nothing named `INNER` is in scope
+    │                    previous declaration of `TWICE` here
+error: cannot find `INNER` in this scope
     ┌─ enum_names.c6:9:9
   9 │      x = INNER;
-    │          ^^^^^ not declared
-error: no module named `Color` is in scope
+    │          ^^^^^ not found in this scope
+error: cannot find module `Color` in this scope
     ┌─ enum_names.c6:11:9
  11 │      x = Color::RED;
-    │          ^^^^^ not a module
-error: expected the name of a type
+    │          ^^^^^ not found in this scope
+error: expected a type
     ┌─ enum_names.c6:12:5
  12 │      RED r;
     │      ^^^ not a type

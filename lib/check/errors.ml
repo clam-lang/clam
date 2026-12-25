@@ -8,24 +8,46 @@ let pair a b =
       Format.asprintf "%a" Ty.pp_qualified b )
   else (text a, text b)
 
-let use_nullptr = "the null pointer is written `nullptr`"
+let plural = function 1 -> "" | _ -> "s"
 
-let may_be_null =
-  "it may be null: check it first, as in `if (p)`, or use `p!` if it is never \
-   null"
+(* Texts as a list in a sentence. *)
+let listed texts =
+  match List.rev texts with
+  | [] -> ""
+  | [ only ] -> only
+  | [ last; first ] -> Format.asprintf "%s and %s" first last
+  | last :: rest ->
+      Format.asprintf "%s, and %s" (String.concat ", " (List.rev rest)) last
 
-let written_as ty =
-  Format.asprintf "write the conversion: `#cast(%a, ...)`" Ty.pp ty
+let expected_kind kind span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "expected %s, found `%a`" kind Ty.pp ty)
+    "mismatched types"
 
-let written_to_enum ty =
-  Format.asprintf
-    "`#to_enum(%a, ...)` converts an integer, and checks that an enumerator \
-     has its value"
-    Ty.pp ty
+let not_an_integer = expected_kind "an integer"
+let null_label ty = Format.asprintf "`%a` may be null" Ty.pp ty
 
-let through_integer underlying =
-  Format.asprintf "convert it to an integer first: `#cast(%a, ...)`" Integer.pp
-    underlying
+let written_as_c_string : Diagnostic.note =
+  Help "write a C string as `c\"...\"`"
+
+let use_nullptr : Diagnostic.note = Help "write the null pointer as `nullptr`"
+
+let may_be_null : Diagnostic.note =
+  Help "check it first, as in `if (p)`, or use `p!` if it is never null"
+
+let written_as ty : Diagnostic.note =
+  Help (Format.asprintf "write the conversion: `#cast(%a, ...)`" Ty.pp ty)
+
+let written_to_enum ty : Diagnostic.note =
+  Help
+    (Format.asprintf
+       "use `#to_enum(%a, ...)`, which checks that an enumerator has the value"
+       Ty.pp ty)
+
+let through_integer underlying : Diagnostic.note =
+  Help
+    (Format.asprintf "convert it to an integer first: `#cast(%a, ...)`"
+       Integer.pp underlying)
 
 (* Whether the types would convert if what is pointed to had no qualifiers. *)
 let loses_qualifiers ~expected ~found =
@@ -62,27 +84,29 @@ let lost_qualifiers ~expected ~found =
 let is_char ({ ty; _ } : Ty.slot) =
   match ty with Integer (Plain_char _) -> true | _ -> false
 
-let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
+let conversion_note ~(expected : Ty.t) ~(found : Ty.t) : Diagnostic.note list =
   match (expected, found) with
   | (Integer _ | Floating _ | Bool), Enum _ -> [ written_as expected ]
   | Enum _, Integer _ -> [ written_to_enum expected ]
   | (Pointer _ | Optional _), Integer _ -> [ use_nullptr ]
   | Pointer _, Optional _ -> [ may_be_null ]
   | (Pointer a | Optional (Pointer a)), Slice b when is_char a && is_char b ->
-      [ "a slice has no NUL after it: a C string is written `c\"...\"`" ]
+      [ Note "a slice has no NUL after it"; written_as_c_string ]
   | (Pointer _ | Optional _ | Slice _), _ when loses_qualifiers ~expected ~found
     ->
       lost_qualifiers ~expected ~found
-      |> List.map (Format.asprintf "a conversion must not remove `%s`")
-  | Pointer _, Nullptr -> [ "a pointer that may be null is a `T*?`" ]
+      |> List.map (fun qualifier ->
+          Diagnostic.Note
+            (Format.asprintf "a conversion cannot remove `%s`" qualifier))
+  | Pointer _, Nullptr -> [ Note "only a `T*?` can be null" ]
   | Struct a, Struct b
     when Option.is_none (Ty.Body_id.name a)
          && Option.is_none (Ty.Body_id.name b) ->
-      [ "each `struct { ... }` that is written is a type of its own" ]
+      [ Note "each `struct { ... }` is a distinct type" ]
   | Union a, Union b
     when Option.is_none (Ty.Body_id.name a)
          && Option.is_none (Ty.Body_id.name b) ->
-      [ "each `union { ... }` that is written is a type of its own" ]
+      [ Note "each `union { ... }` is a distinct type" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
       | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
       | Array _ | Slice _ | Error ),
@@ -92,17 +116,18 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
 let mismatch span ~expected ~found =
   let expected_text, found_text = pair expected found in
   Diagnostic.error span
-    ~label:(Format.asprintf "has type `%s`" found_text)
+    ~label:
+      (Format.asprintf "expected `%s`, found `%s`" expected_text found_text)
     ~notes:(conversion_note ~expected ~found)
-    (Format.asprintf "expected a value of type `%s`" expected_text)
+    "mismatched types"
 
-let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
+let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) : Diagnostic.note list =
   match (lhs, rhs) with
   | (Pointer _ | Optional _), Integer _ | Integer _, (Pointer _ | Optional _) ->
       [ use_nullptr ]
   | Enum { underlying; _ }, Integer _ | Integer _, Enum { underlying; _ } ->
       [ through_integer underlying ]
-  | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
+  | Pointer _, Nullptr | Nullptr, Pointer _ -> [ Note "a `T*` is never null" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
       | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
       | Array _ | Slice _ | Error ),
@@ -111,10 +136,10 @@ let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
 
 let operands_differ span ~operator ~lhs ~rhs =
   let lhs_text, rhs_text = pair lhs rhs in
-  Diagnostic.error span
-    ~label:(Format.asprintf "`%s` and `%s`" lhs_text rhs_text)
+  Diagnostic.error span ~label:"the operands have different types"
     ~notes:(operands_note ~lhs ~rhs)
-    (Format.asprintf "both operands of `%s` must have the same type" operator)
+    (Format.asprintf "cannot apply `%s` to `%s` and `%s`" operator lhs_text
+       rhs_text)
 
 let no_arithmetic span (ty : Ty.t) =
   let notes =
@@ -125,144 +150,116 @@ let no_arithmetic span (ty : Ty.t) =
     | Slice _ | Error ->
         []
   in
-  Diagnostic.error span
-    ~label:(Format.asprintf "arithmetic on `%a`" Ty.pp ty)
-    ~notes "the operands of an arithmetic operator must be numbers"
+  Diagnostic.error span ~label:"expected a number" ~notes
+    (Format.asprintf "cannot do arithmetic on `%a`" Ty.pp ty)
 
 let not_for_floating span ~operator ty =
-  Diagnostic.error span
-    ~label:(Format.asprintf "of `%a`" Ty.pp ty)
-    (Format.asprintf "the operands of `%s` must be integers" operator)
+  Diagnostic.error span ~label:"expected an integer"
+    (Format.asprintf "cannot apply `%s` to `%a`" operator Ty.pp ty)
 
 let not_comparable span ~operator ty =
-  Diagnostic.error span
-    ~label:(Format.asprintf "compares two `%a`" Ty.pp ty)
-    (Format.asprintf "the operands of `%s` must be numbers, `bool`s or pointers"
-       operator)
+  Diagnostic.error span ~label:"expected numbers, `bool`s, or pointers"
+    (Format.asprintf "cannot apply `%s` to `%a`" operator Ty.pp ty)
 
 let functions_in_order span ~operator =
-  Diagnostic.error span ~label:"compares pointers to functions"
-    (Format.asprintf
-       "`%s` must not compare pointers to functions, which have no order"
-       operator)
+  Diagnostic.error span ~label:"pointers to functions have no order"
+    (Format.asprintf "cannot compare pointers to functions with `%s`" operator)
 
-let not_a_condition span ty =
-  Diagnostic.error span
-    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    "a condition must be a number, a `bool` or a pointer"
+let not_a_condition = expected_kind "a number, a `bool`, or a pointer"
 
 let not_switchable span ty =
   Diagnostic.error span
-    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    "a `switch` must be on an integer, a `bool`, an enum or an enum union"
+    ~label:"expected an integer, a `bool`, an enum, or an enum union"
+    (Format.asprintf "cannot `switch` on a value of type `%a`" Ty.pp ty)
 
 let type_as_value span =
-  Diagnostic.error span ~label:"a type" "expected a value"
+  Diagnostic.error span ~label:"not a value" "expected a value, found a type"
 
 (* Pointers and members *)
 
 let not_a_pointer span ty =
-  Diagnostic.error span
-    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    "only a pointer can be dereferenced"
+  Diagnostic.error span ~label:"not a pointer"
+    (Format.asprintf "type `%a` cannot be dereferenced" Ty.pp ty)
 
 let void_pointer span =
-  Diagnostic.error span ~label:"has type `void*`"
-    "a `void*` must not be dereferenced"
+  Diagnostic.error span ~label:"has type `void*`" "cannot dereference a `void*`"
 
 let optional_pointer span ty =
-  Diagnostic.error span
-    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    ~notes:[ may_be_null ] "a pointer that may be null must not be dereferenced"
+  Diagnostic.error span ~label:(null_label ty) ~notes:[ may_be_null ]
+    "cannot dereference a pointer that may be null"
 
 let not_optional span ~operator ty =
-  Diagnostic.error span
-    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    (Format.asprintf "the operand of `%s` must be a pointer that may be null"
-       operator)
+  Diagnostic.error span ~label:"expected a pointer that may be null"
+    (Format.asprintf "cannot apply `%s` to `%a`" operator Ty.pp ty)
 
 let unset span name (ty : Ty.t) =
-  let notes =
+  let notes : Diagnostic.note list =
     match ty with
-    | Union _ -> [ "a union is assigned to as a whole: `{ .member = ... }`" ]
-    | Struct _ -> [ "a struct is assigned to as a whole, not by its members" ]
-    | Array _ -> [ "an array is assigned to as a whole, not by its elements" ]
+    | Union _ -> [ Help "assign to the union as a whole: `{ .member = ... }`" ]
+    | Struct _ -> [ Help "assign to the struct as a whole, not to its members" ]
+    | Array _ -> [ Help "assign to the array as a whole, not to its elements" ]
     | Enum_union _ | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _
     | Optional _ | Nullptr | Function _ | Enum _ | Abstract _ | Error ->
         []
   in
-  Diagnostic.error span ~label:"may not have a value yet" ~notes
-    (Format.asprintf "`%s` must be assigned before it is used" name)
+  Diagnostic.error span
+    ~label:
+      (Format.asprintf "`%s` used here but it is possibly uninitialized" name)
+    ~notes
+    (Format.asprintf "used variable `%s` is possibly uninitialized" name)
 
 let no_initializer span =
-  Diagnostic.error span ~label:"no initializer"
-    "a module's variable must have an initializer"
+  Diagnostic.error span ~label:"missing an initializer"
+    "module-level variable without an initializer"
 
 let no_address span =
   Diagnostic.error span ~label:"has no address"
-    "`&` must be applied to a variable, a member, an element or what a pointer \
-     points to"
+    "cannot take the address of this expression"
 
 let address_of_bits span =
-  Diagnostic.error span ~label:"a bit-field"
-    "a bit-field has no address, and must not be pointed to"
+  Diagnostic.error span ~label:"bit-fields have no address"
+    "cannot take the address of a bit-field"
 
 let address_of_unaligned span =
-  Diagnostic.error span ~label:"in a packed C type"
-    ~notes:[ "copy it to a variable, and point to that" ]
-    "what may not be aligned must not be pointed to"
+  Diagnostic.error span ~label:"may be unaligned, as it is in a packed C type"
+    ~notes:[ Help "copy it to a variable, and point to that" ]
+    "cannot take the address of a value that may be unaligned"
 
 let no_members span (ty : Ty.t) =
-  let notes =
+  let notes : Diagnostic.note list =
     match ty with
     | Enum_union _ ->
-        [ "what an enum union holds is read with `switch`: `case .c(x):`" ]
+        [ Help "read what an enum union holds with `switch`: `case .c(x):`" ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
     | Function _ | Enum _ | Struct _ | Union _ | Abstract _ | Array _ | Slice _
     | Error ->
         []
   in
-  Diagnostic.error span
-    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    ~notes "only a struct or a slice has members"
+  Diagnostic.error span ~label:"not a struct, a union, or a slice" ~notes
+    (Format.asprintf "type `%a` has no members" Ty.pp ty)
 
 let no_member span ~name ty =
-  Diagnostic.error span ~label:"not a member"
-    (Format.asprintf "`%a` has no member `%s`" Ty.pp ty name)
+  Diagnostic.error span ~label:"unknown member"
+    (Format.asprintf "no member `%s` on type `%a`" name Ty.pp ty)
 
 (* Arrays and slices *)
 
-let has_type span ty message =
-  Diagnostic.error span
-    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    message
-
 let not_indexable span ty =
-  has_type span ty "only an array, a slice or a pointer can be indexed"
+  Diagnostic.error span ~label:"expected an array, a slice, or a pointer"
+    (Format.asprintf "cannot index into a value of type `%a`" Ty.pp ty)
 
 let not_sliceable span ty =
-  has_type span ty "only an array or a slice can be sliced"
+  Diagnostic.error span ~label:"expected an array or a slice"
+    (Format.asprintf "cannot slice a value of type `%a`" Ty.pp ty)
 
 let no_elements_of_function span ty =
-  has_type span ty "a pointer to a function must not be indexed or sliced"
-
-let not_an_index span ty = has_type span ty "an index must be an integer"
-
-let length_not_integer span ty =
-  has_type span ty "the length of an array must be an integer"
-
-let enumerator_not_integer span ty =
-  has_type span ty "the value of an enumerator must be an integer"
-
-let case_not_integer span ty =
-  has_type span ty "the value of a `case` must be an integer"
-
-let width_not_integer span ty =
-  has_type span ty "the width of a bit-field must be an integer"
+  Diagnostic.error span
+    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
+    "cannot index or slice a pointer to a function"
 
 let slice_of_value span =
   Diagnostic.not_decided span
-    ~notes:[ "assign the array to a variable first" ]
+    ~notes:[ Help "assign the array to a variable first" ]
     "a slice of an array that is in no variable is"
 
 let part_of_slice span =
@@ -270,23 +267,24 @@ let part_of_slice span =
     "changing or pointing to the `ptr` or the `len` of a slice is"
 
 let no_slice_member span name =
-  Diagnostic.error span ~label:"not a member"
-    (Format.asprintf "a slice has `ptr` and `len`, and no member `%s`" name)
+  Diagnostic.error span ~label:"unknown member"
+    ~notes:[ Note "the members of a slice are `ptr` and `len`" ]
+    (Format.asprintf "no member `%s` on a slice" name)
 
 let too_many_elements span ty =
-  Diagnostic.error span ~label:"no element left for this"
-    (Format.asprintf "there must not be more values than `%a` has elements"
-       Ty.pp ty)
+  Diagnostic.error span ~label:"no element left for this value"
+    (Format.asprintf "too many values for `%a`" Ty.pp ty)
 
 let missing_elements span ty ~given ~length ~has_zero =
-  let notes =
-    if has_zero then
-      [ Format.asprintf "`{}` makes every element of `%a` zero" Ty.pp ty ]
-    else []
+  let notes : Diagnostic.note list =
+    if has_zero then [ Help "use `{}` to make every element zero" ] else []
   in
   Diagnostic.error span
-    ~label:(Format.asprintf "%d of %d" given length)
-    ~notes "a braced initializer must give every element a value"
+    ~label:
+      (Format.asprintf "expected %d value%s, found %d" length (plural length)
+         given)
+    ~notes
+    (Format.asprintf "missing elements in initializer of `%a`" Ty.pp ty)
 
 (* Braced initializers *)
 
@@ -295,25 +293,26 @@ let braced_scalar span ty =
     (Format.asprintf "a braced initializer for `%a` is" Ty.pp ty)
 
 let braced_unknown span =
-  Diagnostic.error span ~label:"of no known type"
-    ~notes:[ "write the type before it: `(T){ ... }`" ]
-    "the type of a braced initializer must be known where it is"
+  Diagnostic.error span
+    ~label:"cannot infer the type of this braced initializer"
+    ~notes:[ Help "write the type before it: `(T){ ... }`" ]
+    "type annotation needed"
 
 let too_many_members span ty =
-  Diagnostic.error span ~label:"no member left for this"
-    (Format.asprintf "there must not be more values than `%a` has members" Ty.pp
-       ty)
+  Diagnostic.error span ~label:"no member left for this value"
+    (Format.asprintf "too many values for `%a`" Ty.pp ty)
 
 (* Why empty braces are not enough, or that they are. *)
-let zero_note (without_zero : Ty.field option) =
+let zero_note (without_zero : Ty.field option) : Diagnostic.note =
   match without_zero with
-  | None -> "`{}` makes every member zero"
+  | None -> Help "use `{}` to make every member zero"
   | Some { name = None; _ } -> failwith "an anonymous member with no zero"
   | Some { name = Some name; slot; _ } ->
-      Format.asprintf
-        "`{}` cannot make every member zero: `%s` is of type `%a`, which has \
-         no zero"
-        name Ty.pp_slot slot
+      Note
+        (Format.asprintf
+           "`{}` cannot make every member zero: `%s` has type `%a`, which has \
+            no zero"
+           name Ty.pp_slot slot)
 
 type missing = Member of string | One_of of missing list
 
@@ -326,7 +325,7 @@ let rec pp_missing ppf = function
            pp_missing)
         members
 
-let missing_members span ~is_empty ~without_zero names =
+let missing_members span ty ~is_empty ~without_zero names =
   let missing = names |> List.map (Format.asprintf "%a" pp_missing) in
   let notes =
     match without_zero with
@@ -334,61 +333,68 @@ let missing_members span ~is_empty ~without_zero names =
     | None | Some _ -> [ zero_note without_zero ]
   in
   Diagnostic.error span
-    ~label:(Format.asprintf "missing %s" (String.concat ", " missing))
-    ~notes "a braced initializer must give every member a value"
-
-let one_member span ~label ~notes ty =
-  Diagnostic.error span ~label ~notes
-    (Format.asprintf "a value of `%a`, a union, must give one member" Ty.pp ty)
+    ~label:(Format.asprintf "missing %s" (listed missing))
+    ~notes
+    (Format.asprintf "missing member%s in initializer of `%a`"
+       (plural (List.length names))
+       Ty.pp ty)
 
 let no_member_given span ~without_zero ty =
-  one_member span ~label:"gives no member" ~notes:[ zero_note without_zero ] ty
+  Diagnostic.error span ~label:"expected one member"
+    ~notes:[ zero_note without_zero ]
+    (Format.asprintf "missing member in initializer of union `%a`" Ty.pp ty)
 
 let several_members span ty =
-  one_member span ~label:"a second value" ~notes:[] ty
+  Diagnostic.error span ~label:"second value"
+    (Format.asprintf "multiple members in initializer of union `%a`" Ty.pp ty)
 
 let constant_does_not_fit span ~(becomes : Typed.constant) ty =
   let label =
     match becomes with
     | Int_value { value; _ } ->
-        Format.asprintf "becomes %a as `%a`" Z.pp_print value Ty.pp ty
-    | _ -> Format.asprintf "is too large for `%a`" Ty.pp ty
+        Format.asprintf "would become `%a`" Z.pp_print value
+    | _ -> "too large"
   in
   Diagnostic.error span ~label
     ~notes:
-      [ Format.asprintf "`#cast(%a, ...)` converts it all the same" Ty.pp ty ]
-    "a constant must fit the type it is converted to"
+      [
+        Help
+          (Format.asprintf "use `#cast(%a, ...)` to convert it anyway" Ty.pp ty);
+      ]
+    (Format.asprintf "constant does not fit in `%a`" Ty.pp ty)
 
 let literal_too_large span ty =
-  Diagnostic.error span ~label:"does not fit"
-    (Format.asprintf "the value of a literal must fit its type, `%a`" Ty.pp ty)
+  Diagnostic.error span ~label:"too large"
+    (Format.asprintf "literal out of range for `%a`" Ty.pp ty)
 
 let text span (error : Text.error) =
   let label, message =
     match error with
     | Unknown_escape escape ->
-        (Format.asprintf "`%s`" escape, "an escape sequence must be one of C's")
+        ( "unknown escape sequence",
+          Format.asprintf "unknown escape sequence `%s`" escape )
     | Too_large escape ->
-        ( Format.asprintf "`%s` is too large" escape,
-          "a numeric escape must fit an element of the literal" )
+        ( Format.asprintf "`%s` does not fit in a character of this literal"
+            escape,
+          "numeric escape out of range" )
     | Not_a_character escape ->
-        ( Format.asprintf "`%s` is no character" escape,
-          "`\\u` and `\\U` must name a Unicode character" )
-    | Not_utf8 -> ("not UTF-8", "the text of a literal must be UTF-8")
+        ( Format.asprintf "`%s` is not a Unicode character" escape,
+          "invalid Unicode escape" )
+    | Not_utf8 -> ("invalid UTF-8", "literal is not valid UTF-8")
   in
   Diagnostic.error span ~label message
 
 let too_large span =
-  Diagnostic.error span ~label:"does not fit"
-    ~notes:[ "a decimal literal is signed unless it ends in `u`" ]
-    "the value of a literal must fit an integer type"
+  Diagnostic.error span ~label:"does not fit in any integer type"
+    ~notes:[ Note "a decimal literal is signed unless it ends in `u`" ]
+    "integer literal is too large"
 
 (* Conversions *)
 
 let conversion_arguments span macro =
-  Diagnostic.error span ~label:"not a type and a value"
-    (Format.asprintf "`%s` must be given a type and a value: `%s(T, x)`" macro
-       macro)
+  Diagnostic.error span ~label:"expected a type and a value"
+    ~notes:[ Help (Format.asprintf "write `%s(T, x)`" macro) ]
+    (Format.asprintf "invalid arguments to `%s`" macro)
 
 let no_conversion span ~(from : Ty.t) ~(into : Ty.t) =
   let notes =
@@ -397,90 +403,83 @@ let no_conversion span ~(from : Ty.t) ~(into : Ty.t) =
     | _ -> []
   in
   let from, into = pair from into in
-  Diagnostic.error span
-    ~label:(Format.asprintf "from `%s` to `%s`" from into)
-    ~notes "`#cast` must be given types that C casts between"
+  Diagnostic.error span ~label:"invalid cast" ~notes
+    (Format.asprintf "casting `%s` to `%s` is invalid" from into)
 
-let null_cast_away span ~notes ~from ~into =
+let null_cast_away span ~label ~help ~from ~into =
   let from, into = pair from into in
-  Diagnostic.error span
-    ~label:(Format.asprintf "from `%s` to `%s`" from into)
-    ~notes "`#cast` must not skip a null check"
+  Diagnostic.error span ~label ~notes:[ Help help ]
+    (Format.asprintf "casting `%s` to `%s` skips a null check" from into)
 
 let casts_away_inner_null =
-  null_cast_away
-    ~notes:
-      [
-        "the pointer behind this one may be null, so its type must keep the `?`";
-      ]
+  null_cast_away ~label:"the pointer behind this one may be null"
+    ~help:"keep the `?` of the pointer behind this one"
 
 let casts_away_null span ~(from : Ty.t) ~into =
-  let notes =
+  let checked =
+    Format.asprintf "cast to `%a?` and check the result" Ty.pp into
+  in
+  let help =
     match from with
     | Optional _ ->
-        [
-          Format.asprintf
-            "cast to `%a?` and check the result, or use `p!` if it is never \
-             null"
-            Ty.pp into;
-        ]
-    | _ -> [ Format.asprintf "cast to `%a?` and check the result" Ty.pp into ]
+        Format.asprintf "%s, or use `p!` if it is never null" checked
+    | _ -> checked
   in
-  null_cast_away span ~notes ~from ~into
+  null_cast_away span ~label:"may be null" ~help ~from ~into
 
 let not_to_enum span ty =
-  Diagnostic.error span
-    ~label:(Format.asprintf "to `%a`" Ty.pp ty)
-    "`#to_enum` must be given an enum to convert to"
+  Diagnostic.error span ~label:"not an enum"
+    (Format.asprintf "`#to_enum` cannot convert to `%a`" Ty.pp ty)
 
 let not_from_integer span ~from =
-  Diagnostic.error span
-    ~label:(Format.asprintf "from `%a`" Ty.pp from)
-    "`#to_enum` must convert an integer"
+  Diagnostic.error span ~label:"not an integer"
+    (Format.asprintf "`#to_enum` cannot convert from `%a`" Ty.pp from)
 
 let no_such_enumerator span ty =
-  Diagnostic.error span ~label:"has another value"
-    (Format.asprintf "the operand must be the value of an enumerator of `%a`"
-       Ty.pp ty)
+  Diagnostic.error span ~label:"not the value of an enumerator"
+    (Format.asprintf "no enumerator of `%a` has this value" Ty.pp ty)
 
 let not_a_value span =
   Diagnostic.error span ~label:"has type `void`"
-    "a value of type `void` must not be used"
+    "cannot use a value of type `void`"
 
-let not_a_function span =
-  Diagnostic.error span ~label:"not a function" "only a function can be called"
+let not_a_function span ty =
+  Diagnostic.error span ~label:"not a function"
+    (Format.asprintf "expected a function, found `%a`" Ty.pp ty)
 
 let optional_function span ty =
-  Diagnostic.error span
-    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    ~notes:[ may_be_null ]
-    "a pointer to a function that may be null must not be called"
+  Diagnostic.error span ~label:(null_label ty) ~notes:[ may_be_null ]
+    "cannot call a pointer that may be null"
 
 let argument_count span ~(signature : Ty.signature) ~found =
+  let expected = List.length signature.params in
   Diagnostic.error span
-    ~label:(Format.asprintf "%d given" found)
+    ~label:(Format.asprintf "expected %d, found %d" expected found)
+    ~notes:
+      [
+        Note
+          (Format.asprintf "the function has type `%a`" Ty.pp_signature
+             signature);
+      ]
     (Format.asprintf
-       "a function of type `%a` must be called with %s%d argument%s"
-       Ty.pp_signature signature
+       "this function takes %s%d argument%s but %d argument%s supplied"
        (if signature.is_variadic then "at least " else "")
-       (List.length signature.params)
-       (match signature.params with [ _ ] -> "" | _ -> "s"))
+       expected (plural expected) found
+       (match found with 1 -> " was" | _ -> "s were"))
 
 let not_for_c span (ty : Ty.t) =
-  let notes =
+  let notes : Diagnostic.note list =
     match ty with
-    | Slice element when is_char element ->
-        [ "a C string is written `c\"...\"`" ]
-    | Slice _ -> [ "a pointer to the elements is `.ptr`" ]
+    | Slice element when is_char element -> [ written_as_c_string ]
+    | Slice _ -> [ Help "use `.ptr` for a pointer to the elements" ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
     | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
     | Array _ | Error ->
         []
   in
   Diagnostic.error span
-    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    ~notes
-    "an argument for `...` must be a number, a `bool`, a pointer or a struct"
+    ~label:"expected a number, a `bool`, a pointer, or a struct" ~notes
+    (Format.asprintf "cannot pass `%a` to a variadic function" Ty.pp ty)
 
 let assigned_const span (slot : Ty.slot) =
   let label =
@@ -488,178 +487,174 @@ let assigned_const span (slot : Ty.slot) =
     | Const -> Format.asprintf "has type `%a`" Ty.pp_slot slot
     | Mutable -> Format.asprintf "`%a` has a `const` member" Ty.pp slot.ty
   in
-  Diagnostic.error span ~label "what is `const` must not be assigned to"
+  Diagnostic.error span ~label "cannot assign to a `const` value"
 
 let not_a_variable span =
-  Diagnostic.error span ~label:"cannot be assigned to"
-    "only a variable, a member, an element or what a pointer points to can be \
-     assigned to"
+  Diagnostic.error span ~label:"not assignable"
+    "cannot assign to this expression"
 
 let return_without_value span result =
-  Diagnostic.error span ~label:"no value"
-    (Format.asprintf "a function that returns `%a` must return a value" Ty.pp
-       result)
+  Diagnostic.error span ~label:"missing a value"
+    (Format.asprintf "`return;` in a function that returns `%a`" Ty.pp result)
 
 let return_with_value span =
-  Diagnostic.error span ~label:"a value"
-    "a function that returns `void` must not return a value"
+  Diagnostic.error span ~label:"unexpected value"
+    "`return` with a value in a function that returns `void`"
 
 let end_without_return span result =
-  Diagnostic.error span ~label:"the end can be reached"
-    (Format.asprintf
-       "every path through a function that returns `%a` must return a value"
-       Ty.pp result)
+  Diagnostic.error span ~label:"the end of the function can be reached"
+    (Format.asprintf "missing `return` in a function that returns `%a`" Ty.pp
+       result)
 
 let undefined_label : Constant.undefined -> string = function
-  | Overflow -> "overflows"
-  | Division_by_zero -> "divides by zero"
-  | Shift_count -> "shifts by a count out of range"
-  | Shift_of_negative -> "shifts a negative number left"
-  | Does_not_fit -> "does not fit in the type it is converted to"
-  | No_enumerator -> "is the value of no enumerator"
-  | Out_of_bounds -> "is out of bounds"
+  | Overflow -> "this overflows"
+  | Division_by_zero -> "this divides by zero"
+  | Shift_count -> "this shifts by a count out of range"
+  | Shift_of_negative -> "this shifts a negative number left"
+  | Does_not_fit -> "this does not fit in the type it is converted to"
+  | No_enumerator -> "this is not the value of an enumerator"
+  | Out_of_bounds -> "this is out of bounds"
   | Outside range ->
-      Format.asprintf "is not in the bit-field's range, %a" Integer.pp_range
-        range
-  | Null_pointer -> "is null"
+      Format.asprintf "this is not in the bit-field's range, %a"
+        Integer.pp_range range
+  | Null_pointer -> "this is null"
 
 let always_fails span undefined =
   Diagnostic.error span
     ~label:(undefined_label undefined)
-    "a checked operation must not be certain to fail"
+    "this operation will fail at run time"
 
 let inferred_without_initializer span =
-  Diagnostic.error span ~label:"no initializer"
-    "a variable declared with `auto` must have an initializer"
+  Diagnostic.error span ~label:"cannot infer its type"
+    "`auto` variable without an initializer"
 
 let inferred_several span =
-  Diagnostic.error span ~label:"a second variable"
-    "a declaration with `auto` must declare one variable"
+  Diagnostic.error span ~label:"second variable"
+    "`auto` cannot declare more than one variable"
 
 let nothing_to_leave span =
-  Diagnostic.error span ~label:"nothing to leave"
-    "`break` must be inside a loop or a `switch`"
+  Diagnostic.error span ~label:"nothing to `break` out of"
+    "`break` outside of a loop or a `switch`"
 
 let nothing_to_continue span =
-  Diagnostic.error span ~label:"no loop to continue"
-    "`continue` must be inside a loop"
+  Diagnostic.error span ~label:"no loop to `continue`"
+    "`continue` outside of a loop"
 
 let no_such_label span name =
-  Diagnostic.error span ~label:"not a label around this"
-    (Format.asprintf "no loop or `switch` around this is labeled `%s`" name)
+  Diagnostic.error span ~label:"no loop or `switch` around this has this label"
+    (Format.asprintf "cannot find an enclosing label `%s`" name)
 
 let continue_of_switch span name =
-  Diagnostic.error span ~label:"labels a `switch`"
-    (Format.asprintf "`continue %s;` must name a loop" name)
+  Diagnostic.error span
+    ~label:(Format.asprintf "`%s` labels a `switch`, not a loop" name)
+    "`continue` to a labeled `switch`"
 
 let label_twice span name ~earlier =
-  Diagnostic.error span ~label:"used again here"
-    ~related:[ (earlier, "first used here") ]
-    (Format.asprintf "the label `%s` is used twice in one function" name)
+  Diagnostic.redeclared ~what:"label" name span ~earlier
 
 let misplaced_fallthrough span =
-  Diagnostic.error span ~label:"not at the end of a case"
-    "`fallthrough;` must be the last statement of a case that another case \
-     follows"
+  Diagnostic.error span
+    ~label:"not the last statement of a case that another case follows"
+    "misplaced `fallthrough`"
 
 let case_twice span ~earlier =
-  Diagnostic.error span ~label:"the same value again"
+  Diagnostic.error span ~label:"value already used"
     ~related:[ (earlier, "first used here") ]
-    "each `case` of a `switch` must have a different value"
+    "duplicate `case` value"
 
 let default_twice span ~earlier =
-  Diagnostic.error span ~label:"a second `default`"
-    ~related:[ (earlier, "the first one") ]
-    "a `switch` must have at most one `default`"
+  Diagnostic.error span ~label:"second `default`"
+    ~related:[ (earlier, "first `default` here") ]
+    "multiple `default` labels in one `switch`"
 
 let must_be_constant what span (error : Constant.error) =
-  let because label =
-    Some
-      (Diagnostic.error span ~label
-         (Format.asprintf "%s must be a constant expression" what))
-  in
   match error with
-  | Not_constant -> because "not constant"
-  | Undefined undefined -> because (undefined_label undefined)
+  | Not_constant ->
+      Some
+        (Diagnostic.error span ~label:"non-constant value"
+           (Format.asprintf "attempt to use a non-constant value in %s" what))
+  | Undefined undefined ->
+      Some
+        (Diagnostic.error span
+           ~label:(undefined_label undefined)
+           (Format.asprintf "evaluation of %s failed" what))
   | Already_reported -> None
 
-let not_constant = must_be_constant "the initializer of a module's variable"
+let not_constant = must_be_constant "the initializer of a module-level variable"
 let length_not_constant = must_be_constant "the length of an array"
-let case_not_constant = must_be_constant "the value of a `case`"
-let enumerator_not_constant = must_be_constant "the value of an enumerator"
+let case_not_constant = must_be_constant "a `case` label"
+let enumerator_not_constant = must_be_constant "an enumerator"
 let width_not_constant = must_be_constant "the width of a bit-field"
 
 let missing_cases span (ty : Ty.t) names =
-  let text = names |> List.map (Format.asprintf "`%s`") in
+  let missing = names |> List.map (Format.asprintf "`%s`") |> listed in
   Diagnostic.error span
-    ~label:(Format.asprintf "missing %s" (String.concat ", " text))
-    ~notes:[ "`default:` is for all of the others" ]
-    (match ty with
-    | Enum_union _ ->
-        "a `switch` on an enum union must have a case for each of its cases, \
-         or a `default`"
-    | _ ->
-        "a `switch` on an enum must have a case for each enumerator, or a \
-         `default`")
+    ~label:(Format.asprintf "%s not covered" missing)
+    ~notes:
+      [
+        Note (Format.asprintf "the operand has type `%a`" Ty.pp ty);
+        Help "add the missing cases, or a `default` for all of the others";
+      ]
+    (Format.asprintf "non-exhaustive `switch`: %s not covered" missing)
 
 (* Enum unions *)
 
 let case_not_named span ty =
-  Diagnostic.error span ~label:"names no case"
-    ~notes:[ "write which case it holds: `{ .name = ... }`" ]
-    (Format.asprintf "a value of `%a` must be given by one of its cases" Ty.pp
+  Diagnostic.error span ~label:"missing the name of a case"
+    ~notes:[ Help "name the case that it holds: `{ .name = ... }`" ]
+    (Format.asprintf "initializer of enum union `%a` does not name a case" Ty.pp
        ty)
 
 let several_cases span ty =
-  Diagnostic.error span ~label:"a second value"
-    (Format.asprintf "a value of `%a` must hold one case" Ty.pp ty)
+  Diagnostic.error span ~label:"second value"
+    (Format.asprintf "initializer of enum union `%a` gives more than one case"
+       Ty.pp ty)
 
 let name_of_case ({ name; _ } : Typed.member) =
   match name with Some name -> name | None -> failwith "a case with no name"
 
 let payload_of_void case span =
   let name = name_of_case case in
-  Diagnostic.error span ~label:"a value"
-    ~notes:[ Format.asprintf "write `.%s = {}`" name ]
-    (Format.asprintf "the case `%s` is `void`, and must be given `{}`" name)
+  Diagnostic.error span ~label:"expected `{}`"
+    ~notes:[ Help (Format.asprintf "write `.%s = {}`" name) ]
+    (Format.asprintf "unexpected value for the `void` case `%s`" name)
 
 let no_case span name ty =
-  Diagnostic.error span ~label:"no such case"
-    (Format.asprintf "`%a` has no case `%s`" Ty.pp ty name)
+  Diagnostic.error span ~label:"unknown case"
+    (Format.asprintf "no case `%s` on type `%a`" name Ty.pp ty)
 
 let not_a_case_label span ty =
   Diagnostic.error span ~label:"not a case"
-    ~notes:[ "the forms are `case .c:`, `case .c(x):` and `case .c(*x):`" ]
-    (Format.asprintf "a label of a `switch` on `%a` must name one of its cases"
-       Ty.pp ty)
+    ~notes:[ Help "write `case .c:`, `case .c(x):`, or `case .c(*x):`" ]
+    (Format.asprintf "expected a case of `%a`" Ty.pp ty)
 
 let case_of_other span (ty : Ty.t) =
-  let notes =
+  let notes : Diagnostic.note list =
     match ty with
-    | Enum _ -> [ "an enumerator is written without the dot: `case c:`" ]
+    | Enum _ -> [ Help "write an enumerator without the dot: `case c:`" ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
     | Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
     | Slice _ | Error ->
         []
   in
   Diagnostic.error span
-    ~label:(Format.asprintf "in a `switch` on `%a`" Ty.pp ty)
-    ~notes "`case .c:` must be in a `switch` on an enum union"
+    ~label:(Format.asprintf "`%a` is not an enum union" Ty.pp ty)
+    ~notes "case of an enum union in a `switch` on another type"
 
 let binds_nothing span case =
   Diagnostic.error span ~label:"nothing to bind"
-    (Format.asprintf "the case `%s` is `void`, and holds nothing"
+    (Format.asprintf "cannot bind the value of the `void` case `%s`"
        (name_of_case case))
 
 let shared_binding span =
-  Diagnostic.error span ~label:"beside another label"
-    "a label that binds what its case holds must be the only one of its body"
+  Diagnostic.error span ~label:"shares its body with another label"
+    "cannot bind a value in a case with multiple labels"
 
 let pointer_into_value span =
-  Diagnostic.error span ~label:"points into the operand"
-    "the operand of the `switch` must be in a variable to bind a pointer into \
-     it"
+  Diagnostic.error span ~label:"points into the operand of the `switch`"
+    ~notes:[ Help "assign the operand to a variable first" ]
+    "cannot bind a pointer into a value that is in no variable"
 
 let fallthrough_into_binding span =
-  Diagnostic.error span ~label:"goes to a case that binds what it holds"
-    "`fallthrough;` must not lead to a case that binds"
+  Diagnostic.error span ~label:"the next case binds a value"
+    "cannot fall through to a case that binds a value"

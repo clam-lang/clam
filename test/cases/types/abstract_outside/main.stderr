@@ -1,94 +1,108 @@
-error: an abstract type has no size outside the module that defines it
+error: the size of `T` is not known
     ┌─ main.c6:3:1
   3 │  m::T global = 1;
-    │  ^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
+    │  ^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
 error: `result` is declared but not defined
     ┌─ main.c6:5:6
   5 │  m::T result();
-    │       ^^^^^^ has no definition
-    = a function defined in C is declared with `extern`
-error: an abstract type has no size outside the module that defines it
+    │       ^^^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: the size of `T` is not known
     ┌─ main.c6:6:11
   6 │  int takes(m::T t) { return t; }
-    │            ^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │            ^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:7:1
   7 │  m::T returns(m::T* t) { return *t; }
-    │  ^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │  ^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:7:32
   7 │  m::T returns(m::T* t) { return *t; }
-    │                                 ^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │                                 ^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:8:19
   8 │  type S = struct { m::T member; m::T* fine; };
-    │                    ^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │                    ^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:9:10
   9 │  type A = m::T[3];
-    │           ^^^^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │           ^^^^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:10:10
  10 │  type L = m::T[];
-    │           ^^^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: the type before `?` must be a pointer
+    │           ^^^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: type `T` cannot be optional
     ┌─ main.c6:12:14
  12 │  type Q = m::T?;
-    │               ^ after `T`
-error: expected a value of type `U*`
+    │               ^ expected a pointer before this `?`
+error: mismatched types
     ┌─ main.c6:16:15
  16 │      m::U* u = m::make();
-    │                ^^^^^^^^^ has type `T*`
-error: expected a value of type `int*`
+    │                ^^^^^^^^^ expected `U*`, found `T*`
+error: mismatched types
     ┌─ main.c6:17:14
  17 │      int* n = t;
-    │               ^ has type `T*`
-error: expected a value of type `T*`
+    │               ^ expected `int*`, found `T*`
+error: mismatched types
     ┌─ main.c6:18:9
  18 │      t = n;
-    │          ^ has type `int*`
-error: an abstract type has no size outside the module that defines it
+    │          ^ expected `T*`, found `int*`
+error: the size of `T` is not known
     ┌─ main.c6:19:5
  19 │      m::T local = *t;
-    │      ^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │      ^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:19:18
  19 │      m::T local = *t;
-    │                   ^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │                   ^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:20:17
  20 │      auto copy = *t;
-    │                  ^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │                  ^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:21:5
  21 │      *t = 1;
-    │      ^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │      ^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:22:5
  22 │      t.x;
-    │      ^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │      ^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:23:5
  23 │      t[0];
-    │      ^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │      ^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:24:5
  24 │      t[0..1];
-    │      ^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
+    │      ^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
 error: pointer arithmetic is not implemented yet
     ┌─ main.c6:25:5
  25 │      t + 1;
@@ -101,33 +115,39 @@ error: `sizeof` is not implemented yet
     ┌─ main.c6:27:5
  27 │      sizeof(Alias);
     │      ^^^^^^^^^^^^^ 
-error: an abstract type has no size outside the module that defines it
+error: the size of `T` is not known
     ┌─ main.c6:28:11
  28 │      #cast(m::T, 1);
-    │            ^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │            ^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:29:6
  29 │      &*t;
-    │       ^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │       ^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:30:5
  30 │      m::by_value(1);
-    │      ^^^^^^^^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │      ^^^^^^^^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:31:5
  31 │      m::returned();
-    │      ^^^^^^^^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │      ^^^^^^^^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:32:5
  32 │      m::T[2] array = {};
-    │      ^^^^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
-error: an abstract type has no size outside the module that defines it
+    │      ^^^^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
     ┌─ main.c6:33:5
  33 │      m::view.t.x;
-    │      ^^^^^^^^^ `T` is abstract
-    = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
+    │      ^^^^^^^^^ abstract type
+    = note: only `m.c6` knows its definition
+    = help: use it behind a pointer: `T*`

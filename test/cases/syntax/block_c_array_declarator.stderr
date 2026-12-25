@@ -1,8 +1,10 @@
-error: an array's length must be written in the type, before the name: `int[3] xs`
+error: C declarator syntax is not supported
     ┌─ block_c_array_declarator.c6:2:11
   2 │      int xs[3];
-    │            ^^^ a C array declarator
-error: an array's length must be written in the type, before the name: `T[3] ys`
+    │            ^^^ brackets after the name
+    = help: write the length in the type, before the name: `int[3] xs`
+error: C declarator syntax is not supported
     ┌─ block_c_array_declarator.c6:3:9
   3 │      T ys[3];
-    │          ^^^ a C array declarator
+    │          ^^^ brackets after the name
+    = help: write the length in the type, before the name: `T[3] ys`

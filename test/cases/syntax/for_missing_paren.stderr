@@ -1,4 +1,4 @@
 error: expected `(`, found `int`
     ┌─ for_missing_paren.c6:2:9
   2 │      for int i = 0; i < n; i++ { }
-    │          ^^^ expected `(` here
+    │          ^^^ expected `(`

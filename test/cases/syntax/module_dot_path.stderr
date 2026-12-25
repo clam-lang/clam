@@ -1,15 +1,15 @@
-error: the names of a module path must be separated by `::`
+error: expected `::` in a module path, found `.`
     ┌─ module_dot_path.c6:1:13
   1 │  module m = a.b.c;
-    │              ^ not `::`
-    = `.` reaches a member of a value
-error: the names of a module path must be separated by `::`
+    │              ^ expected `::`
+    = note: `.` accesses a member of a value
+error: expected `::` in a module path, found `.`
     ┌─ module_dot_path.c6:2:13
   2 │  module n : s.T = f(x.y);
-    │              ^ not `::`
-    = `.` reaches a member of a value
-error: the names of a module path must be separated by `::`
+    │              ^ expected `::`
+    = note: `.` accesses a member of a value
+error: expected `::` in a module path, found `.`
     ┌─ module_dot_path.c6:2:21
   2 │  module n : s.T = f(x.y);
-    │                      ^ not `::`
-    = `.` reaches a member of a value
+    │                      ^ expected `::`
+    = note: `.` accesses a member of a value

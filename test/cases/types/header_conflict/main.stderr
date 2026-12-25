@@ -1,2 +1,3 @@
-error: the C headers that a module uses must not conflict: b.h:1: redefinition of 'size'
+error: the C headers that this module uses conflict
     = in main.c6
+    = note: b.h:1: redefinition of 'size'

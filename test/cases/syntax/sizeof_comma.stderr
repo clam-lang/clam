@@ -1,10 +1,10 @@
-error: there is no comma operator
+error: invalid operator `,`
     ┌─ sizeof_comma.c6:1:17
   1 │  int a = sizeof(x, y);
-    │                  ^ the comma operator
-    = write the expressions as separate statements
-error: there is no comma operator
+    │                  ^ not an operator
+    = help: write the expressions as separate statements
+error: invalid operator `,`
     ┌─ sizeof_comma.c6:2:17
   2 │  int b = sizeof(x, y, z)[0];
-    │                  ^ the comma operator
-    = write the expressions as separate statements
+    │                  ^ not an operator
+    = help: write the expressions as separate statements

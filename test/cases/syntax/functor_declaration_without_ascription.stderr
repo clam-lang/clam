@@ -1,4 +1,5 @@
-error: a functor declared without its body must have a module type: `module f(p : S) : T;`
+error: functor declared without a body or a module type
     ┌─ functor_declaration_without_ascription.c6:1:16
   1 │  module f(p : S);
-    │                 ^ no module type
+    │                 ^ missing a module type
+    = help: write the module type of its body: `module f(p : S) : T;`

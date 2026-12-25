@@ -66,8 +66,7 @@ let symbol import key name =
 
 let conflict import name =
   let message =
-    Format.asprintf "`%s` is not declared as it is by headers included before"
-      name
+    Format.asprintf "`%s` is declared differently by the headers before it" name
   in
   import.conflicts <- message :: import.conflicts
 
@@ -827,8 +826,7 @@ let changed ~root declarations (entities : C_include.entity list) =
   in
   List.filter is_changed entities
   |> List.map (fun ({ text; _ } : C_include.entity) ->
-      Format.asprintf
-        "`%s` is not what its own header defines, after the others" text)
+      Format.asprintf "`%s` is defined differently after the other headers" text)
 
 (* An error starts with its file. *)
 let from_root ~root message =

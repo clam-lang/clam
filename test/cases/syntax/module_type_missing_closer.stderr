@@ -3,4 +3,4 @@ error: expected `}`, found the end of the file
   1 │  module type S {
     │                - unclosed `{`
   2 │      type T;
-    │              ^ expected `}` here
+    │              ^ expected `}`

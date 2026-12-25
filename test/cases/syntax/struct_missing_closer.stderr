@@ -1,6 +1,6 @@
 error: expected `}`, found the end of the file
     ┌─ struct_missing_closer.c6:2:1
   1 │  type P = struct { int x;
-    │                  -        ^ expected `}` here
+    │                  -        ^ expected `}`
     │                  │
     │                  unclosed `{`

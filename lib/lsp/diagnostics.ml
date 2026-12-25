@@ -11,7 +11,7 @@ let span : Diagnostic.location -> Source.Span.t = function
 
 let message (d : Diagnostic.t) =
   (d.message :: Option.to_list d.label)
-  @ List.map (Format.asprintf "note: %s") d.notes
+  @ List.map (Format.asprintf "%a" Diagnostic.pp_note) d.notes
   |> String.concat "\n"
 
 let related (doc : Document.t) (span, message) =

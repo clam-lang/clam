@@ -1,62 +1,62 @@
 error: expected a case name, found `:`
     ┌─ case_pattern.c6:2:24
   2 │      switch (s) { case .: default: }
-    │                         ^ expected a case name here
+    │                         ^ expected a case name
 error: expected a name to bind, found `)`
     ┌─ case_pattern.c6:4:31
   4 │      switch (s) { case .circle(): default: }
-    │                                ^ expected a name to bind here
+    │                                ^ expected a name to bind
 error: expected a name to bind, found `1`
     ┌─ case_pattern.c6:5:31
   5 │      switch (s) { case .circle(1): default: }
-    │                                ^ expected a name to bind here
+    │                                ^ expected a name to bind
 error: expected `)`, found `,`
     ┌─ case_pattern.c6:6:32
   6 │      switch (s) { case .circle(a, b): default: }
-    │                               - ^ expected `)` here
+    │                               - ^ expected `)`
     │                               │
     │                               unclosed `(`
 error: expected a name to bind, found `int`
     ┌─ case_pattern.c6:7:31
   7 │      switch (s) { case .circle(int x): default: }
-    │                                ^^^ expected a name to bind here
-    = to use `int` as a name, write it in backticks, as a raw identifier
+    │                                ^^^ expected a name to bind
+    = help: write `int` in backticks to use it as a name
 error: expected a name to bind, found `&`
     ┌─ case_pattern.c6:8:31
   8 │      switch (s) { case .circle(&x): default: }
-    │                                ^ expected a name to bind here
+    │                                ^ expected a name to bind
 error: expected a name to bind, found `*`
     ┌─ case_pattern.c6:9:32
   9 │      switch (s) { case .circle(**x): default: }
-    │                                 ^ expected a name to bind here
+    │                                 ^ expected a name to bind
 error: expected `)`, found `:`
     ┌─ case_pattern.c6:10:32
  10 │      switch (s) { case .circle(x: default: }
-    │                               - ^ expected `)` here
+    │                               - ^ expected `)`
     │                               │
     │                               unclosed `(`
 error: expected `:`, found `default`
     ┌─ case_pattern.c6:11:34
  11 │      switch (s) { case .circle(x) default: }
-    │                                   ^^^^^^^ expected `:` here
+    │                                   ^^^^^^^ expected `:`
 error: expected a name to bind, found `.`
     ┌─ case_pattern.c6:12:31
  12 │      switch (s) { case .circle(.b): default: }
-    │                                ^ expected a name to bind here
+    │                                ^ expected a name to bind
 error: expected `:`, found `+`
     ┌─ case_pattern.c6:13:31
  13 │      switch (s) { case .circle + 1: default: }
-    │                                ^ expected `:` here
+    │                                ^ expected `:`
 error: expected `;`, found `:`
     ┌─ case_pattern.c6:13:34
  13 │      switch (s) { case .circle + 1: default: }
-    │                                   ^ expected `;` here
+    │                                   ^ expected `;`
 error: expected a case name, found `if`
     ┌─ case_pattern.c6:15:24
  15 │      switch (s) { case .if: default: }
-    │                         ^^ expected a case name here
-    = to use `if` as a name, write it in backticks, as a raw identifier
-error: `default` must be directly inside the braces of a `switch`
+    │                         ^^ expected a case name
+    = help: write `if` in backticks to use it as a name
+error: `default` outside of a `switch`
     ┌─ case_pattern.c6:15:28
  15 │      switch (s) { case .if: default: }
-    │                             ^^^^^^^ not directly in a `switch`
+    │                             ^^^^^^^ not directly in the braces of a `switch`

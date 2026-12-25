@@ -1,12 +1,12 @@
-error: a function that returns `int` must return a value
+error: `return;` in a function that returns `int`
     ┌─ return.c6:2:12
   2 │      if (n) return;
-    │             ^^^^^^^ no value
-error: a function that returns `void` must not return a value
+    │             ^^^^^^^ missing a value
+error: `return` with a value in a function that returns `void`
     ┌─ return.c6:7:19
   7 │      if (n) return n;
-    │                    ^ a value
-error: a function that returns `void` must not return a value
+    │                    ^ unexpected value
+error: `return` with a value in a function that returns `void`
     ┌─ return.c6:8:19
   8 │      if (n) return g(n);
-    │                    ^^^^ a value
+    │                    ^^^^ unexpected value

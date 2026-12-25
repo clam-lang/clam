@@ -1,32 +1,32 @@
-error: the initializer of a module's variable must be a constant expression
+error: evaluation of the initializer of a module-level variable failed
     ┌─ floating_conversions.c6:2:20
   2 │  int8_t too_large = #cast(int8_t, 128.0);
-    │                     ^^^^^^^^^^^^^^^^^^^^ does not fit in the type it is converted to
-error: the initializer of a module's variable must be a constant expression
+    │                     ^^^^^^^^^^^^^^^^^^^^ this does not fit in the type it is converted to
+error: evaluation of the initializer of a module-level variable failed
     ┌─ floating_conversions.c6:3:21
   3 │  unsigned negative = #cast(unsigned, -1.0);
-    │                      ^^^^^^^^^^^^^^^^^^^^^ does not fit in the type it is converted to
-error: the initializer of a module's variable must be a constant expression
+    │                      ^^^^^^^^^^^^^^^^^^^^^ this does not fit in the type it is converted to
+error: evaluation of the initializer of a module-level variable failed
     ┌─ floating_conversions.c6:4:17
   4 │  long infinite = #cast(long, 1 / 0.0);
-    │                  ^^^^^^^^^^^^^^^^^^^^ does not fit in the type it is converted to
-error: the initializer of a module's variable must be a constant expression
+    │                  ^^^^^^^^^^^^^^^^^^^^ this does not fit in the type it is converted to
+error: evaluation of the initializer of a module-level variable failed
     ┌─ floating_conversions.c6:5:16
   5 │  long nothing = #cast(long, 0.0 / 0.0);
-    │                 ^^^^^^^^^^^^^^^^^^^^^^ does not fit in the type it is converted to
-error: `#cast` must be given types that C casts between
+    │                 ^^^^^^^^^^^^^^^^^^^^^^ this does not fit in the type it is converted to
+error: casting `int*` to `double` is invalid
     ┌─ floating_conversions.c6:26:5
  26 │      #cast(double, p);
-    │      ^^^^^^^^^^^^^^^^ from `int*` to `double`
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^^^^ invalid cast
+error: casting `double` to `int*` is invalid
     ┌─ floating_conversions.c6:27:5
  27 │      #cast(int*, d);
-    │      ^^^^^^^^^^^^^^ from `double` to `int*`
-error: a checked operation must not be certain to fail
+    │      ^^^^^^^^^^^^^^ invalid cast
+error: this operation will fail at run time
     ┌─ floating_conversions.c6:29:5
  29 │      #cast(int, 1e10);
-    │      ^^^^^ does not fit in the type it is converted to
-error: a checked operation must not be certain to fail
+    │      ^^^^^ this does not fit in the type it is converted to
+error: this operation will fail at run time
     ┌─ floating_conversions.c6:30:5
  30 │      #cast(unsigned, -1.0);
-    │      ^^^^^ does not fit in the type it is converted to
+    │      ^^^^^ this does not fit in the type it is converted to

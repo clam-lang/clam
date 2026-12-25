@@ -1,10 +1,10 @@
-error: there is no `goto`: write a labeled `break` or `continue`, or `defer`
+error: `goto` is not supported
     ┌─ goto_missing_semicolon.c6:2:5
   2 │      goto out
     │      ^^^^ not part of the language
-    = label a loop or a `switch`, as in `outer: while (...)`, then leave it with `break outer;` or start its next iteration with `continue outer;`
-    = code that must run when a block is left is written `defer statement`
+    = help: label a loop or a `switch`, as in `outer: while (...)`, then leave it with `break outer;` or start its next iteration with `continue outer;`
+    = help: use `defer` to run code when a block is left
 error: expected `;`, found `g`
     ┌─ goto_missing_semicolon.c6:2:13
   2 │      goto out
-    │              ^ expected `;` here
+    │              ^ expected `;`

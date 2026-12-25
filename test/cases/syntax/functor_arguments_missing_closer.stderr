@@ -1,4 +1,4 @@
 error: expected `,` or `)`, found `;`
     ┌─ functor_arguments_missing_closer.c6:1:18
   1 │  module m = f(a, b;
-    │                   ^ expected `,` or `)` here
+    │                   ^ expected `,` or `)`

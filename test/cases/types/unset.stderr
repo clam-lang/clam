@@ -1,54 +1,54 @@
-error: `n` must be assigned before it is used
+error: used variable `n` is possibly uninitialized
     ┌─ unset.c6:30:12
  30 │      return n;
-    │             ^ may not have a value yet
-error: `n` must be assigned before it is used
+    │             ^ `n` used here but it is possibly uninitialized
+error: used variable `n` is possibly uninitialized
     ┌─ unset.c6:36:5
  36 │      n++;
-    │      ^ may not have a value yet
-error: `m` must be assigned before it is used
+    │      ^ `n` used here but it is possibly uninitialized
+error: used variable `m` is possibly uninitialized
     ┌─ unset.c6:39:12
  39 │      return m;
-    │             ^ may not have a value yet
-error: `n` must be assigned before it is used
+    │             ^ `m` used here but it is possibly uninitialized
+error: used variable `n` is possibly uninitialized
     ┌─ unset.c6:45:12
  45 │      return n;
-    │             ^ may not have a value yet
-error: `a` must be assigned before it is used
+    │             ^ `n` used here but it is possibly uninitialized
+error: used variable `a` is possibly uninitialized
     ┌─ unset.c6:50:5
  50 │      a += 1;
-    │      ^ may not have a value yet
-error: `c` must be assigned before it is used
+    │      ^ `a` used here but it is possibly uninitialized
+error: used variable `c` is possibly uninitialized
     ┌─ unset.c6:52:10
  52 │      get(&c);
-    │           ^ may not have a value yet
-error: `d` must be assigned before it is used
+    │           ^ `c` used here but it is possibly uninitialized
+error: used variable `d` is possibly uninitialized
     ┌─ unset.c6:53:13
  53 │      int d = d + 1;
-    │              ^ may not have a value yet
-error: `p` must be assigned before it is used
+    │              ^ `d` used here but it is possibly uninitialized
+error: used variable `p` is possibly uninitialized
     ┌─ unset.c6:55:5
  55 │      p.x = 1;
-    │      ^ may not have a value yet
-    = a struct is assigned to as a whole, not by its members
-error: `q` must be assigned before it is used
+    │      ^ `p` used here but it is possibly uninitialized
+    = help: assign to the struct as a whole, not to its members
+error: used variable `q` is possibly uninitialized
     ┌─ unset.c6:57:13
  57 │      P*? r = q.next;
-    │              ^ may not have a value yet
-    = a struct is assigned to as a whole, not by its members
-error: `e` must be assigned before it is used
+    │              ^ `q` used here but it is possibly uninitialized
+    = help: assign to the struct as a whole, not to its members
+error: used variable `e` is possibly uninitialized
     ┌─ unset.c6:59:10
  59 │      b && e > 0;
-    │           ^ may not have a value yet
-error: `f` must be assigned before it is used
+    │           ^ `e` used here but it is possibly uninitialized
+error: used variable `f` is possibly uninitialized
     ┌─ unset.c6:61:9
  61 │      f = f;
-    │          ^ may not have a value yet
-error: `g` must be assigned before it is used
+    │          ^ `f` used here but it is possibly uninitialized
+error: used variable `g` is possibly uninitialized
     ┌─ unset.c6:63:16
  63 │      return b ? g : 1;
-    │                 ^ may not have a value yet
-error: `n` must be assigned before it is used
+    │                 ^ `g` used here but it is possibly uninitialized
+error: used variable `n` is possibly uninitialized
     ┌─ unset.c6:69:13
  69 │          if (n == 0) return n;
-    │              ^ may not have a value yet
+    │              ^ `n` used here but it is possibly uninitialized

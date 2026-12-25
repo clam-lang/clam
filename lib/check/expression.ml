@@ -798,7 +798,7 @@ and index st e =
   match (value.ty, e) with
   | (Integer _ | Error), _ | _, None -> value
   | Bool, Some e -> converted_at e value (Integer Integer.int)
-  | ty, Some e -> reject st e (fun span -> Errors.not_an_index span ty)
+  | ty, Some e -> reject st e (fun span -> Errors.not_an_integer span ty)
 
 and part st s =
   match Expr_slice.base s with
@@ -1065,7 +1065,7 @@ and braced_members st b span ty id =
       invalid
   | (_ :: _ as names), _ ->
       report st
-        (Errors.missing_members span names ~is_empty:(List.is_empty items)
+        (Errors.missing_members span ty names ~is_empty:(List.is_empty items)
            ~without_zero:(without_zero st id));
       invalid
 
@@ -1462,7 +1462,7 @@ and call st c =
       | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
       | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
       | Array _ | Slice _ ->
-          rejected Errors.not_a_function)
+          rejected (fun span -> Errors.not_a_function span callee.ty))
 
 (* [x.f(a)] calls the member [f] if there is one. *)
 and called st written =

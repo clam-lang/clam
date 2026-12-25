@@ -1,5 +1,5 @@
 error: expected a declaration, found `return`
     ┌─ statement_at_file_level.c6:2:1
   2 │  return x;
-    │  ^^^^^^ expected a declaration here
-    = a statement must be inside a function
+    │  ^^^^^^ expected a declaration
+    = note: statements can only be inside a function

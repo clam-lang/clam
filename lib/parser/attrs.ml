@@ -6,8 +6,9 @@ let at_attributes st = at st Token.LBracket && nth st 1 = Token.LBracket
 let attribute_first k = is_ident k || is_keyword k
 
 let fallthrough_attribute st =
-  error st ~label:"an attribute"
-    "falling into the next case must be written as the statement `fallthrough;`"
+  error st ~label:"unexpected attribute"
+    ~notes:[ Help "use the statement `fallthrough;`" ]
+    "`fallthrough` is not an attribute"
 
 (* The name of an attribute, after its prefix if it has one. C23's
    `fallthrough` is a statement here, so as an attribute it is reported

@@ -1,12 +1,12 @@
-error: a module type must not have parameters
+error: a module type cannot have parameters
     ┌─ module_type_parameters.c6:1:14
   1 │  module type S<T> { T get(); }
-    │               ^ parameters
-    = a functor takes modules: `module f(p : S) { ... }`
-    = an abstract type of a module type is defined where the module type is used: `S<N = T>`
-error: a module type must not have parameters
+    │               ^ unexpected parameters
+    = help: use a functor, which takes modules: `module f(p : S) { ... }`
+    = help: define an abstract type of a module type where the module type is used: `S<N = T>`
+error: a module type cannot have parameters
     ┌─ module_type_parameters.c6:2:14
   2 │  module type R(p : S) { }
-    │               ^ parameters
-    = a functor takes modules: `module f(p : S) { ... }`
-    = an abstract type of a module type is defined where the module type is used: `S<N = T>`
+    │               ^ unexpected parameters
+    = help: use a functor, which takes modules: `module f(p : S) { ... }`
+    = help: define an abstract type of a module type where the module type is used: `S<N = T>`

@@ -67,72 +67,80 @@ module Make (T : Grammar_intf.TYPES) = struct
     close st m C.ErrorTree
 
   let mixed_string_prefixes st =
-    error st ~label:"a different prefix"
-      "whether adjacent string literals with different prefixes are \
-       concatenated is not decided yet"
+    error st ~label:"different prefix"
+      ~notes:[ Source.Diagnostic.undecided ]
+      "cannot concatenate string literals with different prefixes"
 
   let range_outside_slice st =
-    error st ~label:"not in a slicing expression"
-      ~notes:[ "a slice is written `xs[a..b]`, with either bound optional" ]
-      "`..` must be between the brackets of a slicing expression"
+    error st ~label:"not in the brackets of a slice"
+      ~notes:[ Help "write a slice as `xs[a..b]`, with either bound optional" ]
+      "`..` outside of a slicing expression"
 
   let sizeof_bare_type st =
-    error st ~label:"a type with no parentheses"
-      "a type that is the operand of `sizeof` must be in parentheses"
+    error st ~label:"expected `(`"
+      "missing parentheses around the type in `sizeof`"
 
   let alignof_expression st operand =
-    error_at st (span_of st operand) ~label:"an expression"
-      "the operand of `alignof` must be a type"
+    error_at st (span_of st operand) ~label:"not a type"
+      "expected a type in `alignof`, found an expression"
 
   let parenthesised_type st parens =
-    error_at st (span_of st parens) ~label:"a type"
-      ~notes:[ "a compound literal is written `(T){ ... }`" ]
+    error_at st (span_of st parens) ~label:"not an expression"
+      ~notes:[ Help "write a compound literal as `(T){ ... }`" ]
       "expected an expression, found a type in parentheses"
 
+  let invalid_operator st span written ~notes =
+    error_at st span ~label:"not an operator" ~notes
+      (Format.asprintf "invalid operator `%s`" written)
+
   let arrow_operator st =
-    error st ~label:"not an operator"
-      ~notes:[ "`.` reaches a member through a pointer" ]
-      "`->` must be written `.`"
+    invalid_operator st (current st).span "->"
+      ~notes:[ Help "use `.` to access a member through a pointer" ]
 
   let optional_access st =
-    error st ~label:"not an operator"
+    invalid_operator st (current st).span "?."
       ~notes:
         [
-          "check that the pointer is not null first, as in `if (p) p.x;`, or \
-           use `p!.x` if it is never null";
+          Help
+            "check that the pointer is not null first, as in `if (p) p.x;`, or \
+             use `p!.x` if it is never null";
         ]
-      "there is no `?.`"
 
-  let conversion_macro st ~ty ~operand =
-    Format.asprintf
-      "a cast must be written with the macro `#cast`: `#cast(%s, %a)`"
-      (if ty.first = ty.last then "T" else spelled st ty)
-      (pp_spelled st) operand
+  let conversion_macro st ~ty ~operand : Source.Diagnostic.note =
+    Help
+      (Format.asprintf "use the macro `#cast`: `#cast(%s, %a)`"
+         (if ty.first = ty.last then "T" else spelled st ty)
+         (pp_spelled st) operand)
 
   let as_operator st (keyword : Token.t) ~ty ~operand =
-    error_at st keyword.span ~label:"not an operator"
-      (conversion_macro st ~ty ~operand)
+    invalid_operator st keyword.span "as"
+      ~notes:[ conversion_macro st ~ty ~operand ]
 
   let assignment_in_expression st =
-    error st ~label:"an assignment"
-      "an assignment must be a statement of its own, not part of an expression"
+    error st ~label:"an assignment has no value"
+      ~notes:[ Help "make the assignment a statement of its own" ]
+      "cannot use an assignment in an expression"
 
   let comma_operator st =
-    error st ~label:"the comma operator"
-      ~notes:[ "write the expressions as separate statements" ]
-      "there is no comma operator"
+    invalid_operator st (current st).span ","
+      ~notes:[ Help "write the expressions as separate statements" ]
 
   let c_cast st ~parens ~operand =
     let ty = { first = parens.first + 1; last = parens.last - 1 } in
-    error_at st (span_of st parens) ~label:"a C cast"
-      (conversion_macro st ~ty ~operand)
+    error_at st (span_of st parens) ~label:"C cast"
+      ~notes:[ conversion_macro st ~ty ~operand ]
+      "C cast syntax is not supported"
 
   let type_arguments_without_colons st ~callee =
-    error st ~label:"type arguments with no `::`"
-      ~notes:[ "in an expression `<` after a name is always less-than" ]
-      (Format.asprintf
-         "explicit type arguments must be written after `::`: `%a::<...>`"
-         (pp_spelled st) callee)
+    error st ~label:"expected `::` before this"
+      ~notes:
+        [
+          Note "in an expression `<` after a name is always less-than";
+          Help
+            (Format.asprintf "write the type arguments after `::`: `%a::<...>`"
+               (pp_spelled st) callee);
+        ]
+      "type arguments without `::`"
 
   let string_prefix : Token.kind -> Token.string_prefix option = function
     | Token.String { prefix; text = _ } -> Some prefix

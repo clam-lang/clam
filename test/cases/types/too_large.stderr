@@ -1,40 +1,40 @@
-error: a type must be smaller than 2^60 bytes
+error: type is too large
     ┌─ too_large.c6:4:29
   4 │  type Doubled = struct { Big[4] all; };
     │                              ^ too many elements
-    = some C compilers accept nothing larger
-error: a type must be smaller than 2^60 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
     ┌─ too_large.c6:9:55
   9 │  type Wide = struct { char c; long[144115188075855871] n; };
     │                                                        ^ the largest member, of 1152921504606846968 bytes
-    = some C compilers accept nothing larger
-error: a type must be smaller than 2^60 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
     ┌─ too_large.c6:12:23
  12 │  type S2 = struct { S1 a; S1 b; };
     │                        ^ the largest member, of 576460752303423490 bytes
-    = some C compilers accept nothing larger
-error: a type must be smaller than 2^60 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
     ┌─ too_large.c6:15:30
  15 │  type Slices = struct { Big[][72057594037927936] all; };
     │                               ^^^^^^^^^^^^^^^^^ too many elements
-    = some C compilers accept nothing larger
-error: a type must be smaller than 2^60 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
     ┌─ too_large.c6:18:13
  18 │  extern char[1152921504606846976]* at;
     │              ^^^^^^^^^^^^^^^^^^^ too many elements
-    = some C compilers accept nothing larger
-error: a type must be smaller than 2^60 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
     ┌─ too_large.c6:21:14
  21 │  extern Later[4]* later;
     │               ^ too many elements
-    = some C compilers accept nothing larger
-error: a type must be smaller than 2^60 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
     ┌─ too_large.c6:26:34
  26 │      type Local = struct { Big[2] a; Big[2] b; };
     │                                   ^ the largest member, of 576460752303423488 bytes
-    = some C compilers accept nothing larger
-error: a type must be smaller than 2^60 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
+error: type is too large
     ┌─ too_large.c6:27:9
  27 │      Big[5]*? pointer = nullptr;
     │          ^ too many elements
-    = some C compilers accept nothing larger
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

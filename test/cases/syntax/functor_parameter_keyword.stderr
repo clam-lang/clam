@@ -1,5 +1,5 @@
 error: expected a functor parameter, found `int`
     ┌─ functor_parameter_keyword.c6:1:10
   1 │  module f(int : S) { }
-    │           ^^^ expected a functor parameter here
-    = to use `int` as a name, write it in backticks, as a raw identifier
+    │           ^^^ expected a functor parameter
+    = help: write `int` in backticks to use it as a name

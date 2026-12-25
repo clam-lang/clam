@@ -74,43 +74,44 @@ let without_enum t node =
   | _ :: _ ->
       ignore
         (not_implemented t node
-           "an `enum` body in the type of a parameter, a result or an operand \
+           "an `enum` body in the type of a parameter, a result, or an operand \
             is")
 
 (* Diagnostics *)
 
 let member_twice name span ~earlier =
-  Diagnostic.error span ~label:"declared again here"
-    ~related:[ (earlier, "first declared here") ]
-    (Format.asprintf "the member `%s` is declared twice" name)
+  Diagnostic.redeclared ~what:"member" name span ~earlier
 
 let case_without_name span =
-  Diagnostic.error span ~label:"has no name"
-    ~notes:[ "a value is made with the name of its case: `{ .name = ... }`" ]
-    "a case of an enum union must have a name"
+  Diagnostic.error span ~label:"missing a name"
+    ~notes:
+      [ Note "a value is made with the name of its case: `{ .name = ... }`" ]
+    "case of an enum union without a name"
 
 let not_a_type span name =
-  Diagnostic.error span ~label:"not a type of C's"
-    (Format.asprintf "there is no type `%s`" name)
+  Diagnostic.error span ~label:"not a type"
+    (Format.asprintf "invalid type `%s`" name)
 
 let optional_of_other span ty =
-  Diagnostic.error span
-    ~label:(Format.asprintf "after `%a`" Ty.pp ty)
-    "the type before `?` must be a pointer"
+  Diagnostic.error span ~label:"expected a pointer before this `?`"
+    (Format.asprintf "type `%a` cannot be optional" Ty.pp ty)
 
 let qualifier_before_optional text span =
   Diagnostic.error span
+    ~label:(Format.asprintf "`?` after a `%s` pointer" text)
     ~notes:
-      [
-        Format.asprintf "a `%s` optional pointer is written `T*? %s`" text text;
-      ]
-    ~label:(Format.asprintf "after a `%s` pointer" text)
-    (Format.asprintf "`%s` must come after the `?` of an optional pointer" text)
+      [ Help (Format.asprintf "write `%s` after the `?`: `T*? %s`" text text) ]
+    (Format.asprintf "misplaced `%s` in the type of an optional pointer" text)
 
 let too_large ~label span =
   Diagnostic.error span ~label
-    ~notes:[ "some C compilers accept nothing larger" ]
-    "a type must be smaller than 2^60 bytes"
+    ~notes:
+      [
+        Note
+          "a type must be smaller than 2^60 bytes, as some C compilers accept \
+           nothing larger";
+      ]
+    "type is too large"
 
 let array_too_large = too_large ~label:"too many elements"
 
@@ -119,100 +120,97 @@ let member_too_large ({ size; _ } : Layout.t) =
     ~label:(Format.asprintf "the largest member, of %a bytes" Z.pp_print size)
 
 let length_not_positive span =
-  Diagnostic.error span ~label:"not greater than zero"
-    "an array must have at least one element"
+  Diagnostic.error span ~label:"expected at least one element"
+    "array length is not greater than zero"
 
 let not_for_bits ty span =
-  Diagnostic.error span
-    ~label:(Format.asprintf "of a `%a`" Ty.pp ty)
-    "a bit-field must be of an integer type, `bool` or an enum"
+  Diagnostic.error span ~label:"expected an integer type, `bool`, or an enum"
+    (Format.asprintf "a bit-field cannot have type `%a`" Ty.pp ty)
 
 let width_out_of_range ty ~most span =
   Diagnostic.error span
-    ~label:(Format.asprintf "not from 0 to %d" most)
-    (Format.asprintf "the width of a bit-field must be one that `%a` has" Ty.pp
-       ty)
+    ~label:(Format.asprintf "expected a width from 0 to %d" most)
+    (Format.asprintf "bit-field width out of range for `%a`" Ty.pp ty)
 
 let no_width span =
   Diagnostic.error span ~label:"no bits"
-    ~notes:[ "`: 0` with no name starts a new unit" ]
-    "a bit-field with a name must have at least one bit"
+    ~notes:[ Note "`: 0` with no name starts a new unit" ]
+    "a named bit-field cannot have a width of zero"
 
 let too_narrow_for_enum ty span =
-  Diagnostic.error span ~label:"too few bits"
-    (Format.asprintf "a bit-field of `%a` must have room for every enumerator"
-       Ty.pp ty)
+  Diagnostic.error span ~label:"cannot hold every enumerator"
+    (Format.asprintf "bit-field is too narrow for `%a`" Ty.pp ty)
 
 let nothing_to_count span =
   Diagnostic.error span ~label:"no initializer to count"
-    "`T[*]` must be the type of a variable that has an initializer"
+    "cannot infer the length of this array"
 
 let contains_itself span =
-  Diagnostic.error span ~label:"has the type in it"
-    ~notes:[ "a pointer to it has a fixed size: `T*` or `T*?`" ]
-    "a struct, a union or an enum union must not contain itself"
+  Diagnostic.error span ~label:"recursive without indirection"
+    ~notes:[ Help "use a pointer, `T*` or `T*?`, to break the cycle" ]
+    "recursive type has infinite size"
 
 let function_as_value ty span =
-  Diagnostic.error span ~label:"the type of a function"
-    ~notes:[ Format.asprintf "a pointer to the function is `%a*`" Ty.pp ty ]
-    "a function type must be used behind a pointer"
+  Diagnostic.error span ~label:"not a pointer"
+    ~notes:
+      [ Help (Format.asprintf "use a pointer to the function: `%a*`" Ty.pp ty) ]
+    "cannot use a function type by value"
 
 let qualified_function text span =
-  Diagnostic.error span ~label:"of the type of a function"
+  Diagnostic.error span ~label:"function type"
     ~notes:
       [
-        Format.asprintf "a `%s` pointer to a function is written `R(P)* %s`"
-          text text;
+        Help
+          (Format.asprintf "write a `%s` pointer to a function as `R(P)* %s`"
+             text text);
       ]
-    (Format.asprintf "a function type must not be `%s`" text)
+    (Format.asprintf "a function type cannot be `%s`" text)
+
+let invalid_underlying span ~label =
+  Diagnostic.error span ~label "invalid underlying type for an enum"
 
 let underlying_not_integer ty span =
-  Diagnostic.error span
-    ~label:(Format.asprintf "`%a`" Ty.pp ty)
-    "the type that an enum is based on must be an integer type"
+  invalid_underlying span
+    ~label:(Format.asprintf "expected an integer type, found `%a`" Ty.pp ty)
 
 let underlying_not_named span =
-  Diagnostic.error span ~label:"not one"
-    "the type that an enum is based on must be an integer type"
+  invalid_underlying span ~label:"expected an integer type"
 
 let enumerator_does_not_fit span ~name ~value underlying =
   Diagnostic.error span
-    ~label:(Format.asprintf "is %a" Z.pp_print value)
-    (Format.asprintf "the value of `%s` must fit the type of its enum, `%a`"
-       name Integer.pp underlying)
+    ~label:(Format.asprintf "has the value `%a`" Z.pp_print value)
+    (Format.asprintf "enumerator `%s` does not fit in `%a`" name Integer.pp
+       underlying)
 
 let too_many_cases span tag =
-  Diagnostic.error span ~label:"one case too many"
-    (Format.asprintf
-       "the tag of an enum union, `%a`, must have a value for each case"
-       Integer.pp tag)
+  Diagnostic.error span ~label:"no tag value left for this case"
+    (Format.asprintf "too many cases for an enum union with tag `%a`" Integer.pp
+       tag)
 
 let no_type_for_enumerators span =
-  Diagnostic.error span ~label:"its values do not"
-    "the values of an enum must all fit one integer type"
+  Diagnostic.error span ~label:"its values do not all fit in one type"
+    "no integer type can hold every enumerator of this enum"
+
+let size_not_known name span ~label ~note =
+  Diagnostic.error span ~label
+    ~notes:
+      [
+        Note note; Help (Format.asprintf "use it behind a pointer: `%s*`" name);
+      ]
+    (Format.asprintf "the size of `%s` is not known" name)
 
 let incomplete_in_c ty span =
-  Diagnostic.error span
-    ~label:(Format.asprintf "`%a` has no size here" Ty.pp ty)
-    ~notes:
-      [
-        "its header does not say what is in it, or uses something that is not \
-         implemented yet";
-      ]
-    "this C type must be used behind a pointer"
+  let name = Format.asprintf "%a" Ty.pp ty in
+  size_not_known name span ~label:"size not known here"
+    ~note:
+      "its header does not say what is in it, or uses something that is not \
+       implemented yet"
 
 let incomplete_in_module module_ name span =
-  Diagnostic.error span
-    ~label:(Format.asprintf "`%s` is abstract" name)
-    ~notes:
-      [
-        Format.asprintf
-          "only `%s.c6` knows what it is: elsewhere it is used behind a \
-           pointer, `%s*`"
-          (Symbol.Module_id.name module_)
-          name;
-      ]
-    "an abstract type has no size outside the module that defines it"
+  size_not_known name span ~label:"abstract type"
+    ~note:
+      (Format.asprintf "only `%s.c6` knows its definition"
+         (Symbol.Module_id.name module_))
 
 (* Every module's structs have a body, though it may be waiting. *)
 let incomplete t (ty : Ty.t) =

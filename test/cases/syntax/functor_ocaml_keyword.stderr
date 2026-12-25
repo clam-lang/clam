@@ -1,4 +1,5 @@
-error: the parameters of a functor must be written after its name: `module f(p : S) { ... }`
+error: `functor` is not supported
     ┌─ functor_ocaml_keyword.c6:1:12
   1 │  module f = functor (p : S) -> struct end;
-    │             ^^^^^^^ OCaml's `functor`
+    │             ^^^^^^^ OCaml syntax
+    = help: write the parameters after the name: `module f(p : S) { ... }`

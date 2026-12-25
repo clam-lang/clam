@@ -1,10 +1,10 @@
-error: `#define` is a preprocessor directive, and there is no preprocessor
+error: preprocessor directive `#define` is not supported
     ┌─ directive_define.c6:1:1
   1 │  #define MAX 16
-    │  ^^^^^^^ a preprocessor directive
-    = a constant is declared with `constexpr`, and code is shared by a function or a generic function
-error: `#define` is a preprocessor directive, and there is no preprocessor
+    │  ^^^^^^^ there is no preprocessor
+    = help: use `constexpr` for a constant, and a function or a generic function to share code
+error: preprocessor directive `#define` is not supported
     ┌─ directive_define.c6:2:1
   2 │  #define SQUARE(x) ((x) * (x))
-    │  ^^^^^^^ a preprocessor directive
-    = a constant is declared with `constexpr`, and code is shared by a function or a generic function
+    │  ^^^^^^^ there is no preprocessor
+    = help: use `constexpr` for a constant, and a function or a generic function to share code

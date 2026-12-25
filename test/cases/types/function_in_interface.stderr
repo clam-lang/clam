@@ -1,18 +1,18 @@
-error: a function type must be used behind a pointer
+error: cannot use a function type by value
     ┌─ function_in_interface.c6:1:15
   1 │  type Hidden = int(int);
-    │                ^^^^^^^^ the type of a function
-    = a pointer to the function is `int(int)*`
-error: every declaration of `visit` must give it the same type
+    │                ^^^^^^^^ not a pointer
+    = help: use a pointer to the function: `int(int)*`
+error: `visit` redeclared with a different type
     ┌─ function_in_interface.c6:3:6
   3 │  void visit(void(int)* f) {}
-    │       ^^^^^ declared as `void(void(Shape)*)` before
-error: every declaration of `pick` must give it the same type
+    │       ^^^^^ previously declared as `void(void(Shape)*)`
+error: `pick` redeclared with a different type
     ┌─ function_in_interface.c6:4:12
   4 │  int(int)*? pick(bool b) { return nullptr; }
-    │             ^^^^ declared as `int(int)*(bool)` before
-error: a function type must be used behind a pointer
+    │             ^^^^ previously declared as `int(int)*(bool)`
+error: cannot use a function type by value
     ┌─ function_in_interface.c6:7:28
   7 │  extern int(int[2])* from_c(void(int) f);
-    │                             ^^^^^^^^^ the type of a function
-    = a pointer to the function is `void(int)*`
+    │                             ^^^^^^^^^ not a pointer
+    = help: use a pointer to the function: `void(int)*`

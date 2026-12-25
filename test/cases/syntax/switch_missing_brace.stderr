@@ -1,4 +1,4 @@
 error: expected `{`, found `g`
     ┌─ switch_missing_brace.c6:3:9
   3 │          g();
-    │          ^ expected `{` here
+    │          ^ expected `{`

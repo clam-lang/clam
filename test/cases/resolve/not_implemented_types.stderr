@@ -1,12 +1,12 @@
-error: the type before `?` must be a pointer
+error: type `int` cannot be optional
     ┌─ not_implemented_types.c6:1:4
   1 │  int? c;
-    │     ^ after `int`
+    │     ^ expected a pointer before this `?`
 error: `typeof` is not implemented yet
     ┌─ not_implemented_types.c6:4:1
   4 │  typeof(c) j;
     │  ^^^^^^^^^ 
-error: no module named `m` is in scope
+error: cannot find module `m` in this scope
     ┌─ not_implemented_types.c6:6:8
   6 │  struct m::t l;
-    │         ^ not a module
+    │         ^ not found in this scope

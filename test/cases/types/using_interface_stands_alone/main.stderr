@@ -1,4 +1,4 @@
-error: nothing named `T` is in scope
+error: cannot find `T` in this scope
     ┌─ main.c6:1:7
   1 │  int f(T x) { return x; }
-    │        ^ not declared
+    │        ^ not found in this scope

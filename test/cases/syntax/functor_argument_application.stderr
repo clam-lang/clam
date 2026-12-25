@@ -1,5 +1,6 @@
-error: whether a functor application may be an argument is not decided yet
+error: a functor application cannot be used as an argument
     ┌─ functor_argument_application.c6:1:14
   1 │  module m = f(g(x));
-    │               ^^^^ a functor application
-    = bind the application first: `module m = f(a);`
+    │               ^^^^ not allowed here
+    = note: the language has not decided this yet
+    = help: bind the application first: `module m = f(a);`

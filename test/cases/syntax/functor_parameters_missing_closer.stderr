@@ -1,4 +1,4 @@
 error: expected `,` or `)`, found `{`
     ┌─ functor_parameters_missing_closer.c6:1:16
   1 │  module f(p : S { int x; }
-    │                 ^ expected `,` or `)` here
+    │                 ^ expected `,` or `)`

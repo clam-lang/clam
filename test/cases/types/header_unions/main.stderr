@@ -1,46 +1,51 @@
-error: a header must be found, and must have no errors
+error: failed to read C headers
     ┌─ main.c6:2:14
   2 │  module two = #include "two.h";
     │               ^^^^^^^^^^^^^^^^ cannot be read as C
-    = `union same` is not declared as it is by headers included before
-error: this C type must be used behind a pointer
+    = note: `union same` is declared differently by the headers before it
+error: the size of `union forward` is not known
     ┌─ main.c6:7:1
   7 │  union one::forward d = {};
-    │  ^^^^^^^^^^^^^^^^^^ `union forward` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: `number` must be written with `union`, as its header declares it
+    │  ^^^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `union forward*`
+error: `number` is declared with `union` in its header
     ┌─ main.c6:8:13
   8 │  struct one::number e = {};
-    │              ^^^^^^ written with `struct`
-error: this C type must be used behind a pointer
+    │              ^^^^^^ expected `union`, found `struct`
+error: the size of `struct shifted` is not known
     ┌─ main.c6:9:1
   9 │  struct one::shifted g = {};
-    │  ^^^^^^^^^^^^^^^^^^^ `struct shifted` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │  ^^^^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct shifted*`
+error: the size of `struct aligned` is not known
     ┌─ main.c6:10:1
  10 │  struct one::aligned h = {};
-    │  ^^^^^^^^^^^^^^^^^^^ `struct aligned` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
+    │  ^^^^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct aligned*`
+error: the size of `struct aligned_bits` is not known
     ┌─ main.c6:13:1
  13 │  struct one::aligned_bits k = {};
-    │  ^^^^^^^^^^^^^^^^^^^^^^^^ `struct aligned_bits` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: a value of `union number`, a union, must give one member
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct aligned_bits*`
+error: multiple members in initializer of union `union number`
     ┌─ main.c6:14:33
  14 │  union one::number f = { .i = 1, .f = 1.0 };
-    │                                  ^^^^^^^^ a second value
-error: expected a value of type `union number`
+    │                                  ^^^^^^^^ second value
+error: mismatched types
     ┌─ main.c6:18:27
  18 │      union one::number n = 1;
-    │                            ^ has type `int`
-error: `union number` has no member `z`
+    │                            ^ expected `union number`, found `int`
+error: no member `z` on type `union number`
     ┌─ main.c6:20:7
  20 │      n.z;
-    │        ^ not a member
-error: this C type must be used behind a pointer
+    │        ^ unknown member
+error: the size of `union forward` is not known
     ┌─ main.c6:21:5
  21 │      p!.x;
-    │      ^^ `union forward` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
+    │      ^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `union forward*`

@@ -59,15 +59,15 @@ let%expect_test "what is never closed is looked at once" =
   [%expect
     {|
     t:1:40012: error: expected an expression, found the end of the file
-    t:1:8200: error: nesting must not be more than 4096 levels deep
+    t:1:8200: error: nesting limit reached
     t:1:40012: error: expected `]`, found the end of the file
-    t:1:6157: error: nesting must not be more than 4096 levels deep
+    t:1:6157: error: nesting limit reached
     t:1:60016: error: expected `]`, found the end of the file
-    t:1:8200: error: nesting must not be more than 4096 levels deep
+    t:1:8200: error: nesting limit reached
     t:1:40012: error: expected `,` or `)`, found the end of the file
-    t:1:16392: error: nesting must not be more than 4096 levels deep
+    t:1:16392: error: nesting limit reached
     t:1:160016: error: expected `)`, found the end of the file
-    t:1:10251: error: nesting must not be more than 4096 levels deep
+    t:1:10251: error: nesting limit reached
     t:1:100016: error: expected `]`, found the end of the file
     |}]
 
@@ -120,14 +120,14 @@ let%expect_test "nesting past the limit is reported, once" =
     ];
   [%expect
     {|
-    t:1:4104: error: nesting must not be more than 4096 levels deep
-    t:1:4104: error: nesting must not be more than 4096 levels deep
-    t:1:32765: error: nesting must not be more than 4096 levels deep
-    t:1:8198: error: nesting must not be more than 4096 levels deep
-    t:1:16381: error: nesting must not be more than 4096 levels deep
+    t:1:4104: error: nesting limit reached
+    t:1:4104: error: nesting limit reached
+    t:1:32765: error: nesting limit reached
+    t:1:8198: error: nesting limit reached
+    t:1:16381: error: nesting limit reached
     t:1:25006: error: expected `,` or `>`, found `;`
-    t:1:4106: error: nesting must not be more than 4096 levels deep
-    t:1:28674: error: nesting must not be more than 4096 levels deep
-    t:1:45057: error: nesting must not be more than 4096 levels deep
-    t:1:16392: error: nesting must not be more than 4096 levels deep
+    t:1:4106: error: nesting limit reached
+    t:1:28674: error: nesting limit reached
+    t:1:45057: error: nesting limit reached
+    t:1:16392: error: nesting limit reached
     |}]

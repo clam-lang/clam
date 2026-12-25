@@ -11,7 +11,6 @@ val no_arithmetic : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_comparable : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
 val functions_in_order : Source.Span.t -> operator:string -> Diagnostic.t
 val not_a_condition : Source.Span.t -> Ty.t -> Diagnostic.t
-val case_not_integer : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_switchable : Source.Span.t -> Ty.t -> Diagnostic.t
 val type_as_value : Source.Span.t -> Diagnostic.t
 val not_a_pointer : Source.Span.t -> Ty.t -> Diagnostic.t
@@ -29,8 +28,7 @@ val no_member : Source.Span.t -> name:string -> Ty.t -> Diagnostic.t
 val not_indexable : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_sliceable : Source.Span.t -> Ty.t -> Diagnostic.t
 val no_elements_of_function : Source.Span.t -> Ty.t -> Diagnostic.t
-val not_an_index : Source.Span.t -> Ty.t -> Diagnostic.t
-val length_not_integer : Source.Span.t -> Ty.t -> Diagnostic.t
+val not_an_integer : Source.Span.t -> Ty.t -> Diagnostic.t
 val slice_of_value : Source.Span.t -> Diagnostic.t
 val part_of_slice : Source.Span.t -> Diagnostic.t
 val no_slice_member : Source.Span.t -> string -> Diagnostic.t
@@ -54,6 +52,7 @@ type missing =
 
 val missing_members :
   Source.Span.t ->
+  Ty.t ->
   is_empty:bool ->
   without_zero:Ty.field option ->
   missing list ->
@@ -89,7 +88,7 @@ val casts_away_inner_null :
 
 val casts_away_null : Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
 val not_a_value : Source.Span.t -> Diagnostic.t
-val not_a_function : Source.Span.t -> Diagnostic.t
+val not_a_function : Source.Span.t -> Ty.t -> Diagnostic.t
 val optional_function : Source.Span.t -> Ty.t -> Diagnostic.t
 
 val argument_count :
@@ -115,7 +114,6 @@ val label_twice :
 val misplaced_fallthrough : Source.Span.t -> Diagnostic.t
 val case_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
 val default_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
-val width_not_integer : Source.Span.t -> Ty.t -> Diagnostic.t
 val width_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
 val always_fails : Source.Span.t -> Constant.undefined -> Diagnostic.t
 val address_of_bits : Source.Span.t -> Diagnostic.t
@@ -126,7 +124,6 @@ val case_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
 val enumerator_not_constant :
   Source.Span.t -> Constant.error -> Diagnostic.t option
 
-val enumerator_not_integer : Source.Span.t -> Ty.t -> Diagnostic.t
 val missing_cases : Source.Span.t -> Ty.t -> string list -> Diagnostic.t
 val case_not_named : Source.Span.t -> Ty.t -> Diagnostic.t
 val several_cases : Source.Span.t -> Ty.t -> Diagnostic.t

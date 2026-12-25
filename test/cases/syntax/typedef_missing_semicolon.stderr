@@ -1,5 +1,5 @@
-error: there is no `typedef`: a type must be named with `type`
+error: `typedef` is not supported
     ┌─ typedef_missing_semicolon.c6:1:1
   1 │  typedef int word
     │  ^^^^^^^ not part of the language
-    = the name comes first and the whole type after the `=`: for example, `type Handler = void(int)*;`
+    = help: use `type`, with the name first and the whole type after the `=`: for example, `type Handler = void(int)*;`

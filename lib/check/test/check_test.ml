@@ -123,8 +123,8 @@ let%expect_test "an operand with an error is reported once" =
   show "int a = missing + 1 * (missing - 2); bool b = -(1 + true);";
   [%expect
     {|
-    error 8..15: nothing named `missing` is in scope
-    error 23..30: nothing named `missing` is in scope
+    error 8..15: cannot find `missing` in this scope
+    error 23..30: cannot find `missing` in this scope
     b#1 = true
     |}]
 

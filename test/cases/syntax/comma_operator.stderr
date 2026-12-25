@@ -1,25 +1,25 @@
-error: there is no comma operator
+error: invalid operator `,`
     ┌─ comma_operator.c6:2:10
   2 │      a = 1, b = 2;
-    │           ^ the comma operator
-    = write the expressions as separate statements
-error: there is no comma operator
+    │           ^ not an operator
+    = help: write the expressions as separate statements
+error: invalid operator `,`
     ┌─ comma_operator.c6:4:15
   4 │      int c = (a, b);
-    │                ^ the comma operator
-    = write the expressions as separate statements
-error: there is no comma operator
+    │                ^ not an operator
+    = help: write the expressions as separate statements
+error: invalid operator `,`
     ┌─ comma_operator.c6:5:10
   5 │      if (a, b) g();
-    │           ^ the comma operator
-    = write the expressions as separate statements
-error: there is no comma operator
+    │           ^ not an operator
+    = help: write the expressions as separate statements
+error: invalid operator `,`
     ┌─ comma_operator.c6:6:9
   6 │      xs[a, b] = 1;
-    │          ^ the comma operator
-    = write the expressions as separate statements
-error: there is no comma operator
+    │          ^ not an operator
+    = help: write the expressions as separate statements
+error: invalid operator `,`
     ┌─ comma_operator.c6:7:13
   7 │      return a, b;
-    │              ^ the comma operator
-    = write the expressions as separate statements
+    │              ^ not an operator
+    = help: write the expressions as separate statements

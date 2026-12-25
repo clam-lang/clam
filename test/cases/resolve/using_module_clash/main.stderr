@@ -1,13 +1,13 @@
-error: `n` is declared twice
+error: the name `n` is declared multiple times
     ┌─ main.c6:6:10
   4 │  module n = #include "n";
-    │         - first declared here
+    │         - previous declaration of `n` here
   5 │  
   6 │  using a::n;
-    │           ^ declared again here
-error: `k` is declared twice
+    │           ^ `n` redeclared here
+error: the name `k` is declared multiple times
     ┌─ main.c6:8:10
   7 │  using a::k;
-    │           - first declared here
+    │           - previous declaration of `k` here
   8 │  using b::k;
-    │           ^ declared again here
+    │           ^ `k` redeclared here

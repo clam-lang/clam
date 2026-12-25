@@ -1,78 +1,78 @@
-error: expected a value of type `int*`
+error: mismatched types
     ┌─ pointers.c6:4:9
   4 │      p = q;
-    │          ^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
-error: expected a value of type `int*`
+    │          ^ expected `int*`, found `int*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
     ┌─ pointers.c6:5:9
   5 │      p = nullptr;
-    │          ^^^^^^^ has type `nullptr_t`
-    = a pointer that may be null is a `T*?`
-error: expected a value of type `int*`
+    │          ^^^^^^^ expected `int*`, found `nullptr_t`
+    = note: only a `T*?` can be null
+error: mismatched types
     ┌─ pointers.c6:6:9
   6 │      p = 0;
-    │          ^ has type `int`
-    = the null pointer is written `nullptr`
-error: expected a value of type `int*?`
+    │          ^ expected `int*`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
     ┌─ pointers.c6:7:9
   7 │      q = 0;
-    │          ^ has type `int`
-    = the null pointer is written `nullptr`
-error: expected a value of type `void*`
+    │          ^ expected `int*?`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
     ┌─ pointers.c6:9:9
   9 │      v = q;
-    │          ^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
-error: expected a value of type `int*`
+    │          ^ expected `void*`, found `int*?`
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: mismatched types
     ┌─ pointers.c6:11:9
  11 │      p = v;
-    │          ^ has type `void*`
-error: expected a value of type `int*`
+    │          ^ expected `int*`, found `void*`
+error: mismatched types
     ┌─ pointers.c6:12:9
  12 │      p = &b;
-    │          ^^ has type `bool*`
-error: `&` must be applied to a variable, a member, an element or what a pointer points to
+    │          ^^ expected `int*`, found `bool*`
+error: cannot take the address of this expression
     ┌─ pointers.c6:13:10
  13 │      p = &1;
     │           ^ has no address
-error: `&` must be applied to a variable, a member, an element or what a pointer points to
+error: cannot take the address of this expression
     ┌─ pointers.c6:14:10
  14 │      p = &(n + 1);
     │           ^^^^^^^ has no address
-error: expected a value of type `int*`
+error: mismatched types
     ┌─ pointers.c6:15:9
  15 │      p = &f;
-    │          ^^ has type `void(int, int*, int*?, void*, bool, P, P*?)*`
-error: only a pointer can be dereferenced
+    │          ^^ expected `int*`, found `void(int, int*, int*?, void*, bool, P, P*?)*`
+error: type `int` cannot be dereferenced
     ┌─ pointers.c6:16:5
  16 │      *n = 1;
-    │      ^^ has type `int`
-error: a pointer that may be null must not be dereferenced
+    │      ^^ not a pointer
+error: cannot dereference a pointer that may be null
     ┌─ pointers.c6:17:5
  17 │      *q = 1;
-    │      ^^ has type `int*?`
-    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
-error: a `void*` must not be dereferenced
+    │      ^^ `int*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: cannot dereference a `void*`
     ┌─ pointers.c6:18:5
  18 │      *v = 1;
     │      ^^ has type `void*`
-error: a `void*` must not be dereferenced
+error: cannot dereference a `void*`
     ┌─ pointers.c6:19:9
  19 │      n = *v;
     │          ^^ has type `void*`
-error: a pointer that may be null must not be dereferenced
+error: cannot dereference a pointer that may be null
     ┌─ pointers.c6:20:5
  20 │      maybe.x = 1;
-    │      ^^^^^ has type `P*?`
-    = it may be null: check it first, as in `if (p)`, or use `p!` if it is never null
-error: only a struct or a slice has members
+    │      ^^^^^ `P*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: type `int` has no members
     ┌─ pointers.c6:21:5
  21 │      p.x = 1;
-    │      ^ has type `int`
-error: only a variable, a member, an element or what a pointer points to can be assigned to
+    │      ^ not a struct, a union, or a slice
+error: cannot assign to this expression
     ┌─ pointers.c6:22:5
  22 │      &n = p;
-    │      ^^ cannot be assigned to
+    │      ^^ not assignable
 error: pointer arithmetic is not implemented yet
     ┌─ pointers.c6:23:5
  23 │      p + 1;
@@ -97,64 +97,64 @@ error: the order of pointers is not implemented yet
     ┌─ pointers.c6:28:5
  28 │      p < p;
     │      ^^^^^ 
-error: the operands of an arithmetic operator must be numbers
+error: cannot do arithmetic on `nullptr_t`
     ┌─ pointers.c6:29:5
  29 │      nullptr + nullptr;
-    │      ^^^^^^^ arithmetic on `nullptr_t`
-error: only a variable, a member, an element or what a pointer points to can be assigned to
+    │      ^^^^^^^ expected a number
+error: cannot assign to this expression
     ┌─ pointers.c6:30:5
  30 │      nullptr = p;
-    │      ^^^^^^^ cannot be assigned to
-error: expected a value of type `bool`
+    │      ^^^^^^^ not assignable
+error: mismatched types
     ┌─ pointers.c6:31:9
  31 │      b = p;
-    │          ^ has type `int*`
-error: expected a value of type `int`
+    │          ^ expected `bool`, found `int*`
+error: mismatched types
     ┌─ pointers.c6:32:9
  32 │      n = p;
-    │          ^ has type `int*`
-error: both operands of `==` must have the same type
+    │          ^ expected `int`, found `int*`
+error: cannot apply `==` to `int*` and `nullptr_t`
     ┌─ pointers.c6:40:5
  40 │      p == nullptr;
-    │      ^^^^^^^^^^^^ `int*` and `nullptr_t`
-    = a `T*` is never null
-error: both operands of `==` must have the same type
+    │      ^^^^^^^^^^^^ the operands have different types
+    = note: a `T*` is never null
+error: cannot apply `==` to `int*` and `int`
     ┌─ pointers.c6:41:5
  41 │      p == 0;
-    │      ^^^^^^ `int*` and `int`
-    = the null pointer is written `nullptr`
-error: both operands of `!=` must have the same type
+    │      ^^^^^^ the operands have different types
+    = help: write the null pointer as `nullptr`
+error: cannot apply `!=` to `int*?` and `int`
     ┌─ pointers.c6:42:5
  42 │      q != 0;
-    │      ^^^^^^ `int*?` and `int`
-    = the null pointer is written `nullptr`
-error: both operands of `==` must have the same type
+    │      ^^^^^^ the operands have different types
+    = help: write the null pointer as `nullptr`
+error: cannot apply `==` to `int*` and `bool*`
     ┌─ pointers.c6:43:5
  43 │      p == b;
-    │      ^^^^^^ `int*` and `bool*`
-error: both operands of `==` must have the same type
+    │      ^^^^^^ the operands have different types
+error: cannot apply `==` to `int*` and `int`
     ┌─ pointers.c6:44:5
  44 │      p == n;
-    │      ^^^^^^ `int*` and `int`
-    = the null pointer is written `nullptr`
-error: both operands of `?:` must have the same type
+    │      ^^^^^^ the operands have different types
+    = help: write the null pointer as `nullptr`
+error: cannot apply `?:` to `int*` and `bool*`
     ┌─ pointers.c6:46:5
  46 │      n ? p : b;
-    │      ^^^^^^^^^ `int*` and `bool*`
-error: a `switch` must be on an integer, a `bool`, an enum or an enum union
+    │      ^^^^^^^^^ the operands have different types
+error: cannot `switch` on a value of type `int*`
     ┌─ pointers.c6:51:12
  51 │      switch (p) { case 1: }
-    │             ^^^ has type `int*`
-error: a function that returns `int*` must return a value
+    │             ^^^ expected an integer, a `bool`, an enum, or an enum union
+error: `return;` in a function that returns `int*`
     ┌─ pointers.c6:57:19
  57 │  int* no_value() { return; }
-    │                    ^^^^^^^ no value
-error: every path through a function that returns `int*?` must return a value
+    │                    ^^^^^^^ missing a value
+error: missing `return` in a function that returns `int*?`
     ┌─ pointers.c6:58:17
  58 │  int*? no_end() {}
-    │                  ^ the end can be reached
-error: expected a value of type `int*`
+    │                  ^ the end of the function can be reached
+error: mismatched types
     ┌─ pointers.c6:59:23
  59 │  int* wrong() { return nullptr; }
-    │                        ^^^^^^^ has type `nullptr_t`
-    = a pointer that may be null is a `T*?`
+    │                        ^^^^^^^ expected `int*`, found `nullptr_t`
+    = note: only a `T*?` can be null

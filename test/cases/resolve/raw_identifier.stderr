@@ -1,4 +1,4 @@
-error: nothing named `while` is in scope
+error: cannot find `while` in this scope
     ┌─ raw_identifier.c6:2:32
   2 │  int f() { return `return`(1) + `while`; }
-    │                                 ^^^^^^^ not declared
+    │                                 ^^^^^^^ not found in this scope

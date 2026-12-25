@@ -1,5 +1,5 @@
-error: the names of a module path must be separated by `::`
+error: expected `::` in a module path, found `.`
     ┌─ using_dot.c6:1:8
   1 │  using m.a;
-    │         ^ not `::`
-    = `.` reaches a member of a value
+    │         ^ expected `::`
+    = note: `.` accesses a member of a value

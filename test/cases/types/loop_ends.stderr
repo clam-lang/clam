@@ -1,32 +1,32 @@
-error: every path through a function that returns `int` must return a value
+error: missing `return` in a function that returns `int`
     ┌─ loop_ends.c6:7:38
   7 │  int left_for() { for (;;) { break; } }
-    │                                       ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │                                       ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ loop_ends.c6:8:57
   8 │  int left_do(int n) { do { if (n) break; } while (true); }
-    │                                                          ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │                                                          ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ loop_ends.c6:9:66
   9 │  int left_by_name(int n) { a: while (true) { while (n) break a; } }
-    │                                                                   ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │                                                                   ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ loop_ends.c6:10:83
  10 │  int left_from_switch(int n) { a: while (true) { switch (n) { case 1: break a; } } }
-    │                                                                                    ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │                                                                                    ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ loop_ends.c6:11:46
  11 │  int condition(int n) { for (; n; ) return 1; }
-    │                                               ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │                                               ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ loop_ends.c6:12:58
  12 │  int no_default(int n) { switch (n) { case 1: return 1; } }
-    │                                                           ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │                                                           ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ loop_ends.c6:13:72
  13 │  int one_ends(int n) { switch (n) { case 1: n = 2; default: return 2; } }
-    │                                                                         ^ the end can be reached
-error: every path through a function that returns `int` must return a value
+    │                                                                         ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
     ┌─ loop_ends.c6:14:91
  14 │  int one_breaks(int n) { switch (n) { case 1: if (n) break; return 1; default: return 2; } }
-    │                                                                                            ^ the end can be reached
+    │                                                                                            ^ the end of the function can be reached

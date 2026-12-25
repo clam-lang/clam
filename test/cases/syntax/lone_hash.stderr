@@ -1,8 +1,9 @@
-error: `#` must be directly followed by the macro name: `#y`
+error: unexpected white space between `#` and the name of a macro
     ┌─ lone_hash.c6:1:9
   1 │  int x = # y;
     │          ^ white space after this `#`
-error: `#` must be directly followed by a macro name, as in `#include`
+    = help: write `#y`
+error: expected the name of a macro after `#`
     ┌─ lone_hash.c6:2:11
   2 │  int z = 1 #;
-    │            ^ no name follows this `#`
+    │            ^ no name after this `#`

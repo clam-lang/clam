@@ -1,16 +1,16 @@
-error: module `a` has nothing named `missing`
+error: cannot find `missing` in module `a`
     ┌─ main.c6:3:10
   3 │  using a::missing;
-    │           ^^^^^^^ not found
-error: module `a` has nothing named `absent`
+    │           ^^^^^^^ not found in `a`
+error: cannot find `absent` in module `a`
     ┌─ main.c6:4:14
   4 │  using a::{f, absent};
-    │               ^^^^^^ not found
-error: no module named `nowhere` is in scope
+    │               ^^^^^^ not found in `a`
+error: cannot find module `nowhere` in this scope
     ┌─ main.c6:5:7
   5 │  using nowhere::x;
-    │        ^^^^^^^ not a module
-error: no module named `gone` is in scope
+    │        ^^^^^^^ not found in this scope
+error: cannot find module `gone` in this scope
     ┌─ main.c6:6:14
   6 │  using module gone;
-    │               ^^^^ not a module
+    │               ^^^^ not found in this scope

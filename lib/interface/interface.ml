@@ -55,21 +55,21 @@ let pp_kind ppf = function
 
 let type_differs name span ~earlier =
   Diagnostic.error span
-    ~label:(Format.asprintf "declared as `%a` before" pp_kind earlier)
-    (Format.asprintf "every declaration of `%s` must give it the same type" name)
+    ~label:(Format.asprintf "previously declared as `%a`" pp_kind earlier)
+    (Format.asprintf "`%s` redeclared with a different type" name)
 
 let array_in_c span ty =
   Diagnostic.error span
     ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    ~notes:[ "C passes a pointer to the first element, a `T*`" ]
-    "a C function must not take or return an array by value"
+    ~notes:[ Help "use a pointer to the first element, as C does: `T*`" ]
+    "a C function cannot take or return an array by value"
 
 let not_a_type span =
-  Diagnostic.error span ~label:"not a type" "expected the name of a type"
+  Diagnostic.error span ~label:"not a type" "expected a type"
 
 let defined_as_itself span =
-  Diagnostic.error span ~label:"the type being defined"
-    "a type must not be defined as itself"
+  Diagnostic.error span ~label:"refers to the type being defined"
+    "type is defined as itself"
 
 (* Types *)
 

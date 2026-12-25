@@ -1,6 +1,6 @@
 error: expected `)`, found `{`
     ┌─ compound_literal_missing_paren.c6:1:29
   1 │  Point p = (struct { int x; }{ 1 };
-    │            -                 ^ expected `)` here
+    │            -                 ^ expected `)`
     │            │
     │            unclosed `(`

@@ -1,10 +1,12 @@
-error: a tag must be qualified by the module of its C header: `struct m::stat`
+error: tag without the module of its C header
     ┌─ struct_tag_without_module.c6:1:8
   1 │  struct stat s;
-    │         ^^^^ a tag with no module
-    = `struct stat` can only refer to a tag from a C header: to use a type named with `type`, write `stat` alone
-error: a tag must be qualified by the module of its C header: `union m::u`
+    │         ^^^^ missing a module
+    = note: only a C header can declare a tag
+    = help: write `struct m::stat` for a tag from the header `m`, or `stat` alone for a type named with `type`
+error: tag without the module of its C header
     ┌─ struct_tag_without_module.c6:2:7
   2 │  union u* p;
-    │        ^ a tag with no module
-    = `union u` can only refer to a tag from a C header: to use a type named with `type`, write `u` alone
+    │        ^ missing a module
+    = note: only a C header can declare a tag
+    = help: write `union m::u` for a tag from the header `m`, or `u` alone for a type named with `type`

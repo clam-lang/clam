@@ -587,9 +587,9 @@ int after;|xx};
     t:1:8: error: expected a module name, found `=`
     t:2:10: error: expected `=`, found `b`
     t:3:13: error: expected `;`, found `module`
-    t:4:9: error: a module must have a body, `{ ... }`, or be bound with `=`
-    t:5:9: error: a module must not have type parameters
-    t:6:12: error: a module with a body must be written without `=`: `module m { ... }`
+    t:4:9: error: module without a body
+    t:5:9: error: a module cannot have type parameters
+    t:6:12: error: module body after `=`
     |}]
 
 let%expect_test "functors that are broken" =
@@ -658,11 +658,11 @@ int after;|xx};
           TyBasic 'int'
         Variable 'after'
         ';'
-    t:1:10: error: a functor parameter must be a name, `:` and a module type
-    t:2:10: error: a functor parameter must be a name, `:` and a module type
+    t:1:10: error: functor parameter without a module type
+    t:2:10: error: functor parameter without a module type
     t:3:10: error: expected a functor parameter, found `)`
-    t:4:16: error: a functor declared without its body must have a module type: `module f(p : S) : T;`
-    t:5:17: error: a functor must have a body: `module f(p : S) { ... }`
+    t:4:16: error: functor declared without a body or a module type
+    t:5:17: error: a functor cannot be bound with `=`
     |}]
 
 let%expect_test "functor applications that are rejected" =
@@ -749,11 +749,11 @@ int after;|xx};
           TyBasic 'int'
         Variable 'after'
         ';'
-    t:1:14: error: a functor argument must be a module path
-    t:2:14: error: whether a functor application may be an argument is not decided yet
-    t:3:16: error: whether a functor application may be used in a path is not decided yet
-    t:4:14: error: a functor argument must be a module path
-    t:5:5: error: whether a functor application may be used in a path is not decided yet
+    t:1:14: error: expected a module path as a functor argument
+    t:2:14: error: a functor application cannot be used as an argument
+    t:3:16: error: a functor application cannot be used in a path
+    t:4:14: error: expected a module path as a functor argument
+    t:5:5: error: a functor application cannot be used in a path
     |}]
 
 let%expect_test "module types that are broken" =
@@ -820,9 +820,9 @@ int after;|xx};
     t:1:13: error: expected a module type name, found `{`
     t:2:15: error: expected `=`, found `T`
     t:3:14: error: expected `{` or `=`, found `;`
-    t:4:14: error: a module type must not have parameters
-    t:5:14: error: a type binding must be written `name = type`
-    t:6:15: error: a type binding must be written `name = type`
+    t:4:14: error: a module type cannot have parameters
+    t:5:14: error: invalid type binding
+    t:6:15: error: invalid type binding
     |}]
 
 let%expect_test "module switches that are broken" =
@@ -901,7 +901,7 @@ int after;|xx};
           TyBasic 'int'
         Variable 'after'
         ';'
-    t:1:33: error: a case of a module switch must be a module expression
+    t:1:33: error: expected a module expression in a case of a module `switch`
     t:1:44: error: expected `:`, found `b`
     t:1:58: error: expected `;`, found `}`
     t:2:25: error: expected `case` or `default`, found `}`
@@ -959,10 +959,10 @@ int after;|xx};
           TyBasic 'int'
         Variable 'after'
         ';'
-    t:1:12: error: the body of a module must be written in braces after its name: `module m { ... }`
-    t:2:12: error: the parameters of a functor must be written after its name: `module f(p : S) { ... }`
-    t:3:14: error: an abstract type of a module type must be defined in angle brackets: `S<N = T>`
-    t:4:13: error: the names of a module path must be separated by `::`
+    t:1:12: error: `struct ... end` is not supported
+    t:2:12: error: `functor` is not supported
+    t:3:14: error: `with type` is not supported
+    t:4:13: error: expected `::` in a module path, found `.`
     |}]
 
 let%expect_test "a module in a function" =
@@ -985,7 +985,7 @@ let%expect_test "a module in a function" =
               Path 'n'
             ';'
           '}'
-    t:1:12: error: a module must not be declared inside a function
+    t:1:12: error: cannot declare a module inside a function
     |}]
 
 let%expect_test "using" =
@@ -1035,8 +1035,8 @@ let%expect_test "a using that is broken" =
           TyBasic 'int'
         Variable 'after'
         ';'
-    t:1:7: error: a `using` must give the path of a name in a module: `using m::name;`
-    t:1:19: error: every name of a module must be brought in with `using module m;`
-    t:1:30: error: a type must be named with `type`: `type N = T;`
+    t:1:7: error: `using` without a module
+    t:1:19: error: expected a name after `::`, found `*`
+    t:1:30: error: cannot define a type with `using`
     t:1:49: error: expected a module name, found `;`
     |}]

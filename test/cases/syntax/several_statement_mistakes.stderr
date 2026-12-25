@@ -1,33 +1,33 @@
 error: expected `)`, found `g`
     ┌─ several_statement_mistakes.c6:2:11
   2 │      if (x g();
-    │         -  ^ expected `)` here
+    │         -  ^ expected `)`
     │         │
     │         unclosed `(`
 error: expected an expression, found `)`
     ┌─ several_statement_mistakes.c6:3:12
   3 │      while () h();
-    │             ^ expected an expression here
+    │             ^ expected an expression
 error: expected `;`, found `)`
     ┌─ several_statement_mistakes.c6:4:26
   4 │      for (int i = 0; i < n) { }
-    │                           ^ expected `;` here
-error: there is no `goto`: write a labeled `break` or `continue`, or `defer`
+    │                           ^ expected `;`
+error: `goto` is not supported
     ┌─ several_statement_mistakes.c6:5:5
   5 │      goto out;
     │      ^^^^ not part of the language
-    = label a loop or a `switch`, as in `outer: while (...)`, then leave it with `break outer;` or start its next iteration with `continue outer;`
-    = code that must run when a block is left is written `defer statement`
-error: `case` must be directly inside the braces of a `switch`
+    = help: label a loop or a `switch`, as in `outer: while (...)`, then leave it with `break outer;` or start its next iteration with `continue outer;`
+    = help: use `defer` to run code when a block is left
+error: `case` outside of a `switch`
     ┌─ several_statement_mistakes.c6:6:5
   6 │      case 3: i();
-    │      ^^^^ not directly in a `switch`
-error: a label must name a loop or a `switch`
+    │      ^^^^ not directly in the braces of a `switch`
+error: label on a statement that is not a loop or a `switch`
     ┌─ several_statement_mistakes.c6:7:5
   7 │      out: j();
-    │      ^^^ a label on another statement
-    = a label is what `break label;` and `continue label;` name; there is no `goto`
+    │      ^^^ unexpected label
+    = note: a label is what `break label;` and `continue label;` name; there is no `goto`
 error: expected `while`, found `k`
     ┌─ several_statement_mistakes.c6:8:12
   8 │      do { } k();
-    │             ^ expected `while` here
+    │             ^ expected `while`

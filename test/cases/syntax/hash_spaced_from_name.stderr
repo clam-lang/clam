@@ -1,13 +1,15 @@
-error: `#` must be directly followed by the macro name: `#include`
+error: unexpected white space between `#` and the name of a macro
     ┌─ hash_spaced_from_name.c6:1:1
   1 │  # include "x";
     │  ^ white space after this `#`
-error: `#` must be directly followed by the macro name: `#define`
+    = help: write `#include`
+error: unexpected white space between `#` and the name of a macro
     ┌─ hash_spaced_from_name.c6:2:1
   2 │  #  define A 1
     │  ^ white space after this `#`
-error: `#define` is a preprocessor directive, and there is no preprocessor
+    = help: write `#define`
+error: preprocessor directive `#define` is not supported
     ┌─ hash_spaced_from_name.c6:2:1
   2 │  #  define A 1
-    │  ^^^^^^^^^ a preprocessor directive
-    = a constant is declared with `constexpr`, and code is shared by a function or a generic function
+    │  ^^^^^^^^^ there is no preprocessor
+    = help: use `constexpr` for a constant, and a function or a generic function to share code

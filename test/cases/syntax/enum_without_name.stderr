@@ -1,4 +1,4 @@
 error: expected a variable name, found `;`
     ┌─ enum_without_name.c6:1:20
   1 │  enum { red, green };
-    │                     ^ expected a variable name here
+    │                     ^ expected a variable name

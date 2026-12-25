@@ -24,29 +24,44 @@ let removed st =
 
 let at_removed st = Option.is_some (removed st)
 
-let replacement_note = function
+let replacement_notes : replacement -> Source.Diagnostic.note list = function
   | Constants_and_functions ->
-      "a constant is declared with `constexpr`, and code is shared by a \
-       function or a generic function"
+      [
+        Help
+          "use `constexpr` for a constant, and a function or a generic \
+           function to share code";
+      ]
   | Scopes ->
-      "a name is in scope in the module or block that declares it, and is \
-       never removed"
+      [
+        Note
+          "a name is in scope in the module or block that declares it, and is \
+           never removed";
+      ]
   | Module_selection ->
-      "code for one target goes in a module of its own, chosen with a `switch` \
-       on a constant of the `target` module: `module os = switch (target::os) \
-       { case target::OS_LINUX: #include \"os_linux\"; ... };`"
+      [
+        Help
+          "put code for one target in a module of its own, and choose it with \
+           a `switch` on a constant of the `target` module: `module os = \
+           switch (target::os) { case target::OS_LINUX: #include \"os_linux\"; \
+           ... };`";
+      ]
   | Attributes ->
-      "a declaration is annotated with an attribute, `[[...]]`, and a file \
-       needs no `#pragma once`, as a module is included by name"
+      [
+        Help "use an attribute, `[[...]]`, to annotate a declaration";
+        Note "a file needs no `#pragma once`, as a module is included by name";
+      ]
   | Line_macro ->
-      "`#line` with no argument is the current line number, which cannot be set"
+      [
+        Note
+          "`#line` with no argument is the current line number, which cannot \
+           be set";
+      ]
 
 let removed_directive st replacement =
-  error st ~label:"a preprocessor directive"
-    ~notes:[ replacement_note replacement ]
-    (Format.asprintf
-       "%a is a preprocessor directive, and there is no preprocessor"
-       pp_described (nth st 0))
+  error st ~label:"there is no preprocessor"
+    ~notes:(replacement_notes replacement)
+    (Format.asprintf "preprocessor directive %a is not supported" pp_described
+       (nth st 0))
 
 let report st = Option.iter (removed_directive st) (removed st)
 

@@ -1516,8 +1516,8 @@ let%expect_test "more declaration or expression" =
               ELit '2'
             ';'
           '}'
-    t:12:11: error: an assignment must be a statement of its own, not part of an expression
-    t:13:10: error: an assignment must be a statement of its own, not part of an expression
+    t:12:11: error: cannot use an assignment in an expression
+    t:13:10: error: cannot use an assignment in an expression
     |}]
 
 let%expect_test "a function is not declared in a block" =
@@ -1590,9 +1590,9 @@ let%expect_test "a function is not declared in a block" =
                   ')'
             ';'
           '}'
-    t:2:7: error: a function must be declared at module level
-    t:3:7: error: a function must be declared at module level
-    t:4:5: error: a function must be declared at module level
+    t:2:7: error: cannot declare a function inside a function
+    t:3:7: error: cannot declare a function inside a function
+    t:4:5: error: cannot declare a function inside a function
     |}]
 
 let%expect_test "only the beginning decides" =
@@ -1676,7 +1676,7 @@ let%expect_test "only the beginning decides" =
     t:6:21: error: expected `)`, found `:`
     t:7:18: error: expected `;`, found `:`
     t:8:20: error: expected `)`, found `:`
-    t:9:13: error: an assignment must be a statement of its own, not part of an expression
+    t:9:13: error: cannot use an assignment in an expression
     |}]
 
 let%expect_test "blocks and statements" =
@@ -2295,9 +2295,9 @@ let%expect_test "a declaration in a while" =
     t:2:28: error: expected `;`, found `!=`
     t:3:3: error: expected an expression, found `while`
     t:3:25: error: expected an expression, found `)`
-    t:4:15: error: a declaration that is a condition must have an initializer
+    t:4:15: error: declaration in a condition without an initializer
     t:5:12: error: expected `)`, found `x`
-    t:6:17: error: the condition of `do`-`while` must be an expression
+    t:6:17: error: expected an expression, found a declaration
     |}]
 
 let%expect_test "what statements reject" =
@@ -2482,16 +2482,16 @@ let%expect_test "what statements reject" =
               ErrorTree '(' 'x' ')'
               ';'
           '}'
-    t:2:10: error: the body of a statement must not be a declaration
-    t:3:17: error: the condition of `do`-`while` must be an expression
-    t:4:3: error: `case` must be directly inside the braces of a `switch`
-    t:5:12: error: `default` must be directly inside the braces of a `switch`
-    t:6:16: error: a statement in a `switch` must come after a `case` or `default` label
-    t:7:3: error: a label must name a loop or a `switch`
-    t:8:3: error: there is no `goto`: write a labeled `break` or `continue`, or `defer`
-    t:9:5: error: falling into the next case must be written as the statement `fallthrough;`
-    t:10:3: error: `else` must follow the body of an `if`
-    t:11:12: error: a declaration that is a condition must have an initializer
+    t:2:10: error: expected a statement, found a declaration
+    t:3:17: error: expected an expression, found a declaration
+    t:4:3: error: `case` outside of a `switch`
+    t:5:12: error: `default` outside of a `switch`
+    t:6:16: error: statement before the first label of a `switch`
+    t:7:3: error: label on a statement that is not a loop or a `switch`
+    t:8:3: error: `goto` is not supported
+    t:9:5: error: `fallthrough` is not an attribute
+    t:10:3: error: `else` without an `if`
+    t:11:12: error: declaration in a condition without an initializer
     t:12:24: error: expected `;`, found `)`
     t:13:11: error: expected `while`, found `(`
     |}]
@@ -2840,7 +2840,7 @@ let%expect_test "assignment" =
             ELit '1'
             ';'
           '}'
-    t:2:9: error: an assignment must be a statement of its own, not part of an expression
+    t:2:9: error: cannot use an assignment in an expression
     t:5:8: error: expected an expression, found `=`
     |}]
 
@@ -3733,12 +3733,12 @@ auto f = (int*) + 1;|xx};
               '+'
               ELit '1'
         ';'
-    t:1:14: error: whether adjacent string literals with different prefixes are concatenated is not decided yet
-    t:2:11: error: `..` must be between the brackets of a slicing expression
-    t:3:17: error: a type that is the operand of `sizeof` must be in parentheses
-    t:4:18: error: the operand of `alignof` must be a type
+    t:1:14: error: cannot concatenate string literals with different prefixes
+    t:2:11: error: `..` outside of a slicing expression
+    t:3:17: error: missing parentheses around the type in `sizeof`
+    t:4:18: error: expected a type in `alignof`, found an expression
     t:5:18: error: expected `(`, found `x`
-    t:6:10: error: a cast must be written with the macro `#cast`: `#cast(int*, + 1)`
+    t:6:10: error: C cast syntax is not supported
     |}]
 
 let%expect_test "macro invocations" =
@@ -3906,19 +3906,19 @@ int f() {
           '}'
       ErrorTree '#undef' 'GUARD_H'
       ErrorTree '#endif'
-    t:1:1: error: `#ifndef` is a preprocessor directive, and there is no preprocessor
-    t:2:1: error: `#define` is a preprocessor directive, and there is no preprocessor
-    t:3:1: error: `#pragma` is a preprocessor directive, and there is no preprocessor
-    t:5:1: error: `#ifdef` is a preprocessor directive, and there is no preprocessor
-    t:7:1: error: `#else` is a preprocessor directive, and there is no preprocessor
-    t:9:1: error: `#endif` is a preprocessor directive, and there is no preprocessor
-    t:11:1: error: `#line` is a preprocessor directive, and there is no preprocessor
-    t:13:1: error: `#if` is a preprocessor directive, and there is no preprocessor
-    t:15:1: error: `#elif` is a preprocessor directive, and there is no preprocessor
-    t:16:10: error: `#undef` is a preprocessor directive, and there is no preprocessor
-    t:17:1: error: `#endif` is a preprocessor directive, and there is no preprocessor
-    t:19:1: error: `#undef` is a preprocessor directive, and there is no preprocessor
-    t:20:1: error: `#endif` is a preprocessor directive, and there is no preprocessor
+    t:1:1: error: preprocessor directive `#ifndef` is not supported
+    t:2:1: error: preprocessor directive `#define` is not supported
+    t:3:1: error: preprocessor directive `#pragma` is not supported
+    t:5:1: error: preprocessor directive `#ifdef` is not supported
+    t:7:1: error: preprocessor directive `#else` is not supported
+    t:9:1: error: preprocessor directive `#endif` is not supported
+    t:11:1: error: preprocessor directive `#line` is not supported
+    t:13:1: error: preprocessor directive `#if` is not supported
+    t:15:1: error: preprocessor directive `#elif` is not supported
+    t:16:10: error: preprocessor directive `#undef` is not supported
+    t:17:1: error: preprocessor directive `#endif` is not supported
+    t:19:1: error: preprocessor directive `#undef` is not supported
+    t:20:1: error: preprocessor directive `#endif` is not supported
     |}]
 
 let%expect_test "C spellings that name their replacement" =
@@ -4059,16 +4059,16 @@ void f() {
             ';'
           ErrorTree 'typedef' 'int' 'local' ';'
           '}'
-    t:1:1: error: there is no `typedef`: a type must be named with `type`
-    t:2:1: error: there is no `typedef`: a type must be named with `type`
-    t:4:4: error: `->` must be written `.`
-    t:4:10: error: a cast must be written with the macro `#cast`: `#cast(int, y)`
-    t:4:19: error: a cast must be written with the macro `#cast`: `#cast(T, z)`
-    t:4:26: error: a cast must be written with the macro `#cast`: `#cast(T*, q)`
-    t:5:9: error: a cast must be written with the macro `#cast`: `#cast(long, b)`
-    t:6:9: error: there is no comma operator
-    t:8:10: error: explicit type arguments must be written after `::`: `max::<...>`
-    t:9:3: error: there is no `typedef`: a type must be named with `type`
+    t:1:1: error: `typedef` is not supported
+    t:2:1: error: `typedef` is not supported
+    t:4:4: error: invalid operator `->`
+    t:4:10: error: C cast syntax is not supported
+    t:4:19: error: C cast syntax is not supported
+    t:4:26: error: C cast syntax is not supported
+    t:5:9: error: invalid operator `as`
+    t:6:9: error: invalid operator `,`
+    t:8:10: error: type arguments without `::`
+    t:9:3: error: `typedef` is not supported
     |}]
 
 let%expect_test "parentheses that are not casts" =
@@ -4208,11 +4208,11 @@ auto c = (T)1 + (T)"s" + (m::T)!x + (f(x))~y;|xx};
                 EPath
                   Path 'y'
         ';'
-    t:2:10: error: a cast must be written with the macro `#cast`: `#cast(T, x)`
-    t:3:10: error: a cast must be written with the macro `#cast`: `#cast(T, 1)`
-    t:3:17: error: a cast must be written with the macro `#cast`: `#cast(T, "s")`
-    t:3:26: error: a cast must be written with the macro `#cast`: `#cast(m::T, !x)`
-    t:3:37: error: a cast must be written with the macro `#cast`: `#cast(f(x), ~y)`
+    t:2:10: error: C cast syntax is not supported
+    t:3:10: error: C cast syntax is not supported
+    t:3:17: error: C cast syntax is not supported
+    t:3:26: error: C cast syntax is not supported
+    t:3:37: error: C cast syntax is not supported
     |}]
 
 let%expect_test "greater-than tokens are joined in expressions only" =
@@ -4349,7 +4349,7 @@ int f(int n, ...);|xx};
     t:2:1: error: `_Atomic` is not supported yet
     t:3:1: error: `_BitInt` is not supported yet
     t:4:9: error: `_Generic` is not supported yet
-    t:5:14: error: a function with `...` in its parameter list cannot be declared yet
+    t:5:14: error: a function with `...` cannot be declared yet
     |}]
 
 let%expect_test "C declarators are reported" =
@@ -4441,14 +4441,14 @@ type T = struct { int a[2]; int (*cb)(); };|xx};
                 ';'
               '}'
         ';'
-    t:1:9: error: an array's length must be written in the type, before the name: `char[4096] buf`
-    t:2:5: error: a declared name must not be in parentheses
-    t:3:9: error: `*` must be written in the type: every name in a declaration has the type written before the first
-    t:4:6: error: an array's length must be written in the type, before the name: `int[3][4] m`
-    t:5:14: error: the brackets of an array must be written in the type, before the name
-    t:5:23: error: a declared name must not be in parentheses
-    t:6:24: error: an array's length must be written in the type, before the name: `int[2] a`
-    t:6:33: error: a declared name must not be in parentheses
+    t:1:9: error: C declarator syntax is not supported
+    t:2:5: error: C declarator syntax is not supported
+    t:3:9: error: C declarator syntax is not supported
+    t:4:6: error: C declarator syntax is not supported
+    t:5:14: error: C declarator syntax is not supported
+    t:5:23: error: C declarator syntax is not supported
+    t:6:24: error: C declarator syntax is not supported
+    t:6:33: error: C declarator syntax is not supported
     |}]
 
 let%expect_test "tags in native code are reported" =
@@ -4516,11 +4516,11 @@ enum union u { int a; } e;|xx};
               '}'
         Variable 'e'
         ';'
-    t:1:8: error: a tag must be qualified by the module of its C header: `struct m::stat`
-    t:2:8: error: `struct` with a body must not have a tag
-    t:3:6: error: `enum` with a body must not have a tag
-    t:4:13: error: a tag from a C header must not be given a body
-    t:5:12: error: `enum union` with a body must not have a tag
+    t:1:8: error: tag without the module of its C header
+    t:2:8: error: `struct` with a body cannot have a tag
+    t:3:6: error: `enum` with a body cannot have a tag
+    t:4:13: error: a tag from a C header cannot have a body
+    t:5:12: error: `enum union` with a body cannot have a tag
     |}]
 
 let%expect_test "recovery at file level" =
@@ -4838,8 +4838,8 @@ int(int, ..., int)* u;|xx};
     t:7:10: error: expected `,` or `)`, found `;`
     t:8:8: error: expected `(`, found `z`
     t:8:9: error: expected a variable name, found `;`
-    t:9:14: error: what a qualifier between two bracket suffixes applies to is not decided yet
-    t:10:5: error: `...` must come after at least one parameter
+    t:9:14: error: a qualifier between two bracket suffixes is not supported
+    t:10:5: error: `...` without a parameter before it
     t:11:13: error: `...` must be the last parameter
     |}]
 

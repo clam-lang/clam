@@ -87,7 +87,7 @@ val pp_described : Format.formatter -> Token.kind -> unit
 
 val error :
   ?label:string ->
-  ?notes:string list ->
+  ?notes:Source.Diagnostic.note list ->
   ?related:(Source.Span.t * string) list ->
   state ->
   string ->
@@ -97,7 +97,7 @@ val error :
 
 val error_at :
   ?label:string ->
-  ?notes:string list ->
+  ?notes:Source.Diagnostic.note list ->
   ?related:(Source.Span.t * string) list ->
   state ->
   Source.Span.t ->
@@ -105,14 +105,23 @@ val error_at :
   unit
 
 val expected :
-  ?notes:string list ->
+  ?notes:Source.Diagnostic.note list ->
   ?related:(Source.Span.t * string) list ->
   state ->
   string ->
   unit
 
 val expected_name : state -> string -> unit
-(** [expected], with a note about raw identifiers when a keyword is found. *)
+(** [expected], with a help about raw identifiers when a keyword is found. *)
+
+val c_declarator :
+  state ->
+  Source.Span.t ->
+  label:string ->
+  notes:Source.Diagnostic.note list ->
+  unit
+(** An error for a part of a declarator that C writes around or after the name,
+    where the language writes the whole type before it. *)
 
 val is_keyword : Token.kind -> bool
 val not_supported_yet : state -> unit

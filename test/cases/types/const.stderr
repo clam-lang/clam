@@ -1,177 +1,177 @@
-error: expected a value of type `int*`
+error: mismatched types
     ┌─ const.c6:9:20
   9 │  int* bad_pointer = &n;
-    │                     ^^ has type `const int*`
-    = a conversion must not remove `const`
-error: expected a value of type `int[]`
+    │                     ^^ expected `int*`, found `const int*`
+    = note: a conversion cannot remove `const`
+error: mismatched types
     ┌─ const.c6:10:19
  10 │  int[] bad_slice = numbers;
-    │                    ^^^^^^^ has type `const int[2]`
-    = a conversion must not remove `const`
-error: what is `const` must not be assigned to
+    │                    ^^^^^^^ expected `int[]`, found `const int[2]`
+    = note: a conversion cannot remove `const`
+error: cannot assign to a `const` value
     ┌─ const.c6:18:5
  18 │      n = 2;
     │      ^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:19:5
  19 │      n++;
     │      ^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:20:5
  20 │      n += 1;
     │      ^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:21:5
  21 │      k = 1;
     │      ^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:22:5
  22 │      ks[0] = 1;
     │      ^^^^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:23:5
  23 │      ks = { 1, 2 };
     │      ^^ has type `const int[2]`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:24:5
  24 │      numbers[0] = 1;
     │      ^^^^^^^^^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:25:5
  25 │      numbers = { 3, 4 };
     │      ^^^^^^^ has type `const int[2]`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:26:5
  26 │      origin.x = 1;
     │      ^^^^^^^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:27:5
  27 │      origin = { 1, 2 };
     │      ^^^^^^ has type `const Point`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:28:5
  28 │      *p = 1;
     │      ^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:29:5
  29 │      p[0] = 1;
     │      ^^^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:32:5
  32 │      q = nullptr;
     │      ^ has type `int* const`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:33:5
  33 │      xs[0] = 1;
     │      ^^^^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:36:5
  36 │      ys = xs;
     │      ^^ has type `int[] const`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:37:5
  37 │      s.id = 1;
     │      ^^^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:39:5
  39 │      s = { 1, 2 };
     │      ^ `Named` has a `const` member
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:40:5
  40 │      h = *hp;
     │      ^ `Holder` has a `const` member
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:42:5
  42 │      h.names[0].id = 1;
     │      ^^^^^^^^^^^^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:44:5
  44 │      chp.p = q;
     │      ^^^^^ has type `int* const`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:46:5
  46 │      hp.names = h.names;
     │      ^^^^^^^^ `Named[2]` has a `const` member
-error: expected a value of type `int*`
+error: mismatched types
     ┌─ const.c6:48:10
  48 │      take(p);
-    │           ^ has type `const int*`
-    = a conversion must not remove `const`
-error: expected a value of type `int*`
+    │           ^ expected `int*`, found `const int*`
+    = note: a conversion cannot remove `const`
+error: mismatched types
     ┌─ const.c6:49:10
  49 │      take(&n);
-    │           ^^ has type `const int*`
-    = a conversion must not remove `const`
-error: expected a value of type `int*`
+    │           ^^ expected `int*`, found `const int*`
+    = note: a conversion cannot remove `const`
+error: mismatched types
     ┌─ const.c6:50:10
  50 │      take(&numbers[0]);
-    │           ^^^^^^^^^^^ has type `const int*`
-    = a conversion must not remove `const`
-error: expected a value of type `int*`
+    │           ^^^^^^^^^^^ expected `int*`, found `const int*`
+    = note: a conversion cannot remove `const`
+error: mismatched types
     ┌─ const.c6:51:10
  51 │      take(&origin.x);
-    │           ^^^^^^^^^ has type `const int*`
-    = a conversion must not remove `const`
-error: expected a value of type `int[]`
+    │           ^^^^^^^^^ expected `int*`, found `const int*`
+    = note: a conversion cannot remove `const`
+error: mismatched types
     ┌─ const.c6:52:14
  52 │      take_all(xs);
-    │               ^^ has type `const int[]`
-    = a conversion must not remove `const`
-error: expected a value of type `int[]`
+    │               ^^ expected `int[]`, found `const int[]`
+    = note: a conversion cannot remove `const`
+error: mismatched types
     ┌─ const.c6:53:14
  53 │      take_all(numbers);
-    │               ^^^^^^^ has type `const int[2]`
-    = a conversion must not remove `const`
-error: expected a value of type `void*`
+    │               ^^^^^^^ expected `int[]`, found `const int[2]`
+    = note: a conversion cannot remove `const`
+error: mismatched types
     ┌─ const.c6:54:14
  54 │      take_any(p);
-    │               ^ has type `const int*`
-    = a conversion must not remove `const`
-error: expected a value of type `const int**`
+    │               ^ expected `void*`, found `const int*`
+    = note: a conversion cannot remove `const`
+error: mismatched types
     ┌─ const.c6:55:24
  55 │      const int** deep = pp;
-    │                         ^^ has type `int**`
-error: expected a value of type `int**`
+    │                         ^^ expected `const int**`, found `int**`
+error: mismatched types
     ┌─ const.c6:57:18
  57 │      int** back = shallow;
-    │                   ^^^^^^^ has type `int* const*`
-    = a conversion must not remove `const`
-error: expected a value of type `int*?`
+    │                   ^^^^^^^ expected `int**`, found `int* const*`
+    = note: a conversion cannot remove `const`
+error: mismatched types
     ┌─ const.c6:58:19
  58 │      int*? maybe = p;
-    │                    ^ has type `const int*`
-    = a conversion must not remove `const`
-error: expected a value of type `void*`
+    │                    ^ expected `int*?`, found `const int*`
+    = note: a conversion cannot remove `const`
+error: mismatched types
     ┌─ const.c6:60:9
  60 │      v = any;
-    │          ^^^ has type `const void*`
-    = a conversion must not remove `const`
-error: both operands of `==` must have the same type
+    │          ^^^ expected `void*`, found `const void*`
+    = note: a conversion cannot remove `const`
+error: cannot apply `==` to `void*` and `const int*`
     ┌─ const.c6:63:5
  63 │      v == p;
-    │      ^^^^^^ `void*` and `const int*`
-error: what is `const` must not be assigned to
+    │      ^^^^^^ the operands have different types
+error: cannot assign to a `const` value
     ┌─ const.c6:66:5
  66 │      fixed = 2;
     │      ^^^^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:68:5
  68 │      later = 1;
     │      ^^^^^ has type `const int`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:70:5
  70 │      both = p;
     │      ^^^^ has type `const int* const`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ const.c6:72:5
  72 │      view[0] = 1;
     │      ^^^^^^^ has type `const int`
-error: `const` must come after the `?` of an optional pointer
+error: misplaced `const` in the type of an optional pointer
     ┌─ const.c6:73:15
  73 │      int* const? wrong = q;
-    │                ^ after a `const` pointer
-    = a `const` optional pointer is written `T*? const`
-error: what is `const` must not be assigned to
+    │                ^ `?` after a `const` pointer
+    = help: write `const` after the `?`: `T*? const`
+error: cannot assign to a `const` value
     ┌─ const.c6:75:5
  75 │      point.x = 2;
     │      ^^^^^^^ has type `const int`

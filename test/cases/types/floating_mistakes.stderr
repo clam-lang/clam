@@ -1,135 +1,135 @@
-error: a constant must fit the type it is converted to
+error: constant does not fit in `int`
     ┌─ floating_mistakes.c6:1:20
   1 │  int from_literal = 1.5;
-    │                     ^^^ becomes 1 as `int`
-    = `#cast(int, ...)` converts it all the same
-error: a constant must fit the type it is converted to
+    │                     ^^^ would become `1`
+    = help: use `#cast(int, ...)` to convert it anyway
+error: constant does not fit in `float`
     ┌─ floating_mistakes.c6:6:19
   6 │  float too_large = 1e39;
-    │                    ^^^^ is too large for `float`
-    = `#cast(float, ...)` converts it all the same
-error: the value of a literal must fit its type, `double`
+    │                    ^^^^ too large
+    = help: use `#cast(float, ...)` to convert it anyway
+error: literal out of range for `double`
     ┌─ floating_mistakes.c6:7:25
   7 │  double much_too_large = 1e309;
-    │                          ^^^^^ does not fit
-error: the value of a literal must fit an integer type
+    │                          ^^^^^ too large
+error: integer literal is too large
     ┌─ floating_mistakes.c6:11:26
  11 │  double too_many_digits = 99999999999999999999;
-    │                           ^^^^^^^^^^^^^^^^^^^^ does not fit
-    = a decimal literal is signed unless it ends in `u`
-error: expected a value of type `double`
+    │                           ^^^^^^^^^^^^^^^^^^^^ does not fit in any integer type
+    = note: a decimal literal is signed unless it ends in `u`
+error: mismatched types
     ┌─ floating_mistakes.c6:12:15
  12 │  double text = "1.5";
-    │                ^^^^^ has type `const char[]`
-error: expected a value of type `double`
+    │                ^^^^^ expected `double`, found `const char[]`
+error: mismatched types
     ┌─ floating_mistakes.c6:13:18
  13 │  double pointer = nullptr;
-    │                   ^^^^^^^ has type `nullptr_t`
-error: the length of an array must be an integer
+    │                   ^^^^^^^ expected `double`, found `nullptr_t`
+error: mismatched types
     ┌─ floating_mistakes.c6:15:5
  15 │  int[2.0] array = { 1, 2 };
-    │      ^^^ has type `double`
-error: expected a value of type `int*`
+    │      ^^^ expected an integer, found `double`
+error: mismatched types
     ┌─ floating_mistakes.c6:25:9
  25 │      p = 0.0;
-    │          ^^^ has type `double`
-error: the operands of `%` must be integers
+    │          ^^^ expected `int*`, found `double`
+error: cannot apply `%` to `double`
     ┌─ floating_mistakes.c6:40:5
  40 │      d % 2;
-    │      ^ of `double`
-error: the operands of `%` must be integers
+    │      ^ expected an integer
+error: cannot apply `%` to `double`
     ┌─ floating_mistakes.c6:41:5
  41 │      d %= 2;
-    │      ^ of `double`
-error: the operands of `<<` must be integers
+    │      ^ expected an integer
+error: cannot apply `<<` to `double`
     ┌─ floating_mistakes.c6:42:5
  42 │      d << 1;
-    │      ^ of `double`
-error: the operands of `<<` must be integers
+    │      ^ expected an integer
+error: cannot apply `<<` to `double`
     ┌─ floating_mistakes.c6:43:5
  43 │      d <<= 1;
-    │      ^ of `double`
-error: the operands of `&` must be integers
+    │      ^ expected an integer
+error: cannot apply `&` to `double`
     ┌─ floating_mistakes.c6:44:6
  44 │      (d & d);
-    │       ^ of `double`
-error: the operands of `|` must be integers
+    │       ^ expected an integer
+error: cannot apply `|` to `double`
     ┌─ floating_mistakes.c6:45:5
  45 │      d |= 1;
-    │      ^ of `double`
-error: the operands of `^` must be integers
+    │      ^ expected an integer
+error: cannot apply `^` to `double`
     ┌─ floating_mistakes.c6:46:5
  46 │      d ^ 1;
-    │      ^ of `double`
-error: the operands of `>>` must be integers
+    │      ^ expected an integer
+error: cannot apply `>>` to `double`
     ┌─ floating_mistakes.c6:47:5
  47 │      d >> 1;
-    │      ^ of `double`
-error: the operands of `~` must be integers
+    │      ^ expected an integer
+error: cannot apply `~` to `double`
     ┌─ floating_mistakes.c6:48:5
  48 │      ~d;
-    │      ^^ of `double`
-error: the operands of `~` must be integers
+    │      ^^ expected an integer
+error: cannot apply `~` to `double`
     ┌─ floating_mistakes.c6:49:5
  49 │      ~1.5;
-    │      ^^^^ of `double`
-error: the operands of `%` must be integers
+    │      ^^^^ expected an integer
+error: cannot apply `%` to `double`
     ┌─ floating_mistakes.c6:50:5
  50 │      1.5 % 2;
-    │      ^^^ of `double`
-error: only a function can be called
+    │      ^^^ expected an integer
+error: expected a function, found `double`
     ┌─ floating_mistakes.c6:55:5
  55 │      d();
     │      ^ not a function
-error: only a pointer can be dereferenced
+error: type `double` cannot be dereferenced
     ┌─ floating_mistakes.c6:56:5
  56 │      *d;
-    │      ^^ has type `double`
-error: only a struct or a slice has members
+    │      ^^ not a pointer
+error: type `double` has no members
     ┌─ floating_mistakes.c6:57:5
  57 │      d.x;
-    │      ^ has type `double`
-error: only an array, a slice or a pointer can be indexed
+    │      ^ not a struct, a union, or a slice
+error: cannot index into a value of type `double`
     ┌─ floating_mistakes.c6:58:5
  58 │      d[0];
-    │      ^ has type `double`
-error: an index must be an integer
+    │      ^ expected an array, a slice, or a pointer
+error: mismatched types
     ┌─ floating_mistakes.c6:59:7
  59 │      p[d];
-    │        ^ has type `double`
-error: an index must be an integer
+    │        ^ expected an integer, found `double`
+error: mismatched types
     ┌─ floating_mistakes.c6:60:7
  60 │      p[1.0];
-    │        ^^^ has type `double`
-error: a `switch` must be on an integer, a `bool`, an enum or an enum union
+    │        ^^^ expected an integer, found `double`
+error: cannot `switch` on a value of type `double`
     ┌─ floating_mistakes.c6:61:12
  61 │      switch (d) { }
-    │             ^^^ has type `double`
-error: the value of a `case` must be an integer
+    │             ^^^ expected an integer, a `bool`, an enum, or an enum union
+error: mismatched types
     ┌─ floating_mistakes.c6:62:23
  62 │      switch (n) { case 1.0: }
-    │                        ^^^ has type `double`
-error: what is `const` must not be assigned to
+    │                        ^^^ expected an integer, found `double`
+error: cannot assign to a `const` value
     ┌─ floating_mistakes.c6:65:5
  65 │      fixed = 2;
     │      ^^^^^ has type `const double`
-error: what is `const` must not be assigned to
+error: cannot assign to a `const` value
     ┌─ floating_mistakes.c6:66:5
  66 │      fixed++;
     │      ^^^^^ has type `const double`
-error: the operand of `??` must be a pointer that may be null
+error: cannot apply `??` to `double`
     ┌─ floating_mistakes.c6:67:5
  67 │      d ?? 1.0;
-    │      ^^^^^^^^ has type `double`
-error: the operand of `!` must be a pointer that may be null
+    │      ^^^^^^^^ expected a pointer that may be null
+error: cannot apply `!` to `double`
     ┌─ floating_mistakes.c6:68:5
  68 │      d!;
-    │      ^^ has type `double`
+    │      ^^ expected a pointer that may be null
 error: a braced initializer for `double` is not implemented yet
     ┌─ floating_mistakes.c6:69:9
  69 │      d = { 1 };
     │          ^^^^^ 
-error: every path through a function that returns `double` must return a value
+error: missing `return` in a function that returns `double`
     ┌─ floating_mistakes.c6:73:20
  73 │  double missing() { }
-    │                     ^ the end can be reached
+    │                     ^ the end of the function can be reached

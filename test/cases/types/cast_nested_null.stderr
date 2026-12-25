@@ -1,50 +1,50 @@
-error: `#cast` must not skip a null check
+error: casting `int*?*` to `int**` skips a null check
     ┌─ cast_nested_null.c6:4:5
   4 │      #cast(int**, p);
-    │      ^^^^^^^^^^^^^^^ from `int*?*` to `int**`
-    = the pointer behind this one may be null, so its type must keep the `?`
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^^ the pointer behind this one may be null
+    = help: keep the `?` of the pointer behind this one
+error: casting `int*?*` to `int**?` skips a null check
     ┌─ cast_nested_null.c6:5:5
   5 │      #cast(int**?, p);
-    │      ^^^^^^^^^^^^^^^^ from `int*?*` to `int**?`
-    = the pointer behind this one may be null, so its type must keep the `?`
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^^^ the pointer behind this one may be null
+    = help: keep the `?` of the pointer behind this one
+error: casting `int*?*` to `char**` skips a null check
     ┌─ cast_nested_null.c6:6:5
   6 │      #cast(char**, p);
-    │      ^^^^^^^^^^^^^^^^ from `int*?*` to `char**`
-    = the pointer behind this one may be null, so its type must keep the `?`
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^^^ the pointer behind this one may be null
+    = help: keep the `?` of the pointer behind this one
+error: casting `int*?*?` to `int**?` skips a null check
     ┌─ cast_nested_null.c6:7:5
   7 │      #cast(int**?, maybe);
-    │      ^^^^^^^^^^^^^^^^^^^^ from `int*?*?` to `int**?`
-    = the pointer behind this one may be null, so its type must keep the `?`
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^^^^^^^ the pointer behind this one may be null
+    = help: keep the `?` of the pointer behind this one
+error: casting `int*?**` to `int***` skips a null check
     ┌─ cast_nested_null.c6:8:5
   8 │      #cast(int***, deep);
-    │      ^^^^^^^^^^^^^^^^^^^ from `int*?**` to `int***`
-    = the pointer behind this one may be null, so its type must keep the `?`
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^^^^^^ the pointer behind this one may be null
+    = help: keep the `?` of the pointer behind this one
+error: casting `int*?[4]*` to `int*[4]*` skips a null check
     ┌─ cast_nested_null.c6:9:5
   9 │      #cast(int*[4]*, array);
-    │      ^^^^^^^^^^^^^^^^^^^^^^ from `int*?[4]*` to `int*[4]*`
-    = the pointer behind this one may be null, so its type must keep the `?`
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^^^^^^^^^ the pointer behind this one may be null
+    = help: keep the `?` of the pointer behind this one
+error: casting `int*?[]*` to `int*[]*` skips a null check
     ┌─ cast_nested_null.c6:10:5
  10 │      #cast(int*[]*, slices);
-    │      ^^^^^^^^^^^^^^^^^^^^^^ from `int*?[]*` to `int*[]*`
-    = the pointer behind this one may be null, so its type must keep the `?`
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^^^^^^^^^ the pointer behind this one may be null
+    = help: keep the `?` of the pointer behind this one
+error: casting `void*?*` to `char**` skips a null check
     ┌─ cast_nested_null.c6:11:5
  11 │      #cast(char**, untyped);
-    │      ^^^^^^^^^^^^^^^^^^^^^^ from `void*?*` to `char**`
-    = the pointer behind this one may be null, so its type must keep the `?`
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^^^^^^^^^ the pointer behind this one may be null
+    = help: keep the `?` of the pointer behind this one
+error: casting `const int*?*` to `int**` skips a null check
     ┌─ cast_nested_null.c6:12:5
  12 │      #cast(int**, fixed);
-    │      ^^^^^^^^^^^^^^^^^^^ from `const int*?*` to `int**`
-    = the pointer behind this one may be null, so its type must keep the `?`
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^^^^^^ the pointer behind this one may be null
+    = help: keep the `?` of the pointer behind this one
+error: casting `void(int)*?*` to `void(int)**` skips a null check
     ┌─ cast_nested_null.c6:13:5
  13 │      #cast(void(int)**, handlers);
-    │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ from `void(int)*?*` to `void(int)**`
-    = the pointer behind this one may be null, so its type must keep the `?`
+    │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the pointer behind this one may be null
+    = help: keep the `?` of the pointer behind this one

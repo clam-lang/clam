@@ -1,4 +1,5 @@
-error: every name of a module must be brought in with `using module m;`
+error: expected a name after `::`, found `*`
     ┌─ using_star.c6:1:10
   1 │  using m::*;
     │           ^ not a name
+    = help: use `using module m;` to bring in every name of the module

@@ -363,8 +363,8 @@ let analyse options ~open_files path =
   | Interface -> analyse_interface st path
   | Implementation -> analyse_implementation st path
 
-let entry_error st (parsed : parsed) message =
-  finish st parsed [ Source.Diagnostic.file_error message ];
+let entry_error ?notes st (parsed : parsed) message =
+  finish st parsed [ Source.Diagnostic.file_error ?notes message ];
   None
 
 (* A module becomes one C file, which includes all the headers that it uses. *)
@@ -378,10 +378,10 @@ let checked_headers st { module_; _ } (core : Core.t) =
       with
       | Ok () -> Some core
       | Error reasons ->
-          Format.asprintf
-            "the C headers that a module uses must not conflict: %s"
-            (String.concat "; " reasons)
-          |> entry_error st module_.parsed)
+          entry_error st module_.parsed
+            ~notes:
+              (List.map (fun reason -> Source.Diagnostic.Note reason) reasons)
+            "the C headers that this module uses conflict")
 
 let generate st path =
   let checked = check_module st path in
@@ -429,9 +429,10 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } =
       | Some parameters -> Some { symbol; parameters }
       | None ->
           entry_error st parsed
-            "`main` must be a function of type `int()` or `int(char*[] args)`")
+            ~notes:[ Note "expected `int()` or `int(char*[] args)`" ]
+            "`main` function has the wrong type")
   | Some (Unknown | Not_implemented _) | None ->
-      entry_error st parsed "a program must have a `main` function"
+      entry_error st parsed "`main` function not found"
 
 (* One module compiled *)
 
@@ -467,7 +468,7 @@ type scanned = { implementation : string; interfaces : string list }
 let module_without_code base =
   raise
     (Failed
-       (Format.asprintf "there is no `%s` to compile for `%s`"
+       (Format.asprintf "cannot find `%s` to compile for `%s`"
           (implementation_of base) (interface_of base)))
 
 (* The paths of the modules a file includes, each without its extension. *)

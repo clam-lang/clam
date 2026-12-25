@@ -1,8 +1,8 @@
 error: expected an expression, found `=`
     ┌─ greater_than_spaced.c6:1:14
   1 │  bool b = x > = 1;
-    │               ^ expected an expression here
+    │               ^ expected an expression
 error: expected an expression, found `>`
     ┌─ greater_than_spaced.c6:2:13
   2 │  int c = x > > 1;
-    │              ^ expected an expression here
+    │              ^ expected an expression

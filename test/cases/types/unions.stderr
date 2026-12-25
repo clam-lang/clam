@@ -1,145 +1,145 @@
-error: a struct, a union or an enum union must not contain itself
+error: recursive type has infinite size
     ┌─ unions.c6:5:37
   5 │  type Itself = union { int i; Itself u; };
-    │                                      ^ has the type in it
-    = a pointer to it has a fixed size: `T*` or `T*?`
-error: the member `a` is declared twice
+    │                                      ^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: the member `a` is declared multiple times
     ┌─ unions.c6:6:35
   6 │  type Twice = union { int a; float a; };
-    │                           -        ^ declared again here
+    │                           -        ^ `a` redeclared here
     │                           │
-    │                           first declared here
+    │                           previous declaration of `a` here
 error: values of type `void` are not implemented yet
     ┌─ unions.c6:7:24
   7 │  type Nothing = union { void v; int i; };
     │                         ^^^^ 
-error: a module's variable must have an initializer
+error: module-level variable without an initializer
     ┌─ unions.c6:12:3
  12 │  U none;
-    │    ^^^^ no initializer
-error: a value of `U`, a union, must give one member
+    │    ^^^^ missing an initializer
+error: multiple members in initializer of union `U`
     ┌─ unions.c6:13:20
  13 │  U both = { .i = 1, .f = 2.0 };
-    │                     ^^^^^^^^ a second value
-error: a value of `U`, a union, must give one member
+    │                     ^^^^^^^^ second value
+error: multiple members in initializer of union `U`
     ┌─ unions.c6:14:21
  14 │  U positional = { 1, 2 };
-    │                      ^ a second value
-error: a constant must fit the type it is converted to
+    │                      ^ second value
+error: constant does not fit in `int`
     ┌─ unions.c6:16:14
  16 │  U second = { 1.5 };
-    │               ^^^ becomes 1 as `int`
-    = `#cast(int, ...)` converts it all the same
-error: `U` has no member `z`
+    │               ^^^ would become `1`
+    = help: use `#cast(int, ...)` to convert it anyway
+error: no member `z` on type `U`
     ┌─ unions.c6:17:14
  17 │  U other = { .z = 1 };
-    │               ^ not a member
-error: a value of `NotNull`, a union, must give one member
+    │               ^ unknown member
+error: missing member in initializer of union `NotNull`
     ┌─ unions.c6:18:19
  18 │  NotNull no_zero = {};
-    │                    ^^ gives no member
-    = `{}` cannot make every member zero: `p` is of type `int*`, which has no zero
-error: there must not be more values than `Empty` has members
+    │                    ^^ expected one member
+    = note: `{}` cannot make every member zero: `p` has type `int*`, which has no zero
+error: too many values for `Empty`
     ┌─ unions.c6:20:16
  20 │  Empty full = { 1 };
-    │                 ^ no member left for this
+    │                 ^ no member left for this value
 error: designators of elements are not implemented yet
     ┌─ unions.c6:21:18
  21 │  U designated = { [0] = 1 };
     │                   ^^^ 
-error: the initializer of a module's variable must be a constant expression
+error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ unions.c6:22:10
  22 │  U read = { .i = both.i };
-    │           ^^^^^^^^^^^^^^^ not constant
-error: expected a value of type `U`
+    │           ^^^^^^^^^^^^^^^ non-constant value
+error: mismatched types
     ┌─ unions.c6:27:9
  27 │      u = v;
-    │          ^ has type `V`
-error: expected a value of type `U`
+    │          ^ expected `U`, found `V`
+error: mismatched types
     ┌─ unions.c6:28:9
  28 │      u = n;
-    │          ^ has type `int`
-error: expected a value of type `int`
+    │          ^ expected `U`, found `int`
+error: mismatched types
     ┌─ unions.c6:29:9
  29 │      n = u;
-    │          ^ has type `U`
-error: the operands of `==` must be numbers, `bool`s or pointers
+    │          ^ expected `int`, found `U`
+error: cannot apply `==` to `U`
     ┌─ unions.c6:30:5
  30 │      u == u;
-    │      ^^^^^^ compares two `U`
-error: the operands of an arithmetic operator must be numbers
+    │      ^^^^^^ expected numbers, `bool`s, or pointers
+error: cannot do arithmetic on `U`
     ┌─ unions.c6:31:5
  31 │      u + 1;
-    │      ^ arithmetic on `U`
-error: a condition must be a number, a `bool` or a pointer
+    │      ^ expected a number
+error: mismatched types
     ┌─ unions.c6:32:6
  32 │      !u;
-    │       ^ has type `U`
-error: a condition must be a number, a `bool` or a pointer
+    │       ^ expected a number, a `bool`, or a pointer, found `U`
+error: mismatched types
     ┌─ unions.c6:33:9
  33 │      if (u) {}
-    │          ^ has type `U`
-error: a `switch` must be on an integer, a `bool`, an enum or an enum union
+    │          ^ expected a number, a `bool`, or a pointer, found `U`
+error: cannot `switch` on a value of type `U`
     ┌─ unions.c6:34:12
  34 │      switch (u) { default: }
-    │             ^^^ has type `U`
-error: `U` has no member `z`
+    │             ^^^ expected an integer, a `bool`, an enum, or an enum union
+error: no member `z` on type `U`
     ┌─ unions.c6:35:7
  35 │      u.z;
-    │        ^ not a member
-error: only an array, a slice or a pointer can be indexed
+    │        ^ unknown member
+error: cannot index into a value of type `U`
     ┌─ unions.c6:36:5
  36 │      u[0];
-    │      ^ has type `U`
-error: only a function can be called
+    │      ^ expected an array, a slice, or a pointer
+error: expected a function, found `U`
     ┌─ unions.c6:37:5
  37 │      u();
     │      ^ not a function
-error: `->` must be written `.`
+error: invalid operator `->`
     ┌─ unions.c6:38:6
  38 │      u->i;
     │       ^^ not an operator
-    = `.` reaches a member through a pointer
-error: a value of `U`, a union, must give one member
+    = help: use `.` to access a member through a pointer
+error: multiple members in initializer of union `U`
     ┌─ unions.c6:39:22
  39 │      take({ .f = 1.0, 1 });
-    │                       ^ a second value
-error: expected a value of type `U`
+    │                       ^ second value
+error: mismatched types
     ┌─ unions.c6:41:10
  41 │      take(1);
-    │           ^ has type `int`
-error: `unset` must be assigned before it is used
+    │           ^ expected `U`, found `int`
+error: used variable `unset` is possibly uninitialized
     ┌─ unions.c6:43:5
  43 │      unset.i = 1;
-    │      ^^^^^ may not have a value yet
-    = a union is assigned to as a whole: `{ .member = ... }`
-error: `later` must be assigned before it is used
+    │      ^^^^^ `unset` used here but it is possibly uninitialized
+    = help: assign to the union as a whole: `{ .member = ... }`
+error: used variable `later` is possibly uninitialized
     ┌─ unions.c6:45:9
  45 │      n = later.i;
-    │          ^^^^^ may not have a value yet
-    = a union is assigned to as a whole: `{ .member = ... }`
-error: a value of `NotNull`, a union, must give one member
+    │          ^^^^^ `later` used here but it is possibly uninitialized
+    = help: assign to the union as a whole: `{ .member = ... }`
+error: missing member in initializer of union `NotNull`
     ┌─ unions.c6:46:9
  46 │      p = {};
-    │          ^^ gives no member
-    = `{}` cannot make every member zero: `p` is of type `int*`, which has no zero
-error: what is `const` must not be assigned to
+    │          ^^ expected one member
+    = note: `{}` cannot make every member zero: `p` has type `int*`, which has no zero
+error: cannot assign to a `const` value
     ┌─ unions.c6:48:5
  48 │      c = { .i = 1 };
     │      ^ `Const` has a `const` member
-error: `#cast` must be given types that C casts between
+error: casting `U` to `int` is invalid
     ┌─ unions.c6:49:5
  49 │      #cast(int, u);
-    │      ^^^^^^^^^^^^^ from `U` to `int`
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^ invalid cast
+error: casting `int` to `U` is invalid
     ┌─ unions.c6:50:5
  50 │      #cast(U, 1);
-    │      ^^^^^^^^^^^ from `int` to `U`
-error: expected a value of type `unions::union { ... }`
+    │      ^^^^^^^^^^^ invalid cast
+error: mismatched types
     ┌─ unions.c6:52:26
  52 │      union { int i; } b = a;
-    │                           ^ has type `unions::union { ... }`
-    = each `union { ... }` that is written is a type of its own
+    │                           ^ expected `unions::union { ... }`, found `unions::union { ... }`
+    = note: each `union { ... }` is a distinct type
 error: a braced initializer for `int` is not implemented yet
     ┌─ unions.c6:53:18
  53 │      U braces = { { 1 } };
@@ -148,11 +148,11 @@ error: nested designators are not implemented yet
     ┌─ unions.c6:54:18
  54 │      U nested = { .i.x = 1 };
     │                   ^^^^^^^^ 
-error: only a variable, a member, an element or what a pointer points to can be assigned to
+error: cannot assign to this expression
     ┌─ unions.c6:55:5
  55 │      (U){ 1 }.i = 2;
-    │      ^^^^^^^^^^ cannot be assigned to
-error: expected a value of type `int`
+    │      ^^^^^^^^^^ not assignable
+error: mismatched types
     ┌─ unions.c6:56:12
  56 │      return u;
-    │             ^ has type `U`
+    │             ^ expected `int`, found `U`

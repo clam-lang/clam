@@ -1,4 +1,4 @@
 error: expected a variable name, found `;`
     ┌─ variable_list_trailing_comma.c6:1:11
   1 │  int a, b, ;
-    │            ^ expected a variable name here
+    │            ^ expected a variable name

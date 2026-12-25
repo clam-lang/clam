@@ -1,8 +1,8 @@
 error: expected `:`, found `g`
     ┌─ switch_case_missing_colon.c6:3:16
   3 │          case 1 g();
-    │                 ^ expected `:` here
+    │                 ^ expected `:`
 error: expected `:`, found `h`
     ┌─ switch_case_missing_colon.c6:4:17
   4 │          default h();
-    │                  ^ expected `:` here
+    │                  ^ expected `:`

@@ -1,4 +1,4 @@
 error: expected a type argument, found `>`
     ┌─ type_args_empty.c6:1:5
   1 │  Vec<> v;
-    │      ^ expected a type argument here
+    │      ^ expected a type argument

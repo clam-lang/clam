@@ -1,5 +1,5 @@
-error: the value of a literal must fit an integer type
+error: integer literal is too large
     ┌─ literal_too_large.c6:4:5
   4 │      99999999999999999999;
-    │      ^^^^^^^^^^^^^^^^^^^^ does not fit
-    = a decimal literal is signed unless it ends in `u`
+    │      ^^^^^^^^^^^^^^^^^^^^ does not fit in any integer type
+    = note: a decimal literal is signed unless it ends in `u`

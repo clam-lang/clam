@@ -1,5 +1,6 @@
-error: what a qualifier between two bracket suffixes applies to is not decided yet
+error: a qualifier between two bracket suffixes is not supported
     ┌─ array_qualifier_between_brackets.c6:1:14
   1 │  int[3] const [4] q;
-    │               ^ after a qualifier
-    = write the qualifier after the last bracket
+    │               ^ brackets after a qualifier
+    = note: the language has not decided this yet
+    = help: write the qualifier after the last bracket

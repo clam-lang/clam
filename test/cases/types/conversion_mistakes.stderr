@@ -1,72 +1,73 @@
-error: `#cast` must not skip a null check
+error: casting `int*?` to `int*` skips a null check
     ┌─ conversion_mistakes.c6:5:5
   5 │      #cast(int*, q);
-    │      ^^^^^^^^^^^^^^ from `int*?` to `int*`
-    = cast to `int*?` and check the result, or use `p!` if it is never null
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^ may be null
+    = help: cast to `int*?` and check the result, or use `p!` if it is never null
+error: casting `int` to `int*` skips a null check
     ┌─ conversion_mistakes.c6:6:5
   6 │      #cast(int*, n);
-    │      ^^^^^^^^^^^^^^ from `int` to `int*`
-    = cast to `int*?` and check the result
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^ may be null
+    = help: cast to `int*?` and check the result
+error: casting `int` to `int*` skips a null check
     ┌─ conversion_mistakes.c6:7:5
   7 │      #cast(int*, 0);
-    │      ^^^^^^^^^^^^^^ from `int` to `int*`
-    = cast to `int*?` and check the result
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^ may be null
+    = help: cast to `int*?` and check the result
+error: casting `nullptr_t` to `int*` skips a null check
     ┌─ conversion_mistakes.c6:8:5
   8 │      #cast(int*, nullptr);
-    │      ^^^^^^^^^^^^^^^^^^^^ from `nullptr_t` to `int*`
-    = cast to `int*?` and check the result
-error: `#cast` must not skip a null check
+    │      ^^^^^^^^^^^^^^^^^^^^ may be null
+    = help: cast to `int*?` and check the result
+error: casting `int*?` to `char*` skips a null check
     ┌─ conversion_mistakes.c6:9:5
   9 │      #cast(char*, q);
-    │      ^^^^^^^^^^^^^^^ from `int*?` to `char*`
-    = cast to `char*?` and check the result, or use `p!` if it is never null
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^^^ may be null
+    = help: cast to `char*?` and check the result, or use `p!` if it is never null
+error: casting `double` to `int*` is invalid
     ┌─ conversion_mistakes.c6:10:5
  10 │      #cast(int*, d);
-    │      ^^^^^^^^^^^^^^ from `double` to `int*`
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^^ invalid cast
+error: casting `int*` to `double` is invalid
     ┌─ conversion_mistakes.c6:11:5
  11 │      #cast(double, p);
-    │      ^^^^^^^^^^^^^^^^ from `int*` to `double`
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^^^^ invalid cast
+error: casting `nullptr_t` to `int` is invalid
     ┌─ conversion_mistakes.c6:12:5
  12 │      #cast(int, nullptr);
-    │      ^^^^^^^^^^^^^^^^^^^ from `nullptr_t` to `int`
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^^^^^^^ invalid cast
+error: casting `int*` to `int()*` is invalid
     ┌─ conversion_mistakes.c6:13:5
  13 │      #cast(int()*, p);
-    │      ^^^^^^^^^^^^^^^^ from `int*` to `int()*`
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^^^^ invalid cast
+error: casting `void*` to `int()*?` is invalid
     ┌─ conversion_mistakes.c6:14:5
  14 │      #cast(int()*?, v);
-    │      ^^^^^^^^^^^^^^^^^ from `void*` to `int()*?`
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^^^^^ invalid cast
+error: casting `int*` to `int[]` is invalid
     ┌─ conversion_mistakes.c6:15:5
  15 │      #cast(int[], p);
-    │      ^^^^^^^^^^^^^^^ from `int*` to `int[]`
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^^^ invalid cast
+error: casting `int` to `Point` is invalid
     ┌─ conversion_mistakes.c6:16:5
  16 │      #cast(Point, n);
-    │      ^^^^^^^^^^^^^^^ from `int` to `Point`
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^^^ invalid cast
+error: casting `Point` to `int` is invalid
     ┌─ conversion_mistakes.c6:17:5
  17 │      #cast(int, point);
-    │      ^^^^^^^^^^^^^^^^^ from `Point` to `int`
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^^^^^ invalid cast
+error: casting `Point` to `Point*` is invalid
     ┌─ conversion_mistakes.c6:18:5
  18 │      #cast(Point*, point);
-    │      ^^^^^^^^^^^^^^^^^^^^ from `Point` to `Point*`
-error: `#cast` must be given types that C casts between
+    │      ^^^^^^^^^^^^^^^^^^^^ invalid cast
+error: casting `int*` to `int[2]` is invalid
     ┌─ conversion_mistakes.c6:19:5
  19 │      #cast(int[2], p);
-    │      ^^^^^^^^^^^^^^^^ from `int*` to `int[2]`
-error: `#cast` must be given a type and a value: `#cast(T, x)`
+    │      ^^^^^^^^^^^^^^^^ invalid cast
+error: invalid arguments to `#cast`
     ┌─ conversion_mistakes.c6:20:5
  20 │      #cast(int);
-    │      ^^^^^^^^^^ not a type and a value
+    │      ^^^^^^^^^^ expected a type and a value
+    = help: write `#cast(T, x)`
 error: this macro is not implemented yet
     ┌─ conversion_mistakes.c6:21:5
  21 │      #as(int, n);
@@ -79,59 +80,61 @@ error: this macro is not implemented yet
     ┌─ conversion_mistakes.c6:23:5
  23 │      #as "int";
     │      ^^^^^^^^^ 
-error: `#cast` must be given a type and a value: `#cast(T, x)`
+error: invalid arguments to `#cast`
     ┌─ conversion_mistakes.c6:24:5
  24 │      #cast(int, n, n);
-    │      ^^^^^^^^^^^^^^^^ not a type and a value
-error: expected a value
+    │      ^^^^^^^^^^^^^^^^ expected a type and a value
+    = help: write `#cast(T, x)`
+error: expected a value, found a type
     ┌─ conversion_mistakes.c6:25:5
  25 │      #cast(int, int);
-    │      ^^^^^^^^^^^^^^^ a type
-error: expected the name of a type
+    │      ^^^^^^^^^^^^^^^ not a value
+error: expected a type
     ┌─ conversion_mistakes.c6:26:11
  26 │      #cast(n, n);
     │            ^ not a type
-error: expected the name of a type
+error: expected a type
     ┌─ conversion_mistakes.c6:27:11
  27 │      #cast(n + 1, n);
     │            ^^^^^ not a type
-error: nothing named `missing` is in scope
+error: cannot find `missing` in this scope
     ┌─ conversion_mistakes.c6:28:16
  28 │      #cast(int, missing);
-    │                 ^^^^^^^ not declared
-error: nothing named `missing` is in scope
+    │                 ^^^^^^^ not found in this scope
+error: cannot find `missing` in this scope
     ┌─ conversion_mistakes.c6:29:11
  29 │      #cast(missing, n);
-    │            ^^^^^^^ not declared
-error: `#cast` must be given types that C casts between
+    │            ^^^^^^^ not found in this scope
+error: casting `void` to `int` is invalid
     ┌─ conversion_mistakes.c6:30:5
  30 │      #cast(int, f(n));
-    │      ^^^^^^^^^^^^^^^^ from `void` to `int`
-error: a function of type `void(signed char, int, unsigned int, long, bool, int*, void*, int*?, Point, double)` must be called with 10 arguments
+    │      ^^^^^^^^^^^^^^^^ invalid cast
+error: this function takes 10 arguments but 1 argument was supplied
     ┌─ conversion_mistakes.c6:30:16
  30 │      #cast(int, f(n));
-    │                 ^^^^ 1 given
-error: only a variable, a member, an element or what a pointer points to can be assigned to
+    │                 ^^^^ expected 10, found 1
+    = note: the function has type `void(signed char, int, unsigned int, long, bool, int*, void*, int*?, Point, double)`
+error: cannot assign to this expression
     ┌─ conversion_mistakes.c6:31:5
  31 │      #cast(int8_t, n) = 1;
-    │      ^^^^^^^^^^^^^^^^ cannot be assigned to
-error: `&` must be applied to a variable, a member, an element or what a pointer points to
+    │      ^^^^^^^^^^^^^^^^ not assignable
+error: cannot take the address of this expression
     ┌─ conversion_mistakes.c6:32:6
  32 │      &#cast(int, n);
     │       ^^^^^^^^^^^^^ has no address
-error: expected a value of type `int`
+error: mismatched types
     ┌─ conversion_mistakes.c6:33:19
  33 │      int nothing = #cast(void, n);
-    │                    ^^^^^^^^^^^^^^ has type `void`
-error: a value of type `void` must not be used
+    │                    ^^^^^^^^^^^^^^ expected `int`, found `void`
+error: cannot use a value of type `void`
     ┌─ conversion_mistakes.c6:34:25
  34 │      auto also_nothing = #cast(void, n);
     │                          ^^^^^^^^^^^^^^ has type `void`
-error: expected a value of type `int*`
+error: mismatched types
     ┌─ conversion_mistakes.c6:35:9
  35 │      p = #cast(const int*, p);
-    │          ^^^^^^^^^^^^^^^^^^^^ has type `const int*`
-    = a conversion must not remove `const`
+    │          ^^^^^^^^^^^^^^^^^^^^ expected `int*`, found `const int*`
+    = note: a conversion cannot remove `const`
 error: this macro is not implemented yet
     ┌─ conversion_mistakes.c6:36:5
  36 │      #bitcast(int, u);

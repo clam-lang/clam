@@ -1,4 +1,4 @@
 error: expected `(`, found `;`
     ┌─ function_type_parameters_without_parameters.c6:1:9
   1 │  int f<T>;
-    │          ^ expected `(` here
+    │          ^ expected `(`

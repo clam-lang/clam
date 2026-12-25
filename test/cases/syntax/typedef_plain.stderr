@@ -1,15 +1,15 @@
-error: there is no `typedef`: a type must be named with `type`
+error: `typedef` is not supported
     ┌─ typedef_plain.c6:1:1
   1 │  typedef unsigned long word;
     │  ^^^^^^^ not part of the language
-    = write `type word = unsigned long;`
-error: there is no `typedef`: a type must be named with `type`
+    = help: write `type word = unsigned long;`
+error: `typedef` is not supported
     ┌─ typedef_plain.c6:2:1
   2 │  typedef const char* str;
     │  ^^^^^^^ not part of the language
-    = write `type str = const char*;`
-error: there is no `typedef`: a type must be named with `type`
+    = help: write `type str = const char*;`
+error: `typedef` is not supported
     ┌─ typedef_plain.c6:3:1
   3 │  typedef m::T alias;
     │  ^^^^^^^ not part of the language
-    = write `type alias = m::T;`
+    = help: write `type alias = m::T;`

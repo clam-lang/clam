@@ -1,7 +1,7 @@
-error: the value of a literal must fit its type, `long double`
+error: literal out of range for `long double`
     ┌─ long_double.c6:6:17
   6 │  long double f = 1e5000L;
-    │                  ^^^^^^^ does not fit
+    │                  ^^^^^^^ too large
 error: the type `long long double` is not implemented yet
     ┌─ long_double.c6:7:1
   7 │  long long double g = 1;
@@ -14,31 +14,31 @@ error: the type `unsigned long double` is not implemented yet
     ┌─ long_double.c6:9:1
   9 │  unsigned long double i = 1;
     │  ^^^^^^^^^^^^^^^^^^^^ 
-error: expected a value of type `long double*`
+error: mismatched types
     ┌─ long_double.c6:12:42
  12 │  long double* pointer(double* p) { return p; }
-    │                                           ^ has type `double*`
-error: the operands of `%` must be integers
+    │                                           ^ expected `long double*`, found `double*`
+error: cannot apply `%` to `long double`
     ┌─ long_double.c6:23:5
  23 │      x % x;
-    │      ^ of `long double`
-error: the operands of `<<` must be integers
+    │      ^ expected an integer
+error: cannot apply `<<` to `long double`
     ┌─ long_double.c6:24:5
  24 │      x << 1;
-    │      ^ of `long double`
-error: the operands of `~` must be integers
+    │      ^ expected an integer
+error: cannot apply `~` to `long double`
     ┌─ long_double.c6:25:5
  25 │      ~x;
-    │      ^^ of `long double`
-error: a checked operation must not be certain to fail
+    │      ^^ expected an integer
+error: this operation will fail at run time
     ┌─ long_double.c6:28:5
  28 │      #cast(int, 1e30L);
-    │      ^^^^^ does not fit in the type it is converted to
+    │      ^^^^^ this does not fit in the type it is converted to
 error: this macro is not implemented yet
     ┌─ long_double.c6:31:5
  31 │      #bitcast(long, x);
     │      ^^^^^^^^^^^^^^^^^ 
-error: a `switch` must be on an integer, a `bool`, an enum or an enum union
+error: cannot `switch` on a value of type `long double`
     ┌─ long_double.c6:32:12
  32 │      switch (x) { default: }
-    │             ^^^ has type `long double`
+    │             ^^^ expected an integer, a `bool`, an enum, or an enum union

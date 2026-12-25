@@ -1,44 +1,44 @@
-error: a struct, a union or an enum union must not contain itself
+error: recursive type has infinite size
     ┌─ enum_union_types.c6:1:45
   1 │  type Itself = enum union { int leaf; Itself node; };
-    │                                              ^^^^ has the type in it
-    = a pointer to it has a fixed size: `T*` or `T*?`
-error: the member `a` is declared twice
+    │                                              ^^^^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: the member `a` is declared multiple times
     ┌─ enum_union_types.c6:2:40
   2 │  type Twice = enum union { int a; float a; };
-    │                                -        ^ declared again here
+    │                                -        ^ `a` redeclared here
     │                                │
-    │                                first declared here
-error: the type that an enum is based on must be an integer type
+    │                                previous declaration of `a` here
+error: invalid underlying type for an enum
     ┌─ enum_union_types.c6:3:27
   3 │  type Based = enum union : float { int a; };
-    │                            ^^^^^ `float`
-error: the type that an enum is based on must be an integer type
+    │                            ^^^^^ expected an integer type, found `float`
+error: invalid underlying type for an enum
     ┌─ enum_union_types.c6:4:26
   4 │  type Fits = enum union : bool { int a; };
-    │                           ^^^^ `bool`
+    │                           ^^^^ expected an integer type, found `bool`
 error: bit-fields are not implemented yet
     ┌─ enum_union_types.c6:5:30
   5 │  type Bits = enum union { int a : 3; };
     │                               ^^^^^ 
-error: a case of an enum union must have a name
+error: case of an enum union without a name
     ┌─ enum_union_types.c6:6:28
   6 │  type Member = enum union { struct { int x; }; };
-    │                             ^^^^^^^^^^^^^^^^^^ has no name
-    = a value is made with the name of its case: `{ .name = ... }`
+    │                             ^^^^^^^^^^^^^^^^^^ missing a name
+    = note: a value is made with the name of its case: `{ .name = ... }`
 error: expected `;`, found `(`
     ┌─ enum_union_types.c6:8:36
   8 │  type Function = enum union { void f(); };
-    │                                     ^ expected `;` here
-error: expected a value of type `enum { ... }`
+    │                                     ^ expected `;`
+error: mismatched types
     ┌─ enum_union_types.c6:11:21
  11 │  Named n = { .kind = INSIDE };
-    │                      ^^^^^^ has type `int`
-    = `#to_enum(enum { ... }, ...)` converts an integer, and checks that an enumerator has its value
-error: `INSIDE` is declared twice
+    │                      ^^^^^^ expected `enum { ... }`, found `int`
+    = help: use `#to_enum(enum { ... }, ...)`, which checks that an enumerator has the value
+error: the name `INSIDE` is declared multiple times
     ┌─ enum_union_types.c6:12:5
   9 │  type Named = enum union { enum { INSIDE } kind; int other; };
-    │                                   ------ first declared here
+    │                                   ------ previous declaration of `INSIDE` here
     ·  
  12 │  int INSIDE = 1;
-    │      ^^^^^^ declared again here
+    │      ^^^^^^ `INSIDE` redeclared here

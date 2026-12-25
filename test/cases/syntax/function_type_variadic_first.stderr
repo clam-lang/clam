@@ -1,4 +1,4 @@
-error: `...` must come after at least one parameter
+error: `...` without a parameter before it
     ┌─ function_type_variadic_first.c6:1:5
   1 │  int(...)* f;
-    │      ^^^ no parameter before it
+    │      ^^^ expected a parameter before this
