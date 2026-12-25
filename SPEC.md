@@ -384,9 +384,12 @@ Existing operators keep C23's precedence and associativity, with the cast level 
 | 10 | `\|` | left |
 | 11 | `&&` | left |
 | 12 | `\|\|` | left |
-| 13 | `?:` | right |
+| 13 | `??` | right |
+| 14 | `?:` | right |
 
-`..` is not an operator. It appears only between the brackets of a slicing expression, and each bound is an *expression*. `::` joins the parts of a path and is not an operator either. There is no comma operator. **Unspecified**: the precedence and associativity of `??`.
+`..` is not an operator. It appears only between the brackets of a slicing expression, and each bound is an *expression*. `::` joins the parts of a path and is not an operator either. There is no comma operator.
+
+`a ?? b ?? c` is `a ?? (b ?? c)`, and `a ?? b == c` is `a ?? (b == c)`.
 
 ### Names and paths
 
@@ -1068,10 +1071,6 @@ Conditional compilation:
 
 - The contents of `target`.
 - Whether a module switch may depend on constants other than `target`.
-
-Syntax:
-
-- The precedence and associativity of `??`.
 
 C23 features not in the first version, to be decided later (bit-fields, `volatile`, `restrict` and `alignas` are kept as in C23):
 

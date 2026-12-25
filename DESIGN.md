@@ -316,7 +316,7 @@ An optional is unwrapped by flow narrowing, so that idiomatic C works: after `if
 - Only a local variable or parameter whose address is never taken is narrowed, until it is assigned again. Nothing else in the program can then change it. A member is copied to a variable first: `if (Node*? n = p.next)`. Narrowing `p.next` itself would have to end at every call, so that adding a call could break code further down.
 - A narrowed `p` simply is a `T*`, so `auto q = p;` declares a `T*`.
 - `p!` asserts that `p` is not null, as in Swift. A null is a failed check.
-- `p ?? q` is `p`, or `q` when `p` is null, as in Swift and C#.
+- `p ?? q` is `p`, or `q` when `p` is null, as in Swift and C#. It binds as in C#, just above `?:` and from right to left.
 - `c ? p : nullptr` is a `T*?` when `p` is a `T*`.
 
 ### Uninitialised and zero values
@@ -592,4 +592,3 @@ Nothing in the first version may depend on these. In particular, formatted print
 3. Zero initialisation of a `T[]`.
 4. Whether a struct with no initializer can be assigned one member at a time.
 5. Checks: whether part of a program can choose its own mode, as with Zig's `@setRuntimeSafety`.
-6. The precedence of `??`.
