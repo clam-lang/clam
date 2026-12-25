@@ -1,0 +1,8 @@
+(library
+ (name floating_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx zarith integer floating)
+ (preprocess
+  (pps ppx_expect)))

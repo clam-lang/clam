@@ -32,7 +32,8 @@ let union a b =
 let pp_kind ppf = function
   | Function signature -> Ty.pp_signature ppf signature
   | Variable slot -> Ty.pp_slot ppf slot
-  | Constant { ty; _ } -> Integer.pp ppf ty
+  | Constant (Integer_constant { ty; _ }) -> Integer.pp ppf ty
+  | Constant (Floating_constant { ty; _ }) -> Floating.pp ppf ty
 
 let type_differs name span ~earlier =
   Diagnostic.error span
@@ -254,8 +255,8 @@ let passed_to_c st node : Ty.t -> Ty.t = function
       |> Option.iter (fun span ->
           Elaborate.report st.elaborate (array_in_c span ty));
       Error
-  | ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-    | Abstract _ | Slice _ | Error ) as ty ->
+  | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+    | Struct _ | Abstract _ | Slice _ | Error ) as ty ->
       ty
 
 let function_ st decl =

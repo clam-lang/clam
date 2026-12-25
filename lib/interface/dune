@@ -10,6 +10,7 @@
   ast
   symbol
   integer
+  floating
   zarith
   target
   prelude

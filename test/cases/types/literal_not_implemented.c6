@@ -1,5 +1,5 @@
 int a = 5wb;
 int b = 'é';
 int c = '\x41';
-int d = 1.5;
+int d = 1.5L;
 int e = "text";

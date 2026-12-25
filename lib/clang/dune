@@ -2,7 +2,7 @@
  (name clang)
  (flags
   (:standard -open Stdx))
- (libraries stdx zarith integer ctypes ctypes-foreign)
+ (libraries stdx zarith integer floating ctypes ctypes-foreign)
  (ctypes
   (external_library_name clang)
   (build_flags_resolver

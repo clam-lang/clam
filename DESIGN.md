@@ -453,6 +453,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - `#as` performs only safe conversions: those where every value of the source type has a value in the target type. A lossy one says what happens to a value that does not fit: `#trunc(T, x)` keeps the low bits, and `#narrow(T, x)` checks that it fits.
 - There are no integer promotions. `uint8_t + uint8_t` is a `uint8_t`, as in Rust, Zig and Go, so that `c = a + b` needs no conversion. It wraps where C would have computed in `int`, as in `(a + b) / 2`.
 - A numeric literal has no fixed type. It takes the type its context requires, so `long l = 5;` and `float f = 1;` need no conversion. It is an error if the value does not fit. `int8_t n = -128;` is valid, as in C, though 128 alone does not fit.
+- A floating literal never takes an integer type, and a division of integer literals never a floating one. `n * 1.0` and `double half = 1 / 2;` would otherwise silently mean something else than in C.
 - Where the context requires no type, as in `auto x = 5;` or `while (1)`, a literal has the type C gives it: an integer literal is an `int`, or a `long` if it does not fit, and a floating literal is a `double`. Two literals of different types take the wider: `1 < 3000000000` compares two `long`s.
 - A suffix fixes the type, as in C: `1.0f` is a `float` and `5UL` an `unsigned long`.
 - A character constant adapts the same way as an unsuffixed integer literal: `char c = 'a';` and `int ch = 'a';` both work. It is not an `int` as in C.
@@ -498,7 +499,7 @@ There are three, as in Zig:
 
 The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, an index out of bounds, a null operand of `!`, and a value that does not fit in a `#narrow`. One that fails writes its position in the source and the reason to standard error, in both modes that have checks, and calls `abort`, which stops the program the same way on every target.
 
-A program that never fails a check behaves the same in all three. Unsigned arithmetic wraps in every mode, as in C.
+A program that never fails a check behaves the same in all three. Unsigned arithmetic wraps in every mode, as in C. Floating arithmetic follows IEEE 754, as in C's Annex F, and has no checks. `a * b + c` is never fused into one operation, which C allows, so that it gives the same result in every mode.
 
 ## Compile time
 

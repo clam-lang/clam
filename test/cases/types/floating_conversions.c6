@@ -1,0 +1,37 @@
+void f(int n, unsigned u, long l, int16_t s, float x, double d, bool b, int* p) {
+    #as(double, n);
+    #as(double, u);
+    #as(double, x);
+    #as(double, d);
+    #as(double, b);
+    #as(float, s);
+    #as(float, b);
+    #as(float, 0.1);
+    #as(double, 0.1f);
+
+    #as(float, n);
+    #as(double, l);
+    #as(float, d);
+    #as(int, d);
+    #as(long, x);
+    #as(bool, d);
+    #as(double, p);
+    #as(int*, d);
+    #as(int, 1.5);
+    #as(float, 1e39);
+
+    #trunc(int, d);
+    #trunc(float, d);
+    #trunc(double, n);
+    #trunc(double, x);
+    #trunc(double, d);
+    #trunc(bool, d);
+    #trunc(int, 1.5);
+    #narrow(int, d);
+    #narrow(float, d);
+    #narrow(float, n);
+    #narrow(double, l);
+    #narrow(double, n);
+    #narrow(double, b);
+    #narrow(bool, x);
+}

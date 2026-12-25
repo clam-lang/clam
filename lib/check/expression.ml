@@ -55,6 +55,7 @@ let literal l =
   let tokens = Expr_lit.tokens l in
   match List.map (fun (t : Token.t) -> t.kind) tokens with
   | [ Int_const text ] -> Number (Literal.integer text)
+  | [ Float_const text ] -> Number (Literal.floating text)
   | [ Char_const text ] -> Number (Literal.character text)
   | [ True ] -> Boolean true
   | [ False ] -> Boolean false
@@ -110,41 +111,72 @@ let rec literals_in e =
       of_operand (Expr_cond.then_ e) @ of_operand (Expr_cond.else_ e)
   | _ -> []
 
+let wholes_in e =
+  literals_in e
+  |> List.filter_map (fun ({ value; _ } : Literal.number) ->
+      match value with Whole whole -> Some whole | Real _ -> None)
+
+let reals_in e =
+  literals_in e
+  |> List.filter_map (fun ({ value; _ } : Literal.number) ->
+      match value with Real real -> Some real | Whole _ -> None)
+
 (* The type of untyped expressions that nothing requires a type of: the widest
    of those that C gives their literals. *)
 let own_type es : Ty.t =
-  Integer
-    (List.concat_map literals_in es
-    |> List.filter_map Literal.ty
-    |> List.fold ~init:Integer.int Integer.wider)
+  match List.concat_map reals_in es with
+  | { ty; _ } :: _ -> Floating ty
+  | [] ->
+      Integer
+        (List.concat_map wholes_in es
+        |> List.filter_map Literal.integer_type
+        |> List.fold ~init:Integer.int Integer.wider)
 
 (* The type for an untyped expression [e] where [ty] is that of what it is
-   used with. Where that is no type of a number, the literal is what it would
-   be alone, and the two differ. *)
+   used with. Where [ty] is no type for it, the literal is what it would be
+   alone, and the two differ. In C [n * 1.0] is not an integer, so a floating
+   literal never is. *)
 let type_beside (ty : Ty.t) e : Ty.t =
   match ty with
-  | Integer _ | Bool | Error -> ty
+  | Floating _ | Error -> ty
+  | Integer _ | Bool ->
+      if List.is_empty (reals_in e) then ty else own_type [ e ]
   | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _ | Array _
   | Slice _ ->
       own_type [ e ]
 
-let number_value st e (ty : Ty.t) (number : Literal.number) =
-  let fails () =
-    reject st e (fun span ->
-        match Literal.ty number with
-        | None -> Errors.too_large span
-        | Some _ -> Errors.does_not_fit span ty)
-  in
-  match ty with
-  | Integer integer when Integer.fits integer number.value ->
-      typed (Int number.value) ty
-  | Bool when Z.leq number.value Z.one ->
-      typed (Bool (Z.equal number.value Z.one)) ty
-  | Integer _ | Bool -> fails ()
-  | Error -> invalid
-  | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _ | Array _
-  | Slice _ ->
+let whole_value st e (ty : Ty.t) (whole : Literal.whole) =
+  let value = whole.value in
+  match (ty, Literal.integer_type whole) with
+  | Integer integer, _ when Integer.fits integer value -> typed (Int value) ty
+  | Floating floating, Some _ when Floating.has floating value ->
+      typed (Floating (Z.to_float value)) ty
+  | Bool, _ when Z.leq value Z.one -> typed (Bool (Z.equal value Z.one)) ty
+  | (Integer _ | Floating _ | Bool), None -> reject st e Errors.too_large
+  | (Integer _ | Bool), Some _ ->
+      reject st e (fun span -> Errors.does_not_fit span ty)
+  | Floating _, Some _ -> reject st e (fun span -> Errors.not_exact span ty)
+  | Error, _ -> invalid
+  | ( ( Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _
+      | Array _ | Slice _ ),
+      _ ) ->
       failwith "a number where a number cannot be"
+
+let real_value st e (ty : Ty.t) ({ digits; _ } : Literal.real) =
+  match ty with
+  | Floating floating ->
+      let value = Floating.of_literal floating digits in
+      if Float.is_finite value then typed (Floating value) ty
+      else reject st e (fun span -> Errors.does_not_fit span ty)
+  | Error -> invalid
+  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+  | Abstract _ | Array _ | Slice _ ->
+      failwith "a floating literal of another type"
+
+let number_value st e ty ({ value; _ } : Literal.number) =
+  match value with
+  | Whole whole -> whole_value st e ty whole
+  | Real real -> real_value st e ty real
 
 let number st e ty : Literal.t -> Typed.expr = function
   | Number number -> number_value st e ty number
@@ -198,15 +230,26 @@ let string st e strings =
   (* The parser has reported prefixes that differ. *)
   | _ -> invalid
 
-(* The value of a `-` directly before a literal, if a signed type has it. The
-   smallest value of a type has no literal of its own. *)
-let negative_literal (ty : Ty.t) p =
-  match (ty, Expr_prefix.op p, Expr_prefix.operand p) with
-  | Integer integer, Some Negate, Some (Expr_lit l) -> (
-      match (Integer.sign integer, literal l) with
-      | Signed, Number (Number { value; _ })
-        when Integer.fits integer (Z.neg value) ->
-          Some (Z.neg value)
+let negative_whole (ty : Ty.t) (whole : Literal.whole) : Typed.desc option =
+  let value = Z.neg whole.value in
+  match ty with
+  | Integer integer
+    when Integer.sign integer = Signed && Integer.fits integer value ->
+      Some (Int value)
+  | Floating floating
+    when Option.is_some (Literal.integer_type whole)
+         && Floating.has floating value ->
+      Some (Floating (Z.to_float value))
+  | _ -> None
+
+(* The value of a `-` directly before an integer literal, if a signed type has
+   it. The smallest value of a type has no literal of its own, and as in C
+   [-0] is not the negative zero of a floating type. *)
+let negative_literal ty p =
+  match (Expr_prefix.op p, Expr_prefix.operand p) with
+  | Some Negate, Some (Expr_lit l) -> (
+      match literal l with
+      | Number (Number { value = Whole whole; _ }) -> negative_whole ty whole
       | _ -> None)
   | _ -> None
 
@@ -215,7 +258,7 @@ let negative_literal (ty : Ty.t) p =
 type name =
   | Local_or_global of Ty.slot
   | Function_name of Ty.signature
-  | Constant_name of { ty : Integer.t; value : Z.t }
+  | Constant_name of Interface.constant
   | Type_name
 
 (* What a symbol is. [None] when its declaration has been reported. *)
@@ -228,8 +271,7 @@ let kind_of (st : State.t) symbol =
   | None, Some { kind = Variable slot; _ } -> Some (Local_or_global slot)
   | None, Some { kind = Function signature; _ } ->
       Some (Function_name signature)
-  | None, Some { kind = Constant { ty; value }; _ } ->
-      Some (Constant_name { ty; value })
+  | None, Some { kind = Constant constant; _ } -> Some (Constant_name constant)
   | None, None
     when Symbols.mem symbol st.local_types
          || Symbols.mem symbol st.interface.types ->
@@ -266,17 +308,30 @@ let is_conditional e =
 
 let is_pointer : Ty.t -> bool = function
   | Pointer _ | Optional _ -> true
-  | Integer _ | Bool | Void | Nullptr | Struct _ | Abstract _ | Array _
-  | Slice _ | Error ->
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Struct _ | Abstract _
+  | Array _ | Slice _ | Error ->
       false
 
 let pointer_arithmetic st e =
   reject st e (fun span ->
       Diagnostic.not_implemented span "pointer arithmetic is")
 
-let arithmetic st e desc (ty : Ty.t) =
+(* What an operator takes. *)
+type operands = Numbers | Integers of { operator : string }
+
+let operands_of op =
+  match Floating.operator op with
+  | Some _ -> Numbers
+  | None -> Integers { operator = Operator.arith_text op }
+
+let arithmetic st e ~on desc (ty : Ty.t) =
   match ty with
   | Integer _ -> typed desc ty
+  | Floating _ -> (
+      match on with
+      | Numbers -> typed desc ty
+      | Integers { operator } ->
+          reject st e (fun span -> Errors.not_for_floating span ~operator ty))
   | Bool -> reject st e Errors.arithmetic_on_bool
   | Void -> reject st e Errors.not_a_value
   | Pointer _ | Optional _ -> pointer_arithmetic st e
@@ -305,6 +360,13 @@ let require st e ~expected (found : Typed.expr) =
 
 (* What is known after a condition that holds, and after one that does not. *)
 type outcomes = { holds : Flow.facts; fails : Flow.facts }
+
+(* C divides integer literals as integers, whatever type the result is then
+   converted to: [double half = 1 / 2;] is zero. *)
+let divides_integers (ty : Ty.t) b =
+  match (ty, Expr_binary.op b) with
+  | Floating _, Some Div -> List.is_empty (reals_in (Expr_binary b : Ast.expr))
+  | _ -> false
 
 (* The variable an optional is loaded from, if something can be known of it
    until it is assigned to. *)
@@ -384,7 +446,7 @@ and untyped st ty e =
   match e with
   (* Before the operands, which would be reported too. *)
   | (Expr_prefix _ | Expr_binary _) when Ty.agrees ty Bool ->
-      arithmetic st e Invalid ty
+      arithmetic st e ~on:Numbers Invalid ty
   | Expr_lit l -> (
       match literal l with
       | Number value -> number st e ty value
@@ -393,14 +455,18 @@ and untyped st ty e =
   | Expr_paren p -> sub (Expr_paren.inner p)
   | Expr_prefix p -> (
       match negative_literal ty p with
-      | Some value -> typed (Int value) ty
+      | Some value -> typed value ty
       | None -> prefix_arithmetic st e p ~operand:sub)
+  | Expr_binary b when divides_integers ty b ->
+      reject st e (fun span -> Errors.integer_division span ty)
   | Expr_binary b -> (
       let lhs = sub (Expr_binary.lhs b) in
       let rhs = sub (Expr_binary.rhs b) in
       match Option.map classify (Expr_binary.op b) with
       | Some (Arithmetic op) ->
-          arithmetic st e (Arith { op; lhs; rhs; at = operator_span b }) ty
+          arithmetic st e ~on:(operands_of op)
+            (Arith { op; lhs; rhs; at = operator_span b })
+            ty
       | Some (Comparison _ | Logical_and | Logical_or | Default) | None ->
           failwith "an operator that gives a type of its own")
   | Expr_cond c ->
@@ -478,8 +544,10 @@ and locate_path st e p =
       Value
         (reject st e (fun span ->
              Diagnostic.not_implemented span "function pointers are"))
-  | Some (_, Constant_name { ty; value }) ->
+  | Some (_, Constant_name (Integer_constant { ty; value })) ->
       Value (typed (Int value) (Integer ty))
+  | Some (_, Constant_name (Floating_constant { ty; value })) ->
+      Value (typed (Floating value) (Floating ty))
   | Some (_, Type_name) -> Value (reject st e Errors.type_as_value)
 
 and dereference st e (pointer : Typed.expr) =
@@ -490,8 +558,8 @@ and dereference st e (pointer : Typed.expr) =
       rejected (Interface.Elaborate.incomplete symbol)
   | Pointer slot -> In_place (Deref pointer, slot)
   | Optional _ as ty -> rejected (fun span -> Errors.optional_pointer span ty)
-  | ( Integer _ | Bool | Void | Nullptr | Struct _ | Abstract _ | Array _
-    | Slice _ ) as ty ->
+  | ( Integer _ | Floating _ | Bool | Void | Nullptr | Struct _ | Abstract _
+    | Array _ | Slice _ ) as ty ->
       rejected (fun span -> Errors.not_a_pointer span ty)
   | Error -> Value invalid
 
@@ -561,7 +629,8 @@ and sequence st e ~otherwise =
       rejected (Interface.Elaborate.incomplete symbol)
   | Pointer element, _ -> Some (Sequence (At_pointer (load located), element))
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
-  | (Integer _ | Bool | Void | Nullptr | Struct _ | Abstract _), _ ->
+  | (Integer _ | Floating _ | Bool | Void | Nullptr | Struct _ | Abstract _), _
+    ->
       rejected (fun span -> otherwise span ty)
   | Error, _ -> None
 
@@ -602,8 +671,8 @@ and member st base (token : Token.t) (ty : Ty.t) =
           report st (Errors.no_member token.span ~name ty);
           None)
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
-  | ( ( Integer _ | Bool | Void | Pointer _ | Nullptr | Abstract _ | Array _
-      | Slice _ ),
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Abstract _
+      | Array _ | Slice _ ),
       _ ) ->
       rejected (fun span -> Errors.no_members span ty)
   | Error, _ | _, None -> None
@@ -709,9 +778,7 @@ and convert_exactly st e into (value : Typed.expr) =
   match (value.ty, into) with
   | Error, _ | _, Error -> invalid
   | from, _ when Ty.agrees from into -> value
-  | Integer from, Integer to_ when Integer.contains to_ from ->
-      typed (Convert value) into
-  | Bool, Integer _ -> typed (Convert value) into
+  | from, _ when Ty.widens ~from ~into -> typed (Convert value) into
   | from, _ when Ty.coerces ~from ~into -> coerce st e value ~into
   | from, _ -> reject st e (fun span -> Errors.no_conversion span ~from ~into)
 
@@ -730,7 +797,8 @@ and braced st b ~(expected : Ty.t) =
       braced_array st b span expected element.ty ~length
   | Slice element, Some _ ->
       typed (Slice_literal (elements st b element.ty)) expected
-  | ( (Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Abstract _),
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Abstract _ ),
       Some span ) ->
       values_alone st b;
       report st (Errors.braced_scalar span expected);
@@ -846,8 +914,8 @@ and member_value st item (ty : Ty.t) =
       match found.ty with
       | Struct _ | Array _ | Slice _ | Error ->
           Some (require st e ~expected:ty found)
-      | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Abstract _
-        ->
+      | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Abstract _ ->
           not_implemented_at st item "leaving out inner braces is")
   | _, Some e -> Some (expr st ~expected:ty e)
 
@@ -905,8 +973,8 @@ and simple_condition st e =
   match (value.ty, e) with
   | ((Struct _ | Abstract _ | Array _ | Slice _) as ty), Some e ->
       reject st e (fun span -> Errors.not_a_condition span ty)
-  | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Abstract _ | Array _ | Slice _ | Error ),
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       value
 
@@ -940,20 +1008,20 @@ and value st e =
   let value : Typed.expr = infer st e in
   match (value.ty, e) with
   | Void, Some e -> reject st e Errors.not_a_value
-  | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Abstract _ | Array _ | Slice _ | Error ),
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       value
 
 and prefix_arithmetic st e p ~operand =
   let value : Typed.expr = operand (Expr_prefix.operand p) in
-  let desc : Typed.desc =
-    match Expr_prefix.op p with
-    | Some Negate -> Negate { operand = value; at = operator_span p }
-    | Some Bit_not -> Bit_not value
-    | _ -> value.desc
-  in
-  arithmetic st e desc value.ty
+  match Expr_prefix.op p with
+  | Some Bit_not ->
+      arithmetic st e ~on:(Integers { operator = "~" }) (Bit_not value) value.ty
+  | Some Negate ->
+      let at = operator_span p in
+      arithmetic st e ~on:Numbers (Negate { operand = value; at }) value.ty
+  | _ -> arithmetic st e ~on:Numbers value.desc value.ty
 
 and prefix st e p =
   let step direction value =
@@ -985,8 +1053,8 @@ and assert_present st e ~at (value : Typed.expr) =
   match value.ty with
   | Optional ty -> typed (Assert_present { pointer = value; at }) ty
   | Error -> invalid
-  | ( Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _ | Abstract _
-    | Array _ | Slice _ ) as ty ->
+  | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Struct _
+    | Abstract _ | Array _ | Slice _ ) as ty ->
       reject st e (fun span -> Errors.not_optional span ~operator:"!" ty)
 
 (* The place of something read and then assigned to. *)
@@ -1004,7 +1072,8 @@ and step st operand ~at direction value =
       match changed st e with
       | None -> invalid
       | Some (target, ty) ->
-          arithmetic st e (Step { target; direction; value; at }) ty)
+          arithmetic st e ~on:Numbers (Step { target; direction; value; at }) ty
+      )
 
 and binary st e b =
   let lhs = Expr_binary.lhs b and rhs = Expr_binary.rhs b in
@@ -1018,7 +1087,9 @@ and binary st e b =
       else
         let operator = Operator.arith_text op in
         let lhs, rhs, ty = common_type st e ~operator lhs rhs in
-        arithmetic st e (Arith { op; lhs; rhs; at = operator_span b }) ty
+        arithmetic st e ~on:(operands_of op)
+          (Arith { op; lhs; rhs; at = operator_span b })
+          ty
   | Some (Comparison op) -> comparison st e op lhs rhs
 
 (* [rhs] is evaluated only when [value] is null. *)
@@ -1038,8 +1109,8 @@ and default st e (value : Typed.expr) rhs =
       match default.ty with
       | Error -> invalid
       | _ -> typed (Default { value; default }) ty)
-  | ( (( Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _ | Abstract _
-       | Array _ | Slice _ ) as ty),
+  | ( (( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Struct _
+       | Abstract _ | Array _ | Slice _ ) as ty),
       Some _ ) ->
       reject st e (fun span -> Errors.not_optional span ~operator:"??" ty)
 
@@ -1047,7 +1118,7 @@ and comparison st e op lhs rhs =
   let operator = Operator.compare_text op in
   let lhs, rhs, ty = same_type st e ~operator lhs rhs in
   match ty with
-  | Integer _ | Bool -> typed (Compare (op, lhs, rhs)) Bool
+  | Integer _ | Floating _ | Bool -> typed (Compare (op, lhs, rhs)) Bool
   | Pointer _ | Optional _ | Nullptr -> (
       match op with
       | Eq | Ne -> typed (Compare (op, lhs, rhs)) Bool
@@ -1162,7 +1233,8 @@ and arguments st params args =
 and variable_argument st e =
   let found = value st (Some e) in
   match found.ty with
-  | Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error ->
+  | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _
+  | Error ->
       found
   | (Array _ | Slice _ | Abstract _ | Void) as ty ->
       reject st e (fun span -> Errors.not_for_c span ty)

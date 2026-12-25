@@ -6,6 +6,7 @@ type position = Source.Lines.position
 
 type ty =
   | Integer of Integer.t
+  | Floating of Floating.t
   | Bool
   | Pointer of ty  (** may be null; the checker has kept nulls away *)
   | Void_pointer
@@ -25,6 +26,7 @@ type member = { index : int; name : string }
 
 type constant =
   | Integer_value of { ty : Integer.t; value : Z.t }
+  | Floating_value of { ty : Floating.t; value : float }
   | Bool_value of bool
   | Null
   | Address of address
@@ -77,8 +79,9 @@ type expr =
       (** [value], of type [ty], as a [size_t]. One that is negative or past the
           limit is a failed check. *)
   | Cast of ty * expr
-      (** from a pointer to another pointer type, or from an integer or a [Bool]
-          to an integer type, keeping the low bits *)
+      (** from a pointer to another pointer type, from an integer or a [Bool] to
+          an integer type, keeping the low bits, or from a number or a [Bool] to
+          a floating type that has its value *)
   | Narrow of {
       from : Integer.t;
       into : Integer.t;
@@ -98,8 +101,12 @@ type expr =
           One that is unsigned wraps. What C23 leaves undefined for the operator
           is a failed check. *)
   | Bit_not of Integer.t * expr
+  | Floating_arith of Floating.operator * expr * expr
+      (** as IEEE 754 has it, which leaves nothing undefined: both operands and
+          the result have one type, to which the result is rounded *)
+  | Floating_negate of expr  (** of a zero too, which has a sign *)
   | Compare of Operator.compare * expr * expr
-  | Is_nonzero of expr  (** of an integer or a pointer, as a [Bool] *)
+  | Is_nonzero of expr  (** of a number or a pointer, as a [Bool] *)
   | Not of expr  (** of a [Bool] *)
   | Select of { condition : expr; then_ : expr; else_ : expr }
       (** evaluates only the one it selects *)

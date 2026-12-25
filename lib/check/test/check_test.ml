@@ -1,5 +1,6 @@
 let rec pp_constant ppf : Typed.constant -> unit = function
   | Int_value { value; _ } -> Z.pp_print ppf value
+  | Floating_value { value; _ } -> Format.fprintf ppf "%h" value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null_value -> Format.pp_print_string ppf "null"
   | Address address -> pp_address ppf address

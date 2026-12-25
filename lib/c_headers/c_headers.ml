@@ -84,7 +84,7 @@ let rec unsupported position ty =
   if Clang.is_volatile ty then this
   else
     match (Clang.shape ty, position) with
-    | (Bool | Integer _), _ -> None
+    | (Bool | Integer _ | Floating _), _ -> None
     | Void, (Pointee | Result) -> None
     | Void, Value -> this
     | Pointer pointee, _ -> unsupported Pointee pointee
@@ -155,6 +155,7 @@ let rec slot import ty : Ty.slot =
     | Void -> Ty.mutable_ Void
     | Bool -> Ty.mutable_ Bool
     | Integer integer -> Ty.mutable_ (Integer integer)
+    | Floating floating -> Ty.mutable_ (Floating floating)
     | Pointer pointee ->
         let pointer : Ty.t = Pointer (slot import pointee) in
         Ty.mutable_ (if Clang.is_non_null ty then pointer else Optional pointer)
@@ -276,14 +277,21 @@ let typedef import cursor name =
       import.shared.interface <- { interface with types };
       known Type symbol
 
-let constant import name ty value =
-  let key : Key.t =
-    let ty = Format.asprintf "%a" Integer.pp ty in
-    Constant { name; ty; value = Z.to_string value }
-  in
-  let symbol = symbol import key name in
-  add_value import symbol (Constant { ty; value });
+let constant_key name : Interface.constant -> Key.t = function
+  | Integer_constant { ty; value } ->
+      let ty = Format.asprintf "%a" Integer.pp ty in
+      Constant { name; ty; value = Z.to_string value }
+  | Floating_constant { ty; value } ->
+      let ty = Format.asprintf "%a" Floating.pp ty in
+      Constant { name; ty; value = Format.asprintf "%h" value }
+
+let constant import name constant =
+  let symbol = symbol import (constant_key name constant) name in
+  add_value import symbol (Constant constant);
   known Constant symbol
+
+let integer import name ty value =
+  constant import name (Integer_constant { ty; value })
 
 (* As in C23, an enumerator is an `int` when that has its value. *)
 let enumerators import enum =
@@ -294,8 +302,8 @@ let enumerators import enum =
       let value = Clang.enumerator_value ~enum child in
       match Clang.shape (Clang.enum_type enum) with
       | _ when Integer.fits Integer.int value ->
-          (name, constant import name Integer.int value)
-      | Integer ty -> (name, constant import name ty value)
+          (name, integer import name Integer.int value)
+      | Integer ty -> (name, integer import name ty value)
       | _ -> (name, uses_type name (Clang.text (Clang.type_ enum))))
 
 let declaration import cursor =
@@ -347,12 +355,21 @@ let macro import declared name probe =
     Clang.children probe |> List.find_map names
     |> Option.and_then (fun name -> List.assoc_opt name declared)
   in
-  match (Clang.shape ty, alias, Clang.integer_value probe) with
+  let value =
+    match Clang.shape ty with
+    | Integer ty ->
+        Clang.integer_value probe |> Option.map (integer import name ty)
+    | Floating ty ->
+        Clang.floating_value probe
+        |> Option.map (fun value ->
+            constant import name (Floating_constant { ty; value }))
+    | _ -> None
+  in
+  match (Clang.shape ty, alias, value) with
   | Invalid, _, _ -> None
-  | _, Some entry, _ -> Some (name, entry)
-  | Integer ty, None, Some value -> Some (name, constant import name ty value)
-  | _, None, _ ->
-      Some (name, not_implemented name "a macro that is not an integer constant")
+  | _, Some entry, _ | _, None, Some entry -> Some (name, entry)
+  | _, None, None ->
+      Some (name, not_implemented name "a macro that is not a constant number")
 
 (* The first variable that is declared in a function. *)
 let rec variable_inside cursor =

@@ -7,6 +7,7 @@ type constness = Mutable | Const
 (** The type of a value, which is never `const` itself. *)
 type t =
   | Integer of Integer.t
+  | Floating of Floating.t
   | Bool
   | Void
   | Pointer of slot  (** never null; to [Void], C's untyped pointer *)
@@ -59,6 +60,10 @@ val is_assignable : structs -> slot -> bool
 val coerces : from:t -> into:t -> bool
 (** Whether a value converts without being asked to. Not true of types that
     agree, which need no conversion. *)
+
+val widens : from:t -> into:t -> bool
+(** Whether both are types of numbers, or the first is `bool`, and the second
+    has every value of the first. This is true of a type and itself. *)
 
 val reconcile : t -> t -> t
 (** What two types that should be one stand for: [Error] when they differ. *)

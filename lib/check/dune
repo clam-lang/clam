@@ -11,6 +11,7 @@
   symbol
   operator
   integer
+  floating
   zarith
   target
   macro

@@ -1,0 +1,73 @@
+int from_literal = 1.5;
+bool truth = 1.0;
+double half = 1 / 2;
+double also_half = 3.0 * (1 / 2);
+float converted = #as(float, 1 / 2);
+float too_large = 1e39;
+double much_too_large = 1e309;
+float not_exact = 16777217;
+double not_exact_double = 9007199254740993;
+float negative_not_exact = -16777217;
+double too_many_digits = 99999999999999999999;
+double text = "1.5";
+double pointer = nullptr;
+int length = 5;
+int[2.0] array = { 1, 2 };
+
+void f(int n, long l, float x, double d, bool b, int* p) {
+    x = d;
+    d = x;
+    d = n;
+    d = l;
+    d = b;
+    n = d;
+    b = d;
+    p = 0.0;
+    x + d;
+    n + d;
+    n * 0.5 + d;
+    (d * n);
+    (l * d);
+    (n * 0.5);
+    (n * 1.0);
+    n += 1.0;
+    b == 1.0;
+    n == 1.0;
+    x < 1.0f;
+    d < 1.0f;
+    b ? 1 : 1.0;
+    b ? n : 1.0;
+    d % 2;
+    d %= 2;
+    d << 1;
+    d <<= 1;
+    (d & d);
+    d |= 1;
+    d ^ 1;
+    d >> 1;
+    ~d;
+    ~1.5;
+    1.5 % 2;
+    double shifted = 1 << 3;
+    d += 1 / 2;
+    d / 2;
+    -d;
+    d();
+    *d;
+    d.x;
+    d[0];
+    p[d];
+    p[1.0];
+    switch (d) { }
+    switch (n) { case 1.0: }
+    f(1.0, 1, 1, 1, true, p);
+    const double fixed = 1;
+    fixed = 2;
+    fixed++;
+    d ?? 1.0;
+    d!;
+    d = { 1 };
+}
+
+int result() { return 0.0; }
+double missing() { }

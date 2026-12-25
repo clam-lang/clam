@@ -352,7 +352,9 @@ let execute program args =
   status
 
 let run_c_compiler ~output files =
-  let flags = [ "-std=c23"; "-w"; "-fno-strict-aliasing" ] in
+  let flags =
+    [ "-std=c23"; "-w"; "-fno-strict-aliasing"; "-ffp-contract=off" ]
+  in
   match execute "cc" (flags @ [ "-o"; output ] @ files) with
   | WEXITED 0 -> ()
   | WEXITED _ | WSIGNALED _ | WSTOPPED _ ->

@@ -76,12 +76,16 @@ val enum_type : cursor -> ty
 val integer_value : cursor -> Z.t option
 (** Of a variable, the value of its initializer when that is a constant. *)
 
+val floating_value : cursor -> float option
+(** The same, of a floating type. *)
+
 (** {1 Types} *)
 
 type shape =
   | Void
   | Bool
   | Integer of Integer.t
+  | Floating of Floating.t
   | Pointer of ty
   | Record of cursor  (** a struct or a union *)
   | Enum_type

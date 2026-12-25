@@ -7,6 +7,7 @@ let pp_struct ppf id =
 
 let rec pp_ty ppf = function
   | Integer ty -> Integer.pp ppf ty
+  | Floating ty -> Floating.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
   | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
   | Void_pointer -> Format.pp_print_string ppf "void*"
@@ -36,6 +37,7 @@ let pp_commas pp =
 
 let rec pp_constant ppf = function
   | Integer_value { value; _ } -> Z.pp_print ppf value
+  | Floating_value { value; _ } -> Format.fprintf ppf "%h" value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null -> Format.pp_print_string ppf "null"
   | Address address -> pp_address ppf address
@@ -93,6 +95,8 @@ let rec pp_expr ppf = function
   | Narrow { into; value; _ } ->
       Format.fprintf ppf "narrow(%a, %a)" Integer.pp into pp_expr value
   | Bit_not (_, e) -> Format.fprintf ppf "~%a" pp_expr e
+  | Floating_arith (op, a, b) -> pp_infix ppf (Floating.operator_text op) a b
+  | Floating_negate e -> Format.fprintf ppf "-%a" pp_expr e
   | Compare (op, a, b) -> pp_infix ppf (Operator.compare_text op) a b
   | Is_nonzero e -> Format.fprintf ppf "nonzero(%a)" pp_expr e
   | Not e -> Format.fprintf ppf "!%a" pp_expr e

@@ -1,4 +1,7 @@
-type number = { value : Z.t; suffixed : bool; types : Integer.t list }
+type whole = { value : Z.t; types : Integer.t list }
+type real = { digits : string; ty : Floating.t }
+type value = Whole of whole | Real of real
+type number = { value : value; suffixed : bool }
 
 type t =
   | Number of number
@@ -82,9 +85,32 @@ let integer text =
       suffix_of suffix
       |> Option.fold ~none:Malformed ~some:(fun written ->
           let types = types written ~decimal:(is_decimal digits) in
-          Number { value; suffixed = not (String.equal suffix ""); types })
+          let suffixed = not (String.equal suffix "") in
+          Number { value = Whole { value; types }; suffixed })
 
-let ty { value; types; _ } =
+(* In a hexadecimal constant an `f` before the exponent is a digit, and there is
+   always an exponent. *)
+let floating written =
+  let text = written |> without_separators |> String.lowercase_ascii in
+  let is_suffix c = not (is_digit c || c = '.') in
+  let from_end n = String.take (String.length text - n) text in
+  let real digits ty ~suffixed =
+    Number { value = Real { digits; ty }; suffixed }
+  in
+  match
+    List.find_opt
+      (fun suffix -> String.ends_with ~suffix text)
+      [ "df"; "dd"; "dl"; "f"; "l" ]
+  with
+  | None when is_suffix text.[String.length text - 1] -> Malformed
+  | None -> real text Double ~suffixed:false
+  | Some "f" -> real (from_end 1) Float ~suffixed:true
+  | Some suffix ->
+      let digits = String.length written - String.length suffix in
+      Not_implemented
+        (Format.asprintf "the suffix `%s` is" (String.drop digits written))
+
+let integer_type { value; types } =
   List.find_opt (fun ty -> Integer.fits ty value) types
 
 (* One of ASCII, which has the same value whatever its type and its prefix. *)
@@ -96,7 +122,7 @@ let character text =
   in
   match Option.map (Text.units Bits8) quoted with
   | Some (Ok [ unit ]) when unit < 128 ->
-      Number
-        { value = Z.of_int unit; suffixed = false; types = [ Integer.int ] }
+      let value = Whole { value = Z.of_int unit; types = [ Integer.int ] } in
+      Number { value; suffixed = false }
   | Some (Error error) -> Wrong error
   | Some (Ok _) | None -> Not_implemented "this character constant is"

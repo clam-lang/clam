@@ -41,7 +41,14 @@ val braced_unknown : Source.Span.t -> Diagnostic.t
 val too_many_members : Source.Span.t -> Ty.t -> Diagnostic.t
 val missing_members : Source.Span.t -> string list -> Diagnostic.t
 val arithmetic_on_bool : Source.Span.t -> Diagnostic.t
+val not_for_floating : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
 val does_not_fit : Source.Span.t -> Ty.t -> Diagnostic.t
+
+val not_exact : Source.Span.t -> Ty.t -> Diagnostic.t
+(** Of an integer literal of a floating type that does not have its value. *)
+
+val integer_division : Source.Span.t -> Ty.t -> Diagnostic.t
+(** Of literals, where a floating type is required. *)
 
 val not_for_c : Source.Span.t -> Ty.t -> Diagnostic.t
 (** For the `...` of a C function. *)

@@ -430,7 +430,8 @@ type-argument:
   - `#trunc(T, x)` converts an integer to the integer type `T` by keeping its low bits, as a conversion to an unsigned type does in C23.
   - `#narrow(T, x)` gives the same value in `T`, both integer types. That `T` can represent it is checked (see Checks).
   - Neither gives `x` a type: in `#trunc(uint8_t, 300)` the literal is an `int`. A `bool` is not an integer here, and is converted with `#as`.
-- **Unspecified**: how these apply to floating types.
+- A conversion to a floating type is valid with `#as` where C23 has it lose nothing: from `float` to `double`, and from an integer type whose every value the floating type has, such as `int` to `double` or `short` to `float`.
+- **Unspecified**: every other conversion between a floating type and another arithmetic type, with `#trunc`, `#narrow` or anything else. A comparison, `x != 0`, gives a `bool`.
 - `#as` does not convert one pointer type to another, remove `const`, or convert between integers and pointers. Those are library functions (the `ptr` module).
 
 ### Coercions
@@ -452,7 +453,10 @@ A coercion is a conversion the compiler inserts. These are all of them:
 
 ### Literals
 
-- A numeric literal with no suffix has no type of its own. It takes the type its context requires, which may be any arithmetic type: `long l = 5;`, `float f = 1;`. If the value does not fit that type, it is an error. A `-` directly before an integer literal counts as part of its value where the type is signed, so `int8_t n = -128;` is valid, as in C.
+- A numeric literal with no suffix has no type of its own. It takes the type its context requires, which may be any arithmetic type for an integer literal and any floating type for a floating one: `long l = 5;`, `float f = 1;`, `float g = 0.1;`. If the value does not fit that type, it is an error. A `-` directly before an integer literal counts as part of its value where the type is signed, so `int8_t n = -128;` is valid, as in C.
+- A floating literal is never of an integer type, since `n * 1.0` is not an integer in C: `int n = 1.0;` is an error. It is rounded once, to the nearest value of its type.
+- An integer literal of a floating type must have exactly its value there: `float f = 16777217;` is an error, and `16777217.0` is rounded.
+- A division of integer literals must not be of a floating type. `double half = 1 / 2;` is zero in C, and here an error.
 - A numeric literal with a suffix has the type C23 gives it (6.4.4): `1.0f` is a `float` and `5UL` an `unsigned long`. It does not take another type from context.
 - A character constant behaves as an unsuffixed integer literal with the character's value: `char c = 'a';` and `int ch = 'a';` are both valid.
 - Where the context does not require a type, an unsuffixed numeric literal has the type C23 gives it (6.4.4): an integer literal is an `int` if its value fits and otherwise a wider type, starting with `long`, and a floating literal is a `double`. A character constant is an `int`. Examples are `auto x = 5;`, `while (1)` and `1 < 2`. When both operands of an operator are such literals, both take the wider of the two types: `1 < 3000000000` compares two `long`s, and `1 + 0x80000000` adds two `unsigned int`s, since of two types of one rank the unsigned one is the wider, as in C (6.3.1.8); and `1 + 0.5` adds two `double`s.
@@ -512,6 +516,7 @@ A failed check writes the position of its operator in the source and its reason 
 
 - In ReleaseFast none is checked, and the behaviour is undefined, as C23 has it.
 - Unsigned arithmetic wraps in every mode, as in C23.
+- Floating arithmetic is that of C23's Annex F (IEC 60559) in every mode, and is not checked: `1.0 / 0` is an infinity. Each operation is rounded to its type, so an implementation must not contract `a * b + c` into one operation, as C23 lets it (6.5.1).
 
 ### Member access
 

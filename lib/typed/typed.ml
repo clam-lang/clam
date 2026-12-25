@@ -16,6 +16,7 @@ type expr = { desc : desc; ty : Ty.t }
 
 and desc =
   | Int of Z.t  (** of the type of the whole, which has the value *)
+  | Floating of float  (** of the type of the whole, which has the value *)
   | Bool of bool
   | Null
   | Text of int list
@@ -29,8 +30,8 @@ and desc =
       (** a struct, with every member once, in the order of evaluation *)
   | Coerce of expr  (** to the type of the whole *)
   | Convert of expr
-      (** an integer or a `bool` to the integer type of the whole, keeping the
-          low bits *)
+      (** a number or a `bool` to the type of the whole. An integer type keeps
+          the low bits, and a floating type has the value. *)
   | Narrow of { value : expr; at : Span.t }
       (** an integer to the integer type of the whole, checked to have it *)
   | Elements of expr list  (** an array, every element in order *)
@@ -124,6 +125,7 @@ and ending = Leaves | Falls_through
 
 and constant =
   | Int_value of { ty : Integer.t; value : Z.t }
+  | Floating_value of { ty : Floating.t; value : float }
   | Bool_value of bool
   | Null_value
   | Address of address

@@ -24,6 +24,7 @@ type lowered_sequence = {
 
 let rec ty : Ty.t -> Core.ty = function
   | Integer ty -> Integer ty
+  | Floating ty -> Floating ty
   | Bool -> Bool
   | Pointer { ty = Void | Abstract _; _ } | Nullptr -> Void_pointer
   | Pointer pointee -> Pointer (ty pointee.ty)
@@ -38,8 +39,8 @@ let rec ty : Ty.t -> Core.ty = function
 
 let result_ty : Ty.t -> Core.ty option = function
   | Void -> None
-  | ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _
-    | Abstract _ | Array _ | Slice _ | Error ) as t ->
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
+    | Struct _ | Abstract _ | Array _ | Slice _ | Error ) as t ->
       Some (ty t)
 
 let position st (span : Source.Span.t) =
@@ -79,6 +80,7 @@ let member ({ index; name } : Typed.member) : Core.member = { index; name }
 
 let rec constant st : Typed.constant -> Core.constant = function
   | Int_value { ty; value } -> Integer_value { ty; value }
+  | Floating_value { ty; value } -> Floating_value { ty; value }
   | Bool_value b -> Bool_value b
   | Null_value -> Null
   | Address a -> Address (address st a)
@@ -115,14 +117,14 @@ let constant_size length =
 
 let element_type : Ty.t -> Ty.t = function
   | Array { element; _ } | Slice element -> element.ty
-  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Abstract _ | Error ->
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Struct _ | Abstract _ | Error ->
       failwith "elements of another type"
 
 let array_length : Ty.t -> int = function
   | Array { length; _ } -> length
-  | Slice _ | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Struct _ | Abstract _ | Error ->
+  | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
+  | Nullptr | Struct _ | Abstract _ | Error ->
       failwith "the length of another type"
 
 (* Whether reading a place twice costs no more than keeping what is in it. *)
@@ -164,20 +166,45 @@ let in_order st operands =
 let truth : Typed.expr -> Core.expr -> Core.expr =
  fun typed value ->
   match typed.ty with
-  | Integer _ | Pointer _ | Optional _ | Nullptr -> Is_nonzero value
+  | Integer _ | Floating _ | Pointer _ | Optional _ | Nullptr ->
+      Is_nonzero value
   | Bool | Void | Struct _ | Abstract _ | Array _ | Slice _ | Error -> value
 
 let integer_type : Ty.t -> Integer.t = function
   | Integer ty -> ty
-  | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _
-  | Array _ | Slice _ | Error ->
+  | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+  | Abstract _ | Array _ | Slice _ | Error ->
       failwith "an integer of another type"
 
 let integer (t : Ty.t) value =
   Core.Constant (Integer_value { ty = integer_type t; value })
 
+let floating_type : Ty.t -> Floating.t = function
+  | Floating ty -> ty
+  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+  | Abstract _ | Array _ | Slice _ | Error ->
+      failwith "a floating number of another type"
+
+let floating (t : Ty.t) value =
+  Core.Constant (Floating_value { ty = floating_type t; value })
+
+let one (t : Ty.t) =
+  match t with Floating _ -> floating t 1. | _ -> integer t Z.one
+
+let floating_operator op =
+  match Floating.operator op with
+  | Some op -> op
+  | None -> failwith "an operator that is only for integers"
+
 let arith st (t : Ty.t) op lhs rhs ~at : Core.expr =
-  Arith { op; ty = integer_type t; lhs; rhs; at = position st at }
+  match t with
+  | Floating _ -> Floating_arith (floating_operator op, lhs, rhs)
+  | _ -> Arith { op; ty = integer_type t; lhs; rhs; at = position st at }
+
+let negate st (t : Ty.t) value ~at : Core.expr =
+  match t with
+  | Floating _ -> Floating_negate value
+  | _ -> arith st t Sub (integer t Z.zero) value ~at
 
 let text (t : Ty.t) units : Core.expr =
   match t with
@@ -209,6 +236,7 @@ let branch condition then_ else_ =
 let rec expr st (e : Typed.expr) =
   match e.desc with
   | Int value -> pure (integer e.ty value)
+  | Floating value -> pure (floating e.ty value)
   | Bool b -> pure (Constant (Bool_value b))
   | Null -> pure (Constant Null)
   | Text units -> pure (text e.ty units)
@@ -231,9 +259,7 @@ let rec expr st (e : Typed.expr) =
   | Pointer_of slice ->
       map (expr st slice) (fun slice -> Core.Slice_pointer slice)
   | Coerce operand -> map (expr st operand) (coerce operand.ty e.ty)
-  | Negate { operand; at } ->
-      map (expr st operand) (fun value ->
-          arith st e.ty Sub (integer e.ty Z.zero) value ~at)
+  | Negate { operand; at } -> map (expr st operand) (negate st e.ty ~at)
   | Bit_not operand ->
       map (expr st operand) (fun value ->
           Core.Bit_not (integer_type e.ty, value))
@@ -500,7 +526,7 @@ and step st t target direction value ~at =
   let { setup; place } = held_place st target in
   let op : Operator.arith = match direction with Up -> Add | Down -> Sub in
   let change by_place =
-    Core.Assign (place, arith st t op by_place (integer t Z.one) ~at)
+    Core.Assign (place, arith st t op by_place (one t) ~at)
   in
   let kept = temporary st (ty t) in
   match value with

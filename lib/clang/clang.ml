@@ -138,18 +138,25 @@ let enum_type = F.enum_type
 let signed value = Z.of_int64 (Signed.LLong.to_int64 value)
 let unsigned value = Z.of_string (Unsigned.ULLong.to_string value)
 
-let integer_value cursor =
+(* What a cursor evaluates to, if [read] can use it. *)
+let evaluated cursor read =
   let result = F.evaluate cursor in
   if Ctypes.is_null result then None
   else
-    let value =
-      if F.result_kind result <> T.evaluated_int then None
-      else if is_set (F.result_is_unsigned result) then
-        Some (unsigned (F.result_unsigned_value result))
-      else Some (signed (F.result_value result))
-    in
+    let value = read result ~kind:(F.result_kind result) in
     F.dispose_result result;
     value
+
+let integer_value cursor =
+  evaluated cursor @@ fun result ~kind ->
+  if kind <> T.evaluated_int then None
+  else if is_set (F.result_is_unsigned result) then
+    Some (unsigned (F.result_unsigned_value result))
+  else Some (signed (F.result_value result))
+
+let floating_value cursor =
+  evaluated cursor @@ fun result ~kind ->
+  if kind <> T.evaluated_float then None else Some (F.result_double result)
 
 (* Types *)
 
@@ -157,6 +164,7 @@ type shape =
   | Void
   | Bool
   | Integer of Integer.t
+  | Floating of Floating.t
   | Pointer of ty
   | Record of cursor
   | Enum_type
@@ -193,6 +201,8 @@ let rec shape ty =
       else if is T.attributed then shape (F.modified ty)
       else if is T.void_ then Void
       else if is T.bool_ then Bool
+      else if is T.float_ then Floating Float
+      else if is T.double_ then Floating Double
       else if is T.pointer then Pointer (F.pointee ty)
       else if is T.record then Record (F.declaration ty)
       else if is T.enum then Enum_type

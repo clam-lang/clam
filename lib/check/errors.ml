@@ -23,10 +23,14 @@ let may_lose ty =
      keeps its low bits"
     Ty.pp ty
 
-(* How to convert to an integer type what does not have it. *)
-let integer_note (into : Integer.t) (from : Integer.t) =
-  if Integer.contains into from then written_as (Integer into)
-  else may_lose (Integer into)
+(* What can be said of a number that is converted to another type of number. *)
+let number_note ~(from : Ty.t) ~(into : Ty.t) =
+  match (from, into) with
+  | _ when Ty.widens ~from ~into -> written_as into
+  | Integer _, Integer _ -> may_lose into
+  | _ ->
+      Format.asprintf "how to convert `%a` to `%a` is not decided yet" Ty.pp
+        from Ty.pp into
 
 let compare_with_zero = "compare it: `... != 0`"
 
@@ -47,9 +51,9 @@ let is_char ({ ty; _ } : Ty.slot) =
 
 let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   match (expected, found) with
-  | Integer _, Bool -> [ written_as expected ]
-  | Integer into, Integer from -> [ integer_note into from ]
-  | Bool, Integer _ -> [ compare_with_zero ]
+  | (Integer _ | Floating _), (Integer _ | Floating _ | Bool) ->
+      [ number_note ~from:found ~into:expected ]
+  | Bool, (Integer _ | Floating _) -> [ compare_with_zero ]
   | (Pointer _ | Optional _), Integer _ -> [ use_nullptr ]
   | Pointer _, Optional _ -> [ may_be_null ]
   | (Pointer a | Optional (Pointer a)), Slice b when is_char a && is_char b ->
@@ -61,8 +65,8 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
     when Option.is_none (Ty.Struct_id.name a)
          && Option.is_none (Ty.Struct_id.name b) ->
       [ "each `struct { ... }` that is written is a type of its own" ]
-  | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Abstract _ | Array _ | Slice _ | Error ),
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       []
 
@@ -77,12 +81,13 @@ let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
   match (lhs, rhs) with
   | (Pointer _ | Optional _), Integer _ | Integer _, (Pointer _ | Optional _) ->
       [ use_nullptr ]
-  | Integer a, Integer b when Integer.contains a b -> [ written_as lhs ]
-  | Integer a, Integer b when Integer.contains b a -> [ written_as rhs ]
-  | Integer _, Integer _ -> [ "neither type has every value of the other" ]
+  | (Integer _ | Floating _), (Integer _ | Floating _) ->
+      if Ty.widens ~from:rhs ~into:lhs then [ written_as lhs ]
+      else if Ty.widens ~from:lhs ~into:rhs then [ written_as rhs ]
+      else [ "neither type has every value of the other" ]
   | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
-  | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Abstract _ | Array _ | Slice _ | Error ),
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
       _ ) ->
       []
 
@@ -97,6 +102,11 @@ let no_arithmetic span ty =
   Diagnostic.error span
     ~label:(Format.asprintf "arithmetic on `%a`" Ty.pp ty)
     "the operands of an arithmetic operator must be numbers"
+
+let not_for_floating span ~operator ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "of `%a`" Ty.pp ty)
+    (Format.asprintf "the operands of `%s` must be integers" operator)
 
 let not_comparable span ~operator ty =
   Diagnostic.error span
@@ -144,8 +154,8 @@ let unset span name (ty : Ty.t) =
     match ty with
     | Struct _ -> [ "a struct is assigned to as a whole, not by its members" ]
     | Array _ -> [ "an array is assigned to as a whole, not by its elements" ]
-    | Slice _ | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Abstract _ | Error ->
+    | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
+    | Nullptr | Abstract _ | Error ->
         []
   in
   Diagnostic.error span ~label:"may not have a value yet" ~notes
@@ -246,6 +256,18 @@ let does_not_fit span ty =
   Diagnostic.error span ~label:"does not fit"
     (Format.asprintf "the value of a literal must fit its type, `%a`" Ty.pp ty)
 
+let not_exact span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "`%a` does not have this value" Ty.pp ty)
+    ~notes:[ "with a `.0` after it, it is the nearest value" ]
+    "an integer literal must have its exact value"
+
+let integer_division span ty =
+  Diagnostic.error span ~label:"divides two integers"
+    ~notes:[ "write `1.0 / 2` to divide as floating numbers" ]
+    (Format.asprintf "a division of integer literals must not be used as a `%a`"
+       Ty.pp ty)
+
 let text span (error : Text.error) =
   let label, message =
     match error with
@@ -272,11 +294,22 @@ let conversion_arguments span macro =
     (Format.asprintf "`%s` must be given a type and a value: `%s(T, x)`" macro
        macro)
 
-let no_conversion span ~(from : Ty.t) ~(into : Ty.t) =
+(* Whether it can lose something, and one of the types is floating. *)
+let is_undecided_conversion ~(from : Ty.t) ~(into : Ty.t) =
+  match (from, into) with
+  | Floating _, (Integer _ | Floating _) | Integer _, Floating _ ->
+      not (Ty.widens ~from ~into)
+  | _ -> false
+
+let undecided_conversion span ~from ~into =
+  Diagnostic.not_decided span
+    (Format.asprintf "converting `%a` to `%a` is" Ty.pp from Ty.pp into)
+
+let no_exact_conversion span ~(from : Ty.t) ~(into : Ty.t) =
   let notes =
     match (from, into) with
     | Integer _, Integer _ -> [ may_lose into ]
-    | Integer _, Bool -> [ compare_with_zero ]
+    | (Integer _ | Floating _), Bool -> [ compare_with_zero ]
     | Optional _, Pointer _ -> [ may_be_null ]
     | _ -> []
   in
@@ -285,11 +318,16 @@ let no_conversion span ~(from : Ty.t) ~(into : Ty.t) =
     ~label:(Format.asprintf "from `%s` to `%s`" from into)
     ~notes "`#as` must be given a type that has every value of its operand's"
 
-let not_integers span macro ~(from : Ty.t) ~(into : Ty.t) =
+let no_conversion span ~from ~into =
+  if is_undecided_conversion ~from ~into then
+    undecided_conversion span ~from ~into
+  else no_exact_conversion span ~from ~into
+
+let not_two_integers span macro ~(from : Ty.t) ~(into : Ty.t) =
   let notes =
     match (from, into) with
-    | Bool, Integer _ -> [ written_as into ]
-    | Integer _, Bool -> [ compare_with_zero ]
+    | (Integer _ | Floating _), Bool -> [ compare_with_zero ]
+    | _ when Ty.widens ~from ~into -> [ written_as into ]
     | _ -> []
   in
   let from, into = pair from into in
@@ -297,6 +335,11 @@ let not_integers span macro ~(from : Ty.t) ~(into : Ty.t) =
     ~label:(Format.asprintf "from `%s` to `%s`" from into)
     ~notes
     (Format.asprintf "`%s` must convert an integer to an integer type" macro)
+
+let not_integers span macro ~from ~into =
+  if is_undecided_conversion ~from ~into then
+    undecided_conversion span ~from ~into
+  else not_two_integers span macro ~from ~into
 
 let not_a_value span =
   Diagnostic.error span ~label:"has type `void`"
@@ -324,8 +367,8 @@ let not_for_c span (ty : Ty.t) =
     | Slice element when is_char element ->
         [ "a C string is written `c\"...\"`" ]
     | Slice _ -> [ "a pointer to the elements is `.ptr`" ]
-    | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-    | Abstract _ | Array _ | Error ->
+    | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+    | Struct _ | Abstract _ | Array _ | Error ->
         []
   in
   Diagnostic.error span

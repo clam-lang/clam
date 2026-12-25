@@ -35,9 +35,10 @@ A thin slice goes through every phase to a running program first. Features are t
 4. Arrays and slices. Still missing: names in a length, which wait for `constexpr`, designators of elements, and `T[*]` with an initializer that is not in braces.
 5. `const` and string literals. Still missing: `const auto`, and character constants outside ASCII or with a prefix.
 6. Abstract types of a `.c6i`. Those of a module type come with functors.
-7. C headers. Still missing: tags (`struct c::stat`), unions, bit-fields, enum types, `double` and `float`, function pointers, `volatile`, functions defined in a header, macros that are not integer constants, and the search paths of a build configuration.
-8. Generics.
-9. Functors.
+7. C headers. Still missing: tags (`struct c::stat`), unions, bit-fields, enum types, function pointers, `volatile`, functions defined in a header, macros that are not constant numbers, and the search paths of a build configuration.
+8. Floating types: `float` and `double`. Still missing: `long double`, the decimal and complex types, and the conversions that `SPEC.md` leaves unspecified.
+9. Generics.
+10. Functors.
 
 A construct that parses but is not implemented yet is an error that says so.
 

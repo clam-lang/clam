@@ -100,6 +100,9 @@ module Functions (F : Ctypes.FOREIGN) = struct
   let result_unsigned_value =
     foreign "clang_EvalResult_getAsUnsigned" (ptr void @-> returning ullong)
 
+  let result_double =
+    foreign "clang_EvalResult_getAsDouble" (ptr void @-> returning double)
+
   let dispose_result =
     foreign "clang_EvalResult_dispose" (ptr void @-> returning void)
 

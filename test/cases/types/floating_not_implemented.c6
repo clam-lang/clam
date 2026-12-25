@@ -1,0 +1,6 @@
+long double a = 1;
+double b = 1.5L;
+double c = 1.5df;
+double d = 0x1p3l;
+_Complex double e;
+_Decimal64 g;

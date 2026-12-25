@@ -7,6 +7,7 @@
   source
   symbol
   integer
+  floating
   zarith
   operator
   ty

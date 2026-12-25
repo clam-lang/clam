@@ -64,6 +64,7 @@ module Types (F : Ctypes.TYPE) = struct
   let storage_extern = int_constant "CX_SC_Extern"
   let non_null = int_constant "CXTypeNullability_NonNull"
   let evaluated_int = int_constant "CXEval_Int"
+  let evaluated_float = int_constant "CXEval_Float"
 
   (* Kinds of cursors *)
 
@@ -97,6 +98,8 @@ module Types (F : Ctypes.TYPE) = struct
   let ulong_ = int_constant "CXType_ULong"
   let longlong = int_constant "CXType_LongLong"
   let ulonglong = int_constant "CXType_ULongLong"
+  let float_ = int_constant "CXType_Float"
+  let double_ = int_constant "CXType_Double"
   let pointer = int_constant "CXType_Pointer"
   let record = int_constant "CXType_Record"
   let enum = int_constant "CXType_Enum"

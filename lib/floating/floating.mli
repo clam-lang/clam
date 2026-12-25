@@ -1,0 +1,31 @@
+(** C's floating types, as IEEE 754 has them: `float` with 32 bits and `double`
+    with 64. A value of either is held as an OCaml [float]. *)
+
+type t = Float | Double
+
+val equal : t -> t -> bool
+
+val of_literal : t -> string -> float
+(** The value nearest to a constant with no suffix and no digit separators,
+    rounded once. One that is too large is infinite. *)
+
+val has : t -> Z.t -> bool
+(** Whether the type has exactly that value. *)
+
+val contains : t -> t -> bool
+(** Whether the first type has every value of the second. *)
+
+val contains_integers : t -> Integer.t -> bool
+(** Whether the type has every value of the integer type. *)
+
+type operator = Add | Sub | Mul | Div
+
+val operator : Operator.arith -> operator option
+(** [None] for one that is only for integers. *)
+
+val operator_text : operator -> string
+val apply : t -> operator -> float -> float -> float
+val compare : Operator.compare -> float -> float -> bool
+
+val pp : Format.formatter -> t -> unit
+(** As C writes it. *)

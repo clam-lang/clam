@@ -43,7 +43,7 @@ error: `by_value`, which uses the C type `Bits`, is not implemented yet
     ┌─ main.c6:17:10
  17 │      own::by_value(1);
     │           ^^^^^^^^ 
-error: `real`, which uses the C type `double`, is not implemented yet
+error: `real`, which uses the C type `long double`, is not implemented yet
     ┌─ main.c6:18:10
  18 │      own::real();
     │           ^^^^ 
@@ -87,15 +87,15 @@ error: only a function can be called
     ┌─ main.c6:28:5
  28 │      own::ONE();
     │      ^^^^^^^^ not a function
-error: `FLOAT`, a macro that is not an integer constant, is not implemented yet
+error: `FLOAT`, a macro that is not a constant number, is not implemented yet
     ┌─ main.c6:29:10
  29 │      own::FLOAT;
     │           ^^^^^ 
-error: `CALL`, a macro that is not an integer constant, is not implemented yet
+error: `CALL`, a macro that is not a constant number, is not implemented yet
     ┌─ main.c6:30:10
  30 │      own::CALL;
     │           ^^^^ 
-error: `TEXT`, a macro that is not an integer constant, is not implemented yet
+error: `TEXT`, a macro that is not a constant number, is not implemented yet
     ┌─ main.c6:31:10
  31 │      own::TEXT;
     │           ^^^^ 
@@ -163,7 +163,7 @@ error: an argument for `...` must be a number, a `bool`, a pointer or a struct
  44 │      c::printf(c"a", xs, xs[..]);
     │                          ^^^^^^ has type `int[]`
     = a pointer to the elements is `.ptr`
-error: `Real`, which uses the C type `double`, is not implemented yet
+error: `Real`, which uses the C type `long double`, is not implemented yet
     ┌─ main.c6:48:10
  48 │      own::Real r;
     │           ^^^^ 

@@ -28,7 +28,14 @@ val target : State.t -> Ast.expr -> (Typed.place * Ty.t) option
 val changed : State.t -> Ast.expr -> (Typed.place * Ty.t) option
 (** The same, for what is read first. *)
 
-val arithmetic : State.t -> Ast.expr -> Typed.desc -> Ty.t -> Typed.expr
+type operands =
+  | Numbers
+  | Integers of { operator : string }  (** and which operator says so *)
+
+val operands_of : Operator.arith -> operands
+
+val arithmetic :
+  State.t -> Ast.expr -> on:operands -> Typed.desc -> Ty.t -> Typed.expr
 (** Give an expression the type of its operands, if there is arithmetic on it.
 *)
 

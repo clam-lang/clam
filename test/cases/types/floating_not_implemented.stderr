@@ -1,0 +1,32 @@
+error: the type `long double` is not implemented yet
+    ┌─ floating_not_implemented.c6:1:1
+  1 │  long double a = 1;
+    │  ^^^^^^^^^^^ 
+error: the suffix `L` is not implemented yet
+    ┌─ floating_not_implemented.c6:2:12
+  2 │  double b = 1.5L;
+    │             ^^^^ 
+error: the suffix `df` is not implemented yet
+    ┌─ floating_not_implemented.c6:3:12
+  3 │  double c = 1.5df;
+    │             ^^^^^ 
+error: the suffix `l` is not implemented yet
+    ┌─ floating_not_implemented.c6:4:12
+  4 │  double d = 0x1p3l;
+    │             ^^^^^^ 
+error: the type `_Complex double` is not implemented yet
+    ┌─ floating_not_implemented.c6:5:1
+  5 │  _Complex double e;
+    │  ^^^^^^^^^^^^^^^ 
+error: a module's variable must have an initializer
+    ┌─ floating_not_implemented.c6:5:17
+  5 │  _Complex double e;
+    │                  ^ no initializer
+error: the type `_Decimal64` is not implemented yet
+    ┌─ floating_not_implemented.c6:6:1
+  6 │  _Decimal64 g;
+    │  ^^^^^^^^^^ 
+error: a module's variable must have an initializer
+    ┌─ floating_not_implemented.c6:6:12
+  6 │  _Decimal64 g;
+    │             ^ no initializer

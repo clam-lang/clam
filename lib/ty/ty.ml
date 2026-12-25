@@ -4,6 +4,7 @@ type constness = Mutable | Const
 
 type t =
   | Integer of Integer.t
+  | Floating of Floating.t
   | Bool
   | Void
   | Pointer of slot
@@ -28,8 +29,8 @@ let rec as_const { ty; _ } =
   let ty =
     match ty with
     | Array { element; length } -> Array { element = as_const element; length }
-    | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-    | Abstract _ | Slice _ | Error ->
+    | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+    | Struct _ | Abstract _ | Slice _ | Error ->
         ty
   in
   { ty; constness = Const }
@@ -43,8 +44,8 @@ let array element length =
 let rec copied = function
   | Array { element; length } ->
       Array { element = mutable_ (copied element.ty); length }
-  | ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-    | Abstract _ | Slice _ | Error ) as ty ->
+  | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+    | Struct _ | Abstract _ | Slice _ | Error ) as ty ->
       ty
 
 let rec define definition = function
@@ -57,8 +58,8 @@ let rec define definition = function
         | Array { element; length } ->
             Array { element = define definition element; length }
         | Optional ty -> Optional (define definition (mutable_ ty)).ty
-        | (Integer _ | Bool | Void | Nullptr | Struct _ | Abstract _ | Error) as
-          ty ->
+        | ( Integer _ | Floating _ | Bool | Void | Nullptr | Struct _
+          | Abstract _ | Error ) as ty ->
             ty
       in
       { ty; constness }
@@ -67,14 +68,15 @@ let rec agrees a b =
   match (a, b) with
   | Error, _ | _, Error -> true
   | Integer a, Integer b -> Integer.equal a b
+  | Floating a, Floating b -> Floating.equal a b
   | Bool, Bool | Void, Void | Nullptr, Nullptr -> true
   | Optional a, Optional b -> agrees a b
   | Pointer a, Pointer b | Slice a, Slice b -> slots_agree a b
   | Struct a, Struct b -> Struct_id.equal a b
   | Abstract a, Abstract b -> Symbol.equal a b
   | Array a, Array b -> a.length = b.length && slots_agree a.element b.element
-  | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Abstract _ | Array _ | Slice _ ),
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Struct _ | Abstract _ | Array _ | Slice _ ),
       _ ) ->
       false
 
@@ -106,21 +108,29 @@ let rec coerces ~from ~into =
       (not (agrees from into))
       && (agrees from inner || coerces ~from ~into:inner)
   | ( _,
-      ( Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _ | Abstract _
-      | Array _ | Slice _ | Error ) ) ->
+      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Nullptr | Struct _
+      | Abstract _ | Array _ | Slice _ | Error ) ) ->
       false
+
+let widens ~from ~into =
+  match (from, into) with
+  | Integer from, Integer into -> Integer.contains into from
+  | Integer from, Floating into -> Floating.contains_integers into from
+  | Floating from, Floating into -> Floating.contains into from
+  | Bool, (Integer _ | Floating _) -> true
+  | _ -> false
 
 let rec is_error = function
   | Error -> true
   | Array { element; _ } -> is_error element.ty
-  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Abstract _ | Slice _ ->
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Struct _ | Abstract _ | Slice _ ->
       false
 
 let abstract = function
   | Abstract symbol -> Some symbol
-  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Array _ | Slice _ | Error ->
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Struct _ | Array _ | Slice _ | Error ->
       None
 
 let has_unknown_params { params; _ } = List.exists is_error params
@@ -147,8 +157,8 @@ let holds_by_value structs target ty =
              (fun field -> go (id :: seen) field.slot.ty)
              (fields structs id)
     | Optional ty | Array { element = { ty; _ }; _ } -> go seen ty
-    | Integer _ | Bool | Void | Pointer _ | Slice _ | Nullptr | Abstract _
-    | Error ->
+    | Integer _ | Floating _ | Bool | Void | Pointer _ | Slice _ | Nullptr
+    | Abstract _ | Error ->
         false
   in
   go [] ty
@@ -162,8 +172,8 @@ let rec is_assignable structs { ty; constness } =
       |> List.for_all (fun field -> is_assignable structs field.slot)
   | Mutable, Array { element; _ } -> is_assignable structs element
   | ( Mutable,
-      ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Slice _
-      | Abstract _ | Error ) ) ->
+      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+      | Slice _ | Abstract _ | Error ) ) ->
       true
 
 type bracket = Fixed of int | Unknown_length
@@ -179,8 +189,8 @@ let rec bracketed slot =
       (Unknown_length :: brackets, element)
   | {
    ty =
-     ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-     | Abstract _ | Slice _ | Error );
+     ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+     | Struct _ | Abstract _ | Slice _ | Error );
    _;
   } ->
       ([], slot)
@@ -201,6 +211,7 @@ let pp_with pp_module =
   in
   let rec pp ppf = function
     | Integer ty -> Integer.pp ppf ty
+    | Floating ty -> Floating.pp ppf ty
     | Bool -> Format.pp_print_string ppf "bool"
     | Void -> Format.pp_print_string ppf "void"
     | Pointer slot -> Format.fprintf ppf "%a*" pp_slot slot
@@ -218,7 +229,9 @@ let pp_with pp_module =
   and pp_slot ppf { ty; constness } =
     match (constness, ty) with
     | Mutable, _ | Const, (Array _ | Error) -> pp ppf ty
-    | Const, (Integer _ | Bool | Void | Nullptr | Struct _ | Abstract _) ->
+    | ( Const,
+        (Integer _ | Floating _ | Bool | Void | Nullptr | Struct _ | Abstract _)
+      ) ->
         Format.fprintf ppf "const %a" pp ty
     | Const, (Pointer _ | Optional _ | Slice _) ->
         Format.fprintf ppf "%a const" pp ty
@@ -226,7 +239,7 @@ let pp_with pp_module =
   { pp; pp_slot }
 
 let rec has_zero = function
-  | Integer _ | Bool | Optional _ | Error -> true
+  | Integer _ | Floating _ | Bool | Optional _ | Error -> true
   | Array { element; _ } -> has_zero element.ty
   | Void | Pointer _ | Nullptr | Struct _ | Abstract _ | Slice _ -> false
 

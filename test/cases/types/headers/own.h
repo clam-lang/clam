@@ -4,8 +4,8 @@ Opaque* make(void);
 Opaque* _Nonnull sure(void);
 typedef struct { int a : 3; int b; } Bits;
 void by_value(Bits b);
-double real(void);
-typedef double Real;
+long double real(void);
+typedef long double Real;
 void callback(void (*f)(int));
 enum e { E };
 enum e color(void);
@@ -16,7 +16,7 @@ extern volatile int spin;
 extern const int constant;
 extern struct __attribute__((packed)) { char c; int i; } packed;
 #define ONE 1
-#define FLOAT 1.5
+#define FLOAT 1.5L
 #define TEXT "text"
 #define TWICE(x) ((x) * 2)
 #define KEYWORD static

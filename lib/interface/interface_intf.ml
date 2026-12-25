@@ -3,10 +3,14 @@ module Types = struct
     | Native
     | C_symbol  (** declared [extern]: the symbol is the name itself *)
 
+  type constant =
+    | Integer_constant of { ty : Integer.t; value : Z.t }
+    | Floating_constant of { ty : Floating.t; value : float }
+
   type kind =
     | Function of Ty.signature
     | Variable of Ty.slot
-    | Constant of { ty : Integer.t; value : Z.t }
+    | Constant of constant
 
   type value = { kind : kind; linkage : linkage }
 

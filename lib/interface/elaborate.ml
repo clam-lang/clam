@@ -133,6 +133,8 @@ let basic t node =
   match keywords with
   | [ Bool ] -> Ty.Bool
   | [ Void ] -> Void
+  | [ Float ] -> Floating Float
+  | [ Double ] -> Floating Double
   | _ when List.for_all is_of_integer keywords -> (
       match integer t keywords with
       | Some ty -> Integer ty
@@ -170,23 +172,23 @@ let optional t suffix ({ ty; constness } : Ty.slot) : Ty.t =
   | Pointer _, Const -> rejected t suffix const_before_optional
   | Pointer _, Mutable -> Optional ty
   | Error, _ -> Error
-  | ( (( Integer _ | Bool | Void | Optional _ | Nullptr | Struct _ | Abstract _
-       | Array _ | Slice _ ) as inner),
+  | ( (( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr | Struct _
+       | Abstract _ | Array _ | Slice _ ) as inner),
       _ ) ->
       rejected t suffix (fun span -> optional_of_other span inner)
 
 let not_void t node (slot : Ty.slot) =
   match slot.ty with
   | Void -> Ty.mutable_ (not_implemented t node "values of type `void` are")
-  | Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _
-  | Array _ | Slice _ | Error ->
+  | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _
+  | Abstract _ | Array _ | Slice _ | Error ->
       slot
 
 let complete t node (slot : Ty.slot) =
   match slot.ty with
   | Abstract symbol -> Ty.mutable_ (rejected t node (incomplete symbol))
-  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Array _ | Slice _ | Error ->
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Struct _ | Array _ | Slice _ | Error ->
       not_void t node slot
 
 (* The `const` among the qualifiers written at one level of a type. *)
@@ -204,8 +206,8 @@ let constness t node qualifiers : Ty.constness =
 let rec element_count : Ty.t -> Z.t = function
   | Array { element; length } ->
       Z.mul (Z.of_int length) (element_count element.ty)
-  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Abstract _ | Slice _ | Error ->
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Struct _ | Abstract _ | Slice _ | Error ->
       Z.one
 
 (* What C compilers accept is a number of bytes, and is larger than this for

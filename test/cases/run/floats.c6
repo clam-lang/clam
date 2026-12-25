@@ -1,0 +1,117 @@
+module c = #include("<stdio.h>", "<math.h>", "<float.h>", "<stdlib.h>");
+
+type Sample = struct { float low; double high; };
+
+double third = 1.0 / 3;
+float third_float = 1.0 / 3;
+double from_float = #as(double, 0.1f);
+double negative = -(2.5 + 1);
+double infinite = 1 / 0.0;
+double not_a_number = 0.0 / 0.0;
+float[3] zeroes = {};
+Sample[2] samples = { { 1, 2 }, { -0.5, 1e100 } };
+bool ordered = 1.5 < 2.5 && !(0.0 / 0.0 == 0.0 / 0.0);
+int chosen = 0.5 ? 1 : 2;
+
+void show(const char* name, double value) {
+    c::printf(c"%s %a %.17g\n", name, value, value);
+}
+
+double average(const double[] xs) {
+    double sum = 0;
+    double count = 0;
+    for (size_t i = 0; i < xs.len; i++) {
+        sum += xs[i];
+        count++;
+    }
+    return sum / count;
+}
+
+float zero() { return 0; }
+float half(float x) { return x / 2; }
+
+double multiply_and_add(double a, double b, double c) { return a * b + c; }
+
+const char* sign(double x) { return x < 0 ? c"negative" : x > 0 ? c"positive" : c"neither"; }
+
+int main() {
+    show(c"third", third);
+    show(c"third_float", #as(double, third_float));
+    show(c"from_float", from_float);
+    show(c"negative", negative);
+    show(c"infinite", infinite);
+    show(c"minus infinite", -infinite);
+    c::printf(c"%d %d %d\n", not_a_number == not_a_number, not_a_number != not_a_number, not_a_number < 1);
+    c::printf(c"%d %d\n", ordered, chosen);
+    show(c"zeroes", #as(double, zeroes[2]));
+    show(c"low", #as(double, samples[1].low));
+    show(c"high", samples[1].high);
+
+    show(c"hex", 0x1.8p-3);
+    show(c"separated", 1'000.000'5);
+    show(c"no digits before", .5);
+    show(c"no digits after", 5.);
+    show(c"smallest", 4.9e-324);
+    show(c"rounded once", #as(double, #as(float, 1.00000017881393432617187499)));
+    show(c"suffixed", #as(double, 0.1F));
+    show(c"integer", 9007199254740992);
+    show(c"integers", 1 + 2 * 3);
+
+    show(c"zero", 0);
+    show(c"minus integer zero", -0);
+    show(c"minus zero", -0.0);
+    double nothing = 0;
+    show(c"negated", -nothing);
+    show(c"subtracted", 0 - nothing);
+    show(c"one by minus zero", 1 / -nothing);
+
+    float f = 0.1;
+    f += 0.2;
+    show(c"sum of floats", #as(double, f));
+    show(c"product of floats", #as(double, f * f));
+    f++;
+    --f;
+    show(c"stepped", #as(double, f));
+    show(c"half", #as(double, half(1)));
+    f = 16777216;
+    show(c"no wider than a float", #as(double, f + 1 - f));
+    double d = 1e308;
+    show(c"too large", d * 10);
+    d *= 0;
+    d -= 1.5;
+    d /= 0.5;
+    show(c"compound", d);
+    show(c"kept", d++);
+    show(c"after", d);
+    show(c"stepped first", ++d);
+
+    show(c"from int", #as(double, 1 << 4 == 16 ? #narrow(int32_t, 16l) : 0));
+    int16_t small = -300;
+    show(c"from int16_t", #as(double, #as(float, small)));
+    show(c"from bool", #as(double, true));
+
+    if (zero()) c::puts(c"zero is true");
+    if (!zero()) c::puts(c"zero is false");
+    if (nothing || 0.5) c::puts(c"a half is true");
+    if (not_a_number) c::puts(c"not a number is true");
+    while (d < 5) d += 2.5;
+    show(c"loop", d);
+    c::puts(sign(-1));
+    c::puts(sign(1e-300));
+    c::puts(sign(not_a_number));
+    show(c"average", average({ 1, 2, 3.5, -4 }));
+
+    double e = 0x1p-27;
+    show(c"not fused", multiply_and_add(1 + e, 1 - e, -1));
+
+    show(c"sqrt", c::sqrt(2));
+    show(c"floor", c::floor(-1.5));
+    show(c"strtod", c::strtod(c"2.5", nullptr));
+    show(c"powf", #as(double, c::powf(2, 0.5)));
+    show(c"M_PI", c::M_PI);
+    show(c"DBL_MAX", c::DBL_MAX);
+    show(c"FLT_MIN", #as(double, c::FLT_MIN));
+    show(c"HUGE_VAL", c::HUGE_VAL);
+    c::printf(c"%d %g %g\n", 1, #as(float, 1.5), 2.5f);
+    return 0;
+}

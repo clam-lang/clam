@@ -10,7 +10,8 @@ type t =
    expression is one of these or is inside one. *)
 
 let rec of_constant : constant -> ty list = function
-  | Bool_value _ | Integer_value _ | Null | Zero_value | Address _ | Text _ ->
+  | Bool_value _ | Integer_value _ | Floating_value _ | Null | Zero_value
+  | Address _ | Text _ ->
       []
   | Struct_value values | Array_value values ->
       List.concat_map of_constant values
@@ -30,6 +31,7 @@ let rec of_expr : expr -> ty list = function
   | Not e
   | Slice_pointer e
   | Slice_length e
+  | Floating_negate e
   | Narrow { value = e; _ } ->
       of_expr e
   | Cast (ty, e) | Assert_present { ty; pointer = e; _ } -> ty :: of_expr e
@@ -43,6 +45,7 @@ let rec of_expr : expr -> ty list = function
   | Pointer_to_nothing element -> [ element ]
   | Check_position { value = a; limit = b; _ }
   | Arith { lhs = a; rhs = b; _ }
+  | Floating_arith (_, a, b)
   | Compare (_, a, b) ->
       of_expr a @ of_expr b
   | Select { condition; then_; else_ } ->
@@ -109,7 +112,7 @@ type progress = { seen : unit Types.t; defined : t list  (** the last first *) }
 let used ({ structs; _ } as core) =
   let rec by_value progress (ty : ty) =
     match ty with
-    | Integer _ | Bool | Pointer _ | Void_pointer -> progress
+    | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer -> progress
     | (Struct _ | Array _ | Slice _) when Types.mem ty progress.seen -> progress
     | Struct id ->
         let struct_ = Struct_id.Map.find id structs in
@@ -125,7 +128,7 @@ let used ({ structs; _ } as core) =
   let rec all progress (ty : ty) =
     let progress = by_value progress ty in
     match ty with
-    | Integer _ | Bool | Void_pointer | Struct _ -> progress
+    | Integer _ | Floating _ | Bool | Void_pointer | Struct _ -> progress
     | Pointer inside | Array { element = inside; _ } | Slice inside ->
         all progress inside
   in

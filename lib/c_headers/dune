@@ -2,4 +2,4 @@
  (name c_headers)
  (flags
   (:standard -open Stdx))
- (libraries stdx zarith symbol integer ty modules interface clang))
+ (libraries stdx zarith symbol integer floating ty modules interface clang))

@@ -84,7 +84,8 @@ let variable_condition st h ({ symbol; ty; initializer_ } : Typed.local) =
     | _, None ->
         report_at st h (fun span -> Errors.unset span (Symbol.name symbol) ty);
         invalid
-    | ( (Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Error),
+    | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
+        | Nullptr | Error ),
         Some _ ) ->
         typed (Load (Variable symbol)) ty
   in
@@ -120,11 +121,14 @@ let assign st written target ty op ~at value : Typed.stmt list =
       let value = Expression.sub st ~expected:ty value in
       [ Assign { target; compound = None; value } ]
   | Compound op ->
+      let op = compound_operator op in
       let ({ ty; _ } : Typed.expr) =
-        Expression.arithmetic st written (Load target) ty
+        Expression.arithmetic st written
+          ~on:(Expression.operands_of op)
+          (Load target) ty
       in
       let value = Expression.sub st ~expected:ty value in
-      let compound = Some { Typed.op = compound_operator op; at } in
+      let compound = Some { Typed.op; at } in
       [ Assign { target; compound; value } ]
 
 (* [op=] reads its target first, and [=] does not. *)
@@ -155,8 +159,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
   match (Return_stmt.value s, result) with
   | None, (Void | Error) -> Return None
   | ( None,
-      ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _
-      | Abstract _ | Array _ | Slice _ ) ) ->
+      ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
+      | Struct _ | Abstract _ | Array _ | Slice _ ) ) ->
       span s
       |> Option.iter (fun span ->
           report st (Errors.return_without_value span result));
@@ -165,8 +169,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
       ignore (reject st e Errors.return_with_value);
       Return None
   | ( Some e,
-      ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _
-      | Abstract _ | Array _ | Slice _ | Error ) ) ->
+      ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
+      | Struct _ | Abstract _ | Array _ | Slice _ | Error ) ) ->
       Return (Some (Expression.expr st ~expected:result e))
 
 (* Those of a declaration are its own, which [locals] reports. *)
@@ -416,8 +420,8 @@ and loop_while (st : State.t) leave condition
 and switchable st h (header : Typed.header) : Typed.header =
   match header.condition.ty with
   | Integer _ | Bool | Error -> header
-  | ( Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _ | Array _
-    | Slice _ ) as ty ->
+  | ( Floating _ | Void | Pointer _ | Optional _ | Nullptr | Struct _
+    | Abstract _ | Array _ | Slice _ ) as ty ->
       h
       |> Option.iter (fun h ->
           report_at st h (fun span -> Errors.not_switchable span ty));

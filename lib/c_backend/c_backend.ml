@@ -54,6 +54,7 @@ let helper_suffix : Integer.t -> string = function
    Each kind of type starts in its own way, so no two types have one name. *)
 let rec pp_tag ppf = function
   | Integer ty -> Format.pp_print_string ppf (helper_suffix ty)
+  | Floating ty -> Floating.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
   | Void_pointer -> Format.pp_print_string ppf "pointer"
   | Pointer ty -> Format.fprintf ppf "to_%a" pp_tag ty
@@ -64,6 +65,7 @@ let rec pp_tag ppf = function
 
 let rec pp_ty ppf = function
   | Integer ty -> Integer.pp ppf ty
+  | Floating ty -> Floating.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
   | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
   | Void_pointer -> Format.pp_print_string ppf "void*"
@@ -95,6 +97,15 @@ let pp_integer ppf ty value =
     Format.fprintf ppf "(%a%s - 1)" Z.pp_print (Z.succ value) suffix
   else Format.fprintf ppf "(%a%s)" Z.pp_print value suffix
 
+(* In hexadecimal, which is exact. *)
+let pp_floating ppf (ty : Floating.t) value =
+  let suffix = match ty with Float -> "f" | Double -> "" in
+  if Float.is_nan value then Format.fprintf ppf "__builtin_nan%s(\"\")" suffix
+  else if Float.is_finite value then Format.fprintf ppf "(%h%s)" value suffix
+  else
+    let sign = if value < 0. then "-" else "" in
+    Format.fprintf ppf "(%s__builtin_inf%s())" sign suffix
+
 let pp_string ppf text =
   let pp_char ppf = function
     | ('"' | '\\') as c -> Format.fprintf ppf "\\%c" c
@@ -124,6 +135,7 @@ let pp_text ppf element units =
 let rec pp_constant ppf = function
   | Bool_value b -> Format.pp_print_bool ppf b
   | Integer_value { ty; value } -> pp_integer ppf ty value
+  | Floating_value { ty; value } -> pp_floating ppf ty value
   | Null -> Format.pp_print_string ppf "((void*)0)"
   | Address address -> pp_address ppf address
   | Text { element; units } -> pp_text ppf element units
@@ -214,6 +226,11 @@ let rec pp_expr ppf = function
   | Narrow { from; into; value; at } -> pp_narrow ppf from into value ~at
   (* C promotes the operand, which gives bits the type does not have. *)
   | Bit_not (ty, e) -> Format.fprintf ppf "((%a)~%a)" Integer.pp ty pp_expr e
+  | Floating_arith (op, a, b) ->
+      Format.fprintf ppf "(%a %s %a)" pp_expr a
+        (Floating.operator_text op)
+        pp_expr b
+  | Floating_negate e -> Format.fprintf ppf "(-%a)" pp_expr e
   | Compare (op, a, b) ->
       Format.fprintf ppf "(%a %s %a)" pp_expr a (Operator.compare_text op)
         pp_expr b

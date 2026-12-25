@@ -51,15 +51,17 @@ let arith ty (op : Operator.arith) a b =
 let integer_type (e : expr) =
   match e.ty with
   | Integer ty -> ty
-  | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Abstract _
-  | Array _ | Slice _ | Error ->
+  | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+  | Abstract _ | Array _ | Slice _ | Error ->
       failwith "an integer of another type"
+
+let floating_value ty value = Floating_value { ty; value }
 
 let element_type (e : expr) =
   match e.ty with
   | Slice { ty; _ } -> ty
-  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-  | Abstract _ | Array _ | Error ->
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Struct _ | Abstract _ | Array _ | Error ->
       failwith "a slice of another type"
 
 let holds (op : Operator.compare) order =
@@ -73,6 +75,7 @@ let holds (op : Operator.compare) order =
 
 let truth = function
   | Int_value { value; _ } -> not (Z.equal value Z.zero)
+  | Floating_value { value; _ } -> Floating.compare Ne value 0.
   | Bool_value b -> b
   | Null_value -> false
   | Address _ | Text_value _ -> true
@@ -82,6 +85,13 @@ let truth = function
 let int_of = function
   | Int_value { value; _ } -> value
   | Bool_value b -> Z.of_int (Bool.to_int b)
+  | Floating_value _ | Null_value | Address _ | Struct_value _ | Text_value _
+  | Array_value _ | Zero_value | Slice_value _ ->
+      failwith "an integer of another type"
+
+let floating_of = function
+  | Floating_value { value; _ } -> value
+  | (Int_value _ | Bool_value _) as value -> Z.to_float (int_of value)
   | Null_value | Address _ | Struct_value _ | Text_value _ | Array_value _
   | Zero_value | Slice_value _ ->
       failwith "arithmetic on what is not a number"
@@ -91,8 +101,11 @@ let compare_constants op a b =
   match (a, b) with
   | (Int_value _ | Bool_value _), (Int_value _ | Bool_value _) ->
       Ok (Bool_value (holds op (Z.compare (int_of a) (int_of b))))
-  | ( ( Int_value _ | Bool_value _ | Null_value | Address _ | Text_value _
-      | Struct_value _ | Array_value _ | Zero_value | Slice_value _ ),
+  | Floating_value a, Floating_value b ->
+      Ok (Bool_value (Floating.compare op a.value b.value))
+  | ( ( Int_value _ | Floating_value _ | Bool_value _ | Null_value | Address _
+      | Text_value _ | Struct_value _ | Array_value _ | Zero_value
+      | Slice_value _ ),
       _ ) ->
       Error Not_constant
 
@@ -104,30 +117,51 @@ let text (ty : Ty.t) units =
       Slice_value { element; elements = Text_units units; length }
   | _ -> failwith "a string literal of another type"
 
+let negate = function
+  | Floating_value { ty; value } -> Ok (floating_value ty (Float.neg value))
+  | Int_value { ty; value } -> result ty (Z.neg value)
+  | _ -> failwith "the negative of what is not a number"
+
+(* A floating type that a value is converted to has the value. *)
+let convert (into : Ty.t) value =
+  match into with
+  | Integer ty -> int_value ty (Integer.wrap ty (int_of value))
+  | Floating ty -> floating_value ty (floating_of value)
+  | _ -> failwith "a conversion to what is not a number"
+
+let arith_on (ty : Ty.t) op a b =
+  match (ty, Floating.operator op) with
+  | Integer ty, _ -> arith ty op (int_of a) (int_of b)
+  | Floating ty, Some op ->
+      Ok
+        (floating_value ty
+           (Floating.apply ty op (floating_of a) (floating_of b)))
+  | _ -> failwith "arithmetic on what is not a number"
+
 let step_into address step = { address with path = address.path @ [ step ] }
 
 let rec eval (e : expr) =
   match e.desc with
   | Int value -> Ok (int_value (integer_type e) value)
+  | Floating value -> Ok (convert e.ty (floating_value Double value))
   | Bool b -> Ok (Bool_value b)
   | Negate { operand; _ } ->
       let* value = eval operand in
-      result (integer_type e) (Z.neg (int_of value))
+      negate value
   | Bit_not operand ->
       let* value = eval operand in
       let ty = integer_type e in
       Ok (int_value ty (Integer.wrap ty (Z.lognot (int_of value))))
   | Convert operand ->
       let* value = eval operand in
-      let ty = integer_type e in
-      Ok (int_value ty (Integer.wrap ty (int_of value)))
+      Ok (convert e.ty value)
   | Narrow { value; _ } ->
       let* value = eval value in
       checked (integer_type e) (int_of value) ~otherwise:Does_not_fit
   | Arith { op; lhs; rhs; _ } ->
       let* a = eval lhs in
       let* b = eval rhs in
-      arith (integer_type e) op (int_of a) (int_of b)
+      arith_on e.ty op a b
   | Compare (op, a, b) ->
       let* a = eval a in
       let* b = eval b in
@@ -189,8 +223,9 @@ and address = function
       let* pointer = eval pointer in
       match pointer with
       | Address address -> Ok address
-      | Int_value _ | Bool_value _ | Null_value | Text_value _ | Struct_value _
-      | Array_value _ | Zero_value | Slice_value _ ->
+      | Int_value _ | Floating_value _ | Bool_value _ | Null_value
+      | Text_value _ | Struct_value _ | Array_value _ | Zero_value
+      | Slice_value _ ->
           Error Not_constant)
   | Member (place, member) ->
       let* base = address place in
