@@ -14,7 +14,7 @@ type M;
 type O = N;
 type N = int;
 O fine = 1;
-f wrong;
+f wrong = 1;
 void f(E e) { e.f.n = 1; e.f.e.f.n = 1; }
 
 void g(int n) {

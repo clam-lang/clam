@@ -1,6 +1,6 @@
 [[nodiscard]] int f([[maybe_unused]] int a) { return a; }
-[[maybe_unused]] int x;
-alignas(8) int y;
+[[maybe_unused]] int x = 0;
+alignas(8) int y = 0;
 [[vendor::note]];
 
 void g(int n) {

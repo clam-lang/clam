@@ -15,8 +15,8 @@ void print(int n) {
 type Point = struct { int x; int y; };
 type Line = struct { Point from; Point to; bool dashed; };
 
-Point origin;
-Line unit = { .to = { .x = 1 }, .dashed = true };
+Point origin = { 0, 0 };
+Line unit = { .to = { .x = 1, .y = 0 }, .dashed = true, .from = { 0, 0 } };
 
 Point make(int x, int y) { return { x, y }; }
 Point swapped(Point p) { int x = p.x; p.x = p.y; p.y = x; return p; }
@@ -34,7 +34,7 @@ int main() {
     q = swapped(q);
     print(q.x); print(q.y);
     print(swapped(make(5, 6)).x);
-    Line l = { p, .to = make(7, 8) };
+    Line l = { p, .to = make(7, 8), false };
     print(sum(l));
     print(sum({ { 1, 2 }, { 3, 4 }, false }));
     l.to.y += 100;
@@ -47,6 +47,6 @@ int main() {
     auto r = true ? p : q;
     r.x = 77;
     print(p.x); print(r.x);
-    Line zero = {};
+    Line zero = { { 0, 0 }, { 0, 0 }, false };
     print(sum(zero));
 }

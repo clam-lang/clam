@@ -143,11 +143,7 @@ let kind_of (st : State.t) symbol =
       Some Type_name
   | None, None -> None
 
-let rec without_parens e =
-  match e with
-  | Expr_paren p ->
-      Option.fold ~none:e ~some:without_parens (Expr_paren.inner p)
-  | _ -> e
+let without_parens = Uses.without_parens
 
 let symbol_of_path (st : State.t) p =
   Expr_path.path p |> Option.and_then (fun path -> Resolve.use path st.resolved)
@@ -166,27 +162,10 @@ let find_member st id name =
   in
   go 0 fields
 
-let rec zero st (ty : Ty.t) : Typed.expr =
-  match ty with
-  | Int -> typed (Int 0) ty
-  | Bool -> typed (Bool false) ty
-  | Optional _ | Nullptr -> typed Null ty
-  | Struct id ->
-      let member index ({ name; ty } : Ty.field) =
-        ({ Typed.index; name }, zero st ty)
-      in
-      let fields = Ty.Struct_id.Map.find id (structs st) in
-      typed (Members (List.mapi member fields)) ty
-  | Error -> invalid
-  | Void | Pointer _ -> failwith "a type with no zero"
-
-let zero_at st span ty =
-  if Ty.has_zero (structs st) ty then zero st ty
-  else (
-    report st (Errors.no_zero span ty);
-    invalid)
-
 (* Expressions *)
+
+let is_conditional e =
+  match without_parens e with Expr_cond _ -> true | _ -> false
 
 let is_pointer : Ty.t -> bool = function
   | Pointer _ | Optional _ -> true
@@ -212,6 +191,40 @@ let require st e ~expected (found : Typed.expr) =
     typed (Coerce found) expected
   else reject st e (fun span -> Errors.mismatch span ~expected ~found:found.ty)
 
+(* What is known after a condition that holds, and after one that does not. *)
+type outcomes = { holds : Flow.facts; fails : Flow.facts }
+
+(* The variable an optional is loaded from, if something can be known of it
+   until it is assigned to. *)
+let rec narrowable (st : State.t) (e : Typed.expr) =
+  match (e.desc, e.ty) with
+  | Coerce e, _ -> narrowable st e
+  | Load (Variable symbol), Optional _
+    when Symbols.mem symbol st.locals
+         && not (Symbol.Set.mem symbol st.addressed) ->
+      Some symbol
+  | _ -> None
+
+let rec is_null (e : Typed.expr) =
+  match e.desc with Null -> true | Coerce e -> is_null e | _ -> false
+
+let compared_to_null st a b =
+  if is_null b then narrowable st a
+  else if is_null a then narrowable st b
+  else None
+
+(* A condition with no conditions in it. *)
+let simple_outcomes (st : State.t) (condition : Typed.expr) =
+  let here = Flow.here st.flow in
+  let finds_present symbol = Flow.with_present symbol here in
+  let found = Option.fold ~none:here ~some:finds_present in
+  match condition.desc with
+  | Compare (Ne, a, b) ->
+      { holds = found (compared_to_null st a b); fails = here }
+  | Compare (Eq, a, b) ->
+      { holds = here; fails = found (compared_to_null st a b) }
+  | _ -> { holds = found (narrowable st condition); fails = here }
+
 (* What an expression is before it is used. *)
 type located =
   | In_place of Typed.place * Ty.t
@@ -229,6 +242,12 @@ let not_implemented_at st node what =
 let rec expr st ~(expected : Ty.t) e =
   match e with
   | Expr_braced b -> braced st b ~expected
+  | Expr_paren _ when is_conditional e -> expr st ~expected (without_parens e)
+  | Expr_cond c ->
+      let condition, then_, else_ =
+        each_branch st c ~check:(sub st ~expected)
+      in
+      typed (Conditional { condition; then_; else_ }) expected
   | _ ->
       let found =
         if is_untyped e then untyped st (context_of expected) e
@@ -261,9 +280,7 @@ and untyped st context e =
       | Some (Comparison _ | Logical_and | Logical_or | Default) | None ->
           failwith "an operator that gives a type of its own")
   | Expr_cond c ->
-      let condition = condition st (Expr_cond.condition c) in
-      let then_ = sub (Expr_cond.then_ c) in
-      let else_ = sub (Expr_cond.else_ c) in
+      let condition, then_, else_ = each_branch st c ~check:sub in
       typed (Conditional { condition; then_; else_ }) ty
   | _ -> failwith "an expression with a type of its own"
 
@@ -324,6 +341,13 @@ and locate_path st e p =
         kind_of st symbol |> Option.map (fun kind -> (symbol, kind)))
   with
   | None -> Value invalid
+  | Some (symbol, Local_or_global ty) when Flow.is_unset st.flow symbol ->
+      Flow.assign st.flow symbol;
+      Value
+        (reject st e (fun span -> Errors.unset span (Symbol.name symbol) ty))
+  | Some (symbol, Local_or_global (Optional ty))
+    when Flow.is_present st.flow symbol ->
+      In_place (Variable symbol, ty)
   | Some (symbol, Local_or_global ty) -> In_place (Variable symbol, ty)
   | Some (_, Function_name _) ->
       Value
@@ -394,19 +418,20 @@ and place st e ~otherwise =
       ignore (reject st e otherwise);
       None
 
+(* A variable alone is not read, so it need not have a value yet, and has its
+   type as declared. *)
 and target st e =
-  let is_function =
-    match without_parens e with
-    | Expr_path p -> (
-        match symbol_of_path st p |> Option.and_then (kind_of st) with
-        | Some (Function_name _) -> true
-        | Some (Local_or_global _ | Type_name) | None -> false)
-    | _ -> false
+  let named =
+    Uses.named st.resolved e
+    |> Option.and_then (fun symbol ->
+        kind_of st symbol |> Option.map (fun kind -> (symbol, kind)))
   in
-  if is_function then (
-    ignore (reject st e Errors.not_a_variable);
-    None)
-  else place st e ~otherwise:Errors.not_a_variable
+  match named with
+  | Some (symbol, Local_or_global ty) -> Some (Typed.Variable symbol, ty)
+  | Some (_, Function_name _) ->
+      ignore (reject st e Errors.not_a_variable);
+      None
+  | Some (_, Type_name) | None -> place st e ~otherwise:Errors.not_a_variable
 
 and address_of st operand =
   match operand with
@@ -469,18 +494,20 @@ and braced_struct st b span id =
             ((member, value) :: given, Known (members_after member members))
         | None -> (given, Unknown))
   in
-  let zero_unless_reported ty =
-    (* What was reported may have been for this member. *)
-    if List.compare_lengths given (Expr_braced.items b) = 0 then
-      zero_at st span ty
-    else invalid
+  let missing =
+    List.filter (fun (member, _) -> not (is_given member given)) members
   in
-  let zeros =
-    members
-    |> List.filter (fun (member, _) -> not (is_given member given))
-    |> List.map (fun (member, ty) -> (member, zero_unless_reported ty))
-  in
-  typed (Members (List.rev_append given zeros)) (Struct id)
+  let any_reported = List.compare_lengths given (Expr_braced.items b) <> 0 in
+  match missing with
+  | [] -> typed (Members (List.rev given)) (Struct id)
+  | _ :: _ ->
+      (* What was reported may have been for one of them. *)
+      if not any_reported then
+        missing
+        |> List.map (fun ((member : Typed.member), _) -> member.name)
+        |> Errors.missing_members span
+        |> report st;
+      invalid
 
 and is_given (member : Typed.member) given =
   List.exists
@@ -550,8 +577,30 @@ and designated st id designator =
   | Some (Designate_index _) -> not_implemented_at st designator "arrays are"
   | None -> None
 
-(* Something used as true or false. *)
-and condition st e =
+(* Something used as true or false. Where control goes on from is one of the
+   outcomes. *)
+and condition st e : Typed.expr * outcomes =
+  match Option.map without_parens e with
+  | Some (Expr_prefix p) when Expr_prefix.op p = Some Not ->
+      let operand, { holds; fails } = condition st (Expr_prefix.operand p) in
+      (typed (Not operand) Bool, { holds = fails; fails = holds })
+  | Some (Expr_binary b) when Expr_binary.op b = Some And ->
+      let lhs, first = condition st (Expr_binary.lhs b) in
+      Flow.go_on st.flow first.holds;
+      let rhs, second = condition st (Expr_binary.rhs b) in
+      let fails = Flow.either first.fails second.fails in
+      (typed (And (lhs, rhs)) Bool, { second with fails })
+  | Some (Expr_binary b) when Expr_binary.op b = Some Or ->
+      let lhs, first = condition st (Expr_binary.lhs b) in
+      Flow.go_on st.flow first.fails;
+      let rhs, second = condition st (Expr_binary.rhs b) in
+      let holds = Flow.either first.holds second.holds in
+      (typed (Or (lhs, rhs)) Bool, { second with holds })
+  | Some _ | None ->
+      let condition = simple_condition st e in
+      (condition, simple_outcomes st condition)
+
+and simple_condition st e =
   let value : Typed.expr = value st e in
   match (value.ty, e) with
   | (Struct _ as ty), Some e ->
@@ -559,6 +608,32 @@ and condition st e =
   | (Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Error), _
     ->
       value
+
+(* A condition whose value is what is wanted. *)
+and truth_value st e =
+  let value, outcomes = condition st (Some e) in
+  Flow.go_on st.flow (Flow.either outcomes.holds outcomes.fails);
+  value
+
+(* The condition and the branches of a `?:`, each branch checked with what the
+   condition says. [check] is given how to go into each. *)
+and branches st c ~check =
+  let condition, { holds; fails } = condition st (Expr_cond.condition c) in
+  let joined = Flow.point st.flow in
+  let from facts branch =
+    Flow.go_on st.flow facts;
+    let value = branch () in
+    Flow.goto st.flow joined;
+    value
+  in
+  let then_, else_ = check ~in_then:(from holds) ~in_else:(from fails) in
+  Flow.arrive st.flow joined;
+  (condition, then_, else_)
+
+and each_branch st c ~check =
+  branches st c ~check:(fun ~in_then ~in_else ->
+      let then_ = in_then (fun () -> check (Expr_cond.then_ c)) in
+      (then_, in_else (fun () -> check (Expr_cond.else_ c))))
 
 and value st e =
   let value : Typed.expr = infer st e in
@@ -582,7 +657,7 @@ and prefix st e p =
   match Expr_prefix.op p with
   | Some (Plus | Negate | Bit_not) ->
       prefix_arithmetic st e p ~operand:(infer st)
-  | Some Not -> typed (Not (condition st (Expr_prefix.operand p))) Bool
+  | Some Not -> truth_value st e
   | Some Pre_increment -> step st (Expr_prefix.operand p) Typed.Up Typed.After
   | Some Pre_decrement -> step st (Expr_prefix.operand p) Typed.Down Typed.After
   | Some Address_of -> address_of st (Expr_prefix.operand p)
@@ -596,15 +671,29 @@ and postfix st e p =
   | Some Post_decrement ->
       step st (Expr_postfix.operand p) Typed.Down Typed.Before
   | Some Assert_present ->
-      reject st e (fun span ->
-          Diagnostic.not_implemented span "a postfix `!` is")
+      assert_present st e (infer st (Expr_postfix.operand p))
   | None -> invalid
+
+and assert_present st e (value : Typed.expr) =
+  match value.ty with
+  | Optional ty -> typed (Assert_present value) ty
+  | Error -> invalid
+  | (Int | Bool | Void | Pointer _ | Nullptr | Struct _) as ty ->
+      reject st e (fun span -> Errors.not_optional span ~operator:"!" ty)
+
+(* The place of something read and then assigned to. *)
+and changed st e =
+  match (target st e, Uses.named st.resolved e) with
+  | Some _, Some symbol when Flow.is_unset st.flow symbol ->
+      ignore (locate st e);
+      None
+  | target, _ -> target
 
 and step st operand direction value =
   match operand with
   | None -> invalid
   | Some e -> (
-      match target st e with
+      match changed st e with
       | None -> invalid
       | Some (target, ty) ->
           arithmetic st e (Step { target; direction; value }) ty)
@@ -613,18 +702,36 @@ and binary st e b =
   let lhs = Expr_binary.lhs b and rhs = Expr_binary.rhs b in
   match Option.map classify (Expr_binary.op b) with
   | None -> invalid
-  | Some Logical_and -> typed (And (condition st lhs, condition st rhs)) Bool
-  | Some Logical_or -> typed (Or (condition st lhs, condition st rhs)) Bool
-  | Some Default ->
-      reject st e (fun span -> Diagnostic.not_implemented span "`??` is")
+  | Some (Logical_and | Logical_or) -> truth_value st e
+  | Some Default -> default st e (infer st lhs) rhs
   | Some (Arithmetic op) ->
-      let lhs, rhs = operands st lhs rhs in
+      let (lhs : Typed.expr), (rhs : Typed.expr) = operands st lhs rhs in
       if is_pointer lhs.ty || is_pointer rhs.ty then pointer_arithmetic st e
       else
         let operator = Operator.arith_text op in
         let lhs, rhs, ty = common_type st e ~operator lhs rhs in
         arithmetic st e (Arith (op, lhs, rhs)) ty
   | Some (Comparison op) -> comparison st e op lhs rhs
+
+(* [rhs] is evaluated only when [value] is null. *)
+and default st e (value : Typed.expr) rhs =
+  let present = Flow.here st.flow in
+  let default = infer st rhs in
+  Flow.go_on st.flow (Flow.either present (Flow.here st.flow));
+  match (value.ty, rhs) with
+  | Error, _ | _, None -> invalid
+  | (Optional present as optional), Some written -> (
+      let gives_present =
+        Ty.agrees present default.ty
+        || Ty.coerces ~from:default.ty ~into:present
+      in
+      let ty = if gives_present then present else optional in
+      let default = require st written ~expected:ty default in
+      match default.ty with
+      | Error -> invalid
+      | _ -> typed (Default { value; default }) ty)
+  | ((Int | Bool | Void | Pointer _ | Nullptr | Struct _) as ty), Some _ ->
+      reject st e (fun span -> Errors.not_optional span ~operator:"??" ty)
 
 and comparison st e op lhs rhs =
   let operator = Operator.compare_text op in
@@ -647,18 +754,22 @@ and same_type st e ~operator lhs rhs : Typed.expr * Typed.expr * Ty.t =
   let lhs, rhs = operands st lhs rhs in
   common_type st e ~operator lhs rhs
 
-(* If one operand alone is untyped, it takes the type of the other. *)
 and operands st lhs rhs : Typed.expr * Typed.expr =
+  let directly check = check () in
+  operands_in st lhs rhs ~in_lhs:directly ~in_rhs:directly
+
+(* If one operand alone is untyped, it takes the type of the other. *)
+and operands_in st lhs rhs ~in_lhs ~in_rhs : Typed.expr * Typed.expr =
   match (lhs, rhs) with
   | Some a, Some b when is_untyped a && not (is_untyped b) ->
-      let rhs = infer_present st b in
-      (untyped st (context_of rhs.ty) a, rhs)
+      let rhs : Typed.expr = in_rhs (fun () -> infer_present st b) in
+      (in_lhs (fun () -> untyped st (context_of rhs.ty) a), rhs)
   | Some a, Some b when is_untyped b && not (is_untyped a) ->
-      let lhs = infer_present st a in
-      (lhs, untyped st (context_of lhs.ty) b)
+      let lhs : Typed.expr = in_lhs (fun () -> infer_present st a) in
+      (lhs, in_rhs (fun () -> untyped st (context_of lhs.ty) b))
   | _ ->
-      let lhs = infer st lhs in
-      (lhs, infer st rhs)
+      let lhs = in_lhs (fun () -> infer st lhs) in
+      (lhs, in_rhs (fun () -> infer st rhs))
 
 (* As C has it for pointers, one operand coerces to the type of the other. *)
 and common_type st e ~operator (lhs : Typed.expr) (rhs : Typed.expr) =
@@ -675,9 +786,17 @@ and common_type st e ~operator (lhs : Typed.expr) (rhs : Typed.expr) =
       (lhs, rhs, Error)
 
 and conditional st e c =
-  let condition = condition st (Expr_cond.condition c) in
+  let condition, then_, else_ =
+    branches st c ~check:(fun ~in_then ~in_else ->
+        operands_in st (Expr_cond.then_ c) (Expr_cond.else_ c) ~in_lhs:in_then
+          ~in_rhs:in_else)
+  in
   let then_, else_, ty =
-    same_type st e ~operator:"?:" (Expr_cond.then_ c) (Expr_cond.else_ c)
+    match (then_.ty, else_.ty) with
+    | (Pointer _ as pointer), Nullptr | Nullptr, (Pointer _ as pointer) ->
+        let ty = Ty.Optional pointer in
+        (typed (Coerce then_) ty, typed (Coerce else_) ty, ty)
+    | _ -> common_type st e ~operator:"?:" then_ else_
   in
   typed (Conditional { condition; then_; else_ }) ty
 

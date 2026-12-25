@@ -1,5 +1,5 @@
-int zero;
-bool no;
+int zero = 0;
+bool no = false;
 int answer = 6 * (10 - 3);
 int smallest = -2147483647 - 1;
 

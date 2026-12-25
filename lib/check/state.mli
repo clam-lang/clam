@@ -13,9 +13,15 @@ type t = {
   mutable locals : Ty.t Symbols.t;  (** of every function checked so far *)
   mutable local_types : local_type Symbols.t;
   mutable next_label : int;
+  flow : Flow.t;
+  addressed : Symbol.Set.t;
+      (** the variables whose address is taken, so that what they hold can
+          change where no assignment to them is written *)
 }
 
-val create : Modules.t -> resolved:Resolve.t -> interface:Interface.t -> t
+val create :
+  Modules.t -> resolved:Resolve.t -> interface:Interface.t -> Ast.file -> t
+
 val new_label : t -> Typed.label
 
 val structs : t -> Ty.structs

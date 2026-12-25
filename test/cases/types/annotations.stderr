@@ -8,11 +8,11 @@ error: attributes are not implemented yet
     │                      ^^^^^^^^^^^^^^^^ 
 error: attributes are not implemented yet
     ┌─ annotations.c6:2:1
-  2 │  [[maybe_unused]] int x;
+  2 │  [[maybe_unused]] int x = 0;
     │  ^^^^^^^^^^^^^^^^ 
 error: `alignas` is not implemented yet
     ┌─ annotations.c6:3:1
-  3 │  alignas(8) int y;
+  3 │  alignas(8) int y = 0;
     │  ^^^^^^^^^^ 
 error: attributes are not implemented yet
     ┌─ annotations.c6:4:1

@@ -59,7 +59,7 @@ int main() {
     *field = 8;
     print(x.b);
 
-    Node last = { 2 };
+    Node last = { 2, nullptr };
     Node first = { 1, &last };
     if (first.next) print(200);
     if (!last.next) print(201);

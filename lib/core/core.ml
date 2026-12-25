@@ -35,6 +35,8 @@ type expr =
   | Make_struct of Symbol.Struct_id.t * expr list
       (** a value for each member *)
   | Cast of ty * expr  (** from a pointer to another pointer type *)
+  | Assert_present of ty * expr
+      (** a pointer of that type. One that is null is a failed check. *)
   | Arith of Operator.arith * expr * expr
       (** on [Int32]. What C23 leaves undefined for the operator is a failed
           check. *)

@@ -29,11 +29,11 @@ void f(int n, int* pointer) {
     (int){ 1 };
     (nowhere){ 1 };
     (n){ 1 };
-    (P){ .x = true };
+    (P){ .x = true, .y = 1 };
     (P[2]){};
-    (P){ 1 }.x = 2;
-    P* v = &(P){ 1 };
-    int w = (P){ 1 };
+    (P){ 1, 2 }.x = 2;
+    P* v = &(P){ 1, 2 };
+    int w = (P){ 1, 2 };
 }
 
 P bad() { return { 1, 2, 3 }; }

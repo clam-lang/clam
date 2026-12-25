@@ -16,8 +16,11 @@ let compare a b =
 let equal a b = compare a b = 0
 let pp ppf s = Format.fprintf ppf "%s#%d" s.name s.index
 
-module Map = Map.Make (struct
+module Ordered = struct
   type nonrec t = t
 
   let compare = compare
-end)
+end
+
+module Map = Map.Make (Ordered)
+module Set = Set.Make (Ordered)

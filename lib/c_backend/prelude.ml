@@ -28,6 +28,11 @@ static inline int c6_shl(int a, int b) {
     return a << b;
 }
 static inline int c6_shr(int a, int b) { c6_check_shift(b); return a >> b; }
+
+static inline void* c6_present(const void* pointer) {
+    if (!pointer) c6_fail("the operand of `!` is null");
+    return (void*)pointer;
+}
 |}
 
 let runtime =

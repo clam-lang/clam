@@ -33,11 +33,12 @@ let ending st name ~(result : Ty.t) body : Typed.stmt list =
           report st (Errors.end_without_return span result));
       []
 
-let body st symbol ~result block =
+let body (st : State.t) symbol ~result block =
+  Flow.start st.flow;
   let body = Statement.body st ~result block in
-  match Flow.after body with
-  | Unreachable -> body
-  | Reachable -> body @ ending st (Symbol.name symbol) ~result block
+  if Flow.is_reachable st.flow then
+    body @ ending st (Symbol.name symbol) ~result block
+  else body
 
 let function_ st module_ decl : Typed.fn option =
   match (Fn_decl.body decl, top_level st module_ (Fn_decl.name decl)) with
@@ -54,14 +55,11 @@ let constant st span value =
       Errors.not_constant span error |> Option.iter (report st);
       None
 
-(* As in C, a module's variable with no initializer is zero. *)
 let variable st module_ v : Typed.variable option =
   match (top_level st module_ (Variable.name v), Variable.initializer_ v) with
-  | Some (symbol, Variable ty), None ->
-      span v
-      |> Option.and_then (fun span ->
-          constant st span (Expression.zero_at st span ty))
-      |> Option.map (fun value -> { Typed.symbol; ty; value })
+  | Some (_, Variable _), None ->
+      span v |> Option.iter (fun span -> report st (Errors.no_initializer span));
+      None
   | Some (symbol, Variable ty), Some e ->
       let value = Expression.expr st ~expected:ty e in
       Cst.Node.span (expr_syntax e)
@@ -77,7 +75,7 @@ let variables st module_ decl =
   else List.filter_map (variable st module_) (Var_decl.variables decl)
 
 let run module_ ~resolved ~interface file =
-  let st = create module_ ~resolved ~interface in
+  let st = create module_ ~resolved ~interface file in
   let decls = File.decls file in
   let variables =
     decls

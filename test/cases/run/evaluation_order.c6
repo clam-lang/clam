@@ -12,7 +12,7 @@ void print(int n) {
     putchar('\n');
 }
 
-int n;
+int n = 0;
 
 int say(int x) { print(x); return x; }
 int change(int x) { n = x; return x; }

@@ -4,7 +4,7 @@ let%expect_test "a module" =
     Front_end.check
       {|extern int putchar(int c);
 int count = -2147483647 - 1;
-bool on;
+bool on = false;
 int f(int int_, bool b) {
     while (count < 0) { if (b && !on) count += int_; else return ~int_; }
     putchar(b ? 1 : 2);
@@ -43,6 +43,11 @@ int f(int int_, bool b) {
         return a << b;
     }
     static inline int c6_shr(int a, int b) { c6_check_shift(b); return a >> b; }
+
+    static inline void* c6_present(const void* pointer) {
+        if (!pointer) c6_fail("the operand of `!` is null");
+        return (void*)pointer;
+    }
 
     extern int putchar(int);
     extern int c6_main_fad58de7_count;

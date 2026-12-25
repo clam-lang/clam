@@ -56,7 +56,7 @@ error: abstract types are not implemented yet
     │  ^^^^^^^ 
 error: expected the name of a type
     ┌─ type_definitions.c6:17:1
- 17 │  f wrong;
+ 17 │  f wrong = 1;
     │  ^ not a type
 error: a type must not be defined as itself
     ┌─ type_definitions.c6:21:14

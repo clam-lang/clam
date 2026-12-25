@@ -12,7 +12,7 @@ void print(int n) {
     putchar('\n');
 }
 
-int counter;
+int counter = 0;
 int start = 40 + 2;
 bool on = true;
 int smallest = -2147483647 - 1;

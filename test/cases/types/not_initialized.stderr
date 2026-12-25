@@ -1,0 +1,45 @@
+error: a module's variable must have an initializer
+    ┌─ not_initialized.c6:4:5
+  4 │  int a;
+    │      ^ no initializer
+error: a module's variable must have an initializer
+    ┌─ not_initialized.c6:5:3
+  5 │  P b;
+    │    ^ no initializer
+error: a module's variable must have an initializer
+    ┌─ not_initialized.c6:6:7
+  6 │  int*? c;
+    │        ^ no initializer
+error: a braced initializer must give every member a value
+    ┌─ not_initialized.c6:8:7
+  8 │  P e = { 1 };
+    │        ^^^^^ missing `y`, `z`
+error: a braced initializer must give every member a value
+    ┌─ not_initialized.c6:9:7
+  9 │  P f = { .y = true, .x = 1 };
+    │        ^^^^^^^^^^^^^^^^^^^^^ missing `z`
+error: a braced initializer must give every member a value
+    ┌─ not_initialized.c6:10:7
+ 10 │  P g = {};
+    │        ^^ missing `x`, `y`, `z`
+error: a braced initializer must give every member a value
+    ┌─ not_initialized.c6:14:38
+ 14 │      P p = c ? { 1, true, nullptr } : { 1, true };
+    │                                       ^^^^^^^^^^^ missing `z`
+error: a braced initializer must give every member a value
+    ┌─ not_initialized.c6:15:14
+ 15 │      P q = (P){ .z = nullptr };
+    │               ^^^^^^^^^^^^^^^^ missing `x`, `y`
+error: a braced initializer must give every member a value
+    ┌─ not_initialized.c6:16:9
+ 16 │      p = {};
+    │          ^^ missing `x`, `y`, `z`
+error: expected a value of type `int*?`
+    ┌─ not_initialized.c6:17:22
+ 17 │      P r = { 1, true, 2, 3 };
+    │                       ^ has type `int`
+    = the null pointer is written `nullptr`
+error: there must not be more values than `P` has members
+    ┌─ not_initialized.c6:17:25
+ 17 │      P r = { 1, true, 2, 3 };
+    │                          ^ no member left for this

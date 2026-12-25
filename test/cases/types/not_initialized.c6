@@ -1,0 +1,18 @@
+type P = struct { int x; bool y; int*? z; };
+type E = struct { };
+
+int a;
+P b;
+int*? c;
+E d = {};
+P e = { 1 };
+P f = { .y = true, .x = 1 };
+P g = {};
+extern int errno;
+
+void h(bool c) {
+    P p = c ? { 1, true, nullptr } : { 1, true };
+    P q = (P){ .z = nullptr };
+    p = {};
+    P r = { 1, true, 2, 3 };
+}

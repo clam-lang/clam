@@ -12,15 +12,21 @@ val infer : State.t -> Ast.expr option -> Typed.expr
 val value : State.t -> Ast.expr option -> Typed.expr
 (** The same, where a `void` is an error. *)
 
-val condition : State.t -> Ast.expr option -> Typed.expr
-(** Something used as true or false. *)
+type outcomes = { holds : Flow.facts; fails : Flow.facts }
+(** What is known where a condition holds, and where it does not. *)
+
+val condition : State.t -> Ast.expr option -> Typed.expr * outcomes
+(** Something used as true or false. Control goes on from one of the outcomes,
+    which is for the caller to say. *)
+
+val simple_outcomes : State.t -> Typed.expr -> outcomes
+(** Of a condition that has no conditions in it. *)
 
 val target : State.t -> Ast.expr -> (Typed.place * Ty.t) option
-(** The place that an expression names, to be changed. *)
+(** The place that an expression names, to be assigned to. *)
 
-val zero_at : State.t -> Source.Span.t -> Ty.t -> Typed.expr
-(** The value for zero initialization, reported at the span when the type has
-    none. *)
+val changed : State.t -> Ast.expr -> (Typed.place * Ty.t) option
+(** The same, for what is read first. *)
 
 val arithmetic : State.t -> Ast.expr -> Typed.desc -> Ty.t -> Typed.expr
 (** Give an expression the type of its operands, if there is arithmetic on it.

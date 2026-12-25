@@ -43,39 +43,45 @@ error: a braced initializer for `int*` is not implemented yet
     ┌─ braced.c6:18:14
  18 │      int* l = {};
     │               ^^ 
-error: zero initialization of `int*` is not supported: the language has not decided this yet
+error: a braced initializer must give every member a value
     ┌─ braced.c6:19:11
  19 │      R m = {};
-    │            ^^ 
-    = a pointer in it is never null, so it has no zero value
-error: zero initialization of `int*` is not supported: the language has not decided this yet
+    │            ^^ missing `p`, `n`
+error: a braced initializer must give every member a value
     ┌─ braced.c6:20:11
  20 │      R o = { .n = 1 };
-    │            ^^^^^^^^^^ 
-    = a pointer in it is never null, so it has no zero value
-error: zero initialization of `int*` is not supported: the language has not decided this yet
+    │            ^^^^^^^^^^ missing `p`
+error: a braced initializer must give every member a value
+    ┌─ braced.c6:21:11
+ 21 │      R q = { pointer };
+    │            ^^^^^^^^^^^ missing `n`
+error: a braced initializer must give every member a value
     ┌─ braced.c6:22:22
  22 │      N r = { .inner = { .n = 1 } };
-    │                       ^^^^^^^^^^ 
-    = a pointer in it is never null, so it has no zero value
-error: zero initialization of `R` is not supported: the language has not decided this yet
+    │                       ^^^^^^^^^^ missing `p`
+error: a braced initializer must give every member a value
     ┌─ braced.c6:23:11
  23 │      N s = {};
-    │            ^^ 
-    = a pointer in it is never null, so it has no zero value
-error: a braced initializer where no type is required is not supported: the language has not decided this yet
+    │            ^^ missing `inner`
+error: the type of a braced initializer must be known where it is
     ┌─ braced.c6:24:14
  24 │      auto t = { 1, 2 };
-    │               ^^^^^^^^ 
+    │               ^^^^^^^^ of no known type
+    = write the type before it: `(T){ ... }`
 error: expected a value of type `int`
     ┌─ braced.c6:25:15
  25 │      take({ 1, true });
     │                ^^^^ has type `bool`
     = write the conversion: `#as(int, ...)`
-error: a braced initializer where no type is required is not supported: the language has not decided this yet
+error: a braced initializer must give every member a value
+    ┌─ braced.c6:26:9
+ 26 │      a = { 5 };
+    │          ^^^^^ missing `y`
+error: the type of a braced initializer must be known where it is
     ┌─ braced.c6:27:10
  27 │      a == { 1, 2 };
-    │           ^^^^^^^^ 
+    │           ^^^^^^^^ of no known type
+    = write the type before it: `(T){ ... }`
 error: nothing named `missing` is in scope
     ┌─ braced.c6:28:13
  28 │      P u = { missing, 1, true };
@@ -98,7 +104,7 @@ error: expected the name of a type
     │       ^ not a type
 error: expected a value of type `int`
     ┌─ braced.c6:32:15
- 32 │      (P){ .x = true };
+ 32 │      (P){ .x = true, .y = 1 };
     │                ^^^^ has type `bool`
     = write the conversion: `#as(int, ...)`
 error: arrays are not implemented yet
@@ -107,16 +113,16 @@ error: arrays are not implemented yet
     │       ^^^^ 
 error: only a variable, a member or what a pointer points to can be assigned to
     ┌─ braced.c6:34:5
- 34 │      (P){ 1 }.x = 2;
-    │      ^^^^^^^^^^ cannot be assigned to
+ 34 │      (P){ 1, 2 }.x = 2;
+    │      ^^^^^^^^^^^^^ cannot be assigned to
 error: changing or pointing to a compound literal is not implemented yet
     ┌─ braced.c6:35:13
- 35 │      P* v = &(P){ 1 };
-    │              ^^^^^^^^ 
+ 35 │      P* v = &(P){ 1, 2 };
+    │              ^^^^^^^^^^^ 
 error: expected a value of type `int`
     ┌─ braced.c6:36:13
- 36 │      int w = (P){ 1 };
-    │              ^^^^^^^^ has type `P`
+ 36 │      int w = (P){ 1, 2 };
+    │              ^^^^^^^^^^^ has type `P`
 error: there must not be more values than `P` has members
     ┌─ braced.c6:39:26
  39 │  P bad() { return { 1, 2, 3 }; }

@@ -21,6 +21,10 @@ int followed(int n) {
     n = 1;
 }
 
+int break_not_reached(int n) {
+    while (true) { return n; break; }
+}
+
 int block(int n) {
     { return n; }
 }

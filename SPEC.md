@@ -329,9 +329,9 @@ Types, functions, variables, enumeration constants and type parameters share the
 - In a function with any other return type, the end of the body must not be reachable, or it is an error. Reaching the end of a function named `main` that returns `int` returns 0, as in C23 (5.1.2.3.4).
 - The end of a block is reachable when the end of each of its statements is. The end of a statement is taken to be reachable, except for:
   - `return`, `break` and `continue`;
-  - a loop whose controlling expression is missing or is a constant expression that is true, when no `break` leaves it;
+  - a loop whose controlling expression is missing or is a constant expression that is true, when no `break` that can be reached leaves it;
   - an `if` with an `else`, when neither branch's end is reachable;
-  - a `switch` with a `default`, when no `break` leaves it and the end of no case body is reachable, not counting a body that ends in `fallthrough`.
+  - a `switch` with a `default`, when no `break` that can be reached leaves it and the end of no case body is reachable, not counting a body that ends in `fallthrough`.
 - `main` is the program's entry point and has the C symbol `main` (section 9).
 
 ### `extern`

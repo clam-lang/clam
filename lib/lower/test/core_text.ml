@@ -49,6 +49,7 @@ let rec pp_expr ppf = function
       Format.fprintf ppf "%a%a" pp_expr e pp_member member
   | Make_struct (id, values) ->
       Format.fprintf ppf "%a{%a}" pp_struct id (pp_commas pp_expr) values
+  | Assert_present (_, e) -> Format.fprintf ppf "present(%a)" pp_expr e
   | Cast (ty, e) -> Format.fprintf ppf "cast(%a, %a)" pp_ty ty pp_expr e
   | Arith (op, a, b) -> pp_infix ppf (Operator.arith_text op) a b
   | Bit_not e -> Format.fprintf ppf "~%a" pp_expr e

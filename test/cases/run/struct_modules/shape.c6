@@ -1,6 +1,6 @@
 type Hidden = struct { Point p; Hidden*? next; };
 
-Hidden hidden = { { 1, 1 } };
+Hidden hidden = { { 1, 1 }, nullptr };
 Point shared = { 100, 1 };
 
 Point make(int x, int y) { return { x, y }; }

@@ -1,8 +1,56 @@
-(** Whether control can reach the point after some statements. *)
+(** What is known at the point that control has reached, as a function is
+    checked from its start to its end. *)
 
-type t = Reachable | Unreachable
+type t
 
-val after : Typed.stmt list -> t
-(** Only the shape of the statements is looked at, and whether the condition of
-    a loop is a constant expression that is true. What was reported counts as
-    not left, so that it is not reported again. *)
+type facts
+(** What is known at one point. *)
+
+type point
+(** A place that control comes to from several others. *)
+
+val create : unit -> t
+
+val start : t -> unit
+(** At the start of a function: nothing is known. *)
+
+val here : t -> facts
+
+val go_on : t -> facts -> unit
+(** Control goes on from where these facts hold. *)
+
+val stop : t -> unit
+(** Control does not go on, as after `return`. What comes next is checked with
+    what was known, and is not counted where control joins. *)
+
+val point : t -> point
+
+val goto : t -> point -> unit
+(** Control goes there from here, and does not go on. *)
+
+val arrive : t -> point -> unit
+(** Control comes from every [goto] so far, and from what is just before. *)
+
+val either : facts -> facts -> facts
+(** What holds when control comes from one or the other. *)
+
+val is_reachable : t -> bool
+
+(** {1 Variables} *)
+
+val declare : t -> Symbol.t -> unit
+(** It has no value yet. *)
+
+val assign : t -> Symbol.t -> unit
+(** It has a value, which may be null. *)
+
+val is_unset : t -> Symbol.t -> bool
+(** Whether some path to here has given it no value. *)
+
+val with_present : Symbol.t -> facts -> facts
+(** It has been found not to be null. *)
+
+val is_present : t -> Symbol.t -> bool
+
+val forget : t -> Symbol.Set.t -> unit
+(** These may have been assigned to, as at the start of a loop that does so. *)

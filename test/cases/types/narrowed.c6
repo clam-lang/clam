@@ -1,0 +1,62 @@
+type Node = struct { int value; Node*? next; };
+
+Node*? global = nullptr;
+Node* need(Node* n) { return n; }
+
+void conditions(Node*? p, Node*? q, bool b) {
+    if (p) need(p);
+    if (!p) return;
+    need(p);
+    if (q == nullptr || b) return;
+    need(q);
+}
+
+void both(Node*? p, Node*? q) {
+    if (p && q) { need(p); need(q); }
+    if (!(p == nullptr || nullptr == q)) { need(p); need(q); }
+    bool c = p && p.value == 1;
+    int n = p ? p.value : 0;
+    Node* r = p ? p : need(q ?? need(q!));
+}
+
+void loops(Node*? p, Node*? q) {
+    while (p) p = p.next;
+    while (true) {
+        if (!q) break;
+        q = q.next;
+    }
+    for (Node*? n = p; n != nullptr; n = n.next) {
+        if (n.value == 0) continue;
+        need(n);
+    }
+}
+
+void left_when_null(Node*? p) {
+    while (!p) p = global;
+    need(p);
+}
+
+void switched(Node*? p, int n) {
+    switch (n) {
+    case 1:
+        if (!p) return;
+        break;
+    default:
+        return;
+    }
+    need(p);
+}
+
+void header(Node* p) {
+    if (Node*? n = p.next) need(n);
+    if (Node*? n = p.next; n) need(n);
+    while (Node*? n = p.next) p = n;
+}
+
+void inferred(Node*? p) {
+    if (p) {
+        auto q = p;
+        need(q);
+        p = nullptr;
+    }
+}

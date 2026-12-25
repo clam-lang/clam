@@ -88,13 +88,6 @@ let%expect_test "what is not selected is not evaluated" =
     c#2 = 3
     |}]
 
-let%expect_test "a variable with no initializer is zero" =
-  show "int a; bool b;";
-  [%expect {|
-    a#0 = 0
-    b#1 = false
-    |}]
-
 let%expect_test "an operand with an error is reported once" =
   show "int a = missing + 1 * (missing - 2); bool b = -(1 + true);";
   [%expect
@@ -107,17 +100,17 @@ let%expect_test "an operand with an error is reported once" =
 let%expect_test "structs and addresses" =
   show
     "type P = struct { int x; int y; }; type L = struct { P from; P*? to; }; P \
-     a = { .y = 2 }; L b = { { 1, 2 }, &a }; L c; int* d = &b.from.y; void* e \
-     = &(*&a).x; P*? f = nullptr; bool h = !&a; L i = { .to = &c.from, .from = \
-     (P){ 3 } };";
+     a = { .y = 2, .x = 1 }; L b = { { 1, 2 }, &a }; L c = { { 0, 0 }, nullptr \
+     }; int* d = &b.from.y; void* e = &(*&a).x; P*? f = nullptr; bool h = !&a; \
+     L i = { .to = &c.from, .from = (P){ 3, 4 } };";
   [%expect
     {|
-    a#2 = {0, 2}
+    a#2 = {1, 2}
     b#3 = {{1, 2}, &a#2}
     c#4 = {{0, 0}, null}
     d#5 = &b#3.from.y
     e#6 = &a#2.x
     f#7 = null
     h#8 = false
-    i#9 = {{3, 0}, &c#4.from}
+    i#9 = {{3, 4}, &c#4.from}
     |}]

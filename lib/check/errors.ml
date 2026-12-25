@@ -11,7 +11,8 @@ let pair a b =
 let use_nullptr = "the null pointer is written `nullptr`"
 
 let may_be_null =
-  "it may be null, and how a check makes it usable is not decided yet"
+  "it may be null: check it first, as in `if (p)`, or write `p!` where it \
+   never is"
 
 let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   match (expected, found) with
@@ -90,6 +91,25 @@ let optional_pointer span ty =
     ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
     ~notes:[ may_be_null ] "a pointer that may be null must not be dereferenced"
 
+let not_optional span ~operator ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
+    (Format.asprintf "the operand of `%s` must be a pointer that may be null"
+       operator)
+
+let unset span name (ty : Ty.t) =
+  let notes =
+    match ty with
+    | Struct _ -> [ "a struct is assigned to as a whole, not by its members" ]
+    | Int | Bool | Void | Pointer _ | Optional _ | Nullptr | Error -> []
+  in
+  Diagnostic.error span ~label:"may not have a value yet" ~notes
+    (Format.asprintf "`%s` must be assigned before it is used" name)
+
+let no_initializer span =
+  Diagnostic.error span ~label:"no initializer"
+    "a module's variable must have an initializer"
+
 let no_address span =
   Diagnostic.error span ~label:"has no address"
     "`&` must be applied to a variable, a member or what a pointer points to"
@@ -110,18 +130,20 @@ let braced_scalar span ty =
     (Format.asprintf "a braced initializer for `%a` is" Ty.pp ty)
 
 let braced_unknown span =
-  Diagnostic.not_decided span
-    "a braced initializer where no type is required is"
+  Diagnostic.error span ~label:"of no known type"
+    ~notes:[ "write the type before it: `(T){ ... }`" ]
+    "the type of a braced initializer must be known where it is"
 
 let too_many_members span ty =
   Diagnostic.error span ~label:"no member left for this"
     (Format.asprintf "there must not be more values than `%a` has members" Ty.pp
        ty)
 
-let no_zero span ty =
-  Diagnostic.not_decided span
-    ~notes:[ "a pointer in it is never null, so it has no zero value" ]
-    (Format.asprintf "zero initialization of `%a` is" Ty.pp ty)
+let missing_members span names =
+  let missing = names |> List.map (Format.asprintf "`%s`") in
+  Diagnostic.error span
+    ~label:(Format.asprintf "missing %s" (String.concat ", " missing))
+    "a braced initializer must give every member a value"
 
 let arithmetic_on_bool span =
   Diagnostic.error span ~label:"arithmetic on `bool`"

@@ -1,0 +1,8 @@
+int*? none() { return nullptr; }
+
+int main() {
+    int n = 1;
+    int*? p = &n;
+    *p! = 0;
+    return *none()!;
+}

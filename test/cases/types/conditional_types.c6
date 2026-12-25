@@ -1,0 +1,11 @@
+void f(bool c, int* p, int*? q, void* v) {
+    int*? a = c ? p : nullptr;
+    auto b = c ? nullptr : p;
+    int* d = b;
+    void*? e = c ? p : v;
+    int* g = c ? p : q;
+    int h = c ? 1 : true;
+    bool i = (c ? 1 : 0);
+    auto j = c ? { 1 } : 2;
+    int k = c ? p : 1;
+}

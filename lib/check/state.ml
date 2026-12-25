@@ -11,6 +11,8 @@ type t = {
   mutable locals : Ty.t Symbols.t;
   mutable local_types : local_type Symbols.t;
   mutable next_label : int;
+  flow : Flow.t;
+  addressed : Symbol.Set.t;
 }
 
 let report st = Elaborate.report st.elaborate
@@ -34,7 +36,7 @@ let named st path : Ty.t =
       | Some Being_defined, _ -> reported Interface.defined_as_itself
       | None, None -> reported Interface.not_a_type)
 
-let create module_ ~resolved ~interface =
+let create module_ ~resolved ~interface file =
   let rec st =
     lazy
       {
@@ -47,6 +49,8 @@ let create module_ ~resolved ~interface =
         locals = Symbols.empty;
         local_types = Symbols.empty;
         next_label = 0;
+        flow = Flow.create ();
+        addressed = Uses.addressed resolved (Ast.syntax file);
       }
   in
   Lazy.force st

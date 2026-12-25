@@ -137,6 +137,14 @@ let rec expr st (e : Typed.expr) =
   | Conditional { condition = c; then_; else_ } ->
       select st (ty e.ty) (condition st c) ~then_:(expr st then_)
         ~else_:(expr st else_)
+  | Assert_present operand ->
+      map (expr st operand) (fun value ->
+          Core.Assert_present (ty operand.ty, value))
+  | Default { value; default } ->
+      let value = expr st value |> hold st (operand_ty value) in
+      select st (ty e.ty)
+        (map value (fun value -> Core.Is_nonzero value))
+        ~then_:(pure value.value) ~else_:(expr st default)
   | Step { target; direction; value } -> step st e.ty target direction value
   | Call { callee; args } ->
       let result = temporary st (ty e.ty) in

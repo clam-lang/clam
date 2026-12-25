@@ -15,17 +15,19 @@ val type_as_value : Source.Span.t -> Diagnostic.t
 val not_a_pointer : Source.Span.t -> Ty.t -> Diagnostic.t
 val void_pointer : Source.Span.t -> Diagnostic.t
 val optional_pointer : Source.Span.t -> Ty.t -> Diagnostic.t
+val not_optional : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
+
+val unset : Source.Span.t -> string -> Ty.t -> Diagnostic.t
+(** Of a variable that some path has given no value. *)
+
+val no_initializer : Source.Span.t -> Diagnostic.t
 val no_address : Source.Span.t -> Diagnostic.t
 val no_members : Source.Span.t -> Ty.t -> Diagnostic.t
 val no_member : Source.Span.t -> name:string -> Ty.t -> Diagnostic.t
 val braced_scalar : Source.Span.t -> Ty.t -> Diagnostic.t
 val braced_unknown : Source.Span.t -> Diagnostic.t
 val too_many_members : Source.Span.t -> Ty.t -> Diagnostic.t
-
-val no_zero : Source.Span.t -> Ty.t -> Diagnostic.t
-(** Undecided: what zero initialization means for a pointer that is never null.
-*)
-
+val missing_members : Source.Span.t -> string list -> Diagnostic.t
 val arithmetic_on_bool : Source.Span.t -> Diagnostic.t
 val does_not_fit : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_a_value : Source.Span.t -> Diagnostic.t

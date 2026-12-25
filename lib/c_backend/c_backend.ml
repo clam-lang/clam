@@ -85,6 +85,8 @@ let rec pp_expr ppf = function
   | Make_struct (id, values) ->
       Format.fprintf ppf "(%a){%a}" pp_struct id (pp_commas pp_expr) values
   | Cast (ty, e) -> Format.fprintf ppf "((%a)%a)" pp_ty ty pp_expr e
+  | Assert_present (ty, e) ->
+      Format.fprintf ppf "((%a)c6_present(%a))" pp_ty ty pp_expr e
   | Arith (op, a, b) -> pp_arith ppf (spelling op) a b
   | Bit_not e -> Format.fprintf ppf "(~%a)" pp_expr e
   | Compare (op, a, b) ->

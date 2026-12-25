@@ -17,7 +17,7 @@ type T = int;
 int main() {
     T n = 1;
     type T = struct { int v; T*? next; };
-    T a = { 2 };
+    T a = { 2, nullptr };
     T b = { 3, &a };
     print(n); print(a.v); print(b.v);
     if (b.next == &a) print(4);

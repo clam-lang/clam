@@ -17,3 +17,7 @@ val eval : Typed.expr -> (Typed.constant, error) result
 
 val truth : Typed.constant -> bool
 (** As a condition. *)
+
+val is_true : Typed.expr -> bool
+(** Whether a condition is a constant that is true. One that was reported is
+    taken to be, so that the end of a loop on it is not reported too. *)

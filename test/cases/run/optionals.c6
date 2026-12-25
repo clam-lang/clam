@@ -1,0 +1,63 @@
+type Node = struct { int value; Node*? next; };
+
+int sum(Node*? head) {
+    int total = 0;
+    for (Node*? n = head; n; n = n.next) total += n.value;
+    return total;
+}
+
+int length(Node*? n) {
+    int count = 0;
+    while (n != nullptr) {
+        count++;
+        n = n.next;
+    }
+    return count;
+}
+
+int first(Node*? n) {
+    if (n == nullptr) return -1;
+    return n.value;
+}
+
+int second(Node*? n) {
+    if (!n || !n.next) return -1;
+    return n.next!.value;
+}
+
+Node* fallback(Node* n) {
+    digit(9);
+    return n;
+}
+
+extern int putchar(int c);
+void digit(int n) { putchar('0' + n); putchar('\n'); }
+
+Node*? none() { return nullptr; }
+
+int main() {
+    Node c = { 3, nullptr };
+    Node b = { 2, &c };
+    Node a = { 1, &b };
+    digit(sum(&a));
+    digit(length(&a));
+    digit(first(&b));
+    digit(-first(nullptr));
+    digit(second(&b));
+    digit(-second(&c));
+
+    digit((a.next ?? fallback(&c)).value);
+    digit((none() ?? fallback(&c)).value);
+    digit((none() ?? c.next ?? &a).value);
+    Node*? still = none() ?? c.next;
+    digit(still ? 1 : 0);
+
+    Node*? p = a.next;
+    digit(p ? p.value : 0);
+    digit(p && p.value == 2 ? 1 : 0);
+    auto q = p!.value == 2 ? &c : nullptr;
+    digit(q!.value);
+    Node d = p == nullptr ? { 8, nullptr } : { 9, p };
+    digit(d.value);
+    return 0;
+}

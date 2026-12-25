@@ -2,7 +2,7 @@ error: expected a value of type `int*`
     ┌─ pointers.c6:4:9
   4 │      p = q;
     │          ^ has type `int*?`
-    = it may be null, and how a check makes it usable is not decided yet
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
 error: expected a value of type `int*`
     ┌─ pointers.c6:5:9
   5 │      p = nullptr;
@@ -22,7 +22,7 @@ error: expected a value of type `void*`
     ┌─ pointers.c6:9:9
   9 │      v = q;
     │          ^ has type `int*?`
-    = it may be null, and how a check makes it usable is not decided yet
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
 error: expected a value of type `int*`
     ┌─ pointers.c6:11:9
  11 │      p = v;
@@ -51,7 +51,7 @@ error: a pointer that may be null must not be dereferenced
     ┌─ pointers.c6:17:5
  17 │      *q = 1;
     │      ^^ has type `int*?`
-    = it may be null, and how a check makes it usable is not decided yet
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
 error: a `void*` must not be dereferenced
     ┌─ pointers.c6:18:5
  18 │      *v = 1;
@@ -64,7 +64,7 @@ error: a pointer that may be null must not be dereferenced
     ┌─ pointers.c6:20:5
  20 │      maybe.x = 1;
     │      ^^^^^ has type `P*?`
-    = it may be null, and how a check makes it usable is not decided yet
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
 error: only a struct has members
     ┌─ pointers.c6:21:5
  21 │      p.x = 1;
@@ -145,11 +145,6 @@ error: both operands of `?:` must have the same type
     ┌─ pointers.c6:46:5
  46 │      n ? p : b;
     │      ^^^^^^^^^ `int*` and `bool*`
-error: both operands of `?:` must have the same type
-    ┌─ pointers.c6:47:5
- 47 │      n ? p : nullptr;
-    │      ^^^^^^^^^^^^^^^ `int*` and `nullptr_t`
-    = a `T*` is never null
 error: a `switch` must be on an integer or a `bool`
     ┌─ pointers.c6:51:12
  51 │      switch (p) { case 1: }

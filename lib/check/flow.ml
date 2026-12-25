@@ -1,65 +1,68 @@
-open Typed
+module Set = Symbol.Set
+module Points = Map.Make (Int)
 
-type t = Reachable | Unreachable
+type reach = Reachable | Unreachable
+type facts = { reach : reach; unset : Set.t; present : Set.t }
+type point = int
 
-let always_true condition =
-  match Constant.eval condition with
-  | Ok value -> Constant.truth value
-  | Error Already_reported -> true
-  | Error (Not_constant | Undefined _) -> false
+type t = {
+  mutable here : facts;
+  mutable waiting : facts Points.t;  (** what holds at each [goto], joined *)
+  mutable next : point;
+}
 
-(* Whether a `break` in some statements leaves the loop or `switch` [label]. *)
-let rec breaks label stmts = List.exists (stmt_breaks label) stmts
-
-and stmt_breaks label = function
-  | Break target -> target = label
-  | Block body | While { body; _ } | Do { body; _ } | For { body; _ } ->
-      breaks label body
-  | If { then_; else_; _ } -> breaks label then_ || breaks label else_
-  | Switch { clauses; _ } ->
-      List.exists (fun ({ body; _ } : clause) -> breaks label body) clauses
-  | Local _ | Assign _ | Expr _ | Return _ | Continue _ | Invalid_stmt -> false
+let nothing = { reach = Reachable; unset = Set.empty; present = Set.empty }
+let create () = { here = nothing; waiting = Points.empty; next = 0 }
+let here t = t.here
+let go_on t facts = t.here <- facts
+let start t = go_on t nothing
+let stop t = go_on t { t.here with reach = Unreachable }
 
 let either a b =
-  match (a, b) with
-  | Unreachable, Unreachable -> Unreachable
-  | Reachable, _ | _, Reachable -> Reachable
+  match (a.reach, b.reach) with
+  | Unreachable, _ -> b
+  | Reachable, Unreachable -> a
+  | Reachable, Reachable ->
+      {
+        reach = Reachable;
+        unset = Set.union a.unset b.unset;
+        present = Set.inter a.present b.present;
+      }
 
-let after_loop label ~endless body =
-  if endless && not (breaks label body) then Unreachable else Reachable
+let point t =
+  let point = t.next in
+  t.next <- point + 1;
+  point
 
-let is_default = function Default -> true | Value _ -> false
+let from_gotos t point facts =
+  Points.find_opt point t.waiting
+  |> Option.fold ~none:facts ~some:(either facts)
 
-let rec after_stmt = function
-  | Return _ | Break _ | Continue _ | Invalid_stmt -> Unreachable
-  | Local _ | Assign _ | Expr _ -> Reachable
-  | Block body -> after body
-  | If { then_; else_; _ } -> either (after then_) (after else_)
-  | While { label; header = { condition; _ }; body }
-  | Do { label; condition; body } ->
-      after_loop label ~endless:(always_true condition) body
-  | For { label; condition; body; _ } ->
-      let endless = Option.fold ~none:true ~some:always_true condition in
-      after_loop label ~endless body
-  | Switch { label; clauses; _ } -> after_switch label clauses
+let goto t point =
+  t.waiting <- Points.add point (from_gotos t point t.here) t.waiting;
+  stop t
 
-(* The end of a clause that falls through is the next one's concern. *)
-and after_switch label clauses =
-  let is_left { body; ending; _ } =
-    breaks label body
-    ||
-    match (ending, after body) with
-    | Leaves, Reachable -> true
-    | Leaves, Unreachable | Falls_through, _ -> false
-  in
-  let has_default =
-    List.exists (fun clause -> List.exists is_default clause.cases) clauses
-  in
-  if has_default && not (List.exists is_left clauses) then Unreachable
-  else Reachable
+let arrive t point = go_on t (from_gotos t point t.here)
 
-and after stmts =
-  let is_left stmt =
-    match after_stmt stmt with Reachable -> true | Unreachable -> false
-  in
-  if List.for_all is_left stmts then Reachable else Unreachable
+let is_reachable t =
+  match t.here.reach with Reachable -> true | Unreachable -> false
+
+let with_present symbol facts =
+  { facts with present = Set.add symbol facts.present }
+
+let declare t symbol =
+  go_on t { t.here with unset = Set.add symbol t.here.unset }
+
+let assign t symbol =
+  go_on t
+    {
+      t.here with
+      unset = Set.remove symbol t.here.unset;
+      present = Set.remove symbol t.here.present;
+    }
+
+let is_unset t symbol = is_reachable t && Set.mem symbol t.here.unset
+let is_present t symbol = Set.mem symbol t.here.present
+
+let forget t symbols =
+  go_on t { t.here with present = Set.diff t.here.present symbols }

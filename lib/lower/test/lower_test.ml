@@ -90,7 +90,7 @@ let%expect_test "an int as a condition is compared with zero" =
     |}]
 
 let%expect_test "compound assignment reads the variable first" =
-  show "int x; int f() { return 1; } void g() { x += f(); }";
+  show "int x = 0; int f() { return 1; } void g() { x += f(); }";
   [%expect
     {|
     import x#0: int32

@@ -31,10 +31,6 @@ val reconcile : t -> t -> t
 val holds_by_value : structs -> Struct_id.t -> t -> bool
 (** Whether a value of the type has one of the struct in it. *)
 
-val has_zero : structs -> t -> bool
-(** Whether the type has a value for zero initialisation. A pointer that is
-    never null has none. *)
-
 val has_unknown_params : signature -> bool
 (** Whether the type of a parameter was reported, as in `f(void)`. The number of
     parameters says nothing then. *)

@@ -32,6 +32,10 @@ and desc =
   | And of expr * expr
   | Or of expr * expr
   | Conditional of { condition : expr; then_ : expr; else_ : expr }
+  | Assert_present of expr  (** [p!], of an optional *)
+  | Default of { value : expr; default : expr }
+      (** [p ?? q]: [value] is an optional, and [default] has the type of the
+          whole *)
   | Step of { target : place; direction : direction; value : step_value }
   | Invalid  (** what was here has been reported *)
 

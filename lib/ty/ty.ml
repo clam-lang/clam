@@ -62,12 +62,6 @@ let holds_by_value structs target ty =
   in
   go [] ty
 
-let rec has_zero structs = function
-  | Int | Bool | Void | Optional _ | Nullptr | Error -> true
-  | Pointer _ -> false
-  | Struct id ->
-      fields structs id |> List.for_all (fun field -> has_zero structs field.ty)
-
 let pp_with pp_struct =
   let rec pp ppf = function
     | Int -> Format.pp_print_string ppf "int"

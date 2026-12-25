@@ -17,8 +17,11 @@ Every declaration of a name must have the same type. The parts that differ becom
 
 - An expression is checked against a type (`expr`) or its type is found (`infer`). `expr` inserts a `Coerce` where the types differ and `Ty.coerces` allows it. `==`, `!=` and `?:` do the same to one operand.
 - `locate` says whether an expression is in a place, as a variable, a member of one or what a pointer points to is, or only a value. Reading, assigning to and taking the address of an expression all go through it.
-- A braced initializer becomes `Members`, with every member once: those that were written, in that order, then the zero values of the rest. Zero initialization of a type with a `T*` in it is not decided, and is reported.
+- A braced initializer becomes `Members`, with every member once, in the order written. One that is left out is reported.
+- The type that is required of a `?:` is required of each branch, so that a branch can be a braced initializer.
 - A literal, or arithmetic on nothing but literals, is *untyped* (`is_untyped`). It takes the type its context requires, or the other operand's. With neither it is an `int`, and a literal that needs a wider type is not implemented.
 - `Constant.eval` evaluates the initializer of a module's variable, which can be a struct or the address of a module's variable. It rejects what a check would stop at run time.
 - `Statement` gives each loop and `switch` a `Typed.label`, and finds the one that each `break` and `continue` means. `fallthrough;` becomes the `ending` of its clause.
-- `Flow` decides whether the end of a body can be reached. A `return 0` is added to a function named `main` that returns `int`. This applies in every module, since a module is compiled without knowing whether it is the root.
+- `Flow` holds what is known at the point the check has reached: whether control can get there, which variables may have no value yet, and which optionals were found not to be null. `Statement` moves it along the paths of the function: `goto` and `arrive` join what is known where paths meet, as after a `break`. `Expression.condition` gives what is known where a condition holds and where it fails.
+- An optional variable found not to be null is loaded as a `T*`. This is only for a variable whose address is taken nowhere in the module (`State.addressed`). At the start of a loop, everything the loop assigns to anywhere is forgotten (`Uses.assigned`), so one pass is enough.
+- Where the end of a body can be reached, a `return 0` is added to a function named `main` that returns `int`. This applies in every module, since a module is compiled without knowing whether it is the root.

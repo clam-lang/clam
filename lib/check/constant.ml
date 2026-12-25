@@ -90,7 +90,11 @@ let rec eval (e : expr) =
   | Address_of place -> address place
   | Coerce e -> eval e
   | Members members -> struct_value members
-  | Load _ | Member_of _ | Call _ | Step _ -> Error Not_constant
+  | Default { value; default } ->
+      let* value = eval value in
+      if truth value then Ok value else eval default
+  | Load _ | Member_of _ | Call _ | Step _ | Assert_present _ ->
+      Error Not_constant
   | Invalid -> Error Already_reported
 
 and address = function
@@ -124,3 +128,9 @@ and unary f e =
 and condition e =
   let* value = eval e in
   Ok (Bool_value (truth value))
+
+let is_true condition =
+  match eval condition with
+  | Ok value -> truth value
+  | Error Already_reported -> true
+  | Error (Not_constant | Undefined _) -> false
