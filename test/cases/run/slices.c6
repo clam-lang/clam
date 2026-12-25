@@ -66,5 +66,8 @@ int main() {
     chosen = !yes ? { 1, 2 } : a;
     line(sum(chosen));
     if (yes && sum({ 1, 2, 3 }) == 6) line(1);
+    auto either = yes ? a : chosen;
+    line(either[0]);
+    line(sum(yes ? chosen : a));
     return 0;
 }

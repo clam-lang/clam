@@ -998,12 +998,11 @@ and operands_in st lhs rhs ~in_lhs ~in_rhs : Typed.expr * Typed.expr =
 
 (* As C has it for pointers, one operand coerces to the type of the other. *)
 and common_type st e ~operator (lhs : Typed.expr) (rhs : Typed.expr) =
-  let coerce (value : Typed.expr) ty = typed (Coerce value) ty in
   match (lhs.ty, rhs.ty) with
   | Error, _ | _, Error -> (lhs, rhs, Ty.Error)
   | a, b when Ty.agrees a b -> (lhs, rhs, a)
-  | a, b when Ty.coerces ~from:a ~into:b -> (coerce lhs b, rhs, b)
-  | a, b when Ty.coerces ~from:b ~into:a -> (lhs, coerce rhs a, a)
+  | a, b when Ty.coerces ~from:a ~into:b -> (coerce st e lhs ~into:b, rhs, b)
+  | a, b when Ty.coerces ~from:b ~into:a -> (lhs, coerce st e rhs ~into:a, a)
   | a, b ->
       ignore
         (reject st e (fun span ->
