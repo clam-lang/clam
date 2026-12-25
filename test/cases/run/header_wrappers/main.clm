@@ -26,7 +26,7 @@ int main() {
     for (int i = 0; i < 3; i++) c::printf(c"%d ", own::limits[i]);
     c::printf(c"\n");
     const char* escapes = own::ESCAPES;
-    for (int i = 0; i < 20; i++) c::printf(c"%02x", (unsigned char)escapes[i]);
+    for (int i = 0; i < 19; i++) c::printf(c"%02x", (unsigned char)escapes[i]);
     c::printf(c"\n");
 
     int[2] by = { 100, 200 };
