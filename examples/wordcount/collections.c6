@@ -28,9 +28,7 @@ module sorted_map(key : Ord) {
 
     bool insert<V>(Map<V>* m, key::Key k, V v) {
         if (m.len == m.entries.len) {
-            Entry<V>[]? bigger = mem::grow(m.entries, m.len * 2 + 8);
-            if (!bigger) return false;
-            m.entries = bigger;
+            if (!mem::grow(&m.entries, m.len * 2 + 8)) return false;
         }
         size_t i = lower_bound(m, k);
         for (size_t j = m.len; j > i; j--) m.entries[j] = m.entries[j - 1];

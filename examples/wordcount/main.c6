@@ -33,18 +33,18 @@ Token next(Scanner* s) {
     return { .word = s.text[start..s.pos] };
 }
 
-int main(int argc, char** argv) {
-    if (argc < 2) return 2;
+int main(char*[] args) {
+    if (args.len < 2) return 2;
 
-    stdio::FILE*? f = stdio::fopen(argv[1], c"r");
+    stdio::FILE*? f = stdio::fopen(args[1], c"r");
     if (!f) return 1;
     defer stdio::fclose(f);
 
-    char[65536] buf;
+    char[65536] buf = {};
     char[] text = buf;
     size_t n = stdio::fread(text.ptr, 1, text.len, f);
 
-    counts::Map<size_t> seen = {};
+    counts::Map<size_t> seen = { .entries = {}, .len = 0 };
     Scanner s = { .text = text[0..n], .pos = 0 };
 
     scan: while (true) {
