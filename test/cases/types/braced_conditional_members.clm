@@ -1,0 +1,17 @@
+type P = struct { int x; int y; };
+type W = struct { P p; };
+type N = struct { int n; };
+type Shape = enum union { P corner; int side; };
+
+void f(bool c, P a, P b, N n) {
+    W accepted = { c ? a : { 1, 2 } };
+    W missing = { .p = c ? { 1 } : { 3, 4 } };
+    W too_many = { c ? { 1, 2 } : { 3, 4, 5 } };
+    W numbers = { c ? 1 : 2 };
+    W one_number = { .p = c ? { 1, 2 } : 3 };
+    W other_struct = { (c ? { 1, 2 } : n) };
+    P[1] elements = { c ? { .z = 1 } : b };
+    Shape shape = { .corner = c ? { 1, 2 } : { 3 } };
+    N scalar = { c ? { 1 } : 2 };
+    auto unknown = { c ? { 1, 2 } : { 3, 4 } };
+}

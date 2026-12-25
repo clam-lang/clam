@@ -1,0 +1,43 @@
+module c = #include "<stdio.h>";
+
+type P = struct { int x; int y; };
+type W = struct { P p; int z; };
+type Shape = enum union { P corner; int side; };
+
+W pick(bool first) {
+    return { .p = first ? { 1, 2 } : { 3, 4 }, .z = first ? 5 : 6 };
+}
+
+int size(Shape shape) {
+    switch (shape) {
+        case .corner(p): return p.x * p.y;
+        case .side(n): return n;
+    }
+}
+
+void show(bool c, bool d) {
+    W w = pick(c);
+    c::printf(c"%d %d %d\n", w.p.x, w.p.y, w.z);
+
+    P a = { 10, 11 };
+    P b = { 12, 13 };
+    P[4] ps = {
+        c ? { 1, 2 } : { 3, 4 },
+        (c ? a : { 5, 6 }),
+        c ? { 7, 8 } : (d ? b : { 9, 9 }),
+        c ? a : b,
+    };
+    for (size_t i = 0; i < 4; i++) c::printf(c"%d %d\n", ps[i].x, ps[i].y);
+
+    int[2][2] rows = { c ? { 1, 2 } : { 3, 4 }, { 5, 6 } };
+    P[] slice = { { 1, 1 }, c ? { 2, 2 } : {} };
+    Shape shape = { .corner = c ? { 2, 3 } : { 4, 5 } };
+    c::printf(c"%d %d %d\n", rows[0][1], slice[1].x, size(shape));
+}
+
+int main() {
+    show(true, false);
+    show(false, true);
+    show(false, false);
+    return 0;
+}
