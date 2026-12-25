@@ -70,28 +70,20 @@ let%expect_test "switch and continue" =
                 goto clam_end_1;
             }
             {
-                {
-                    {
-                        {
-                            {
-                                switch (clam_0_n) {
-                                    case 1: case (-2): goto clam_end_4;
-                                    default: goto clam_end_5;
-                                }
-                            }
-                            clam_end_4:;
-                            {
-                                goto clam_end_2;
-                            }
-                        }
-                        clam_end_5:;
-                        {
-                            clam_0_n = 0;
-                        }
-                    }
-                    clam_end_3:;
-                    clam_0_n = 1;
+                switch (clam_0_n) {
+                    case 1: case (-2): goto clam_end_4;
+                    default: goto clam_end_5;
                 }
+                clam_end_4:;
+                {
+                    goto clam_end_2;
+                }
+                clam_end_5:;
+                {
+                    clam_0_n = 0;
+                }
+                clam_end_3:;
+                clam_0_n = 1;
             }
             clam_end_2:;
         }

@@ -394,7 +394,7 @@ let rec pp_stmt tags ppf = function
       Format.fprintf ppf "while (true) %a@,%a:;" (pp_block tags) body pp_label
         label
   | Labeled (label, body) ->
-      Format.fprintf ppf "%a@,%a:;" (pp_block tags) body pp_label label
+      Format.fprintf ppf "%a%a:;" (pp_flat tags) body pp_label label
   | Break label -> pp_break ppf label
   | Fail { failure; at } ->
       Format.fprintf ppf "clam_fail(clam_file, %a, \"%s\");" pp_position at
@@ -471,6 +471,12 @@ and pp_argument tags ppf (param, value) =
   | Some (((Struct _ | Array _ | Slice _) as ty), written) ->
       Format.fprintf ppf "*(typeof(%s)*)(%a[1]){%a}" written (pp_ty tags) ty
         (pp_expr tags) value
+
+(* Without braces, as clang takes no more than 2048 pairs inside one another and
+   each case of a `switch` has the ones before it in its block. Every local has a
+   name of its own, and C lets a `goto` skip a declaration. *)
+and pp_flat tags ppf body =
+  List.iter (Format.fprintf ppf "%a@," (pp_stmt tags)) body
 
 and pp_block tags ppf body =
   Format.fprintf ppf "{%a@,}"

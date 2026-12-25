@@ -45,18 +45,16 @@ void clam_loops_for_(int clam_9_n) {
             }
             {
                 {
-                    {
-                        if ((clam_10_i == 3)) {
-                            goto clam_end_12;
-                        }
+                    if ((clam_10_i == 3)) {
+                        goto clam_end_12;
                     }
-                    {
-                        if ((clam_10_i == 5)) {
-                            goto clam_end_11;
-                        }
-                    }
-                    clam_loops_use(clam_10_i);
                 }
+                {
+                    if ((clam_10_i == 5)) {
+                        goto clam_end_11;
+                    }
+                }
+                clam_loops_use(clam_10_i);
             }
             clam_end_12:;
             int clam_13_tmp = clam_10_i;
@@ -70,23 +68,21 @@ void clam_loops_named(int clam_14_n) {
     {
         while (true) {
             {
-                {
-                    while (true) {
-                        if (true) {
-                        } else {
-                            goto clam_end_17;
-                        }
-                        {
-                            {
-                                if ((clam_14_n == 1)) {
-                                    goto clam_end_16;
-                                }
-                            }
-                            goto clam_end_15;
-                        }
+                while (true) {
+                    if (true) {
+                    } else {
+                        goto clam_end_17;
                     }
-                    clam_end_17:;
+                    {
+                        {
+                            if ((clam_14_n == 1)) {
+                                goto clam_end_16;
+                            }
+                        }
+                        goto clam_end_15;
+                    }
                 }
+                clam_end_17:;
             }
             clam_end_16:;
         }
