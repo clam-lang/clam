@@ -4,4 +4,4 @@
  (package clam)
  (flags
   (:standard -open Stdx))
- (libraries stdx cmdliner unix driver build_plan flags))
+ (libraries stdx cmdliner unix fs driver build_plan flags))

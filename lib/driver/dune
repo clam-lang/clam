@@ -5,6 +5,7 @@
  (libraries
   stdx
   unix
+  fs
   source
   lexer
   parser

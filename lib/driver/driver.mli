@@ -75,13 +75,13 @@ val header : string
 (** `clam.h`, which the C of every module and {!runtime} include. *)
 
 type scanned = {
-  implementation : string;
-  interfaces : string list;
+  implementation : Path.t;
+  interfaces : Path.t list;
       (** the files that compiling it reads for the module's own interface and
           for each module it includes itself *)
 }
 
-val scan : string -> (scanned list, failure) result
+val scan : Path.t -> (scanned list, failure) result
 (** The modules of the program whose root is a [.clm] file, the root first. The
     files are only parsed. A module that cannot be found is left out, as
     compiling the one that includes it reports it. *)

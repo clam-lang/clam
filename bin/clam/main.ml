@@ -7,25 +7,25 @@ let failed = 2
 
 (* Programs *)
 
-let is_executable path =
-  match Unix.access path [ X_OK ] with
-  | () -> not (Sys.is_directory path)
-  | exception Unix.Unix_error _ -> false
+type tools = { compiler : Path.t; ninja : Path.t }
 
-let on_path name =
-  Sys.getenv_opt "PATH" |> Option.value ~default:"" |> String.split_on_char ':'
-  |> List.map (fun directory -> Filename.concat directory name)
-  |> List.find_opt is_executable
-
-let find_program name =
-  match on_path name with
+let require name =
+  match Programs.find name with
   | Some path -> path
   | None -> raise (Failed (Format.asprintf "`%s` is not on the PATH" name))
 
 (* The one that was installed with this program, if there is one. *)
 let find_compiler () =
-  let beside = Filename.concat (Filename.dirname Sys.executable_name) "clamc" in
-  if is_executable beside then beside else find_program "clamc"
+  let beside =
+    Path.of_string Sys.executable_name
+    |> Path.parent
+    |> Option.map (fun directory -> Path.(directory / "clamc"))
+  in
+  match beside with
+  | Some path when Fs.is_executable path -> path
+  | Some _ | None -> require "clamc"
+
+let find_tools () = { compiler = find_compiler (); ninja = require "ninja" }
 
 (* Running ninja *)
 
@@ -56,16 +56,17 @@ let print_output detail channel =
   | Only_errors -> print_errors channel
   | Each_step -> In_channel.input_all channel |> prerr_string
 
-let run_ninja ~manifest ~targets ~jobs ~detail =
+let run_ninja ninja ~manifest ~targets ~jobs ~detail =
   let jobs = Option.to_list jobs |> List.map (Format.asprintf "-j%d") in
   let quiet =
     match detail with Only_errors -> [ "--quiet" ] | Each_step -> []
   in
-  let args = [ "ninja"; "-k"; "0"; "-f"; manifest ] @ quiet @ jobs @ targets in
+  let args =
+    [ "-k"; "0"; "-f"; Path.to_string manifest ] @ quiet @ jobs @ targets
+  in
   let read, write = Unix.pipe ~cloexec:true () in
   let pid =
-    Unix.create_process (find_program "ninja") (Array.of_list args) Unix.stdin
-      write write
+    Programs.start ninja args ~stdin:Unix.stdin ~stdout:write ~stderr:write
   in
   Unix.close write;
   let channel = Unix.in_channel_of_descr read in
@@ -77,31 +78,22 @@ let run_ninja ~manifest ~targets ~jobs ~detail =
 
 (* Files *)
 
-let rec make_directory path =
-  if not (Sys.file_exists path) then (
-    make_directory (Filename.dirname path);
-    try Sys.mkdir path 0o777 with Sys_error _ when Sys.file_exists path -> ())
-
 (* So that two builds do not run ninja in one directory at once. The system
    releases the lock when the program ends, in any way. *)
 let with_lock directory f =
-  let path = Filename.concat directory "lock" in
-  let lock = Unix.openfile path [ O_RDWR; O_CREAT; O_CLOEXEC ] 0o666 in
+  let path = Path.(directory / "lock") in
+  let lock =
+    Unix.openfile (Path.to_string path) [ O_RDWR; O_CREAT; O_CLOEXEC ] 0o666
+  in
   Fun.protect ~finally:(fun () -> Unix.close lock) @@ fun () ->
   Unix.lockf lock F_LOCK 0;
   f ()
-
-let read path = In_channel.with_open_bin path In_channel.input_all
-
-let write path text =
-  Out_channel.with_open_bin path (fun channel ->
-      Out_channel.output_string channel text)
 
 (* Commands *)
 
 type settings = {
   options : Build_plan.options;
-  build_dir : string option;
+  build_dir : Path.t option;
   jobs : int option;
   detail : detail;
 }
@@ -114,36 +106,40 @@ let scan path =
 
 (* Those of every module, also of one that did not have to be compiled again. *)
 let print_warnings plan =
-  Build_plan.warnings plan
-  |> List.filter Sys.file_exists
-  |> List.iter (fun path -> prerr_string (read path))
+  Build_plan.warnings plan |> List.filter Fs.exists
+  |> List.iter (fun path -> prerr_string (Fs.read path))
 
 (* How far a program is built. *)
 type goal = Check | Executable
 
 (* The path of the executable, if there are no errors. It is only made if that
    is the goal. *)
-let build goal { options; build_dir; jobs; detail } ~output file =
-  let name = Filename.remove_extension (Filename.basename file) in
+let build goal tools { options; build_dir; jobs; detail } ~output ~name file =
   let build_dir =
-    Option.value build_dir ~default:(Filename.concat "target" name)
+    Option.value build_dir ~default:Path.(of_string "target" / name)
   in
-  let output = Option.value output ~default:(Filename.concat build_dir name) in
+  let output = Option.value output ~default:Path.(build_dir / name) in
   let root, others = scan file in
-  let compiler = find_compiler () in
   let plan : Build_plan.t =
-    { compiler; build_dir; options; root; others; output }
+    { compiler = tools.compiler; build_dir; options; root; others; output }
   in
-  make_directory build_dir;
+  Fs.make_directory build_dir;
   with_lock build_dir @@ fun () ->
-  let manifest = Filename.concat build_dir "build.ninja" in
-  write manifest (Build_plan.ninja plan);
+  let manifest = Path.(build_dir / "build.ninja") in
+  Fs.write manifest (Build_plan.ninja plan);
   let targets =
-    match goal with Check -> [ Build_plan.checked plan ] | Executable -> []
+    match goal with
+    | Check -> [ Path.to_string (Build_plan.checked plan) ]
+    | Executable -> []
   in
-  let result = run_ninja ~manifest ~targets ~jobs ~detail in
+  let result = run_ninja tools.ninja ~manifest ~targets ~jobs ~detail in
   print_warnings plan;
   Result.map (fun () -> output) result
+
+let build_file goal settings ~output file =
+  match Path.file_stem file with
+  | Some name -> build goal (find_tools ()) settings ~output ~name file
+  | None -> raise (Failed (Format.asprintf "`%a` is not a file" Path.pp file))
 
 let reporting f =
   let fail message =
@@ -158,7 +154,9 @@ let reporting f =
 
 let build_command goal settings output file =
   reporting @@ fun () ->
-  match build goal settings ~output file with Ok _ -> 0 | Error () -> failed
+  match build_file goal settings ~output file with
+  | Ok _ -> 0
+  | Error () -> failed
 
 (* As a shell reports it. *)
 let exit_status : Unix.process_status -> int = function
@@ -166,32 +164,33 @@ let exit_status : Unix.process_status -> int = function
   | WSIGNALED signal | WSTOPPED signal -> 128 + Sys.signal_to_int signal
 
 let execute program =
-  let program =
-    if Filename.is_implicit program then
-      Filename.concat Filename.current_dir_name program
-    else program
-  in
   let pid =
-    Unix.create_process program [| program |] Unix.stdin Unix.stdout Unix.stderr
+    Programs.start program [] ~stdin:Unix.stdin ~stdout:Unix.stdout
+      ~stderr:Unix.stderr
   in
   let _, status = Unix.waitpid [] pid in
   exit_status status
 
 let run_command settings file =
   reporting @@ fun () ->
-  match build Executable settings ~output:None file with
+  match build_file Executable settings ~output:None file with
   | Ok program -> execute program
   | Error () -> failed
 
+(* `Arg.path` gives a string. *)
+let some_path =
+  Arg.some @@ Arg.conv ((fun text -> Ok (Path.of_string text)), Path.pp)
+
+let paths = Term.map (List.map Path.of_string)
+
 let settings =
   let library_paths =
-    Flags.each "L" ~docv:"DIR" ~doc:"Look for libraries in $(docv)."
+    Flags.each "L" ~docv:"DIR" ~doc:"Look for libraries in $(docv)." |> paths
   in
   let libraries = Flags.each "l" ~docv:"LIBRARY" ~doc:"Link with $(docv)." in
   let build_dir =
     Arg.(
-      value
-      & opt (some string) None
+      value & opt some_path None
       & info [ "build-dir" ] ~docv:"DIR"
           ~doc:"Keep the build's files in $(docv), not in `target/NAME`.")
   in
@@ -214,15 +213,14 @@ let settings =
     { options; build_dir; jobs; detail }
   in
   Term.(
-    const make $ Flags.include_paths $ Flags.defines $ library_paths $ libraries
-    $ build_dir $ jobs $ detail)
+    const make $ paths Flags.include_paths $ Flags.defines $ library_paths
+    $ libraries $ build_dir $ jobs $ detail)
 
-let file = Arg.(required & pos 0 (some string) None & info [] ~docv:"FILE")
+let file = Arg.(required & pos 0 some_path None & info [] ~docv:"FILE")
 
 let output =
   Arg.(
-    value
-    & opt (some string) None
+    value & opt some_path None
     & info [ "o" ] ~docv:"OUT"
         ~doc:"Write the executable to $(docv), not among the build's files.")
 

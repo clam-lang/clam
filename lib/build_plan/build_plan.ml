@@ -1,17 +1,17 @@
 type options = {
-  include_paths : string list;
+  include_paths : Path.t list;
   defines : string list;
-  library_paths : string list;
+  library_paths : Path.t list;
   libraries : string list;
 }
 
 type t = {
-  compiler : string;
-  build_dir : string;
+  compiler : Path.t;
+  build_dir : Path.t;
   options : options;
   root : Driver.scanned;
   others : Driver.scanned list;
-  output : string;
+  output : Path.t;
 }
 
 (* Writing ninja *)
@@ -23,63 +23,66 @@ let escape ~special text =
   |> List.of_seq |> String.concat ""
 
 (* In a `build` line. *)
-let path = escape ~special:[ '$'; ' '; ':' ]
+let path path = Path.to_string path |> escape ~special:[ '$'; ' '; ':' ]
 let paths list = List.map path list |> String.concat " "
 
 (* A word of a command, for the shell and then for ninja. *)
 let word text = escape ~special:[ '$' ] (Filename.quote text)
 let words list = List.map word list |> String.concat " "
 let flags letter values = List.map (Format.asprintf "-%s%s" letter) values
+let path_flags letter paths = List.map Path.to_string paths |> flags letter
 
-(* Two modules of a program can have the same name, so the files have a digest of
-   the path in theirs. *)
-let base t ({ implementation; _ } : Driver.scanned) =
-  let digest = Digest.to_hex (Digest.string implementation) in
-  let name = Filename.remove_extension (Filename.basename implementation) in
-  Filename.concat t.build_dir
-    (Format.asprintf "%s-%s" name (String.take 8 digest))
+(* What the names of a module's files start with. Two modules of a program can
+   have the same name, so it has a digest of the path. *)
+let base ({ implementation; _ } : Driver.scanned) =
+  let digest = Digest.to_hex (Digest.string (Path.to_string implementation)) in
+  match Path.file_stem implementation with
+  | Some name -> Format.asprintf "%s-%s" name (String.take 8 digest)
+  | None -> failwith "a module's file has no name"
 
-let runtime t = Filename.concat t.build_dir "runtime"
-let header t = path (Filename.concat t.build_dir "clam.h")
-let c_file base = path (base ^ ".c")
-let warnings_file base = base ^ ".warnings"
-let object_file base = path (base ^ ".o")
+let runtime = "runtime"
+let header t = Path.(t.build_dir / "clam.h")
+let c_file t base = Path.(t.build_dir / (base ^ ".c"))
+let warnings_file t base = Path.(t.build_dir / (base ^ ".warnings"))
+let object_file t base = Path.(t.build_dir / (base ^ ".o"))
 
 (* The header has to be there for the first build. After that the depfile says
    which files include it. *)
 let compile_c t base =
-  Format.asprintf "build %s: cc %s || %s\n" (object_file base) (c_file base)
-    (header t)
+  Format.asprintf "build %s: cc %s || %s\n"
+    (path (object_file t base))
+    (path (c_file t base))
+    (path (header t))
 
 (* What a module includes is an input too, and not only in the depfile, so that
    an interface which is new is noticed. *)
 let compile t ~role (scanned : Driver.scanned) =
-  let base = base t scanned in
+  let base = base scanned in
   Format.asprintf
     "build %s | %s: clamc %s | %s\n  role = %s\n  warnings = %s\n%s"
-    (c_file base)
-    (path (warnings_file base))
+    (path (c_file t base))
+    (path (warnings_file t base))
     (path scanned.implementation)
     (paths (scanned.interfaces @ [ t.compiler ]))
     role
-    (word (warnings_file base))
+    (word (Path.to_string (warnings_file t base)))
     (compile_c t base)
 
 let compile_runtime t =
-  let base = runtime t in
   let write file ~option =
-    Format.asprintf "build %s: runtime | %s\n  option = %s\n" file
+    Format.asprintf "build %s: runtime | %s\n  option = %s\n" (path file)
       (path t.compiler) option
   in
   String.concat ""
     [
       write (header t) ~option:"--runtime-header";
-      write (c_file base) ~option:"--runtime";
-      compile_c t base;
+      write (c_file t runtime) ~option:"--runtime";
+      compile_c t runtime;
     ]
 
 (* `restat` is for what clamc leaves as it was. *)
 let clamc_rules { compiler; options = { include_paths; defines; _ }; _ } =
+  let compiler = word (Path.to_string compiler) in
   Format.asprintf
     "rule clamc\n\
     \  command = %s $in -o $out --depfile $out.d --warnings $warnings \
@@ -92,9 +95,9 @@ let clamc_rules { compiler; options = { include_paths; defines; _ }; _ } =
     \  command = %s $option -o $out\n\
     \  restat = 1\n\
     \  description = clamc $option\n"
-    (word compiler)
-    (words (flags "I" include_paths @ flags "D" defines))
-    (word compiler)
+    compiler
+    (words (path_flags "I" include_paths @ flags "D" defines))
+    compiler
 
 (* The macros of `-D` are in the C. *)
 let cc_rule { options = { include_paths; _ }; _ } =
@@ -104,27 +107,25 @@ let cc_rule { options = { include_paths; _ }; _ } =
     \  depfile = $out.d\n\
     \  deps = gcc\n\
     \  description = cc $in\n"
-    (words (C_backend.compiler_flags @ flags "I" include_paths))
+    (words (C_backend.compiler_flags @ path_flags "I" include_paths))
 
 let link_rule { options = { library_paths; libraries; _ }; _ } =
   Format.asprintf
     "rule link\n  command = cc -o $out $in %s\n  description = link $out\n"
-    (words (flags "L" library_paths @ flags "l" libraries))
+    (words (path_flags "L" library_paths @ flags "l" libraries))
 
 let modules t = t.root :: t.others
-let warnings t = List.map (fun m -> warnings_file (base t m)) (modules t)
-let checked t = Filename.concat t.build_dir "modules.checked"
+let warnings t = List.map (fun m -> warnings_file t (base m)) (modules t)
+let checked t = Path.(t.build_dir / "modules.checked")
 
 (* No file has this name. The target stands for the C of the modules. *)
 let check t =
-  let files = List.map (fun m -> c_file (base t m)) (modules t) in
-  Format.asprintf "build %s: phony %s\n"
-    (path (checked t))
-    (String.concat " " files)
+  let files = List.map (fun m -> c_file t (base m)) (modules t) in
+  Format.asprintf "build %s: phony %s\n" (path (checked t)) (paths files)
 
 let link t =
-  let bases = List.map (base t) (modules t) @ [ runtime t ] in
-  let objects = List.map object_file bases |> String.concat " " in
+  let bases = List.map base (modules t) @ [ runtime ] in
+  let objects = List.map (object_file t) bases |> paths in
   Format.asprintf "build %s: link %s\ndefault %s\n" (path t.output) objects
     (path t.output)
 
@@ -132,7 +133,8 @@ let ninja t =
   [
     "# Written by clam. It is written again by each build.\n\
      ninja_required_version = 1.11\n";
-    Format.asprintf "builddir = %s\n" (escape ~special:[ '$' ] t.build_dir);
+    Format.asprintf "builddir = %s\n"
+      (Path.to_string t.build_dir |> escape ~special:[ '$' ]);
     clamc_rules t;
     cc_rule t;
     link_rule t;

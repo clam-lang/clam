@@ -464,7 +464,7 @@ let header = C_backend.header
 
 (* The modules of a program *)
 
-type scanned = { implementation : string; interfaces : string list }
+type scanned = { implementation : Path.t; interfaces : Path.t list }
 
 let module_without_code base =
   raise
@@ -499,10 +499,13 @@ let scan_module st base =
   let interfaces =
     own_interface @ List.filter_map interface_file included
     |> List.sort_uniq String.compare
+    |> List.map Path.of_string
   in
-  ({ implementation = implementation_of base; interfaces }, included)
+  let implementation = Path.of_string (implementation_of base) in
+  ({ implementation; interfaces }, included)
 
 let scan path =
+  let path = Path.to_string path in
   with_state { include_paths = []; defines = [] } ~open_files:String.Map.empty
   @@ fun st ->
   require_implementation path;
