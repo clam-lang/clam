@@ -24,6 +24,18 @@ val no_initializer : Source.Span.t -> Diagnostic.t
 val no_address : Source.Span.t -> Diagnostic.t
 val no_members : Source.Span.t -> Ty.t -> Diagnostic.t
 val no_member : Source.Span.t -> name:string -> Ty.t -> Diagnostic.t
+val not_indexable : Source.Span.t -> Ty.t -> Diagnostic.t
+val not_sliceable : Source.Span.t -> Ty.t -> Diagnostic.t
+val not_an_index : Source.Span.t -> Ty.t -> Diagnostic.t
+val length_not_integer : Source.Span.t -> Ty.t -> Diagnostic.t
+val slice_of_value : Source.Span.t -> Diagnostic.t
+val part_of_slice : Source.Span.t -> Diagnostic.t
+val no_slice_member : Source.Span.t -> string -> Diagnostic.t
+val too_many_elements : Source.Span.t -> Ty.t -> Diagnostic.t
+
+val missing_elements :
+  Source.Span.t -> Ty.t -> given:int -> length:int -> Diagnostic.t
+
 val braced_scalar : Source.Span.t -> Ty.t -> Diagnostic.t
 val braced_unknown : Source.Span.t -> Diagnostic.t
 val too_many_members : Source.Span.t -> Ty.t -> Diagnostic.t
@@ -66,6 +78,7 @@ val label_twice :
 val misplaced_fallthrough : Source.Span.t -> Diagnostic.t
 val case_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
 val default_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
+val length_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
 val case_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
 val end_without_return : Source.Span.t -> Ty.t -> Diagnostic.t
 

@@ -16,6 +16,12 @@ type lowered = { before : Core.stmt list; value : Core.expr }
 type lowered_place = { setup : Core.stmt list; place : Core.place }
 (** The effects of finding a place, then the place. *)
 
+type lowered_sequence = {
+  setup : Core.stmt list;
+  element : Core.expr -> Core.place;  (** by its index, which is not checked *)
+  length : Core.expr option;  (** known of all but a pointer *)
+}
+
 let rec ty : Ty.t -> Core.ty = function
   | Integer ty -> Integer ty
   | Bool -> Bool
@@ -24,13 +30,15 @@ let rec ty : Ty.t -> Core.ty = function
   | Optional (Pointer _ as pointer) -> ty pointer
   | Optional _ -> failwith "an optional that is not a pointer"
   | Struct id -> Struct id
+  | Array { element; length } -> Array { element = ty element; length }
+  | Slice element -> Slice (ty element)
   | Void -> failwith "a value of type void"
   | Error -> failwith "a type that was reported reached Lower"
 
 let result_ty : Ty.t -> Core.ty option = function
   | Void -> None
-  | (Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error) as
-    t ->
+  | ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
+    | Slice _ | Error ) as t ->
       Some (ty t)
 
 let position st (span : Source.Span.t) =
@@ -72,12 +80,58 @@ let rec constant st : Typed.constant -> Core.constant = function
   | Int_value { ty; value } -> Integer_value { ty; value }
   | Bool_value b -> Bool_value b
   | Null_value -> Null
-  | Address { variable; members } ->
-      let global = global st variable in
-      Address { global; members = List.map member members }
+  | Address a -> Address (address st a)
+  | Array_value values -> Array_value (List.map (constant st) values)
+  | Zero_value -> Zero_value
+  | Slice_value { element; elements; length } ->
+      Slice_value
+        {
+          element = ty element;
+          elements = constant_elements st elements;
+          length;
+        }
   | Struct_value values -> Struct_value (List.map (constant st) values)
 
+and address st { variable; path } : Core.address =
+  let step : Typed.step -> Core.step = function
+    | To_member m -> To_member (member m)
+    | To_element index -> To_element index
+  in
+  { global = global st variable; path = List.map step path }
+
+and constant_elements st : Typed.elements -> Core.elements = function
+  | Unnamed values -> Unnamed (List.map (constant st) values)
+  | Starting_at first -> Starting_at (address st first)
+
 (* Expressions *)
+
+let size : Integer.t = Ranked (Long, Unsigned)
+
+let constant_size length =
+  Core.Constant (Integer_value { ty = size; value = Z.of_int length })
+
+let element_type : Ty.t -> Ty.t = function
+  | Array { element; _ } | Slice element -> element
+  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+  | Error ->
+      failwith "elements of another type"
+
+let array_length : Ty.t -> int = function
+  | Array { length; _ } -> length
+  | Slice _ | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Struct _ | Error ->
+      failwith "the length of another type"
+
+(* Whether reading a place twice costs no more than keeping what is in it. *)
+let rec is_cheap_place : Core.place -> bool = function
+  | Local _ | Global _ -> true
+  | Member (place, _) -> is_cheap_place place
+  | Deref pointer -> is_cheap pointer
+  | Element _ | Pointed_element _ -> false
+
+and is_cheap : Core.expr -> bool = function
+  | Load place -> is_cheap_place place
+  | _ -> false
 
 let pure value = { before = []; value }
 
@@ -108,11 +162,12 @@ let truth : Typed.expr -> Core.expr -> Core.expr =
  fun typed value ->
   match typed.ty with
   | Integer _ | Pointer _ | Optional _ | Nullptr -> Is_nonzero value
-  | Bool | Void | Struct _ | Error -> value
+  | Bool | Void | Struct _ | Array _ | Slice _ | Error -> value
 
 let integer_type : Ty.t -> Integer.t = function
   | Integer ty -> ty
-  | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Error ->
+  | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
+  | Slice _ | Error ->
       failwith "an integer of another type"
 
 let integer (t : Ty.t) value =
@@ -120,6 +175,21 @@ let integer (t : Ty.t) value =
 
 let arith st (t : Ty.t) op lhs rhs ~at : Core.expr =
   Arith { op; ty = integer_type t; lhs; rhs; at = position st at }
+
+let check st kind (t : Ty.t) value ~limit ~at : Core.expr =
+  Check_position
+    { kind; ty = integer_type t; value; limit; at = position st at }
+
+(* What a branch declares without a value is declared before the branch instead,
+   so that an unnamed array lasts as long as the block it is written in. *)
+let hoisted stmts =
+  stmts
+  |> List.partition (function Core.Declare (_, None) -> true | _ -> false)
+
+let branch condition then_ else_ =
+  let then_declared, then_ = hoisted then_ in
+  let else_declared, else_ = hoisted else_ in
+  then_declared @ else_declared @ [ Core.If { condition; then_; else_ } ]
 
 let rec expr st (e : Typed.expr) =
   match e.desc with
@@ -135,6 +205,15 @@ let rec expr st (e : Typed.expr) =
   | Member_of { value; member = m } ->
       map (expr st value) (fun value -> Core.Member_of (value, member m))
   | Members members -> make_struct st e.ty members
+  | Elements elements -> make_array st e.ty elements
+  | Zeroes -> pure (Core.Zero (ty e.ty))
+  | Slice_literal elements -> slice_literal st e.ty elements
+  | Element_of { array; index; at } -> element_of st array index ~at
+  | Part { base; low; high; at } -> part st e.ty base low high ~at
+  | Length_of slice ->
+      map (expr st slice) (fun slice -> Core.Slice_length slice)
+  | Pointer_of slice ->
+      map (expr st slice) (fun slice -> Core.Slice_pointer slice)
   | Coerce operand -> map (expr st operand) (coerce operand.ty e.ty)
   | Negate { operand; at } ->
       map (expr st operand) (fun value ->
@@ -193,6 +272,7 @@ and place st : Typed.place -> lowered_place = function
   | Member (outer, m) ->
       let { setup; place } = place st outer in
       { setup; place = Member (place, member m) }
+  | Element { base; index; at } -> element st base index ~at ~held:false
 
 (* A place that later effects do not move: the pointer that leads to it, if
    there is one, is held. *)
@@ -204,6 +284,146 @@ and held_place st : Typed.place -> lowered_place = function
   | Member (outer, m) ->
       let { setup; place } = held_place st outer in
       { setup; place = Member (place, member m) }
+  | Element { base; index; at } -> element st base index ~at ~held:true
+
+(* [held] is whether later effects must not move the place. *)
+and element st base (index : Typed.expr) ~at ~held =
+  let lowered = expr st index in
+  let effects_follow = held || not (List.is_empty lowered.before) in
+  let { setup; element; length } = sequence st base ~held:effects_follow in
+  let position_ty, lowered =
+    match length with
+    | None -> (operand_ty index, lowered)
+    | Some limit ->
+        (Core.Integer size, map lowered (check st Index index.ty ~limit ~at))
+  in
+  let { before; value } =
+    if held then hold st position_ty lowered else lowered
+  in
+  { setup = setup @ before; place = element value }
+
+and sequence st (base : Typed.sequence) ~held =
+  match base with
+  | In_array { place = p; length } ->
+      let { setup; place } = if held then held_place st p else place st p in
+      {
+        setup;
+        element = (fun index -> Element (place, index));
+        length = Some (constant_size length);
+      }
+  | In_slice slice ->
+      let lowered = expr st slice in
+      let { before; value } =
+        if held || not (is_cheap lowered.value) then
+          hold st (operand_ty slice) lowered
+        else lowered
+      in
+      {
+        setup = before;
+        element = (fun index -> Pointed_element (Slice_pointer value, index));
+        length = Some (Slice_length value);
+      }
+  | At_pointer pointer ->
+      let lowered = expr st pointer in
+      let { before; value } =
+        if held then hold st (operand_ty pointer) lowered else lowered
+      in
+      {
+        setup = before;
+        element = (fun index -> Pointed_element (value, index));
+        length = None;
+      }
+
+(* An element of an array that is not in a place, which is put in one. *)
+and element_of st (array : Typed.expr) index ~at =
+  let { before; value } = expr st array in
+  let local = temporary st (operand_ty array) in
+  let limit = constant_size (array_length array.ty) in
+  let index = map (expr st index) (check st Index index.ty ~limit ~at) in
+  {
+    before = before @ (Core.Declare (local, Some value) :: index.before);
+    value = Load (Element (Local local, index.value));
+  }
+
+(* The end is checked against the length, then the start against the end. *)
+and part st t base low high ~at =
+  let bound = Option.map (fun e -> (e, expr st e)) in
+  let low = bound low and high = bound high in
+  let has_effects = function
+    | Some (_, { before; _ }) -> not (List.is_empty before)
+    | None -> false
+  in
+  let low =
+    if has_effects high then
+      Option.map (fun (e, lowered) -> (e, hold st (operand_ty e) lowered)) low
+    else low
+  in
+  let { setup; element; length } =
+    sequence st base ~held:(has_effects low || has_effects high)
+  in
+  let length =
+    match length with
+    | Some length -> length
+    | None -> failwith "a slice of what has no length"
+  in
+  let checked kind bound ~limit ~default =
+    match bound with
+    | None -> pure default
+    | Some ((e : Typed.expr), { value; _ }) ->
+        pure (check st kind e.ty value ~limit ~at) |> hold st (Integer size)
+  in
+  let effects = function Some (_, { before; _ }) -> before | None -> [] in
+  let high_end = checked Slice_end high ~limit:length ~default:length in
+  let start =
+    checked Slice_start low ~limit:high_end.value ~default:(constant_size 0)
+  in
+  let part_length : Core.expr =
+    match low with
+    | None -> high_end.value
+    | Some _ ->
+        Arith
+          {
+            op = Sub;
+            ty = size;
+            lhs = high_end.value;
+            rhs = start.value;
+            at = position st at;
+          }
+  in
+  {
+    before = setup @ effects low @ effects high @ high_end.before @ start.before;
+    value =
+      Make_slice
+        {
+          element = ty (element_type t);
+          pointer = Address_of (element start.value);
+          length = part_length;
+        };
+  }
+
+and make_array st t elements =
+  let before, values =
+    elements |> List.map (fun e -> (operand_ty e, expr st e)) |> in_order st
+  in
+  { before; value = Make_array { element = ty (element_type t); values } }
+
+(* The array is declared apart from its value, so that [hoisted] finds it. *)
+and slice_literal st t elements =
+  let element = ty (element_type t) in
+  let length = List.length elements in
+  match elements with
+  | [] ->
+      let pointer = Core.Pointer_to_nothing element in
+      pure (Core.Make_slice { element; pointer; length = constant_size 0 })
+  | _ :: _ ->
+      let { before; value } = make_array st t elements in
+      let local = temporary st (Array { element; length }) in
+      let pointer = Core.Address_of (Element (Local local, constant_size 0)) in
+      {
+        before =
+          before @ [ Core.Declare (local, None); Assign (Local local, value) ];
+        value = Make_slice { element; pointer; length = constant_size length };
+      }
 
 (* Optional pointers are pointers here, and a null is of every type. *)
 and coerce from into (value : Core.expr) : Core.expr =
@@ -254,16 +474,9 @@ and select st ty condition ~then_ ~else_ =
       let side { before; value } =
         before @ [ Core.Assign (Local result, value) ]
       in
-      let choose =
-        Core.If
-          {
-            condition = condition.value;
-            then_ = side then_;
-            else_ = side else_;
-          }
-      in
+      let choose = branch condition.value (side then_) (side else_) in
       {
-        before = condition.before @ [ Declare (result, None); choose ];
+        before = condition.before @ (Core.Declare (result, None) :: choose);
         value = Load (Local result);
       }
 
@@ -296,15 +509,7 @@ let rec effects st (e : Typed.expr) : Core.stmt list =
   | Void, Call { callee; args } -> call st ~result:None callee args
   | Void, Conditional { condition = c; then_; else_ } ->
       let { before; value } = condition st c in
-      before
-      @ [
-          If
-            {
-              condition = value;
-              then_ = effects st then_;
-              else_ = effects st else_;
-            };
-        ]
+      before @ branch value (effects st then_) (effects st else_)
   | _ -> (
       let { before; value } = expr st e in
       match value with
@@ -515,28 +720,6 @@ let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =
 
 module Struct_id = Symbol.Struct_id
 
-(* A struct in C is defined before one that has it in it. *)
-let in_dependency_order (structs : Core.struct_ Struct_id.Map.t) =
-  let rec visit (seen, sorted) id =
-    if Struct_id.Map.mem id seen then (seen, sorted)
-    else
-      let struct_ = Struct_id.Map.find id structs in
-      let seen, sorted =
-        struct_.members
-        |> List.fold ~init:(Struct_id.Map.add id () seen, sorted) visit_member
-      in
-      (seen, struct_ :: sorted)
-  and visit_member visited : Core.ty -> _ = function
-    | Struct id -> visit visited id
-    | Integer _ | Bool | Pointer _ | Void_pointer -> visited
-  in
-  let _, sorted =
-    Struct_id.Map.fold
-      (fun id _ visited -> visit visited id)
-      structs (Struct_id.Map.empty, [])
-  in
-  List.rev sorted
-
 let struct_ id (fields : Ty.field list) : Core.struct_ =
   { id; members = List.map (fun (field : Ty.field) -> ty field.ty) fields }
 
@@ -559,7 +742,7 @@ let run ~(interface : Interface.t) ~file ~text
       used = Symbols.empty;
     }
   in
-  let structs = Struct_id.Map.mapi struct_ structs |> in_dependency_order in
+  let structs = Struct_id.Map.mapi struct_ structs in
   let variables = List.map (variable st) variables in
   let functions = List.map (function_ st) functions in
   let imports =

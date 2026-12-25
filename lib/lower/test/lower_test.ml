@@ -243,3 +243,71 @@ let%expect_test "main returns 0 at its end" =
     int main#0()
       return 0
     |}]
+
+let%expect_test "elements are checked, and held when effects follow" =
+  show
+    "int g(int[] xs); void f(int[3] a, int[] xs, int* p, int i) { a[i] = xs[i] \
+     + p[i]; a[i] = g(xs); a[g(xs)] += 1; xs[i++] = i; g({ 1, 2 }); g({}); }";
+  [%expect
+    {|
+    error 4..5: `g` is declared but not defined
+    import g#0: int(slice(int))
+    import f#1: void(array(int, 3), slice(int), int*, int)
+    void f#1(array(int, 3) a.0, slice(int) xs.1, int* p.2, int i.3)
+      a.0[index(i.3, 3)] = (xs.1.ptr[index(i.3, xs.1.len)] + p.2[i.3])
+      unsigned long tmp.5 = index(i.3, 3)
+      int tmp.4 = g#0(xs.1)
+      a.0[tmp.5] = tmp.4
+      int tmp.6 = g#0(xs.1)
+      unsigned long tmp.7 = index(tmp.6, 3)
+      a.0[tmp.7] = (a.0[tmp.7] + 1)
+      slice(int) tmp.9 = xs.1
+      int tmp.8 = i.3
+      i.3 = (tmp.8 + 1)
+      tmp.9.ptr[index(tmp.8, tmp.9.len)] = i.3
+      array(int, 2) tmp.11
+      tmp.11 = array{1, 2}
+      int tmp.10 = g#0(slice{&tmp.11[0], 2})
+      int tmp.12 = g#0(slice{nothing, 0})
+    |}]
+
+let%expect_test "slices" =
+  show
+    "int g(int[] xs); int[3] m(); void f(int[3] a, int[][] xs, long i, bool c) \
+     { int[] s = a; s = a[i..]; s = xs[i][..i]; s = xs[0][i..g(s)]; s = c ? { \
+     1 } : a; g(s) + m()[i]; }";
+  [%expect
+    {|
+    error 4..5: `g` is declared but not defined
+    error 24..25: `m` is declared but not defined
+    import g#0: int(slice(int))
+    import m#1: array(int, 3)()
+    import f#2: void(array(int, 3), slice(slice(int)), long, bool)
+    void f#2(array(int, 3) a.0, slice(slice(int)) xs.1, long i.2, bool c.3)
+      slice(int) s.4
+      s.4 = slice{&a.0[0], 3}
+      unsigned long tmp.5 = slice_start(i.2, 3)
+      s.4 = slice{&a.0[tmp.5], (3 - tmp.5)}
+      slice(int) tmp.6 = xs.1.ptr[index(i.2, xs.1.len)]
+      unsigned long tmp.7 = slice_end(i.2, tmp.6.len)
+      s.4 = slice{&tmp.6.ptr[0], tmp.7}
+      slice(int) tmp.10 = xs.1.ptr[index(0, xs.1.len)]
+      long tmp.9 = i.2
+      int tmp.8 = g#0(s.4)
+      unsigned long tmp.11 = slice_end(tmp.8, tmp.10.len)
+      unsigned long tmp.12 = slice_start(tmp.9, tmp.11)
+      s.4 = slice{&tmp.10.ptr[tmp.12], (tmp.11 - tmp.12)}
+      slice(int) tmp.14
+      array(int, 1) tmp.13
+      if c.3
+        tmp.13 = array{1}
+        tmp.14 = slice{&tmp.13[0], 1}
+      else
+        tmp.14 = slice{&a.0[0], 3}
+      s.4 = tmp.14
+      int tmp.17 = g#0(s.4)
+      int tmp.18 = tmp.17
+      array(int, 3) tmp.15 = m#1()
+      array(int, 3) tmp.16 = tmp.15
+      discard (tmp.18 + tmp.16[index(i.2, 3)])
+    |}]

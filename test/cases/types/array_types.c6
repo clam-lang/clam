@@ -1,0 +1,39 @@
+int[0] zero;
+int[-1] negative;
+int[true] truth;
+int[nullptr] null;
+int[2147483647 + 1] overflow;
+int[1 / 0] division;
+int[4611686018427387904] huge;
+int[1048576][1048576] huge_together;
+int[18446744073709551615] large;
+int[3] good = {};
+int length = 3;
+int[length] variable;
+int[good[0]] element;
+int[f()] called;
+int[*] counted;
+int[*] empty = {};
+int[*] copied = good;
+int[*]* pointer;
+int[2][*] inner = { { 1 }, { 2 } };
+void[3] nothings;
+void[] nothing;
+int[]? optional;
+int[3]? optional_array;
+type Self = struct { Self[2] inside; };
+type Rest = struct { Rest[] children; int[2 * 2 - 1] counts; };
+int f(int[*] xs) { return 0; }
+int[*] g() { return { 1 }; }
+
+void locals(int n) {
+    int[n] xs;
+    int[3 + 1] ys = { 1, 2, 3, 4 };
+    int[*] zs;
+    int[*] a = { 1 }, b = { 1, 2 };
+    a = b;
+}
+
+extern int[2] by_value(int[3] xs);
+extern int by_slice(int[] xs, int[3]* p);
+extern int[3] shared;

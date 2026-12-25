@@ -18,11 +18,13 @@ let pp_native ppf symbol =
 
 (* A struct's name says where its body is, which every module that uses it
    agrees on. *)
-let pp_struct ppf id =
+let pp_struct_name ppf id =
   let open Symbol.Struct_id in
-  Format.fprintf ppf "struct c6_%a_%s%d" pp_module (module_ id)
+  Format.fprintf ppf "%a_%s%d" pp_module (module_ id)
     (match origin id with Interface -> "i" | Implementation -> "m")
     (start id)
+
+let pp_struct ppf id = Format.fprintf ppf "struct c6_%a" pp_struct_name id
 
 let pp_global ppf = function
   | Native symbol -> pp_native ppf symbol
@@ -34,12 +36,39 @@ let pp_local ppf ({ index; name; _ } : local) =
 let pp_label ppf (Label index) = Format.fprintf ppf "c6_end_%d" index
 let pp_member ppf ({ index; _ } : member) = Format.fprintf ppf "c6_%d" index
 
+(* The helpers for each type are defined in [Prelude]. *)
+let helper_suffix : Integer.t -> string = function
+  | Plain_char _ -> "char"
+  | Ranked (Char, Signed) -> "schar"
+  | Ranked (Char, Unsigned) -> "uchar"
+  | Ranked (Short, Signed) -> "short"
+  | Ranked (Short, Unsigned) -> "ushort"
+  | Ranked (Int, Signed) -> "int"
+  | Ranked (Int, Unsigned) -> "uint"
+  | Ranked (Long, Signed) -> "long"
+  | Ranked (Long, Unsigned) -> "ulong"
+  | Ranked (Long_long, Signed) -> "llong"
+  | Ranked (Long_long, Unsigned) -> "ullong"
+
+(* Part of the names of array and slice types, which are alike in every module.
+   Each kind of type starts in its own way, so no two types have one name. *)
+let rec pp_tag ppf = function
+  | Integer ty -> Format.pp_print_string ppf (helper_suffix ty)
+  | Bool -> Format.pp_print_string ppf "bool"
+  | Void_pointer -> Format.pp_print_string ppf "pointer"
+  | Pointer ty -> Format.fprintf ppf "to_%a" pp_tag ty
+  | Struct id -> Format.fprintf ppf "struct_%a" pp_struct_name id
+  | Array { element; length } ->
+      Format.fprintf ppf "array%d_%a" length pp_tag element
+  | Slice element -> Format.fprintf ppf "slice_%a" pp_tag element
+
 let rec pp_ty ppf = function
   | Integer ty -> Integer.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
   | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
   | Void_pointer -> Format.pp_print_string ppf "void*"
   | Struct id -> pp_struct ppf id
+  | (Array _ | Slice _) as ty -> Format.fprintf ppf "struct c6_%a" pp_tag ty
 
 let pp_result ppf = function
   | Some ty -> pp_ty ppf ty
@@ -70,27 +99,37 @@ let rec pp_constant ppf = function
   | Bool_value b -> Format.pp_print_bool ppf b
   | Integer_value { ty; value } -> pp_integer ppf ty value
   | Null -> Format.pp_print_string ppf "((void*)0)"
-  | Address { global; members } ->
-      let pp_members ppf = List.iter (Format.fprintf ppf ".%a" pp_member) in
-      Format.fprintf ppf "(&%a%a)" pp_global global pp_members members
+  | Address address -> pp_address ppf address
   | Struct_value values ->
       Format.fprintf ppf "{%a}" (pp_commas pp_constant) values
+  | Array_value values ->
+      Format.fprintf ppf "{{%a}}" (pp_commas pp_constant) values
+  | Zero_value -> Format.pp_print_string ppf "{}"
+  | Slice_value { element; elements; length } ->
+      Format.fprintf ppf "{%a, %dUL}" (pp_elements element) elements length
+
+and pp_address ppf { global; path } =
+  let pp_step ppf = function
+    | To_member member -> Format.fprintf ppf ".%a" pp_member member
+    | To_element index -> Format.fprintf ppf ".c6_0[%d]" index
+  in
+  Format.fprintf ppf "(&%a%a)" pp_global global
+    (fun ppf -> List.iter (pp_step ppf))
+    path
+
+(* An array in braces after its type lasts as long as the program, outside a
+   function. *)
+and pp_elements element ppf = function
+  | Unnamed [] -> pp_pointer_to_nothing ppf element
+  | Unnamed values ->
+      Format.fprintf ppf "(%a[]){%a}" pp_ty element (pp_commas pp_constant)
+        values
+  | Starting_at address -> pp_address ppf address
+
+and pp_pointer_to_nothing ppf element =
+  Format.fprintf ppf "((%a*)alignof(%a))" pp_ty element pp_ty element
 
 type spelling = Infix of string | Helper of string
-
-(* The helpers for each type are defined in [Prelude]. *)
-let helper_suffix : Integer.t -> string = function
-  | Plain_char _ -> "char"
-  | Ranked (Char, Signed) -> "schar"
-  | Ranked (Char, Unsigned) -> "uchar"
-  | Ranked (Short, Signed) -> "short"
-  | Ranked (Short, Unsigned) -> "ushort"
-  | Ranked (Int, Signed) -> "int"
-  | Ranked (Int, Unsigned) -> "uint"
-  | Ranked (Long, Signed) -> "long"
-  | Ranked (Long, Unsigned) -> "ulong"
-  | Ranked (Long_long, Signed) -> "llong"
-  | Ranked (Long_long, Unsigned) -> "ullong"
 
 let spelling (op : Operator.arith) =
   match op with
@@ -102,6 +141,14 @@ let spelling (op : Operator.arith) =
   | Shl -> Helper "c6_shl"
   | Shr -> Helper "c6_shr"
   | Bit_and | Bit_xor | Bit_or -> Infix (Operator.arith_text op)
+
+let position_helper = function
+  | Index -> "c6_index"
+  | Slice_end -> "c6_slice_end"
+  | Slice_start -> "c6_slice_start"
+
+let sign_suffix ty =
+  match Integer.sign ty with Signed -> "signed" | Unsigned -> "unsigned"
 
 (* As the last arguments of a helper that makes a check. *)
 let pp_position ppf ({ line; column } : position) =
@@ -115,6 +162,19 @@ let rec pp_expr ppf = function
       Format.fprintf ppf "%a.%a" pp_expr e pp_member member
   | Make_struct (id, values) ->
       Format.fprintf ppf "(%a){%a}" pp_struct id (pp_commas pp_expr) values
+  | Make_array { element; values } ->
+      let ty = Array { element; length = List.length values } in
+      Format.fprintf ppf "(%a){{%a}}" pp_ty ty (pp_commas pp_expr) values
+  | Zero ty -> Format.fprintf ppf "(%a){}" pp_ty ty
+  | Make_slice { element; pointer; length } ->
+      Format.fprintf ppf "(%a){%a, %a}" pp_ty (Slice element) pp_expr pointer
+        pp_expr length
+  | Pointer_to_nothing element -> pp_pointer_to_nothing ppf element
+  | Slice_pointer slice -> Format.fprintf ppf "%a.c6_0" pp_expr slice
+  | Slice_length slice -> Format.fprintf ppf "%a.c6_1" pp_expr slice
+  | Check_position { kind; ty; value; limit; at } ->
+      Format.fprintf ppf "%s_%s(%a, %a, %a)" (position_helper kind)
+        (sign_suffix ty) pp_expr value pp_expr limit pp_position at
   | Cast (ty, e) -> Format.fprintf ppf "((%a)%a)" pp_ty ty pp_expr e
   | Assert_present { ty; pointer; at } ->
       Format.fprintf ppf "((%a)c6_present(%a, %a))" pp_ty ty pp_expr pointer
@@ -138,6 +198,10 @@ and pp_place ppf : place -> unit = function
   | Deref e -> Format.fprintf ppf "(*%a)" pp_expr e
   | Member (place, member) ->
       Format.fprintf ppf "%a.%a" pp_place place pp_member member
+  | Element (place, index) ->
+      Format.fprintf ppf "%a.c6_0[%a]" pp_place place pp_expr index
+  | Pointed_element (pointer, index) ->
+      Format.fprintf ppf "%a[%a]" pp_expr pointer pp_expr index
 
 (* The checks are made in the widest type of the operand's sign. *)
 and pp_narrow ppf from into value ~at =
@@ -219,14 +283,28 @@ let pp_variable ppf ({ symbol; ty; value } : variable) =
   Format.fprintf ppf "%a %a = %a;@," pp_ty ty pp_native symbol pp_constant value
 
 (* The names of the members are not kept: a member is known by its place. *)
-let pp_struct_declaration ppf ({ id; _ } : struct_) =
-  Format.fprintf ppf "%a;@," pp_struct id
+let type_of : Aggregates.t -> ty = function
+  | Struct { id; _ } -> Struct id
+  | Array { element; length } -> Array { element; length }
+  | Slice element -> Slice element
 
-let pp_struct_definition ppf { id; members } =
-  let pp_members ppf =
-    List.iteri (fun index ty -> Format.fprintf ppf " %a c6_%d;" pp_ty ty index)
-  in
-  Format.fprintf ppf "%a {%a };@," pp_struct id pp_members members
+let pp_type_declaration ppf aggregate =
+  Format.fprintf ppf "%a;@," pp_ty (type_of aggregate)
+
+let pp_members ppf : Aggregates.t -> unit = function
+  | Struct { members; _ } ->
+      List.iteri
+        (fun index ty -> Format.fprintf ppf " %a c6_%d;" pp_ty ty index)
+        members
+  | Array { element; length } ->
+      Format.fprintf ppf " %a c6_0[%d];" pp_ty element length
+  | Slice element ->
+      Format.fprintf ppf " %a* c6_0; %a c6_1;" pp_ty element Integer.pp
+        (Ranked (Long, Unsigned))
+
+let pp_type_definition ppf aggregate =
+  Format.fprintf ppf "%a {%a };@," pp_ty (type_of aggregate) pp_members
+    aggregate
 
 let pp_function ppf { symbol; params; result; body } =
   Format.fprintf ppf "@,%a %a(%a) %a@," pp_result result pp_native symbol
@@ -243,17 +321,18 @@ let pp_string ppf text =
 let pp_all pp ppf list = List.iter (pp ppf) list
 
 (* The margin is out of reach, so that lines break only where asked. *)
-let emit { file; structs; imports; variables; functions } =
+let emit ({ file; imports; variables; functions; structs = _ } as core) =
+  let types = Aggregates.used core in
   let buffer = Buffer.create 1024 in
   let ppf = Format.formatter_of_buffer buffer in
   Format.pp_set_geometry ppf ~max_indent:100_000 ~margin:100_001;
   Format.fprintf ppf
     "static const char c6_file[] = %a;@.%s@.@[<v>%a%a%a%a%a@]@." pp_string file
     Prelude.text
-    (pp_all pp_struct_declaration)
-    structs
-    (pp_all pp_struct_definition)
-    structs (pp_all pp_import) imports (pp_all pp_variable) variables
+    (pp_all pp_type_declaration)
+    types
+    (pp_all pp_type_definition)
+    types (pp_all pp_import) imports (pp_all pp_variable) variables
     (pp_all pp_function) functions;
   Buffer.contents buffer
 
@@ -278,6 +357,19 @@ let pp_target ppf ({ char; int64; wchar } : Target.t) =
 
 let runtime target = Format.asprintf "%a%s" pp_target target Prelude.runtime
 
-let entry_point ~main =
-  Format.asprintf "extern int %a();\nint main(void) { return %a(); }\n"
-    pp_native main pp_native main
+type parameters = No_parameters | Arguments
+
+let entry_point ~main parameters =
+  match parameters with
+  | No_parameters ->
+      Format.asprintf "extern int %a();\nint main(void) { return %a(); }\n"
+        pp_native main pp_native main
+  | Arguments ->
+      let element = Pointer (Integer (Plain_char Signed)) in
+      let args = Slice element in
+      Format.asprintf
+        "%a {%a };@\n\
+         extern int %a(%a);@\n\
+         int main(int argc, char** argv) { return %a((%a){argv, argc}); }@\n"
+        pp_ty args pp_members (Aggregates.Slice element) pp_native main pp_ty
+        args pp_native main pp_ty args

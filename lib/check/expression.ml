@@ -115,7 +115,8 @@ let own_type es : Ty.t =
 let type_beside (ty : Ty.t) e : Ty.t =
   match ty with
   | Integer _ | Bool | Error -> ty
-  | Void | Pointer _ | Optional _ | Nullptr | Struct _ -> own_type [ e ]
+  | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Array _ | Slice _ ->
+      own_type [ e ]
 
 let number_value st e (ty : Ty.t) (number : Literal.number) =
   let fails () =
@@ -131,7 +132,7 @@ let number_value st e (ty : Ty.t) (number : Literal.number) =
       typed (Bool (Z.equal number.value Z.one)) ty
   | Integer _ | Bool -> fails ()
   | Error -> invalid
-  | Void | Pointer _ | Optional _ | Nullptr | Struct _ ->
+  | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Array _ | Slice _ ->
       failwith "a number where a number cannot be"
 
 let number st e ty : Literal.t -> Typed.expr = function
@@ -201,7 +202,8 @@ let is_conditional e =
 
 let is_pointer : Ty.t -> bool = function
   | Pointer _ | Optional _ -> true
-  | Integer _ | Bool | Void | Nullptr | Struct _ | Error -> false
+  | Integer _ | Bool | Void | Nullptr | Struct _ | Array _ | Slice _ | Error ->
+      false
 
 let pointer_arithmetic st e =
   reject st e (fun span ->
@@ -213,13 +215,27 @@ let arithmetic st e desc (ty : Ty.t) =
   | Bool -> reject st e Errors.arithmetic_on_bool
   | Void -> reject st e Errors.not_a_value
   | Pointer _ | Optional _ -> pointer_arithmetic st e
-  | Nullptr | Struct _ -> reject st e (fun span -> Errors.no_arithmetic span ty)
+  | Nullptr | Struct _ | Array _ | Slice _ ->
+      reject st e (fun span -> Errors.no_arithmetic span ty)
   | Error -> invalid
+
+(* A slice points to the elements, so they must be somewhere. *)
+let whole_array st e (array : Typed.expr) ~length ~into =
+  match (array.desc, Cst.Node.span (expr_syntax e)) with
+  | Load place, Some at ->
+      let base = Typed.In_array { place; length } in
+      typed (Part { base; low = None; high = None; at }) into
+  | _ -> reject st e Errors.slice_of_value
+
+let coerce st e (value : Typed.expr) ~into =
+  match (value.ty, into) with
+  | Array { length; _ }, Ty.Slice _ -> whole_array st e value ~length ~into
+  | _ -> typed (Coerce value) into
 
 let require st e ~expected (found : Typed.expr) =
   if Ty.agrees expected found.ty then found
   else if Ty.coerces ~from:found.ty ~into:expected then
-    typed (Coerce found) expected
+    coerce st e found ~into:expected
   else reject st e (fun span -> Errors.mismatch span ~expected ~found:found.ty)
 
 (* What is known after a condition that holds, and after one that does not. *)
@@ -260,6 +276,13 @@ let simple_outcomes (st : State.t) (condition : Typed.expr) =
 type located =
   | In_place of Typed.place * Ty.t
   | Value of Typed.expr  (** in no place of its own, as what a call returns *)
+
+type sequence =
+  | Sequence of Typed.sequence * Ty.t  (** and the type of its elements *)
+  | Array_alone of Typed.expr * Ty.t  (** in no place of its own *)
+
+(* The type of a length: `size_t`. *)
+let size = Ty.Integer (Ranked (Long, Unsigned))
 
 (* The members that a value with no designator can be for, the next one first. *)
 type rest = Known of (Typed.member * Ty.t) list | Unknown
@@ -324,20 +347,17 @@ and infer_present st e =
   else
     match e with
     | Expr_lit l -> typed_literal st e l
-    | Expr_path _ | Expr_field _ -> load (locate st e)
+    | Expr_path _ | Expr_field _ | Expr_index _ -> load (locate st e)
     | Expr_paren p -> infer st (Expr_paren.inner p)
     | Expr_prefix p -> prefix st e p
     | Expr_postfix p -> postfix st e p
     | Expr_binary b -> binary st e b
     | Expr_cond c -> conditional st e c
     | Expr_call c -> call st c
-    | Expr_index _ ->
-        reject st e (fun span -> Diagnostic.not_implemented span "indexing is")
     | Expr_compound c -> compound st c
     | Expr_macro m -> macro st e m
     | Expr_braced _ -> reject st e Errors.braced_unknown
-    | Expr_slice _ ->
-        reject st e (fun span -> Diagnostic.not_implemented span "slicing is")
+    | Expr_slice s -> part st s
     (* [Resolve] has reported these. *)
     | Expr_sizeof _ | Expr_alignof _ | Expr_error _ -> invalid
 
@@ -367,6 +387,7 @@ and locate st e =
       let pointer = infer st (Expr_prefix.operand p) in
       dereference st e pointer
   | Expr_field f -> locate_member st f
+  | Expr_index i -> locate_element st i
   | _ -> Value (infer_present st e)
 
 and locate_path st e p =
@@ -396,7 +417,7 @@ and dereference st e (pointer : Typed.expr) =
   | Pointer Void -> rejected Errors.void_pointer
   | Pointer ty -> In_place (Deref pointer, ty)
   | Optional _ as ty -> rejected (fun span -> Errors.optional_pointer span ty)
-  | (Integer _ | Bool | Void | Nullptr | Struct _) as ty ->
+  | (Integer _ | Bool | Void | Nullptr | Struct _ | Array _ | Slice _) as ty ->
       rejected (fun span -> Errors.not_a_pointer span ty)
   | Error -> Value invalid
 
@@ -412,13 +433,84 @@ and locate_member st f =
   | Some base, Some token -> (
       let located = locate st base |> through_pointers st base in
       let ty = match located with In_place (_, ty) | Value { ty; _ } -> ty in
-      match member st base token ty with
-      | None -> Value invalid
-      | Some (member, ty) -> (
-          match located with
-          | In_place (place, _) -> In_place (Member (place, member), ty)
-          | Value value -> Value (typed (Member_of { value; member }) ty)))
+      match ty with
+      | Slice element -> Value (slice_member st token (load located) element)
+      | _ -> member_of st base token located ty)
   | _ -> Value invalid
+
+and member_of st base token located ty =
+  match (member st base token ty, located) with
+  | None, _ -> Value invalid
+  | Some (member, ty), In_place (place, _) ->
+      In_place (Member (place, member), ty)
+  | Some (member, ty), Value value ->
+      Value (typed (Member_of { value; member }) ty)
+
+and slice_member st (token : Token.t) slice element =
+  match Token.name token with
+  | Some "len" -> typed (Length_of slice) size
+  | Some "ptr" -> typed (Pointer_of slice) (Pointer element)
+  | Some name ->
+      report st (Errors.no_slice_member token.span name);
+      invalid
+  | None -> invalid
+
+and locate_element st i =
+  match Expr_index.base i with
+  | None -> Value invalid
+  | Some written -> (
+      let base = sequence st written ~otherwise:Errors.not_indexable in
+      let index = index st (Expr_index.index i) in
+      let at = operator_span i in
+      match base with
+      | Some (Sequence (base, element)) ->
+          In_place (Element { base; index; at }, element)
+      | Some (Array_alone (array, element)) ->
+          Value (typed (Element_of { array; index; at }) element)
+      | None -> Value invalid)
+
+(* What is indexed or sliced. *)
+and sequence st e ~otherwise =
+  let rejected diagnostic =
+    ignore (reject st e diagnostic);
+    None
+  in
+  let located = locate st e in
+  let ty = match located with In_place (_, ty) | Value { ty; _ } -> ty in
+  match (ty, located) with
+  | Array { element; length }, In_place (place, _) ->
+      Some (Sequence (In_array { place; length }, element))
+  | Array { element; _ }, Value array -> Some (Array_alone (array, element))
+  | Slice element, _ -> Some (Sequence (In_slice (load located), element))
+  | Pointer Void, _ -> rejected Errors.void_pointer
+  | Pointer element, _ -> Some (Sequence (At_pointer (load located), element))
+  | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
+  | (Integer _ | Bool | Void | Nullptr | Struct _), _ ->
+      rejected (fun span -> otherwise span ty)
+  | Error, _ -> None
+
+(* As in C, an index can have any integer type. *)
+and index st e =
+  let value : Typed.expr = infer st e in
+  match (value.ty, e) with
+  | (Integer _ | Error), _ | _, None -> value
+  | ty, Some e -> reject st e (fun span -> Errors.not_an_index span ty)
+
+and part st s =
+  match Expr_slice.base s with
+  | None -> invalid
+  | Some written -> (
+      let base = sequence st written ~otherwise:Errors.not_sliceable in
+      let bound = Option.map (fun e -> index st (Some e)) in
+      let low = bound (Expr_slice.low s) in
+      let high = bound (Expr_slice.high s) in
+      match base with
+      | Some (Sequence (At_pointer { ty; _ }, _)) ->
+          reject st written (fun span -> Errors.not_sliceable span ty)
+      | Some (Sequence (base, element)) ->
+          typed (Part { base; low; high; at = operator_span s }) (Slice element)
+      | Some (Array_alone _) -> reject st written Errors.slice_of_value
+      | None -> invalid)
 
 (* The member that a token names in a value of type [ty], which [base] has. *)
 and member st base (token : Token.t) (ty : Ty.t) =
@@ -434,7 +526,7 @@ and member st base (token : Token.t) (ty : Ty.t) =
           report st (Errors.no_member token.span ~name ty);
           None)
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
-  | (Integer _ | Bool | Void | Pointer _ | Nullptr), _ ->
+  | (Integer _ | Bool | Void | Pointer _ | Nullptr | Array _ | Slice _), _ ->
       rejected (fun span -> Errors.no_members span ty)
   | Error, _ | _, None -> None
 
@@ -443,6 +535,9 @@ and place st e ~otherwise =
   match (locate st e, without_parens e) with
   | In_place (place, ty), _ -> Some (place, ty)
   | Value { ty = Error; _ }, _ -> None
+  | Value { desc = Length_of _ | Pointer_of _; _ }, _ ->
+      ignore (reject st e Errors.part_of_slice);
+      None
   | Value _, Expr_compound _ ->
       ignore
         (reject st e (fun span ->
@@ -485,13 +580,7 @@ and compound st c =
 
 and written_type st : operand option -> Ty.t = function
   | Some (Operand_type written) -> value_type st written
-  | Some (Operand_either operand) -> (
-      match (Type_or_expr.groups operand, Type_or_expr.path operand) with
-      | [], Some path -> value_type_named st path
-      | [], None -> Error
-      | _ :: _, _ ->
-          not_implemented_at st operand "arrays are"
-          |> Option.value ~default:Ty.Error)
+  | Some (Operand_either operand) -> value_type_either st operand
   | Some (Operand_expr e) -> (reject st e Interface.not_a_type).ty
   | None -> Error
 
@@ -536,7 +625,7 @@ and convert_exactly st e into (value : Typed.expr) =
   | Integer from, Integer to_ when Integer.contains to_ from ->
       typed (Convert value) into
   | Bool, Integer _ -> typed (Convert value) into
-  | from, _ when Ty.coerces ~from ~into -> typed (Coerce value) into
+  | from, _ when Ty.coerces ~from ~into -> coerce st e value ~into
   | from, _ -> reject st e (fun span -> Errors.no_conversion span ~from ~into)
 
 and convert_integer st e conversion into (value : Typed.expr) ~desc =
@@ -550,6 +639,10 @@ and convert_integer st e conversion into (value : Typed.expr) ~desc =
 and braced st b ~(expected : Ty.t) =
   match (expected, span b) with
   | Struct id, Some span -> braced_struct st b span id
+  | Array { element; length }, Some span ->
+      braced_array st b span expected element ~length
+  | Slice element, Some _ ->
+      typed (Slice_literal (elements st b element)) expected
   | (Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr), Some span ->
       values_alone st b;
       report st (Errors.braced_scalar span expected);
@@ -557,6 +650,35 @@ and braced st b ~(expected : Ty.t) =
   | Error, _ | _, None ->
       values_alone st b;
       invalid
+
+and braced_array st b span ty element ~length =
+  let items = Expr_braced.items b in
+  let given = List.length items in
+  let rejected diagnostic =
+    values_alone st b;
+    report st diagnostic;
+    invalid
+  in
+  if given = 0 && Ty.has_zero element then typed Zeroes ty
+  else if given < length then
+    rejected (Errors.missing_elements span ty ~given ~length)
+  else
+    match Option.bind (List.nth_opt items length) Ast.span with
+    | Some extra -> rejected (Errors.too_many_elements extra ty)
+    | None -> typed (Elements (elements st b element)) ty
+
+and elements st b element =
+  Expr_braced.items b |> List.map (element_value st element)
+
+and element_value st element item =
+  let value =
+    match Init_item.designators item with
+    | [] -> member_value st item element
+    | _ :: _ ->
+        ignore (sub st ~expected:Error (Init_item.value item));
+        not_implemented_at st item "designators of elements are"
+  in
+  Option.value value ~default:invalid
 
 (* The values of a braced initializer whose type is not known. *)
 and values_alone st b =
@@ -625,18 +747,19 @@ and initialized st id item ~rest ~given =
       ignore (sub st ~expected:Error (Init_item.value item));
       None
 
-(* C lets the braces of a member that is a struct be left out. *)
+(* C lets the braces of a member or an element that is a struct or an array be
+   left out. *)
 and member_value st item (ty : Ty.t) =
   match (ty, Init_item.value item) with
   | _, None -> Some invalid
   | _, Some (Expr_braced _ as e) -> Some (expr st ~expected:ty e)
-  | Struct _, Some e -> (
+  | (Struct _ | Array _), Some e -> (
       let found = infer_present st e in
       match found.ty with
-      | Struct _ | Error -> Some (require st e ~expected:ty found)
+      | Struct _ | Array _ | Slice _ | Error ->
+          Some (require st e ~expected:ty found)
       | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr ->
-          not_implemented_at st item
-            "leaving out the braces around the members of a struct is")
+          not_implemented_at st item "leaving out inner braces is")
   | _, Some e -> Some (expr st ~expected:ty e)
 
 (* As in C, a value with no designator is for the member after the last one. *)
@@ -661,7 +784,8 @@ and designated st id designator =
           | None ->
               report st (Errors.no_member token.span ~name (Struct id));
               None))
-  | Some (Designate_index _) -> not_implemented_at st designator "arrays are"
+  | Some (Designate_index _) ->
+      not_implemented_at st designator "designators of elements are"
   | None -> None
 
 (* Something used as true or false. Where control goes on from is one of the
@@ -690,10 +814,10 @@ and condition st e : Typed.expr * outcomes =
 and simple_condition st e =
   let value : Typed.expr = value st e in
   match (value.ty, e) with
-  | (Struct _ as ty), Some e ->
+  | ((Struct _ | Array _ | Slice _) as ty), Some e ->
       reject st e (fun span -> Errors.not_a_condition span ty)
   | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Error ),
+      | Array _ | Slice _ | Error ),
       _ ) ->
       value
 
@@ -728,7 +852,7 @@ and value st e =
   match (value.ty, e) with
   | Void, Some e -> reject st e Errors.not_a_value
   | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Error ),
+      | Array _ | Slice _ | Error ),
       _ ) ->
       value
 
@@ -772,7 +896,8 @@ and assert_present st e ~at (value : Typed.expr) =
   match value.ty with
   | Optional ty -> typed (Assert_present { pointer = value; at }) ty
   | Error -> invalid
-  | (Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _) as ty ->
+  | ( Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _ | Array _
+    | Slice _ ) as ty ->
       reject st e (fun span -> Errors.not_optional span ~operator:"!" ty)
 
 (* The place of something read and then assigned to. *)
@@ -824,8 +949,9 @@ and default st e (value : Typed.expr) rhs =
       match default.ty with
       | Error -> invalid
       | _ -> typed (Default { value; default }) ty)
-  | ((Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _) as ty), Some _
-    ->
+  | ( (( Integer _ | Bool | Void | Pointer _ | Nullptr | Struct _ | Array _
+       | Slice _ ) as ty),
+      Some _ ) ->
       reject st e (fun span -> Errors.not_optional span ~operator:"??" ty)
 
 and comparison st e op lhs rhs =
@@ -839,7 +965,7 @@ and comparison st e op lhs rhs =
       | Lt | Gt | Le | Ge ->
           reject st e (fun span ->
               Diagnostic.not_implemented span "the order of pointers is"))
-  | Struct _ ->
+  | Struct _ | Array _ | Slice _ ->
       reject st e (fun span -> Errors.not_comparable span ~operator ty)
   | Void -> reject st e Errors.not_a_value
   | Error -> typed Invalid Bool

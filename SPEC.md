@@ -165,7 +165,7 @@ parameter-type:
 
 ### Arrays
 
-- `T[N]` is an array of `N` elements of type `T`. `N` is an integer constant expression.
+- `T[N]` is an array of `N` elements of type `T`. `N` is an integer constant expression greater than zero, as in C23.
 - An array is a value. It can be assigned, passed as an argument and returned, and each of these copies it.
 - An array converts implicitly only to a slice (section 4).
 - `T[*]` is an array whose length is the number of elements in its initializer: `int[*] a = { 1, 2, 3 };` declares an `int[3]`. It is valid only as the type of a declaration that has an initializer.
@@ -179,6 +179,7 @@ parameter-type:
 - `xs.ptr` has type `T*` and is never null. An empty slice has a pointer that must not be dereferenced.
 - A braced initializer whose expected type is `T[]` is a list of elements. It creates an unnamed array of that many `T` and yields a slice of the whole of it. The array has the storage duration of a C23 compound literal (6.5.3.6): static outside any function, otherwise automatic in the enclosing block. `{}` yields an empty slice.
 - A slice is made from a pointer and a length by a library function, not by a braced initializer.
+- **Unspecified**: whether `xs.ptr` and `xs.len` can be assigned to, or have their address taken.
 
 ### Function types and function pointers
 
@@ -530,9 +531,11 @@ postfix-expression: in addition to C23
 ```
 
 - `xs[i]` is checked on a slice and on an array: `i` must be less than `xs.len`, or than `N` for a `T[N]`. Indexing a pointer is not checked.
+- An index, and a bound of a slice, may have any integer type, as in C23. It is not converted first, so a negative one fails the check. A `bool` is not an index, and C's `i[xs]` is an error.
 - `xs[a..b]` is the slice of the elements from index `a` up to but not including `b`, and has type `T[]`. It is checked: `a` must not be greater than `b`, nor `b` than the length.
 - A missing first bound is 0, and a missing second bound is the length. `xs[..]` is the whole of `xs`.
 - An array `T[N]` is sliced the same way, with `N` as the length. A pointer cannot be sliced.
+- **Unspecified**: taking a slice of an array that is not an lvalue, such as `make()[..2]`, or converting one to a slice.
 
 ### Method calls
 
@@ -1006,7 +1009,7 @@ Declarations in a header are imported after macro expansion. A macro definition 
 - Every other native function and variable has a symbol chosen by the implementation, which C code cannot rely on.
 - A generic function and a functor cannot be exported. A function that uses one instance of them can.
 - Each type in the declaration of an exported function must have a specified layout.
-- An exported function cannot take or return an array by value, or a value of size 0.
+- An exported function cannot take or return an array by value, or a value of size 0. Neither can a function declared with `extern`.
 - **Unspecified**: whether a variable may be exported.
 
 ### `main`
@@ -1057,6 +1060,8 @@ Types:
 
 - A way to give every element of an array, or a range of them, a value other than zero.
 - How a variable is left uninitialized on purpose, as with Zig's `undefined`.
+- Whether `xs.ptr` and `xs.len` of a slice can be assigned to, or have their address taken.
+- Taking a slice of an array that is not an lvalue.
 
 Modules:
 

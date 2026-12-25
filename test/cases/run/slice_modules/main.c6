@@ -1,0 +1,15 @@
+extern int putchar(int c);
+
+module table = #include "table";
+
+int main() {
+    table::Row row = table::row(2);
+    putchar('0' + row.cells[1]);
+    putchar('0' + table::sum(row.cells));
+    putchar('0' + table::sum(table::primes));
+    putchar('0' + table::sum(table::few));
+    table::few[0] = 3;
+    putchar('0' + table::primes[0]);
+    putchar('\n');
+    return 0;
+}

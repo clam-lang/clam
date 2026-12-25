@@ -43,7 +43,7 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
          && Option.is_none (Ty.Struct_id.name b) ->
       [ "each `struct { ... }` that is written is a type of its own" ]
   | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Error ),
+      | Array _ | Slice _ | Error ),
       _ ) ->
       []
 
@@ -63,7 +63,7 @@ let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
   | Integer _, Integer _ -> [ "neither type has every value of the other" ]
   | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
   | ( ( Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
-      | Error ),
+      | Array _ | Slice _ | Error ),
       _ ) ->
       []
 
@@ -82,7 +82,8 @@ let no_arithmetic span ty =
 let not_comparable span ~operator ty =
   Diagnostic.error span
     ~label:(Format.asprintf "compares two `%a`" Ty.pp ty)
-    (Format.asprintf "the operands of `%s` must not be structs" operator)
+    (Format.asprintf "the operands of `%s` must be numbers, `bool`s or pointers"
+       operator)
 
 let not_a_condition span ty =
   Diagnostic.error span
@@ -123,7 +124,10 @@ let unset span name (ty : Ty.t) =
   let notes =
     match ty with
     | Struct _ -> [ "a struct is assigned to as a whole, not by its members" ]
-    | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Error -> []
+    | Array _ -> [ "an array is assigned to as a whole, not by its elements" ]
+    | Slice _ | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+    | Error ->
+        []
   in
   Diagnostic.error span ~label:"may not have a value yet" ~notes
     (Format.asprintf "`%s` must be assigned before it is used" name)
@@ -134,16 +138,63 @@ let no_initializer span =
 
 let no_address span =
   Diagnostic.error span ~label:"has no address"
-    "`&` must be applied to a variable, a member or what a pointer points to"
+    "`&` must be applied to a variable, a member, an element or what a pointer \
+     points to"
 
 let no_members span ty =
   Diagnostic.error span
     ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    "only a struct has members"
+    "only a struct or a slice has members"
 
 let no_member span ~name ty =
   Diagnostic.error span ~label:"not a member"
     (Format.asprintf "`%a` has no member `%s`" Ty.pp ty name)
+
+(* Arrays and slices *)
+
+let has_type span ty message =
+  Diagnostic.error span
+    ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
+    message
+
+let not_indexable span ty =
+  has_type span ty "only an array, a slice or a pointer can be indexed"
+
+let not_sliceable span ty =
+  has_type span ty "only an array or a slice can be sliced"
+
+let not_an_index span ty = has_type span ty "an index must be an integer"
+
+let length_not_integer span ty =
+  has_type span ty "the length of an array must be an integer"
+
+let slice_of_value span =
+  Diagnostic.not_decided span
+    ~notes:[ "assign the array to a variable first" ]
+    "a slice of an array that is in no variable is"
+
+let part_of_slice span =
+  Diagnostic.not_decided span
+    "changing or pointing to the `ptr` or the `len` of a slice is"
+
+let no_slice_member span name =
+  Diagnostic.error span ~label:"not a member"
+    (Format.asprintf "a slice has `ptr` and `len`, and no member `%s`" name)
+
+let too_many_elements span ty =
+  Diagnostic.error span ~label:"no element left for this"
+    (Format.asprintf "there must not be more values than `%a` has elements"
+       Ty.pp ty)
+
+let missing_elements span ty ~given ~length =
+  let notes =
+    if Ty.has_zero ty then
+      [ Format.asprintf "`{}` makes every element of `%a` zero" Ty.pp ty ]
+    else []
+  in
+  Diagnostic.error span
+    ~label:(Format.asprintf "%d of %d" given length)
+    ~notes "a braced initializer must give every element a value"
 
 (* Braced initializers *)
 
@@ -233,7 +284,8 @@ let argument_count span ~signature ~found =
 
 let not_a_variable span =
   Diagnostic.error span ~label:"cannot be assigned to"
-    "only a variable, a member or what a pointer points to can be assigned to"
+    "only a variable, a member, an element or what a pointer points to can be \
+     assigned to"
 
 let return_without_value span result =
   Diagnostic.error span ~label:"no value"
@@ -256,6 +308,7 @@ let undefined_label : Constant.undefined -> string = function
   | Shift_count -> "shifts by a count out of range"
   | Shift_of_negative -> "shifts a negative number left"
   | Does_not_fit -> "does not fit in the type it is converted to"
+  | Out_of_bounds -> "is out of bounds"
 
 let inferred_without_initializer span =
   Diagnostic.error span ~label:"no initializer"
@@ -313,4 +366,5 @@ let must_be_constant what span (error : Constant.error) =
   | Already_reported -> None
 
 let not_constant = must_be_constant "the initializer of a module's variable"
+let length_not_constant = must_be_constant "the length of an array"
 let case_not_constant = must_be_constant "the value of a `case`"

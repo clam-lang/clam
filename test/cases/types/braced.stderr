@@ -23,7 +23,7 @@ error: giving a member a second value is not implemented yet
     ┌─ braced.c6:13:16
  13 │      P g = { 1, .x = 2 };
     │                 ^^^^^^ 
-error: leaving out the braces around the members of a struct is not implemented yet
+error: leaving out inner braces is not implemented yet
     ┌─ braced.c6:14:13
  14 │      L h = { 1, 2, true };
     │              ^ 
@@ -31,7 +31,7 @@ error: nested designators are not implemented yet
     ┌─ braced.c6:15:13
  15 │      L i = { .from.x = 1 };
     │              ^^^^^^^^^^^ 
-error: arrays are not implemented yet
+error: designators of elements are not implemented yet
     ┌─ braced.c6:16:13
  16 │      P j = { [0] = 1 };
     │              ^^^ 
@@ -107,11 +107,11 @@ error: expected a value of type `int`
  32 │      (P){ .x = true, .y = 1 };
     │                ^^^^ has type `bool`
     = write the conversion: `#as(int, ...)`
-error: arrays are not implemented yet
-    ┌─ braced.c6:33:6
+error: a braced initializer must give every element a value
+    ┌─ braced.c6:33:11
  33 │      (P[2]){};
-    │       ^^^^ 
-error: only a variable, a member or what a pointer points to can be assigned to
+    │            ^^ 0 of 2
+error: only a variable, a member, an element or what a pointer points to can be assigned to
     ┌─ braced.c6:34:5
  34 │      (P){ 1, 2 }.x = 2;
     │      ^^^^^^^^^^^^^ cannot be assigned to

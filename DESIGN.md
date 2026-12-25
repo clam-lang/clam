@@ -352,7 +352,7 @@ type Handler = void(Request* req, Response* res)*;    // named
 ### Slices and strings
 
 - `T[]` is a pointer and a length, read as `xs.ptr` and `xs.len`. Indexing is bounds checked.
-- Access is checked wherever the length is known: indexing a slice or an array, and taking a slice. Indexing a raw pointer is not.
+- Access is checked wherever the length is known: indexing a slice or an array, and taking a slice. Indexing a raw pointer is not. An index may have any integer type, as in C, and a negative one fails the check.
 - A slice has the layout of the C struct `struct { T* ptr; size_t len; }`, so it is ABI safe. `xs.ptr` is a `T*` and is never null, even for an empty slice.
 - A braced list where a slice is expected is a slice literal: `int[] xs = { 1, 2, 3 };`, `sum({ 1, 2, 3 })`. It makes an unnamed array with the lifetime of a C compound literal: static at module level, the enclosing block inside a function. Braces for a slice are always elements; a slice is built from a pointer and a length by a library function.
 - `xs[a..b]` is the slice from index `a` up to but not including `b`. Either bound can be left out: `xs[a..]`, `xs[..b]`, `xs[..]`. An array is sliced the same way; a raw pointer cannot be. A `.` followed by another `.` does not continue a number, so `xs[1..2]` is `1`, `..`, `2`.

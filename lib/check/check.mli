@@ -1,3 +1,8 @@
+val length : Target.t -> Ast.expr -> (Z.t, Source.Diagnostic.t list) result
+(** The value of an expression that is the length of an array, or what is wrong
+    with it. It reads no names, so that the types of a module's interface can be
+    known before its bodies are resolved. *)
+
 val run :
   Target.t ->
   Modules.t ->

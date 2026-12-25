@@ -1,0 +1,2 @@
+index_store.c6:4:7: check failed: index out of bounds
+exit status 134

@@ -11,6 +11,9 @@ let rec pp_ty ppf = function
   | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
   | Void_pointer -> Format.pp_print_string ppf "void*"
   | Struct id -> pp_struct ppf id
+  | Array { element; length } ->
+      Format.fprintf ppf "array(%a, %d)" pp_ty element length
+  | Slice element -> Format.fprintf ppf "slice(%a)" pp_ty element
 
 let pp_result ppf = function
   | Some ty -> pp_ty ppf ty
@@ -35,11 +38,28 @@ let rec pp_constant ppf = function
   | Integer_value { value; _ } -> Z.pp_print ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null -> Format.pp_print_string ppf "null"
-  | Address { global; members } ->
-      let pp_members ppf = List.iter (pp_member ppf) in
-      Format.fprintf ppf "&%a%a" pp_global global pp_members members
-  | Struct_value values ->
+  | Address address -> pp_address ppf address
+  | Struct_value values | Array_value values ->
       Format.fprintf ppf "{%a}" (pp_commas pp_constant) values
+  | Zero_value -> Format.pp_print_string ppf "zero"
+  | Slice_value { elements = Unnamed values; length; _ } ->
+      Format.fprintf ppf "slice({%a}, %d)" (pp_commas pp_constant) values length
+  | Slice_value { elements = Starting_at address; length; _ } ->
+      Format.fprintf ppf "slice(%a, %d)" pp_address address length
+
+and pp_address ppf { global; path } =
+  let pp_step ppf = function
+    | To_member member -> pp_member ppf member
+    | To_element index -> Format.fprintf ppf "[%d]" index
+  in
+  Format.fprintf ppf "&%a%a" pp_global global
+    (fun ppf -> List.iter (pp_step ppf))
+    path
+
+let position_text = function
+  | Index -> "index"
+  | Slice_end -> "slice_end"
+  | Slice_start -> "slice_start"
 
 let rec pp_expr ppf = function
   | Constant constant -> pp_constant ppf constant
@@ -49,6 +69,17 @@ let rec pp_expr ppf = function
       Format.fprintf ppf "%a%a" pp_expr e pp_member member
   | Make_struct (id, values) ->
       Format.fprintf ppf "%a{%a}" pp_struct id (pp_commas pp_expr) values
+  | Make_array { values; _ } ->
+      Format.fprintf ppf "array{%a}" (pp_commas pp_expr) values
+  | Zero ty -> Format.fprintf ppf "zero(%a)" pp_ty ty
+  | Make_slice { pointer; length; _ } ->
+      Format.fprintf ppf "slice{%a, %a}" pp_expr pointer pp_expr length
+  | Pointer_to_nothing _ -> Format.pp_print_string ppf "nothing"
+  | Slice_pointer slice -> Format.fprintf ppf "%a.ptr" pp_expr slice
+  | Slice_length slice -> Format.fprintf ppf "%a.len" pp_expr slice
+  | Check_position { kind; value; limit; _ } ->
+      Format.fprintf ppf "%s(%a, %a)" (position_text kind) pp_expr value pp_expr
+        limit
   | Assert_present { pointer; _ } ->
       Format.fprintf ppf "present(%a)" pp_expr pointer
   | Cast (ty, e) -> Format.fprintf ppf "cast(%a, %a)" pp_ty ty pp_expr e
@@ -69,6 +100,10 @@ and pp_place ppf : place -> unit = function
   | Deref e -> Format.fprintf ppf "(*%a)" pp_expr e
   | Member (place, member) ->
       Format.fprintf ppf "%a%a" pp_place place pp_member member
+  | Element (place, index) ->
+      Format.fprintf ppf "%a[%a]" pp_place place pp_expr index
+  | Pointed_element (pointer, index) ->
+      Format.fprintf ppf "%a[%a]" pp_expr pointer pp_expr index
 
 and pp_infix ppf op a b = Format.fprintf ppf "(%a %s %a)" pp_expr a op pp_expr b
 
@@ -130,6 +165,10 @@ let pp_struct_definition ppf { id; members } =
 
 let pp ppf { structs; imports; variables; functions; file = _ } =
   let all pp ppf = List.iter (pp ppf) in
+  let structs =
+    Symbol.Struct_id.Map.bindings structs
+    |> List.map (fun (_, struct_) -> struct_)
+  in
   Format.fprintf ppf "@[<v>%a%a%a%a@]" (all pp_struct_definition) structs
     (all pp_import) imports (all pp_variable) variables (all pp_function)
     functions

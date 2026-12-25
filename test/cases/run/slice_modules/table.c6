@@ -1,0 +1,10 @@
+int[*] primes = { 2, 1, 4 };
+int[] few = primes[..2];
+
+Row row(int n) { return { { n, n + 1 } }; }
+
+int sum(int[] xs) {
+    int total = 0;
+    for (size_t i = 0; i < xs.len; i++) total += xs[i];
+    return total;
+}

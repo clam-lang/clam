@@ -1,6 +1,9 @@
 type t
 (** What the names in a file stand for. *)
 
+val empty : t
+(** For a file with no names in it. *)
+
 val run : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
 (** Resolve the bodies and initializers of a module's [.c6]. The module is its
     own, as {!Modules.of_implementation} gives it. Members, methods and the

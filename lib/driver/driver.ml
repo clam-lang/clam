@@ -114,7 +114,7 @@ and read_interface st ~including id path =
   in
   let types, type_diagnostics =
     Interface.read target names (origin_of path) ~declared:Interface.empty
-      ~included:(included_types st) parsed.file
+      ~included:(included_types st) ~length:(Check.length target) parsed.file
   in
   finish st parsed (name_diagnostics @ type_diagnostics);
   let interface = { names; types } in
@@ -159,7 +159,8 @@ let resolve_module st path =
   in
   let included = included_types st in
   let types, type_diagnostics =
-    Interface.read target names Implementation ~declared ~included parsed.file
+    Interface.read target names Implementation ~declared ~included
+      ~length:(Check.length target) parsed.file
   in
   let uses, use_diagnostics = Resolve.run names parsed.file in
   {
@@ -242,20 +243,33 @@ let entry_error st (parsed : parsed) message =
   finish st parsed [ Source.Diagnostic.file_error message ];
   None
 
-(* The symbol of the program's `main`. Which types it may have besides
-   `int()` waits for arrays. *)
+type main = { symbol : Symbol.t; parameters : C_backend.parameters }
+
+let main_parameters : Ty.t list -> C_backend.parameters option = function
+  | [] -> Some No_parameters
+  | [ Slice (Pointer (Integer (Plain_char _))) ] -> Some Arguments
+  | _ -> None
+
+(* The program's `main`. *)
 let entry_point st { module_ = { names; types; parsed; _ }; _ } =
   match Modules.find "main" names with
   | Some (Known { symbol; _ }) -> (
-      match Symbol.Map.find_opt symbol types.values with
-      | Some
-          {
-            kind = Function { params = []; result = Integer ty };
-            linkage = Native;
-          }
-        when Integer.equal ty Integer.int ->
-          Some symbol
-      | _ -> entry_error st parsed "`main` must be a function of type `int()`")
+      let parameters =
+        match Symbol.Map.find_opt symbol types.values with
+        | Some
+            {
+              kind = Function { params; result = Integer ty };
+              linkage = Native;
+            }
+          when Integer.equal ty Integer.int ->
+            main_parameters params
+        | _ -> None
+      in
+      match parameters with
+      | Some parameters -> Some { symbol; parameters }
+      | None ->
+          entry_error st parsed
+            "`main` must be a function of type `int()` or `int(char*[] args)`")
   | Some Unknown | None ->
       entry_error st parsed "a program must have a `main` function"
 
@@ -306,12 +320,14 @@ let program st path =
   if has_errors st then None
   else
     entry_point st root
-    |> Option.map (fun main ->
+    |> Option.map (fun { symbol; parameters } ->
         let modules =
           Ids.bindings checked
           |> List.map (fun (_, module_) -> generate module_)
         in
-        C_backend.runtime target :: C_backend.entry_point ~main :: modules)
+        C_backend.runtime target
+        :: C_backend.entry_point ~main:symbol parameters
+        :: modules)
 
 let build path ~output =
   start @@ fun st -> program st path |> Option.map (link ~output)

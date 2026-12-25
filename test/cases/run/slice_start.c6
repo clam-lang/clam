@@ -1,0 +1,6 @@
+int main() {
+    int[4] xs = {};
+    int n = 3;
+    int[] ys = xs[n..2];
+    return 0;
+}

@@ -1,8 +1,8 @@
-error: indexing is not implemented yet
+error: only an array, a slice or a pointer can be indexed
     ┌─ not_implemented_operators.c6:2:9
   2 │      n = n[0];
-    │          ^^^^ 
-error: slicing is not implemented yet
+    │          ^ has type `int`
+error: only an array or a slice can be sliced
     ┌─ not_implemented_operators.c6:3:9
   3 │      n = n[0..1];
-    │          ^^^^^^^ 
+    │          ^ has type `int`

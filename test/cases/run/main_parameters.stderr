@@ -1,3 +1,3 @@
-error: `main` must be a function of type `int()`
+error: `main` must be a function of type `int()` or `int(char*[] args)`
     = in main_parameters.c6
 exit status 2

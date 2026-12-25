@@ -109,6 +109,19 @@ int f(int int_, bool b) {
         return value;
     }
 
+    #define C6_POSITION(name, condition, reason) \
+        static inline unsigned long c6_##name##_unsigned(unsigned long long value, unsigned long limit, C6_AT) { \
+            C6_CHECK(condition, reason); \
+            return value; \
+        } \
+        static inline unsigned long c6_##name##_signed(long long value, unsigned long limit, C6_AT) { \
+            C6_CHECK(value >= 0, reason); \
+            return c6_##name##_unsigned(value, limit, line, column); \
+        }
+    C6_POSITION(index, value < limit, "index out of bounds")
+    C6_POSITION(slice_end, value <= limit, "the end of the slice is out of bounds")
+    C6_POSITION(slice_start, value <= limit, "the slice starts after its end")
+
     static inline void* c6_present(const void* pointer, C6_AT) {
         C6_CHECK(pointer, "the operand of `!` is null");
         return (void*)pointer;
@@ -153,7 +166,7 @@ let show src =
     C_backend.emit
       {
         file = "main.c6";
-        structs = [];
+        structs = Symbol.Struct_id.Map.empty;
         imports = [];
         variables = [];
         functions = [];
@@ -209,12 +222,58 @@ let%expect_test "switch and continue" =
 
 let%expect_test "modules of one name in two places have different symbols" =
   let main path = Symbol.make (Symbol.Module_id.of_path path) ~index:0 "main" in
-  print_string (C_backend.entry_point ~main:(main "/a/m"));
-  print_string (C_backend.entry_point ~main:(main "/b/m"));
+  print_string (C_backend.entry_point ~main:(main "/a/m") No_parameters);
+  print_string (C_backend.entry_point ~main:(main "/b/m") No_parameters);
+  print_string (C_backend.entry_point ~main:(main "/b/m") Arguments);
   [%expect
     {|
     extern int c6_m_e6f4e20d_main();
     int main(void) { return c6_m_e6f4e20d_main(); }
     extern int c6_m_75a66af8_main();
     int main(void) { return c6_m_75a66af8_main(); }
+    struct c6_slice_to_char { char** c6_0; unsigned long c6_1; };
+    extern int c6_m_75a66af8_main(struct c6_slice_to_char);
+    int main(int argc, char** argv) { return c6_m_75a66af8_main((struct c6_slice_to_char){argv, argc}); }
+    |}]
+
+let%expect_test "arrays and slices" =
+  show
+    "type P = struct { int[2] xs; P[] ps; }; int[*] a = { 1, 2 }; int[] b = a; \
+     int[] c = { 3 }; int[] d = {}; int[2][1] e = {}; int f(P p, unsigned i) { \
+     p.xs = { 1, 2 }; p.xs = {}; p.ps = {}; return p.xs[i] + b[1..][i]; }";
+  [%expect
+    {|
+    struct c6_array2_int;
+    struct c6_slice_struct_main_fad58de7_m9;
+    struct c6_main_fad58de7_m9;
+    struct c6_slice_int;
+    struct c6_array1_int;
+    struct c6_array2_array1_int;
+    struct c6_array2_int { int c6_0[2]; };
+    struct c6_slice_struct_main_fad58de7_m9 { struct c6_main_fad58de7_m9* c6_0; unsigned long c6_1; };
+    struct c6_main_fad58de7_m9 { struct c6_array2_int c6_0; struct c6_slice_struct_main_fad58de7_m9 c6_1; };
+    struct c6_slice_int { int* c6_0; unsigned long c6_1; };
+    struct c6_array1_int { int c6_0[1]; };
+    struct c6_array2_array1_int { struct c6_array1_int c6_0[2]; };
+    extern struct c6_array2_int c6_main_fad58de7_a;
+    extern struct c6_slice_int c6_main_fad58de7_b;
+    extern struct c6_slice_int c6_main_fad58de7_c;
+    extern struct c6_slice_int c6_main_fad58de7_d;
+    extern struct c6_array2_array1_int c6_main_fad58de7_e;
+    extern int c6_main_fad58de7_f(struct c6_main_fad58de7_m9, unsigned int);
+    struct c6_array2_int c6_main_fad58de7_a = {{1, 2}};
+    struct c6_slice_int c6_main_fad58de7_b = {(&c6_main_fad58de7_a.c6_0[0]), 2UL};
+    struct c6_slice_int c6_main_fad58de7_c = {(int[]){3}, 1UL};
+    struct c6_slice_int c6_main_fad58de7_d = {((int*)alignof(int)), 0UL};
+    struct c6_array2_array1_int c6_main_fad58de7_e = {};
+
+    int c6_main_fad58de7_f(struct c6_main_fad58de7_m9 c6_0_p, unsigned int c6_1_i) {
+        c6_0_p.c6_0 = (struct c6_array2_int){{1, 2}};
+        c6_0_p.c6_0 = (struct c6_array2_int){};
+        c6_0_p.c6_1 = (struct c6_slice_struct_main_fad58de7_m9){((struct c6_main_fad58de7_m9*)alignof(struct c6_main_fad58de7_m9)), 0UL};
+        int c6_4_tmp = c6_0_p.c6_0.c6_0[c6_index_unsigned(c6_1_i, 2UL, 1, 199)];
+        unsigned long c6_2_tmp = c6_slice_start_signed(1, c6_main_fad58de7_b.c6_1, 1, 206);
+        struct c6_slice_int c6_3_tmp = (struct c6_slice_int){(&c6_main_fad58de7_b.c6_0[c6_2_tmp]), c6_sub_ulong(c6_main_fad58de7_b.c6_1, c6_2_tmp, 1, 206)};
+        return c6_add_int(c6_4_tmp, c6_3_tmp.c6_0[c6_index_unsigned(c6_1_i, c6_3_tmp.c6_1, 1, 211)], 1, 203);
+    }
     |}]

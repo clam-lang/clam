@@ -1,28 +1,28 @@
-error: only a variable, a member or what a pointer points to can be assigned to
+error: only a variable, a member, an element or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:2:5
   2 │      f = 1;
     │      ^ cannot be assigned to
-error: only a variable, a member or what a pointer points to can be assigned to
+error: only a variable, a member, an element or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:3:5
   3 │      1 = n;
     │      ^ cannot be assigned to
-error: only a variable, a member or what a pointer points to can be assigned to
+error: only a variable, a member, an element or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:4:5
   4 │      n + 1 = n;
     │      ^^^^^ cannot be assigned to
-error: only a variable, a member or what a pointer points to can be assigned to
+error: only a variable, a member, an element or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:5:5
   5 │      f(1) = 2;
     │      ^^^^ cannot be assigned to
-error: only a variable, a member or what a pointer points to can be assigned to
+error: only a variable, a member, an element or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:7:5
   7 │      f(1)++;
     │      ^^^^ cannot be assigned to
-error: only a variable, a member or what a pointer points to can be assigned to
+error: only a variable, a member, an element or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:8:7
   8 │      ++1;
     │        ^ cannot be assigned to
-error: only a variable, a member or what a pointer points to can be assigned to
+error: only a variable, a member, an element or what a pointer points to can be assigned to
     ┌─ not_a_variable.c6:9:5
   9 │      n++ ++;
     │      ^^^ cannot be assigned to

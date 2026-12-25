@@ -27,7 +27,8 @@ let ending st name ~(result : Ty.t) body : Typed.stmt list =
   | Void | Error -> []
   | Integer ty when Integer.equal ty Integer.int && String.equal name "main" ->
       [ Return (Some (typed (Int Z.zero) result)) ]
-  | Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ ->
+  | Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
+  | Slice _ ->
       closing_brace body
       |> Option.iter (fun span ->
           report st (Errors.end_without_return span result));
@@ -74,8 +75,50 @@ let variables st module_ decl =
   if List.exists is_extern (Var_decl.specifiers decl) then []
   else List.filter_map (variable st module_) (Var_decl.variables decl)
 
+(* Names of constants are to come, with `constexpr`. *)
+let names_in e =
+  find_all
+    (fun node ->
+      match Cst.Node.kind node with Cst.Path -> Cst.Node.span node | _ -> None)
+    (expr_syntax e)
+
+let name_in_length span =
+  Diagnostic.not_implemented span "a name in the length of an array is"
+
+let constant_length st e =
+  let value = Expression.infer st (Some e) in
+  let rejected diagnostic =
+    ignore (reject st e diagnostic);
+    None
+  in
+  match (value.ty, Constant.eval value, Cst.Node.span (expr_syntax e)) with
+  | Integer _, Ok constant, _ -> Some (Constant.int_of constant)
+  | Integer _, Error error, Some span ->
+      Errors.length_not_constant span error |> Option.iter (report st);
+      None
+  | (Integer _ | Error), _, _ -> None
+  | ty, _, _ -> rejected (fun span -> Errors.length_not_integer span ty)
+
+let rec length target e =
+  match names_in e with
+  | _ :: _ as names -> Error (List.map name_in_length names)
+  | [] -> (
+      let st =
+        create target
+          (Symbol.Module_id.of_path "<length>")
+          ~resolved:Resolve.empty ~interface:Interface.empty
+          ~length:(length target) ~addressed:Symbol.Set.empty
+      in
+      match (constant_length st e, diagnostics st) with
+      | Some length, [] -> Ok length
+      | _, diagnostics -> Error diagnostics)
+
 let run target module_ ~resolved ~interface file =
-  let st = create target module_ ~resolved ~interface file in
+  let st =
+    create target (Modules.id module_) ~resolved ~interface
+      ~length:(length target)
+      ~addressed:(Uses.addressed resolved (syntax file))
+  in
   let decls = File.decls file in
   let variables =
     decls

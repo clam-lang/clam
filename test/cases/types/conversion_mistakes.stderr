@@ -132,7 +132,7 @@ error: `#as` must be given a type that has every value of its operand's
  35 │      #as(int8_t, n) = 1;
     │      ^^^^^^^^^^^^^^ from `int` to `signed char`
     = a value may not fit: `#narrow(signed char, ...)` checks that it does, and `#trunc` keeps its low bits
-error: `&` must be applied to a variable, a member or what a pointer points to
+error: `&` must be applied to a variable, a member, an element or what a pointer points to
     ┌─ conversion_mistakes.c6:36:6
  36 │      &#as(int, n);
     │       ^^^^^^^^^^^ has no address

@@ -1,0 +1,3 @@
+int first(int[] xs, long i) { return xs[i]; }
+
+int main() { return first({ 1, 2 }, -1); }

@@ -1,0 +1,48 @@
+type Pair = struct { int x; int y; };
+
+int[3] too_many = { 1, 2, 3, 4 };
+int[3] too_few = { 1, 2 };
+int[3] only_zero = { 0 };
+Pair[2] no_zero = {};
+int*[2] no_null = {};
+int[2] mixed = { 1, true };
+int[2][2] flat = { 1, 2, 3, 4 };
+Pair[1] bare = { 1, 2 };
+int[2] designated = { [0] = 1, [1] = 2 };
+int[2] constants = { 1, 2 };
+int[2] copied = constants;
+int* past = &constants[2];
+int* before = &constants[-1];
+
+int[2] make() { return { 1, 2 }; }
+
+void f(int[3] a, int[2] b, int* p, int*? q, void* v, bool c, Pair s) {
+    a = b;
+    a == a;
+    a + 1;
+    !a;
+    if (a) {}
+    a ? 1 : 2;
+    switch (a) { default: }
+    p = a;
+    a[c];
+    a[p];
+    a[nullptr];
+    a[0] = true;
+    a.len;
+    a.x;
+    s[0];
+    q[0];
+    v[0];
+    0[a];
+    make()[0] = 1;
+    &make()[0];
+    a();
+    a++;
+    int[3] unset;
+    unset[0] = 1;
+    auto d = { 1, 2 };
+    (int[2]){ 1 };
+    (int[*]){ 1 };
+    a = { 1, 2 };
+}

@@ -1,0 +1,7 @@
+extern int putchar(int c);
+
+int main(char*[] args) {
+    putchar(args.len == 1 && args[0][0] != '\0' ? 'y' : 'n');
+    putchar('\n');
+    return 0;
+}

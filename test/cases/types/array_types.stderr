@@ -1,0 +1,195 @@
+error: an array must have at least one element
+    ┌─ array_types.c6:1:5
+  1 │  int[0] zero;
+    │      ^ not greater than zero
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:1:8
+  1 │  int[0] zero;
+    │         ^^^^ no initializer
+error: an array must have at least one element
+    ┌─ array_types.c6:2:5
+  2 │  int[-1] negative;
+    │      ^^ not greater than zero
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:2:9
+  2 │  int[-1] negative;
+    │          ^^^^^^^^ no initializer
+error: the length of an array must be an integer
+    ┌─ array_types.c6:3:5
+  3 │  int[true] truth;
+    │      ^^^^ has type `bool`
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:3:11
+  3 │  int[true] truth;
+    │            ^^^^^ no initializer
+error: the length of an array must be an integer
+    ┌─ array_types.c6:4:5
+  4 │  int[nullptr] null;
+    │      ^^^^^^^ has type `nullptr_t`
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:4:14
+  4 │  int[nullptr] null;
+    │               ^^^^ no initializer
+error: the length of an array must be a constant expression
+    ┌─ array_types.c6:5:5
+  5 │  int[2147483647 + 1] overflow;
+    │      ^^^^^^^^^^^^^^ overflows
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:5:21
+  5 │  int[2147483647 + 1] overflow;
+    │                      ^^^^^^^^ no initializer
+error: the length of an array must be a constant expression
+    ┌─ array_types.c6:6:5
+  6 │  int[1 / 0] division;
+    │      ^^^^^ divides by zero
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:6:12
+  6 │  int[1 / 0] division;
+    │             ^^^^^^^^ no initializer
+error: an array of 2^40 or more elements is not implemented yet
+    ┌─ array_types.c6:7:5
+  7 │  int[4611686018427387904] huge;
+    │      ^^^^^^^^^^^^^^^^^^^ 
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:7:26
+  7 │  int[4611686018427387904] huge;
+    │                           ^^^^ no initializer
+error: an array of 2^40 or more elements is not implemented yet
+    ┌─ array_types.c6:8:5
+  8 │  int[1048576][1048576] huge_together;
+    │      ^^^^^^^ 
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:8:23
+  8 │  int[1048576][1048576] huge_together;
+    │                        ^^^^^^^^^^^^^ no initializer
+error: the value of a literal must fit an integer type
+    ┌─ array_types.c6:9:5
+  9 │  int[18446744073709551615] large;
+    │      ^^^^^^^^^^^^^^^^^^^^ does not fit
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:9:27
+  9 │  int[18446744073709551615] large;
+    │                            ^^^^^ no initializer
+error: a name in the length of an array is not implemented yet
+    ┌─ array_types.c6:12:5
+ 12 │  int[length] variable;
+    │      ^^^^^^ 
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:12:13
+ 12 │  int[length] variable;
+    │              ^^^^^^^^ no initializer
+error: a name in the length of an array is not implemented yet
+    ┌─ array_types.c6:13:5
+ 13 │  int[good[0]] element;
+    │      ^^^^ 
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:13:14
+ 13 │  int[good[0]] element;
+    │               ^^^^^^^ no initializer
+error: a name in the length of an array is not implemented yet
+    ┌─ array_types.c6:14:5
+ 14 │  int[f()] called;
+    │      ^ 
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:14:10
+ 14 │  int[f()] called;
+    │           ^^^^^^ no initializer
+error: `T[*]` must be the type of a variable that has an initializer
+    ┌─ array_types.c6:15:4
+ 15 │  int[*] counted;
+    │     ^^^ no initializer to count
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:15:8
+ 15 │  int[*] counted;
+    │         ^^^^^^^ no initializer
+error: an array must have at least one element
+    ┌─ array_types.c6:16:16
+ 16 │  int[*] empty = {};
+    │                 ^^ not greater than zero
+error: counting the elements of this initializer is not implemented yet
+    ┌─ array_types.c6:17:4
+ 17 │  int[*] copied = good;
+    │     ^^^ 
+error: the initializer of a module's variable must be a constant expression
+    ┌─ array_types.c6:17:17
+ 17 │  int[*] copied = good;
+    │                  ^^^^ not constant
+error: `T[*]` must be the type of a variable that has an initializer
+    ┌─ array_types.c6:18:4
+ 18 │  int[*]* pointer;
+    │     ^^^ no initializer to count
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:18:9
+ 18 │  int[*]* pointer;
+    │          ^^^^^^^ no initializer
+error: `T[*]` must be the type of a variable that has an initializer
+    ┌─ array_types.c6:19:7
+ 19 │  int[2][*] inner = { { 1 }, { 2 } };
+    │        ^^^ no initializer to count
+error: values of type `void` are not implemented yet
+    ┌─ array_types.c6:20:1
+ 20 │  void[3] nothings;
+    │  ^^^^^^^ 
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:20:9
+ 20 │  void[3] nothings;
+    │          ^^^^^^^^ no initializer
+error: values of type `void` are not implemented yet
+    ┌─ array_types.c6:21:1
+ 21 │  void[] nothing;
+    │  ^^^^^^ 
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:21:8
+ 21 │  void[] nothing;
+    │         ^^^^^^^ no initializer
+error: the type before `?` must be a pointer
+    ┌─ array_types.c6:22:6
+ 22 │  int[]? optional;
+    │       ^ after `int[]`
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:22:8
+ 22 │  int[]? optional;
+    │         ^^^^^^^^ no initializer
+error: the type before `?` must be a pointer
+    ┌─ array_types.c6:23:7
+ 23 │  int[3]? optional_array;
+    │        ^ after `int[3]`
+error: a module's variable must have an initializer
+    ┌─ array_types.c6:23:9
+ 23 │  int[3]? optional_array;
+    │          ^^^^^^^^^^^^^^ no initializer
+error: a struct must not contain itself
+    ┌─ array_types.c6:24:30
+ 24 │  type Self = struct { Self[2] inside; };
+    │                               ^^^^^^ has the struct in it
+    = a pointer to it has a fixed size: `T*` or `T*?`
+error: `T[*]` must be the type of a variable that has an initializer
+    ┌─ array_types.c6:26:10
+ 26 │  int f(int[*] xs) { return 0; }
+    │           ^^^ no initializer to count
+error: `T[*]` must be the type of a variable that has an initializer
+    ┌─ array_types.c6:27:4
+ 27 │  int[*] g() { return { 1 }; }
+    │     ^^^ no initializer to count
+error: a name in the length of an array is not implemented yet
+    ┌─ array_types.c6:30:9
+ 30 │      int[n] xs;
+    │          ^ 
+error: `T[*]` must be the type of a variable that has an initializer
+    ┌─ array_types.c6:32:8
+ 32 │      int[*] zs;
+    │         ^^^ no initializer to count
+error: expected a value of type `int[1]`
+    ┌─ array_types.c6:34:9
+ 34 │      a = b;
+    │          ^ has type `int[2]`
+error: a C function must not take or return an array by value
+    ┌─ array_types.c6:37:8
+ 37 │  extern int[2] by_value(int[3] xs);
+    │         ^^^^^^ has type `int[2]`
+    = C passes a pointer to the first element, a `T*`
+error: a C function must not take or return an array by value
+    ┌─ array_types.c6:37:24
+ 37 │  extern int[2] by_value(int[3] xs);
+    │                         ^^^^^^ has type `int[3]`
+    = C passes a pointer to the first element, a `T*`

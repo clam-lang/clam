@@ -36,21 +36,21 @@ let named st path : Ty.t =
       | Some Being_defined, _ -> reported Interface.defined_as_itself
       | None, None -> reported Interface.not_a_type)
 
-let create target module_ ~resolved ~interface file =
+let create target module_ ~resolved ~interface ~length ~addressed =
   let rec st =
     lazy
       {
         resolved;
         interface;
         elaborate =
-          Elaborate.create target (Modules.id module_) Implementation
-            ~structs:interface.structs ~name:(fun _ path ->
+          Elaborate.create target module_ Implementation
+            ~structs:interface.structs ~length ~name:(fun _ path ->
               named (Lazy.force st) path);
         locals = Symbols.empty;
         local_types = Symbols.empty;
         next_label = 0;
         flow = Flow.create ();
-        addressed = Uses.addressed resolved (Ast.syntax file);
+        addressed;
       }
   in
   Lazy.force st
@@ -60,7 +60,12 @@ let value_type st written =
   Elaborate.finish st.elaborate;
   ty
 
-let value_type_named st path = Elaborate.value_named st.elaborate path
+let variable_type st written =
+  let ty = Elaborate.variable st.elaborate written in
+  Elaborate.finish st.elaborate;
+  ty
+
+let value_type_either st written = Elaborate.either st.elaborate written
 
 let define_type st symbol written =
   let set progress =

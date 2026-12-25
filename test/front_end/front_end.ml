@@ -24,7 +24,7 @@ let check src =
   let interface =
     Interface.read Target.host names Implementation ~declared:Interface.empty
       ~included:(Interface.prelude Target.host)
-      file
+      ~length:(Check.length Target.host) file
     |> printed
   in
   let resolved = Resolve.run names file |> printed in

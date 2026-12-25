@@ -2,14 +2,6 @@ error: the type before `?` must be a pointer
     ┌─ not_implemented_types.c6:1:4
   1 │  int? c;
     │     ^ after `int`
-error: arrays are not implemented yet
-    ┌─ not_implemented_types.c6:2:4
-  2 │  int[3] d;
-    │     ^^^ 
-error: slices are not implemented yet
-    ┌─ not_implemented_types.c6:3:4
-  3 │  int[] e;
-    │     ^^ 
 error: unions are not implemented yet
     ┌─ not_implemented_types.c6:4:1
   4 │  union { int x; } g;

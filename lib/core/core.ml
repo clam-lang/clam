@@ -10,6 +10,8 @@ type ty =
   | Pointer of ty  (** may be null; the checker has kept nulls away *)
   | Void_pointer
   | Struct of Symbol.Struct_id.t
+  | Array of { element : ty; length : int }
+  | Slice of ty  (** a pointer to the first element, and a [size_t] *)
 
 type local = { index : int; name : string; ty : ty }
 (** [index] is unique in a function; [name] is for people. *)
@@ -25,9 +27,27 @@ type constant =
   | Integer_value of { ty : Integer.t; value : Z.t }
   | Bool_value of bool
   | Null
-  | Address of { global : global; members : member list }
-      (** the outermost member first *)
+  | Address of address
   | Struct_value of constant list
+  | Array_value of constant list
+  | Zero_value  (** an array *)
+  | Slice_value of { element : ty; elements : elements; length : int }
+
+and address = { global : global; path : step list }
+(** The outermost step first. *)
+
+and step = To_member of member | To_element of int
+
+and elements =
+  | Unnamed of constant list  (** an array of their own *)
+  | Starting_at of address
+
+(** What a checked position must not be greater than, or for an [Index] not even
+    equal to. *)
+type position_kind =
+  | Index
+  | Slice_end  (** against the length *)
+  | Slice_start  (** against the end of the slice *)
 
 type expr =
   | Constant of constant
@@ -36,6 +56,22 @@ type expr =
   | Member_of of expr * member
   | Make_struct of Symbol.Struct_id.t * expr list
       (** a value for each member *)
+  | Make_array of { element : ty; values : expr list }
+  | Zero of ty  (** an array *)
+  | Make_slice of { element : ty; pointer : expr; length : expr }
+  | Pointer_to_nothing of ty
+      (** what an empty slice starts at: not null, and never read *)
+  | Slice_pointer of expr
+  | Slice_length of expr
+  | Check_position of {
+      kind : position_kind;
+      ty : Integer.t;
+      value : expr;
+      limit : expr;  (** a [size_t] *)
+      at : position;
+    }
+      (** [value], of type [ty], as a [size_t]. One that is negative or past the
+          limit is a failed check. *)
   | Cast of ty * expr
       (** from a pointer to another pointer type, or from an integer or a [Bool]
           to an integer type, keeping the low bits *)
@@ -69,6 +105,9 @@ and place =
   | Global of global
   | Deref of expr
   | Member of place * member
+  | Element of place * expr  (** of an array, unchecked *)
+  | Pointed_element of expr * expr
+      (** what is that many elements after the one pointed to, unchecked *)
 
 (** Names a loop or a block, for [Break]. Unique in a function. *)
 type label = Label of int
@@ -112,8 +151,7 @@ type import =
 
 type t = {
   file : string;  (** that the positions are in, as a failed check names it *)
-  structs : struct_ list;
-      (** each after those that its members have in them by value *)
+  structs : struct_ Symbol.Struct_id.Map.t;
   imports : import list;
       (** every function and variable the module uses or defines, declared *)
   variables : variable list;

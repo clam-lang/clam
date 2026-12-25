@@ -92,6 +92,19 @@ static inline unsigned long long c6_narrow_unsigned(unsigned long long value, un
     return value;
 }
 
+#define C6_POSITION(name, condition, reason) \
+    static inline unsigned long c6_##name##_unsigned(unsigned long long value, unsigned long limit, C6_AT) { \
+        C6_CHECK(condition, reason); \
+        return value; \
+    } \
+    static inline unsigned long c6_##name##_signed(long long value, unsigned long limit, C6_AT) { \
+        C6_CHECK(value >= 0, reason); \
+        return c6_##name##_unsigned(value, limit, line, column); \
+    }
+C6_POSITION(index, value < limit, "index out of bounds")
+C6_POSITION(slice_end, value <= limit, "the end of the slice is out of bounds")
+C6_POSITION(slice_start, value <= limit, "the slice starts after its end")
+
 static inline void* c6_present(const void* pointer, C6_AT) {
     C6_CHECK(pointer, "the operand of `!` is null");
     return (void*)pointer;

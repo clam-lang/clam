@@ -21,11 +21,13 @@ type t = {
 
 val create :
   Target.t ->
-  Modules.t ->
+  Symbol.Module_id.t ->
   resolved:Resolve.t ->
   interface:Interface.t ->
-  Ast.file ->
+  length:(Ast.expr -> (Z.t, Diagnostic.t list) result) ->
+  addressed:Symbol.Set.t ->
   t
+(** [length] is as for [Interface.Elaborate.create]. *)
 
 val new_label : t -> Typed.label
 
@@ -33,9 +35,12 @@ val structs : t -> Ty.structs
 (** Those of the interface and those met in functions so far. *)
 
 val value_type : t -> Ast.type_ -> Ty.t
-(** The type of a variable. *)
+(** The type of a compound literal, or of a conversion. *)
 
-val value_type_named : t -> Ast.path -> Ty.t
+val variable_type : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.t
+(** As {!Interface.Elaborate.variable}. *)
+
+val value_type_either : t -> Ast.type_or_expr -> Ty.t
 
 val define_type : t -> Symbol.t -> Ast.type_ -> unit
 (** A `type` in a function. *)

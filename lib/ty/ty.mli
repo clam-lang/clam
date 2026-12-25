@@ -10,6 +10,8 @@ type t =
   | Optional of t
   | Nullptr  (** the type of [nullptr] *)
   | Struct of Struct_id.t
+  | Array of { element : t; length : int }
+  | Slice of t  (** a pointer to the first element, and how many there are *)
   | Error  (** of something that has been reported; it agrees with any type *)
 
 type signature = { params : t list; result : t }
@@ -30,6 +32,10 @@ val reconcile : t -> t -> t
 
 val holds_by_value : structs -> Struct_id.t -> t -> bool
 (** Whether a value of the type has one of the struct in it. *)
+
+val has_zero : t -> bool
+(** Whether `{}` can stand for elements of the type, all zero, `false` or null.
+*)
 
 val has_unknown_params : signature -> bool
 (** Whether the type of a parameter was reported, as in `f(void)`. The number of

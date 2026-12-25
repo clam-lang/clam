@@ -1,0 +1,6 @@
+int main() {
+    int[] xs = { 1, 2 };
+    int n = 3;
+    xs = xs[..n];
+    return 0;
+}

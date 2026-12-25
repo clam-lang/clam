@@ -30,6 +30,19 @@ and desc =
           low bits *)
   | Narrow of { value : expr; at : Span.t }
       (** an integer to the integer type of the whole, checked to have it *)
+  | Elements of expr list  (** an array, every element in order *)
+  | Zeroes  (** an array *)
+  | Slice_literal of expr list  (** a slice of an unnamed array of these *)
+  | Element_of of { array : expr; index : expr; at : Span.t }
+      (** of an array that is not in a place *)
+  | Part of {
+      base : sequence;
+      low : expr option;
+      high : expr option;
+      at : Span.t;
+    }  (** a slice: [xs[low..high]] *)
+  | Length_of of expr  (** of a slice *)
+  | Pointer_of of expr  (** of a slice, to its first element *)
   | Call of { callee : Symbol.t; args : expr list }
   | Negate of { operand : expr; at : Span.t }
   | Bit_not of expr
@@ -53,7 +66,18 @@ and desc =
   | Invalid  (** what was here has been reported *)
 
 (** What can be assigned to and pointed to: an lvalue. *)
-and place = Variable of Symbol.t | Deref of expr | Member of place * member
+and place =
+  | Variable of Symbol.t
+  | Deref of expr
+  | Member of place * member
+  | Element of { base : sequence; index : expr; at : Span.t }
+      (** checked, unless [base] is a pointer *)
+
+(** What has elements one after another. *)
+and sequence =
+  | In_array of { place : place; length : int }
+  | In_slice of expr
+  | At_pointer of expr
 
 type compound = { op : Operator.arith; at : Span.t }
 (** The operator of [+=] and the like. *)
@@ -99,10 +123,21 @@ and constant =
   | Int_value of { ty : Integer.t; value : Z.t }
   | Bool_value of bool
   | Null_value
-  | Address of { variable : Symbol.t; members : member list }
-      (** of a module's variable, or of a member inside it, the outermost first
-      *)
+  | Address of address
+  | Array_value of constant list
+  | Zero_value  (** an array *)
+  | Slice_value of { element : Ty.t; elements : elements; length : int }
   | Struct_value of constant list
+
+and address = { variable : Symbol.t; path : step list }
+(** Of a module's variable, or of what the path leads to inside it, the
+    outermost step first. *)
+
+and step = To_member of member | To_element of int
+
+and elements =
+  | Unnamed of constant list  (** an array of their own *)
+  | Starting_at of address  (** of the first *)
 
 type param = { symbol : Symbol.t option; ty : Ty.t }
 (** [symbol] is [None] for a parameter with no name. *)

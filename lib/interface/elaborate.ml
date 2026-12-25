@@ -7,13 +7,23 @@ type t = {
   module_ : Symbol.Module_id.t;
   origin : Struct_id.origin;
   name : t -> path -> Ty.t;
+  length : expr -> (Z.t, Diagnostic.t list) result;
   mutable waiting : (Struct_id.t * ty_struct) list;
   mutable structs : Ty.structs;
   mutable diagnostics : Diagnostic.t list;  (** the last one first *)
 }
 
-let create target module_ origin ~structs ~name =
-  { target; module_; origin; name; waiting = []; structs; diagnostics = [] }
+let create target module_ origin ~structs ~length ~name =
+  {
+    target;
+    module_;
+    origin;
+    name;
+    length;
+    waiting = [];
+    structs;
+    diagnostics = [];
+  }
 
 let structs t = t.structs
 let diagnostics t = List.rev t.diagnostics
@@ -41,6 +51,14 @@ let optional_of_other span ty =
   Diagnostic.error span
     ~label:(Format.asprintf "after `%a`" Ty.pp ty)
     "the type before `?` must be a pointer"
+
+let length_not_positive span =
+  Diagnostic.error span ~label:"not greater than zero"
+    "an array must have at least one element"
+
+let nothing_to_count span =
+  Diagnostic.error span ~label:"no initializer to count"
+    "`T[*]` must be the type of a variable that has an initializer"
 
 let contains_itself span =
   Diagnostic.error span ~label:"has the struct in it"
@@ -113,8 +131,43 @@ let specifier t ~name = function
 let optional t suffix : Ty.t -> Ty.t = function
   | Pointer _ as inner -> Optional inner
   | Error -> Error
-  | (Integer _ | Bool | Void | Optional _ | Nullptr | Struct _) as inner ->
+  | ( Integer _ | Bool | Void | Optional _ | Nullptr | Struct _ | Array _
+    | Slice _ ) as inner ->
       rejected t suffix (fun span -> optional_of_other span inner)
+
+let not_void t node : Ty.t -> Ty.t = function
+  | Void -> not_implemented t node "values of type `void` are"
+  | ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
+    | Slice _ | Error ) as ty ->
+      ty
+
+let rec element_count : Ty.t -> Z.t = function
+  | Array { element; length } -> Z.mul (Z.of_int length) (element_count element)
+  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+  | Slice _ | Error ->
+      Z.one
+
+(* What C compilers accept is a number of bytes, and is larger than this for
+   any element. *)
+let too_many = Z.shift_left Z.one 40
+
+let array_of t ~at length element : Ty.t =
+  let rejected diagnostic : Ty.t =
+    at |> Option.iter (fun span -> report t (diagnostic span));
+    Error
+  in
+  if Z.sign length <= 0 then rejected length_not_positive
+  else if Z.geq (Z.mul length (element_count element)) too_many then
+    rejected (fun span ->
+        Diagnostic.not_implemented span "an array of 2^40 or more elements is")
+  else Array { element; length = Z.to_int length }
+
+let written_array t e element : Ty.t =
+  match t.length e with
+  | Ok length -> array_of t ~at:(Cst.Node.span (expr_syntax e)) length element
+  | Error diagnostics ->
+      List.iter (report t) diagnostics;
+      Error
 
 (* [name] is for a struct that is the whole of the type. *)
 let rec structure t node ~name = function
@@ -123,9 +176,16 @@ let rec structure t node ~name = function
   | Ty_pointer { pointee; _ } -> Pointer (structure t node ~name:None pointee)
   | Ty_optional { suffix; inner } ->
       optional t suffix (structure t node ~name:None inner)
-  | Ty_array { suffix; _ } -> not_implemented t suffix "arrays are"
-  | Ty_slice { suffix; _ } -> not_implemented t suffix "slices are"
+  | Ty_array { length = Length length; elem; _ } ->
+      written_array t length (element t node elem)
+  | Ty_array { suffix; length = Length_inferred; elem } ->
+      ignore (element t node elem);
+      rejected t suffix nothing_to_count
+  | Ty_slice { elem; _ } -> Slice (element t node elem)
   | Ty_function { suffix; _ } -> not_implemented t suffix "function types are"
+
+and element t node written =
+  structure t node ~name:None written |> not_void t node
 
 let any t node ~name =
   Type.structure node
@@ -133,15 +193,37 @@ let any t node ~name =
 
 let result t node = any t node ~name:None
 let definition t ~name node = any t node ~name:(Some name)
-
-let not_void t node : Ty.t -> Ty.t = function
-  | Void -> not_implemented t node "values of type `void` are"
-  | (Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error) as
-    ty ->
-      ty
-
 let value t node = result t node |> not_void t node
 let value_named t path = t.name t path |> not_void t path
+
+(* The number of values that an initializer gives an array. *)
+let counted_array t suffix initializer_ element : Ty.t =
+  match initializer_ with
+  | None -> rejected t suffix nothing_to_count
+  | Some (Expr_braced braced) ->
+      let length = Z.of_int (List.length (Expr_braced.items braced)) in
+      array_of t ~at:(span braced) length element
+  | Some _ ->
+      not_implemented t suffix "counting the elements of this initializer is"
+
+let variable t node =
+  match Type.structure node with
+  | Some (Ty_array { suffix; length = Length_inferred; elem }) ->
+      let element = element t node elem in
+      fun ~initializer_ -> counted_array t suffix initializer_ element
+  | Some _ | None ->
+      let ty = value t node in
+      fun ~initializer_:_ -> ty
+
+let either t node =
+  let rec structure : either_type -> Ty.t = function
+    | Either_name path -> value_named t path
+    | Either_array { length = None; _ } -> Error
+    | Either_array { length = Some length; elem } ->
+        written_array t length (structure elem)
+    | Either_function _ -> not_implemented t node "function types are"
+  in
+  Type_or_expr.as_type node |> Option.fold ~none:Ty.Error ~some:structure
 
 (* Structs *)
 

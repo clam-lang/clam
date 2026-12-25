@@ -6,6 +6,7 @@ type undefined =
   | Shift_count
   | Shift_of_negative
   | Does_not_fit
+  | Out_of_bounds
 
 type error = Not_constant | Undefined of undefined | Already_reported
 
@@ -50,8 +51,16 @@ let arith ty (op : Operator.arith) a b =
 let integer_type (e : expr) =
   match e.ty with
   | Integer ty -> ty
-  | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Error ->
+  | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
+  | Slice _ | Error ->
       failwith "an integer of another type"
+
+let element_type (e : expr) =
+  match e.ty with
+  | Slice element -> element
+  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Struct _
+  | Array _ | Error ->
+      failwith "a slice of another type"
 
 let holds (op : Operator.compare) order =
   match op with
@@ -67,12 +76,14 @@ let truth = function
   | Bool_value b -> b
   | Null_value -> false
   | Address _ -> true
-  | Struct_value _ -> failwith "a struct as a condition"
+  | Struct_value _ | Array_value _ | Zero_value | Slice_value _ ->
+      failwith "a condition that is not a number or a pointer"
 
 let int_of = function
   | Int_value { value; _ } -> value
   | Bool_value b -> Z.of_int (Bool.to_int b)
-  | Null_value | Address _ | Struct_value _ ->
+  | Null_value | Address _ | Struct_value _ | Array_value _ | Zero_value
+  | Slice_value _ ->
       failwith "arithmetic on what is not a number"
 
 (* Whether two addresses are equal is left to the program. *)
@@ -80,8 +91,12 @@ let compare_constants op a b =
   match (a, b) with
   | (Int_value _ | Bool_value _), (Int_value _ | Bool_value _) ->
       Ok (Bool_value (holds op (Z.compare (int_of a) (int_of b))))
-  | (Int_value _ | Bool_value _ | Null_value | Address _ | Struct_value _), _ ->
+  | ( ( Int_value _ | Bool_value _ | Null_value | Address _ | Struct_value _
+      | Array_value _ | Zero_value | Slice_value _ ),
+      _ ) ->
       Error Not_constant
+
+let step_into address step = { address with path = address.path @ [ step ] }
 
 let rec eval (e : expr) =
   match e.desc with
@@ -122,26 +137,82 @@ let rec eval (e : expr) =
       let* value = eval condition in
       eval (if truth value then then_ else else_)
   | Null -> Ok Null_value
-  | Address_of place -> address place
+  | Address_of place ->
+      let* address = address place in
+      Ok (Address address)
   | Coerce e -> eval e
   | Members members -> struct_value members
   | Default { value; default } ->
       let* value = eval value in
       if truth value then Ok value else eval default
-  | Load _ | Member_of _ | Call _ | Step _ | Assert_present _ ->
+  | Elements elements ->
+      let* values = eval_all elements in
+      Ok (Array_value values)
+  | Zeroes -> Ok Zero_value
+  | Slice_literal elements ->
+      let* values = eval_all elements in
+      Ok
+        (Slice_value
+           {
+             element = element_type e;
+             elements = Unnamed values;
+             length = List.length values;
+           })
+  | Part { base; low; high; _ } -> part base low high ~element:(element_type e)
+  | Load _ | Member_of _ | Element_of _ | Length_of _ | Pointer_of _ | Call _
+  | Step _ | Assert_present _ ->
       Error Not_constant
   | Invalid -> Error Already_reported
 
+and eval_all es =
+  let* values =
+    es
+    |> List.fold ~init:(Ok []) (fun values e ->
+        let* values = values in
+        let* value = eval e in
+        Ok (value :: values))
+  in
+  Ok (List.rev values)
+
 and address = function
-  | Variable variable -> Ok (Address { variable; members = [] })
-  | Deref pointer -> eval pointer
-  | Member (place, member) -> (
-      let* base = address place in
-      match base with
-      | Address { variable; members } ->
-          Ok (Address { variable; members = members @ [ member ] })
-      | Int_value _ | Bool_value _ | Null_value | Struct_value _ ->
+  | Variable variable -> Ok { variable; path = [] }
+  | Deref pointer -> (
+      let* pointer = eval pointer in
+      match pointer with
+      | Address address -> Ok address
+      | Int_value _ | Bool_value _ | Null_value | Struct_value _ | Array_value _
+      | Zero_value | Slice_value _ ->
           Error Not_constant)
+  | Member (place, member) ->
+      let* base = address place in
+      Ok (step_into base (To_member member))
+  | Element { base = In_array { place; length }; index; _ } ->
+      let* base = address place in
+      let* index = position index ~at_most:(length - 1) in
+      Ok (step_into base (To_element index))
+  | Element { base = In_slice _ | At_pointer _; _ } -> Error Not_constant
+
+(* An index, or a bound of a slice. *)
+and position e ~at_most =
+  let* value = eval e in
+  let value = int_of value in
+  if Z.sign value < 0 || Z.gt value (Z.of_int at_most) then
+    Error (Undefined Out_of_bounds)
+  else Ok (Z.to_int value)
+
+and part base low high ~element =
+  match base with
+  | In_slice _ | At_pointer _ -> Error Not_constant
+  | In_array { place; length } ->
+      let bound e ~default ~at_most =
+        match e with None -> Ok default | Some e -> position e ~at_most
+      in
+      let* base = address place in
+      let* high = bound high ~default:length ~at_most:length in
+      let* low = bound low ~default:0 ~at_most:high in
+      let first = step_into base (To_element low) in
+      let elements = Starting_at first in
+      Ok (Slice_value { element; elements; length = high - low })
 
 and struct_value members =
   let* values =

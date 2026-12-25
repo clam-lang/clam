@@ -1,0 +1,2 @@
+slice_start.c6:4:18: check failed: the slice starts after its end
+exit status 134

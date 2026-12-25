@@ -1,0 +1,6 @@
+int main() {
+    int[2] xs = {};
+    unsigned i = 4294967295;
+    xs[i] = 1;
+    return 0;
+}

@@ -39,8 +39,11 @@ let inferred_local st v =
 let variables st decl =
   match (Var_decl.ty decl, Var_decl.variables decl) with
   | Some written, variables ->
-      let ty = value_type st written in
-      List.filter_map (local st ty) variables
+      let ty = variable_type st written in
+      let variable v =
+        local st (ty ~initializer_:(Variable.initializer_ v)) v
+      in
+      List.filter_map variable variables
   | None, variables ->
       (match variables with
       | _ :: second :: _ -> report_at st second Errors.inferred_several
@@ -75,7 +78,7 @@ let locals st = function
 let variable_condition st h ({ symbol; ty; initializer_ } : Typed.local) =
   let condition =
     match (ty, initializer_) with
-    | Struct _, _ ->
+    | (Struct _ | Array _ | Slice _), _ ->
         report_at st h (fun span -> Errors.not_a_condition span ty);
         invalid
     | _, None ->
@@ -151,7 +154,9 @@ let assignment st s =
 let return st s ~(result : Ty.t) : Typed.stmt =
   match (Return_stmt.value s, result) with
   | None, (Void | Error) -> Return None
-  | None, (Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _) ->
+  | ( None,
+      ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
+      | Slice _ ) ) ->
       span s
       |> Option.iter (fun span ->
           report st (Errors.return_without_value span result));
@@ -160,8 +165,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
       ignore (reject st e Errors.return_with_value);
       Return None
   | ( Some e,
-      (Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Error) )
-    ->
+      ( Integer _ | Bool | Pointer _ | Optional _ | Nullptr | Struct _ | Array _
+      | Slice _ | Error ) ) ->
       Return (Some (Expression.expr st ~expected:result e))
 
 (* Those of a declaration are its own, which [locals] reports. *)
@@ -411,7 +416,8 @@ and loop_while (st : State.t) leave condition
 and switchable st h (header : Typed.header) : Typed.header =
   match header.condition.ty with
   | Integer _ | Bool | Error -> header
-  | (Void | Pointer _ | Optional _ | Nullptr | Struct _) as ty ->
+  | (Void | Pointer _ | Optional _ | Nullptr | Struct _ | Array _ | Slice _) as
+    ty ->
       h
       |> Option.iter (fun h ->
           report_at st h (fun span -> Errors.not_switchable span ty));

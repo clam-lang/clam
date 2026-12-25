@@ -2,18 +2,26 @@ let rec pp_constant ppf : Typed.constant -> unit = function
   | Int_value { value; _ } -> Z.pp_print ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null_value -> Format.pp_print_string ppf "null"
-  | Address { variable; members } ->
-      let pp_member ppf (member : Typed.member) =
-        Format.fprintf ppf ".%s" member.name
-      in
-      Format.fprintf ppf "&%a%a" Symbol.pp variable
-        (Format.pp_print_list ~pp_sep:(fun _ () -> ()) pp_member)
-        members
-  | Struct_value values ->
-      let pp_sep ppf () = Format.pp_print_string ppf ", " in
-      Format.fprintf ppf "{%a}"
-        (Format.pp_print_list ~pp_sep pp_constant)
-        values
+  | Address address -> pp_address ppf address
+  | Struct_value values | Array_value values -> pp_braced ppf values
+  | Zero_value -> Format.pp_print_string ppf "{}"
+  | Slice_value { elements = Unnamed values; length; _ } ->
+      Format.fprintf ppf "%a (%d)" pp_braced values length
+  | Slice_value { elements = Starting_at address; length; _ } ->
+      Format.fprintf ppf "%a (%d)" pp_address address length
+
+and pp_braced ppf values =
+  let pp_sep ppf () = Format.pp_print_string ppf ", " in
+  Format.fprintf ppf "{%a}" (Format.pp_print_list ~pp_sep pp_constant) values
+
+and pp_address ppf { variable; path } =
+  let pp_step ppf : Typed.step -> unit = function
+    | To_member member -> Format.fprintf ppf ".%s" member.name
+    | To_element index -> Format.fprintf ppf "[%d]" index
+  in
+  Format.fprintf ppf "&%a%a" Symbol.pp variable
+    (Format.pp_print_list ~pp_sep:(fun _ () -> ()) pp_step)
+    path
 
 (* Check [src] and print the value of each variable of the module. *)
 let show src =
@@ -113,4 +121,29 @@ let%expect_test "structs and addresses" =
     f#7 = null
     h#8 = false
     i#9 = {{3, 4}, &c#4.from}
+    |}]
+
+let%expect_test "arrays and slices" =
+  show
+    "int[*] a = { 1, 2, 3 }; int[2][2] b = { { 1, 2 }, {} }; bool[4] c = {}; \
+     int[] d = a; int[] e = a[1..]; int[] f = b[1][..1]; int[] g = { 4, 5 }; \
+     int[] h = {}; int* i = &b[1][0]; type P = struct { int[2] xs; }; P[2] j = \
+     { { { 1, 2 } }, { {} } }; int[] k = j[1].xs; int*?[2] l = {}; int[1 + 2 * \
+     3] m = {}; int[a[0]] n = {};";
+  [%expect
+    {|
+    error 307..308: a name in the length of an array is not implemented yet
+    a#0 = {1, 2, 3}
+    b#1 = {{1, 2}, {}}
+    c#2 = {}
+    d#3 = &a#0[0] (3)
+    e#4 = &a#0[1] (2)
+    f#5 = &b#1[1][0] (1)
+    g#6 = {4, 5} (2)
+    h#7 = {} (0)
+    i#8 = &b#1[1][0]
+    j#10 = {{{1, 2}}, {{}}}
+    k#11 = &j#10[1].xs[0] (2)
+    l#12 = {}
+    m#13 = {}
     |}]

@@ -1,0 +1,47 @@
+int[2] numbers = { 1, 2 };
+int[] backwards = numbers[2..1];
+int[] past = numbers[..3];
+int[] copied = past;
+int[] wrong = { 1, true };
+int count = numbers[..].len;
+
+int[2] make() { return { 1, 2 }; }
+void take(int[] xs) {}
+
+void f(int[] xs, bool[2] flags, int* p, int*? q, int[2][2] grid, bool c) {
+    p = xs;
+    xs = p;
+    xs = flags;
+    xs = numbers;
+    xs = nullptr;
+    numbers = xs;
+    void[] nothing = xs;
+    p[0..1];
+    q[0..1];
+    c[0..1];
+    xs[c..];
+    xs[..p];
+    make()[..1];
+    take(make());
+    xs = make();
+    xs = c ? numbers : make();
+    xs.size;
+    xs.len = 1;
+    xs.len++;
+    &xs.len;
+    &xs.ptr;
+    xs.ptr = p;
+    *xs;
+    xs == xs;
+    xs + 1;
+    !xs;
+    if (xs) {}
+    while (int[] ys = xs) {}
+    xs[0..1] = xs;
+    &xs[0..1];
+    int[][] rows = grid;
+    int[] unset;
+    unset.len;
+    xs = { [0] = 1 };
+    xs = { .x = 1 };
+}

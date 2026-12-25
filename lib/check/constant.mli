@@ -7,6 +7,7 @@ type undefined =
   | Shift_count  (** negative, or not less than the width *)
   | Shift_of_negative  (** to the left *)
   | Does_not_fit  (** in the type of a [#narrow] *)
+  | Out_of_bounds  (** of an array *)
 
 type error =
   | Not_constant
@@ -14,6 +15,9 @@ type error =
   | Already_reported  (** the expression has an error of its own *)
 
 val eval : Typed.expr -> (Typed.constant, error) result
+
+val int_of : Typed.constant -> Z.t
+(** Of an integer or a `bool`. *)
 
 val truth : Typed.constant -> bool
 (** As a condition. *)

@@ -1,0 +1,155 @@
+error: the initializer of a module's variable must be a constant expression
+    ┌─ slices.c6:2:19
+  2 │  int[] backwards = numbers[2..1];
+    │                    ^^^^^^^^^^^^^ is out of bounds
+error: the initializer of a module's variable must be a constant expression
+    ┌─ slices.c6:3:14
+  3 │  int[] past = numbers[..3];
+    │               ^^^^^^^^^^^^ is out of bounds
+error: the initializer of a module's variable must be a constant expression
+    ┌─ slices.c6:4:16
+  4 │  int[] copied = past;
+    │                 ^^^^ not constant
+error: expected a value of type `int`
+    ┌─ slices.c6:5:20
+  5 │  int[] wrong = { 1, true };
+    │                     ^^^^ has type `bool`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `int`
+    ┌─ slices.c6:6:13
+  6 │  int count = numbers[..].len;
+    │              ^^^^^^^^^^^^^^^ has type `unsigned long`
+    = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits
+error: expected a value of type `int*`
+    ┌─ slices.c6:12:9
+ 12 │      p = xs;
+    │          ^^ has type `int[]`
+error: expected a value of type `int[]`
+    ┌─ slices.c6:13:10
+ 13 │      xs = p;
+    │           ^ has type `int*`
+error: expected a value of type `int[]`
+    ┌─ slices.c6:14:10
+ 14 │      xs = flags;
+    │           ^^^^^ has type `bool[2]`
+error: expected a value of type `int[]`
+    ┌─ slices.c6:16:10
+ 16 │      xs = nullptr;
+    │           ^^^^^^^ has type `nullptr_t`
+error: expected a value of type `int[2]`
+    ┌─ slices.c6:17:15
+ 17 │      numbers = xs;
+    │                ^^ has type `int[]`
+error: values of type `void` are not implemented yet
+    ┌─ slices.c6:18:5
+ 18 │      void[] nothing = xs;
+    │      ^^^^^^ 
+error: only an array or a slice can be sliced
+    ┌─ slices.c6:19:5
+ 19 │      p[0..1];
+    │      ^ has type `int*`
+error: a pointer that may be null must not be dereferenced
+    ┌─ slices.c6:20:5
+ 20 │      q[0..1];
+    │      ^ has type `int*?`
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+error: only an array or a slice can be sliced
+    ┌─ slices.c6:21:5
+ 21 │      c[0..1];
+    │      ^ has type `bool`
+error: an index must be an integer
+    ┌─ slices.c6:22:8
+ 22 │      xs[c..];
+    │         ^ has type `bool`
+error: an index must be an integer
+    ┌─ slices.c6:23:10
+ 23 │      xs[..p];
+    │           ^ has type `int*`
+error: a slice of an array that is in no variable is not supported: the language has not decided this yet
+    ┌─ slices.c6:24:5
+ 24 │      make()[..1];
+    │      ^^^^^^ 
+    = assign the array to a variable first
+error: a slice of an array that is in no variable is not supported: the language has not decided this yet
+    ┌─ slices.c6:25:10
+ 25 │      take(make());
+    │           ^^^^^^ 
+    = assign the array to a variable first
+error: a slice of an array that is in no variable is not supported: the language has not decided this yet
+    ┌─ slices.c6:26:10
+ 26 │      xs = make();
+    │           ^^^^^^ 
+    = assign the array to a variable first
+error: a slice of an array that is in no variable is not supported: the language has not decided this yet
+    ┌─ slices.c6:27:24
+ 27 │      xs = c ? numbers : make();
+    │                         ^^^^^^ 
+    = assign the array to a variable first
+error: a slice has `ptr` and `len`, and no member `size`
+    ┌─ slices.c6:28:8
+ 28 │      xs.size;
+    │         ^^^^ not a member
+error: changing or pointing to the `ptr` or the `len` of a slice is not supported: the language has not decided this yet
+    ┌─ slices.c6:29:5
+ 29 │      xs.len = 1;
+    │      ^^^^^^ 
+error: changing or pointing to the `ptr` or the `len` of a slice is not supported: the language has not decided this yet
+    ┌─ slices.c6:30:5
+ 30 │      xs.len++;
+    │      ^^^^^^ 
+error: changing or pointing to the `ptr` or the `len` of a slice is not supported: the language has not decided this yet
+    ┌─ slices.c6:31:6
+ 31 │      &xs.len;
+    │       ^^^^^^ 
+error: changing or pointing to the `ptr` or the `len` of a slice is not supported: the language has not decided this yet
+    ┌─ slices.c6:32:6
+ 32 │      &xs.ptr;
+    │       ^^^^^^ 
+error: changing or pointing to the `ptr` or the `len` of a slice is not supported: the language has not decided this yet
+    ┌─ slices.c6:33:5
+ 33 │      xs.ptr = p;
+    │      ^^^^^^ 
+error: only a pointer can be dereferenced
+    ┌─ slices.c6:34:5
+ 34 │      *xs;
+    │      ^^^ has type `int[]`
+error: the operands of `==` must be numbers, `bool`s or pointers
+    ┌─ slices.c6:35:5
+ 35 │      xs == xs;
+    │      ^^^^^^^^ compares two `int[]`
+error: both operands of `+` must have the same type
+    ┌─ slices.c6:36:5
+ 36 │      xs + 1;
+    │      ^^^^^^ `int[]` and `int`
+error: a condition must be a number, a `bool` or a pointer
+    ┌─ slices.c6:37:6
+ 37 │      !xs;
+    │       ^^ has type `int[]`
+error: a condition must be a number, a `bool` or a pointer
+    ┌─ slices.c6:38:9
+ 38 │      if (xs) {}
+    │          ^^ has type `int[]`
+error: a condition must be a number, a `bool` or a pointer
+    ┌─ slices.c6:39:11
+ 39 │      while (int[] ys = xs) {}
+    │            ^^^^^^^^^^^^^^^ has type `int[]`
+error: only a variable, a member, an element or what a pointer points to can be assigned to
+    ┌─ slices.c6:40:5
+ 40 │      xs[0..1] = xs;
+    │      ^^^^^^^^ cannot be assigned to
+error: `&` must be applied to a variable, a member, an element or what a pointer points to
+    ┌─ slices.c6:41:6
+ 41 │      &xs[0..1];
+    │       ^^^^^^^^ has no address
+error: expected a value of type `int[][]`
+    ┌─ slices.c6:42:20
+ 42 │      int[][] rows = grid;
+    │                     ^^^^ has type `int[2][2]`
+error: designators of elements are not implemented yet
+    ┌─ slices.c6:45:12
+ 45 │      xs = { [0] = 1 };
+    │             ^^^^^^^ 
+error: designators of elements are not implemented yet
+    ┌─ slices.c6:46:12
+ 46 │      xs = { .x = 1 };
+    │             ^^^^^^ 

@@ -32,7 +32,7 @@ A thin slice goes through every phase to a running program first. Features are t
 1. The slice: functions, `int` and `bool`, locals, statements except `defer`, calls, `extern`, two files joined by `#include` with a `.c6i` for one of them, and the C backend.
 2. Structs and pointers. Still missing: unions, pointer arithmetic, comparing the order of pointers, function pointers, method calls, anonymous members, bit-fields, and nested designators.
 3. Every integer type, with `#as`, `#trunc` and `#narrow`.
-4. Arrays and slices.
+4. Arrays and slices. Still missing: names in a length, which wait for `constexpr`, designators of elements, and `T[*]` with an initializer that is not in braces.
 5. Abstract types.
 6. C headers.
 7. Generics.

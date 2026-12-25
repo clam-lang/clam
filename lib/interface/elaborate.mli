@@ -11,16 +11,26 @@ val create :
   Symbol.Module_id.t ->
   Symbol.Struct_id.origin ->
   structs:Ty.structs ->
+  length:(Ast.expr -> (Z.t, Source.Diagnostic.t list) result) ->
   name:(t -> Ast.path -> Ty.t) ->
   t
 (** [structs] are the ones known already. [name] gives the type that a path
-    names, and reports one that names no type. *)
+    names, and reports one that names no type. [length] is the value of a
+    constant expression, or what is wrong with it. *)
 
 val result : t -> Ast.type_ -> Ty.t
 (** The type a function returns, which can be `void`. *)
 
 val value : t -> Ast.type_ -> Ty.t
-(** The type of a variable, a parameter or a member. *)
+(** The type of a parameter or a member. *)
+
+val variable : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.t
+(** The type of each variable that a type is written for, by its initializer,
+    which gives `T[*]` its length. The type is elaborated once, before the first
+    of them. *)
+
+val either : t -> Ast.type_or_expr -> Ty.t
+(** The type of a value, where the parser cannot tell it from an expression. *)
 
 val value_named : t -> Ast.path -> Ty.t
 (** The same, for a type that is only a name. *)

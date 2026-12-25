@@ -1,0 +1,6 @@
+type Row = struct { int[1 + 1] cells; };
+
+int[3] primes;
+int[] few;
+Row row(int n);
+int sum(int[] xs);

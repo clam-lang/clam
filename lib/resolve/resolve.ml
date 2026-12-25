@@ -8,6 +8,8 @@ module Offsets = Map.Make (Int)
 
 type t = { definitions : Symbol.t Offsets.t; uses : Symbol.t Offsets.t }
 
+let empty = { definitions = Offsets.empty; uses = Offsets.empty }
+
 type state = {
   module_ : Modules.t;
   mutable next_index : int;
@@ -354,7 +356,7 @@ let run module_ file =
     {
       module_;
       next_index = Modules.next_index module_;
-      resolved = { definitions = Offsets.empty; uses = Offsets.empty };
+      resolved = empty;
       diagnostics = [];
     }
   in
