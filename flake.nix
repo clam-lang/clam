@@ -37,7 +37,6 @@
         default = pkgs.mkShell {
           inputsFrom = [ self.packages.${pkgs.stdenv.hostPlatform.system}.default ];
           packages = [
-            pkgs.ocamlPackages.ocaml-lsp
             pkgs.ocamlPackages.utop
             pkgs.ocamlformat
           ];
