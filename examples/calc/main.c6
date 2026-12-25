@@ -39,7 +39,7 @@ Result operand(Lexer* l) {
 }
 
 Result group(Lexer* l) {
-    Result inner = expression(l, 1);
+    auto inner = expression(l, 1);
     switch (lexer::next(l)) {
         case .symbol(c): if (c == ')') return inner;
         case .number:
@@ -53,19 +53,19 @@ Result group(Lexer* l) {
 
 // Operators that bind at least as tightly as `lowest`.
 Result expression(Lexer* l, int lowest) {
-    Result left = operand(l);
+    auto left = operand(l);
     while (true) {
-        char operator = 0;
+        auto operator = '\0';
         switch (lexer::peek(l)) {
             case .symbol(c): operator = c;
             case .number:
             case .end:
         }
-        int binds = precedence(operator);
+        auto binds = precedence(operator);
         if (binds == 0 || binds < lowest) return left;
         lexer::next(l);
 
-        Result right = expression(l, binds + 1);
+        auto right = expression(l, binds + 1);
         switch (left) {
             case .error: return left;
             case .value(a):
@@ -79,7 +79,7 @@ Result expression(Lexer* l, int lowest) {
 
 // An expression with nothing after it.
 Result evaluate(Lexer* l) {
-    Result result = expression(l, 1);
+    auto result = expression(l, 1);
     switch (result) {
         case .error: return result;
         case .value:
@@ -95,12 +95,12 @@ int main(char*[] args) {
         stdio::fprintf(stdio::stderr, c"usage: %s EXPRESSION\n", args[0]);
         return 2;
     }
-    Lexer*? l = lexer::new(args[1]);
+    auto l = lexer::new(args[1]);
     if (!l) {
         stdio::fputs(c"error: out of memory\n", stdio::stderr);
         return 1;
     }
-    Result result = evaluate(l);
+    auto result = evaluate(l);
     lexer::free(l);
     switch (result) {
         case .value(n):
