@@ -9,6 +9,9 @@ val in_directory : Path.t -> (unit -> 'a) -> 'a
 val exists : Path.t -> bool
 (** Whether something is there, through symlinks. *)
 
+val canonicalize : Path.t -> Path.t
+(** The absolute path without symlinks or [..]. Something has to be there. *)
+
 val is_executable : Path.t -> bool
 (** Whether it is a file that this process can run. *)
 

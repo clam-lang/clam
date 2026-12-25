@@ -46,7 +46,7 @@ A construct that parses but is not implemented yet is an error that says so. Wha
 
 ## Command line
 
-There are two programs. `clamc` turns one module into one C file and starts no other program. `clam` finds the modules of a program and has ninja run `clamc` and `cc` on each (see [build.md](build.md)). `clamc` has clang's `-o`, `-fsyntax-only`, `-I` and `-D`, the last two for C headers only. The optimisation options, such as `-O2`, are not decided.
+There are two programs. `clamc` turns one module into one C file and starts no other program. `clam` finds the modules of a program and has ninja run `clamc` and `cc` on each, and creates packages (see [build.md](build.md)). `clamc` has clang's `-o`, `-fsyntax-only`, `-I` and `-D`, the last two for C headers only. The optimisation options, such as `-O2`, are not decided.
 
 ## Interfaces
 

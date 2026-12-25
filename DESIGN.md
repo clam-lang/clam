@@ -541,7 +541,7 @@ There are two programs. `clamc` is the compiler: it turns one module into one C 
 
 `clamc` reads the interfaces of included modules from source, and writes a list of the files it read for ninja, as C compilers do. There is no compiled form of an interface, as there is in OCaml, so no module waits for another. The cost is that an interface, and the C headers it includes, are read again for each module that includes it.
 
-A package is a directory with a `clam.toml`, and its root module is `src/main.clm`. `clam check`, `clam build` and `clam run` without a file take the one that the working directory is in, as cargo does. A program of one file needs no package: its root is given by name.
+A package is a directory with a `clam.toml`, and its root module is `src/main.clm`. `clam new` and `clam init` create one, and `clam check`, `clam build` and `clam run` without a file take the one that the working directory is in, as cargo does. A program of one file needs no package: its root is given by name.
 
 ```toml
 [package]

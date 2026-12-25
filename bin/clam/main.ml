@@ -222,10 +222,15 @@ let run_command settings file =
   | Ok program -> execute program
   | Error () -> failed
 
-(* `Arg.path` gives a string. *)
-let some_path =
-  Arg.some @@ Arg.conv ((fun text -> Ok (Path.of_string text)), Path.pp)
+let create_command create name directory =
+  reporting @@ fun () ->
+  let name = create ~name directory |> or_fail Scaffold.pp_error in
+  Format.eprintf "created package `%s`@." (Manifest.Name.to_string name);
+  0
 
+(* `Arg.path` gives a string. *)
+let a_path = Arg.conv ((fun text -> Ok (Path.of_string text)), Path.pp)
+let some_path = Arg.some a_path
 let paths = Term.map (List.map Path.of_string)
 
 let settings =
@@ -298,8 +303,34 @@ let run_cmd =
           signal's number.")
     Term.(const run_command $ settings $ file)
 
+let name =
+  Arg.(
+    value
+    & opt (some string) None
+    & info [ "name" ] ~docv:"NAME"
+        ~doc:"Name the package $(docv), and not after its directory.")
+
+let new_cmd =
+  let directory =
+    Arg.(required & pos 0 some_path None & info [] ~docv:"PATH")
+  in
+  Cmd.v
+    (Cmd.info "new" ~doc:"Create a package in a new directory, PATH.")
+    Term.(const (create_command Scaffold.create) $ name $ directory)
+
+let init_cmd =
+  let directory =
+    Arg.(
+      value & pos 0 a_path Path.here
+      & info [] ~docv:"PATH" ~doc:"The directory.")
+  in
+  Cmd.v
+    (Cmd.info "init"
+       ~doc:"Create a package in a directory that exists, keeping its files.")
+    Term.(const (create_command Scaffold.init) $ name $ directory)
+
 let () =
   Cmd.group
-    (Cmd.info "clam" ~doc:"Build and run Clam programs.")
-    [ check_cmd; build_cmd; run_cmd ]
+    (Cmd.info "clam" ~doc:"Create, build and run Clam programs.")
+    [ new_cmd; init_cmd; check_cmd; build_cmd; run_cmd ]
   |> Cmd.eval' |> exit

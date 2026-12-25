@@ -61,7 +61,7 @@ A file can still be named, with or without a package:
   $ mkdir none && cd none
   $ clam build
   clam: cannot find `clam.toml` in `$TESTCASE_ROOT/none` or any directory above it
-      = help: name a file to build
+      = help: name a file to build, or create a package with `clam init`
   [2]
   $ cd ..
 
