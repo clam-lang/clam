@@ -1,0 +1,15 @@
+module own = #include "own.h";
+using own::fixed;
+type Alias = own::fixed;
+
+void f(own::fixed a, fixed b, Alias c, own::fixed[2] d, own::shared e) {
+    a = 1;
+    b = 1;
+    c = 1;
+    d[0] = 1;
+    e = 1;
+    own::fixed local = 1;
+    local = 2;
+}
+
+int main() { return 0; }
