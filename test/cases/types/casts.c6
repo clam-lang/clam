@@ -1,0 +1,33 @@
+type Point = struct { int x; int y; };
+type Color = enum { RED, GREEN };
+
+int8_t low_bits = #cast(int8_t, 128);
+int whole = #cast(int, 3000000000);
+int*? nowhere = #cast(int*?, nullptr);
+
+void f(int8_t small, int n, unsigned u, long l, bool b, int* p, void* v,
+       int*? q, Point point, double d, Color c, const int* fixed,
+       volatile int* device, void*? maybe) {
+    int from_long = #cast(int, l);
+    size_t from_small = #cast(size_t, small);
+    bool is_set = #cast(bool, n);
+    bool is_there = #cast(bool, q);
+    bool is_null = #cast(bool, nullptr);
+    uintptr_t address = #cast(uintptr_t, p);
+    address = #cast(uintptr_t, q);
+    int*? from_address = #cast(int*?, address);
+    int* never_null = #cast(int*?, address)!;
+    int* from_void = #cast(int*, v);
+    int*? from_maybe = #cast(int*?, maybe);
+    int*? widened = #cast(int*?, v);
+    char* bytes = #cast(char*, &point);
+    int* changeable = #cast(int*, fixed);
+    int* plain = #cast(int*, device);
+    void(int)*? handler = #cast(void(int)*?, f);
+    int number = #cast(int, c);
+    double half = #cast(double, c);
+    Color same = #cast(Color, c);
+    Point also_same = #cast(Point, point);
+    #cast(void, n);
+    #cast(void, point);
+}

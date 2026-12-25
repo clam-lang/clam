@@ -1,39 +1,37 @@
 type Point = struct { int x; int y; };
 
-int8_t a = #as(int8_t, 128);
-int8_t b = #narrow(int8_t, 128);
-int c = #as(int, 3000000000);
-
 void f(int8_t small, int n, unsigned u, long l, bool b, int* p, void* v,
-       int*? q, Point point) {
-    #as(int, l);
-    #as(unsigned, n);
-    #as(int, u);
-    #as(size_t, small);
-    #as(bool, n);
-    #as(int, p);
-    #as(int*, v);
-    #as(int*, q);
-    #as(Point, n);
-    #as(int, point);
-    #as(void, n);
-    #trunc(int, b);
-    #trunc(bool, n);
-    #trunc(int, p);
-    #narrow(int*, n);
-    #narrow(int8_t, b);
-    #as(int);
+       int*? q, Point point, double d) {
+    #cast(int*, q);
+    #cast(int*, n);
+    #cast(int*, 0);
+    #cast(int*, nullptr);
+    #cast(char*, q);
+    #cast(int*, d);
+    #cast(double, p);
+    #cast(int, nullptr);
+    #cast(int()*, p);
+    #cast(int()*?, v);
+    #cast(int[], p);
+    #cast(Point, n);
+    #cast(int, point);
+    #cast(Point*, point);
+    #cast(int[2], p);
+    #cast(int);
+    #as(int, n);
     #as;
     #as "int";
-    #as(int, n, n);
-    #as(int, int);
-    #as(n, n);
-    #as(n + 1, n);
-    #as(int, missing);
-    #as(missing, n);
-    #as(int, f(n));
-    #as(int8_t, n) = 1;
-    &#as(int, n);
-    int8_t wrong = #as(int, small);
+    #cast(int, n, n);
+    #cast(int, int);
+    #cast(n, n);
+    #cast(n + 1, n);
+    #cast(int, missing);
+    #cast(missing, n);
+    #cast(int, f(n));
+    #cast(int8_t, n) = 1;
+    &#cast(int, n);
+    int nothing = #cast(void, n);
+    auto also_nothing = #cast(void, n);
+    p = #cast(const int*, p);
     #bitcast(int, u);
 }

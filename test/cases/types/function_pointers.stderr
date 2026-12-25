@@ -170,16 +170,6 @@ error: a function of type `int(int)` must be called with 1 argument
     ┌─ function_pointers.c6:38:5
  38 │      p(1, 2);
     │      ^^^^^^^ 2 given
-error: expected a value of type `int`
-    ┌─ function_pointers.c6:39:7
- 39 │      p(1.5);
-    │        ^^^ has type `double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
-error: expected a value of type `int`
-    ┌─ function_pointers.c6:40:7
- 40 │      p(true);
-    │        ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
 error: a pointer to a function that may be null must not be called
     ┌─ function_pointers.c6:41:5
  41 │      q(1);
@@ -221,15 +211,14 @@ error: only a variable, a member, an element or what a pointer points to can be 
     ┌─ function_pointers.c6:50:5
  50 │      f++;
     │      ^ cannot be assigned to
-error: both operands of `+` must have the same type
+error: the operands of an arithmetic operator must be numbers
     ┌─ function_pointers.c6:51:5
  51 │      p + 1;
-    │      ^^^^^ `int(int)*` and `int`
-    = the null pointer is written `nullptr`
+    │      ^ arithmetic on `int(int)*`
 error: the operands of an arithmetic operator must be numbers
     ┌─ function_pointers.c6:52:5
  52 │      p - p;
-    │      ^^^^^ arithmetic on `int(int)*`
+    │      ^ arithmetic on `int(int)*`
 error: the operands of an arithmetic operator must be numbers
     ┌─ function_pointers.c6:53:5
  53 │      p += 1;
@@ -295,23 +284,19 @@ error: expected a value of type `bool`
     ┌─ function_pointers.c6:68:14
  68 │      bool b = p;
     │               ^ has type `int(int)*`
-error: `#as` must be given a type that has every value of its operand's
+error: `#cast` must be given types that C casts between
     ┌─ function_pointers.c6:69:5
- 69 │      #as(void*, p);
-    │      ^^^^^^^^^^^^^ from `int(int)*` to `void*`
-error: `#as` must be given a type that has every value of its operand's
-    ┌─ function_pointers.c6:70:5
- 70 │      #as(long, p);
-    │      ^^^^^^^^^^^^ from `int(int)*` to `long`
+ 69 │      #cast(void*, p);
+    │      ^^^^^^^^^^^^^^^ from `int(int)*` to `void*`
 error: a function type must be used behind a pointer
-    ┌─ function_pointers.c6:71:9
- 71 │      #as(F, p);
-    │          ^ the type of a function
+    ┌─ function_pointers.c6:71:11
+ 71 │      #cast(F, p);
+    │            ^ the type of a function
     = a pointer to the function is `int(int)*`
-error: `#as` must be given a type that has every value of its operand's
+error: `#cast` must be given types that C casts between
     ┌─ function_pointers.c6:72:5
- 72 │      #as(F*, v);
-    │      ^^^^^^^^^^ from `void*` to `int(int)*`
+ 72 │      #cast(F*, v);
+    │      ^^^^^^^^^^^^ from `void*` to `int(int)*`
 error: a `switch` must be on an integer, a `bool`, an enum or an enum union
     ┌─ function_pointers.c6:73:12
  73 │      switch (p) { case 1: }

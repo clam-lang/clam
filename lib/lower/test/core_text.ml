@@ -114,13 +114,8 @@ let rec pp_expr ppf = function
   | Arith { op; lhs; rhs; _ } -> pp_infix ppf (Operator.arith_text op) lhs rhs
   | In_range { value; range; _ } ->
       Format.fprintf ppf "in_range(%a, %a)" pp_expr value Integer.pp_range range
-  | Narrow { into; value; _ } ->
-      Format.fprintf ppf "narrow(%a, %a)" Integer.pp into pp_expr value
-  | Floating_to_integer { into; fraction; value; _ } ->
-      let name =
-        match fraction with Dropped -> "truncate" | Rejected -> "exact"
-      in
-      Format.fprintf ppf "%s(%a, %a)" name Integer.pp into pp_expr value
+  | Floating_to_integer { into; value; _ } ->
+      Format.fprintf ppf "truncate(%a, %a)" Integer.pp into pp_expr value
   | Bit_not (_, e) -> Format.fprintf ppf "~%a" pp_expr e
   | Floating_arith (op, a, b) -> pp_infix ppf (Floating.operator_text op) a b
   | Floating_negate e -> Format.fprintf ppf "-%a" pp_expr e

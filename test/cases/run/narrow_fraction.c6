@@ -1,4 +1,0 @@
-int main() {
-    double d = 3.7;
-    return #narrow(int, d);
-}

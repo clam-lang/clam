@@ -34,7 +34,7 @@ int main() {
     struct own::forward*? f = nullptr;
     union own::number*? u = nullptr;
     struct own::holder holder = { f };
-    c::printf(c"%d %d\n", #as(int, holder.f == nullptr), #as(int, u == nullptr));
+    c::printf(c"%d %d\n", #cast(int, holder.f == nullptr), #cast(int, u == nullptr));
 
     time::time_t zero = 0;
     struct time::tm*? utc = c::gmtime(&zero);

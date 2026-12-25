@@ -1,2 +1,0 @@
-long_double_exact.c6:5:24: check failed: the operand of `#narrow` does not fit
-exit status 134

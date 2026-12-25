@@ -82,6 +82,11 @@ let value_type st written =
   finish st;
   slot.ty
 
+let result_type st written =
+  let ty = Elaborate.result st.elaborate written in
+  finish st;
+  ty
+
 let variable_type st written =
   let ty = Elaborate.variable st.elaborate written in
   finish st;

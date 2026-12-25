@@ -127,11 +127,11 @@ error: the operands of `==` must be numbers, `bool`s or pointers
 error: the operands of an arithmetic operator must be numbers
     ┌─ strings.c6:39:5
  39 │      "a" + "b";
-    │      ^^^^^^^^^ arithmetic on `const char[]`
-error: both operands of `+` must have the same type
+    │      ^^^ arithmetic on `const char[]`
+error: the operands of an arithmetic operator must be numbers
     ┌─ strings.c6:40:5
  40 │      "a" + 1;
-    │      ^^^^^^^ `const char[]` and `int`
+    │      ^^^ arithmetic on `const char[]`
 error: a condition must be a number, a `bool` or a pointer
     ┌─ strings.c6:41:9
  41 │      if ("a") {}
@@ -161,7 +161,7 @@ error: expected a value of type `const char[]`
     ┌─ strings.c6:47:9
  47 │      s = p;
     │          ^ has type `const char*`
-error: `#as` must be given a type that has every value of its operand's
+error: `#cast` must be given types that C casts between
     ┌─ strings.c6:48:5
- 48 │      #as(const char*, s);
-    │      ^^^^^^^^^^^^^^^^^^^ from `const char[]` to `const char*`
+ 48 │      #cast(const char*, s);
+    │      ^^^^^^^^^^^^^^^^^^^^^ from `const char[]` to `const char*`

@@ -1,2 +1,0 @@
-shift_count_uint8.c6:4:11: check failed: shift count out of range
-exit status 134

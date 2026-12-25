@@ -20,11 +20,11 @@ error: `->` must be written `.`
   7 │      for (int i = 0; i < n; i++) sum += b->len;
     │                                          ^^ not an operator
     = `.` reaches a member through a pointer
-error: a conversion must be written with the macro `#as`: `#as(int, sum)`
+error: a cast must be written with the macro `#cast`: `#cast(int, sum)`
     ┌─ mistakes_mixed.c6:8:26
   8 │      if (sum > 10) return (int)sum;
     │                           ^^^^^ a C cast
-error: a conversion must be written with the macro `#as`: `#as(int, sum)`
+error: a cast must be written with the macro `#cast`: `#cast(int, sum)`
     ┌─ mistakes_mixed.c6:9:21
   9 │      else return sum as int
     │                      ^^ not an operator

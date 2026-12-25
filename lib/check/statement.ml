@@ -123,6 +123,15 @@ let compound_operator op =
   | Some op -> op
   | None -> failwith "a compound assignment that is not arithmetic"
 
+let compound_assignment st op ~at ~target (lhs : Expression.side) rhs :
+    Typed.stmt list =
+  Expression.operation st op lhs rhs ~at
+  |> Option.fold ~none:[]
+       ~some:(fun ({ rhs; computed_in; _ } : Expression.operation) ->
+         let target_ty = lhs.value.ty in
+         let compound = Some { Typed.op; at; target_ty; computed_in } in
+         [ Typed.Assign { target; compound; value = rhs } ])
+
 let assign st written target ty op ~at value : Typed.stmt list =
   match (op : assign_op) with
   | Assign ->
@@ -134,15 +143,12 @@ let assign st written target ty op ~at value : Typed.stmt list =
       let value = Expression.stored target value ~at in
       [ Assign { target; compound = None; value } ]
   | Compound op ->
-      let op = compound_operator op in
-      let ({ ty; _ } : Typed.expr) =
-        Expression.arithmetic st written
-          ~on:(Expression.operands_of op)
-          (Load target) ty
-      in
-      let value = Expression.sub st ~expected:ty value in
-      let compound = Some { Typed.op; at } in
-      [ Assign { target; compound; value } ]
+      let found = Expression.infer st value in
+      value
+      |> Option.fold ~none:[] ~some:(fun value ->
+          compound_assignment st (compound_operator op) ~at ~target
+            { written; value = typed (Load target) ty }
+            { written = value; value = found })
 
 (* [op=] reads its target first, and [=] does not. *)
 let assign_target st op target =
@@ -295,7 +301,14 @@ let selection st h : Typed.local list * Cases.operand =
 
 let switchable st h ({ value; _ } as operand : Cases.operand) : Cases.operand =
   match value.ty with
-  | Integer _ | Bool | Enum _ | Enum_union _ | Error -> operand
+  | Integer _ | Bool ->
+      let value =
+        span h
+        |> Option.fold ~none:invalid ~some:(fun at ->
+            Expression.promote value ~at)
+      in
+      { operand with value }
+  | Enum _ | Enum_union _ | Error -> operand
   | ( Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _
     | Struct _ | Union _ | Abstract _ | Array _ | Slice _ ) as ty ->
       report_at st h (fun span -> Errors.not_switchable span ty);

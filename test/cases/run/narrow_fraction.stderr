@@ -1,2 +1,0 @@
-narrow_fraction.c6:3:12: check failed: the operand of `#narrow` does not fit
-exit status 134

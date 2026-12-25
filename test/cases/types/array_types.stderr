@@ -14,10 +14,6 @@ error: a module's variable must have an initializer
     ┌─ array_types.c6:2:9
   2 │  int[-1] negative;
     │          ^^^^^^^^ no initializer
-error: the length of an array must be an integer
-    ┌─ array_types.c6:3:5
-  3 │  int[true] truth;
-    │      ^^^^ has type `bool`
 error: a module's variable must have an initializer
     ┌─ array_types.c6:3:11
   3 │  int[true] truth;
@@ -66,6 +62,7 @@ error: the value of a literal must fit an integer type
     ┌─ array_types.c6:9:5
   9 │  int[18446744073709551615] large;
     │      ^^^^^^^^^^^^^^^^^^^^ does not fit
+    = a decimal literal is signed unless it ends in `u`
 error: a module's variable must have an initializer
     ┌─ array_types.c6:9:27
   9 │  int[18446744073709551615] large;

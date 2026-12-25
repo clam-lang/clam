@@ -21,11 +21,6 @@ error: `Shape` has no case `square`
     ┌─ enum_union_values.c6:11:12
  11 │      s = { .square = 1 };
     │             ^^^^^^ no such case
-error: expected a value of type `int`
-    ┌─ enum_union_values.c6:12:21
- 12 │      s = { .circle = 1.5 };
-    │                      ^^^ has type `double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
 error: expected `=`, found `}`
     ┌─ enum_union_values.c6:13:19
  13 │      s = { .circle };
@@ -88,23 +83,18 @@ error: a condition must be a number, a `bool` or a pointer
     ┌─ enum_union_values.c6:27:9
  27 │      if (s) n = 1;
     │          ^ has type `Shape`
-error: expected a value of type `int`
-    ┌─ enum_union_values.c6:28:9
- 28 │      n = !s;
-    │          ^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
 error: a condition must be a number, a `bool` or a pointer
     ┌─ enum_union_values.c6:28:10
  28 │      n = !s;
     │           ^ has type `Shape`
-error: both operands of `+` must have the same type
+error: the operands of an arithmetic operator must be numbers
     ┌─ enum_union_values.c6:29:9
  29 │      n = s + 1;
-    │          ^^^^^ `Shape` and `int`
-error: `#as` must be given a type that has every value of its operand's
+    │          ^ arithmetic on `Shape`
+error: `#cast` must be given types that C casts between
     ┌─ enum_union_values.c6:30:9
- 30 │      n = #as(int, s);
-    │          ^^^^^^^^^^^ from `Shape` to `int`
+ 30 │      n = #cast(int, s);
+    │          ^^^^^^^^^^^^^ from `Shape` to `int`
 error: a braced initializer must give every element a value
     ┌─ enum_union_values.c6:31:21
  31 │      Shape[2] many = {};

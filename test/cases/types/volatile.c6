@@ -26,7 +26,7 @@ void f(volatile int* p, const volatile int* cp, volatile int[] xs, int** pp,
     p = cp;
     volatile int** deep = pp;
     p == a;
-    #as(int*, p);
+    #cast(int*, p);
 
     if (maybe != nullptr) x = *maybe;
     if (maybe) x = *maybe;

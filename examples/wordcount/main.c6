@@ -26,10 +26,10 @@ type Token = enum union {
 type Scanner = struct { const char[] text; size_t pos; };
 
 Token next(Scanner* s) {
-    while (s.pos < s.text.len && !ctype::isalpha(#as(int, s.text[s.pos]))) s.pos++;
+    while (s.pos < s.text.len && !ctype::isalpha(#cast(int, s.text[s.pos]))) s.pos++;
     if (s.pos == s.text.len) return { .end = {} };
     size_t start = s.pos;
-    while (s.pos < s.text.len && ctype::isalpha(#as(int, s.text[s.pos]))) s.pos++;
+    while (s.pos < s.text.len && ctype::isalpha(#cast(int, s.text[s.pos]))) s.pos++;
     return { .word = s.text[start..s.pos] };
 }
 

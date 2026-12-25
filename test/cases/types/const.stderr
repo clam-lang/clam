@@ -146,10 +146,6 @@ error: expected a value of type `void*`
  60 │      v = any;
     │          ^^^ has type `const void*`
     = a conversion must not remove `const`
-error: `#as` must be given a type that has every value of its operand's
-    ┌─ const.c6:61:5
- 61 │      #as(int*, p);
-    │      ^^^^^^^^^^^^ from `const int*` to `int*`
 error: both operands of `==` must have the same type
     ┌─ const.c6:63:5
  63 │      v == p;

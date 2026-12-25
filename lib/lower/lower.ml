@@ -252,27 +252,14 @@ let floating (t : Ty.t) value =
 let one (t : Ty.t) =
   match t with Floating _ -> floating t Floating.one | _ -> integer t Z.one
 
-let to_integer st from (into : Ty.t) fraction value ~at : Core.expr =
-  Floating_to_integer
-    {
-      from = floating_type from;
-      into = integer_type into;
-      fraction;
-      value;
-      at = position st at;
-    }
-
-let narrow st (from : Ty.t) (into : Ty.t) value ~at : Core.expr =
-  match from with
-  | Floating _ -> to_integer st from into Rejected value ~at
-  | _ ->
-      Narrow
-        {
-          from = integer_type from;
-          into = integer_type into;
-          value;
-          at = position st at;
-        }
+(* C's cast from one type to another. *)
+let convert st (from : Ty.t) (into : Ty.t) value ~at : Core.expr =
+  match (from, into) with
+  | _ when ty from = ty into -> value
+  | Floating from, (Integer into | Enum { underlying = into; _ }) ->
+      Floating_to_integer { from; into; value; at = position st at }
+  | _, Bool -> Is_nonzero value
+  | _ -> Cast (ty into, value)
 
 let in_range st (t : Ty.t) range value ~at =
   Core.In_range { ty = integer_type t; value; range; at = position st at }
@@ -363,14 +350,9 @@ let rec expr st (e : Typed.expr) =
   | Bit_not operand ->
       map (expr st operand) (fun value ->
           Core.Bit_not (integer_type e.ty, value))
-  | Convert operand ->
-      map (expr st operand) (fun value -> Core.Cast (ty e.ty, value))
-  | Narrow { value = operand; at } ->
-      map (expr st operand) (narrow st operand.ty e.ty ~at)
+  | Convert { value; at } -> map (expr st value) (convert st value.ty e.ty ~at)
   | In_range { value; range; at } ->
       map (expr st value) (in_range st e.ty range ~at)
-  | Truncate { value; at } ->
-      map (expr st value) (to_integer st value.ty e.ty Dropped ~at)
   | To_enum { value; enumerators; at } -> to_enum st e.ty value enumerators ~at
   | Not operand -> map (condition st operand) (fun value -> Core.Not value)
   | Arith { op; lhs; rhs; at } -> binary st lhs rhs (arith st e.ty op ~at)
@@ -655,8 +637,11 @@ and select st ty condition ~then_ ~else_ =
 and step st t target direction value ~at =
   let { setup; place } = held_place st target in
   let op : Operator.arith = match direction with Up -> Add | Down -> Sub in
-  let changed by_place =
-    stored st target t (arith st t op by_place (one t) ~at) ~at
+  let computed_in = Ty.promoted t in
+  let changed old =
+    let old = convert st t computed_in old ~at in
+    let result = arith st computed_in op old (one computed_in) ~at in
+    stored st target t (convert st computed_in t result ~at) ~at
   in
   let kept = temporary st (ty t) in
   match (value, target) with
@@ -705,6 +690,7 @@ and call st ~result (callee : Typed.expr) args : Core.stmt list =
 let rec effects st (e : Typed.expr) : Core.stmt list =
   match (e.ty, e.desc) with
   | Void, Call { callee; args } -> call st ~result:None callee args
+  | Void, Convert { value; _ } -> effects st value
   | Void, Conditional { condition = c; then_; else_ } ->
       let { before; value } = condition st c in
       before @ branch value (effects st then_) (effects st else_)
@@ -783,16 +769,19 @@ let assign st target compound (value : Typed.expr) : Core.stmt list =
         else held_place st target
       in
       setup @ right.before @ [ Assign (place, right.value) ]
-  | Some { op; at } -> (
+  | Some { op; at; target_ty; computed_in } -> (
       let { setup; place } = held_place st target in
-      let right_ty = value.ty in
-      let t = operand_ty value in
-      let old = pure (load right_ty place) in
-      match in_order st [ (t, old); (t, expr st value) ] with
+      let old =
+        pure (convert st target_ty computed_in (load target_ty place) ~at)
+      in
+      match
+        in_order st [ (ty computed_in, old); (operand_ty value, expr st value) ]
+      with
       | before, [ old; value ] ->
-          let changed = arith st right_ty op old value ~at in
+          let result = arith st computed_in op old value ~at in
+          let changed = convert st computed_in target_ty result ~at in
           setup @ before
-          @ [ Assign (place, stored st target right_ty changed ~at) ]
+          @ [ Assign (place, stored st target target_ty changed ~at) ]
       | _ -> failwith "two operands became another number")
 
 (* Where `break` and `continue` lead. *)

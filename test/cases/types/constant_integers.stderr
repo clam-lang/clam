@@ -1,53 +1,19 @@
 error: the initializer of a module's variable must be a constant expression
-    ┌─ constant_integers.c6:3:12
-  3 │  int8_t c = 127 + 1;
-    │             ^^^^^^^ overflows
-error: the initializer of a module's variable must be a constant expression
-    ┌─ constant_integers.c6:4:12
-  4 │  int8_t d = -128 / -1;
-    │             ^^^^^^^^^ overflows
-error: the initializer of a module's variable must be a constant expression
     ┌─ constant_integers.c6:5:10
   5 │  long e = 9223372036854775807 + 1;
     │           ^^^^^^^^^^^^^^^^^^^^^^^ overflows
-error: the initializer of a module's variable must be a constant expression
-    ┌─ constant_integers.c6:7:12
-  7 │  int8_t g = 1 << 7;
-    │             ^^^^^^ overflows
-error: the initializer of a module's variable must be a constant expression
-    ┌─ constant_integers.c6:9:13
-  9 │  uint8_t i = 1 << 8;
-    │              ^^^^^^ shifts by a count out of range
+error: the value of a literal must fit an integer type
+    ┌─ constant_integers.c6:6:14
+  6 │  uint64_t f = 18446744073709551615 + 1;
+    │               ^^^^^^^^^^^^^^^^^^^^ does not fit
+    = a decimal literal is signed unless it ends in `u`
 error: the initializer of a module's variable must be a constant expression
     ┌─ constant_integers.c6:10:14
  10 │  unsigned j = 1u / 0;
     │               ^^^^^^ divides by zero
-error: the initializer of a module's variable must be a constant expression
-    ┌─ constant_integers.c6:11:12
- 11 │  int8_t k = -(-128);
-    │             ^^^^^^^ overflows
-error: the initializer of a module's variable must be a constant expression
-    ┌─ constant_integers.c6:13:13
- 13 │  uint8_t m = #narrow(uint8_t, -1);
-    │              ^^^^^^^^^^^^^^^^^^^^ does not fit in the type it is converted to
-error: each `case` of a `switch` must have a different value
-    ┌─ constant_integers.c6:18:9
- 17 │          case 1:
-    │          ------- first used here
- 18 │          case 0 - 255:
-    │          ^^^^^^^^^^^^^ the same value again
-error: the value of a literal must fit its type, `unsigned char`
-    ┌─ constant_integers.c6:19:14
- 19 │          case 256:
-    │               ^^^ does not fit
 error: each `case` of a `switch` must have a different value
     ┌─ constant_integers.c6:25:9
  24 │          case 3000000000:
     │          ---------------- first used here
  25 │          case 3000000000:
     │          ^^^^^^^^^^^^^^^^ the same value again
-error: expected a value of type `long`
-    ┌─ constant_integers.c6:26:14
- 26 │          case 1u:
-    │               ^^ has type `unsigned int`
-    = write the conversion: `#as(long, ...)`

@@ -14,7 +14,7 @@ main()
 	i = -1u;
 	i = -1ll;
 	i = (1ll << 32) - 1 & 3;
-	i = #as(long, ((1ll << 32) - 1)) < 0;
+	i = #cast(long, ((1ll << 32) - 1)) < 0;
 	i = -1u < 0;
 
 	u = 1;
@@ -23,7 +23,7 @@ main()
 	u = -1u;
 	u = -1ll;
 	u = (1ll << 32) - 1 & 3;
-	u = #as(long, ((1ll << 32) - 1)) < 0;
+	u = #cast(long, ((1ll << 32) - 1)) < 0;
 	u = -1u < 0;
 	return 0;
 }

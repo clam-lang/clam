@@ -60,10 +60,6 @@ error: expected a value of type `volatile int**`
     ┌─ volatile.c6:27:27
  27 │      volatile int** deep = pp;
     │                            ^^ has type `int**`
-error: `#as` must be given a type that has every value of its operand's
-    ┌─ volatile.c6:29:5
- 29 │      #as(int*, p);
-    │      ^^^^^^^^^^^^ from `volatile int*` to `int*`
 error: a pointer that may be null must not be dereferenced
     ┌─ volatile.c6:31:31
  31 │      if (maybe != nullptr) x = *maybe;

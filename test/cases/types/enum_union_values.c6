@@ -27,7 +27,7 @@ int main() {
     if (s) n = 1;
     n = !s;
     n = s + 1;
-    n = #as(int, s);
+    n = #cast(int, s);
     Shape[2] many = {};
     s = n ? { .circle = 1 } : { .empty = {} };
     auto x = { .circle = 1 };

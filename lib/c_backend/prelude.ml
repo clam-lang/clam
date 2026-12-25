@@ -8,11 +8,12 @@ typedef void (*c6_function)();
 #define C6_CHECK(condition, reason) \
     if (!(condition)) c6_fail(c6_file, line, column, reason)
 
+/* A negative count is converted to one that is too large. */
 #define C6_EVERY(T, name) \
-    static inline void c6_check_shift_##name(T b, C6_AT) { \
-        C6_CHECK(b >= 0 && b < (T)(8 * sizeof(T)), "shift count out of range"); \
+    static inline void c6_check_shift_##name(unsigned long long b, C6_AT) { \
+        C6_CHECK(b < 8 * sizeof(T), "shift count out of range"); \
     } \
-    static inline T c6_shr_##name(T a, T b, C6_AT) { \
+    static inline T c6_shr_##name(T a, unsigned long long b, C6_AT) { \
         c6_check_shift_##name(b, line, column); \
         return a >> b; \
     }
@@ -40,7 +41,7 @@ typedef void (*c6_function)();
         c6_check_division_##name(a, b, line, column); \
         return a % b; \
     } \
-    static inline T c6_shl_##name(T a, T b, C6_AT) { \
+    static inline T c6_shl_##name(T a, unsigned long long b, C6_AT) { \
         c6_check_shift_##name(b, line, column); \
         C6_CHECK(a >= 0, "left shift of a negative number"); \
         C6_CHECK(a <= max >> b, "signed integer overflow"); \
@@ -64,47 +65,31 @@ typedef void (*c6_function)();
         C6_CHECK(b != 0, "division by zero"); \
         return a % b; \
     } \
-    static inline T c6_shl_##name(T a, T b, C6_AT) { \
+    static inline T c6_shl_##name(T a, unsigned long long b, C6_AT) { \
         c6_check_shift_##name(b, line, column); \
         return (T)((unsigned long long)a << b); \
     }
 
-#ifdef __CHAR_UNSIGNED__
-C6_UNSIGNED(char, char)
-#else
-C6_SIGNED(char, char, __SCHAR_MAX__)
-#endif
-C6_SIGNED(signed char, schar, __SCHAR_MAX__)
-C6_SIGNED(short, short, __SHRT_MAX__)
 C6_SIGNED(int, int, __INT_MAX__)
 C6_SIGNED(long, long, __LONG_MAX__)
 C6_SIGNED(long long, llong, __LONG_LONG_MAX__)
-C6_UNSIGNED(unsigned char, uchar)
-C6_UNSIGNED(unsigned short, ushort)
 C6_UNSIGNED(unsigned int, uint)
 C6_UNSIGNED(unsigned long, ulong)
 C6_UNSIGNED(unsigned long long, ullong)
 
-#define C6_FITS(condition) C6_CHECK(condition, "the operand of `#narrow` does not fit")
-#define C6_IN_RANGE(name, reason) \
-    static inline long long c6_##name##_signed(long long value, long long min, unsigned long long max, C6_AT) { \
-        C6_CHECK(value >= min && (value < 0 || (unsigned long long)value <= max), reason); \
-        return value; \
-    } \
-    static inline unsigned long long c6_##name##_unsigned(unsigned long long value, unsigned long long max, C6_AT) { \
-        C6_CHECK(value <= max, reason); \
-        return value; \
-    }
-C6_IN_RANGE(narrow, "the operand of `#narrow` does not fit")
-C6_IN_RANGE(stored, "the value does not fit in the bit-field")
+#define C6_STORED "the value does not fit in the bit-field"
+static inline long long c6_stored_signed(long long value, long long min, unsigned long long max, C6_AT) {
+    C6_CHECK(value >= min && (value < 0 || (unsigned long long)value <= max), C6_STORED);
+    return value;
+}
+static inline unsigned long long c6_stored_unsigned(unsigned long long value, unsigned long long max, C6_AT) {
+    C6_CHECK(value <= max, C6_STORED);
+    return value;
+}
 
 #define C6_TO_INTEGER(T, F, suffix) \
-    static inline T c6_trunc##suffix(F value, F above, F below, C6_AT) { \
-        C6_CHECK(value > above && value < below, "the operand of `#trunc` does not fit"); \
-        return (T)value; \
-    } \
-    static inline T c6_exact##suffix(F value, F above, F below, C6_AT) { \
-        C6_FITS(value > above && value < below && (F)(T)value == value); \
+    static inline T c6_to_integer##suffix(F value, F above, F below, C6_AT) { \
+        C6_CHECK(value > above && value < below, "the value does not fit in the integer type"); \
         return (T)value; \
     }
 C6_TO_INTEGER(long long, double, _signed)

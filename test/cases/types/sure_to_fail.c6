@@ -24,8 +24,10 @@ int f(int x, int[] slice, Flags* p) {
     slice = slice[3..2];
     int* q = &xs[4];
     x = *(true ? nullptr : &x)!;
-    int8_t small = #narrow(int8_t, 128);
-    x = #trunc(int, 1e10);
+    x = 1e10;
+    x = 'a' + 2147483647;
+    x = (1 == 1) / (1 == 2);
+    x = #cast(int, 1e10);
     p.mode = 8;
     p.level = -9;
     p.level = 8;

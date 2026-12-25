@@ -42,9 +42,11 @@ val wrap : t -> Z.t -> Z.t
 val contains : t -> t -> bool
 (** Whether the first type has every value of the second. *)
 
+val promoted : t -> t
+(** By C's integer promotions: `int` for a type narrower than that. *)
+
 val wider : t -> t -> t
-(** The type C converts both to: the one of higher rank, or the unsigned one of
-    two of the same rank. For types no narrower than `int`. *)
+(** The type that C converts both to for arithmetic, once they are promoted. *)
 
 val for_values : Z.t list -> t option
 (** The type of an enum with these values and no fixed type: `int` if it has

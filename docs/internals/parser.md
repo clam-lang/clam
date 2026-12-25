@@ -153,7 +153,7 @@ Where both fit, the type wins, so a macro argument or operand `a < b > (c)` is t
 Each is reported with what to write, and read far enough that the next mistake is still found:
 
 - `p->x` is read as `p.x`, with the `->` left in the `EField`, so `Expr_field.access` is `None`.
-- `x as T` is read as an operand, `as` and a type, in an error tree. The message spells the conversion with what was written, `#as(T, x)`, as the one for a cast does (`Expr.conversion_macro`).
+- `x as T` is read as an operand, `as` and a type, in an error tree. The message spells the conversion with what was written, `#cast(T, x)`, as the one for a cast does (`Expr.conversion_macro`).
 - `x?.m` is read as an operand and three tokens in an error tree. `?.` is not a token, so `a?.5:b` keeps its C meaning.
 - `(x)!` is a postfix `!` unless something that starts an expression follows, as in the C cast `(T)!x`.
 - `T*??` is read as a type with a second `?`, which is reported. `p ?? q` never starts a type: only what could not be an expression can be followed by `??` in one.
@@ -195,11 +195,11 @@ SwitchStmt
 
 ## Macro invocations
 
-An invocation is `EMacro`: the `#name` token, then nothing, an `ELit` (a string, or a run of them), or `MacroArgs`. A string literal or a `(` after the name always belongs to it. Each argument is read with `type_or_expr`, so it is a `Type`, an expression or a `TypeOrExpr`. `#as(int, x)` is:
+An invocation is `EMacro`: the `#name` token, then nothing, an `ELit` (a string, or a run of them), or `MacroArgs`. A string literal or a `(` after the name always belongs to it. Each argument is read with `type_or_expr`, so it is a `Type`, an expression or a `TypeOrExpr`. `#cast(int, x)` is:
 
 ```
 EMacro
-  '#as'
+  '#cast'
   MacroArgs
     '('
     Type

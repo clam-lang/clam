@@ -47,6 +47,9 @@ val enumerators : t -> Ty.enum -> Ty.enumerator list
 val value_type : t -> Ast.type_ -> Ty.t
 (** The type of a compound literal, or of a conversion. *)
 
+val result_type : t -> Ast.type_ -> Ty.t
+(** As {!Interface.Elaborate.result}, which can be `void`. *)
+
 val variable_type : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.slot
 (** As {!Interface.Elaborate.variable}. *)
 

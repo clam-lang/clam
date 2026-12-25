@@ -14,13 +14,3 @@ error: nothing named `e` is in scope
     ┌─ auto.c6:7:14
   7 │      auto e = e;
     │               ^ not declared
-error: expected a value of type `int`
-    ┌─ auto.c6:10:9
- 10 │      h = true;
-    │          ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
-error: expected a value of type `bool`
-    ┌─ auto.c6:14:9
- 14 │      i = n;
-    │          ^ has type `int`
-    = compare it: `... != 0`

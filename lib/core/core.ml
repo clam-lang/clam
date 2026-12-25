@@ -53,9 +53,6 @@ and elements =
   | Starting_at of address
   | Text_units of int list  (** as in [Text] *)
 
-(** What becomes of a fraction. *)
-type fraction = Dropped | Rejected  (** by a failed check *)
-
 (** What a checked position must not be greater than, or for an [Index] not even
     equal to. *)
 type position_kind =
@@ -98,15 +95,10 @@ type expr =
       (** [value], of type [ty], as a [size_t]. One that is negative or past the
           limit is a failed check. *)
   | Cast of ty * expr
-      (** from a pointer to another pointer type, from an integer or a [Bool] to
-          an integer type, keeping the low bits, or from a number or a [Bool] to
-          the nearest value of a floating type *)
-  | Narrow of {
-      from : Integer.t;
-      into : Integer.t;
-      value : expr;
-      at : position;
-    }  (** One that [into] does not have is a failed check. *)
+      (** from a pointer to another pointer type, between a pointer and an
+          integer, from an integer or a [Bool] to an integer type, keeping the
+          low bits, or from a number or a [Bool] to the nearest value of a
+          floating type *)
   | In_range of {
       ty : Integer.t;
       value : expr;
@@ -116,10 +108,11 @@ type expr =
   | Floating_to_integer of {
       from : Floating.t;
       into : Integer.t;
-      fraction : fraction;
       value : expr;
       at : position;
-    }  (** One that [into] does not have is a failed check. *)
+    }
+      (** without its fraction. One that [into] does not have then is a failed
+          check. *)
   | Assert_present of { ty : ty; pointer : expr; at : position }
       (** a pointer of that type. One that is null is a failed check. *)
   | Arith of {
@@ -129,9 +122,10 @@ type expr =
       rhs : expr;
       at : position;
     }
-      (** Both operands and the result have the type: there are no promotions.
-          One that is unsigned wraps. What C23 leaves undefined for the operator
-          is a failed check. *)
+      (** Both operands and the result have the type, which is no narrower than
+          `int`, except that the count of a shift can have any integer type. One
+          that is unsigned wraps. What C23 leaves undefined for the operator is
+          a failed check. *)
   | Bit_not of Integer.t * expr
   | Floating_arith of Floating.operator * expr * expr
       (** as IEEE 754 has it, which leaves nothing undefined: both operands and

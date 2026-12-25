@@ -30,36 +30,22 @@ error: expected a value
     ┌─ enum_conversions.c6:14:9
  14 │      c = #to_enum(Color, enum { X });
     │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^ a type
-error: `#as` must be given a type that has every value of its operand's
+error: `#cast` must be given types that C casts between
     ┌─ enum_conversions.c6:15:9
- 15 │      c = #as(Color, n);
-    │          ^^^^^^^^^^^^^ from `int` to `Color`
+ 15 │      c = #cast(Color, n);
+    │          ^^^^^^^^^^^^^^^ from `int` to `Color`
     = `#to_enum(Color, ...)` converts an integer, and checks that an enumerator has its value
-error: `#as` must be given a type that has every value of its operand's
+error: `#cast` must be given types that C casts between
     ┌─ enum_conversions.c6:16:9
- 16 │      c = #as(Color, ONE);
-    │          ^^^^^^^^^^^^^^^ from `Small` to `Color`
-error: `#trunc` must convert a number to an integer type
+ 16 │      c = #cast(Color, ONE);
+    │          ^^^^^^^^^^^^^^^^^ from `Small` to `Color`
+error: `#cast` must be given types that C casts between
     ┌─ enum_conversions.c6:17:9
- 17 │      c = #trunc(Color, n);
-    │          ^^^^^^^^^^^^^^^^ from `int` to `Color`
+ 17 │      c = #cast(Color, true);
+    │          ^^^^^^^^^^^^^^^^^^ from `bool` to `Color`
     = `#to_enum(Color, ...)` converts an integer, and checks that an enumerator has its value
-error: `#narrow` must convert a number to an integer type
+error: `#cast` must be given types that C casts between
     ┌─ enum_conversions.c6:18:9
- 18 │      c = #narrow(Color, n);
-    │          ^^^^^^^^^^^^^^^^^ from `int` to `Color`
+ 18 │      c = #cast(Color, 1.0);
+    │          ^^^^^^^^^^^^^^^^^ from `double` to `Color`
     = `#to_enum(Color, ...)` converts an integer, and checks that an enumerator has its value
-error: `#as` must be given a type that has every value of its operand's
-    ┌─ enum_conversions.c6:19:23
- 19 │      unsigned char u = #as(unsigned char, c);
-    │                        ^^^^^^^^^^^^^^^^^^^^^ from `Color` to `unsigned char`
-    = convert it to an integer first: `#as(int, ...)`
-error: `#narrow` must convert a number to an integer type
-    ┌─ enum_conversions.c6:20:9
- 20 │      u = #narrow(unsigned char, c);
-    │          ^^^^^^^^^^^^^^^^^^^^^^^^^ from `Color` to `unsigned char`
-    = convert it to an integer first: `#as(int, ...)`
-error: `#as` must be given a type that has every value of its operand's
-    ┌─ enum_conversions.c6:22:14
- 22 │      bool b = #as(bool, c);
-    │               ^^^^^^^^^^^^ from `Color` to `bool`

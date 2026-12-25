@@ -10,8 +10,14 @@ type t = {
   payload : Ty.slot;
 }
 
-let case_value st ~ty e =
-  let value = Expression.expr st ~expected:ty e in
+let case_value st ~(ty : Ty.t) e =
+  let found = Expression.infer st (Some e) in
+  let value =
+    match found.ty with
+    | Floating _ when Ty.is_arithmetic ty ->
+        reject st e (fun span -> Errors.case_not_integer span found.ty)
+    | _ -> Expression.require st e ~expected:ty found
+  in
   match Constant.eval value with
   | Ok value -> Some (Typed.Value value)
   | Error error ->

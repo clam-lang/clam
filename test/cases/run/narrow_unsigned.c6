@@ -1,4 +1,0 @@
-int main() {
-    uint64_t n = 9223372036854775808;
-    int64_t same_width = #narrow(int64_t, n);
-}

@@ -1,0 +1,5 @@
+int main() {
+    uintptr_t address = 0;
+    int* p = #cast(int*?, address)!;
+    return *p;
+}

@@ -19,7 +19,7 @@ int main() {
     unsigned int f = 0u - 1u;
     Flags g = { 7, -8 };
     g.level = 7;
-    c::printf(c"%d %d %d %d %d %d %d\n", a, b, #as(int, c), #as(int, d), x, e, #as(int, f == 4294967295u));
+    c::printf(c"%d %d %d %d %d %d %d\n", a, b, #cast(int, c), #cast(int, d), x, e, #cast(int, f == 4294967295u));
     c::printf(c"%zu %u %d\n", none.len, g.mode, g.level);
     return 0;
 }

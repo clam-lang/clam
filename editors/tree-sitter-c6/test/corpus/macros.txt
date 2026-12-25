@@ -4,7 +4,7 @@ Invocation forms
 
 auto a = #line;
 auto b = #embed "logo.png";
-auto c = #as(long, i);
+auto c = #cast(long, i);
 auto d = #table "data" [0] + #count(a, b).len;
 
 ------------------------------------------------------------

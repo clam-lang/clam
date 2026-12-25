@@ -1,2 +1,2 @@
-int a = #as(int x);
+int a = #cast(int x);
 int ok;

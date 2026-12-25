@@ -30,10 +30,6 @@ error: the value of an enumerator must be an integer
     ┌─ enum_bodies.c6:9:22
   9 │  type H = enum { H1 = 1.5, H2 = true };
     │                       ^^^ has type `double`
-error: the value of an enumerator must be an integer
-    ┌─ enum_bodies.c6:9:32
-  9 │  type H = enum { H1 = 1.5, H2 = true };
-    │                                 ^^^^ has type `bool`
 error: the value of an enumerator must be a constant expression
     ┌─ enum_bodies.c6:10:22
  10 │  type I = enum { I1 = 1 / 0 };
@@ -58,11 +54,6 @@ error: nothing named `N1` is in scope
     ┌─ enum_bodies.c6:15:26
  15 │  enum { N1 } N() { return N1; }
     │                           ^^ not declared
-error: `#as` must be given a type that has every value of its operand's
-    ┌─ enum_bodies.c6:18:13
- 18 │      int n = #as(int, K1);
-    │              ^^^^^^^^^^^^ from `K` to `int`
-    = convert it to an integer first: `#as(unsigned int, ...)`
 error: an `enum` body in the type of a parameter, a result or an operand is not implemented yet
     ┌─ enum_bodies.c6:19:23
  19 │      auto o = #to_enum(enum { O1 }, 0);

@@ -1,1 +1,1 @@
-int f() { return true; }
+int f() { return nullptr; }

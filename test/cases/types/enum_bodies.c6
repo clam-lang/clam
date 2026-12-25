@@ -15,7 +15,7 @@ int M(enum { M1 } m) { return 0; }
 enum { N1 } N() { return N1; }
 
 int main() {
-    int n = #as(int, K1);
+    int n = #cast(int, K1);
     auto o = #to_enum(enum { O1 }, 0);
     auto p = (struct { enum { P1 } kind; }){ P1 };
 }

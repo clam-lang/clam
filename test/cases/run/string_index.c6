@@ -1,3 +1,3 @@
-int at(const char[] s, size_t i) { return #as(int, s[i]); }
+int at(const char[] s, size_t i) { return #cast(int, s[i]); }
 
 int main() { return at("abc", 3); }

@@ -1,4 +1,0 @@
-int main() {
-    double zero = 0;
-    return #trunc(int, zero / zero);
-}

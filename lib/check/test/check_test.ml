@@ -125,7 +125,7 @@ let%expect_test "an operand with an error is reported once" =
     {|
     error 8..15: nothing named `missing` is in scope
     error 23..30: nothing named `missing` is in scope
-    error 48..56: the operands of an arithmetic operator must not be `bool`
+    b#1 = true
     |}]
 
 let%expect_test "structs and addresses" =

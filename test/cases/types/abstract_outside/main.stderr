@@ -102,9 +102,9 @@ error: `sizeof` is not implemented yet
  27 │      sizeof(Alias);
     │      ^^^^^^^^^^^^^ 
 error: an abstract type has no size outside the module that defines it
-    ┌─ main.c6:28:9
- 28 │      #as(m::T, 1);
-    │          ^^^^ `T` is abstract
+    ┌─ main.c6:28:11
+ 28 │      #cast(m::T, 1);
+    │            ^^^^ `T` is abstract
     = only `m.c6` knows what it is: elsewhere it is used behind a pointer, `T*`
 error: an abstract type has no size outside the module that defines it
     ┌─ main.c6:29:6

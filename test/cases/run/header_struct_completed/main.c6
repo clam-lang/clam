@@ -10,6 +10,6 @@ int main() {
     stdio::printf(c"%d %d\n", same!.fd, same!.next!.fd);
     struct h::pair p = { same, nullptr };
     h::handle_t copy = *p.first!;
-    stdio::printf(c"%d %d\n", copy.fd, #as(int, p.second == nullptr));
+    stdio::printf(c"%d %d\n", copy.fd, #cast(int, p.second == nullptr));
     return 0;
 }

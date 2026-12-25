@@ -3738,14 +3738,14 @@ auto f = (int*) + 1;|xx};
     t:3:17: error: a type that is the operand of `sizeof` must be in parentheses
     t:4:18: error: the operand of `alignof` must be a type
     t:5:18: error: expected `(`, found `x`
-    t:6:10: error: a conversion must be written with the macro `#as`: `#as(int*, + 1)`
+    t:6:10: error: a cast must be written with the macro `#cast`: `#cast(int*, + 1)`
     |}]
 
 let%expect_test "macro invocations" =
   parse
     {xx|#error "unsupported";
 [[a]] #check(int, x);
-auto a = #as(long, n) + #line;
+auto a = #cast(long, n) + #line;
 auto b = #embed "logo" "png";
 void f() { #warning "todo"; log(#file, #func)[#idx()]; }|xx};
   [%expect
@@ -3781,7 +3781,7 @@ void f() { #warning "todo"; log(#file, #func)[#idx()]; }|xx};
           '='
           EBinary
             EMacro
-              '#as'
+              '#cast'
               MacroArgs
                 '('
                 Type
@@ -4062,10 +4062,10 @@ void f() {
     t:1:1: error: there is no `typedef`: a type must be named with `type`
     t:2:1: error: there is no `typedef`: a type must be named with `type`
     t:4:4: error: `->` must be written `.`
-    t:4:10: error: a conversion must be written with the macro `#as`: `#as(int, y)`
-    t:4:19: error: a conversion must be written with the macro `#as`: `#as(T, z)`
-    t:4:26: error: a conversion must be written with the macro `#as`: `#as(T*, q)`
-    t:5:9: error: a conversion must be written with the macro `#as`: `#as(long, b)`
+    t:4:10: error: a cast must be written with the macro `#cast`: `#cast(int, y)`
+    t:4:19: error: a cast must be written with the macro `#cast`: `#cast(T, z)`
+    t:4:26: error: a cast must be written with the macro `#cast`: `#cast(T*, q)`
+    t:5:9: error: a cast must be written with the macro `#cast`: `#cast(long, b)`
     t:6:9: error: there is no comma operator
     t:8:10: error: explicit type arguments must be written after `::`: `max::<...>`
     t:9:3: error: there is no `typedef`: a type must be named with `type`
@@ -4208,11 +4208,11 @@ auto c = (T)1 + (T)"s" + (m::T)!x + (f(x))~y;|xx};
                 EPath
                   Path 'y'
         ';'
-    t:2:10: error: a conversion must be written with the macro `#as`: `#as(T, x)`
-    t:3:10: error: a conversion must be written with the macro `#as`: `#as(T, 1)`
-    t:3:17: error: a conversion must be written with the macro `#as`: `#as(T, "s")`
-    t:3:26: error: a conversion must be written with the macro `#as`: `#as(m::T, !x)`
-    t:3:37: error: a conversion must be written with the macro `#as`: `#as(f(x), ~y)`
+    t:2:10: error: a cast must be written with the macro `#cast`: `#cast(T, x)`
+    t:3:10: error: a cast must be written with the macro `#cast`: `#cast(T, 1)`
+    t:3:17: error: a cast must be written with the macro `#cast`: `#cast(T, "s")`
+    t:3:26: error: a cast must be written with the macro `#cast`: `#cast(m::T, !x)`
+    t:3:37: error: a cast must be written with the macro `#cast`: `#cast(f(x), ~y)`
     |}]
 
 let%expect_test "greater-than tokens are joined in expressions only" =
@@ -5030,7 +5030,7 @@ int main(int argc, char*[] argv) {
     return alloc::<int, auto>(p.first);
 }
 char buf[16]; int (*f)(int); struct point { int x; }; _Atomic(int) a;
-module m = n; int s = sizeof(int) + #as(int, x) + _Generic(x, int: 1);|xx};
+module m = n; int s = sizeof(int) + #cast(int, x) + _Generic(x, int: 1);|xx};
     {xx|int main() {
     auto a = sizeof(int*) + sizeof x.y + sizeof (x)[0] + sizeof(f(x, g(y))[2]);
     auto b = alignof(T[4]) + alignof(struct { int a; });
@@ -5044,7 +5044,7 @@ module m = n; int s = sizeof(int) + #as(int, x) + _Generic(x, int: 1);|xx};
 [[a]] #check(int, x);
 int g() {
     #warning "todo";
-    auto b = #embed "logo" + #as(long, n) + #line - #sizeof_like(f(x), T*, { 1 });
+    auto b = #embed "logo" + #cast(long, n) + #line - #sizeof_like(f(x), T*, { 1 });
 #ifdef X
     return #file[0];
 #endif
@@ -5123,8 +5123,8 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
     programs;
   [%expect
     {|
-    1314 inputs, 0 failed
-    2031 inputs, 0 failed
+    1316 inputs, 0 failed
+    2033 inputs, 0 failed
     1214 inputs, 0 failed
     |}]
 

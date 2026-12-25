@@ -1,29 +1,29 @@
 module c = #include "<stdio.h>";
 
-float folded = #as(float, 16777217l);
-float folded_once = #as(float, 9007199791611905l);
+float folded = #cast(float, 16777217l);
+float folded_once = #cast(float, 9007199791611905l);
 double large = 1e300;
 
 void show(double x) { c::printf(c"%.17g\n", x); }
 
 int main() {
     long l = 9007199254740993;
-    show(#as(double, l));
+    show(#cast(double, l));
     l = -9007199254740995;
-    show(#as(double, l));
-    show(#as(double, 18446744073709551615ul));
+    show(#cast(double, l));
+    show(#cast(double, 18446744073709551615ul));
     l = 9007199791611905;
-    show(#as(double, #as(float, l)));
-    show(#as(double, folded_once));
+    show(#cast(double, #cast(float, l)));
+    show(#cast(double, folded_once));
     int n = 16777219;
-    show(#as(double, #as(float, n)));
-    show(#as(double, folded));
-    show(#as(double, #as(float, large)));
+    show(#cast(double, #cast(float, n)));
+    show(#cast(double, folded));
+    show(#cast(double, #cast(float, large)));
     double d = 0.1;
-    show(#as(double, #as(float, d)));
+    show(#cast(double, #cast(float, d)));
     d = 1e300;
-    show(#as(double, #as(float, d)));
-    show(#as(double, #as(float, -d)));
-    show(#as(double, #as(float, 1 / d)));
+    show(#cast(double, #cast(float, d)));
+    show(#cast(double, #cast(float, -d)));
+    show(#cast(double, #cast(float, 1 / d)));
     return 0;
 }

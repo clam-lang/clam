@@ -1,23 +1,3 @@
-error: expected a value of type `double`
-    ┌─ long_double.c6:2:12
-  2 │  double b = 1.5L;
-    │             ^^^^ has type `long double`
-    = write the conversion: `#as(double, ...)`
-error: expected a value of type `float`
-    ┌─ long_double.c6:3:11
-  3 │  float c = 0.1L;
-    │            ^^^^ has type `long double`
-    = write the conversion: `#as(float, ...)`
-error: expected a value of type `int`
-    ┌─ long_double.c6:4:9
-  4 │  int d = 1.0L;
-    │          ^^^^ has type `long double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
-error: a division of integer literals must not be used as a `long double`
-    ┌─ long_double.c6:5:17
-  5 │  long double e = 1 / 2;
-    │                  ^^^^^ divides two integers
-    = write `1.0 / 2` to divide as floating numbers
 error: the value of a literal must fit its type, `long double`
     ┌─ long_double.c6:6:17
   6 │  long double f = 1e5000L;
@@ -38,81 +18,22 @@ error: expected a value of type `long double*`
     ┌─ long_double.c6:12:42
  12 │  long double* pointer(double* p) { return p; }
     │                                           ^ has type `double*`
-error: expected a value of type `double`
-    ┌─ long_double.c6:15:9
- 15 │      y = x;
-    │          ^ has type `long double`
-    = write the conversion: `#as(double, ...)`
-error: expected a value of type `long double`
-    ┌─ long_double.c6:16:9
- 16 │      x = y;
-    │          ^ has type `double`
-    = write the conversion: `#as(long double, ...)`
-error: expected a value of type `long double`
-    ┌─ long_double.c6:17:9
- 17 │      x = n;
-    │          ^ has type `int`
-    = write the conversion: `#as(long double, ...)`
-error: expected a value of type `int`
-    ┌─ long_double.c6:18:9
- 18 │      n = x;
-    │          ^ has type `long double`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
-error: both operands of `+` must have the same type
-    ┌─ long_double.c6:19:5
- 19 │      x + y;
-    │      ^^^^^ `long double` and `double`
-    = write the conversion: `#as(long double, ...)`
-error: both operands of `/` must have the same type
-    ┌─ long_double.c6:20:5
- 20 │      y / x;
-    │      ^^^^^ `double` and `long double`
-    = write the conversion: `#as(long double, ...)`
-error: both operands of `+` must have the same type
-    ┌─ long_double.c6:21:5
- 21 │      x + n;
-    │      ^^^^^ `long double` and `int`
-    = write the conversion: `#as(long double, ...)`
-error: both operands of `==` must have the same type
-    ┌─ long_double.c6:22:5
- 22 │      x == y;
-    │      ^^^^^^ `long double` and `double`
-    = write the conversion: `#as(long double, ...)`
 error: the operands of `%` must be integers
     ┌─ long_double.c6:23:5
  23 │      x % x;
-    │      ^^^^^ of `long double`
+    │      ^ of `long double`
 error: the operands of `<<` must be integers
     ┌─ long_double.c6:24:5
  24 │      x << 1;
-    │      ^^^^^^ of `long double`
+    │      ^ of `long double`
 error: the operands of `~` must be integers
     ┌─ long_double.c6:25:5
  25 │      ~x;
     │      ^^ of `long double`
-error: expected a value of type `double`
-    ┌─ long_double.c6:26:10
- 26 │      take(x);
-    │           ^ has type `long double`
-    = write the conversion: `#as(double, ...)`
-error: expected a value of type `double`
-    ┌─ long_double.c6:27:10
- 27 │      take(1.0L);
-    │           ^^^^ has type `long double`
-    = write the conversion: `#as(double, ...)`
 error: a checked operation must not be certain to fail
     ┌─ long_double.c6:28:5
- 28 │      #trunc(int, 1e30L);
-    │      ^^^^^^ does not fit in the type it is converted to
-error: a checked operation must not be certain to fail
-    ┌─ long_double.c6:29:5
- 29 │      #narrow(int, 1.5L);
-    │      ^^^^^^^ does not fit in the type it is converted to
-error: `#as` must be given a type that has every value of its operand's
-    ┌─ long_double.c6:30:9
- 30 │      n = #as(int, x);
-    │          ^^^^^^^^^^^ from `long double` to `int`
-    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
+ 28 │      #cast(int, 1e30L);
+    │      ^^^^^ does not fit in the type it is converted to
 error: this macro is not implemented yet
     ┌─ long_double.c6:31:5
  31 │      #bitcast(long, x);

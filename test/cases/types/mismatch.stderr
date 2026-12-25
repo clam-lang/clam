@@ -1,60 +1,101 @@
 error: expected a value of type `int`
-    ┌─ mismatch.c6:2:13
-  2 │      int x = b;
-    │              ^ has type `bool`
-    = write the conversion: `#as(int, ...)`
-error: expected a value of type `bool`
-    ┌─ mismatch.c6:3:14
-  3 │      bool y = n;
-    │               ^ has type `int`
-    = compare it: `... != 0`
+    ┌─ mismatch.c6:6:13
+  6 │      int x = r;
+    │              ^ has type `int*`
 error: expected a value of type `int`
-    ┌─ mismatch.c6:4:9
-  4 │      n = b;
-    │          ^ has type `bool`
-    = write the conversion: `#as(int, ...)`
-error: expected a value of type `bool`
-    ┌─ mismatch.c6:5:9
-  5 │      b = n;
+    ┌─ mismatch.c6:7:9
+  7 │      n = p;
+    │          ^ has type `P`
+error: expected a value of type `P`
+    ┌─ mismatch.c6:8:9
+  8 │      p = n;
     │          ^ has type `int`
-    = compare it: `... != 0`
-error: expected a value of type `int`
-    ┌─ mismatch.c6:6:7
-  6 │      f(b, n);
-    │        ^ has type `bool`
-    = write the conversion: `#as(int, ...)`
+error: expected a value of type `P`
+    ┌─ mismatch.c6:9:9
+  9 │      p = q;
+    │          ^ has type `Q`
+error: expected a value of type `int*`
+    ┌─ mismatch.c6:10:9
+ 10 │      r = n;
+    │          ^ has type `int`
+    = the null pointer is written `nullptr`
+error: expected a value of type `int*`
+    ┌─ mismatch.c6:11:9
+ 11 │      r = 0;
+    │          ^ has type `int`
+    = the null pointer is written `nullptr`
+error: expected a value of type `int*?`
+    ┌─ mismatch.c6:12:9
+ 12 │      s = d;
+    │          ^ has type `double`
 error: expected a value of type `bool`
-    ┌─ mismatch.c6:6:10
-  6 │      f(b, n);
-    │           ^ has type `int`
-    = compare it: `... != 0`
+    ┌─ mismatch.c6:13:9
+ 13 │      b = r;
+    │          ^ has type `int*`
+error: expected a value of type `double`
+    ┌─ mismatch.c6:14:9
+ 14 │      d = r;
+    │          ^ has type `int*`
 error: expected a value of type `int`
-    ┌─ mismatch.c6:7:10
-  7 │      n += b;
-    │           ^ has type `bool`
-    = write the conversion: `#as(int, ...)`
-error: expected a value of type `int`
-    ┌─ mismatch.c6:8:19
-  8 │      if (b) return b;
-    │                    ^ has type `bool`
-    = write the conversion: `#as(int, ...)`
-error: expected a value of type `int`
-    ┌─ mismatch.c6:9:12
-  9 │      return n < 1;
-    │             ^^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
+    ┌─ mismatch.c6:15:9
+ 15 │      n = c;
+    │          ^ has type `Color`
+    = write the conversion: `#cast(int, ...)`
 error: expected a value of type `bool`
-    ┌─ mismatch.c6:12:24
- 12 │  bool g(int n) { return n; }
-    │                         ^ has type `int`
-    = compare it: `... != 0`
-error: expected a value of type `int`
-    ┌─ mismatch.c6:14:17
- 14 │  int from_bool = true;
-    │                  ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
-error: expected a value of type `int`
     ┌─ mismatch.c6:16:9
- 16 │  int h = 1 < 2;
-    │          ^^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
+ 16 │      b = c;
+    │          ^ has type `Color`
+    = write the conversion: `#cast(bool, ...)`
+error: expected a value of type `Color`
+    ┌─ mismatch.c6:17:9
+ 17 │      c = n;
+    │          ^ has type `int`
+    = `#to_enum(Color, ...)` converts an integer, and checks that an enumerator has its value
+error: expected a value of type `Color`
+    ┌─ mismatch.c6:18:9
+ 18 │      c = b;
+    │          ^ has type `bool`
+error: expected a value of type `Color`
+    ┌─ mismatch.c6:19:9
+ 19 │      c = 0;
+    │          ^ has type `int`
+    = `#to_enum(Color, ...)` converts an integer, and checks that an enumerator has its value
+error: expected a value of type `int`
+    ┌─ mismatch.c6:20:9
+ 20 │      n = nullptr;
+    │          ^^^^^^^ has type `nullptr_t`
+error: expected a value of type `int`
+    ┌─ mismatch.c6:21:9
+ 21 │      n = "text";
+    │          ^^^^^^ has type `const char[]`
+error: pointer arithmetic is not implemented yet
+    ┌─ mismatch.c6:22:10
+ 22 │      n += r;
+    │           ^ 
+error: the operands of an arithmetic operator must be numbers
+    ┌─ mismatch.c6:23:10
+ 23 │      n -= p;
+    │           ^ arithmetic on `P`
+error: the operands of an arithmetic operator must be numbers
+    ┌─ mismatch.c6:24:10
+ 24 │      n *= c;
+    │           ^ arithmetic on `Color`
+    = convert it to an integer first: `#cast(int, ...)`
+error: both operands of `?:` must have the same type
+    ┌─ mismatch.c6:25:9
+ 25 │      n = b ? n : p;
+    │          ^^^^^^^^^ `int` and `P`
+error: both operands of `==` must have the same type
+    ┌─ mismatch.c6:26:9
+ 26 │      if (n == r) {}
+    │          ^^^^^^ `int` and `int*`
+    = the null pointer is written `nullptr`
+error: both operands of `<` must have the same type
+    ┌─ mismatch.c6:27:9
+ 27 │      if (n < c) {}
+    │          ^^^^^ `int` and `Color`
+    = convert it to an integer first: `#cast(int, ...)`
+error: expected a value of type `int`
+    ┌─ mismatch.c6:30:24
+ 30 │  int g(int* r) { return r; }
+    │                         ^ has type `int*`

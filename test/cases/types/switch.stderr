@@ -2,15 +2,6 @@ error: a `switch` must be on an integer, a `bool`, an enum or an enum union
     ┌─ switch.c6:4:12
   4 │      switch (nothing()) {}
     │             ^^^^^^^^^^^ has type `void`
-error: expected a value of type `int`
-    ┌─ switch.c6:5:23
-  5 │      switch (n) { case true: }
-    │                        ^^^^ has type `bool`
-    = write the conversion: `#as(int, ...)`
-error: the value of a literal must fit its type, `bool`
-    ┌─ switch.c6:6:23
-  6 │      switch (b) { case 2: case 1: case true: }
-    │                        ^ does not fit
 error: each `case` of a `switch` must have a different value
     ┌─ switch.c6:6:34
   6 │      switch (b) { case 2: case 1: case true: }
