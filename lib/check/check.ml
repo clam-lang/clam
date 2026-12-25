@@ -155,7 +155,26 @@ let constants module_ names =
   |> List.mapi (fun index named -> (index, named))
   |> List.fold ~init:Interface.empty add
 
+(* A long enum would take quadratic time if every value had a scope with all the
+   names before it. *)
+let only_written_in e names =
+  let path node =
+    match Ast.expr node with
+    | Some (Expr_path e) -> Expr_path.path e
+    | _ -> None
+  in
+  let written =
+    find_all path (expr_syntax e)
+    |> List.concat_map Path.segments
+    |> List.filter_map Token.name
+  in
+  let is_written ({ name; _ } : Interface.Elaborate.named) =
+    List.exists (String.equal name) written
+  in
+  List.filter is_written names
+
 let rec constant target use ~names e =
+  let names = only_written_in e names in
   match names_other_than names e with
   | _ :: _ as unknown -> Error (List.map (name_in_constant use) unknown)
   | [] -> (
