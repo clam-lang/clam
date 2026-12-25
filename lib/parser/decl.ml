@@ -195,10 +195,10 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Named -> ()
     | Unnamed -> expected_name st "a type name");
     if at st Token.Lt then type_params st;
-    if eat st Token.Eq then T.type_ st
+    if eat st Token.Eq then T.type_in_definition st
     else if type_first (nth st 0) then (
       expected_eq st;
-      T.type_ st);
+      T.type_in_definition st);
     expect_semi st;
     finish st m C.TypeDef
 

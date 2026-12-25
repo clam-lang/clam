@@ -1,0 +1,15 @@
+type A = const int;
+type B = int const;
+type C = volatile unsigned int;
+type D = char* const;
+type E = const char* const;
+type F = int*? volatile;
+type G = const int[3];
+type H = int[3][4] const;
+type I = const volatile int;
+type J = const struct { int x; };
+type K = void(int)* const;
+
+void f() {
+    type L = const int;
+}

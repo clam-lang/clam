@@ -255,6 +255,8 @@ A `Member` of a `struct`, `union` or `enum union` body is a type and then `Field
 
 A qualifier after the last bracket of a run applies to the whole run. A qualifier between two brackets (`int[3] const [4]`) is rejected: the spec does not say whether it ends the run.
 
+The type in a `TypeDef` cannot be qualified itself. `Types.type_with_qualifier` gives the qualifier of the whole type, which `suffixes` keeps through `[N]` and drops at any other suffix, and `type_in_definition` reports it.
+
 ## Declarations
 
 A declaration is attributes, specifier keywords (`static`, `extern`, `constexpr`, `auto`, `thread_local`, `register`, `inline`, `_Noreturn`, `alignas(...)`), a type, then a name. `name(` or `name<` starts a function (`FnDecl`, with a `Block` when it is a definition). In a block a function is still read, declared or defined, and reported once: it must be declared at module level (`Decl.function_in_block`). That is for a type that starts with a keyword, and for a definition. `Node* find(Key);` in a block is an expression statement, as `(` after the name does not begin a declaration. Anything else is a list of variables (`VarDecl`). With `auto` and a name followed by `=`, `;` or `,` there is no type: C23's `auto x = 1;`.

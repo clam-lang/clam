@@ -62,6 +62,16 @@ module Make (E : EXPR) (D : DECL) = struct
   let optional_twice st =
     error st ~label:"second `?`" "a type cannot be optional twice"
 
+  let qualified_definition st ({ kind; span; _ } : Token.t) =
+    error_at st span ~label:"qualifies the type itself"
+      ~notes:
+        [
+          Help
+            (Format.asprintf "write `%a` where the type is used instead"
+               Token.pp_kind kind);
+        ]
+      (Format.asprintf "a type definition cannot be `%a`" Token.pp_kind kind)
+
   let qualifier_in_array_run st =
     error st ~label:"brackets after a qualifier"
       ~notes:
@@ -269,23 +279,38 @@ module Make (E : EXPR) (D : DECL) = struct
         Named
     | _ -> Unnamed
 
-  let rec type_ st =
-    nested st
-      ~too_deep:(fun () -> ignore (skip_element st))
-      (fun () -> qualified_type st)
+  let first a b = match a with Some _ -> a | None -> b
 
-  and qualified_type st =
-    let m = open_ st in
-    qualifiers st;
-    specifier st;
-    qualifiers st;
-    suffixes st ~previous:Not_bracket;
-    finish st m C.Type
+  let rec type_ st = ignore (type_with_qualifier st)
+
+  and type_in_definition st =
+    type_with_qualifier st |> Option.iter (qualified_definition st)
+
+  (* Gives the first qualifier of the whole type, and not of what it points to:
+     that of [int* const], and none for [const int*]. *)
+  and type_with_qualifier st =
+    nested st
+      ~too_deep:(fun () ->
+        ignore (skip_element st);
+        None)
+      (fun () ->
+        let m = open_ st in
+        let before = qualifiers st in
+        specifier st;
+        let after = qualifiers st in
+        let qualifier =
+          suffixes st ~previous:Not_bracket ~qualifier:(first before after)
+        in
+        finish st m C.Type;
+        qualifier)
 
   and qualifiers st =
-    while at_qualifier st do
-      qualifier st
-    done
+    let start = current st in
+    if at_qualifier st then (
+      qualifier st;
+      ignore (qualifiers st);
+      Some start)
+    else None
 
   and qualifier st =
     match nth st 0 with
@@ -501,31 +526,36 @@ module Make (E : EXPR) (D : DECL) = struct
       if type_first (nth st 0) then
         ignore (type_or_expr st ~stop:(fun _ -> true)))
 
-  and suffixes st ~previous =
+  (* [qualifier] is that of the type so far. An array has the one of its
+     elements, and any other suffix makes a type with none. *)
+  and suffixes st ~previous ~qualifier =
     match (nth st 0, nth st 1) with
     | Token.Star, _ ->
         ignore (leaf st C.PointerSuffix);
-        suffixes st ~previous:Not_bracket
+        suffixes st ~previous:Not_bracket ~qualifier:None
     | Token.Question, _ ->
         ignore (leaf st C.OptionalSuffix);
-        suffixes st ~previous:Not_bracket
+        suffixes st ~previous:Not_bracket ~qualifier:None
     | Token.QuestionQuestion, _ ->
         optional_twice st;
         ignore (leaf st C.ErrorTree);
-        suffixes st ~previous:Not_bracket
+        suffixes st ~previous:Not_bracket ~qualifier:None
+    | Token.LBracket, Token.RBracket ->
+        array_suffix st;
+        suffixes st ~previous:Bracket ~qualifier:None
     | Token.LBracket, _ ->
         array_suffix st;
-        suffixes st ~previous:Bracket
-    | Token.LParen, Token.Star -> ()
+        suffixes st ~previous:Bracket ~qualifier
+    | Token.LParen, Token.Star -> qualifier
     | Token.LParen, _ ->
         fn_suffix st;
         after_fn_suffix st;
-        suffixes st ~previous:Not_bracket
+        suffixes st ~previous:Not_bracket ~qualifier:None
     | _ when at_qualifier st ->
-        qualifiers st;
+        let added = qualifiers st in
         qualifiers_after_suffix st ~previous;
-        suffixes st ~previous:Not_bracket
-    | _ -> ()
+        suffixes st ~previous:Not_bracket ~qualifier:(first qualifier added)
+    | _ -> qualifier
 
   (* `f(a)::T` can only be a member of a functor application. *)
   and after_fn_suffix st =

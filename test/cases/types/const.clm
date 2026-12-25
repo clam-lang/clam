@@ -1,7 +1,7 @@
 type Point = struct { int x; int y; };
 type Named = struct { const int id; int uses; };
 type Holder = struct { Named[2] names; int* p; };
-type Fixed = const int;
+type Fixed = int;
 
 const int n = 1;
 const int[2] numbers = { 1, 2 };
@@ -62,7 +62,7 @@ void f(const int k, const int[2] ks, const int* p, int* const q, const int[] xs,
     p == q;
     v == p;
 
-    Fixed fixed = 1;
+    const Fixed fixed = 1;
     fixed = 2;
     const int later;
     later = 1;
