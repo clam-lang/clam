@@ -47,15 +47,27 @@ type bits = {
 }
 (** Of a bit-field. *)
 
-type field = { name : string option; slot : slot; bits : bits option }
+type field = {
+  name : string option;
+  slot : slot;
+  bits : bits option;
+  is_unaligned : bool;  (** may be where its type must not be, in a packed one *)
+}
 (** One with no name is an anonymous member, which is a struct or a union, or
     padding, which is a bit-field. *)
 
 val is_padding : field -> bool
 
+type members = {
+  fields : field list;
+  packing : int option;
+      (** the most bytes that a member is aligned to, as C's `#pragma pack` has
+          it. Only a type from a C header has one. *)
+}
+
 type body =
-  | Members of field list  (** of a struct *)
-  | Alternatives of field list  (** the members of a union *)
+  | Members of members  (** of a struct *)
+  | Alternatives of members  (** of a union *)
   | Cases of { tag : Integer.t; cases : field list }
       (** of an enum union. The type of one with no payload is [Void]. *)
 
@@ -70,6 +82,9 @@ type enums = enumerator list Body_id.Map.t
 
 val fields : structs -> Body_id.t -> field list
 (** The members or the cases. *)
+
+val has_any_alignment : t -> bool
+(** Whether a value of the type can be at every address. *)
 
 val map_fields : (field -> field) -> body -> body
 val mutable_ : t -> slot

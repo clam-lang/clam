@@ -217,7 +217,7 @@ let pp_field ppf = function
   | Bits { ty; width } -> Format.fprintf ppf "%a : %d" pp_ty ty width
   | Padding { ty; width } -> Format.fprintf ppf "_ %a : %d" pp_ty ty width
 
-let pp_struct_definition ppf { id; body } =
+let pp_struct_definition ppf { id; body; packing = _ } =
   match body with
   | Members members ->
       Format.fprintf ppf "%a {%a}@," pp_struct id (pp_commas pp_field) members

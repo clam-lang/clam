@@ -420,11 +420,16 @@ let pp_members ppf : Aggregates.t -> unit = function
         (Ranked (Long, Unsigned))
 
 let pp_type_definition ppf (aggregate : Aggregates.t) =
+  let pp_plain ppf () =
+    Format.fprintf ppf "%a {%a };@," pp_ty (type_of aggregate) pp_members
+      aggregate
+  in
   match aggregate with
   | Opaque _ -> ()
-  | Struct _ | Array _ | Slice _ ->
-      Format.fprintf ppf "%a {%a };@," pp_ty (type_of aggregate) pp_members
-        aggregate
+  | Struct { packing = Some most; _ } ->
+      Format.fprintf ppf "#pragma pack(push, %d)@,%a#pragma pack(pop)@," most
+        pp_plain ()
+  | Struct { packing = None; _ } | Array _ | Slice _ -> pp_plain ppf ()
 
 let pp_function ppf { symbol; params; result; body } =
   Format.fprintf ppf "@,%a %a(%a) %a@," pp_result result pp_native symbol

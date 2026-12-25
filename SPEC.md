@@ -1009,6 +1009,7 @@ Native code has C's representation of arithmetic types, pointers, structs, union
 | a parameter list `(void)` | `()` |
 | a return type `void` | `void` |
 
+- A struct or union that its header packs, with `#pragma pack` or an attribute, keeps its layout. `&` and a slice of a member that may not be aligned for its type are errors. The member can be read, assigned to and copied.
 - An imported function is called directly, with C's calling convention. A function declared with `...` may be called with variable arguments.
 - **Unspecified**: how a declaration is imported when it uses a C23 feature that is not in the first version: a flexible array member, a variable-length array, `_Atomic` or `_BitInt`.
 

@@ -646,14 +646,23 @@ let bit_field t kind slot node width =
       let name = Option.bind (Field.name node) Token.name in
       match (bits t ~name slot width, name) with
       | Some bits, Some _ ->
-          Some { field = { name; slot; bits = Some bits }; span }
+          Some
+            {
+              field = { name; slot; bits = Some bits; is_unaligned = false };
+              span;
+            }
       | Some bits, None ->
           let slot = Ty.mutable_ slot.ty in
-          Some { field = { name; slot; bits = Some bits }; span }
+          Some
+            {
+              field = { name; slot; bits = Some bits; is_unaligned = false };
+              span;
+            }
       (* It is still a member, so that its uses are not reported. *)
       | None, Some _ ->
           let slot = Ty.mutable_ Error in
-          Some { field = { name; slot; bits = None }; span }
+          Some
+            { field = { name; slot; bits = None; is_unaligned = false }; span }
       | None, None -> None)
 
 let member t kind slot node =
@@ -662,7 +671,11 @@ let member t kind slot node =
   | None, Some (Some name) ->
       span node
       |> Option.map (fun span ->
-          { field = { name = Some name; slot; bits = None }; span })
+          {
+            field =
+              { name = Some name; slot; bits = None; is_unaligned = false };
+            span;
+          })
   | None, (Some None | None) -> None
 
 (* A case that holds nothing is `void`. *)
@@ -688,7 +701,12 @@ let anonymous_body node =
 let anonymous t kind slot node =
   match (kind, anonymous_body node, span node) with
   | (Struct_body | Union_body), Some _, Some span ->
-      [ { field = { name = None; slot; bits = None }; span } ]
+      [
+        {
+          field = { name = None; slot; bits = None; is_unaligned = false };
+          span;
+        };
+      ]
   | Enum_union_body _, Some _, Some span ->
       report t (case_without_name span);
       []
@@ -757,8 +775,8 @@ let without_itself t id { field; span } : Ty.field =
 let define t { id; kind; _ } fields =
   let body : Ty.body =
     match kind with
-    | Struct_body -> Members fields
-    | Union_body -> Alternatives fields
+    | Struct_body -> Members { fields; packing = None }
+    | Union_body -> Alternatives { fields; packing = None }
     | Enum_union_body { tag } -> Cases { tag; cases = fields }
   in
   t.structs <- Body_id.Map.add id body t.structs

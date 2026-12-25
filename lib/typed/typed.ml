@@ -9,7 +9,12 @@ type direction = Up | Down
 *)
 type step_value = Before | After
 
-type member = { index : int; name : string option; is_bit_field : bool }
+type member = {
+  index : int;
+  name : string option;
+  is_bit_field : bool;
+  is_unaligned : bool;  (** as in {!Ty.field} *)
+}
 (** Of a struct, by its place among the members. *)
 
 type expr = { desc : desc; ty : Ty.t }

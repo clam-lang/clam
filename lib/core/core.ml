@@ -188,7 +188,11 @@ type fn = {
 
 type variable = { symbol : Symbol.t; ty : ty; value : constant }
 
-type struct_ = { id : Symbol.Body_id.t; body : body }
+type struct_ = {
+  id : Symbol.Body_id.t;
+  body : body;
+  packing : int option;  (** the most bytes that a member is aligned to *)
+}
 
 and body =
   | Members of field list

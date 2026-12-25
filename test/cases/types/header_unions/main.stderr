@@ -4,11 +4,6 @@ error: a header must be found, and must have no errors
     │               ^^^^^^^^^^^^^^^^ cannot be read as C
     = `union same` is not declared as it is by headers included before
 error: this C type must be used behind a pointer
-    ┌─ main.c6:5:1
-  5 │  union one::packed b = {};
-    │  ^^^^^^^^^^^^^^^^^ `union packed` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
     ┌─ main.c6:7:1
   7 │  union one::forward d = {};
     │  ^^^^^^^^^^^^^^^^^^ `union forward` has no size here
@@ -26,11 +21,6 @@ error: this C type must be used behind a pointer
     ┌─ main.c6:10:1
  10 │  struct one::aligned h = {};
     │  ^^^^^^^^^^^^^^^^^^^ `struct aligned` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet
-error: this C type must be used behind a pointer
-    ┌─ main.c6:12:1
- 12 │  struct one::packed_bits j = {};
-    │  ^^^^^^^^^^^^^^^^^^^^^^^ `struct packed_bits` has no size here
     = its header does not say what is in it, or uses something that is not implemented yet
 error: this C type must be used behind a pointer
     ┌─ main.c6:13:1

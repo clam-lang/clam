@@ -292,8 +292,8 @@ let symbol_of_path (st : State.t) p =
 
 (* Members *)
 
-let field_member index ({ name; bits; _ } : Ty.field) =
-  { Typed.index; name; is_bit_field = Option.is_some bits }
+let field_member index ({ name; bits; is_unaligned; _ } : Ty.field) =
+  { Typed.index; name; is_bit_field = Option.is_some bits; is_unaligned }
 
 type found = {
   through : (Typed.member * Ty.slot) list;
@@ -357,8 +357,20 @@ let arithmetic st e ~on desc (ty : Ty.t) =
   | Error -> invalid
 
 (* A slice points to the elements, so they must be somewhere. *)
+(* Whether a pointer to a [ty] there may be one that its type must not be. *)
+let is_unaligned place (ty : Ty.t) =
+  let rec inside : Typed.place -> bool = function
+    | Variable _ | Deref _ | Element { base = In_slice _ | At_pointer _; _ } ->
+        false
+    | Member (place, { is_unaligned; _ }) -> is_unaligned || inside place
+    | Element { base = In_array { place; _ }; _ } -> inside place
+  in
+  (not (Ty.has_any_alignment ty)) && inside place
+
 let whole_array st e (array : Typed.expr) ~length ~into =
   match (array.desc, Cst.Node.span (expr_syntax e)) with
+  | Load place, _ when is_unaligned place array.ty ->
+      reject st e Errors.address_of_unaligned
   | Load place, Some at ->
       let base = Typed.In_array { place; length } in
       typed (Part { base; low = None; high = None; at }) into
@@ -820,6 +832,9 @@ and part st s =
       match base with
       | Some (Sequence (At_pointer { ty; _ }, _)) ->
           reject st written (fun span -> Errors.not_sliceable span ty)
+      | Some (Sequence (In_array { place; _ }, element))
+        when is_unaligned place element.ty ->
+          reject st written Errors.address_of_unaligned
       | Some (Sequence (base, element)) ->
           typed (Part { base; low; high; at = operator_span s }) (Slice element)
       | Some (Array_alone _) -> reject st written Errors.slice_of_value
@@ -900,6 +915,8 @@ and address_of st operand =
           match place_of st e located ~otherwise:Errors.no_address with
           | Some (Member (_, { is_bit_field = true; _ }), _) ->
               reject st e Errors.address_of_bits
+          | Some (place, { ty; _ }) when is_unaligned place ty ->
+              reject st e Errors.address_of_unaligned
           | Some (place, slot) -> typed (Address_of place) (Pointer slot)
           | None -> invalid))
 

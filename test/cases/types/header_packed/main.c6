@@ -1,0 +1,24 @@
+module own = #include "own.h";
+module other = #include "other.h";
+
+void take(const int[] values) {}
+
+void f(struct own::header* h, struct own::outer* o, struct own::small* s) {
+    &h.length;
+    &h.values;
+    &h.values[1];
+    &h.at;
+    &h.at.x;
+    &o.inner.length;
+    h.values[1..];
+    take(h.values);
+    &h.at.tag;
+    &h.kind;
+    &o.inner;
+    &s.name;
+    &s.on;
+    int[4] values = h.values;
+    take(values);
+}
+
+struct own::both b = {};

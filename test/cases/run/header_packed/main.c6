@@ -1,0 +1,42 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+type Bytes = union { struct own::header header; unsigned char[12] bytes; };
+type Two = union { own::two two; unsigned char[14] bytes; };
+
+struct own::header longer(struct own::header h) {
+    h.length++;
+    return h;
+}
+
+int main() {
+    Bytes b = { .header = { 1, 0x01020304, 0x0506, { 'a', 'b', 'c', 'd', 'e' } } };
+    for (int i = 0; i < 12; i++) c::printf(c"%02x", b.bytes[i]);
+    c::printf(c"\n");
+    b.header = longer(b.header);
+    b.header.port += 1;
+    c::printf(c"%x %x %c\n", b.header.length, b.header.port, b.header.name[4]);
+
+    const struct own::header* p = &b.header;
+    unsigned int length = p.length;
+    const unsigned int* q = &length;
+    const char* name = &p.name[1];
+    const char[] rest = p.name[2..];
+    c::printf(c"%x %c %zu %c\n", *q, *name, rest.len, rest[0]);
+
+    Two t = {};
+    t.two = { 'x', 7, 1.5 };
+    c::printf(c"%d %d %g\n", t.bytes[2], t.two.i, t.two.d);
+    own::two_union u = { .i = 0x61626364 };
+    c::printf(c"%c\n", u.c[2]);
+    own::four f = { nullptr, 0xfffff, 0x12345, 'z' };
+    c::printf(c"%x %x %c\n", f.a, f.b, f.last);
+    struct own::outer o = { 'c', b.header, 9 };
+    c::printf(c"%x %d\n", o.inner.length, o.after);
+    struct own::bits bits = { 1, 2, 3, 0xfffffffffffffff };
+    c::printf(c"%d %d %d %llx\n", bits.kind, bits.a, bits.b, bits.wide);
+    struct own::array a = { 'a', { 1, 2, 3 } };
+    a.values[1] = 5;
+    c::printf(c"%d %d\n", a.values[1], a.values[2]);
+    return 0;
+}

@@ -89,7 +89,8 @@ let variable_place st symbol : Core.place =
   | Some local -> Local local
   | None -> Global (global st symbol)
 
-let member ({ index; name; is_bit_field } : Typed.member) : Core.member =
+let member ({ index; name; is_bit_field; is_unaligned = _ } : Typed.member) :
+    Core.member =
   { index; name; is_bit_field }
 
 (* C reads a bit-field as an `int` if that has its values, and as a type of its
@@ -933,25 +934,23 @@ module Body_id = Symbol.Body_id
 
 let struct_ id (body : Ty.body) : Core.struct_ =
   let ty_of (field : Ty.field) = field.slot.ty in
-  let field ({ name; slot; bits } : Ty.field) : Core.field =
+  let field ({ name; slot; bits; is_unaligned = _ } : Ty.field) : Core.field =
     match (bits, name) with
     | None, _ -> Whole (ty slot.ty)
     | Some { width; laid_out_as }, Some _ -> Bits { ty = ty laid_out_as; width }
     | Some { width; laid_out_as }, None ->
         Padding { ty = ty laid_out_as; width }
   in
-  let body : Core.body =
+  let (body, packing) : Core.body * int option =
     match body with
-    | Members members -> Members (List.map field members)
-    | Alternatives members -> Alternatives (List.map field members)
+    | Members { fields; packing } -> (Members (List.map field fields), packing)
+    | Alternatives { fields; packing } ->
+        (Alternatives (List.map field fields), packing)
     | Cases { tag; cases } ->
-        Cases
-          {
-            tag;
-            payloads = List.map (fun case -> result_ty (ty_of case)) cases;
-          }
+        let payloads = List.map (fun case -> result_ty (ty_of case)) cases in
+        (Cases { tag; payloads }, None)
   in
-  { id; body }
+  { id; body; packing }
 
 let import symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in

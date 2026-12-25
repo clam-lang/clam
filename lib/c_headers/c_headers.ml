@@ -85,25 +85,31 @@ let offset_in whole field =
 
 (* Whether C puts the fields where it would with nothing said about it, by an
    attribute, a pragma or a member that is not among the fields. *)
-let has_plain_layout cursor fields =
+let alignment_in ~packing ty =
+  let own = Clang.alignment ty in
+  Option.fold ~none:own ~some:(Int.min own) packing
+
+let has_layout cursor fields ~packing =
   let whole = Clang.type_ cursor in
   let is_union = Clang.kind cursor = Union in
+  let alignment_of ty = 8 * alignment_in ~packing ty in
   (* In bits, as [stop] is. *)
-  let place (stop, alignment, plain) field =
+  let place (stop, alignment, agrees) field =
     let ty = Clang.type_ field in
-    let own = 8 * Clang.alignment ty in
+    let own = alignment_of ty in
     let size = 8 * Clang.size ty in
     let aligned = round_up stop ~multiple:own in
+    let crosses width = stop / size <> (stop + width - 1) / size in
     let start, width =
-      match Clang.bit_width field with
-      | _ when is_union ->
-          (0, Clang.bit_width field |> Option.value ~default:size)
-      | None -> (aligned, size)
-      | Some 0 -> (aligned, 0)
-      (* One that would cross into another unit of its type starts there. *)
-      | Some width when stop / size <> (stop + width - 1) / size ->
-          (aligned, width)
-      | Some width -> (stop, width)
+      match (Clang.bit_width field, packing) with
+      | None, _ when is_union -> (0, size)
+      | Some width, _ when is_union -> (0, width)
+      | None, _ -> (aligned, size)
+      | Some 0, _ -> (aligned, 0)
+      (* One that would cross into another unit of its type starts there, but
+         not when it is packed. *)
+      | Some width, None when crosses width -> (aligned, width)
+      | Some width, _ -> (stop, width)
     in
     let is_padding =
       Option.is_some (Clang.bit_width field)
@@ -111,12 +117,17 @@ let has_plain_layout cursor fields =
     in
     ( Int.max stop (start + width),
       (if is_padding then alignment else Int.max alignment own),
-      plain && offset_in whole field = Some start )
+      agrees && offset_in whole field = Some start )
   in
-  let stop, alignment, plain = List.fold ~init:(0, 8, true) place fields in
-  plain
+  let stop, alignment, agrees = List.fold ~init:(0, 8, true) place fields in
+  agrees
   && 8 * Clang.alignment whole = alignment
   && 8 * Clang.size whole = round_up stop ~multiple:alignment
+
+(* The packing that puts each member where C does, if one does. *)
+let packing_of cursor fields =
+  [ None; Some 1; Some 2; Some 4; Some 8 ]
+  |> List.find_opt (fun packing -> has_layout cursor fields ~packing)
 
 let enumerators_of enum =
   Clang.children enum
@@ -137,6 +148,8 @@ let integer_of_enum cursor =
       Some Integer.int
   | Integer ty, _ :: _ -> Some ty
   | _ -> None
+
+type members = { fields : Clang.cursor list; packing : int option }
 
 (* What of a type is not implemented, as C writes it. *)
 let rec unsupported position ty =
@@ -177,7 +190,8 @@ and unsupported_parameter position ty =
   | Invalid | Unknown_shape ->
       unsupported position ty
 
-(* The fields of a struct or a union, if it can be used in full. *)
+(* The fields of a struct or a union and its packing, if it can be used in
+   full. *)
 and complete cursor =
   match Clang.definition cursor with
   | Some cursor when List.mem (Clang.kind cursor) [ Clang.Struct; Union ] -> (
@@ -188,9 +202,9 @@ and complete cursor =
         && Option.is_none (unsupported Value (Clang.type_ field))
       in
       match fields_of cursor with
-      | _ :: _ as fields
-        when List.for_all is_plain fields && has_plain_layout cursor fields ->
-          Some fields
+      | _ :: _ as fields when List.for_all is_plain fields ->
+          packing_of cursor fields
+          |> Option.map (fun packing -> { fields; packing })
       | _ -> None)
   | Some _ | None -> None
 
@@ -230,9 +244,12 @@ let same_fields (a : Ty.field list) (b : Ty.field list) =
          && Option.equal same_bits a.bits b.bits)
        a b
 
+let same_members (a : Ty.members) (b : Ty.members) =
+  Option.equal Int.equal a.packing b.packing && same_fields a.fields b.fields
+
 let same_body (a : Ty.body) (b : Ty.body) =
   match (a, b) with
-  | Members a, Members b | Alternatives a, Alternatives b -> same_fields a b
+  | Members a, Members b | Alternatives a, Alternatives b -> same_members a b
   | Members _, Alternatives _ | Alternatives _, Members _ -> false
   | Cases _, _ | _, Cases _ -> failwith "an enum union of C's"
 
@@ -305,15 +322,16 @@ and record import cursor : Ty.t =
   let name = written_name definition in
   let id = Body_id.make Symbol.Module_id.c Interface ~start ~name in
   complete cursor
-  |> Option.iter (fun fields ->
+  |> Option.iter (fun members ->
       if not (List.exists (Body_id.equal id) import.structs) then (
         import.structs <- id :: import.structs;
-        define import id (Clang.kind definition) fields));
+        define import id (Clang.kind definition) members));
   match Clang.kind definition with Union -> Union id | _ -> Struct id
 
 (* The type is known before its fields are, which can point to it. *)
-and define import id kind fields =
+and define import id kind { fields; packing } =
   let field cursor : Ty.field =
+    let ty = Clang.type_ cursor in
     {
       name =
         (match Clang.name cursor with
@@ -325,11 +343,14 @@ and define import id kind fields =
         Clang.bit_width cursor
         |> Option.map (fun width : Ty.bits ->
             { width; laid_out_as = laid_out_as (Clang.type_ cursor) });
+      is_unaligned = alignment_in ~packing ty < Clang.alignment ty;
     }
   in
   let fields = List.map field fields in
   let body : Ty.body =
-    match kind with Clang.Union -> Alternatives fields | _ -> Members fields
+    match kind with
+    | Clang.Union -> Alternatives { fields; packing }
+    | _ -> Members { fields; packing }
   in
   match Structs.find_opt id import.shared.interface.structs with
   | Some earlier when not (same_body earlier body) ->

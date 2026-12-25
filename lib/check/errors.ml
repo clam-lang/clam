@@ -217,6 +217,11 @@ let address_of_bits span =
   Diagnostic.error span ~label:"a bit-field"
     "a bit-field has no address, and must not be pointed to"
 
+let address_of_unaligned span =
+  Diagnostic.error span ~label:"in a packed C type"
+    ~notes:[ "copy it to a variable, and point to that" ]
+    "what may not be aligned must not be pointed to"
+
 let no_members span (ty : Ty.t) =
   let notes =
     match ty with

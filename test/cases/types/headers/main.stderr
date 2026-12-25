@@ -102,10 +102,6 @@ error: module `own` has nothing named `nothing`
     ┌─ main.c6:35:10
  35 │      own::nothing;
     │           ^^^^^^^ not found
-error: `packed`, which uses the C type `struct (unnamed struct at ./own.h:17:8)`, is not implemented yet
-    ┌─ main.c6:36:10
- 36 │      own::packed;
-    │           ^^^^^^ 
 error: expected a value of type `const char*?`
     ┌─ main.c6:37:13
  37 │      c::puts("a");

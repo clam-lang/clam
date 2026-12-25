@@ -25,13 +25,21 @@ and signature = { params : t list; result : t; is_variadic : bool }
 and enum = { id : Body_id.t; underlying : Integer.t }
 
 type bits = { width : int; laid_out_as : t }
-type field = { name : string option; slot : slot; bits : bits option }
+
+type field = {
+  name : string option;
+  slot : slot;
+  bits : bits option;
+  is_unaligned : bool;
+}
 
 let is_padding { name; bits; _ } = Option.is_none name && Option.is_some bits
 
+type members = { fields : field list; packing : int option }
+
 type body =
-  | Members of field list
-  | Alternatives of field list
+  | Members of members
+  | Alternatives of members
   | Cases of { tag : Integer.t; cases : field list }
 
 type structs = body Body_id.Map.t
@@ -194,15 +202,28 @@ let reconcile a b = if agrees a b then a else Error
 let reconcile_slots a b = if slots_agree a b then a else mutable_ Error
 
 let map_fields f = function
-  | Members members -> Members (List.map f members)
-  | Alternatives members -> Alternatives (List.map f members)
+  | Members members ->
+      Members { members with fields = List.map f members.fields }
+  | Alternatives members ->
+      Alternatives { members with fields = List.map f members.fields }
   | Cases { tag; cases } -> Cases { tag; cases = List.map f cases }
 
 let fields structs id =
   match Body_id.Map.find_opt id structs with
-  | Some (Members fields | Alternatives fields | Cases { cases = fields; _ }) ->
+  | Some
+      ( Members { fields; _ }
+      | Alternatives { fields; _ }
+      | Cases { cases = fields; _ } ) ->
       fields
   | None -> []
+
+let rec has_any_alignment = function
+  | Bool -> true
+  | Integer integer -> Integer.width integer = 8
+  | Array { element; _ } -> has_any_alignment element.ty
+  | Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _ | Enum _
+  | Struct _ | Union _ | Enum_union _ | Abstract _ | Slice _ | Error ->
+      false
 
 let holds_by_value structs target ty =
   let rec go seen = function
