@@ -19,6 +19,7 @@ type t = {
   module_ : Symbol.Module_id.t;
   origin : Body_id.origin;
   name : t -> path -> Ty.slot;
+  tag : t -> ty_tag -> path -> Ty.slot;
   constant : constant;
   mutable waiting : waiting list;
   mutable structs : Ty.structs;
@@ -27,12 +28,13 @@ type t = {
   mutable diagnostics : Diagnostic.t list;  (** the last one first *)
 }
 
-let create target module_ origin ~structs ~enums ~constant ~name =
+let create target module_ origin ~structs ~enums ~constant ~name ~tag =
   {
     target;
     module_;
     origin;
     name;
+    tag;
     constant;
     waiting = [];
     structs;
@@ -133,15 +135,13 @@ let no_type_for_enumerators span =
   Diagnostic.error span ~label:"its values do not"
     "the values of an enum must all fit one integer type"
 
-let incomplete_in_c name span =
+let incomplete_in_c ty span =
   Diagnostic.error span
-    ~label:(Format.asprintf "`%s` has no size here" name)
+    ~label:(Format.asprintf "`%a` has no size here" Ty.pp ty)
     ~notes:
       [
-        Format.asprintf
-          "its header does not say what is in it, or uses something that is \
-           not implemented yet: it is used behind a pointer, `%s*`"
-          name;
+        "its header does not say what is in it, or uses something that is not \
+         implemented yet";
       ]
     "this C type must be used behind a pointer"
 
@@ -158,10 +158,18 @@ let incomplete_in_module module_ name span =
       ]
     "an abstract type has no size outside the module that defines it"
 
-let incomplete symbol =
-  let module_ = Symbol.module_ symbol and name = Symbol.name symbol in
-  if Symbol.Module_id.equal module_ Symbol.Module_id.c then incomplete_in_c name
-  else incomplete_in_module module_ name
+(* Every module's structs have a body, though it may be waiting. *)
+let incomplete t (ty : Ty.t) =
+  match ty with
+  | Abstract symbol ->
+      Some (incomplete_in_module (Symbol.module_ symbol) (Symbol.name symbol))
+  | Struct id
+    when Symbol.Module_id.equal (Body_id.module_ id) Symbol.Module_id.c
+         && not (Body_id.Map.mem id t.structs) ->
+      Some (incomplete_in_c ty)
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Function _ | Enum _ | Struct _ | Enum_union _ | Array _ | Slice _ | Error ->
+      None
 
 (* Types *)
 
@@ -348,8 +356,19 @@ let specifier t ~name = function
   | Spec_struct node -> Ty.mutable_ (struct_ t ~name node)
   | Spec_enum node -> Ty.mutable_ (enum t fixed_type ~name node)
   | Spec_enum_union node -> Ty.mutable_ (enum_union t fixed_type ~name node)
-  | Spec_tag node -> Ty.mutable_ (not_implemented t node "C tags are")
+  | Spec_tag node ->
+      Ty_tag.path node
+      |> Option.fold ~none:(Ty.mutable_ Error) ~some:(t.tag t node)
   | Spec_typeof node -> Ty.mutable_ (not_implemented t node "`typeof` is")
+
+(* What a type that was reported is behind is not known either. *)
+let pointer (slot : Ty.slot) =
+  match slot.ty with
+  | Error -> Ty.mutable_ Error
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
+  | Slice _ ->
+      Ty.mutable_ (Pointer slot)
 
 let optional t suffix ({ ty; constness } : Ty.slot) : Ty.t =
   match (ty, constness) with
@@ -379,11 +398,9 @@ let object_ t node (slot : Ty.slot) =
       not_function t node slot
 
 let complete t node (slot : Ty.slot) =
-  match slot.ty with
-  | Abstract symbol -> Ty.mutable_ (rejected t node (incomplete symbol))
-  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Enum_union _ | Array _ | Slice _ | Error ->
-      object_ t node slot
+  match incomplete t slot.ty with
+  | Some diagnostic -> Ty.mutable_ (rejected t node diagnostic)
+  | None -> object_ t node slot
 
 (* The `const` among the qualifiers written at one level of a type. *)
 let constness t node qualifiers : Ty.constness =
@@ -438,8 +455,7 @@ let rec structure t node ~name = function
   | Ty_qualified { qualifiers; ty } ->
       let constness = constness t node qualifiers in
       structure t node ~name ty |> qualified t node constness
-  | Ty_pointer { pointee; _ } ->
-      Ty.mutable_ (Pointer (structure t node ~name:None pointee))
+  | Ty_pointer { pointee; _ } -> pointer (structure t node ~name:None pointee)
   | Ty_optional { suffix; inner } ->
       Ty.mutable_ (optional t suffix (structure t node ~name:None inner))
   | Ty_array { length = Length length; elem; _ } ->

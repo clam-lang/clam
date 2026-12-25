@@ -77,11 +77,19 @@ let bind st scope (token : Token.t option) =
 
 (* Paths *)
 
-let in_module st p =
-  match (Modules.lookup p st.module_, span p) with
-  | Ok (Some entity), Some span -> record_use st span entity.symbol
+let record_found st p found =
+  match (found, span p) with
+  | Ok (Some ({ symbol; _ } : Modules.entity)), Some span ->
+      record_use st span symbol
   | Ok _, _ -> ()
   | Error diagnostic, _ -> report st diagnostic
+
+let in_module st p = Modules.lookup p st.module_ |> record_found st p
+
+let tag st node =
+  Ty_tag.path node
+  |> Option.iter (fun p ->
+      Modules.lookup_tag node st.module_ |> record_found st p)
 
 (* A path of one name can be a local's. *)
 let path st scope p =
@@ -106,9 +114,8 @@ let rec ty st scope = function
       List.iter (member st scope) (Ty_struct.members s)
   | Ty_specifier (Spec_enum_union u) ->
       List.iter (member st scope) (Ty_enum_union.members u)
-  | Ty_specifier
-      (Spec_basic _ | Spec_enum _ | Spec_tag _ | Spec_typeof _ | Spec_error _)
-    ->
+  | Ty_specifier (Spec_tag node) -> tag st node
+  | Ty_specifier (Spec_basic _ | Spec_enum _ | Spec_typeof _ | Spec_error _) ->
       ()
   | Ty_qualified { ty = inner; _ }
   | Ty_pointer { pointee = inner; _ }

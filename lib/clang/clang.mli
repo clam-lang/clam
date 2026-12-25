@@ -26,6 +26,7 @@ type kind =
   | Variable
   | Typedef
   | Struct
+  | Union
   | Enum
   | Enumerator
   | Field

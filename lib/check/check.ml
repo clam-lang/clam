@@ -51,9 +51,9 @@ let body (st : State.t) symbol ~result block =
 
 (* What a body takes and returns must have a size. *)
 let sized st node ty =
-  match (Ty.abstract ty, Option.bind node span) with
-  | Some symbol, Some span ->
-      report st (Interface.Elaborate.incomplete symbol span);
+  match (State.incomplete st ty, Option.bind node span) with
+  | Some diagnostic, Some span ->
+      report st (diagnostic span);
       Ty.Error
   | Some _, None -> Error
   | None, _ -> ty

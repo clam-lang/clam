@@ -69,6 +69,7 @@ module Types (F : Ctypes.TYPE) = struct
   (* Kinds of cursors *)
 
   let struct_decl = int_constant "CXCursor_StructDecl"
+  let union_decl = int_constant "CXCursor_UnionDecl"
   let enum_decl = int_constant "CXCursor_EnumDecl"
   let enum_constant_decl = int_constant "CXCursor_EnumConstantDecl"
   let field_decl = int_constant "CXCursor_FieldDecl"

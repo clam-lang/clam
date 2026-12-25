@@ -29,9 +29,11 @@ val create :
   enums:Ty.enums ->
   constant:constant ->
   name:(t -> Ast.path -> Ty.slot) ->
+  tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
   t
 (** [structs] and [enums] are the ones known already. [name] gives the type that
-    a path names, and reports one that names no type. *)
+    a path names, and reports one that names no type. [tag] does the same for
+    the path of a [struct m::name]. *)
 
 val result : t -> Ast.type_ -> Ty.t
 (** The type of what a function returns, which can be `void`. *)
@@ -66,8 +68,9 @@ val definition_of_abstract : t -> name:string -> Ast.type_ -> Ty.slot
 (** The same, for a name that the interface declares abstract. It must not be
     `void`, as functions can take it by value. *)
 
-val incomplete : Symbol.t -> Source.Span.t -> Source.Diagnostic.t
-(** What is said where an abstract type needs a size. *)
+val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
+(** What is said where a type with no size needs one: an abstract type, or one
+    of C's whose body is not known. [None] if it has a size. *)
 
 val finish : t -> declared list
 (** Elaborate the members of every struct seen since the last time, and give the

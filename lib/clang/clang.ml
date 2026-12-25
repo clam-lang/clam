@@ -68,6 +68,7 @@ type kind =
   | Variable
   | Typedef
   | Struct
+  | Union
   | Enum
   | Enumerator
   | Field
@@ -83,6 +84,7 @@ let kinds =
     (T.var_decl, Variable);
     (T.typedef_decl, Typedef);
     (T.struct_decl, Struct);
+    (T.union_decl, Union);
     (T.enum_decl, Enum);
     (T.enum_constant_decl, Enumerator);
     (T.field_decl, Field);

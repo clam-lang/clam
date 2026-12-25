@@ -1,7 +1,10 @@
-(** The types that C needs a definition of before a module's code. *)
+(** The types that C needs a declaration of before a module's code. *)
 
 type t =
   | Struct of Core.struct_
+  | Opaque of Symbol.Body_id.t
+      (** a struct of C's whose members are not known, which is only pointed to
+      *)
   | Array of { element : Core.ty; length : int }
   | Slice of Core.ty
 

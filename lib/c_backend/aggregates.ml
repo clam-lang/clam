@@ -3,6 +3,7 @@ module Body_id = Symbol.Body_id
 
 type t =
   | Struct of struct_
+  | Opaque of Body_id.t
   | Array of { element : ty; length : int }
   | Slice of ty
 
@@ -133,9 +134,11 @@ let used ({ structs; _ } as core) =
     | Function_pointer ->
         progress
     | (Struct _ | Array _ | Slice _) when Types.mem ty progress.seen -> progress
-    | Struct id ->
-        let struct_ = Body_id.Map.find id structs in
-        define progress ty (Struct struct_) ~parts:(members_of struct_)
+    | Struct id -> (
+        match Body_id.Map.find_opt id structs with
+        | Some struct_ ->
+            define progress ty (Struct struct_) ~parts:(members_of struct_)
+        | None -> define progress ty (Opaque id) ~parts:[])
     | Array { element; length } ->
         define progress ty (Array { element; length }) ~parts:[ element ]
     | Slice element -> define progress ty (Slice element) ~parts:[]

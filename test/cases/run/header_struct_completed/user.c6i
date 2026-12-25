@@ -1,0 +1,2 @@
+module h = #include "handle.h";
+struct h::handle*? kept(struct h::handle*? x);

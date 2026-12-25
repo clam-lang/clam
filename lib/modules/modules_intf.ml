@@ -20,6 +20,10 @@ module Types = struct
             as [Diagnostic.not_implemented] has it. Only a use of it is
             reported. *)
 
+  type tag = { kind : Ast.tag_kind; entry : entity entry }
+  (** A tag of a C header, such as `struct stat`. Tags have names of their own.
+  *)
+
   (** What an [#include] names. *)
   type file =
     | Module of string
@@ -54,13 +58,17 @@ module type S = sig
   (** What a path stands for at the top level of the module, every name but the
       last being a module. [None] when that has been reported. *)
 
+  val lookup_tag :
+    Ast.ty_tag -> t -> (entity option, Source.Diagnostic.t) result
+  (** The same, for [struct m::name]. *)
+
   val abstract_type_in_module : Source.Span.t -> Source.Diagnostic.t
   (** Of a `type N;` outside an interface. *)
 
   val next_index : t -> int
   (** The first index that no symbol of the module's top level has. *)
 
-  val of_headers : (string * entity entry) list -> t
+  val of_headers : tags:(string * tag) list -> (string * entity entry) list -> t
   (** The declarations of C headers. The last of a name counts. *)
 
   type include_ := file -> t included

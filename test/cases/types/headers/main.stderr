@@ -14,31 +14,31 @@ error: a header must be found, and must have no errors
     ┌─ main.c6:5:16
   5 │  module other = #include "other.h";
     │                 ^^^^^^^^^^^^^^^^^^ cannot be read as C
-    = `Shared` is not declared as it is by headers included before
+    = `struct Shared` is not declared as it is by headers included before
 error: this C type must be used behind a pointer
     ┌─ main.c6:7:1
   7 │  own::Opaque value;
-    │  ^^^^^^^^^^^ `opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet: it is used behind a pointer, `opaque*`
+    │  ^^^^^^^^^^^ `struct opaque` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
 error: a module's variable must have an initializer
     ┌─ main.c6:7:13
   7 │  own::Opaque value;
     │              ^^^^^ no initializer
-error: expected a value of type `opaque*`
+error: expected a value of type `struct opaque*`
     ┌─ main.c6:10:22
  10 │      own::Opaque* o = own::make();
-    │                       ^^^^^^^^^^^ has type `opaque*?`
+    │                       ^^^^^^^^^^^ has type `struct opaque*?`
     = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
 error: this C type must be used behind a pointer
     ┌─ main.c6:14:5
  14 │      *own::sure();
-    │      ^^^^^^^^^^^^ `opaque` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet: it is used behind a pointer, `opaque*`
+    │      ^^^^^^^^^^^^ `struct opaque` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
 error: this C type must be used behind a pointer
     ┌─ main.c6:15:5
  15 │      own::Bits b;
     │      ^^^^^^^^^ `Bits` has no size here
-    = its header does not say what is in it, or uses something that is not implemented yet: it is used behind a pointer, `Bits*`
+    = its header does not say what is in it, or uses something that is not implemented yet
 error: `by_value`, which uses the C type `Bits`, is not implemented yet
     ┌─ main.c6:17:10
  17 │      own::by_value(1);

@@ -95,13 +95,14 @@ let rec type_of types elaborate ~cyclic symbol =
   | Some Being_defined -> cyclic ()
   | None -> failwith "a type with no definition"
 
-let named types elaborate path =
+(* The type that a path was found to name, if it names one. *)
+let type_found types elaborate path found =
   let unknown = Ty.mutable_ Error in
-  match (Modules.lookup path types.module_, span path) with
+  match (found, span path) with
   | Error diagnostic, _ ->
       Elaborate.report elaborate diagnostic;
       unknown
-  | Ok (Some { kind = Type; symbol; _ }), Some span ->
+  | Ok (Some ({ kind = Type; symbol; _ } : Modules.entity)), Some span ->
       let cyclic () =
         Elaborate.report elaborate (defined_as_itself span);
         unknown
@@ -111,6 +112,12 @@ let named types elaborate path =
       Elaborate.report elaborate (not_a_type span);
       unknown
   | Ok _, _ -> unknown
+
+let named types elaborate path =
+  Modules.lookup path types.module_ |> type_found types elaborate path
+
+let tagged types elaborate node path =
+  Modules.lookup_tag node types.module_ |> type_found types elaborate path
 
 (* The module's symbol for a name that a file declares. [None] when the
    declaration has been reported. *)
@@ -317,7 +324,7 @@ let read target module_ origin ~declared ~included ~constant file =
   in
   let elaborate =
     Elaborate.create target (Modules.id module_) origin ~structs:known.structs
-      ~enums:known.enums ~constant ~name:(named types)
+      ~enums:known.enums ~constant ~name:(named types) ~tag:(tagged types)
   in
   let decls = File.decls file in
   let type_defs =

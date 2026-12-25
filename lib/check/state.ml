@@ -20,6 +20,7 @@ type t = {
 let report st = Elaborate.report st.elaborate
 let diagnostics st = Elaborate.diagnostics st.elaborate
 let structs st = Elaborate.structs st.elaborate
+let incomplete st ty = Elaborate.incomplete st.elaborate ty
 
 let enumerators st ({ id; _ } : Ty.enum) =
   match Ty.Body_id.Map.find_opt id (Elaborate.enums st.elaborate) with
@@ -54,7 +55,8 @@ let create target module_ ~resolved ~interface ~constant ~addressed =
         elaborate =
           Elaborate.create target module_ Implementation
             ~structs:interface.structs ~enums:interface.enums ~constant
-            ~name:(fun _ path -> named (Lazy.force st) path);
+            ~name:(fun _ path -> named (Lazy.force st) path)
+            ~tag:(fun _ _ path -> named (Lazy.force st) path);
         locals = Symbols.empty;
         local_types = Symbols.empty;
         constants = Symbols.empty;

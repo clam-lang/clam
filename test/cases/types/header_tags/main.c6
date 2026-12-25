@@ -1,0 +1,40 @@
+module own = #include "own.h";
+module broken = #include "missing.h";
+
+struct own::nothing a;
+struct own::Named b;
+union own::point c;
+struct own::number d;
+struct own::color e;
+enum own::point f;
+enum own::color g;
+struct own::inside* h;
+struct other::point i;
+struct own::sub::point j;
+struct broken::point k;
+struct own::forward l;
+union own::number m;
+struct own::bits n;
+own::point o;
+type T = struct own::nothing;
+
+struct own::nothing g1(struct own::point p, union own::point q) { return p; }
+
+int main() {
+    struct own::nothing* x = nullptr;
+    union own::point* y = nullptr;
+    struct own::point p = 1;
+    struct own::point q = { 1 };
+    int n = p;
+    n = own::point;
+    n = sizeof(struct own::forward);
+    enum own::color z = own::RED;
+    n = q.z;
+    #as(struct own::point, 1);
+    struct own::forward*? m = nullptr;
+    m!.x;
+    *m!;
+    m![0];
+    unknown* s = nullptr;
+    return n;
+}

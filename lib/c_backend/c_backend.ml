@@ -377,7 +377,7 @@ let pp_variable ppf ({ symbol; ty; value } : variable) =
 
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function
-  | Struct { id; _ } -> Struct id
+  | Struct { id; _ } | Opaque id -> Struct id
   | Array { element; length } -> Array { element; length }
   | Slice element -> Slice element
 
@@ -387,6 +387,7 @@ let pp_type_declaration ppf aggregate =
 let pp_numbered ppf index ty = Format.fprintf ppf " %a c6_%d;" pp_ty ty index
 
 let pp_members ppf : Aggregates.t -> unit = function
+  | Opaque _ -> ()
   | Struct { body = Members members; _ } ->
       List.iteri (fun index ty -> pp_numbered ppf index ty) members
   | Struct { body = Cases { tag; payloads }; _ } ->
@@ -403,9 +404,12 @@ let pp_members ppf : Aggregates.t -> unit = function
       Format.fprintf ppf " %a* c6_0; %a c6_1;" pp_ty element Integer.pp
         (Ranked (Long, Unsigned))
 
-let pp_type_definition ppf aggregate =
-  Format.fprintf ppf "%a {%a };@," pp_ty (type_of aggregate) pp_members
-    aggregate
+let pp_type_definition ppf (aggregate : Aggregates.t) =
+  match aggregate with
+  | Opaque _ -> ()
+  | Struct _ | Array _ | Slice _ ->
+      Format.fprintf ppf "%a {%a };@," pp_ty (type_of aggregate) pp_members
+        aggregate
 
 let pp_function ppf { symbol; params; result; body } =
   Format.fprintf ppf "@,%a %a(%a) %a@," pp_result result pp_native symbol

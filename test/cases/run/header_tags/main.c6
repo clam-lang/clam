@@ -1,0 +1,46 @@
+module c = #include("<sys/stat.h>", "<stdio.h>", "<time.h>", "<string.h>");
+module time = #include "<time.h>";
+module own = #include "own.h";
+
+type Stat = struct c::stat;
+type Holder = struct { struct own::point p; struct own::point*? next; };
+
+struct own::point origin = { 1, 2 };
+struct own::point*? none = nullptr;
+
+struct own::point moved(struct own::point p, int by) {
+    p.x += by;
+    return p;
+}
+
+int total(struct own::node* first) {
+    int sum = 0;
+    for (struct own::node*? n = first; n; n = n.next) sum += n.value;
+    return sum;
+}
+
+int main() {
+    struct own::point p = moved(origin, 10);
+    own::Spot same = p;
+    c::printf(c"%d %d\n", same.x, same.y);
+    Holder h = { p, &p };
+    c::printf(c"%d\n", h.next!.x + (struct own::point){ 5, 6 }.y);
+
+    struct own::node last = { 3, nullptr };
+    struct own::node first = { 4, &last };
+    c::printf(c"%d\n", total(&first));
+    c::printf(c"%d %d\n", own::LEAF, own::BRANCH);
+
+    struct own::forward*? f = nullptr;
+    union own::number*? u = nullptr;
+    struct own::holder holder = { f };
+    c::printf(c"%d %d\n", #as(int, holder.f == nullptr), #as(int, u == nullptr));
+
+    time::time_t zero = 0;
+    struct time::tm*? utc = c::gmtime(&zero);
+    c::printf(c"%d\n", utc!.tm_year);
+    struct c::tm copy = *utc!;
+    struct time::tm again = copy;
+    c::printf(c"%d\n", again.tm_mday);
+    return 0;
+}

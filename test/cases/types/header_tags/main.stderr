@@ -1,0 +1,196 @@
+error: a header must be found, and must have no errors
+    ┌─ main.c6:2:17
+  2 │  module broken = #include "missing.h";
+    │                  ^^^^^^^^^^^^^^^^^^^^ cannot be read as C
+    = 'missing.h' file not found
+error: module `own` has no `struct nothing`
+    ┌─ main.c6:4:13
+  4 │  struct own::nothing a;
+    │              ^^^^^^^ not found
+error: a module's variable must have an initializer
+    ┌─ main.c6:4:21
+  4 │  struct own::nothing a;
+    │                      ^ no initializer
+error: module `own` has no `struct Named`
+    ┌─ main.c6:5:13
+  5 │  struct own::Named b;
+    │              ^^^^^ not found
+    = `own::Named` is a name of its own, written without `struct`
+error: a module's variable must have an initializer
+    ┌─ main.c6:5:19
+  5 │  struct own::Named b;
+    │                    ^ no initializer
+error: `point` must be written with `struct`, as its header declares it
+    ┌─ main.c6:6:12
+  6 │  union own::point c;
+    │             ^^^^^ written with `union`
+error: a module's variable must have an initializer
+    ┌─ main.c6:6:18
+  6 │  union own::point c;
+    │                   ^ no initializer
+error: `number` must be written with `union`, as its header declares it
+    ┌─ main.c6:7:13
+  7 │  struct own::number d;
+    │              ^^^^^^ written with `struct`
+error: a module's variable must have an initializer
+    ┌─ main.c6:7:20
+  7 │  struct own::number d;
+    │                     ^ no initializer
+error: `color` must be written with `enum`, as its header declares it
+    ┌─ main.c6:8:13
+  8 │  struct own::color e;
+    │              ^^^^^ written with `struct`
+error: a module's variable must have an initializer
+    ┌─ main.c6:8:19
+  8 │  struct own::color e;
+    │                    ^ no initializer
+error: `point` must be written with `struct`, as its header declares it
+    ┌─ main.c6:9:11
+  9 │  enum own::point f;
+    │            ^^^^^ written with `enum`
+error: a module's variable must have an initializer
+    ┌─ main.c6:9:17
+  9 │  enum own::point f;
+    │                  ^ no initializer
+error: the C type `enum color` is not implemented yet
+    ┌─ main.c6:10:11
+ 10 │  enum own::color g;
+    │            ^^^^^ 
+error: a module's variable must have an initializer
+    ┌─ main.c6:10:17
+ 10 │  enum own::color g;
+    │                  ^ no initializer
+error: module `own` has no `struct inside`
+    ┌─ main.c6:11:13
+ 11 │  struct own::inside* h;
+    │              ^^^^^^ not found
+error: a module's variable must have an initializer
+    ┌─ main.c6:11:21
+ 11 │  struct own::inside* h;
+    │                      ^ no initializer
+error: no module named `other` is in scope
+    ┌─ main.c6:12:8
+ 12 │  struct other::point i;
+    │         ^^^^^ not a module
+error: a module's variable must have an initializer
+    ┌─ main.c6:12:21
+ 12 │  struct other::point i;
+    │                      ^ no initializer
+error: module `own` has no module `sub`
+    ┌─ main.c6:13:13
+ 13 │  struct own::sub::point j;
+    │              ^^^ not found
+error: a module's variable must have an initializer
+    ┌─ main.c6:13:24
+ 13 │  struct own::sub::point j;
+    │                         ^ no initializer
+error: a module's variable must have an initializer
+    ┌─ main.c6:14:22
+ 14 │  struct broken::point k;
+    │                       ^ no initializer
+error: this C type must be used behind a pointer
+    ┌─ main.c6:15:1
+ 15 │  struct own::forward l;
+    │  ^^^^^^^^^^^^^^^^^^^ `struct forward` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: a module's variable must have an initializer
+    ┌─ main.c6:15:21
+ 15 │  struct own::forward l;
+    │                      ^ no initializer
+error: this C type must be used behind a pointer
+    ┌─ main.c6:16:1
+ 16 │  union own::number m;
+    │  ^^^^^^^^^^^^^^^^^ `union number` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: a module's variable must have an initializer
+    ┌─ main.c6:16:19
+ 16 │  union own::number m;
+    │                    ^ no initializer
+error: this C type must be used behind a pointer
+    ┌─ main.c6:17:1
+ 17 │  struct own::bits n;
+    │  ^^^^^^^^^^^^^^^^ `struct bits` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: a module's variable must have an initializer
+    ┌─ main.c6:17:18
+ 17 │  struct own::bits n;
+    │                   ^ no initializer
+error: expected the name of a type
+    ┌─ main.c6:18:1
+ 18 │  own::point o;
+    │  ^^^^^^^^^^ not a type
+error: a module's variable must have an initializer
+    ┌─ main.c6:18:12
+ 18 │  own::point o;
+    │             ^ no initializer
+error: module `own` has no `struct nothing`
+    ┌─ main.c6:19:22
+ 19 │  type T = struct own::nothing;
+    │                       ^^^^^^^ not found
+error: module `own` has no `struct nothing`
+    ┌─ main.c6:21:13
+ 21 │  struct own::nothing g1(struct own::point p, union own::point q) { return p; }
+    │              ^^^^^^^ not found
+error: `point` must be written with `struct`, as its header declares it
+    ┌─ main.c6:21:56
+ 21 │  struct own::nothing g1(struct own::point p, union own::point q) { return p; }
+    │                                                         ^^^^^ written with `union`
+error: module `own` has no `struct nothing`
+    ┌─ main.c6:24:17
+ 24 │      struct own::nothing* x = nullptr;
+    │                  ^^^^^^^ not found
+error: `point` must be written with `struct`, as its header declares it
+    ┌─ main.c6:25:16
+ 25 │      union own::point* y = nullptr;
+    │                 ^^^^^ written with `union`
+error: expected a value of type `struct point`
+    ┌─ main.c6:26:27
+ 26 │      struct own::point p = 1;
+    │                            ^ has type `int`
+error: a braced initializer must give every member a value
+    ┌─ main.c6:27:27
+ 27 │      struct own::point q = { 1 };
+    │                            ^^^^^ missing `y`
+error: expected a value of type `int`
+    ┌─ main.c6:28:13
+ 28 │      int n = p;
+    │              ^ has type `struct point`
+error: expected a value of type `int`
+    ┌─ main.c6:29:9
+ 29 │      n = own::point;
+    │          ^^^^^^^^^^ has type `int()*`
+error: `sizeof` is not implemented yet
+    ┌─ main.c6:30:9
+ 30 │      n = sizeof(struct own::forward);
+    │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: the C type `enum color` is not implemented yet
+    ┌─ main.c6:31:15
+ 31 │      enum own::color z = own::RED;
+    │                ^^^^^ 
+error: `struct point` has no member `z`
+    ┌─ main.c6:32:11
+ 32 │      n = q.z;
+    │            ^ not a member
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ main.c6:33:5
+ 33 │      #as(struct own::point, 1);
+    │      ^^^^^^^^^^^^^^^^^^^^^^^^^ from `int` to `struct point`
+error: this C type must be used behind a pointer
+    ┌─ main.c6:35:5
+ 35 │      m!.x;
+    │      ^^ `struct forward` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: this C type must be used behind a pointer
+    ┌─ main.c6:36:5
+ 36 │      *m!;
+    │      ^^^ `struct forward` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: this C type must be used behind a pointer
+    ┌─ main.c6:37:5
+ 37 │      m![0];
+    │      ^^ `struct forward` has no size here
+    = its header does not say what is in it, or uses something that is not implemented yet
+error: nothing named `unknown` is in scope
+    ┌─ main.c6:38:5
+ 38 │      unknown* s = nullptr;
+    │      ^^^^^^^ not declared

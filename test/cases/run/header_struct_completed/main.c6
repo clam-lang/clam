@@ -1,0 +1,15 @@
+module user = #include "user";
+module h = #include "handle.h";
+module full = #include "full.h";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    struct full::handle a = { 3, nullptr };
+    struct full::handle b = { 4, &a };
+    struct h::handle*? same = user::kept(&b);
+    stdio::printf(c"%d %d\n", same!.fd, same!.next!.fd);
+    struct h::pair p = { same, nullptr };
+    h::handle_t copy = *p.first!;
+    stdio::printf(c"%d %d\n", copy.fd, #as(int, p.second == nullptr));
+    return 0;
+}

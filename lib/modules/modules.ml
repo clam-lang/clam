@@ -8,6 +8,7 @@ type t = {
   id : Module_id.t;
   entities : entity entry Names.t;
   modules : t entry Names.t;
+  tags : tag Names.t;
   next_index : int;
 }
 
@@ -138,29 +139,62 @@ let no_module_in name span ~module_name =
   Diagnostic.error span ~label:"not found"
     (Format.asprintf "module `%s` has no module `%s`" module_name name)
 
-let entry_or_missing (token : Token.t) missing = function
-  | Some (Known entity) -> Ok (Some entity)
-  | Some Unknown -> Ok None
-  | Some (Not_implemented what) ->
-      Error (Diagnostic.not_implemented token.span what)
+let pp_tag_kind ppf : tag_kind -> unit = function
+  | Tag_struct -> Format.pp_print_string ppf "struct"
+  | Tag_union -> Format.pp_print_string ppf "union"
+  | Tag_enum -> Format.pp_print_string ppf "enum"
+
+(* A typedef can have the name that was meant for a tag. *)
+let no_tag kind name span ~module_name ~is_name =
+  let notes =
+    if is_name then
+      [
+        Format.asprintf "`%s::%s` is a name of its own, written without `%a`"
+          module_name name pp_tag_kind kind;
+      ]
+    else []
+  in
+  Diagnostic.error span ~label:"not found" ~notes
+    (Format.asprintf "module `%s` has no `%a %s`" module_name pp_tag_kind kind
+       name)
+
+let tag_kind_differs name span ~written ~declared =
+  Diagnostic.error span
+    ~label:(Format.asprintf "written with `%a`" pp_tag_kind written)
+    (Format.asprintf "`%s` must be written with `%a`, as its header declares it"
+       name pp_tag_kind declared)
+
+let entity_of (token : Token.t) = function
+  | Known entity -> Ok (Some entity)
+  | Unknown -> Ok None
+  | Not_implemented what -> Error (Diagnostic.not_implemented token.span what)
+
+let entry_or_missing token missing = function
+  | Some entry -> entity_of token entry
   | None -> Error missing
 
-(* The name a path ends with, in the module the rest of it names. *)
-let rec member module_ ~module_name (token : Token.t) rest =
+(* What the last name of a path is, in the module the rest of it names. *)
+let rec member module_ ~module_name ~last (token : Token.t) rest =
   match (Token.name token, rest) with
   | None, _ -> Ok None
-  | Some name, [] ->
-      find name module_
-      |> entry_or_missing token (not_in_module name token.span ~module_name)
+  | Some name, [] -> last module_ ~module_name token name
   | Some name, next :: rest ->
       find_module name module_
-      |> through name next rest
+      |> through name ~last next rest
            ~missing:(no_module_in name token.span ~module_name)
 
-and through module_name next rest ~missing = function
-  | Some (Known module_) -> member module_ ~module_name next rest
+and through module_name ~last next rest ~missing = function
+  | Some (Known module_) -> member module_ ~module_name ~last next rest
   | Some (Unknown | Not_implemented _) -> Ok None
   | None -> Error missing
+
+let from_top module_ (first : Token.t) name ~last next rest =
+  find_module name module_
+  |> through name ~last next rest ~missing:(no_module name first.span)
+
+let entity module_ ~module_name (token : Token.t) name =
+  find name module_
+  |> entry_or_missing token (not_in_module name token.span ~module_name)
 
 let lookup path module_ =
   match Path.segments path with
@@ -175,8 +209,26 @@ let lookup path module_ =
           | entry, _ ->
               entry_or_missing first (not_declared name first.span) entry)
       | Some name, next :: rest ->
-          find_module name module_
-          |> through name next rest ~missing:(no_module name first.span))
+          from_top module_ first name ~last:entity next rest)
+
+let tag written module_ ~module_name (token : Token.t) name =
+  match Names.find_opt name module_.tags with
+  | Some { kind; entry } when kind = written -> entity_of token entry
+  | Some { kind = declared; _ } ->
+      Error (tag_kind_differs name token.span ~written ~declared)
+  | None ->
+      let is_name = Option.is_some (find name module_) in
+      Error (no_tag written name token.span ~module_name ~is_name)
+
+(* The parser reports one with no module. *)
+let lookup_tag node module_ =
+  let segments = Ty_tag.path node |> Option.fold ~none:[] ~some:Path.segments in
+  match (Ty_tag.kind node, segments) with
+  | Some written, first :: next :: rest -> (
+      match Token.name first with
+      | None -> Ok None
+      | Some name -> from_top module_ first name ~last:(tag written) next rest)
+  | _, ([] | [ _ ]) | None, _ -> Ok None
 
 (* Functions, variables and types *)
 
@@ -418,18 +470,23 @@ let declaration include_ st = function
 
 (* C headers *)
 
-let of_headers entries =
-  {
-    id = Module_id.c;
-    entities = Names.of_seq (List.to_seq entries);
-    modules = Names.empty;
-    next_index = 0;
-  }
-
 (* A file *)
 
 let empty id =
-  { id; entities = Names.empty; modules = Names.empty; next_index = 0 }
+  {
+    id;
+    entities = Names.empty;
+    modules = Names.empty;
+    tags = Names.empty;
+    next_index = 0;
+  }
+
+let of_headers ~tags entries =
+  {
+    (empty Module_id.c) with
+    entities = Names.of_seq (List.to_seq entries);
+    tags = Names.of_seq (List.to_seq tags);
+  }
 
 let owes_definition name st =
   match find name st.module_ with

@@ -11,7 +11,6 @@ module Key = struct
     | Constant of { name : string; ty : string; value : string }
     | Tag of string
     | Untagged of { file : string option; offset : int }
-    | Incomplete of string
 
   let compare = Stdlib.compare
 end
@@ -116,18 +115,20 @@ and complete cursor =
       | _ -> None)
   | Some _ | None -> None
 
-(* A struct with no tag can have a name that a typedef gives it. *)
-let tag cursor =
-  if not (Clang.is_anonymous cursor) then Some (Clang.name cursor)
-  else
-    let text = Clang.text (Clang.type_ cursor) in
-    if String.contains text ' ' then None else Some text
+(* As C writes it: `struct s`, or the name that a typedef gives one with no
+   tag. *)
+let written_name cursor =
+  if Clang.is_anonymous cursor then None
+  else Some (Clang.text (Clang.type_ cursor))
 
-let struct_key cursor : Key.t =
-  if Clang.is_anonymous cursor then
+let has_tag cursor =
+  written_name cursor |> Option.exists (fun name -> String.contains name ' ')
+
+let record_key cursor : Key.t =
+  if has_tag cursor then Tag (Clang.name cursor)
+  else
     let { Clang.file; offset; _ } = Clang.place cursor in
     Untagged { file; offset }
-  else Tag (Clang.name cursor)
 
 let same_fields (a : Ty.field list) (b : Ty.field list) =
   List.compare_lengths a b = 0
@@ -148,17 +149,6 @@ let add_struct import id fields =
       interface with
       structs = Structs.add id (Ty.Members fields) interface.structs;
     }
-
-(* As an abstract type of a module is, it is a type that stands for itself. *)
-let incomplete import cursor name : Ty.t =
-  let written = Clang.text (Clang.type_ cursor) in
-  let symbol = symbol import (Incomplete written) name in
-  let interface = import.shared.interface in
-  let types =
-    Symbol.Map.add symbol (Ty.mutable_ (Abstract symbol)) interface.types
-  in
-  import.shared.interface <- { interface with types };
-  Abstract symbol
 
 (* Of a type that is supported. *)
 let rec slot import ty : Ty.slot =
@@ -185,31 +175,31 @@ and signature import ty : Ty.signature =
   let value ty = (slot import ty).ty |> Ty.copied in
   { params = List.map value params; result = value result; is_variadic }
 
+(* One that cannot be used in full has no body, unless another import gives it
+   one. *)
 and record import cursor : Ty.t =
-  let name = Option.value (tag cursor) ~default:"struct { ... }" in
-  match complete cursor with
-  | None -> incomplete import cursor name
-  | Some fields ->
-      let definition =
-        Clang.definition cursor |> Option.value ~default:cursor
-      in
-      let start = index import (struct_key definition) in
-      let id =
-        Body_id.make Symbol.Module_id.c Interface ~start ~name:(tag cursor)
-      in
+  let definition = Clang.definition cursor |> Option.value ~default:cursor in
+  let start = index import (record_key definition) in
+  let name = written_name definition in
+  let id = Body_id.make Symbol.Module_id.c Interface ~start ~name in
+  complete cursor
+  |> Option.iter (fun fields ->
       if not (List.exists (Body_id.equal id) import.structs) then (
         import.structs <- id :: import.structs;
-        define import id name fields);
-      Struct id
+        define import id fields));
+  Struct id
 
 (* The struct is known before its fields are, which can point to it. *)
-and define import id name fields =
+and define import id fields =
   let field cursor : Ty.field =
     { name = Clang.name cursor; slot = slot import (Clang.type_ cursor) }
   in
   let fields = List.map field fields in
   match Structs.find_opt id import.shared.interface.structs with
-  | Some earlier when not (same_body earlier fields) -> conflict import name
+  | Some earlier when not (same_body earlier fields) ->
+      Body_id.name id
+      |> Option.value ~default:"struct { ... }"
+      |> conflict import
   | Some _ -> ()
   | None -> add_struct import id fields
 
@@ -277,8 +267,7 @@ let variable import cursor name =
   linked import cursor name Variable ~unsupported:(unsupported Value ty)
     ~convert:(fun () -> Variable (slot import ty))
 
-let typedef import cursor name =
-  let ty = Clang.underlying cursor in
+let type_entry import name ty : entry =
   match unsupported Pointee ty with
   | Some text -> uses_type name text
   | None ->
@@ -289,6 +278,9 @@ let typedef import cursor name =
       let types = Symbol.Map.add symbol slot interface.types in
       import.shared.interface <- { interface with types };
       known Type symbol
+
+let typedef import cursor name =
+  type_entry import name (Clang.underlying cursor)
 
 let constant_key name : Interface.constant -> Key.t = function
   | Integer_constant { ty; value } ->
@@ -320,15 +312,43 @@ let enumerators import enum =
       | Integer ty -> (name, integer import name ty value)
       | _ -> (name, uses_type name (Clang.text (Clang.type_ enum))))
 
-let declaration import cursor =
+(* C gives what is declared inside a struct the scope that the struct has. *)
+let rec declaration import cursor =
   let name = Clang.name cursor in
   match Clang.kind cursor with
   | Function -> [ (name, function_ import cursor name) ]
   | Variable -> [ (name, variable import cursor name) ]
   | Typedef -> [ (name, typedef import cursor name) ]
   | Enum -> enumerators import cursor
-  | Struct | Enumerator | Field | Macro | Reference | Wrapper | Asm_label
-  | Other ->
+  | Struct | Union ->
+      Clang.children cursor |> List.concat_map (declaration import)
+  | Enumerator | Field | Macro | Reference | Wrapper | Asm_label | Other -> []
+
+(* Tags. The name of the entry is as C writes it, so that it is not a
+   typedef's. *)
+
+let record_tag import cursor kind : Modules.tag =
+  let ty = Clang.type_ cursor in
+  { kind; entry = type_entry import (Clang.text ty) ty }
+
+let enum_tag cursor : Modules.tag =
+  let written = Clang.text (Clang.type_ cursor) in
+  {
+    kind = Tag_enum;
+    entry = Not_implemented (Format.asprintf "the C type `%s` is" written);
+  }
+
+let rec tags import cursor =
+  let named tag =
+    if has_tag cursor then [ (Clang.name cursor, tag ()) ] else []
+  in
+  let inside () = Clang.children cursor |> List.concat_map (tags import) in
+  match Clang.kind cursor with
+  | Struct -> named (fun () -> record_tag import cursor Tag_struct) @ inside ()
+  | Union -> named (fun () -> record_tag import cursor Tag_union) @ inside ()
+  | Enum -> named (fun () -> enum_tag cursor)
+  | Function | Variable | Typedef | Enumerator | Field | Macro | Reference
+  | Wrapper | Asm_label | Other ->
       []
 
 (* Macros *)
@@ -463,9 +483,12 @@ let import shared ~search ~directory names =
       | _ :: _ as errors -> Error (List.map (describe path) errors)
       | [] -> (
           let import = { shared; structs = []; conflicts = [] } in
-          let entries =
-            declare import ~path ~parse text (Clang.declarations unit_)
+          let declarations = Clang.declarations unit_ in
+          let entries = declare import ~path ~parse text declarations in
+          let tags =
+            declarations |> List.filter is_from_file
+            |> List.concat_map (tags import)
           in
           match List.rev import.conflicts with
-          | [] -> Ok (Modules.of_headers entries)
+          | [] -> Ok (Modules.of_headers ~tags entries)
           | conflicts -> Error conflicts))

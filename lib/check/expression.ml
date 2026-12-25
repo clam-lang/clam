@@ -579,10 +579,11 @@ and dereference st e (pointer : Typed.expr) =
   let rejected diagnostic = Value (reject st e diagnostic) in
   match pointer.ty with
   | Pointer { ty = Void; _ } -> rejected Errors.void_pointer
-  | Pointer { ty = Abstract symbol; _ } ->
-      rejected (Interface.Elaborate.incomplete symbol)
   | Pointer { ty = Function _; _ } -> Function_at pointer
-  | Pointer slot -> In_place (Deref pointer, slot)
+  | Pointer slot -> (
+      match incomplete st slot.ty with
+      | Some diagnostic -> rejected diagnostic
+      | None -> In_place (Deref pointer, slot))
   | Optional _ as ty -> rejected (fun span -> Errors.optional_pointer span ty)
   | ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
     | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ ) as ty ->
@@ -655,11 +656,12 @@ and sequence st e ~otherwise =
   | Array _, Function_at _ -> failwith "a function that is an array"
   | Slice element, _ -> Some (Sequence (In_slice (load located), element))
   | Pointer { ty = Void; _ }, _ -> rejected Errors.void_pointer
-  | Pointer { ty = Abstract symbol; _ }, _ ->
-      rejected (Interface.Elaborate.incomplete symbol)
   | Pointer { ty = Function _; _ }, _ ->
       rejected (fun span -> Errors.no_elements_of_function span ty)
-  | Pointer element, _ -> Some (Sequence (At_pointer (load located), element))
+  | Pointer element, _ -> (
+      match incomplete st element.ty with
+      | Some diagnostic -> rejected diagnostic
+      | None -> Some (Sequence (At_pointer (load located), element)))
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
   | ( ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
       | Struct _ | Enum_union _ | Abstract _ ),
@@ -698,9 +700,10 @@ and member st base (token : Token.t) (ty : Ty.t) =
   in
   match (ty, Token.name token) with
   | Struct id, Some name -> (
-      match find_member st id name with
-      | Some found -> Some found
-      | None ->
+      match (incomplete st ty, find_member st id name) with
+      | Some diagnostic, _ -> rejected diagnostic
+      | None, Some found -> Some found
+      | None, None ->
           report st (Errors.no_member token.span ~name ty);
           None)
   | Optional _, _ -> rejected (fun span -> Errors.optional_pointer span ty)
@@ -1352,10 +1355,12 @@ and arguments_alone st c =
 
 (* What is passed and returned by value must have a size. *)
 and call_sized st c written callee signature =
-  match List.find_map Ty.abstract (signature.result :: signature.params) with
-  | Some symbol ->
+  match
+    List.find_map (incomplete st) (signature.result :: signature.params)
+  with
+  | Some diagnostic ->
       arguments_alone st c;
-      reject st written (Interface.Elaborate.incomplete symbol)
+      reject st written diagnostic
   | None -> call_function st c callee signature
 
 (* The arguments after the last parameter are for the `...`. *)
