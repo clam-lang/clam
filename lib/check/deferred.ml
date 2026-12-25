@@ -45,9 +45,14 @@ let left_at at (diagnostic : Diagnostic.t) =
 
 let report_found st ~written exits =
   let is_in found diagnostic = List.exists (is_same diagnostic) found in
+  let is_at_every_exit diagnostic =
+    List.for_all (fun { found; _ } -> is_in found diagnostic) exits
+  in
   let is_everywhere diagnostic =
-    is_in written diagnostic
-    && List.for_all (fun { found; _ } -> is_in found diagnostic) exits
+    is_in written diagnostic && is_at_every_exit diagnostic
+  in
+  let applies diagnostic =
+    Diagnostic.is_error diagnostic || is_at_every_exit diagnostic
   in
   let with_exit diagnostic =
     if is_everywhere diagnostic then diagnostic
@@ -59,7 +64,7 @@ let report_found st ~written exits =
   in
   exits
   |> List.concat_map (fun { found; _ } -> found)
-  |> distinct
+  |> distinct |> List.filter applies
   |> List.iter (fun diagnostic -> State.report st (with_exit diagnostic))
 
 let conclude st deferred =

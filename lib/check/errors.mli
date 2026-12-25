@@ -18,6 +18,9 @@ val void_pointer : Source.Span.t -> Diagnostic.t
 val optional_pointer : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_optional : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
 
+val unused_default : Source.Span.t -> Diagnostic.t
+(** Of the left side of a `??` that is never null. *)
+
 val unset : Source.Span.t -> string -> Ty.t -> Diagnostic.t
 (** Of a variable that some path has given no value. *)
 

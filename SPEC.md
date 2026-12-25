@@ -554,7 +554,7 @@ A failed check writes the position of its operator, or of the value stored in a 
 ### Optional operators
 
 - `p!`, where `p` has type `T?`, is its value as a `T`. That `p` is not null is checked. `p != q` and `p!=q` are both the comparison.
-- `p ?? q`, where `p` has type `T?`, is the value of `p` if it is not null and otherwise `q`, which is evaluated only then. The type is `T` if `q` is a `T`, and `T?` if `q` is a `T?`.
+- `p ?? q`, where `p` has type `T?`, is the value of `p` if it is not null and otherwise `q`, which is evaluated only then. The type is `T` if `q` is a `T`, and `T?` if `q` is a `T?`. `p` can also have type `T`, as where it was narrowed. The value is then `p`, with type `T`, `q` is a `T` or a `T?` that is never evaluated, and there is a warning. In a deferred statement there is a warning only if `p` has type `T` at every exit that runs it.
 
 ### Indexing and slicing
 

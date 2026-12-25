@@ -1,0 +1,63 @@
+void use(int* p) { }
+
+// No warning: `p` can be null at some exit.
+
+void null_at_one(int*? p, int* q) {
+    defer use(p ?? q);
+    if (p) return;
+}
+
+void null_at_another(int*? p, int*? next, int* q) {
+    if (!p) return;
+    defer use(p ?? q);
+    if (*q == 1) return;
+    p = next;
+}
+
+void nested(int*? p, int* q) {
+    defer { defer use(p ?? q); }
+    if (p) return;
+}
+
+void in_loop(int*? p, int* q) {
+    while (true) {
+        defer use(p ?? q);
+        if (p) break;
+    }
+}
+
+// A warning, once: `p` is null at no exit.
+
+void declared(int* p, int* q) {
+    defer use(p ?? q);
+    if (*p == 1) return;
+}
+
+void known_before(int*? p, int* q) {
+    if (!p) return;
+    defer use(p ?? q);
+    if (*q == 1) return;
+}
+
+void known_after(int*? p, int* q) {
+    defer use(p ?? q);
+    if (!p) for (;;) { }
+    if (*q == 1) return;
+}
+
+void nested_too(int* p, int* q) {
+    defer { defer use(p ?? q); }
+    if (*q == 1) return;
+}
+
+void never_runs(int* p, int* q) {
+    defer use(p ?? q);
+    for (;;) { }
+}
+
+// An error is still reported if only one exit has it.
+
+void error_at_one(int*? p, int*? q) {
+    defer use(p ?? q);
+    if (p) return;
+}

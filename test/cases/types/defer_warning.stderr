@@ -1,0 +1,36 @@
+warning: unnecessary `??`
+    ┌─ defer_warning.clm:32:15
+ 32 │      defer use(p ?? q);
+    │                ^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ defer_warning.clm:38:15
+ 38 │      defer use(p ?? q);
+    │                ^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ defer_warning.clm:43:15
+ 43 │      defer use(p ?? q);
+    │                ^ cannot be null here
+ 44 │      if (!p) for (;;) { }
+ 45 │      if (*q == 1) return;
+    │                   ------- the deferred statement runs here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ defer_warning.clm:49:23
+ 49 │      defer { defer use(p ?? q); }
+    │                        ^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `??`
+    ┌─ defer_warning.clm:54:15
+ 54 │      defer use(p ?? q);
+    │                ^ cannot be null here
+    = help: remove the `??` and what follows it
+error: mismatched types
+    ┌─ defer_warning.clm:61:15
+ 61 │      defer use(p ?? q);
+    │                ^^^^^^ expected `int*`, found `int*?`
+ 62 │      if (p) return;
+ 63 │  }
+    │  - the deferred statement runs here
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null

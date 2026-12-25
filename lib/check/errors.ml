@@ -192,6 +192,11 @@ let not_optional span ~operator ty =
   Diagnostic.error span ~label:"expected a pointer that may be null"
     (Format.asprintf "cannot apply `%s` to `%a`" operator Ty.pp ty)
 
+let unused_default span =
+  Diagnostic.warning span ~label:"cannot be null here"
+    ~notes:[ Help "remove the `??` and what follows it" ]
+    "unnecessary `??`"
+
 let unset span name (ty : Ty.t) =
   let notes : Diagnostic.note list =
     match ty with

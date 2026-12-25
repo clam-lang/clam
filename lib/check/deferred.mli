@@ -16,5 +16,5 @@ val run : State.t -> at:Source.Span.t option -> t list -> Typed.stmt list
 val conclude : State.t -> t -> unit
 (** After every exit: report what is wrong with the statement. What is wrong at
     several exits is reported once. What is wrong only because of how the block
-    is left says where that is. A statement that never runs is checked where the
-    `defer` is. *)
+    is left says where that is. A warning is reported only if every exit has it.
+    A statement that never runs is checked where the `defer` is. *)
