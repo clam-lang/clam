@@ -5,11 +5,13 @@ let front_end src =
   let _tree, parse_diagnostics = Parser.parse_file lexed.tokens in
   lexed.diagnostics @ parse_diagnostics
 
-let report ({ path; text; diagnostics } : Driver.source) =
+let render ({ path; text; diagnostics } : Driver.source) =
   diagnostics
-  |> List.iter (fun d ->
-      prerr_endline (Report.render ~color:false ~file:path ~src:text d))
+  |> List.map (fun d ->
+      Report.render ~color:false ~file:path ~src:text d ^ "\n")
+  |> String.concat ""
 
+let report source = prerr_string (render source)
 let failed = 2
 
 let exit_status diagnostics =
@@ -41,16 +43,45 @@ let is_reported reported ~module_ (source : Driver.source) =
         (Filename.remove_extension source.path)
         (Filename.remove_extension module_)
 
+let read path =
+  match In_channel.with_open_bin path In_channel.input_all with
+  | text -> Some text
+  | exception Sys_error _ -> None
+
+(* A file that has the text already keeps its time, so that a build knows that
+   nothing which is made from it changes. *)
+let write path text =
+  if read path <> Some text then
+    Out_channel.with_open_bin path (fun channel ->
+        Out_channel.output_string channel text)
+
+let remove path = if Sys.file_exists path then Sys.remove path
+
 (* Print what the driver found, and do something with the result if there is
-   one. *)
-let finish reported path ~f = function
-  | Error message -> fail message
+   one. If there is, all that was found is warnings, which go to the file
+   [warnings] instead. A file from an earlier time is wrong if there is not. *)
+let finish ?warnings reported path ~f result =
+  let without_result () =
+    Option.iter remove warnings;
+    failed
+  in
+  match result with
+  | Error message ->
+      ignore (fail message);
+      without_result ()
   | Ok ({ sources; output } : _ Driver.outcome) -> (
-      List.filter (is_reported reported ~module_:path) sources
-      |> List.iter report;
+      let found =
+        List.filter (is_reported reported ~module_:path) sources
+        |> List.map render |> String.concat ""
+      in
       match output with
-      | None -> failed
+      | None ->
+          prerr_string found;
+          without_result ()
       | Some output ->
+          (match warnings with
+          | None -> prerr_string found
+          | Some path -> write path found);
           f output;
           0)
 
@@ -70,31 +101,24 @@ let write_depfile ~output files path =
       |> Out_channel.output_string channel;
       Out_channel.output_char channel '\n')
 
-type output = { path : string option; depfile : string option }
-
-let read path =
-  match In_channel.with_open_bin path In_channel.input_all with
-  | text -> Some text
-  | exception Sys_error _ -> None
-
-(* A file that has the text already keeps its time, so that a build knows that
-   nothing which is made from it changes. *)
-let write path text =
-  if read path <> Some text then
-    Out_channel.with_open_bin path (fun channel ->
-        Out_channel.output_string channel text)
+type output = {
+  path : string option;
+  depfile : string option;
+  warnings : string option;
+}
 
 let write_output { path; _ } text =
   match path with None -> print_string text | Some path -> write path text
 
 let compile options reported role output path =
   Driver.compile options role path
-  |> finish reported path ~f:(fun ({ c; files } : Driver.compiled) ->
-      write_output output c;
-      match output with
-      | { path = Some output; depfile = Some depfile } ->
-          write_depfile ~output files depfile
-      | { path = None; _ } | { depfile = None; _ } -> ())
+  |> finish ?warnings:output.warnings reported path
+       ~f:(fun ({ c; files } : Driver.compiled) ->
+         write_output output c;
+         match output with
+         | { path = Some output; depfile = Some depfile; _ } ->
+             write_depfile ~output files depfile
+         | { path = None; _ } | { depfile = None; _ } -> ())
 
 (* What every program needs, whatever its modules. *)
 type shared = Runtime | Header
@@ -203,7 +227,17 @@ let output =
             "Write the files that were read to $(docv), as a makefile's rule \
              (with `-o`).")
   in
-  Term.(const (fun path depfile -> { path; depfile }) $ path $ depfile)
+  let warnings =
+    Arg.(
+      value
+      & opt (some string) None
+      & info [ "warnings" ] ~docv:"PATH"
+          ~doc:
+            "Write the warnings to $(docv) and do not print them, if there are \
+             no errors. If there are, remove $(docv).")
+  in
+  let make path depfile warnings = { path; depfile; warnings } in
+  Term.(const make $ path $ depfile $ warnings)
 
 let file = Arg.(value & pos 0 (some string) None & info [] ~docv:"FILE")
 

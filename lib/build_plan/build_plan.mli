@@ -17,6 +17,10 @@ type t = {
   output : string;  (** the executable *)
 }
 
+val warnings : t -> string list
+(** For each module, the file with its warnings, the root's first. A module with
+    an error has none. *)
+
 val ninja : t -> string
 (** The text of the file. The paths in it are from the directory that ninja is
     run in. *)

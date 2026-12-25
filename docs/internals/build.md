@@ -10,6 +10,7 @@
 - `clamc --depfile` lists every file that was read, C headers too, and a change to one compiles the module again. `cc` lists the headers that the C includes, since a change in the body of a function there does not change the C. The interfaces it includes itself are also inputs in the ninja file, so that a `.clmi` which is new is noticed. If it is older than the object, as after a `mv`, it is not.
 - A change to a body compiles only its module if it has a `.clmi`. Without one the `.clm` is the interface, so whatever includes it is checked again.
 - ninja goes on after an error (`-k 0`), so every module's errors are reported. An included module is a step of its own, so `--own-errors` has each step report only its own module's.
+- Warnings are printed by every build, also those of a module that is not compiled again. `clamc --warnings` writes a module's to a file beside its C, which is an output of the step, and `clam` prints the files of all the modules when ninja is done. A module with an error has no such file: its step prints its warnings with the errors.
 - ninja's own lines about a step that failed are left out, except with `-v`.
 - A lock on the build directory keeps two builds from running in it at once.
 

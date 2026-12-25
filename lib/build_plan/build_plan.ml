@@ -42,6 +42,7 @@ let base t ({ implementation; _ } : Driver.scanned) =
 let runtime t = Filename.concat t.build_dir "runtime"
 let header t = path (Filename.concat t.build_dir "clam.h")
 let c_file base = path (base ^ ".c")
+let warnings_file base = base ^ ".warnings"
 let object_file base = path (base ^ ".o")
 
 (* The header has to be there for the first build. After that the depfile says
@@ -54,10 +55,15 @@ let compile_c t base =
    an interface which is new is noticed. *)
 let compile t ~role (scanned : Driver.scanned) =
   let base = base t scanned in
-  Format.asprintf "build %s: clamc %s | %s\n  role = %s\n%s" (c_file base)
+  Format.asprintf
+    "build %s | %s: clamc %s | %s\n  role = %s\n  warnings = %s\n%s"
+    (c_file base)
+    (path (warnings_file base))
     (path scanned.implementation)
     (paths (scanned.interfaces @ [ t.compiler ]))
-    role (compile_c t base)
+    role
+    (word (warnings_file base))
+    (compile_c t base)
 
 let compile_runtime t =
   let base = runtime t in
@@ -76,7 +82,8 @@ let compile_runtime t =
 let clamc_rules { compiler; options = { include_paths; defines; _ }; _ } =
   Format.asprintf
     "rule clamc\n\
-    \  command = %s $in -o $out --depfile $out.d --own-errors $role %s\n\
+    \  command = %s $in -o $out --depfile $out.d --warnings $warnings \
+     --own-errors $role %s\n\
     \  depfile = $out.d\n\
     \  deps = gcc\n\
     \  restat = 1\n\
@@ -104,8 +111,11 @@ let link_rule { options = { library_paths; libraries; _ }; _ } =
     "rule link\n  command = cc -o $out $in %s\n  description = link $out\n"
     (words (flags "L" library_paths @ flags "l" libraries))
 
+let modules t = t.root :: t.others
+let warnings t = List.map (fun m -> warnings_file (base t m)) (modules t)
+
 let link t =
-  let bases = List.map (base t) (t.root :: t.others) @ [ runtime t ] in
+  let bases = List.map (base t) (modules t) @ [ runtime t ] in
   let objects = List.map object_file bases |> String.concat " " in
   Format.asprintf "build %s: link %s\ndefault %s\n" (path t.output) objects
     (path t.output)
