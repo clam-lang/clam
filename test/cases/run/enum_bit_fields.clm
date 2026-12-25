@@ -1,0 +1,12 @@
+module stdio = #include "<stdio.h>";
+
+type Switch = enum { OFF, ON };
+type Fixed = enum : int { NO, YES };
+type Small = enum : unsigned char { LOW, HIGH };
+type All = struct { Switch s : 1; Small l : 1; Fixed f : 2; };
+
+int main() {
+    All all = { ON, HIGH, YES };
+    stdio::printf(c"%d %d %d\n", all.s == ON, all.l == HIGH, all.f == YES);
+    return 0;
+}

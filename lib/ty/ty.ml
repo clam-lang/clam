@@ -26,7 +26,7 @@ type t =
 
 and slot = { ty : t; qualifiers : qualifiers }
 and signature = { params : t list; result : t; is_variadic : bool }
-and enum = { id : Body_id.t; underlying : Integer.t }
+and enum = { id : Body_id.t; underlying : Integer.t; in_bits : Integer.t }
 
 type bits = { width : int; laid_out_as : t }
 
