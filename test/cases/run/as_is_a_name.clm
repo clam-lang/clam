@@ -1,0 +1,6 @@
+int twice(int as) { return as + as; }
+
+int main() {
+    int as = 2;
+    return twice(as) - 4;
+}

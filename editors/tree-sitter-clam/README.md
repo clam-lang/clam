@@ -29,7 +29,7 @@ tree-sitter test
 ## Where it differs from the reference parser
 
 - It is a highlighter's grammar: it accepts some programs the compiler rejects, such as `struct name` with no module path, a member with no name, or a variadic function definition.
-- `typedef`, `goto`, `as`, `_Atomic`, `_BitInt` and `_Generic` are plain names here, so `goto done;` reads as a declaration.
+- `typedef`, `goto`, `_Atomic`, `_BitInt` and `_Generic` are plain names here, so `goto done;` reads as a declaration.
 - Attribute arguments are read as a list of types and expressions, not as balanced tokens.
 - A float that ends in a `.` (`1.`) is a number token and a `.` directly after it, so that `xs[1..2]` is a slice.
 

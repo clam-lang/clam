@@ -54,8 +54,6 @@ keyword: one of, in addition to C23
 
 `_Defer` is another spelling of `defer`, as `_Bool` is of `bool`.
 
-`as` is reserved for a possible conversion operator. Using it is an error that names the cast.
-
 Punctuators:
 
 ```

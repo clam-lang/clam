@@ -80,7 +80,6 @@ module Types = struct
     | Module
     | Type
     | Using
-    | As
     | LBracket
     | RBracket
     | LParen

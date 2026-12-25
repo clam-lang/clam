@@ -106,15 +106,6 @@ module Make (T : Grammar_intf.TYPES) = struct
              use `p!.x` if it is never null";
         ]
 
-  let as_cast st ~ty ~operand : Source.Diagnostic.note =
-    Help
-      (Format.asprintf "write a cast: `(%s)%a`"
-         (if ty.first = ty.last then "T" else spelled st ty)
-         (pp_spelled st) operand)
-
-  let as_operator st (keyword : Token.t) ~ty ~operand =
-    invalid_operator st keyword.span "as" ~notes:[ as_cast st ~ty ~operand ]
-
   let assignment_in_expression st =
     error st ~label:"an assignment has no value"
       ~notes:[ Help "make the assignment a statement of its own" ]
@@ -160,8 +151,7 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   (* What goes on a postfix expression. *)
   let postfix_first : Token.kind -> bool = function
-    | Token.LParen | LBracket | Dot | Arrow | PlusPlus | MinusMinus | Bang | As
-      ->
+    | Token.LParen | LBracket | Dot | Arrow | PlusPlus | MinusMinus | Bang ->
         true
     | _ -> false
 
@@ -337,7 +327,6 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Dot | Arrow -> postfix st (member st lhs)
     | Question when joined st 1 Token.Dot && is_ident (nth st 2) ->
         postfix st (optional_member st lhs)
-    | As -> postfix st (conversion st lhs)
     | PlusPlus | MinusMinus | Bang ->
         let m = open_before st lhs in
         advance st;
@@ -542,17 +531,6 @@ module Make (T : Grammar_intf.TYPES) = struct
     let m = open_before st lhs in
     optional_access st;
     advance_n st 3;
-    close st m C.ErrorTree
-
-  (* `x as T`, which the language does not have *)
-  and conversion st lhs =
-    let operand = { first = token_at st lhs; last = position st } in
-    let m = open_before st lhs in
-    let keyword = current st in
-    advance st;
-    let first = position st in
-    if type_first (nth st 0) then T.type_ st;
-    as_operator st keyword ~ty:{ first; last = position st } ~operand;
     close st m C.ErrorTree
 
   and braced st =

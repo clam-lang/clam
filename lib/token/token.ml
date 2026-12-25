@@ -77,7 +77,6 @@ let text ~name = function
   | Module -> "module"
   | Type -> "type"
   | Using -> "using"
-  | As -> "as"
   | LBracket -> "["
   | RBracket -> "]"
   | LParen -> "("
@@ -189,7 +188,6 @@ let keywords =
     Module;
     Type;
     Using;
-    As;
   ]
 
 (* C23 6.4.1: each of these is another spelling of a keyword. *)
@@ -224,7 +222,7 @@ let classify = function
   | Nullptr | Return | Short | Signed | Sizeof | Static_assert | Struct | Switch
   | True | Typedef | Typeof | Typeof_unqual | Union | Unsigned | Void | While
   | Atomic | Bitint | Complex | Decimal128 | Decimal32 | Decimal64 | Generic
-  | Imaginary | Defer | Module | Type | Using | As ->
+  | Imaginary | Defer | Module | Type | Using ->
       Keyword_token Other_keyword
   | LBracket | RBracket | LParen | RParen | LBrace | RBrace | Dot | DotDot
   | Ellipsis | Arrow | PlusPlus | MinusMinus | Amp | Star | Plus | Minus | Tilde

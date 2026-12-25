@@ -3932,7 +3932,6 @@ let%expect_test "C spellings that name their replacement" =
 typedef struct node { int v; } node_t;
 void f() {
   p->x = (int)y + (T)z + (T*)q;
-  a = b as long;
   c = (d, e);
   for (i = 0, j = 0; ; i++, j++) { }
   n = max<int>(a, b);
@@ -3984,17 +3983,6 @@ void f() {
                 ')'
                 EPath
                   Path 'q'
-            ';'
-          AssignStmt
-            EPath
-              Path 'a'
-            '='
-            ErrorTree
-              EPath
-                Path 'b'
-              'as'
-              Type
-                TyBasic 'long'
             ';'
           AssignStmt
             EPath
@@ -4067,10 +4055,9 @@ void f() {
     t:1:1: error: `typedef` is not supported
     t:2:1: error: `typedef` is not supported
     t:4:4: error: invalid operator `->`
-    t:5:9: error: invalid operator `as`
-    t:6:9: error: invalid operator `,`
-    t:8:10: error: type arguments without `::`
-    t:9:3: error: `typedef` is not supported
+    t:5:9: error: invalid operator `,`
+    t:7:10: error: type arguments without `::`
+    t:8:3: error: `typedef` is not supported
     |}]
 
 let%expect_test "parentheses that are not casts" =
@@ -5065,7 +5052,7 @@ void h() {
     }
     L: switch (int k = kind(); k) { }
     goto out; [[fallthrough]]; else g(); out: x = 1;
-    p->x = (int)y + (T)z + (T*)q + (b as long) + (d, e) + max<int>(a, b);
+    p->x = (int)y + (T)z + (T*)q + (d, e) + max<int>(a, b);
     for (i = 0, j = 0; ; i++, j++) { typedef int local; }
 }
 typedef unsigned long word;
@@ -5121,7 +5108,7 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
   [%expect
     {|
     1319 inputs, 0 failed
-    2044 inputs, 0 failed
+    2024 inputs, 0 failed
     1214 inputs, 0 failed
     |}]
 

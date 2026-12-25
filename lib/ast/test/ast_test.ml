@@ -404,18 +404,15 @@ void f() { #warning "todo"; log(#file, #func); #trace(); }|xx};
 let%expect_test "C spellings are errors, not other expressions" =
   show
     {xx|auto a = p->x + (int)y + (T)z;
-auto b = c as long;
 auto d = (e, f);
 auto g = (x)(y) + (a) - b;
 typedef int word;|xx};
   [%expect
     {|
     t:1:11: error: invalid operator `->`
-    t:2:12: error: invalid operator `as`
-    t:3:12: error: invalid operator `,`
-    t:5:1: error: `typedef` is not supported
+    t:2:12: error: invalid operator `,`
+    t:4:1: error: `typedef` is not supported
     (var auto inferred (a (+ (+ (. p x) (cast (type int) y)) (cast (either (type T) (expr T)) z))))
-    (var auto inferred (b <error>))
     (var auto inferred (d (paren <error>)))
     (var auto inferred (g (- (+ (call (paren x) y) (paren a)) b)))
     <error>
