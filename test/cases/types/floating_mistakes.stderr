@@ -66,7 +66,7 @@ error: expected a value of type `float`
     ┌─ floating_mistakes.c6:18:9
  18 │      x = d;
     │          ^ has type `double`
-    = how to convert `double` to `float` is not decided yet
+    = write the conversion: `#as(float, ...)`
 error: expected a value of type `double`
     ┌─ floating_mistakes.c6:19:9
  19 │      d = x;
@@ -81,7 +81,7 @@ error: expected a value of type `double`
     ┌─ floating_mistakes.c6:21:9
  21 │      d = l;
     │          ^ has type `long`
-    = how to convert `long` to `double` is not decided yet
+    = write the conversion: `#as(double, ...)`
 error: expected a value of type `double`
     ┌─ floating_mistakes.c6:22:9
  22 │      d = b;
@@ -125,7 +125,7 @@ error: both operands of `*` must have the same type
     ┌─ floating_mistakes.c6:30:6
  30 │      (l * d);
     │       ^^^^^ `long` and `double`
-    = neither type has every value of the other
+    = write the conversion: `#as(double, ...)`
 error: both operands of `*` must have the same type
     ┌─ floating_mistakes.c6:31:6
  31 │      (n * 0.5);

@@ -426,13 +426,12 @@ type-argument:
 `#as(T, x)` converts `x` to type `T`. It is a built-in macro (section 8); there is no conversion operator.
 
 - It is valid when every value of the type of `x` has a value in `T`, or when `x` coerces to `T`. `T` is the type required of `x`, so `#as(uint8_t, 5)` is valid and `#as(uint8_t, 300)` is an error.
-- Any other conversion is an error. A numeric conversion that can lose information is written with one of two other macros:
+- Any other conversion is an error, except to a floating type (below). A conversion to an integer type that can lose information is written with one of two other macros:
   - `#trunc(T, x)` converts an integer to the integer type `T` by keeping its low bits, as a conversion to an unsigned type does in C23.
   - `#narrow(T, x)` gives the same value in `T`, both integer types. That `T` can represent it is checked (see Checks).
   - Neither gives `x` a type: in `#trunc(uint8_t, 300)` the literal is an `int`. A `bool` is not an integer here, and is converted with `#as`.
-- A conversion to a floating type is valid with `#as` where C23 has it lose nothing: from `float` to `double`, and from an integer type whose every value the floating type has, such as `int` to `double` or `short` to `float`.
+- `#as` also converts any arithmetic type to any floating type, such as `long` to `double` and `double` to `float`. If the type does not have the value, the result is the nearest one it has, and an infinity for a value that is too large, as C23's Annex F has it.
 - From a floating type to an integer type, `#trunc(T, x)` drops the fraction, as a conversion does in C23, and `#narrow(T, x)` gives the same value. `#trunc(int, 3.7)` is 3, and `#narrow(int, 3.7)` is a failed check. That `T` has the result is checked for both; a NaN and an infinity never fit.
-- **Unspecified**: a conversion to a floating type that can lose something, such as `long` to `double` or `double` to `float`. A comparison, `x != 0`, gives a `bool`.
 - `#as` does not convert one pointer type to another, remove `const`, or convert between integers and pointers. Those are library functions (the `ptr` module).
 
 ### Coercions
@@ -1100,5 +1099,4 @@ C23 features not in the first version, to be decided later (bit-fields, `volatil
 Open questions carried from `DESIGN.md`:
 
 - Error handling, except that it uses a result type and `try`.
-- Conversions to a floating type that can lose something.
 - Whether part of a program can choose its own build mode.

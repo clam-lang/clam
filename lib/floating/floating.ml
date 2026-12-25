@@ -7,8 +7,8 @@ let is_odd value = Int64.equal (Int64.logand (Int64.bits_of_float value) 1L) 1L
 (* The `double` on the side of a value between two that is odd. Rounding it to
    a `float` gives what rounding the value itself does, which the nearest
    `double` does not. *)
-let odd_neighbour text nearest =
-  match Q.compare (Q.of_string text) (Q.of_float nearest) with
+let odd_neighbour value nearest =
+  match Q.compare value (Q.of_float nearest) with
   | 0 -> nearest
   | _ when is_odd nearest -> nearest
   | order -> if order > 0 then Float.succ nearest else Float.pred nearest
@@ -21,30 +21,27 @@ let of_literal ty text =
   match ty with
   | Double -> nearest
   | Float when is_far nearest -> round_to_float nearest
-  | Float -> round_to_float (odd_neighbour text nearest)
+  | Float -> round_to_float (odd_neighbour (Q.of_string text) nearest)
 
 let round ty value =
   match ty with Double -> value | Float -> round_to_float value
+
+let of_integer ty value =
+  let nearest = Z.to_float value in
+  match ty with
+  | Double -> nearest
+  | Float ->
+      let magnitude = Q.of_bigint (Z.abs value) in
+      Float.copy_sign
+        (round_to_float (odd_neighbour magnitude (Float.abs nearest)))
+        nearest
 
 let has ty value =
   let nearest = round ty (Z.to_float value) in
   Float.is_finite nearest && Z.equal (Z.of_float nearest) value
 
-let contains outer inner =
-  match (outer, inner) with
-  | Double, (Float | Double) | Float, Float -> true
-  | Float, Double -> false
-
-(* The bits of a significand. *)
-let precision = function Float -> 24 | Double -> 53
-
-let contains_integers ty integer =
-  let value_bits =
-    match Integer.sign integer with
-    | Signed -> Integer.width integer - 1
-    | Unsigned -> Integer.width integer
-  in
-  value_bits <= precision ty
+let wider a b =
+  match (a, b) with Float, Float -> Float | Double, _ | _, Double -> Double
 
 let truncate integer value =
   if Float.is_finite value then

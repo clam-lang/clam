@@ -783,7 +783,7 @@ and convert_exactly st e into (value : Typed.expr) =
   match (value.ty, into) with
   | Error, _ | _, Error -> invalid
   | from, _ when Ty.agrees from into -> value
-  | from, _ when Ty.widens ~from ~into -> typed (Convert value) into
+  | from, _ when Ty.converts ~from ~into -> typed (Convert value) into
   | from, _ when Ty.coerces ~from ~into -> coerce st e value ~into
   | from, _ -> reject st e (fun span -> Errors.no_conversion span ~from ~into)
 

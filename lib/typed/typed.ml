@@ -31,7 +31,7 @@ and desc =
   | Coerce of expr  (** to the type of the whole *)
   | Convert of expr
       (** a number or a `bool` to the type of the whole. An integer type keeps
-          the low bits, and a floating type has the value. *)
+          the low bits, and a floating type has the nearest value. *)
   | Narrow of { value : expr; at : Span.t }
       (** a number to the integer type of the whole, checked to have it *)
   | Truncate of { value : expr; at : Span.t }

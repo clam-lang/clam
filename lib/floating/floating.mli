@@ -12,11 +12,14 @@ val of_literal : t -> string -> float
 val has : t -> Z.t -> bool
 (** Whether the type has exactly that value. *)
 
-val contains : t -> t -> bool
-(** Whether the first type has every value of the second. *)
+val round : t -> float -> float
+(** The nearest value of the type, which is infinite for one that is too large.
+*)
 
-val contains_integers : t -> Integer.t -> bool
-(** Whether the type has every value of the integer type. *)
+val of_integer : t -> Z.t -> float
+(** The nearest value to an integer of any integer type. *)
+
+val wider : t -> t -> t
 
 val truncate : Integer.t -> float -> Z.t option
 (** Without its fraction, if the integer type has that. *)

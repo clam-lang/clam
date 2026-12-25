@@ -84,7 +84,7 @@ type expr =
   | Cast of ty * expr
       (** from a pointer to another pointer type, from an integer or a [Bool] to
           an integer type, keeping the low bits, or from a number or a [Bool] to
-          a floating type that has its value *)
+          the nearest value of a floating type *)
   | Narrow of {
       from : Integer.t;
       into : Integer.t;

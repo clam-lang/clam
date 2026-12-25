@@ -1,0 +1,29 @@
+module c = #include "<stdio.h>";
+
+float folded = #as(float, 16777217l);
+float folded_once = #as(float, 9007199791611905l);
+double large = 1e300;
+
+void show(double x) { c::printf(c"%.17g\n", x); }
+
+int main() {
+    long l = 9007199254740993;
+    show(#as(double, l));
+    l = -9007199254740995;
+    show(#as(double, l));
+    show(#as(double, 18446744073709551615ul));
+    l = 9007199791611905;
+    show(#as(double, #as(float, l)));
+    show(#as(double, folded_once));
+    int n = 16777219;
+    show(#as(double, #as(float, n)));
+    show(#as(double, folded));
+    show(#as(double, #as(float, large)));
+    double d = 0.1;
+    show(#as(double, #as(float, d)));
+    d = 1e300;
+    show(#as(double, #as(float, d)));
+    show(#as(double, #as(float, -d)));
+    show(#as(double, #as(float, 1 / d)));
+    return 0;
+}

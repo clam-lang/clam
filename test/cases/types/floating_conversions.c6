@@ -18,6 +18,8 @@ void f(int n, unsigned u, long l, int16_t s, float x, double d, bool b, int* p) 
     #as(float, n);
     #as(double, l);
     #as(float, d);
+    #as(float, l);
+    #as(double, #trunc(unsigned long, n));
     #as(int, d);
     #as(long, x);
     #as(bool, d);

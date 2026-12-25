@@ -91,10 +91,9 @@ let int_of = function
 
 let floating_of = function
   | Floating_value { value; _ } -> value
-  | (Int_value _ | Bool_value _) as value -> Z.to_float (int_of value)
-  | Null_value | Address _ | Struct_value _ | Text_value _ | Array_value _
-  | Zero_value | Slice_value _ ->
-      failwith "arithmetic on what is not a number"
+  | Int_value _ | Bool_value _ | Null_value | Address _ | Struct_value _
+  | Text_value _ | Array_value _ | Zero_value | Slice_value _ ->
+      failwith "a floating number of another type"
 
 (* Whether two addresses are equal is left to the program. *)
 let compare_constants op a b =
@@ -122,11 +121,12 @@ let negate = function
   | Int_value { ty; value } -> result ty (Z.neg value)
   | _ -> failwith "the negative of what is not a number"
 
-(* A floating type that a value is converted to has the value. *)
 let convert (into : Ty.t) value =
-  match into with
-  | Integer ty -> int_value ty (Integer.wrap ty (int_of value))
-  | Floating ty -> floating_value ty (floating_of value)
+  match (into, value) with
+  | Integer ty, _ -> int_value ty (Integer.wrap ty (int_of value))
+  | Floating ty, Floating_value { value; _ } ->
+      floating_value ty (Floating.round ty value)
+  | Floating ty, _ -> floating_value ty (Floating.of_integer ty (int_of value))
   | _ -> failwith "a conversion to what is not a number"
 
 let narrow ty = function

@@ -112,12 +112,10 @@ let rec coerces ~from ~into =
       | Abstract _ | Array _ | Slice _ | Error ) ) ->
       false
 
-let widens ~from ~into =
+let converts ~from ~into =
   match (from, into) with
   | Integer from, Integer into -> Integer.contains into from
-  | Integer from, Floating into -> Floating.contains_integers into from
-  | Floating from, Floating into -> Floating.contains into from
-  | Bool, (Integer _ | Floating _) -> true
+  | (Integer _ | Floating _ | Bool), Floating _ | Bool, Integer _ -> true
   | _ -> false
 
 let rec is_error = function

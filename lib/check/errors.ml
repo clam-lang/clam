@@ -32,12 +32,10 @@ let may_lose_fraction ty =
 (* What can be said of a number that is converted to another type of number. *)
 let number_note ~(from : Ty.t) ~(into : Ty.t) =
   match (from, into) with
-  | _ when Ty.widens ~from ~into -> written_as into
-  | Integer _, Integer _ -> may_lose into
-  | Floating _, Integer _ -> may_lose_fraction into
-  | _ ->
-      Format.asprintf "how to convert `%a` to `%a` is not decided yet" Ty.pp
-        from Ty.pp into
+  | _ when Ty.converts ~from ~into -> [ written_as into ]
+  | Integer _, Integer _ -> [ may_lose into ]
+  | Floating _, Integer _ -> [ may_lose_fraction into ]
+  | _ -> []
 
 let compare_with_zero = "compare it: `... != 0`"
 
@@ -59,7 +57,7 @@ let is_char ({ ty; _ } : Ty.slot) =
 let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   match (expected, found) with
   | (Integer _ | Floating _), (Integer _ | Floating _ | Bool) ->
-      [ number_note ~from:found ~into:expected ]
+      number_note ~from:found ~into:expected
   | Bool, (Integer _ | Floating _) -> [ compare_with_zero ]
   | (Pointer _ | Optional _), Integer _ -> [ use_nullptr ]
   | Pointer _, Optional _ -> [ may_be_null ]
@@ -88,10 +86,12 @@ let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
   match (lhs, rhs) with
   | (Pointer _ | Optional _), Integer _ | Integer _, (Pointer _ | Optional _) ->
       [ use_nullptr ]
-  | (Integer _ | Floating _), (Integer _ | Floating _) ->
-      if Ty.widens ~from:rhs ~into:lhs then [ written_as lhs ]
-      else if Ty.widens ~from:lhs ~into:rhs then [ written_as rhs ]
-      else [ "neither type has every value of the other" ]
+  | Integer a, Integer b when Integer.contains a b -> [ written_as lhs ]
+  | Integer a, Integer b when Integer.contains b a -> [ written_as rhs ]
+  | Integer _, Integer _ -> [ "neither type has every value of the other" ]
+  | Floating a, Floating b -> [ written_as (Floating (Floating.wider a b)) ]
+  | Floating _, Integer _ -> [ written_as lhs ]
+  | Integer _, Floating _ -> [ written_as rhs ]
   | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
       | Struct _ | Abstract _ | Array _ | Slice _ | Error ),
@@ -301,21 +301,10 @@ let conversion_arguments span macro =
     (Format.asprintf "`%s` must be given a type and a value: `%s(T, x)`" macro
        macro)
 
-(* Whether it is to a floating type and can lose something. *)
-let is_undecided_conversion ~(from : Ty.t) ~(into : Ty.t) =
-  match (from, into) with
-  | (Integer _ | Floating _), Floating _ -> not (Ty.widens ~from ~into)
-  | _ -> false
-
-let undecided_conversion span ~from ~into =
-  Diagnostic.not_decided span
-    (Format.asprintf "converting `%a` to `%a` is" Ty.pp from Ty.pp into)
-
-let no_exact_conversion span ~(from : Ty.t) ~(into : Ty.t) =
+let no_conversion span ~(from : Ty.t) ~(into : Ty.t) =
   let notes =
     match (from, into) with
-    | Integer _, Integer _ -> [ may_lose into ]
-    | Floating _, Integer _ -> [ may_lose_fraction into ]
+    | (Integer _ | Floating _), Integer _ -> number_note ~from ~into
     | (Integer _ | Floating _), Bool -> [ compare_with_zero ]
     | Optional _, Pointer _ -> [ may_be_null ]
     | _ -> []
@@ -325,16 +314,11 @@ let no_exact_conversion span ~(from : Ty.t) ~(into : Ty.t) =
     ~label:(Format.asprintf "from `%s` to `%s`" from into)
     ~notes "`#as` must be given a type that has every value of its operand's"
 
-let no_conversion span ~from ~into =
-  if is_undecided_conversion ~from ~into then
-    undecided_conversion span ~from ~into
-  else no_exact_conversion span ~from ~into
-
-let not_two_integers span macro ~(from : Ty.t) ~(into : Ty.t) =
+let not_integers span macro ~(from : Ty.t) ~(into : Ty.t) =
   let notes =
     match (from, into) with
     | (Integer _ | Floating _), Bool -> [ compare_with_zero ]
-    | _ when Ty.widens ~from ~into -> [ written_as into ]
+    | _ when Ty.converts ~from ~into -> [ written_as into ]
     | _ -> []
   in
   let from, into = pair from into in
@@ -342,11 +326,6 @@ let not_two_integers span macro ~(from : Ty.t) ~(into : Ty.t) =
     ~label:(Format.asprintf "from `%s` to `%s`" from into)
     ~notes
     (Format.asprintf "`%s` must convert a number to an integer type" macro)
-
-let not_integers span macro ~from ~into =
-  if is_undecided_conversion ~from ~into then
-    undecided_conversion span ~from ~into
-  else not_two_integers span macro ~from ~into
 
 let not_a_value span =
   Diagnostic.error span ~label:"has type `void`"
