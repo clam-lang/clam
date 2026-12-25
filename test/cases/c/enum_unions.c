@@ -1,14 +1,14 @@
 #include "clam.h"
 static const char* clam_file = "enum_unions.clm";
 
-struct clam_enum_unions_m38;
-struct clam_enum_unions_m13;
-struct clam_enum_unions_m38 { int clam_0; int clam_1; };
-struct clam_enum_unions_m13 { int clam_tag; union { int clam_0; struct clam_enum_unions_m38 clam_1; }; };
-extern int clam_enum_unions_area(struct clam_enum_unions_m13);
-extern void clam_enum_unions_grow(struct clam_enum_unions_m13*);
+struct clam_enum_unions_1;
+struct clam_enum_unions_Shape;
+struct clam_enum_unions_1 { int clam_0; int clam_1; };
+struct clam_enum_unions_Shape { int clam_tag; union { int clam_0; struct clam_enum_unions_1 clam_1; }; };
+extern int clam_enum_unions_area(struct clam_enum_unions_Shape);
+extern void clam_enum_unions_grow(struct clam_enum_unions_Shape*);
 
-int clam_enum_unions_area(struct clam_enum_unions_m13 clam_0_s) {
+int clam_enum_unions_area(struct clam_enum_unions_Shape clam_0_s) {
     {
         {
             {
@@ -32,7 +32,7 @@ int clam_enum_unions_area(struct clam_enum_unions_m13 clam_0_s) {
             }
             clam_end_4:;
             {
-                struct clam_enum_unions_m38 clam_5_r = clam_0_s.clam_1;
+                struct clam_enum_unions_1 clam_5_r = clam_0_s.clam_1;
                 return clam_mul_int(clam_5_r.clam_0, clam_5_r.clam_1, 6, 35);
             }
         }
@@ -44,9 +44,9 @@ int clam_enum_unions_area(struct clam_enum_unions_m13 clam_0_s) {
     clam_end_1:;
 }
 
-void clam_enum_unions_grow(struct clam_enum_unions_m13* clam_8_s) {
+void clam_enum_unions_grow(struct clam_enum_unions_Shape* clam_8_s) {
     {
-        struct clam_enum_unions_m13* clam_10_tmp = clam_8_s;
+        struct clam_enum_unions_Shape* clam_10_tmp = clam_8_s;
         {
             {
                 switch ((*clam_10_tmp).clam_tag) {
@@ -56,8 +56,8 @@ void clam_enum_unions_grow(struct clam_enum_unions_m13* clam_8_s) {
             }
             clam_end_11:;
             {
-                struct clam_enum_unions_m38* clam_12_r = (&(*clam_10_tmp).clam_1);
-                struct clam_enum_unions_m38* clam_13_tmp = clam_12_r;
+                struct clam_enum_unions_1* clam_12_r = (&(*clam_10_tmp).clam_1);
+                struct clam_enum_unions_1* clam_13_tmp = clam_12_r;
                 int clam_14_tmp = (*clam_13_tmp).clam_0;
                 (*clam_13_tmp).clam_0 = clam_add_int(clam_14_tmp, 1, 12, 28);
                 goto clam_end_9;
@@ -65,7 +65,7 @@ void clam_enum_unions_grow(struct clam_enum_unions_m13* clam_8_s) {
         }
         clam_end_15:;
         {
-            (*clam_8_s) = (struct clam_enum_unions_m13){.clam_tag = 2};
+            (*clam_8_s) = (struct clam_enum_unions_Shape){.clam_tag = 2};
         }
     }
     clam_end_9:;

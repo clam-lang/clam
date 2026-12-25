@@ -1,0 +1,9 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+int main() {
+    struct own::point a = own::one();
+    own::struct_point b = own::two();
+    c::printf(c"%d %d %d\n", a.x, b.y, b.z);
+    return 0;
+}

@@ -1,0 +1,3 @@
+type Pair = struct { int first; struct { int value; } second; };
+type Other = struct { struct { bool flag; } inner; };
+Pair pair();

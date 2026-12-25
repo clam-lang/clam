@@ -7,24 +7,20 @@ open Core
 let pp_module ppf id =
   let hash = Symbol.Module_id.path id |> Digest.string |> Digest.to_hex in
   Format.fprintf ppf "%s_%s"
-    (String.map
-       (function ('a' .. 'z' | 'A' .. 'Z' | '0' .. '9') as c -> c | _ -> '_')
-       (Symbol.Module_id.name id))
+    (C_name.part (Symbol.Module_id.name id))
     (String.take 8 hash)
 
 let pp_native ppf symbol =
   Format.fprintf ppf "clam_%a_%s" pp_module (Symbol.module_ symbol)
     (Symbol.name symbol)
 
-(* A struct's name says where its body is, which every module that uses it
-   agrees on. *)
-let pp_struct_name ppf id =
-  let open Symbol.Body_id in
-  Format.fprintf ppf "%a_%s%d" pp_module (module_ id)
-    (match origin id with Interface -> "i" | Implementation -> "m")
-    (start id)
+let pp_struct_name tags ppf id =
+  Format.fprintf ppf "%a_%s" pp_module
+    (Symbol.Body_id.module_ id)
+    (Tags.find id tags)
 
-let pp_struct ppf id = Format.fprintf ppf "struct clam_%a" pp_struct_name id
+let pp_struct tags ppf id =
+  Format.fprintf ppf "struct clam_%a" (pp_struct_name tags) id
 
 let pp_local ppf ({ index; name; _ } : local) =
   Format.fprintf ppf "clam_%d_%s" index name
@@ -48,45 +44,46 @@ let helper_suffix : Integer.t -> string = function
 
 (* Part of the names of array and slice types, which are alike in every module.
    Each kind of type starts in its own way, so no two types have one name. *)
-let rec pp_tag ppf = function
+let rec pp_tag tags ppf = function
   | Integer ty -> Format.pp_print_string ppf (helper_suffix ty)
   | Floating (Long_double _) -> Format.pp_print_string ppf "ldouble"
   | Floating ((Float | Double) as ty) -> Floating.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
   | Void_pointer -> Format.pp_print_string ppf "pointer"
   | Function_pointer -> Format.pp_print_string ppf "function"
-  | Pointer ty -> Format.fprintf ppf "to_%a" pp_tag ty
-  | Struct id -> Format.fprintf ppf "struct_%a" pp_struct_name id
+  | Pointer ty -> Format.fprintf ppf "to_%a" (pp_tag tags) ty
+  | Struct id -> Format.fprintf ppf "struct_%a" (pp_struct_name tags) id
   | Array { element; length } ->
-      Format.fprintf ppf "array%d_%a" length pp_tag element
-  | Slice element -> Format.fprintf ppf "slice_%a" pp_tag element
+      Format.fprintf ppf "array%d_%a" length (pp_tag tags) element
+  | Slice element -> Format.fprintf ppf "slice_%a" (pp_tag tags) element
 
-let rec pp_ty ppf = function
+let rec pp_ty tags ppf = function
   | Integer ty -> Integer.pp ppf ty
   | Floating ty -> Floating.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
-  | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
+  | Pointer ty -> Format.fprintf ppf "%a*" (pp_ty tags) ty
   | Void_pointer -> Format.pp_print_string ppf "void*"
   | Function_pointer -> Format.pp_print_string ppf "clam_function"
-  | Struct id -> pp_struct ppf id
-  | (Array _ | Slice _) as ty -> Format.fprintf ppf "struct clam_%a" pp_tag ty
+  | Struct id -> pp_struct tags ppf id
+  | (Array _ | Slice _) as ty ->
+      Format.fprintf ppf "struct clam_%a" (pp_tag tags) ty
 
 (* What a header declares can be a macro's name too, which the parentheses keep
    from being called. An array or a pointer has another type here than in the
    header, so a variable is seen as one of the type it has here. *)
-let pp_global ppf = function
+let pp_global tags ppf = function
   | Native symbol -> pp_native ppf symbol
   | C_symbol name -> Format.fprintf ppf "clam_extern_%s" name
   | Header_function { name; _ } -> Format.fprintf ppf "(%s)" name
   | Header_variable { name; ty } ->
-      Format.fprintf ppf "(*(%a*)&(%s))" pp_ty ty name
+      Format.fprintf ppf "(*(%a*)&(%s))" (pp_ty tags) ty name
 
 let pp_symbol ppf = function
   | C_symbol name -> Format.fprintf ppf " CLAM_SYMBOL(\"%s\")" name
   | Native _ | Header_function _ | Header_variable _ -> ()
 
-let pp_result ppf = function
-  | Some ty -> pp_ty ppf ty
+let pp_result tags ppf = function
+  | Some ty -> pp_ty tags ppf ty
   | None -> Format.pp_print_string ppf "void"
 
 let pp_commas pp ppf list =
@@ -163,50 +160,53 @@ let pp_case pp ppf (case : member) tag payload =
     (Format.pp_print_option pp_payload)
     payload
 
-let rec pp_constant ppf = function
+let rec pp_constant tags ppf = function
   | Bool_value b -> Format.pp_print_bool ppf b
   | Integer_value { ty; value } -> pp_integer ppf ty value
   | Floating_value { ty; value } -> pp_floating ty ppf value
   | Null -> Format.pp_print_string ppf "((void*)0)"
-  | Function global -> Format.fprintf ppf "((clam_function)%a)" pp_global global
-  | Address address -> pp_address ppf address
+  | Function global ->
+      Format.fprintf ppf "((clam_function)%a)" (pp_global tags) global
+  | Address address -> pp_address tags ppf address
   | Text { element; units } -> pp_text ppf element units
   | Struct_value values ->
-      Format.fprintf ppf "{%a}" (pp_commas pp_constant) values
+      Format.fprintf ppf "{%a}" (pp_commas (pp_constant tags)) values
   | Union_value { member; value } ->
-      Format.fprintf ppf "{.%a = %a}" pp_member member pp_constant value
+      Format.fprintf ppf "{.%a = %a}" pp_member member (pp_constant tags) value
   | Case_value { case; tag; payload } ->
-      pp_case pp_constant ppf case tag payload
+      pp_case (pp_constant tags) ppf case tag payload
   | Array_value values ->
-      Format.fprintf ppf "{{%a}}" (pp_commas pp_constant) values
+      Format.fprintf ppf "{{%a}}" (pp_commas (pp_constant tags)) values
   | Zero_value -> Format.pp_print_string ppf "{}"
   | Slice_value { element; elements; length } ->
-      Format.fprintf ppf "{%a, %dUL}" (pp_elements element) elements length
+      Format.fprintf ppf "{%a, %dUL}" (pp_elements tags element) elements length
 
-and pp_address ppf { global; path } =
+and pp_address tags ppf { global; path } =
   let pp_step ppf = function
     | To_member member -> Format.fprintf ppf ".%a" pp_member member
     | To_element index -> Format.fprintf ppf ".clam_0[%d]" index
   in
-  Format.fprintf ppf "(&%a%a)" pp_global global
+  Format.fprintf ppf "(&%a%a)" (pp_global tags) global
     (fun ppf -> List.iter (pp_step ppf))
     path
 
 (* An array in braces after its type lasts as long as the program, outside a
    function. *)
-and pp_elements element ppf = function
-  | Unnamed [] -> pp_pointer_to_nothing ppf element
+and pp_elements tags element ppf = function
+  | Unnamed [] -> pp_pointer_to_nothing tags ppf element
   | Unnamed values ->
-      Format.fprintf ppf "(%a[]){%a}" pp_ty element (pp_commas pp_constant)
+      Format.fprintf ppf "(%a[]){%a}" (pp_ty tags) element
+        (pp_commas (pp_constant tags))
         values
-  | Starting_at address -> pp_address ppf address
+  | Starting_at address -> pp_address tags ppf address
   | Text_units units -> (
       match element with
       | Integer element -> pp_text ppf element units
       | _ -> failwith "text of what is not a character")
 
-and pp_pointer_to_nothing ppf element =
-  Format.fprintf ppf "((%a*)alignof(%a))" pp_ty element pp_ty element
+and pp_pointer_to_nothing tags ppf element =
+  Format.fprintf ppf "((%a*)alignof(%a))" (pp_ty tags) element (pp_ty tags)
+    element
 
 type spelling = Infix of string | Helper of string
 
@@ -233,105 +233,116 @@ let sign_suffix ty =
 let pp_position ppf ({ line; column } : position) =
   Format.fprintf ppf "%d, %d" line column
 
-let rec pp_expr ppf = function
-  | Constant constant -> pp_constant ppf constant
-  | Load place -> pp_place ppf place
-  | Address_of place -> Format.fprintf ppf "(&%a)" pp_place place
+let rec pp_expr tags ppf = function
+  | Constant constant -> pp_constant tags ppf constant
+  | Load place -> pp_place tags ppf place
+  | Address_of place -> Format.fprintf ppf "(&%a)" (pp_place tags) place
   | Member_of (e, member) ->
-      Format.fprintf ppf "%a.%a" pp_expr e pp_member member
+      Format.fprintf ppf "%a.%a" (pp_expr tags) e pp_member member
   | Make_struct (id, values) ->
-      Format.fprintf ppf "(%a){%a}" pp_struct id (pp_commas pp_expr) values
+      Format.fprintf ppf "(%a){%a}" (pp_struct tags) id
+        (pp_commas (pp_expr tags))
+        values
   | Make_union { id; member; value } ->
-      Format.fprintf ppf "(%a){.%a = %a}" pp_struct id pp_member member pp_expr
-        value
+      Format.fprintf ppf "(%a){.%a = %a}" (pp_struct tags) id pp_member member
+        (pp_expr tags) value
   | Make_case { id; case; tag; payload } ->
-      Format.fprintf ppf "(%a)" pp_struct id;
-      pp_case pp_expr ppf case tag payload
+      Format.fprintf ppf "(%a)" (pp_struct tags) id;
+      pp_case (pp_expr tags) ppf case tag payload
   | Make_array { element; values } ->
       let ty = Array { element; length = List.length values } in
-      Format.fprintf ppf "(%a){{%a}}" pp_ty ty (pp_commas pp_expr) values
-  | Zero ty -> Format.fprintf ppf "(%a){}" pp_ty ty
+      Format.fprintf ppf "(%a){{%a}}" (pp_ty tags) ty
+        (pp_commas (pp_expr tags))
+        values
+  | Zero ty -> Format.fprintf ppf "(%a){}" (pp_ty tags) ty
   | Make_slice { element; pointer; length } ->
-      Format.fprintf ppf "(%a){%a, %a}" pp_ty (Slice element) pp_expr pointer
-        pp_expr length
-  | Pointer_to_nothing element -> pp_pointer_to_nothing ppf element
-  | Slice_pointer slice -> Format.fprintf ppf "%a.clam_0" pp_expr slice
-  | Slice_length slice -> Format.fprintf ppf "%a.clam_1" pp_expr slice
+      Format.fprintf ppf "(%a){%a, %a}" (pp_ty tags) (Slice element)
+        (pp_expr tags) pointer (pp_expr tags) length
+  | Pointer_to_nothing element -> pp_pointer_to_nothing tags ppf element
+  | Slice_pointer slice -> Format.fprintf ppf "%a.clam_0" (pp_expr tags) slice
+  | Slice_length slice -> Format.fprintf ppf "%a.clam_1" (pp_expr tags) slice
   | Check_position { kind; ty; value; limit; at } ->
       Format.fprintf ppf "%s_%s(%a, %a, %a)" (position_helper kind)
-        (sign_suffix ty) pp_expr value pp_expr limit pp_position at
-  | Cast (ty, e) -> Format.fprintf ppf "((%a)%a)" pp_ty ty pp_expr e
+        (sign_suffix ty) (pp_expr tags) value (pp_expr tags) limit pp_position
+        at
+  | Cast (ty, e) ->
+      Format.fprintf ppf "((%a)%a)" (pp_ty tags) ty (pp_expr tags) e
   | Assert_present { ty; pointer; at } ->
-      Format.fprintf ppf "((%a)clam_present(%a, %a))" pp_ty ty pp_expr pointer
-        pp_position at
-  | Arith { op; ty; lhs; rhs; at } -> pp_arith ppf (spelling op) ty lhs rhs ~at
-  | In_range { ty; value; range; at } -> pp_in_range ppf ty range value ~at
+      Format.fprintf ppf "((%a)clam_present(%a, %a))" (pp_ty tags) ty
+        (pp_expr tags) pointer pp_position at
+  | Arith { op; ty; lhs; rhs; at } ->
+      pp_arith tags ppf (spelling op) ty lhs rhs ~at
+  | In_range { ty; value; range; at } -> pp_in_range tags ppf ty range value ~at
   | Floating_to_integer { from; into; value; at } ->
-      pp_to_integer ppf from into value ~at
+      pp_to_integer tags ppf from into value ~at
   (* C promotes the operand, which gives bits the type does not have. *)
-  | Bit_not (ty, e) -> Format.fprintf ppf "((%a)~%a)" Integer.pp ty pp_expr e
+  | Bit_not (ty, e) ->
+      Format.fprintf ppf "((%a)~%a)" Integer.pp ty (pp_expr tags) e
   | Floating_arith (op, a, b) ->
-      Format.fprintf ppf "(%a %s %a)" pp_expr a
+      Format.fprintf ppf "(%a %s %a)" (pp_expr tags) a
         (Floating.operator_text op)
-        pp_expr b
-  | Floating_negate e -> Format.fprintf ppf "(-%a)" pp_expr e
+        (pp_expr tags) b
+  | Floating_negate e -> Format.fprintf ppf "(-%a)" (pp_expr tags) e
   | Compare (op, a, b) ->
-      Format.fprintf ppf "(%a %s %a)" pp_expr a (Operator.compare_text op)
-        pp_expr b
-  | Is_nonzero e -> Format.fprintf ppf "(%a != 0)" pp_expr e
-  | Not e -> Format.fprintf ppf "(!%a)" pp_expr e
+      Format.fprintf ppf "(%a %s %a)" (pp_expr tags) a
+        (Operator.compare_text op) (pp_expr tags) b
+  | Is_nonzero e -> Format.fprintf ppf "(%a != 0)" (pp_expr tags) e
+  | Not e -> Format.fprintf ppf "(!%a)" (pp_expr tags) e
   | Select { condition; then_; else_ } ->
-      Format.fprintf ppf "(%a ? %a : %a)" pp_expr condition pp_expr then_
-        pp_expr else_
+      Format.fprintf ppf "(%a ? %a : %a)" (pp_expr tags) condition
+        (pp_expr tags) then_ (pp_expr tags) else_
 
-and pp_place ppf : place -> unit = function
+and pp_place tags ppf : place -> unit = function
   | Local local -> pp_local ppf local
-  | Global global -> pp_global ppf global
-  | Volatile place -> pp_volatile ppf place
-  | Deref e -> Format.fprintf ppf "(*%a)" pp_expr e
+  | Global global -> pp_global tags ppf global
+  | Volatile place -> pp_volatile tags ppf place
+  | Deref e -> Format.fprintf ppf "(*%a)" (pp_expr tags) e
   | Member (place, member) | Payload (place, member) ->
-      Format.fprintf ppf "%a.%a" pp_place place pp_member member
-  | Tag place -> Format.fprintf ppf "%a.clam_tag" pp_place place
+      Format.fprintf ppf "%a.%a" (pp_place tags) place pp_member member
+  | Tag place -> Format.fprintf ppf "%a.clam_tag" (pp_place tags) place
   | Element (place, index) ->
-      Format.fprintf ppf "%a.clam_0[%a]" pp_place place pp_expr index
+      Format.fprintf ppf "%a.clam_0[%a]" (pp_place tags) place (pp_expr tags)
+        index
   | Pointed_element (pointer, index) ->
-      Format.fprintf ppf "%a[%a]" pp_expr pointer pp_expr index
+      Format.fprintf ppf "%a[%a]" (pp_expr tags) pointer (pp_expr tags) index
 
 (* C23 makes an access through a `volatile` lvalue a volatile one, whatever the
    object was declared as. A bit-field has no address, so it is the outermost
    place that is seen as `volatile`. *)
-and pp_volatile ppf : place -> unit = function
+and pp_volatile tags ppf : place -> unit = function
   | (Local _ | Global _) as place ->
-      Format.fprintf ppf "(*(volatile typeof(%a)*)&%a)" pp_place place pp_place
-        place
-  | Volatile place -> pp_volatile ppf place
+      Format.fprintf ppf "(*(volatile typeof(%a)*)&%a)" (pp_place tags) place
+        (pp_place tags) place
+  | Volatile place -> pp_volatile tags ppf place
   | Deref e ->
-      Format.fprintf ppf "(*(volatile typeof(*%a)*)%a)" pp_expr e pp_expr e
+      Format.fprintf ppf "(*(volatile typeof(*%a)*)%a)" (pp_expr tags) e
+        (pp_expr tags) e
   | Pointed_element (pointer, index) ->
-      Format.fprintf ppf "((volatile typeof(*%a)*)%a)[%a]" pp_expr pointer
-        pp_expr pointer pp_expr index
+      Format.fprintf ppf "((volatile typeof(*%a)*)%a)[%a]" (pp_expr tags)
+        pointer (pp_expr tags) pointer (pp_expr tags) index
   | Member (place, member) | Payload (place, member) ->
-      Format.fprintf ppf "%a.%a" pp_volatile place pp_member member
-  | Tag place -> Format.fprintf ppf "%a.clam_tag" pp_volatile place
+      Format.fprintf ppf "%a.%a" (pp_volatile tags) place pp_member member
+  | Tag place -> Format.fprintf ppf "%a.clam_tag" (pp_volatile tags) place
   | Element (place, index) ->
-      Format.fprintf ppf "%a.clam_0[%a]" pp_volatile place pp_expr index
+      Format.fprintf ppf "%a.clam_0[%a]" (pp_volatile tags) place (pp_expr tags)
+        index
 
 (* The checks are made in the widest type of the operand's sign. *)
-and pp_in_range ppf ty { Integer.from = min; to_ = max } value ~at =
+and pp_in_range tags ppf ty { Integer.from = min; to_ = max } value ~at =
   let widest sign : Integer.t = Ranked (Long_long, sign) in
   let pp_max ppf () = pp_integer ppf (widest Unsigned) max in
   match Integer.sign ty with
   | Signed ->
       Format.fprintf ppf "((%a)clam_stored_signed(%a, %a, %a, %a))" Integer.pp
-        ty pp_expr value
+        ty (pp_expr tags) value
         (fun ppf -> pp_integer ppf (widest Signed))
         min pp_max () pp_position at
   | Unsigned ->
       Format.fprintf ppf "((%a)clam_stored_unsigned(%a, %a, %a))" Integer.pp ty
-        pp_expr value pp_max () pp_position at
+        (pp_expr tags) value pp_max () pp_position at
 
 (* The checks of a `float` are made as a `double`, which has its values. *)
-and pp_to_integer ppf from into value ~at =
+and pp_to_integer tags ppf from into value ~at =
   let from, long =
     match (from : Floating.t) with
     | Float | Double -> (Floating.Double, "")
@@ -339,22 +350,23 @@ and pp_to_integer ppf from into value ~at =
   in
   let { Floating.above; below } = Floating.truncatable into ~from in
   Format.fprintf ppf "((%a)clam_to_integer%s_%s(%a, %a, %a, %a))" Integer.pp
-    into long (sign_suffix into) pp_expr value (pp_floating from) above
+    into long (sign_suffix into) (pp_expr tags) value (pp_floating from) above
     (pp_floating from) below pp_position at
 
-and pp_arith ppf spelling ty a b ~at =
+and pp_arith tags ppf spelling ty a b ~at =
   match spelling with
-  | Infix text -> Format.fprintf ppf "(%a %s %a)" pp_expr a text pp_expr b
+  | Infix text ->
+      Format.fprintf ppf "(%a %s %a)" (pp_expr tags) a text (pp_expr tags) b
   | Helper name ->
-      Format.fprintf ppf "%s_%s(%a, %a, %a)" name (helper_suffix ty) pp_expr a
-        pp_expr b pp_position at
+      Format.fprintf ppf "%s_%s(%a, %a, %a)" name (helper_suffix ty)
+        (pp_expr tags) a (pp_expr tags) b pp_position at
 
-let pp_params ppf { params; is_variadic; result = _ } =
+let pp_params tags ppf { params; is_variadic; result = _ } =
   let rest = if is_variadic then ", ..." else "" in
-  Format.fprintf ppf "(%a%s)" (pp_commas pp_ty) params rest
+  Format.fprintf ppf "(%a%s)" (pp_commas (pp_ty tags)) params rest
 
-let pp_declaration ppf (local : local) =
-  Format.fprintf ppf "%a %a" pp_ty local.ty pp_local local
+let pp_declaration tags ppf (local : local) =
+  Format.fprintf ppf "%a %a" (pp_ty tags) local.ty pp_local local
 
 (* Those after the last parameter are variable arguments. *)
 let rec with_types params args =
@@ -363,66 +375,77 @@ let rec with_types params args =
   | [], args -> List.map (fun arg -> (None, arg)) args
   | _ :: _, [] -> failwith "a call with too few arguments"
 
-let rec pp_stmt ppf = function
-  | Declare (local, None) -> Format.fprintf ppf "%a;" pp_declaration local
+let rec pp_stmt tags ppf = function
+  | Declare (local, None) ->
+      Format.fprintf ppf "%a;" (pp_declaration tags) local
   | Declare (local, Some e) ->
-      Format.fprintf ppf "%a = %a;" pp_declaration local pp_expr e
-  | Assign (place, e) -> Format.fprintf ppf "%a = %a;" pp_place place pp_expr e
-  | Call { result; callee; args } -> pp_call ppf result callee args
-  | Discard e -> Format.fprintf ppf "(void)%a;" pp_expr e
+      Format.fprintf ppf "%a = %a;" (pp_declaration tags) local (pp_expr tags) e
+  | Assign (place, e) ->
+      Format.fprintf ppf "%a = %a;" (pp_place tags) place (pp_expr tags) e
+  | Call { result; callee; args } -> pp_call tags ppf result callee args
+  | Discard e -> Format.fprintf ppf "(void)%a;" (pp_expr tags) e
   | If { condition; then_; else_ = [] } ->
-      Format.fprintf ppf "if (%a) %a" pp_expr condition pp_block then_
+      Format.fprintf ppf "if (%a) %a" (pp_expr tags) condition (pp_block tags)
+        then_
   | If { condition; then_; else_ } ->
-      Format.fprintf ppf "if (%a) %a else %a" pp_expr condition pp_block then_
-        pp_block else_
+      Format.fprintf ppf "if (%a) %a else %a" (pp_expr tags) condition
+        (pp_block tags) then_ (pp_block tags) else_
   | Loop { label; body } ->
-      Format.fprintf ppf "while (true) %a@,%a:;" pp_block body pp_label label
+      Format.fprintf ppf "while (true) %a@,%a:;" (pp_block tags) body pp_label
+        label
   | Labeled (label, body) ->
-      Format.fprintf ppf "%a@,%a:;" pp_block body pp_label label
+      Format.fprintf ppf "%a@,%a:;" (pp_block tags) body pp_label label
   | Break label -> pp_break ppf label
   | Fail { failure; at } ->
       Format.fprintf ppf "clam_fail(clam_file, %a, \"%s\");" pp_position at
         (failure_text failure)
-  | Switch { value; cases; default } -> pp_switch ppf value cases default
-  | Block body -> pp_block ppf body
+  | Switch { value; cases; default } -> pp_switch tags ppf value cases default
+  | Block body -> pp_block tags ppf body
   | Return None -> Format.pp_print_string ppf "return;"
-  | Return (Some e) -> Format.fprintf ppf "return %a;" pp_expr e
+  | Return (Some e) -> Format.fprintf ppf "return %a;" (pp_expr tags) e
 
 and pp_break ppf label = Format.fprintf ppf "goto %a;" pp_label label
 
-and pp_switch ppf value cases default =
+and pp_switch tags ppf value cases default =
   let pp_constants ppf =
-    List.iter (Format.fprintf ppf "case %a: " pp_constant)
+    List.iter (Format.fprintf ppf "case %a: " (pp_constant tags))
   in
   let pp_case ppf (constants, label) =
     Format.fprintf ppf "@;<0 4>%a%a" pp_constants constants pp_break label
   in
-  Format.fprintf ppf "switch (%a) {%a@;<0 4>default: %a@,}" pp_expr value
+  Format.fprintf ppf "switch (%a) {%a@;<0 4>default: %a@,}" (pp_expr tags) value
     (fun ppf -> List.iter (pp_case ppf))
     cases pp_break default
 
-and pp_call ppf result callee args =
-  let pp_result ppf = Option.iter (Format.fprintf ppf "%a = " pp_declaration) in
+and pp_call tags ppf result callee args =
+  let pp_result ppf =
+    Option.iter (Format.fprintf ppf "%a = " (pp_declaration tags))
+  in
   let pp_value ppf =
     match (callee, result) with
     | ( (Direct (Header_function _) | Header_expression _),
         Some ({ ty; _ } : local) ) ->
-        pp_from_header ppf ty (fun ppf -> pp_called ppf callee args)
+        pp_from_header tags ppf ty (fun ppf -> pp_called tags ppf callee args)
     | (Direct _ | Through _ | Header_expression _), _ ->
-        pp_called ppf callee args
+        pp_called tags ppf callee args
   in
   Format.fprintf ppf "%a%t;" pp_result result pp_value
 
-and pp_called ppf callee args =
+and pp_called tags ppf callee args =
   match callee with
   | Direct (Header_function { params; _ } as global) ->
-      Format.fprintf ppf "%a(%a)" pp_global global (pp_commas pp_argument)
+      Format.fprintf ppf "%a(%a)" (pp_global tags) global
+        (pp_commas (pp_argument tags))
         (with_types params args)
   | Direct global ->
-      Format.fprintf ppf "%a(%a)" pp_global global (pp_commas pp_expr) args
+      Format.fprintf ppf "%a(%a)" (pp_global tags) global
+        (pp_commas (pp_expr tags))
+        args
   | Through { pointer; signature = { result; _ } as signature } ->
-      Format.fprintf ppf "((%a (*)%a)%a)(%a)" pp_result result pp_params
-        signature pp_expr pointer (pp_commas pp_expr) args
+      Format.fprintf ppf "((%a (*)%a)%a)(%a)" (pp_result tags) result
+        (pp_params tags) signature (pp_expr tags) pointer
+        (pp_commas (pp_expr tags))
+        args
   | Header_expression { text; gives = Value } -> Format.fprintf ppf "(%s)" text
   | Header_expression { text; gives = Pointer_to_place } ->
       Format.fprintf ppf "&(%s)" text
@@ -430,43 +453,46 @@ and pp_called ppf callee args =
 (* The structs of a header have a type of their own here, as an array in one is
    a value, with the same layout. So a pointer is converted, and a struct is
    read as one of the other type. *)
-and pp_from_header ppf ty pp_value =
+and pp_from_header tags ppf ty pp_value =
   match ty with
   | Integer _ | Floating _ | Bool -> pp_value ppf
   | Pointer _ | Void_pointer | Function_pointer ->
-      Format.fprintf ppf "(%a)%t" pp_ty ty pp_value
+      Format.fprintf ppf "(%a)%t" (pp_ty tags) ty pp_value
   | Struct _ | Array _ | Slice _ ->
-      Format.fprintf ppf "*(%a*)(typeof(%t)[1]){%t}" pp_ty ty pp_value pp_value
+      Format.fprintf ppf "*(%a*)(typeof(%t)[1]){%t}" (pp_ty tags) ty pp_value
+        pp_value
 
 (* C converts `void*` to any pointer. *)
-and pp_argument ppf (param, value) =
+and pp_argument tags ppf (param, value) =
   match param with
-  | None | Some ((Integer _ | Floating _ | Bool), _) -> pp_expr ppf value
+  | None | Some ((Integer _ | Floating _ | Bool), _) -> pp_expr tags ppf value
   | Some ((Pointer _ | Void_pointer | Function_pointer), _) ->
-      Format.fprintf ppf "(void*)%a" pp_expr value
+      Format.fprintf ppf "(void*)%a" (pp_expr tags) value
   | Some (((Struct _ | Array _ | Slice _) as ty), written) ->
-      Format.fprintf ppf "*(typeof(%s)*)(%a[1]){%a}" written pp_ty ty pp_expr
-        value
+      Format.fprintf ppf "*(typeof(%s)*)(%a[1]){%a}" written (pp_ty tags) ty
+        (pp_expr tags) value
 
-and pp_block ppf body =
+and pp_block tags ppf body =
   Format.fprintf ppf "{%a@,}"
-    (fun ppf -> List.iter (Format.fprintf ppf "@;<0 4>@[<v>%a@]" pp_stmt))
+    (fun ppf ->
+      List.iter (Format.fprintf ppf "@;<0 4>@[<v>%a@]" (pp_stmt tags)))
     body
 
-let pp_import ppf = function
+let pp_import tags ppf = function
   | Import_function (global, ({ result; _ } as signature)) ->
-      Format.fprintf ppf "extern %a %a%a%a;@," pp_result result pp_global global
-        pp_params signature pp_symbol global
+      Format.fprintf ppf "extern %a %a%a%a;@," (pp_result tags) result
+        (pp_global tags) global (pp_params tags) signature pp_symbol global
   | Import_address global ->
-      Format.fprintf ppf "extern void %a()%a;@," pp_global global pp_symbol
-        global
+      Format.fprintf ppf "extern void %a()%a;@," (pp_global tags) global
+        pp_symbol global
   | Import_variable (global, ty) ->
-      Format.fprintf ppf "extern %a %a%a;@," pp_ty ty pp_global global pp_symbol
-        global
+      Format.fprintf ppf "extern %a %a%a;@," (pp_ty tags) ty (pp_global tags)
+        global pp_symbol global
   | Import_header _ -> ()
 
-let pp_variable ppf ({ symbol; ty; value } : variable) =
-  Format.fprintf ppf "%a %a = %a;@," pp_ty ty pp_native symbol pp_constant value
+let pp_variable tags ppf ({ symbol; ty; value } : variable) =
+  Format.fprintf ppf "%a %a = %a;@," (pp_ty tags) ty pp_native symbol
+    (pp_constant tags) value
 
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function
@@ -474,24 +500,27 @@ let type_of : Aggregates.t -> ty = function
   | Array { element; length } -> Array { element; length }
   | Slice element -> Slice element
 
-let pp_type_declaration ppf aggregate =
-  Format.fprintf ppf "%a;@," pp_ty (type_of aggregate)
+let pp_type_declaration tags ppf aggregate =
+  Format.fprintf ppf "%a;@," (pp_ty tags) (type_of aggregate)
 
-let pp_numbered ppf index ty = Format.fprintf ppf " %a clam_%d;" pp_ty ty index
+let pp_numbered tags ppf index ty =
+  Format.fprintf ppf " %a clam_%d;" (pp_ty tags) ty index
 
-let pp_field ppf index = function
-  | Whole ty -> pp_numbered ppf index ty
+let pp_field tags ppf index = function
+  | Whole ty -> pp_numbered tags ppf index ty
   | Bits { ty; width } ->
-      Format.fprintf ppf " %a clam_%d : %d;" pp_ty ty index width
-  | Padding { ty; width } -> Format.fprintf ppf " %a : %d;" pp_ty ty width
+      Format.fprintf ppf " %a clam_%d : %d;" (pp_ty tags) ty index width
+  | Padding { ty; width } ->
+      Format.fprintf ppf " %a : %d;" (pp_ty tags) ty width
 
-let pp_members ppf : Aggregates.t -> unit = function
+let pp_members tags ppf : Aggregates.t -> unit = function
   | Opaque _ -> ()
-  | Struct { body = Members members; _ } -> List.iteri (pp_field ppf) members
+  | Struct { body = Members members; _ } ->
+      List.iteri (pp_field tags ppf) members
   (* Every type that has a body is a struct in C. *)
   | Struct { body = Alternatives members; _ } ->
       Format.fprintf ppf " union {%a };"
-        (fun ppf -> List.iteri (pp_field ppf))
+        (fun ppf -> List.iteri (pp_field tags ppf))
         members
   | Struct { body = Cases { tag; payloads }; _ } ->
       Format.fprintf ppf " %a clam_tag;" Integer.pp tag;
@@ -499,18 +528,19 @@ let pp_members ppf : Aggregates.t -> unit = function
       if List.exists Option.is_some payloads then
         Format.fprintf ppf " union {%a };"
           (fun ppf ->
-            List.iteri (fun index -> Option.iter (pp_numbered ppf index)))
+            List.iteri (fun index -> Option.iter (pp_numbered tags ppf index)))
           payloads
   | Array { element; length } ->
-      Format.fprintf ppf " %a clam_0[%d];" pp_ty element length
+      Format.fprintf ppf " %a clam_0[%d];" (pp_ty tags) element length
   | Slice element ->
-      Format.fprintf ppf " %a* clam_0; %a clam_1;" pp_ty element Integer.pp
+      Format.fprintf ppf " %a* clam_0; %a clam_1;" (pp_ty tags) element
+        Integer.pp
         (Ranked (Long, Unsigned))
 
-let pp_type_definition ppf (aggregate : Aggregates.t) =
+let pp_type_definition tags ppf (aggregate : Aggregates.t) =
   let pp_plain ppf () =
-    Format.fprintf ppf "%a {%a };@," pp_ty (type_of aggregate) pp_members
-      aggregate
+    Format.fprintf ppf "%a {%a };@," (pp_ty tags) (type_of aggregate)
+      (pp_members tags) aggregate
   in
   match aggregate with
   | Opaque _ -> ()
@@ -519,9 +549,10 @@ let pp_type_definition ppf (aggregate : Aggregates.t) =
         pp_plain ()
   | Struct { packing = None; _ } | Array _ | Slice _ -> pp_plain ppf ()
 
-let pp_function ppf { symbol; params; result; body } =
-  Format.fprintf ppf "@,%a %a(%a) %a@," pp_result result pp_native symbol
-    (pp_commas pp_declaration) params pp_block body
+let pp_function tags ppf { symbol; params; result; body } =
+  Format.fprintf ppf "@,%a %a(%a) %a@," (pp_result tags) result pp_native symbol
+    (pp_commas (pp_declaration tags))
+    params (pp_block tags) body
 
 let pp_all pp ppf list = List.iter (pp ppf) list
 
@@ -529,6 +560,7 @@ let pp_all pp ppf list = List.iter (pp ppf) list
 let emit ~root
     ({ file; imports; variables; functions; headers; structs = _ } as core) =
   let types = Aggregates.used core in
+  let tags = Tags.of_aggregates types in
   let buffer = Buffer.create 1024 in
   let ppf = Format.formatter_of_buffer buffer in
   Format.pp_set_geometry ppf ~max_indent:100_000 ~margin:100_001;
@@ -537,11 +569,16 @@ let emit ~root
      %a;@.%s@.@[<v>%a%a%a%a%a@]@."
     pp_string file
     (C_include.include_all ~root (C_include.imports headers))
-    (pp_all pp_type_declaration)
+    (pp_all (pp_type_declaration tags))
     types
-    (pp_all pp_type_definition)
-    types (pp_all pp_import) imports (pp_all pp_variable) variables
-    (pp_all pp_function) functions;
+    (pp_all (pp_type_definition tags))
+    types
+    (pp_all (pp_import tags))
+    imports
+    (pp_all (pp_variable tags))
+    variables
+    (pp_all (pp_function tags))
+    functions;
   Buffer.contents buffer
 
 (* Stops the C compiler if its types are not those the program was checked
@@ -579,7 +616,7 @@ let entry_point ~main parameters =
       let args = Slice (Pointer (Integer (Plain_char Signed))) in
       Format.asprintf
         "\nint main(int argc, char** argv) { return %a((%a){argv, argc}); }\n"
-        pp_native main pp_ty args
+        pp_native main (pp_ty Tags.empty) args
 
 let compiler_flags =
   C_include.dialect @ [ "-w"; "-fno-strict-aliasing"; "-ffp-contract=off" ]

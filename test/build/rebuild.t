@@ -5,6 +5,7 @@ What a build compiles again after a change.
   > static int extra(void) { return 0; }
   > EOF
   $ cat > shape.clmi <<EOF
+  > type Size = struct { int width; struct { int value; } height; };
   > int area(int n);
   > EOF
   $ cat > shape.clm <<EOF
@@ -61,6 +62,13 @@ A comment, which changes no C:
   $ build
   [1/5] clamc main.clm
   [2/4] clamc open.clm
+
+One above a struct in an interface, which changes no C either:
+
+  $ { echo '// A comment.'; cat shape.clmi; } > new.clmi && mv new.clmi shape.clmi
+  $ build
+  [1/5] clamc main.clm
+  [2/4] clamc shape.clm
 
 An interface:
 
