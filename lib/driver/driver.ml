@@ -8,14 +8,7 @@ type source = {
 }
 
 type 'a outcome = { sources : source list; output : 'a option }
-
-type options = {
-  include_paths : string list;
-  defines : string list;
-  library_paths : string list;
-  libraries : string list;
-}
-
+type options = { include_paths : string list; defines : string list }
 type failure = string
 
 exception Failed of failure
@@ -27,8 +20,6 @@ type state = {
   options : options;
   mutable read : source list;  (** the last one first *)
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
-  mutable files : string Ids.t;
-      (** the path of each included module, without its extension *)
   headers : C_headers.t;
 }
 
@@ -123,7 +114,7 @@ let header_directories =
      |> List.filter Sys.file_exists)
 
 let header_configuration st : C_headers.configuration =
-  let { include_paths; defines; _ } = st.options in
+  let { include_paths; defines } = st.options in
   { include_paths; system_paths = Lazy.force header_directories; defines }
 
 let include_headers st ~from names =
@@ -152,9 +143,7 @@ and include_module st ~including ~from name =
       | _ when List.exists (Module_id.equal id) including ->
           Modules.Cycle (cycle_to id including)
       | Some interface -> Modules.Included interface.names
-      | None ->
-          st.files <- Ids.add id base st.files;
-          Modules.Included (read_interface st ~including id path).names)
+      | None -> Modules.Included (read_interface st ~including id path).names)
 
 (* A module as others see it: its [.c6i], or its [.c6] when it has none. *)
 and read_interface st ~including id path =
@@ -247,22 +236,27 @@ let outcome st output =
     output = (if has_errors st then None else output);
   }
 
+(* A failure outside the language, as a result. *)
+let catching f =
+  match f () with
+  | result -> Ok result
+  | exception Failed message -> Error message
+  | exception Sys_error message -> Error message
+  | exception Unix.Unix_error (error, _, file) ->
+      Error (Format.asprintf "%s: %s" file (Unix.error_message error))
+
 let start options f =
   let st =
     {
       options;
       read = [];
       interfaces = Ids.empty;
-      files = Ids.empty;
       headers = C_headers.create ();
     }
   in
-  match f st with
-  | output -> Ok (outcome st output)
-  | exception Failed message -> Error message
-  | exception Sys_error message -> Error message
-  | exception Unix.Unix_error (error, _, file) ->
-      Error (Format.asprintf "%s: %s" file (Unix.error_message error))
+  catching @@ fun () ->
+  let output = f st in
+  outcome st output
 
 let resolve options path =
   start options @@ fun st ->
@@ -290,37 +284,17 @@ let checked_headers st { module_; _ } (core : Core.t) =
             (String.concat "; " reasons)
           |> entry_error st module_.parsed)
 
-let generate st ({ module_; typed } as checked) =
-  let { path; text; _ } = module_.parsed in
-  Lower.run ~interface:module_.types ~file:path ~text typed
-  |> checked_headers st checked
+let generate st path =
+  let checked = check_module st path in
+  if has_errors st then None
+  else
+    let { path; text; _ } = checked.module_.parsed in
+    Lower.run ~interface:checked.module_.types ~file:path ~text checked.typed
+    |> checked_headers st checked
+    |> Option.map (fun core -> (checked, core))
 
 let check options path =
-  start options @@ fun st ->
-  let checked = check_module st path in
-  if has_errors st then None else generate st checked |> Option.map ignore
-
-(* The program *)
-
-let module_without_code base =
-  raise
-    (Failed
-       (Format.asprintf "there is no `%s` to compile for `%s`"
-          (implementation_of base) (interface_of base)))
-
-(* Check each included module that is not checked yet, which can find more of
-   them. The program's root is in [checked] from the start, as a module it
-   includes can include its interface. *)
-let rec check_included st checked =
-  match
-    Ids.bindings st.files
-    |> List.find_opt (fun (id, _) -> not (Ids.mem id checked))
-  with
-  | None -> checked
-  | Some (id, base) ->
-      let path = implementation_of base in
-      if not (Sys.file_exists path) then module_without_code base;
-      check_included st (Ids.add id (check_module st path) checked)
+  start options @@ fun st -> generate st path |> Option.map ignore
 
 type main = { symbol : Symbol.t; parameters : C_backend.parameters }
 
@@ -360,87 +334,83 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } =
   | Some (Unknown | Not_implemented _) | None ->
       entry_error st parsed "a program must have a `main` function"
 
-let write path text =
-  Out_channel.with_open_bin path (fun channel ->
-      Out_channel.output_string channel text)
+(* One module compiled *)
 
-let remove_directory directory =
-  Sys.readdir directory
-  |> Array.iter (fun name -> Sys.remove (Filename.concat directory name));
-  Sys.rmdir directory
+type role = Module | Root
+type compiled = { c : string; files : string list }
 
-let in_temporary_directory f =
-  let directory = Filename.temp_dir "c6c" "" in
-  Fun.protect ~finally:(fun () -> remove_directory directory) @@ fun () ->
-  f directory
+let files_read st =
+  List.map (fun (s : source) -> s.path) st.read @ C_headers.files st.headers
 
-(* Run a program with this one's input and output, and wait for it. *)
-let execute program args =
-  let argv = Array.of_list (program :: args) in
-  let pid =
-    Unix.create_process program argv Unix.stdin Unix.stdout Unix.stderr
-  in
-  let _, status = Unix.waitpid [] pid in
-  status
+(* The C at the end of the module's. *)
+let role_text st checked = function
+  | Module -> Some ""
+  | Root ->
+      entry_point st checked
+      |> Option.map (fun { symbol; parameters } ->
+          C_backend.entry_point ~main:symbol parameters)
 
-let run_c_compiler { include_paths; library_paths; libraries; defines = _ }
-    ~output files =
-  let each flag values = List.map (Format.asprintf "%s%s" flag) values in
-  let options =
-    each "-I" include_paths @ files @ each "-L" library_paths
-    @ each "-l" libraries
-  in
-  match
-    execute "cc" (C_backend.compiler_flags @ [ "-o"; output ] @ options)
-  with
-  | WEXITED 0 -> ()
-  | WEXITED _ | WSIGNALED _ | WSTOPPED _ ->
-      raise (Failed "the C compiler could not build the program")
-
-let link options sources ~output =
-  in_temporary_directory @@ fun directory ->
-  sources
-  |> List.mapi (fun i text ->
-      let path = Filename.concat directory (Format.asprintf "%d.c" i) in
-      write path text;
-      path)
-  |> run_c_compiler options ~output
-
-let emit core = C_backend.emit ~root:(Sys.getcwd ()) core
-
-(* The C sources of the program whose root is [path], or [None] when one of its
-   modules has an error. *)
-let program st path =
-  let root_id = id_of path in
-  let root = check_module st path in
-  let checked = check_included st (Ids.singleton root_id root) in
-  if has_errors st then None
-  else
-    let included =
-      Ids.remove root_id checked |> Ids.bindings
-      |> List.filter_map (fun (_, module_) -> generate st module_)
-    in
-    match (generate st root, entry_point st root) with
-    | Some core, Some { symbol; parameters } when not (has_errors st) ->
-        let root = emit core ^ C_backend.entry_point ~main:symbol parameters in
-        Some (C_backend.runtime target :: root :: List.map emit included)
-    | Some _, Some _ | None, _ | _, None -> None
-
-let build options path ~output =
+let compile options role path =
   start options @@ fun st ->
-  program st path |> Option.map (link options ~output)
+  generate st path
+  |> Option.and_then (fun (checked, core) ->
+      role_text st checked role
+      |> Option.map (fun rest ->
+          let c = C_backend.emit ~root:(Sys.getcwd ()) core ^ rest in
+          { c; files = files_read st }))
 
-(* As a shell reports it. *)
-let exit_status : Unix.process_status -> int = function
-  | WEXITED status -> status
-  | WSIGNALED signal | WSTOPPED signal -> 128 + Sys.signal_to_int signal
+let runtime = C_backend.runtime target
 
-let link_and_execute options sources =
-  in_temporary_directory @@ fun directory ->
-  let program = Filename.concat directory "program" in
-  link options sources ~output:program;
-  execute program [] |> exit_status
+(* The modules of a program *)
 
-let run options path =
-  start options @@ fun st ->
-  program st path |> Option.map (link_and_execute options)
+type scanned = { implementation : string; interfaces : string list }
+
+let module_without_code base =
+  raise
+    (Failed
+       (Format.asprintf "there is no `%s` to compile for `%s`"
+          (implementation_of base) (interface_of base)))
+
+(* The paths of the modules a file includes, each without its extension. *)
+let included_by path =
+  Ast.File.decls (parse path).file
+  |> List.filter_map Modules.included_module
+  |> List.map (beside path)
+
+let require_code base =
+  if
+    Sys.file_exists (interface_of base)
+    && not (Sys.file_exists (implementation_of base))
+  then module_without_code base
+
+(* What those that include a module read. One that is not there is an error for
+   the compiler to report. *)
+let interface_file base =
+  List.find_opt Sys.file_exists [ interface_of base; implementation_of base ]
+
+let scan_module base =
+  let own_interface = List.filter Sys.file_exists [ interface_of base ] in
+  let included =
+    own_interface @ [ implementation_of base ]
+    |> List.concat_map included_by
+    |> List.filter (fun base -> Option.is_some (interface_file base))
+  in
+  let interfaces =
+    own_interface @ List.filter_map interface_file included
+    |> List.sort_uniq String.compare
+  in
+  ({ implementation = implementation_of base; interfaces }, included)
+
+let scan path =
+  catching @@ fun () ->
+  require_implementation path;
+  let rec visit (seen, modules) base =
+    require_code base;
+    let id = id_of (implementation_of base) in
+    if Ids.mem id seen then (seen, modules)
+    else
+      let module_, included = scan_module base in
+      List.fold ~init:(Ids.add id () seen, module_ :: modules) visit included
+  in
+  let _, modules = visit (Ids.empty, []) (Filename.remove_extension path) in
+  List.rev modules

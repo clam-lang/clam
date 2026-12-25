@@ -23,7 +23,11 @@ end
 
 module Keys = Map.Make (Key)
 
-type t = { mutable indexes : int Keys.t; mutable interface : Interface.t }
+type t = {
+  mutable indexes : int Keys.t;
+  mutable interface : Interface.t;
+  mutable files : string list;
+}
 
 type configuration = {
   include_paths : string list;
@@ -31,8 +35,11 @@ type configuration = {
   defines : string list;
 }
 
-let create () = { indexes = Keys.empty; interface = Interface.empty }
+let create () =
+  { indexes = Keys.empty; interface = Interface.empty; files = [] }
+
 let types t = t.interface
+let files t = List.sort_uniq String.compare t.files
 
 (* One import *)
 
@@ -774,6 +781,8 @@ let import shared configuration ~directory names =
   with
   | None -> Error [ "clang could not read them" ]
   | Some unit_ -> (
+      let is_header file = not (String.equal file path) in
+      shared.files <- List.filter is_header (Clang.files unit_) @ shared.files;
       match Clang.errors unit_ with
       | _ :: _ as errors -> Error (List.map (describe path) errors)
       | [] -> (

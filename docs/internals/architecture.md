@@ -10,7 +10,7 @@ source -> lex -> parse -> CST/AST
   -> check      types, coercions, narrowing, inference, members and method calls
   -> lower      to Core, a small typed IR, still generic
   -> mono       generics and functors instantiated
-  -> backend    one object file per module
+  -> backend    one C file per module
   -> link
 ```
 
@@ -46,7 +46,7 @@ A construct that parses but is not implemented yet is an error that says so. Wha
 
 ## Command line
 
-`c6c` has a subcommand for each thing it does (`parse`, `resolve`, `check`, `build`, `run`). It is to be made much more like clang's: `c6c main.c6 -o main`, `-c`, `-fsyntax-only`, `-O2`. This is not done, and which options it takes is not decided. It does take clang's `-I` and `-D`, which are for C headers only, and `-L` and `-l`, which it gives to the linker.
+There are two programs. `c6c` turns one module into one C file and starts no other program. `c6` finds the modules of a program and has ninja run `c6c` and `cc` on each (see [build.md](build.md)). `c6c` has clang's `-o`, `-fsyntax-only`, `-I` and `-D`, the last two for C headers only. The optimisation options, such as `-O2`, are not decided.
 
 ## Interfaces
 

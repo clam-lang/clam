@@ -9,4 +9,4 @@
 - As in C23, a variable is in scope in its own initializer unless its type is inferred from it, and the parameters are in the same block as the function's body.
 - Members and methods need types, and are left to the checker, as is what a `break` or `continue` names. The case in `case .c(x):` is one of the operand's type, so it is left to the checker too. The `x` is declared in the body.
 
-`c6c resolve FILE` runs the phases up to here, and the cases in `test/cases/resolve/` run it.
+`c6c -fresolve-only FILE` runs the phases up to here, and the cases in `test/cases/resolve/` run it.

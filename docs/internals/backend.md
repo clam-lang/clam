@@ -23,8 +23,6 @@
 
 ## Driver
 
-`c6c build` checks the root, then each module that it includes, directly or not, and reports every error. If there are none it writes the C files to a temporary directory, one for each module and one with the runtime, and runs `cc` on them once. The root's ends with C's `main`.
+`Driver.compile` checks one module and gives its C, which for the program's root ends with C's `main`. `Driver.runtime` is the C that a program needs once. Nothing here runs the C compiler, except to ask where it looks for headers.
 
-The C is compiled with `C_backend.compiler_flags`: C23, with `_DEFAULT_SOURCE` defined, there and where headers are read (`C_include.dialect`), so that glibc declares what it does for a plain `cc` and not only ISO C. Strict aliasing is off, as the language has no such rule, and so is the contraction of floating expressions.
-
-`c6c run` builds into a temporary directory and runs the program. Its exit status is the program's, or 128 and the signal's number if a signal stops it: 134 for a failed check.
+The C must be compiled with `C_backend.compiler_flags`: C23, with `_DEFAULT_SOURCE` defined, there and where headers are read (`C_include.dialect`), so that glibc declares what it does for a plain `cc` and not only ISO C. Strict aliasing is off, as the language has no such rule, and so is the contraction of floating expressions.

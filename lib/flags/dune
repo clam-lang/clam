@@ -1,0 +1,5 @@
+(library
+ (name flags)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx cmdliner))

@@ -1,0 +1,2 @@
+(cram
+ (deps %{bin:c6} %{bin:c6c}))

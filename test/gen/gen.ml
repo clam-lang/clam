@@ -1,6 +1,6 @@
 let nonempty path = Sys.file_exists path && (Unix.stat path).st_size > 0
 
-(* [input] is the file given to c6c, [base] is the path the expected output
+(* [input] is the file given to c6c or c6, [base] is the path the expected output
    has, without its extension, and [deps] are the other files the case reads.
 *)
 let rule ~command ~id ~base ~input ~deps =
@@ -9,9 +9,9 @@ let rule ~command ~id ~base ~input ~deps =
       Format.fprintf ppf " %s" ext
   in
   Format.printf
-    "(rule (alias runtest) (deps %%{bin:c6c}%s) (action (progn (run \
-     %%{exe:../../gen/run_case.exe} %%{bin:c6c} %s %%{dep:../%s} %s%a%a) \
-     (diff? ../%s.stdout %s.stdout.actual) (diff? ../%s.stderr \
+    "(rule (alias runtest) (deps %%{bin:c6c} %%{bin:c6}%s) (action (progn (run \
+     %%{exe:../../gen/run_case.exe} %%{bin:c6c} %%{bin:c6} %s %%{dep:../%s} \
+     %s%a%a) (diff? ../%s.stdout %s.stdout.actual) (diff? ../%s.stderr \
      %s.stderr.actual))))\n"
     deps command input id pp_keep ".stdout" pp_keep ".stderr" base id base id
 
@@ -87,7 +87,7 @@ let runs_on ~system ~architecture base =
   || In_channel.with_open_text only In_channel.input_all
      |> String.split_on_char '\n' |> List.exists is_host
 
-(* The c6c command that a category's cases run. *)
+(* What a category's cases do with a file, as [run_case] has it. *)
 let command = function
   | "resolve" -> "resolve"
   | "types" -> "check"

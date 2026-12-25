@@ -61,6 +61,12 @@ let errors unit_ =
         place = place_of (F.diagnostic_location diagnostic);
       })
 
+let files unit_ =
+  let found = ref [] in
+  let visit file _ _ _ = found := taken (F.file_name file) :: !found in
+  F.visit_inclusions unit_ visit null;
+  List.rev !found
+
 (* Declarations *)
 
 type kind =

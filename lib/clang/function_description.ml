@@ -7,6 +7,12 @@ let visitor =
        (Types.cursor @-> Types.cursor @-> ptr void @-> returning int))
     "CXCursorVisitor"
 
+let inclusion_visitor =
+  typedef
+    (Foreign.funptr
+       (ptr void @-> ptr Types.location @-> uint @-> ptr void @-> returning void))
+    "CXInclusionVisitor"
+
 let arguments = typedef (ptr (ptr char)) "char const* const*"
 
 module Functions (F : Ctypes.FOREIGN) = struct
@@ -20,6 +26,10 @@ module Functions (F : Ctypes.FOREIGN) = struct
       (ptr void @-> string @-> arguments @-> int @-> ptr Types.unsaved @-> uint
      @-> uint
       @-> returning (ptr void))
+
+  let visit_inclusions =
+    foreign "clang_getInclusions"
+      (ptr void @-> inclusion_visitor @-> ptr void @-> returning void)
 
   let unit_cursor =
     foreign "clang_getTranslationUnitCursor"

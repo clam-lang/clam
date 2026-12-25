@@ -19,6 +19,9 @@ type error = { message : string; place : place }
 
 val errors : unit_ -> error list
 
+val files : unit_ -> string list
+(** Every file that was read, with the one that was parsed. *)
+
 (** {1 Declarations} *)
 
 type kind =
