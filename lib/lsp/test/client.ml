@@ -126,7 +126,7 @@ let show_location json =
     (show_range (Get.member "range" json))
 
 let show_result = function
-  | `Null -> "nothing"
+  | `Null | `List [] -> "nothing"
   | `List locations -> String.concat ", " (List.map show_location locations)
   | hover ->
       Get.member "contents" hover
@@ -140,9 +140,15 @@ let diagnostics ?(changes = []) files =
   List.map (did_open directory) files @ List.map (did_change directory) changes
   |> replies directory |> List.iter show_published
 
-(* Open files and print the reply to a request at each place. *)
-let ask method_ files places =
+let save directory (name, text) =
+  Out_channel.with_open_bin (Filename.concat directory name) (fun channel ->
+      output_string channel text)
+
+(* Open files and print the reply to a request at each place. C headers are only
+   on disk. *)
+let ask ?(headers = []) method_ files places =
   in_directory @@ fun directory ->
+  List.iter (save directory) headers;
   let ask i place = request (i + 1) method_ (position directory files place) in
   let replies =
     List.map (did_open directory) files @ List.mapi ask places
@@ -154,5 +160,7 @@ let ask method_ files places =
       let reply = List.find is_reply replies in
       Format.printf "%s -> %s@." text (show_result (Get.member "result" reply)))
 
-let hover = ask "textDocument/hover"
-let definition = ask "textDocument/definition"
+let hover files places = ask "textDocument/hover" files places
+
+let definition ?headers files places =
+  ask ?headers "textDocument/definition" files places

@@ -26,6 +26,7 @@ type analysis = {
   uses : Resolve.t;
   types : Interface.t;
   functions : Typed.fn list;
+  header_places : C_include.place Symbol.Map.t;
 }
 
 exception Failed of failure
@@ -337,6 +338,7 @@ let analyse_implementation st path =
     uses;
     types;
     functions = typed.functions;
+    header_places = C_headers.places st.headers;
   }
 
 let analyse_interface st path =
@@ -352,6 +354,7 @@ let analyse_interface st path =
         uses = Resolve.empty;
         types = Interface.union types (included_types st ~by:id);
         functions = [];
+        header_places = C_headers.places st.headers;
       }
 
 let analyse options ~open_files path =

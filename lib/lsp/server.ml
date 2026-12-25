@@ -69,8 +69,7 @@ class server =
     method! on_req_definition ~notify_back:_ ~id:_ ~uri ~pos ~workDoneToken:_
         ~partialResultToken:_ _ =
       Hashtbl.find_opt checked uri
-      |> Option.and_then (fun doc -> Definition.at doc pos)
-      |> Option.map (fun location -> `Location [ location ])
+      |> Option.map (fun doc -> `Location (Definition.at doc pos))
 
     (* Every open file is checked again, as any can include the one that
        changed. *)

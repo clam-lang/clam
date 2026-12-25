@@ -7,6 +7,7 @@
 - Only a file's own diagnostics are published for it. A failure outside the language is one at the start of the file.
 - `Cursor` finds what the name at an offset stands for: a name declared in a function (`Resolve.definition`), one declared at the top level (`Declarations`), or a path. `Resolve` has the paths in functions and initializers, and `Modules.lookup` finds the types in declarations at the top level. Anywhere in `module m = #include "m";` stands for the module.
 - `Declarations` finds the names at a file's top level by symbol, since a `Modules.t` has no positions.
+- What a C header declares is found in `header_places` of the analysis, and a module of C headers goes to each header it names (`Modules.header_files`). A place there is an offset, so `Definition` reads the header to find the line. It gives the start of the name only, as a macro can declare a name that is not written there.
 - `Text_pos` converts positions, which count bytes if the client offers UTF-8 and otherwise UTF-16 code units.
 
-Not there yet: members and cases, hover for a type or an enumerator declared in a function, the place of what a C header declares, and options such as `-I` and `-D`.
+Not there yet: members and cases, hover for a type or an enumerator declared in a function, the place of a C name that is not implemented, and options such as `-I` and `-D`.
