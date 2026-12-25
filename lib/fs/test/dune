@@ -1,0 +1,8 @@
+(library
+ (name path_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs)
+ (preprocess
+  (pps ppx_expect)))

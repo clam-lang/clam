@@ -1,0 +1,6 @@
+(library
+ (name fs)
+ (wrapped false)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx unix))

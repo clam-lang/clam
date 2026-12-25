@@ -15,4 +15,6 @@
 - ninja's own lines about a step that failed are left out, except with `-v`.
 - A lock on the build directory keeps two builds from running in it at once.
 
+A path here is a `Path.t` (`lib/fs`) from the command line on, and never a string: it is made with `Path.of_string` where it comes in, and `Fs` reaches the filesystem. `Driver.scan` takes and gives them too. The phases behind it still have strings.
+
 A step reads the C headers that its module, and the interfaces it includes, name. Several modules that include the same headers each read them, and so does `cc` for each, as in C.

@@ -1,0 +1,28 @@
+let working_directory () = Path.of_string (Sys.getcwd ())
+let change_directory path = Sys.chdir (Path.to_string path)
+
+let in_directory path f =
+  let previous = working_directory () in
+  change_directory path;
+  Fun.protect ~finally:(fun () -> change_directory previous) f
+
+let exists path = Sys.file_exists (Path.to_string path)
+
+let is_executable path =
+  let path = Path.to_string path in
+  match Unix.access path [ X_OK ] with
+  | () -> not (Sys.is_directory path)
+  | exception Unix.Unix_error _ -> false
+
+let read path =
+  In_channel.with_open_bin (Path.to_string path) In_channel.input_all
+
+let write path text =
+  Out_channel.with_open_bin (Path.to_string path) (fun channel ->
+      Out_channel.output_string channel text)
+
+let rec make_directory path =
+  if not (exists path) then (
+    Option.iter make_directory (Path.parent path);
+    try Sys.mkdir (Path.to_string path) 0o777
+    with Sys_error _ when exists path -> ())

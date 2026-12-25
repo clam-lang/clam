@@ -1,27 +1,27 @@
 (** The ninja file that builds a program. *)
 
 type options = {
-  include_paths : string list;
+  include_paths : Path.t list;
   defines : string list;
-  library_paths : string list;
+  library_paths : Path.t list;
   libraries : string list;
 }
 (** As the C compiler has them. *)
 
 type t = {
-  compiler : string;  (** the path of `clamc` *)
-  build_dir : string;
+  compiler : Path.t;  (** the path of `clamc` *)
+  build_dir : Path.t;
   options : options;
   root : Driver.scanned;
   others : Driver.scanned list;
-  output : string;  (** the executable *)
+  output : Path.t;  (** the executable *)
 }
 
-val checked : t -> string
+val checked : t -> Path.t
 (** The target that compiles every module to C and goes no further. The default
     one makes the executable. *)
 
-val warnings : t -> string list
+val warnings : t -> Path.t list
 (** For each module, the file with its warnings, the root's first. A module with
     an error has none. *)
 
