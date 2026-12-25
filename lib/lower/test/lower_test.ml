@@ -65,8 +65,8 @@ let%expect_test "a condition is evaluated on each iteration" =
     {|
     import f#0: void(int)
     void f#0(int n.0)
+      int m.3
       loop L1
-        int m.3
         int tmp.4 = n.0
         n.0 = (tmp.4 - 1)
         m.3 = tmp.4

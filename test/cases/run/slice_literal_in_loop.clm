@@ -1,0 +1,24 @@
+module stdio = #include "<stdio.h>";
+
+int[] kept = { 0, 0 };
+
+bool keep(int[] s) {
+    kept = s;
+    return true;
+}
+
+int main() {
+    int[] s = { 0, 0 };
+    for (int i = 1; i < 4; i++, s = { i, i * 10 }) {
+        int[2] noise = { 77, 88 };
+        stdio::printf(c"for %d %d %d\n", s[0], s[1], noise[0]);
+    }
+
+    int n = 0;
+    do {
+        int[2] noise = { 77, 88 };
+        stdio::printf(c"do %d %d %d\n", kept[0], kept[1], noise[0]);
+        n++;
+    } while (keep({ n, n * 10 }) && n < 3);
+    return 0;
+}
