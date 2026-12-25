@@ -47,10 +47,6 @@ error: `real`, which uses the C type `long double`, is not implemented yet
     ┌─ main.c6:18:10
  18 │      own::real();
     │           ^^^^ 
-error: `color`, which uses the C type `enum e`, is not implemented yet
-    ┌─ main.c6:20:10
- 20 │      own::color();
-    │           ^^^^^ 
 error: `inlined`, which its header defines instead of a library, is not implemented yet
     ┌─ main.c6:21:10
  21 │      own::inlined();

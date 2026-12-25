@@ -169,7 +169,7 @@ type shape =
   | Floating of Floating.t
   | Pointer of ty
   | Record of cursor
-  | Enum_type
+  | Enumeration of cursor
   | Function_type
   | Array of { element : ty; length : int }
   | Invalid
@@ -207,7 +207,7 @@ let rec shape ty =
       else if is T.double_ then Floating Double
       else if is T.pointer then Pointer (F.pointee ty)
       else if is T.record then Record (F.declaration ty)
-      else if is T.enum then Enum_type
+      else if is T.enum then Enumeration (F.declaration ty)
       else if is T.function_proto || is T.function_no_proto then Function_type
       else if is T.constant_array then
         Array

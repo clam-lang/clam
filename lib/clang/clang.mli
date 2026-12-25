@@ -46,7 +46,7 @@ val place : cursor -> place
 val type_ : cursor -> ty
 
 val definition : cursor -> cursor option
-(** Of a struct, the declaration that has its members. *)
+(** Of a struct or an enum, the declaration that has its members. *)
 
 val referenced : cursor -> cursor
 (** What a [Reference] names. *)
@@ -89,7 +89,7 @@ type shape =
   | Floating of Floating.t
   | Pointer of ty
   | Record of cursor  (** a struct or a union *)
-  | Enum_type
+  | Enumeration of cursor
   | Function_type
   | Array of { element : ty; length : int }
   | Invalid  (** of a declaration with an error *)

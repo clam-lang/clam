@@ -36,5 +36,10 @@ int main() {
     *m!;
     m![0];
     unknown* s = nullptr;
+    enum own::color t = 1.5;
+    enum own::empty u;
+    type Mine = enum { ONE };
+    enum own::color v = ONE;
+    Mine w = own::RED;
     return n;
 }

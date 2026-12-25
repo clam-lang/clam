@@ -1,0 +1,40 @@
+module paint = #include "paint.h";
+module c = #include "<stdio.h>";
+
+type Mode = enum { OFF, ON };
+
+enum paint::color next(enum paint::color color) {
+    switch (color) {
+        case paint::RED: return paint::GREEN;
+        case paint::GREEN: return paint::BLUE;
+        default: return paint::RED;
+    }
+}
+
+int pick(int flags) { return flags & paint::WRITE; }
+
+int main() {
+    enum paint::color color = next(paint::RED);
+    int same = color;
+    paint::size size = paint::LARGE;
+    enum paint::flags both = paint::READ | paint::WRITE;
+    c::printf(c"%d %d %d %d\n", same, size, both, #as(int, both == paint::ALL));
+
+    enum paint::wide wide = paint::BIG;
+    wide = paint::FIRST;
+    enum paint::below below = paint::UNDER;
+    enum paint::byte byte = paint::HIGH;
+    enum paint::huge huge = paint::HUGE_ONE;
+    huge += paint::ONE;
+    c::printf(c"%u %d %d %lld\n", paint::BIG, below, byte, #as(long long, #narrow(long, huge)));
+
+    struct paint::shape shape = {};
+    shape.color = paint::BLUE;
+    shape.byte = paint::HIGH;
+    shape.inner = paint::INNER;
+    c::printf(c"%d %d %d %d\n", shape.color, shape.size, shape.byte, shape.inner);
+
+    paint::picker pick_one = pick;
+    c::printf(c"%d %d\n", pick_one!(both), #as(int, #to_enum(Mode, paint::GREEN) == ON));
+    return 0;
+}

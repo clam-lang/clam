@@ -52,10 +52,6 @@ error: a module's variable must have an initializer
     ┌─ main.c6:9:17
   9 │  enum own::point f;
     │                  ^ no initializer
-error: the C type `enum color` is not implemented yet
-    ┌─ main.c6:10:11
- 10 │  enum own::color g;
-    │            ^^^^^ 
 error: a module's variable must have an initializer
     ┌─ main.c6:10:17
  10 │  enum own::color g;
@@ -164,10 +160,6 @@ error: `sizeof` is not implemented yet
     ┌─ main.c6:30:9
  30 │      n = sizeof(struct own::forward);
     │          ^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
-error: the C type `enum color` is not implemented yet
-    ┌─ main.c6:31:15
- 31 │      enum own::color z = own::RED;
-    │                ^^^^^ 
 error: `struct point` has no member `z`
     ┌─ main.c6:32:11
  32 │      n = q.z;
@@ -195,3 +187,22 @@ error: nothing named `unknown` is in scope
     ┌─ main.c6:38:5
  38 │      unknown* s = nullptr;
     │      ^^^^^^^ not declared
+error: expected a value of type `int`
+    ┌─ main.c6:39:25
+ 39 │      enum own::color t = 1.5;
+    │                          ^^^ has type `double`
+    = a value may not fit: `#trunc(int, ...)` drops its fraction, and `#narrow` checks that it has none
+error: module `own` has no `enum empty`
+    ┌─ main.c6:40:15
+ 40 │      enum own::empty u;
+    │                ^^^^^ not found
+error: expected a value of type `int`
+    ┌─ main.c6:42:25
+ 42 │      enum own::color v = ONE;
+    │                          ^^^ has type `Mine`
+    = write the conversion: `#as(int, ...)`
+error: expected a value of type `Mine`
+    ┌─ main.c6:43:14
+ 43 │      Mine w = own::RED;
+    │               ^^^^^^^^ has type `int`
+    = `#to_enum(Mine, ...)` converts an integer, and checks that an enumerator has its value

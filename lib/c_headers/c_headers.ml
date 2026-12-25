@@ -78,6 +78,26 @@ let fields_of cursor =
   Clang.children cursor
   |> List.filter (fun child -> Clang.kind child = Clang.Field)
 
+let enumerators_of enum =
+  Clang.children enum
+  |> List.filter (fun child -> Clang.kind child = Clang.Enumerator)
+
+(* An enum of C's is an integer, and so are its enumerators. As in C23 that is
+   `int` if it has every value, though clang has an enum with no negative one be
+   unsigned. One with a size of its own keeps its type. *)
+let integer_of_enum cursor =
+  let enum = Clang.definition cursor |> Option.value ~default:cursor in
+  let fits_int child =
+    Clang.enumerator_value ~enum child |> Integer.fits Integer.int
+  in
+  match (Clang.shape (Clang.enum_type enum), enumerators_of enum) with
+  | _, [] -> None
+  | Integer (Ranked (Int, _)), enumerators
+    when List.for_all fits_int enumerators ->
+      Some Integer.int
+  | Integer ty, _ :: _ -> Some ty
+  | _ -> None
+
 (* What of a type is not implemented, as C writes it. *)
 let rec unsupported position ty =
   let this = Some (Clang.text ty) in
@@ -97,7 +117,9 @@ let rec unsupported position ty =
         let { Clang.result; params; is_variadic = _ } = Clang.signature ty in
         List.find_map (unsupported Pointee) (result :: params)
     | Function_type, (Value | Result) -> this
-    | (Enum_type | Invalid | Unknown_shape), _ -> this
+    | Enumeration cursor, _ ->
+        if Option.is_some (integer_of_enum cursor) then None else this
+    | (Invalid | Unknown_shape), _ -> this
 
 (* The fields of a struct, if it can be used in full. *)
 and complete cursor =
@@ -165,8 +187,11 @@ let rec slot import ty : Ty.slot =
     | Record cursor -> Ty.mutable_ (record import cursor)
     | Array { element; length } -> Ty.array (slot import element) length
     | Function_type -> Ty.mutable_ (Function (signature import ty))
-    | Enum_type | Invalid | Unknown_shape ->
-        failwith "a C type that is not supported"
+    | Enumeration cursor -> (
+        match integer_of_enum cursor with
+        | Some integer -> Ty.mutable_ (Integer integer)
+        | None -> failwith "an enum with no enumerators")
+    | Invalid | Unknown_shape -> failwith "a C type that is not supported"
   in
   Ty.qualify constness unqualified
 
@@ -299,18 +324,15 @@ let constant import name constant =
 let integer import name ty value =
   constant import name (Integer_constant { ty; value })
 
-(* As in C23, an enumerator is an `int` when that has its value. *)
 let enumerators import enum =
-  Clang.children enum
-  |> List.filter (fun child -> Clang.kind child = Clang.Enumerator)
-  |> List.map (fun child ->
-      let name = Clang.name child in
-      let value = Clang.enumerator_value ~enum child in
-      match Clang.shape (Clang.enum_type enum) with
-      | _ when Integer.fits Integer.int value ->
-          (name, integer import name Integer.int value)
-      | Integer ty -> (name, integer import name ty value)
-      | _ -> (name, uses_type name (Clang.text (Clang.type_ enum))))
+  let entry child =
+    let name = Clang.name child in
+    match integer_of_enum enum with
+    | Some ty ->
+        (name, integer import name ty (Clang.enumerator_value ~enum child))
+    | None -> (name, uses_type name (Clang.text (Clang.type_ enum)))
+  in
+  enumerators_of enum |> List.map entry
 
 (* C gives what is declared inside a struct the scope that the struct has. *)
 let rec declaration import cursor =
@@ -327,26 +349,20 @@ let rec declaration import cursor =
 (* Tags. The name of the entry is as C writes it, so that it is not a
    typedef's. *)
 
-let record_tag import cursor kind : Modules.tag =
+let tag import cursor kind : Modules.tag =
   let ty = Clang.type_ cursor in
   { kind; entry = type_entry import (Clang.text ty) ty }
 
-let enum_tag cursor : Modules.tag =
-  let written = Clang.text (Clang.type_ cursor) in
-  {
-    kind = Tag_enum;
-    entry = Not_implemented (Format.asprintf "the C type `%s` is" written);
-  }
-
 let rec tags import cursor =
-  let named tag =
-    if has_tag cursor then [ (Clang.name cursor, tag ()) ] else []
+  let named kind =
+    if has_tag cursor then [ (Clang.name cursor, tag import cursor kind) ]
+    else []
   in
   let inside () = Clang.children cursor |> List.concat_map (tags import) in
   match Clang.kind cursor with
-  | Struct -> named (fun () -> record_tag import cursor Tag_struct) @ inside ()
-  | Union -> named (fun () -> record_tag import cursor Tag_union) @ inside ()
-  | Enum -> named (fun () -> enum_tag cursor)
+  | Struct -> named Tag_struct @ inside ()
+  | Union -> named Tag_union @ inside ()
+  | Enum -> named Tag_enum
   | Function | Variable | Typedef | Enumerator | Field | Macro | Reference
   | Wrapper | Asm_label | Other ->
       []
