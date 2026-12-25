@@ -179,7 +179,3 @@ error: what is `const` must not be assigned to
     ┌─ const.c6:75:5
  75 │      point.x = 2;
     │      ^^^^^^^ has type `const int`
-error: the qualifier `volatile` is not implemented yet
-    ┌─ const.c6:76:5
- 76 │      volatile int shaky = 1;
-    │      ^^^^^^^^^^^^ 

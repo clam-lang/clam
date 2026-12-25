@@ -145,6 +145,9 @@ type expr =
 and place =
   | Local of local
   | Global of global
+  | Volatile of place
+      (** the same place, whose reads and writes each happen, once and in order.
+          What is in it is so too. *)
   | Deref of expr
   | Member of place * member
   | Tag of place  (** of an enum union: the index of the case it holds *)

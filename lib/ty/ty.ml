@@ -1,6 +1,10 @@
 module Body_id = Symbol.Body_id
 
 type constness = Mutable | Const
+type volatility = Stable | Volatile
+type qualifiers = { constness : constness; volatility : volatility }
+
+let unqualified = { constness = Mutable; volatility = Stable }
 
 type t =
   | Integer of Integer.t
@@ -20,7 +24,7 @@ type t =
   | Enum of enum
   | Error
 
-and slot = { ty : t; constness : constness }
+and slot = { ty : t; qualifiers : qualifiers }
 and signature = { params : t list; result : t; is_variadic : bool }
 and enum = { id : Body_id.t; underlying : Integer.t }
 
@@ -46,25 +50,36 @@ type structs = body Body_id.Map.t
 type enumerator = { name : string; value : Z.t }
 type enums = enumerator list Body_id.Map.t
 
-let mutable_ ty = { ty; constness = Mutable }
+let mutable_ ty = { ty; qualifiers = unqualified }
 
-(* As in C, an array is `const` when its elements are. *)
-let rec as_const { ty; _ } =
+let both a b =
+  let constness =
+    match (a.constness, b.constness) with
+    | Const, _ | _, Const -> Const
+    | Mutable, Mutable -> Mutable
+  in
+  let volatility =
+    match (a.volatility, b.volatility) with
+    | Volatile, _ | _, Volatile -> Volatile
+    | Stable, Stable -> Stable
+  in
+  { constness; volatility }
+
+(* As in C, an array is `const` or `volatile` when its elements are. *)
+let rec qualify added { ty; qualifiers } =
   let ty =
     match ty with
-    | Array { element; length } -> Array { element = as_const element; length }
+    | Array { element; length } ->
+        Array { element = qualify added element; length }
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
     | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
     | Slice _ | Error ->
         ty
   in
-  { ty; constness = Const }
-
-let qualify constness slot =
-  match constness with Const -> as_const slot | Mutable -> slot
+  { ty; qualifiers = both added qualifiers }
 
 let array element length =
-  { ty = Array { element; length }; constness = element.constness }
+  { ty = Array { element; length }; qualifiers = element.qualifiers }
 
 let rec copied = function
   | Array { element; length } ->
@@ -75,8 +90,9 @@ let rec copied = function
       ty
 
 let rec define definition = function
-  | { ty = Abstract symbol; constness } -> qualify constness (definition symbol)
-  | { ty; constness } ->
+  | { ty = Abstract symbol; qualifiers } ->
+      qualify qualifiers (definition symbol)
+  | { ty; qualifiers } ->
       let ty =
         match ty with
         | Pointer slot -> Pointer (define definition slot)
@@ -89,7 +105,7 @@ let rec define definition = function
           | Union _ | Enum_union _ | Abstract _ | Error ) as ty ->
             ty
       in
-      { ty; constness }
+      { ty; qualifiers }
 
 and define_signature definition { params; result; is_variadic } =
   let passed ty = copied (define definition (mutable_ ty)).ty in
@@ -128,7 +144,7 @@ let rec agrees a b =
 and slots_agree a b =
   match (a.ty, b.ty) with
   | Error, _ | _, Error -> true
-  | _ -> a.constness = b.constness && agrees a.ty b.ty
+  | _ -> a.qualifiers = b.qualifiers && agrees a.ty b.ty
 
 and signatures_agree a b =
   has_unknown_params a || has_unknown_params b
@@ -137,12 +153,10 @@ and signatures_agree a b =
      && List.for_all2 agrees a.params b.params
      && agrees a.result b.result
 
-(* Whether what is pointed to can be seen as [into]: `const` can be added, and
-   not deeper than this, as in C. *)
+(* Whether what is pointed to can be seen as [into]: a qualifier can be added,
+   and not deeper than this, as in C. *)
 let sees ~from ~into =
-  (match (from.constness, into.constness) with
-    | Const, Mutable -> false
-    | Const, Const | Mutable, (Const | Mutable) -> true)
+  both from.qualifiers into.qualifiers = into.qualifiers
   && agrees (copied from.ty) (copied into.ty)
 
 (* As `void*`, which can point to anything but a function. *)
@@ -242,8 +256,8 @@ let holds_by_value structs target ty =
   go [] ty
 
 (* Not of a struct in a pointer or a slice, so this ends. *)
-let rec is_assignable structs { ty; constness } =
-  match (constness, ty) with
+let rec is_assignable structs { ty; qualifiers } =
+  match (qualifiers.constness, ty) with
   | Const, _ -> false
   | Mutable, (Struct id | Union id | Enum_union id) ->
       fields structs id
@@ -262,7 +276,7 @@ let rec bracketed slot =
   | { ty = Array { element; length }; _ } ->
       let brackets, element = bracketed element in
       (Fixed length :: brackets, element)
-  | { ty = Slice element; constness = Mutable } ->
+  | { ty = Slice element; qualifiers } when qualifiers = unqualified ->
       let brackets, element = bracketed element in
       (Unknown_length :: brackets, element)
   | {
@@ -273,6 +287,13 @@ let rec bracketed slot =
    _;
   } ->
       ([], slot)
+
+let qualifiers_text { constness; volatility } =
+  match (constness, volatility) with
+  | Mutable, Stable -> None
+  | Const, Stable -> Some "const"
+  | Mutable, Volatile -> Some "volatile"
+  | Const, Volatile -> Some "const volatile"
 
 let pp_bracket ppf = function
   | Fixed length -> Format.fprintf ppf "[%d]" length
@@ -310,15 +331,15 @@ let pp_with pp_module =
         List.iter (pp_bracket ppf) brackets
     | Function signature -> pp_signature ppf signature
     | Error -> Format.pp_print_string ppf "<error>"
-  and pp_slot ppf { ty; constness } =
-    match (constness, ty) with
-    | Mutable, _ | Const, (Array _ | Error) -> pp ppf ty
-    | ( Const,
+  and pp_slot ppf { ty; qualifiers } =
+    match (qualifiers_text qualifiers, ty) with
+    | None, _ | Some _, (Array _ | Error) -> pp ppf ty
+    | ( Some text,
         ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
         | Struct _ | Union _ | Enum_union _ | Abstract _ ) ) ->
-        Format.fprintf ppf "const %a" pp ty
-    | Const, (Pointer _ | Optional _ | Slice _) ->
-        Format.fprintf ppf "%a const" pp ty
+        Format.fprintf ppf "%s %a" text pp ty
+    | Some text, (Pointer _ | Optional _ | Slice _) ->
+        Format.fprintf ppf "%a %s" pp ty text
   and pp_signature ppf { params; result; is_variadic } =
     let pp_sep ppf () = Format.pp_print_string ppf ", " in
     let rest =

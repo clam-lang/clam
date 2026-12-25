@@ -1,6 +1,5 @@
 static int variadic(int n, ...) { return n; }
 static long double real(void) { return 1; }
-static volatile int changing;
 struct unknown;
 static struct unknown* unknown(void) { return 0; }
 static const int fixed = 3;

@@ -1,0 +1,98 @@
+error: the initializer of a module's variable must be a constant expression
+    ┌─ volatile.c6:6:14
+  6 │  int second = first;
+    │               ^^^^^ not constant
+error: expected a value of type `int*`
+    ┌─ volatile.c6:15:14
+ 15 │      int* a = p;
+    │               ^ has type `volatile int*`
+    = a conversion must not remove `volatile`
+error: expected a value of type `int*`
+    ┌─ volatile.c6:16:9
+ 16 │      a = &shared.x;
+    │          ^^^^^^^^^ has type `volatile int*`
+    = a conversion must not remove `volatile`
+error: expected a value of type `int*`
+    ┌─ volatile.c6:17:10
+ 17 │      take(p);
+    │           ^ has type `volatile int*`
+    = a conversion must not remove `volatile`
+error: expected a value of type `void*`
+    ┌─ volatile.c6:18:14
+ 18 │      take_any(p);
+    │               ^ has type `volatile int*`
+    = a conversion must not remove `volatile`
+error: expected a value of type `int[]`
+    ┌─ volatile.c6:19:14
+ 19 │      take_all(xs);
+    │               ^^ has type `volatile int[]`
+    = a conversion must not remove `volatile`
+error: expected a value of type `int[]`
+    ┌─ volatile.c6:21:14
+ 21 │      take_all(ys);
+    │               ^^ has type `volatile int[2]`
+    = a conversion must not remove `volatile`
+error: expected a value of type `int*`
+    ┌─ volatile.c6:22:14
+ 22 │      int* e = &ys[0];
+    │               ^^^^^^ has type `volatile int*`
+    = a conversion must not remove `volatile`
+error: what is `const` must not be assigned to
+    ┌─ volatile.c6:23:5
+ 23 │      *cp = 1;
+    │      ^^^ has type `const volatile int`
+error: expected a value of type `const int*`
+    ┌─ volatile.c6:24:20
+ 24 │      const int* c = cp;
+    │                     ^^ has type `const volatile int*`
+    = a conversion must not remove `volatile`
+error: expected a value of type `const int*`
+    ┌─ volatile.c6:25:9
+ 25 │      c = p;
+    │          ^ has type `volatile int*`
+    = a conversion must not remove `volatile`
+error: expected a value of type `volatile int*`
+    ┌─ volatile.c6:26:9
+ 26 │      p = cp;
+    │          ^^ has type `const volatile int*`
+    = a conversion must not remove `const`
+error: expected a value of type `volatile int**`
+    ┌─ volatile.c6:27:27
+ 27 │      volatile int** deep = pp;
+    │                            ^^ has type `int**`
+error: `#as` must be given a type that has every value of its operand's
+    ┌─ volatile.c6:29:5
+ 29 │      #as(int*, p);
+    │      ^^^^^^^^^^^^ from `volatile int*` to `int*`
+error: a pointer that may be null must not be dereferenced
+    ┌─ volatile.c6:31:31
+ 31 │      if (maybe != nullptr) x = *maybe;
+    │                                ^^^^^^ has type `int*?`
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+error: a pointer that may be null must not be dereferenced
+    ┌─ volatile.c6:32:20
+ 32 │      if (maybe) x = *maybe;
+    │                     ^^^^^^ has type `int*?`
+    = it may be null: check it first, as in `if (p)`, or write `p!` where it never is
+error: `unset` must be assigned before it is used
+    ┌─ volatile.c6:36:9
+ 36 │      x = unset;
+    │          ^^^^^ may not have a value yet
+error: `volatile` must come after the `?` of an optional pointer
+    ┌─ volatile.c6:37:18
+ 37 │      int* volatile? wrong = a;
+    │                   ^ after a `volatile` pointer
+    = a `volatile` optional pointer is written `T*? volatile`
+error: the type before `?` must be a pointer
+    ┌─ volatile.c6:38:25
+ 38 │      int*? const volatile? twice = a;
+    │                          ^ after `int*?`
+error: a function type must not be `volatile`
+    ┌─ volatile.c6:39:5
+ 39 │      volatile Fn* fn = nullptr;
+    │      ^^^^^^^^^^^^ of the type of a function
+    = a `volatile` pointer to a function is written `R(P)* volatile`
+error: the qualifier `restrict` is not implemented yet
+    ┌─ volatile.c6:40:5
+ 40 │      int* restrict r = a;
+    │      ^^^^^^^^^^^^^ 

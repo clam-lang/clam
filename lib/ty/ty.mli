@@ -4,7 +4,21 @@ module Body_id = Symbol.Body_id
 
 type constness = Mutable | Const
 
-(** The type of a value, which is never `const` itself. *)
+type volatility =
+  | Stable
+  | Volatile  (** each read and write happens, once and in order *)
+
+type qualifiers = { constness : constness; volatility : volatility }
+
+val unqualified : qualifiers
+
+val both : qualifiers -> qualifiers -> qualifiers
+(** Those of either. *)
+
+val qualifiers_text : qualifiers -> string option
+(** As they are written, if there are any. *)
+
+(** The type of a value, which has no qualifiers itself. *)
 type t =
   | Integer of Integer.t
   | Floating of Floating.t
@@ -26,10 +40,9 @@ type t =
   | Enum of enum  (** the value of one of its enumerators *)
   | Error  (** of something that has been reported; it agrees with any type *)
 
-and slot = private { ty : t; constness : constness }
+and slot = private { ty : t; qualifiers : qualifiers }
 (** What a variable, a member or an element holds, and what a pointer points to:
-    a type of C's with its `const`. An array and its elements are `const`
-    together. *)
+    a type of C's with its qualifiers. An array has those of its elements. *)
 
 and signature = {
   params : t list;  (** each as [copied] gives it, and the result too *)
@@ -89,8 +102,8 @@ val has_any_alignment : t -> bool
 val map_fields : (field -> field) -> body -> body
 val mutable_ : t -> slot
 
-val qualify : constness -> slot -> slot
-(** Add a `const`, if that is what is given. *)
+val qualify : qualifiers -> slot -> slot
+(** Add these. *)
 
 val array : slot -> int -> slot
 

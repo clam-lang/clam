@@ -1,0 +1,83 @@
+module c = #include "<stdio.h>";
+
+type Color = enum { RED, GREEN, BLUE };
+type Shape = enum union { int side; double radius; void none; };
+type Registers = struct {
+    unsigned int ready : 1;
+    int level : 4;
+    int[2] data;
+    struct { volatile int inner; };
+};
+type Shared = volatile int;
+
+volatile int ticks = 0;
+volatile Registers device = { 0, 0, { 1, 2 }, { 3 } };
+const volatile int status = 7;
+int plain = 1;
+
+int next(volatile int* at) { return ++*at; }
+int sum(volatile int[] xs) {
+    int total = 0;
+    for (size_t i = 0; i < xs.len; i++) total += xs[i];
+    return total;
+}
+int parameter(volatile int n) { n += 1; return n; }
+
+int main() {
+    volatile int x = 5;
+    c::printf(c"%d %d %d\n", x++, ++x, x--);
+    x += x;
+    x;
+    c::printf(c"%d\n", x);
+
+    ticks = 1;
+    c::printf(c"%d %d %d\n", next(&ticks) + ticks, ticks * next(&ticks), ticks);
+
+    volatile Registers* p = &device;
+    p.ready = 1;
+    p.level = -8;
+    p.level++;
+    p.data[1] += 10;
+    p.inner = 4;
+    c::printf(c"%u %d %d %d\n", p.ready, p.level, p.data[1], device.inner);
+    Registers copy = device;
+    copy.inner++;
+    device = copy;
+    c::printf(c"%d %d\n", copy.inner, sum(device.data));
+
+    volatile int[3] xs = { 1, 2, 3 };
+    xs[0]--;
+    int[3] ys = xs;
+    c::printf(c"%d %d %d\n", sum(xs), sum(xs[1..]), ys[2]);
+
+    int* volatile q = &plain;
+    *q = 2;
+    q[0]++;
+    volatile int* volatile r = q;
+    c::printf(c"%d %d %d\n", plain, *r, status);
+
+    int*? volatile maybe = &plain;
+    c::printf(c"%d %d\n", *(maybe ?? &plain), *maybe!);
+
+    volatile Color color = GREEN;
+    switch (color) {
+        case GREEN: color = BLUE;
+        default: color = RED;
+    }
+    volatile Shape shape = { .side = 3 };
+    switch (shape) {
+        case .side(*side): *side = 9;
+        default:
+    }
+    switch (shape) {
+        case .side(side): c::printf(c"%d %d\n", side, #as(int, color == BLUE));
+        default:
+    }
+    volatile bool on = x > 0 && ticks != 0;
+    while (on) on = false;
+    Shared shared = parameter(1);
+    volatile double half = 0.5;
+    half *= 3;
+    c::printf(c"%d %d %g\n", shared, #as(int, on), half);
+    return 0;
+}

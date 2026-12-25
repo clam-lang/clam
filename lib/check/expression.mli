@@ -41,7 +41,7 @@ val arithmetic :
 
 val arithmetic_operator : Ast.binary_op -> Operator.arith option
 
-val selection : State.t -> Ast.expr option -> Typed.expr * Ty.constness option
+val selection : State.t -> Ast.expr option -> Typed.expr * Ty.qualifiers option
 (** What a `switch` is on, of any type, and whether the place it is in is
     `const`, if it is in one. *)
 
@@ -52,8 +52,11 @@ type found = {
   slot : Ty.slot;
 }
 
-val stored : Typed.member -> Typed.expr -> at:Source.Span.t -> Typed.expr
-(** A value that a member is given, checked if it is a bit-field. *)
+val stored : Typed.place -> Typed.expr -> at:Source.Span.t -> Typed.expr
+(** A value that is assigned there, checked if it is a bit-field. *)
+
+val access : Typed.place -> Ty.volatility -> Typed.place
+(** The place, to read or to assign to. *)
 
 val find_member : State.t -> Ty.Body_id.t -> string -> found option
 (** The member of a struct or a union, or the case of an enum union, with this

@@ -51,16 +51,36 @@ let number_note ~(from : Ty.t) ~(into : Ty.t) =
 
 let compare_with_zero = "compare it: `... != 0`"
 
-(* Whether the types would convert if what is pointed to were not `const`. *)
-let loses_const ~expected ~found =
-  let without_const : Ty.t -> Ty.t = function
+(* Whether the types would convert if what is pointed to had no qualifiers. *)
+let loses_qualifiers ~expected ~found =
+  let without_qualifiers : Ty.t -> Ty.t = function
     | Pointer { ty; _ } -> Pointer (Ty.mutable_ (Ty.copied ty))
     | Slice { ty; _ } | Array { element = { ty; _ }; _ } ->
         Slice (Ty.mutable_ (Ty.copied ty))
     | ty -> ty
   in
-  let from = without_const found in
+  let from = without_qualifiers found in
   Ty.agrees from expected || Ty.coerces ~from ~into:expected
+
+let rec pointee_qualifiers : Ty.t -> Ty.qualifiers = function
+  | Pointer { qualifiers; _ }
+  | Slice { qualifiers; _ }
+  | Array { element = { qualifiers; _ }; _ } ->
+      qualifiers
+  | Optional ty -> pointee_qualifiers ty
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
+  | Struct _ | Union _ | Enum_union _ | Abstract _ | Error ->
+      Ty.unqualified
+
+let lost_qualifiers ~expected ~found =
+  let kept = pointee_qualifiers expected and had = pointee_qualifiers found in
+  let const =
+    if had.constness <> kept.constness && had.constness = Const then [ "const" ]
+    else []
+  in
+  if had.volatility <> kept.volatility && had.volatility = Volatile then
+    const @ [ "volatile" ]
+  else const
 
 (* A character of a C string, which can be `const`. *)
 let is_char ({ ty; _ } : Ty.slot) =
@@ -76,8 +96,10 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
   | Pointer _, Optional _ -> [ may_be_null ]
   | (Pointer a | Optional (Pointer a)), Slice b when is_char a && is_char b ->
       [ "a slice has no NUL after it: a C string is written `c\"...\"`" ]
-  | (Pointer _ | Optional _ | Slice _), _ when loses_const ~expected ~found ->
-      [ "a conversion must not remove `const`" ]
+  | (Pointer _ | Optional _ | Slice _), _ when loses_qualifiers ~expected ~found
+    ->
+      lost_qualifiers ~expected ~found
+      |> List.map (Format.asprintf "a conversion must not remove `%s`")
   | Pointer _, Nullptr -> [ "a pointer that may be null is a `T*?`" ]
   | Struct a, Struct b
     when Option.is_none (Ty.Body_id.name a)
@@ -485,7 +507,7 @@ let not_for_c span (ty : Ty.t) =
 
 let assigned_const span (slot : Ty.slot) =
   let label =
-    match slot.constness with
+    match slot.qualifiers.constness with
     | Const -> Format.asprintf "has type `%a`" Ty.pp_slot slot
     | Mutable -> Format.asprintf "`%a` has a `const` member" Ty.pp slot.ty
   in

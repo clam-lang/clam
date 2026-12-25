@@ -141,6 +141,7 @@ parameter-type:
 - *type-name* is a possibly qualified name with optional type arguments (sections 6 and 7). *tag-name* is given in section 9. *enum-type-specifier* and *typeof-specifier* are C23's.
 - The postfix forms apply left to right: `void(Event* ev)*[]` is a slice of pointers to functions, and `Node*?` is an optional pointer. A run of adjacent `[N]` and `[]` suffixes is the exception and reads as in C, outermost first: `int[3][4]` is an array of 3 arrays of 4 `int`, `int[][3]` is a slice of `int[3]`, and `int[3][]` is an array of 3 slices.
 - `const` is placed as in C. Before or after a *type-specifier* it qualifies that type: `const char*` and `char const*` are pointers to `const char`, and `const char[]` is a slice of `const char`. After a `*`, `[]`, `[N]` or `?` it qualifies that level: `char* const` is a `const` pointer to `char`, and `char* const*` is a pointer to one. A `const` optional pointer is `char*? const`, and `char* const?` is an error.
+- `volatile` is C23's, and is placed where `const` can be. Each read and write of what is `volatile` happens, once and in the order of evaluation (section 4). An initializer is a write, and `++x` does not read `x` again after it. A copy of what is `volatile` is not.
 
 ### Predeclared types
 
@@ -159,7 +160,7 @@ parameter-type:
 
 - `T?` is an optional `T`: either a value of type `T` or nothing. `T` must be a pointer or a function pointer type. An optional of any other type, including a slice or another optional, is an error.
 - `T?` has the size, alignment and representation of `T`, with the null pointer as the empty value, written `nullptr`.
-- **Narrowing**: a local variable or parameter of type `T?` whose address is never taken is read as a `T` wherever every path to that point has found that it is not null, and has not assigned to it since. It is found not to be null by a condition: `p` or `p != nullptr` being true, or `!p` or `p == nullptr` being false, also as an operand of `!`, `&&` or `||`. So after `if (p == nullptr) return;`, `p` is a `T`.
+- **Narrowing**: a local variable or parameter of type `T?` that is not `volatile` and whose address is never taken is read as a `T` wherever every path to that point has found that it is not null, and has not assigned to it since. It is found not to be null by a condition: `p` or `p != nullptr` being true, or `!p` or `p == nullptr` being false, also as an operand of `!`, `&&` or `||`. So after `if (p == nullptr) return;`, `p` is a `T`.
 - A narrowed variable has type `T` in every use except as the target of an assignment: `auto q = p;` declares a `T`.
 - Nothing else is narrowed. A member is first copied to a variable: `if (Node*? n = p.next)`.
 
@@ -185,7 +186,7 @@ parameter-type:
 
 - `R(P1, P2)` is the type of a function that takes `P1` and `P2` and returns `R`. `R()` takes no parameters. A parameter name in a function type has no meaning.
 - A function type is not the type of any value. It has no size, and it appears only as the type a function pointer points to.
-- A function type is not qualified: `const` on one is an error. The type that defines an abstract type (section 6) cannot be a function type.
+- A function type is not qualified: `const` or `volatile` on one is an error. The type that defines an abstract type (section 6) cannot be a function type.
 - `R(P1, P2)*` is a pointer to such a function, and is never null. `R(P1, P2)*?` may be null and has the representation of the C function pointer.
 
 ### Structs and `void`
@@ -448,7 +449,7 @@ type-argument:
 - `#as` converts an enum as it converts a value of its underlying type.
 - `#to_enum(T, x)` converts `x`, of any integer type, to the enum `T`. That an enumerator of `T` has the value is checked (see Checks), and is an error at compile time where `x` is a constant expression. `#as`, `#trunc` and `#narrow` do not convert to an enum, and `#trunc` and `#narrow` do not convert from one.
 - From a floating type to an integer type, `#trunc(T, x)` drops the fraction, as a conversion does in C23, and `#narrow(T, x)` gives the same value. `#trunc(int, 3.7)` is 3, and `#narrow(int, 3.7)` is a failed check. That `T` has the result is checked for both; a NaN and an infinity never fit.
-- `#as` does not convert one pointer type to another, remove `const`, or convert between integers and pointers. Those are library functions (the `ptr` module).
+- `#as` does not convert one pointer type to another, remove `const` or `volatile`, or convert between integers and pointers. Those are library functions (the `ptr` module).
 
 ### Coercions
 
@@ -458,7 +459,7 @@ A coercion is a conversion the compiler inserts. These are all of them:
 |---|---|
 | `T*` | `T*?` |
 | `R(P)*` | `R(P)*?` |
-| `T` | `const T`, at any level of a pointer or slice type where C23 allows it |
+| `T` | `const T` or `volatile T`, at any level of a pointer or slice type where C23 allows it |
 | any object pointer type | `void*` |
 | any optional object pointer type | `void*?` |
 | `T[N]` | `T[]` |

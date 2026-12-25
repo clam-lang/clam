@@ -8,8 +8,6 @@ int main() {
     own::by_array(&b[0]);
     own::by_array(nullptr);
     own::read_only(&b[0]);
-    own::by_volatile(&a[0]);
-    own::by_volatile_typedef(&a[0]);
     own::by_grid(1, nullptr);
     own::by_function(nullptr);
     own::unsized[0];

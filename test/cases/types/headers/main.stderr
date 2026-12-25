@@ -42,92 +42,88 @@ error: `real`, which uses the C type `long double`, is not implemented yet
     ┌─ main.c6:18:10
  18 │      own::real();
     │           ^^^^ 
-error: `spin`, which uses the C type `volatile int`, is not implemented yet
-    ┌─ main.c6:24:10
- 24 │      own::spin;
-    │           ^^^^ 
 error: what is `const` must not be assigned to
-    ┌─ main.c6:25:5
- 25 │      own::constant = 2;
+    ┌─ main.c6:24:5
+ 24 │      own::constant = 2;
     │      ^^^^^^^^^^^^^ has type `const int`
 error: only a variable, a member, an element or what a pointer points to can be assigned to
-    ┌─ main.c6:26:5
- 26 │      own::ONE = 2;
+    ┌─ main.c6:25:5
+ 25 │      own::ONE = 2;
     │      ^^^^^^^^ cannot be assigned to
 error: `&` must be applied to a variable, a member, an element or what a pointer points to
-    ┌─ main.c6:27:6
- 27 │      &own::ONE;
+    ┌─ main.c6:26:6
+ 26 │      &own::ONE;
     │       ^^^^^^^^ has no address
 error: only a function can be called
-    ┌─ main.c6:28:5
- 28 │      own::ONE();
+    ┌─ main.c6:27:5
+ 27 │      own::ONE();
     │      ^^^^^^^^ not a function
 error: `FLOAT`, which uses the C type `long double`, is not implemented yet
-    ┌─ main.c6:29:10
- 29 │      own::FLOAT;
+    ┌─ main.c6:28:10
+ 28 │      own::FLOAT;
     │           ^^^^^ 
 error: module `own` has nothing named `TWICE`
-    ┌─ main.c6:32:10
- 32 │      own::TWICE(1);
+    ┌─ main.c6:31:10
+ 31 │      own::TWICE(1);
     │           ^^^^^ not found
 error: module `own` has nothing named `KEYWORD`
-    ┌─ main.c6:33:10
- 33 │      own::KEYWORD;
+    ┌─ main.c6:32:10
+ 32 │      own::KEYWORD;
     │           ^^^^^^^ not found
 error: module `own` has nothing named `EMPTY`
-    ┌─ main.c6:34:10
- 34 │      own::EMPTY;
+    ┌─ main.c6:33:10
+ 33 │      own::EMPTY;
     │           ^^^^^ not found
 error: module `own` has nothing named `nothing`
-    ┌─ main.c6:35:10
- 35 │      own::nothing;
+    ┌─ main.c6:34:10
+ 34 │      own::nothing;
     │           ^^^^^^^ not found
 error: expected a value of type `const char*?`
-    ┌─ main.c6:37:13
- 37 │      c::puts("a");
+    ┌─ main.c6:36:13
+ 36 │      c::puts("a");
     │              ^^^ has type `const char[]`
     = a slice has no NUL after it: a C string is written `c"..."`
 error: a function of type `int(const char*?)` must be called with 1 argument
-    ┌─ main.c6:38:5
- 38 │      c::puts();
+    ┌─ main.c6:37:5
+ 37 │      c::puts();
     │      ^^^^^^^^^ 0 given
 error: a function of type `int(const char*?)` must be called with 1 argument
-    ┌─ main.c6:39:5
- 39 │      c::puts(c"a", c"b");
+    ┌─ main.c6:38:5
+ 38 │      c::puts(c"a", c"b");
     │      ^^^^^^^^^^^^^^^^^^^ 2 given
 error: a function of type `int(const char*?, ...)` must be called with at least 1 argument
-    ┌─ main.c6:40:5
- 40 │      c::printf();
+    ┌─ main.c6:39:5
+ 39 │      c::printf();
     │      ^^^^^^^^^^^ 0 given
 error: expected a value of type `const char*?`
-    ┌─ main.c6:41:15
- 41 │      c::printf("a");
+    ┌─ main.c6:40:15
+ 40 │      c::printf("a");
     │                ^^^ has type `const char[]`
     = a slice has no NUL after it: a C string is written `c"..."`
 error: an argument for `...` must be a number, a `bool`, a pointer or a struct
-    ┌─ main.c6:42:21
- 42 │      c::printf(c"a", "b", main, void_result());
+    ┌─ main.c6:41:21
+ 41 │      c::printf(c"a", "b", main, void_result());
     │                      ^^^ has type `const char[]`
     = a C string is written `c"..."`
 error: a value of type `void` must not be used
-    ┌─ main.c6:42:32
- 42 │      c::printf(c"a", "b", main, void_result());
+    ┌─ main.c6:41:32
+ 41 │      c::printf(c"a", "b", main, void_result());
     │                                 ^^^^^^^^^^^^^ has type `void`
 error: an argument for `...` must be a number, a `bool`, a pointer or a struct
-    ┌─ main.c6:44:21
- 44 │      c::printf(c"a", xs, xs[..]);
+    ┌─ main.c6:43:21
+ 43 │      c::printf(c"a", xs, xs[..]);
     │                      ^^ has type `int[2]`
 error: an argument for `...` must be a number, a `bool`, a pointer or a struct
-    ┌─ main.c6:44:25
- 44 │      c::printf(c"a", xs, xs[..]);
+    ┌─ main.c6:43:25
+ 43 │      c::printf(c"a", xs, xs[..]);
     │                          ^^^^^^ has type `int[]`
     = a pointer to the elements is `.ptr`
 error: `Real`, which uses the C type `long double`, is not implemented yet
-    ┌─ main.c6:48:10
- 48 │      own::Real r;
+    ┌─ main.c6:47:10
+ 47 │      own::Real r;
     │           ^^^^ 
 error: expected a value of type `int`
-    ┌─ main.c6:49:13
- 49 │      int x = own::FAR;
+    ┌─ main.c6:48:13
+ 48 │      int x = own::FAR;
     │              ^^^^^^^^ has type `long`
     = a value may not fit: `#narrow(int, ...)` checks that it does, and `#trunc` keeps its low bits

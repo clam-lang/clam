@@ -21,7 +21,6 @@ int main() {
     own::inlined();
     own::hidden();
     own::renamed();
-    own::spin;
     own::constant = 2;
     own::ONE = 2;
     &own::ONE;

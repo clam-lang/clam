@@ -1,0 +1,7 @@
+module own = #include "own.h";
+
+void f() {
+    int* a = &own::spin;
+    int* b = &own::device.count;
+    volatile int* c = &own::spin;
+}

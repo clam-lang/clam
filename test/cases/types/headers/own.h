@@ -12,7 +12,6 @@ enum e color(void);
 inline int inlined(void) { return 1; }
 static int hidden(void) { return 1; }
 int renamed(void) __asm("something_else");
-extern volatile int spin;
 extern const int constant;
 extern struct __attribute__((packed)) { char c; int i; } packed;
 #define ONE 1

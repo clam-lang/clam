@@ -11,14 +11,15 @@ let bind (st : State.t) (token : Token.t option) slot =
 
 let assigned (st : State.t) = Option.iter (Flow.assign st.flow)
 
-let local st ({ ty; _ } as slot : Ty.slot) v =
+let local st ({ ty; qualifiers = { volatility; _ } } as slot : Ty.slot) v =
   let symbol = bind st (Variable.name v) slot in
   Option.iter (Flow.declare st.flow) symbol;
   let initializer_ =
     Variable.initializer_ v |> Option.map (Expression.expr st ~expected:ty)
   in
   if Option.is_some initializer_ then assigned st symbol;
-  symbol |> Option.map (fun symbol -> { Typed.symbol; ty; initializer_ })
+  symbol
+  |> Option.map (fun symbol -> { Typed.symbol; ty; volatility; initializer_ })
 
 let report_at st node diagnostic =
   span node |> Option.iter (fun span -> report st (diagnostic span))
@@ -34,7 +35,8 @@ let inferred_local st v =
       let e = Expression.value st e in
       let ty = Ty.copied e.ty in
       bind st (Variable.name v) (Ty.mutable_ ty)
-      |> Option.map (fun symbol -> { Typed.symbol; ty; initializer_ = Some e })
+      |> Option.map (fun symbol ->
+          { Typed.symbol; ty; volatility = Stable; initializer_ = Some e })
 
 let variables st decl =
   match (Var_decl.ty decl, Var_decl.variables decl) with
@@ -75,7 +77,11 @@ let locals st = function
   | Decl_module _ | Decl_module_type _ | Decl_error _ ->
       []
 
-let variable_condition st h ({ symbol; ty; initializer_ } : Typed.local) =
+let load_variable ({ symbol; ty; volatility; _ } : Typed.local) =
+  typed (Load (Expression.access (Variable symbol) volatility)) ty
+
+let variable_condition st h
+    ({ symbol; ty; initializer_; _ } as variable : Typed.local) =
   let condition =
     match (ty, initializer_) with
     | ( ( Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
@@ -89,7 +95,7 @@ let variable_condition st h ({ symbol; ty; initializer_ } : Typed.local) =
     | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
         | Nullptr | Enum _ | Error ),
         Some _ ) ->
-        typed (Load (Variable symbol)) ty
+        load_variable variable
   in
   (condition, Expression.simple_outcomes st condition)
 
@@ -125,11 +131,7 @@ let assign st written target ty op ~at value : Typed.stmt list =
         |> Option.value ~default:at
       in
       let value = Expression.sub st ~expected:ty value in
-      let value =
-        match target with
-        | Typed.Member (_, member) -> Expression.stored member value ~at
-        | Variable _ | Deref _ | Element _ -> value
-      in
+      let value = Expression.stored target value ~at in
       [ Assign { target; compound = None; value } ]
   | Compound op ->
       let op = compound_operator op in
@@ -269,9 +271,9 @@ let continue st context s : Typed.stmt =
 
 (* What a `switch` is on *)
 
-let is_const (st : State.t) symbol =
+let qualifiers_of (st : State.t) symbol =
   Symbols.find_opt symbol st.locals
-  |> Option.map (fun ({ constness; _ } : Ty.slot) -> constness)
+  |> Option.map (fun ({ qualifiers; _ } : Ty.slot) -> qualifiers)
 
 (* As in [header], with no expression the declared variable is the operand. *)
 let selection st h : Typed.local list * Cases.operand =
@@ -280,15 +282,14 @@ let selection st h : Typed.local list * Cases.operand =
   in
   let operand : Cases.operand =
     match (Cond_header.condition h, List.rev declared) with
-    | None, { symbol; ty; initializer_ = Some _ } :: _ ->
-        let value = typed (Load (Variable symbol)) ty in
-        { value; constness = is_const st symbol }
-    | None, { symbol; ty; initializer_ = None } :: _ ->
+    | None, ({ symbol; initializer_ = Some _; _ } as variable) :: _ ->
+        { value = load_variable variable; qualifiers = qualifiers_of st symbol }
+    | None, { symbol; ty; initializer_ = None; _ } :: _ ->
         report_at st h (fun span -> Errors.unset span (Symbol.name symbol) ty);
-        { value = invalid; constness = None }
+        { value = invalid; qualifiers = None }
     | e, _ ->
-        let value, constness = Expression.selection st e in
-        { value; constness }
+        let value, qualifiers = Expression.selection st e in
+        { value; qualifiers }
   in
   (declared, operand)
 
@@ -427,7 +428,7 @@ and switch st context ~name s : Typed.stmt =
   let header, operand, otherwise_at =
     match Switch_stmt.header s with
     | None ->
-        let none : Cases.operand = { value = invalid; constness = None } in
+        let none : Cases.operand = { value = invalid; qualifiers = None } in
         ({ Typed.declared = []; condition = invalid }, none, None)
     | Some h ->
         let declared, operand = selection st h in

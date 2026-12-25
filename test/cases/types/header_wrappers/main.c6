@@ -8,7 +8,6 @@ int constant = own::FIXED;
 int main() {
     own::variadic(1, 2);
     own::real();
-    own::changing;
     own::ARRAY;
     own::REAL;
     own::NOT_AN_EXPRESSION;

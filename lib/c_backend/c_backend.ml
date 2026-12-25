@@ -277,6 +277,7 @@ let rec pp_expr ppf = function
 and pp_place ppf : place -> unit = function
   | Local local -> pp_local ppf local
   | Global global -> pp_global ppf global
+  | Volatile place -> pp_volatile ppf place
   | Deref e -> Format.fprintf ppf "(*%a)" pp_expr e
   | Member (place, member) | Payload (place, member) ->
       Format.fprintf ppf "%a.%a" pp_place place pp_member member
@@ -285,6 +286,25 @@ and pp_place ppf : place -> unit = function
       Format.fprintf ppf "%a.c6_0[%a]" pp_place place pp_expr index
   | Pointed_element (pointer, index) ->
       Format.fprintf ppf "%a[%a]" pp_expr pointer pp_expr index
+
+(* C23 makes an access through a `volatile` lvalue a volatile one, whatever the
+   object was declared as. A bit-field has no address, so it is the outermost
+   place that is seen as `volatile`. *)
+and pp_volatile ppf : place -> unit = function
+  | (Local _ | Global _) as place ->
+      Format.fprintf ppf "(*(volatile typeof(%a)*)&%a)" pp_place place pp_place
+        place
+  | Volatile place -> pp_volatile ppf place
+  | Deref e ->
+      Format.fprintf ppf "(*(volatile typeof(*%a)*)%a)" pp_expr e pp_expr e
+  | Pointed_element (pointer, index) ->
+      Format.fprintf ppf "((volatile typeof(*%a)*)%a)[%a]" pp_expr pointer
+        pp_expr pointer pp_expr index
+  | Member (place, member) | Payload (place, member) ->
+      Format.fprintf ppf "%a.%a" pp_volatile place pp_member member
+  | Tag place -> Format.fprintf ppf "%a.c6_tag" pp_volatile place
+  | Element (place, index) ->
+      Format.fprintf ppf "%a.c6_0[%a]" pp_volatile place pp_expr index
 
 (* The checks are made in the widest type of the operand's sign. *)
 and pp_in_range ppf name from into { Integer.from = min; to_ = max } value ~at =

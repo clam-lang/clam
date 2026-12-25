@@ -38,7 +38,10 @@ let union a b =
 (* Diagnostics *)
 
 let c_string element : Ty.t =
-  Pointer (Ty.qualify Const (Ty.mutable_ (Integer element)))
+  Pointer
+    (Ty.qualify
+       { Ty.unqualified with constness = Const }
+       (Ty.mutable_ (Integer element)))
 
 let pp_kind ppf = function
   | Function signature -> Ty.pp_signature ppf signature

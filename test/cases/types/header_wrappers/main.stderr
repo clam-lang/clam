@@ -18,68 +18,64 @@ error: `real`, which uses the C type `long double`, is not implemented yet
     ┌─ main.c6:10:10
  10 │      own::real();
     │           ^^^^ 
-error: `changing`, which uses the C type `volatile int`, is not implemented yet
-    ┌─ main.c6:11:10
- 11 │      own::changing;
-    │           ^^^^^^^^ 
 error: `ARRAY`, whose value a function cannot return, is not implemented yet
-    ┌─ main.c6:12:10
- 12 │      own::ARRAY;
+    ┌─ main.c6:11:10
+ 11 │      own::ARRAY;
     │           ^^^^^ 
 error: `REAL`, which uses the C type `long double`, is not implemented yet
-    ┌─ main.c6:13:10
- 13 │      own::REAL;
+    ┌─ main.c6:12:10
+ 12 │      own::REAL;
     │           ^^^^ 
 error: module `own` has nothing named `NOT_AN_EXPRESSION`
-    ┌─ main.c6:14:10
- 14 │      own::NOT_AN_EXPRESSION;
+    ┌─ main.c6:13:10
+ 13 │      own::NOT_AN_EXPRESSION;
     │           ^^^^^^^^^^^^^^^^^ not found
 error: module `own` has nothing named `NOTHING`
-    ┌─ main.c6:15:10
- 15 │      own::NOTHING;
+    ┌─ main.c6:14:10
+ 14 │      own::NOTHING;
     │           ^^^^^^^ not found
 error: module `own` has nothing named `UNKNOWN`
-    ┌─ main.c6:16:10
- 16 │      own::UNKNOWN;
+    ┌─ main.c6:15:10
+ 15 │      own::UNKNOWN;
     │           ^^^^^^^ not found
 error: what is `const` must not be assigned to
-    ┌─ main.c6:17:5
- 17 │      own::FIXED = 4;
+    ┌─ main.c6:16:5
+ 16 │      own::FIXED = 4;
     │      ^^^^^^^^^^ has type `const int`
 error: what is `const` must not be assigned to
-    ┌─ main.c6:18:5
- 18 │      own::fixed = 4;
+    ┌─ main.c6:17:5
+ 17 │      own::fixed = 4;
     │      ^^^^^^^^^^ has type `const int`
 error: only a variable, a member, an element or what a pointer points to can be assigned to
-    ┌─ main.c6:19:5
- 19 │      own::NUMBER = 1;
+    ┌─ main.c6:18:5
+ 18 │      own::NUMBER = 1;
     │      ^^^^^^^^^^^ cannot be assigned to
 error: `&` must be applied to a variable, a member, an element or what a pointer points to
-    ┌─ main.c6:20:6
- 20 │      &own::NUMBER;
+    ┌─ main.c6:19:6
+ 19 │      &own::NUMBER;
     │       ^^^^^^^^^^^ has no address
 error: expected a value of type `int`
-    ┌─ main.c6:22:17
- 22 │      int wrong = own::SPLIT;
+    ┌─ main.c6:21:17
+ 21 │      int wrong = own::SPLIT;
     │                  ^^^^^^^^^^ has type `const char*`
 error: expected a value of type `char*`
-    ┌─ main.c6:23:18
- 23 │      char* text = own::SPLIT;
+    ┌─ main.c6:22:18
+ 22 │      char* text = own::SPLIT;
     │                   ^^^^^^^^^^ has type `const char*`
     = a conversion must not remove `const`
 error: expected a value of type `int`
-    ┌─ main.c6:24:16
- 24 │      c::errno = c"text";
+    ┌─ main.c6:23:16
+ 23 │      c::errno = c"text";
     │                 ^^^^^^^ has type `const char*`
 error: only a function can be called
-    ┌─ main.c6:25:5
- 25 │      c::errno();
+    ┌─ main.c6:24:5
+ 24 │      c::errno();
     │      ^^^^^^^^ not a function
 error: `NOT_CONSTANT`, whose value a function cannot return, is not implemented yet
-    ┌─ main.c6:26:10
- 26 │      own::NOT_CONSTANT;
+    ┌─ main.c6:25:10
+ 25 │      own::NOT_CONSTANT;
     │           ^^^^^^^^^^^^ 
 error: module `own` has nothing named `LOW`
-    ┌─ main.c6:27:10
- 27 │      own::LOW;
+    ┌─ main.c6:26:10
+ 26 │      own::LOW;
     │           ^^^ not found

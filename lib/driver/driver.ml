@@ -311,10 +311,11 @@ let main_parameters : Ty.t list -> C_backend.parameters option = function
   | [
       Slice
         {
-          ty = Pointer { ty = Integer (Plain_char _); constness = Mutable };
-          constness = Mutable;
+          ty = Pointer { ty = Integer (Plain_char _); qualifiers = pointee };
+          qualifiers = element;
         };
-    ] ->
+    ]
+    when pointee = Ty.unqualified && element = Ty.unqualified ->
       Some Arguments
   | _ -> None
 

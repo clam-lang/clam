@@ -134,6 +134,7 @@ let rec pp_expr ppf = function
 and pp_place ppf : place -> unit = function
   | Local local -> pp_local ppf local
   | Global global -> pp_global ppf global
+  | Volatile place -> Format.fprintf ppf "volatile(%a)" pp_place place
   | Deref e -> Format.fprintf ppf "(*%a)" pp_expr e
   | Member (place, member) | Payload (place, member) ->
       Format.fprintf ppf "%a%a" pp_place place pp_member member

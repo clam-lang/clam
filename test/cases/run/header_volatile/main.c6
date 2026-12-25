@@ -1,0 +1,23 @@
+module own = #include "own.h";
+module c = #include("<signal.h>", "<stdio.h>");
+
+volatile c::sig_atomic_t caught = 0;
+void on_signal(int number) { caught = number; }
+
+int main() {
+    int[2] a = { 1, 2 };
+    volatile int[2] b = { 3, 4 };
+    c::printf(c"%d %d\n", own::sum(&a[0]), own::sum_shared(&b[0]));
+    own::changing++;
+    c::printf(c"%d %d\n", own::changing, own::read(&own::changing));
+    volatile struct own::registers* device = own::mapped()!;
+    device.ready = 1;
+    device.count = 5;
+    own::COUNT += 1;
+    device.plain = own::COUNT;
+    c::printf(c"%u %d\n", device.ready, device.plain);
+    c::signal(c::SIGUSR1, on_signal);
+    c::raise(c::SIGUSR1);
+    c::printf(c"%d\n", #as(int, caught == c::SIGUSR1));
+    return 0;
+}

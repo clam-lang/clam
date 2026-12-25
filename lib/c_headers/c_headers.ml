@@ -164,24 +164,22 @@ type members = { fields : Clang.cursor list; packing : int option }
 (* What of a type is not implemented, as C writes it. *)
 let rec unsupported position ty =
   let this = Some (Clang.text ty) in
-  if Clang.is_volatile ty then this
-  else
-    match (Clang.shape ty, position) with
-    | (Bool | Integer _ | Floating _), _ -> None
-    | Void, (Pointee | Result) -> None
-    | Void, Value -> this
-    | Pointer pointee, _ -> unsupported Pointee pointee
-    | Record _, Pointee -> None
-    | Record cursor, (Value | Result) ->
-        if Option.is_some (complete cursor) then None else this
-    | Array { length; element }, _ ->
-        if length > 0 then unsupported Value element else this
-    | Function_type, Pointee ->
-        unsupported_in_signature ~result:Pointee ~parameter:Pointee ty
-    | Function_type, (Value | Result) -> this
-    | Enumeration cursor, _ ->
-        if Option.is_some (integer_of_enum cursor) then None else this
-    | (Unsized_array _ | Invalid | Unknown_shape), _ -> this
+  match (Clang.shape ty, position) with
+  | (Bool | Integer _ | Floating _), _ -> None
+  | Void, (Pointee | Result) -> None
+  | Void, Value -> this
+  | Pointer pointee, _ -> unsupported Pointee pointee
+  | Record _, Pointee -> None
+  | Record cursor, (Value | Result) ->
+      if Option.is_some (complete cursor) then None else this
+  | Array { length; element }, _ ->
+      if length > 0 then unsupported Value element else this
+  | Function_type, Pointee ->
+      unsupported_in_signature ~result:Pointee ~parameter:Pointee ty
+  | Function_type, (Value | Result) -> this
+  | Enumeration cursor, _ ->
+      if Option.is_some (integer_of_enum cursor) then None else this
+  | (Unsized_array _ | Invalid | Unknown_shape), _ -> this
 
 and unsupported_in_signature ~result:position ~parameter ty =
   let { Clang.result; params; is_variadic = _ } = Clang.signature ty in
@@ -192,8 +190,6 @@ and unsupported_in_signature ~result:position ~parameter ty =
 (* An array or a function there is a pointer to it. *)
 and unsupported_parameter position ty =
   match Clang.shape ty with
-  | (Array _ | Unsized_array _) when Clang.is_volatile ty ->
-      Some (Clang.text ty)
   | Array { element; _ } | Unsized_array element -> unsupported Pointee element
   | Function_type -> unsupported Pointee ty
   | Void | Bool | Integer _ | Floating _ | Pointer _ | Record _ | Enumeration _
@@ -268,9 +264,14 @@ let add_body import id body =
   import.shared.interface <-
     { interface with structs = Structs.add id body interface.structs }
 
+let qualifiers ty : Ty.qualifiers =
+  {
+    constness = (if Clang.is_const ty then Const else Mutable);
+    volatility = (if Clang.is_volatile ty then Volatile else Stable);
+  }
+
 (* Of a type that is supported. *)
 let rec slot import ty : Ty.slot =
-  let constness : Ty.constness = if Clang.is_const ty then Const else Mutable in
   let unqualified : Ty.slot =
     match Clang.shape ty with
     | Void -> Ty.mutable_ Void
@@ -290,7 +291,7 @@ let rec slot import ty : Ty.slot =
     | Unsized_array _ | Invalid | Unknown_shape ->
         failwith "a C type that is not supported"
   in
-  Ty.qualify constness unqualified
+  Ty.qualify (qualifiers ty) unqualified
 
 and signature import ty : Ty.signature =
   let { Clang.result; params; is_variadic } = Clang.signature ty in
@@ -303,10 +304,7 @@ and signature import ty : Ty.signature =
 and parameter import ty : Ty.t =
   match Clang.shape ty with
   | Array { element; _ } | Unsized_array element ->
-      let constness : Ty.constness =
-        if Clang.is_const ty then Const else Mutable
-      in
-      Optional (Pointer (Ty.qualify constness (slot import element)))
+      Optional (Pointer (Ty.qualify (qualifiers ty) (slot import element)))
   | Function_type -> Optional (Pointer (slot import ty))
   | Void | Bool | Integer _ | Floating _ | Pointer _ | Record _ | Enumeration _
   | Invalid | Unknown_shape ->

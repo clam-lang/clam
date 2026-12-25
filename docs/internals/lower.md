@@ -18,7 +18,8 @@ An expression becomes the statements that have its effects, then a Core expressi
 - Arithmetic on floating types is a `Floating_arith`, which cannot fail a check and has no position. The negative of one is a `Floating_negate` and not a subtraction from zero, which would lose the sign of a zero.
 - The place that is assigned to is found before the right side is evaluated. If the right side has effects, the pointer or slice that leads to the place, and each checked index, is held in a temporary (`held_place`).
 - The values of a struct or a union are evaluated in the order written and put where its `layout` says.
-- `const` is not in Core. The checker has already used it.
+- `const` is not in Core. The checker has already used it. `volatile` is not in Core's types either, but on the places that are read and written.
+- A read of a `Volatile` place is an effect: it is held in a temporary at once, so it happens once, and in order with the others.
 - An index becomes a `Check_position` around the index, which gives a `size_t`. An index into a pointer has none. The bounds of a slice are evaluated first, then the end is checked against the length and the start against the end.
 - A slice that is not cheap to read twice is held in a temporary, as both its pointer and its length are used.
 - A pointer to an abstract type is a `Void_pointer`, as the module using it does not know what it points to.

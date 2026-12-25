@@ -98,6 +98,9 @@ and layout =
 (** What can be assigned to and pointed to: an lvalue. *)
 and place =
   | Variable of Symbol.t
+  | Volatile of place
+      (** what is read or assigned to there is `volatile`. It is the outermost,
+          and is not around a place that is pointed to. *)
   | Deref of expr
   | Member of place * member
   | Element of { base : sequence; index : expr; at : Span.t }
@@ -115,7 +118,12 @@ type compound = { op : Operator.arith; at : Span.t }
 (** Names a loop or a `switch`, unique in a function. *)
 type label = Label of int
 
-type local = { symbol : Symbol.t; ty : Ty.t; initializer_ : expr option }
+type local = {
+  symbol : Symbol.t;
+  ty : Ty.t;
+  volatility : Ty.volatility;
+  initializer_ : expr option;
+}
 
 type stmt =
   | Local of local

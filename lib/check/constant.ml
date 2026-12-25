@@ -298,6 +298,7 @@ and eval_all es =
   Ok (List.rev values)
 
 and address = function
+  | Volatile place -> address place
   | Variable variable -> Ok { variable; path = [] }
   | Deref pointer -> (
       let* pointer = eval pointer in

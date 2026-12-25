@@ -1,7 +1,7 @@
 open Ast
 open State
 
-type operand = { value : Typed.expr; constness : Ty.constness option }
+type operand = { value : Typed.expr; qualifiers : Ty.qualifiers option }
 
 type t = {
   case : Typed.case;
@@ -132,17 +132,17 @@ type bound = { token : Token.t; ty : Ty.t; case : Typed.member; by : Typed.by }
 
 let binds { binding; _ } = Option.is_some binding
 
-let bound_type st { constness; _ } binding ~case (payload : Ty.slot) ~is_alone :
-    Ty.t =
+let bound_type st { qualifiers; _ } binding ~case (payload : Ty.slot) ~is_alone
+    : Ty.t =
   let rejected diagnostic : Ty.t =
     report st (diagnostic (bound_token binding).span);
     Error
   in
-  match (binding, payload.ty, constness) with
+  match (binding, payload.ty, qualifiers) with
   | _ when not is_alone -> rejected Errors.shared_binding
   | _, Void, _ -> rejected (fun span -> Errors.binds_nothing span case)
   | Copy _, ty, _ -> Ty.copied ty
-  | Pointer_to _, _, Some constness -> Pointer (Ty.qualify constness payload)
+  | Pointer_to _, _, Some qualifiers -> Pointer (Ty.qualify qualifiers payload)
   | Pointer_to _, _, None -> rejected Errors.pointer_into_value
 
 let bound st operand cases =

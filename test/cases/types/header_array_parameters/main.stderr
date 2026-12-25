@@ -11,27 +11,19 @@ error: expected a value of type `int*?`
   8 │      own::by_array(&b[0]);
     │                    ^^^^^ has type `const int*`
     = a conversion must not remove `const`
-error: `by_volatile`, which uses the C type `volatile int[]`, is not implemented yet
-    ┌─ main.c6:11:10
- 11 │      own::by_volatile(&a[0]);
-    │           ^^^^^^^^^^^ 
-error: `by_volatile_typedef`, which uses the C type `shared`, is not implemented yet
-    ┌─ main.c6:12:10
- 12 │      own::by_volatile_typedef(&a[0]);
-    │           ^^^^^^^^^^^^^^^^^^^ 
 error: `by_grid`, which uses the C type `int[count]`, is not implemented yet
-    ┌─ main.c6:13:10
- 13 │      own::by_grid(1, nullptr);
+    ┌─ main.c6:11:10
+ 11 │      own::by_grid(1, nullptr);
     │           ^^^^^^^ 
 error: `by_function`, which uses the C type `long double`, is not implemented yet
-    ┌─ main.c6:14:10
- 14 │      own::by_function(nullptr);
+    ┌─ main.c6:12:10
+ 12 │      own::by_function(nullptr);
     │           ^^^^^^^^^^^ 
 error: `unsized`, which uses the C type `int[]`, is not implemented yet
-    ┌─ main.c6:15:10
- 15 │      own::unsized[0];
+    ┌─ main.c6:13:10
+ 13 │      own::unsized[0];
     │           ^^^^^^^ 
 error: `pointer_to_unsized`, which uses the C type `int[]`, is not implemented yet
-    ┌─ main.c6:16:10
- 16 │      own::pointer_to_unsized();
+    ┌─ main.c6:14:10
+ 14 │      own::pointer_to_unsized();
     │           ^^^^^^^^^^^^^^^^^^ 

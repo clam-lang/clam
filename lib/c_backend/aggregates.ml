@@ -61,7 +61,8 @@ let rec of_expr : expr -> ty list = function
 and of_place : place -> ty list = function
   | Local _ | Global _ -> []
   | Deref e -> of_expr e
-  | Member (place, _) | Tag place | Payload (place, _) -> of_place place
+  | Volatile place | Member (place, _) | Tag place | Payload (place, _) ->
+      of_place place
   | Element (place, index) -> of_place place @ of_expr index
   | Pointed_element (pointer, index) -> of_expr pointer @ of_expr index
 

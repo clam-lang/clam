@@ -211,7 +211,11 @@ let units_of width strings =
 
 let string_of_prefix st e prefix strings =
   let element = string_element st prefix in
-  let slot = Ty.qualify Const (Ty.mutable_ (Integer element)) in
+  let slot =
+    Ty.qualify
+      { Ty.unqualified with constness = Const }
+      (Ty.mutable_ (Integer element))
+  in
   let ty : Ty.t =
     match (prefix : Token.string_prefix) with
     | C_string -> Pointer slot
@@ -303,15 +307,29 @@ let range_of ({ slot; bits; _ } : Ty.field) =
       Some (Integer.range laid_out_as ~bits:width)
   | _ -> None
 
+let access place (volatility : Ty.volatility) =
+  match (volatility, place) with
+  | Stable, _ | Volatile, Typed.Volatile _ -> place
+  | Volatile, _ -> Typed.Volatile place
+
+let rec without_access = function
+  | Typed.Volatile place -> without_access place
+  | place -> place
+
 let field_member index ({ name; bits; is_unaligned; _ } as field : Ty.field) =
   let is_bit_field = Option.is_some bits in
   { Typed.index; name; is_bit_field; range = range_of field; is_unaligned }
 
 (* A value that a member is given. *)
-let stored (member : Typed.member) (value : Typed.expr) ~at =
+let fitted (member : Typed.member) (value : Typed.expr) ~at =
   match (member.range, value.ty) with
   | Some range, Integer _ -> typed (In_range { value; range; at }) value.ty
   | _ -> value
+
+let stored place value ~at =
+  match without_access place with
+  | Member (_, member) -> fitted member value ~at
+  | Variable _ | Volatile _ | Deref _ | Element _ -> value
 
 type found = {
   through : (Typed.member * Ty.slot) list;
@@ -380,6 +398,7 @@ let is_unaligned place (ty : Ty.t) =
   let rec inside : Typed.place -> bool = function
     | Variable _ | Deref _ | Element { base = In_slice _ | At_pointer _; _ } ->
         false
+    | Volatile place -> inside place
     | Member (place, { is_unaligned; _ }) -> is_unaligned || inside place
     | Element { base = In_array { place; _ }; _ } -> inside place
   in
@@ -390,7 +409,7 @@ let whole_array st e (array : Typed.expr) ~length ~into =
   | Load place, _ when is_unaligned place array.ty ->
       reject st e Errors.address_of_unaligned
   | Load place, Some at ->
-      let base = Typed.In_array { place; length } in
+      let base = Typed.In_array { place = without_access place; length } in
       typed (Part { base; low = None; high = None; at }) into
   | _ -> reject st e Errors.slice_of_value
 
@@ -689,7 +708,8 @@ and typed_literal st e l =
 (* Places *)
 
 and load = function
-  | In_place (place, { ty; _ }) -> typed (Load place) ty
+  | In_place (place, { ty; qualifiers }) ->
+      typed (Load (access place qualifiers.volatility)) ty
   (* As in C, a function that is used as a value is a pointer to it. *)
   | Function_at value | Value value -> value
 
@@ -717,9 +737,9 @@ and locate_path st e p =
       Flow.assign st.flow symbol;
       Value
         (reject st e (fun span -> Errors.unset span (Symbol.name symbol) ty))
-  | Some (symbol, Local_or_global { ty = Optional ty; constness })
+  | Some (symbol, Local_or_global { ty = Optional ty; qualifiers })
     when Flow.is_present st.flow symbol ->
-      In_place (Variable symbol, Ty.qualify constness (Ty.mutable_ ty))
+      In_place (Variable symbol, Ty.qualify qualifiers (Ty.mutable_ ty))
   | Some (symbol, Local_or_global slot) -> In_place (Variable symbol, slot)
   | Some (symbol, Function_name signature) ->
       let ty = Ty.mutable_ (Function signature) in
@@ -788,11 +808,11 @@ and member_of st base token located ty =
   | Some { through; member; slot }, (In_place _ | Value _) ->
       List.fold ~init:located step_into (through @ [ (member, slot) ])
 
-(* As in C, a member of what is `const` is `const` too. *)
+(* As in C, a member of what is `const` or `volatile` is so too. *)
 and step_into located (member, (slot : Ty.slot)) =
   match located with
-  | In_place (place, { constness; _ }) ->
-      In_place (Member (place, member), Ty.qualify constness slot)
+  | In_place (place, { qualifiers; _ }) ->
+      In_place (Member (place, member), Ty.qualify qualifiers slot)
   | Value value -> Value (typed (Member_of { value; member }) slot.ty)
   | Function_at _ -> failwith "a member of a function"
 
@@ -935,7 +955,8 @@ and target st e =
   | Some (_, slot) when not (Ty.is_assignable (structs st) slot) ->
       ignore (reject st e (fun span -> Errors.assigned_const span slot));
       None
-  | Some (place, { ty; _ }) -> Some (place, ty)
+  | Some (place, { ty; qualifiers }) ->
+      Some (access place qualifiers.volatility, ty)
   | None -> None
 
 and address_of st operand =
@@ -1207,7 +1228,7 @@ and initialized st ty id item ~rest ~given =
 
 and given_to path value item =
   match (List.rev path, span item) with
-  | member :: _, Some at -> stored member value ~at
+  | member :: _, Some at -> fitted member value ~at
   | _ -> value
 
 (* C lets the braces of a member or an element that is a struct or an array be
@@ -1326,8 +1347,8 @@ and selection st = function
   | None -> (invalid, None)
   | Some e -> (
       match locate st e with
-      | In_place (_, { constness; _ }) as located ->
-          (load located, Some constness)
+      | In_place (_, { qualifiers; _ }) as located ->
+          (load located, Some qualifiers)
       | (Function_at _ | Value _) as located -> (load located, None))
 
 and value st e =

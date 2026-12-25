@@ -1,0 +1,47 @@
+type Point = struct { int x; int y; };
+type Fn = int(int);
+
+volatile Point shared = { 1, 2 };
+volatile int first = 1;
+int second = first;
+
+void take(int* p) {}
+void take_all(int[] xs) {}
+void take_any(void* p) {}
+
+void f(volatile int* p, const volatile int* cp, volatile int[] xs, int** pp,
+       int*? volatile maybe) {
+    int x = 1;
+    int* a = p;
+    a = &shared.x;
+    take(p);
+    take_any(p);
+    take_all(xs);
+    volatile int[2] ys = { 1, 2 };
+    take_all(ys);
+    int* e = &ys[0];
+    *cp = 1;
+    const int* c = cp;
+    c = p;
+    p = cp;
+    volatile int** deep = pp;
+    p == a;
+    #as(int*, p);
+
+    if (maybe != nullptr) x = *maybe;
+    if (maybe) x = *maybe;
+    while (volatile int*? q = p) { x = *q; }
+
+    volatile int unset;
+    x = unset;
+    int* volatile? wrong = a;
+    int*? const volatile? twice = a;
+    volatile Fn* fn = nullptr;
+    int* restrict r = a;
+
+    p = a;
+    cp = p;
+    xs = ys;
+    const volatile void*? any = p;
+    volatile int*? may = a;
+}

@@ -2,13 +2,13 @@ open Ast
 open State
 
 let param (st : State.t) p ty : Typed.param =
-  let constness =
+  let qualifiers =
     match Param.ty p with
     | Some written when not (Ty.is_error ty) ->
-        Interface.Elaborate.param_constness st.elaborate written
-    | Some _ | None -> Mutable
+        Interface.Elaborate.param_qualifiers st.elaborate written
+    | Some _ | None -> Ty.unqualified
   in
-  let slot = Ty.qualify constness (Ty.mutable_ ty) in
+  let slot = Ty.qualify qualifiers (Ty.mutable_ ty) in
   { symbol = Statement.bind st (Param.name p) slot; ty }
 
 (* The symbol and type [Interface] gave a function at the module's top level.

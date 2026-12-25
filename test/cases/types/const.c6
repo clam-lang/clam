@@ -73,5 +73,4 @@ void f(const int k, const int[2] ks, const int* p, int* const q, const int[] xs,
     int* const? wrong = q;
     const struct { int x; } point = { 1 };
     point.x = 2;
-    volatile int shaky = 1;
 }

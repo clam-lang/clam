@@ -93,11 +93,14 @@ let optional_of_other span ty =
     ~label:(Format.asprintf "after `%a`" Ty.pp ty)
     "the type before `?` must be a pointer"
 
-let const_before_optional span =
+let qualifier_before_optional text span =
   Diagnostic.error span
-    ~notes:[ "a `const` optional pointer is written `T*? const`" ]
-    ~label:"after a `const` pointer"
-    "`const` must come after the `?` of an optional pointer"
+    ~notes:
+      [
+        Format.asprintf "a `%s` optional pointer is written `T*? %s`" text text;
+      ]
+    ~label:(Format.asprintf "after a `%s` pointer" text)
+    (Format.asprintf "`%s` must come after the `?` of an optional pointer" text)
 
 let length_not_positive span =
   Diagnostic.error span ~label:"not greater than zero"
@@ -138,10 +141,14 @@ let function_as_value ty span =
     ~notes:[ Format.asprintf "a pointer to the function is `%a*`" Ty.pp ty ]
     "a function type must be used behind a pointer"
 
-let const_function span =
+let qualified_function text span =
   Diagnostic.error span ~label:"of the type of a function"
-    ~notes:[ "a `const` pointer to a function is written `R(P)* const`" ]
-    "a function type must not be `const`"
+    ~notes:
+      [
+        Format.asprintf "a `%s` pointer to a function is written `R(P)* %s`"
+          text text;
+      ]
+    (Format.asprintf "a function type must not be `%s`" text)
 
 let underlying_not_integer ty span =
   Diagnostic.error span
@@ -407,10 +414,11 @@ let pointer (slot : Ty.slot) =
   | Array _ | Slice _ ->
       Ty.mutable_ (Pointer slot)
 
-let optional t suffix ({ ty; constness } : Ty.slot) : Ty.t =
-  match (ty, constness) with
-  | Pointer _, Const -> rejected t suffix const_before_optional
-  | Pointer _, Mutable -> Optional ty
+let optional t suffix ({ ty; qualifiers } : Ty.slot) : Ty.t =
+  match (ty, Ty.qualifiers_text qualifiers) with
+  | Pointer _, Some qualifier ->
+      rejected t suffix (qualifier_before_optional qualifier)
+  | Pointer _, None -> Optional ty
   | Error, _ -> Error
   | ( (( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr
        | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
@@ -440,17 +448,22 @@ let complete t node (slot : Ty.slot) =
   | Some diagnostic -> Ty.mutable_ (rejected t node diagnostic)
   | None -> object_ t node slot
 
-(* The `const` among the qualifiers written at one level of a type. *)
-let constness t node qualifiers : Ty.constness =
-  let others =
-    List.filter (fun (token : Token.t) -> token.kind <> Const) qualifiers
+(* What is written at one level of a type. *)
+let qualifiers_of (tokens : Token.t list) : Ty.qualifiers =
+  let has kind =
+    List.exists (fun (token : Token.t) -> token.kind = kind) tokens
   in
-  others
-  |> List.iter (fun token ->
-      ignore
-        (not_implemented t node
-           (Format.asprintf "the qualifier `%s` is" (text token))));
-  if List.compare_lengths others qualifiers = 0 then Mutable else Const
+  {
+    constness = (if has Const then Const else Mutable);
+    volatility = (if has Volatile then Volatile else Stable);
+  }
+
+let qualifiers t node tokens =
+  tokens
+  |> List.filter (fun (token : Token.t) -> token.kind = Restrict)
+  |> List.iter (fun _ ->
+      ignore (not_implemented t node "the qualifier `restrict` is"));
+  qualifiers_of tokens
 
 let rec element_count : Ty.t -> Z.t = function
   | Array { element; length } ->
@@ -482,17 +495,18 @@ let written_array t e element =
       List.iter (report t) diagnostics;
       Ty.mutable_ Error
 
-let qualified t node (constness : Ty.constness) (slot : Ty.slot) =
-  match (constness, slot.ty) with
-  | Const, Function _ -> Ty.mutable_ (rejected t node const_function)
-  | (Const | Mutable), _ -> Ty.qualify constness slot
+let qualified t node qualifiers (slot : Ty.slot) =
+  match (Ty.qualifiers_text qualifiers, slot.ty) with
+  | Some qualifier, Function _ ->
+      Ty.mutable_ (rejected t node (qualified_function qualifier))
+  | (Some _ | None), _ -> Ty.qualify qualifiers slot
 
 (* [name] is for a struct that is the whole of the type. *)
 let rec structure t node ~name = function
   | Ty_specifier s -> specifier t ~name s
-  | Ty_qualified { qualifiers; ty } ->
-      let constness = constness t node qualifiers in
-      structure t node ~name ty |> qualified t node constness
+  | Ty_qualified { qualifiers = tokens; ty } ->
+      let qualifiers = qualifiers t node tokens in
+      structure t node ~name ty |> qualified t node qualifiers
   | Ty_pointer { pointee; _ } -> pointer (structure t node ~name:None pointee)
   | Ty_optional { suffix; inner } ->
       Ty.mutable_ (optional t suffix (structure t node ~name:None inner))
@@ -811,17 +825,16 @@ let finish t =
   declared
 
 (* The rest of the type has been elaborated, and is not reported again. *)
-let param_constness t node =
-  let is_const (token : Token.t) = token.kind = Const in
-  let rec written : ty -> Ty.constness = function
-    | Ty_qualified { qualifiers; _ } when List.exists is_const qualifiers ->
-        Const
-    | Ty_qualified { ty; _ } | Ty_array { elem = ty; _ } -> written ty
-    | Ty_specifier (Spec_name node) -> (named t node).constness
+let param_qualifiers t node =
+  let rec written : ty -> Ty.qualifiers = function
+    | Ty_qualified { qualifiers; ty } ->
+        Ty.both (qualifiers_of qualifiers) (written ty)
+    | Ty_array { elem; _ } -> written elem
+    | Ty_specifier (Spec_name node) -> (named t node).qualifiers
     | Ty_specifier
         ( Spec_basic _ | Spec_error _ | Spec_struct _ | Spec_enum _
         | Spec_enum_union _ | Spec_tag _ | Spec_typeof _ )
     | Ty_pointer _ | Ty_optional _ | Ty_slice _ | Ty_function _ ->
-        Mutable
+        Ty.unqualified
   in
-  Type.structure node |> Option.fold ~none:Ty.Mutable ~some:written
+  Type.structure node |> Option.fold ~none:Ty.unqualified ~some:written

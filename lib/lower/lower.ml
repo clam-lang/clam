@@ -104,7 +104,7 @@ let read (t : Ty.t) ({ is_bit_field; _ } : Core.member) value =
 
 let load t (place : Core.place) =
   match place with
-  | Member (_, m) -> read t m (Core.Load place)
+  | Member (_, m) | Volatile (Member (_, m)) -> read t m (Core.Load place)
   | _ -> Load place
 
 (* The type of the tag of an enum union. *)
@@ -189,7 +189,7 @@ let rec is_cheap_place : Core.place -> bool = function
   | Local _ | Global _ -> true
   | Member (place, _) | Tag place | Payload (place, _) -> is_cheap_place place
   | Deref pointer -> is_cheap pointer
-  | Element _ | Pointed_element _ -> false
+  | Volatile _ | Element _ | Pointed_element _ -> false
 
 and is_cheap : Core.expr -> bool = function
   | Load place -> is_cheap_place place
@@ -272,8 +272,9 @@ let in_range st (t : Ty.t) range value ~at =
   Core.In_range { ty = integer_type t; value; range; at = position st at }
 
 (* A result that is stored where it was read. *)
-let stored st (target : Typed.place) t value ~at =
+let rec stored st (target : Typed.place) t value ~at =
   match target with
+  | Volatile target -> stored st target t value ~at
   | Member (_, { range = Some range; _ }) -> in_range st t range value ~at
   | Member (_, { range = None; _ }) | Variable _ | Deref _ | Element _ -> value
 
@@ -327,6 +328,10 @@ let rec expr st (e : Typed.expr) =
   | Null -> pure (Constant Null)
   | Function symbol -> pure (Constant (Function (global st symbol)))
   | Text units -> pure (text e.ty units)
+  (* It is an effect, which happens once and in order. *)
+  | Load (Volatile _ as p) ->
+      let { setup; place } = place st p in
+      hold st (ty e.ty) { before = setup; value = load e.ty place }
   | Load p ->
       let { setup; place } = place st p in
       { before = setup; value = load e.ty place }
@@ -394,6 +399,9 @@ let rec expr st (e : Typed.expr) =
   | Invalid -> failwith "an expression that was reported reached Lower"
 
 and place st : Typed.place -> lowered_place = function
+  | Volatile inner ->
+      let { setup; place } = place st inner in
+      { setup; place = Volatile place }
   | Variable symbol -> { setup = []; place = variable_place st symbol }
   | Deref pointer ->
       let { before; value } = expr st pointer in
@@ -406,6 +414,9 @@ and place st : Typed.place -> lowered_place = function
 (* A place that later effects do not move: the pointer that leads to it, if
    there is one, is held. *)
 and held_place st : Typed.place -> lowered_place = function
+  | Volatile inner ->
+      let { setup; place } = held_place st inner in
+      { setup; place = Volatile place }
   | Variable symbol -> { setup = []; place = variable_place st symbol }
   | Deref pointer ->
       let { before; value } = expr st pointer |> hold st (operand_ty pointer) in
@@ -638,21 +649,37 @@ and select st ty condition ~then_ ~else_ =
 and step st t target direction value ~at =
   let { setup; place } = held_place st target in
   let op : Operator.arith = match direction with Up -> Add | Down -> Sub in
-  let change by_place =
-    let changed = arith st t op by_place (one t) ~at in
-    Core.Assign (place, stored st target t changed ~at)
+  let changed by_place =
+    stored st target t (arith st t op by_place (one t) ~at) ~at
   in
   let kept = temporary st (ty t) in
-  match value with
-  | Before ->
+  match (value, target) with
+  | Before, _ ->
       {
         before =
           setup
-          @ [ Declare (kept, Some (load t place)); change (Load (Local kept)) ];
+          @ [
+              Declare (kept, Some (load t place));
+              Assign (place, changed (Load (Local kept)));
+            ];
         value = Load (Local kept);
       }
-  | After ->
-      { before = setup @ [ change (load t place) ]; value = load t place }
+  (* It is not read again. *)
+  | After, Volatile _ ->
+      {
+        before =
+          setup
+          @ [
+              Declare (kept, Some (changed (load t place)));
+              Assign (place, Load (Local kept));
+            ];
+        value = Load (Local kept);
+      }
+  | After, (Variable _ | Deref _ | Member _ | Element _) ->
+      {
+        before = setup @ [ Assign (place, changed (load t place)) ];
+        value = load t place;
+      }
 
 (* The function is found before the arguments, and called after them. *)
 and call st ~result (callee : Typed.expr) args : Core.stmt list =
@@ -685,13 +712,19 @@ let rec effects st (e : Typed.expr) : Core.stmt list =
 
 (* A variable is in scope in its own initializer, so it is declared before an
    initializer that has it. *)
-let local st ({ symbol; ty; initializer_ } : Typed.local) : Core.stmt list =
+let local st ({ symbol; ty; volatility; initializer_ } : Typed.local) :
+    Core.stmt list =
   let local = bind st symbol ty in
   match initializer_ with
   | None -> [ Declare (local, None) ]
   | Some e ->
       let { before; value } = expr st e in
-      (Core.Declare (local, None) :: before) @ [ Assign (Local local, value) ]
+      let place : Core.place =
+        match volatility with
+        | Volatile -> Volatile (Local local)
+        | Stable -> Local local
+      in
+      (Core.Declare (local, None) :: before) @ [ Assign (place, value) ]
 
 let header_with value_of st ({ declared; condition } : Typed.header) =
   let declared = List.concat_map (local st) declared in

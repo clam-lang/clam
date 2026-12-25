@@ -2,7 +2,7 @@
 
 type operand = {
   value : Typed.expr;
-  constness : Ty.constness option;
+  qualifiers : Ty.qualifiers option;
       (** of the place that the value is in. [None] if it is in none. *)
 }
 

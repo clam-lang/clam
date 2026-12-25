@@ -89,7 +89,7 @@ and position index ~at_most ~at = failure at (Constant.position index ~at_most)
 and place = function
   | Variable _ -> []
   | Deref pointer -> expr pointer
-  | Member (outer, _) -> place outer
+  | Volatile inner | Member (inner, _) -> place inner
   | Element { base; index; at } ->
       first
         (sequence base @ expr index)
