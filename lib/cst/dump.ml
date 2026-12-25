@@ -79,7 +79,6 @@ let kind_name = function
   | BreakStmt -> "BreakStmt"
   | ContinueStmt -> "ContinueStmt"
   | DeferStmt -> "DeferStmt"
-  | FallthroughStmt -> "FallthroughStmt"
   | LabeledStmt -> "LabeledStmt"
   | ELit -> "ELit"
   | EPath -> "EPath"

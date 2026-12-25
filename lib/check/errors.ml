@@ -552,10 +552,15 @@ let continue_of_switch span name =
 let label_twice span name ~earlier =
   Diagnostic.redeclared ~what:"label" name span ~earlier
 
-let misplaced_fallthrough span =
-  Diagnostic.error span
-    ~label:"not the last statement of a case that another case follows"
-    "misplaced `fallthrough`"
+let falls_through span =
+  Diagnostic.warning span ~label:"reached from the previous case"
+    ~notes:
+      [
+        Help
+          "end the previous case with `break;`, or with `[[fallthrough]];` if \
+           this is intended";
+      ]
+    "implicit fallthrough into a `switch` case"
 
 let case_twice span ~earlier =
   Diagnostic.error span ~label:"value already used"
@@ -655,6 +660,7 @@ let pointer_into_value span =
     ~notes:[ Help "assign the operand to a variable first" ]
     "cannot bind a pointer into a value that is in no variable"
 
-let fallthrough_into_binding span =
-  Diagnostic.error span ~label:"the next case binds a value"
+let falls_into_binding span =
+  Diagnostic.error span ~label:"reached from the previous case"
+    ~notes:[ Help "end the previous case with `break;`" ]
     "cannot fall through to a case that binds a value"

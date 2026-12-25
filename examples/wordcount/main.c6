@@ -53,6 +53,7 @@ int main(char*[] args) {
                 auto slot = seen.find(w);
                 if (slot) (*slot)++;
                 else if (!seen.insert(w, 1)) return 1;
+                break;
             case .end:
                 break scan;
         }

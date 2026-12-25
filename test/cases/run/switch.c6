@@ -24,11 +24,11 @@ int name(int n) {
 
 void show(int n) {
     switch (n) {
-        default: print(0);
-        case 1: print(1); fallthrough;
-        case 2: print(2);
-        case 3: fallthrough;
-        case 4: int x = n; if (x == 4) break; print(x);
+        default: print(0); break;
+        case 1: print(1); [[fallthrough]];
+        case 2: print(2); break;
+        case 3: [[__fallthrough__]];
+        case 4: int x = n; if (x == 4) break; print(x); break;
         case 5:
     }
 }
@@ -41,8 +41,8 @@ int main() {
     print(name(-4)); print(name(97)); print(name(9));
     for (int i = 0; i < 6; i++) { print(1000 + i); show(i); }
     switch (int n = take(); n - 1) { case 2: print(n); }
-    switch (take()) { case 1 + 1: print(77); case 3: print(78); }
-    switch (next > 0) { case true: print(1); case false: print(2); }
+    switch (take()) { case 1 + 1: print(77); break; case 3: print(78); }
+    switch (next > 0) { case true: print(1); break; case false: print(2); }
     switch (next) {}
     switch (take()) { default: print(next); }
 }

@@ -8,7 +8,7 @@ module Make (E : EXPR) (D : DECL) = struct
 
   let statement_only_first : Token.kind -> bool = function
     | Token.Return | If | Switch | While | Do | For | Break | Continue | Goto
-    | Defer | Fallthrough ->
+    | Defer ->
         true
     | _ -> false
 
@@ -95,11 +95,6 @@ module Make (E : EXPR) (D : DECL) = struct
       skip_expected_name st "a label";
     expect_semi st;
     finish st m kind
-
-  let fallthrough st m =
-    advance st;
-    expect_semi st;
-    finish st m C.FallthroughStmt
 
   let goto st m =
     goto_removed st;
@@ -324,7 +319,6 @@ module Make (E : EXPR) (D : DECL) = struct
     | Break -> jump st m C.BreakStmt
     | Continue -> jump st m C.ContinueStmt
     | Defer -> defer st m
-    | Fallthrough -> fallthrough st m
     | Goto -> goto st m
     | Case | Default -> misplaced_label st m
     | Else -> stray_else st m

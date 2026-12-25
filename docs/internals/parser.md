@@ -170,9 +170,8 @@ Each is reported with what to write, and read far enough that the next mistake i
 - `for` holds a `ForHeader`: the first clause is always a node (a declaration, a `ForList` or an `EmptyStmt`, each with its `;`), then the condition, `;` and the step, a `ForList` with no `;`. A `ForList` holds expressions and `AssignStmt`s with no `;`, separated by commas.
 - `switch` holds `CaseClause`s directly in its braces. A clause is one or more `CaseLabel`s and then the block items they share. A label is attributes, then `case expression :`, `case` with a `CasePattern`, or `default :`. A `.` after `case` starts a `CasePattern` (`.rect`, `.rect(r)`, `.rect(*r)`), as no expression starts with one. A `case` or `default` reached as a block item is somewhere else, and is reported. A block item before the first label is reported once.
 - A `LabeledStmt` is `name :` and a loop or a `switch`. A label on anything else is reported and what follows is read as a block item.
-- `break` and `continue` take an optional label. `defer` takes a statement. `fallthrough;` is `FallthroughStmt`.
-- `goto` and an `else` with no `if` are reported, each with what to write. `fallthrough` as the name of an attribute is reported by `Attrs.attribute_name`, the one place an attribute's name is read, so it is the same error before a statement, before a label, in a list of attributes and on a declaration.
-
+- `break` and `continue` take an optional label. `defer` takes a statement. `[[fallthrough]];` is an `AttrDecl`, as any attributes with only a `;` after them are.
+- `goto` and an `else` with no `if` are reported, each with what to write.
 ```
 switch (s) { case 1: case 2: g(); default: }
 ```
@@ -345,7 +344,6 @@ Each is a choice the documents do not make, to confirm with the language owner. 
 - The type of a compound literal is given by the AST as it was read, a type or the neutral form. Only a type is meaningful there.
 - An anonymous member is one whose type starts with `struct` or `union` and ends with its body. `const struct { ... };` needs a name (`member_without_name.c6`).
 - An attribute list keeps C23's empty entries, so `[[a,]]` parses, while every other list rejects a trailing comma except enumerators and braced initializers (`list_trailing_comma.c6`, `trailing_comma_allowed.c6`).
-- `[[gnu::fallthrough]]` is reported as `[[fallthrough]]` is.
 - `struct foo;` is reported once as C's forward declaration (`c_tag_forward_declaration.c6`).
 - OCaml's `sig ... end` gets no message of its own (`module_type_ocaml_sig.c6`).
 - The parentheses after the `while` of a `do` are read as those of `if`, `switch` and `while`, and a declaration there is then reported. So `do { } while (a ? b = c : d);` is an error, though `SPEC.md` gives that header as an expression (`do_while_declaration.c6`).

@@ -111,7 +111,7 @@ val continue_of_switch : Source.Span.t -> string -> Diagnostic.t
 val label_twice :
   Source.Span.t -> string -> earlier:Source.Span.t -> Diagnostic.t
 
-val misplaced_fallthrough : Source.Span.t -> Diagnostic.t
+val falls_through : Source.Span.t -> Diagnostic.t
 val case_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
 val default_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
 val width_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
@@ -134,7 +134,7 @@ val case_of_other : Source.Span.t -> Ty.t -> Diagnostic.t
 val binds_nothing : Source.Span.t -> Typed.member -> Diagnostic.t
 val shared_binding : Source.Span.t -> Diagnostic.t
 val pointer_into_value : Source.Span.t -> Diagnostic.t
-val fallthrough_into_binding : Source.Span.t -> Diagnostic.t
+val falls_into_binding : Source.Span.t -> Diagnostic.t
 val not_to_enum : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_from_integer : Source.Span.t -> from:Ty.t -> Diagnostic.t
 val no_such_enumerator : Source.Span.t -> Ty.t -> Diagnostic.t

@@ -148,10 +148,6 @@
         "named": true
       },
       {
-        "type": "fallthrough_stmt",
-        "named": true
-      },
-      {
         "type": "for_stmt",
         "named": true
       },
@@ -1437,21 +1433,6 @@
           "type": "_expression",
           "named": true
         },
-        {
-          "type": "attr_spec",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "fallthrough_stmt",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": false,
-      "types": [
         {
           "type": "attr_spec",
           "named": true
@@ -3191,10 +3172,6 @@
   },
   {
     "type": "extern",
-    "named": false
-  },
-  {
-    "type": "fallthrough",
     "named": false
   },
   {

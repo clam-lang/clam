@@ -1,0 +1,21 @@
+[[fallthrough]];
+
+[[fallthrough]] void f(int n) {
+    [[fallthrough]];
+    [[fallthrough]] int x = 0;
+    switch (n) {
+        case 1: [[fallthrough]];
+        case 2: [[fallthrough]]; n = 1; break;
+        case 3: { n = 2; { [[fallthrough]]; } }
+        case 4: if (n) { [[fallthrough]]; } else { return; }
+        case 5: if (n) { [[fallthrough]]; } else { break; } ;
+        case 6: { [[fallthrough]]; } n = 3; break;
+        [[fallthrough]] case 7: [[fallthrough]] n = 4; break;
+        case 8: [[fallthrough("why")]];
+        case 9: [[fallthrough, likely]];
+        case 10: [[gnu::fallthrough]]; break;
+        case 11: while (n) { [[fallthrough]]; } break;
+        case 12: switch (n) { case 1: [[fallthrough]]; default: [[fallthrough]]; } break;
+        case 13: [[fallthrough]];
+    }
+}

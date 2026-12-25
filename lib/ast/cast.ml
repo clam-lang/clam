@@ -88,7 +88,6 @@ let stmt_syntax = function
   | Stmt_break n -> syntax n
   | Stmt_continue n -> syntax n
   | Stmt_defer n -> syntax n
-  | Stmt_fallthrough n -> syntax n
   | Stmt_labeled n -> syntax n
   | Stmt_error n -> syntax n
 
@@ -152,7 +151,6 @@ let category (n : Node.t) =
   | Cst.BreakStmt -> Stmt (Stmt_break (view n))
   | Cst.ContinueStmt -> Stmt (Stmt_continue (view n))
   | Cst.DeferStmt -> Stmt (Stmt_defer (view n))
-  | Cst.FallthroughStmt -> Stmt (Stmt_fallthrough (view n))
   | Cst.LabeledStmt -> Stmt (Stmt_labeled (view n))
   | Cst.ELit -> Expr (Expr_lit (view n))
   | Cst.EPath -> Expr (Expr_path (view n))

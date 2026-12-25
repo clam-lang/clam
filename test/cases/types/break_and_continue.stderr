@@ -28,5 +28,5 @@ error: cannot find an enclosing label `first`
     │                        ^^^^^ no loop or `switch` around this has this label
 error: `continue` to a labeled `switch`
     ┌─ break_and_continue.c6:10:38
- 10 │          case 1: while (n) { continue chosen; }
+ 10 │          case 1: while (n) { continue chosen; } break;
     │                                       ^^^^^^ `chosen` labels a `switch`, not a loop

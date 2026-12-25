@@ -60,8 +60,8 @@ let%expect_test "alternative keyword spellings" =
   [%expect {| 1:0 alignas alignof bool static_assert thread_local EOF |}]
 
 let%expect_test "added and reserved keywords" =
-  dump {xx|defer fallthrough module type as|xx};
-  [%expect {| 1:0 defer fallthrough module type as EOF |}]
+  dump {xx|defer module type as|xx};
+  [%expect {| 1:0 defer module type as EOF |}]
 
 let%expect_test "identifiers" =
   dump {xx|x _x x1 Foo foo_bar __func__ typ deferred modules If|xx};

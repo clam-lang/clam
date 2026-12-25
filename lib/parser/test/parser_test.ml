@@ -2099,7 +2099,7 @@ let%expect_test "switch" =
     {xx|void f() {
   switch (s) {
     case .circle(r): area = r * r;
-    case .rect(*r): r.w = 0; fallthrough;
+    case .rect(*r): r.w = 0; [[fallthrough]];
     case 1: case 2: [[a]] default: int x = 1; break;
   }
   switch (int k = kind(); k) { }
@@ -2152,7 +2152,14 @@ let%expect_test "switch" =
                 '='
                 ELit '0'
                 ';'
-              FallthroughStmt 'fallthrough' ';'
+              AttrDecl
+                AttrSpec
+                  '['
+                  '['
+                  Attr 'fallthrough'
+                  ']'
+                  ']'
+                ';'
             CaseClause
               CaseLabel
                 'case'
@@ -2429,7 +2436,7 @@ let%expect_test "what statements reject" =
               AttrSpec
                 '['
                 '['
-                ErrorTree 'fallthrough'
+                Attr 'fallthrough'
                 ']'
                 ']'
               ';'
@@ -2489,7 +2496,6 @@ let%expect_test "what statements reject" =
     t:6:16: error: statement before the first label of a `switch`
     t:7:3: error: label on a statement that is not a loop or a `switch`
     t:8:3: error: `goto` is not supported
-    t:9:5: error: `fallthrough` is not an attribute
     t:10:3: error: `else` without an `if`
     t:11:12: error: declaration in a condition without an initializer
     t:12:24: error: expected `;`, found `)`
@@ -5063,7 +5069,7 @@ void h() {
     defer { close(fd); }
     switch (s) {
         case .circle(r): area = r * r;
-        case .rect(*r): r.w = 0; fallthrough;
+        case .rect(*r): r.w = 0; [[fallthrough]];
         case 1: case 2: [[a]] default: int x = 1; g(x); break;
     }
     L: switch (int k = kind(); k) { }
@@ -5124,7 +5130,7 @@ let%expect_test "no prefix of a program and no missing token stops the parser" =
   [%expect
     {|
     1316 inputs, 0 failed
-    2033 inputs, 0 failed
+    2041 inputs, 0 failed
     1214 inputs, 0 failed
     |}]
 

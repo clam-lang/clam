@@ -64,7 +64,6 @@ module Types = struct
   type break_stmt = [ `Break_stmt ] node
   type continue_stmt = [ `Continue_stmt ] node
   type defer_stmt = [ `Defer_stmt ] node
-  type fallthrough_stmt = [ `Fallthrough_stmt ] node
   type labeled_stmt = [ `Labeled_stmt ] node
   type expr_lit = [ `Expr_lit ] node
   type expr_path = [ `Expr_path ] node
@@ -230,7 +229,6 @@ module Types = struct
     | Stmt_break of break_stmt
     | Stmt_continue of continue_stmt
     | Stmt_defer of defer_stmt
-    | Stmt_fallthrough of fallthrough_stmt
     | Stmt_labeled of labeled_stmt
     | Stmt_error of error
 

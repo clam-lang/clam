@@ -898,7 +898,7 @@ and loop st exits label ~before ~body ~after : Core.stmt =
 (* Each clause has a block around the ones before it and the [Switch], and its
    body comes after that block:
    {v
-     leave: { second: { first: { switch ... } body of first; break leave } body of second }
+     leave: { second: { first: { switch ... } body of first } body of second }
    v} *)
 and switch st exits label h clauses otherwise : Core.stmt =
   let leave = new_label st in
@@ -906,10 +906,10 @@ and switch st exits label h clauses otherwise : Core.stmt =
   let { first; selector; union } = switched st h in
   let clauses =
     List.map
-      (fun ({ cases; bound; body; ending } : Typed.clause) ->
+      (fun ({ cases; bound; body } : Typed.clause) ->
         let entry = new_label st in
         let bound = Option.map (bind_payload st union) bound in
-        (entry, cases, clause_body st exits leave ~bound body ending))
+        (entry, cases, clause_body st exits ~bound body))
       clauses
   in
   let default, unmatched =
@@ -937,7 +937,7 @@ and switch st exits label h clauses otherwise : Core.stmt =
     | None -> [ dispatch ]
     | Some at -> or_fail st default dispatch No_case ~at
   in
-  let enter inner (entry, _, body) = Core.Labeled (entry, inner) :: body in
+  let enter inner (entry, _, body) = [ Core.Labeled (entry, inner); body ] in
   Labeled (leave, first @ List.fold ~init:dispatched enter clauses)
 
 (* The variable for what the case holds, which its body starts with. *)
@@ -953,11 +953,8 @@ and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) :
   in
   Declare (bind st symbol t, Some value)
 
-and clause_body st exits leave ~bound body ending : Core.stmt list =
-  let body = Core.Block (Option.to_list bound @ stmts st exits body) in
-  match (ending : Typed.ending) with
-  | Leaves -> [ body; Break leave ]
-  | Falls_through -> [ body ]
+and clause_body st exits ~bound body : Core.stmt =
+  Block (Option.to_list bound @ stmts st exits body)
 
 and constants st t cases =
   cases

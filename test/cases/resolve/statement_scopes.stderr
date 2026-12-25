@@ -7,9 +7,9 @@ error: cannot find `d` in this scope
   4 │      do { int d = 1; } while (d);
     │                               ^ not found in this scope
 error: cannot find `c` in this scope
-    ┌─ statement_scopes.c6:5:56
-  5 │      switch (int s = a; s) { case 1: int c = s; case 2: c = 1; }
-    │                                                         ^ not found in this scope
+    ┌─ statement_scopes.c6:5:63
+  5 │      switch (int s = a; s) { case 1: int c = s; break; case 2: c = 1; }
+    │                                                                ^ not found in this scope
 error: cannot find `s` in this scope
     ┌─ statement_scopes.c6:6:5
   6 │      s = 1;

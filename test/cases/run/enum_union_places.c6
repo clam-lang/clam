@@ -40,7 +40,7 @@ int main() {
     stdio::printf(c"%d %d %d %d\n", a, b, c, n);
 
     switch (make()) {
-        case .xs(x): stdio::printf(c"%d %d\n", x[2], calls);
+        case .xs(x): stdio::printf(c"%d %d\n", x[2], calls); break;
         default:
     }
 
@@ -54,6 +54,7 @@ int main() {
                         break;
                     case .b:
                 }
+                break;
             default: break;
         }
     }

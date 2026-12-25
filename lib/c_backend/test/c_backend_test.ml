@@ -216,13 +216,11 @@ let%expect_test "switch and continue" =
                             {
                                 goto c6_end_2;
                             }
-                            goto c6_end_3;
                         }
                         c6_end_5:;
                         {
                             c6_0_n = 0;
                         }
-                        goto c6_end_3;
                     }
                     c6_end_3:;
                     c6_0_n = 1;

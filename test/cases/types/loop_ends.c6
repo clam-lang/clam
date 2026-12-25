@@ -1,7 +1,8 @@
 int endless_for() { for (;;) {} }
 int endless_do() { do {} while (true); }
 int inner_break(int n) { while (true) { while (n) break; switch (n) { case 1: break; } } }
-int all_cases(int n) { switch (n) { case 1: return 1; case 2: fallthrough; default: return 2; } }
+int all_cases(int n) { switch (n) { case 1: return 1; case 2: [[fallthrough]]; default: return 2; } }
+int falls_out_of_none(int n) { switch (n) { case 1: n = 2; [[fallthrough]]; default: return n; } }
 int continues() { while (true) { continue; } }
 
 int left_for() { for (;;) { break; } }
@@ -10,5 +11,5 @@ int left_by_name(int n) { a: while (true) { while (n) break a; } }
 int left_from_switch(int n) { a: while (true) { switch (n) { case 1: break a; } } }
 int condition(int n) { for (; n; ) return 1; }
 int no_default(int n) { switch (n) { case 1: return 1; } }
-int one_ends(int n) { switch (n) { case 1: n = 2; default: return 2; } }
+int last_ends(int n) { switch (n) { case 1: return 1; default: n = 2; } }
 int one_breaks(int n) { switch (n) { case 1: if (n) break; return 1; default: return 2; } }

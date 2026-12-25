@@ -181,8 +181,8 @@ let%expect_test "do tests its condition after the body" =
 
 let%expect_test "switch" =
   show
-    "void f(int n) { switch (n) { case 1: case 2: f(1); fallthrough; default: \
-     f(2); case 3: break; } }";
+    "void f(int n) { switch (n) { case 1: case 2: f(1); [[fallthrough]]; \
+     default: f(2); break; case 3: break; } }";
   [%expect
     {|
     import f#0: void(int)
@@ -199,10 +199,9 @@ let%expect_test "switch" =
               f#0(1)
           block
             f#0(2)
-          break L1
+            break L1
         block
           break L1
-        break L1
     |}]
 
 let%expect_test "structs and pointers" =
