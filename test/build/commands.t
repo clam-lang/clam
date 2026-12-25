@@ -11,6 +11,7 @@ The compiler takes one module.
   f.clm
   f.d
   $ clamc -fsyntax-only f.clm
+  $ clamc -fsyntax-only -fverify-intermediate-code f.clm
   $ clamc
   clamc: there is no file to compile
   [2]

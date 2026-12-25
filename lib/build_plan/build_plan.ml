@@ -1,6 +1,7 @@
 type options = {
   include_paths : Path.t list;
   defines : string list;
+  verify : bool;
   library_paths : Path.t list;
   libraries : string list;
 }
@@ -81,8 +82,10 @@ let compile_runtime t =
     ]
 
 (* `restat` is for what clamc leaves as it was. *)
-let clamc_rules { compiler; options = { include_paths; defines; _ }; _ } =
+let clamc_rules { compiler; options = { include_paths; defines; verify; _ }; _ }
+    =
   let compiler = word (Path.to_string compiler) in
+  let features = if verify then [ "verify-intermediate-code" ] else [] in
   Format.asprintf
     "rule clamc\n\
     \  command = %s $in -o $out --depfile $out.d --warnings $warnings \
@@ -96,7 +99,8 @@ let clamc_rules { compiler; options = { include_paths; defines; _ }; _ } =
     \  restat = 1\n\
     \  description = clamc $option\n"
     compiler
-    (words (path_flags "I" include_paths @ flags "D" defines))
+    (words
+       (path_flags "I" include_paths @ flags "D" defines @ flags "f" features))
     compiler
 
 (* The macros of `-D` are in the C. *)

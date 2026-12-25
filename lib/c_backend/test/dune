@@ -3,6 +3,6 @@
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs symbol core lower c_backend front_end)
+ (libraries stdx fs symbol core core_check lower c_backend front_end)
  (preprocess
   (pps ppx_expect)))

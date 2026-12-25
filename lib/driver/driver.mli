@@ -15,8 +15,9 @@ type 'a outcome = {
 type options = {
   include_paths : Path.t list;  (** `-I`: where C headers are looked for *)
   defines : string list;  (** `-D`: macros defined before every C header *)
+  verify : bool;
+      (** whether to run {!Core_check}, and raise if the types do not agree *)
 }
-(** As the C compiler has them. *)
 
 type failure = string
 (** What went wrong outside the language: a file that cannot be read. *)

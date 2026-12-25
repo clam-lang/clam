@@ -147,18 +147,30 @@ let run input action options reported role output path =
       fail (Format.asprintf "`%s` takes no file" (shared_option shared))
   | Module_file, None -> fail "there is no file to compile"
 
-let action =
-  let stages =
-    [ ("syntax-only", Check); ("parse-only", Parse); ("resolve-only", Resolve) ]
-  in
-  Arg.(
-    value
-    & opt (enum stages) Compile
-    & info [ "f" ] ~docv:"STAGE"
-        ~doc:
-          "Only report errors: `-fsyntax-only` finds all of them, and \
-           `-fparse-only` and `-fresolve-only` stop earlier."
-        ~absent:"compile to C")
+type feature = Only of action | Verify
+
+(* Of several stages the last counts. *)
+let action_of features =
+  features
+  |> List.fold ~init:Compile (fun action -> function
+    | Only stage -> stage
+    | Verify -> action)
+
+let features =
+  Flags.features
+    [
+      ("syntax-only", Only Check);
+      ("parse-only", Only Parse);
+      ("resolve-only", Only Resolve);
+      (Flags.verify, Verify);
+    ]
+    ~docv:"FEATURE"
+    ~doc:
+      ("`-fsyntax-only` only reports errors, and finds all of them. \
+        `-fparse-only` and `-fresolve-only` stop earlier. " ^ Flags.verify_doc)
+
+let action = Term.map action_of features
+let verify = Term.map (List.mem Verify) features
 
 let input =
   Arg.(
@@ -177,10 +189,10 @@ let input =
         ])
 
 let options =
-  let make include_paths defines : Driver.options =
-    { include_paths; defines }
+  let make include_paths defines verify : Driver.options =
+    { include_paths; defines; verify }
   in
-  Term.(const make $ Flags.include_paths $ Flags.defines)
+  Term.(const make $ Flags.include_paths $ Flags.defines $ verify)
 
 let reported =
   Arg.(

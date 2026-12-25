@@ -22,5 +22,6 @@
   typed
   check
   core
+  core_check
   lower
   c_backend))
