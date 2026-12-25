@@ -6,9 +6,18 @@ module Names = String.Map
 (* Within one file, where a name starts identifies it. *)
 module Offsets = Map.Make (Int)
 
-type t = { definitions : Symbol.t Offsets.t; uses : Symbol.t Offsets.t }
+type t = {
+  definitions : Symbol.t Offsets.t;
+  uses : Symbol.t Offsets.t;
+  undeclared : Diagnostic.t Offsets.t;  (** the names of cases *)
+}
 
-let empty = { definitions = Offsets.empty; uses = Offsets.empty }
+let empty =
+  {
+    definitions = Offsets.empty;
+    uses = Offsets.empty;
+    undeclared = Offsets.empty;
+  }
 
 type state = {
   module_ : Modules.t;
@@ -77,14 +86,14 @@ let bind st scope (token : Token.t option) =
 
 (* Paths *)
 
-let in_module st p =
+let in_module st p ~undeclared =
   match (Modules.lookup p st.module_, span p) with
   | Ok (Some entity), Some span -> record_use st span entity.symbol
   | Ok _, _ -> ()
-  | Error diagnostic, _ -> report st diagnostic
+  | Error diagnostic, _ -> undeclared diagnostic
 
 (* A path of one name can be a local's. *)
-let path st scope p =
+let path_or st scope p ~undeclared =
   let local =
     match Path.segments p with
     | [ token ] ->
@@ -94,7 +103,22 @@ let path st scope p =
   in
   match (local, span p) with
   | Some symbol, Some span -> record_use st span symbol
-  | _ -> in_module st p
+  | _ -> in_module st p ~undeclared
+
+let path st scope p = path_or st scope p ~undeclared:(report st)
+
+(* It can be the name of a case of an enum union, which [Check] knows. *)
+let case_name st scope p =
+  let undeclared diagnostic =
+    match span p with
+    | None -> ()
+    | Some span ->
+        let undeclared =
+          Offsets.add span.start diagnostic st.resolved.undeclared
+        in
+        st.resolved <- { st.resolved with undeclared }
+  in
+  path_or st scope p ~undeclared
 
 (* Types: only the names in them. [Interface.Elaborate] reports what a type
    must not be. *)
@@ -104,9 +128,11 @@ let rec ty st scope = function
       Option.iter (path st scope) (Ty_name.path name)
   | Ty_specifier (Spec_struct s) ->
       List.iter (member st scope) (Ty_struct.members s)
+  | Ty_specifier (Spec_enum_union u) ->
+      List.iter (member st scope) (Ty_enum_union.members u)
   | Ty_specifier
-      ( Spec_basic _ | Spec_enum _ | Spec_enum_union _ | Spec_tag _
-      | Spec_typeof _ | Spec_error _ ) ->
+      (Spec_basic _ | Spec_enum _ | Spec_tag _ | Spec_typeof _ | Spec_error _)
+    ->
       ()
   | Ty_qualified { ty = inner; _ }
   | Ty_pointer { pointee = inner; _ }
@@ -325,15 +351,30 @@ and for_item st scope = function
   | Item_expr e -> expr st scope e
   | Item_assign s -> assignment st scope s
 
-(* The value of a `case` is an ordinary expression while a `switch` is only on
-   an `int` or a `bool`. *)
+(* What a label binds is in the same block as the body. Whether it can be bound
+   is for [Check] to say. *)
 and case_clause st scope clause =
-  Case_clause.labels clause
-  |> List.iter (fun label ->
-      match Case_label.case label with
-      | Some (Case e) -> expr st scope e
-      | Some Default | None -> ());
-  stmts st (enter scope) (Case_clause.body clause)
+  let label inner node =
+    match (Case_label.pattern node, Case_label.case node) with
+    | Some { name; binding = Binds_nothing }, _ ->
+        case_name st scope name;
+        inner
+    | Some { binding = Binds (Copy token | Pointer_to token); _ }, _ ->
+        bind st inner (Some token)
+    | Some { name; binding = Other_arguments }, Some (Case (Expr_call call)) ->
+        case_name st scope name;
+        List.iter (expr st scope) (Expr_call.args call);
+        inner
+    | (Some { binding = Other_arguments; _ } | None), Some (Case e) ->
+        expr st scope e;
+        inner
+    | (Some { binding = Other_arguments; _ } | None), (Some Default | None) ->
+        inner
+  in
+  let inner =
+    Case_clause.labels clause |> List.fold ~init:(enter scope) label
+  in
+  stmts st inner (Case_clause.body clause)
 
 and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 
@@ -388,6 +429,9 @@ let run module_ file =
   in
   List.iter (declaration st) (File.decls file);
   (st.resolved, List.rev st.diagnostics)
+
+let undeclared p t =
+  Option.bind (span p) (fun span -> Offsets.find_opt span.start t.undeclared)
 
 let definition (token : Token.t) t =
   Offsets.find_opt token.span.start t.definitions

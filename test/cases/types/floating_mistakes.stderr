@@ -237,7 +237,7 @@ error: an index must be an integer
     ┌─ floating_mistakes.c6:60:7
  60 │      p[1.0];
     │        ^^^ has type `double`
-error: a `switch` must be on an integer or a `bool`
+error: a `switch` must be on an integer, a `bool`, an enum or an enum union
     ┌─ floating_mistakes.c6:61:12
  61 │      switch (d) { }
     │             ^^^ has type `double`

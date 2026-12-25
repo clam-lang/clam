@@ -84,7 +84,7 @@ let pp_commas pp ppf list =
 
 let failure_text = function
   | No_enumerator -> "no enumerator has the value of the operand of `#to_enum`"
-  | No_case -> "the value of the `switch` is no enumerator of its enum"
+  | No_case -> "the `switch` has no case for the value of its enum"
 
 (* A constant of a type narrower than `int` has no suffix, and C converts it. *)
 let suffix : Integer.t -> string = function
@@ -138,6 +138,15 @@ let pp_text ppf element units =
   in
   Format.fprintf ppf "((%a*)%a)" Integer.pp element pp_units units
 
+(* The tag and the payload of an enum union, in braces. *)
+let pp_case pp ppf (case : member) tag payload =
+  let pp_payload ppf = Format.fprintf ppf ", .%a = %a" pp_member case pp in
+  Format.fprintf ppf "{.c6_tag = %a%a}"
+    (fun ppf -> pp_integer ppf tag)
+    (Z.of_int case.index)
+    (Format.pp_print_option pp_payload)
+    payload
+
 let rec pp_constant ppf = function
   | Bool_value b -> Format.pp_print_bool ppf b
   | Integer_value { ty; value } -> pp_integer ppf ty value
@@ -148,6 +157,8 @@ let rec pp_constant ppf = function
   | Text { element; units } -> pp_text ppf element units
   | Struct_value values ->
       Format.fprintf ppf "{%a}" (pp_commas pp_constant) values
+  | Case_value { case; tag; payload } ->
+      pp_case pp_constant ppf case tag payload
   | Array_value values ->
       Format.fprintf ppf "{{%a}}" (pp_commas pp_constant) values
   | Zero_value -> Format.pp_print_string ppf "{}"
@@ -212,6 +223,9 @@ let rec pp_expr ppf = function
       Format.fprintf ppf "%a.%a" pp_expr e pp_member member
   | Make_struct (id, values) ->
       Format.fprintf ppf "(%a){%a}" pp_struct id (pp_commas pp_expr) values
+  | Make_case { id; case; tag; payload } ->
+      Format.fprintf ppf "(%a)" pp_struct id;
+      pp_case pp_expr ppf case tag payload
   | Make_array { element; values } ->
       let ty = Array { element; length = List.length values } in
       Format.fprintf ppf "(%a){{%a}}" pp_ty ty (pp_commas pp_expr) values
@@ -253,8 +267,9 @@ and pp_place ppf : place -> unit = function
   | Local local -> pp_local ppf local
   | Global global -> pp_global ppf global
   | Deref e -> Format.fprintf ppf "(*%a)" pp_expr e
-  | Member (place, member) ->
+  | Member (place, member) | Payload (place, member) ->
       Format.fprintf ppf "%a.%a" pp_place place pp_member member
+  | Tag place -> Format.fprintf ppf "%a.c6_tag" pp_place place
   | Element (place, index) ->
       Format.fprintf ppf "%a.c6_0[%a]" pp_place place pp_expr index
   | Pointed_element (pointer, index) ->
@@ -369,11 +384,19 @@ let type_of : Aggregates.t -> ty = function
 let pp_type_declaration ppf aggregate =
   Format.fprintf ppf "%a;@," pp_ty (type_of aggregate)
 
+let pp_numbered ppf index ty = Format.fprintf ppf " %a c6_%d;" pp_ty ty index
+
 let pp_members ppf : Aggregates.t -> unit = function
-  | Struct { members; _ } ->
-      List.iteri
-        (fun index ty -> Format.fprintf ppf " %a c6_%d;" pp_ty ty index)
-        members
+  | Struct { body = Members members; _ } ->
+      List.iteri (fun index ty -> pp_numbered ppf index ty) members
+  | Struct { body = Cases { tag; payloads }; _ } ->
+      Format.fprintf ppf " %a c6_tag;" Integer.pp tag;
+      (* C has no empty union. *)
+      if List.exists Option.is_some payloads then
+        Format.fprintf ppf " union {%a };"
+          (fun ppf ->
+            List.iteri (fun index -> Option.iter (pp_numbered ppf index)))
+          payloads
   | Array { element; length } ->
       Format.fprintf ppf " %a c6_0[%d];" pp_ty element length
   | Slice element ->

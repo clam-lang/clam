@@ -11,7 +11,7 @@ type ty =
   | Pointer of ty  (** may be null; the checker has kept nulls away *)
   | Void_pointer
   | Function_pointer  (** to a function of any type; it may be null *)
-  | Struct of Symbol.Body_id.t
+  | Struct of Symbol.Body_id.t  (** a struct or an enum union *)
   | Array of { element : ty; length : int }
   | Slice of ty  (** a pointer to the first element, and a [size_t] *)
 
@@ -23,7 +23,8 @@ type global =
   | C_symbol of string  (** a function or variable of that name in C *)
 
 type member = { index : int; name : string }
-(** Of a struct, by its place among the members; the name is for people. *)
+(** Of a struct, or a case of an enum union, by its place among the members; the
+    name is for people. *)
 
 type constant =
   | Integer_value of { ty : Integer.t; value : Z.t }
@@ -36,6 +37,7 @@ type constant =
       (** a pointer to the first of these units, which last as long as the
           program and have a zero after them *)
   | Struct_value of constant list
+  | Case_value of { case : member; tag : Integer.t; payload : constant option }
   | Array_value of constant list
   | Zero_value  (** an array *)
   | Slice_value of { element : ty; elements : elements; length : int }
@@ -63,7 +65,7 @@ type position_kind =
 (** Why a [Fail] is reached. *)
 type failure =
   | No_enumerator  (** has the operand of a [#to_enum] as its value *)
-  | No_case  (** is for the value of a [switch] on an enum *)
+  | No_case  (** is for the value of a [switch] on an enum or an enum union *)
 
 type expr =
   | Constant of constant
@@ -71,6 +73,12 @@ type expr =
   | Address_of of place
   | Member_of of expr * member
   | Make_struct of Symbol.Body_id.t * expr list  (** a value for each member *)
+  | Make_case of {
+      id : Symbol.Body_id.t;
+      case : member;
+      tag : Integer.t;
+      payload : expr option;
+    }  (** an enum union that holds the case. Its tag has this type. *)
   | Make_array of { element : ty; values : expr list }
   | Zero of ty  (** an array *)
   | Make_slice of { element : ty; pointer : expr; length : expr }
@@ -131,6 +139,8 @@ and place =
   | Global of global
   | Deref of expr
   | Member of place * member
+  | Tag of place  (** of an enum union: the index of the case it holds *)
+  | Payload of place * member  (** of the case that an enum union holds *)
   | Element of place * expr  (** of an array, unchecked *)
   | Pointed_element of expr * expr
       (** what is that many elements after the one pointed to, unchecked *)
@@ -175,7 +185,14 @@ type fn = {
 }
 
 type variable = { symbol : Symbol.t; ty : ty; value : constant }
-type struct_ = { id : Symbol.Body_id.t; members : ty list }
+
+type struct_ = { id : Symbol.Body_id.t; body : body }
+
+and body =
+  | Members of ty list
+  | Cases of { tag : Integer.t; payloads : ty option list }
+      (** an enum union, laid out as a struct of the tag and an unnamed union of
+          the payloads. A case can have none. *)
 
 type import =
   | Import_function of global * signature

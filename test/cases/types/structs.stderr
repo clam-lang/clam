@@ -58,10 +58,10 @@ error: a condition must be a number, a `bool` or a pointer
     ┌─ structs.c6:24:6
  24 │      !p;
     │       ^ has type `P`
-error: a condition must be a number, a `bool` or a pointer
-    ┌─ structs.c6:25:13
+error: a `switch` must be on an integer, a `bool`, an enum or an enum union
+    ┌─ structs.c6:25:12
  25 │      switch (p) {}
-    │              ^ has type `P`
+    │             ^^^ has type `P`
 error: expected a value of type `P`
     ┌─ structs.c6:26:9
  26 │      p = 1;

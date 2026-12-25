@@ -224,6 +224,19 @@ module Types = struct
     | Stmt_labeled of labeled_stmt
     | Stmt_error of error
 
+  (** How a name is bound to what a case of an enum union holds. *)
+  type binding =
+    | Copy of Token.t  (** [c(x)] *)
+    | Pointer_to of Token.t  (** [c( *x)] *)
+
+  type pattern_arguments =
+    | Binds_nothing  (** [c] *)
+    | Binds of binding
+    | Other_arguments  (** which only a call can have *)
+
+  type pattern = { name : path; binding : pattern_arguments }
+  (** The label of a case of an enum union. *)
+
   type case = Case of expr  (** [case e:] *) | Default  (** [default:] *)
 
   (** One of a list in the first or last clause of a [for]. *)
@@ -650,6 +663,10 @@ module type STMT_VIEWS = sig
   module Case_label : sig
     val attributes : case_label -> attr_spec list
     val case : case_label -> case option
+
+    val pattern : case_label -> pattern option
+    (** What the label is if the [switch] is on an enum union. [None] if it can
+        only be a value. *)
   end
 
   module While_stmt : sig

@@ -9,13 +9,18 @@ type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
 type constant =
   use -> names:named list -> expr -> (Z.t, Diagnostic.t list) result
 
+type body_kind = Struct_body | Union_body of { tag : Integer.t }
+
+type waiting = { id : Body_id.t; kind : body_kind; members : member_item list }
+(** A body whose members have not been read. *)
+
 type t = {
   target : Target.t;
   module_ : Symbol.Module_id.t;
   origin : Body_id.origin;
   name : t -> path -> Ty.slot;
   constant : constant;
-  mutable waiting : (Body_id.t * ty_struct) list;
+  mutable waiting : waiting list;
   mutable structs : Ty.structs;
   mutable enums : Ty.enums;
   mutable declared : declared list;  (** since the last [finish] *)
@@ -89,9 +94,9 @@ let nothing_to_count span =
     "`T[*]` must be the type of a variable that has an initializer"
 
 let contains_itself span =
-  Diagnostic.error span ~label:"has the struct in it"
+  Diagnostic.error span ~label:"has the type in it"
     ~notes:[ "a pointer to it has a fixed size: `T*` or `T*?`" ]
-    "a struct must not contain itself"
+    "a struct or an enum union must not contain itself"
 
 let function_as_value ty span =
   Diagnostic.error span ~label:"the type of a function"
@@ -117,6 +122,12 @@ let enumerator_does_not_fit span ~name ~value underlying =
     ~label:(Format.asprintf "is %a" Z.pp_print value)
     (Format.asprintf "the value of `%s` must fit the type of its enum, `%a`"
        name Integer.pp underlying)
+
+let too_many_cases span tag =
+  Diagnostic.error span ~label:"one case too many"
+    (Format.asprintf
+       "the tag of an enum union, `%a`, must have a value for each case"
+       Integer.pp tag)
 
 let no_type_for_enumerators span =
   Diagnostic.error span ~label:"its values do not"
@@ -196,9 +207,27 @@ let struct_ t ~name node : Ty.t =
   match (Ty_struct.kind node, span node) with
   | Some Struct, Some { start; _ } ->
       let id = Body_id.make t.module_ t.origin ~start ~name in
-      t.waiting <- (id, node) :: t.waiting;
+      let members = Ty_struct.members node in
+      t.waiting <- { id; kind = Struct_body; members } :: t.waiting;
       Struct id
   | Some Union, _ -> not_implemented t node "unions are"
+  | None, _ | _, None -> Error
+
+(* Enum unions *)
+
+(* The tag is an `int` if no type is written for it. *)
+let enum_union t fixed_type ~name node : Ty.t =
+  let tag =
+    match Ty_enum_union.underlying node with
+    | None -> Some Integer.int
+    | Some written -> fixed_type t written
+  in
+  match (tag, span node) with
+  | Some tag, Some { start; _ } ->
+      let id = Body_id.make t.module_ t.origin ~start ~name in
+      let members = Ty_enum_union.members node in
+      t.waiting <- { id; kind = Union_body { tag }; members } :: t.waiting;
+      Enum_union id
   | None, _ | _, None -> Error
 
 (* Enums *)
@@ -295,7 +324,7 @@ let fixed_type t node : Integer.t option =
     | Integer ty -> Some ty
     | Error -> None
     | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
-    | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ ->
+    | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ ->
         not_integer ty
   in
   match Type.structure node with
@@ -318,8 +347,7 @@ let specifier t ~name = function
   | Spec_error _ -> Ty.mutable_ Error
   | Spec_struct node -> Ty.mutable_ (struct_ t ~name node)
   | Spec_enum node -> Ty.mutable_ (enum t fixed_type ~name node)
-  | Spec_enum_union node ->
-      Ty.mutable_ (not_implemented t node "enum unions are")
+  | Spec_enum_union node -> Ty.mutable_ (enum_union t fixed_type ~name node)
   | Spec_tag node -> Ty.mutable_ (not_implemented t node "C tags are")
   | Spec_typeof node -> Ty.mutable_ (not_implemented t node "`typeof` is")
 
@@ -329,8 +357,8 @@ let optional t suffix ({ ty; constness } : Ty.slot) : Ty.t =
   | Pointer _, Mutable -> Optional ty
   | Error, _ -> Error
   | ( (( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr
-       | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ ) as
-       inner),
+       | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
+       | Slice _ ) as inner),
       _ ) ->
       rejected t suffix (fun span -> optional_of_other span inner)
 
@@ -338,7 +366,7 @@ let not_function t node (slot : Ty.slot) =
   match slot.ty with
   | Function _ as ty -> Ty.mutable_ (rejected t node (function_as_value ty))
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error ->
       slot
 
 (* The type of a value, though its size need not be known. *)
@@ -346,14 +374,15 @@ let object_ t node (slot : Ty.slot) =
   match slot.ty with
   | Void -> Ty.mutable_ (not_implemented t node "values of type `void` are")
   | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
+  | Slice _ | Error ->
       not_function t node slot
 
 let complete t node (slot : Ty.slot) =
   match slot.ty with
   | Abstract symbol -> Ty.mutable_ (rejected t node (incomplete symbol))
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Array _ | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Enum_union _ | Array _ | Slice _ | Error ->
       object_ t node slot
 
 (* The `const` among the qualifiers written at one level of a type. *)
@@ -372,7 +401,8 @@ let rec element_count : Ty.t -> Z.t = function
   | Array { element; length } ->
       Z.mul (Z.of_int length) (element_count element.ty)
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Abstract _ | Slice _ | Error ->
+  | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Slice _ | Error
+    ->
       Z.one
 
 (* What C compilers accept is a number of bytes, and is larger than this for
@@ -509,7 +539,14 @@ let member t slot node =
       span node |> Option.map (fun span -> { field = { name; slot }; span })
   | None, (Some None | None) -> None
 
-let members t = function
+(* A case that holds nothing is `void`. *)
+let member_type t kind node =
+  let slot = any t node ~name:None in
+  match (kind, slot.ty) with
+  | Union_body _, Void -> Ty.mutable_ Void
+  | (Struct_body | Union_body _), _ -> complete t node slot
+
+let members t kind = function
   | Member_static_assert node ->
       ignore (not_implemented t node "`static_assert` is");
       []
@@ -518,7 +555,8 @@ let members t = function
       List.iter (report t) (Annotation.attributes (Member.attributes node));
       List.iter (report t) (Annotation.alignas (Member.alignas node));
       let slot =
-        Member.ty node |> Option.fold ~none:(Ty.mutable_ Error) ~some:(value t)
+        Member.ty node
+        |> Option.fold ~none:(Ty.mutable_ Error) ~some:(member_type t kind)
       in
       match Member.fields node with
       | [] ->
@@ -544,22 +582,39 @@ let without_itself t id { field; span } : Ty.field =
     { field with slot = Ty.mutable_ Error })
   else field
 
-let define t id fields = t.structs <- Body_id.Map.add id fields t.structs
+let define t { id; kind; _ } fields =
+  let body : Ty.body =
+    match kind with
+    | Struct_body -> Members fields
+    | Union_body { tag } -> Cases { tag; cases = fields }
+  in
+  t.structs <- Body_id.Map.add id body t.structs
+
+(* The tag of a case is its place among them. *)
+let check_tags t kind members =
+  match kind with
+  | Struct_body -> ()
+  | Union_body { tag } ->
+      members
+      |> List.iteri (fun index { span; _ } ->
+          if Z.equal (Z.of_int index) (Z.succ (Integer.max tag)) then
+            report t (too_many_cases span tag))
 
 let rec elaborate_waiting t done_ =
   match t.waiting with
   | [] -> done_
-  | (id, node) :: rest ->
+  | body :: rest ->
       t.waiting <- rest;
-      let members = List.concat_map (members t) (Ty_struct.members node) in
+      let members = List.concat_map (members t body.kind) body.members in
       report_repeated t members;
-      define t id (List.map (fun member -> member.field) members);
-      elaborate_waiting t ((id, members) :: done_)
+      check_tags t body.kind members;
+      define t body (List.map (fun member -> member.field) members);
+      elaborate_waiting t ((body, members) :: done_)
 
 let finish t =
   elaborate_waiting t [] |> List.rev
-  |> List.iter (fun (id, members) ->
-      define t id (List.map (without_itself t id) members));
+  |> List.iter (fun (body, members) ->
+      define t body (List.map (without_itself t body.id) members));
   let declared = List.rev t.declared in
   t.declared <- [];
   declared

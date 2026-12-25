@@ -1,0 +1,92 @@
+module stdio = #include "<stdio.h>";
+
+type Size = struct { int w; int h; };
+type Shape = enum union { float circle; Size rect; void empty; };
+type Small = enum union : unsigned char { int a, b; char[3] text; };
+type Tree = enum union {
+    int leaf;
+    struct { Tree* left; Tree* right; } node;
+};
+type Flag = enum union { void on; void off; };
+
+Shape global = { .rect = { 4, 5 } };
+Shape none = { .empty = {} };
+Small[2] table = { { .b = 7 }, { .text = { 'h', 'i', '!' } } };
+
+float area(Shape s) {
+    switch (s) {
+        case circle(r): return 3.0 * r * r;
+        case rect(r): return #as(float, r.w * r.h);
+        case empty: return 0;
+    }
+}
+
+int sum(Tree* t) {
+    switch (*t) {
+        case leaf(n): return n;
+        case node(n): return sum(n.left) + sum(n.right);
+    }
+}
+
+Flag flip(Flag f) {
+    switch (f) {
+        case on: return { .off = {} };
+        case off: return { .on = {} };
+    }
+}
+
+int main() {
+    Shape s = { .circle = 2 };
+    stdio::printf(c"%g %g %g\n", area(s), area(global), area(none));
+
+    s = { .rect = { 2, 3 } };
+    switch (s) {
+        case rect(*r): r.w = 10;
+        case circle:
+        case empty:
+    }
+    stdio::printf(c"%g\n", area(s));
+
+    switch (s) {
+        case rect(r):
+            s = { .circle = 1 };
+            r.w++;
+            stdio::printf(c"%d %d %g\n", r.w, r.h, area(s));
+        default:
+    }
+
+    Tree a = { .leaf = 3 };
+    Tree b = { .leaf = 4 };
+    Tree t = { .node = { &a, &b } };
+    stdio::printf(c"%d\n", sum(&t));
+
+    int i = 0;
+    while (i < 2) {
+        switch (table[i++]) {
+            case a(x): stdio::printf(c"a %d %d\n", x, i);
+            case b(x): stdio::printf(c"b %d %d\n", x, i);
+            case text(x): stdio::printf(c"%c %d\n", x[2], i);
+        }
+    }
+
+    switch ((Shape){ .circle = 1.5 }) {
+        case circle(r): stdio::printf(c"%g\n", r);
+        default:
+    }
+    switch (Shape made = global) {
+        case rect(*p):
+            p.h++;
+            stdio::printf(c"%d\n", p.h);
+        default:
+    }
+
+    int empty = 1;
+    switch (none) {
+        case empty: stdio::printf(c"%d\n", empty);
+        default:
+    }
+    switch (flip(flip({ .on = {} }))) {
+        case on: stdio::puts(c"on");
+        case off: stdio::puts(c"off");
+    }
+}

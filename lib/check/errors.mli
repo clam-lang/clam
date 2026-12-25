@@ -103,7 +103,17 @@ val enumerator_not_constant :
   Source.Span.t -> Constant.error -> Diagnostic.t option
 
 val enumerator_not_integer : Source.Span.t -> Ty.t -> Diagnostic.t
-val missing_cases : Source.Span.t -> string list -> Diagnostic.t
+val missing_cases : Source.Span.t -> Ty.t -> string list -> Diagnostic.t
+val case_not_named : Source.Span.t -> Ty.t -> Diagnostic.t
+val several_cases : Source.Span.t -> Ty.t -> Diagnostic.t
+val payload_of_void : string -> Source.Span.t -> Diagnostic.t
+val no_case : Source.Span.t -> string -> Ty.t -> Diagnostic.t
+val not_a_case_label : Source.Span.t -> Ty.t -> Diagnostic.t
+val binds_no_case : Source.Span.t -> Ty.t -> Diagnostic.t
+val binds_nothing : Source.Span.t -> string -> Diagnostic.t
+val shared_binding : Source.Span.t -> Diagnostic.t
+val pointer_into_value : Source.Span.t -> Diagnostic.t
+val fallthrough_into_binding : Source.Span.t -> Diagnostic.t
 val not_to_enum : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_from_integer : Source.Span.t -> from:Ty.t -> Diagnostic.t
 val no_such_enumerator : Source.Span.t -> Ty.t -> Diagnostic.t

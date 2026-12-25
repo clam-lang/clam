@@ -7,6 +7,7 @@ type state = {
   lines : Source.Lines.t;
   mutable next : int;  (** the next index of a local or a label *)
   mutable locals : Core.local Symbols.t;
+  structs : Ty.structs;
   mutable used : values;  (** the top-level names used so far *)
 }
 
@@ -31,7 +32,7 @@ let rec ty : Ty.t -> Core.ty = function
   | Pointer pointee -> Pointer (ty pointee.ty)
   | Optional (Pointer _ as pointer) -> ty pointer
   | Optional _ -> failwith "an optional that is not a pointer"
-  | Struct id -> Struct id
+  | Struct id | Enum_union id -> Struct id
   | Array { element; length } -> Array { element = ty element.ty; length }
   | Slice element -> Slice (ty element.ty)
   | Function _ -> failwith "a value of a function type"
@@ -42,8 +43,8 @@ let rec ty : Ty.t -> Core.ty = function
 let result_ty : Ty.t -> Core.ty option = function
   | Void -> None
   | ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-    | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error )
-    as t ->
+    | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
+    | Slice _ | Error ) as t ->
       Some (ty t)
 
 let signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
@@ -90,6 +91,15 @@ let variable_place st symbol : Core.place =
 
 let member ({ index; name } : Typed.member) : Core.member = { index; name }
 
+(* The type of the tag of an enum union. *)
+let tag_of st (t : Ty.t) =
+  match t with
+  | Enum_union id -> (
+      match Ty.Body_id.Map.find_opt id st.structs with
+      | Some (Cases { tag; _ }) -> tag
+      | Some (Members _) | None -> failwith "an enum union with no cases")
+  | _ -> failwith "the tag of another type"
+
 let rec constant st : Typed.constant -> Core.constant = function
   | Int_value { ty; value } -> Integer_value { ty; value }
   | Floating_value { ty; value } -> Floating_value { ty; value }
@@ -108,6 +118,13 @@ let rec constant st : Typed.constant -> Core.constant = function
           length;
         }
   | Struct_value values -> Struct_value (List.map (constant st) values)
+  | Case_value { union; case; payload } ->
+      Case_value
+        {
+          case = member case;
+          tag = tag_of st (Enum_union union);
+          payload = Option.map (constant st) payload;
+        }
 
 and address st { variable; path } : Core.address =
   let step : Typed.step -> Core.step = function
@@ -131,19 +148,20 @@ let constant_size length =
 let element_type : Ty.t -> Ty.t = function
   | Array { element; _ } | Slice element -> element.ty
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Abstract _ | Error ->
+  | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Error ->
       failwith "elements of another type"
 
 let array_length : Ty.t -> int = function
   | Array { length; _ } -> length
   | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
-  | Nullptr | Function _ | Enum _ | Struct _ | Abstract _ | Error ->
+  | Nullptr | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Error
+    ->
       failwith "the length of another type"
 
 (* Whether reading a place twice costs no more than keeping what is in it. *)
 let rec is_cheap_place : Core.place -> bool = function
   | Local _ | Global _ -> true
-  | Member (place, _) -> is_cheap_place place
+  | Member (place, _) | Tag place | Payload (place, _) -> is_cheap_place place
   | Deref pointer -> is_cheap pointer
   | Element _ | Pointed_element _ -> false
 
@@ -181,14 +199,14 @@ let truth : Typed.expr -> Core.expr -> Core.expr =
   match typed.ty with
   | Integer _ | Floating _ | Enum _ | Pointer _ | Optional _ | Nullptr ->
       Is_nonzero value
-  | Bool | Void | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error
-    ->
+  | Bool | Void | Function _ | Struct _ | Enum_union _ | Abstract _ | Array _
+  | Slice _ | Error ->
       value
 
 let integer_type : Ty.t -> Integer.t = function
   | Integer ty | Enum { underlying = ty; _ } -> ty
   | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
-  | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error ->
       failwith "an integer of another type"
 
 let integer (t : Ty.t) value =
@@ -197,7 +215,7 @@ let integer (t : Ty.t) value =
 let floating_type : Ty.t -> Floating.t = function
   | Floating ty -> ty
   | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
-  | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+  | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error ->
       failwith "a floating number of another type"
 
 let floating (t : Ty.t) value =
@@ -281,6 +299,7 @@ let rec expr st (e : Typed.expr) =
   | Member_of { value; member = m } ->
       map (expr st value) (fun value -> Core.Member_of (value, member m))
   | Members members -> make_struct st e.ty members
+  | Case_of { case; payload } -> make_case st e.ty case payload
   | Elements elements -> make_array st e.ty elements
   | Zeroes -> pure (Core.Zero (ty e.ty))
   | Slice_literal elements -> slice_literal st e.ty elements
@@ -547,6 +566,17 @@ and make_struct st t members =
   | Struct id -> { before; value = Make_struct (id, values) }
   | _ -> failwith "members of what is not a struct"
 
+and make_case st t case payload =
+  let make payload : Core.expr =
+    match t with
+    | Enum_union id ->
+        Make_case { id; case = member case; tag = tag_of st t; payload }
+    | _ -> failwith "a case of what is not an enum union"
+  in
+  match payload with
+  | None -> pure (make None)
+  | Some payload -> map (expr st payload) (fun value -> make (Some value))
+
 and map { before; value } (f : Core.expr -> Core.expr) =
   { before; value = f value }
 
@@ -641,7 +671,38 @@ let header_with value_of st ({ declared; condition } : Typed.header) =
 let header = header_with condition
 
 (* A `switch` is on the value itself. *)
-let switched = header_with expr
+type switched_on = {
+  first : Core.stmt list;
+  selector : Core.expr;
+  union : Core.place option;  (** where the enum union is, if it is one *)
+}
+
+(* An enum union that is in no place is put in one. *)
+let union_place st (e : Typed.expr) =
+  match e.desc with
+  | Load place -> held_place st place
+  | _ ->
+      let ({ before; value } : lowered) = expr st e in
+      let local = temporary st (operand_ty e) in
+      {
+        setup = before @ [ Core.Declare (local, Some value) ];
+        place = Local local;
+      }
+
+(* An enum union is switched on by its tag. *)
+let switched st (h : Typed.header) : switched_on =
+  match h.condition.ty with
+  | Enum_union _ ->
+      let declared = List.concat_map (local st) h.declared in
+      let { setup; place } = union_place st h.condition in
+      {
+        first = declared @ setup;
+        selector = Load (Tag place);
+        union = Some place;
+      }
+  | _ ->
+      let before, value = header_with expr st h in
+      { first = before; selector = value; union = None }
 
 (* The place is found before the right side is evaluated. *)
 let assign st target compound (value : Typed.expr) : Core.stmt list =
@@ -763,12 +824,13 @@ and loop st exits label ~before ~body ~after : Core.stmt =
 and switch st exits label h clauses otherwise : Core.stmt =
   let leave = new_label st in
   let exits = add label { leave; continue = None } exits in
-  let before, value = switched st h in
+  let { first; selector; union } = switched st h in
   let clauses =
     List.map
-      (fun ({ cases; body; ending } : Typed.clause) ->
+      (fun ({ cases; bound; body; ending } : Typed.clause) ->
         let entry = new_label st in
-        (entry, cases, clause_body st exits leave body ending))
+        let bound = Option.map (bind_payload st union) bound in
+        (entry, cases, clause_body st exits leave ~bound body ending))
       clauses
   in
   let default, unmatched =
@@ -782,10 +844,11 @@ and switch st exits label h clauses otherwise : Core.stmt =
   let dispatch : Core.stmt =
     Switch
       {
-        value;
+        value = selector;
         cases =
           clauses
-          |> List.map (fun (entry, cases, _) -> (constants st cases, entry))
+          |> List.map (fun (entry, cases, _) ->
+              (constants st h.condition.ty cases, entry))
           |> List.filter (fun (constants, _) -> not (List.is_empty constants));
         default;
       }
@@ -796,23 +859,40 @@ and switch st exits label h clauses otherwise : Core.stmt =
     | Some at -> or_fail st default dispatch No_case ~at
   in
   let enter inner (entry, _, body) = Core.Labeled (entry, inner) :: body in
-  Labeled (leave, before @ List.fold ~init:dispatched enter clauses)
+  Labeled (leave, first @ List.fold ~init:dispatched enter clauses)
 
-and clause_body st exits leave body ending : Core.stmt list =
-  let body = Core.Block (stmts st exits body) in
+(* The variable for what the case holds, which its body starts with. *)
+and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) :
+    Core.stmt =
+  let payload : Core.place =
+    match union with
+    | Some place -> Payload (place, member case)
+    | None -> failwith "a payload of what is not an enum union"
+  in
+  let value : Core.expr =
+    match by with Copy -> Load payload | Pointer_to -> Address_of payload
+  in
+  Declare (bind st symbol t, Some value)
+
+and clause_body st exits leave ~bound body ending : Core.stmt list =
+  let body = Core.Block (Option.to_list bound @ stmts st exits body) in
   match (ending : Typed.ending) with
   | Leaves -> [ body; Break leave ]
   | Falls_through -> [ body ]
 
-and constants st cases =
+and constants st t cases =
   cases
   |> List.filter_map (function
     | Typed.Value value -> Some (constant st value)
+    | Case { index; _ } ->
+        Some (Integer_value { ty = tag_of st t; value = Z.of_int index })
     | Default -> None)
 
 and default_of clauses =
   let has_default (_, cases, _) =
-    List.exists (function Typed.Default -> true | Value _ -> false) cases
+    List.exists
+      (function Typed.Default -> true | Value _ | Case _ -> false)
+      cases
   in
   clauses |> List.find_opt has_default
   |> Option.map (fun (entry, _, _) -> entry)
@@ -836,8 +916,20 @@ let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =
 
 module Body_id = Symbol.Body_id
 
-let struct_ id (fields : Ty.field list) : Core.struct_ =
-  { id; members = List.map (fun (field : Ty.field) -> ty field.slot.ty) fields }
+let struct_ id (body : Ty.body) : Core.struct_ =
+  let ty_of (field : Ty.field) = field.slot.ty in
+  let body : Core.body =
+    match body with
+    | Members members ->
+        Members (List.map (fun field -> ty (ty_of field)) members)
+    | Cases { tag; cases } ->
+        Cases
+          {
+            tag;
+            payloads = List.map (fun case -> result_ty (ty_of case)) cases;
+          }
+  in
+  { id; body }
 
 let import symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
@@ -859,6 +951,7 @@ let run ~(interface : Interface.t) ~file ~text
       lines = Source.Lines.of_text text;
       next = 0;
       locals = Symbols.empty;
+      structs;
       used = Symbols.empty;
     }
   in

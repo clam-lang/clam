@@ -148,10 +148,10 @@ error: a slice has `ptr` and `len`, and no member `size`
     ┌─ strings.c6:44:9
  44 │      "a".size;
     │          ^^^^ not a member
-error: a condition must be a number, a `bool` or a pointer
-    ┌─ strings.c6:45:13
+error: a `switch` must be on an integer, a `bool`, an enum or an enum union
+    ┌─ strings.c6:45:12
  45 │      switch ("a") { default: }
-    │              ^^^ has type `const char[]`
+    │             ^^^^^ has type `const char[]`
 error: expected a value of type `const char*`
     ┌─ strings.c6:46:9
  46 │      p = s;

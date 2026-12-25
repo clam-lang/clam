@@ -258,15 +258,11 @@ module Type = struct
 
   and enumerators_in = function
     | Ty_specifier (Spec_enum e) -> Ty_enum.enumerators e
-    | Ty_specifier (Spec_struct s) ->
-        Ty_struct.members s
-        |> List.concat_map (function
-          | Member_fields m ->
-              Member.ty m |> Option.fold ~none:[] ~some:enumerators
-          | Member_static_assert _ | Member_error _ -> [])
+    | Ty_specifier (Spec_struct s) -> enumerators_of (Ty_struct.members s)
+    | Ty_specifier (Spec_enum_union u) ->
+        enumerators_of (Ty_enum_union.members u)
     | Ty_specifier
-        ( Spec_basic _ | Spec_name _ | Spec_enum_union _ | Spec_tag _
-        | Spec_typeof _ | Spec_error _ )
+        (Spec_basic _ | Spec_name _ | Spec_tag _ | Spec_typeof _ | Spec_error _)
     | Ty_function _ ->
         []
     | Ty_qualified { ty = inner; _ }
@@ -275,4 +271,10 @@ module Type = struct
     | Ty_array { elem = inner; _ }
     | Ty_slice { elem = inner; _ } ->
         enumerators_in inner
+
+  and enumerators_of members =
+    members
+    |> List.concat_map (function
+      | Member_fields m -> Member.ty m |> Option.fold ~none:[] ~some:enumerators
+      | Member_static_assert _ | Member_error _ -> [])
 end

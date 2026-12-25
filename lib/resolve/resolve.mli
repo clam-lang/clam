@@ -21,5 +21,9 @@ val use : Ast.path -> t -> Symbol.t option
 (** What a path in an expression stands for. [None] when that has been reported.
 *)
 
+val undeclared : Ast.path -> t -> Source.Diagnostic.t option
+(** What is wrong with the name in [case c:], where nothing called [c] is in
+    scope. It has not been reported, since it can be a case of an enum union. *)
+
 val pp : Format.formatter -> t -> unit
 (** Every definition and use, by position, for tests. *)

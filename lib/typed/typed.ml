@@ -29,6 +29,9 @@ and desc =
       (** of a struct that is not in a place *)
   | Members of (member * expr) list
       (** a struct, with every member once, in the order of evaluation *)
+  | Case_of of { case : member; payload : expr option }
+      (** an enum union that holds this case. One that is [Void] has no payload.
+      *)
   | Coerce of expr  (** to the type of the whole *)
   | Convert of expr
       (** a number or a `bool` to the type of the whole. An integer type keeps
@@ -120,24 +123,38 @@ type stmt =
       header : header;
       clauses : clause list;
       otherwise : otherwise;
-    }  (** on the header's condition, which is any value here *)
+    }
+      (** on the header's condition, which is any value here. Where it is an
+          enum union the cases are [Case]s. *)
   | Break of label
   | Continue of label
   | Invalid_stmt  (** what was here has been reported *)
 
 and header = { declared : local list; condition : expr }
 
-and clause = { cases : case list; body : stmt list; ending : ending }
+and clause = {
+  cases : case list;
+  bound : bound option;
+  body : stmt list;
+  ending : ending;
+}
 (** The statements that one or more labels share. *)
 
-and case = Value of constant | Default
+and case = Value of constant | Case of member | Default
+
+and bound = { symbol : Symbol.t; case : member; ty : Ty.t; by : by }
+(** A variable of a clause with one label, for what the case holds. *)
+
+and by =
+  | Copy
+  | Pointer_to  (** the payload in the place that is switched on *)
 
 (** What a [Switch] with no [Default] does with a value it has no case for. *)
 and otherwise =
   | Nothing
   | Impossible of Span.t
-      (** it has a case for each enumerator, so another value is a failed check
-      *)
+      (** it has a case for all that the type has, so another value is a failed
+          check *)
 
 (** Where the end of a clause's body leads. *)
 and ending = Leaves | Falls_through
@@ -155,6 +172,11 @@ and constant =
   | Zero_value  (** an array *)
   | Slice_value of { element : Ty.t; elements : elements; length : int }
   | Struct_value of constant list
+  | Case_value of {
+      union : Ty.Body_id.t;
+      case : member;
+      payload : constant option;
+    }
 
 and address = { variable : Symbol.t; path : step list }
 (** Of a module's variable, or of what the path leads to inside it, the
@@ -182,5 +204,5 @@ type variable = { symbol : Symbol.t; ty : Ty.t; value : constant }
 type t = {
   functions : fn list;
   variables : variable list;
-  structs : Ty.structs;  (** every struct a type here can name *)
+  structs : Ty.structs;  (** every struct and enum union a type here can name *)
 }

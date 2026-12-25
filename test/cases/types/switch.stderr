@@ -1,7 +1,7 @@
-error: a value of type `void` must not be used
-    ┌─ switch.c6:4:13
+error: a `switch` must be on an integer, a `bool`, an enum or an enum union
+    ┌─ switch.c6:4:12
   4 │      switch (nothing()) {}
-    │              ^^^^^^^^^ has type `void`
+    │             ^^^^^^^^^^^ has type `void`
 error: expected a value of type `int`
     ┌─ switch.c6:5:23
   5 │      switch (n) { case true: }

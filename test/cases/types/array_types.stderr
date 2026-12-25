@@ -158,10 +158,10 @@ error: a module's variable must have an initializer
     ┌─ array_types.c6:23:9
  23 │  int[3]? optional_array;
     │          ^^^^^^^^^^^^^^ no initializer
-error: a struct must not contain itself
+error: a struct or an enum union must not contain itself
     ┌─ array_types.c6:24:30
  24 │  type Self = struct { Self[2] inside; };
-    │                               ^^^^^^ has the struct in it
+    │                               ^^^^^^ has the type in it
     = a pointer to it has a fixed size: `T*` or `T*?`
 error: `T[*]` must be the type of a variable that has an initializer
     ┌─ array_types.c6:26:10

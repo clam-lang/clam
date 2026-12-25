@@ -634,8 +634,8 @@ identifier ( * identifier )
 ```
 
 - `case c:` selects the case `c` and binds nothing.
-- `case c(x):` also declares `x` in the body, with the type of the payload of `c`, initialised with a copy of the payload.
-- `case c(*x):` declares `x` as a pointer to the payload inside the operand. The operand must be an lvalue.
+- `case c(x):` also declares `x` in the body, with the type of the payload of `c`, initialised with a copy of the payload. A case of type `void` has no payload to bind.
+- `case c(*x):` declares `x` as a pointer to the payload inside the operand. The operand must be an lvalue. Where it is `const`, so is what `x` points to.
 - A label that binds cannot share a body with another label.
 - The case name is looked up among the cases of the operand's type, not in the enclosing scope.
 

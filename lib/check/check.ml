@@ -35,7 +35,8 @@ let ending st name ~(result : Ty.t) body : Typed.stmt list =
   | Integer ty when Integer.equal ty Integer.int && String.equal name "main" ->
       [ Return (Some (typed (Int Z.zero) result)) ]
   | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ ->
+  | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
+  | Slice _ ->
       closing_brace body
       |> Option.iter (fun span ->
           report st (Errors.end_without_return span result));

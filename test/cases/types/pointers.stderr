@@ -141,7 +141,7 @@ error: both operands of `?:` must have the same type
     ┌─ pointers.c6:46:5
  46 │      n ? p : b;
     │      ^^^^^^^^^ `int*` and `bool*`
-error: a `switch` must be on an integer or a `bool`
+error: a `switch` must be on an integer, a `bool`, an enum or an enum union
     ┌─ pointers.c6:51:12
  51 │      switch (p) { case 1: }
     │             ^^^ has type `int*`

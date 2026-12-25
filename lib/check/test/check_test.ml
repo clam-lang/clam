@@ -7,6 +7,11 @@ let rec pp_constant ppf : Typed.constant -> unit = function
   | Address address -> pp_address ppf address
   | Text_value { units; _ } -> pp_units ppf units
   | Struct_value values | Array_value values -> pp_braced ppf values
+  | Case_value { case; payload; _ } ->
+      Format.fprintf ppf "{.%s%a}" case.name
+        (Format.pp_print_option (fun ppf ->
+             Format.fprintf ppf " = %a" pp_constant))
+        payload
   | Zero_value -> Format.pp_print_string ppf "{}"
   | Slice_value { elements = Unnamed values; length; _ } ->
       Format.fprintf ppf "%a (%d)" pp_braced values length

@@ -1,0 +1,12 @@
+type Itself = enum union { int leaf; Itself node; };
+type Twice = enum union { int a; float a; };
+type Based = enum union : float { int a; };
+type Fits = enum union : bool { int a; };
+type Bits = enum union { int a : 3; };
+type Member = enum union { struct { int x; }; };
+type Payload = enum union { void* p; void v; };
+type Function = enum union { void f(); };
+type Named = enum union { enum { INSIDE } kind; int other; };
+type Nested = struct { enum union { int a; } inner; };
+Named n = { .kind = INSIDE };
+int INSIDE = 1;

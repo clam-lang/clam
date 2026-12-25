@@ -77,10 +77,10 @@ error: a condition must be a number, a `bool` or a pointer
     ┌─ arrays.c6:25:5
  25 │      a ? 1 : 2;
     │      ^ has type `int[3]`
-error: a condition must be a number, a `bool` or a pointer
-    ┌─ arrays.c6:26:13
+error: a `switch` must be on an integer, a `bool`, an enum or an enum union
+    ┌─ arrays.c6:26:12
  26 │      switch (a) { default: }
-    │              ^ has type `int[3]`
+    │             ^^^ has type `int[3]`
 error: expected a value of type `int*`
     ┌─ arrays.c6:27:9
  27 │      p = a;

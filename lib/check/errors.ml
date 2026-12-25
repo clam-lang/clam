@@ -84,8 +84,8 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) =
          && Option.is_none (Ty.Body_id.name b) ->
       [ "each `struct { ... }` that is written is a type of its own" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error
-        ),
+      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
+      | Slice _ | Error ),
       _ ) ->
       []
 
@@ -110,8 +110,8 @@ let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) =
       [ through_integer underlying ]
   | Pointer _, Nullptr | Nullptr, Pointer _ -> [ "a `T*` is never null" ]
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error
-        ),
+      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
+      | Slice _ | Error ),
       _ ) ->
       []
 
@@ -127,7 +127,8 @@ let no_arithmetic span (ty : Ty.t) =
     match ty with
     | Enum { underlying; _ } -> [ through_integer underlying ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+    | Function _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _
+    | Error ->
         []
   in
   Diagnostic.error span
@@ -159,7 +160,7 @@ let not_a_condition span ty =
 let not_switchable span ty =
   Diagnostic.error span
     ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    "a `switch` must be on an integer or a `bool`"
+    "a `switch` must be on an integer, a `bool`, an enum or an enum union"
 
 let type_as_value span =
   Diagnostic.error span ~label:"a type" "expected a value"
@@ -191,8 +192,8 @@ let unset span name (ty : Ty.t) =
     match ty with
     | Struct _ -> [ "a struct is assigned to as a whole, not by its members" ]
     | Array _ -> [ "an array is assigned to as a whole, not by its elements" ]
-    | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
-    | Nullptr | Function _ | Enum _ | Abstract _ | Error ->
+    | Enum_union _ | Slice _ | Integer _ | Floating _ | Bool | Void | Pointer _
+    | Optional _ | Nullptr | Function _ | Enum _ | Abstract _ | Error ->
         []
   in
   Diagnostic.error span ~label:"may not have a value yet" ~notes
@@ -207,10 +208,18 @@ let no_address span =
     "`&` must be applied to a variable, a member, an element or what a pointer \
      points to"
 
-let no_members span ty =
+let no_members span (ty : Ty.t) =
+  let notes =
+    match ty with
+    | Enum_union _ ->
+        [ "what an enum union holds is read with `switch`: `case c(x):`" ]
+    | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+    | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error ->
+        []
+  in
   Diagnostic.error span
     ~label:(Format.asprintf "has type `%a`" Ty.pp ty)
-    "only a struct or a slice has members"
+    ~notes "only a struct or a slice has members"
 
 let no_member span ~name ty =
   Diagnostic.error span ~label:"not a member"
@@ -410,7 +419,8 @@ let not_for_c span (ty : Ty.t) =
         [ "a C string is written `c\"...\"`" ]
     | Slice _ -> [ "a pointer to the elements is `.ptr`" ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Error ->
+    | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
+    | Error ->
         []
   in
   Diagnostic.error span
@@ -515,9 +525,64 @@ let length_not_constant = must_be_constant "the length of an array"
 let case_not_constant = must_be_constant "the value of a `case`"
 let enumerator_not_constant = must_be_constant "the value of an enumerator"
 
-let missing_cases span names =
+let missing_cases span (ty : Ty.t) names =
   let text = names |> List.map (Format.asprintf "`%s`") in
   Diagnostic.error span
     ~label:(Format.asprintf "missing %s" (String.concat ", " text))
     ~notes:[ "`default:` is for all of the others" ]
-    "a `switch` on an enum must have a case for each enumerator, or a `default`"
+    (match ty with
+    | Enum_union _ ->
+        "a `switch` on an enum union must have a case for each of its cases, \
+         or a `default`"
+    | _ ->
+        "a `switch` on an enum must have a case for each enumerator, or a \
+         `default`")
+
+(* Enum unions *)
+
+let case_not_named span ty =
+  Diagnostic.error span ~label:"names no case"
+    ~notes:[ "write which case it holds: `{ .name = ... }`" ]
+    (Format.asprintf "a value of `%a` must be given by one of its cases" Ty.pp
+       ty)
+
+let several_cases span ty =
+  Diagnostic.error span ~label:"a second value"
+    (Format.asprintf "a value of `%a` must hold one case" Ty.pp ty)
+
+let payload_of_void name span =
+  Diagnostic.error span ~label:"a value"
+    ~notes:[ Format.asprintf "write `.%s = {}`" name ]
+    (Format.asprintf "the case `%s` is `void`, and must be given `{}`" name)
+
+let no_case span name ty =
+  Diagnostic.error span ~label:"no such case"
+    (Format.asprintf "`%a` has no case `%s`" Ty.pp ty name)
+
+let not_a_case_label span ty =
+  Diagnostic.error span ~label:"not a case"
+    ~notes:[ "the forms are `case c:`, `case c(x):` and `case c(*x):`" ]
+    (Format.asprintf "a label of a `switch` on `%a` must name one of its cases"
+       Ty.pp ty)
+
+let binds_no_case span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "in a `switch` on `%a`" Ty.pp ty)
+    "only a case of an enum union can bind what it holds"
+
+let binds_nothing span name =
+  Diagnostic.error span ~label:"nothing to bind"
+    (Format.asprintf "the case `%s` is `void`, and holds nothing" name)
+
+let shared_binding span =
+  Diagnostic.error span ~label:"beside another label"
+    "a label that binds what its case holds must be the only one of its body"
+
+let pointer_into_value span =
+  Diagnostic.error span ~label:"points into the operand"
+    "the operand of the `switch` must be in a variable to bind a pointer into \
+     it"
+
+let fallthrough_into_binding span =
+  Diagnostic.error span ~label:"goes to a case that binds what it holds"
+    "`fallthrough;` must not lead to a case that binds"

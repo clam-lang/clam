@@ -136,10 +136,18 @@ let same_fields (a : Ty.field list) (b : Ty.field list) =
          String.equal a.name b.name && Ty.slots_agree a.slot b.slot)
        a b
 
+let same_body (body : Ty.body) fields =
+  match body with
+  | Members earlier -> same_fields earlier fields
+  | Cases _ -> failwith "an enum union of C's"
+
 let add_struct import id fields =
   let interface = import.shared.interface in
   import.shared.interface <-
-    { interface with structs = Structs.add id fields interface.structs }
+    {
+      interface with
+      structs = Structs.add id (Ty.Members fields) interface.structs;
+    }
 
 (* As an abstract type of a module is, it is a type that stands for itself. *)
 let incomplete import cursor name : Ty.t =
@@ -201,7 +209,7 @@ and define import id name fields =
   in
   let fields = List.map field fields in
   match Structs.find_opt id import.shared.interface.structs with
-  | Some earlier when not (same_fields earlier fields) -> conflict import name
+  | Some earlier when not (same_body earlier fields) -> conflict import name
   | Some _ -> ()
   | None -> add_struct import id fields
 

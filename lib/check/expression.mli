@@ -40,3 +40,11 @@ val arithmetic :
 *)
 
 val arithmetic_operator : Ast.binary_op -> Operator.arith option
+
+val selection : State.t -> Ast.expr option -> Typed.expr * Ty.constness option
+(** What a `switch` is on, of any type, and whether the place it is in is
+    `const`, if it is in one. *)
+
+val find_member :
+  State.t -> Ty.Body_id.t -> string -> (Typed.member * Ty.slot) option
+(** The member of a struct, or the case of an enum union, with this name. *)

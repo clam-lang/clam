@@ -10,6 +10,7 @@ type t =
    expression is one of these or is inside one. *)
 
 let rec of_constant : constant -> ty list = function
+  | Case_value { payload; _ } -> Option.fold ~none:[] ~some:of_constant payload
   | Bool_value _ | Integer_value _ | Floating_value _ | Null | Zero_value
   | Function _ | Address _ | Text _ ->
       []
@@ -37,6 +38,7 @@ let rec of_expr : expr -> ty list = function
       of_expr e
   | Cast (ty, e) | Assert_present { ty; pointer = e; _ } -> ty :: of_expr e
   | Make_struct (_, values) -> List.concat_map of_expr values
+  | Make_case { payload; _ } -> Option.fold ~none:[] ~some:of_expr payload
   | Make_array { element; values } ->
       Array { element; length = List.length values }
       :: List.concat_map of_expr values
@@ -55,7 +57,7 @@ let rec of_expr : expr -> ty list = function
 and of_place : place -> ty list = function
   | Local _ | Global _ -> []
   | Deref e -> of_expr e
-  | Member (place, _) -> of_place place
+  | Member (place, _) | Tag place | Payload (place, _) -> of_place place
   | Element (place, index) -> of_place place @ of_expr index
   | Pointed_element (pointer, index) -> of_expr pointer @ of_expr index
 
@@ -97,10 +99,16 @@ let of_import = function
 
 let of_variable ({ ty; value; _ } : variable) = ty :: of_constant value
 
+let members_of { body; _ } =
+  match body with
+  | Members members -> members
+  | Cases { tag; payloads } -> Integer tag :: List.filter_map Fun.id payloads
+
 let written { structs; imports; variables; functions; file = _ } =
   let members =
     Body_id.Map.bindings structs
-    |> List.concat_map (fun (id, { members; _ }) -> (Struct id : ty) :: members)
+    |> List.concat_map (fun (id, struct_) ->
+        (Struct id : ty) :: members_of struct_)
   in
   members
   @ List.concat_map of_import imports
@@ -127,7 +135,7 @@ let used ({ structs; _ } as core) =
     | (Struct _ | Array _ | Slice _) when Types.mem ty progress.seen -> progress
     | Struct id ->
         let struct_ = Body_id.Map.find id structs in
-        define progress ty (Struct struct_) ~parts:struct_.members
+        define progress ty (Struct struct_) ~parts:(members_of struct_)
     | Array { element; length } ->
         define progress ty (Array { element; length }) ~parts:[ element ]
     | Slice element -> define progress ty (Slice element) ~parts:[]

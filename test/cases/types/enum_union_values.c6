@@ -1,0 +1,37 @@
+type Size = struct { int w; int h; };
+type Shape = enum union { int circle; Size rect; void empty; };
+type Other = enum union { int circle; };
+
+Shape make();
+
+int main() {
+    Shape s = {};
+    s = { 1 };
+    s = { .circle = 1, .empty = {} };
+    s = { .square = 1 };
+    s = { .circle = 1.5 };
+    s = { .circle };
+    s = { .rect = { 1 } };
+    s = { .rect.w = 1 };
+    s = { .rect = 1 };
+    s = { .empty = 1 };
+    s = { .empty = { 1 } };
+    s = { [0] = 1 };
+    s = 1;
+    s = { .empty = {} };
+    int n = s.circle;
+    s.circle = 1;
+    n = s.tag;
+    Other o = s;
+    bool b = s == s;
+    if (s) n = 1;
+    n = !s;
+    n = s + 1;
+    n = #as(int, s);
+    Shape[2] many = {};
+    s = n ? { .circle = 1 } : { .empty = {} };
+    auto x = { .circle = 1 };
+    Shape unset;
+    s = unset;
+    return n;
+}

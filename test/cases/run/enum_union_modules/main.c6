@@ -1,0 +1,27 @@
+module stdio = #include "<stdio.h>";
+module shape = #include "shape";
+
+type Boxed = struct { shape::Shape inside; int n; };
+
+Boxed boxed = { { .circle = 6 }, 1 };
+
+void show(shape::Shape s) {
+    switch (s) {
+        case circle(r): stdio::printf(c"circle %d\n", r);
+        case rect(r): stdio::printf(c"rect %d %d\n", r.w, r.h);
+        case empty: stdio::puts(c"empty");
+    }
+}
+
+int main() {
+    show(shape::grown({ .rect = { 1, 2 } }));
+    show(shape::grown(boxed.inside));
+    show(boxed.inside);
+    show(shape::nothing());
+    Boxed* p = &boxed;
+    switch (p.inside) {
+        case circle(*r): *r = p.n;
+        default:
+    }
+    show(boxed.inside);
+}

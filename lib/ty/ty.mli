@@ -14,6 +14,7 @@ type t =
   | Optional of t
   | Nullptr  (** the type of [nullptr] *)
   | Struct of Body_id.t
+  | Enum_union of Body_id.t
   | Abstract of Symbol.t
       (** the type of that name, seen from outside the module that defines it:
           an incomplete type, equal to no other *)
@@ -39,15 +40,24 @@ and enum = { id : Body_id.t; underlying : Integer.t }
 
 type field = { name : string; slot : slot }
 
-type structs = field list Body_id.Map.t
-(** The members of structs, in order. A member that a [t] has the index of is
-    found here. *)
+type body =
+  | Members of field list  (** of a struct *)
+  | Cases of { tag : Integer.t; cases : field list }
+      (** of an enum union. The type of one with no payload is [Void]. *)
+
+type structs = body Body_id.Map.t
+(** The bodies of structs and enum unions, in order. A member that a [t] has the
+    index of is found here. *)
 
 type enumerator = { name : string; value : Z.t }
 
 type enums = enumerator list Body_id.Map.t
 (** The enumerators of enums, in order. *)
 
+val fields : structs -> Body_id.t -> field list
+(** The members or the cases. *)
+
+val map_fields : (field -> field) -> body -> body
 val mutable_ : t -> slot
 
 val qualify : constness -> slot -> slot
@@ -87,8 +97,8 @@ val holds_by_value : structs -> Body_id.t -> t -> bool
 (** Whether a value of the type has one of the struct in it. *)
 
 val has_zero : t -> bool
-(** Whether `{}` can stand for elements of the type, all zero, `false` or null.
-*)
+(** Whether empty braces can stand for elements of the type, all zero, `false`
+    or null. *)
 
 val is_error : t -> bool
 (** Whether it, or what an array holds, has been reported. *)

@@ -46,6 +46,11 @@ let rec pp_constant ppf = function
   | Text { units; _ } -> pp_units ppf units
   | Struct_value values | Array_value values ->
       Format.fprintf ppf "{%a}" (pp_commas pp_constant) values
+  | Case_value { case; payload; _ } ->
+      Format.fprintf ppf "{%a%a}" pp_member case
+        (Format.pp_print_option (fun ppf ->
+             Format.fprintf ppf " = %a" pp_constant))
+        payload
   | Zero_value -> Format.pp_print_string ppf "zero"
   | Slice_value { elements = Unnamed values; length; _ } ->
       Format.fprintf ppf "slice({%a}, %d)" (pp_commas pp_constant) values length
@@ -77,6 +82,10 @@ let rec pp_expr ppf = function
   | Address_of place -> Format.fprintf ppf "&%a" pp_place place
   | Member_of (e, member) ->
       Format.fprintf ppf "%a%a" pp_expr e pp_member member
+  | Make_case { id; case; payload; _ } ->
+      Format.fprintf ppf "%a{%a%a}" pp_struct id pp_member case
+        (Format.pp_print_option (fun ppf -> Format.fprintf ppf " = %a" pp_expr))
+        payload
   | Make_struct (id, values) ->
       Format.fprintf ppf "%a{%a}" pp_struct id (pp_commas pp_expr) values
   | Make_array { values; _ } ->
@@ -115,8 +124,9 @@ and pp_place ppf : place -> unit = function
   | Local local -> pp_local ppf local
   | Global global -> pp_global ppf global
   | Deref e -> Format.fprintf ppf "(*%a)" pp_expr e
-  | Member (place, member) ->
+  | Member (place, member) | Payload (place, member) ->
       Format.fprintf ppf "%a%a" pp_place place pp_member member
+  | Tag place -> Format.fprintf ppf "tag(%a)" pp_place place
   | Element (place, index) ->
       Format.fprintf ppf "%a[%a]" pp_place place pp_expr index
   | Pointed_element (pointer, index) ->
@@ -193,8 +203,18 @@ let pp_function ppf { symbol; params; result; body } =
   Format.fprintf ppf "%a %a(%a)%a@," pp_result result Symbol.pp symbol
     (pp_commas pp_declared) params pp_body body
 
-let pp_struct_definition ppf { id; members } =
-  Format.fprintf ppf "%a {%a}@," pp_struct id (pp_commas pp_ty) members
+let pp_struct_definition ppf { id; body } =
+  match body with
+  | Members members ->
+      Format.fprintf ppf "%a {%a}@," pp_struct id (pp_commas pp_ty) members
+  | Cases { tag; payloads } ->
+      let pp_payload =
+        Format.pp_print_option
+          ~none:(fun ppf () -> Format.pp_print_string ppf "void")
+          pp_ty
+      in
+      Format.fprintf ppf "%a : %a {%a}@," pp_struct id Integer.pp tag
+        (pp_commas pp_payload) payloads
 
 let pp ppf { structs; imports; variables; functions; file = _ } =
   let all pp ppf = List.iter (pp ppf) in

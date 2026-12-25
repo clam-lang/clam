@@ -6,15 +6,15 @@ error: a type must not be defined as itself
     ┌─ type_definitions.c6:3:10
   3 │  type C = B*;
     │           ^ the type being defined
-error: a struct must not contain itself
+error: a struct or an enum union must not contain itself
     ┌─ type_definitions.c6:4:21
   4 │  type D = struct { D inner; };
-    │                      ^^^^^ has the struct in it
+    │                      ^^^^^ has the type in it
     = a pointer to it has a fixed size: `T*` or `T*?`
-error: a struct must not contain itself
+error: a struct or an enum union must not contain itself
     ┌─ type_definitions.c6:6:28
   6 │  type F = struct { int n; E e; };
-    │                             ^ has the struct in it
+    │                             ^ has the type in it
     = a pointer to it has a fixed size: `T*` or `T*?`
 error: the member `x` is declared twice
     ┌─ type_definitions.c6:7:43
@@ -63,10 +63,10 @@ error: a type must not be defined as itself
     ┌─ type_definitions.c6:21:14
  21 │      type A = A*;
     │               ^ the type being defined
-error: a struct must not contain itself
+error: a struct or an enum union must not contain itself
     ┌─ type_definitions.c6:22:25
  22 │      type B = struct { B b; };
-    │                          ^ has the struct in it
+    │                          ^ has the type in it
     = a pointer to it has a fixed size: `T*` or `T*?`
 error: `C` is declared twice
     ┌─ type_definitions.c6:24:10

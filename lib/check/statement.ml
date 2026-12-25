@@ -78,7 +78,8 @@ let locals st = function
 let variable_condition st h ({ symbol; ty; initializer_ } : Typed.local) =
   let condition =
     match (ty, initializer_) with
-    | (Function _ | Struct _ | Abstract _ | Array _ | Slice _), _ ->
+    | (Function _ | Struct _ | Enum_union _ | Abstract _ | Array _ | Slice _), _
+      ->
         report_at st h (fun span -> Errors.not_a_condition span ty);
         invalid
     | _, None ->
@@ -160,7 +161,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
   | None, (Void | Error) -> Return None
   | ( None,
       ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ ) ) ->
+      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
+      | Slice _ ) ) ->
       span s
       |> Option.iter (fun span ->
           report st (Errors.return_without_value span result));
@@ -170,8 +172,8 @@ let return st s ~(result : Ty.t) : Typed.stmt =
       Return None
   | ( Some e,
       ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Struct _ | Abstract _ | Array _ | Slice _ | Error
-        ) ) ->
+      | Function _ | Enum _ | Struct _ | Enum_union _ | Abstract _ | Array _
+      | Slice _ | Error ) ) ->
       Return (Some (Expression.expr st ~expected:result e))
 
 (* Those of a declaration are its own, which [locals] reports. *)
@@ -255,81 +257,38 @@ let continue st context s : Typed.stmt =
               report st (Errors.no_such_label token.span name);
               invalid_stmt st))
 
-(* The labels of a `switch` *)
+(* What a `switch` is on *)
 
-type written_case = { case : Typed.case; span : Source.Span.t }
+let is_const (st : State.t) symbol =
+  Symbols.find_opt symbol st.locals
+  |> Option.map (fun ({ constness; _ } : Ty.slot) -> constness)
 
-let case_value st ~ty e =
-  let value = Expression.expr st ~expected:ty e in
-  match Constant.eval value with
-  | Ok value -> Some (Typed.Value value)
-  | Error error ->
-      Cst.Node.span (expr_syntax e)
-      |> Option.and_then (fun span -> Errors.case_not_constant span error)
-      |> Option.iter (report st);
-      None
-
-let written_case st ~ty label =
-  List.iter (report st)
-    (Interface.Annotation.attributes (Case_label.attributes label));
-  let case =
-    match Case_label.case label with
-    | None -> None
-    | Some Default -> Some Typed.Default
-    | Some (Case e) -> case_value st ~ty e
+(* As in [header], with no expression the declared variable is the operand. *)
+let selection st h : Typed.local list * Cases.operand =
+  let declared =
+    Cond_header.declaration h |> Option.fold ~none:[] ~some:(locals st)
   in
-  match (case, span label) with
-  | Some case, Some span -> Some { case; span }
-  | _ -> None
-
-(* Report the labels that repeat an earlier one. *)
-let report_repeated st cases =
-  let check earlier { case; span } =
-    match List.find_opt (fun other -> other.case = case) earlier with
-    | Some { span = first; _ } ->
-        report st
-          (match case with
-          | Value _ -> Errors.case_twice span ~earlier:first
-          | Default -> Errors.default_twice span ~earlier:first);
-        earlier
-    | None -> { case; span } :: earlier
+  let operand : Cases.operand =
+    match (Cond_header.condition h, List.rev declared) with
+    | None, { symbol; ty; initializer_ = Some _ } :: _ ->
+        let value = typed (Load (Variable symbol)) ty in
+        { value; constness = is_const st symbol }
+    | None, { symbol; ty; initializer_ = None } :: _ ->
+        report_at st h (fun span -> Errors.unset span (Symbol.name symbol) ty);
+        { value = invalid; constness = None }
+    | e, _ ->
+        let value, constness = Expression.selection st e in
+        { value; constness }
   in
-  ignore (List.fold ~init:[] check cases)
+  (declared, operand)
 
-(* The enumerators that no case is for, by the first name of each value. *)
-let missing_enumerators st enum cases =
-  let is_covered covered value = List.exists (Z.equal value) covered in
-  let values =
-    cases
-    |> List.filter_map (fun { case; _ } ->
-        match case with
-        | Typed.Value (Int_value { value; _ }) -> Some value
-        | Value _ | Default -> None)
-  in
-  let check (covered, missing) ({ name; value } : Ty.enumerator) =
-    if is_covered covered value then (covered, missing)
-    else (value :: covered, name :: missing)
-  in
-  let _, missing =
-    State.enumerators st enum |> List.fold ~init:(values, []) check
-  in
-  List.rev missing
-
-let is_default { case; _ } =
-  match case with Typed.Default -> true | Value _ -> false
-
-(* What happens to a value that has no case. One of an enum must have one. *)
-let otherwise st s (ty : Ty.t) cases : Typed.otherwise =
-  let known = List.filter_map Fun.id cases in
-  match (ty, Switch_stmt.header s |> Option.and_then span) with
-  | Enum enum, Some at when not (List.exists is_default known) ->
-      let is_whole = List.for_all Option.is_some cases in
-      (match missing_enumerators st enum known with
-      | _ :: _ as missing when is_whole ->
-          report st (Errors.missing_cases at missing)
-      | _ -> ());
-      Impossible at
-  | _ -> Nothing
+let switchable st h ({ value; _ } as operand : Cases.operand) : Cases.operand =
+  match value.ty with
+  | Integer _ | Bool | Enum _ | Enum_union _ | Error -> operand
+  | ( Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _
+    | Struct _ | Abstract _ | Array _ | Slice _ ) as ty ->
+      report_at st h (fun span -> Errors.not_switchable span ty);
+      { operand with value = invalid }
 
 (* The body of a clause without the `fallthrough;` that ends it. *)
 let split_ending ~is_last body =
@@ -452,58 +411,80 @@ and loop_while (st : State.t) leave condition
     Flow.goto st.flow leave);
   Flow.go_on st.flow holds
 
-and switchable st h (header : Typed.header) : Typed.header =
-  match header.condition.ty with
-  | Integer _ | Bool | Enum _ | Error -> header
-  | ( Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _
-    | Struct _ | Abstract _ | Array _ | Slice _ ) as ty ->
-      h
-      |> Option.iter (fun h ->
-          report_at st h (fun span -> Errors.not_switchable span ty));
-      { header with condition = invalid }
-
 and switch st context ~name s : Typed.stmt =
   let label = new_label st in
-  let header, { Expression.holds; fails } =
-    header_opt st (Switch_stmt.header s)
-  in
-  let header = switchable st (Switch_stmt.header s) header in
-  let start = Flow.either holds fails in
-  let leave = Flow.point st.flow in
   let clauses = Switch_stmt.clauses s in
-  let cases =
-    clauses
-    |> List.map (fun clause ->
-        Case_clause.labels clause
-        |> List.map (written_case st ~ty:header.condition.ty))
+  let header, operand, otherwise_at =
+    match Switch_stmt.header s with
+    | None ->
+        let none : Cases.operand = { value = invalid; constness = None } in
+        ({ Typed.declared = []; condition = invalid }, none, None)
+    | Some h ->
+        let declared, operand = selection st h in
+        let operand = switchable st h operand in
+        ({ declared; condition = operand.value }, operand, span h)
   in
-  let otherwise = otherwise st s header.condition.ty (List.concat cases) in
+  let start = Flow.here st.flow in
+  let leave = Flow.point st.flow in
+  let read clause =
+    List.map (Cases.read st operand) (Case_clause.labels clause)
+  in
+  let cases = List.map read clauses in
+  let otherwise =
+    match otherwise_at with
+    | None -> Typed.Nothing
+    | Some at -> Cases.otherwise st operand ~at (List.concat cases)
+  in
   let cases = List.map (List.filter_map Fun.id) cases in
-  report_repeated st (List.concat cases);
+  Cases.report_repeated st (List.concat cases);
   let context = inside label ~name Switch_ ~leave context in
-  let last = List.length clauses - 1 in
-  let clause i written clause : Typed.clause =
-    let body, ending =
-      split_ending ~is_last:(i = last) (Case_clause.body clause)
-    in
-    let cases = List.map (fun { case; _ } -> case) written in
-    Flow.go_on st.flow (Flow.either (Flow.here st.flow) start);
-    let body = stmts st context body in
-    (match ending with
-    | Leaves -> Flow.goto st.flow leave
-    | Falls_through -> ());
-    { cases; body; ending }
-  in
   Flow.stop st.flow;
   let clauses =
-    List.mapi (fun i (a, b) -> clause i a b) (List.combine cases clauses)
+    in_clauses st context operand ~start ~leave (List.combine cases clauses)
   in
   (match otherwise with
-  | Nothing when not (List.exists is_default (List.concat cases)) ->
+  | Nothing when not (List.exists Cases.is_default (List.concat cases)) ->
       Flow.go_on st.flow start
   | Nothing | Impossible _ -> ());
   Flow.arrive st.flow leave;
   Switch { label; header; clauses; otherwise }
+
+and in_clauses st context operand ~start ~leave = function
+  | [] -> []
+  | (cases, written) :: rest ->
+      let next = match rest with [] -> None | (cases, _) :: _ -> Some cases in
+      let clause =
+        clause st context operand ~start ~leave ~next cases written
+      in
+      clause :: in_clauses st context operand ~start ~leave rest
+
+(* [next] is the labels of the clause after it, if there is one. *)
+and clause st context operand ~start ~leave ~next cases written : Typed.clause =
+  let body, ending =
+    split_ending ~is_last:(Option.is_none next) (Case_clause.body written)
+  in
+  Flow.go_on st.flow (Flow.either (Flow.here st.flow) start);
+  let bound =
+    Cases.bound st operand cases
+    |> List.filter_map (fun ({ token; ty; case; by } : Cases.bound) ->
+        bind st (Some token) (Ty.mutable_ ty)
+        |> Option.map (fun symbol -> { Typed.symbol; case; ty; by }))
+  in
+  let body = stmts st context body in
+  (match ending with
+  | Leaves -> Flow.goto st.flow leave
+  | Falls_through ->
+      if Option.exists (List.exists Cases.binds) next then
+        Case_clause.body written |> List.rev
+        |> List.find_map (fun s -> Cst.Node.span (stmt_syntax s))
+        |> Option.iter (fun span ->
+            report st (Errors.fallthrough_into_binding span)));
+  {
+    cases = List.map (fun ({ case; _ } : Cases.t) -> case) cases;
+    bound = (match bound with [ bound ] -> Some bound | _ -> None);
+    body;
+    ending;
+  }
 
 (* Names of labels *)
 

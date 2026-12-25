@@ -312,7 +312,7 @@ error: `#as` must be given a type that has every value of its operand's
     ┌─ function_pointers.c6:72:5
  72 │      #as(F*, v);
     │      ^^^^^^^^^^ from `void*` to `int(int)*`
-error: a `switch` must be on an integer or a `bool`
+error: a `switch` must be on an integer, a `bool`, an enum or an enum union
     ┌─ function_pointers.c6:73:12
  73 │      switch (p) { case 1: }
     │             ^^^ has type `int(int)*`

@@ -2,7 +2,6 @@ int? c;
 int[3] d;
 int[] e;
 union { int x; } g;
-enum union { int x; } i;
 typeof(c) j;
 int(int)* k;
 struct m::t l;

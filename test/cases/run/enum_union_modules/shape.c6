@@ -1,0 +1,12 @@
+Shape grown(Shape s) {
+    switch (s) {
+        case circle(*r): (*r)++;
+        case rect(*r):
+            r.w++;
+            r.h++;
+        case empty:
+    }
+    return s;
+}
+
+Shape nothing() { return { .empty = {} }; }
