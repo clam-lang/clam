@@ -1,1 +1,3 @@
+*.clm linguist-language=C++ linguist-vendored
+*.clmi linguist-language=C++ linguist-vendored
 editors/tree-sitter-clam/src/** linguist-generated=true
