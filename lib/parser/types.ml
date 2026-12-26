@@ -436,20 +436,20 @@ module Make (E : EXPR) (D : DECL) = struct
   and member_list ~emptiness st =
     if at st Token.LBrace then (
       let m = open_ st in
-      let opening = current st in
-      advance st;
-      (match emptiness with
-      | Not_empty -> if at st Token.RBrace then expected st "a member"
-      | May_be_empty -> ());
-      let first = position st in
-      while not (members_end st ~first) do
-        if member_first st then member st
-        else if Directive.at_removed st then Directive.line st (open_ st)
-        else junk st "a member"
-      done;
-      expect_closing st Token.RBrace opening;
+      bracketed st (members ~emptiness);
       finish st m C.MemberList)
     else expected_opening st Token.LBrace
+
+  and members ~emptiness st =
+    (match emptiness with
+    | Not_empty -> if at st Token.RBrace then expected st "a member"
+    | May_be_empty -> ());
+    let first = position st in
+    while not (members_end st ~first) do
+      if member_first st then member st
+      else if Directive.at_removed st then Directive.line st (open_ st)
+      else junk st "a member"
+    done
 
   (* A keyword that starts a declaration or a statement is taken to come
      after a `}` that is missing, unless it is a storage class that by its
@@ -586,23 +586,23 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and array_suffix st =
     let m = open_ st in
-    let opening = current st in
-    advance st;
-    (match (nth st 0, nth st 1) with
+    bracketed st array_length;
+    finish st m C.ArraySuffix
+
+  and array_length st =
+    match (nth st 0, nth st 1) with
     | Token.RBracket, _ -> ()
     | Token.Star, Token.RBracket -> advance st
-    | _ -> E.expr st);
-    expect_closing st Token.RBracket opening;
-    finish st m C.ArraySuffix
+    | _ -> E.expr st
 
   and fn_suffix st =
     let m = open_ st in
     params st ~variadic:Variadic_allowed;
     finish st m C.FnSuffix
 
-  and params st ~variadic =
-    let opening = current st in
-    advance st;
+  and params st ~variadic = bracketed st (param_items ~variadic)
+
+  and param_items ~variadic st =
     let rec go ~seen =
       if at st Token.RParen || at_eof st then ()
       else if at st Token.Ellipsis then (
@@ -621,8 +621,7 @@ module Make (E : EXPR) (D : DECL) = struct
         ignore (skip_to_comma st ~close:Token.RParen);
         go ~seen)
     in
-    go ~seen:No_params;
-    expect_closing st Token.RParen opening
+    go ~seen:No_params
 
   (* A parameter that neither a comma nor the `)` follows. *)
   and after_param st ~go =
@@ -674,10 +673,7 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and neutral_index st =
     let m = open_ st in
-    let opening = current st in
-    advance st;
-    E.expr st;
-    expect_closing st Token.RBracket opening;
+    bracketed st E.expr;
     finish st m C.NeutralIndex
 
   and neutral_args st =

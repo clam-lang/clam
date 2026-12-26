@@ -376,10 +376,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     if parenthesised_start st then ignore (postfix st (paren_expr st))
     else
       let parens = mark st in
-      let opening = current st in
-      advance st;
-      let operand = whole_operand st ~expression:ignore in
-      expect_closing st Token.RParen opening;
+      let operand = bracketed st (whole_operand ~expression:ignore) in
       match (operand, nth st 0) with
       | (Type_operand | Neutral_operand), Token.LBrace ->
           ignore (postfix st (compound_literal st (open_before st parens)))
@@ -398,7 +395,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   (* All that is in the parentheses of `sizeof`, `alignof`, `typeof` or
      `alignas`. In `sizeof(a, b)` the comma would be the comma operator.
      Any other expression is given to [expression]. *)
-  and whole_operand st ~expression =
+  and whole_operand ~expression st =
     let lhs = mark st and first = position st in
     let operand = T.type_or_expr st ~stop:closes_paren in
     (match operand with
@@ -407,12 +404,8 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Type_operand | Neutral_operand -> ());
     operand
 
-  and bracketed_operand st ~expression =
-    if at st Token.LParen then (
-      let opening = current st in
-      advance st;
-      ignore (whole_operand st ~expression);
-      expect_closing st Token.RParen opening)
+  and operand_in_parens st ~expression =
+    if at st Token.LParen then ignore (bracketed st (whole_operand ~expression))
     else (
       expected_opening st Token.LParen;
       if type_first (nth st 0) then
@@ -421,7 +414,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   and alignof st =
     let m = open_ st in
     advance st;
-    bracketed_operand st ~expression:(alignof_expression st);
+    operand_in_parens st ~expression:(alignof_expression st);
     close st m C.EAlignof
 
   (* `(e)`, or the type of a compound literal, `(T){ ... }`, or of a cast *)
@@ -433,10 +426,7 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   and paren_expr st =
     let m = open_ st in
-    let opening = current st in
-    advance st;
-    ignore (expression_at st);
-    expect_closing st Token.RParen opening;
+    ignore (bracketed st expression_at);
     close st m C.EParen
 
   (* `(int)`, `(const T)`: what is in the parentheses starts as only a type
@@ -466,10 +456,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   and paren_neutral st =
     let first = position st in
     let m = open_ st in
-    let opening = current st in
-    advance st;
-    T.neutral st;
-    expect_closing st Token.RParen opening;
+    bracketed st T.neutral;
     after_paren_type st m ~first
 
   and after_paren_type st m ~first =
@@ -506,12 +493,12 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   and index st lhs =
     let m = open_before st lhs in
-    let opening = current st in
-    advance st;
-    if not (at st Token.DotDot) then index_or_bound st;
-    let kind = if eat st Token.DotDot then slice_end st else C.EIndex in
-    expect_closing st Token.RBracket opening;
+    let kind = bracketed st index_or_slice in
     close st m kind
+
+  and index_or_slice st =
+    if not (at st Token.DotDot) then index_or_bound st;
+    if eat st Token.DotDot then slice_end st else C.EIndex
 
   and index_or_bound st =
     let e = expr_at st assignment_level in
@@ -564,10 +551,7 @@ module Make (T : Grammar_intf.TYPES) = struct
         designators st
     | LBracket ->
         let m = open_ st in
-        let opening = current st in
-        advance st;
-        ignore (whole st conditional_level);
-        expect_closing st Token.RBracket opening;
+        ignore (bracketed st (fun st -> whole st conditional_level));
         finish st m C.Designator;
         designators st
     | _ -> ()
@@ -594,6 +578,6 @@ module Make (T : Grammar_intf.TYPES) = struct
   let expression_or_assignment st =
     item_then st ~after:(fun e -> if at st Token.Comma then ignore (comma st e))
 
-  let parenthesised_operand st = bracketed_operand st ~expression:ignore
+  let parenthesised_operand st = operand_in_parens st ~expression:ignore
   let constant_expr st = ignore (whole st conditional_level)
 end

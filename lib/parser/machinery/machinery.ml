@@ -774,6 +774,24 @@ let expect_closing st k (opening : Token.t) =
       finish st m C.ErrorTree;
       advance st))
 
+(* An opening bracket, what [body] reads and the bracket that closes it. *)
+let bracketed st body =
+  let opening = current st in
+  match closer opening.kind with
+  | None -> invalid_arg "Machinery.bracketed: not at an opening bracket"
+  | Some close ->
+      advance st;
+      let result = body st in
+      expect_closing st close opening;
+      result
+
+(* The parentheses of a condition that lost its `(`. The `{` there starts the
+   body. *)
+let unopened_condition st expression =
+  expected_opening st Token.LParen;
+  if expr_first (nth st 0) && not (at st Token.LBrace) then expression st;
+  ignore (eat st Token.RParen)
+
 (* A bracket and everything up to the bracket that closes it, brackets inside
    it matched by kind. A closing bracket of the wrong kind is reported and
    left. *)

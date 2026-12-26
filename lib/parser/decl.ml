@@ -103,16 +103,15 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         ]
       "expected a string literal, found a C header name"
 
+  let asserted st =
+    E.constant_expr st;
+    if eat st Token.Comma then
+      if is_string (nth st 0) then advance st
+      else expected st "a string literal"
+
   let static_assert st m =
     advance st;
-    if at st Token.LParen then (
-      let opening = current st in
-      advance st;
-      E.constant_expr st;
-      if eat st Token.Comma then
-        if is_string (nth st 0) then advance st
-        else expected st "a string literal";
-      expect_closing st Token.RParen opening)
+    if at st Token.LParen then bracketed st asserted
     else expected_opening st Token.LParen;
     expect_semi st;
     finish st m C.StaticAssert
