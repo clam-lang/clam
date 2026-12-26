@@ -21,7 +21,8 @@ val import :
   (Modules.t, string list) result
 (** The module of some headers, read together in the order given. [directory] is
     where one with no brackets is looked up first. The strings of an [Error] say
-    what is wrong with the headers. *)
+    what is wrong with the headers. The same headers from the same directory are
+    read once. *)
 
 val combine :
   configuration ->

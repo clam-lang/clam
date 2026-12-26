@@ -23,6 +23,12 @@ end
 
 module Keys = Map.Make (Key)
 
+module Includes = Map.Make (struct
+  type t = C_include.t
+
+  let compare = Stdlib.compare
+end)
+
 type places = { declared : C_include.place; defined : C_include.place option }
 
 type t = {
@@ -31,6 +37,7 @@ type t = {
   mutable interface : Interface.t;
   mutable files : Path.t list;
   mutable places : places Symbol.Map.t;
+  mutable imported : (Modules.t, string list) result Includes.t;
   mutable canonical : Path.t Path.Map.t;
       (** the canonical path of each file that a type with no tag is in *)
 }
@@ -48,6 +55,7 @@ let create () =
     interface = Interface.empty;
     files = [];
     places = Symbol.Map.empty;
+    imported = Includes.empty;
     canonical = Path.Map.empty;
   }
 
@@ -938,11 +946,8 @@ let declare import declarations macros =
   in
   declared @ List.filter replaces macros
 
-let import shared configuration ~directory names =
-  let path = Path.(directory / "clam-headers.c") in
-  let headers : C_include.t =
-    { directory; names; defines = configuration.defines }
-  in
+let read shared configuration (headers : C_include.t) =
+  let path = Path.(headers.directory / "clam-headers.c") in
   match
     C_include.include_lines headers
     |> parse configuration ~path ~warnings:[ "-w" ]
@@ -977,6 +982,17 @@ let import shared configuration ~directory names =
                    ~unusable_macros:(unusable_macros import macros)
                    entries)
           | conflicts -> Error conflicts))
+
+let import shared configuration ~directory names =
+  let headers : C_include.t =
+    { directory; names; defines = configuration.defines }
+  in
+  match Includes.find_opt headers shared.imported with
+  | Some result -> result
+  | None ->
+      let result = read shared configuration headers in
+      shared.imported <- Includes.add headers result shared.imported;
+      result
 
 (* Several imports in one C file *)
 
