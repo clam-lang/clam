@@ -15,9 +15,12 @@ let within pp part f =
   | exception Disagrees reason ->
       raise (Found (Format.asprintf "%s in `%a`" reason pp part))
 
+(* The first import of each. One from a header says its type itself. *)
+type imports = { native : import Symbol.Map.t; c : import String.Map.t }
+
 type env = {
   structs : struct_ Body_id.Map.t;
-  imports : import list;
+  imports : imports;
   result : ty option;  (** of the function *)
 }
 
@@ -142,38 +145,42 @@ let iter_pairs ~what f expected found =
 
 (* Globals *)
 
-let equal_global a b =
-  match (a, b) with
-  | Native a, Native b -> Symbol.equal a b
-  | C_symbol a, C_symbol b -> String.equal a b
-  | (Native _ | C_symbol _ | Header_function _ | Header_variable _), _ -> false
+let by_global imports =
+  let add import ({ native; c } as others) =
+    match import with
+    | Import_function (global, _)
+    | Import_address global
+    | Import_variable (global, _) -> (
+        match global with
+        | Native symbol ->
+            { others with native = Symbol.Map.add symbol import native }
+        | C_symbol name -> { others with c = String.Map.add name import c }
+        | Header_function _ | Header_variable _ -> others)
+    | Import_header _ -> others
+  in
+  List.fold_right add imports
+    { native = Symbol.Map.empty; c = String.Map.empty }
+
+let import_of { imports = { native; c }; _ } = function
+  | Native symbol -> Symbol.Map.find_opt symbol native
+  | C_symbol name -> String.Map.find_opt name c
+  | Header_function _ | Header_variable _ -> None
 
 let variable_ty env global =
   match global with
   | Header_variable { ty; _ } -> ty
   | Header_function _ -> disagrees "a function is not a variable"
   | Native _ | C_symbol _ -> (
-      let import = function
-        | Import_variable (other, ty) when equal_global global other -> Some ty
-        | Import_variable _ | Import_function _ | Import_address _
-        | Import_header _ ->
-            None
-      in
-      match List.find_map import env.imports with
-      | Some ty -> ty
-      | None -> disagrees "a variable that is not imported")
+      match import_of env global with
+      | Some (Import_variable (_, ty)) -> ty
+      | Some (Import_function _ | Import_address _ | Import_header _) | None ->
+          disagrees "a variable that is not imported")
 
 let function_signature env global =
-  let import = function
-    | Import_function (other, signature) when equal_global global other ->
-        Some signature
-    | Import_variable _ | Import_function _ | Import_address _ | Import_header _
-      ->
-        None
-  in
-  match List.find_map import env.imports with
-  | Some signature -> signature
-  | None -> disagrees "a function that is not imported"
+  match import_of env global with
+  | Some (Import_function (_, signature)) -> signature
+  | Some (Import_variable _ | Import_address _ | Import_header _) | None ->
+      disagrees "a function that is not imported"
 
 (* Expressions *)
 
@@ -440,16 +447,11 @@ and switch env value cases =
 
 let function_ env ({ symbol; params; result; body } : fn) =
   let types = List.map (fun ({ ty; _ } : local) -> ty) params in
-  let declared = function
-    | Import_function (Native other, signature) when Symbol.equal symbol other
-      ->
-        arguments signature.params types ~extra:Not_allowed;
-        expect_result signature.result result
-    | Import_function _ | Import_variable _ | Import_address _ | Import_header _
-      ->
-        ()
-  in
-  List.iter declared env.imports;
+  (match import_of env (Native symbol) with
+  | Some (Import_function (_, signature)) ->
+      arguments signature.params types ~extra:Not_allowed;
+      expect_result signature.result result
+  | Some (Import_variable _ | Import_address _ | Import_header _) | None -> ());
   List.iter (stmt { env with result }) body
 
 let variable env ({ symbol; ty; value } : variable) =
@@ -465,7 +467,7 @@ let definition symbol check =
   | exception (Disagrees reason | Found reason) -> located reason
 
 let run ({ structs; imports; variables; functions; _ } : t) =
-  let env = { structs; imports; result = None } in
+  let env = { structs; imports = by_global imports; result = None } in
   match
     List.iter
       (fun (v : variable) -> definition v.symbol (fun () -> variable env v))
