@@ -110,16 +110,17 @@ let floating written ~long_double =
 let integer_type { value; types } =
   List.find_opt (fun ty -> Integer.fits ty value) types
 
-(* One of ASCII, which has the same value whatever its type and its prefix. *)
-let character text ~char =
-  let quoted =
-    if String.length text >= 2 && text.[0] = '\'' then
-      Some (String.sub text 1 (String.length text - 2))
-    else None
-  in
-  match Option.map (Text.units Bits8) quoted with
-  | Some (Ok [ unit ]) ->
-      let value = Integer.wrap char (Z.of_int unit) in
-      Number (Whole { value; types = [ Integer.int ] })
-  | Some (Error error) -> Wrong error
-  | Some (Ok _) | None -> Not_implemented "this character constant is"
+let character_type (prefix : Token.string_prefix) ~unit_type =
+  match prefix with
+  | Plain -> Integer.int
+  | Utf8 | Utf16 | Utf32 | Wide -> unit_type
+  | C_string -> failwith "a character constant with the prefix of a C string"
+
+let character text ~prefix ~unit_type =
+  if String.equal text "" then Malformed
+  else
+    match Text.single_unit (Text.width_of unit_type) text with
+    | Ok unit ->
+        let value = Integer.wrap unit_type (Z.of_int unit) in
+        Number (Whole { value; types = [ character_type prefix ~unit_type ] })
+    | Error error -> Wrong error

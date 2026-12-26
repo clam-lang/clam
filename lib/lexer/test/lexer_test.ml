@@ -182,9 +182,9 @@ let%expect_test "empty and unterminated character constants" =
   [%expect
     {|
     1:0 '' x
-    2:0 'a
-    3:0 '\'
-    4:0 ' EOF
+    2:0 'a'
+    3:0 '\''
+    4:0 '' EOF
     error 0..2: empty character constant
     error 5..7: unterminated character constant
     error 8..11: unterminated character constant

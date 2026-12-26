@@ -18,7 +18,8 @@ module Types = struct
     | Ident of name
     | Int_const of string  (** as written, with its prefix and suffix *)
     | Float_const of string  (** as written, with its suffix *)
-    | Char_const of string  (** as written, with its prefix and quotes *)
+    | Char_const of { prefix : string_prefix; text : string }
+        (** as for [String], and [prefix] is never [C_string] *)
     | String of { prefix : string_prefix; text : string }
         (** [text] is what is written between the quotes, escapes not decoded *)
     | Macro_name of name  (** [#name], without the [#] *)

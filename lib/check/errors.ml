@@ -417,6 +417,12 @@ let text span (error : Text.error) =
         ( Format.asprintf "`%s` is not a Unicode character" escape,
           "invalid Unicode escape" )
     | Not_utf8 -> ("invalid UTF-8", "literal is not valid UTF-8")
+    | Several_characters ->
+        ("more than one character", "character constant has several characters")
+    | Several_units character ->
+        ( Format.asprintf "`%s` does not fit in one unit of this constant"
+            character,
+          "character too large for its constant" )
   in
   Diagnostic.error span ~label message
 
