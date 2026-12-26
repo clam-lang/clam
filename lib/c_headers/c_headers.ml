@@ -601,6 +601,14 @@ let probes_elsewhere names =
            (elsewhere_probe i) name)
        names
 
+(* Whether the headers leave a macro defined, and have no `#undef` of it. Its
+   name is not replaced inside of another. *)
+let defined_probe = Format.asprintf "clam_defined_%s"
+
+let probe_defined name =
+  Format.asprintf "#ifdef %s\nvoid %s(void);\n#endif\n" name
+    (defined_probe name)
+
 let is_from_file cursor = Option.is_some (Clang.place cursor).file
 
 let closing_bracket = function
@@ -647,9 +655,13 @@ let unbalanced macros =
   |> Seq.map (fun (name, _) -> name)
   |> String.Set.of_seq |> with_users
 
-(* The last definition of each macro with no parameters, by name. One with a
-   bracket that is left open is not among them, as its probes would take in all
-   the probes after them. *)
+type macros = {
+  readable : (string * Clang.cursor) list;  (** those that have probes *)
+  unreadable : (string * Modules.unusable_macro) list;
+}
+
+(* The last definition of each, by name. One with a bracket that is left open is
+   not readable, as its probes would take in all the probes after them. *)
 let macros_of unit_ declarations =
   let macros =
     declarations
@@ -659,9 +671,16 @@ let macros_of unit_ declarations =
     |> List.to_seq |> String.Map.of_seq
   in
   let unbalanced = unbalanced (String.Map.map (Clang.tokens unit_) macros) in
-  String.Map.bindings macros
-  |> List.filter (fun (name, cursor) ->
-      not (Clang.is_function_like cursor || String.Set.mem name unbalanced))
+  let readable, unreadable =
+    String.Map.bindings macros
+    |> List.partition_map (fun (name, cursor) ->
+        if Clang.is_function_like cursor then
+          Either.Right (name, Modules.Has_parameters)
+        else if String.Set.mem name unbalanced then
+          Right (name, No_usable_expression)
+        else Left (name, cursor))
+  in
+  { readable; unreadable }
 
 (* The declaration that an initializer is only the name of. *)
 let rec names cursor =
@@ -852,9 +871,13 @@ let valid_functions ~path unit_ =
 (* The headers are read again with the probes after them. A probe must not
    return a pointer to a variable of its own, as to a compound literal, which is
    only a warning in C. *)
-let second_reading configuration ~path headers names =
+let second_reading configuration ~path headers { readable; unreadable } =
+  let names = List.map (fun (name, _) -> name) readable in
+  let unreadable = List.map (fun (name, _) -> name) unreadable in
   let probes =
-    List.concat (List.mapi probes_of names) @ probes_elsewhere names
+    List.concat (List.mapi probes_of names)
+    @ List.map probe_defined (names @ unreadable)
+    @ probes_elsewhere names
   in
   C_include.include_lines headers ^ text_macros ^ String.concat "" probes
   |> parse configuration ~path
@@ -865,6 +888,17 @@ let second_reading configuration ~path headers names =
            "-Werror=predefined-identifier-outside-function";
          ]
   |> Option.fold ~none:String.Map.empty ~some:(valid_functions ~path)
+
+let unusable_macros import { readable; unreadable } =
+  let is_valid probe = String.Map.mem probe import.valid in
+  let no_expressions =
+    readable
+    |> List.mapi (fun i (name, _) -> (i, name))
+    |> List.filter (fun (i, _) -> not (is_valid (value_probe i)))
+    |> List.map (fun (_, name) -> (name, Modules.No_usable_expression))
+  in
+  no_expressions @ unreadable
+  |> List.filter (fun (name, _) -> is_valid (defined_probe name))
 
 let declare import declarations macros =
   let declared = List.concat_map (declaration import) declarations in
@@ -899,19 +933,18 @@ let import shared configuration ~directory names =
             Clang.declarations unit_ |> List.filter is_from_file
           in
           let macros = macros_of unit_ declarations in
-          let valid =
-            List.map (fun (name, _) -> name) macros
-            |> second_reading configuration ~path headers
-          in
+          let valid = second_reading configuration ~path headers macros in
           let import =
             { shared; headers; valid; structs = []; conflicts = [] }
           in
-          let entries = declare import declarations macros in
+          let entries = declare import declarations macros.readable in
           let tags = List.concat_map (tags import) declarations in
           match List.rev import.conflicts with
           | [] ->
               Ok
-                (Modules.of_headers ~files:(Clang.included unit_) ~tags entries)
+                (Modules.of_headers ~files:(Clang.included unit_) ~tags
+                   ~unusable_macros:(unusable_macros import macros)
+                   entries)
           | conflicts -> Error conflicts))
 
 (* Several imports in one C file *)

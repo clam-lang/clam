@@ -22,18 +22,21 @@ error: `REAL`, which uses the C type `_Complex double`, is not implemented yet
     ┌─ main.clm:12:10
  12 │      own::REAL;
     │           ^^^^ 
-error: cannot find `NOT_AN_EXPRESSION` in module `own`
+error: cannot use `NOT_AN_EXPRESSION`, a macro that does not expand to a usable expression
     ┌─ main.clm:13:10
  13 │      own::NOT_AN_EXPRESSION;
-    │           ^^^^^^^^^^^^^^^^^ not found in `own`
-error: cannot find `NOTHING` in module `own`
+    │           ^^^^^^^^^^^^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `NOTHING`, a macro that does not expand to a usable expression
     ┌─ main.clm:14:10
  14 │      own::NOTHING;
-    │           ^^^^^^^ not found in `own`
-error: cannot find `UNKNOWN` in module `own`
+    │           ^^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `UNKNOWN`, a macro that does not expand to a usable expression
     ┌─ main.clm:15:10
  15 │      own::UNKNOWN;
-    │           ^^^^^^^ not found in `own`
+    │           ^^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
 error: cannot assign to a `const` value
     ┌─ main.clm:16:5
  16 │      own::FIXED = 4;
@@ -71,7 +74,8 @@ error: `NOT_CONSTANT`, whose value a function cannot return, is not implemented 
     ┌─ main.clm:25:10
  25 │      own::NOT_CONSTANT;
     │           ^^^^^^^^^^^^ 
-error: cannot find `LOW` in module `own`
+error: cannot use `LOW`, a macro that does not expand to a usable expression
     ┌─ main.clm:26:10
  26 │      own::LOW;
-    │           ^^^ not found in `own`
+    │           ^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to

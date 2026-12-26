@@ -1,0 +1,26 @@
+module own = #include "own.h";
+module opened = #include "opened.h";
+using module opened;
+using own::MAX;
+using own::TYPE;
+using own::MISSING;
+
+int main() {
+    own::MAX(1, 2);
+    own::MAX;
+    own::NO_PARAMETERS();
+    own::ANY(1);
+    own::GUARD;
+    own::TYPE x = 1;
+    own::BLOCK;
+    own::BEGIN;
+    own::GONE(1);
+    own::ALSO_GONE;
+    own::MISSING;
+    struct own::MAX z;
+    own::tag(1);
+    MIN(1, 2);
+    WORD;
+    NOWHERE;
+    return own::CALLS_MAX;
+}
