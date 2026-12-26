@@ -21,14 +21,11 @@ let local st ({ ty; qualifiers } as slot : Ty.slot) v =
   symbol
   |> Option.map (fun symbol -> { Typed.symbol; ty; qualifiers; initializer_ })
 
-let report_at st node diagnostic =
-  span node |> Option.iter (fun span -> report st (diagnostic span))
-
 (* `auto x = e;`. Unlike other variables, [x] is not in scope in [e]. *)
 let inferred_local st ~(qualifiers : Ty.qualifiers) v =
   match Variable.initializer_ v with
   | None ->
-      report_at st v Errors.inferred_without_initializer;
+      report_at st (span v) Errors.inferred_without_initializer;
       ignore (bind st (Variable.name v) (Ty.mutable_ Error));
       None
   | Some _ as e ->
@@ -48,7 +45,7 @@ let variables st decl =
       List.filter_map variable variables
   | None, variables ->
       (match variables with
-      | _ :: second :: _ -> report_at st second Errors.inferred_several
+      | _ :: second :: _ -> report_at st (span second) Errors.inferred_several
       | [] | [ _ ] -> ());
       let qualifiers =
         Interface.Elaborate.inferred_qualifiers st.elaborate decl
@@ -90,10 +87,11 @@ let variable_condition st h
     | ( ( Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
         | Slice _ ),
         _ ) ->
-        report_at st h (fun span -> Errors.not_a_condition span ty);
+        report_at st (span h) (fun span -> Errors.not_a_condition span ty);
         invalid
     | _, None ->
-        report_at st h (fun span -> Errors.unset span (Symbol.name symbol) ty);
+        report_at st (span h) (fun span ->
+            Errors.unset span (Symbol.name symbol) ty);
         invalid
     | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
         | Nullptr | Enum _ | Error ),
@@ -185,12 +183,11 @@ let returned st s ~(result : Ty.t) : Typed.expr option =
       ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
       | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
       | Array _ | Slice _ ) ) ->
-      span s
-      |> Option.iter (fun span ->
-          report st (Errors.return_without_value span result));
+      report_at st (span s) (fun span ->
+          Errors.return_without_value span result);
       None
   | Some e, Void ->
-      ignore (reject st e Errors.return_with_value);
+      report_expr st e Errors.return_with_value;
       None
   | ( Some e,
       ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
@@ -273,7 +270,7 @@ let invalid_stmt (st : State.t) : Typed.stmt =
   Invalid_stmt
 
 let rejected_jump st s diagnostic =
-  report_at st s diagnostic;
+  report_at st (span s) diagnostic;
   [ invalid_stmt st ]
 
 (* What is deferred inside the loop or `switch` that a jump leaves or continues
@@ -368,7 +365,8 @@ let selection st h : Typed.local list * Cases.operand =
     | None, ({ qualifiers; initializer_ = Some _; _ } as variable) :: _ ->
         { value = load_variable variable; qualifiers = Some qualifiers }
     | None, { symbol; ty; initializer_ = None; _ } :: _ ->
-        report_at st h (fun span -> Errors.unset span (Symbol.name symbol) ty);
+        report_at st (span h) (fun span ->
+            Errors.unset span (Symbol.name symbol) ty);
         { value = invalid; qualifiers = None }
     | e, _ ->
         let value, qualifiers = Expression.selection st e in
@@ -388,7 +386,7 @@ let switchable st h ({ value; _ } as operand : Cases.operand) : Cases.operand =
   | Enum _ | Enum_union _ | Error -> operand
   | ( Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _
     | Struct _ | Union _ | Abstract _ | Array _ | Slice _ ) as ty ->
-      report_at st h (fun span -> Errors.not_switchable span ty);
+      report_at st (span h) (fun span -> Errors.not_switchable span ty);
       { operand with value = invalid }
 
 (* The end of a clause leads to the next one, so `[[fallthrough]];` only says
@@ -407,9 +405,8 @@ let attribute_declaration st context decl : Typed.stmt list =
 
 (* Control comes to a clause from the end of the one before it. *)
 let fall_into (st : State.t) cases written =
-  let report_here diagnostic =
-    Case_clause.labels written |> List.find_map span
-    |> Option.iter (fun span -> report st (diagnostic span))
+  let report_here =
+    report_at st (Case_clause.labels written |> List.find_map span)
   in
   (match Flow.falls_through st.flow with
   | Some (Marked | Unmarked) when List.exists Cases.binds cases ->
@@ -422,7 +419,7 @@ let fall_into (st : State.t) cases written =
    `defer` that is all of it runs at once. *)
 let warn_of_lone_defer st body s =
   match s with
-  | Stmt_defer s -> report_at st s (Errors.defer_alone body)
+  | Stmt_defer s -> report_at st (span s) (Errors.defer_alone body)
   | _ -> ()
 
 let then_body s : Errors.body =

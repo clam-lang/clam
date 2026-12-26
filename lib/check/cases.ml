@@ -49,11 +49,10 @@ let case_of st (ty : Ty.t) label :
   | Label_pattern pattern, Enum_union id -> union_case st ty id pattern
   | Label_pattern _, Error -> None
   | Label_pattern pattern, _ ->
-      span pattern
-      |> Option.iter (fun span -> report st (Errors.case_of_other span ty));
+      report_at st (span pattern) (fun span -> Errors.case_of_other span ty);
       None
   | Label_value e, Enum_union _ ->
-      ignore (reject st e (fun span -> Errors.not_a_case_label span ty));
+      report_expr st e (fun span -> Errors.not_a_case_label span ty);
       None
   | Label_value e, _ ->
       case_value st ~ty e |> Option.map (fun case -> (case, None, nothing))

@@ -40,9 +40,8 @@ let check_end st ~(result : Ty.t) body =
   | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
   | Array _ | Slice _ ->
-      closing_brace body
-      |> Option.iter (fun span ->
-          report st (Errors.end_without_return span result))
+      report_at st (closing_brace body) (fun span ->
+          Errors.end_without_return span result)
 
 let body (st : State.t) ~result block =
   Flow.start st.flow;
@@ -52,12 +51,11 @@ let body (st : State.t) ~result block =
 
 (* What a body takes and returns must have a size. *)
 let sized st node ty =
-  match (State.incomplete st ty, Option.bind node span) with
-  | Some diagnostic, Some span ->
-      report st (diagnostic span);
+  match State.incomplete st ty with
+  | Some diagnostic ->
+      report_at st (Option.bind node span) diagnostic;
       Ty.Error
-  | Some _, None -> Error
-  | None, _ -> ty
+  | None -> ty
 
 let function_ st module_ decl : Typed.fn option =
   match (Fn_decl.body decl, top_level st module_ (Fn_decl.name decl)) with
@@ -79,7 +77,7 @@ let constant st span value =
 let variable st module_ v : Typed.variable option =
   match (top_level st module_ (Variable.name v), Variable.initializer_ v) with
   | Some (_, Variable _), None ->
-      span v |> Option.iter (fun span -> report st (Errors.no_initializer span));
+      report_at st (span v) Errors.no_initializer;
       None
   | Some (symbol, Variable { ty; _ }), Some e ->
       let value = Expression.expr st ~expected:ty e in
@@ -143,7 +141,7 @@ let integer_constant st use e : Interface.Elaborate.constant_value option =
       None
   | (Integer _ | Bool | Error), _, _ -> None
   | ty, _, _ ->
-      ignore (reject st e (fun span -> Errors.not_an_integer span ty));
+      report_expr st e (fun span -> Errors.not_an_integer span ty);
       None
 
 (* What the names in a constant expression stand for. *)

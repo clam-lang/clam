@@ -59,6 +59,13 @@ val define_type : t -> Symbol.t -> Ast.type_ -> unit
 (** A `type` in a function. *)
 
 val report : t -> Diagnostic.t -> unit
+
+val report_at :
+  t -> Source.Span.t option -> (Source.Span.t -> Diagnostic.t) -> unit
+(** Report about a node by its span. One with no span has no token: it is
+    missing, which the parser has reported. *)
+
+val report_expr : t -> Ast.expr -> (Source.Span.t -> Diagnostic.t) -> unit
 val diagnostics : t -> Diagnostic.t list
 
 val collecting : t -> (unit -> 'a) -> 'a * Diagnostic.t list
