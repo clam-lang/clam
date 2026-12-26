@@ -12,10 +12,6 @@ type t =
 
 val int : t
 val equal : t -> t -> bool
-
-val all : sign -> t list
-(** Every type, with the sign of `char`. *)
-
 val sign : t -> sign
 val width : t -> int
 val min : t -> Z.t
@@ -31,6 +27,10 @@ val range : t -> bits:int -> range
 (** The values of a bit-field of the type, with so many bits. *)
 
 val is_in : range -> Z.t -> bool
+
+val has_all : t -> range -> bool
+(** Whether the type has every value in it. *)
+
 val pp_range : Format.formatter -> range -> unit
 
 val unsigned : t -> t
@@ -38,9 +38,6 @@ val unsigned : t -> t
 
 val wrap : t -> Z.t -> Z.t
 (** The value of the type with the same low bits. *)
-
-val contains : t -> t -> bool
-(** Whether the first type has every value of the second. *)
 
 val promoted : t -> t
 (** By C's integer promotions: `int` for a type narrower than that. *)

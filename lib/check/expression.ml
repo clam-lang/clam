@@ -320,14 +320,12 @@ let member_read (value : Typed.expr) =
 (* As C compilers have it, a bit-field is promoted by its width, whatever its
    type. *)
 let promoted_type (value : Typed.expr) : Ty.t =
-  let has ty ({ from; to_ } : Integer.range) =
-    Integer.fits ty from && Integer.fits ty to_
-  in
   let unsigned = Integer.unsigned Integer.int in
   match member_read value with
-  | Some { range = Some range; _ } when has Integer.int range ->
+  | Some { range = Some range; _ } when Integer.(has_all int) range ->
       Integer Integer.int
-  | Some { range = Some range; _ } when has unsigned range -> Integer unsigned
+  | Some { range = Some range; _ } when Integer.has_all unsigned range ->
+      Integer unsigned
   | Some _ | None -> Ty.promoted value.ty
 
 let promote value ~at = converted value (promoted_type value) ~at
