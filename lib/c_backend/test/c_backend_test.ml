@@ -112,14 +112,14 @@ let%expect_test "arrays and slices" =
     static const char* clam_file = "main.clm";
 
     struct clam_array2_int;
-    struct clam_slice_struct_main_fad58de7_P;
+    struct clam_slice_adt_main_fad58de7_P;
     struct clam_main_fad58de7_P;
     struct clam_slice_int;
     struct clam_array1_int;
     struct clam_array2_array1_int;
     struct clam_array2_int { int clam_0[2]; };
-    struct clam_slice_struct_main_fad58de7_P { struct clam_main_fad58de7_P* clam_0; unsigned long clam_1; };
-    struct clam_main_fad58de7_P { struct clam_array2_int clam_0; struct clam_slice_struct_main_fad58de7_P clam_1; };
+    struct clam_slice_adt_main_fad58de7_P { struct clam_main_fad58de7_P* clam_0; unsigned long clam_1; };
+    struct clam_main_fad58de7_P { struct clam_array2_int clam_0; struct clam_slice_adt_main_fad58de7_P clam_1; };
     struct clam_slice_int { int* clam_0; unsigned long clam_1; };
     struct clam_array1_int { int clam_0[1]; };
     struct clam_array2_array1_int { struct clam_array1_int clam_0[2]; };
@@ -138,7 +138,7 @@ let%expect_test "arrays and slices" =
     int clam_main_fad58de7_f(struct clam_main_fad58de7_P clam_0_p, unsigned int clam_1_i) {
         clam_0_p.clam_0 = (struct clam_array2_int){{1, 2}};
         clam_0_p.clam_0 = (struct clam_array2_int){};
-        clam_0_p.clam_1 = (struct clam_slice_struct_main_fad58de7_P){((struct clam_main_fad58de7_P*)alignof(struct clam_main_fad58de7_P)), 0UL};
+        clam_0_p.clam_1 = (struct clam_slice_adt_main_fad58de7_P){((struct clam_main_fad58de7_P*)alignof(struct clam_main_fad58de7_P)), 0UL};
         int clam_4_tmp = clam_0_p.clam_0.clam_0[clam_index_unsigned(clam_1_i, 2UL, 1, 199)];
         unsigned long clam_2_tmp = clam_slice_start_signed(1, clam_main_fad58de7_b.clam_1, 1, 206);
         struct clam_slice_int clam_3_tmp = (struct clam_slice_int){(&clam_main_fad58de7_b.clam_0[clam_2_tmp]), clam_sub_ulong(clam_main_fad58de7_b.clam_1, clam_2_tmp, 1, 206)};
