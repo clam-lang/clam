@@ -382,9 +382,7 @@ let operation st (op : Operator.arith) lhs rhs ~at =
         Some { lhs; rhs; computed_in }
 
 let report_written st written diagnostic =
-  written
-  |> Option.and_then (fun e -> Cst.Node.span (expr_syntax e))
-  |> Option.iter (fun span -> report st (diagnostic span))
+  Option.iter (fun e -> report_expr st e diagnostic) written
 
 (* A number that converts without a cast. *)
 let converted_implicitly st e (found : Typed.expr) into =
@@ -598,8 +596,7 @@ let rec layout st (ty : Ty.t) given : Typed.layout =
   | _ -> failwith "the members of another type"
 
 let not_implemented_at st node what =
-  span node
-  |> Option.iter (fun span -> report st (Diagnostic.not_implemented span what));
+  report_at st (span node) (fun span -> Diagnostic.not_implemented span what);
   None
 
 (* `(T)` where `T` names a type. The parser cannot tell it from a value. *)
@@ -844,7 +841,7 @@ and locate_element st i =
 (* What is indexed or sliced. *)
 and sequence st e ~otherwise =
   let rejected diagnostic =
-    ignore (reject st e diagnostic);
+    report_expr st e diagnostic;
     None
   in
   let located = locate st e in
@@ -900,7 +897,7 @@ and part st s =
 (* The member that a token names in a value of type [ty], which [base] has. *)
 and member st base (token : Token.t) (ty : Ty.t) =
   let rejected diagnostic =
-    ignore (reject st base diagnostic);
+    report_expr st base diagnostic;
     None
   in
   match (ty, Token.name token) with
@@ -927,16 +924,15 @@ and place_of st e located ~otherwise =
   | In_place (place, slot), _ -> Some (place, slot)
   | Value { ty = Error; _ }, _ -> None
   | Value { desc = Length_of _ | Pointer_of _; _ }, _ ->
-      ignore (reject st e Errors.part_of_slice);
+      report_expr st e Errors.part_of_slice;
       None
   | Value _, Expr_compound _ ->
-      ignore
-        (reject st e (fun span ->
-             Diagnostic.not_implemented span
-               "changing or pointing to a compound literal is"));
+      report_expr st e (fun span ->
+          Diagnostic.not_implemented span
+            "changing or pointing to a compound literal is");
       None
   | (Function_at _ | Value _), _ ->
-      ignore (reject st e otherwise);
+      report_expr st e otherwise;
       None
 
 (* A variable alone is not read, so it need not have a value yet, and has its
@@ -951,14 +947,14 @@ and target st e =
     match named with
     | Some (symbol, Local_or_global slot) -> Some (Typed.Variable symbol, slot)
     | Some (_, Function_name _) ->
-        ignore (reject st e Errors.not_a_variable);
+        report_expr st e Errors.not_a_variable;
         None
     | Some (_, (Type_name | Constant_name _ | Expression_name _)) | None ->
         place st e ~otherwise:Errors.not_a_variable
   in
   match found with
   | Some (_, slot) when not (Ty.is_assignable (structs st) slot) ->
-      ignore (reject st e (fun span -> Errors.assigned_const span slot));
+      report_expr st e (fun span -> Errors.assigned_const span slot);
       None
   | Some (place, { ty; qualifiers }) -> Some ({ Typed.place; qualifiers }, ty)
   | None -> None
@@ -1100,8 +1096,8 @@ and excess_elements st items ty element ~left =
   | [] -> ()
   | extra :: _ when left = 0 ->
       values_alone st items;
-      Ast.span extra
-      |> Option.iter (fun span -> report st (Errors.too_many_elements span ty))
+      report_at st (Ast.span extra) (fun span ->
+          Errors.too_many_elements span ty)
   | item :: rest -> (
       match given_element st element item with
       | Some _ -> excess_elements st rest ty element ~left:(left - 1)
@@ -1234,9 +1230,8 @@ and initialized st ty id item ~rest ~given =
           ignore (rejected ());
           not_implemented_at st item "giving a member a second value is"
       | Same_union union ->
-          span item
-          |> Option.iter (fun span ->
-              report st (Errors.several_members span union));
+          report_at st (span item) (fun span ->
+              Errors.several_members span union);
           rejected ())
 
 and given_to path value item =
@@ -1266,12 +1261,10 @@ and positional st ty item ~rest ~given =
   match rest with
   | Known (next :: _) -> Some next
   | Known [] ->
-      span item
-      |> Option.iter (fun span ->
-          report st
-            (match (ty, given) with
-            | Ty.Union _, _ :: _ -> Errors.several_members span ty
-            | _ -> Errors.too_many_members span ty));
+      report_at st (span item) (fun span ->
+          match (ty, given) with
+          | Ty.Union _, _ :: _ -> Errors.several_members span ty
+          | _ -> Errors.too_many_members span ty);
       None
   | Unknown -> None
 
@@ -1539,10 +1532,9 @@ and common_type st e ~operator (lhs : Typed.expr) (rhs : Typed.expr) ~at =
   | a, _ when Ty.coerces ~from:(source rhs) ~into:a ->
       (lhs, coerce st e rhs ~into:a, a)
   | _ ->
-      ignore
-        (reject st e (fun span ->
-             Errors.operands_differ span ~operator ~lhs:(source lhs)
-               ~rhs:(source rhs)));
+      report_expr st e (fun span ->
+          Errors.operands_differ span ~operator ~lhs:(source lhs)
+            ~rhs:(source rhs));
       (lhs, rhs, Error)
 
 and conditional st e c =
@@ -1653,10 +1645,8 @@ and call_function st c callee signature =
     typed Invalid signature.result)
   else if not (takes signature args) then (
     arguments_alone st c;
-    span c
-    |> Option.iter (fun span ->
-        report st
-          (Errors.argument_count span ~signature ~found:(List.length args)));
+    report_at st (span c) (fun span ->
+        Errors.argument_count span ~signature ~found:(List.length args));
     typed Invalid signature.result)
   else
     let args = arguments st signature.params args in

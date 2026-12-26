@@ -29,11 +29,16 @@ let enumerators st ({ id; _ } : Ty.enum) =
   | Some enumerators -> enumerators
   | None -> failwith "an enum with no body"
 
+let report_at st span diagnostic =
+  Option.iter (fun span -> report st (diagnostic span)) span
+
+let report_expr st e = report_at st (Cst.Node.span (Ast.expr_syntax e))
+
 (* A path with no symbol has been reported. *)
 let named st path =
   let unknown = Ty.mutable_ Error in
   let reported diagnostic =
-    Ast.span path |> Option.iter (fun span -> report st (diagnostic span));
+    report_at st (Ast.span path) diagnostic;
     unknown
   in
   match Resolve.use path st.resolved with
@@ -127,8 +132,6 @@ let macro_span macro =
 let invalid : Typed.expr = { desc = Invalid; ty = Error }
 let typed desc ty : Typed.expr = { desc; ty }
 
-(* A node with no token is a missing one, which the parser has reported. *)
 let reject st e diagnostic =
-  Cst.Node.span (Ast.expr_syntax e)
-  |> Option.iter (fun span -> report st (diagnostic span));
+  report_expr st e diagnostic;
   invalid
