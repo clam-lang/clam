@@ -333,13 +333,17 @@ let new_array st ty value : Core.place =
   Global { global = Native symbol; ty }
 
 let address st ({ variable; path } : Typed.address) : Core.expr =
+  let address_of : Core.place -> Core.expr = function
+    | Deref pointer -> pointer
+    | place -> Address_of place
+  in
   let step place : Typed.step -> Core.place = function
     | To_member m -> member_place st place m
     | To_element index -> Element (place, constant_size index)
+    | As t -> Deref (Cast (Pointer (ty t), address_of place))
   in
-  Address_of (List.fold ~init:(variable_place st variable) step path)
+  List.fold ~init:(variable_place st variable) step path |> address_of
 
-(* A constant address does not say that it was converted to `void*`. *)
 let converted into value : Core.expr =
   if Core_type.of_expr value = into then value else Cast (into, value)
 
@@ -354,10 +358,11 @@ let rec constant st (into : Core.ty) : Typed.constant -> Core.expr = function
   | Floating_value { ty; value } -> Constant (Floating_value { ty; value })
   | Bool_value b -> Constant (Bool_value b)
   | Null_value t -> Constant (Null (ty t))
-  | Function_address symbol -> Constant (pointer_to_function st symbol)
-  | Address a -> address st a |> converted into
-  | Text_value { element; units } ->
-      Constant (Text { element; units }) |> converted into
+  | Function_address { symbol; ty = t } ->
+      Constant (pointer_to_function st symbol) |> converted (ty t)
+  | Address a -> address st a
+  | Text_value { element; units; ty = t } ->
+      Constant (Text { element; units }) |> converted (ty t)
   | Array_value values -> constant_array st (Core_type.element into) values
   | Zero_value -> Zero into
   | Slice_value { element; elements; length } ->

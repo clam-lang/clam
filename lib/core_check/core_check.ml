@@ -333,7 +333,10 @@ and parts_of_constant = function
       expect_constant pointer;
       expect_constant length
   | Address_of place -> expect_static place
-  | Cast (Pointer _, ((Address_of _ | Constant _) as e)) -> expect_constant e
+  | Cast
+      ( (Pointer _ | Function_pointer _),
+        ((Address_of _ | Constant _ | Cast _) as e) ) ->
+      expect_constant e
   | Load _ | Member_of _ | Slice_pointer _ | Slice_length _ | Check_position _
   | Cast _ | Assert_present _ | Arith _ | In_range _ | Floating_to_integer _
   | Bit_not _ | Floating_arith _ | Floating_negate _ | Compare _ | Not _
@@ -347,6 +350,8 @@ and expect_static = function
   | Element (place, index) ->
       expect_static place;
       expect_constant index
+  | Deref (Address_of place) -> expect_static place
+  | Deref (Cast (Pointer _, pointer)) -> expect_static (Deref pointer)
   | Local _ | Deref _ | Tag _ | Payload _ | Pointed_element _ ->
       disagrees "expected the address of a variable"
 

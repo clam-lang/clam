@@ -1,0 +1,37 @@
+module c = #include "<stdio.h>";
+
+type Holder = struct { unsigned int* pointer; };
+type Bytes = struct { char a; char b; int c; };
+type Numbers = struct { int first; int second; };
+
+int number = 7;
+int[2] numbers = { 1, 2 };
+Bytes bytes = { 'a', 'b', 5 };
+
+unsigned int* cast = (unsigned int*)(&number);
+unsigned int*? optional = (unsigned int*)(&number);
+unsigned int* element = (unsigned int*)(&numbers[1]);
+Holder holder = { (unsigned int*)(&number) };
+unsigned int*[1] array = { (unsigned int*)(&number) };
+const unsigned char* text = (const unsigned char*)(c"a");
+
+void* untyped = &number;
+int* and_back = (int*)(void*)(&number);
+unsigned int* same = &*(unsigned int*)(&number);
+
+int* member = &((Numbers*)(&bytes)).second;
+int* element_of_cast = &(*(int[1]*)(&numbers[1]))[0];
+int[] slice = (*(int[1]*)(&numbers[1]))[..];
+
+int twice(int x) { return 2 * x; }
+unsigned int(unsigned int)* function = (unsigned int(unsigned int)*)(twice);
+
+int main() {
+    number = 8;
+    c::printf(c"%u %u %u\n", *cast, *optional!, *element);
+    c::printf(c"%u %u %d\n", *holder.pointer, *array[0], text[0]);
+    c::printf(c"%d %d %u\n", *(int*)(untyped), *and_back, *same);
+    c::printf(c"%d %d %d\n", *member, *element_of_cast, slice[0]);
+    c::printf(c"%d\n", ((int(int)*)(function))(3));
+    return 0;
+}
