@@ -149,7 +149,8 @@ let verbose_output () =
   | WEXITED 0 -> output
   | WEXITED _ | WSIGNALED _ | WSTOPPED _ ->
       raise
-        (Failed (Format.asprintf "`cc -E -v` failed:\n%s" (String.trim output)))
+        (Failed (Format.asprintf {|`cc -E -v` failed:
+%s|} (String.trim output)))
 
 (* The lines after the one that starts the list, which have a space before the
    path. [None] if there is no such line. *)

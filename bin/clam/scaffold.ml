@@ -101,17 +101,16 @@ let create ~name directory =
 let pp_error ppf = function
   | Already_exists path ->
       Format.fprintf ppf
-        "`%a` already exists\n\
-        \    = help: use `clam init` to create a package in a directory that \
-         exists"
+        {|`%a` already exists
+    = help: use `clam init` to create a package in a directory that exists|}
         Path.pp path
   | Already_a_package manifest ->
       Format.fprintf ppf "`%a` already exists" Path.pp manifest
   | Invalid_name name ->
       Format.fprintf ppf
-        "invalid package name `%s`\n\
-        \    = note: %s\n\
-        \    = help: choose a name with `--name`"
+        {|invalid package name `%s`
+    = note: %s
+    = help: choose a name with `--name`|}
         name Manifest.Name.rule
   | Git_failed directory ->
       Format.fprintf ppf "`git init` failed in `%a`" Path.pp directory

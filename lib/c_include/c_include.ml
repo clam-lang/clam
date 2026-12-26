@@ -31,7 +31,10 @@ let include_from ~root directory name =
   let path = Path.(join root directory / name |> to_string) in
   if is_bracketed name then include_line name
   else
-    Format.asprintf "#if __has_include(\"%s\")\n%s#else\n%s#endif\n" path
+    Format.asprintf {|#if __has_include("%s")
+%s#else
+%s#endif
+|} path
       (include_line path) (include_line name)
 
 (* The macros are the same for every import of a program. *)

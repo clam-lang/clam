@@ -581,8 +581,9 @@ let elsewhere_probe = Format.asprintf "clam_elsewhere_%d"
 
 (* The arguments of the first are expanded before the second makes them text. *)
 let text_macros =
-  "#define CLAM_TEXT_OF(...) CLAM_TEXT(__VA_ARGS__)\n\
-   #define CLAM_TEXT(...) #__VA_ARGS__\n"
+  {|#define CLAM_TEXT_OF(...) CLAM_TEXT(__VA_ARGS__)
+#define CLAM_TEXT(...) #__VA_ARGS__
+|}
 
 (* C finds what a macro stands for, as the initializer of a variable, each on a
    line of its own. One that is no expression is an error there. The variable is
@@ -625,8 +626,10 @@ let probes_elsewhere names =
 let defined_probe = Format.asprintf "clam_defined_%s"
 
 let probe_defined name =
-  Format.asprintf "#ifdef %s\nvoid %s(void);\n#endif\n" name
-    (defined_probe name)
+  Format.asprintf {|#ifdef %s
+void %s(void);
+#endif
+|} name (defined_probe name)
 
 let is_from_file cursor = Option.is_some (Clang.place cursor).file
 

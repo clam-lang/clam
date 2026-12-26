@@ -44,8 +44,11 @@ let%expect_test "no diagnostics, with files that are only open" =
     |}]
 
 let%expect_test "an error, its label and its note" =
-  diagnostics
-    [ ("main.clm", "int f();\nint main() {\n    return missing;\n}\n") ];
+  diagnostics [ ("main.clm", {|int f();
+int main() {
+    return missing;
+}
+|}) ];
   [%expect
     {|
     main.clm:
@@ -204,7 +207,10 @@ let%expect_test "definition" =
 
 let%expect_test "in a file with errors" =
   let files =
-    [ ("main.clm", "int f(int n) {\n    int m = n;\n    return m +;\n") ]
+    [ ("main.clm", {|int f(int n) {
+    int m = n;
+    return m +;
+|}) ]
   in
   let places = [ place "main.clm" "m +"; place "main.clm" "n;" ] in
   hover files places;
@@ -221,8 +227,10 @@ let%expect_test "hover on what a C header declares" =
   let files =
     [
       ( "main.clm",
-        "module c = #include \"<stdlib.h>\";\n\
-         int main() { return c::abs(c::EXIT_FAILURE); }\n" );
+        {|module c = #include "<stdlib.h>";
+int main() { return c::abs(c::EXIT_FAILURE); }
+|}
+      );
     ]
   in
   hover files [ place "main.clm" "abs"; place "main.clm" "EXIT_FAILURE" ];
@@ -267,7 +275,9 @@ int main() { return c::twice(c::other()); }
 |}
       );
       ( "user.clmi",
-        "module s = #include \"shape.h\";\nint g(struct s::point* p);\n" );
+        {|module s = #include "shape.h";
+int g(struct s::point* p);
+|} );
     ]
   in
   let places =
@@ -468,8 +478,10 @@ let%expect_test "another module with no interface" =
 let%expect_test "a module in a parent directory" =
   let main =
     ( "app/main.clm",
-      "module shape = #include \"../lib/shape\";\n\
-       int f() { return shape::one(); }\n" )
+      {|module shape = #include "../lib/shape";
+int f() { return shape::one(); }
+|}
+    )
   in
   let interface = ("lib/shape.clmi", "int one();\n") in
   let code = ("lib/shape.clm", "int one() { return 1; }\n") in
@@ -492,8 +504,9 @@ let%expect_test "a module in a parent directory" =
 let%expect_test "files opened through a symbolic link" =
   let main =
     ( "link/main.clm",
-      "module shape = #include \"shape\";\nint f() { return shape::one(); }\n"
-    )
+      {|module shape = #include "shape";
+int f() { return shape::one(); }
+|} )
   in
   let interface = "int one();\n" in
   let places = [ place "link/main.clm" "one" ] in
