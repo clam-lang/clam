@@ -1,0 +1,15 @@
+module stdio = #include "<stdio.h>";
+
+type E = enum { A = 1, B = 2 };
+type S = struct { int x; E : 3; int y; };
+type Outer = struct { S s; struct { E : 2; int z; }; };
+
+S global = {};
+
+int main() {
+    S s = {};
+    S[2] xs = {};
+    Outer outer = {};
+    stdio::printf(c"%d %d %d %d\n", global.y, s.x, xs[1].y, outer.z);
+    return 0;
+}

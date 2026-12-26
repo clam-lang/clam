@@ -37,8 +37,6 @@ type field = {
   is_unaligned : bool;
 }
 
-let is_padding { name; bits; _ } = Option.is_none name && Option.is_some bits
-
 type members = { fields : field list; packing : int option }
 
 type body =
@@ -240,6 +238,13 @@ let fields structs id =
   | Some body -> fields_of body
   | None -> failwith "the members of a struct whose body is not known"
 
+let is_padding { name; bits; _ } = Option.is_none name && Option.is_some bits
+
+let members structs id =
+  fields structs id
+  |> List.mapi (fun index field -> (index, field))
+  |> List.filter (fun (_, field) -> not (is_padding field))
+
 let rec has_any_alignment = function
   | Bool -> true
   | Integer integer -> Integer.width integer = 8
@@ -298,7 +303,7 @@ let for_all_parts structs slot ~holds =
   holds slot
   && held_by_value structs slot.ty
      |> Body_id.Set.for_all (fun id ->
-         fields structs id |> List.for_all (fun field -> holds field.slot))
+         members structs id |> List.for_all (fun (_, { slot; _ }) -> holds slot))
 
 let is_assignable structs slot =
   let holds { qualifiers; _ } =
@@ -411,9 +416,10 @@ let has_zero structs enums ty =
   for_all_parts structs (mutable_ ty) ~holds
 
 let rec field_without_zero structs enums id =
-  fields structs id
-  |> List.find_opt (fun { slot; _ } -> not (has_zero structs enums slot.ty))
-  |> Option.map (fun field ->
+  members structs id
+  |> List.find_opt (fun (_, { slot; _ }) ->
+      not (has_zero structs enums slot.ty))
+  |> Option.map (fun (_, field) ->
       match field with
       | { name = None; slot = { ty = Struct inner | Union inner; _ }; _ } ->
           field_without_zero structs enums inner |> Option.value ~default:field

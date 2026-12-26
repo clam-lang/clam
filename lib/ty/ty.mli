@@ -75,8 +75,6 @@ type field = {
 (** One with no name is an anonymous member, which is a struct or a union, or
     padding, which is a bit-field. *)
 
-val is_padding : field -> bool
-
 type members = {
   fields : field list;
   packing : int option;
@@ -102,6 +100,9 @@ type enums = enumerator list Body_id.Map.t
 val fields : structs -> Body_id.t -> field list
 (** The members or the cases. Raises if the body is not known, as that of a C
     struct that is only declared. *)
+
+val members : structs -> Body_id.t -> (int * field) list
+(** Those of [fields] that are not padding, each with its index there. *)
 
 val has_any_alignment : t -> bool
 (** Whether a value of the type can be at every address. *)
