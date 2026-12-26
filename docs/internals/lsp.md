@@ -4,7 +4,7 @@
 
 - On every change each open file is checked again with `Driver.analyse`, as any of them can include the one that changed. Nothing is kept from the check before, so C headers are read again too.
 - `Driver.analyse` checks one `.clm` or `.clmi`, and gives what it found even when the file has errors. The driver reads a file that is open in the editor from there and any other from disk, so a file need not be saved.
-- Only a file's own diagnostics are published for it. A failure outside the language is one at the start of the file.
+- Only a file's own diagnostics are published for it. A failure outside the language is one at the start of the file. So is an exception, which is a mistake in the compiler: it is logged, and the other files are still checked.
 - `Cursor` finds what the name at an offset stands for: a name declared in a function (`Resolve.definition`), one declared at the top level (`Declarations`), or a path. `Resolve` has the paths in functions and initializers, and `Modules.lookup` finds the types in declarations at the top level. Anywhere in `module m = #include "m";` stands for the module.
 - `Declarations` finds the names at a file's top level by symbol, since a `Modules.t` has no positions.
 - A declaration is looked for in the interfaces first, and a definition in the code. A check reads only the interfaces of other modules, so `Document.implementation` analyses the `.clm` of one when a definition in it is asked for. A module's symbols are numbered the same each time it is read, so the symbol is found there by its id. What the `.clm` does not have, as a type with a body in the `.clmi`, is defined in the `.clmi`.

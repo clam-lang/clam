@@ -20,11 +20,26 @@ let check ~open_files path =
   in
   Driver.analyse options ~open_files path
 
+(* An exception is a mistake in the compiler. It is the failure of this file, so
+   that the others are still checked. *)
+let catching uri f =
+  match f () with
+  | result -> result
+  | exception ((Out_of_memory | Sys.Break) as stop) -> raise stop
+  | exception bug ->
+      let backtrace = Printexc.get_backtrace () in
+      let reason = Printexc.to_string bug in
+      Logs.err (fun m ->
+          m "internal error while checking %s: %s@.%s"
+            (Types.DocumentUri.to_string uri)
+            reason backtrace);
+      Error (Format.asprintf "internal error: %s" reason)
+
 let analyse encoding ~open_files { uri; text } =
   {
     uri;
     positions = Text_pos.make encoding text;
-    analysis = check ~open_files (path_of uri);
+    analysis = catching uri (fun () -> check ~open_files (path_of uri));
     open_files;
   }
 
