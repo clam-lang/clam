@@ -26,6 +26,6 @@ val warnings : t -> Path.t list
 (** For each module, the file with its warnings, the root's first. A module with
     an error has none. *)
 
-val ninja : t -> string
+val ninja : t -> (string, Ninja.error) result
 (** The text of the file. The paths in it are from the directory that ninja is
     run in. *)

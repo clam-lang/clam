@@ -5,6 +5,10 @@ exception Failed of string
 
 let failed = 2
 
+let or_fail pp_error = function
+  | Ok value -> value
+  | Error error -> raise (Failed (Format.asprintf "%a" pp_error error))
+
 (* Programs *)
 
 type tools = { compiler : Path.t; ninja : Path.t }
@@ -122,10 +126,11 @@ let build goal tools { options; build_dir; jobs; detail } ~output ~name file =
   let plan : Build_plan.t =
     { compiler = tools.compiler; build_dir; options; root; others; output }
   in
+  let steps = Build_plan.ninja plan |> or_fail Ninja.pp_error in
   Fs.make_directory build_dir;
   with_lock build_dir @@ fun () ->
   let manifest = Path.(build_dir / "build.ninja") in
-  Fs.write manifest (Build_plan.ninja plan);
+  Fs.write manifest steps;
   let targets =
     match goal with
     | Check -> [ Path.to_string (Build_plan.checked plan) ]
@@ -139,10 +144,6 @@ let build_file goal settings ~output file =
   match Path.file_stem file with
   | Some name -> build goal (find_tools ()) settings ~output ~name file
   | None -> raise (Failed (Format.asprintf "`%a` is not a file" Path.pp file))
-
-let or_fail pp_error = function
-  | Ok value -> value
-  | Error error -> raise (Failed (Format.asprintf "%a" pp_error error))
 
 (* The paths in the settings, which are from the directory that the command was
    given in. *)

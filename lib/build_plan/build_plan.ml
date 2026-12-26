@@ -15,25 +15,6 @@ type t = {
   output : Path.t;
 }
 
-(* Writing ninja *)
-
-let escape ~special text =
-  String.to_seq text
-  |> Seq.map (fun c ->
-      if String.contains special c then Format.asprintf "$%c" c
-      else String.make 1 c)
-  |> List.of_seq |> String.concat ""
-
-(* In a `build` line. *)
-let path path = Path.to_string path |> escape ~special:"$ :"
-let paths list = List.map path list |> String.concat " "
-
-(* A word of a command, for the shell and then for ninja. *)
-let word text = escape ~special:"$" (Filename.quote text)
-let words list = List.map word list |> String.concat " "
-let flags letter values = List.map (Format.asprintf "-%s%s" letter) values
-let path_flags letter paths = List.map Path.to_string paths |> flags letter
-
 (* What the names of a module's files start with. Two modules of a program can
    have the same name, so it has a digest of the path. *)
 let base ({ implementation; _ } : Driver.scanned) =
@@ -47,106 +28,108 @@ let header t = Path.(t.build_dir / "clam.h")
 let c_file t base = Path.(t.build_dir / (base ^ ".c"))
 let warnings_file t base = Path.(t.build_dir / (base ^ ".warnings"))
 let object_file t base = Path.(t.build_dir / (base ^ ".o"))
+let modules t = t.root :: t.others
+let warnings t = List.map (fun m -> warnings_file t (base m)) (modules t)
 
-(* The header has to be there for the first build. After that the depfile says
-   which files include it. *)
-let compile_c t base =
-  Format.asprintf "build %s: cc %s || %s\n"
-    (path (object_file t base))
-    (path (c_file t base))
-    (path (header t))
+(* No file has this name. The target stands for the C of the modules. *)
+let checked t = Path.(t.build_dir / "modules.checked")
 
-(* What a module includes is an input too, and not only in the depfile, so that
-   an interface which is new is noticed. *)
-let compile t ~role (scanned : Driver.scanned) =
-  let base = base scanned in
-  Format.asprintf
-    "build %s | %s: clamc %s | %s\n  role = %s\n  warnings = %s\n%s"
-    (path (c_file t base))
-    (path (warnings_file t base))
-    (path scanned.implementation)
-    (paths (scanned.interfaces @ [ t.compiler ]))
-    role
-    (word (Path.to_string (warnings_file t base)))
-    (compile_c t base)
+(* Rules *)
 
-let compile_runtime t =
-  let write file ~option =
-    Format.asprintf "build %s: runtime | %s\n  option = %s\n" (path file)
-      (path t.compiler) option
-  in
-  String.concat ""
-    [
-      write (header t) ~option:"--runtime-header";
-      write (c_file t runtime) ~option:"--runtime";
-      compile_c t runtime;
-    ]
+let flags name values =
+  List.map (fun value -> Ninja.text (Format.asprintf "-%s%s" name value)) values
 
-(* `restat` is for what clamc leaves as it was. *)
-let clamc_rules { compiler; options = { include_paths; defines; verify; _ }; _ }
+let path_flags name paths = List.map Path.to_string paths |> flags name
+
+(* What a module's step gives `clamc`. *)
+let role = Ninja.var "role"
+let warnings_to = Ninja.var "warnings"
+
+let clamc_rule { compiler; options = { include_paths; defines; verify; _ }; _ }
     =
-  let compiler = word (Path.to_string compiler) in
   let features = if verify then [ "verify-intermediate-code" ] else [] in
-  Format.asprintf
-    "rule clamc\n\
-    \  command = %s $in -o $out --depfile $out.d --warnings $warnings \
-     --own-errors $role %s\n\
-    \  depfile = $out.d\n\
-    \  deps = gcc\n\
-    \  restat = 1\n\
-    \  description = clamc $in\n\n\
-     rule runtime\n\
-    \  command = %s $option -o $out\n\
-    \  restat = 1\n\
-    \  description = clamc $option\n"
-    compiler
-    (words
-       (path_flags "I" include_paths @ flags "D" defines @ flags "f" features))
-    compiler
+  Ninja.(
+    rule "clamc" ~restat:true
+      ([ path compiler; inputs; text "-o"; output; text "--depfile"; depfile ]
+      @ [
+          text "--warnings"; value warnings_to; text "--own-errors"; value role;
+        ]
+      @ path_flags "I" include_paths
+      @ flags "D" defines @ flags "f" features))
+
+(* Writes what a program needs once. *)
+let runtime_rule t name =
+  let option = Ninja.text ("--" ^ name) in
+  Ninja.(
+    rule name ~restat:true
+      ~description:[ text "clamc"; option ]
+      [ path t.compiler; option; text "-o"; output ])
 
 (* The macros of `-D` are in the C. *)
 let cc_rule { options = { include_paths; _ }; _ } =
-  Format.asprintf
-    "rule cc\n\
-    \  command = cc %s -c $in -o $out -MD -MF $out.d\n\
-    \  depfile = $out.d\n\
-    \  deps = gcc\n\
-    \  description = cc $in\n"
-    (words (C_backend.compiler_flags @ path_flags "I" include_paths))
+  Ninja.(
+    rule "cc"
+      ((text "cc" :: List.map text C_backend.compiler_flags)
+      @ path_flags "I" include_paths
+      @ [
+          text "-c"; inputs; text "-o"; output; text "-MD"; text "-MF"; depfile;
+        ]))
 
 let link_rule { options = { library_paths; libraries; _ }; _ } =
-  Format.asprintf
-    "rule link\n  command = cc -o $out $in %s\n  description = link $out\n"
-    (words (path_flags "L" library_paths @ flags "l" libraries))
+  Ninja.(
+    rule "link"
+      ~description:[ text "link"; output ]
+      ([ text "cc"; text "-o"; output; inputs ]
+      @ path_flags "L" library_paths
+      @ flags "l" libraries))
 
-let modules t = t.root :: t.others
-let warnings t = List.map (fun m -> warnings_file t (base m)) (modules t)
-let checked t = Path.(t.build_dir / "modules.checked")
+(* Steps *)
 
-(* No file has this name. The target stands for the C of the modules. *)
+(* The header has to be there for the first build. After that the depfile says
+   which files include it. *)
+let compile_c t cc base =
+  Ninja.build cc ~output:(object_file t base)
+    ~order_only:[ header t ]
+    [ c_file t base ]
+
+(* What a module includes is an input too, and not only in the depfile, so that
+   an interface which is new is noticed. *)
+let compile t clamc ~options
+    ({ implementation; interfaces; _ } as scanned : Driver.scanned) =
+  let base = base scanned in
+  let warnings = warnings_file t base in
+  Ninja.build clamc ~output:(c_file t base) ~also:[ warnings ]
+    ~implicit:(interfaces @ [ t.compiler ])
+    ~set:[ (role, options); (warnings_to, [ Ninja.path warnings ]) ]
+    [ implementation ]
+
+let write_runtime t name ~output =
+  Ninja.build (runtime_rule t name) ~output ~implicit:[ t.compiler ] []
+
 let check t =
-  let files = List.map (fun m -> c_file t (base m)) (modules t) in
-  Format.asprintf "build %s: phony %s\n" (path (checked t)) (paths files)
+  List.map (fun m -> c_file t (base m)) (modules t)
+  |> Ninja.phony ~output:(checked t)
 
 let link t =
-  let bases = List.map base (modules t) @ [ runtime ] in
-  let objects = List.map (object_file t) bases |> paths in
-  Format.asprintf "build %s: link %s\ndefault %s\n" (path t.output) objects
-    (path t.output)
+  List.map base (modules t) @ [ runtime ]
+  |> List.map (object_file t)
+  |> Ninja.build (link_rule t) ~output:t.output
 
 let ninja t =
-  [
-    "# Written by clam. It is written again by each build.\n\
-     ninja_required_version = 1.11\n";
-    Format.asprintf "builddir = %s\n"
-      (Path.to_string t.build_dir |> escape ~special:"$");
-    clamc_rules t;
-    cc_rule t;
-    link_rule t;
-    String.concat ""
-      (compile t ~role:"--root" t.root :: List.map (compile t ~role:"") t.others);
-    compile_runtime t;
-    check t;
-    link t;
-  ]
-  |> String.concat "\n"
+  let clamc = clamc_rule t in
+  let cc = cc_rule t in
+  let compile_module ~options scanned =
+    [ compile t clamc ~options scanned; compile_c t cc (base scanned) ]
+  in
+  compile_module t.root ~options:[ Ninja.text "--root" ]
+  @ List.concat_map (compile_module ~options:[]) t.others
+  @ [
+      write_runtime t "runtime-header" ~output:(header t);
+      write_runtime t "runtime" ~output:(c_file t runtime);
+      compile_c t cc runtime;
+      check t;
+      link t;
+    ]
+  |> Ninja.to_string
+       ~comment:"Written by clam. It is written again by each build."
+       ~required_version:"1.11" ~build_dir:t.build_dir ~default:t.output

@@ -1,0 +1,5 @@
+(library
+ (name ninja)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs))
