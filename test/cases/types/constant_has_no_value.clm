@@ -1,0 +1,24 @@
+int global = 1e30;
+unsigned negative = -1.5;
+int infinite = 1e308 * 10;
+
+int returned() { return 1e30; }
+void takes(long n) {}
+
+void f(int n, bool b) {
+    if (false) {
+        int x = 1e30;
+        n = -1e30;
+        takes(1e30f);
+        n = b ? 1 : 2;
+    }
+    b = 1e30;
+    n = true ? 1e30 : 1;
+}
+
+int nan() {
+    return 0;
+    return 1e308 * 10 - 1e308 * 10;
+}
+
+int cast = (int)1e30;

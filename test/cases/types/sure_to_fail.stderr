@@ -78,10 +78,10 @@ error: this operation will fail at run time
     ┌─ sure_to_fail.clm:26:31
  26 │      x = *(true ? nullptr : &x)!;
     │                                ^ this is null
-error: this operation will fail at run time
+error: constant does not fit in `int`
     ┌─ sure_to_fail.clm:27:9
  27 │      x = 1e10;
-    │          ^^^^ this does not fit in the type it is converted to
+    │          ^^^^ cannot be converted to `int`
 error: this operation will fail at run time
     ┌─ sure_to_fail.clm:28:13
  28 │      x = 'a' + 2147483647;

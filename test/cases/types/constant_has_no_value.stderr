@@ -1,0 +1,40 @@
+error: constant does not fit in `int`
+    ┌─ constant_has_no_value.clm:1:14
+  1 │  int global = 1e30;
+    │               ^^^^ cannot be converted to `int`
+error: constant does not fit in `unsigned int`
+    ┌─ constant_has_no_value.clm:2:21
+  2 │  unsigned negative = -1.5;
+    │                      ^^^^ cannot be converted to `unsigned int`
+error: constant does not fit in `int`
+    ┌─ constant_has_no_value.clm:3:16
+  3 │  int infinite = 1e308 * 10;
+    │                 ^^^^^^^^^^ cannot be converted to `int`
+error: constant does not fit in `int`
+    ┌─ constant_has_no_value.clm:5:25
+  5 │  int returned() { return 1e30; }
+    │                          ^^^^ cannot be converted to `int`
+error: constant does not fit in `int`
+    ┌─ constant_has_no_value.clm:10:17
+ 10 │          int x = 1e30;
+    │                  ^^^^ cannot be converted to `int`
+error: constant does not fit in `int`
+    ┌─ constant_has_no_value.clm:11:13
+ 11 │          n = -1e30;
+    │              ^^^^^ cannot be converted to `int`
+error: constant does not fit in `long`
+    ┌─ constant_has_no_value.clm:12:15
+ 12 │          takes(1e30f);
+    │                ^^^^^ cannot be converted to `long`
+error: constant does not fit in `int`
+    ┌─ constant_has_no_value.clm:16:9
+ 16 │      n = true ? 1e30 : 1;
+    │          ^^^^^^^^^^^^^^^ cannot be converted to `int`
+error: constant does not fit in `int`
+    ┌─ constant_has_no_value.clm:21:12
+ 21 │      return 1e308 * 10 - 1e308 * 10;
+    │             ^^^^^^^^^^^^^^^^^^^^^^^ cannot be converted to `int`
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ constant_has_no_value.clm:24:12
+ 24 │  int cast = (int)1e30;
+    │             ^^^^^^^^^ this does not fit in the type it is converted to

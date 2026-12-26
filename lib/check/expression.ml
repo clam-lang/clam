@@ -388,13 +388,12 @@ let report_written st written diagnostic =
 
 (* A number that converts without a cast. *)
 let converted_implicitly st e (found : Typed.expr) into =
-  match
-    Constant.eval found |> Result.to_option
-    |> Option.and_then (Constant.converted_badly ~into)
-  with
-  | Some becomes ->
+  match Constant.eval found |> Result.map (Constant.conversion ~into) with
+  | Ok (Becomes becomes) ->
       reject st e (fun span -> Errors.constant_does_not_fit span ~becomes into)
-  | None -> converted_at e found into
+  | Ok Has_no_value ->
+      reject st e (fun span -> Errors.constant_has_no_value span into)
+  | Ok Fits | Error _ -> converted_at e found into
 
 let require st e ~expected (found : Typed.expr) =
   if Ty.agrees expected found.ty then found

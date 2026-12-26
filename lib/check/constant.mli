@@ -28,9 +28,14 @@ val undefined_with :
   undefined option
 (** What is undefined with one known operand, whatever the other is. *)
 
-val converted_badly : Typed.constant -> into:Ty.t -> Typed.constant option
-(** What a number becomes in a type of numbers that it does not fit. Rounding is
-    not that, nor is making a `bool`. A negative integer fits an unsigned type
+type conversion =
+  | Fits
+  | Becomes of Typed.constant  (** another number, which a cast gives *)
+  | Has_no_value  (** in that type, so that a cast fails too *)
+
+val conversion : Typed.constant -> into:Ty.t -> conversion
+(** What a number is in another type of numbers. One that is only rounded fits,
+    as does one that is made a `bool`. A negative integer fits an unsigned type
     if the signed one of that width has it, as in `unsigned all = -1;`. *)
 
 val position : Typed.expr -> at_most:int -> (int, error) result
