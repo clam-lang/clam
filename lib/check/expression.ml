@@ -464,6 +464,13 @@ let located_ty = function
   | In_place (_, { ty; _ }) | Value { ty; _ } -> ty
   | Function_at pointer -> pointee pointer
 
+type slice_member = Length | First
+
+let slice_member_of = function
+  | "len" -> Some Length
+  | "ptr" -> Some First
+  | _ -> None
+
 (* Whether [x.f(a)] can only be a method call, for the type of [x]: one with a
    module of its own that has no member of that name. *)
 let rec is_method st (token : Token.t) (ty : Ty.t) =
@@ -472,8 +479,7 @@ let rec is_method st (token : Token.t) (ty : Ty.t) =
   | (Struct id | Union id), Some name ->
       Option.is_none (incomplete st ty)
       && Option.is_none (find_member st id name)
-  | Slice _, Some ("len" | "ptr") -> false
-  | Slice _, Some _ -> true
+  | Slice _, Some name -> Option.is_none (slice_member_of name)
   | Abstract _, _ -> true
   | ( ( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr | Struct _
       | Union _ | Enum_union _ | Function _ | Enum _ | Array _ | Slice _ | Error
@@ -805,12 +811,14 @@ and step_into located (member, (slot : Ty.slot)) =
 
 and slice_member st (token : Token.t) slice element =
   match Token.name token with
-  | Some "len" -> typed (Length_of slice) (Integer Integer.size)
-  | Some "ptr" -> typed (Pointer_of slice) (Pointer element)
-  | Some name ->
-      report st (Errors.no_slice_member token.span name);
-      invalid
   | None -> invalid
+  | Some name -> (
+      match slice_member_of name with
+      | Some Length -> typed (Length_of slice) (Integer Integer.size)
+      | Some First -> typed (Pointer_of slice) (Pointer element)
+      | None ->
+          report st (Errors.no_slice_member token.span name);
+          invalid)
 
 and locate_element st i =
   match Expr_index.base i with
