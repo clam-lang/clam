@@ -1,0 +1,37 @@
+int sum(int[] xs) {
+  int total;
+  total = 0;
+  {
+    unsigned long i;
+    i = 0;
+    l3: loop {
+      if (i < xs.len) {} else { break l3; }
+      total = total + xs.ptr[index(i, xs.len)];
+      unsigned long %5 = i;
+      i = %5 + 1;
+    }
+  }
+  return total;
+}
+
+int whole() {
+  int[4] xs;
+  xs = array{1, 2, 3, 4};
+  int %14 = sum(slice{&xs[0], 4});
+  int %15 = %14;
+  unsigned long %12 = slice_end(3, 4);
+  unsigned long %13 = slice_start(1, %12);
+  int %11 = sum(slice{&xs[%13], %12 - %13});
+  int %16 = %15 + %11;
+  unsigned long %10 = slice_start(2, 4);
+  int %9 = sum(slice{&xs[%10], 4 - %10});
+  int %17 = %16 + %9;
+  int[2] %8;
+  %8 = array{5, 6};
+  int %7 = sum(slice{&%8[0], 2});
+  return %17 + %7;
+}
+
+int[] none() {
+  return slice{nothing, 0};
+}

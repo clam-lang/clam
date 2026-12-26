@@ -10,6 +10,10 @@ The compiler takes one module.
   f.c
   f.clm
   f.d
+  $ clamc --emit-core f.clm
+  int f() {
+    return 1;
+  }
   $ clamc -fsyntax-only f.clm
   $ clamc -fsyntax-only -fverify-intermediate-code f.clm
   $ clamc

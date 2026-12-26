@@ -456,6 +456,7 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } =
 (* One module compiled *)
 
 type role = Module | Root
+type lowered = { core : Core.t; files : Path.t list }
 type compiled = { c : string; files : Path.t list }
 
 let files_read st =
@@ -468,6 +469,11 @@ let role_text st checked = function
       entry_point st checked
       |> Option.map (fun { symbol; parameters } ->
           C_backend.entry_point ~main:symbol parameters)
+
+let lower options path =
+  start options @@ fun st ->
+  generate st path
+  |> Option.map (fun (_, core) -> { core; files = files_read st })
 
 let compile options role path =
   start options @@ fun st ->

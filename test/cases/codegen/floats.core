@@ -1,0 +1,15 @@
+double area(double r) {
+  return (0x1.cp+1 * r) * r;
+}
+
+float negative(float x) {
+  return -x;
+}
+
+int truncated(double x) {
+  return truncate(int, x);
+}
+
+double widened(int n) {
+  return (double)n / 0x1p+1;
+}

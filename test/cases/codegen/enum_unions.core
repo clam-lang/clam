@@ -1,0 +1,53 @@
+type Shape = enum union : int { int; struct@38; void; };
+type struct@38 = struct { int; int; };
+
+int area(Shape s) {
+  l1: block {
+    l6: block {
+      l4: block {
+        l2: block {
+          l7: block {
+            switch (tag(s)) {
+              case 0: break l2;
+              case 1: break l4;
+              case 2: break l6;
+              default: break l7;
+            }
+          }
+          fail("no case");
+        }
+        {
+          int r%3 = s.circle;
+          return (3 * r%3) * r%3;
+        }
+      }
+      {
+        struct@38 r%5 = s.rect;
+        return r%5.w * r%5.h;
+      }
+    }
+    return 0;
+  }
+}
+
+void grow(Shape* s) {
+  l9: block {
+    Shape* %10 = s;
+    l15: block {
+      l11: block {
+        switch (tag(*%10)) {
+          case 1: break l11;
+          default: break l15;
+        }
+      }
+      {
+        struct@38* r = &(*%10).rect;
+        struct@38* %13 = r;
+        int %14 = (*%13).w;
+        (*%13).w = %14 + 1;
+        break l9;
+      }
+    }
+    *s = Shape{.empty};
+  }
+}

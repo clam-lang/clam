@@ -103,15 +103,27 @@ type output = {
 let write_output { path; _ } text =
   match path with None -> print_string text | Some path -> write path text
 
-let compile options reported role output path =
-  Driver.compile options role path
-  |> finish ?warnings:output.warnings reported path
-       ~f:(fun ({ c; files } : Driver.compiled) ->
-         write_output output c;
-         match output with
-         | { path = Some output; depfile = Some depfile; _ } ->
-             write_depfile ~output files depfile
-         | { path = None; _ } | { depfile = None; _ } -> ())
+let write_compiled output text files =
+  write_output output text;
+  match output with
+  | { path = Some output; depfile = Some depfile; _ } ->
+      write_depfile ~output files depfile
+  | { path = None; _ } | { depfile = None; _ } -> ()
+
+(* What a module is compiled to. *)
+type emitted = C | Core
+
+let compile options emitted reported role output path =
+  let finish ~f = finish ?warnings:output.warnings reported path ~f in
+  match emitted with
+  | C ->
+      Driver.compile options role path
+      |> finish ~f:(fun ({ c; files } : Driver.compiled) ->
+          write_compiled output c files)
+  | Core ->
+      Driver.lower options path
+      |> finish ~f:(fun ({ core; files } : Driver.lowered) ->
+          write_compiled output (Format.asprintf "%a@." Core_text.pp core) files)
 
 (* What every program needs, whatever its modules. *)
 type shared = Runtime | Header
@@ -130,19 +142,20 @@ let write_shared output shared =
 (* How far a file is taken. *)
 type action = Parse | Resolve | Check | Compile
 
-let run_on path action options reported role output =
+let run_on path action options emitted reported role output =
   match action with
   | Parse -> parse path
   | Resolve -> Driver.resolve options path |> finish reported path ~f:ignore
   | Check -> Driver.check options path |> finish reported path ~f:ignore
-  | Compile -> compile options reported role output path
+  | Compile -> compile options emitted reported role output path
 
 type input = Shared of shared | Module_file
 
-let run input action options reported role output path =
+let run input action options emitted reported role output path =
   match (input, path) with
   | Shared shared, None -> write_shared output shared
-  | Module_file, Some path -> run_on path action options reported role output
+  | Module_file, Some path ->
+      run_on path action options emitted reported role output
   | Shared shared, Some _ ->
       fail (Format.asprintf "`%s` takes no file" (shared_option shared))
   | Module_file, None -> fail "there is no file to compile"
@@ -194,6 +207,19 @@ let options =
   in
   Term.(const make $ Flags.include_paths $ Flags.defines $ verify)
 
+let emitted =
+  Arg.(
+    value
+    & vflag C
+        [
+          ( Core,
+            info [ "emit-core" ]
+              ~doc:
+                "Write Core, which the compiler makes of a module before it \
+                 writes C, and not the C. It is for finding mistakes in the \
+                 compiler." );
+        ])
+
 let reported =
   Arg.(
     value
@@ -221,7 +247,7 @@ let output =
       value
       & opt (some Flags.path) None
       & info [ "o" ] ~docv:"OUT"
-          ~doc:"Write the C to $(docv), if it is not there already.")
+          ~doc:"Write the C or the Core to $(docv), if it is not there already.")
   in
   let depfile =
     Arg.(
@@ -251,5 +277,6 @@ let () =
     (Cmd.info "clamc"
        ~doc:"Compile one Clam module to C. `clam` builds a program.")
     Term.(
-      const run $ input $ action $ options $ reported $ role $ output $ file)
+      const run $ input $ action $ options $ emitted $ reported $ role $ output
+      $ file)
   |> Cmd.eval' |> exit

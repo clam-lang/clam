@@ -1,0 +1,27 @@
+type Node = struct { int; Node*; };
+
+int asserted(Node* n) {
+  return (*present((*n).next)).value;
+}
+
+Node* defaulted(Node* n, Node* other) {
+  Node* %3 = n;
+  return nonzero(%3) ? %3 : other;
+}
+
+int narrowed(Node* n) {
+  if (!nonzero(n)) { return 0; }
+  return (*n).value;
+}
+
+int length(Node* n) {
+  int count;
+  count = 0;
+  l7: loop {
+    if (n != null) {} else { break l7; }
+    int %9 = count;
+    count = %9 + 1;
+    n = (*n).next;
+  }
+  return count;
+}

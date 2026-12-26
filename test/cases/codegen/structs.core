@@ -1,0 +1,20 @@
+type Point = struct { int; int; };
+type Line = struct { Point; Point; };
+type Empty = struct { };
+
+Point swapped(Point p) {
+  return Point{p.y, p.x};
+}
+
+Line line(int n) {
+  return Line{zero(Point), Point{n, n}};
+}
+
+void move(Point* p, int by) {
+  Point* %4 = p;
+  (*%4).x = (*%4).x + by;
+}
+
+Empty nothing(Empty e) {
+  return e;
+}

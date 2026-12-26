@@ -1,0 +1,5 @@
+import void push(void*, int);
+
+void add(void* s) {
+  push(s, 1);
+}

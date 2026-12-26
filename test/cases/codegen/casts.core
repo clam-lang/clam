@@ -1,0 +1,15 @@
+unsigned char wrapped(int n) {
+  return (unsigned char)n;
+}
+
+bool truth(int n) {
+  return nonzero(n);
+}
+
+unsigned long address(int* p) {
+  return (unsigned long)p;
+}
+
+int* found(unsigned long address%3) {
+  return present((int*)address%3);
+}

@@ -1,0 +1,14 @@
+int ticks = 0;
+
+int twice() {
+  int %1 = volatile(ticks);
+  int %2 = %1;
+  int %0 = volatile(ticks);
+  return %2 + %0;
+}
+
+void step(int* at) {
+  int* %4 = at;
+  int %5 = volatile(*%4);
+  volatile(*%4) = %5 + 1;
+}

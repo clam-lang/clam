@@ -1,0 +1,11 @@
+type Pair = struct { int; int; };
+
+import int start;
+import int next(int);
+
+int twice(Pair p) {
+  int %2 = next(p.first);
+  int %3 = %2;
+  int %1 = next(start);
+  return %3 + %1;
+}

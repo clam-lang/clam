@@ -1,0 +1,12 @@
+import void extern:done(int);
+
+void nested(bool b) {
+  if (b) {
+    extern:done(2);
+    extern:done(1);
+    return;
+  }
+  extern:done(3);
+  extern:done(2);
+  extern:done(1);
+}

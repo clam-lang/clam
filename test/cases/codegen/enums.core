@@ -1,0 +1,36 @@
+int flipped(int c) {
+  l1: block {
+    l3: block {
+      l2: block {
+        l4: block {
+          switch (c) {
+            case 0: break l2;
+            case 5: break l3;
+            default: break l4;
+          }
+        }
+        fail("no case");
+      }
+      return 5;
+    }
+    return 0;
+  }
+}
+
+int number(unsigned char s) {
+  return (int)s;
+}
+
+int checked(int n) {
+  int %7 = n;
+  l8: block {
+    l9: block {
+      switch (%7) {
+        case 0: case 5: break l8;
+        default: break l9;
+      }
+    }
+    fail("no enumerator");
+  }
+  return (int)%7;
+}

@@ -26,14 +26,19 @@ let invocation { clamc; clam; command; _ } ~build_dir =
   | "parse" -> (clamc, [ "-fparse-only" ])
   | "resolve" -> (clamc, [ "-fresolve-only" ])
   | "check" -> (clamc, [ "-fsyntax-only"; "-fverify-intermediate-code" ])
+  | "lower" -> (clamc, [ "--emit-core"; "-fverify-intermediate-code" ])
   | "compile" -> (clamc, [ "-fverify-intermediate-code" ])
   | "run" ->
       ( clam,
         [ "run"; "-fverify-intermediate-code"; "-j1"; "--build-dir"; build_dir ]
       )
   | _ ->
-      invalid_arg "run_case: COMMAND is parse, resolve, check, compile or run"
+      invalid_arg
+        "run_case: COMMAND is parse, resolve, check, lower, compile or run"
 
+(* Whether the case stops before there is any C. Then it is also compiled, only
+   to see that the compiler does not crash on it. *)
+let stops_early = function "parse" | "resolve" | "check" -> true | _ -> false
 let is_hex = function '0' .. '9' | 'a' .. 'f' -> true | _ -> false
 
 (* A part of a name, between two `_`. *)
@@ -85,14 +90,14 @@ let () =
   Sys.chdir (Filename.dirname file);
   let directory = Sys.getcwd () in
   let stdin = Unix.openfile "/dev/null" [ O_RDONLY ] 0 in
-  let run_command prog args =
+  let run_command ~stdout ~stderr prog args =
     let pid =
       match Unix.fork () with
       | 0 ->
           ignore (Unix.setsid ());
           Unix.dup2 stdin Unix.stdin;
-          Unix.dup2 o Unix.stdout;
-          Unix.dup2 e Unix.stderr;
+          Unix.dup2 stdout Unix.stdout;
+          Unix.dup2 stderr Unix.stderr;
           Unix.execvp prog (Array.of_list (prog :: args))
       | pid -> pid
     in
@@ -129,7 +134,17 @@ let () =
         ignore (Unix.write_substring e msg 0 (String.length msg)))
   in
   let file = Filename.basename file in
-  record_failure (run_command program (args @ flags file @ [ file ]));
+  let arguments_of args = args @ flags file @ [ file ] in
+  record_failure (run_command ~stdout:o ~stderr:e program (arguments_of args));
+  if stops_early command then (
+    let nowhere = Unix.openfile "/dev/null" [ O_WRONLY ] 0 in
+    let program, args =
+      invocation { arguments with command = "compile" } ~build_dir
+    in
+    record_failure
+      (run_command ~stdout:nowhere ~stderr:nowhere (absolute program)
+         (arguments_of args));
+    Unix.close nowhere);
   remove_directory build_dir;
   Unix.close stdin;
   Sys.chdir cwd;

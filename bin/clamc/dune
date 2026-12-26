@@ -4,4 +4,14 @@
  (package clam)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs cmdliner source lexer parser report driver flags))
+ (libraries
+  stdx
+  fs
+  cmdliner
+  source
+  lexer
+  parser
+  report
+  driver
+  flags
+  core_text))

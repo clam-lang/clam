@@ -1,0 +1,23 @@
+type main.Pair@46 = struct { bool; };
+type main.Pair@121 = struct { shape.Pair@12; };
+type main.Pair@214 = struct { int[2]; };
+type shape.Pair@12 = struct { int; struct@32; };
+type struct@32 = struct { int; };
+type Other = struct { struct@87; };
+type struct@87 = struct { bool; };
+
+import shape.Pair@12 pair();
+
+int f() {
+  main.Pair@46 pair%0;
+  pair%0 = main.Pair@46{true};
+  main.Pair@121 other;
+  shape.Pair@12 %2 = pair();
+  other = main.Pair@121{%2};
+  {
+    main.Pair@214[2] pairs;
+    pairs = zero(main.Pair@214[2]);
+    if (pair%0.set) { return pairs[index(1, 2)].items[index(0, 2)]; }
+  }
+  return other.inner.second.value;
+}

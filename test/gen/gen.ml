@@ -2,10 +2,12 @@ let nonempty path = Sys.file_exists path && (Unix.stat path).st_size > 0
 
 (* [input] is the file given to clamc or clam, [base] is the path the expected output
    has, without its extension, and [deps] are the other files the case reads.
-   What a compiled case writes to stdout is C, and is expected in a `.c`.
-*)
+   What a compiled case writes to stdout is C or Core, and is expected in a `.c`
+   or a `.core`. *)
 let rule ~command ~id ~base ~input ~deps =
-  let stdout = match command with "compile" -> ".c" | _ -> ".stdout" in
+  let stdout =
+    match command with "compile" -> ".c" | "lower" -> ".core" | _ -> ".stdout"
+  in
   let pp_keep ppf (expected, ext) =
     if nonempty (Format.asprintf "%s%s" base expected) then
       Format.fprintf ppf " %s" ext
@@ -41,7 +43,7 @@ let case ~command dir f =
   let path = Filename.concat dir f in
   let name = Filename.remove_extension f in
   let base = Filename.concat dir name in
-  let id name = Format.asprintf "%s.%s" dir name in
+  let id name = Format.asprintf "%s.%s.%s" dir name command in
   if Filename.check_suffix f ".clm" then (
     let interface = Format.asprintf "%s.clmi" base in
     let deps =
@@ -91,12 +93,12 @@ let runs_on ~system ~architecture base =
      |> String.split_on_char '\n' |> List.exists is_host
 
 (* What a category's cases do with a file, as [run_case] has it. *)
-let command = function
-  | "resolve" -> "resolve"
-  | "types" -> "check"
-  | "c" -> "compile"
-  | "run" | "same-as-c" -> "run"
-  | _ -> "parse"
+let commands = function
+  | "resolve" -> [ "resolve" ]
+  | "types" -> [ "check" ]
+  | "codegen" -> [ "lower"; "compile" ]
+  | "run" | "same-as-c" -> [ "run" ]
+  | _ -> [ "parse" ]
 
 (* [gen SYSTEM ARCHITECTURE CASES... --examples TREE...] *)
 let rec cases ~runs = function
@@ -104,7 +106,8 @@ let rec cases ~runs = function
   | dir :: rest ->
       entries dir
       |> List.filter (fun f -> runs (base dir f))
-      |> List.iter (case ~command:(command dir) dir);
+      |> List.iter (fun f ->
+          commands dir |> List.iter (fun command -> case ~command dir f));
       cases ~runs rest
   | [] -> ()
 
