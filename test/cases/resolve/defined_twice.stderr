@@ -1,0 +1,7 @@
+error: the name `f` is declared multiple times
+    ┌─ defined_twice.clm:4:5
+  2 │  int f() { return 1; }
+    │      - previous declaration of `f` here
+  3 │  int f();
+  4 │  int f() { return 2; }
+    │      ^ `f` redeclared here
