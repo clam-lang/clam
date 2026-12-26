@@ -1,0 +1,41 @@
+error: cannot index or slice a `void*`
+    ┌─ void_pointers.clm:8:5
+  8 │      p[0];
+    │      ^ has type `void*`
+    = help: convert it to a `char*` first, to count in bytes
+error: cannot index or slice a `void*`
+    ┌─ void_pointers.clm:9:5
+  9 │      c[i];
+    │      ^ has type `void*`
+    = help: convert it to a `char*` first, to count in bytes
+error: cannot index or slice a `void*`
+    ┌─ void_pointers.clm:10:6
+ 10 │      &p[1];
+    │       ^ has type `void*`
+    = help: convert it to a `char*` first, to count in bytes
+error: cannot index or slice a `void*`
+    ┌─ void_pointers.clm:11:5
+ 11 │      p[0..1];
+    │      ^ has type `void*`
+    = help: convert it to a `char*` first, to count in bytes
+error: pointer arithmetic is not implemented yet
+    ┌─ void_pointers.clm:12:5
+ 12 │      p + 1;
+    │      ^^^^^ 
+error: cannot dereference a pointer that may be null
+    ┌─ void_pointers.clm:13:5
+ 13 │      *q;
+    │      ^^ `void*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: cannot assign to a `const` value
+    ┌─ void_pointers.clm:14:5
+ 14 │      *c = *p;
+    │      ^^ has type `const void`
+error: mismatched types
+    ┌─ void_pointers.clm:15:10
+ 15 │      *p = 1;
+    │           ^ expected `void`, found `int`
+error: mismatched types
+    ┌─ void_pointers.clm:16:13
+ 16 │      int n = *p;
+    │              ^^ expected `int`, found `void`

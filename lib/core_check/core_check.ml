@@ -403,8 +403,15 @@ let declared ({ ty; _ } : local) =
   expect_value ty;
   ty
 
+let expect_result ty =
+  match declared ty with
+  | Void -> disagrees "the result of a call is a `void`"
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Adt _
+    | Abstract _ | Array _ | Slice _ ) as ty ->
+      ty
+
 let call env result callee args =
-  let result = Option.map declared result in
+  let result = Option.map expect_result result in
   let args = List.map (expr env) args in
   let signature ({ params; result = gives; is_variadic } : signature) =
     arguments params args ~extra:(if is_variadic then Allowed else Not_allowed);

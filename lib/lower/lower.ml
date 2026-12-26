@@ -368,6 +368,12 @@ let branch condition then_ else_ =
   then_declared @ else_declared @ [ Core.If { condition; then_; else_ } ]
 
 let rec expr st (e : Typed.expr) =
+  match (e.ty, e.desc) with
+  | Void, (Call _ | Convert _ | Conditional _) ->
+      { before = effects st e; value = nothing }
+  | _ -> used st e
+
+and used st (e : Typed.expr) =
   match e.desc with
   | Int value -> pure (integer e.ty value)
   | Floating value -> pure (floating e.ty value)
@@ -719,7 +725,7 @@ and call st ~result (callee : Typed.expr) args : Core.stmt list =
       | _, [] -> failwith "a call of nothing")
 
 (* An expression whose value is not used, which may have none. *)
-let rec effects st (e : Typed.expr) : Core.stmt list =
+and effects st (e : Typed.expr) : Core.stmt list =
   match (e.ty, e.desc) with
   | Void, Call { callee; args } -> call st ~result:None callee args
   | Void, Convert { value; _ } -> effects st value

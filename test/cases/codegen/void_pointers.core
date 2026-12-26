@@ -1,0 +1,19 @@
+void nothing() {}
+
+void copy(void* to, void* from) {
+  *to = *from;
+}
+
+void set(void* p) {
+  void* %3 = p;
+  nothing();
+  *%3 = zero(void);
+}
+
+void look(void* p) {
+  void %5 = read volatile *p;
+}
+
+void* same(void* p) {
+  return &*p;
+}

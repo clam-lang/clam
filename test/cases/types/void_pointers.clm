@@ -1,0 +1,17 @@
+type Empty = struct {};
+
+void f(void* p, const void* c, void*? q, Empty* e, int i) {
+    *p;
+    *p = *c;
+    void* same = &*p;
+    e[i];
+    p[0];
+    c[i];
+    &p[1];
+    p[0..1];
+    p + 1;
+    *q;
+    *c = *p;
+    *p = 1;
+    int n = *p;
+}

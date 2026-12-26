@@ -1,0 +1,28 @@
+module c = #include "<stdio.h>";
+
+int calls = 0;
+
+void called() { calls++; }
+void* same(void* p) { calls++; return p; }
+
+void copy(void* to, const void* from) { *to = *from; }
+void set(void* p) { *p = called(); }
+void choose(bool b, void* p) { *p = b ? called() : *p; }
+void ignore(volatile void* p) { *p; (void)*p; }
+void through(void** p, void*(void*)* f) { **p = *f(*p); }
+
+int main() {
+    int x = 1;
+    int y = 2;
+    copy(&x, &y);
+    set(&x);
+    choose(true, &x);
+    choose(false, &x);
+    ignore(&x);
+    void* p = &x;
+    through(&p, same);
+    *same(p) = (void)calls++;
+    p = &*p;
+    c::printf(c"%d %d %d %d\n", x, y, calls, p == &x);
+    return 0;
+}

@@ -24,7 +24,7 @@ val cast_operands : Source.Span.t -> Diagnostic.t
 (** `(T)()` and `(T)(x, y)`. *)
 
 val not_a_pointer : Source.Span.t -> Ty.t -> Diagnostic.t
-val void_pointer : Source.Span.t -> Diagnostic.t
+val no_elements_of_void : Source.Span.t -> Diagnostic.t
 val optional_pointer : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_optional : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
 

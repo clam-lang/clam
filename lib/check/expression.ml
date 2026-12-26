@@ -763,7 +763,6 @@ and evaluated symbol slot gives =
 and dereference st e (pointer : Typed.expr) =
   let rejected diagnostic = Value (reject st e diagnostic) in
   match pointer.ty with
-  | Pointer { ty = Void; _ } -> rejected Errors.void_pointer
   | Pointer { ty = Function _; _ } -> Function_at pointer
   | Pointer slot -> (
       match incomplete st slot.ty with
@@ -849,7 +848,7 @@ and sequence st e ~otherwise =
   | Array { element; _ }, Value array -> Some (Array_alone (array, element))
   | Array _, Function_at _ -> failwith "a function that is an array"
   | Slice element, _ -> Some (Sequence (In_slice (load located), element))
-  | Pointer { ty = Void; _ }, _ -> rejected Errors.void_pointer
+  | Pointer { ty = Void; _ }, _ -> rejected Errors.no_elements_of_void
   | Pointer { ty = Function _; _ }, _ ->
       rejected (fun span -> Errors.no_elements_of_function span ty)
   | Pointer element, _ -> (
