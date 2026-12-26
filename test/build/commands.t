@@ -74,3 +74,21 @@ The builder:
   [5]
   $ clam run five.clm
   [5]
+
+With `-v` each line of ninja's is printed as it comes. This ninja waits for its
+first line to be read:
+
+  $ mkdir slow && cat > slow/ninja <<END
+  > #!/bin/sh
+  > echo first
+  > for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+  >   test -e seen && echo second && exit
+  >   sleep 0.5
+  > done
+  > echo 'the first line was not printed'
+  > END
+  $ chmod +x slow/ninja
+  $ PATH=$PWD/slow:$PATH clam build -v five.clm 2>&1 |
+  > while read -r line; do echo "$line"; touch seen; done
+  first
+  second
