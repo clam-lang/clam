@@ -27,7 +27,7 @@ libclang has no call for the type or the value of a macro. The preprocessor has 
 
 ### The two readings
 
-1. `import` reads the headers alone. Their declarations come from this one, and the names of the macros without parameters (`macros_of`).
+1. `import` reads the headers alone. Their declarations come from this one, and the names of the macros without parameters (`macros_of`). A macro whose brackets do not match, as `#define BEGIN {`, is left out, and so is one that uses such a macro (`unbalanced`): its probes would take in every line after them.
 2. `second_reading` reads the headers again with the probes after them (`probes_of`), one set for each macro. Each probe is a function on a line of its own.
 
 A probe answers in one of two ways. Some have a tree to look at, for a type or a value. For most, all that matters is whether the line has an error. `valid_functions` keeps the probes that have none, as `import.valid`.
@@ -103,6 +103,7 @@ The last two are for `__LINE__` and `__func__`, which would give the line and th
 | find the line of an error or a probe | `place` | `clang_getDiagnosticLocation` or `clang_getCursorLocation`, then `clang_getExpansionLocation`. This is the line of the probe and not of the `#define`, and a `#line` does not change it. |
 | walk the tree | `declarations`, `children` | `clang_getTranslationUnitCursor`, `clang_visitChildren` |
 | tell what a node is, and its name | `kind`, `name` | the `kind` of the `CXCursor`, `clang_getCursorSpelling`. For a string literal this is its text. |
+| read what a macro is written as, for its brackets | `tokens` | `clang_getCursorExtent`, `clang_tokenize`, `clang_getTokenSpelling` |
 | skip macros with parameters | `is_function_like` | `clang_Cursor_isMacroFunctionLike` |
 | get a type | `type_`, `shape` | `clang_getCursorType`, then `clang_getPointeeType` and the like |
 | get what a name stands for | `referenced` | `clang_getCursorReferenced` |

@@ -105,6 +105,24 @@ module Functions (F : Ctypes.FOREIGN) = struct
 
   let evaluate = of_cursor "clang_Cursor_Evaluate" (ptr void)
 
+  (* Tokens *)
+
+  let extent = of_cursor "clang_getCursorExtent" Types.range
+
+  let tokenize =
+    foreign "clang_tokenize"
+      (ptr void @-> Types.range
+      @-> ptr (ptr Types.token)
+      @-> ptr uint @-> returning void)
+
+  let token_spelling =
+    foreign "clang_getTokenSpelling"
+      (ptr void @-> Types.token @-> returning Types.cx_string)
+
+  let dispose_tokens =
+    foreign "clang_disposeTokens"
+      (ptr void @-> ptr Types.token @-> uint @-> returning void)
+
   (* What a cursor evaluates to *)
 
   let result_kind =

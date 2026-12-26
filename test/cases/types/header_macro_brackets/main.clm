@@ -1,0 +1,18 @@
+module own = #include "own.h";
+
+int main() {
+    own::BEGIN;
+    own::END;
+    own::OPEN;
+    own::CLOSE;
+    own::INDEX;
+    own::DIGRAPH;
+    own::CROSSED;
+    own::ESCAPE;
+    own::USES_BEGIN;
+    own::USES_USER;
+    own::USES_CALL;
+    own::INITIALIZER;
+    own::SPLIT_BEGIN;
+    return own::ZERO;
+}
