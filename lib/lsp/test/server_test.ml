@@ -464,3 +464,47 @@ let%expect_test "another module with no interface" =
     limit -> store.clm:2:5-2:10
     missing -> nothing
     |}]
+
+let%expect_test "a module in a parent directory" =
+  let main =
+    ( "app/main.clm",
+      "module shape = #include \"../lib/shape\";\n\
+       int f() { return shape::one(); }\n" )
+  in
+  let interface = ("lib/shape.clmi", "int one();\n") in
+  let code = ("lib/shape.clm", "int one() { return 1; }\n") in
+  let places = [ place "app/main.clm" "one" ] in
+  declaration ~saved:[ main; interface; code ] [ main ] places;
+  definition ~saved:[ main; interface; code ] [ main ] places;
+  [%expect
+    {|
+    one -> lib/shape.clmi:1:5-1:8
+    one -> lib/shape.clm:1:5-1:8
+    |}];
+  declaration ~saved:[ main; code ] [ main; interface ] places;
+  definition ~saved:[ main; interface ] [ main; code ] places;
+  [%expect
+    {|
+    one -> lib/shape.clmi:1:5-1:8
+    one -> lib/shape.clm:1:5-1:8
+    |}]
+
+let%expect_test "files opened through a symbolic link" =
+  let main =
+    ( "link/main.clm",
+      "module shape = #include \"shape\";\nint f() { return shape::one(); }\n"
+    )
+  in
+  let interface = "int one();\n" in
+  let places = [ place "link/main.clm" "one" ] in
+  let links = [ ("link", "real") ] in
+  declaration ~links ~saved:[ ("real/shape.clmi", interface) ] [ main ] places;
+  declaration ~links
+    ~saved:[ ("real/other.clm", "") ]
+    [ main; ("link/shape.clmi", interface) ]
+    places;
+  [%expect
+    {|
+    one -> real/shape.clmi:1:5-1:8
+    one -> link/shape.clmi:1:5-1:8
+    |}]

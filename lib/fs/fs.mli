@@ -12,6 +12,13 @@ val exists : Path.t -> bool
 val canonicalize : Path.t -> Path.t
 (** The absolute path without symlinks or [..]. Something has to be there. *)
 
+val canonicalize_file : Path.t -> Path.t
+(** The same for a file that may not be there, as one that is open in an editor
+    may not be saved yet. Its directory has to be. *)
+
+val canonicalize_file_opt : Path.t -> Path.t option
+(** {!canonicalize_file}, or [None] if it fails. *)
+
 val is_executable : Path.t -> bool
 (** Whether it is a file that this process can run. *)
 

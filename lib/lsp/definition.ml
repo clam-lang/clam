@@ -83,10 +83,10 @@ let of_module goal doc analysis module_ =
   | [] -> in_files goal doc analysis (module_in module_) |> Option.to_list
   | files -> List.filter_map (fun file -> in_header { file; offset = 0 }) files
 
-let location encoding { path; text; span } =
-  Types.Location.create
-    ~uri:(Types.DocumentUri.of_path (Path.to_string path))
-    ~range:(Text_pos.range (Text_pos.make encoding text) span)
+let location (doc : Document.t) { path; text; span } =
+  let positions = Text_pos.make (Text_pos.encoding doc.positions) text in
+  Types.Location.create ~uri:(Document.uri_of doc path)
+    ~range:(Text_pos.range positions span)
 
 let at goal (doc : Document.t) position =
   Result.to_option doc.analysis
@@ -98,4 +98,4 @@ let at goal (doc : Document.t) position =
               of_symbol goal doc analysis symbol |> Option.to_list
           | Module module_ -> of_module goal doc analysis module_))
   |> Option.value ~default:[]
-  |> List.map (location (Text_pos.encoding doc.positions))
+  |> List.map (location doc)

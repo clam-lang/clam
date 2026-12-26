@@ -9,6 +9,7 @@
 - `Declarations` finds the names at a file's top level by symbol, since a `Modules.t` has no positions.
 - A declaration is looked for in the interfaces first, and a definition in the code. A check reads only the interfaces of other modules, so `Document.implementation` analyses the `.clm` of one when a definition in it is asked for. A module's symbols are numbered the same each time it is read, so the symbol is found there by its id. What the `.clm` does not have, as a type with a body in the `.clmi`, is defined in the `.clmi`.
 - What a C header declares is found in `header_places` of the analysis, and a module of C headers goes to each header it names (`Modules.header_files`). A place there is an offset, so `Definition` reads the header to find the line. It gives the start of the name only, as a macro can declare a name that is not written there.
+- A place is given by the URI that the client has for its file, if that is open, and otherwise by the URI of the canonical path (`Document.uri_of`).
 - `Text_pos` converts positions, which count bytes if the client offers UTF-8 and otherwise UTF-16 code units.
 
 Not there yet: members and cases, hover for a type or an enumerator declared in a function, the place of a C name that is not implemented, and options such as `-I` and `-D`.
