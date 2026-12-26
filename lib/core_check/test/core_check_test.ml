@@ -160,6 +160,36 @@ let%expect_test "a value that is not constant" =
     (pointers (Address_of (Deref (Constant (Null (Pointer (Integer int)))))));
   [%expect {| p#1: expected the address of a variable in `&*nullptr` |}]
 
+let%expect_test "the cast of an address" =
+  let src =
+    "type S = struct { char a; int b; }; S s = { 1, 2 }; int* p = &s.b;"
+  in
+  let ({ symbol; ty; _ } : variable) = List.hd (lowered src).variables in
+  let s = Address_of (Global { global = Native symbol; ty }) in
+  let int_pointer = Pointer (Integer int) in
+  with_value src (fun _ -> Cast (int_pointer, Cast (Pointer Void, s)));
+  [%expect {| ok |}];
+  with_value src (fun _ -> s);
+  [%expect {| p#2: expected `int*`, found `S@9*` |}];
+  with_value src (fun _ -> Cast (Pointer Void, s));
+  [%expect {| p#2: expected `int*`, found `void*` |}];
+  let member : member = { index = 0; name = Some "a"; is_bit_field = false } in
+  let member_of pointer =
+    Address_of (Member { place = Deref pointer; member; ty = Integer int })
+  in
+  with_value src (fun _ -> member_of (Cast (Pointer ty, s)));
+  [%expect {| p#2: expected `char`, found `int` in `((S@9*)&s#1)->a` |}];
+  with_value src (fun _ ->
+      Address_of
+        (Element
+           ( Deref
+               (Cast
+                  ( Pointer (Array { element = Integer int; length = 1 }),
+                    Constant (Null (Pointer Void)) )),
+             number Integer.size 0 )));
+  [%expect
+    {| p#2: expected the address of a variable in `&(*(int[1]*)nullptr)[0]` |}]
+
 let%expect_test "the address of a bit-field" =
   let src = "type S = struct { unsigned b : 3; }; void f(S s) {}" in
   let member : member = { index = 0; name = Some "b"; is_bit_field = true } in

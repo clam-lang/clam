@@ -18,7 +18,7 @@ An expression becomes the statements that have its effects, then a Core expressi
 - An operation that can fail a check has the position of its operator, for the message.
 - `p ?? q` becomes a `Select`, with `p` held in a temporary, as it is both tested and used.
 - A temporary has the type that `Core_type.of_expr` gives for its value. The type of a member is looked up in the struct that its place has (`member_ty`), and stored on the `Member` or `Payload`.
-- `T*?` and `T*` are one type in Core. A `Coerce` between types that differ there, as to `void*`, becomes a `Cast`.
+- `T*?` and `T*` are one type in Core. A `Coerce` between types that differ there, as to `void*`, becomes a `Cast`. In a constant, `Constant.eval` has recorded it, as an `As` in the path of an address or the type of a string or a function, and each becomes a `Cast` there. `Lower` never adds one to make a constant fit its variable, as that would hide a wrong address from `Core_check`.
 - Arithmetic on floating types is a `Floating_arith`, which cannot fail a check and has no position. The negative of one is a `Floating_negate` and not a subtraction from zero, which would lose the sign of a zero.
 - The place that is assigned to is found before the right side is evaluated. If the right side has effects, the pointer or slice that leads to the place, and each checked index, is held in a temporary (`held_place`).
 - The values of a struct or a union are evaluated in the order written and put where its `layout` says.
