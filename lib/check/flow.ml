@@ -33,6 +33,9 @@ let go_on t facts = t.here <- facts
 let start t = go_on t nothing
 let stop t = go_on t { t.here with reach = Unreachable }
 
+(* A branch that changes nothing leaves the set itself, however large it is. *)
+let join sets a b = if a == b then a else sets a b
+
 let either a b =
   match (a.reach, b.reach) with
   | Unreachable, _ -> b
@@ -40,8 +43,8 @@ let either a b =
   | Reachable, Reachable ->
       {
         reach = Reachable;
-        unset = Set.union a.unset b.unset;
-        present = Set.inter a.present b.present;
+        unset = join Set.union a.unset b.unset;
+        present = join Set.inter a.present b.present;
         fallthrough =
           (match (a.fallthrough, b.fallthrough) with
           | Marked, Marked -> Marked
