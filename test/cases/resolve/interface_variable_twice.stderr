@@ -1,0 +1,12 @@
+error: the name `x` is declared multiple times
+    ┌─ interface_variable_twice.clmi:2:5
+  1 │  int x;
+    │      - previous declaration of `x` here
+  2 │  int x;
+    │      ^ `x` redeclared here
+error: the name `y` is declared multiple times
+    ┌─ interface_variable_twice.clmi:5:12
+  4 │  extern int y;
+    │             - previous declaration of `y` here
+  5 │  extern int y;
+    │             ^ `y` redeclared here

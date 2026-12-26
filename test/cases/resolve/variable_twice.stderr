@@ -1,0 +1,18 @@
+error: the name `x` is declared multiple times
+    ┌─ variable_twice.clm:2:12
+  1 │  extern int x;
+    │             - previous declaration of `x` here
+  2 │  extern int x;
+    │             ^ `x` redeclared here
+error: the name `y` is declared multiple times
+    ┌─ variable_twice.clm:5:5
+  4 │  int y = 1;
+    │      - previous declaration of `y` here
+  5 │  int y = 1;
+    │      ^ `y` redeclared here
+error: the name `A` is declared multiple times
+    ┌─ variable_twice.clm:11:17
+ 10 │  type E = enum { A };
+    │                  - previous declaration of `A` here
+ 11 │  type F = enum { A };
+    │                  ^ `A` redeclared here
