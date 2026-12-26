@@ -176,18 +176,12 @@ module Make (E : EXPR) (D : DECL) = struct
     for_items st;
     finish st m C.ForList
 
-  (* A statement that starts with a name is a declaration by how it begins,
-     and is read once, as what it is. *)
-  let declares st =
-    match nth st 0 with
-    | Token.Ident _ -> Lookahead.begins_declaration st (position st)
-    | k -> D.declaration_only_first k
-
   let for_init st =
     let m = open_ st in
     if at st Token.Semi then empty st m
-    else if declares st then
-      D.declaration_after_attributes st m ~attributes:Bare ~level:Block_level
+    else if D.declares st then
+      let attributes = Attrs.attributes st in
+      D.declaration_after_attributes st m ~attributes ~level:Block_level
     else for_init_list st m
 
   (* A clause can be empty, and none starts with the `{` of the body. *)
@@ -309,12 +303,14 @@ module Make (E : EXPR) (D : DECL) = struct
     D.declaration_after_attributes st m ~attributes ~level:Block_level;
     Declaration_item
 
-  (* A name starts a label, a declaration or an expression. *)
+  (* A name starts a label, a declaration or an expression. What it starts is
+     a declaration by how it begins, and is read once, as what it is. *)
   and name_item st m ~attributes =
     if nth st 1 = Token.Colon then (
       labeled st m;
       Statement_item)
-    else if declares st then declaration st m ~attributes
+    else if Lookahead.begins_declaration st (position st) then
+      declaration st m ~attributes
     else (
       expr_stmt st m;
       Statement_item)

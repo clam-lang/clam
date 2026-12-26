@@ -98,6 +98,10 @@ module type DECL = sig
   val declaration_after_attributes :
     state -> mark -> attributes:attributes -> level:level -> unit
 
+  val declares : state -> bool
+  (** Whether a declaration begins here, where an expression or an assignment
+      could be too: the first clause of a [for]. *)
+
   val header_declaration : state -> header
   (** After the [(] of [if], [switch] or [while]: a declaration if one begins
       here, up to its [;], or up to the [)] when it is the condition. *)

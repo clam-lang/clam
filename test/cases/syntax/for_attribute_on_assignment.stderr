@@ -1,0 +1,4 @@
+error: expected a variable name, found `=`
+    ┌─ for_attribute_on_assignment.clm:2:29
+  2 │      for ([[maybe_unused]] i = 0; i < 3; i++) { }
+    │                              ^ expected a variable name
