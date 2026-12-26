@@ -316,8 +316,9 @@ let convert st (from : Ty.t) (into : Ty.t) value ~at : Core.expr =
 let in_range st (t : Ty.t) range value ~at =
   Core.In_range { ty = integer_type t; value; range; at = position st at }
 
-(* A result that is stored where it was read. *)
-let stored st (target : Typed.place) t value ~at =
+(* A result that is stored where it was read, as the type that is there. *)
+let stored st (target : Typed.place) t ~computed_in result ~at =
+  let value = convert st computed_in t result ~at in
   match target with
   | Member (_, { range = Some range; _ }) -> in_range st t range value ~at
   | Member (_, { range = None; _ }) | Variable _ | Deref _ | Element _ -> value
@@ -672,7 +673,7 @@ and step st t
   let changed old =
     let old = convert st t computed_in old ~at in
     let result = arith st computed_in op old (one computed_in) ~at in
-    stored st target t (convert st computed_in t result ~at) ~at
+    stored st target t ~computed_in result ~at
   in
   let kept = temporary st (ty t) in
   match (value, volatility) with
@@ -820,9 +821,8 @@ let assign st
       match in_order st [ old; expr st value ] with
       | before, [ old; value ] ->
           let result = arith st computed_in op old value ~at in
-          let changed = convert st computed_in target_ty result ~at in
-          setup @ before
-          @ [ write place (stored st target target_ty changed ~at) volatility ]
+          let changed = stored st target target_ty ~computed_in result ~at in
+          setup @ before @ [ write place changed volatility ]
       | _ -> failwith "two operands became another number")
 
 (* Where `break` and `continue` lead. *)
