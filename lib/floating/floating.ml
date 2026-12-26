@@ -335,12 +335,7 @@ let compare (op : Operator.compare) a b =
   match (order a b, op) with
   | None, Ne -> true
   | None, (Lt | Gt | Le | Ge | Eq) -> false
-  | Some order, Lt -> order < 0
-  | Some order, Gt -> order > 0
-  | Some order, Le -> order <= 0
-  | Some order, Ge -> order >= 0
-  | Some order, Eq -> order = 0
-  | Some order, Ne -> order <> 0
+  | Some order, _ -> Operator.holds op order
 
 (* Text *)
 
