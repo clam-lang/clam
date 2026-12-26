@@ -5,10 +5,11 @@ module C = Cst
 module Make (E : EXPR) (D : DECL) = struct
   (* Bracket suffixes read in C order within a run, so what comes before a
      suffix matters. *)
-  type previous = Bracket | Not_bracket
+  type previous = Bracket | Parameters | Neither
   type seen = No_params | Some_params
   type length = Sized | Unsized
   type tag = Rejected | Accepted
+  type suffixes = { qualifier : Token.t option; last : previous }
   type read = { qualifier : Token.t option; kind : type_kind }
 
   let native_tag st ~keyword =
@@ -283,6 +284,12 @@ module Make (E : EXPR) (D : DECL) = struct
 
   let first a b = match a with Some _ -> a | None -> b
 
+  let kind_of tag last =
+    match (tag, last) with
+    | Rejected, _ -> Rejected_tag
+    | Accepted, Parameters -> Function_type
+    | Accepted, (Bracket | Neither) -> Other_type
+
   let rec type_ st = ignore (read_type st)
 
   and type_in_definition st =
@@ -302,14 +309,11 @@ module Make (E : EXPR) (D : DECL) = struct
         let before = qualifiers st in
         let tag = specifier st in
         let after = qualifiers st in
-        let qualifier =
-          suffixes st ~previous:Not_bracket ~qualifier:(first before after)
+        let { qualifier; last } =
+          suffixes st ~previous:Neither ~qualifier:(first before after)
         in
         finish st m C.Type;
-        let kind =
-          match tag with Rejected -> Rejected_tag | Accepted -> Other_type
-        in
-        { qualifier; kind })
+        { qualifier; kind = kind_of tag last })
 
   and qualifiers st =
     let start = current st in
@@ -492,8 +496,9 @@ module Make (E : EXPR) (D : DECL) = struct
   and needs_no_name st kind ~specifier =
     match (kind, specifier, previous st) with
     | Rejected_tag, _, _ -> true
-    | Other_type, (Token.Struct | Token.Union), Some Token.RBrace -> true
-    | Other_type, _, _ -> false
+    | (Function_type | Other_type), (Token.Struct | Token.Union), Some RBrace ->
+        true
+    | (Function_type | Other_type), _, _ -> false
 
   and fields st ~ty =
     field st ~ty;
@@ -554,30 +559,30 @@ module Make (E : EXPR) (D : DECL) = struct
     match (nth st 0, nth st 1) with
     | Token.Star, _ ->
         ignore (leaf st C.PointerSuffix);
-        suffixes st ~previous:Not_bracket ~qualifier:None
+        suffixes st ~previous:Neither ~qualifier:None
     | Token.Question, _ ->
         ignore (leaf st C.OptionalSuffix);
-        suffixes st ~previous:Not_bracket ~qualifier:None
+        suffixes st ~previous:Neither ~qualifier:None
     | Token.QuestionQuestion, _ ->
         optional_twice st;
         ignore (leaf st C.ErrorTree);
-        suffixes st ~previous:Not_bracket ~qualifier:None
+        suffixes st ~previous:Neither ~qualifier:None
     | Token.LBracket, Token.RBracket ->
         array_suffix st;
         suffixes st ~previous:Bracket ~qualifier:None
     | Token.LBracket, _ ->
         array_suffix st;
         suffixes st ~previous:Bracket ~qualifier
-    | Token.LParen, Token.Star -> qualifier
+    | Token.LParen, Token.Star -> { qualifier; last = previous }
     | Token.LParen, _ ->
         fn_suffix st;
         after_fn_suffix st;
-        suffixes st ~previous:Not_bracket ~qualifier:None
+        suffixes st ~previous:Parameters ~qualifier:None
     | _ when at_qualifier st ->
         let added = qualifiers st in
         qualifiers_after_suffix st ~previous;
-        suffixes st ~previous:Not_bracket ~qualifier:(first qualifier added)
-    | _ -> qualifier
+        suffixes st ~previous:Neither ~qualifier:(first qualifier added)
+    | _ -> { qualifier; last = previous }
 
   (* `f(a)::T` can only be a member of a functor application. *)
   and after_fn_suffix st =
@@ -588,7 +593,7 @@ module Make (E : EXPR) (D : DECL) = struct
   and qualifiers_after_suffix st ~previous =
     match previous with
     | Bracket -> if at st Token.LBracket then qualifier_in_array_run st
-    | Not_bracket -> ()
+    | Parameters | Neither -> ()
 
   and array_suffix st =
     let m = open_ st in

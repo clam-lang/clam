@@ -1,0 +1,26 @@
+error: expected a variable name, found `=`
+    ┌─ variable_without_name_after_type.clm:2:17
+  2 │      typeof(int) = 3;
+    │                  ^ expected a variable name
+error: expected a variable name, found `;`
+    ┌─ variable_without_name_after_type.clm:3:20
+  3 │      typeof(x) const;
+    │                     ^ expected a variable name
+error: expected a variable name, found `;`
+    ┌─ variable_without_name_after_type.clm:4:13
+  4 │      int(int);
+    │              ^ expected a variable name
+    = note: what comes before this is a function type
+    = help: if the parentheses hold the name, remove them
+error: expected a variable name, found `;`
+    ┌─ variable_without_name_after_type.clm:5:17
+  5 │      int(int) a, ;
+    │                  ^ expected a variable name
+error: `_BitInt` is not supported yet
+    ┌─ variable_without_name_after_type.clm:7:1
+  7 │  _BitInt(8);
+    │  ^^^^^^^ not supported yet
+error: expected a variable name, found `;`
+    ┌─ variable_without_name_after_type.clm:7:11
+  7 │  _BitInt(8);
+    │            ^ expected a variable name
