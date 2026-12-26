@@ -133,7 +133,7 @@ let rec pp_constant naming ppf = function
   | Integer_value { value; _ } -> Z.pp_print ppf value
   | Floating_value { value; _ } -> Floating.pp_value ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
-  | Null _ -> Format.pp_print_string ppf "null"
+  | Null _ -> Format.pp_print_string ppf "nullptr"
   | Function global -> Format.fprintf ppf "&%a" (pp_global naming) global
   | Address address -> pp_address naming ppf address
   | Text { units; _ } -> pp_units ppf units

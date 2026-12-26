@@ -6,11 +6,11 @@ int asserted(Node* n) {
 
 Node* defaulted(Node* n, Node* other) {
   Node* %3 = n;
-  return (%3 != null) ? %3 : other;
+  return (%3 != nullptr) ? %3 : other;
 }
 
 int narrowed(Node* n) {
-  if (!(n != null)) { return 0; }
+  if (!(n != nullptr)) { return 0; }
   return n->value;
 }
 
@@ -18,7 +18,7 @@ int length(Node* n) {
   int count;
   count = 0;
   l7: loop {
-    if (n != null) {} else { break l7; }
+    if (n != nullptr) {} else { break l7; }
     int %9 = count;
     count = %9 + 1;
     n = n->next;
