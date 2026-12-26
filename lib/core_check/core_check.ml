@@ -133,6 +133,15 @@ let expect_payload env outer case found =
   | Some ty -> expect ty found
   | None -> disagrees "the case has no payload"
 
+let expect_case env outer case ~tag ~payload:found ~check =
+  let expected, _ = cases env outer in
+  expect (Integer expected) (Integer tag);
+  match (payload env outer case, found) with
+  | Some ty, Some value -> check ty value
+  | None, None -> ()
+  | Some _, None -> disagrees "the payload is missing"
+  | None, Some _ -> disagrees "the case has no payload"
+
 let is_member = function Whole _ | Bits _ -> true | Padding _ -> false
 
 (* The fields that a struct has a value for. *)
@@ -202,7 +211,9 @@ and parts_of_expr env = function
       iter_pairs ~what:"members" expect_in_field (fields env id) values
   | Make_union { id; member; value } ->
       expect_member env (Struct id) member (expr env value)
-  | Make_case { id; case; tag; payload } -> make_case env id case tag payload
+  | Make_case { id; case; tag; payload } ->
+      expect_case env (Struct id) case ~tag ~payload ~check:(fun ty value ->
+          expect ty (expr env value))
   | Make_array { element; values } ->
       List.iter (fun value -> expect element (expr env value)) values
   | Zero ty -> expect_aggregate ty
@@ -260,15 +271,6 @@ and parts_of_place env : place -> unit = function
       | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
         | Function_pointer | Struct _ | Slice _ ) as ty ->
           expect_kind "an array" ty)
-
-and make_case env id case tag payload_ =
-  let expected, _ = cases env (Struct id) in
-  expect (Integer expected) (Integer tag);
-  match (payload env (Struct id) case, payload_) with
-  | Some ty, Some value -> expect ty (expr env value)
-  | None, None -> ()
-  | Some _, None -> disagrees "the payload is missing"
-  | None, Some _ -> disagrees "the case has no payload"
 
 and cast ~from ~into =
   if not (is_castable ~from ~into) then
@@ -338,14 +340,8 @@ and parts_of_constant env ty = function
       match body_of env ty with
       | Alternatives fields -> in_field env (nth fields member.index) value
       | Members _ | Cases _ -> expect_kind "a union" ty)
-  | Case_value { case; tag; payload = value } -> (
-      let expected, _ = cases env ty in
-      expect (Integer expected) (Integer tag);
-      match (payload env ty case, value) with
-      | Some ty, Some value -> constant env ty value
-      | None, None -> ()
-      | Some _, None -> disagrees "the payload is missing"
-      | None, Some _ -> disagrees "the case has no payload")
+  | Case_value { case; tag; payload } ->
+      expect_case env ty case ~tag ~payload ~check:(constant env)
   | Array_value values -> (
       match ty with
       | Array { element; length } ->
