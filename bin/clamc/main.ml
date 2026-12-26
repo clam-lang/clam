@@ -8,7 +8,7 @@ let front_end src =
 let render ({ path; text; diagnostics } : Driver.source) =
   let file = Report.file ~name:path text in
   diagnostics
-  |> List.map (fun d -> Report.render ~color:false file d ^ "\n")
+  |> List.map (fun d -> Report.render file d ^ "\n")
   |> String.concat ""
 
 let report source = prerr_string (render source)

@@ -39,7 +39,7 @@ let clamp { text; _ } (sp : Source.Span.t) =
   let start = within sp.start in
   Source.Span.make start (max start (within sp.stop))
 
-let render ~color file (d : Source.Diagnostic.t) =
+let render file (d : Source.Diagnostic.t) =
   let { source; shift } =
     (match d.location with
       | At span -> span :: List.map (fun (span, _) -> span) d.related
@@ -96,7 +96,7 @@ let render ~color file (d : Source.Diagnostic.t) =
       (G.Diagnostic.Message.create d.message)
   in
   let config =
-    { Grace_ansi_renderer.Config.default with use_ansi = Some color }
+    { Grace_ansi_renderer.Config.default with use_ansi = Some false }
   in
   Format.asprintf "%a"
     (fun ppf d -> Grace_ansi_renderer.pp_diagnostic ~config ppf d)
