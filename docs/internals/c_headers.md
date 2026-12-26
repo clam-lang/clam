@@ -118,6 +118,49 @@ The C of a module includes the headers of what it uses (`Core.t` has a `C_includ
 - What a header defines as `static` is a symbol for each list of headers.
 - When a module uses more than one import, `C_headers.combine` reads their headers together. An error there is the module's, and so is a `static` function or variable that is then defined in another place.
 
+### The C that we generate
+
+The bodies of functions and the macros of a header are not translated. The generated C includes the header, and only constants and the layouts of structs are copied out of it. With this header:
+
+```c
+static int ticks;
+static inline int tick(void) { return ++ticks; }
+int* where(void);
+struct point { int x; int y; };
+struct point origin(void);
+void move(struct point* p);
+#define SUM (1 + 2)
+#define TICK (tick(), 3)
+#define PLACE (*where())
+#define COUNTER ticks
+```
+
+each use becomes, with shorter names than the real ones:
+
+| Clam | C | Why |
+|---|---|---|
+| `own::tick()` | `(tick)()` | The parentheses keep a macro `tick(...)` from being used in its place. |
+| `own::SUM` | `3` | A constant is its value. |
+| `own::TICK` | `int tmp = ((tick(), 3));` | An expression is its expansion, evaluated once for each use. |
+| `own::PLACE = 5;` | `int* tmp = (int*)&((*where())); (*tmp) = 5;` | A place is used through its address, also taken once. |
+| `own::COUNTER` | `(*(int*)&(ticks))` | It is another name for the variable. |
+| `struct own::point p;` | `struct clam_point p;` | A struct of our own with the same layout, as an array in it is a value in Clam. |
+| `own::move(&p);` | `(move)((void*)(&p));` | The two structs are different types in C, so a pointer is cast. |
+| `p = own::origin();` | `p = *(struct clam_point*)(typeof((origin)())[1]){(origin)()};` | A struct passed or returned by value is read through a pointer to the other type. |
+
+The header is included after `clam.h`. One in quotes is included by its full path if that exists, and one in angle brackets as it was written:
+
+```c
+#include "clam.h"
+#if __has_include("/home/me/project/own.h")
+#include "/home/me/project/own.h"
+#else
+#include "own.h"
+#endif
+```
+
+A module that uses only constants and types of a header does not include it, as nothing in its C names the header.
+
 ## The binding
 
 `ctypes` generates C, so the C compiler checks each function against clang's header. It does not check the callback of `clang_visitChildren`, which is given structs by value: every field of `CXCursor` must be described, even if it is not read.
