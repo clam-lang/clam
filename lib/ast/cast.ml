@@ -227,8 +227,8 @@ let stmt n =
   | Module_expr _ | Part ->
       None
 
-(* A declaration or an expression that is not an error: where a node holds
-   both, an error tree is neither's. *)
+(* In a node that can hold a declaration and an expression, an error tree could
+   be either, so it is not taken for the declaration. *)
 let decl_written n =
   match category n with
   | Decl d -> Some d
