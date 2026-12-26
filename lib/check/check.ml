@@ -100,10 +100,8 @@ let names_other_than names e =
   let is_known path =
     match Path.segments path with
     | [ token ] ->
-        List.exists
-          (fun ({ name; _ } : Interface.Elaborate.named) ->
-            Option.equal String.equal (Token.name token) (Some name))
-          names
+        Token.name token
+        |> Option.exists (fun name -> String.Map.mem name names)
     | _ -> false
   in
   find_all
@@ -150,9 +148,9 @@ let integer_constant st use e : Interface.Elaborate.constant_value option =
 
 (* What the names in a constant expression stand for. *)
 let constants module_ names =
-  let add interface (index, ({ name; known } : Interface.Elaborate.named)) =
+  let add interface
+      (index, (name, ({ ty; value } : Interface.Elaborate.constant_value))) =
     let symbol = Symbol.make module_ ~index name in
-    let { ty; value } : Interface.Elaborate.constant_value = known in
     let kind = Interface.Constant (Integer_constant { ty; value }) in
     let values =
       Symbols.add symbol
@@ -161,7 +159,7 @@ let constants module_ names =
     in
     { interface with values }
   in
-  names
+  String.Map.bindings names
   |> List.mapi (fun index named -> (index, named))
   |> List.fold ~init:Interface.empty add
 
@@ -178,10 +176,10 @@ let only_written_in e names =
     |> List.concat_map Path.segments
     |> List.filter_map Token.name
   in
-  let is_written ({ name; _ } : Interface.Elaborate.named) =
-    List.exists (String.equal name) written
-  in
-  List.filter is_written names
+  written
+  |> List.filter_map (fun name ->
+      String.Map.find_opt name names |> Option.map (fun known -> (name, known)))
+  |> String.Map.of_list
 
 let rec constant target use ~names e =
   let names = only_written_in e names in

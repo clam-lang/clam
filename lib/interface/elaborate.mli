@@ -12,16 +12,13 @@ type use = Length | Enumerator | Width  (** of a bit-field *)
 
 type constant_value = { ty : Integer.t; value : Z.t }
 
-type named = { name : string; known : constant_value }
-(** An enumerator, for the values of those after it. *)
-
 type constant =
   use ->
-  names:named list ->
+  names:constant_value String.Map.t ->
   Ast.expr ->
   (constant_value, Source.Diagnostic.t list) result
 (** The value of a constant expression, or what is wrong with it. [names] are
-    those it can have in it. *)
+    the enumerators it can have in it. *)
 
 type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
 (** An enumerator, which is a constant where the body of its enum is. *)
