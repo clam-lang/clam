@@ -208,18 +208,18 @@ let%expect_test "structs and pointers" =
     int f(B* p, void* v) {
       B* %3 = p;
       int %2 = f(p, v);
-      (*%3).a.n = %2;
+      %3->a.n = %2;
       B* %4 = p;
-      int %6 = (*%4).a.n;
+      int %6 = %4->a.n;
       int %5 = f(p, (void*)p);
-      (*%4).a.n = %6 + %5;
+      %4->a.n = %6 + %5;
       B* %8 = p;
       B %7 = extern:g();
       *%8 = B{A{p, 1}, %7.b};
-      if (nonzero((*p).a.next)) {}
+      if (nonzero(p->a.next)) {}
       B* %9 = p;
-      int %10 = (*%9).a.n;
-      (*%9).a.n = %10 + 1;
+      int %10 = %9->a.n;
+      %9->a.n = %10 + 1;
       return %10;
     }
     |}]
@@ -376,8 +376,8 @@ let%expect_test "volatile" =
       }
       S* %24 = s;
       unsigned long %25 = index(n, 4);
-      int %26 = read volatile (*%24).c[%25];
-      write volatile (*%24).c[%25] = %26 - 1;
+      int %26 = read volatile %24->c[%25];
+      write volatile %24->c[%25] = %26 - 1;
       S copy;
       S %28 = read volatile *s;
       copy = %28;
@@ -519,7 +519,7 @@ let%expect_test
       } else if (!(a < b)) {
         return ~(a + b);
       } else {
-        (*s).a = (*s).m[index(1, 2)][index(a, 3)];
+        s->a = s->m[index(1, 2)][index(a, 3)];
         return (int)(long)a;
       }
     }
@@ -550,7 +550,7 @@ let%expect_test "types" =
                   default: break l7;
                 }
               }
-              fail("no case");
+              fail "no case";
             }
             return 0;
           }
@@ -564,5 +564,19 @@ let%expect_test "types" =
           return 2;
         }
       }
+    }
+    |}]
+
+let%expect_test "an arrow is one dereference" =
+  show
+    "type S = struct { int a; S*? next; S*[2] both; }; int f(S* p, S** q) { \
+     (*p).a = (**q).a; return p.next!.next!.a + p.both[1].a; }";
+  [%expect
+    {|
+    type S = struct { int; S*; S*[2]; };
+
+    int f(S* p, S** q) {
+      p->a = (*q)->a;
+      return p->next!->next!->a + p->both[index(1, 2)]->a;
     }
     |}]

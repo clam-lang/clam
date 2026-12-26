@@ -11,5 +11,5 @@ unsigned long address(int* p) {
 }
 
 int* found(unsigned long address%3) {
-  return present((int*)address%3);
+  return ((int*)address%3)!;
 }
