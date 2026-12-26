@@ -27,5 +27,9 @@ val definition_start : Symbol.t -> t -> int option
 val use_at : int -> t -> Symbol.t option
 (** What the path that starts at an offset stands for, as [use]. *)
 
+val next_index : t -> int
+(** The first index that no symbol of the module has, at its top level or in a
+    function. *)
+
 val pp : Format.formatter -> t -> unit
 (** Every definition and use, by position, for tests. *)

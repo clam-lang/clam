@@ -121,7 +121,6 @@ let global tags : global -> C_ast.expr = function
   | Native symbol -> Name (Format.asprintf "%a" pp_native symbol)
   | C_symbol name -> Name (Format.asprintf "clam_extern_%s" name)
   | Header_function { name; _ } -> Header_name name
-  | Unnamed index -> Name (Format.asprintf "clam_unnamed_%d" index)
   | Header_variable { name; ty } ->
       Header_name name |> address |> cast (Pointer (c_ty tags ty)) |> deref
 
@@ -129,7 +128,7 @@ let pp_global tags ppf name = C_print.pp_expr ppf (global tags name)
 
 let pp_symbol ppf = function
   | C_symbol name -> Format.fprintf ppf " CLAM_SYMBOL(\"%s\")" name
-  | Native _ | Header_function _ | Header_variable _ | Unnamed _ -> ()
+  | Native _ | Header_function _ | Header_variable _ -> ()
 
 let failure_text = function
   | No_enumerator -> "no enumerator has the value of the operand of `#to_enum`"
@@ -476,13 +475,9 @@ let pp_import tags ppf = function
         global pp_symbol global
   | Import_header _ -> ()
 
-let storage = function
-  | Unnamed _ -> "static "
-  | Native _ | C_symbol _ | Header_function _ | Header_variable _ -> ""
-
-let pp_variable tags ppf ({ global; ty; value } : variable) =
-  Format.fprintf ppf "%s%a %a = %a;@," (storage global) (pp_ty tags) ty
-    (pp_global tags) global (pp_initial tags) value
+let pp_variable tags ppf ({ symbol; ty; value } : variable) =
+  Format.fprintf ppf "%a %a = %a;@," (pp_ty tags) ty pp_native symbol
+    (pp_initial tags) value
 
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function

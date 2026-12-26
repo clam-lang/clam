@@ -34,8 +34,6 @@ type global =
   | Header_function of { name : string; params : (ty * string) list }
       (** The types of the parameters are given as C writes them too. *)
   | Header_variable of { name : string; ty : ty }
-  | Unnamed of int
-      (** an array of this module that only slices in its variables point to *)
 
 type member = { index : int; name : string option; is_bit_field : bool }
 (** Of a struct, or a case of an enum union, by its place among the members; the
@@ -205,7 +203,7 @@ type fn = {
 }
 
 type variable = {
-  global : global;
+  symbol : Symbol.t;
   ty : ty;
   value : expr;
       (** A constant one: it has nothing that is loaded or computed. The

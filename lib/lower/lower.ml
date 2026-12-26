@@ -3,13 +3,16 @@ module Symbols = Symbol.Map
 type values = Interface.value Symbols.t
 
 type state = {
+  module_ : Symbol.Module_id.t;
+  mutable next_index : int;  (** of a symbol *)
   values : values;
   lines : Source.Lines.t;
   mutable next : int;  (** the next index of a local or a label *)
   mutable locals : Core.local Symbols.t;
   structs : Ty.structs;
   mutable used : values;  (** the top-level names used so far *)
-  mutable unnamed : Core.variable list;  (** the last first *)
+  mutable arrays : Core.variable list;
+      (** what the slices in the values of variables point to, the last first *)
 }
 
 type lowered = { before : Core.stmt list; value : Core.expr }
@@ -317,11 +320,17 @@ let text (t : Ty.t) units : Core.expr =
 
 (* The values of variables *)
 
-(* It is before the variable whose value has its address, as C needs. *)
-let unnamed st ty value : Core.place =
-  let global : Core.global = Unnamed (fresh st) in
-  st.unnamed <- { global; ty; value } :: st.unnamed;
-  Global { global; ty }
+let new_symbol st name =
+  let index = st.next_index in
+  st.next_index <- index + 1;
+  Symbol.make st.module_ ~index name
+
+(* A variable for an array that the program gives no name. Its own is a number,
+   which no name in a program is. *)
+let new_array st ty value : Core.place =
+  let symbol = new_symbol st (string_of_int (fresh st)) in
+  st.arrays <- { symbol; ty; value } :: st.arrays;
+  Global { global = Native symbol; ty }
 
 let address st ({ variable; path } : Typed.address) : Core.expr =
   let step place : Typed.step -> Core.place = function
@@ -377,7 +386,7 @@ and first_of st element : Typed.elements -> Core.expr = function
   | Unnamed [] -> Pointer_to_nothing element
   | Unnamed values ->
       let value = constant_array st element values in
-      let array = unnamed st (Core_type.of_expr value) value in
+      let array = new_array st (Core_type.of_expr value) value in
       Address_of (Element (array, constant_size 0))
   | Starting_at first -> address st first
   | Text_units units -> (
@@ -1095,7 +1104,8 @@ let function_ st ({ symbol; params; result; body } : Typed.fn) : Core.fn =
 
 let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =
   let ty = ty t in
-  { global = global st symbol; ty; value = constant st ty value }
+  ignore (global st symbol);
+  { symbol; ty; value = constant st ty value }
 
 module Body_id = Symbol.Body_id
 
@@ -1141,33 +1151,40 @@ let import symbol (value : Interface.value) : Core.import =
   | C_header _ -> Import_header (types_from_header value.kind)
   | Native | C_symbol -> declaration symbol value
 
+let import_array ({ symbol; ty; _ } : Core.variable) : Core.import =
+  Import_variable (Native symbol, ty)
+
 let header (value : Interface.value) =
   match value.linkage with
   | C_header entity -> Some entity
   | Native | C_symbol -> None
 
 let run ~(interface : Interface.t) ~file ~text
-    ({ functions; variables; structs } : Typed.t) : Core.t =
+    ({ module_; next_index; functions; variables; structs } : Typed.t) : Core.t
+    =
   let st =
     {
+      module_;
+      next_index;
       values = interface.values;
       lines = Source.Lines.of_text text;
       next = 0;
       locals = Symbols.empty;
       structs;
       used = Symbols.empty;
-      unnamed = [];
+      arrays = [];
     }
   in
   let adts = Body_id.Map.mapi adt structs in
   let variables = List.map (variable st) variables in
-  let variables = List.rev_append st.unnamed variables in
+  let arrays = List.rev st.arrays in
   let functions = List.map (function_ st) functions in
   let imports =
     Symbols.bindings st.used
     |> List.map (fun (symbol, value) -> import symbol value)
+    |> List.append (List.map import_array arrays)
   in
   let headers =
     Symbols.bindings st.used |> List.filter_map (fun (_, value) -> header value)
   in
-  { file; adts; imports; headers; variables; functions }
+  { file; adts; imports; headers; variables = arrays @ variables; functions }

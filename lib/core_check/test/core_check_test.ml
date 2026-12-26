@@ -102,8 +102,8 @@ let%expect_test "a type that is stored on a place" =
   [%expect {| f#1: expected `int`, found `long` in `s%0.a` |}];
   with_body "int x = 1; void f() {}" (fun _ ->
       let { variables; _ } = lowered "int x = 1; void f() {}" in
-      let ({ global; _ } : variable) = List.hd variables in
-      let place = Global { global; ty = Integer long } in
+      let ({ symbol; _ } : variable) = List.hd variables in
+      let place = Global { global = Native symbol; ty = Integer long } in
       [ Discard (Load place) ]);
   [%expect {| f#1: expected `int`, found `long` in `x#0` |}]
 
@@ -139,7 +139,9 @@ let%expect_test "the value of a variable" =
 
 let%expect_test "a value that is not constant" =
   let src = "int x = 1;" in
-  let itself ({ global; ty; _ } : variable) = Global { global; ty } in
+  let itself ({ symbol; ty; _ } : variable) =
+    Global { global = Native symbol; ty }
+  in
   with_value src (fun v -> Load (itself v));
   [%expect {| x#0: expected a constant in `x#0` |}];
   with_value src (fun _ ->
@@ -156,10 +158,7 @@ let%expect_test "a value that is not constant" =
   [%expect {| p#1: expected the address of a variable in `&%9` |}];
   with_value src
     (pointers (Address_of (Deref (Constant (Null (Pointer (Integer int)))))));
-  [%expect {| p#1: expected the address of a variable in `&*nullptr` |}];
-  with_value src
-    (pointers (Address_of (Global { global = Unnamed 9; ty = Integer int })));
-  [%expect {| p#1: an unnamed array that is not defined in `%9` |}]
+  [%expect {| p#1: expected the address of a variable in `&*nullptr` |}]
 
 let%expect_test "the address of a bit-field" =
   let src = "type S = struct { unsigned b : 3; }; void f(S s) {}" in

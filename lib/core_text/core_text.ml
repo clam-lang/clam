@@ -90,9 +90,14 @@ and pp_brackets ppf = function
 
 (* Names *)
 
+(* A variable that the compiler made has a number for a name. *)
+let pp_mark ppf name =
+  match name.[0] with '0' .. '9' -> Format.pp_print_char ppf '%' | _ -> ()
+
 (* The number is that in the module, so another module can have the same one. *)
 let pp_symbol naming ppf symbol =
   let name = Symbol.name symbol in
+  pp_mark ppf name;
   match naming with
   | Numbered -> Symbol.pp ppf symbol
   | Repeated { globals; _ } when Names.mem name globals ->
@@ -106,7 +111,6 @@ let pp_global naming ppf = function
   | C_symbol name -> Format.fprintf ppf "extern::%s" name
   | Header_function { name; _ } | Header_variable { name; _ } ->
       Format.fprintf ppf "header::%s" name
-  | Unnamed index -> Format.fprintf ppf "%%%d" index
 
 let pp_local naming ppf ({ index; name; _ } : local) =
   match name with
@@ -400,7 +404,7 @@ let imported = function
 
 let native = function
   | Native symbol -> Some symbol
-  | C_symbol _ | Header_function _ | Header_variable _ | Unnamed _ -> None
+  | C_symbol _ | Header_function _ | Header_variable _ -> None
 
 (* Every function and variable is among the imports, defined here or not. *)
 let global_names imports =
@@ -417,8 +421,8 @@ let pp_import naming ppf = function
         global
   | Import_header _ -> ()
 
-let pp_variable naming ppf ({ global; ty; value } : variable) =
-  Format.fprintf ppf "%a %a = %a;" (pp_ty naming) ty (pp_global naming) global
+let pp_variable naming ppf ({ symbol; ty; value } : variable) =
+  Format.fprintf ppf "%a %a = %a;" (pp_ty naming) ty (pp_symbol naming) symbol
     (pp_expr naming) value
 
 let pp_function module_ globals ppf { symbol; params; result; body } =
@@ -470,15 +474,14 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
   in
   let naming = Repeated module_ in
   let defined =
-    List.filter_map (fun ({ global; _ } : variable) -> native global) variables
+    List.map (fun ({ symbol; _ } : variable) -> symbol) variables
     @ List.map (fun ({ symbol; _ } : fn) -> symbol) functions
     |> Symbol.Set.of_list
   in
   let is_from_elsewhere import =
     match imported import with
     | Some (Native symbol) -> not (Symbol.Set.mem symbol defined)
-    | Some (C_symbol _ | Header_function _ | Header_variable _ | Unnamed _) ->
-        true
+    | Some (C_symbol _ | Header_function _ | Header_variable _) -> true
     | None -> false
   in
   let imports = List.filter is_from_elsewhere imports in
@@ -498,7 +501,6 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     groups
 
 let pp_ty = pp_ty Numbered
-let pp_global = pp_global Numbered
 let pp_expr = pp_expr Numbered
 let pp_place = pp_place Numbered
 let pp_stmt ppf = Format.fprintf ppf "@[<v>%a@]" (pp_stmt Numbered)
