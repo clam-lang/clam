@@ -144,10 +144,10 @@ error: a braced initializer for `int` is not implemented yet
     ┌─ unions.clm:53:18
  53 │      U braces = { { 1 } };
     │                   ^^^^^ 
-error: nested designators are not implemented yet
-    ┌─ unions.clm:54:18
+error: designator of a member in initializer of `int`
+    ┌─ unions.clm:54:20
  54 │      U nested = { .i.x = 1 };
-    │                   ^^^^^^^^ 
+    │                     ^^ not a struct or a union
 error: cannot assign to this expression
     ┌─ unions.clm:55:5
  55 │      (U){ 1 }.i = 2;

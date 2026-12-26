@@ -67,6 +67,9 @@ val no_designated_member : Source.Span.t -> Ty.t -> Diagnostic.t
 val no_designated_element : Source.Span.t -> Ty.t -> Diagnostic.t
 (** Of a designator `[n]` for what is no array. *)
 
+val designator_inside : Source.Span.t -> Ty.t -> Diagnostic.t
+(** Of one that goes into an enum union or a slice. *)
+
 val index_out_of_bounds : Source.Span.t -> Ty.t -> Diagnostic.t
 (** Of a designator. *)
 
@@ -74,9 +77,12 @@ val braced_scalar : Source.Span.t -> Ty.t -> Diagnostic.t
 val braced_unknown : Source.Span.t -> Diagnostic.t
 val too_many_members : Source.Span.t -> Ty.t -> Diagnostic.t
 
+type step = Member of string | Element of int
+
 type missing =
-  | Member of string
-  | Elements of { first : int; last : int }  (** and those between them *)
+  | Part of step list  (** by the path to it *)
+  | Elements of { within : step list; first : int; last : int }
+      (** and those between them *)
   | One_of of missing list  (** the members of an anonymous union *)
 
 val missing_elements :

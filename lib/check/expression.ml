@@ -576,34 +576,48 @@ let rec add (ty : Ty.t) path index given =
 let given_in part parts =
   Indices.find_opt (index_of part) parts |> Option.map (fun (_, given) -> given)
 
-let rec missing_in st (ty : Ty.t) given : Errors.missing list =
+let step_to { which; _ } : Errors.step list =
+  match which with
+  | Named { name = Some name; _ } -> [ Member name ]
+  | Named { name = None; _ } -> []
+  | Numbered index -> [ Element index ]
+
+(* [within] is the path to what is of type [ty]. *)
+let rec missing_in st (ty : Ty.t) given ~within : Errors.missing list =
   match (ty, given) with
   | _, Whole _ -> []
-  | Array { length; _ }, Parts given -> missing_elements st given ~length
+  | Array { length; _ }, Parts given ->
+      missing_elements st given ~length ~within
   | Union _, Parts given -> (
       match Indices.choose_opt given with
-      | Some (_, ({ ty; _ }, given)) -> missing_in st ty given
+      | Some (_, (part, given)) -> missing_in_part st part given ~within
       | None -> (
-          match missing_members st ty given with
+          match missing_members st ty given ~within with
           | [] -> []
           | names -> [ One_of names ]))
-  | _, Parts given -> missing_members st ty given
+  | _, Parts given -> missing_members st ty given ~within
 
-and missing_members st ty given =
+and missing_in_part st part given ~within =
+  missing_in st part.ty given ~within:(within @ step_to part)
+
+and missing_members st ty given ~within =
   parts st ty |> List.of_seq
   |> List.concat_map (fun (part : part) ->
       match (given_in part given, part.which) with
-      | Some given, _ -> missing_in st part.ty given
-      | None, Named { name = Some name; _ } -> [ Errors.Member name ]
+      | Some given, _ -> missing_in_part st part given ~within
+      | None, Named { name = Some _; _ } ->
+          [ Errors.Part (within @ step_to part) ]
       | None, (Named { name = None; _ } | Numbered _) ->
-          missing_in st part.ty (Parts Indices.empty))
+          missing_in_part st part (Parts Indices.empty) ~within)
 
-and missing_elements st given ~length =
+and missing_elements st given ~length ~within =
   let gap first next =
-    if first < next then [ Errors.Elements { first; last = next - 1 } ] else []
+    if first < next then [ Errors.Elements { within; first; last = next - 1 } ]
+    else []
   in
-  let add index (({ ty; _ } : part), given) (next, missing) =
-    (index + 1, missing_in st ty given :: gap next index :: missing)
+  let add index (part, given) (next, missing) =
+    ( index + 1,
+      missing_in_part st part given ~within :: gap next index :: missing )
   in
   let next, missing = Indices.fold add given (0, []) in
   gap next length :: missing |> List.rev |> List.concat
@@ -1111,7 +1125,7 @@ and braced st b ~(expected : Ty.t) =
 
 and braced_whole st b span ty =
   let ({ given; values; _ } as filled) = filled st b ty in
-  match missing_in st ty given with
+  match missing_in st ty given ~within:[] with
   | [] ->
       typed
         (Members { values = List.rev values; layout = layout st ty given })
@@ -1130,7 +1144,7 @@ and braced_slice st b span ty element =
         Indices.max_binding_opt elements
         |> Option.fold ~none:0 ~some:(fun (index, _) -> index + 1)
       in
-      match missing_elements st elements ~length with
+      match missing_elements st elements ~length ~within:[] with
       | [] ->
           let values = List.rev values in
           let elements = element_layouts st elements in
@@ -1212,7 +1226,8 @@ and designated_case st b item span ty id =
       report st (Errors.case_not_named span ty);
       rejected ()
   | _ :: _ :: _ ->
-      ignore (not_implemented_at st item "nested designators are");
+      report_at st (Ast.span item) (fun span ->
+          Errors.designator_inside span ty);
       rejected ()
 
 and designated_case_name st ty id designator =
@@ -1246,8 +1261,10 @@ and initialized st ty item ({ given; values; count; rest; _ } as filled) ~shown
   let position =
     match Init_item.designators item with
     | [] -> positional st item filled ~shown
-    | [ designator ] -> designated st ty designator ~shown
-    | _ :: _ :: _ -> not_implemented_at st item "nested designators are"
+    | first :: inside ->
+        Option.bind
+          (designated st ty first ~shown)
+          (designated_inside st inside)
   in
   let rejected () =
     ignore (sub st ~expected:Error (Init_item.value item));
@@ -1317,10 +1334,23 @@ and positional st item { rest; given; _ } ~shown =
               Errors.too_many_members span shown);
           None)
 
+(* Where the rest of the designators lead from a position. *)
+and designated_inside st designators position =
+  match designators with
+  | [] -> Some position
+  | next :: inside ->
+      Option.bind (designated st position.ty next ~shown:position.ty)
+        (fun { path; ty } ->
+          designated_inside st inside { path = position.path @ path; ty })
+
 (* The part of a [ty] that a designator names. *)
 and designated st (ty : Ty.t) designator ~shown =
   match (ty, Designator.designation designator) with
   | _, None | Error, _ -> None
+  | (Enum_union _ | Slice _), Some _ ->
+      report_at st (span designator) (fun span ->
+          Errors.designator_inside span ty);
+      None
   | (Struct id | Union id), Some (Designate_member token) ->
       designated_member st ty id token |> Option.map position_of
   | Array { element; length }, Some (Designate_index e) ->
