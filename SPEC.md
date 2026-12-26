@@ -156,7 +156,7 @@ parameter-type:
 - A value of type `T*` is never null. C23's null pointer conversions (6.3.2.3) do not apply to it.
 - `T*?` is a pointer that may be null. It has the representation of the C pointer type `T*`, with the null pointer as the empty value.
 - `nullptr` is the only null pointer constant. `0` and `(void*)0` are not.
-- `void*` is C's pointer to `void`: it cannot be dereferenced, and it is not a pointer to the empty struct.
+- `void*` is a pointer to the empty struct, and C's pointer to `void` is the same type. `*p` is then `{}`. **Unspecified**: `sizeof(void)`, and an index into a `void*` or arithmetic on one, for which clang and GCC take the size of `void` to be 1 and not 0.
 
 ### Optionals
 
@@ -198,7 +198,7 @@ parameter-type:
 - A bit-field is C23's: `unsigned int ready : 1;`. Its type is an integer type, `bool` or an enumerated type. That a value stored in it is one it can represent is checked (see Checks), where C23 keeps the low bits: `f.mode = x & 7` keeps them. A read has the declared type. It has no address. One with no name is padding, and `: 0` starts a new unit.
 - A bit-field of an enumerated type must have room for every enumerator. As in C compilers, it is laid out as unsigned if the type has no fixed underlying type and no negative enumerator, and otherwise as its underlying type: one bit is enough for `enum { OFF, ON }`, but not for `enum : int { OFF, ON }`, where it holds only -1 and 0.
 - `struct {}` is valid. It has size 0 and exactly one value, written `{}`.
-- `void` denotes one empty struct type, as if every module contained `type void = struct {};`. It is a complete object type: `sizeof(void)` is 0, and a variable, member or parameter may have type `void`.
+- `void` denotes one empty struct type, as if every module contained `type void = struct {};`. It is a complete object type of size 0, and a variable, member or parameter may have type `void`.
 - A member of size 0 takes no space in its struct or union.
 - A value of size 0 cannot be passed to or returned from a C function by value.
 
