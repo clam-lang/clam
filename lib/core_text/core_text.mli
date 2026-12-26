@@ -9,6 +9,6 @@ val pp_place : Format.formatter -> Core.place -> unit
 val pp_stmt : Format.formatter -> Core.stmt -> unit
 
 val pp : Format.formatter -> Core.t -> unit
-(** The whole module. A name has a number after it only if something else in the
-    function has the name too, as [x%1]. The other functions here can't tell, so
-    they number every one. *)
+(** The whole module. A name has a number after it only if something else has it
+    too, as [x%1]. The other functions here can't tell, so they number every
+    one. *)
