@@ -231,6 +231,8 @@ type fn = {
 type variable = { symbol : Symbol.t; ty : Ty.t; value : constant }
 
 type t = {
+  module_ : Symbol.Module_id.t;
+  next_index : int;  (** the first that no symbol of the module has *)
   functions : fn list;
   variables : variable list;
   structs : Ty.structs;  (** every struct and enum union a type here can name *)

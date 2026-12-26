@@ -18,12 +18,9 @@ let within pp part f =
 (* The first import of each. One from a header says its type itself. *)
 type imports = { native : import Symbol.Map.t; c : import String.Map.t }
 
-module Indexes = Map.Make (Int)
-
 type env = {
   adts : adt Body_id.Map.t;
   imports : imports;
-  unnamed : ty Indexes.t;
   result : ty;  (** of the function *)
 }
 
@@ -178,7 +175,7 @@ let by_global imports =
         | Native symbol ->
             { others with native = Symbol.Map.add symbol import native }
         | C_symbol name -> { others with c = String.Map.add name import c }
-        | Header_function _ | Header_variable _ | Unnamed _ -> others)
+        | Header_function _ | Header_variable _ -> others)
     | Import_header _ -> others
   in
   List.fold_right add imports
@@ -187,16 +184,12 @@ let by_global imports =
 let import_of { imports = { native; c }; _ } = function
   | Native symbol -> Symbol.Map.find_opt symbol native
   | C_symbol name -> String.Map.find_opt name c
-  | Header_function _ | Header_variable _ | Unnamed _ -> None
+  | Header_function _ | Header_variable _ -> None
 
 let variable_ty env global =
   match global with
   | Header_variable { ty; _ } -> ty
   | Header_function _ -> disagrees "a function is not a variable"
-  | Unnamed index -> (
-      match Indexes.find_opt index env.unnamed with
-      | Some ty -> ty
-      | None -> disagrees "an unnamed array that is not defined")
   | Native _ | C_symbol _ -> (
       match import_of env global with
       | Some (Import_variable (_, ty)) -> ty
@@ -320,7 +313,7 @@ and scalar env = function
         (Function_pointer (function_signature env global))
         (Function_pointer signature)
   | Function { global = Header_function _; _ } -> ()
-  | Function { global = Header_variable _ | Unnamed _; _ } ->
+  | Function { global = Header_variable _; _ } ->
       disagrees "a variable is not a function"
   | Null ty -> expect_pointer ty
 
@@ -443,42 +436,27 @@ let function_ env ({ symbol; params; result; body } : fn) =
   | Some (Import_variable _ | Import_header _) | None -> ());
   List.iter (stmt { env with result }) body
 
-let variable env ({ global; ty; value } : variable) =
-  expect (variable_ty env global) ty;
+let variable env ({ symbol; ty; value } : variable) =
+  expect (variable_ty env (Native symbol)) ty;
   expect ty (expr env value);
   expect_constant value
 
-let by_index variables =
-  let add unnamed ({ global; ty; _ } : variable) =
-    match global with
-    | Unnamed index -> Indexes.add index ty unnamed
-    | Native _ | C_symbol _ | Header_function _ | Header_variable _ -> unnamed
-  in
-  List.fold ~init:Indexes.empty add variables
-
-let definition global check =
+let definition symbol check =
   let located reason =
-    raise (Found (Format.asprintf "%a: %s" Core_text.pp_global global reason))
+    raise (Found (Format.asprintf "%a: %s" Symbol.pp symbol reason))
   in
   match check () with
   | () -> ()
   | exception (Disagrees reason | Found reason) -> located reason
 
 let run ({ adts; imports; variables; functions; _ } : t) =
-  let env =
-    {
-      adts;
-      imports = by_global imports;
-      unnamed = by_index variables;
-      result = Void;
-    }
-  in
+  let env = { adts; imports = by_global imports; result = Void } in
   match
     List.iter
-      (fun (v : variable) -> definition v.global (fun () -> variable env v))
+      (fun (v : variable) -> definition v.symbol (fun () -> variable env v))
       variables;
     List.iter
-      (fun (f : fn) -> definition (Native f.symbol) (fun () -> function_ env f))
+      (fun (f : fn) -> definition f.symbol (fun () -> function_ env f))
       functions
   with
   | () -> Ok ()
