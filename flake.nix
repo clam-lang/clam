@@ -45,6 +45,11 @@
           packages = [
             pkgs.ocamlPackages.utop
             pkgs.ocamlformat
+            (pkgs.ocamlPackages.buildDunePackage {
+              pname = "ocaml-index";
+              inherit (pkgs.ocamlPackages.merlin) version src;
+              buildInputs = [ pkgs.ocamlPackages.merlin-lib ];
+            })
           ];
         };
       });
