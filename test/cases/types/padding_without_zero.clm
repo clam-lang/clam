@@ -1,0 +1,7 @@
+type E = enum { A = 1, B = 2 };
+type Named = struct { E : 3; E e : 3; };
+type Anonymous = struct { int x; struct { E : 3; E inner; }; };
+
+Named named = {};
+Anonymous anonymous = {};
+Named[2] several = {};

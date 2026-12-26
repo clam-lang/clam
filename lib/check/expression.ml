@@ -494,9 +494,7 @@ let without_zero st id = Ty.field_without_zero (structs st) (enums st) id
 let positions st (ty : Ty.t) =
   match ty with
   | Struct id | Union id ->
-      Ty.fields (structs st) id
-      |> List.mapi (fun index field -> (index, field))
-      |> List.filter (fun (_, field) -> not (Ty.is_padding field))
+      Ty.members (structs st) id
       |> List.map (fun (index, (field : Ty.field)) ->
           { path = [ field_member index field ]; slot = field.slot })
   | _ -> failwith "the members of another type"

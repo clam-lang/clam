@@ -1,0 +1,14 @@
+error: missing member in initializer of `Named`
+    ┌─ padding_without_zero.clm:5:15
+  5 │  Named named = {};
+    │                ^^ missing `e`
+    = note: `{}` cannot make every member zero: `e` has type `E`, which has no zero
+error: missing members in initializer of `Anonymous`
+    ┌─ padding_without_zero.clm:6:23
+  6 │  Anonymous anonymous = {};
+    │                        ^^ missing `x` and `inner`
+    = note: `{}` cannot make every member zero: `inner` has type `E`, which has no zero
+error: missing elements in initializer of `Named[2]`
+    ┌─ padding_without_zero.clm:7:20
+  7 │  Named[2] several = {};
+    │                     ^^ expected 2 values, found 0

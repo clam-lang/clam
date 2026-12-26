@@ -31,9 +31,7 @@ let field ({ name; slot; _ } : Ty.field) =
 
 let body keyword (types : Interface.t) id =
   let fields =
-    Ty.fields types.structs id
-    |> List.filter (fun field -> not (Ty.is_padding field))
-    |> List.map field
+    Ty.members types.structs id |> List.map (fun (_, member) -> field member)
   in
   String.concat "\n" (((keyword ^ " {") :: fields) @ [ "}" ])
 
