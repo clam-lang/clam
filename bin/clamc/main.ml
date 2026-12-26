@@ -1,36 +1,16 @@
 open Cmdliner
 
-let front_end src =
-  let lexed = Lexer.run src in
-  let _tree, parse_diagnostics = Parser.parse_file lexed.tokens in
-  lexed.diagnostics @ parse_diagnostics
-
 let render ({ path; text; diagnostics } : Driver.source) =
   let file = Report.file ~name:path text in
   diagnostics
   |> List.map (fun d -> Report.render file d ^ "\n")
   |> String.concat ""
 
-let report source = prerr_string (render source)
 let failed = 2
-
-let exit_status diagnostics =
-  if List.exists Source.Diagnostic.is_error diagnostics then failed else 0
 
 let fail message =
   Format.eprintf "clamc: %s@." message;
   failed
-
-let parse path =
-  match Fs.read path with
-  | exception Sys_error message -> fail message
-  | src ->
-      let name =
-        Path.file_name path |> Option.fold ~none:path ~some:Path.of_string
-      in
-      let diagnostics = Source.Diagnostic.sort_by_position (front_end src) in
-      report { path = name; text = src; diagnostics };
-      exit_status diagnostics
 
 (* Whose errors are printed. *)
 type reported =
@@ -144,7 +124,7 @@ type action = Parse | Resolve | Check | Compile
 
 let run_on path action options emitted reported role output =
   match action with
-  | Parse -> parse path
+  | Parse -> Driver.parse options path |> finish reported path ~f:ignore
   | Resolve -> Driver.resolve options path |> finish reported path ~f:ignore
   | Check -> Driver.check options path |> finish reported path ~f:ignore
   | Compile -> compile options emitted reported role output path

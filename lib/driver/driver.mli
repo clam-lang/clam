@@ -52,6 +52,9 @@ val analyse :
 (** Check a [.clm] or a [.clmi]. A file in [open_files], which gives paths and
     texts, is read from there and need not exist. *)
 
+val parse : options -> Path.t -> (unit outcome, failure) result
+(** Only parse a [.clm] or a [.clmi]. *)
+
 val resolve : options -> Path.t -> (unit outcome, failure) result
 (** Resolve the names of the module in a [.clm] file, against the interfaces of
     the modules it includes. *)
