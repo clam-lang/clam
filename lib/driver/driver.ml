@@ -246,10 +246,8 @@ and read_interface st ~including id path =
 
 let own_interface st id path =
   let path = interface_of path in
-  match (exists st path, Ids.find_opt id st.interfaces) with
-  | false, _ -> None
-  | true, Some interface -> Some interface
-  | true, None -> Some (read_interface st ~including:[] id path)
+  if exists st path then Some (read_interface st ~including:[] id path)
+  else None
 
 (* A module with its names resolved. *)
 type resolved = {
