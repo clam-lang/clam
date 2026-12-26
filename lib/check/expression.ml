@@ -204,15 +204,15 @@ type found = {
 
 let rec find_member st id name =
   Ty.fields (structs st) id
-  |> List.mapi (fun index field -> (field_member index field, field.Ty.slot))
-  |> List.find_map (fun ((member : Typed.member), (slot : Ty.slot)) ->
-      match (member.name, slot.ty) with
+  |> List.find_mapi (fun index ({ slot; _ } as field : Ty.field) ->
+      match (field.name, slot.ty) with
       | Some other, _ when String.equal other name ->
-          Some { through = []; member; slot }
+          Some { through = []; member = field_member index field; slot }
       | None, (Struct inner | Union inner) ->
           find_member st inner name
           |> Option.map (fun found ->
-              { found with through = (member, slot) :: found.through })
+              let through = (field_member index field, slot) in
+              { found with through = through :: found.through })
       | (Some _ | None), _ -> None)
 
 (* Expressions *)
@@ -529,6 +529,12 @@ let rec positions_after st (ty : Ty.t) = function
                   path)
       in
       List.map (fun at -> { at with path = member :: at.path }) within @ after
+
+(* Most often the member is the next one, and the list need not be made again. *)
+let left_after st (ty : Ty.t) path ~rest =
+  match (ty, rest) with
+  | Struct _, Known (next :: after) when List.equal same next.path path -> after
+  | _ -> positions_after st ty path
 
 type clash = Distinct | Same_member | Same_union of Ty.t
 
@@ -1134,7 +1140,7 @@ and braced_members st b span ty id =
          (fun (given, rest) item ->
            match initialized st ty id item ~rest ~given with
            | Some (path, value) ->
-               ((path, value) :: given, Known (positions_after st ty path))
+               ((path, value) :: given, Known (left_after st ty path ~rest))
            | None -> (given, Unknown))
   in
   let given = List.rev given in
