@@ -3,8 +3,6 @@ open Grammar_intf
 module C = Cst
 
 module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
-  type start = C_tag_definition | Other_start
-
   (* Where a declaration is: one in the parentheses of `if` or `switch` can
      end at the `)` instead of a `;`. *)
   type place = Item | In_header
@@ -325,35 +323,28 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         function_end st m ~level ~first:ty.first
     | _ -> variables st m ~ty ~level ~place
 
-  (* `struct name {`, `enum name :`, `struct name;`: C's ways to declare a
-     tag, which the type parser reports. *)
-  let at_c_tag_definition st =
-    match (nth st 0, nth st 1, nth st 2) with
-    | ( (Token.Struct | Token.Union | Token.Enum),
-        Token.Ident _,
-        (Token.LBrace | Token.Colon | Token.Semi) ) ->
-        C_tag_definition
-    | _ -> Other_start
-
   (* C23's `const auto x = e;` has no type, so its qualifiers belong to the
      declaration. *)
   let rec auto_type st =
     specifiers st;
     if Option.is_some (T.qualifiers st) then auto_type st
 
-  (* A C tag definition needs no name after it, as it has been reported. *)
   let typed_declaration st m ~level ~place =
     let infers_type = Lookahead.infers_type st (position st) in
     specifiers st;
-    let start = at_c_tag_definition st in
     let first = position st in
-    if infers_type then auto_type st else T.type_ st;
-    match (start, nth st 0) with
-    | C_tag_definition, Token.Semi ->
+    let kind =
+      if infers_type then (
+        auto_type st;
+        Other_type)
+      else T.type_kind st
+    in
+    match (kind, nth st 0) with
+    | Rejected_tag, Token.Semi ->
         advance st;
         finish st m C.VarDecl;
         With_semi
-    | (C_tag_definition | Other_start), _ ->
+    | (Rejected_tag | Other_type), _ ->
         after_type st m ~ty:{ first; last = position st } ~level ~place
 
   let declaration_after_attributes st m ~attributes ~level =

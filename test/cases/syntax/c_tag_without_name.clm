@@ -1,0 +1,13 @@
+enum union S { int a; };
+const struct S { int a; };
+struct m::s { int x; };
+enum union m::S { int a; };
+enum union S;
+static const struct S;
+type T = struct {
+    enum E { A };
+    const struct S { int a; };
+    struct m::s { int x; };
+    struct S;
+};
+struct m::s;

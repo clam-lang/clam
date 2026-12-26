@@ -345,7 +345,7 @@ Each is a choice the documents do not make, to confirm with the language owner. 
 - The type of a compound literal is given by the AST as it was read, a type or the neutral form. Only a type is meaningful there.
 - An anonymous member is one whose type starts with `struct` or `union` and ends with its body. `const struct { ... };` needs a name (`member_without_name.clm`).
 - An attribute list keeps C23's empty entries, so `[[a,]]` parses, while every other list rejects a trailing comma except enumerators and braced initializers (`list_trailing_comma.clm`, `trailing_comma_allowed.clm`).
-- `struct foo;` is reported once as C's forward declaration (`c_tag_forward_declaration.clm`).
+- `struct foo;` is reported once as C's forward declaration (`c_tag_forward_declaration.clm`). `Types.type_kind` says when a type had such a tag, and then no name is expected before the `;` (`c_tag_without_name.clm`).
 - OCaml's `sig ... end` gets no message of its own (`module_type_ocaml_sig.clm`).
 - The parentheses after the `while` of a `do` are read as those of `if`, `switch` and `while`, and a declaration there is then reported. So `do { } while (a ? b = c : d);` is an error, though `SPEC.md` gives that header as an expression (`do_while_declaration.clm`).
 - `T xs[3];` and `T f(U x) { ... }` in a block are read as declarations, to be reported as C's array declarator and as a function in a block. Neither is an expression, so no program changes its meaning (`block_c_array_declarator.clm`, `function_in_block.clm`).
