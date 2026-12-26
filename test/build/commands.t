@@ -26,6 +26,23 @@ The compiler takes one module.
   clamc: `--runtime-header` takes no file
   [2]
 
+Each stage names a file as it was given:
+
+  $ mkdir dir && echo 'int a = ;' > dir/wrong.clm
+  $ clamc -fparse-only dir/wrong.clm
+  error: expected an expression, found `;`
+      ┌─ dir/wrong.clm:1:9
+    1 │  int a = ;
+      │          ^ expected an expression
+  [2]
+  $ clamc -fresolve-only dir/wrong.clm
+  error: expected an expression, found `;`
+      ┌─ dir/wrong.clm:1:9
+    1 │  int a = ;
+      │          ^ expected an expression
+  [2]
+  $ rm -r dir
+
 What it writes compiles with `clam.h` beside it:
 
   $ mkdir by_hand && clamc f.clm -o by_hand/f.c

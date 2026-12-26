@@ -94,7 +94,7 @@ type parsed = {
 let read st path =
   match open_text st path with Some text -> text | None -> Fs.read path
 
-let parse st path =
+let parse_file st path =
   let text = read st path in
   let lexed = Lexer.run text in
   let tree, diagnostics = Parser.parse_file lexed.tokens in
@@ -225,7 +225,7 @@ and include_module st ~including ~from name =
 
 (* A module as others see it, from its {!interface_file}. *)
 and read_interface st ~including id path =
-  let parsed = parse st path in
+  let parsed = parse_file st path in
   let include_ = include_ st ~including:(id :: including) ~from:path in
   let names, name_diagnostics =
     match origin_of path with
@@ -268,7 +268,7 @@ let resolve_module st path =
   require_implementation path;
   let id = id_of path in
   let interface = own_interface st id path in
-  let parsed = parse st path in
+  let parsed = parse_file st path in
   let include_ = include_ st ~including:[ id ] ~from:path in
   let names, name_diagnostics =
     Modules.of_implementation id
@@ -342,6 +342,11 @@ let start options f =
   with_state options ~open_files:Path.Map.empty @@ fun st ->
   let output = f st in
   outcome st output
+
+let parse options path =
+  start options @@ fun st ->
+  finish st (parse_file st path) [];
+  Some ()
 
 let resolve options path =
   start options @@ fun st ->
@@ -526,7 +531,7 @@ type scanned = { implementation : Path.t; interfaces : Path.t list }
 (* A module is known here by the path of its [.clm], which may not be there. *)
 
 let included_by st path =
-  Ast.File.decls (parse st path).file
+  Ast.File.decls (parse_file st path).file
   |> List.filter_map Modules.included_module
   |> List.map (included_module ~from:path)
 
