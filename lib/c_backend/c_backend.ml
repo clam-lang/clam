@@ -135,7 +135,7 @@ let failure_text = function
   | No_enumerator -> "no enumerator has the value of the operand of `#to_enum`"
   | No_case -> "the `switch` has no case for the value of its enum"
 
-let text element units =
+let text tags element units ~ty =
   let text : C_ast.text =
     match Integer.width element with
     | 8 -> Bytes (units |> List.map Char.chr |> List.to_seq |> String.of_seq)
@@ -143,7 +143,7 @@ let text element units =
     | 32 -> Units { prefix = "U"; units }
     | _ -> failwith "a character of another width"
   in
-  cast (Pointer (Integer element)) (Text text)
+  cast (c_ty tags ty) (Text text)
 
 (* The tag and the payload of an enum union. *)
 let case_fields (case : member) tag payload : C_ast.field list =
@@ -155,11 +155,16 @@ let pointer_to_nothing tags element =
   cast (c_ty tags (Pointer element)) (Alignof (c_ty tags element))
 
 let address_of tags { global = variable; path } =
+  let address_of : C_ast.expr -> C_ast.expr = function
+    | Unary (Deref, pointer) -> pointer
+    | place -> address place
+  in
   let step e : step -> C_ast.expr = function
     | To_member m -> member e m
     | To_element index -> Index (Member (e, "clam_0"), int index)
+    | As ty -> deref (cast (c_ty tags (Pointer ty)) (address_of e))
   in
-  List.fold ~init:(global tags variable) step path |> address
+  List.fold ~init:(global tags variable) step path |> address_of
 
 let rec constant tags : constant -> C_ast.init = function
   | Bool_value b -> Value (Bool_literal b)
@@ -168,7 +173,7 @@ let rec constant tags : constant -> C_ast.init = function
   | Null _ -> Value (cast (Pointer Void) (int 0))
   | Function { global = f; _ } -> Value (cast c_function (global tags f))
   | Address address -> Value (address_of tags address)
-  | Text { element; units } -> Value (text element units)
+  | Text { element; units; ty } -> Value (text tags element units ~ty)
   | Struct_value values -> Braces (constants tags values)
   | Union_value { member; value } ->
       Braces [ designated member (constant tags value) ]
@@ -190,7 +195,7 @@ and first_of tags element : elements -> C_ast.expr = function
   | Starting_at address -> address_of tags address
   | Text_units units -> (
       match element with
-      | Integer element -> text element units
+      | Integer width -> text tags width units ~ty:(Pointer element)
       | _ -> failwith "text of what is not a character")
 
 let pp_constant tags ppf value = C_print.pp_init ppf (constant tags value)

@@ -144,23 +144,56 @@ let pp_slice pp_pointer pointer pp_length ppf length =
   Format.fprintf ppf "{.ptr = %a, .len = %a}" pp_pointer pointer pp_length
     length
 
+(* Where a path has led to: a place, or what a pointer that was cast points to. *)
+type reached =
+  | At of (Format.formatter -> unit)
+  | Behind of (Format.formatter -> unit)
+
 let pp_address naming ppf { global; path } =
-  let pp_step ppf = function
-    | To_member member -> pp_member ppf member
-    | To_element index -> Format.fprintf ppf "[%d]" index
+  let pp_pointer ppf = function
+    | At pp_place -> Format.fprintf ppf "&%t" pp_place
+    | Behind pp -> pp ppf
   in
-  Format.fprintf ppf "&%a%a" (pp_global naming) global
-    (fun ppf -> List.iter (pp_step ppf))
-    path
+  let step reached = function
+    | As ty ->
+        Behind
+          (fun ppf ->
+            Format.fprintf ppf "(%a)%a" (pp_ty naming) (Pointer ty) pp_pointer
+              reached)
+    | To_member member ->
+        At
+          (fun ppf ->
+            match reached with
+            | At pp_place -> Format.fprintf ppf "%t%a" pp_place pp_member member
+            | Behind pp ->
+                Format.fprintf ppf "(%t)->%a" pp pp_member_name member)
+    | To_element index ->
+        At
+          (fun ppf ->
+            match reached with
+            | At pp_place -> Format.fprintf ppf "%t[%d]" pp_place index
+            | Behind pp -> Format.fprintf ppf "(*%t)[%d]" pp index)
+  in
+  path
+  |> List.fold ~init:(At (fun ppf -> pp_global naming ppf global)) step
+  |> pp_pointer ppf
+
+(* Only where it was cast. *)
+let pp_cast naming ppf ~from ~into =
+  if from <> into then Format.fprintf ppf "(%a)" (pp_ty naming) into
 
 let rec pp_constant naming ppf = function
   | Integer_value { value; _ } -> Z.pp_print ppf value
   | Floating_value { value; _ } -> Floating.pp_value ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null _ -> Format.pp_print_string ppf "nullptr"
-  | Function { global; _ } -> Format.fprintf ppf "&%a" (pp_global naming) global
+  | Function { global; signature; ty } ->
+      pp_cast naming ppf ~from:(Function_pointer signature) ~into:ty;
+      Format.fprintf ppf "&%a" (pp_global naming) global
   | Address address -> pp_address naming ppf address
-  | Text { units; _ } -> pp_units ppf units
+  | Text { element; units; ty } ->
+      pp_cast naming ppf ~from:(Pointer (Integer element)) ~into:ty;
+      pp_units ppf units
   | Struct_value values | Array_value values ->
       Format.fprintf ppf "{%a}" (pp_commas (pp_constant naming)) values
   | Union_value { member; value } ->

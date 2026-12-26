@@ -8,7 +8,8 @@ let rec pp_constant ppf : Typed.constant -> unit = function
   | Floating_value { value; _ } -> Floating.pp_value ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null_value _ -> Format.pp_print_string ppf "null"
-  | Function_address symbol -> Format.fprintf ppf "&%s" (Symbol.name symbol)
+  | Function_address { symbol; _ } ->
+      Format.fprintf ppf "&%s" (Symbol.name symbol)
   | Address address -> pp_address ppf address
   | Text_value { units; _ } -> pp_units ppf units
   | Struct_value values | Array_value values -> pp_braced ppf values
@@ -41,6 +42,7 @@ and pp_address ppf { variable; path } =
   let pp_step ppf : Typed.step -> unit = function
     | To_member member -> pp_member ppf member
     | To_element index -> Format.fprintf ppf "[%d]" index
+    | As ty -> Format.fprintf ppf ".as(%a)" Ty.pp ty
   in
   Format.fprintf ppf "&%a%a" Symbol.pp variable
     (Format.pp_print_list ~pp_sep:(fun _ () -> ()) pp_step)
@@ -140,7 +142,7 @@ let%expect_test "structs and addresses" =
     b#3 = {{1, 2}, &a#2}
     c#4 = {{0, 0}, null}
     d#5 = &b#3.from.y
-    e#6 = &a#2.x
+    e#6 = &a#2.x.as(void)
     f#7 = null
     h#8 = false
     i#9 = {{3, 4}, &c#4.from}

@@ -83,11 +83,16 @@ let use st symbol =
 
 let global st symbol = global_of symbol (use st symbol)
 
-let pointer_to_function st symbol : Core.constant =
+let pointer_to_function st symbol t : Core.constant =
   let value = use st symbol in
   match value.kind with
   | Function called ->
-      Function { global = global_of symbol value; signature = signature called }
+      Function
+        {
+          global = global_of symbol value;
+          signature = signature called;
+          ty = ty t;
+        }
   | Variable _ | Constant _ | Expression _ ->
       failwith "a pointer to what is not a function"
 
@@ -145,9 +150,9 @@ let rec constant st : Typed.constant -> Core.constant = function
   | Floating_value { ty; value } -> Floating_value { ty; value }
   | Bool_value b -> Bool_value b
   | Null_value t -> Null (ty t)
-  | Function_address symbol -> pointer_to_function st symbol
+  | Function_address { symbol; ty = t } -> pointer_to_function st symbol t
   | Address a -> Address (address st a)
-  | Text_value { element; units } -> Text { element; units }
+  | Text_value { element; units; ty = t } -> Text { element; units; ty = ty t }
   | Array_value values -> Array_value (List.map (constant st) values)
   | Zero_value -> Zero_value
   | Slice_value { element; elements; length } ->
@@ -173,6 +178,7 @@ and address st { variable; path } : Core.address =
   let step : Typed.step -> Core.step = function
     | To_member m -> To_member (member m)
     | To_element index -> To_element index
+    | As t -> As (ty t)
   in
   { global = global st variable; path = List.map step path }
 
@@ -342,12 +348,14 @@ let negate st (t : Ty.t) value ~at : Core.expr =
 
 let text (t : Ty.t) units : Core.expr =
   match t with
-  | Pointer { ty = Integer element; _ } -> Constant (Text { element; units })
+  | Pointer { ty = Integer element; _ } ->
+      Constant (Text { element; units; ty = ty t })
   | Slice { ty = Integer element; _ } ->
       Make_slice
         {
           element = Integer element;
-          pointer = Constant (Text { element; units });
+          pointer =
+            Constant (Text { element; units; ty = Pointer (Integer element) });
           length = constant_size (List.length units);
         }
   | _ -> failwith "a string literal of another type"
@@ -379,7 +387,7 @@ and used st (e : Typed.expr) =
   | Floating value -> pure (floating e.ty value)
   | Bool b -> pure (Constant (Bool_value b))
   | Null -> pure (Constant (Null (ty e.ty)))
-  | Function symbol -> pure (Constant (pointer_to_function st symbol))
+  | Function symbol -> pure (Constant (pointer_to_function st symbol e.ty))
   | Text units -> pure (text e.ty units)
   | Load { place = p; qualifiers = { volatility; _ } } ->
       let { setup; place } = place st p in
