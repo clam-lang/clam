@@ -4,11 +4,10 @@
     modules that include it as it was. *)
 
 type t
-type keyword = Struct | Union
+type kind = Struct | Union | Enum_union
 
-type tag = { keyword : keyword; name : string }
-(** An enum union is a struct in C, and so is what C only declares, as it is not
-    known to be a union. *)
+type tag = { kind : kind; name : string }
+(** What C only declares is a [Struct], as it is not known to be a union. *)
 
 val empty : t
 
