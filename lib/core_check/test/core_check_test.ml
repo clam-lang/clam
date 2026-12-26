@@ -55,6 +55,13 @@ let%expect_test "operands of two types" =
           }));
   [%expect {| f#0: expected `int`, found `long` in `true ? 1 : 1` |}]
 
+let%expect_test "operands that cannot be compared" =
+  with_body "type S = struct { int a; }; bool f(S s) { return true; }" (fun f ->
+      let s = Load (Local (first f)) in
+      [ Return (Some (Compare (Eq, s, s))) ]);
+  [%expect
+    {| f#1: expected a number, a `bool`, or a pointer, found `S@9` in `s%0 == s%0` |}]
+
 let%expect_test "the count of a shift can have another type" =
   with_body "int f() { return 1; }"
     (returning

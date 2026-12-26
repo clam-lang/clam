@@ -183,7 +183,7 @@ let expr_level = function
   | Member_of _ | Make_struct _ | Make_union _ | Make_case _ | Make_array _
   | Zero _ | Make_slice _ | Pointer_to_nothing _ | Slice_pointer _
   | Slice_length _ | Check_position _ | In_range _ | Floating_to_integer _
-  | Assert_present _ | Is_nonzero _ ->
+  | Assert_present _ ->
       Postfix
 
 let pp_parenthesized pp ppf = Format.fprintf ppf "(%a)" pp
@@ -241,7 +241,6 @@ let rec pp_expr naming ppf = function
       pp_infix naming ppf (Floating.operator_text op) lhs rhs
   | Floating_negate e -> Format.fprintf ppf "-%a" (pp_operand Postfix naming) e
   | Compare (op, a, b) -> pp_infix naming ppf (Operator.compare_text op) a b
-  | Is_nonzero e -> Format.fprintf ppf "nonzero(%a)" (pp_expr naming) e
   | Not e -> Format.fprintf ppf "!%a" (pp_operand Prefix naming) e
   | Select { condition; then_; else_ } ->
       let pp_operand = pp_operand Prefix naming in

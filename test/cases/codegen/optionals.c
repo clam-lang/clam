@@ -14,11 +14,11 @@ int clam_optionals_asserted(struct clam_optionals_Node* clam_0_n) {
 
 struct clam_optionals_Node* clam_optionals_defaulted(struct clam_optionals_Node* clam_1_n, struct clam_optionals_Node* clam_2_other) {
     struct clam_optionals_Node* clam_3_tmp = clam_1_n;
-    return ((clam_3_tmp != 0) ? clam_3_tmp : clam_2_other);
+    return ((clam_3_tmp != ((void*)0)) ? clam_3_tmp : clam_2_other);
 }
 
 int clam_optionals_narrowed(struct clam_optionals_Node* clam_4_n) {
-    if ((!(clam_4_n != 0))) {
+    if ((!(clam_4_n != ((void*)0)))) {
         return 0;
     }
     return (*clam_4_n).clam_0;

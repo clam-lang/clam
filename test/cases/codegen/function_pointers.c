@@ -22,7 +22,7 @@ int clam_function_pointers_called() {
 
 int clam_function_pointers_perhaps(clam_function clam_6_op) {
     int clam_8_tmp;
-    if ((clam_6_op != 0)) {
+    if ((clam_6_op != ((void*)0))) {
         int clam_7_tmp = ((int (*)(int, int))clam_6_op)(1, 2);
         clam_8_tmp = clam_7_tmp;
     } else {

@@ -50,6 +50,13 @@ let is_floating = function
 let expect_integer ty = if not (is_integer ty) then expect_kind "an integer" ty
 let expect_pointer ty = if not (is_pointer ty) then expect_kind "a pointer" ty
 
+let expect_comparable = function
+  | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
+    ->
+      ()
+  | (Struct _ | Array _ | Slice _) as ty ->
+      expect_kind "a number, a `bool`, or a pointer" ty
+
 let expect_aggregate = function
   | Struct _ | Array _ -> ()
   | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
@@ -224,11 +231,8 @@ and parts_of_expr env = function
       if not (is_floating ty) then expect_kind "a floating number" ty
   | Compare (_, a, b) ->
       let a = expr env a in
+      expect_comparable a;
       expect a (expr env b)
-  | Is_nonzero operand ->
-      let ty = expr env operand in
-      if not (is_integer ty || is_floating ty || is_pointer ty) then
-        expect_kind "a number or a pointer" ty
   | Not operand -> expect Bool (expr env operand)
   | Select { condition; then_; else_ } ->
       expect Bool (expr env condition);

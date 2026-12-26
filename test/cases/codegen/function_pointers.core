@@ -14,7 +14,7 @@ int called() {
 
 int perhaps(function* op) {
   int %8;
-  if (nonzero(op)) {
+  if (op != null) {
     int %7 = (op as int(int, int))(1, 2);
     %8 = %7;
   } else {
