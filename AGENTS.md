@@ -42,6 +42,10 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 - **No dead code.** Everything in the repository is used by the compiler or its tools now: no module, function, constructor, field, parameter or dependency that nothing uses, none kept for later, and no code that is commented out. A change that removes the last use of something removes the thing too. The compiler does not warn about an unused `val` in an `.mli`, so search for its uses.
 - When you write Clam, in `examples/`, documents and pull requests, declare a local with `auto` wherever its initializer already has the type that you want: `auto entry = find(word);`. Write the type otherwise, as in `size_t i = 0;` and `Point p = { 1, 2 };`. A test can use either.
 
+## Performance
+
+Be careful not to write accidentally quadratic code: the cost for one item must not grow with the number of items, such as a list searched, joined or counted for each one. But do not add significant complexity for speed, unless it saves time that someone would notice on a realistic program. If unsure, see `docs/performance.md`.
+
 ## Structure
 
 - **Avoid special cases.** Don't make one type, function or name behave differently by checking for it. A special case usually hides a missing general rule. If there isn't one, stop and ask; the answer is a language decision.
