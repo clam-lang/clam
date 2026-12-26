@@ -43,7 +43,6 @@ type literal =
   | Boolean of bool
   | Null_pointer
   | Strings of string_literal list  (** next to each other, to be joined *)
-  | Unsupported
 
 and string_literal = { prefix : Token.string_prefix; text : string }
 
@@ -63,7 +62,7 @@ let literal (st : State.t) l =
   | [ False ] -> Boolean false
   | [ Nullptr ] -> Null_pointer
   | String _ :: _ -> Strings (List.filter_map string_literal tokens)
-  | _ -> Unsupported
+  | _ -> failwith "a literal of another kind"
 
 let whole_value st e (whole : Literal.whole) =
   match Literal.integer_type whole with
@@ -696,9 +695,6 @@ and typed_literal st e l =
   | Number value -> number st e value
   | Null_pointer -> typed Null Nullptr
   | Strings strings -> string st e strings
-  | Unsupported ->
-      reject st e (fun span ->
-          Diagnostic.not_implemented span "this kind of literal is")
 
 (* Places *)
 
