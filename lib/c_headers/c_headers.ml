@@ -174,6 +174,9 @@ let integer_of_enumerator child ~enum_type =
 
 type members = { fields : Clang.cursor list; packing : int option }
 
+let is_record cursor =
+  match Clang.kind cursor with Struct | Union -> true | _ -> false
+
 (* What of a type is not implemented, as C writes it. *)
 let rec unsupported position ty =
   let this = Some (Clang.text ty) in
@@ -213,7 +216,7 @@ and unsupported_parameter position ty =
    full. *)
 and complete cursor =
   match Clang.definition cursor with
-  | Some cursor when List.mem (Clang.kind cursor) [ Clang.Struct; Union ] -> (
+  | Some cursor when is_record cursor -> (
       let is_plain field =
         (Option.is_some (Clang.bit_width field)
         || Clang.is_anonymous_member field
@@ -823,7 +826,7 @@ let macro import declared i (name, cursor) =
   |> Option.map (fun probe ->
       let alias =
         Clang.children probe |> List.find_map names
-        |> Option.and_then (fun name -> List.assoc_opt name declared)
+        |> Option.and_then (fun name -> String.Map.find_opt name declared)
       in
       match (alias, depends_on_place import i) with
       | Some entry, _ -> (name, entry)
@@ -905,14 +908,14 @@ let unusable_macros import { readable; unreadable } =
 
 let declare import declarations macros =
   let declared = List.concat_map (declaration import) declarations in
+  let by_name = String.Map.of_list declared in
   let macros =
-    macros |> List.mapi (macro import declared) |> List.filter_map Fun.id
+    macros |> List.mapi (macro import by_name) |> List.filter_map Fun.id
   in
-  let is_declared name = List.mem_assoc name declared in
   let replaces (name, (entry : entry)) =
     match entry with
     | Known _ -> true
-    | Unknown | Not_implemented _ -> not (is_declared name)
+    | Unknown | Not_implemented _ -> not (String.Map.mem name by_name)
   in
   declared @ List.filter replaces macros
 
@@ -957,13 +960,15 @@ let same_place ~root (own : C_include.place) (combined : C_include.place) =
   && (Path.equal own.file combined.file
      || Path.equal (Path.join root own.file) combined.file)
 
+let is_function_or_variable cursor =
+  match Clang.kind cursor with Function | Variable -> true | _ -> false
+
 (* The names of what a header defines that is not the same after the headers of
    another import. *)
 let changed ~root declarations (entities : C_include.entity list) =
   let is_changed ({ text; place; _ } : C_include.entity) =
     let is_it cursor =
-      String.equal (Clang.name cursor) text
-      && List.mem (Clang.kind cursor) [ Clang.Function; Variable ]
+      String.equal (Clang.name cursor) text && is_function_or_variable cursor
     in
     match place with
     | None -> false

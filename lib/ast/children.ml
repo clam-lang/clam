@@ -5,13 +5,13 @@ open Cast
 (* Children. Slots are found by kind, and by the tokens around them, so a
    missing piece gives [None] instead of shifting its neighbours. *)
 
-let is_tok ks = function
-  | Node.Token t -> List.mem t.token.kind ks
+let is_tok kind = function
+  | Node.Token t -> t.token.kind = kind
   | Node.Node _ -> false
 
-let rec drop_through ks = function
+let rec drop_through kind = function
   | [] -> []
-  | c :: rest -> if is_tok ks c then rest else drop_through ks rest
+  | c :: rest -> if is_tok kind c then rest else drop_through kind rest
 
 let trees cs =
   List.filter_map (function Node.Node t -> Some t | Node.Token _ -> None) cs
@@ -34,11 +34,11 @@ let kid_tokens pred n =
 let kid_token pred n =
   find_token (fun (t : Token.t) -> if pred t.kind then Some t else None) n
 
-let rec take_until ks = function
+let rec take_until kind = function
   | [] -> []
-  | c :: rest -> if is_tok ks c then [] else c :: take_until ks rest
+  | c :: rest -> if is_tok kind c then [] else c :: take_until kind rest
 
-let after ks n = drop_through ks (kids n)
+let after kind n = drop_through kind (kids n)
 let is_ident = function Token.Ident _ -> true | _ -> false
 let ident n = kid_token is_ident n
 let child kind n = first_kid (of_kind kind) n

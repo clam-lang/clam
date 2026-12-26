@@ -21,7 +21,7 @@ let show ?interface ?(included = []) src =
     let src =
       match file with
       | Module name ->
-          List.assoc_opt name included |> Option.map (fun src -> (name, src))
+          List.find_opt (fun (other, _) -> String.equal other name) included
       | Headers _ -> None
     in
     match src with

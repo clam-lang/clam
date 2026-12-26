@@ -50,8 +50,8 @@ end
 
 module If_stmt = struct
   let header n = child Cst.CondHeader n
-  let then_ n = kids n |> take_until [ Token.Else ] |> first stmt
-  let else_ n = n |> after [ Token.Else ] |> first stmt
+  let then_ n = kids n |> take_until Token.Else |> first stmt
+  let else_ n = n |> after Token.Else |> first stmt
 end
 
 module Case_label = struct
@@ -71,11 +71,11 @@ module Case_pattern = struct
       | Node.Token t when is_ident t.token.kind -> Some t.token
       | Node.Token _ | Node.Node _ -> None)
 
-  let name n = kids n |> take_until [ Token.LParen ] |> ident_in
+  let name n = kids n |> take_until Token.LParen |> ident_in
 
   let binding n =
-    let inside = after [ Token.LParen ] n in
-    let is_pointer = List.exists (is_tok [ Token.Star ]) inside in
+    let inside = after Token.LParen n in
+    let is_pointer = List.exists (is_tok Token.Star) inside in
     ident_in inside
     |> Option.map (fun token ->
         if is_pointer then Pointer_to token else Copy token)
@@ -105,7 +105,7 @@ module For_stmt = struct
   (* The first clause is always a node, so the condition is what comes after
      it and before the header's own `;`. *)
   let clauses n =
-    match child Cst.ForHeader n |> Option.map (after [ Token.LParen ]) with
+    match child Cst.ForHeader n |> Option.map (after Token.LParen) with
     | Some (Node.Node init :: rest) -> Some (init, rest)
     | Some (Node.Token _ :: _) | Some [] | None -> None
 
@@ -129,12 +129,12 @@ module For_stmt = struct
   let condition n =
     clauses n
     |> Option.and_then (fun (_, rest) ->
-        rest |> take_until [ Token.Semi ] |> first expr)
+        rest |> take_until Token.Semi |> first expr)
 
   let step n =
     clauses n
     |> Option.and_then (fun (_, rest) ->
-        rest |> drop_through [ Token.Semi ] |> first list)
+        rest |> drop_through Token.Semi |> first list)
     |> Option.value ~default:[]
 
   let body n = first_kid stmt n

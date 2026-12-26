@@ -25,7 +25,7 @@ module Module_decl = struct
 
   let ascription n = child Cst.ModuleAscription n
   let body n = child Cst.ModuleBody n
-  let bound n = n |> after [ Token.Eq ] |> first module_expr
+  let bound n = n |> after Token.Eq |> first module_expr
 
   let form n =
     match (params n, body n, bound n) with
@@ -90,7 +90,7 @@ end
 
 module Module_case = struct
   let case = case
-  let module_ n = n |> after [ Token.Colon ] |> first module_expr
+  let module_ n = n |> after Token.Colon |> first module_expr
 end
 
 module Me_switch = struct

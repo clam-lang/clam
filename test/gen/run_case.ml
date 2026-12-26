@@ -153,4 +153,5 @@ let () =
   if String.equal command "compile" then make_portable ~directory stdout_file;
   outputs
   |> List.iter (fun (ext, f) ->
-      if (Unix.stat f).st_size = 0 && not (List.mem ext keep) then Sys.remove f)
+      if (Unix.stat f).st_size = 0 && not (List.exists (String.equal ext) keep)
+      then Sys.remove f)

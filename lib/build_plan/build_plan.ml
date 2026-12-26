@@ -20,15 +20,16 @@ type t = {
 let escape ~special text =
   String.to_seq text
   |> Seq.map (fun c ->
-      if List.mem c special then Format.asprintf "$%c" c else String.make 1 c)
+      if String.contains special c then Format.asprintf "$%c" c
+      else String.make 1 c)
   |> List.of_seq |> String.concat ""
 
 (* In a `build` line. *)
-let path path = Path.to_string path |> escape ~special:[ '$'; ' '; ':' ]
+let path path = Path.to_string path |> escape ~special:"$ :"
 let paths list = List.map path list |> String.concat " "
 
 (* A word of a command, for the shell and then for ninja. *)
-let word text = escape ~special:[ '$' ] (Filename.quote text)
+let word text = escape ~special:"$" (Filename.quote text)
 let words list = List.map word list |> String.concat " "
 let flags letter values = List.map (Format.asprintf "-%s%s" letter) values
 let path_flags letter paths = List.map Path.to_string paths |> flags letter
@@ -138,7 +139,7 @@ let ninja t =
     "# Written by clam. It is written again by each build.\n\
      ninja_required_version = 1.11\n";
     Format.asprintf "builddir = %s\n"
-      (Path.to_string t.build_dir |> escape ~special:[ '$' ]);
+      (Path.to_string t.build_dir |> escape ~special:"$");
     clamc_rules t;
     cc_rule t;
     link_rule t;

@@ -106,12 +106,9 @@ module Expr_field = struct
 end
 
 module Expr_slice = struct
-  let base n = kids n |> take_until [ Token.LBracket ] |> first expr
-
-  let low n =
-    n |> after [ Token.LBracket ] |> take_until [ Token.DotDot ] |> first expr
-
-  let high n = n |> after [ Token.DotDot ] |> first expr
+  let base n = kids n |> take_until Token.LBracket |> first expr
+  let low n = n |> after Token.LBracket |> take_until Token.DotDot |> first expr
+  let high n = n |> after Token.DotDot |> first expr
 end
 
 module Expr_sizeof = struct
@@ -129,7 +126,7 @@ end
 
 module Expr_cast = struct
   let ty n = first_kid operand n
-  let operand n = n |> after [ Token.RParen ] |> first expr
+  let operand n = n |> after Token.RParen |> first expr
 end
 
 module Expr_macro = struct

@@ -183,7 +183,10 @@ let features =
         `-fparse-only` and `-fresolve-only` stop earlier. " ^ Flags.verify_doc)
 
 let action = Term.map action_of features
-let verify = Term.map (List.mem Verify) features
+
+let verify =
+  features
+  |> Term.map (List.exists (function Verify -> true | Only _ -> false))
 
 let input =
   Arg.(

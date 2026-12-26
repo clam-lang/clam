@@ -45,10 +45,15 @@ let include_all ~root = function
           imports
       |> String.concat ""
 
+let equal a b =
+  Path.equal a.directory b.directory
+  && List.equal String.equal a.names b.names
+  && List.equal String.equal a.defines b.defines
+
 let imports entities =
   List.fold ~init:[]
     (fun found { headers; _ } ->
-      if List.mem headers found then found else headers :: found)
+      if List.exists (equal headers) found then found else headers :: found)
     entities
   |> List.rev
 

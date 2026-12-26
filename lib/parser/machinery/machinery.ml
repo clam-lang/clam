@@ -551,7 +551,7 @@ let enclosing_closers st =
 (* A closing bracket that closes nothing the current token is inside. *)
 let at_stray_closer st =
   let k = nth st 0 in
-  closing_bracket k && not (List.mem k (enclosing_closers st))
+  closing_bracket k && not (List.exists (( = ) k) (enclosing_closers st))
 
 (* The [)] or []] of a bracket the current token is inside: it belongs to
    what is around, and is not skipped with what is in the way. A [}] is left
@@ -735,7 +735,9 @@ let further_on_line st ~found =
     | _, None when closing_bracket k -> (
         match close_bracket k open_ with
         | Some outer -> go (i + 1) outer
-        | None -> (not (List.mem k (Lazy.force enclosing))) && go (i + 1) [])
+        | None ->
+            (not (List.exists (( = ) k) (Lazy.force enclosing)))
+            && go (i + 1) [])
     | _, None -> go (i + 1) open_
   and enclosing = lazy (enclosing_closers st) in
   go 0 []

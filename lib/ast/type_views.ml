@@ -31,7 +31,7 @@ end
 
 module Field = struct
   let name = ident
-  let width n = n |> after [ Token.Colon ] |> first expr
+  let width n = n |> after Token.Colon |> first expr
 end
 
 module Member = struct
@@ -44,7 +44,7 @@ end
 module Enumerator = struct
   let name = ident
   let attributes = attributes
-  let value n = n |> after [ Token.Eq ] |> first expr
+  let value n = n |> after Token.Eq |> first expr
 end
 
 module Ty_enum = struct

@@ -64,7 +64,9 @@ let offset_of source { text; nth; _ } =
 let uri directory name = `String ("file://" ^ Filename.concat directory name)
 
 let position directory files place =
-  let source = List.assoc place.file files in
+  let _, source =
+    List.find (fun (name, _) -> String.equal name place.file) files
+  in
   let { Source.Lines.line; column } =
     Source.Lines.position (Source.Lines.of_text source) (offset_of source place)
   in
