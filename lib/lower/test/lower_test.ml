@@ -345,53 +345,55 @@ let%expect_test "volatile" =
       int tmp.4 = volatile((*p.0))
       volatile((*p.0)) = 1
       int* tmp.5 = p.0
-      int tmp.7 = volatile((*tmp.5))
-      int tmp.6 = volatile((*p.0))
-      volatile((*tmp.5)) = (tmp.7 + tmp.6)
-      int* tmp.8 = p.0
-      int tmp.9 = volatile((*tmp.8))
-      volatile((*tmp.8)) = (tmp.9 + 1)
-      int* tmp.10 = p.0
-      int tmp.11 = (volatile((*tmp.10)) + 1)
-      volatile((*tmp.10)) = tmp.11
-      n.3 = tmp.11
-      int tmp.13 = n.3
-      int tmp.12 = volatile((*p.0))
-      n.3 = (tmp.13 + (tmp.12 * n.3))
-      int tmp.16 = volatile((*p.0))
-      bool tmp.17
-      if (tmp.16 > 0)
-        int tmp.15 = volatile((*p.0))
-        tmp.17 = (tmp.15 < 5)
+      int tmp.6 = volatile((*tmp.5))
+      int tmp.8 = tmp.6
+      int tmp.7 = volatile((*p.0))
+      volatile((*tmp.5)) = (tmp.8 + tmp.7)
+      int* tmp.9 = p.0
+      int tmp.10 = volatile((*tmp.9))
+      volatile((*tmp.9)) = (tmp.10 + 1)
+      int* tmp.11 = p.0
+      int tmp.13 = volatile((*tmp.11))
+      int tmp.12 = (tmp.13 + 1)
+      volatile((*tmp.11)) = tmp.12
+      n.3 = tmp.12
+      int tmp.15 = n.3
+      int tmp.14 = volatile((*p.0))
+      n.3 = (tmp.15 + (tmp.14 * n.3))
+      int tmp.18 = volatile((*p.0))
+      bool tmp.19
+      if (tmp.18 > 0)
+        int tmp.17 = volatile((*p.0))
+        tmp.19 = (tmp.17 < 5)
       else
-        tmp.17 = false
-      int tmp.18
-      if tmp.17
-        int tmp.14 = volatile((*p.0))
-        tmp.18 = tmp.14
+        tmp.19 = false
+      int tmp.20
+      if tmp.19
+        int tmp.16 = volatile((*p.0))
+        tmp.20 = tmp.16
       else
-        tmp.18 = 3
-      n.3 = tmp.18
-      loop L19
-        int tmp.21 = volatile((*p.0))
-        if (tmp.21 != 0)
+        tmp.20 = 3
+      n.3 = tmp.20
+      loop L21
+        int tmp.23 = volatile((*p.0))
+        if (tmp.23 != 0)
         else
-          break L19
+          break L21
         block
-      S* tmp.22 = s.1
-      unsigned long tmp.23 = index(n.3, 4)
-      int tmp.24 = volatile((*tmp.22).c[tmp.23])
-      volatile((*tmp.22).c[tmp.23]) = (tmp.24 - 1)
-      S copy.25
-      S tmp.26 = volatile((*s.1))
-      copy.25 = tmp.26
-      int x.27
-      volatile(x.27) = 1
-      int* tmp.29 = volatile((*q.2))
-      int tmp.30 = volatile((*tmp.29))
-      int tmp.31 = tmp.30
-      int tmp.28 = volatile(x.27)
-      return ((tmp.31 + tmp.28) + copy.25.a)
+      S* tmp.24 = s.1
+      unsigned long tmp.25 = index(n.3, 4)
+      int tmp.26 = volatile((*tmp.24).c[tmp.25])
+      volatile((*tmp.24).c[tmp.25]) = (tmp.26 - 1)
+      S copy.27
+      S tmp.28 = volatile((*s.1))
+      copy.27 = tmp.28
+      int x.29
+      volatile(x.29) = 1
+      int* tmp.31 = volatile((*q.2))
+      int tmp.32 = volatile((*tmp.31))
+      int tmp.33 = tmp.32
+      int tmp.30 = volatile(x.29)
+      return ((tmp.33 + tmp.30) + copy.27.a)
     |}]
 
 let%expect_test "what is deferred is at each exit, after the value" =

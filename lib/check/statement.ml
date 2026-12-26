@@ -82,7 +82,7 @@ let locals st = function
       []
 
 let load_variable ({ symbol; ty; volatility; _ } : Typed.local) =
-  typed (Load (Expression.access (Variable symbol) volatility)) ty
+  typed (Load { place = Variable symbol; volatility }) ty
 
 let variable_condition st h
     ({ symbol; ty; initializer_; _ } as variable : Typed.local) =
@@ -136,7 +136,8 @@ let compound_assignment st op ~at ~target (lhs : Expression.side) rhs :
          let compound = Some { Typed.op; at; target_ty; computed_in } in
          [ Typed.Assign { target; compound; value = rhs } ])
 
-let assign st written target ty op ~at value : Typed.stmt list =
+let assign st written (target : Typed.access) ty op ~at value : Typed.stmt list
+    =
   match (op : assign_op) with
   | Assign ->
       let at =
@@ -144,7 +145,7 @@ let assign st written target ty op ~at value : Typed.stmt list =
         |> Option.value ~default:at
       in
       let value = Expression.sub st ~expected:ty value in
-      let value = Expression.stored target value ~at in
+      let value = Expression.stored target.place value ~at in
       [ Assign { target; compound = None; value } ]
   | Compound op ->
       let found = Expression.infer st value in

@@ -238,7 +238,6 @@ and parts_of_expr env = function
 and parts_of_place env : place -> unit = function
   | Local _ -> ()
   | Global { global; ty } -> expect (variable_ty env global) ty
-  | Volatile p -> ignore (place env p)
   | Deref pointer -> expect_pointee (expr env pointer)
   | Pointed_element (pointer, index) ->
       expect_pointee (expr env pointer);
@@ -413,7 +412,9 @@ let rec stmt env s =
   | Declare ({ ty; _ }, value) ->
       within_stmt s (fun () ->
           Option.iter (fun value -> expect ty (expr env value)) value)
-  | Assign (target, value) ->
+  | Read_volatile ({ ty; _ }, source) ->
+      within_stmt s (fun () -> expect ty (place env source))
+  | Assign (target, value) | Write_volatile (target, value) ->
       within_stmt s (fun () -> expect (place env target) (expr env value))
   | Call { result; callee; args } ->
       within_stmt s (fun () -> call env result callee args)

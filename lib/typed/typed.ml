@@ -31,7 +31,7 @@ and desc =
       (** a string literal, by its units: a slice of them, or a pointer to them
           with a zero after them, by the type of the whole *)
   | Function of Symbol.t  (** a pointer to it *)
-  | Load of place  (** the value a place has *)
+  | Load of access  (** the value a place has *)
   | Address_of of place
   | Member_of of { value : expr; member : member }
       (** of a struct or a union that is not in a place *)
@@ -85,7 +85,7 @@ and desc =
       (** [p ?? q]: [value] is an optional, and [default] has the type of the
           whole *)
   | Step of {
-      target : place;
+      target : access;
       direction : direction;
       value : step_value;
       at : Span.t;
@@ -101,13 +101,14 @@ and layout =
 (** What can be assigned to and pointed to: an lvalue. *)
 and place =
   | Variable of Symbol.t
-  | Volatile of place
-      (** what is read or assigned to there is `volatile`. It is the outermost,
-          and is not around a place that is pointed to. *)
   | Deref of expr
   | Member of place * member
   | Element of { base : sequence; index : expr; at : Span.t }
       (** checked, unless [base] is a pointer *)
+
+and access = { place : place; volatility : Ty.volatility }
+(** A place that is read or assigned to. A [Volatile] access happens exactly as
+    often as it is written, and in order with the others. *)
 
 (** What has elements one after another. *)
 and sequence =
@@ -135,7 +136,7 @@ type local = {
 
 type stmt =
   | Local of local
-  | Assign of { target : place; compound : compound option; value : expr }
+  | Assign of { target : access; compound : compound option; value : expr }
   | Expr of expr
   | Return of { value : expr option; deferred : stmt list }
       (** [deferred] runs once the value is known, and does not change it. *)

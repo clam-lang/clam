@@ -22,10 +22,10 @@ val condition : State.t -> Ast.expr option -> Typed.expr * outcomes
 val simple_outcomes : State.t -> Typed.expr -> outcomes
 (** Of a condition that has no conditions in it. *)
 
-val target : State.t -> Ast.expr -> (Typed.place * Ty.t) option
+val target : State.t -> Ast.expr -> (Typed.access * Ty.t) option
 (** The place that an expression names, to be assigned to. *)
 
-val changed : State.t -> Ast.expr -> (Typed.place * Ty.t) option
+val changed : State.t -> Ast.expr -> (Typed.access * Ty.t) option
 (** The same, for what is read first. *)
 
 type side = { written : Ast.expr; value : Typed.expr }
@@ -69,9 +69,6 @@ type found = {
 
 val stored : Typed.place -> Typed.expr -> at:Source.Span.t -> Typed.expr
 (** A value that is assigned there, checked if it is a bit-field. *)
-
-val access : Typed.place -> Ty.volatility -> Typed.place
-(** The place, to read or to assign to. *)
 
 val find_member : State.t -> Ty.Body_id.t -> string -> found option
 (** The member of a struct or a union, or the case of an enum union, with this
