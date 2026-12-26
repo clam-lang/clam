@@ -198,7 +198,4 @@ module type S = sig
   val is_keyword_name : kind -> bool
   (** Whether a token is a name spelled as a keyword, which only a raw
       identifier can be: [`type`]. *)
-
-  val prefix_to_string : string_prefix -> string
-  val pp_string_prefix : Format.formatter -> string_prefix -> unit
 end
