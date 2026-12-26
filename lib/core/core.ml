@@ -1,6 +1,7 @@
 (** A small typed language with no sugar, between the typed tree and the
     backends. Expressions have no effects, except that evaluating one can fail a
-    check. Everything else is a statement, in the order it happens. *)
+    check. Everything else is a statement, in the order it happens: a read of
+    what is `volatile` too. *)
 
 type position = Source.Lines.position
 
@@ -155,9 +156,6 @@ type expr =
 and place =
   | Local of local
   | Global of { global : global; ty : ty }  (** a variable *)
-  | Volatile of place
-      (** the same place, whose reads and writes each happen, once and in order.
-          What is in it is so too. *)
   | Deref of expr
   | Member of { place : place; member : member; ty : ty }
       (** [ty] is the member's own type. A bit-field can be laid out as another
@@ -188,6 +186,10 @@ type stmt =
   | Declare of local * expr option
       (** a new variable each time it is reached *)
   | Assign of place * expr
+  | Read_volatile of local * place
+      (** declares the local, with the value there. This and [Write_volatile]
+          each happen, once and in order. *)
+  | Write_volatile of place * expr  (** as [Assign] *)
   | Call of { result : local option; callee : callee; args : expr list }
       (** declares [result] *)
   | Discard of expr

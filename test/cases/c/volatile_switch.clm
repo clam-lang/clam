@@ -1,0 +1,15 @@
+type Shape = enum union { int side; long area; void none; };
+
+long copied(volatile Shape* s) {
+    switch (*s) {
+        case .side(n): return n;
+        case .area(n): return n;
+        case .none: return 0;
+    }
+}
+void pointed(volatile Shape* s) {
+    switch (*s) {
+        case .side(*n): *n = 1; break;
+        default:
+    }
+}

@@ -61,10 +61,7 @@ let rec of_expr : expr -> ty list = function
 and of_place : place -> ty list = function
   | Local _ | Global _ -> []
   | Deref e -> of_expr e
-  | Volatile place
-  | Member { place; _ }
-  | Tag { place; _ }
-  | Payload { place; _ } ->
+  | Member { place; _ } | Tag { place; _ } | Payload { place; _ } ->
       of_place place
   | Element (place, index) -> of_place place @ of_expr index
   | Pointed_element (pointer, index) -> of_expr pointer @ of_expr index
@@ -78,7 +75,8 @@ let of_callee = function
 
 let rec of_stmt = function
   | Declare ({ ty; _ }, value) -> ty :: of_option of_expr value
-  | Assign (place, e) -> of_place place @ of_expr e
+  | Read_volatile ({ ty; _ }, place) -> ty :: of_place place
+  | Assign (place, e) | Write_volatile (place, e) -> of_place place @ of_expr e
   | Call { result; callee; args } ->
       of_option (fun (local : local) -> [ local.ty ]) result
       @ of_callee callee

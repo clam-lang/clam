@@ -132,7 +132,6 @@ let rec pp_expr ppf = function
 and pp_place ppf : place -> unit = function
   | Local local -> pp_local ppf local
   | Global { global; _ } -> pp_global ppf global
-  | Volatile place -> Format.fprintf ppf "volatile(%a)" pp_place place
   | Deref e -> Format.fprintf ppf "(*%a)" pp_expr e
   | Member { place; member; _ } | Payload { place; member; _ } ->
       Format.fprintf ppf "%a%a" pp_place place pp_member member
@@ -165,6 +164,10 @@ let rec pp_stmt ppf = function
   | Declare (local, Some e) ->
       Format.fprintf ppf "%a = %a" pp_declared local pp_expr e
   | Assign (place, e) -> Format.fprintf ppf "%a = %a" pp_place place pp_expr e
+  | Read_volatile (local, place) ->
+      Format.fprintf ppf "%a = volatile(%a)" pp_declared local pp_place place
+  | Write_volatile (place, e) ->
+      Format.fprintf ppf "volatile(%a) = %a" pp_place place pp_expr e
   | Call { result = None; callee; args } -> pp_call ppf callee args
   | Call { result = Some local; callee; args } ->
       Format.fprintf ppf "%a = " pp_declared local;

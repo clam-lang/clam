@@ -52,7 +52,6 @@ let rec of_expr : expr -> ty = function
 and of_place : place -> ty = function
   | Local { ty; _ } | Global { ty; _ } | Member { ty; _ } | Payload { ty; _ } ->
       ty
-  | Volatile place -> of_place place
   | Deref pointer | Pointed_element (pointer, _) -> pointee (of_expr pointer)
   | Tag { ty; _ } -> Integer ty
   | Element (array, _) -> element (of_place array)

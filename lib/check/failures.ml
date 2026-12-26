@@ -26,7 +26,9 @@ let rec expr (e : expr) =
   | Int _ | Floating _ | Bool _ | Null | Text _ | Function _ | Zeroes | Invalid
     ->
       []
-  | Load p | Address_of p | Step { target = p; _ } -> place p
+  | Load { place = p; _ } | Address_of p | Step { target = { place = p; _ }; _ }
+    ->
+      place p
   | Member_of { value = operand; _ }
   | Coerce operand
   | Bit_not operand
@@ -87,7 +89,7 @@ and position index ~at_most ~at = failure at (Constant.position index ~at_most)
 and place = function
   | Variable _ -> []
   | Deref pointer -> expr pointer
-  | Volatile inner | Member (inner, _) -> place inner
+  | Member (inner, _) -> place inner
   | Element { base; index; at } ->
       first
         (sequence base @ expr index)
@@ -129,7 +131,7 @@ let compound ({ op; at; computed_in; _ } : compound) (value : expr) =
 let rec stmt = function
   | Local l -> local l
   | Assign { target; compound = c; value } ->
-      place target
+      place target.place
       @ first (expr value) (fun () ->
           Option.fold ~none:[] ~some:(fun c -> compound c value) c)
   | Expr e -> expr e

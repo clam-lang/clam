@@ -245,7 +245,7 @@ let pp_read (member : member) ty pp ppf value =
 
 let rec pp_expr tags ppf = function
   | Constant constant -> pp_constant tags ppf constant
-  | Load place -> pp_load tags ppf place
+  | Load place -> pp_load (pp_place tags) ppf place
   | Address_of place -> Format.fprintf ppf "(&%a)" (pp_place tags) place
   | Member_of { value; member; ty } ->
       let pp ppf value =
@@ -305,18 +305,17 @@ let rec pp_expr tags ppf = function
       Format.fprintf ppf "(%a ? %a : %a)" (pp_expr tags) condition
         (pp_expr tags) then_ (pp_expr tags) else_
 
-and pp_load tags ppf place =
+(* [pp_at] writes the place, as an ordinary lvalue or a `volatile` one. *)
+and pp_load pp_at ppf place =
   match place with
-  | Member { member; ty; _ } | Volatile (Member { member; ty; _ }) ->
-      pp_read member ty (pp_place tags) ppf place
-  | Local _ | Global _ | Volatile _ | Deref _ | Tag _ | Payload _ | Element _
+  | Member { member; ty; _ } -> pp_read member ty pp_at ppf place
+  | Local _ | Global _ | Deref _ | Tag _ | Payload _ | Element _
   | Pointed_element _ ->
-      pp_place tags ppf place
+      pp_at ppf place
 
 and pp_place tags ppf : place -> unit = function
   | Local local -> pp_local ppf local
   | Global { global; _ } -> pp_global tags ppf global
-  | Volatile place -> pp_volatile tags ppf place
   | Deref e -> Format.fprintf ppf "(*%a)" (pp_expr tags) e
   | Member { place; member; _ } | Payload { place; member; _ } ->
       Format.fprintf ppf "%a.%a" (pp_place tags) place pp_member member
@@ -334,7 +333,6 @@ and pp_volatile tags ppf : place -> unit = function
   | (Local _ | Global _) as place ->
       Format.fprintf ppf "(*(volatile typeof(%a)*)&%a)" (pp_place tags) place
         (pp_place tags) place
-  | Volatile place -> pp_volatile tags ppf place
   | Deref e ->
       Format.fprintf ppf "(*(volatile typeof(*%a)*)%a)" (pp_expr tags) e
         (pp_expr tags) e
@@ -404,6 +402,12 @@ let rec pp_stmt tags ppf = function
       Format.fprintf ppf "%a = %a;" (pp_declaration tags) local (pp_expr tags) e
   | Assign (place, e) ->
       Format.fprintf ppf "%a = %a;" (pp_place tags) place (pp_expr tags) e
+  | Read_volatile (local, place) ->
+      Format.fprintf ppf "%a = %a;" (pp_declaration tags) local
+        (pp_load (pp_volatile tags))
+        place
+  | Write_volatile (place, e) ->
+      Format.fprintf ppf "%a = %a;" (pp_volatile tags) place (pp_expr tags) e
   | Call { result; callee; args } -> pp_call tags ppf result callee args
   | Discard e -> Format.fprintf ppf "(void)%a;" (pp_expr tags) e
   | If { condition; then_; else_ = [] } ->

@@ -181,15 +181,6 @@ let range_of ({ slot; bits; _ } : Ty.field) =
       Some (Integer.range laid_out_as ~bits:width)
   | _ -> None
 
-let access place (volatility : Ty.volatility) =
-  match (volatility, place) with
-  | Stable, _ | Volatile, Typed.Volatile _ -> place
-  | Volatile, _ -> Typed.Volatile place
-
-let rec without_access = function
-  | Typed.Volatile place -> without_access place
-  | place -> place
-
 let field_member index ({ name; bits; is_unaligned; _ } as field : Ty.field) =
   let is_bit_field = Option.is_some bits in
   { Typed.index; name; is_bit_field; range = range_of field; is_unaligned }
@@ -200,10 +191,10 @@ let fitted (member : Typed.member) (value : Typed.expr) ~at =
   | Some range, Integer _ -> typed (In_range { value; range; at }) value.ty
   | _ -> value
 
-let stored place value ~at =
-  match without_access place with
+let stored (place : Typed.place) value ~at =
+  match place with
   | Member (_, member) -> fitted member value ~at
-  | Variable _ | Volatile _ | Deref _ | Element _ -> value
+  | Variable _ | Deref _ | Element _ -> value
 
 type found = {
   through : (Typed.member * Ty.slot) list;
@@ -255,7 +246,6 @@ let is_unaligned place (ty : Ty.t) =
   let rec inside : Typed.place -> bool = function
     | Variable _ | Deref _ | Element { base = In_slice _ | At_pointer _; _ } ->
         false
-    | Volatile place -> inside place
     | Member (place, { is_unaligned; _ }) -> is_unaligned || inside place
     | Element { base = In_array { place; _ }; _ } -> inside place
   in
@@ -264,10 +254,10 @@ let is_unaligned place (ty : Ty.t) =
 (* A slice points to the elements, so they must be somewhere. *)
 let whole_array st e (array : Typed.expr) ~length ~into =
   match (array.desc, Cst.Node.span (expr_syntax e)) with
-  | Load place, _ when is_unaligned place array.ty ->
+  | Load { place; _ }, _ when is_unaligned place array.ty ->
       reject st e Errors.address_of_unaligned
-  | Load place, Some at ->
-      let base = Typed.In_array { place = without_access place; length } in
+  | Load { place; _ }, Some at ->
+      let base = Typed.In_array { place; length } in
       typed (Part { base; low = None; high = None; at }) into
   | _ -> reject st e Errors.slice_of_value
 
@@ -313,11 +303,8 @@ let int_of_truth e (truth : Typed.expr) =
 
 let member_read (value : Typed.expr) =
   match value.desc with
-  | Load place -> (
-      match without_access place with
-      | Member (_, member) -> Some member
-      | Variable _ | Volatile _ | Deref _ | Element _ -> None)
-  | Member_of { member; _ } -> Some member
+  | Load { place = Member (_, member); _ } | Member_of { member; _ } ->
+      Some member
   | _ -> None
 
 (* As C compilers have it, a bit-field is promoted by its width, whatever its
@@ -417,7 +404,7 @@ type outcomes = { holds : Flow.facts; fails : Flow.facts }
 let rec narrowable (st : State.t) (e : Typed.expr) =
   match (e.desc, e.ty) with
   | Coerce e, _ -> narrowable st e
-  | Load (Variable symbol), Optional _
+  | Load { place = Variable symbol; volatility = Stable }, Optional _
     when Symbols.mem symbol st.locals
          && not (Symbol.Set.mem symbol st.addressed) ->
       Some symbol
@@ -703,8 +690,8 @@ and typed_literal st e l =
 (* Places *)
 
 and load = function
-  | In_place (place, { ty; qualifiers }) ->
-      typed (Load (access place qualifiers.volatility)) ty
+  | In_place (place, { ty; qualifiers = { volatility; _ } }) ->
+      typed (Load { place; volatility }) ty
   (* As in C, a function that is used as a value is a pointer to it. *)
   | Function_at value | Value value -> value
 
@@ -957,8 +944,8 @@ and target st e =
   | Some (_, slot) when not (Ty.is_assignable (structs st) slot) ->
       ignore (reject st e (fun span -> Errors.assigned_const span slot));
       None
-  | Some (place, { ty; qualifiers }) ->
-      Some (access place qualifiers.volatility, ty)
+  | Some (place, { ty; qualifiers = { volatility; _ } }) ->
+      Some ({ Typed.place; volatility }, ty)
   | None -> None
 
 and address_of st operand =

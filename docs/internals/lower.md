@@ -11,7 +11,7 @@ An expression becomes the statements that have its effects, then a Core expressi
 - A `Convert` becomes a `Cast`, an `Is_nonzero` if it is to `bool`, or a `Floating_to_integer`, which is checked. `+=`, `++` and `--` convert what is in the place to the type they are computed in, and the result back.
 - What `+=`, `++` and `--` store in a bit-field is checked to be in its range (`stored`). `Check` has already marked what `=` and an initializer store.
 - A union is a `Core.Struct` whose body is `Alternatives`. In C it is a struct with one unnamed union in it, which has the same layout and is passed the same way.
-- An enum union is a `Core.Struct` whose body is `Cases`. A `switch` on one is on its `Tag`, and a payload is a `Payload` of the place it is in, so an operand that is in no place is put in a temporary first.
+- An enum union is a `Core.Struct` whose body is `Cases`. A `switch` on one is on its `Tag`, and a payload is a `Payload` of the place it is in, so an operand that is in no place is put in a temporary first. So is one that is `volatile`, as its tag and payload would otherwise be two reads and could be of different cases. A case that binds a pointer still points into the original (`locate_union`).
 - A `Core.Switch` only selects a label to break to. The `switch` is inside a block for its first clause, whose body follows it, both are inside a block for the second, and so on. The end of a body runs into the next one, as in C, and `break` is a `Break` out of the whole. The variables of the bodies are declared in front of all of that (`hoisted`), as they last until the end of the `switch`.
 - A `Return` with something deferred holds its value in a temporary first (`return_value`). The rest of `defer` is done by `Check`, so the same statement can be lowered several times, each with its own locals and labels.
 - An operation that can fail a check has the position of its operator, for the message.
@@ -21,8 +21,8 @@ An expression becomes the statements that have its effects, then a Core expressi
 - Arithmetic on floating types is a `Floating_arith`, which cannot fail a check and has no position. The negative of one is a `Floating_negate` and not a subtraction from zero, which would lose the sign of a zero.
 - The place that is assigned to is found before the right side is evaluated. If the right side has effects, the pointer or slice that leads to the place, and each checked index, is held in a temporary (`held_place`).
 - The values of a struct or a union are evaluated in the order written and put where its `layout` says.
-- `const` is not in Core. The checker has already used it. `volatile` is not in Core's types either, but on the places that are read and written.
-- A read of a `Volatile` place is an effect: it is held in a temporary at once, so it happens once, and in order with the others.
+- `const` is not in Core. The checker has already used it. `volatile` is not in Core's types or places either, but in the statements `Read_volatile` and `Write_volatile`.
+- A `volatile` read is an effect, so it is a statement that declares a temporary (`read`). It happens once, and in order with the others.
 - An index becomes a `Check_position` around the index, which gives a `size_t`. An index into a pointer has none. The bounds of a slice are evaluated first, then the end is checked against the length and the start against the end.
 - A slice that is not cheap to read twice is held in a temporary, as both its pointer and its length are used.
 - A pointer to an abstract type is a `Void_pointer`, as the module using it does not know what it points to.
