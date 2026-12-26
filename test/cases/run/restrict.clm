@@ -1,0 +1,69 @@
+module c = #include("<stdio.h>", "<string.h>", "<stdlib.h>");
+
+type Buffer = struct { int* restrict data; int*? restrict next; void* restrict any; };
+type Pointer = int*;
+type Add = void(size_t, int* restrict, const int* restrict);
+
+int value = 5;
+int* restrict shared = &value;
+
+void add(size_t n, int* restrict into, const int* restrict from) {
+    for (size_t i = 0; i < n; i++) into[i] += from[i];
+}
+void add_plain(size_t n, int* into, const int* from) { add(n, into, from); }
+void move(int* restrict* at) { *at = &(*at)[1]; }
+int sum(int* restrict[] ps) {
+    int total = 0;
+    for (size_t i = 0; i < ps.len; i++) total += *ps[i];
+    return total;
+}
+
+int main() {
+    int[3] a = { 1, 2, 3 };
+    int[3] b = { 10, 20, 30 };
+    add(3, &a[0], &b[0]);
+    Add* either = add_plain;
+    either(3, &a[0], &b[0]);
+    either = add;
+    void(size_t, int*, const int*)* plain = add;
+    plain(3, &a[0], &b[0]);
+    c::printf(c"%d %d %d\n", a[0], a[1], a[2]);
+
+    int* restrict p = &a[0];
+    int* q = p;
+    move(&p);
+    move(&q);
+    c::printf(c"%d %d\n", *p, (int)(p == q));
+
+    Pointer restrict named = p;
+    int*[2] restrict ps = { named, shared };
+    c::printf(c"%d\n", sum(ps));
+
+    restrict auto r = &a[0];
+    auto const restrict last = &a[2];
+    *r = 7;
+    auto copy = r;
+    copy = last;
+    c::printf(c"%d %d\n", a[0], *copy);
+
+    Buffer buffer = { .data = r, .next = nullptr, .any = r };
+    if (int*? restrict next = buffer.next) *next = 1;
+    buffer.next = buffer.data;
+    int*? restrict maybe = buffer.next;
+    if (maybe != nullptr) *maybe = 8;
+    int* volatile restrict seen = &a[1];
+    *seen = 9;
+    c::printf(c"%d %d\n", a[0], a[1]);
+
+    char[16] text = {};
+    c::strcpy(&text[0], c"12 rest");
+    c::strcat(&text[0], c"!");
+    char*? end = nullptr;
+    long number = c::strtol(&text[0], &end, 10);
+    c::printf(c"%ld%s\n", number, end);
+    int[3] copied = {};
+    c::memcpy(&copied[0], &a[0], 12);
+    char*?(char*?, const char*?)*? copy_text = c::strcpy;
+    c::printf(c"%d %d\n", copied[2], (int)(copy_text != nullptr));
+    return 0;
+}

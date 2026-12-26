@@ -8,7 +8,15 @@ type volatility =
   | Stable
   | Volatile  (** each read and write happens, once and in order *)
 
-type qualifiers = { constness : constness; volatility : volatility }
+type restriction =
+  | Unrestricted
+  | Restrict  (** what it points to is reached only through it, as C has it *)
+
+type qualifiers = {
+  constness : constness;
+  volatility : volatility;
+  restriction : restriction;
+}
 
 val unqualified : qualifiers
 
@@ -175,6 +183,10 @@ val forgets_null : from:t -> into:t -> bool
 
 val points_to_function : t -> bool
 (** Whether it is a pointer to a function, which may be null. *)
+
+val can_be_restrict : t -> bool
+(** Whether it is a pointer to an object, which may be null, or an array of
+    them. *)
 
 val abstract : t -> Symbol.t option
 (** The abstract type it is, if it is one. *)

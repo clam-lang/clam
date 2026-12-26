@@ -2,9 +2,16 @@ module Body_id = Symbol.Body_id
 
 type constness = Mutable | Const
 type volatility = Stable | Volatile
-type qualifiers = { constness : constness; volatility : volatility }
+type restriction = Unrestricted | Restrict
 
-let unqualified = { constness = Mutable; volatility = Stable }
+type qualifiers = {
+  constness : constness;
+  volatility : volatility;
+  restriction : restriction;
+}
+
+let unqualified =
+  { constness = Mutable; volatility = Stable; restriction = Unrestricted }
 
 type t =
   | Integer of Integer.t
@@ -61,7 +68,12 @@ let both a b =
     | Volatile, _ | _, Volatile -> Volatile
     | Stable, Stable -> Stable
   in
-  { constness; volatility }
+  let restriction =
+    match (a.restriction, b.restriction) with
+    | Restrict, _ | _, Restrict -> Restrict
+    | Unrestricted, Unrestricted -> Unrestricted
+  in
+  { constness; volatility; restriction }
 
 let qualify added { ty; qualifiers } =
   { ty; qualifiers = both added qualifiers }
@@ -210,6 +222,14 @@ let points_to_function = function
   | Array _ | Slice _ | Error ->
       false
 
+let rec can_be_restrict = function
+  | Pointer { ty = Function _; _ } -> false
+  | Pointer _ | Error -> true
+  | Optional ty | Array { element = ty; _ } -> can_be_restrict ty
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
+  | Struct _ | Union _ | Enum_union _ | Abstract _ | Slice _ ->
+      false
+
 let abstract = function
   | Abstract symbol -> Some symbol
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
@@ -331,12 +351,17 @@ let rec bracketed slot =
   } ->
       ([], slot)
 
-let qualifiers_text { constness; volatility } =
-  match (constness, volatility) with
-  | Mutable, Stable -> None
-  | Const, Stable -> Some "const"
-  | Mutable, Volatile -> Some "volatile"
-  | Const, Volatile -> Some "const volatile"
+let qualifiers_text { constness; volatility; restriction } =
+  let const = match constness with Const -> [ "const" ] | Mutable -> [] in
+  let volatile =
+    match volatility with Volatile -> [ "volatile" ] | Stable -> []
+  in
+  let restrict =
+    match restriction with Restrict -> [ "restrict" ] | Unrestricted -> []
+  in
+  match const @ volatile @ restrict with
+  | [] -> None
+  | names -> Some (String.concat " " names)
 
 let pp_bracket ppf = function
   | Fixed length -> Format.fprintf ppf "[%d]" length

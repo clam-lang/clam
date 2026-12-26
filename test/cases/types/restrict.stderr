@@ -1,0 +1,163 @@
+error: type `int` cannot be `restrict`
+    ┌─ restrict.clm:4:43
+  4 │  type Node = struct { Node* restrict next; int restrict wrong; };
+    │                                            ^^^^^^^^^^^^ expected a pointer to an object
+error: type `long` cannot be `restrict`
+    ┌─ restrict.clm:5:40
+  5 │  type Either = union { int* restrict p; long restrict q; };
+    │                                         ^^^^^^^^^^^^^ expected a pointer to an object
+error: type `int` cannot be `restrict`
+    ┌─ restrict.clm:7:1
+  7 │  int restrict at_module = 1;
+    │  ^^^^^^^^^^^^ expected a pointer to an object
+error: type `int` cannot be `restrict`
+    ┌─ restrict.clm:14:1
+ 14 │  int restrict result() { return 1; }
+    │  ^^^^^^^^^^^^ expected a pointer to an object
+error: type `int` cannot be `restrict`
+    ┌─ restrict.clm:15:14
+ 15 │  void integer(int restrict x) {}
+    │               ^^^^^^^^^^^^ expected a pointer to an object
+error: type `int(int)*` cannot be `restrict`
+    ┌─ restrict.clm:17:15
+ 17 │  void function(Fn* restrict f, Fn*? restrict g) {}
+    │                ^^^^^^^^^^^^ expected a pointer to an object
+error: type `int(int)*?` cannot be `restrict`
+    ┌─ restrict.clm:17:31
+ 17 │  void function(Fn* restrict f, Fn*? restrict g) {}
+    │                                ^^^^^^^^^^^^^ expected a pointer to an object
+error: type `int` cannot be `restrict`
+    ┌─ restrict.clm:20:5
+ 20 │      restrict int* before = p;
+    │      ^^^^^^^^^^^^^ expected a pointer to an object
+error: type `Point` cannot be `restrict`
+    ┌─ restrict.clm:21:5
+ 21 │      restrict Point s = { 1, 2 };
+    │      ^^^^^^^^^^^^^^ expected a pointer to an object
+error: type `bool` cannot be `restrict`
+    ┌─ restrict.clm:22:5
+ 22 │      bool restrict b = true;
+    │      ^^^^^^^^^^^^^ expected a pointer to an object
+error: type `double` cannot be `restrict`
+    ┌─ restrict.clm:23:5
+ 23 │      double restrict d = 1;
+    │      ^^^^^^^^^^^^^^^ expected a pointer to an object
+error: type `int[2]` cannot be `restrict`
+    ┌─ restrict.clm:24:5
+ 24 │      int[2] restrict xs = { 1, 2 };
+    │      ^^^^^^^^^^^^^^^ expected a pointer to an object
+error: type `int[]` cannot be `restrict`
+    ┌─ restrict.clm:25:5
+ 25 │      int[] restrict slice = xs;
+    │      ^^^^^^^^^^^^^^ expected a pointer to an object
+error: type `void` cannot be `restrict`
+    ┌─ restrict.clm:26:5
+ 26 │      void restrict* v = p;
+    │      ^^^^^^^^^^^^^^ expected a pointer to an object
+error: type `int(int)` cannot be `restrict`
+    ┌─ restrict.clm:27:5
+ 27 │      restrict Fn* fn = nullptr;
+    │      ^^^^^^^^^^^^ expected a pointer to an object
+error: type `int(int)*[2]` cannot be `restrict`
+    ┌─ restrict.clm:28:5
+ 28 │      Fn*[2] restrict fns;
+    │      ^^^^^^^^^^^^^^^ expected a pointer to an object
+error: type `int*?` cannot be optional
+    ┌─ restrict.clm:29:19
+ 29 │      int*? restrict? twice = p;
+    │                    ^ expected a pointer before this `?`
+error: misplaced `restrict` in the type of an optional pointer
+    ┌─ restrict.clm:30:18
+ 30 │      int* restrict? misplaced = p;
+    │                   ^ `?` after a `restrict` pointer
+    = help: write `restrict` after the `?`: `T*? restrict`
+error: type `int` cannot be `restrict`
+    ┌─ restrict.clm:31:5
+ 31 │      int restrict* restrict both = p;
+    │      ^^^^^^^^^^^^^^^^^^^^^^ expected a pointer to an object
+error: mismatched types
+    ┌─ restrict.clm:33:15
+ 33 │      take_deep(q);
+    │                ^ expected `int**`, found `int* restrict*`
+    = note: a conversion cannot remove `restrict`
+error: mismatched types
+    ┌─ restrict.clm:34:15
+ 34 │      take_deep(&p);
+    │                ^^ expected `int**`, found `int* restrict*`
+    = note: a conversion cannot remove `restrict`
+error: mismatched types
+    ┌─ restrict.clm:35:14
+ 35 │      take_any(q);
+    │               ^ expected `void*`, found `int* restrict*`
+    = note: a conversion cannot remove `restrict`
+error: mismatched types
+    ┌─ restrict.clm:36:30
+ 36 │      int* restrict** deeper = &deep;
+    │                               ^^^^^ expected `int* restrict**`, found `int***`
+error: cannot assign to a `const` value
+    ┌─ restrict.clm:38:5
+ 38 │      fixed = p;
+    │      ^^^^^ has type `int* const restrict`
+error: mismatched types
+    ┌─ restrict.clm:39:19
+ 39 │      int** plain = &fixed;
+    │                    ^^^^^^ expected `int**`, found `int* const restrict*`
+    = note: a conversion cannot remove `const`
+    = note: a conversion cannot remove `restrict`
+error: mismatched types
+    ┌─ restrict.clm:41:14
+ 41 │      take_all(all);
+    │               ^^^ expected `int*[]`, found `int* restrict[2]`
+    = note: a conversion cannot remove `restrict`
+error: mismatched types
+    ┌─ restrict.clm:42:14
+ 42 │      all[0] = 1;
+    │               ^ expected `int*`, found `int`
+    = help: write the null pointer as `nullptr`
+error: type `int` cannot be `restrict`
+    ┌─ restrict.clm:44:25
+ 44 │      restrict auto one = 1;
+    │                          ^ expected a pointer to an object
+error: type `int[2]` cannot be `restrict`
+    ┌─ restrict.clm:46:27
+ 46 │      restrict auto array = numbers;
+    │                            ^^^^^^^ expected a pointer to an object
+error: type `nullptr_t` cannot be `restrict`
+    ┌─ restrict.clm:47:26
+ 47 │      restrict auto null = nullptr;
+    │                           ^^^^^^^ expected a pointer to an object
+error: type `void()*` cannot be `restrict`
+    ┌─ restrict.clm:48:30
+ 48 │      restrict auto function = &nothing;
+    │                               ^^^^^^^^ expected a pointer to an object
+error: `auto` variable without an initializer
+    ┌─ restrict.clm:49:19
+ 49 │      restrict auto unset;
+    │                    ^^^^^ cannot infer its type
+error: mismatched types
+    ┌─ restrict.clm:51:15
+ 51 │      pointer = 1;
+    │                ^ expected `int*`, found `int`
+    = help: write the null pointer as `nullptr`
+error: mismatched types
+    ┌─ restrict.clm:52:15
+ 52 │      take_deep(&pointer);
+    │                ^^^^^^^^ expected `int**`, found `int* restrict*`
+    = note: a conversion cannot remove `restrict`
+error: cannot assign to a `const` value
+    ┌─ restrict.clm:54:5
+ 54 │      kept = p;
+    │      ^^^^ has type `int* const restrict`
+error: cannot dereference a pointer that may be null
+    ┌─ restrict.clm:58:5
+ 58 │      *maybe = 1;
+    │      ^^^^^^ `int*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+error: used variable `unassigned` is possibly uninitialized
+    ┌─ restrict.clm:60:6
+ 60 │      *unassigned = 1;
+    │       ^^^^^^^^^^ `unassigned` used here but it is possibly uninitialized
+error: type `int` cannot be `restrict`
+    ┌─ restrict.clm:61:6
+ 61 │      (int restrict)1;
+    │       ^^^^^^^^^^^^ expected a pointer to an object

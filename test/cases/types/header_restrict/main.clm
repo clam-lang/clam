@@ -1,0 +1,7 @@
+module own = #include "own.h";
+
+void f() {
+    int*?* a = &own::shared;
+    int*?* b = &own::device.data;
+    int*? restrict* c = &own::shared;
+}

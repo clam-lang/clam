@@ -69,7 +69,3 @@ error: cannot find `self` in this scope
     ┌─ auto_qualified.clm:45:23
  45 │      const auto self = self;
     │                        ^^^^ not found in this scope
-error: the qualifier `restrict` is not implemented yet
-    ┌─ auto_qualified.clm:46:5
- 46 │      restrict auto r = &copy;
-    │      ^^^^^^^^^^^^^^^^^^^^^^^^ 

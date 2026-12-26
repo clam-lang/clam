@@ -58,3 +58,8 @@ error: a type definition cannot be `const`
  14 │      type L = const int;
     │               ^^^^^ qualifies the type itself
     = help: write `const` where the type is used instead
+error: a type definition cannot be `restrict`
+    ┌─ type_definition_qualified.clm:15:19
+ 15 │      type M = int* restrict;
+    │                    ^^^^^^^^ qualifies the type itself
+    = help: write `restrict` where the type is used instead

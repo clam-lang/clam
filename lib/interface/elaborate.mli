@@ -50,8 +50,9 @@ val operand : t -> Ast.type_ -> Ty.slot
 (** The type of a compound literal or of a conversion, which must have a size.
 *)
 
-val inferred_qualifiers : t -> Ast.var_decl -> Ty.qualifiers
-(** Those of a variable whose type is inferred: `const auto x = 1;`. *)
+val inferred : t -> Ast.var_decl -> from:Ast.expr -> Ty.t -> Ty.slot
+(** What a variable holds whose type is that of its initializer, with the
+    qualifiers beside `auto`: `const auto x = 1;`. *)
 
 val param_qualifiers :
   named:(Ast.path -> Ty.qualifiers) -> Ast.type_ -> Ty.qualifiers

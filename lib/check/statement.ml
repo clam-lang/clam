@@ -14,18 +14,20 @@ let local st ({ ty; qualifiers } as slot : Ty.slot) v =
   |> Option.map (fun symbol -> { Typed.symbol; ty; qualifiers; initializer_ })
 
 (* `auto x = e;`. Unlike other variables, [x] is not in scope in [e]. *)
-let inferred_local st ~(qualifiers : Ty.qualifiers) v =
+let inferred_local (st : State.t) decl v =
   match Variable.initializer_ v with
   | None ->
       report_at st (span v) Errors.inferred_without_initializer;
       ignore (bind st (Variable.name v) (Ty.mutable_ Error));
       None
-  | Some _ as e ->
-      let e = Expression.value st e in
-      Ty.qualify qualifiers (Ty.mutable_ e.ty)
-      |> bind st (Variable.name v)
+  | Some from ->
+      let e = Expression.value st (Some from) in
+      let ({ ty; qualifiers } as slot : Ty.slot) =
+        Interface.Elaborate.inferred st.elaborate decl ~from e.ty
+      in
+      bind st (Variable.name v) slot
       |> Option.map (fun symbol ->
-          { Typed.symbol; ty = e.ty; qualifiers; initializer_ = Some e })
+          { Typed.symbol; ty; qualifiers; initializer_ = Some e })
 
 let variables st decl =
   match (Var_decl.ty decl, Var_decl.variables decl) with
@@ -39,10 +41,7 @@ let variables st decl =
       (match variables with
       | _ :: second :: _ -> report_at st (span second) Errors.inferred_several
       | [] | [ _ ] -> ());
-      let qualifiers =
-        Interface.Elaborate.inferred_qualifiers st.elaborate decl
-      in
-      List.filter_map (inferred_local st ~qualifiers) variables
+      List.filter_map (inferred_local st decl) variables
 
 let local_type st decl =
   List.iter (report st)

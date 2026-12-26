@@ -128,6 +128,7 @@ val text : ty -> string
 
 val is_const : ty -> bool
 val is_volatile : ty -> bool
+val is_restrict : ty -> bool
 
 val is_non_null : ty -> bool
 (** Whether it is marked as never null, by `_Nonnull` or a pragma. *)
