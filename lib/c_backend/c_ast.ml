@@ -6,6 +6,7 @@ type ty =
   | Integer of Integer.t
   | Floating of Floating.t
   | Struct of string
+  | Union of string
   | Typedef of string
   | Pointer of ty
   | Array of ty * int option

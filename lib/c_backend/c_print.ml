@@ -67,6 +67,7 @@ let rec pp_ty ppf = function
   | Integer ty -> Integer.pp ppf ty
   | Floating ty -> Floating.pp ppf ty
   | Struct name -> Format.fprintf ppf "struct %s" name
+  | Union name -> Format.fprintf ppf "union %s" name
   | Typedef name -> Format.pp_print_string ppf name
   | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
   | Array (element, length) ->

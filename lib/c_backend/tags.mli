@@ -4,6 +4,11 @@
     modules that include it as it was. *)
 
 type t
+type keyword = Struct | Union
+
+type tag = { keyword : keyword; name : string }
+(** An enum union is a struct in C, and so is what C only declares, as it is not
+    known to be a union. *)
 
 val empty : t
 
@@ -13,4 +18,4 @@ val of_aggregates : Aggregates.t list -> t
     has the name `struct_point`. Those of an interface come first, so its module
     and every other give them the same tags. *)
 
-val find : Symbol.Body_id.t -> t -> string
+val find : Symbol.Body_id.t -> t -> tag
