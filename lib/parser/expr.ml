@@ -378,7 +378,7 @@ module Make (T : Grammar_intf.TYPES) = struct
       let parens = mark st in
       let opening = current st in
       advance st;
-      let operand = sizeof_operand st in
+      let operand = whole_operand st ~expression:ignore in
       expect_closing st Token.RParen opening;
       match (operand, nth st 0) with
       | (Type_operand | Neutral_operand), Token.LBrace ->
@@ -395,31 +395,33 @@ module Make (T : Grammar_intf.TYPES) = struct
         postfix_first (kind_at st (stop + 1))
     | Some { shape = Type_only; stop = _ } | None -> false
 
-  (* `sizeof(a, b)`: a comma after an expression would be the comma
-     operator. *)
-  and sizeof_operand st =
-    let lhs = mark st in
-    match T.type_or_expr st ~stop:(fun k -> k = Token.RParen) with
-    | Expr_operand ->
-        if at st Token.Comma then ignore (comma st lhs);
-        Expr_operand
-    | (Type_operand | Neutral_operand) as operand -> operand
+  (* All that is in the parentheses of `sizeof`, `alignof`, `typeof` or
+     `alignas`. In `sizeof(a, b)` the comma would be the comma operator.
+     Any other expression is given to [expression]. *)
+  and whole_operand st ~expression =
+    let lhs = mark st and first = position st in
+    let operand = T.type_or_expr st ~stop:closes_paren in
+    (match operand with
+    | Expr_operand when at st Token.Comma -> ignore (comma st lhs)
+    | Expr_operand -> expression { first; last = position st }
+    | Type_operand | Neutral_operand -> ());
+    operand
 
-  and alignof st =
-    let m = open_ st in
-    advance st;
+  and bracketed_operand st ~expression =
     if at st Token.LParen then (
       let opening = current st in
       advance st;
-      let first = position st in
-      (match T.type_or_expr st ~stop:(fun k -> k = Token.RParen) with
-      | Type_operand | Neutral_operand -> ()
-      | Expr_operand -> alignof_expression st { first; last = position st });
+      ignore (whole_operand st ~expression);
       expect_closing st Token.RParen opening)
     else (
       expected_opening st Token.LParen;
       if type_first (nth st 0) then
-        ignore (T.type_or_expr st ~stop:(fun _ -> true)));
+        ignore (T.type_or_expr st ~stop:(fun _ -> true)))
+
+  and alignof st =
+    let m = open_ st in
+    advance st;
+    bracketed_operand st ~expression:(alignof_expression st);
     close st m C.EAlignof
 
   (* `(e)`, or the type of a compound literal, `(T){ ... }`, or of a cast *)
@@ -592,5 +594,6 @@ module Make (T : Grammar_intf.TYPES) = struct
   let expression_or_assignment st =
     item_then st ~after:(fun e -> if at st Token.Comma then ignore (comma st e))
 
+  let parenthesised_operand st = bracketed_operand st ~expression:ignore
   let constant_expr st = ignore (whole st conditional_level)
 end

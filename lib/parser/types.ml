@@ -533,25 +533,14 @@ module Make (E : EXPR) (D : DECL) = struct
   and typeof st =
     let m = open_ st in
     advance st;
-    parenthesised_operand st;
+    E.parenthesised_operand st;
     finish st m C.TyTypeof
 
   and alignas st =
     let m = open_ st in
     advance st;
-    parenthesised_operand st;
+    E.parenthesised_operand st;
     finish st m C.Alignas
-
-  and parenthesised_operand st =
-    if at st Token.LParen then (
-      let opening = current st in
-      advance st;
-      ignore (type_or_expr st ~stop:(fun k -> k = Token.RParen));
-      expect_closing st Token.RParen opening)
-    else (
-      expected_opening st Token.LParen;
-      if type_first (nth st 0) then
-        ignore (type_or_expr st ~stop:(fun _ -> true)))
 
   (* [qualifier] is that of the type so far. An array has the one of its
      elements, and any other suffix makes a type with none. *)
