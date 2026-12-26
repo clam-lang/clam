@@ -28,7 +28,7 @@ let rec ty : Ty.t -> Core.ty = function
   | Floating ty -> Floating ty
   | Bool -> Bool
   | Nullptr -> Pointer Void
-  | Pointer { ty = Function _; _ } -> Function_pointer
+  | Pointer { ty = Function called; _ } -> Function_pointer (signature called)
   | Pointer pointee -> Pointer (ty pointee.ty)
   | Optional (Pointer _ as pointer) -> ty pointer
   | Optional _ -> failwith "an optional that is not a pointer"
@@ -40,13 +40,9 @@ let rec ty : Ty.t -> Core.ty = function
   | Abstract symbol -> Abstract symbol
   | Error -> failwith "a type that was reported reached Lower"
 
-let signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
+and signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
     =
   { params = List.map ty params; result = ty result; is_variadic }
-
-let called : Ty.t -> Core.signature = function
-  | Pointer { ty = Function called; _ } -> signature called
-  | _ -> failwith "a call of what is not a function"
 
 let position st (span : Source.Span.t) =
   Source.Lines.position st.lines span.start
@@ -87,6 +83,14 @@ let use st symbol =
 
 let global st symbol = global_of symbol (use st symbol)
 
+let pointer_to_function st symbol : Core.constant =
+  let value = use st symbol in
+  match value.kind with
+  | Function called ->
+      Function { global = global_of symbol value; signature = signature called }
+  | Variable _ | Constant _ | Expression _ ->
+      failwith "a pointer to what is not a function"
+
 let gives : Interface.gives -> Core.gives = function
   | Place -> Pointer_to_place
   | Value -> Value
@@ -119,7 +123,7 @@ let member_ty st outer ({ index; _ } : Typed.member) =
   | Adt id ->
       let field = List.nth (Ty.fields st.structs id) index in
       ty field.slot.ty
-  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
   | Abstract _ | Array _ | Slice _ ->
       failwith "a member of another type"
 
@@ -141,7 +145,7 @@ let rec constant st : Typed.constant -> Core.constant = function
   | Floating_value { ty; value } -> Floating_value { ty; value }
   | Bool_value b -> Bool_value b
   | Null_value t -> Null (ty t)
-  | Function_address symbol -> Function (global st symbol)
+  | Function_address symbol -> pointer_to_function st symbol
   | Address a -> Address (address st a)
   | Text_value { element; units } -> Text { element; units }
   | Array_value values -> Array_value (List.map (constant st) values)
@@ -263,7 +267,7 @@ let in_order st operands =
 let zero : Core.ty -> Core.constant = function
   | Integer ty -> Integer_value { ty; value = Z.zero }
   | Floating ty -> Floating_value { ty; value = Floating.zero }
-  | (Pointer _ | Function_pointer) as ty -> Null ty
+  | (Pointer _ | Function_pointer _) as ty -> Null ty
   | Void | Bool | Adt _ | Abstract _ | Array _ | Slice _ ->
       failwith "the zero of another type"
 
@@ -273,7 +277,7 @@ let is_not_zero value : Core.expr =
 let truth value =
   match Core_type.of_expr value with
   | Bool -> value
-  | Integer _ | Floating _ | Pointer _ | Void | Function_pointer | Adt _
+  | Integer _ | Floating _ | Pointer _ | Void | Function_pointer _ | Adt _
   | Abstract _ | Array _ | Slice _ ->
       is_not_zero value
 
@@ -369,7 +373,7 @@ let rec expr st (e : Typed.expr) =
   | Floating value -> pure (floating e.ty value)
   | Bool b -> pure (Constant (Bool_value b))
   | Null -> pure (Constant (Null (ty e.ty)))
-  | Function symbol -> pure (Constant (Function (global st symbol)))
+  | Function symbol -> pure (Constant (pointer_to_function st symbol))
   | Text units -> pure (text e.ty units)
   | Load { place = p; qualifiers = { volatility; _ } } ->
       let { setup; place } = place st p in
@@ -711,8 +715,7 @@ and call st ~result (callee : Typed.expr) args : Core.stmt list =
   | _ -> (
       match List.map (expr st) (callee :: args) |> in_order st with
       | before, pointer :: args ->
-          let callee = Core.Through { pointer; signature = called callee.ty } in
-          before @ [ Call { result; callee; args } ]
+          before @ [ Call { result; callee = Through pointer; args } ]
       | _, [] -> failwith "a call of nothing")
 
 (* An expression whose value is not used, which may have none. *)

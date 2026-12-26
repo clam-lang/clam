@@ -1,10 +1,17 @@
 #include "clam.h"
 static const char* clam_file = "function_pointers.clm";
 
+struct clam_array2_function2_int_int_int;
+struct clam_array2_function0_void;
+struct clam_array2_function2_int_int_int { clam_function clam_0[2]; };
+struct clam_array2_function0_void { clam_function clam_0[2]; };
 extern int clam_function_pointers_add(int, int);
 extern int clam_function_pointers_apply(clam_function, int);
 extern int clam_function_pointers_called();
 extern int clam_function_pointers_perhaps(clam_function);
+extern struct clam_array2_function2_int_int_int clam_function_pointers_pair(clam_function);
+extern void clam_function_pointers_nothing();
+extern struct clam_array2_function0_void clam_function_pointers_others();
 
 int clam_function_pointers_add(int clam_0_a, int clam_1_b) {
     return clam_add_int(clam_0_a, clam_1_b, 3, 34);
@@ -29,5 +36,16 @@ int clam_function_pointers_perhaps(clam_function clam_6_op) {
         clam_8_tmp = 0;
     }
     return clam_8_tmp;
+}
+
+struct clam_array2_function2_int_int_int clam_function_pointers_pair(clam_function clam_9_op) {
+    return (struct clam_array2_function2_int_int_int){{clam_9_op, ((clam_function)clam_function_pointers_add)}};
+}
+
+void clam_function_pointers_nothing() {
+}
+
+struct clam_array2_function0_void clam_function_pointers_others() {
+    return (struct clam_array2_function0_void){{((clam_function)clam_function_pointers_nothing), ((clam_function)clam_function_pointers_nothing)}};
 }
 

@@ -13,13 +13,15 @@ type ty =
   | Pointer of ty
       (** may be null; the checker has kept nulls away. One to [Void] is C's
           untyped pointer. *)
-  | Function_pointer  (** to a function of any type; it may be null *)
+  | Function_pointer of signature  (** may be null *)
   | Adt of Symbol.Body_id.t  (** a struct, a union or an enum union *)
   | Abstract of Symbol.t
       (** the type of that name in another module, which does not say what it
           is. Only a pointer to one is a value here. *)
   | Array of { element : ty; length : int }
   | Slice of ty  (** a pointer to the first element, and a [size_t] *)
+
+and signature = { params : ty list; result : ty; is_variadic : bool }
 
 type local = { index : int; name : string option; ty : ty }
 (** [index] is unique in a function. [name] is for people, and only what has one
@@ -42,7 +44,8 @@ type constant =
   | Floating_value of { ty : Floating.t; value : Floating.value }
   | Bool_value of bool
   | Null of ty  (** of this pointer type *)
-  | Function of global  (** a pointer to it *)
+  | Function of { global : global; signature : signature }
+      (** a pointer to it *)
   | Address of address
   | Text of { element : Integer.t; units : int list }
       (** a pointer to the first of these units, which last as long as the
@@ -173,12 +176,9 @@ and place =
   | Pointed_element of expr * expr
       (** what is that many elements after the one pointed to, unchecked *)
 
-type signature = { params : ty list; result : ty; is_variadic : bool }
-
 type callee =
   | Direct of global
-  | Through of { pointer : expr; signature : signature }
-      (** a [Function_pointer], to a function of this type *)
+  | Through of expr  (** a [Function_pointer] *)
   | Header_expression of { text : string; gives : gives }
       (** what a macro stands for, which takes nothing *)
 

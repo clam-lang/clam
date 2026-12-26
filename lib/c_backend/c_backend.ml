@@ -48,7 +48,11 @@ let rec pp_tag tags ppf = function
   | Floating ((Float | Double) as ty) -> Floating.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
   | Void -> Format.pp_print_string ppf "void"
-  | Function_pointer -> Format.pp_print_string ppf "function"
+  | Function_pointer { params; result; is_variadic } ->
+      Format.fprintf ppf "function%d%s_%a" (List.length params)
+        (if is_variadic then "v" else "")
+        (pp_tag tags) result;
+      List.iter (Format.fprintf ppf "_%a" (pp_tag tags)) params
   | Pointer ty -> Format.fprintf ppf "to_%a" (pp_tag tags) ty
   | Adt id -> Format.fprintf ppf "adt_%a" (pp_adt_name tags) id
   | Abstract symbol -> Format.fprintf ppf "abstract_%a" pp_symbol_name symbol
@@ -70,7 +74,7 @@ let rec c_ty tags : ty -> C_ast.ty = function
   | Bool -> Bool
   | Void -> Struct "clam_void"
   | Pointer ty -> Pointer (c_result tags ty)
-  | Function_pointer -> c_function
+  | Function_pointer _ -> c_function
   | Adt id -> c_adt tags id
   (* What it is in its own module is not known here. *)
   | Abstract symbol -> Struct (Format.asprintf "%a" pp_native symbol)
@@ -80,7 +84,7 @@ let rec c_ty tags : ty -> C_ast.ty = function
 (* What a function gives, or a pointer points to. *)
 and c_result tags : ty -> C_ast.ty = function
   | Void -> Void
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Function_pointer | Adt _
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Adt _
     | Abstract _ | Array _ | Slice _ ) as ty ->
       c_ty tags ty
 
@@ -154,7 +158,7 @@ let rec constant tags : constant -> C_ast.init = function
   | Integer_value { ty; value } -> Value (Integer_literal (ty, value))
   | Floating_value { ty; value } -> Value (Floating_literal (ty, value))
   | Null _ -> Value (cast (Pointer Void) (int 0))
-  | Function f -> Value (cast c_function (global tags f))
+  | Function { global = f; _ } -> Value (cast c_function (global tags f))
   | Address address -> Value (address_of tags address)
   | Text { element; units } -> Value (text element units)
   | Struct_value values -> Braces (constants tags values)
@@ -213,8 +217,8 @@ let position ({ line; column } : position) = [ int line; int column ]
 let read (member : member) ty e =
   match ty with
   | Integer ty when member.is_bit_field -> cast (Integer ty) e
-  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer | Adt _
-  | Abstract _ | Array _ | Slice _ ->
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
+  | Adt _ | Abstract _ | Array _ | Slice _ ->
       e
 
 let load at : place -> C_ast.expr = function
@@ -348,7 +352,7 @@ let argument tags (param, e) =
   let e = expr tags e in
   match param with
   | None | Some ((Void | Integer _ | Floating _ | Bool), _) -> e
-  | Some ((Pointer _ | Function_pointer), _) -> cast (Pointer Void) e
+  | Some ((Pointer _ | Function_pointer _), _) -> cast (Pointer Void) e
   | Some (((Adt _ | Abstract _ | Array _ | Slice _) as ty), written) ->
       Compound (Array (c_ty tags ty, Some 1), [ value e ])
       |> cast (Pointer (Typeof_header written))
@@ -359,7 +363,10 @@ let called tags callee args : C_ast.expr =
   | Direct (Header_function { params; _ } as f) ->
       Call (global tags f, List.map (argument tags) (with_types params args))
   | Direct f -> Call (global tags f, List.map (expr tags) args)
-  | Through { pointer; signature = { params; result; is_variadic } } ->
+  | Through pointer ->
+      let { params; result; is_variadic } =
+        Core_type.signature (Core_type.of_expr pointer)
+      in
       let ty : C_ast.ty =
         Pointer_to_function
           {
@@ -379,7 +386,7 @@ let called tags callee args : C_ast.expr =
 let from_header tags ty e =
   match ty with
   | Void | Integer _ | Floating _ | Bool -> e
-  | Pointer _ | Function_pointer -> cast (c_ty tags ty) e
+  | Pointer _ | Function_pointer _ -> cast (c_ty tags ty) e
   | Adt _ | Abstract _ | Array _ | Slice _ ->
       Compound (Array (Typeof e, Some 1), [ value e ])
       |> cast (Pointer (c_ty tags ty))

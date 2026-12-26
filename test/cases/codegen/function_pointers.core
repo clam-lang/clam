@@ -2,8 +2,8 @@ int add(int a, int b) {
   return a + b;
 }
 
-int apply(function* op, int n) {
-  int %4 = (op as int(int, int))(n, 1);
+int apply(int(int, int)* op, int n) {
+  int %4 = op(n, 1);
   return %4;
 }
 
@@ -12,13 +12,23 @@ int called() {
   return %5;
 }
 
-int perhaps(function* op) {
+int perhaps(int(int, int)* op) {
   int %8;
   if (op != nullptr) {
-    int %7 = (op as int(int, int))(1, 2);
+    int %7 = op(1, 2);
     %8 = %7;
   } else {
     %8 = 0;
   }
   return %8;
+}
+
+int(int, int)*[2] pair(int(int, int)* op) {
+  return array{op, &add};
+}
+
+void nothing() {}
+
+void()*[2] others() {
+  return array{&nothing, &nothing};
 }

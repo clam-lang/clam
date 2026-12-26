@@ -69,7 +69,7 @@ let of_signature { params; result; is_variadic = _ } = result :: params
 
 let of_callee = function
   | Direct _ | Header_expression _ -> []
-  | Through { pointer; signature } -> of_expr pointer @ of_signature signature
+  | Through pointer -> of_expr pointer
 
 let rec of_stmt = function
   | Declare ({ ty; _ }, value) -> ty :: of_option of_expr value
@@ -132,7 +132,7 @@ type progress = { seen : unit Types.t; defined : t list  (** the last first *) }
 let used ({ adts; _ } as core) =
   let rec by_value progress (ty : ty) =
     match ty with
-    | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer ->
+    | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _ ->
         progress
     | (Adt _ | Abstract _ | Array _ | Slice _) when Types.mem ty progress.seen
       ->
@@ -153,9 +153,9 @@ let used ({ adts; _ } as core) =
   let rec all progress (ty : ty) =
     let progress = by_value progress ty in
     match ty with
-    | Integer _ | Floating _ | Bool | Void | Function_pointer | Adt _
-    | Abstract _ ->
-        progress
+    | Integer _ | Floating _ | Bool | Void | Adt _ | Abstract _ -> progress
+    | Function_pointer signature ->
+        List.fold ~init:progress all (of_signature signature)
     | Pointer inside | Array { element = inside; _ } | Slice inside ->
         all progress inside
   in

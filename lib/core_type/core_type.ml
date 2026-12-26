@@ -2,22 +2,28 @@ open Core
 
 let pointee = function
   | Pointer ty -> ty
-  | Integer _ | Floating _ | Bool | Void | Function_pointer | Adt _ | Abstract _
-  | Array _ | Slice _ ->
+  | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
+  | Abstract _ | Array _ | Slice _ ->
       failwith "what a value of another type points to"
 
 let element = function
   | Array { element; _ } | Slice element -> element
-  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer | Adt _
-  | Abstract _ ->
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
+  | Adt _ | Abstract _ ->
       failwith "the elements of another type"
+
+let signature = function
+  | Function_pointer signature -> signature
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Adt _ | Abstract _
+  | Array _ | Slice _ ->
+      failwith "the function that a value of another type points to"
 
 let of_constant : constant -> ty = function
   | Integer_value { ty; _ } -> Integer ty
   | Floating_value { ty; _ } -> Floating ty
   | Bool_value _ -> Bool
   | Null ty -> ty
-  | Function _ -> Function_pointer
+  | Function { signature; _ } -> Function_pointer signature
   | Text { element; _ } -> Pointer (Integer element)
   | Address _ | Struct_value _ | Union_value _ | Case_value _ | Array_value _
   | Zero_value | Slice_value _ ->

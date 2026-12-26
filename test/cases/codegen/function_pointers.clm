@@ -4,3 +4,6 @@ int add(int a, int b) { return a + b; }
 int apply(Op op, int n) { return op(n, 1); }
 int called() { return apply(add, 2); }
 int perhaps(int(int, int)*? op) { return op ? op(1, 2) : 0; }
+int(int, int)*[2] pair(Op op) { return { op, add }; }
+void nothing() {}
+void()*[2] others() { return { nothing, nothing }; }
