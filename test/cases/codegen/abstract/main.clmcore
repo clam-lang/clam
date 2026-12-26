@@ -10,13 +10,16 @@ stack::Stack(stack::Stack*)* copier() {
 }
 
 void* untyped(stack::Stack* s) {
-  return (void*)s;
+  void* %2 = (void*)s;
+  return %2;
 }
 
 stack::Stack*[2] both(stack::Stack* s) {
-  return (stack::Stack*[2]){s, s};
+  stack::Stack*[2] %4 = (stack::Stack*[2]){s, s};
+  return %4;
 }
 
 void*[2] any(void* p) {
-  return (void*[2]){p, p};
+  void*[2] %6 = (void*[2]){p, p};
+  return %6;
 }

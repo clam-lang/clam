@@ -17,7 +17,8 @@ int f(int n) {
     {
       int seven;
       seven = 7;
-      return *p + seven;
+      int %7 = *p + seven;
+      return %7;
     }
   }
   return 0;

@@ -88,8 +88,6 @@ and pp_expr ppf = function
   | Unary (op, e) -> Format.fprintf ppf "(%s%a)" (unary_text op) pp_expr e
   | Binary (a, op, b) ->
       Format.fprintf ppf "(%a %s %a)" pp_expr a (binary_text op) pp_expr b
-  | Conditional (condition, a, b) ->
-      Format.fprintf ppf "(%a ? %a : %a)" pp_expr condition pp_expr a pp_expr b
   | Cast (ty, e) -> Format.fprintf ppf "((%a)%a)" pp_ty ty pp_expr e
   | Alignof ty -> Format.fprintf ppf "alignof(%a)" pp_ty ty
   | Call (callee, args) ->

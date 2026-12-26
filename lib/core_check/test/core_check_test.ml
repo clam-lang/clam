@@ -19,10 +19,14 @@ let with_body src body =
 
 let int = Integer.int
 let long : Integer.t = Ranked (Long, Signed)
-let number ty value = Constant (Integer_value { ty; value = Z.of_int value })
-let first (f : fn) = List.hd f.params
+let integer ty value : constant = Integer_value { ty; value = Z.of_int value }
+let number ty value = Constant (integer ty value)
+let local ?(projections = []) local = { root = Local local; projections }
+let first ?projections (f : fn) = local ?projections (List.hd f.params)
+let computed ty value = Declare ({ index = 9; name = None; ty }, Some value)
 let at : position = { line = 1; column = 1 }
 let returning e _ = [ Return e ]
+let computing ty value _ = [ computed ty value ]
 
 let%expect_test "what Lower makes" =
   show
@@ -37,45 +41,35 @@ int f(S* s, int i) { s.b += 1; return s.a + xs[i] + (int)s.b; }|});
 
 let%expect_test "operands of two types" =
   with_body "bool f(int a) { return true; }" (fun f ->
-      let a = Load (Local (first f)) in
-      [ Return (Compare (Lt, a, number long 1)) ]);
+      [ computed Bool (Compare (Lt, Load (first f), number long 1)) ]);
   [%expect {| f#0: expected `int`, found `long` in `a%0 < 1` |}];
   with_body "int f() { return 1; }"
-    (returning
+    (computing (Integer int)
        (Arith
           { op = Add; ty = int; lhs = number int 1; rhs = number long 1; at }));
-  [%expect {| f#0: expected `int`, found `long` in `1 + 1` |}];
-  with_body "int f() { return 1; }"
-    (returning
-       (Select
-          {
-            condition = Constant (Bool_value true);
-            then_ = number int 1;
-            else_ = number long 1;
-          }));
-  [%expect {| f#0: expected `int`, found `long` in `true ? 1 : 1` |}]
+  [%expect {| f#0: expected `int`, found `long` in `1 + 1` |}]
 
 let%expect_test "operands that cannot be compared" =
   with_body "type S = struct { int a; }; bool f(S s) { return true; }" (fun f ->
-      let s = Load (Local (first f)) in
-      [ Return (Compare (Eq, s, s)) ]);
+      let s = Load (first f) in
+      [ computed Bool (Compare (Eq, s, s)) ]);
   [%expect
     {| f#1: expected a number, a `bool`, or a pointer, found `S@9` in `s%0 == s%0` |}]
 
 let%expect_test "the count of a shift can have another type" =
   with_body "int f() { return 1; }"
-    (returning
+    (computing (Integer int)
        (Arith
           { op = Shl; ty = int; lhs = number int 1; rhs = number long 1; at }));
   [%expect {| ok |}]
 
 let%expect_test "what is stored, returned and passed" =
   with_body "void f(int a) {}" (fun f ->
-      [ Assign (Local (first f), number long 1) ]);
+      [ Assign (first f, Use (number long 1)) ]);
   [%expect {| f#0: expected `int`, found `long` in `a%0 = 1;` |}];
   with_body "int f() { return 1; }" (returning (number long 1));
   [%expect {| f#0: expected `int`, found `long` in `return 1;` |}];
-  with_body "int f() { return 1; }" (fun _ -> [ Return (Zero Void) ]);
+  with_body "int f() { return 1; }" (fun _ -> [ Return (Constant (Zero Void)) ]);
   [%expect {| f#0: expected `int`, found `void` in `return;` |}];
   with_body "void f(int a) {}" (fun { symbol; _ } ->
       [
@@ -97,14 +91,14 @@ let%expect_test "a type that is stored on a place" =
       let member : member =
         { index = 0; name = Some "a"; is_bit_field = false }
       in
-      let place = Local (first f) in
-      [ Discard (Load (Member { place; member; ty = Integer long })) ]);
+      let projections = [ Member { member; ty = Integer long } ] in
+      [ Return (Load (first f ~projections)) ]);
   [%expect {| f#1: expected `int`, found `long` in `s%0.a` |}];
   with_body "int x = 1; void f() {}" (fun _ ->
       let { variables; _ } = lowered "int x = 1; void f() {}" in
       let ({ symbol; _ } : variable) = List.hd variables in
-      let place = Global { global = Native symbol; ty = Integer long } in
-      [ Discard (Load place) ]);
+      let root = Global { global = Native symbol; ty = Integer long } in
+      [ Return (Load { root; projections = [] }) ]);
   [%expect {| f#1: expected `int`, found `long` in `x#0` |}]
 
 let%expect_test "a condition that is not a bool" =
@@ -114,7 +108,7 @@ let%expect_test "a condition that is not a bool" =
 
 let%expect_test "only the innermost part is shown" =
   with_body "bool f(int a) { return true; }" (fun f ->
-      [ Return (Not (Not (Load (Deref (Load (Local (first f))))))) ]);
+      [ computed Bool (Not (Load (first f ~projections:[ Deref ]))) ]);
   [%expect {| f#0: expected a pointer to a value, found `int` in `*a%0` |}]
 
 (* The module with another value for its last variable. *)
@@ -131,41 +125,31 @@ let with_value src value =
 
 let%expect_test "the value of a variable" =
   let src = "int[2] xs = { 1, 2 };" in
-  let array values _ = Make_array { element = Integer int; values } in
-  with_value src (array [ number int 1 ]);
+  let array values _ : static =
+    let values = List.map (fun value : static -> Constant value) values in
+    Aggregate (Make_array { element = Integer int; values })
+  in
+  with_value src (array [ integer int 1 ]);
   [%expect {| xs#0: expected `int[2]`, found `int[1]` |}];
-  with_value src (array [ number int 1; Constant (Bool_value true) ]);
+  with_value src (array [ integer int 1; Bool_value true ]);
   [%expect {| xs#0: expected `int`, found `bool` in `(int[2]){1, true}` |}]
 
 let%expect_test "a value that is not constant" =
-  let src = "int x = 1;" in
-  let itself ({ symbol; ty; _ } : variable) =
-    Global { global = Native symbol; ty }
-  in
-  with_value src (fun v -> Load (itself v));
-  [%expect {| x#0: expected a constant in `x#0` |}];
-  with_value src (fun _ ->
-      Arith { op = Add; ty = int; lhs = number int 1; rhs = number int 2; at });
-  [%expect {| x#0: expected a constant in `1 + 2` |}];
-  with_value src (fun _ -> Cast (Integer int, number long 1));
-  [%expect {| x#0: expected a constant in `(int)1` |}];
-  let src = "int x = 1; int*[1] p = { &x };" in
-  let pointers value _ =
-    Make_array { element = Pointer (Integer int); values = [ value ] }
-  in
-  let local : local = { index = 9; name = None; ty = Integer int } in
-  with_value src (pointers (Address_of (Local local)));
-  [%expect {| p#1: expected the address of a variable in `&%9` |}];
-  with_value src
-    (pointers (Address_of (Deref (Constant (Null (Pointer (Integer int)))))));
-  [%expect {| p#1: expected the address of a variable in `&*nullptr` |}]
+  with_value "int x = 1;" (fun _ ->
+      Cast (Integer int, Constant (integer long 1)));
+  [%expect {| x#0: expected a cast from a pointer to a pointer in `(int)1` |}];
+  with_value "int x = 1; int* p = &x; int* q = &x;" (fun { symbol; ty; _ } ->
+      let root = Variable { global = Native symbol; ty } in
+      Address_of { root; projections = [ Deref ] });
+  [%expect {| q#2: expected the address of a variable in `&*q#2` |}]
 
 let%expect_test "the cast of an address" =
   let src =
     "type S = struct { char a; int b; }; S s = { 1, 2 }; int* p = &s.b;"
   in
   let ({ symbol; ty; _ } : variable) = List.hd (lowered src).variables in
-  let s = Address_of (Global { global = Native symbol; ty }) in
+  let root = Variable { global = Native symbol; ty } in
+  let s : static = Address_of { root; projections = [] } in
   let int_pointer = Pointer (Integer int) in
   with_value src (fun _ -> Cast (int_pointer, Cast (Pointer Void, s)));
   [%expect {| ok |}];
@@ -174,51 +158,58 @@ let%expect_test "the cast of an address" =
   with_value src (fun _ -> Cast (Pointer Void, s));
   [%expect {| p#2: expected `int*`, found `void*` |}];
   let member : member = { index = 0; name = Some "a"; is_bit_field = false } in
-  let member_of pointer =
-    Address_of (Member { place = Deref pointer; member; ty = Integer int })
-  in
-  with_value src (fun _ -> member_of (Cast (Pointer ty, s)));
-  [%expect {| p#2: expected `char`, found `int` in `((S@9*)&s#1)->a` |}];
+  let member = Member { member; ty = Integer int } in
   with_value src (fun _ ->
       Address_of
-        (Element
-           ( Deref
-               (Cast
-                  ( Pointer (Array { element = Integer int; length = 1 }),
-                    Constant (Null (Pointer Void)) )),
-             number Integer.size 0 )));
+        { root = Pointed_to (Cast (Pointer ty, s)); projections = [ member ] });
+  [%expect {| p#2: expected `char`, found `int` in `&((S@9*)&s#1)->a` |}];
+  let numbers = Pointer (Array { element = Integer int; length = 1 }) in
+  let element pointer index _ : static =
+    let root = Pointed_to (Cast (numbers, pointer)) in
+    Address_of { root; projections = [ Element index ] }
+  in
+  let first = Index_constant { ty = Integer.size; value = Z.zero } in
+  with_value src (element s first);
+  [%expect {| ok |}];
+  with_value src (element (Constant (Null (Pointer Void))) first);
   [%expect
-    {| p#2: expected the address of a variable in `&(*(int[1]*)nullptr)[0]` |}]
+    {| p#2: expected the address of a variable in `&(*(int[1]*)nullptr)[0]` |}];
+  let nine : local = { index = 9; name = None; ty = Integer Integer.size } in
+  with_value src (element s (Index_local nine));
+  [%expect
+    {| p#2: expected the address of a variable in `&(*(int[1]*)&s#1)[%9]` |}]
 
 let%expect_test "the address of a bit-field" =
   let src = "type S = struct { unsigned b : 3; }; void f(S s) {}" in
   let member : member = { index = 0; name = Some "b"; is_bit_field = true } in
   with_body src (fun f ->
-      let place = Local (first f) in
       let ty = Integer (Ranked (Int, Unsigned)) in
-      [ Discard (Address_of (Member { place; member; ty })) ]);
+      let projections = [ Member { member; ty } ] in
+      [ computed (Pointer ty) (Address_of (first f ~projections)) ]);
   [%expect {| f#1: a bit-field has no address in `&s%0.b` |}]
 
 let%expect_test "a value of an abstract type" =
   let stack =
     Symbol.make (Symbol.Module_id.built_in "stack") ~index:0 "Stack"
   in
-  let local ty : local = { index = 9; name = None; ty } in
-  with_body "void f() {}" (fun _ -> [ Declare (local (Abstract stack), None) ]);
+  let nine ty : local = { index = 9; name = None; ty } in
+  with_body "void f() {}" (fun _ -> [ Declare (nine (Abstract stack), None) ]);
   [%expect
     {| f#0: expected a type whose size is known, found `stack::Stack#0` in `stack::Stack#0 %9;` |}];
-  let pointer = local (Pointer (Abstract stack)) in
+  let pointer = nine (Pointer (Abstract stack)) in
   let after_pointer stmt _ = [ Declare (pointer, None); stmt ] in
-  let value = Load (Local pointer) in
-  with_body "void f() {}" (after_pointer (Discard (Load (Deref value))));
+  let deref = local pointer ~projections:[ Deref ] in
+  with_body "void f() {}" (after_pointer (Return (Load deref)));
   [%expect
     {| f#0: expected a type whose size is known, found `stack::Stack#0` in `*%9` |}];
+  let address place = computed (Pointer (Abstract stack)) (Address_of place) in
+  let index = Index_constant { ty = int; value = Z.one } in
   with_body "void f() {}"
     (after_pointer
-       (Discard (Address_of (Pointed_element (value, number int 1)))));
+       (address (local pointer ~projections:[ Pointed_element index ])));
   [%expect
     {| f#0: expected a type whose size is known, found `stack::Stack#0` in `%9[1]` |}];
-  with_body "void f() {}" (after_pointer (Discard (Address_of (Deref value))));
+  with_body "void f() {}" (after_pointer (address deref));
   [%expect {| ok |}];
   let other =
     Symbol.make (Symbol.Module_id.built_in "queue") ~index:0 "Queue"
@@ -226,7 +217,8 @@ let%expect_test "a value of an abstract type" =
   with_body "void f() {}"
     (after_pointer
        (Declare
-          ({ (local (Pointer (Abstract other))) with index = 10 }, Some value)));
+          ( { (nine (Pointer (Abstract other))) with index = 10 },
+            Some (Use (Load (local pointer))) )));
   [%expect
     {| f#0: expected `queue::Queue#0*`, found `stack::Stack#0*` in `queue::Queue#0* %10 = %9;` |}]
 

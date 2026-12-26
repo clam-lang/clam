@@ -1,0 +1,79 @@
+(** Makes the statements of Core. A ['a t] is a value and the statements that
+    have to happen before it is used. *)
+
+type 'a t
+
+val return : 'a -> 'a t
+val ( let* ) : 'a t -> ('a -> 'b t) -> 'b t
+val ( let+ ) : 'a t -> ('a -> 'b) -> 'b t
+
+val all : 'a t list -> 'a list t
+(** One after another. Nothing is held, unlike in {!in_order}. *)
+
+val value : 'a t -> 'a
+(** The value alone, to look at it: its statements are still needed. *)
+
+val stmts : unit t -> Core.stmt list
+
+(** {1 Names} *)
+
+type supply
+(** The locals and labels of a module, each with an index of its own. *)
+
+val supply : unit -> supply
+val fresh : supply -> int
+val local : supply -> string option -> Core.ty -> Core.local
+
+val temporary : supply -> Core.ty -> Core.local
+(** A local with no name. It must get its value once, before it is read. *)
+
+val label : supply -> Core.label
+
+(** {1 Places} *)
+
+val place_of_local : Core.local -> Core.place
+val project : Core.place -> Core.projection list -> Core.place
+
+(** {1 Statements} *)
+
+val emit : Core.stmt -> unit t
+
+val if_ : Core.operand -> then_:unit t -> else_:unit t -> unit t
+(** What a side declares without a value is declared in front instead, so that
+    an unnamed array lasts as long as the block it is written in. *)
+
+val hoisted : Core.stmt list -> Core.stmt list * Core.stmt list
+(** The declarations without a value, and the rest. *)
+
+(** {1 Values}
+
+    Each of these puts a value in a temporary only if it has to. *)
+
+val declare : supply -> Core.rvalue -> Core.local t
+(** A temporary, always. *)
+
+val operand : supply -> Core.rvalue -> Core.operand t
+
+val place : supply -> Core.operand -> Core.place t
+(** Where the value is. *)
+
+val index : supply -> Core.operand -> Core.index t
+
+(** {1 Order}
+
+    A [Load] reads its place where it is used, not where it was made. If
+    something is written in between, the value must be held first. *)
+
+val hold : supply -> Core.operand -> Core.operand t
+(** The value it has now, whatever is written later. *)
+
+val hold_place : supply -> Core.place -> Core.place t
+(** The place that it is now: later writes can change what is in it, but not
+    which one it is. *)
+
+val before : later:'b t -> ('a -> 'a t) -> 'a t -> 'a t
+(** [before ~later hold value] holds the value if [later], which comes after it,
+    writes anything. *)
+
+val in_order : supply -> Core.operand t list -> Core.operand list t
+(** The operands of one operation, evaluated from left to right. *)

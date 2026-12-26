@@ -18,14 +18,17 @@ extern struct clam_array2_union_arrays_of_unions_U clam_arrays_of_unions_unions(
 extern struct clam_array2_enum_union_arrays_of_unions_E clam_arrays_of_unions_enums(struct clam_arrays_of_unions_E);
 
 struct clam_array2_struct_arrays_of_unions_P clam_arrays_of_unions_structs(struct clam_arrays_of_unions_P clam_0_p) {
-    return (struct clam_array2_struct_arrays_of_unions_P){{clam_0_p, clam_0_p}};
+    struct clam_array2_struct_arrays_of_unions_P clam_1_tmp = (struct clam_array2_struct_arrays_of_unions_P){{clam_0_p, clam_0_p}};
+    return clam_1_tmp;
 }
 
-struct clam_array2_union_arrays_of_unions_U clam_arrays_of_unions_unions(union clam_arrays_of_unions_U clam_1_u) {
-    return (struct clam_array2_union_arrays_of_unions_U){{clam_1_u, clam_1_u}};
+struct clam_array2_union_arrays_of_unions_U clam_arrays_of_unions_unions(union clam_arrays_of_unions_U clam_2_u) {
+    struct clam_array2_union_arrays_of_unions_U clam_3_tmp = (struct clam_array2_union_arrays_of_unions_U){{clam_2_u, clam_2_u}};
+    return clam_3_tmp;
 }
 
-struct clam_array2_enum_union_arrays_of_unions_E clam_arrays_of_unions_enums(struct clam_arrays_of_unions_E clam_2_e) {
-    return (struct clam_array2_enum_union_arrays_of_unions_E){{clam_2_e, clam_2_e}};
+struct clam_array2_enum_union_arrays_of_unions_E clam_arrays_of_unions_enums(struct clam_arrays_of_unions_E clam_4_e) {
+    struct clam_array2_enum_union_arrays_of_unions_E clam_5_tmp = (struct clam_array2_enum_union_arrays_of_unions_E){{clam_4_e, clam_4_e}};
+    return clam_5_tmp;
 }
 

@@ -17,7 +17,11 @@ int f() {
   {
     main::Pair@214[2] pairs;
     pairs = (main::Pair@214[2]){};
-    if (pair%0.set) { return pairs[#index(1, 2)].items[#index(0, 2)]; }
+    if (pair%0.set) {
+      unsigned long %5 = #index(1, 2);
+      unsigned long %6 = #index(0, 2);
+      return pairs[%5].items[%6];
+    }
   }
   return other.inner.second.value;
 }

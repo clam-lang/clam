@@ -1,24 +1,26 @@
 int next(int n) {
-  return n + 1;
+  int %1 = n + 1;
+  return %1;
 }
 
 int calls(int a) {
-  int %4 = next(a);
-  int %5 = %4;
   int %3 = next(a);
-  int %2 = next(%3);
-  return %5 - %2;
+  int %4 = next(a);
+  int %5 = next(%4);
+  int %6 = %3 - %5;
+  return %6;
 }
 
 int changed(int a) {
+  int %9 = a;
   int %8 = a;
-  int %7 = a;
-  a = %7 + 1;
-  return %8 + %7;
+  a = %8 + 1;
+  int %10 = %9 + %8;
+  return %10;
 }
 
 void place(int[4] xs, int i) {
-  unsigned long %12 = #index(i, 4);
-  int %11 = next(i);
-  xs[%12] = %11;
+  unsigned long %13 = #index(i, 4);
+  int %14 = next(i);
+  xs[%13] = %14;
 }

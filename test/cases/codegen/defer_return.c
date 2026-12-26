@@ -14,18 +14,20 @@ int clam_defer_return_value_first() {
 }
 
 int clam_defer_return_exits(int clam_2_n) {
-    if ((clam_2_n == 1)) {
+    bool clam_4_tmp = (clam_2_n == 1);
+    if (clam_4_tmp) {
         clam_extern_done(1);
         return 10;
     }
-    if ((clam_2_n == 2)) {
+    bool clam_6_tmp = (clam_2_n == 2);
+    if (clam_6_tmp) {
         clam_extern_done(2);
         clam_extern_done(1);
         return 20;
     }
-    int clam_3_tmp = clam_2_n;
+    int clam_7_tmp = clam_2_n;
     clam_extern_done(2);
     clam_extern_done(1);
-    return clam_3_tmp;
+    return clam_7_tmp;
 }
 

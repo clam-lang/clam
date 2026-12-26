@@ -2,7 +2,7 @@ import int extern::putchar(int);
 import int extern::errno_like;
 
 void newline() {
-  int %0 = extern::putchar(10);
+  extern::putchar(10);
 }
 
 int last() {

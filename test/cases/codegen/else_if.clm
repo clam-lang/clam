@@ -1,0 +1,9 @@
+void use(int n) { }
+
+void chain(int n) {
+    if (n == 1) use(1);
+    else if (int m = n + 1; m == 3) use(m);
+    else if (n == 3) return;
+    else use(4);
+}
+void two(bool up) { if (up) use(1); else use(2); }

@@ -9,17 +9,19 @@ int value_first() {
 }
 
 int exits(int n) {
-  if (n == 1) {
+  bool %4 = n == 1;
+  if (%4) {
     extern::done(1);
     return 10;
   }
-  if (n == 2) {
+  bool %6 = n == 2;
+  if (%6) {
     extern::done(2);
     extern::done(1);
     return 20;
   }
-  int %3 = n;
+  int %7 = n;
   extern::done(2);
   extern::done(1);
-  return %3;
+  return %7;
 }

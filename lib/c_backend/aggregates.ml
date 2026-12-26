@@ -7,74 +7,73 @@ type t =
   | Array of { element : ty; length : int }
   | Slice of ty
 
-(* The types written in a module's code. That of any other part of an
-   expression is one of these or is inside one. *)
+(* The types written in a module's code. That of any other part of a value is one
+   of these or is inside one. *)
 
 let of_constant : constant -> ty list = function
-  | Null ty -> [ ty ]
+  | Null ty | Zero ty | Pointer_to_nothing ty -> [ ty ]
   | Bool_value _ | Integer_value _ | Floating_value _ | Function _ | Text _ ->
       []
 
-let rec of_expr : expr -> ty list = function
+let of_aggregate (of_part : _ -> ty list) : _ aggregate -> ty list = function
+  | Make_struct (_, values) -> List.concat_map of_part values
+  | Make_union { value; _ } -> of_part value
+  | Make_case { payload; _ } -> of_part payload
+  | Make_array { element; values } ->
+      Array { element; length = List.length values }
+      :: List.concat_map of_part values
+  | Make_slice { element; pointer; length } ->
+      Slice element :: (of_part pointer @ of_part length)
+
+let rec of_static : static -> ty list = function
   | Constant constant -> of_constant constant
-  | Load place | Address_of place -> of_place place
-  | Member_of { value = e; _ }
+  | Address_of { root = Variable _; _ } -> []
+  | Address_of { root = Pointed_to pointer; _ } -> of_static pointer
+  | Cast (ty, value) -> ty :: of_static value
+  | Aggregate aggregate -> of_aggregate of_static aggregate
+
+let of_operand = function
+  | Constant constant -> of_constant constant
+  | Load _ -> []
+
+let of_rvalue = function
+  | Address_of _ -> []
+  | Aggregate aggregate -> of_aggregate of_operand aggregate
+  | Use e
   | Bit_not (_, e)
   | Not e
-  | Slice_pointer e
-  | Slice_length e
   | Floating_negate e
   | In_range { value = e; _ }
   | Floating_to_integer { value = e; _ } ->
-      of_expr e
-  | Cast (ty, e) | Assert_present { ty; pointer = e; _ } -> ty :: of_expr e
-  | Make_struct (_, values) -> List.concat_map of_expr values
-  | Make_union { value; _ } -> of_expr value
-  | Make_case { payload; _ } -> of_expr payload
-  | Make_array { element; values } ->
-      Array { element; length = List.length values }
-      :: List.concat_map of_expr values
-  | Zero ty -> [ ty ]
-  | Make_slice { element; pointer; length } ->
-      Slice element :: (of_expr pointer @ of_expr length)
-  | Pointer_to_nothing element -> [ element ]
+      of_operand e
+  | Cast (ty, e) | Assert_present { ty; pointer = e; _ } -> ty :: of_operand e
   | Check_position { value = a; limit = b; _ }
   | Arith { lhs = a; rhs = b; _ }
   | Floating_arith { lhs = a; rhs = b; _ }
   | Compare (_, a, b) ->
-      of_expr a @ of_expr b
-  | Select { condition; then_; else_ } ->
-      List.concat_map of_expr [ condition; then_; else_ ]
-
-and of_place : place -> ty list = function
-  | Local _ | Global _ -> []
-  | Deref e -> of_expr e
-  | Member { place; _ } | Tag { place; _ } | Payload { place; _ } ->
-      of_place place
-  | Element (place, index) -> of_place place @ of_expr index
-  | Pointed_element (pointer, index) -> of_expr pointer @ of_expr index
+      of_operand a @ of_operand b
 
 let of_signature { params; result; is_variadic = _ } = result :: params
 
 let of_callee = function
   | Direct _ | Header_expression _ -> []
-  | Through pointer -> of_expr pointer
+  | Through pointer -> of_operand pointer
 
 let rec of_stmt = function
-  | Declare ({ ty; _ }, value) -> ty :: of_option of_expr value
-  | Read_volatile ({ ty; _ }, place) -> ty :: of_place place
-  | Assign (place, e) | Write_volatile (place, e) -> of_place place @ of_expr e
+  | Declare ({ ty; _ }, value) -> ty :: of_option of_rvalue value
+  | Read_volatile ({ ty; _ }, _) -> [ ty ]
+  | Assign (_, e) -> of_rvalue e
+  | Write_volatile (_, e) -> of_operand e
   | Call { result; callee; args } ->
       of_option (fun (local : local) -> [ local.ty ]) result
       @ of_callee callee
-      @ List.concat_map of_expr args
-  | Discard e -> of_expr e
+      @ List.concat_map of_operand args
   | If { condition; then_; else_ } ->
-      of_expr condition @ of_stmts then_ @ of_stmts else_
+      of_operand condition @ of_stmts then_ @ of_stmts else_
   | Loop { body; _ } | Labeled (_, body) | Block body -> of_stmts body
   | Break _ | Fail _ -> []
-  | Switch { value; _ } -> of_expr value
-  | Return e -> of_expr e
+  | Switch { value; _ } -> of_operand value
+  | Return e -> of_operand e
 
 and of_stmts body = List.concat_map of_stmt body
 
@@ -89,7 +88,7 @@ let of_import = function
   | Import_function (_, signature) -> of_signature signature
   | Import_header types -> types
 
-let of_variable ({ ty; value; _ } : variable) = ty :: of_expr value
+let of_variable ({ ty; value; _ } : variable) = ty :: of_static value
 let ty_of_field = function Whole ty | Bits { ty; _ } | Padding { ty; _ } -> ty
 
 let members_of { body; _ } =

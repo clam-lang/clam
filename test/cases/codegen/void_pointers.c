@@ -25,6 +25,7 @@ void clam_void_pointers_look(void* clam_4_p) {
 }
 
 void* clam_void_pointers_same(void* clam_6_p) {
-    return (&(*((struct clam_void*)clam_6_p)));
+    void* clam_7_tmp = (&(*((struct clam_void*)clam_6_p)));
+    return clam_7_tmp;
 }
 

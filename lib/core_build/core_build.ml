@@ -1,0 +1,203 @@
+open Core
+
+(* Appending takes the same time however much there is. *)
+type code = Nothing | One of stmt | Both of code * code
+
+type 'a t = {
+  code : code;
+  writes : bool;  (** whether it can change what an earlier [Load] reads *)
+  value : 'a;
+}
+
+let return value = { code = Nothing; writes = false; value }
+
+let both a b =
+  match (a, b) with
+  | Nothing, code | code, Nothing -> code
+  | (One _ | Both _), (One _ | Both _) -> Both (a, b)
+
+let ( let* ) { code; writes; value } f =
+  let next = f value in
+  {
+    code = both code next.code;
+    writes = writes || next.writes;
+    value = next.value;
+  }
+
+let ( let+ ) built f = { built with value = f built.value }
+let value { value; _ } = value
+
+let all list =
+  let add item rest =
+    let* item = item in
+    let+ rest = rest in
+    item :: rest
+  in
+  List.fold_right add list (return [])
+
+let stmts { code; _ } =
+  let rec add code rest =
+    match code with
+    | Nothing -> rest
+    | One stmt -> stmt :: rest
+    | Both (a, b) -> add a (add b rest)
+  in
+  add code []
+
+(* Names *)
+
+type supply = { mutable next : int }
+
+let supply () = { next = 0 }
+
+let fresh supply =
+  let index = supply.next in
+  supply.next <- index + 1;
+  index
+
+let local supply name ty : local = { index = fresh supply; name; ty }
+let temporary supply ty = local supply None ty
+let label supply = Label (fresh supply)
+
+(* Places *)
+
+let place_of_local local = { root = Local local; projections = [] }
+
+let project place projections =
+  { place with projections = place.projections @ projections }
+
+let is_through_pointer = function
+  | Deref | Pointed_element _ -> true
+  | Member _ | Tag _ | Payload _ | Slice_pointer | Slice_length | Element _ ->
+      false
+
+let is_fixed_index = function
+  | Index_constant _ | Index_local { name = None; _ } -> true
+  | Index_local { name = Some _; _ } -> false
+
+let is_fixed_projection = function
+  | Deref | Pointed_element _ -> false
+  | Element index -> is_fixed_index index
+  | Member _ | Tag _ | Payload _ | Slice_pointer | Slice_length -> true
+
+(* Whether it is in a temporary, which nothing else writes to. *)
+let is_fixed { root; projections } =
+  match root with
+  | Local { name = None; _ } -> List.for_all is_fixed_projection projections
+  | Local { name = Some _; _ } | Global _ -> false
+
+(* Statements *)
+
+(* What is inside another statement is not looked at. *)
+let can_write = function
+  | Assign (place, _) -> not (is_fixed place)
+  | Write_volatile _ | Call _ | If _ | Loop _ | Labeled _ | Switch _ | Block _
+    ->
+      true
+  | Declare _ | Read_volatile _ | Break _ | Fail _ | Return _ -> false
+
+let emit stmt = { code = One stmt; writes = can_write stmt; value = () }
+
+let hoisted stmts =
+  List.partition (function Declare (_, None) -> true | _ -> false) stmts
+
+let if_ condition ~then_ ~else_ =
+  let then_declared, then_stmts = hoisted (stmts then_) in
+  let else_declared, else_stmts = hoisted (stmts else_) in
+  let* _ = all (List.map emit (then_declared @ else_declared)) in
+  {
+    code = One (If { condition; then_ = then_stmts; else_ = else_stmts });
+    writes = then_.writes || else_.writes;
+    value = ();
+  }
+
+(* Values *)
+
+let declare supply rvalue =
+  let local = temporary supply (Core_type.of_rvalue rvalue) in
+  let+ () = emit (Declare (local, Some rvalue)) in
+  local
+
+let operand supply = function
+  | Use operand -> return operand
+  | rvalue ->
+      let+ local = declare supply rvalue in
+      Load (place_of_local local)
+
+let place supply = function
+  | Load place -> return place
+  | Constant _ as operand ->
+      let+ local = declare supply (Use operand) in
+      place_of_local local
+
+let index supply = function
+  | Constant (Integer_value { ty; value }) ->
+      return (Index_constant { ty; value })
+  | Load { root = Local local; projections = [] } -> return (Index_local local)
+  | operand ->
+      let+ local = declare supply (Use operand) in
+      Index_local local
+
+(* Order *)
+
+let hold supply = function
+  | Constant _ as operand -> return operand
+  | Load place as operand when is_fixed place -> return operand
+  | Load _ as operand ->
+      let+ local = declare supply (Use operand) in
+      Load (place_of_local local)
+
+let hold_index supply = function
+  | index when is_fixed_index index -> return index
+  | Index_constant _ as index -> return index
+  | Index_local local ->
+      let+ held = declare supply (Use (Load (place_of_local local))) in
+      Index_local held
+
+let hold_projection supply = function
+  | Element index ->
+      let+ index = hold_index supply index in
+      Element index
+  | Pointed_element index ->
+      let+ index = hold_index supply index in
+      Pointed_element index
+  | (Deref | Member _ | Tag _ | Payload _ | Slice_pointer | Slice_length) as
+    projection ->
+      return projection
+
+(* The steps to the last pointer that is followed, and those from there. *)
+let split_at_pointer projections =
+  let rec split before = function
+    | [] -> None
+    | next :: rest as from_here -> (
+        match split (next :: before) rest with
+        | Some _ as later -> later
+        | None when is_through_pointer next -> Some (List.rev before, from_here)
+        | None -> None)
+  in
+  split [] projections
+
+let hold_place supply ({ root; projections } as at) =
+  match split_at_pointer projections with
+  | None ->
+      let+ projections = all (List.map (hold_projection supply) projections) in
+      { root; projections }
+  | Some (to_pointer, from_pointer) ->
+      let* pointer = hold supply (Load { at with projections = to_pointer }) in
+      let* pointer = place supply pointer in
+      let+ steps = all (List.map (hold_projection supply) from_pointer) in
+      project pointer steps
+
+let before ~later hold value =
+  if later.writes then
+    let* value = value in
+    hold value
+  else value
+
+let in_order supply operands =
+  let add operand later =
+    let* operand = before ~later (hold supply) operand in
+    let+ later = later in
+    operand :: later
+  in
+  List.fold_right add operands (return [])

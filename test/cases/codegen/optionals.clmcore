@@ -1,26 +1,31 @@
 type Node = struct { int; Node*; };
 
 int asserted(Node* n) {
-  return n->next!->value;
+  Node* %1 = n->next!;
+  return %1->value;
 }
 
 Node* defaulted(Node* n, Node* other) {
-  Node* %3 = n;
-  return (%3 != nullptr) ? %3 : other;
+  bool %4 = n != nullptr;
+  Node* %5;
+  if (%4) { %5 = n; } else { %5 = other; }
+  return %5;
 }
 
 int narrowed(Node* n) {
-  if (!(n != nullptr)) { return 0; }
+  bool %8 = n != nullptr;
+  bool %9 = !%8;
+  if (%9) { return 0; }
   return n->value;
 }
 
 int length(Node* n) {
   int count;
   count = 0;
-  l7: loop {
-    if (n != nullptr) {} else { break l7; }
-    int %9 = count;
-    count = %9 + 1;
+  l12: loop {
+    bool %14 = n != nullptr;
+    if (%14) {} else { break l12; }
+    count = count + 1;
     n = n->next;
   }
   return count;

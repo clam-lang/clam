@@ -29,19 +29,34 @@ int f(int int_, bool b) {
 
     int clam_main_fad58de7_f(int clam_0_int_, bool clam_1_b) {
         while (true) {
-            if ((clam_main_fad58de7_count < 0)) {
+            bool clam_4_tmp = (clam_main_fad58de7_count < 0);
+            if (clam_4_tmp) {
             } else {
                 goto clam_end_2;
             }
-            if ((clam_1_b ? (!clam_main_fad58de7_on) : false)) {
+            bool clam_6_tmp;
+            if (clam_1_b) {
+                clam_6_tmp = (!clam_main_fad58de7_on);
+            } else {
+                clam_6_tmp = false;
+            }
+            if (clam_6_tmp) {
                 clam_main_fad58de7_count = clam_add_int(clam_main_fad58de7_count, clam_0_int_, 5, 45);
             } else {
-                return ((int)(~clam_0_int_));
+                int clam_7_tmp = ((int)(~clam_0_int_));
+                return clam_7_tmp;
             }
         }
         clam_end_2:;
-        int clam_4_tmp = clam_extern_putchar((clam_1_b ? 1 : 2));
-        return clam_shl_int(clam_main_fad58de7_count, 1, 7, 18);
+        int clam_8_tmp;
+        if (clam_1_b) {
+            clam_8_tmp = 1;
+        } else {
+            clam_8_tmp = 2;
+        }
+        clam_extern_putchar(clam_8_tmp);
+        int clam_9_tmp = clam_shl_int(clam_main_fad58de7_count, 1, 7, 18);
+        return clam_9_tmp;
     }
     |}]
 
@@ -65,19 +80,20 @@ let%expect_test "switch and continue" =
 
     void clam_main_fad58de7_f(int clam_0_n) {
         while (true) {
-            if ((clam_0_n != 0)) {
+            bool clam_3_tmp = (clam_0_n != 0);
+            if (clam_3_tmp) {
             } else {
                 goto clam_end_1;
             }
             switch (clam_0_n) {
-                case 1: case (-2): goto clam_end_4;
-                default: goto clam_end_5;
+                case 1: case (-2): goto clam_end_5;
+                default: goto clam_end_6;
             }
-            clam_end_4:;
-            goto clam_end_2;
             clam_end_5:;
+            goto clam_end_2;
+            clam_end_6:;
             clam_0_n = 0;
-            clam_end_3:;
+            clam_end_4:;
             clam_0_n = 1;
             clam_end_2:;
         }
@@ -141,10 +157,14 @@ let%expect_test "arrays and slices" =
         clam_1_p.clam_0 = (struct clam_array2_int){{1, 2}};
         clam_1_p.clam_0 = (struct clam_array2_int){};
         clam_1_p.clam_1 = (struct clam_slice_struct_main_fad58de7_P){((struct clam_main_fad58de7_P*)alignof(struct clam_main_fad58de7_P)), 0UL};
-        int clam_5_tmp = clam_1_p.clam_0.clam_0[clam_index_unsigned(clam_2_i, 2UL, 1, 199)];
-        unsigned long clam_3_tmp = clam_slice_start_signed(1, clam_main_fad58de7_b.clam_1, 1, 206);
-        struct clam_slice_int clam_4_tmp = (struct clam_slice_int){(&clam_main_fad58de7_b.clam_0[clam_3_tmp]), clam_sub_ulong(clam_main_fad58de7_b.clam_1, clam_3_tmp, 1, 206)};
-        return clam_add_int(clam_5_tmp, clam_4_tmp.clam_0[clam_index_unsigned(clam_2_i, clam_4_tmp.clam_1, 1, 211)], 1, 203);
+        unsigned long clam_3_tmp = clam_index_unsigned(clam_2_i, 2UL, 1, 199);
+        unsigned long clam_4_tmp = clam_slice_start_signed(1, clam_main_fad58de7_b.clam_1, 1, 206);
+        unsigned long clam_5_tmp = clam_sub_ulong(clam_main_fad58de7_b.clam_1, clam_4_tmp, 1, 206);
+        int* clam_6_tmp = (&clam_main_fad58de7_b.clam_0[clam_4_tmp]);
+        struct clam_slice_int clam_7_tmp = (struct clam_slice_int){clam_6_tmp, clam_5_tmp};
+        unsigned long clam_8_tmp = clam_index_unsigned(clam_2_i, clam_7_tmp.clam_1, 1, 211);
+        int clam_9_tmp = clam_add_int(clam_1_p.clam_0.clam_0[clam_3_tmp], clam_7_tmp.clam_0[clam_8_tmp], 1, 203);
+        return clam_9_tmp;
     }
     |}]
 
@@ -170,6 +190,7 @@ let%expect_test "string literals" =
     char* clam_main_fad58de7_c = ((char*)"");
 
     void clam_main_fad58de7_f(struct clam_slice_char clam_0_s) {
-        clam_main_fad58de7_f((struct clam_slice_char){((char*)"x"), 1UL});
+        struct clam_slice_char clam_1_tmp = (struct clam_slice_char){((char*)"x"), 1UL};
+        clam_main_fad58de7_f(clam_1_tmp);
     }
     |}]

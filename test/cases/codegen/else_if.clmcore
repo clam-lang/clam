@@ -1,0 +1,24 @@
+void use(int n) {}
+
+void chain(int n) {
+  l2: {
+    bool %3 = n == 1;
+    if (%3) {
+      use(1);
+      break l2;
+    }
+    int m;
+    m = n + 1;
+    bool %5 = m == 3;
+    if (%5) {
+      use(m);
+      break l2;
+    }
+    bool %6 = n == 3;
+    if (%6) { return; } else { use(4); }
+  }
+}
+
+void two(bool up) {
+  if (up) { use(1); } else { use(2); }
+}

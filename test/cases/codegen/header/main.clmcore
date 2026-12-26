@@ -2,7 +2,8 @@ type struct point = struct { int; int; };
 
 int sum(struct point p) {
   int %1 = header::add(p.x, p.y);
-  return %1 + 10;
+  int %2 = %1 + 10;
+  return %2;
 }
 
 void clear(struct point* p) {

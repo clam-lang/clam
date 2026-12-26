@@ -18,19 +18,20 @@ int flipped(int c) {
 }
 
 int number(unsigned char s) {
-  return (int)s;
+  int %6 = (int)s;
+  return %6;
 }
 
 int checked(int n) {
-  int %7 = n;
   l8: {
     l9: {
-      switch (%7) {
+      switch (n) {
         case 0: case 5: break l8;
         default: break l9;
       }
     }
     #fail "no enumerator";
   }
-  return (int)%7;
+  int %10 = (int)n;
+  return %10;
 }

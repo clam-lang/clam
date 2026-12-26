@@ -4,8 +4,8 @@ import int start;
 import int next(int);
 
 int twice(Pair p) {
-  int %2 = next(p.first);
-  int %3 = %2;
-  int %1 = next(start);
-  return %3 + %1;
+  int %1 = next(p.first);
+  int %2 = next(start);
+  int %3 = %1 + %2;
+  return %3;
 }

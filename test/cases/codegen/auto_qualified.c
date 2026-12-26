@@ -15,10 +15,12 @@ int clam_auto_qualified_f() {
     int clam_3_b;
     CLAM_VOLATILE(clam_3_b) = clam_2_a;
     int clam_4_tmp = CLAM_VOLATILE(clam_3_b);
-    CLAM_VOLATILE(clam_3_b) = clam_add_int(clam_4_tmp, 1, 6, 11);
-    int clam_6_tmp = clam_auto_qualified_read((&clam_3_b));
-    int clam_7_tmp = clam_6_tmp;
-    int clam_5_tmp = CLAM_VOLATILE(clam_3_b);
-    return clam_add_int(clam_7_tmp, clam_5_tmp, 7, 21);
+    int clam_5_tmp = clam_add_int(clam_4_tmp, 1, 6, 11);
+    CLAM_VOLATILE(clam_3_b) = clam_5_tmp;
+    int* clam_6_tmp = (&clam_3_b);
+    int clam_7_tmp = clam_auto_qualified_read(clam_6_tmp);
+    int clam_8_tmp = CLAM_VOLATILE(clam_3_b);
+    int clam_9_tmp = clam_add_int(clam_7_tmp, clam_8_tmp, 7, 21);
+    return clam_9_tmp;
 }
 

@@ -12,10 +12,12 @@ char* clam_strings_c_string() {
 }
 
 struct clam_slice_char clam_strings_slice() {
-    return (struct clam_slice_char){((char*)"abc"), 3UL};
+    struct clam_slice_char clam_0_tmp = (struct clam_slice_char){((char*)"abc"), 3UL};
+    return clam_0_tmp;
 }
 
-char clam_strings_first(struct clam_slice_char clam_0_s) {
-    return clam_0_s.clam_0[clam_index_signed(0, clam_0_s.clam_1, 3, 38)];
+char clam_strings_first(struct clam_slice_char clam_1_s) {
+    unsigned long clam_2_tmp = clam_index_signed(0, clam_1_s.clam_1, 3, 38);
+    return clam_1_s.clam_0[clam_2_tmp];
 }
 
