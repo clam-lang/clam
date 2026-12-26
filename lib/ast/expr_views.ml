@@ -150,7 +150,7 @@ end
 
 module Designator = struct
   let designation n =
-    match (ident n, first_kid expr n) with
+    match (ident n, n |> after Token.LBracket |> first expr) with
     | Some name, _ -> Some (Designate_member name)
     | None, Some index -> Some (Designate_index index)
     | None, None -> None

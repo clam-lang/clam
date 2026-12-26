@@ -1,0 +1,50 @@
+error: expected a member name, found `type`
+    ┌─ member_name_keyword.clm:2:7
+  2 │      p.type = 1;
+    │        ^^^^ expected a member name
+    = help: write `type` in backticks to use it as a name
+error: expected a member name, found `type`
+    ┌─ member_name_keyword.clm:3:14
+  3 │      T x = { .type = 1, .size = 2 };
+    │               ^^^^ expected a member name
+    = help: write `type` in backticks to use it as a name
+error: expected a member name, found `default`
+    ┌─ member_name_keyword.clm:4:9
+  4 │      q(p.default);
+    │          ^^^^^^^ expected a member name
+    = help: write `default` in backticks to use it as a name
+error: expected a member name, found `if`
+    ┌─ member_name_keyword.clm:5:11
+  5 │      if (p.if) { }
+    │            ^^ expected a member name
+    = help: write `if` in backticks to use it as a name
+error: expected a member name, found `static`
+    ┌─ member_name_keyword.clm:6:7
+  6 │      p.static.y = p.return + 1;
+    │        ^^^^^^ expected a member name
+    = help: write `static` in backticks to use it as a name
+error: expected a member name, found `return`
+    ┌─ member_name_keyword.clm:6:20
+  6 │      p.static.y = p.return + 1;
+    │                     ^^^^^^ expected a member name
+    = help: write `return` in backticks to use it as a name
+error: expected a case name, found `default`
+    ┌─ member_name_keyword.clm:8:11
+  8 │      case .default: ;
+    │            ^^^^^^^ expected a case name
+    = help: write `default` in backticks to use it as a name
+error: expected a case name, found `int`
+    ┌─ member_name_keyword.clm:9:11
+  9 │      case .int(a): ;
+    │            ^^^ expected a case name
+    = help: write `int` in backticks to use it as a name
+error: expected a name to bind, found `static`
+    ┌─ member_name_keyword.clm:10:13
+ 10 │      case .c(static): ;
+    │              ^^^^^^ expected a name to bind
+    = help: write `static` in backticks to use it as a name
+error: expected a name to bind, found `type`
+    ┌─ member_name_keyword.clm:11:14
+ 11 │      case .d(*type): ;
+    │               ^^^^ expected a name to bind
+    = help: write `type` in backticks to use it as a name

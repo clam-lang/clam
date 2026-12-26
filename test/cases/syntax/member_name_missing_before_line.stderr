@@ -1,0 +1,12 @@
+error: expected a member name, found `return`
+    ┌─ member_name_missing_before_line.clm:3:5
+  3 │      return;
+    │      ^^^^^^ expected a member name
+error: expected a member name, found `int`
+    ┌─ member_name_missing_before_line.clm:5:5
+  5 │      int b = 1;
+    │      ^^^ expected a member name
+error: expected a case name, found `case`
+    ┌─ member_name_missing_before_line.clm:8:5
+  8 │      case 3: ;
+    │      ^^^^ expected a case name

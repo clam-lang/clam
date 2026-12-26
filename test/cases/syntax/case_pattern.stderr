@@ -56,7 +56,3 @@ error: expected a case name, found `if`
  15 │      switch (s) { case .if: default: }
     │                         ^^ expected a case name
     = help: write `if` in backticks to use it as a name
-error: `default` outside of a `switch`
-    ┌─ case_pattern.clm:15:28
- 15 │      switch (s) { case .if: default: }
-    │                             ^^^^^^^ not directly in the braces of a `switch`

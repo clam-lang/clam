@@ -133,6 +133,12 @@ val expected_opening : state -> Token.kind -> unit
 
 val expected_member_name : state -> unit
 val expected_eq : state -> unit
+
+val expect_name : state -> string -> unit
+(** A name. A keyword in its place is reported, and skipped unless it seems to
+    begin what comes next. *)
+
+val expect_member_name : state -> unit
 val skip_expected : state -> string -> unit
 val skip_expected_name : state -> string -> unit
 

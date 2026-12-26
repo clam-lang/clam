@@ -131,15 +131,14 @@ module Make (E : EXPR) (D : DECL) = struct
     let opening = current st in
     advance st;
     ignore (eat st Token.Star);
-    if is_ident (nth st 0) then advance st
-    else expected_name st "a name to bind";
+    expect_name st "a name to bind";
     expect_closing st Token.RParen opening
 
   (* `.c`, `.c(x)` or `.c( *x)`. No expression starts with a `.`. *)
   let case_pattern st =
     let m = open_ st in
     advance st;
-    if is_ident (nth st 0) then advance st else expected_name st "a case name";
+    expect_name st "a case name";
     if at st Token.LParen then case_binding st;
     finish st m C.CasePattern
 
