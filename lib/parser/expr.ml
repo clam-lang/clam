@@ -523,7 +523,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     let m = open_before st lhs in
     if at st Token.Arrow then arrow_operator st;
     advance st;
-    if is_ident (nth st 0) then advance st else expected_member_name st;
+    expect_member_name st;
     close st m C.EField
 
   (* `x?.m`, which the language does not have *)
@@ -557,7 +557,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Token.Dot ->
         let m = open_ st in
         advance st;
-        if is_ident (nth st 0) then advance st else expected_member_name st;
+        expect_member_name st;
         finish st m C.Designator;
         designators st
     | LBracket ->

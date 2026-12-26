@@ -517,6 +517,17 @@ let at_line_start st =
   | Some previous -> at_eof st || (current st).line > previous.line
   | None -> false
 
+(* A keyword was meant as the name, and is skipped, unless it starts a line or
+   has a name after it: then it begins what comes next, as in [.c(int x)]. *)
+let expect_name st what =
+  if is_ident (nth st 0) then advance st
+  else if at_line_start st then expected st what
+  else if is_keyword (nth st 0) && not (is_ident (nth st 1)) then
+    skip_expected_name st what
+  else expected_name st what
+
+let expect_member_name st = expect_name st "a member name"
+
 (* Whether the current token starts a line further to the right than the
    token at a position does: by its layout, a part of what starts there. *)
 let indented_past st position =

@@ -1,0 +1,13 @@
+void f(P p, U u) {
+    p.type = 1;
+    T x = { .type = 1, .size = 2 };
+    q(p.default);
+    if (p.if) { }
+    p.static.y = p.return + 1;
+    switch (u) {
+    case .default: ;
+    case .int(a): ;
+    case .c(static): ;
+    case .d(*type): ;
+    }
+}

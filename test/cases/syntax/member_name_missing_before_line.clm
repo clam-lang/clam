@@ -1,0 +1,10 @@
+void f(P p, U u) {
+    p.
+    return;
+    p.
+    int b = 1;
+    switch (u) {
+    case .
+    case 3: ;
+    }
+}
