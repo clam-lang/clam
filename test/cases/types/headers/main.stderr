@@ -64,7 +64,7 @@ error: cannot use `TWICE`, a macro with parameters
     ┌─ main.clm:31:10
  31 │      own::TWICE(1);
     │           ^^^^^ macro with parameters
-    = help: wrap it in a C function, and call that
+    = note: its parameters have no types, so it cannot be imported as a function
 error: cannot use `KEYWORD`, a macro that does not expand to a usable expression
     ┌─ main.clm:32:10
  32 │      own::KEYWORD;

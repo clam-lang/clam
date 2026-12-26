@@ -2,7 +2,7 @@ error: cannot use `MAX`, a macro with parameters
     ┌─ main.clm:4:12
   4 │  using own::MAX;
     │             ^^^ macro with parameters
-    = help: wrap it in a C function, and call that
+    = note: its parameters have no types, so it cannot be imported as a function
 error: cannot use `TYPE`, a macro that does not expand to a usable expression
     ┌─ main.clm:5:12
   5 │  using own::TYPE;
@@ -16,22 +16,22 @@ error: cannot use `MAX`, a macro with parameters
     ┌─ main.clm:9:10
   9 │      own::MAX(1, 2);
     │           ^^^ macro with parameters
-    = help: wrap it in a C function, and call that
+    = note: its parameters have no types, so it cannot be imported as a function
 error: cannot use `MAX`, a macro with parameters
     ┌─ main.clm:10:10
  10 │      own::MAX;
     │           ^^^ macro with parameters
-    = help: wrap it in a C function, and call that
+    = note: its parameters have no types, so it cannot be imported as a function
 error: cannot use `NO_PARAMETERS`, a macro with parameters
     ┌─ main.clm:11:10
  11 │      own::NO_PARAMETERS();
     │           ^^^^^^^^^^^^^ macro with parameters
-    = help: wrap it in a C function, and call that
+    = note: its parameters have no types, so it cannot be imported as a function
 error: cannot use `ANY`, a macro with parameters
     ┌─ main.clm:12:10
  12 │      own::ANY(1);
     │           ^^^ macro with parameters
-    = help: wrap it in a C function, and call that
+    = note: its parameters have no types, so it cannot be imported as a function
 error: cannot use `GUARD`, a macro that does not expand to a usable expression
     ┌─ main.clm:13:10
  13 │      own::GUARD;
@@ -72,12 +72,12 @@ error: cannot use `tag`, a macro with parameters
     ┌─ main.clm:21:10
  21 │      own::tag(1);
     │           ^^^ macro with parameters
-    = help: wrap it in a C function, and call that
+    = note: its parameters have no types, so it cannot be imported as a function
 error: cannot use `MIN`, a macro with parameters
     ┌─ main.clm:22:5
  22 │      MIN(1, 2);
     │      ^^^ macro with parameters
-    = help: wrap it in a C function, and call that
+    = note: its parameters have no types, so it cannot be imported as a function
 error: cannot use `WORD`, a macro that does not expand to a usable expression
     ┌─ main.clm:23:5
  23 │      WORD;

@@ -189,7 +189,9 @@ let unusable_macro name reason span =
     | Has_parameters ->
         ( "macro with parameters",
           "with parameters",
-          Diagnostic.Help "wrap it in a C function, and call that" )
+          Diagnostic.Note
+            "its parameters have no types, so it cannot be imported as a \
+             function" )
     | No_usable_expression ->
         ( "not a usable expression",
           "that does not expand to a usable expression",
