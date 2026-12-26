@@ -4,11 +4,6 @@ type t = Plain_char of sign | Ranked of rank * sign
 
 let int = Ranked (Int, Signed)
 let equal (a : t) b = a = b
-
-let all char =
-  let both rank = [ Ranked (rank, Signed); Ranked (rank, Unsigned) ] in
-  Plain_char char :: List.concat_map both [ Char; Short; Int; Long; Long_long ]
-
 let sign = function Plain_char sign | Ranked (_, sign) -> sign
 let rank = function Plain_char _ -> Char | Ranked (rank, _) -> rank
 
@@ -22,18 +17,6 @@ let width ty =
 
 let power n = Z.shift_left Z.one n
 
-let min ty =
-  match sign ty with
-  | Signed -> Z.neg (power (width ty - 1))
-  | Unsigned -> Z.zero
-
-let max ty =
-  match sign ty with
-  | Signed -> Z.pred (power (width ty - 1))
-  | Unsigned -> Z.pred (power (width ty))
-
-let fits ty value = Z.leq (min ty) value && Z.leq value (max ty)
-
 type range = { from : Z.t; to_ : Z.t }
 
 let range ty ~bits =
@@ -44,6 +27,11 @@ let range ty ~bits =
   | Unsigned -> { from = Z.zero; to_ = Z.pred (power bits) }
 
 let is_in { from; to_ } value = Z.leq from value && Z.leq value to_
+let values ty = range ty ~bits:(width ty)
+let min ty = (values ty).from
+let max ty = (values ty).to_
+let fits ty value = is_in (values ty) value
+let has_all ty { from; to_ } = fits ty from && fits ty to_
 
 let pp_range ppf { from; to_ } =
   Format.fprintf ppf "%a to %a" Z.pp_print from Z.pp_print to_
@@ -56,9 +44,6 @@ let wrap ty value =
   match sign ty with
   | Signed -> Z.signed_extract value 0 (width ty)
   | Unsigned -> Z.extract value 0 (width ty)
-
-let contains outer inner =
-  Z.leq (min outer) (min inner) && Z.leq (max inner) (max outer)
 
 let position = function
   | Char -> 0
@@ -77,7 +62,7 @@ let wider a b =
   match (sign higher, sign lower) with
   | Unsigned, _ | Signed, Signed -> higher
   | Signed, Unsigned ->
-      if contains higher lower then higher else unsigned higher
+      if has_all higher (values lower) then higher else unsigned higher
 
 let pp_rank ppf rank =
   Format.pp_print_string ppf
