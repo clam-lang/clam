@@ -12,4 +12,4 @@
 - A place is given by the URI that the client has for its file, if that is open, and otherwise by the URI of the canonical path (`Document.uri_of`).
 - `Text_pos` converts positions, which count bytes if the client offers UTF-8 and otherwise UTF-16 code units.
 
-Not there yet: members and cases, hover for a type or an enumerator declared in a function, the place of a C name that is not implemented, and options such as `-I` and `-D`.
+Not there yet: checking the open files again when a file changes on disk and not in the editor, members and cases, hover for a type or an enumerator declared in a function, the place of a C name that is not implemented, and options such as `-I` and `-D`.
