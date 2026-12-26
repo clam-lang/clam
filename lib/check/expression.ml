@@ -1335,16 +1335,11 @@ and truth_value st e =
    condition says. *)
 and each_branch st c ~check =
   let condition, { holds; fails } = condition st (Expr_cond.condition c) in
-  let joined = Flow.point st.flow in
-  let from facts branch =
-    Flow.go_on st.flow facts;
-    let value = check branch in
-    Flow.goto st.flow joined;
-    value
+  let then_, else_ =
+    Flow.branch st.flow
+      (holds, fun () -> check (Expr_cond.then_ c))
+      (fails, fun () -> check (Expr_cond.else_ c))
   in
-  let then_ = from holds (Expr_cond.then_ c) in
-  let else_ = from fails (Expr_cond.else_ c) in
-  Flow.arrive st.flow joined;
   (condition, then_, else_)
 
 (* What a `switch` is on, which can be in a place. *)

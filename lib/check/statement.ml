@@ -496,13 +496,11 @@ and defer st context ~ends s rest =
 
 and if_ st context s : Typed.stmt =
   let header, { Expression.holds; fails } = header_opt st (If_stmt.header s) in
-  let after = Flow.point st.flow in
-  Flow.go_on st.flow holds;
-  let then_ = body_of st context ~of_:(then_body s) (If_stmt.then_ s) in
-  Flow.goto st.flow after;
-  Flow.go_on st.flow fails;
-  let else_ = body_of st context ~of_:Other_body (If_stmt.else_ s) in
-  Flow.arrive st.flow after;
+  let then_, else_ =
+    Flow.branch st.flow
+      (holds, fun () -> body_of st context ~of_:(then_body s) (If_stmt.then_ s))
+      (fails, fun () -> body_of st context ~of_:Other_body (If_stmt.else_ s))
+  in
   If { header; then_; else_ }
 
 and while_ st context ~name s : Typed.stmt =
