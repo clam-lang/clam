@@ -749,7 +749,7 @@ let local st
 let header_with value_of st ({ declared; condition } : Typed.header) =
   let declared = List.concat_map (local st) declared in
   let { before; value } = value_of st condition in
-  (declared @ before, value)
+  { before = declared @ before; value }
 
 let header = header_with condition
 
@@ -797,7 +797,7 @@ let switched st (h : Typed.header) : switched_on =
         union = Some union;
       }
   | _ ->
-      let before, value = header_with expr st h in
+      let { before; value } = header_with expr st h in
       { first = before; selector = value; union = None }
 
 (* The place is found before the right side is evaluated. *)
@@ -883,8 +883,8 @@ let block body : Core.stmt list =
   let body = scope body in
   if declares body then [ Block body ] else body
 
-let leave_unless label condition : Core.stmt =
-  If { condition; then_ = []; else_ = [ Break label ] }
+let leave_unless label { before; value = condition } : Core.stmt list =
+  before @ [ If { condition; then_ = []; else_ = [ Break label ] } ]
 
 let rec stmt st exits : Typed.stmt -> Core.stmt list = function
   | Local l -> local st l
@@ -895,31 +895,23 @@ let rec stmt st exits : Typed.stmt -> Core.stmt list = function
   | Return { value = Some e; deferred } -> return_value st exits e deferred
   | Block body -> block (stmts st exits body)
   | If { header = h; then_; else_ } ->
-      let before, condition = header st h in
+      let { before; value = condition } = header st h in
       let then_ = scope (stmts st exits then_) in
       let else_ = scope (stmts st exits else_) in
       let choose = Core.If { condition; then_; else_ } in
       block (before @ [ choose ])
   | While { label; header = h; body } ->
-      let before leave =
-        let before, condition = header st h in
-        before @ [ leave_unless leave condition ]
-      in
+      let before leave = leave_unless leave (header st h) in
       loop st exits label ~before ~body ~after:(fun _ -> [])
   | Do { label; body; condition = c } ->
-      let after leave =
-        let { before; value } = condition st c in
-        before @ [ leave_unless leave value ]
-      in
+      let after leave = leave_unless leave (condition st c) in
       loop st exits label ~before:(fun _ -> []) ~body ~after
   | For { label; init; condition = c; step; body } ->
       let init = stmts st exits init in
       let before leave =
         match c with
         | None -> []
-        | Some c ->
-            let { before; value } = condition st c in
-            before @ [ leave_unless leave value ]
+        | Some c -> leave_unless leave (condition st c)
       in
       let after _ = stmts st exits step in
       block (init @ loop st exits label ~before ~body ~after)
