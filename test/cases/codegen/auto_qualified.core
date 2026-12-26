@@ -1,5 +1,5 @@
 int read(int* p) {
-  int %1 = volatile(*p);
+  int %1 = read volatile *p;
   return %1;
 }
 
@@ -7,11 +7,11 @@ int f() {
   int a;
   a = 1;
   int b;
-  volatile(b) = a;
-  int %4 = volatile(b);
-  volatile(b) = %4 + 1;
+  write volatile b = a;
+  int %4 = read volatile b;
+  write volatile b = %4 + 1;
   int %6 = read(&b);
   int %7 = %6;
-  int %5 = volatile(b);
+  int %5 = read volatile b;
   return %7 + %5;
 }

@@ -1,8 +1,8 @@
 int flipped(int c) {
-  l1: block {
-    l3: block {
-      l2: block {
-        l4: block {
+  l1: {
+    l3: {
+      l2: {
+        l4: {
           switch (c) {
             case 0: break l2;
             case 5: break l3;
@@ -23,8 +23,8 @@ int number(unsigned char s) {
 
 int checked(int n) {
   int %7 = n;
-  l8: block {
-    l9: block {
+  l8: {
+    l9: {
       switch (%7) {
         case 0: case 5: break l8;
         default: break l9;

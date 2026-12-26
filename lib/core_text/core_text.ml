@@ -314,10 +314,10 @@ let rec pp_stmt naming ppf = function
   | Assign (place, e) ->
       Format.fprintf ppf "%a = %a;" (pp_place naming) place (pp_expr naming) e
   | Read_volatile (local, place) ->
-      Format.fprintf ppf "%a = volatile(%a);" (pp_declared naming) local
+      Format.fprintf ppf "%a = read volatile %a;" (pp_declared naming) local
         (pp_place naming) place
   | Write_volatile (place, e) ->
-      Format.fprintf ppf "volatile(%a) = %a;" (pp_place naming) place
+      Format.fprintf ppf "write volatile %a = %a;" (pp_place naming) place
         (pp_expr naming) e
   | Call { result; callee; args } ->
       let pp_result =
@@ -336,7 +336,7 @@ let rec pp_stmt naming ppf = function
   | Loop { label; body } ->
       Format.fprintf ppf "%a: loop %a" pp_label label (pp_body naming) body
   | Labeled (label, body) ->
-      Format.fprintf ppf "%a: block %a" pp_label label (pp_body naming) body
+      Format.fprintf ppf "%a: %a" pp_label label (pp_body naming) body
   | Break label -> Format.fprintf ppf "break %a;" pp_label label
   | Fail { failure; _ } ->
       Format.fprintf ppf "fail(\"%s\");" (failure_text failure)

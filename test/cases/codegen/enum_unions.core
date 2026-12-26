@@ -2,11 +2,11 @@ type Shape = enum union : int { int; struct@38; void; };
 type struct@38 = struct { int; int; };
 
 int area(Shape s) {
-  l1: block {
-    l6: block {
-      l4: block {
-        l2: block {
-          l7: block {
+  l1: {
+    l6: {
+      l4: {
+        l2: {
+          l7: {
             switch (tag(s)) {
               case 0: break l2;
               case 1: break l4;
@@ -31,10 +31,10 @@ int area(Shape s) {
 }
 
 void grow(Shape* s) {
-  l9: block {
+  l9: {
     Shape* %10 = s;
-    l15: block {
-      l11: block {
+    l15: {
+      l11: {
         switch (tag(*%10)) {
           case 1: break l11;
           default: break l15;
