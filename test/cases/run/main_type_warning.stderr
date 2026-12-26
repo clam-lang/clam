@@ -1,0 +1,9 @@
+error: `main` function has the wrong type
+    = in main_type_warning.clm
+    = note: expected `int()` or `int(char*[] args)`
+warning: implicit fallthrough into a `switch` case
+    ┌─ main_type_warning.clm:2:31
+  2 │      switch (n) { case 1: n++; case 2: return 0; default: return 1; }
+    │                                ^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+exit status 2

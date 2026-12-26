@@ -1,0 +1,4 @@
+int pick(int n) {
+    switch (n) { case 1: n++; case 2: return 0; default: return 1; }
+}
+void main() {}
