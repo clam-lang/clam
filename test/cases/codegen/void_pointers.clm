@@ -1,0 +1,5 @@
+void nothing() {}
+void copy(void* to, void* from) { *to = *from; }
+void set(void* p) { *p = nothing(); }
+void look(volatile void* p) { *p; }
+void* same(void* p) { return &*p; }

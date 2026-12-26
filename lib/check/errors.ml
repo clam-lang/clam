@@ -199,8 +199,10 @@ let not_a_pointer span ty =
   Diagnostic.error span ~label:"not a pointer"
     (Format.asprintf "type `%a` cannot be dereferenced" Ty.pp ty)
 
-let void_pointer span =
-  Diagnostic.error span ~label:"has type `void*`" "cannot dereference a `void*`"
+let no_elements_of_void span =
+  Diagnostic.error span ~label:"has type `void*`"
+    ~notes:[ Help "convert it to a `char*` first, to count in bytes" ]
+    "cannot index or slice a `void*`"
 
 let optional_pointer span ty =
   Diagnostic.error span ~label:(null_label ty) ~notes:[ may_be_null ]

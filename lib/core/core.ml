@@ -196,7 +196,8 @@ type stmt =
           each happen, once and in order. *)
   | Write_volatile of place * expr  (** as [Assign] *)
   | Call of { result : local option; callee : callee; args : expr list }
-      (** declares [result], if the value is used *)
+      (** declares [result], if the value is used. It is not a [Void], of which
+          the value is known. *)
   | Discard of expr
   | If of { condition : expr; then_ : stmt list; else_ : stmt list }
   | Loop of { label : label; body : stmt list }  (** until a [Break] *)

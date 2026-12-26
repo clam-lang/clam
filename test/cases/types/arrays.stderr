@@ -101,10 +101,11 @@ error: cannot dereference a pointer that may be null
  35 │      q[0];
     │      ^ `int*?` may be null
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
-error: cannot dereference a `void*`
+error: cannot index or slice a `void*`
     ┌─ arrays.clm:36:5
  36 │      v[0];
     │      ^ has type `void*`
+    = help: convert it to a `char*` first, to count in bytes
 error: cannot index into a value of type `int`
     ┌─ arrays.clm:37:5
  37 │      0[a];

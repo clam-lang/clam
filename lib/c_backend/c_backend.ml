@@ -304,10 +304,18 @@ let rec expr tags : expr -> C_ast.expr = function
 
 and values_of tags = List.map (fun e -> value (expr tags e))
 
+(* C has no value to read or write through a `void*`. *)
+and typed_pointer tags e =
+  match Core_type.pointee (Core_type.of_expr e) with
+  | Void -> cast (Pointer (c_ty tags Void)) (expr tags e)
+  | Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Adt _
+  | Abstract _ | Array _ | Slice _ ->
+      expr tags e
+
 and place tags : place -> C_ast.expr = function
   | Local local -> Name (Format.asprintf "%a" pp_local local)
   | Global { global = variable; _ } -> global tags variable
-  | Deref e -> deref (expr tags e)
+  | Deref e -> deref (typed_pointer tags e)
   | Member { place = outer; member = m; _ }
   | Payload { place = outer; member = m; _ } ->
       member (place tags outer) m

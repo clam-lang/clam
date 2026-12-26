@@ -193,3 +193,16 @@ let%expect_test "a call through a pointer to a function" =
   with_body src (call (number int 1) (number int 1) (Integer int));
   [%expect
     {| g#0: expected a pointer to a function, found `int` in `int %9 = 1(1);` |}]
+
+let%expect_test "a call that gives a `void`" =
+  let src = "void g() {} void f() { g(); }" in
+  let ({ functions; _ } : t) = lowered src in
+  let ({ symbol; _ } : fn) = List.hd functions in
+  let result : local = { index = 9; name = None; ty = Void } in
+  let called result _ =
+    [ Call { result; callee = Direct (Native symbol); args = [] } ]
+  in
+  with_body src (called None);
+  [%expect {| ok |}];
+  with_body src (called (Some result));
+  [%expect {| g#0: the result of a call is a `void` in `void %9 = g#0();` |}]
