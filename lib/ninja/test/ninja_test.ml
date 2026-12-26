@@ -1,5 +1,5 @@
 let file = Path.of_string
-let copy = Ninja.(rule "copy" [ text "cp"; inputs; output ])
+let copy = Ninja.(rule ~name:"copy" [ words [ "cp" ]; inputs; output ])
 
 let show ?(default = "out") builds =
   match
@@ -30,9 +30,9 @@ let%expect_test "a step with everything" =
   let mode = Ninja.var "mode" in
   let compile =
     Ninja.(
-      rule "compile" ~restat:true
-        ~description:[ text "making"; output ]
-        [ text "cc"; value mode; inputs; text "-MF"; depfile ])
+      rule ~name:"compile" ~restat:true
+        ~description:[ words [ "making" ]; output ]
+        [ words [ "cc" ]; value mode; inputs; flag "-MF" depfile ])
   in
   show
     [
@@ -40,7 +40,7 @@ let%expect_test "a step with everything" =
         ~also:[ file "log" ]
         ~implicit:[ file "tool" ]
         ~order_only:[ file "header" ]
-        ~set:[ (mode, [ Ninja.text "-O"; Ninja.path (file "x y") ]) ]
+        ~set:[ (mode, [ Ninja.words [ "-O" ]; Ninja.paths [ file "x y" ] ]) ]
         [ file "a" ];
       Ninja.phony ~output:(file "all") [ file "out" ];
     ];
@@ -91,7 +91,7 @@ let%expect_test "a rule is written once" =
 let%expect_test "what ninja or the shell would read as something else" =
   let odd = "a b$c:d'e" in
   let echo =
-    Ninja.(rule "echo" [ text "echo"; text odd; text "$out"; output ])
+    Ninja.(rule ~name:"echo" [ words [ "echo"; odd; "$out" ]; output ])
   in
   show ~default:odd [ Ninja.build echo ~output:(file odd) [ file odd ] ];
   [%expect
@@ -115,7 +115,7 @@ let%expect_test "what ninja cannot write" =
   in
   build "a|b";
   build "a\nb";
-  let echo = Ninja.(rule "echo" [ text "echo"; text "a\nb" ]) in
+  let echo = Ninja.(rule ~name:"echo" [ words [ "echo"; "a\nb" ] ]) in
   show [ Ninja.build echo ~output:(file "out") [] ];
   [%expect
     {|
@@ -127,7 +127,7 @@ let%expect_test "what ninja cannot write" =
     |}]
 
 let%expect_test "two rules with one name" =
-  let other = Ninja.(rule "copy" [ text "ln"; inputs; output ]) in
+  let other = Ninja.(rule ~name:"copy" [ words [ "ln" ]; inputs; output ]) in
   (try
      show
        [

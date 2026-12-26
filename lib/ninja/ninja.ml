@@ -1,13 +1,17 @@
 type var = string
 type word = Text of string | Inputs | Output | Depfile | Value of var
+type args = word list
 
-let text text = Text text
-let path path = Text (Path.to_string path)
-let inputs = Inputs
-let output = Output
-let depfile = Depfile
+let words ?(prefix = "") texts =
+  List.map (fun text -> Text (Format.asprintf "%s%s" prefix text)) texts
+
+let paths ?prefix paths = List.map Path.to_string paths |> words ?prefix
+let flag name args = Text name :: args
+let inputs = [ Inputs ]
+let output = [ Output ]
+let depfile = [ Depfile ]
 let var name = name
-let value var = Value var
+let value var = [ Value var ]
 
 type rule = {
   name : string;
@@ -16,11 +20,18 @@ type rule = {
   restat : bool;
 }
 
-let rule ?(restat = false) ?description name command =
-  let description = Option.value description ~default:[ Text name; Inputs ] in
-  { name; command; description; restat }
+let rule ?(restat = false) ?description ~name command =
+  let description =
+    Option.value description ~default:[ words [ name ]; inputs ]
+  in
+  {
+    name;
+    command = List.concat command;
+    description = List.concat description;
+    restat;
+  }
 
-type action = Phony | Run of { rule : rule; set : (var * word list) list }
+type action = Phony | Run of { rule : rule; set : (var * args) list }
 
 type build = {
   action : action;
@@ -33,6 +44,7 @@ type build = {
 
 let build ?(also = []) ?(implicit = []) ?(order_only = []) ?(set = []) rule
     ~output inputs =
+  let set = List.map (fun (var, args) -> (var, List.concat args)) set in
   { action = Run { rule; set }; output; also; inputs; implicit; order_only }
 
 let phony ~output inputs =

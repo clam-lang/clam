@@ -36,11 +36,6 @@ let checked t = Path.(t.build_dir / "modules.checked")
 
 (* Rules *)
 
-let flags name values =
-  List.map (fun value -> Ninja.text (Format.asprintf "-%s%s" name value)) values
-
-let path_flags name paths = List.map Path.to_string paths |> flags name
-
 (* What a module's step gives `clamc`. *)
 let role = Ninja.var "role"
 let warnings_to = Ninja.var "warnings"
@@ -49,39 +44,52 @@ let clamc_rule { compiler; options = { include_paths; defines; verify; _ }; _ }
     =
   let features = if verify then [ "verify-intermediate-code" ] else [] in
   Ninja.(
-    rule "clamc" ~restat:true
-      ([ path compiler; inputs; text "-o"; output; text "--depfile"; depfile ]
-      @ [
-          text "--warnings"; value warnings_to; text "--own-errors"; value role;
-        ]
-      @ path_flags "I" include_paths
-      @ flags "D" defines @ flags "f" features))
+    rule ~name:"clamc" ~restat:true
+      [
+        paths [ compiler ];
+        inputs;
+        flag "-o" output;
+        flag "--depfile" depfile;
+        flag "--warnings" (value warnings_to);
+        words [ "--own-errors" ];
+        value role;
+        paths ~prefix:"-I" include_paths;
+        words ~prefix:"-D" defines;
+        words ~prefix:"-f" features;
+      ])
 
 (* Writes what a program needs once. *)
 let runtime_rule t name =
-  let option = Ninja.text ("--" ^ name) in
+  let option = Ninja.words ~prefix:"--" [ name ] in
   Ninja.(
-    rule name ~restat:true
-      ~description:[ text "clamc"; option ]
-      [ path t.compiler; option; text "-o"; output ])
+    rule ~name ~restat:true
+      ~description:[ words [ "clamc" ]; option ]
+      [ paths [ t.compiler ]; option; flag "-o" output ])
 
 (* The macros of `-D` are in the C. *)
 let cc_rule { options = { include_paths; _ }; _ } =
   Ninja.(
-    rule "cc"
-      ((text "cc" :: List.map text C_backend.compiler_flags)
-      @ path_flags "I" include_paths
-      @ [
-          text "-c"; inputs; text "-o"; output; text "-MD"; text "-MF"; depfile;
-        ]))
+    rule ~name:"cc"
+      [
+        words ("cc" :: C_backend.compiler_flags);
+        paths ~prefix:"-I" include_paths;
+        flag "-c" inputs;
+        flag "-o" output;
+        words [ "-MD" ];
+        flag "-MF" depfile;
+      ])
 
 let link_rule { options = { library_paths; libraries; _ }; _ } =
   Ninja.(
-    rule "link"
-      ~description:[ text "link"; output ]
-      ([ text "cc"; text "-o"; output; inputs ]
-      @ path_flags "L" library_paths
-      @ flags "l" libraries))
+    rule ~name:"link"
+      ~description:[ words [ "link" ]; output ]
+      [
+        words [ "cc" ];
+        flag "-o" output;
+        inputs;
+        paths ~prefix:"-L" library_paths;
+        words ~prefix:"-l" libraries;
+      ])
 
 (* Steps *)
 
@@ -100,7 +108,7 @@ let compile t clamc ~options
   let warnings = warnings_file t base in
   Ninja.build clamc ~output:(c_file t base) ~also:[ warnings ]
     ~implicit:(interfaces @ [ t.compiler ])
-    ~set:[ (role, options); (warnings_to, [ Ninja.path warnings ]) ]
+    ~set:[ (role, options); (warnings_to, [ Ninja.paths [ warnings ] ]) ]
     [ implementation ]
 
 let write_runtime t name ~output =
@@ -121,7 +129,7 @@ let ninja t =
   let compile_module ~options scanned =
     [ compile t clamc ~options scanned; compile_c t cc (base scanned) ]
   in
-  compile_module t.root ~options:[ Ninja.text "--root" ]
+  compile_module t.root ~options:[ Ninja.words [ "--root" ] ]
   @ List.concat_map (compile_module ~options:[]) t.others
   @ [
       write_runtime t "runtime-header" ~output:(header t);

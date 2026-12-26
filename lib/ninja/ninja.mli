@@ -4,7 +4,8 @@
 
     {[
     let cc =
-      Ninja.(rule "cc" [ text "cc"; text "-c"; inputs; text "-o"; output ])
+      Ninja.(
+        rule ~name:"cc" [ words [ "cc" ]; flag "-c" inputs; flag "-o" output ])
     in
     Ninja.build cc ~output:(Path.of_string "a.o") [ Path.of_string "a.c" ]
     ]}
@@ -13,20 +14,24 @@
 
 (** {1 Commands} *)
 
-type word
-(** One word of a command, except that {!inputs} and {!value} can be several. *)
+type args
+(** Some words of a command: none, one or several. *)
 
-val text : string -> word
-(** The shell takes it as it is, whatever is in it. *)
+val words : ?prefix:string -> string list -> args
+(** The shell takes each as it is, whatever is in it. The prefix goes before
+    each, in the same word: [words ~prefix:"-l" [ "m"; "z" ]] is [-lm -lz]. *)
 
-val path : Path.t -> word
+val paths : ?prefix:string -> Path.t list -> args
 
-val inputs : word
+val flag : string -> args -> args
+(** A word, and then the others: [flag "-o" output]. *)
+
+val inputs : args
 (** The files a step is given, without the [implicit] and [order_only] ones. *)
 
-val output : word
+val output : args
 
-val depfile : word
+val depfile : args
 (** Where the command writes which files it read, as a C compiler does. A rule
     with this in its command has ninja read the file. *)
 
@@ -35,17 +40,19 @@ type var
 
 val var : string -> var
 
-val value : var -> word
+val value : var -> args
 (** The words that a step gives it, or none. *)
 
 (** {1 Steps} *)
 
 type rule
 
-val rule : ?restat:bool -> ?description:word list -> string -> word list -> rule
-(** A name and a command. With [restat], which is off by default, what follows a
-    step is not run if the command left the output as it was. The description is
-    what ninja prints for a step, by default the name and the inputs. *)
+val rule :
+  ?restat:bool -> ?description:args list -> name:string -> args list -> rule
+(** A command, and a name for it in the file. With [restat], which is off by
+    default, what follows a step is not run if the command left the output as it
+    was. The description is what ninja prints for a step, by default the name
+    and the inputs. *)
 
 type build
 
@@ -53,7 +60,7 @@ val build :
   ?also:Path.t list ->
   ?implicit:Path.t list ->
   ?order_only:Path.t list ->
-  ?set:(var * word list) list ->
+  ?set:(var * args list) list ->
   rule ->
   output:Path.t ->
   Path.t list ->
