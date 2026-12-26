@@ -44,20 +44,16 @@ let classify line =
 (* How much of what ninja says is shown. *)
 type detail = Only_errors | Each_step
 
-let rec print_errors channel =
+(* Each line as it comes. *)
+let rec print_output detail channel =
   match In_channel.input_line channel with
   | None -> ()
   | Some line ->
-      (match classify line with
-      | Command_next -> ignore (In_channel.input_line channel)
-      | Of_ninja -> ()
-      | Printed -> prerr_endline line);
-      print_errors channel
-
-let print_output detail channel =
-  match detail with
-  | Only_errors -> print_errors channel
-  | Each_step -> In_channel.input_all channel |> prerr_string
+      (match (detail, classify line) with
+      | Each_step, _ | Only_errors, Printed -> prerr_endline line
+      | Only_errors, Command_next -> ignore (In_channel.input_line channel)
+      | Only_errors, Of_ninja -> ());
+      print_output detail channel
 
 let run_ninja ninja ~manifest ~targets ~jobs ~detail =
   let jobs = Option.to_list jobs |> List.map (Format.asprintf "-j%d") in
