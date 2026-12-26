@@ -43,6 +43,29 @@ module Types (F : Ctypes.TYPE) = struct
   let _ = field location "int_data" uint
   let () = seal location
 
+  type range
+
+  let range : range Ctypes.structure typ =
+    typedef (structure "CXSourceRange") "CXSourceRange"
+
+  let _ = field range "ptr_data[0]" (ptr void)
+  let _ = field range "ptr_data[1]" (ptr void)
+  let _ = field range "begin_int_data" uint
+  let _ = field range "end_int_data" uint
+  let () = seal range
+
+  type token
+
+  let token : token Ctypes.structure typ =
+    typedef (structure "CXToken") "CXToken"
+
+  let _ = field token "int_data[0]" uint
+  let _ = field token "int_data[1]" uint
+  let _ = field token "int_data[2]" uint
+  let _ = field token "int_data[3]" uint
+  let _ = field token "ptr_data" (ptr void)
+  let () = seal token
+
   type unsaved
 
   let unsaved : unsaved Ctypes.structure typ =

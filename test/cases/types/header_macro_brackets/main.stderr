@@ -1,0 +1,52 @@
+error: cannot find `BEGIN` in module `own`
+    ┌─ main.clm:4:10
+  4 │      own::BEGIN;
+    │           ^^^^^ not found in `own`
+error: cannot find `END` in module `own`
+    ┌─ main.clm:5:10
+  5 │      own::END;
+    │           ^^^ not found in `own`
+error: cannot find `OPEN` in module `own`
+    ┌─ main.clm:6:10
+  6 │      own::OPEN;
+    │           ^^^^ not found in `own`
+error: cannot find `CLOSE` in module `own`
+    ┌─ main.clm:7:10
+  7 │      own::CLOSE;
+    │           ^^^^^ not found in `own`
+error: cannot find `INDEX` in module `own`
+    ┌─ main.clm:8:10
+  8 │      own::INDEX;
+    │           ^^^^^ not found in `own`
+error: cannot find `DIGRAPH` in module `own`
+    ┌─ main.clm:9:10
+  9 │      own::DIGRAPH;
+    │           ^^^^^^^ not found in `own`
+error: cannot find `CROSSED` in module `own`
+    ┌─ main.clm:10:10
+ 10 │      own::CROSSED;
+    │           ^^^^^^^ not found in `own`
+error: cannot find `ESCAPE` in module `own`
+    ┌─ main.clm:11:10
+ 11 │      own::ESCAPE;
+    │           ^^^^^^ not found in `own`
+error: cannot find `USES_BEGIN` in module `own`
+    ┌─ main.clm:12:10
+ 12 │      own::USES_BEGIN;
+    │           ^^^^^^^^^^ not found in `own`
+error: cannot find `USES_USER` in module `own`
+    ┌─ main.clm:13:10
+ 13 │      own::USES_USER;
+    │           ^^^^^^^^^ not found in `own`
+error: cannot find `USES_CALL` in module `own`
+    ┌─ main.clm:14:10
+ 14 │      own::USES_CALL;
+    │           ^^^^^^^^^ not found in `own`
+error: cannot find `INITIALIZER` in module `own`
+    ┌─ main.clm:15:10
+ 15 │      own::INITIALIZER;
+    │           ^^^^^^^^^^^ not found in `own`
+error: cannot find `SPLIT_BEGIN` in module `own`
+    ┌─ main.clm:16:10
+ 16 │      own::SPLIT_BEGIN;
+    │           ^^^^^^^^^^^ not found in `own`

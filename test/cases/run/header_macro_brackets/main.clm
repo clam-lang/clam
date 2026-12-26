@@ -1,0 +1,12 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+int main() {
+    c::printf(c"%d %d %s\n", own::FIRST, own::ZERO, own::ZLAST);
+    c::printf(c"%s %c %d %d\n", own::QUOTED, own::CHARACTER, own::LITERAL, own::REDEFINED);
+    c::printf(c"%d %d %d\n", own::COUNT, own::calls, own::SPLIT);
+    switch (1) {
+    case own::FIRST: return 0;
+    default: return 1;
+    }
+}

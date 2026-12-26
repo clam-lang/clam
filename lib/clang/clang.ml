@@ -136,6 +136,31 @@ let name cursor = taken (F.spelling cursor)
 let place cursor = place_of (F.location cursor)
 let type_ = F.cursor_type
 
+(* A token has the backslash and the end of the line that it follows. *)
+let without_line_splices text =
+  let after_backslash text =
+    match String.index_opt text '\n' with
+    | Some i when String.trim (String.take i text) = "" ->
+        String.drop (i + 1) text
+    | _ -> "\\" ^ text
+  in
+  match String.split_on_char '\\' text with
+  | [] -> text
+  | first :: rest -> first ^ String.concat "" (List.map after_backslash rest)
+
+let tokens unit_ cursor =
+  let start = allocate (ptr T.token) (from_voidp T.token null) in
+  let count = allocate uint Unsigned.UInt.zero in
+  F.tokenize unit_ (F.extent cursor) start count;
+  let spellings =
+    CArray.from_ptr !@start (Unsigned.UInt.to_int !@count)
+    |> CArray.to_list
+    |> List.map (fun token ->
+        taken (F.token_spelling unit_ token) |> without_line_splices)
+  in
+  F.dispose_tokens unit_ !@start !@count;
+  spellings
+
 let definition cursor =
   let found = F.definition cursor in
   if F.is_null found <> 0 then None else Some found

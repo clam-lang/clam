@@ -603,15 +603,65 @@ let probes_elsewhere names =
 
 let is_from_file cursor = Option.is_some (Clang.place cursor).file
 
-(* The last definition of each, by name. *)
-let macros_of declarations =
-  declarations
-  |> List.filter (fun cursor ->
-      Clang.kind cursor = Clang.Macro
-      && is_from_file cursor
-      && not (Clang.is_function_like cursor))
-  |> List.map (fun cursor -> (Clang.name cursor, cursor))
-  |> List.to_seq |> String.Map.of_seq |> String.Map.bindings
+let closing_bracket = function
+  | "(" -> Some ")"
+  | "[" | "<:" -> Some "]"
+  | "{" | "<%" -> Some "}"
+  | _ -> None
+
+let closed_bracket = function
+  | (")" | "]" | "}") as bracket -> Some bracket
+  | ":>" -> Some "]"
+  | "%>" -> Some "}"
+  | _ -> None
+
+(* [expected] is what closes each bracket that is open. *)
+let rec are_balanced ?(expected = []) = function
+  | [] -> List.is_empty expected
+  | token :: rest -> (
+      match (closing_bracket token, closed_bracket token, expected) with
+      | Some closing, _, _ -> are_balanced ~expected:(closing :: expected) rest
+      | None, None, _ -> are_balanced ~expected rest
+      | None, Some bracket, next :: expected when String.equal bracket next ->
+          are_balanced ~expected rest
+      | None, Some _, _ -> false)
+
+(* The macros whose brackets do not match, and those that use one. *)
+let unbalanced macros =
+  let rec with_users found =
+    let uses_one tokens =
+      List.exists (fun name -> String.Set.mem name found) tokens
+    in
+    let more =
+      String.Map.filter
+        (fun name tokens -> uses_one tokens && not (String.Set.mem name found))
+        macros
+    in
+    if String.Map.is_empty more then found
+    else
+      with_users
+        (String.Map.fold (fun name _ -> String.Set.add name) more found)
+  in
+  String.Map.filter (fun _ tokens -> not (are_balanced tokens)) macros
+  |> String.Map.to_seq
+  |> Seq.map (fun (name, _) -> name)
+  |> String.Set.of_seq |> with_users
+
+(* The last definition of each macro with no parameters, by name. One with a
+   bracket that is left open is not among them, as its probes would take in all
+   the probes after them. *)
+let macros_of unit_ declarations =
+  let macros =
+    declarations
+    |> List.filter (fun cursor ->
+        Clang.kind cursor = Clang.Macro && is_from_file cursor)
+    |> List.map (fun cursor -> (Clang.name cursor, cursor))
+    |> List.to_seq |> String.Map.of_seq
+  in
+  let unbalanced = unbalanced (String.Map.map (Clang.tokens unit_) macros) in
+  String.Map.bindings macros
+  |> List.filter (fun (name, cursor) ->
+      not (Clang.is_function_like cursor || String.Set.mem name unbalanced))
 
 (* The declaration that an initializer is only the name of. *)
 let rec names cursor =
@@ -848,7 +898,7 @@ let import shared configuration ~directory names =
           let declarations =
             Clang.declarations unit_ |> List.filter is_from_file
           in
-          let macros = macros_of declarations in
+          let macros = macros_of unit_ declarations in
           let valid =
             List.map (fun (name, _) -> name) macros
             |> second_reading configuration ~path headers

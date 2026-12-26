@@ -52,6 +52,9 @@ val name : cursor -> string
 val place : cursor -> place
 val type_ : cursor -> ty
 
+val tokens : unit_ -> cursor -> string list
+(** What it is written as. That of a macro starts with its name. *)
+
 val definition : cursor -> cursor option
 (** Of a struct or an enum, the declaration that has its members. *)
 
