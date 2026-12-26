@@ -1,4 +1,6 @@
-error: `f` is already defined by the module's interface
+error: `f` is `extern` in the module's interface but not here
     ┌─ interface_extern_defined.clm:1:5
   1 │  int f(int a) { return a; }
-    │      ^ defined again here
+    │      ^ not `extern` here
+    = note: modules that see only the interface take it to be C's
+    = help: declare it `extern` here too, or remove `extern` from the interface

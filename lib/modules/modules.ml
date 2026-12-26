@@ -96,6 +96,17 @@ let extern_not_in_interface name span =
     (Format.asprintf "`%s` is `extern` here but not in the module's interface"
        name)
 
+let extern_only_in_interface name span =
+  Diagnostic.error span ~label:"not `extern` here"
+    ~notes:
+      [
+        Note "modules that see only the interface take it to be C's";
+        Help
+          "declare it `extern` here too, or remove `extern` from the interface";
+      ]
+    (Format.asprintf "`%s` is `extern` in the module's interface but not here"
+       name)
+
 let kind_differs name span ~interface_kind =
   Diagnostic.error span
     ~label:(Format.asprintf "expected %a" pp_kind interface_kind)
@@ -540,23 +551,31 @@ let add_new name { role; kind; _ } st =
   |> add_entity name
        (Known { symbol; kind; completeness = completeness_of role })
 
-(* The interface's symbol stays the entity's, so that the module and those that
-   include it agree on what the name is. *)
-let complete name { role; kind; span } (entity : entity) st =
+(* The symbol stays the entity's, so that the module and those that include it
+   agree on what the name is. *)
+let complete name (entity : entity) =
+  add_entity name (Known { entity with completeness = Complete })
+
+(* A function or a variable is complete in an interface only if it is
+   `extern`. *)
+let not_the_interface's name span = function
+  | Function | Variable -> extern_only_in_interface name span
+  | Type | Constant -> supplied_by_interface name span
+
+(* The first declaration in the file of a name that the interface has. *)
+let implement name { role; kind; span } (entity : entity) st =
   if entity.kind <> kind then
     st
     |> report (kind_differs name span ~interface_kind:entity.kind)
-    |> add_entity name (Known { entity with completeness = Complete })
+    |> complete name entity
   else
     match (entity.completeness, role) with
-    | Complete, Defines -> report (supplied_by_interface name span) st
+    | Complete, (Declares | Defines) ->
+        report (not_the_interface's name span kind) st
     | Needs_definition, Declares_extern ->
-        st
-        |> report (extern_not_in_interface name span)
-        |> add_entity name (Known { entity with completeness = Complete })
-    | Needs_definition, Defines ->
-        add_entity name (Known { entity with completeness = Complete }) st
-    | _, Declares | Complete, Declares_extern -> st
+        st |> report (extern_not_in_interface name span) |> complete name entity
+    | Needs_definition, Defines -> complete name entity st
+    | Needs_definition, Declares | Complete, Declares_extern -> st
 
 let clashes earlier declared =
   earlier.kind <> declared.kind
@@ -573,13 +592,24 @@ let clashes earlier declared =
 let record name declared st =
   { st with declared = Names.add name declared st.declared }
 
+(* A definition stays the one on record, so that a second one clashes with it. *)
+let declare_again name ~earlier declared entity st =
+  match (earlier.role, declared.role) with
+  | Defines, _ -> st
+  | (Declares | Declares_extern), Defines ->
+      st |> complete name entity |> record name declared
+  | (Declares | Declares_extern), (Declares | Declares_extern) ->
+      record name declared st
+
 let declare name declared st =
   match (Names.find_opt name st.declared, find name st.module_) with
   | Some earlier, _ when clashes earlier declared ->
       report (declared_twice name declared.span ~earlier:earlier.span) st
   | _, Some (Unknown | Not_implemented _) -> st
-  | _, Some (Known entity) ->
-      st |> complete name declared entity |> record name declared
+  | None, Some (Known entity) ->
+      st |> implement name declared entity |> record name declared
+  | Some earlier, Some (Known entity) ->
+      declare_again name ~earlier declared entity st
   | _, None -> st |> add_new name declared |> record name declared
 
 (* A name as it is declared. [None] when it is missing or malformed, which the

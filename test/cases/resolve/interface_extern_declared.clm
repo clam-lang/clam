@@ -1,0 +1,6 @@
+extern int putchar(int c);
+extern int putchar(int c);
+int f(int a);
+int g(int a);
+int g(int a) { return a; }
+int x = 1;

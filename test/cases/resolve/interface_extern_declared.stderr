@@ -1,0 +1,18 @@
+error: `f` is `extern` in the module's interface but not here
+    ┌─ interface_extern_declared.clm:3:5
+  3 │  int f(int a);
+    │      ^ not `extern` here
+    = note: modules that see only the interface take it to be C's
+    = help: declare it `extern` here too, or remove `extern` from the interface
+error: `g` is `extern` in the module's interface but not here
+    ┌─ interface_extern_declared.clm:4:5
+  4 │  int g(int a);
+    │      ^ not `extern` here
+    = note: modules that see only the interface take it to be C's
+    = help: declare it `extern` here too, or remove `extern` from the interface
+error: `x` is `extern` in the module's interface but not here
+    ┌─ interface_extern_declared.clm:6:5
+  6 │  int x = 1;
+    │      ^ not `extern` here
+    = note: modules that see only the interface take it to be C's
+    = help: declare it `extern` here too, or remove `extern` from the interface

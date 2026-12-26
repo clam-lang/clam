@@ -1,0 +1,4 @@
+extern int putchar(int c);
+extern int f(int a);
+extern int g(int a);
+extern int x;
