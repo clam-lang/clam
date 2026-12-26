@@ -1,14 +1,6 @@
 open Ast
 open State
 
-let bind (st : State.t) (token : Token.t option) slot =
-  let symbol =
-    Option.bind token (fun token -> Resolve.definition token st.resolved)
-  in
-  symbol
-  |> Option.iter (fun symbol -> st.locals <- Symbols.add symbol slot st.locals);
-  symbol
-
 let assigned (st : State.t) = Option.iter (Flow.assign st.flow)
 
 let local st ({ ty; qualifiers } as slot : Ty.slot) v =
