@@ -675,9 +675,9 @@ and step st t
     let result = arith st computed_in op old (one computed_in) ~at in
     stored st target t ~computed_in result ~at
   in
-  let kept = temporary st (ty t) in
   match (value, volatility) with
   | Before, _ ->
+      let kept = temporary st (ty t) in
       {
         before =
           setup
@@ -689,6 +689,7 @@ and step st t
       }
   (* It is not read again. *)
   | After, Volatile ->
+      let kept = temporary st (ty t) in
       let { before; value = old } = read st place volatility in
       {
         before =
