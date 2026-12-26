@@ -144,28 +144,49 @@ let directory_of path = Path.parent path |> Option.value ~default:Path.here
 let included_module ~from name =
   Path.(directory_of from / Format.asprintf "%s.clm" name)
 
-(* Where the C compiler looks for headers, which it prints between two lines. *)
+(* In English, whatever the user's language. *)
+let environment_of_cc () =
+  Unix.environment () |> Array.to_list
+  |> List.filter (fun variable ->
+      not (String.starts_with ~prefix:"LC_ALL=" variable))
+  |> List.cons "LC_ALL=C" |> Array.of_list
+
+(* What the C compiler says about itself when it reads an empty file. *)
+let verbose_output () =
+  let ((_, _, errors) as channels) =
+    Unix.open_process_args_full "cc"
+      [| "cc"; "-E"; "-v"; "-xc"; "/dev/null" |]
+      (environment_of_cc ())
+  in
+  let output = In_channel.input_all errors in
+  match Unix.close_process_full channels with
+  | WEXITED 0 -> output
+  | WEXITED _ | WSIGNALED _ | WSTOPPED _ ->
+      raise
+        (Failed (Format.asprintf "`cc -E -v` failed:\n%s" (String.trim output)))
+
+(* The lines after the one that starts the list, which have a space before the
+   path. [None] if there is no such line. *)
+let listed_directories output =
+  let rec from_start = function
+    | [] -> None
+    | line :: rest when String.starts_with ~prefix:"#include <" line ->
+        Some (directories rest)
+    | _ :: rest -> from_start rest
+  and directories = function
+    | line :: rest when String.starts_with ~prefix:" " line ->
+        Path.of_string (String.trim line) :: directories rest
+    | _ -> []
+  in
+  from_start (String.split_on_char '\n' output)
+
+(* Where the C compiler looks for headers. *)
 let header_directories =
   lazy
-    (let ((_, _, errors) as channels) =
-       Unix.open_process_args_full "cc"
-         [| "cc"; "-E"; "-v"; "-xc"; "/dev/null" |]
-         (Unix.environment ())
-     in
-     let output = In_channel.input_all errors in
-     ignore (Unix.close_process_full channels);
-     let rec from_start = function
-       | [] -> []
-       | line :: rest when String.starts_with ~prefix:"#include <" line ->
-           directories rest
-       | _ :: rest -> from_start rest
-     and directories = function
-       | line :: rest when String.starts_with ~prefix:" " line ->
-           String.trim line :: directories rest
-       | _ -> []
-     in
-     from_start (String.split_on_char '\n' output)
-     |> List.map Path.of_string |> List.filter Fs.exists)
+    (match listed_directories (verbose_output ()) with
+    | Some directories -> List.filter Fs.exists directories
+    | None ->
+        raise (Failed "`cc -E -v` does not say where it looks for headers"))
 
 let header_configuration st : C_headers.configuration =
   let { include_paths; defines; _ } = st.options in
@@ -382,8 +403,7 @@ let entry_error ?notes st ({ path; _ } : parsed) message =
     if Path.equal s.path path then
       {
         s with
-        diagnostics =
-          Source.Diagnostic.sort_by_position (error :: s.diagnostics);
+        diagnostics = Source.Diagnostic.sort_by_position (error :: s.diagnostics);
       }
     else s
   in
