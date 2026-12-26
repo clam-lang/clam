@@ -33,7 +33,8 @@ type t =
   | Abstract of Symbol.t
       (** the type of that name, seen from outside the module that defines it:
           an incomplete type, equal to no other *)
-  | Array of { element : slot; length : int }
+  | Array of { element : t; length : int }
+      (** Its elements have the qualifiers of the slot that it is in. *)
   | Slice of slot  (** a pointer to the first element, and how many there are *)
   | Function of signature
       (** not the type of any value: what a pointer to a function points to *)
@@ -42,10 +43,11 @@ type t =
 
 and slot = private { ty : t; qualifiers : qualifiers }
 (** What a variable, a member or an element holds, and what a pointer points to:
-    a type of C's with its qualifiers. An array has those of its elements. *)
+    a type of C's with its qualifiers. As in C, those of an array are those of
+    its elements too. *)
 
 and signature = {
-  params : t list;  (** each as [copied] gives it, and the result too *)
+  params : t list;
   result : t;
   is_variadic : bool;  (** declared with `...`, which only a C function is *)
 }
@@ -111,9 +113,7 @@ val qualify : qualifiers -> slot -> slot
 (** Add these. *)
 
 val array : slot -> int -> slot
-
-val copied : t -> t
-(** The type of a copy, whose elements can be assigned to. *)
+(** Of elements that are held as this. *)
 
 val define : (Symbol.t -> slot) -> slot -> slot
 (** With what each abstract type stands for in its place. *)
@@ -125,9 +125,11 @@ val slots_agree : slot -> slot -> bool
 val is_assignable : structs -> slot -> bool
 (** Whether nothing in it is `const`. *)
 
-val coerces : from:t -> into:t -> bool
+val coerces : from:slot -> into:t -> bool
 (** Whether a value converts without being asked to. Not true of types that
-    agree, which need no conversion. *)
+    agree, which need no conversion. The qualifiers of [from] are those of the
+    place that an array is read from, as a slice of it points there. Of another
+    value they do not matter. *)
 
 val is_arithmetic : t -> bool
 (** Whether it is a type of numbers or `bool`. A value of one converts to any
@@ -184,7 +186,7 @@ val signatures_agree : signature -> signature -> bool
 val pp : Format.formatter -> t -> unit
 val pp_slot : Format.formatter -> slot -> unit
 
-val pp_qualified : Format.formatter -> t -> unit
+val pp_qualified : Format.formatter -> slot -> unit
 (** With the module that each struct and each abstract type is from. *)
 
 val pp_signature : Format.formatter -> signature -> unit

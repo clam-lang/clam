@@ -1,0 +1,27 @@
+type Row = struct { int[2] cells; };
+
+void f(const Row row, volatile Row live, bool b, int[] xs) {
+    const int[2][2] grid = { { 1, 2 }, { 3, 4 } };
+    grid[0][0] = 1;
+    grid[0] = { 1, 2 };
+    int[] line = grid[0];
+    const int[] seen = grid[0];
+    int[2]* pointer = &grid[0];
+    const int[2]* fine = &grid[0];
+    int[2][2] copied = grid;
+    copied[0][0] = 1;
+    auto inferred = grid[0];
+    inferred[0] = 1;
+    int[] of_copy = inferred;
+
+    row.cells[0] = 1;
+    int[] cells = row.cells;
+    int[] part = row.cells[..];
+    int[] live_cells = live.cells;
+    int[2] copied_cells = live.cells;
+
+    (int[])grid[0];
+    b ? grid[0] : xs;
+    b ? xs : grid[0];
+    bool truth = grid[0];
+}

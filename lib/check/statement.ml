@@ -11,7 +11,7 @@ let bind (st : State.t) (token : Token.t option) slot =
 
 let assigned (st : State.t) = Option.iter (Flow.assign st.flow)
 
-let local st ({ ty; qualifiers = { volatility; _ } } as slot : Ty.slot) v =
+let local st ({ ty; qualifiers } as slot : Ty.slot) v =
   let symbol = bind st (Variable.name v) slot in
   Option.iter (Flow.declare st.flow) symbol;
   let initializer_ =
@@ -19,7 +19,7 @@ let local st ({ ty; qualifiers = { volatility; _ } } as slot : Ty.slot) v =
   in
   if Option.is_some initializer_ then assigned st symbol;
   symbol
-  |> Option.map (fun symbol -> { Typed.symbol; ty; volatility; initializer_ })
+  |> Option.map (fun symbol -> { Typed.symbol; ty; qualifiers; initializer_ })
 
 let report_at st node diagnostic =
   span node |> Option.iter (fun span -> report st (diagnostic span))
@@ -33,11 +33,10 @@ let inferred_local st ~(qualifiers : Ty.qualifiers) v =
       None
   | Some _ as e ->
       let e = Expression.value st e in
-      let slot = Ty.qualify qualifiers (Ty.mutable_ (Ty.copied e.ty)) in
-      let { volatility; _ } : Ty.qualifiers = qualifiers in
-      bind st (Variable.name v) slot
+      Ty.qualify qualifiers (Ty.mutable_ e.ty)
+      |> bind st (Variable.name v)
       |> Option.map (fun symbol ->
-          { Typed.symbol; ty = slot.ty; volatility; initializer_ = Some e })
+          { Typed.symbol; ty = e.ty; qualifiers; initializer_ = Some e })
 
 let variables st decl =
   match (Var_decl.ty decl, Var_decl.variables decl) with
@@ -81,8 +80,8 @@ let locals st = function
   | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
       []
 
-let load_variable ({ symbol; ty; volatility; _ } : Typed.local) =
-  typed (Load { place = Variable symbol; volatility }) ty
+let load_variable ({ symbol; ty; qualifiers; _ } : Typed.local) =
+  typed (Load { place = Variable symbol; qualifiers }) ty
 
 let variable_condition st h
     ({ symbol; ty; initializer_; _ } as variable : Typed.local) =
@@ -359,10 +358,6 @@ let return (st : State.t) context s : Typed.stmt list =
 
 (* What a `switch` is on *)
 
-let qualifiers_of (st : State.t) symbol =
-  Symbols.find_opt symbol st.locals
-  |> Option.map (fun ({ qualifiers; _ } : Ty.slot) -> qualifiers)
-
 (* As in [header], with no expression the declared variable is the operand. *)
 let selection st h : Typed.local list * Cases.operand =
   let declared =
@@ -370,8 +365,8 @@ let selection st h : Typed.local list * Cases.operand =
   in
   let operand : Cases.operand =
     match (Cond_header.condition h, List.rev declared) with
-    | None, ({ symbol; initializer_ = Some _; _ } as variable) :: _ ->
-        { value = load_variable variable; qualifiers = qualifiers_of st symbol }
+    | None, ({ qualifiers; initializer_ = Some _; _ } as variable) :: _ ->
+        { value = load_variable variable; qualifiers = Some qualifiers }
     | None, { symbol; ty; initializer_ = None; _ } :: _ ->
         report_at st h (fun span -> Errors.unset span (Symbol.name symbol) ty);
         { value = invalid; qualifiers = None }

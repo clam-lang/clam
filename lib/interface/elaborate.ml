@@ -569,7 +569,7 @@ and element t node written =
 and signature t node suffix result : Ty.signature =
   let result = structure t node ~name:None result |> not_function t node in
   {
-    result = Ty.copied result.ty;
+    result = result.ty;
     params = List.map (param t) (Fn_suffix.params suffix);
     is_variadic = Option.is_some (Fn_suffix.variadic suffix);
   }
@@ -580,7 +580,7 @@ and param t node =
   | None -> Error
   | Some ty ->
       without_enum t ty;
-      (any t ty ~name:None |> object_ t ty).ty |> Ty.copied
+      (any t ty ~name:None |> object_ t ty).ty
 
 and any t node ~name =
   Type.structure node
@@ -588,7 +588,7 @@ and any t node ~name =
 
 let result t node =
   without_enum t node;
-  (any t node ~name:None |> not_function t node).ty |> Ty.copied
+  (any t node ~name:None |> not_function t node).ty
 
 let definition t ~name node = any t node ~name:(Some name)
 
@@ -629,7 +629,7 @@ let either t node =
     | Either_array { length = Some length; elem } ->
         written_array t length (structure elem)
     | Either_function { result; params } ->
-        let passed ty = Ty.copied (structure ty).ty in
+        let passed ty = (structure ty).ty in
         let params = List.map passed params in
         let result = passed result in
         Ty.mutable_ (Function { params; result; is_variadic = false })

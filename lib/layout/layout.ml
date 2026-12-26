@@ -53,7 +53,7 @@ let of_type structs =
     | Pointer _ | Optional _ | Nullptr -> pointer
     | Slice _ -> in_order [ pointer; pointer ]
     | Array { element; length } ->
-        let element = of_type element.ty in
+        let element = of_type element in
         { element with size = Z.mul element.size (Z.of_int length) }
     | Struct id | Union id | Enum_union id -> of_known_body id
     (* A case with no payload is [Void]. *)
