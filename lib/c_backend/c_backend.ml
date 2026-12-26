@@ -563,8 +563,7 @@ let pp_members tags ppf : Aggregates.t -> unit = function
       Format.fprintf ppf " %a clam_0[%d];" (pp_ty tags) element length
   | Slice element ->
       Format.fprintf ppf " %a* clam_0; %a clam_1;" (pp_ty tags) element
-        Integer.pp
-        (Ranked (Long, Unsigned))
+        Integer.pp Integer.size
 
 let pp_type_definition tags ppf (aggregate : Aggregates.t) =
   let pp_plain ppf () =
@@ -626,8 +625,8 @@ let pp_target ppf ({ char; int64; wchar; long_double } : Target.t) =
     (Floating.precision (Long_double long_double));
   List.iter (pp_same ppf)
     [
-      ("__SIZE_TYPE__", Integer.Ranked (Long, Unsigned));
-      ("__INT64_TYPE__", Ranked (int64, Signed));
+      ("__SIZE_TYPE__", Integer.size);
+      ("__INT64_TYPE__", Integer.Ranked (int64, Signed));
       ("__WCHAR_TYPE__", wchar);
     ]
 

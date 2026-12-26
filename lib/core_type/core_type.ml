@@ -1,7 +1,5 @@
 open Core
 
-let size : Integer.t = Ranked (Long, Unsigned)
-
 let pointee = function
   | Pointer ty -> ty
   | Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Struct _
@@ -38,7 +36,7 @@ let rec of_expr : expr -> ty = function
   | Make_slice { element; _ } -> Slice element
   | Pointer_to_nothing element -> Pointer element
   | Slice_pointer slice -> Pointer (element (of_expr slice))
-  | Slice_length _ | Check_position _ -> Integer size
+  | Slice_length _ | Check_position _ -> Integer Integer.size
   | In_range { ty; _ }
   | Floating_to_integer { into = ty; _ }
   | Arith { ty; _ }

@@ -1,6 +1,6 @@
 let definitions ({ int64; wchar; _ } : Target.t) : (string * Integer.t) list =
   [
-    ("size_t", Ranked (Long, Unsigned));
+    ("size_t", Integer.size);
     ("ptrdiff_t", Ranked (Long, Signed));
     ("intptr_t", Ranked (Long, Signed));
     ("uintptr_t", Ranked (Long, Unsigned));

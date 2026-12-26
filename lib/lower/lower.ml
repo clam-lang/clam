@@ -192,7 +192,7 @@ let rec laid_out values : Typed.layout -> Core.expr = function
 (* Expressions *)
 
 let constant_size length =
-  Core.Constant (Integer_value { ty = Core_type.size; value = Z.of_int length })
+  Core.Constant (Integer_value { ty = Integer.size; value = Z.of_int length })
 
 let element_type : Ty.t -> Ty.t = function
   | Array { element; _ } -> element
@@ -542,7 +542,7 @@ and part st t base low high ~at =
         Arith
           {
             op = Sub;
-            ty = Core_type.size;
+            ty = Integer.size;
             lhs = high_end.value;
             rhs = start.value;
             at = position st at;
