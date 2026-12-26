@@ -83,13 +83,10 @@ let closings tokens =
   closings
 
 let make tokens =
-  let tokens =
-    match List.rev tokens with
-    | { Token.kind = Eof; _ } :: _ -> tokens
-    | last :: _ -> tokens @ [ Token.eof ~line:1 ~col:0 last.span.stop ]
-    | [] -> [ Token.eof ~line:1 ~col:0 0 ]
-  in
   let tokens = Array.of_list tokens in
+  let length = Array.length tokens in
+  if length = 0 || tokens.(length - 1).Token.kind <> Eof then
+    invalid_arg "Machinery.make: no end-of-file token";
   {
     tokens;
     closings = closings tokens;

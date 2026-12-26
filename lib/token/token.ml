@@ -252,14 +252,4 @@ let spell_name s =
 
 let spelling = text ~name:spell_name
 let pp_spelling ppf kind = Format.pp_print_string ppf (spelling kind)
-
-let eof ~line ~col offset =
-  {
-    kind = Eof;
-    span = Source.Span.make offset offset;
-    line;
-    col;
-    spacing = Spaced;
-  }
-
 let name t = match t.kind with Ident (Name name) -> Some name | _ -> None
