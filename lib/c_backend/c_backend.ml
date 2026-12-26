@@ -525,8 +525,8 @@ let pp_variable tags ppf ({ symbol; ty; value } : variable) =
 
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function
-  | Struct { id; _ } | Opaque id -> Struct id
-  | Abstract symbol -> Abstract symbol
+  | Struct { id; _ } -> Struct id
+  | Incomplete ty -> ty
   | Array { element; length } -> Array { element; length }
   | Slice element -> Slice element
 
@@ -544,7 +544,7 @@ let pp_field tags ppf index = function
       Format.fprintf ppf " %a : %d;" (pp_ty tags) ty width
 
 let pp_members tags ppf : Aggregates.t -> unit = function
-  | Opaque _ | Abstract _ -> ()
+  | Incomplete _ -> ()
   | Struct { body = Members members; _ } ->
       List.iteri (pp_field tags ppf) members
   (* Every type that has a body is a struct in C. *)
@@ -572,7 +572,7 @@ let pp_type_definition tags ppf (aggregate : Aggregates.t) =
       (pp_members tags) aggregate
   in
   match aggregate with
-  | Opaque _ | Abstract _ -> ()
+  | Incomplete _ -> ()
   | Struct { packing = Some most; _ } ->
       Format.fprintf ppf "#pragma pack(push, %d)@,%a#pragma pack(pop)@," most
         pp_plain ()
