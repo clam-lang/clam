@@ -5,7 +5,6 @@ type t = { module_ : Module_id.t; index : int; name : string }
 
 let make module_ ~index name = { module_; index; name }
 let module_ s = s.module_
-let index s = s.index
 let name s = s.name
 
 let compare a b =

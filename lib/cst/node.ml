@@ -5,14 +5,6 @@ type element = Node of t | Token of token
 let root green = { green; parent = None; index = 0 }
 let kind n = n.green.kind
 
-let equal a b =
-  a.green == b.green
-  &&
-  match (a.parent, b.parent) with
-  | Some p, Some q -> p.green == q.green && a.index = b.index
-  | None, None -> true
-  | Some _, None | None, Some _ -> false
-
 let children n =
   let parent = Some n in
   n.green.children
@@ -89,13 +81,3 @@ let rec token_at_offset offset n =
       |> List.find_map (function
         | Token t when contains t.token.span offset -> Some t
         | Token _ | Node _ -> None)
-
-let rec covering (sp : Source.Span.t) n =
-  let inside c =
-    match span c with
-    | Some s -> s.start <= sp.start && sp.stop <= s.stop
-    | None -> false
-  in
-  match List.find_opt inside (child_nodes n) with
-  | Some c -> covering sp c
-  | None -> n

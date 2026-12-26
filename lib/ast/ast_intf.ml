@@ -317,12 +317,7 @@ module type CAST = sig
   val operator_span : _ node -> Source.Span.t option
   (** The first token of the operator of an expression or an assignment. *)
 
-  val decl_syntax : decl -> Cst.Node.t
-  val specifier_syntax : specifier -> Cst.Node.t
-  val module_type_syntax : module_type -> Cst.Node.t
-  val module_expr_syntax : module_expr -> Cst.Node.t
   val expr_syntax : expr -> Cst.Node.t
-  val stmt_syntax : stmt -> Cst.Node.t
 
   val stmt_attributes : stmt -> attr_spec list
   (** The attributes written before a statement. *)
@@ -523,9 +518,6 @@ end
 module type TYPE_VIEWS = sig
   module Type : sig
     val specifier : type_ -> specifier option
-
-    val suffixes : type_ -> suffix list
-    (** In source order. *)
 
     val structure : type_ -> ty option
     (** What the type is. [None] when it has no specifier. *)

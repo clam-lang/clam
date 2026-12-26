@@ -8,5 +8,3 @@ val text : string -> t -> string
 
 val pp : Format.formatter -> t -> unit
 (** [start..stop]. *)
-
-val to_string : t -> string

@@ -49,15 +49,6 @@ let start d = match d.location with In_file -> 0 | At sp -> sp.start
 let sort_by_position ds =
   List.stable_sort (fun a b -> Int.compare (start a) (start b)) ds
 
-let shift by d =
-  let move (sp : Span.t) = Span.make (sp.start + by) (sp.stop + by) in
-  {
-    d with
-    location =
-      (match d.location with In_file -> In_file | At sp -> At (move sp));
-    related = List.map (fun (sp, text) -> (move sp, text)) d.related;
-  }
-
 let pp_note ppf = function
   | Note text -> Format.fprintf ppf "note: %s" text
   | Help text -> Format.fprintf ppf "help: %s" text

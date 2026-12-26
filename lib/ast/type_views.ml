@@ -178,8 +178,6 @@ module Type = struct
     | Some _ as s -> s
     | None -> ( match specifiers with first :: _ -> Some first | [] -> None)
 
-  let suffixes n = all_kids suffix n
-
   type level = { suffix : suffix; qualifiers : Token.t list }
 
   let qualify qualifiers ty =

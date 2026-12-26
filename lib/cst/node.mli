@@ -10,10 +10,6 @@ type element = Node of t | Token of token
 
 val root : Green.t -> t
 val kind : t -> Green.kind
-
-val equal : t -> t -> bool
-(** Whether two nodes are the same node of the same tree, not merely alike. *)
-
 val children : t -> element list
 val child_nodes : t -> t list
 
@@ -35,6 +31,3 @@ val span : t -> Source.Span.t option
 
 val token_at_offset : int -> t -> token option
 (** The token of a tree that covers an offset of the source. *)
-
-val covering : Source.Span.t -> t -> t
-(** The smallest node of a tree that covers a span, or the tree itself. *)
