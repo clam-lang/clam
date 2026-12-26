@@ -1,0 +1,1 @@
+int one(a::T* p) { return p.a; }

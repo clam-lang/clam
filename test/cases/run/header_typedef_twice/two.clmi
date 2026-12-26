@@ -1,0 +1,2 @@
+module b = #include "b.h";
+int two(b::T* p);
