@@ -299,7 +299,6 @@ let rec pp_expr tags ppf = function
   | Compare (op, a, b) ->
       Format.fprintf ppf "(%a %s %a)" (pp_expr tags) a
         (Operator.compare_text op) (pp_expr tags) b
-  | Is_nonzero e -> Format.fprintf ppf "(%a != 0)" (pp_expr tags) e
   | Not e -> Format.fprintf ppf "(!%a)" (pp_expr tags) e
   | Select { condition; then_; else_ } ->
       Format.fprintf ppf "(%a ? %a : %a)" (pp_expr tags) condition

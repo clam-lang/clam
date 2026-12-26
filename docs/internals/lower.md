@@ -9,7 +9,7 @@ An expression becomes the statements that have its effects, then a Core expressi
 - An `if` is inside a `Block` only if its header declares something, so that a chain of `else if` stays a chain in C.
 - Every loop becomes a `Loop`, with its condition before or after the body and a `Break` when it is false. `continue` is a `Break` out of a `Labeled` block around the body alone, so that the step of a `for` still runs.
 - An enum is an integer of its underlying type. `#to_enum` is a `Core.Switch` with the values of the enumerators, whose default leads to a `Fail`.
-- A `Convert` becomes a `Cast`, an `Is_nonzero` if it is to `bool`, or a `Floating_to_integer`, which is checked. `+=`, `++` and `--` convert what is in the place to the type they are computed in, and the result back.
+- A `Convert` becomes a `Cast`, a `Compare` with zero or null if it is to `bool` (`is_not_zero`), or a `Floating_to_integer`, which is checked. `+=`, `++` and `--` convert what is in the place to the type they are computed in, and the result back.
 - What `+=`, `++` and `--` store in a bit-field is checked to be in its range (`stored`). `Check` has already marked what `=` and an initializer store.
 - A union is a `Core.Struct` whose body is `Alternatives`. In C it is a struct with one unnamed union in it, which has the same layout and is passed the same way.
 - An enum union is a `Core.Struct` whose body is `Cases`. A `switch` on one is on its `Tag`, and a payload is a `Payload` of the place it is in, so an operand that is in no place is put in a temporary first. So is one that is `volatile`, as its tag and payload would otherwise be two reads and could be of different cases. A case that binds a pointer still points into the original (`locate_union`).

@@ -149,7 +149,6 @@ type expr =
           the result have the type, to which the result is rounded *)
   | Floating_negate of expr  (** of a zero too, which has a sign *)
   | Compare of Operator.compare * expr * expr
-  | Is_nonzero of expr  (** of a number or a pointer, as a [Bool] *)
   | Not of expr  (** of a [Bool] *)
   | Select of { condition : expr; then_ : expr; else_ : expr }
       (** evaluates only the one it selects *)

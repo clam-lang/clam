@@ -84,7 +84,7 @@ let%expect_test "an int as a condition is compared with zero" =
   [%expect
     {|
     int f(int n) {
-      if (nonzero(n)) { return !nonzero(n) ? 1 : 2; } else { return 3; }
+      if (n != 0) { return !(n != 0) ? 1 : 2; } else { return 3; }
     }
     |}]
 
@@ -113,7 +113,7 @@ let%expect_test "a value that is not used" =
     void f(int n) {
       discard n / 0;
       f(n);
-      if (nonzero(n)) { f(1); } else { f(2); }
+      if (n != 0) { f(1); } else { f(2); }
     }
     |}]
 
@@ -143,7 +143,7 @@ let%expect_test "continue leaves the body, and the step still runs" =
       l2: loop {
         if (i < n) {} else { break l2; }
         l3: {
-          if (nonzero(i)) { break l3; }
+          if (i != 0) { break l3; }
           f(i);
         }
         int %4 = i;
@@ -158,10 +158,10 @@ let%expect_test "do tests its condition after the body" =
     {|
     void f(int n) {
       l1: loop {
-        if (nonzero(n)) { break l1; }
+        if (n != 0) { break l1; }
         int %3 = n;
         n = %3 - 1;
-        if (nonzero(%3)) {} else { break l1; }
+        if (%3 != 0) {} else { break l1; }
       }
     }
     |}]
@@ -216,7 +216,7 @@ let%expect_test "structs and pointers" =
       B* %8 = p;
       B %7 = extern:g();
       *%8 = B{A{p, 1}, %7.b};
-      if (nonzero(p->a.next)) {}
+      if (p->a.next != null) {}
       B* %9 = p;
       int %10 = %9->a.n;
       %9->a.n = %10 + 1;
@@ -472,7 +472,7 @@ let%expect_test "a block is kept if a variable in it would last longer" =
         a = n;
         f(a);
       }
-      if (nonzero(n)) {
+      if (n != 0) {
         int b;
         b = n;
         f(b);

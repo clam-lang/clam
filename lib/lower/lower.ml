@@ -265,14 +265,21 @@ let in_order st operands =
   ( List.concat_map (fun operand -> operand.before) operands,
     List.map (fun operand -> operand.value) operands )
 
-let truth : Typed.expr -> Core.expr -> Core.expr =
- fun typed value ->
-  match typed.ty with
-  | Integer _ | Floating _ | Enum _ | Pointer _ | Optional _ | Nullptr ->
-      Is_nonzero value
-  | Bool | Void | Function _ | Struct _ | Union _ | Enum_union _ | Abstract _
-  | Array _ | Slice _ | Error ->
-      value
+let zero : Core.ty -> Core.constant = function
+  | Integer ty -> Integer_value { ty; value = Z.zero }
+  | Floating ty -> Floating_value { ty; value = Floating.zero }
+  | (Pointer _ | Void_pointer | Function_pointer) as ty -> Null ty
+  | Bool | Struct _ | Array _ | Slice _ -> failwith "the zero of another type"
+
+let is_not_zero value : Core.expr =
+  Compare (Ne, value, Constant (zero (Core_type.of_expr value)))
+
+let truth value =
+  match Core_type.of_expr value with
+  | Bool -> value
+  | Integer _ | Floating _ | Pointer _ | Void_pointer | Function_pointer
+  | Struct _ | Array _ | Slice _ ->
+      is_not_zero value
 
 let integer_type : Ty.t -> Integer.t = function
   | Integer ty | Enum { underlying = ty; _ } -> ty
@@ -303,7 +310,7 @@ let convert st (from : Ty.t) (into : Ty.t) value ~at : Core.expr =
   | _ when ty from = ty into -> value
   | Floating from, (Integer into | Enum { underlying = into; _ }) ->
       Floating_to_integer { from; into; value; at = position st at }
-  | _, Bool -> Is_nonzero value
+  | _, Bool -> is_not_zero value
   | _ -> Cast (ty into, value)
 
 let in_range st (t : Ty.t) range value ~at =
@@ -415,9 +422,8 @@ let rec expr st (e : Typed.expr) =
             { ty = ty pointer.ty; pointer = value; at = position st at })
   | Default { value; default } ->
       let value = expr st value |> hold st in
-      select st
-        (map value (fun value -> Core.Is_nonzero value))
-        ~then_:(pure value.value) ~else_:(expr st default)
+      select st (map value is_not_zero) ~then_:(pure value.value)
+        ~else_:(expr st default)
   | Step { target; direction; value; at } ->
       step st e.ty target direction value ~at
   | Call { callee; args } ->
@@ -638,7 +644,7 @@ and binary st a b (f : Core.expr -> Core.expr -> Core.expr) =
   | before, [ a; b ] -> { before; value = f a b }
   | _ -> failwith "two operands became another number"
 
-and condition st e = map (expr st e) (truth e)
+and condition st e = map (expr st e) truth
 
 (* Only the selected side is evaluated, so its effects go in a branch. *)
 and select st condition ~then_ ~else_ =

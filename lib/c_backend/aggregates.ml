@@ -31,7 +31,6 @@ let rec of_expr : expr -> ty list = function
   | Load place | Address_of place -> of_place place
   | Member_of { value = e; _ }
   | Bit_not (_, e)
-  | Is_nonzero e
   | Not e
   | Slice_pointer e
   | Slice_length e

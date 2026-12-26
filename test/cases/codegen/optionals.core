@@ -6,11 +6,11 @@ int asserted(Node* n) {
 
 Node* defaulted(Node* n, Node* other) {
   Node* %3 = n;
-  return nonzero(%3) ? %3 : other;
+  return (%3 != null) ? %3 : other;
 }
 
 int narrowed(Node* n) {
-  if (!nonzero(n)) { return 0; }
+  if (!(n != null)) { return 0; }
   return n->value;
 }
 

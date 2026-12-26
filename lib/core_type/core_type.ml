@@ -44,7 +44,7 @@ let rec of_expr : expr -> ty = function
       Integer ty
   | Floating_arith { ty; _ } -> Floating ty
   | Floating_negate operand -> of_expr operand
-  | Compare _ | Is_nonzero _ | Not _ -> Bool
+  | Compare _ | Not _ -> Bool
   | Select { then_; _ } -> of_expr then_
 
 and of_place : place -> ty = function

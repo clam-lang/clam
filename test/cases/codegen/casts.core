@@ -3,7 +3,7 @@ unsigned char wrapped(int n) {
 }
 
 bool truth(int n) {
-  return nonzero(n);
+  return n != 0;
 }
 
 unsigned long address(int* p) {
