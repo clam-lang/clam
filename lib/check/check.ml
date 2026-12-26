@@ -19,7 +19,7 @@ let param (st : State.t) module_ p ty : Typed.param =
     | Some _ | None -> Ty.unqualified
   in
   let slot = Ty.qualify qualifiers (Ty.mutable_ ty) in
-  { symbol = Statement.bind st (Param.name p) slot; ty }
+  { symbol = bind st (Param.name p) slot; ty }
 
 (* The symbol and type [Interface] gave a function at the module's top level.
    [None] when its declaration has been reported. *)

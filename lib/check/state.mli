@@ -55,6 +55,10 @@ val variable_type : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.slot
 
 val value_type_either : t -> Ast.type_or_expr -> Ty.t
 
+val bind : t -> Token.t option -> Ty.slot -> Symbol.t option
+(** Give a parameter or a variable its type, by the token that names it. [None]
+    when that is missing or names nothing. *)
+
 val define_type : t -> Symbol.t -> Ast.type_ -> unit
 (** A `type` in a function. *)
 

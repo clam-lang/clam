@@ -100,6 +100,14 @@ let variable_type st written =
 
 let value_type_either st written = (Elaborate.either st.elaborate written).ty
 
+let bind st token slot =
+  let symbol =
+    Option.bind token (fun token -> Resolve.definition token st.resolved)
+  in
+  symbol
+  |> Option.iter (fun symbol -> st.locals <- Symbols.add symbol slot st.locals);
+  symbol
+
 let define_type st symbol written =
   let set progress =
     st.local_types <- Symbols.add symbol progress st.local_types
