@@ -128,18 +128,15 @@ module Make (E : EXPR) (D : DECL) = struct
 
   (* What a case of an enum union binds: a name, or `*` and a name. *)
   let case_binding st =
-    let opening = current st in
-    advance st;
     ignore (eat st Token.Star);
-    expect_name st "a name to bind";
-    expect_closing st Token.RParen opening
+    expect_name st "a name to bind"
 
   (* `.c`, `.c(x)` or `.c( *x)`. No expression starts with a `.`. *)
   let case_pattern st =
     let m = open_ st in
     advance st;
     expect_name st "a case name";
-    if at st Token.LParen then case_binding st;
+    if at st Token.LParen then bracketed st case_binding;
     finish st m C.CasePattern
 
   let label_after_attributes st =
@@ -195,11 +192,7 @@ module Make (E : EXPR) (D : DECL) = struct
 
   let for_header st =
     let m = open_ st in
-    if at st Token.LParen then (
-      let opening = current st in
-      advance st;
-      for_clauses st;
-      expect_closing st Token.RParen opening)
+    if at st Token.LParen then bracketed st for_clauses
     else (
       expected_opening st Token.LParen;
       if not (at st Token.LBrace || stmt_end (nth st 0)) then for_clauses st;
@@ -230,23 +223,14 @@ module Make (E : EXPR) (D : DECL) = struct
      where the declaration ends and the `)` should be is reported once. *)
   let cond_header st ~declares =
     let m = open_ st in
-    if at st Token.LParen then (
-      let opening = current st in
-      advance st;
-      let declaration = condition st in
-      expect_closing st Token.RParen opening;
-      declared_in_condition st ~declares declaration)
-    else (
-      expected_opening st Token.LParen;
-      if expr_first (nth st 0) && not (at st Token.LBrace) then E.expression st;
-      ignore (eat st Token.RParen));
+    if at st Token.LParen then
+      let declaration = bracketed st condition in
+      declared_in_condition st ~declares declaration
+    else unopened_condition st E.expression;
     finish st m C.CondHeader
 
   let rec block_at st m =
-    let opening = current st in
-    advance st;
-    block_items st;
-    expect_closing st Token.RBrace opening;
+    bracketed st block_items;
     finish st m C.Block
 
   and block_items st =
@@ -397,23 +381,17 @@ module Make (E : EXPR) (D : DECL) = struct
   and switch st m =
     advance st;
     cond_header st ~declares:May_declare;
-    if at st Token.LBrace then switch_body st
+    if at st Token.LBrace then bracketed st case_clauses
     else (
       expected_opening st Token.LBrace;
       if at_case_label st then unbraced_switch_body st);
     finish st m C.SwitchStmt
 
-  (* `case` and `default` appear only here, directly inside the braces. *)
-  and switch_body st =
-    let opening = current st in
-    advance st;
-    case_clauses st;
-    expect_closing st Token.RBrace opening
-
   and unbraced_switch_body st =
     case_clauses st;
     ignore (eat st Token.RBrace)
 
+  (* `case` and `default` appear only here, directly inside the braces. *)
   and case_clauses st =
     while not (at st Token.RBrace || at_eof st) do
       if at_case_label st then case_clause st else unlabeled_items st

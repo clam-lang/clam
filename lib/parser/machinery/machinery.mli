@@ -213,6 +213,15 @@ val expect_semi : ?rule:string -> state -> unit
     of a line, that is where it is reported, and nothing is skipped. [rule] is
     the message to give in place of what was found. *)
 
+val bracketed : state -> (state -> 'a) -> 'a
+(** An opening bracket, what the function reads and the bracket that closes it.
+    A missing closing bracket is reported as [expect_closing] does. *)
+
+val unopened_condition : state -> (state -> unit) -> unit
+(** The condition of an [if], a [switch] or a loop whose [(] is missing, which
+    is reported: an expression if one starts here, read by the function, and the
+    [)] if there is one. *)
+
 val balanced : state -> unit
 (** A bracket and everything up to the bracket that closes it. *)
 

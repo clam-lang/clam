@@ -19,12 +19,7 @@ let attribute st =
     finish st args C.AttrArgs);
   finish st m C.Attr
 
-let attribute_specifier st =
-  let m = open_ st in
-  let outer = current st in
-  advance st;
-  let inner = current st in
-  advance st;
+let attribute_list st =
   let rec go () =
     if at st Token.RBracket || at_eof st then ()
     else if eat st Token.Comma then go ()
@@ -40,9 +35,11 @@ let attribute_specifier st =
       ignore (skip_to_comma st ~close:Token.RBracket);
       go ())
   and after_resync = function Resynced -> go () | Not_resynced -> () in
-  go ();
-  expect_closing st Token.RBracket inner;
-  expect_closing st Token.RBracket outer;
+  go ()
+
+let attribute_specifier st =
+  let m = open_ st in
+  bracketed st (fun st -> bracketed st attribute_list);
   finish st m C.AttrSpec
 
 let attributes st =

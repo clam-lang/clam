@@ -174,11 +174,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     path st;
     if at st Token.Dot && is_ident (nth st 1) then dotted_names st
 
-  let braced_declarations st =
-    let opening = current st in
-    advance st;
-    D.declaration_list st;
-    expect_closing st Token.RBrace opening
+  let braced_declarations st = bracketed st D.declaration_list
 
   let type_binding st =
     let m = open_ st in
@@ -372,30 +368,19 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     let m = open_ st in
     advance st;
     switch_condition st;
-    if at st Token.LBrace then module_cases st
+    if at st Token.LBrace then bracketed st module_cases
     else (
       expected_opening st Token.LBrace;
       if case_label_first (nth st 0) then unbraced_cases st);
     finish st m C.MeSwitch
 
   and switch_condition st =
-    if at st Token.LParen then (
-      let opening = current st in
-      advance st;
-      E.constant_expr st;
-      expect_closing st Token.RParen opening)
-    else (
-      expected_opening st Token.LParen;
-      if expr_first (nth st 0) && not (at st Token.LBrace) then
-        E.constant_expr st;
-      ignore (eat st Token.RParen))
+    if at st Token.LParen then bracketed st E.constant_expr
+    else unopened_condition st E.constant_expr
 
   and module_cases st =
-    let opening = current st in
-    advance st;
     if at st Token.RBrace then expected_case st;
-    case_list st;
-    expect_closing st Token.RBrace opening
+    case_list st
 
   and unbraced_cases st =
     case_list st;
