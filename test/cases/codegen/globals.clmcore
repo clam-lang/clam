@@ -1,5 +1,5 @@
 int count = 2;
-int[3] table = {1, 2, 3};
+int[3] table = (int[3]){1, 2, 3};
 int* where = &count;
 char* name = c"clam";
 

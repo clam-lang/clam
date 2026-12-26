@@ -25,9 +25,6 @@ let of_constant : constant -> ty = function
   | Null ty -> ty
   | Function { signature; _ } -> Function_pointer signature
   | Text { element; _ } -> Pointer (Integer element)
-  | Address _ | Struct_value _ | Union_value _ | Case_value _ | Array_value _
-  | Zero_value | Slice_value _ ->
-      failwith "a constant that is only in the value of a variable"
 
 let rec of_expr : expr -> ty = function
   | Constant constant -> of_constant constant

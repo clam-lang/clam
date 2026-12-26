@@ -10,21 +10,10 @@ type t =
 (* The types written in a module's code. That of any other part of an
    expression is one of these or is inside one. *)
 
-let rec of_constant : constant -> ty list = function
+let of_constant : constant -> ty list = function
   | Null ty -> [ ty ]
-  | Union_value { value; _ } -> of_constant value
-  | Case_value { payload; _ } -> of_constant payload
-  | Bool_value _ | Integer_value _ | Floating_value _ | Zero_value | Function _
-  | Address _ | Text _ ->
+  | Bool_value _ | Integer_value _ | Floating_value _ | Function _ | Text _ ->
       []
-  | Struct_value values | Array_value values ->
-      List.concat_map of_constant values
-  | Slice_value { element; elements; _ } ->
-      Slice element
-      ::
-      (match elements with
-      | Unnamed values -> List.concat_map of_constant values
-      | Starting_at _ | Text_units _ -> [])
 
 let rec of_expr : expr -> ty list = function
   | Constant constant -> of_constant constant
@@ -100,7 +89,7 @@ let of_import = function
   | Import_function (_, signature) -> of_signature signature
   | Import_header types -> types
 
-let of_variable ({ ty; value; _ } : variable) = ty :: of_constant value
+let of_variable ({ ty; value; _ } : variable) = ty :: of_expr value
 let ty_of_field = function Whole ty | Bits { ty; _ } | Padding { ty; _ } -> ty
 
 let members_of { body; _ } =

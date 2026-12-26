@@ -4,7 +4,7 @@
     as [#index(i, 3)]. [editors/tree-sitter-clam-core] is its grammar. *)
 
 val pp_ty : Format.formatter -> Core.ty -> unit
-val pp_constant : Format.formatter -> Core.constant -> unit
+val pp_global : Format.formatter -> Core.global -> unit
 val pp_expr : Format.formatter -> Core.expr -> unit
 val pp_place : Format.formatter -> Core.place -> unit
 val pp_stmt : Format.formatter -> Core.stmt -> unit

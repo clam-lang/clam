@@ -70,10 +70,7 @@ let rec pp_ty ppf = function
   | Union name -> Format.fprintf ppf "union %s" name
   | Typedef name -> Format.pp_print_string ppf name
   | Pointer ty -> Format.fprintf ppf "%a*" pp_ty ty
-  | Array (element, length) ->
-      Format.fprintf ppf "%a[%a]" pp_ty element
-        (Format.pp_print_option Format.pp_print_int)
-        length
+  | Array (element, length) -> Format.fprintf ppf "%a[%d]" pp_ty element length
   | Pointer_to_function { result; params; is_variadic } ->
       Format.fprintf ppf "%a (*)(%a%s)" pp_ty result (pp_commas pp_ty) params
         (if is_variadic then ", ..." else "")

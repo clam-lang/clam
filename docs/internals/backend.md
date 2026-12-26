@@ -20,6 +20,7 @@
 - A struct and a union are what they are in C, and an enum union is a struct of its tag and an unnamed union of the payloads. `Tags` has the kind of each beside its name, and an array or a slice of one has the kind in its own, as `clam_slice_enum_union_<module>_<hash>_Shape`. A union that a header only declares is a `struct` here, as Core does not say which it is.
 - `void` is C's as a result and behind a pointer. A stored one, as the payload of a case, is the empty struct `clam_void`, which has size 0 in clang and GCC. What a `void*` points to is read and written as one too.
 - An abstract type is an incomplete struct named after it, `struct clam_<module>_<hash>_Stack`, whatever it is in its own module. C lets a function that takes or returns one be declared and pointed to.
+- What a module's variable starts as is written without the types in front of its braces (`without_types`), as `(struct P){1, 2}` is not a constant in C. A `Core.Unnamed` variable is `static`, as nothing outside of the module names it.
 - `Aggregates.used` finds every struct, array and slice type a module uses, and puts each after those it has in it by value, as C needs.
 - An index calls `clam_index_signed` or `clam_index_unsigned`, and a bound of a slice `clam_slice_end_` or `clam_slice_start_`.
 - A string literal is C's, with a cast to a pointer to its elements. One with elements of 16 or 32 bits is `u"\x..."` or `U"\x..."`, with a literal for each unit, as a hexadecimal escape has no end.

@@ -9,6 +9,7 @@ type state = {
   mutable locals : Core.local Symbols.t;
   structs : Ty.structs;
   mutable used : values;  (** the top-level names used so far *)
+  mutable unnamed : Core.variable list;  (** the last first *)
 }
 
 type lowered = { before : Core.stmt list; value : Core.expr }
@@ -117,12 +118,15 @@ let member
     : Core.member =
   { index; name; is_bit_field }
 
-(* The type of a member, or of the payload of a case, of what is in the place. *)
-let member_ty st outer ({ index; _ } : Typed.member) =
+(* The type of a member, or of the payload of a case. *)
+let field_ty st id ({ index; _ } : Typed.member) =
+  let field = List.nth (Ty.fields st.structs id) index in
+  ty field.slot.ty
+
+(* Of what is in the place. *)
+let member_ty st outer m =
   match Core_type.of_place outer with
-  | Adt id ->
-      let field = List.nth (Ty.fields st.structs id) index in
-      ty field.slot.ty
+  | Adt id -> field_ty st id m
   | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
   | Abstract _ | Array _ | Slice _ ->
       failwith "a member of another type"
@@ -139,47 +143,6 @@ let tag_of st (t : Ty.t) =
       | Some (Members _ | Alternatives _) | None ->
           failwith "an enum union with no cases")
   | _ -> failwith "the tag of another type"
-
-let rec constant st : Typed.constant -> Core.constant = function
-  | Int_value { ty; value } -> Integer_value { ty; value }
-  | Floating_value { ty; value } -> Floating_value { ty; value }
-  | Bool_value b -> Bool_value b
-  | Null_value t -> Null (ty t)
-  | Function_address symbol -> pointer_to_function st symbol
-  | Address a -> Address (address st a)
-  | Text_value { element; units } -> Text { element; units }
-  | Array_value values -> Array_value (List.map (constant st) values)
-  | Zero_value -> Zero_value
-  | Slice_value { element; elements; length } ->
-      Slice_value
-        {
-          element = ty element;
-          elements = constant_elements st elements;
-          length;
-        }
-  | Struct_value values -> Struct_value (List.map (constant st) values)
-  | Union_value { member = m; value } ->
-      Union_value { member = member m; value = constant st value }
-  | Case_value { union; case; payload } ->
-      Case_value
-        {
-          case = member case;
-          tag = tag_of st (Enum_union union);
-          payload =
-            Option.fold ~none:Core.Zero_value ~some:(constant st) payload;
-        }
-
-and address st { variable; path } : Core.address =
-  let step : Typed.step -> Core.step = function
-    | To_member m -> To_member (member m)
-    | To_element index -> To_element index
-  in
-  { global = global st variable; path = List.map step path }
-
-and constant_elements st : Typed.elements -> Core.elements = function
-  | Unnamed values -> Unnamed (List.map (constant st) values)
-  | Starting_at first -> Starting_at (address st first)
-  | Text_units units -> Text_units units
 
 let rec laid_out values : Typed.layout -> Core.expr = function
   | Value_at index -> values.(index)
@@ -351,6 +314,84 @@ let text (t : Ty.t) units : Core.expr =
           length = constant_size (List.length units);
         }
   | _ -> failwith "a string literal of another type"
+
+(* The values of variables *)
+
+(* It is before the variable whose value has its address, as C needs. *)
+let unnamed st ty value : Core.place =
+  let global : Core.global = Unnamed (fresh st) in
+  st.unnamed <- { global; ty; value } :: st.unnamed;
+  Global { global; ty }
+
+let address st ({ variable; path } : Typed.address) : Core.expr =
+  let step place : Typed.step -> Core.place = function
+    | To_member m -> member_place st place m
+    | To_element index -> Element (place, constant_size index)
+  in
+  Address_of (List.fold ~init:(variable_place st variable) step path)
+
+(* A constant address does not say that it was converted to `void*`. *)
+let converted into value : Core.expr =
+  if Core_type.of_expr value = into then value else Cast (into, value)
+
+let adt_id : Core.ty -> Symbol.Body_id.t = function
+  | Adt id -> id
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+  | Abstract _ | Array _ | Slice _ ->
+      failwith "the members of another type"
+
+let rec constant st (into : Core.ty) : Typed.constant -> Core.expr = function
+  | Int_value { ty; value } -> Constant (Integer_value { ty; value })
+  | Floating_value { ty; value } -> Constant (Floating_value { ty; value })
+  | Bool_value b -> Constant (Bool_value b)
+  | Null_value t -> Constant (Null (ty t))
+  | Function_address symbol -> Constant (pointer_to_function st symbol)
+  | Address a -> address st a |> converted into
+  | Text_value { element; units } ->
+      Constant (Text { element; units }) |> converted into
+  | Array_value values -> constant_array st (Core_type.element into) values
+  | Zero_value -> Zero into
+  | Slice_value { element; elements; length } ->
+      let element = ty element in
+      let pointer = first_of st element elements in
+      Make_slice { element; pointer; length = constant_size length }
+  | Struct_value values ->
+      let id = adt_id into in
+      let value_of (_, (field : Ty.field)) = constant st (ty field.slot.ty) in
+      Make_struct (id, List.map2 value_of (Ty.members st.structs id) values)
+  | Union_value { member = m; value } ->
+      let id = adt_id into in
+      let value = constant st (field_ty st id m) value in
+      Make_union { id; member = member m; value }
+  | Case_value { union = id; case; payload } ->
+      let tag = tag_of st (Enum_union id) in
+      let value_of = constant st (field_ty st id case) in
+      let payload = Option.fold ~none:nothing ~some:value_of payload in
+      Make_case { id; case = member case; tag; payload }
+
+and constant_array st element values : Core.expr =
+  Make_array { element; values = List.map (constant st element) values }
+
+(* What a slice points to. *)
+and first_of st element : Typed.elements -> Core.expr = function
+  | Unnamed [] -> Pointer_to_nothing element
+  | Unnamed values ->
+      let value = constant_array st element values in
+      let array = unnamed st (Core_type.of_expr value) value in
+      Address_of (Element (array, constant_size 0))
+  | Starting_at first -> address st first
+  | Text_units units -> (
+      match element with
+      | Integer element -> Constant (Text { element; units })
+      | _ -> failwith "text of what is not a character")
+
+let case_value : Typed.constant -> Core.constant = function
+  | Int_value { ty; value } -> Integer_value { ty; value }
+  | Bool_value b -> Bool_value b
+  | Floating_value _ | Null_value _ | Function_address _ | Address _
+  | Text_value _ | Array_value _ | Zero_value | Slice_value _ | Struct_value _
+  | Union_value _ | Case_value _ ->
+      failwith "a case that is not a number or a `bool`"
 
 let check st kind (t : Ty.t) value ~limit ~at : Core.expr =
   Check_position
@@ -1034,7 +1075,7 @@ and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) :
 and constants st t cases =
   cases
   |> List.filter_map (function
-    | Typed.Value value -> Some (constant st value)
+    | Typed.Value value -> Some (case_value value)
     | Case { index; _ } ->
         Some (Integer_value { ty = tag_of st t; value = Z.of_int index })
     | Default -> None)
@@ -1053,8 +1094,8 @@ let function_ st ({ symbol; params; result; body } : Typed.fn) : Core.fn =
   { symbol; params; result = ty result; body }
 
 let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =
-  ignore (global st symbol);
-  { symbol; ty = ty t; value = constant st value }
+  let ty = ty t in
+  { global = global st symbol; ty; value = constant st ty value }
 
 module Body_id = Symbol.Body_id
 
@@ -1115,10 +1156,12 @@ let run ~(interface : Interface.t) ~file ~text
       locals = Symbols.empty;
       structs;
       used = Symbols.empty;
+      unnamed = [];
     }
   in
   let adts = Body_id.Map.mapi adt structs in
   let variables = List.map (variable st) variables in
+  let variables = List.rev_append st.unnamed variables in
   let functions = List.map (function_ st) functions in
   let imports =
     Symbols.bindings st.used

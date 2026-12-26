@@ -34,6 +34,8 @@ type global =
   | Header_function of { name : string; params : (ty * string) list }
       (** The types of the parameters are given as C writes them too. *)
   | Header_variable of { name : string; ty : ty }
+  | Unnamed of int
+      (** an array of this module that only slices in its variables point to *)
 
 type member = { index : int; name : string option; is_bit_field : bool }
 (** Of a struct, or a case of an enum union, by its place among the members; the
@@ -46,26 +48,9 @@ type constant =
   | Null of ty  (** of this pointer type *)
   | Function of { global : global; signature : signature }
       (** a pointer to it *)
-  | Address of address
   | Text of { element : Integer.t; units : int list }
       (** a pointer to the first of these units, which last as long as the
           program and have a zero after them *)
-  | Struct_value of constant list
-  | Union_value of { member : member; value : constant }
-  | Case_value of { case : member; tag : Integer.t; payload : constant }
-  | Array_value of constant list
-  | Zero_value  (** an array, a struct, a union or [Void] *)
-  | Slice_value of { element : ty; elements : elements; length : int }
-
-and address = { global : global; path : step list }
-(** The outermost step first. *)
-
-and step = To_member of member | To_element of int
-
-and elements =
-  | Unnamed of constant list  (** an array of their own *)
-  | Starting_at of address
-  | Text_units of int list  (** as in [Text] *)
 
 (** What a checked position must not be greater than, or for an [Index] not even
     equal to. *)
@@ -83,8 +68,6 @@ type failure =
     {!Core_type} works out the others. *)
 type expr =
   | Constant of constant
-      (** One that is an address, a slice, an array, a struct or a union is only
-          in the value of a variable, whose type it has. *)
   | Load of place
       (** the value there. That of a bit-field has the member's own type,
           whatever it is laid out as. *)
@@ -221,7 +204,13 @@ type fn = {
   body : stmt list;  (** Its end is only reached if [result] is [Void]. *)
 }
 
-type variable = { symbol : Symbol.t; ty : ty; value : constant }
+type variable = {
+  global : global;
+  ty : ty;
+  value : expr;
+      (** A constant one: it has nothing that is loaded or computed. The
+          addresses in it are of variables, or of parts of them. *)
+}
 
 type adt = {
   id : Symbol.Body_id.t;
