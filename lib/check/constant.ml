@@ -85,15 +85,6 @@ let union_of (e : expr) =
   | Error ->
       failwith "a case of another type"
 
-let holds (op : Operator.compare) order =
-  match op with
-  | Lt -> order < 0
-  | Gt -> order > 0
-  | Le -> order <= 0
-  | Ge -> order >= 0
-  | Eq -> order = 0
-  | Ne -> order <> 0
-
 let truth = function
   | Int_value { value; _ } -> not (Z.equal value Z.zero)
   | Floating_value { value; _ } -> Floating.compare Ne value Floating.zero
@@ -123,7 +114,7 @@ let floating_of = function
 let compare_constants op a b =
   match (a, b) with
   | (Int_value _ | Bool_value _), (Int_value _ | Bool_value _) ->
-      Ok (Bool_value (holds op (Z.compare (int_of a) (int_of b))))
+      Ok (Bool_value (Operator.holds op (Z.compare (int_of a) (int_of b))))
   | Floating_value a, Floating_value b ->
       Ok (Bool_value (Floating.compare op a.value b.value))
   | ( ( Int_value _ | Floating_value _ | Bool_value _ | Null_value _

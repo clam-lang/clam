@@ -31,3 +31,12 @@ let compare_text = function
   | Ge -> ">="
   | Eq -> "=="
   | Ne -> "!="
+
+let holds op order =
+  match op with
+  | Lt -> order < 0
+  | Gt -> order > 0
+  | Le -> order <= 0
+  | Ge -> order >= 0
+  | Eq -> order = 0
+  | Ne -> order <> 0
