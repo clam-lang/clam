@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-files=$(find ../../test/cases/codegen -type f -name '*.core' | sort)
+files=$(find ../../test/cases/codegen -type f -name '*.clmcore' | sort)
 
 total=$(echo "$files" | wc -l | tr -d ' ')
 failed=$(echo "$files" | xargs tree-sitter parse --quiet 2>/dev/null | grep -E 'ERROR|MISSING' || true)
