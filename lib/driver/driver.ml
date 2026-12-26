@@ -103,8 +103,8 @@ let parse st path =
   | Some file ->
       { path; text; file; parse_diagnostics = lexed.diagnostics @ diagnostics }
 
-(* A file can be read twice, for its interface and then to be compiled, which
-   finds everything the first reading did. *)
+(* A file is read twice if its module has two ids, as when its [.clmi] is a
+   symbolic link. What the last reading finds counts. *)
 let finish st { path; text; parse_diagnostics; _ } diagnostics =
   let diagnostics =
     Source.Diagnostic.sort_by_position (parse_diagnostics @ diagnostics)
@@ -375,8 +375,19 @@ let analyse options ~open_files path =
   | Interface -> analyse_interface st path
   | Implementation -> analyse_implementation st path
 
-let entry_error ?notes st (parsed : parsed) message =
-  finish st parsed [ Source.Diagnostic.file_error ?notes message ];
+(* For a file that is finished, whose other diagnostics stay. *)
+let entry_error ?notes st ({ path; _ } : parsed) message =
+  let error = Source.Diagnostic.file_error ?notes message in
+  let add (s : source) =
+    if Path.equal s.path path then
+      {
+        s with
+        diagnostics =
+          Source.Diagnostic.sort_by_position (error :: s.diagnostics);
+      }
+    else s
+  in
+  st.read <- List.map add st.read;
   None
 
 (* A module becomes one C file, which includes all the headers that it uses. *)

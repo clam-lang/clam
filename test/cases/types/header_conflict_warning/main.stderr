@@ -1,0 +1,8 @@
+error: the C headers that this module uses conflict
+    = in main.clm
+    = note: b.h:1: redefinition of 'size'
+warning: implicit fallthrough into a `switch` case
+    ┌─ main.clm:5:31
+  5 │      switch (n) { case 1: n++; case 2: return 0; default: return 1; }
+    │                                ^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended

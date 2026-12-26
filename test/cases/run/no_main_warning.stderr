@@ -1,0 +1,8 @@
+error: `main` function not found
+    = in no_main_warning.clm
+warning: implicit fallthrough into a `switch` case
+    ┌─ no_main_warning.clm:2:31
+  2 │      switch (n) { case 1: n++; case 2: return 0; default: return 1; }
+    │                                ^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+exit status 2
