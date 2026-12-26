@@ -854,6 +854,29 @@ and stmt_breaks label : Core.stmt -> bool = function
 let labeled label body : Core.stmt list =
   if breaks label body then [ Labeled (label, body) ] else body
 
+let rec declares body = List.exists stmt_declares body
+
+and stmt_declares : Core.stmt -> bool = function
+  | Declare _ | Read_volatile _ | Call { result = Some _; _ } -> true
+  | Labeled (_, body) -> declares body
+  | Call { result = None; _ }
+  | Assign _ | Write_volatile _ | Discard _ | If _ | Loop _ | Break _ | Switch _
+  | Fail _ | Block _ | Return _ ->
+      false
+
+(* The statements of a function, a loop, an arm of an `if` or a block. A block at
+   the end of them ends where they do, so it is not needed. *)
+let scope body : Core.stmt list =
+  match List.rev body with
+  | Core.Block last :: before -> List.rev_append before last
+  | _ -> body
+
+(* A block, if anything is declared in it. Its only use is to say how long that
+   lasts. *)
+let block body : Core.stmt list =
+  let body = scope body in
+  if declares body then [ Block body ] else body
+
 let leave_unless label condition : Core.stmt =
   If { condition; then_ = []; else_ = [ Break label ] }
 
@@ -864,14 +887,13 @@ let rec stmt st exits : Typed.stmt -> Core.stmt list = function
   | Return { value = None; deferred } ->
       stmts st exits deferred @ [ Core.Return None ]
   | Return { value = Some e; deferred } -> return_value st exits e deferred
-  | Block body -> [ Block (stmts st exits body) ]
+  | Block body -> block (stmts st exits body)
   | If { header = h; then_; else_ } ->
       let before, condition = header st h in
-      let then_ = stmts st exits then_ in
-      let else_ = stmts st exits else_ in
+      let then_ = scope (stmts st exits then_) in
+      let else_ = scope (stmts st exits else_) in
       let choose = Core.If { condition; then_; else_ } in
-      if List.is_empty before then [ choose ]
-      else [ Block (before @ [ choose ]) ]
+      block (before @ [ choose ])
   | While { label; header = h; body } ->
       let before leave =
         let before, condition = header st h in
@@ -894,7 +916,7 @@ let rec stmt st exits : Typed.stmt -> Core.stmt list = function
             before @ [ leave_unless leave value ]
       in
       let after _ = stmts st exits step in
-      [ Block (init @ loop st exits label ~before ~body ~after) ]
+      block (init @ loop st exits label ~before ~body ~after)
   | Switch { label; header = h; clauses; otherwise } ->
       [ switch st exits label h clauses otherwise ]
   | Break label -> [ Break (find label exits).leave ]
@@ -924,7 +946,7 @@ and loop st exits label ~before ~body ~after : Core.stmt list =
   let body = labeled continue (stmts st exits body) in
   let after_declared, after = hoisted (after leave) in
   before_declared @ after_declared
-  @ [ Core.Loop { label = leave; body = before @ body @ after } ]
+  @ [ Core.Loop { label = leave; body = scope (before @ body @ after) } ]
 
 (* Each clause has a block around the ones before it and the [Switch], and its
    body comes after that block:
@@ -943,7 +965,7 @@ and switch st exits label h clauses otherwise : Core.stmt =
         let entry = new_label st in
         let bound = Option.map (bind_payload st union) bound in
         let declared, body = hoisted (stmts st exits body) in
-        (declared, (entry, cases, Core.Block (Option.to_list bound @ body))))
+        (declared, (entry, cases, block (Option.to_list bound @ body))))
       clauses
   in
   let declared, clauses = List.split clauses in
@@ -972,7 +994,7 @@ and switch st exits label h clauses otherwise : Core.stmt =
     | None -> [ dispatch ]
     | Some at -> or_fail st default dispatch No_case ~at
   in
-  let enter inner (entry, _, body) = [ Core.Labeled (entry, inner); body ] in
+  let enter inner (entry, _, body) = Core.Labeled (entry, inner) :: body in
   let clauses = List.fold ~init:dispatched enter clauses in
   Labeled (leave, first @ List.concat declared @ clauses)
 
@@ -1017,7 +1039,7 @@ let param st ({ symbol; ty = t } : Typed.param) =
 let function_ st ({ symbol; params; result; body } : Typed.fn) : Core.fn =
   ignore (global st symbol);
   let params = List.map (param st) params in
-  let body = stmts st Labels.empty body in
+  let body = scope (stmts st Labels.empty body) in
   { symbol; params; result = result_ty result; body }
 
 let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =

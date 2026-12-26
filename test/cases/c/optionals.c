@@ -32,11 +32,9 @@ int clam_optionals_length(struct clam_optionals_Node* clam_5_n) {
         } else {
             goto clam_end_7;
         }
-        {
-            int clam_9_tmp = clam_6_count;
-            clam_6_count = clam_add_int(clam_9_tmp, 1, 11, 33);
-            clam_5_n = (*clam_5_n).clam_1;
-        }
+        int clam_9_tmp = clam_6_count;
+        clam_6_count = clam_add_int(clam_9_tmp, 1, 11, 33);
+        clam_5_n = (*clam_5_n).clam_1;
     }
     clam_end_7:;
     return clam_6_count;

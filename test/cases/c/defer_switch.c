@@ -11,18 +11,10 @@ void clam_defer_switch_falls(int clam_0_n) {
         default: goto clam_end_1;
     }
     clam_end_2:;
-    {
-        {
-            clam_extern_done(1);
-        }
-    }
+    clam_extern_done(1);
     clam_end_3:;
-    {
-        {
-            clam_extern_done(2);
-        }
-        goto clam_end_1;
-    }
+    clam_extern_done(2);
+    goto clam_end_1;
     clam_end_1:;
 }
 

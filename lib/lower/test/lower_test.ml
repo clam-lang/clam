@@ -75,8 +75,7 @@ let%expect_test "a condition is evaluated on each iteration" =
         if (m.3 > 1)
         else
           break L1
-        block
-          m.3 = 0
+        m.3 = 0
     |}]
 
 let%expect_test "an int as a condition is compared with zero" =
@@ -143,21 +142,19 @@ let%expect_test "continue leaves the body, and the step still runs" =
     {|
     import f#0: void(int)
     void f#0(int n.0)
-      block
-        int i.1
-        i.1 = 0
-        loop L2
-          if (i.1 < n.0)
+      int i.1
+      i.1 = 0
+      loop L2
+        if (i.1 < n.0)
+        else
+          break L2
+        block L3
+          if nonzero(i.1)
+            break L3
           else
-            break L2
-          block L3
-            block
-              if nonzero(i.1)
-                break L3
-              else
-              f#0(i.1)
-          int tmp.4 = i.1
-          i.1 = (tmp.4 + 1)
+          f#0(i.1)
+        int tmp.4 = i.1
+        i.1 = (tmp.4 + 1)
     |}]
 
 let%expect_test "do tests its condition after the body" =
@@ -167,10 +164,9 @@ let%expect_test "do tests its condition after the body" =
     import f#0: void(int)
     void f#0(int n.0)
       loop L1
-        block
-          if nonzero(n.0)
-            break L1
-          else
+        if nonzero(n.0)
+          break L1
+        else
         int tmp.3 = n.0
         n.0 = (tmp.3 - 1)
         if nonzero(tmp.3)
@@ -194,13 +190,10 @@ let%expect_test "switch" =
                 1, 2: break L2
                 3: break L4
                 default: break L3
-            block
-              f#0(1)
-          block
-            f#0(2)
-            break L1
-        block
+            f#0(1)
+          f#0(2)
           break L1
+        break L1
     |}]
 
 let%expect_test "structs and pointers" =
@@ -226,7 +219,6 @@ let%expect_test "structs and pointers" =
       B tmp.7 = extern:g()
       (*tmp.8) = B{A{p.0, 1}, tmp.7.b}
       if nonzero((*p.0).a.next)
-        block
       else
       B* tmp.9 = p.0
       int tmp.10 = (*tmp.9).a.n
@@ -379,7 +371,6 @@ let%expect_test "volatile" =
         if (tmp.23 != 0)
         else
           break L21
-        block
       S* tmp.24 = s.1
       unsigned long tmp.25 = index(n.3, 4)
       int tmp.26 = volatile((*tmp.24).c[tmp.25])
@@ -416,10 +407,9 @@ let%expect_test "what is deferred is at each exit, after the value" =
       if (a.0 > 0)
         int tmp.4 = a.0
         block
-          block
-            int b.1
-            b.1 = a.0
-            int tmp.2 = f#0(b.1)
+          int b.1
+          b.1 = a.0
+          int tmp.2 = f#0(b.1)
         block
           int tmp.3 = f#0(1)
           a.0 = tmp.3
@@ -443,19 +433,39 @@ let%expect_test "what is deferred is at each exit, after the value" =
                 a.0 = (tmp.8 + 1)
               break L5
             else
-            block
-              int tmp.9 = a.0
-              a.0 = (tmp.9 + 1)
+            int tmp.9 = a.0
+            a.0 = (tmp.9 + 1)
       block
-        block
-          int b.10
-          b.10 = a.0
-          int tmp.11 = f#0(b.10)
+        int b.10
+        b.10 = a.0
+        int tmp.11 = f#0(b.10)
       block
         int tmp.12 = f#0(1)
         a.0 = tmp.12
       return 3
     void g#1()
+      int tmp.13 = f#0(1)
+    |}]
+
+let%expect_test "a block is kept if a variable in it would last longer" =
+  show
+    "void f(int n) { { f(1); } { int a = n; f(a); } if (n) { { int b = n; \
+     f(b); } } { int c = n; { f(c); } } }";
+  [%expect
+    {|
+    import f#0: void(int)
+    void f#0(int n.0)
+      f#0(1)
       block
-        int tmp.13 = f#0(1)
+        int a.1
+        a.1 = n.0
+        f#0(a.1)
+      if nonzero(n.0)
+        int b.2
+        b.2 = n.0
+        f#0(b.2)
+      else
+      int c.3
+      c.3 = n.0
+      f#0(c.3)
     |}]
