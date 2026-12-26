@@ -27,6 +27,7 @@ type places = { declared : C_include.place; defined : C_include.place option }
 
 type t = {
   mutable indexes : int Keys.t;
+  mutable next_index : int;
   mutable interface : Interface.t;
   mutable files : Path.t list;
   mutable places : places Symbol.Map.t;
@@ -41,6 +42,7 @@ type configuration = {
 let create () =
   {
     indexes = Keys.empty;
+    next_index = 0;
     interface = Interface.empty;
     files = [];
     places = Symbol.Map.empty;
@@ -57,7 +59,7 @@ type import = {
   headers : C_include.t;
   valid : Clang.cursor String.Map.t;
       (** the functions of the second reading with no error in them *)
-  mutable structs : Body_id.t list;  (** the ones this import has given *)
+  mutable structs : Body_id.Set.t;  (** the ones this import has given *)
   mutable conflicts : string list;  (** the last one first *)
 }
 
@@ -66,7 +68,8 @@ let index import key =
   match Keys.find_opt key shared.indexes with
   | Some index -> index
   | None ->
-      let index = Keys.cardinal shared.indexes in
+      let index = shared.next_index in
+      shared.next_index <- index + 1;
       shared.indexes <- Keys.add key index shared.indexes;
       index
 
@@ -333,11 +336,11 @@ and record import cursor : Ty.t =
   let start = index import (record_key definition) in
   let name = written_name definition in
   let id = Body_id.make Symbol.Module_id.c Interface ~start ~name in
-  complete cursor
-  |> Option.iter (fun members ->
-      if not (List.exists (Body_id.equal id) import.structs) then (
-        import.structs <- id :: import.structs;
-        define import id (Clang.kind definition) members));
+  if not (Body_id.Set.mem id import.structs) then
+    complete cursor
+    |> Option.iter (fun members ->
+        import.structs <- Body_id.Set.add id import.structs;
+        define import id (Clang.kind definition) members);
   match Clang.kind definition with Union -> Union id | _ -> Struct id
 
 (* The type is known before its fields are, which can point to it. *)
@@ -506,9 +509,10 @@ let constant import cursor name constant =
   known Constant symbol
 
 let enumerators import enum =
+  let integer = integer_of_enum enum in
   let entry child =
     let name = Clang.name child in
-    match integer_of_enum enum with
+    match integer with
     | Some enum_type ->
         let ty = integer_of_enumerator child ~enum_type in
         let value = Clang.enumerator_value ~enum child in
@@ -941,7 +945,13 @@ let import shared configuration ~directory names =
           let macros = macros_of unit_ declarations in
           let valid = second_reading configuration ~path headers macros in
           let import =
-            { shared; headers; valid; structs = []; conflicts = [] }
+            {
+              shared;
+              headers;
+              valid;
+              structs = Body_id.Set.empty;
+              conflicts = [];
+            }
           in
           let entries = declare import declarations macros.readable in
           let tags = List.concat_map (tags import) declarations in
