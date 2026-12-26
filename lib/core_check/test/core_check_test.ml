@@ -39,12 +39,12 @@ let%expect_test "operands of two types" =
   with_body "bool f(int a) { return true; }" (fun f ->
       let a = Load (Local (first f)) in
       [ Return (Some (Compare (Lt, a, number long 1))) ]);
-  [%expect {| f#0: expected `int`, found `long` in `(a.0 < 1)` |}];
+  [%expect {| f#0: expected `int`, found `long` in `a%0 < 1` |}];
   with_body "int f() { return 1; }"
     (returning
        (Arith
           { op = Add; ty = int; lhs = number int 1; rhs = number long 1; at }));
-  [%expect {| f#0: expected `int`, found `long` in `(1 + 1)` |}];
+  [%expect {| f#0: expected `int`, found `long` in `1 + 1` |}];
   with_body "int f() { return 1; }"
     (returning
        (Select
@@ -53,7 +53,7 @@ let%expect_test "operands of two types" =
             then_ = number int 1;
             else_ = number long 1;
           }));
-  [%expect {| f#0: expected `int`, found `long` in `(true ? 1 : 1)` |}]
+  [%expect {| f#0: expected `int`, found `long` in `true ? 1 : 1` |}]
 
 let%expect_test "the count of a shift can have another type" =
   with_body "int f() { return 1; }"
@@ -65,11 +65,11 @@ let%expect_test "the count of a shift can have another type" =
 let%expect_test "what is stored, returned and passed" =
   with_body "void f(int a) {}" (fun f ->
       [ Assign (Local (first f), number long 1) ]);
-  [%expect {| f#0: expected `int`, found `long` in `a.0 = 1` |}];
+  [%expect {| f#0: expected `int`, found `long` in `a%0 = 1;` |}];
   with_body "int f() { return 1; }" (returning (number long 1));
-  [%expect {| f#0: expected `int`, found `long` in `return 1` |}];
+  [%expect {| f#0: expected `int`, found `long` in `return 1;` |}];
   with_body "int f() { return 1; }" (fun _ -> [ Return None ]);
-  [%expect {| f#0: the result is missing in `return` |}];
+  [%expect {| f#0: the result is missing in `return;` |}];
   with_body "void f(int a) {}" (fun { symbol; _ } ->
       [
         Call
@@ -79,10 +79,10 @@ let%expect_test "what is stored, returned and passed" =
             args = [ number long 1 ];
           };
       ]);
-  [%expect {| f#0: expected `int`, found `long` in `f#0(1)` |}];
+  [%expect {| f#0: expected `int`, found `long` in `f#0(1);` |}];
   with_body "void f(int a) {}" (fun { symbol; _ } ->
       [ Call { result = None; callee = Direct (Native symbol); args = [] } ]);
-  [%expect {| f#0: too few arguments in `f#0()` |}]
+  [%expect {| f#0: too few arguments in `f#0();` |}]
 
 let%expect_test "a type that is stored on a place" =
   with_body "type S = struct { int a; unsigned b : 3; }; void f(S s) {}"
@@ -92,7 +92,7 @@ let%expect_test "a type that is stored on a place" =
       in
       let place = Local (first f) in
       [ Discard (Load (Member { place; member; ty = Integer long })) ]);
-  [%expect {| f#1: expected `int`, found `long` in `s.0.a` |}];
+  [%expect {| f#1: expected `int`, found `long` in `s%0.a` |}];
   with_body "int x = 1; void f() {}" (fun _ ->
       let { variables; _ } = lowered "int x = 1; void f() {}" in
       let ({ symbol; _ } : variable) = List.hd variables in
@@ -108,7 +108,7 @@ let%expect_test "a condition that is not a bool" =
 let%expect_test "only the innermost part is shown" =
   with_body "bool f(int a) { return true; }" (fun f ->
       [ Return (Some (Not (Not (Load (Deref (Load (Local (first f)))))))) ]);
-  [%expect {| f#0: expected a pointer to a value, found `int` in `(*a.0)` |}]
+  [%expect {| f#0: expected a pointer to a value, found `int` in `*a%0` |}]
 
 let%expect_test "the value of a variable" =
   let ({ variables; _ } as core) = lowered "int[2] xs = { 1, 2 };" in

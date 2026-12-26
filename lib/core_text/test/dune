@@ -1,0 +1,8 @@
+(library
+ (name core_text_test)
+ (inline_tests)
+ (preprocess
+  (pps ppx_expect))
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx symbol core core_text))

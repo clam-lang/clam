@@ -9,36 +9,36 @@ let%expect_test "a value is held when a later operand has effects" =
   show "int f(int a) { return a + a++; }";
   [%expect
     {|
-    import f#0: int(int)
-    int f#0(int a.0)
-      int tmp.2 = a.0
-      int tmp.1 = a.0
-      a.0 = (tmp.1 + 1)
-      return (tmp.2 + tmp.1)
+    int f(int a) {
+      int %2 = a;
+      int %1 = a;
+      a = %1 + 1;
+      return %2 + %1;
+    }
     |}]
 
 let%expect_test "a value is not held when nothing follows it" =
   show "int f(int a) { return a++ + a; }";
   [%expect
     {|
-    import f#0: int(int)
-    int f#0(int a.0)
-      int tmp.1 = a.0
-      a.0 = (tmp.1 + 1)
-      return (tmp.1 + a.0)
+    int f(int a) {
+      int %1 = a;
+      a = %1 + 1;
+      return %1 + a;
+    }
     |}]
 
 let%expect_test "calls happen in order, each into a temporary" =
   show "int f(int a) { return f(f(1) + a) - f(2); }";
   [%expect
     {|
-    import f#0: int(int)
-    int f#0(int a.0)
-      int tmp.3 = f#0(1)
-      int tmp.2 = f#0((tmp.3 + a.0))
-      int tmp.4 = tmp.2
-      int tmp.1 = f#0(2)
-      return (tmp.4 - tmp.1)
+    int f(int a) {
+      int %3 = f(1);
+      int %2 = f(%3 + a);
+      int %4 = %2;
+      int %1 = f(2);
+      return %4 - %1;
+    }
     |}]
 
 let%expect_test "only an operand with effects needs a branch" =
@@ -47,63 +47,62 @@ let%expect_test "only an operand with effects needs a branch" =
      f(a, a); }";
   [%expect
     {|
-    import f#0: bool(bool, bool)
-    import g#1: bool(bool)
-    bool f#0(bool a.0, bool b.1)
-      return (a.0 ? b.1 : false)
-    bool g#1(bool a.2)
-      bool tmp.4
-      if a.2
-        tmp.4 = true
-      else
-        bool tmp.3 = f#0(a.2, a.2)
-        tmp.4 = tmp.3
-      return tmp.4
+    bool f(bool a, bool b) {
+      return a ? b : false;
+    }
+
+    bool g(bool a) {
+      bool %4;
+      if (a) {
+        %4 = true;
+      } else {
+        bool %3 = f(a, a);
+        %4 = %3;
+      }
+      return %4;
+    }
     |}]
 
 let%expect_test "a condition is evaluated on each iteration" =
   show "void f(int n) { while (int m = n--; m > 1) { m = 0; } }";
   [%expect
     {|
-    import f#0: void(int)
-    void f#0(int n.0)
-      int m.3
-      loop L1
-        int tmp.4 = n.0
-        n.0 = (tmp.4 - 1)
-        m.3 = tmp.4
-        if (m.3 > 1)
-        else
-          break L1
-        m.3 = 0
+    void f(int n) {
+      int m;
+      l1: loop {
+        int %4 = n;
+        n = %4 - 1;
+        m = %4;
+        if (m > 1) {} else { break l1; }
+        m = 0;
+      }
+    }
     |}]
 
 let%expect_test "an int as a condition is compared with zero" =
   show "int f(int n) { if (n) return !n ? 1 : 2; else return 3; }";
   [%expect
     {|
-    import f#0: int(int)
-    int f#0(int n.0)
-      if nonzero(n.0)
-        return (!nonzero(n.0) ? 1 : 2)
-      else
-        return 3
+    int f(int n) {
+      if (nonzero(n)) { return !nonzero(n) ? 1 : 2; } else { return 3; }
+    }
     |}]
 
 let%expect_test "compound assignment reads the variable first" =
   show "int x = 0; int f() { return 1; } void g() { x += f(); }";
   [%expect
     {|
-    import x#0: int
-    import f#1: int()
-    import g#2: void()
-    x#0 = 0
-    int f#1()
-      return 1
-    void g#2()
-      int tmp.1 = x#0
-      int tmp.0 = f#1()
-      x#0 = (tmp.1 + tmp.0)
+    int x = 0;
+
+    int f() {
+      return 1;
+    }
+
+    void g() {
+      int %1 = x;
+      int %0 = f();
+      x = %1 + %0;
+    }
     |}]
 
 let%expect_test "a value that is not used" =
@@ -111,14 +110,11 @@ let%expect_test "a value that is not used" =
   [%expect
     {|
     error 21..22: this operation will fail at run time
-    import f#0: void(int)
-    void f#0(int n.0)
-      discard (n.0 / 0)
-      f#0(n.0)
-      if nonzero(n.0)
-        f#0(1)
-      else
-        f#0(2)
+    void f(int n) {
+      discard n / 0;
+      f(n);
+      if (nonzero(n)) { f(1); } else { f(2); }
+    }
     |}]
 
 let%expect_test "extern keeps the name" =
@@ -127,12 +123,13 @@ let%expect_test "extern keeps the name" =
      putchar(errno); }";
   [%expect
     {|
-    import extern:putchar: int(int)
-    import extern:errno: int
-    import f#2: int()
-    int f#2()
-      int tmp.0 = extern:putchar(extern:errno)
-      return tmp.0
+    import int extern:putchar(int);
+    import int extern:errno;
+
+    int f() {
+      int %0 = extern:putchar(extern:errno);
+      return %0;
+    }
     |}]
 
 let%expect_test "continue leaves the body, and the step still runs" =
@@ -140,38 +137,33 @@ let%expect_test "continue leaves the body, and the step still runs" =
     "void f(int n) { for (int i = 0; i < n; i++) { if (i) continue; f(i); } }";
   [%expect
     {|
-    import f#0: void(int)
-    void f#0(int n.0)
-      int i.1
-      i.1 = 0
-      loop L2
-        if (i.1 < n.0)
-        else
-          break L2
-        block L3
-          if nonzero(i.1)
-            break L3
-          else
-          f#0(i.1)
-        int tmp.4 = i.1
-        i.1 = (tmp.4 + 1)
+    void f(int n) {
+      int i;
+      i = 0;
+      l2: loop {
+        if (i < n) {} else { break l2; }
+        l3: block {
+          if (nonzero(i)) { break l3; }
+          f(i);
+        }
+        int %4 = i;
+        i = %4 + 1;
+      }
+    }
     |}]
 
 let%expect_test "do tests its condition after the body" =
   show "void f(int n) { do { if (n) break; } while (n--); }";
   [%expect
     {|
-    import f#0: void(int)
-    void f#0(int n.0)
-      loop L1
-        if nonzero(n.0)
-          break L1
-        else
-        int tmp.3 = n.0
-        n.0 = (tmp.3 - 1)
-        if nonzero(tmp.3)
-        else
-          break L1
+    void f(int n) {
+      l1: loop {
+        if (nonzero(n)) { break l1; }
+        int %3 = n;
+        n = %3 - 1;
+        if (nonzero(%3)) {} else { break l1; }
+      }
+    }
     |}]
 
 let%expect_test "switch" =
@@ -180,20 +172,25 @@ let%expect_test "switch" =
      default: f(2); break; case 3: break; } }";
   [%expect
     {|
-    import f#0: void(int)
-    void f#0(int n.0)
-      block L1
-        block L4
-          block L3
-            block L2
-              switch n.0
-                1, 2: break L2
-                3: break L4
-                default: break L3
-            f#0(1)
-          f#0(2)
-          break L1
-        break L1
+    void f(int n) {
+      l1: block {
+        l4: block {
+          l3: block {
+            l2: block {
+              switch (n) {
+                case 1: case 2: break l2;
+                case 3: break l4;
+                default: break l3;
+              }
+            }
+            f(1);
+          }
+          f(2);
+          break l1;
+        }
+        break l1;
+      }
+    }
     |}]
 
 let%expect_test "structs and pointers" =
@@ -203,27 +200,28 @@ let%expect_test "structs and pointers" =
      *p = { .b = g().b, .a = { p, 1 } }; if (p.a.next) {} return p.a.n++; }";
   [%expect
     {|
-    A {B*, int}
-    B {A, bool}
-    import extern:g: B()
-    import f#3: int(B*, void*)
-    int f#3(B* p.0, void* v.1)
-      B* tmp.3 = p.0
-      int tmp.2 = f#3(p.0, v.1)
-      (*tmp.3).a.n = tmp.2
-      B* tmp.4 = p.0
-      int tmp.6 = (*tmp.4).a.n
-      int tmp.5 = f#3(p.0, cast(void*, p.0))
-      (*tmp.4).a.n = (tmp.6 + tmp.5)
-      B* tmp.8 = p.0
-      B tmp.7 = extern:g()
-      (*tmp.8) = B{A{p.0, 1}, tmp.7.b}
-      if nonzero((*p.0).a.next)
-      else
-      B* tmp.9 = p.0
-      int tmp.10 = (*tmp.9).a.n
-      (*tmp.9).a.n = (tmp.10 + 1)
-      return tmp.10
+    type A = struct { B*; int; };
+    type B = struct { A; bool; };
+
+    import B extern:g();
+
+    int f(B* p, void* v) {
+      B* %3 = p;
+      int %2 = f(p, v);
+      (*%3).a.n = %2;
+      B* %4 = p;
+      int %6 = (*%4).a.n;
+      int %5 = f(p, (void*)p);
+      (*%4).a.n = %6 + %5;
+      B* %8 = p;
+      B %7 = extern:g();
+      *%8 = B{A{p, 1}, %7.b};
+      if (nonzero((*p).a.next)) {}
+      B* %9 = p;
+      int %10 = (*%9).a.n;
+      (*%9).a.n = %10 + 1;
+      return %10;
+    }
     |}]
 
 let%expect_test "elements are checked, and held when effects follow" =
@@ -233,24 +231,25 @@ let%expect_test "elements are checked, and held when effects follow" =
   [%expect
     {|
     error 4..5: `g` is declared but not defined
-    import g#0: int(slice(int))
-    import f#1: void(array(int, 3), slice(int), int*, int)
-    void f#1(array(int, 3) a.0, slice(int) xs.1, int* p.2, int i.3)
-      a.0[index(i.3, 3)] = (xs.1.ptr[index(i.3, xs.1.len)] + p.2[i.3])
-      unsigned long tmp.5 = index(i.3, 3)
-      int tmp.4 = g#0(xs.1)
-      a.0[tmp.5] = tmp.4
-      int tmp.6 = g#0(xs.1)
-      unsigned long tmp.7 = index(tmp.6, 3)
-      a.0[tmp.7] = (a.0[tmp.7] + 1)
-      slice(int) tmp.9 = xs.1
-      int tmp.8 = i.3
-      i.3 = (tmp.8 + 1)
-      tmp.9.ptr[index(tmp.8, tmp.9.len)] = i.3
-      array(int, 2) tmp.11
-      tmp.11 = array{1, 2}
-      int tmp.10 = g#0(slice{&tmp.11[0], 2})
-      int tmp.12 = g#0(slice{nothing, 0})
+    import int g(int[]);
+
+    void f(int[3] a, int[] xs, int* p, int i) {
+      a[index(i, 3)] = xs.ptr[index(i, xs.len)] + p[i];
+      unsigned long %5 = index(i, 3);
+      int %4 = g(xs);
+      a[%5] = %4;
+      int %6 = g(xs);
+      unsigned long %7 = index(%6, 3);
+      a[%7] = a[%7] + 1;
+      int[] %9 = xs;
+      int %8 = i;
+      i = %8 + 1;
+      %9.ptr[index(%8, %9.len)] = i;
+      int[2] %11;
+      %11 = array{1, 2};
+      int %10 = g(slice{&%11[0], 2});
+      int %12 = g(slice{nothing, 0});
+    }
     |}]
 
 let%expect_test "slices" =
@@ -262,36 +261,38 @@ let%expect_test "slices" =
     {|
     error 4..5: `g` is declared but not defined
     error 24..25: `m` is declared but not defined
-    import g#0: int(slice(int))
-    import m#1: array(int, 3)()
-    import f#2: void(array(int, 3), slice(slice(int)), long, bool)
-    void f#2(array(int, 3) a.0, slice(slice(int)) xs.1, long i.2, bool c.3)
-      slice(int) s.4
-      s.4 = slice{&a.0[0], 3}
-      unsigned long tmp.5 = slice_start(i.2, 3)
-      s.4 = slice{&a.0[tmp.5], (3 - tmp.5)}
-      slice(int) tmp.6 = xs.1.ptr[index(i.2, xs.1.len)]
-      unsigned long tmp.7 = slice_end(i.2, tmp.6.len)
-      s.4 = slice{&tmp.6.ptr[0], tmp.7}
-      slice(int) tmp.10 = xs.1.ptr[index(0, xs.1.len)]
-      long tmp.9 = i.2
-      int tmp.8 = g#0(s.4)
-      unsigned long tmp.11 = slice_end(tmp.8, tmp.10.len)
-      unsigned long tmp.12 = slice_start(tmp.9, tmp.11)
-      s.4 = slice{&tmp.10.ptr[tmp.12], (tmp.11 - tmp.12)}
-      slice(int) tmp.14
-      array(int, 1) tmp.13
-      if c.3
-        tmp.13 = array{1}
-        tmp.14 = slice{&tmp.13[0], 1}
-      else
-        tmp.14 = slice{&a.0[0], 3}
-      s.4 = tmp.14
-      int tmp.17 = g#0(s.4)
-      int tmp.18 = tmp.17
-      array(int, 3) tmp.15 = m#1()
-      array(int, 3) tmp.16 = tmp.15
-      discard (tmp.18 + tmp.16[index(i.2, 3)])
+    import int g(int[]);
+    import int[3] m();
+
+    void f(int[3] a, int[][] xs, long i, bool c) {
+      int[] s;
+      s = slice{&a[0], 3};
+      unsigned long %5 = slice_start(i, 3);
+      s = slice{&a[%5], 3 - %5};
+      int[] %6 = xs.ptr[index(i, xs.len)];
+      unsigned long %7 = slice_end(i, %6.len);
+      s = slice{&%6.ptr[0], %7};
+      int[] %10 = xs.ptr[index(0, xs.len)];
+      long %9 = i;
+      int %8 = g(s);
+      unsigned long %11 = slice_end(%8, %10.len);
+      unsigned long %12 = slice_start(%9, %11);
+      s = slice{&%10.ptr[%12], %11 - %12};
+      int[] %14;
+      int[1] %13;
+      if (c) {
+        %13 = array{1};
+        %14 = slice{&%13[0], 1};
+      } else {
+        %14 = slice{&a[0], 3};
+      }
+      s = %14;
+      int %17 = g(s);
+      int %18 = %17;
+      int[3] %15 = m();
+      int[3] %16 = %15;
+      discard %18 + %16[index(i, 3)];
+    }
     |}]
 
 let%expect_test "string literals" =
@@ -300,15 +301,16 @@ let%expect_test "string literals" =
       puts(c"a"); f("ab", 1); "ab"[i]; const char[] t = s.len == 0 ? "" : s; }|};
   [%expect
     {|
-    import extern:puts: int(char*)
-    import f#1: void(slice(char), int)
-    void f#1(slice(char) s.0, int i.1)
-      int tmp.2 = extern:puts(text(97))
-      f#1(slice{text(97, 98), 2}, 1)
-      slice(char) tmp.3 = slice{text(97, 98), 2}
-      discard tmp.3.ptr[index(i.1, tmp.3.len)]
-      slice(char) t.4
-      t.4 = ((s.0.len == 0) ? slice{text(), 0} : s.0)
+    import int extern:puts(char*);
+
+    void f(char[] s, int i) {
+      int %2 = extern:puts(text(97));
+      f(slice{text(97, 98), 2}, 1);
+      char[] %3 = slice{text(97, 98), 2};
+      discard %3.ptr[index(i, %3.len)];
+      char[] t;
+      t = (s.len == 0) ? slice{text(), 0} : s;
+    }
     |}]
 
 (* Each `volatile(...)` below is one access of the program. *)
@@ -331,60 +333,62 @@ let%expect_test "volatile" =
       }|};
   [%expect
     {|
-    S {int, array(int, 4)}
-    import f#1: int(int*, S*, int**, int)
-    int f#1(int* p.0, S* s.1, int** q.2, int n.3)
-      int tmp.4 = volatile((*p.0))
-      volatile((*p.0)) = 1
-      int* tmp.5 = p.0
-      int tmp.6 = volatile((*tmp.5))
-      int tmp.8 = tmp.6
-      int tmp.7 = volatile((*p.0))
-      volatile((*tmp.5)) = (tmp.8 + tmp.7)
-      int* tmp.9 = p.0
-      int tmp.10 = volatile((*tmp.9))
-      volatile((*tmp.9)) = (tmp.10 + 1)
-      int* tmp.11 = p.0
-      int tmp.13 = volatile((*tmp.11))
-      int tmp.12 = (tmp.13 + 1)
-      volatile((*tmp.11)) = tmp.12
-      n.3 = tmp.12
-      int tmp.15 = n.3
-      int tmp.14 = volatile((*p.0))
-      n.3 = (tmp.15 + (tmp.14 * n.3))
-      int tmp.18 = volatile((*p.0))
-      bool tmp.19
-      if (tmp.18 > 0)
-        int tmp.17 = volatile((*p.0))
-        tmp.19 = (tmp.17 < 5)
-      else
-        tmp.19 = false
-      int tmp.20
-      if tmp.19
-        int tmp.16 = volatile((*p.0))
-        tmp.20 = tmp.16
-      else
-        tmp.20 = 3
-      n.3 = tmp.20
-      loop L21
-        int tmp.23 = volatile((*p.0))
-        if (tmp.23 != 0)
-        else
-          break L21
-      S* tmp.24 = s.1
-      unsigned long tmp.25 = index(n.3, 4)
-      int tmp.26 = volatile((*tmp.24).c[tmp.25])
-      volatile((*tmp.24).c[tmp.25]) = (tmp.26 - 1)
-      S copy.27
-      S tmp.28 = volatile((*s.1))
-      copy.27 = tmp.28
-      int x.29
-      volatile(x.29) = 1
-      int* tmp.31 = volatile((*q.2))
-      int tmp.32 = volatile((*tmp.31))
-      int tmp.33 = tmp.32
-      int tmp.30 = volatile(x.29)
-      return ((tmp.33 + tmp.30) + copy.27.a)
+    type S = struct { int; int[4]; };
+
+    int f(int* p, S* s, int** q, int n) {
+      int %4 = volatile(*p);
+      volatile(*p) = 1;
+      int* %5 = p;
+      int %6 = volatile(*%5);
+      int %8 = %6;
+      int %7 = volatile(*p);
+      volatile(*%5) = %8 + %7;
+      int* %9 = p;
+      int %10 = volatile(*%9);
+      volatile(*%9) = %10 + 1;
+      int* %11 = p;
+      int %13 = volatile(*%11);
+      int %12 = %13 + 1;
+      volatile(*%11) = %12;
+      n = %12;
+      int %15 = n;
+      int %14 = volatile(*p);
+      n = %15 + (%14 * n);
+      int %18 = volatile(*p);
+      bool %19;
+      if (%18 > 0) {
+        int %17 = volatile(*p);
+        %19 = %17 < 5;
+      } else {
+        %19 = false;
+      }
+      int %20;
+      if (%19) {
+        int %16 = volatile(*p);
+        %20 = %16;
+      } else {
+        %20 = 3;
+      }
+      n = %20;
+      l21: loop {
+        int %23 = volatile(*p);
+        if (%23 != 0) {} else { break l21; }
+      }
+      S* %24 = s;
+      unsigned long %25 = index(n, 4);
+      int %26 = volatile((*%24).c[%25]);
+      volatile((*%24).c[%25]) = %26 - 1;
+      S copy;
+      S %28 = volatile(*s);
+      copy = %28;
+      int x;
+      volatile(x) = 1;
+      int* %31 = volatile(*q);
+      int %32 = volatile(*%31);
+      int %33 = %32;
+      int %30 = volatile(x);
+      return (%33 + %30) + copy.a;
+    }
     |}]
 
 let%expect_test "what is deferred is at each exit, after the value" =
@@ -401,50 +405,58 @@ let%expect_test "what is deferred is at each exit, after the value" =
     |};
   [%expect
     {|
-    import f#0: int(int)
-    import g#1: void()
-    int f#0(int a.0)
-      if (a.0 > 0)
-        int tmp.4 = a.0
-        block
-          int b.1
-          b.1 = a.0
-          int tmp.2 = f#0(b.1)
-        block
-          int tmp.3 = f#0(1)
-          a.0 = tmp.3
-        return tmp.4
-      else
-      loop L5
-        if (a.0 < 0)
-        else
-          break L5
-        block L6
-          block
-            if (a.0 == -2)
-              block
-                int tmp.7 = a.0
-                a.0 = (tmp.7 + 1)
-              break L6
-            else
-            if (a.0 == -3)
-              block
-                int tmp.8 = a.0
-                a.0 = (tmp.8 + 1)
-              break L5
-            else
-            int tmp.9 = a.0
-            a.0 = (tmp.9 + 1)
-      block
-        int b.10
-        b.10 = a.0
-        int tmp.11 = f#0(b.10)
-      block
-        int tmp.12 = f#0(1)
-        a.0 = tmp.12
-      return 3
-    void g#1()
-      int tmp.13 = f#0(1)
+    int f(int a) {
+      if (a > 0) {
+        int %4 = a;
+        {
+          int b%1;
+          b%1 = a;
+          int %2 = f(b%1);
+        }
+        {
+          int %3 = f(1);
+          a = %3;
+        }
+        return %4;
+      }
+      l5: loop {
+        if (a < 0) {} else { break l5; }
+        l6: block {
+          {
+            if (a == -2) {
+              {
+                int %7 = a;
+                a = %7 + 1;
+              }
+              break l6;
+            }
+            if (a == -3) {
+              {
+                int %8 = a;
+                a = %8 + 1;
+              }
+              break l5;
+            }
+            int %9 = a;
+            a = %9 + 1;
+          }
+        }
+      }
+      {
+        int b%10;
+        b%10 = a;
+        int %11 = f(b%10);
+      }
+      {
+        int %12 = f(1);
+        a = %12;
+      }
+      return 3;
+    }
+
+    void g() {
+      int %13 = f(1);
+    }
     |}]
 
 let%expect_test "a block is kept if a variable in it would last longer" =
@@ -453,19 +465,104 @@ let%expect_test "a block is kept if a variable in it would last longer" =
      f(b); } } { int c = n; { f(c); } } }";
   [%expect
     {|
-    import f#0: void(int)
-    void f#0(int n.0)
-      f#0(1)
-      block
-        int a.1
-        a.1 = n.0
-        f#0(a.1)
-      if nonzero(n.0)
-        int b.2
-        b.2 = n.0
-        f#0(b.2)
-      else
-      int c.3
-      c.3 = n.0
-      f#0(c.3)
+    void f(int n) {
+      f(1);
+      {
+        int a;
+        a = n;
+        f(a);
+      }
+      if (nonzero(n)) {
+        int b;
+        b = n;
+        f(b);
+      }
+      int c;
+      c = n;
+      f(c);
+    }
+    |}]
+
+let%expect_test "only names that are used twice are numbered" =
+  show
+    "int g = 1; void f(int x, int n) { { int x = n; f(x, n); } int g = x; f(g, \
+     n); }";
+  [%expect
+    {|
+    int g = 1;
+
+    void f(int x%0, int n) {
+      {
+        int x%2;
+        x%2 = n;
+        f(x%2, n);
+      }
+      int g%3;
+      g%3 = x%0;
+      f(g%3, n);
+    }
+    |}]
+
+let%expect_test
+    "what is part of an expression is in parentheses if it has to be" =
+  show
+    "type S = struct { int a; int[2][3] m; }; int f(S* s, int a, int b) { if \
+     (a < 0) return -a * (b + 1); else if (!(a < b)) return ~(a + b); else { \
+     (*s).a = s.m[1][a]; return (int)(long)a; } }";
+  [%expect
+    {|
+    type S = struct { int; int[2][3]; };
+
+    int f(S* s, int a, int b) {
+      if (a < 0) {
+        return (0 - a) * (b + 1);
+      } else if (!(a < b)) {
+        return ~(a + b);
+      } else {
+        (*s).a = (*s).m[index(1, 2)][index(a, 3)];
+        return (int)(long)a;
+      }
+    }
+    |}]
+
+let%expect_test "types" =
+  show
+    "type S = struct { int a; unsigned b : 3; int : 2; }; type U = union { S \
+     s; long n; }; type E = enum union { void none; U u; S*[2][] both; }; int \
+     f(E e) { switch (e) { case .none: return 0; case .u(u): return u.s.a; \
+     case .both(b): return 2; } }";
+  [%expect
+    {|
+    type S = struct { int; unsigned int : 3; _ int : 2; };
+    type U = union { S; long; };
+    type E = enum union : int { void; U; S*[2][]; };
+
+    int f(E e) {
+      l1: block {
+        l5: block {
+          l3: block {
+            l2: block {
+              l7: block {
+                switch (tag(e)) {
+                  case 0: break l2;
+                  case 1: break l3;
+                  case 2: break l5;
+                  default: break l7;
+                }
+              }
+              fail("no case");
+            }
+            return 0;
+          }
+          {
+            U u = e.u;
+            return u.s.a;
+          }
+        }
+        {
+          S*[2][] b = e.both;
+          return 2;
+        }
+      }
+    }
     |}]
