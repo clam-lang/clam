@@ -886,6 +886,19 @@ let block body : Core.stmt list =
 let leave_unless label { before; value = condition } : Core.stmt list =
   before @ [ If { condition; then_ = []; else_ = [ Break label ] } ]
 
+type clause = {
+  entry : Core.label;  (** of the block that the body comes after *)
+  cases : Typed.case list;
+  declared : Core.stmt list;  (** what lasts until the end of the `switch` *)
+  body : Core.stmt list;
+}
+(** A clause of a `switch`. *)
+
+let has_default { cases; _ } =
+  List.exists
+    (function Typed.Default -> true | Value _ | Case _ -> false)
+    cases
+
 let rec stmt st exits : Typed.stmt -> Core.stmt list = function
   | Local l -> local st l
   | Assign { target; compound; value } -> assign st target compound value
@@ -963,13 +976,12 @@ and switch st exits label h clauses otherwise : Core.stmt =
         let entry = new_label st in
         let bound = Option.map (bind_payload st union) bound in
         let declared, body = hoisted (stmts st exits body) in
-        (declared, (entry, cases, block (Option.to_list bound @ body))))
+        { entry; cases; declared; body = block (Option.to_list bound @ body) })
       clauses
   in
-  let declared, clauses = List.split clauses in
   let default, unmatched =
-    match (default_of clauses, otherwise) with
-    | Some entry, _ -> (entry, None)
+    match (List.find_opt has_default clauses, otherwise) with
+    | Some { entry; _ }, _ -> (entry, None)
     | None, Nothing -> (leave, None)
     | None, Impossible at ->
         let unmatched = new_label st in
@@ -981,7 +993,7 @@ and switch st exits label h clauses otherwise : Core.stmt =
         value = selector;
         cases =
           clauses
-          |> List.map (fun (entry, cases, _) ->
+          |> List.map (fun { entry; cases; _ } ->
               (constants st h.condition.ty cases, entry))
           |> List.filter (fun (constants, _) -> not (List.is_empty constants));
         default;
@@ -992,9 +1004,9 @@ and switch st exits label h clauses otherwise : Core.stmt =
     | None -> [ dispatch ]
     | Some at -> or_fail st default dispatch No_case ~at
   in
-  let enter inner (entry, _, body) = Core.Labeled (entry, inner) :: body in
-  let clauses = List.fold ~init:dispatched enter clauses in
-  Labeled (leave, first @ List.concat declared @ clauses)
+  let enter inner { entry; body; _ } = Core.Labeled (entry, inner) :: body in
+  let declared = List.concat_map (fun { declared; _ } -> declared) clauses in
+  Labeled (leave, first @ declared @ List.fold ~init:dispatched enter clauses)
 
 (* The variable for what the case holds, which its body starts with. *)
 and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) :
@@ -1017,15 +1029,6 @@ and constants st t cases =
     | Case { index; _ } ->
         Some (Integer_value { ty = tag_of st t; value = Z.of_int index })
     | Default -> None)
-
-and default_of clauses =
-  let has_default (_, cases, _) =
-    List.exists
-      (function Typed.Default -> true | Value _ | Case _ -> false)
-      cases
-  in
-  clauses |> List.find_opt has_default
-  |> Option.map (fun (entry, _, _) -> entry)
 
 (* Declarations *)
 
