@@ -854,17 +854,20 @@ let parse { include_paths; system_paths; defines = _ } ~warnings ~path text =
   Clang.parse ~args ~path text
 
 (* The functions with no error in them. *)
+module Lines = Set.Make (Int)
+
 let valid_functions ~path unit_ =
   let wrong_lines =
     Clang.errors unit_
     |> List.filter_map (fun ({ place; _ } : Clang.error) ->
         if place.file = Some path then Some place.line else None)
+    |> Lines.of_list
   in
   Clang.declarations unit_
   |> List.filter (fun cursor ->
       Clang.kind cursor = Clang.Function
       && (Clang.place cursor).file = Some path
-      && not (List.mem (Clang.place cursor).line wrong_lines))
+      && not (Lines.mem (Clang.place cursor).line wrong_lines))
   |> List.map (fun cursor -> (Clang.name cursor, cursor))
   |> List.to_seq |> String.Map.of_seq
 
