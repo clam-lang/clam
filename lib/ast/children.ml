@@ -43,6 +43,7 @@ let is_ident = function Token.Ident _ -> true | _ -> false
 let ident n = kid_token is_ident n
 let child kind n = first_kid (of_kind kind) n
 let children kind n = all_kids (of_kind kind) n
+let within kind list n = child kind n |> Option.fold ~none:[] ~some:list
 let attributes n = children Cst.AttrSpec n
 let nth_expr i n = List.nth_opt (all_kids expr n) i
 
@@ -64,11 +65,7 @@ let type_arg c =
       |> Option.map (fun t -> Arg_auto t)
 
 let type_args n = all_kids type_arg n
-
-let type_params n =
-  match child Cst.TypeParams n with
-  | Some ps -> children Cst.TypeParam ps
-  | None -> []
+let type_params n = within Cst.TypeParams (children Cst.TypeParam) n
 
 let variadic n =
   child Cst.Variadic n |> Option.and_then (kid_token (fun _ -> true))

@@ -17,6 +17,10 @@ val first : (Cst.Node.t -> 'a option) -> Cst.Node.element list -> 'a option
 val child : Cst.kind -> _ node -> 'k node option
 val children : Cst.kind -> _ node -> 'k node list
 
+val within : Cst.kind -> ('k node -> 'a list) -> _ node -> 'a list
+(** What the function finds in the child node of this kind, and nothing when
+    there is none. *)
+
 val take_until : Token.kind -> Cst.Node.element list -> Cst.Node.element list
 (** The children before the first token of this kind. *)
 
