@@ -61,7 +61,10 @@ let compile_c t base =
 let compile t ~role (scanned : Driver.scanned) =
   let base = base scanned in
   Format.asprintf
-    "build %s | %s: clamc %s | %s\n  role = %s\n  warnings = %s\n%s"
+    {|build %s | %s: clamc %s | %s
+  role = %s
+  warnings = %s
+%s|}
     (path (c_file t base))
     (path (warnings_file t base))
     (path scanned.implementation)
@@ -72,7 +75,9 @@ let compile t ~role (scanned : Driver.scanned) =
 
 let compile_runtime t =
   let write file ~option =
-    Format.asprintf "build %s: runtime | %s\n  option = %s\n" (path file)
+    Format.asprintf {|build %s: runtime | %s
+  option = %s
+|} (path file)
       (path t.compiler) option
   in
   String.concat ""
@@ -88,17 +93,18 @@ let clamc_rules { compiler; options = { include_paths; defines; verify; _ }; _ }
   let compiler = word (Path.to_string compiler) in
   let features = if verify then [ "verify-intermediate-code" ] else [] in
   Format.asprintf
-    "rule clamc\n\
-    \  command = %s $in -o $out --depfile $out.d --warnings $warnings \
-     --own-errors $role %s\n\
-    \  depfile = $out.d\n\
-    \  deps = gcc\n\
-    \  restat = 1\n\
-    \  description = clamc $in\n\n\
-     rule runtime\n\
-    \  command = %s $option -o $out\n\
-    \  restat = 1\n\
-    \  description = clamc $option\n"
+    {|rule clamc
+  command = %s $in -o $out --depfile $out.d --warnings $warnings --own-errors $role %s
+  depfile = $out.d
+  deps = gcc
+  restat = 1
+  description = clamc $in
+
+rule runtime
+  command = %s $option -o $out
+  restat = 1
+  description = clamc $option
+|}
     compiler
     (words
        (path_flags "I" include_paths @ flags "D" defines @ flags "f" features))
@@ -107,16 +113,20 @@ let clamc_rules { compiler; options = { include_paths; defines; verify; _ }; _ }
 (* The macros of `-D` are in the C. *)
 let cc_rule { options = { include_paths; _ }; _ } =
   Format.asprintf
-    "rule cc\n\
-    \  command = cc %s -c $in -o $out -MD -MF $out.d\n\
-    \  depfile = $out.d\n\
-    \  deps = gcc\n\
-    \  description = cc $in\n"
+    {|rule cc
+  command = cc %s -c $in -o $out -MD -MF $out.d
+  depfile = $out.d
+  deps = gcc
+  description = cc $in
+|}
     (words (C_backend.compiler_flags @ path_flags "I" include_paths))
 
 let link_rule { options = { library_paths; libraries; _ }; _ } =
   Format.asprintf
-    "rule link\n  command = cc -o $out $in %s\n  description = link $out\n"
+    {|rule link
+  command = cc -o $out $in %s
+  description = link $out
+|}
     (words (path_flags "L" library_paths @ flags "l" libraries))
 
 let modules t = t.root :: t.others
@@ -131,13 +141,16 @@ let check t =
 let link t =
   let bases = List.map base (modules t) @ [ runtime ] in
   let objects = List.map (object_file t) bases |> paths in
-  Format.asprintf "build %s: link %s\ndefault %s\n" (path t.output) objects
+  Format.asprintf {|build %s: link %s
+default %s
+|} (path t.output) objects
     (path t.output)
 
 let ninja t =
   [
-    "# Written by clam. It is written again by each build.\n\
-     ninja_required_version = 1.11\n";
+    {|# Written by clam. It is written again by each build.
+ninja_required_version = 1.11
+|};
     Format.asprintf "builddir = %s\n"
       (Path.to_string t.build_dir |> escape ~special:"$");
     clamc_rules t;
