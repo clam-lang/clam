@@ -1,8 +1,14 @@
-(** Core as text, for tests and for errors in the compiler itself. *)
+(** Core as text, for tests and for errors in the compiler itself. It is written
+    like Clam where Clam has the same thing. A local that is not in the source
+    is a number, as [%4]. *)
 
 val pp_ty : Format.formatter -> Core.ty -> unit
 val pp_constant : Format.formatter -> Core.constant -> unit
 val pp_expr : Format.formatter -> Core.expr -> unit
 val pp_place : Format.formatter -> Core.place -> unit
 val pp_stmt : Format.formatter -> Core.stmt -> unit
+
 val pp : Format.formatter -> Core.t -> unit
+(** The whole module. A name has a number after it only if something else in the
+    function has the name too, as [x%1]. The other functions here can't tell, so
+    they number every one. *)
