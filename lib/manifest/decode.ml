@@ -71,4 +71,5 @@ let pp_error ppf = function
   | Wrong_type { key; expected } ->
       Format.fprintf ppf "expected `%s` to be %s" key expected
   | Invalid_value { key; value; rule } ->
-      Format.fprintf ppf "invalid `%s`: `%s`\n    = note: %s" key value rule
+      Format.fprintf ppf {|invalid `%s`: `%s`
+    = note: %s|} key value rule

@@ -87,7 +87,11 @@ let%expect_test "raw identifiers that are not names" =
     |}]
 
 let%expect_test "unterminated raw identifiers" =
-  dump "a `type\nb `\nc `x\n#`\n#``";
+  dump {|a `type
+b `
+c `x
+#`
+#``|};
   [%expect
     {|
     1:0 a `type`
@@ -171,7 +175,10 @@ let%expect_test "character constants" =
     {| 1:0 'a' '\n' '\'' '\\' '\x41' '\0' 'ab' u8'a' u'a' U'a' L'a' 'é' EOF |}]
 
 let%expect_test "empty and unterminated character constants" =
-  dump "'' x\n'a\n'\\'\n'";
+  dump {|'' x
+'a
+'\'
+'|};
   [%expect
     {|
     1:0 '' x
@@ -212,7 +219,9 @@ let%expect_test "c with another prefix is not decided" =
     |}]
 
 let%expect_test "unterminated strings" =
-  dump "s = \"oops;\nt = c\"x\\\"\nu = \"";
+  dump {|s = "oops;
+t = c"x\"
+u = "|};
   [%expect
     {|
     1:0 s = "oops;"
@@ -298,11 +307,11 @@ let%expect_test "longest match" =
 
 let%expect_test "comments" =
   dump
-    "a // line\n\
-     /* block */ b /* two\n\
-     lines */ c\n\
-     /* not /* nested */ d */\n\
-     /**/ e // last";
+    {|a // line
+/* block */ b /* two
+lines */ c
+/* not /* nested */ d */
+/**/ e // last|};
   [%expect
     {|
     1:0 a
@@ -329,7 +338,8 @@ let%expect_test "a comment is not a string and a string is not a comment" =
     |}]
 
 let%expect_test "unterminated block comment" =
-  dump "a /* open\nb";
+  dump {|a /* open
+b|};
   [%expect
     {|
     1:0 a
@@ -367,7 +377,9 @@ let%expect_test "line splices" =
     |}]
 
 let%expect_test "a diagnostic after a splice points into the source" =
-  dump "a \\\n $ \\\n b";
+  dump {|a \
+ $ \
+ b|};
   [%expect
     {|
     1:0 a

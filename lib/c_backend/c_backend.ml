@@ -592,8 +592,9 @@ let emit ~root
   let ppf = Format.formatter_of_buffer buffer in
   Format.pp_set_geometry ppf ~max_indent:100_000 ~margin:100_001;
   Format.fprintf ppf
-    "#include \"clam.h\"@.static const char* clam_file = \
-     %a;@.%s@.@[<v>%a%a%a%a%a@]@."
+    {|#include "clam.h"
+static const char* clam_file = %a;
+%s@.@[<v>%a%a%a%a%a@]@.|}
     pp_string (Path.to_string file)
     (C_include.include_all ~root (C_include.imports headers))
     (pp_all (pp_type_declaration tags))
@@ -617,8 +618,9 @@ let pp_target ppf ({ char; int64; wchar; long_double } : Target.t) =
       Integer.pp ty
   in
   Format.fprintf ppf
-    "static_assert(sizeof(int) == 4 && sizeof(long) == 8);@\n\
-     static_assert((char)-1 %s 0);@\n"
+    {|static_assert(sizeof(int) == 4 && sizeof(long) == 8);
+static_assert((char)-1 %s 0);
+|}
     (match char with Signed -> "<" | Unsigned -> ">");
   Format.fprintf ppf "static_assert(__LDBL_MANT_DIG__ == %d);@\n"
     (Floating.precision (Long_double long_double));
@@ -638,11 +640,15 @@ type parameters = No_parameters | Arguments
 let entry_point ~main parameters =
   match parameters with
   | No_parameters ->
-      Format.asprintf "\nint main(void) { return %a(); }\n" pp_native main
+      Format.asprintf {|
+int main(void) { return %a(); }
+|} pp_native main
   | Arguments ->
       let args = Slice (Pointer (Integer (Plain_char Signed))) in
       Format.asprintf
-        "\nint main(int argc, char** argv) { return %a((%a){argv, argc}); }\n"
+        {|
+int main(int argc, char** argv) { return %a((%a){argv, argc}); }
+|}
         pp_native main (pp_ty Tags.empty) args
 
 let compiler_flags =

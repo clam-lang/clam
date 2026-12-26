@@ -25,8 +25,8 @@ let find ~from =
 let pp_error ppf = function
   | Not_in_a_package directory ->
       Format.fprintf ppf
-        "cannot find `%s` in `%a` or any directory above it\n\
-        \    = help: name a file to build, or create a package with `clam init`"
+        {|cannot find `%s` in `%a` or any directory above it
+    = help: name a file to build, or create a package with `clam init`|}
         Manifest.file_name Path.pp directory
   | Invalid_manifest { path; reason } ->
       Format.fprintf ppf "%a: %a" Path.pp path Manifest.pp_error reason

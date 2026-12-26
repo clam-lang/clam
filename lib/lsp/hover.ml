@@ -68,7 +68,9 @@ let subject analysis : Cursor.subject -> string option = function
   | Module m -> Some ("module " ^ Symbol.Module_id.name (Modules.id m))
 
 let hover (doc : Document.t) span text =
-  let value = Format.asprintf "```clam\n%s\n```" text in
+  let value = Format.asprintf {|```clam
+%s
+```|} text in
   Types.Hover.create
     ~contents:
       (`MarkupContent (Types.MarkupContent.create ~kind:Markdown ~value))
