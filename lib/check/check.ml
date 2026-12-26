@@ -181,11 +181,12 @@ let only_written_in e names =
       String.Map.find_opt name names |> Option.map (fun known -> (name, known)))
   |> String.Map.of_list
 
-let rec constant target use ~names e =
+let rec constant target use ~names e : Interface.Elaborate.evaluated =
   let names = only_written_in e names in
   match names_other_than names e with
-  | _ :: _ as unknown -> Error (List.map (name_in_constant use) unknown)
-  | [] -> (
+  | _ :: _ as unknown ->
+      { found = None; diagnostics = List.map (name_in_constant use) unknown }
+  | [] ->
       let module_ = Symbol.Module_id.built_in "<constant>" in
       let interface = constants module_ names in
       let symbols =
@@ -196,10 +197,8 @@ let rec constant target use ~names e =
         create target module_ ~resolved ~interface ~constant:(constant target)
           ~addressed:Symbol.Set.empty
       in
-      let value = integer_constant st use e in
-      match (value, diagnostics @ State.diagnostics st) with
-      | Some value, [] -> Ok value
-      | _, diagnostics -> Error diagnostics)
+      let found = integer_constant st use e in
+      { found; diagnostics = diagnostics @ State.diagnostics st }
 
 let run target module_ ~resolved ~interface file =
   let st =

@@ -1,0 +1,11 @@
+module stdio = #include "<stdio.h>";
+
+type E = enum { A = (c"x" ?? c"y") ? 5 : 1, B };
+type S = struct { unsigned x : c"x"! ? 3 : 2; };
+
+int main() {
+    int[c"x"! ? 3 : 2] xs = { 1, 2, 3 };
+    S s = { 7 };
+    stdio::printf(c"%d %d %zu %u\n", (int)A, (int)B, xs[..].len, s.x);
+    return 0;
+}

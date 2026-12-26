@@ -1,0 +1,15 @@
+warning: unnecessary `??`
+    ┌─ constants_with_warnings.clm:3:22
+  3 │  type E = enum { A = (c"x" ?? c"y") ? 5 : 1, B };
+    │                       ^^^^ cannot be null here
+    = help: remove the `??` and what follows it
+warning: unnecessary `!`
+    ┌─ constants_with_warnings.clm:4:32
+  4 │  type S = struct { unsigned x : c"x"! ? 3 : 2; };
+    │                                 ^^^^ cannot be null here
+    = help: remove the `!`
+warning: unnecessary `!`
+    ┌─ constants_with_warnings.clm:7:9
+  7 │      int[c"x"! ? 3 : 2] xs = { 1, 2, 3 };
+    │          ^^^^ cannot be null here
+    = help: remove the `!`
