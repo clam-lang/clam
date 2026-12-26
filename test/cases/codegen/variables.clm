@@ -1,0 +1,24 @@
+type P = struct { int x; int[2] ys; };
+type U = union { int i; float f; };
+type E = enum union { P p; void none; };
+type B = struct { unsigned low : 3; unsigned : 2; bool on : 1; };
+
+int f(int a) { return a; }
+
+int sum = 1 + 2 * 3;
+P point = { 1, { 2, 3 } };
+P zeroes = {};
+U either = { .f = 1.5f };
+E holds = { .p = { 1, { 2, 3 } } };
+E empty = { .none = {} };
+B bits = { 5, true };
+int* second = &point.ys[1];
+void* untyped = &point;
+const void* words = c"hi";
+int*? nowhere = nullptr;
+int(int)* function = f;
+int[] slice = { 1, 2 };
+int[] part = point.ys[1..];
+int[] nothing = {};
+int[][] nested = { { 1 }, { 2, 3 } };
+const char[] text = "hi";

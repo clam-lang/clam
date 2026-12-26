@@ -106,7 +106,6 @@ let deref e : C_ast.expr = Unary (Deref, e)
 let cast ty e : C_ast.expr = Cast (ty, e)
 let call name args : C_ast.expr = Call (Name name, args)
 let int value : C_ast.expr = Integer_literal (Integer.int, Z.of_int value)
-let size value : C_ast.expr = Integer_literal (Integer.size, Z.of_int value)
 let field init : C_ast.field = { designator = None; init }
 let value e = field (C_ast.Value e)
 
@@ -122,6 +121,7 @@ let global tags : global -> C_ast.expr = function
   | Native symbol -> Name (Format.asprintf "%a" pp_native symbol)
   | C_symbol name -> Name (Format.asprintf "clam_extern_%s" name)
   | Header_function { name; _ } -> Header_name name
+  | Unnamed index -> Name (Format.asprintf "clam_unnamed_%d" index)
   | Header_variable { name; ty } ->
       Header_name name |> address |> cast (Pointer (c_ty tags ty)) |> deref
 
@@ -129,7 +129,7 @@ let pp_global tags ppf name = C_print.pp_expr ppf (global tags name)
 
 let pp_symbol ppf = function
   | C_symbol name -> Format.fprintf ppf " CLAM_SYMBOL(\"%s\")" name
-  | Native _ | Header_function _ | Header_variable _ -> ()
+  | Native _ | Header_function _ | Header_variable _ | Unnamed _ -> ()
 
 let failure_text = function
   | No_enumerator -> "no enumerator has the value of the operand of `#to_enum`"
@@ -154,46 +154,15 @@ let case_fields (case : member) tag payload : C_ast.field list =
 let pointer_to_nothing tags element =
   cast (c_ty tags (Pointer element)) (Alignof (c_ty tags element))
 
-let address_of tags { global = variable; path } =
-  let step e : step -> C_ast.expr = function
-    | To_member m -> member e m
-    | To_element index -> Index (Member (e, "clam_0"), int index)
-  in
-  List.fold ~init:(global tags variable) step path |> address
+let constant tags : constant -> C_ast.expr = function
+  | Bool_value b -> Bool_literal b
+  | Integer_value { ty; value } -> Integer_literal (ty, value)
+  | Floating_value { ty; value } -> Floating_literal (ty, value)
+  | Null _ -> cast (Pointer Void) (int 0)
+  | Function { global = f; _ } -> cast c_function (global tags f)
+  | Text { element; units } -> text element units
 
-let rec constant tags : constant -> C_ast.init = function
-  | Bool_value b -> Value (Bool_literal b)
-  | Integer_value { ty; value } -> Value (Integer_literal (ty, value))
-  | Floating_value { ty; value } -> Value (Floating_literal (ty, value))
-  | Null _ -> Value (cast (Pointer Void) (int 0))
-  | Function { global = f; _ } -> Value (cast c_function (global tags f))
-  | Address address -> Value (address_of tags address)
-  | Text { element; units } -> Value (text element units)
-  | Struct_value values -> Braces (constants tags values)
-  | Union_value { member; value } ->
-      Braces [ designated member (constant tags value) ]
-  | Case_value { case; tag; payload } ->
-      Braces (case_fields case tag (constant tags payload))
-  | Array_value values -> Braces [ field (Braces (constants tags values)) ]
-  | Zero_value -> Braces []
-  | Slice_value { element; elements; length } ->
-      Braces [ value (first_of tags element elements); value (size length) ]
-
-and constants tags = List.map (fun value -> field (constant tags value))
-
-(* An array in braces after its type lasts as long as the program, outside a
-   function. *)
-and first_of tags element : elements -> C_ast.expr = function
-  | Unnamed [] -> pointer_to_nothing tags element
-  | Unnamed values ->
-      Compound (Array (c_ty tags element, None), constants tags values)
-  | Starting_at address -> address_of tags address
-  | Text_units units -> (
-      match element with
-      | Integer element -> text element units
-      | _ -> failwith "text of what is not a character")
-
-let pp_constant tags ppf value = C_print.pp_init ppf (constant tags value)
+let pp_constant tags ppf value = C_print.pp_expr ppf (constant tags value)
 
 type spelling = Infix | Helper of string
 
@@ -262,10 +231,7 @@ let to_integer ~from into value ~at =
   |> cast (Integer into)
 
 let rec expr tags : expr -> C_ast.expr = function
-  | Constant value -> (
-      match constant tags value with
-      | Value e -> e
-      | Braces _ -> failwith "a constant in braces outside of a variable")
+  | Constant value -> constant tags value
   | Load at -> load (place tags) at
   | Address_of at -> address (place tags at)
   | Member_of { value; member = m; ty } ->
@@ -345,6 +311,20 @@ let rec volatile tags : place -> C_ast.expr = function
   | Element (array, index) ->
       Index (Member (volatile tags array, "clam_0"), expr tags index)
 
+(* What a variable starts as. With its type before the braces it would not be a
+   constant in C. *)
+let rec without_types : C_ast.init -> C_ast.init = function
+  | Value (Compound (_, fields)) | Braces fields ->
+      Braces
+        (List.map
+           (fun (field : C_ast.field) ->
+             { field with init = without_types field.init })
+           fields)
+  | Value _ as init -> init
+
+let pp_initial tags ppf e =
+  C_print.pp_init ppf (without_types (Value (expr tags e)))
+
 let pp_expr tags ppf e = C_print.pp_expr ppf (expr tags e)
 let pp_place tags ppf at = C_print.pp_expr ppf (place tags at)
 let pp_volatile tags ppf at = C_print.pp_expr ppf (volatile tags at)
@@ -370,7 +350,7 @@ let argument tags (param, e) =
   | None | Some ((Void | Integer _ | Floating _ | Bool), _) -> e
   | Some ((Pointer _ | Function_pointer _), _) -> cast (Pointer Void) e
   | Some (((Adt _ | Abstract _ | Array _ | Slice _) as ty), written) ->
-      Compound (Array (c_ty tags ty, Some 1), [ value e ])
+      Compound (Array (c_ty tags ty, 1), [ value e ])
       |> cast (Pointer (Typeof_header written))
       |> deref
 
@@ -404,7 +384,7 @@ let from_header tags ty e =
   | Void | Integer _ | Floating _ | Bool -> e
   | Pointer _ | Function_pointer _ -> cast (c_ty tags ty) e
   | Adt _ | Abstract _ | Array _ | Slice _ ->
-      Compound (Array (Typeof e, Some 1), [ value e ])
+      Compound (Array (Typeof e, 1), [ value e ])
       |> cast (Pointer (c_ty tags ty))
       |> deref
 
@@ -496,9 +476,13 @@ let pp_import tags ppf = function
         global pp_symbol global
   | Import_header _ -> ()
 
-let pp_variable tags ppf ({ symbol; ty; value } : variable) =
-  Format.fprintf ppf "%a %a = %a;@," (pp_ty tags) ty pp_native symbol
-    (pp_constant tags) value
+let storage = function
+  | Unnamed _ -> "static "
+  | Native _ | C_symbol _ | Header_function _ | Header_variable _ -> ""
+
+let pp_variable tags ppf ({ global; ty; value } : variable) =
+  Format.fprintf ppf "%s%a %a = %a;@," (storage global) (pp_ty tags) ty
+    (pp_global tags) global (pp_initial tags) value
 
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function
