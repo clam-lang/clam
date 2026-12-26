@@ -1,0 +1,30 @@
+error: expected `{`, found `n`
+    ┌─ loop_without_braces.clm:2:10
+  2 │      loop n++;
+    │           ^ expected `{`
+    = help: write the body in braces: `loop { ... }`
+    = help: write `loop` in backticks to use it as a name
+error: expected `{`, found `;`
+    ┌─ loop_without_braces.clm:3:9
+  3 │      loop;
+    │          ^ expected `{`
+    = help: write the body in braces: `loop { ... }`
+    = help: write `loop` in backticks to use it as a name
+error: expected `{`, found `(`
+    ┌─ loop_without_braces.clm:4:10
+  4 │      loop (n);
+    │           ^ expected `{`
+    = help: write the body in braces: `loop { ... }`
+    = help: write `loop` in backticks to use it as a name
+error: expected `{`, found `while`
+    ┌─ loop_without_braces.clm:5:10
+  5 │      loop while (n) { }
+    │           ^^^^^ expected `{`
+    = help: write the body in braces: `loop { ... }`
+    = help: write `loop` in backticks to use it as a name
+error: expected `{`, found `(`
+    ┌─ loop_without_braces.clm:6:10
+  6 │      loop (n) { }
+    │           ^ expected `{`
+    = help: write the body in braces: `loop { ... }`
+    = help: write `loop` in backticks to use it as a name

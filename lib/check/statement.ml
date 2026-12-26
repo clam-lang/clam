@@ -440,6 +440,7 @@ and named_stmt st context ~name s : Typed.stmt list =
   | Stmt_while s -> [ while_ st context ~name s ]
   | Stmt_do s -> [ do_ st context ~name s ]
   | Stmt_for s -> [ for_ st context ~name s ]
+  | Stmt_loop s -> [ loop st context ~name s ]
   | Stmt_switch s -> [ switch st context ~name s ]
   | Stmt_break s -> break st context s
   | Stmt_continue s -> continue st context s
@@ -530,6 +531,14 @@ and for_ st context ~name s : Typed.stmt =
   let step = List.concat_map (for_item st) (For_stmt.step s) in
   Flow.stop st.flow;
   Typed.For { label; init; condition; step; body }
+
+and loop st context ~name s : Typed.stmt =
+  in_loop st context ~name s @@ fun label ~next:_ ~leave:_ context ->
+  let body =
+    Loop_stmt.body s |> Option.fold ~none:[] ~some:(block st context)
+  in
+  Flow.stop st.flow;
+  Typed.Loop { label; body }
 
 (* What a loop does on each iteration. What it assigns to may have been assigned
    to when an iteration starts. [check] ends where control goes back to the

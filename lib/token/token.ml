@@ -74,6 +74,7 @@ let text ~name = function
   | Imaginary -> "_Imaginary"
   | Noreturn -> "_Noreturn"
   | Defer -> "defer"
+  | Loop -> "loop"
   | Module -> "module"
   | Type -> "type"
   | Using -> "using"
@@ -185,6 +186,7 @@ let keywords =
     Imaginary;
     Noreturn;
     Defer;
+    Loop;
     Module;
     Type;
     Using;
@@ -222,7 +224,7 @@ let classify = function
   | Nullptr | Return | Short | Signed | Sizeof | Static_assert | Struct | Switch
   | True | Typedef | Typeof | Typeof_unqual | Union | Unsigned | Void | While
   | Atomic | Bitint | Complex | Decimal128 | Decimal32 | Decimal64 | Generic
-  | Imaginary | Defer | Module | Type | Using ->
+  | Imaginary | Defer | Loop | Module | Type | Using ->
       Keyword_token Other_keyword
   | LBracket | RBracket | LParen | RParen | LBrace | RBrace | Dot | DotDot
   | Ellipsis | Arrow | PlusPlus | MinusMinus | Amp | Star | Plus | Minus | Tilde

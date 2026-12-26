@@ -446,6 +446,7 @@ and bare_stmt_s = function
           for_items_s (For_stmt.step f);
           opt stmt_s (For_stmt.body f);
         ]
+  | Stmt_loop l -> form "loop" [ opt block_s (Loop_stmt.body l) ]
   | Stmt_break b ->
       form "break" [ Option.fold ~none:"" ~some:text (Break_stmt.label b) ]
   | Stmt_continue c ->

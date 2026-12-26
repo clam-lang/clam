@@ -152,6 +152,7 @@ type stmt =
       step : stmt list;
       body : stmt list;
     }
+  | Loop of { label : label; body : stmt list }  (** until a [Break] *)
   | Switch of {
       label : label;
       header : header;

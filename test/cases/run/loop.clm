@@ -1,0 +1,21 @@
+module stdio = #include("stdio.h");
+
+int main() {
+    int n = 0;
+    loop {
+        defer stdio::printf(c"end %d\n", n);
+        n++;
+        if (n == 2) continue;
+        if (n == 4) break;
+        stdio::printf(c"body %d\n", n);
+    }
+    outer: loop {
+        loop {
+            n++;
+            if (n < 7) continue outer;
+            break outer;
+        }
+    }
+    stdio::printf(c"left at %d\n", n);
+    return 0;
+}

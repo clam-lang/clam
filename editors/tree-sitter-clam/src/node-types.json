@@ -164,6 +164,10 @@
         "named": true
       },
       {
+        "type": "loop_stmt",
+        "named": true
+      },
+      {
         "type": "return_stmt",
         "named": true
       },
@@ -684,6 +688,10 @@
         },
         {
           "type": "if_stmt",
+          "named": true
+        },
+        {
+          "type": "loop_stmt",
           "named": true
         },
         {
@@ -1878,11 +1886,41 @@
           "named": true
         },
         {
+          "type": "loop_stmt",
+          "named": true
+        },
+        {
           "type": "switch_stmt",
           "named": true
         },
         {
           "type": "while_stmt",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "loop_stmt",
+    "named": true,
+    "fields": {
+      "body": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "block",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "attr_spec",
           "named": true
         }
       ]
@@ -3291,6 +3329,10 @@
   },
   {
     "type": "long",
+    "named": false
+  },
+  {
+    "type": "loop",
     "named": false
   },
   {

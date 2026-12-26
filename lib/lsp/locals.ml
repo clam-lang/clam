@@ -6,7 +6,7 @@ let bound ({ symbol; ty; _ } : bound) = (symbol, ty)
 
 let rec stmt = function
   | Local l -> [ local l ]
-  | Block body | Do { body; _ } -> stmts body
+  | Block body | Do { body; _ } | Loop { body; _ } -> stmts body
   | If { header = h; then_; else_ } -> header h @ stmts then_ @ stmts else_
   | While { header = h; body; _ } -> header h @ stmts body
   | For { init; step; body; _ } -> stmts init @ stmts step @ stmts body

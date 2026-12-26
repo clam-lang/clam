@@ -1,0 +1,12 @@
+error: missing `return` in a function that returns `int`
+    ┌─ loop.clm:6:42
+  6 │  int left(int n) { loop { if (n) break; } }
+    │                                           ^ the end of the function can be reached
+error: missing `return` in a function that returns `int`
+    ┌─ loop.clm:7:64
+  7 │  int left_by_name(int n) { a: loop { loop { if (n) break a; } } }
+    │                                                                 ^ the end of the function can be reached
+error: used variable `n` is possibly uninitialized
+    ┌─ loop.clm:8:65
+  8 │  int unset(bool b) { int n; loop { if (b) break; n = 1; } return n; }
+    │                                                                  ^ `n` used here but it is possibly uninitialized

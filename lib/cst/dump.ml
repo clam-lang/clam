@@ -74,6 +74,7 @@ let kind_name = function
   | WhileStmt -> "WhileStmt"
   | DoStmt -> "DoStmt"
   | ForStmt -> "ForStmt"
+  | LoopStmt -> "LoopStmt"
   | ForHeader -> "ForHeader"
   | ForList -> "ForList"
   | BreakStmt -> "BreakStmt"

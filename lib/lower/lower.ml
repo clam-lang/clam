@@ -930,6 +930,9 @@ let rec stmt st exits : Typed.stmt -> Core.stmt list = function
       in
       let after _ = stmts st exits step in
       block (init @ loop st exits label ~before ~body ~after)
+  | Loop { label; body } ->
+      let nothing _ = [] in
+      loop st exits label ~before:nothing ~body ~after:nothing
   | Switch { label; header = h; clauses; otherwise } ->
       [ switch st exits label h clauses otherwise ]
   | Break label -> [ Break (find label exits).leave ]

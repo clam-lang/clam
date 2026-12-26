@@ -86,7 +86,7 @@
 ] @keyword.modifier
 
 ["if" "else" "switch" "case" "default"] @keyword.conditional
-["while" "do" "for" "break" "continue"] @keyword.repeat
+["while" "do" "for" "loop" "break" "continue"] @keyword.repeat
 "return" @keyword.return
 ["sizeof" "alignof" "_Alignof"] @keyword.operator
 

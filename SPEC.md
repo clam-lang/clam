@@ -49,7 +49,7 @@ Keywords:
 
 ```
 keyword: one of, in addition to C23
-    defer  module  type  using
+    defer  loop  module  type  using
 ```
 
 `_Defer` is another spelling of `defer`, as `_Bool` is of `bool`.
@@ -346,7 +346,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 - In a function with any other return type, the end of the body must not be reachable, or it is an error. This includes `main`, where C23 returns 0 (5.1.2.3.4).
 - The end of a block is reachable when the end of each of its statements is. The end of a statement is taken to be reachable, except for:
   - `return`, `break` and `continue`;
-  - a loop whose controlling expression is missing or is a constant expression that is true, when no `break` that can be reached leaves it;
+  - a `loop`, or a loop whose controlling expression is missing or is a constant expression that is true, when no `break` that can be reached leaves it;
   - an `if` with an `else`, when neither branch's end is reachable;
   - a `switch` with a `default`, when no `break` that can be reached leaves it and the end of the last case body is not reachable.
 - `main` is the program's entry point and has the C symbol `main` (section 9).
@@ -695,6 +695,17 @@ jump-statement: in addition to C23
 - `continue L;` continues the enclosing loop labeled `L`. `L` must label a loop.
 - These follow C2y's named loops (N3355).
 - As in C23 (6.8.2), a label is used once in a function.
+
+### `loop`
+
+```
+iteration-statement: in addition to C23
+    loop compound-statement
+```
+
+- `loop { ... }` runs its body again and again, until a `break`, a `return` or the end of the program. It is `while (true) { ... }`, which stays valid.
+- The braces are required. `loop (n);` is a call in C, so it is an error here and not a loop.
+- `break`, `continue` and labels work as in any other loop.
 
 ### `defer`
 

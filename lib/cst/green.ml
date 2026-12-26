@@ -91,6 +91,7 @@ type kind =
   | WhileStmt
   | DoStmt
   | ForStmt
+  | LoopStmt  (** [loop], then a [Block] *)
   | ForHeader
       (** [(], a declaration or a [ForList] or an [EmptyStmt], a condition, [;],
           a [ForList], [)] *)

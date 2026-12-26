@@ -298,7 +298,7 @@ let rec stmt st scope s =
   | Stmt_decl decl -> local_declaration st scope decl
   | Stmt_block _ | Stmt_return _ | Stmt_expr _ | Stmt_assign _ | Stmt_empty _
   | Stmt_if _ | Stmt_switch _ | Stmt_while _ | Stmt_do _ | Stmt_for _
-  | Stmt_break _ | Stmt_continue _ | Stmt_defer _ | Stmt_labeled _
+  | Stmt_loop _ | Stmt_break _ | Stmt_continue _ | Stmt_defer _ | Stmt_labeled _
   | Stmt_error _ ->
       closed_stmt st scope s;
       scope
@@ -321,6 +321,10 @@ and closed_stmt st scope = function
       Option.iter (closed_stmt st scope) (Do_stmt.body s);
       ignore (header_opt st scope (Do_stmt.header s))
   | Stmt_for s -> for_ st scope s
+  | Stmt_loop s ->
+      Option.iter
+        (fun b -> stmts st (enter scope) (Block.stmts b))
+        (Loop_stmt.body s)
   | Stmt_switch s ->
       let scope = header_opt st scope (Switch_stmt.header s) in
       Switch_stmt.clauses s |> List.fold ~init:scope (case_clause st) |> ignore

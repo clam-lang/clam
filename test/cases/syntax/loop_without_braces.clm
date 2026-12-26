@@ -1,0 +1,7 @@
+void f(int n) {
+    loop n++;
+    loop;
+    loop (n);
+    loop while (n) { }
+    loop (n) { }
+}

@@ -30,7 +30,7 @@ int one_branch(bool b) {
     return n;
 }
 
-int loop(bool b) {
+int looped(bool b) {
     int n;
     while (b) n = 1;
     n++;
