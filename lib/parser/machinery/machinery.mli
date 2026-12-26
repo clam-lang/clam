@@ -9,6 +9,8 @@ type state
 type mark
 
 val make : Token.t list -> state
+(** The tokens end with an end-of-file token, as the lexer's do. *)
+
 val build : state -> Cst.t
 val diagnostics : state -> Source.Diagnostic.t list
 

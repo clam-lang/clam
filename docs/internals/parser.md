@@ -39,7 +39,7 @@ File
       '}'
 ```
 
-Every token but `Eof` is in the tree, in order. The parser tests check that.
+Every token but `Eof` is in the tree, in order. The parser tests check that. The lexer always ends its tokens with an `Eof`, and `Machinery.make` raises when there is none.
 
 ## Errors and recovery
 

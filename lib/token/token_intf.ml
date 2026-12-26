@@ -201,5 +201,4 @@ module type S = sig
 
   val prefix_to_string : string_prefix -> string
   val pp_string_prefix : Format.formatter -> string_prefix -> unit
-  val eof : line:int -> col:int -> int -> t
 end
