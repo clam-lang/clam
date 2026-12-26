@@ -13,7 +13,7 @@ type t =
 let rec of_constant : constant -> ty list = function
   | Null ty -> [ ty ]
   | Union_value { value; _ } -> of_constant value
-  | Case_value { payload; _ } -> Option.fold ~none:[] ~some:of_constant payload
+  | Case_value { payload; _ } -> of_constant payload
   | Bool_value _ | Integer_value _ | Floating_value _ | Zero_value | Function _
   | Address _ | Text _ ->
       []
@@ -41,7 +41,7 @@ let rec of_expr : expr -> ty list = function
   | Cast (ty, e) | Assert_present { ty; pointer = e; _ } -> ty :: of_expr e
   | Make_struct (_, values) -> List.concat_map of_expr values
   | Make_union { value; _ } -> of_expr value
-  | Make_case { payload; _ } -> Option.fold ~none:[] ~some:of_expr payload
+  | Make_case { payload; _ } -> of_expr payload
   | Make_array { element; values } ->
       Array { element; length = List.length values }
       :: List.concat_map of_expr values
@@ -65,8 +65,7 @@ and of_place : place -> ty list = function
   | Element (place, index) -> of_place place @ of_expr index
   | Pointed_element (pointer, index) -> of_expr pointer @ of_expr index
 
-let of_signature { params; result; is_variadic = _ } =
-  params @ Option.to_list result
+let of_signature { params; result; is_variadic = _ } = result :: params
 
 let of_callee = function
   | Direct _ | Header_expression _ -> []
@@ -86,7 +85,7 @@ let rec of_stmt = function
   | Loop { body; _ } | Labeled (_, body) | Block body -> of_stmts body
   | Break _ | Fail _ -> []
   | Switch { value; _ } -> of_expr value
-  | Return e -> of_option of_expr e
+  | Return e -> of_expr e
 
 and of_stmts body = List.concat_map of_stmt body
 
@@ -94,8 +93,7 @@ and of_option : 'a. ('a -> ty list) -> 'a option -> ty list =
  fun f -> Option.fold ~none:[] ~some:f
 
 let of_function { params; result; body; _ } =
-  List.map (fun (param : local) -> param.ty) params
-  @ Option.to_list result @ of_stmts body
+  (result :: List.map (fun (param : local) -> param.ty) params) @ of_stmts body
 
 let of_import = function
   | Import_variable (_, ty) -> [ ty ]
@@ -108,8 +106,7 @@ let ty_of_field = function Whole ty | Bits { ty; _ } | Padding { ty; _ } -> ty
 let members_of { body; _ } =
   match body with
   | Struct members | Union members -> List.map ty_of_field members
-  | Enum_union { tag; payloads } ->
-      Integer tag :: List.filter_map Fun.id payloads
+  | Enum_union { tag; payloads } -> Integer tag :: payloads
 
 let written { adts; imports; variables; functions; file = _; headers = _ } =
   let members =
@@ -135,8 +132,7 @@ type progress = { seen : unit Types.t; defined : t list  (** the last first *) }
 let used ({ adts; _ } as core) =
   let rec by_value progress (ty : ty) =
     match ty with
-    | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
-    | Function_pointer ->
+    | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer ->
         progress
     | (Adt _ | Abstract _ | Array _ | Slice _) when Types.mem ty progress.seen
       ->
@@ -157,7 +153,7 @@ let used ({ adts; _ } as core) =
   let rec all progress (ty : ty) =
     let progress = by_value progress ty in
     match ty with
-    | Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Adt _
+    | Integer _ | Floating _ | Bool | Void | Function_pointer | Adt _
     | Abstract _ ->
         progress
     | Pointer inside | Array { element = inside; _ } | Slice inside ->

@@ -59,7 +59,7 @@ let rec pp_ty naming ppf = function
   | Floating ty -> Floating.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
   | Pointer ty -> Format.fprintf ppf "%a*" (pp_ty naming) ty
-  | Void_pointer -> Format.pp_print_string ppf "void*"
+  | Void -> Format.pp_print_string ppf "void"
   | Function_pointer -> Format.pp_print_string ppf "function*"
   | Adt id -> pp_adt naming ppf id
   | Abstract symbol -> pp_abstract naming ppf symbol
@@ -68,21 +68,17 @@ let rec pp_ty naming ppf = function
 
 and innermost = function
   | Array { element; _ } | Slice element -> innermost element
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
-    | Function_pointer | Adt _ | Abstract _ ) as ty ->
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer
+    | Adt _ | Abstract _ ) as ty ->
       ty
 
 and pp_brackets ppf = function
   | Array { element; length } ->
       Format.fprintf ppf "[%d]%a" length pp_brackets element
   | Slice element -> Format.fprintf ppf "[]%a" pp_brackets element
-  | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-  | Adt _ | Abstract _ ->
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer | Adt _
+  | Abstract _ ->
       ()
-
-let pp_result naming ppf = function
-  | Some ty -> pp_ty naming ppf ty
-  | None -> Format.pp_print_string ppf "void"
 
 let pp_params naming ppf { params; is_variadic; result = _ } =
   Format.fprintf ppf "(%a%s)"
@@ -154,10 +150,7 @@ let rec pp_constant naming ppf = function
   | Union_value { member; value } ->
       Format.fprintf ppf "{%a = %a}" pp_member member (pp_constant naming) value
   | Case_value { case; payload; _ } ->
-      Format.fprintf ppf "{%a%a}" pp_member case
-        (Format.pp_print_option (fun ppf ->
-             Format.fprintf ppf " = %a" (pp_constant naming)))
-        payload
+      Format.fprintf ppf "{%a = %a}" pp_member case (pp_constant naming) payload
   | Zero_value -> Format.pp_print_string ppf "zero"
   | Slice_value { elements = Unnamed values; length; _ } ->
       Format.fprintf ppf "slice({%a}, %d)"
@@ -217,10 +210,8 @@ let rec pp_expr naming ppf = function
       Format.fprintf ppf "%a{%a = %a}" (pp_adt naming) id pp_member member
         (pp_expr naming) value
   | Make_case { id; case; payload; _ } ->
-      Format.fprintf ppf "%a{%a%a}" (pp_adt naming) id pp_member case
-        (Format.pp_print_option (fun ppf ->
-             Format.fprintf ppf " = %a" (pp_expr naming)))
-        payload
+      Format.fprintf ppf "%a{%a = %a}" (pp_adt naming) id pp_member case
+        (pp_expr naming) payload
   | Make_struct (id, values) ->
       Format.fprintf ppf "%a{%a}" (pp_adt naming) id (pp_exprs naming) values
   | Make_array { values; _ } ->
@@ -304,8 +295,8 @@ let pp_callee naming ppf = function
   | Header_expression { text; gives = Pointer_to_place } ->
       Format.fprintf ppf "place[%s]" text
   | Through { pointer; signature } ->
-      Format.fprintf ppf "(%a as %a%a)" (pp_expr naming) pointer
-        (pp_result naming) signature.result (pp_params naming) signature
+      Format.fprintf ppf "(%a as %a%a)" (pp_expr naming) pointer (pp_ty naming)
+        signature.result (pp_params naming) signature
 
 let failure_text = function
   | No_enumerator -> "no enumerator"
@@ -359,8 +350,8 @@ let rec pp_stmt naming ppf = function
       Format.fprintf ppf "fail \"%s\";" (failure_text failure)
   | Block body -> pp_body naming ppf body
   | Switch { value; cases; default } -> pp_switch naming ppf value cases default
-  | Return None -> Format.pp_print_string ppf "return;"
-  | Return (Some e) -> Format.fprintf ppf "return %a;" (pp_expr naming) e
+  | Return (Zero Void) -> Format.pp_print_string ppf "return;"
+  | Return e -> Format.fprintf ppf "return %a;" (pp_expr naming) e
 
 and pp_body naming ppf = function
   | [] -> Format.pp_print_string ppf "{}"
@@ -432,7 +423,7 @@ let global_names imports =
 
 let pp_import naming ppf = function
   | Import_function (global, signature) ->
-      Format.fprintf ppf "import %a %a%a;" (pp_result naming) signature.result
+      Format.fprintf ppf "import %a %a%a;" (pp_ty naming) signature.result
         (pp_global naming) global (pp_params naming) signature
   | Import_variable (global, ty) ->
       Format.fprintf ppf "import %a %a;" (pp_ty naming) ty (pp_global naming)
@@ -453,7 +444,7 @@ let pp_function module_ globals ppf { symbol; params; result; body } =
         locals = repeated (names @ List.sort_uniq String.compare globals);
       }
   in
-  Format.fprintf ppf "%a %a(%a) %a" (pp_result naming) result (pp_symbol naming)
+  Format.fprintf ppf "%a %a(%a) %a" (pp_ty naming) result (pp_symbol naming)
     symbol
     (pp_commas (pp_declared naming))
     params (pp_body naming) body
@@ -478,7 +469,7 @@ let pp_adt_definition naming ppf { id; body; packing = _ } =
   | Enum_union { tag; payloads } ->
       Format.fprintf ppf "type %a = enum union : %a { %a};" (pp_adt naming) id
         Integer.pp tag
-        (pp_members (pp_result naming))
+        (pp_members (pp_ty naming))
         payloads
 
 let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =

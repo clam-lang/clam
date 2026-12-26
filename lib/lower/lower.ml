@@ -27,7 +27,7 @@ let rec ty : Ty.t -> Core.ty = function
   | Integer ty | Enum { underlying = ty; _ } -> Integer ty
   | Floating ty -> Floating ty
   | Bool -> Bool
-  | Pointer { ty = Void; _ } | Nullptr -> Void_pointer
+  | Nullptr -> Pointer Void
   | Pointer { ty = Function _; _ } -> Function_pointer
   | Pointer pointee -> Pointer (ty pointee.ty)
   | Optional (Pointer _ as pointer) -> ty pointer
@@ -36,20 +36,13 @@ let rec ty : Ty.t -> Core.ty = function
   | Array { element; length } -> Array { element = ty element; length }
   | Slice element -> Slice (ty element.ty)
   | Function _ -> failwith "a value of a function type"
-  | Void -> failwith "a value of type void"
+  | Void -> Void
   | Abstract symbol -> Abstract symbol
   | Error -> failwith "a type that was reported reached Lower"
 
-let result_ty : Ty.t -> Core.ty option = function
-  | Void -> None
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
-    | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
-    | Array _ | Slice _ | Error ) as t ->
-      Some (ty t)
-
 let signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
     =
-  { params = List.map ty params; result = result_ty result; is_variadic }
+  { params = List.map ty params; result = ty result; is_variadic }
 
 let called : Ty.t -> Core.signature = function
   | Pointer { ty = Function called; _ } -> signature called
@@ -126,7 +119,7 @@ let member_ty st outer ({ index; _ } : Typed.member) =
   | Adt id ->
       let field = List.nth (Ty.fields st.structs id) index in
       ty field.slot.ty
-  | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer
   | Abstract _ | Array _ | Slice _ ->
       failwith "a member of another type"
 
@@ -168,7 +161,8 @@ let rec constant st : Typed.constant -> Core.constant = function
         {
           case = member case;
           tag = tag_of st (Enum_union union);
-          payload = Option.map (constant st) payload;
+          payload =
+            Option.fold ~none:Core.Zero_value ~some:(constant st) payload;
         }
 
 and address st { variable; path } : Core.address =
@@ -222,6 +216,7 @@ and is_cheap : Core.expr -> bool = function
   | _ -> false
 
 let pure value = { before = []; value }
+let nothing : Core.expr = Zero Void
 
 (* Hold a value in a temporary, so that later effects do not change it. *)
 let hold st { before; value } =
@@ -268,8 +263,8 @@ let in_order st operands =
 let zero : Core.ty -> Core.constant = function
   | Integer ty -> Integer_value { ty; value = Z.zero }
   | Floating ty -> Floating_value { ty; value = Floating.zero }
-  | (Pointer _ | Void_pointer | Function_pointer) as ty -> Null ty
-  | Bool | Adt _ | Abstract _ | Array _ | Slice _ ->
+  | (Pointer _ | Function_pointer) as ty -> Null ty
+  | Void | Bool | Adt _ | Abstract _ | Array _ | Slice _ ->
       failwith "the zero of another type"
 
 let is_not_zero value : Core.expr =
@@ -278,7 +273,7 @@ let is_not_zero value : Core.expr =
 let truth value =
   match Core_type.of_expr value with
   | Bool -> value
-  | Integer _ | Floating _ | Pointer _ | Void_pointer | Function_pointer | Adt _
+  | Integer _ | Floating _ | Pointer _ | Void | Function_pointer | Adt _
   | Abstract _ | Array _ | Slice _ ->
       is_not_zero value
 
@@ -635,8 +630,8 @@ and make_case st t case payload =
     | _ -> failwith "a case of what is not an enum union"
   in
   match payload with
-  | None -> pure (make None)
-  | Some payload -> map (expr st payload) (fun value -> make (Some value))
+  | None -> pure (make nothing)
+  | Some payload -> map (expr st payload) make
 
 and map { before; value } (f : Core.expr -> Core.expr) =
   { before; value = f value }
@@ -906,7 +901,7 @@ let rec stmt st exits : Typed.stmt -> Core.stmt list = function
   | Assign { target; compound; value } -> assign st target compound value
   | Expr e -> effects st e
   | Return { value = None; deferred } ->
-      stmts st exits deferred @ [ Core.Return None ]
+      stmts st exits deferred @ [ Core.Return nothing ]
   | Return { value = Some e; deferred } -> return_value st exits e deferred
   | Block body -> block (stmts st exits body)
   | If { header = h; then_; else_ } ->
@@ -945,7 +940,7 @@ and return_value st exits e deferred =
   let { before; value } =
     if List.is_empty deferred then lowered else hold st lowered
   in
-  before @ deferred @ [ Return (Some value) ]
+  before @ deferred @ [ Return value ]
 
 (* [before] and [after] are what each iteration does around the body, given the
    label that leaves the loop. A `continue` leaves the body alone. What they
@@ -1043,7 +1038,7 @@ let function_ st ({ symbol; params; result; body } : Typed.fn) : Core.fn =
   ignore (global st symbol);
   let params = List.map (param st) params in
   let body = scope (stmts st Labels.empty body) in
-  { symbol; params; result = result_ty result; body }
+  { symbol; params; result = ty result; body }
 
 let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =
   ignore (global st symbol);
@@ -1066,13 +1061,13 @@ let adt id (body : Ty.body) : Core.adt =
     | Alternatives { fields; packing } ->
         (Union (List.map field fields), packing)
     | Cases { tag; cases } ->
-        let payloads = List.map (fun case -> result_ty (ty_of case)) cases in
+        let payloads = List.map (fun case -> ty (ty_of case)) cases in
         (Enum_union { tag; payloads }, None)
   in
   { id; body; packing }
 
 let types_of ({ params; result; is_variadic = _ } : Core.signature) =
-  params @ Option.to_list result
+  result :: params
 
 let types_from_header : Interface.kind -> Core.ty list = function
   | Variable slot -> [ ty slot.ty ]

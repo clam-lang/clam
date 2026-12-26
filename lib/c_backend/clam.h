@@ -5,6 +5,9 @@ static const char* clam_file;
 
 [[noreturn]] extern void clam_fail(const char* file, int line, int column, const char* reason);
 
+/* The value of a `void`, which has size 0. That is an extension of clang and gcc. */
+struct clam_void {};
+
 /* A pointer to a function of any type, which a call converts back. */
 typedef void (*clam_function)();
 

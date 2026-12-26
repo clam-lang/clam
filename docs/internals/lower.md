@@ -26,6 +26,7 @@ An expression becomes the statements that have its effects, then a Core expressi
 - A `volatile` read is an effect, so it is a statement that declares a temporary (`read`). It happens once, and in order with the others.
 - An index becomes a `Check_position` around the index, which gives a `size_t`. An index into a pointer has none. The bounds of a slice are evaluated first, then the end is checked against the length and the start against the end.
 - A slice that is not cheap to read twice is held in a temporary, as both its pointer and its length are used.
+- `void` is a `Core.Void`, a type with one value, `Zero Void`. It is what `return;` returns, and the payload of a case that has none. C's `void*` is a pointer to it: `Check` has already rejected reading through one.
 - An abstract type is a `Core.Abstract`, with the symbol of the type. A value can only be a pointer to one, but the signature of a function that is only pointed to can have one in it by value.
 - A slice literal is a temporary array and a slice of it. The array is declared without a value, and a branch moves such declarations in front of itself (`hoisted`), so that the array lasts as long as the block the literal is in. A loop does the same for its condition and step, as an array made there lasts until the loop ends.
 - A variable is declared before its initializer is evaluated, as it is in scope there.
