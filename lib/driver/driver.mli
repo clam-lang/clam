@@ -59,13 +59,19 @@ val resolve : options -> Path.t -> (unit outcome, failure) result
 val check : options -> Path.t -> (unit outcome, failure) result
 (** The same, and type check it. *)
 
+type lowered = {
+  core : Core.t;
+  files : Path.t list;  (** every file that was read, C headers too *)
+}
+
+val lower : options -> Path.t -> (lowered outcome, failure) result
+(** Check a module and lower it to Core, against the interfaces of the modules
+    it includes. *)
+
 (** Whether a module is the one with the `main` that a program starts at. *)
 type role = Module | Root
 
-type compiled = {
-  c : string;
-  files : Path.t list;  (** every file that was read, C headers too *)
-}
+type compiled = { c : string; files : Path.t list  (** as in {!lowered} *) }
 
 val compile : options -> role -> Path.t -> (compiled outcome, failure) result
 (** Check a module and compile it to C, against the interfaces of the modules it

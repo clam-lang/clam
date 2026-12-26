@@ -1,0 +1,44 @@
+void use(int n) {}
+
+void while_(int n) {
+  l2: loop {
+    if (n > 0) {} else { break l2; }
+    int %4 = n;
+    n = %4 - 1;
+  }
+}
+
+void do_(int n) {
+  l6: loop {
+    int %8 = n;
+    n = %8 - 1;
+    if (n > 0) {} else { break l6; }
+  }
+}
+
+void for_(int n) {
+  int i;
+  i = 0;
+  l11: loop {
+    if (i < n) {} else { break l11; }
+    l12: block {
+      if (i == 3) { break l12; }
+      if (i == 5) { break l11; }
+      use(i);
+    }
+    int %13 = i;
+    i = %13 + 1;
+  }
+}
+
+void named(int n) {
+  l15: loop {
+    l16: block {
+      l17: loop {
+        if (true) {} else { break l17; }
+        if (n == 1) { break l16; }
+        break l15;
+      }
+    }
+  }
+}

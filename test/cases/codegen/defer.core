@@ -1,0 +1,18 @@
+import void extern:done(int);
+
+void order(bool early) {
+  if (early) {
+    extern:done(2);
+    extern:done(1);
+    return;
+  }
+  extern:done(0);
+  extern:done(2);
+  extern:done(1);
+}
+
+void block() {
+  extern:done(0);
+  extern:done(1);
+  extern:done(2);
+}

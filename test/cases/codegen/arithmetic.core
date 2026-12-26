@@ -1,0 +1,25 @@
+int signed_(int a, int b) {
+  return a + (b * (0 - a));
+}
+
+unsigned int unsigned_(unsigned int a, unsigned int b) {
+  return a - b;
+}
+
+long widened(int a, long b) {
+  return ((long)a / b) % 3;
+}
+
+int bits(int a, unsigned char count) {
+  return ((a & 7) | (8 ^ ~a)) << (int)count;
+}
+
+void compound(int n) {
+  n = n + 2;
+  int %9 = n;
+  n = %9 + 1;
+  int before;
+  int %11 = n;
+  n = %11 - 1;
+  before = %11;
+}

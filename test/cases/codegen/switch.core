@@ -1,0 +1,39 @@
+int plain(int n) {
+  l1: block {
+    l4: block {
+      l3: block {
+        l2: block {
+          switch (n) {
+            case 1: case 2: break l2;
+            case 3: break l3;
+            default: break l4;
+          }
+        }
+        return 10;
+      }
+      n = 4;
+      break l1;
+    }
+    n = 5;
+  }
+  return n;
+}
+
+int falls(int n) {
+  int total;
+  total = 0;
+  l7: block {
+    l9: block {
+      l8: block {
+        switch (n) {
+          case 1: break l8;
+          case 2: break l9;
+          default: break l7;
+        }
+      }
+      total = total + 1;
+    }
+    total = total + 2;
+  }
+  return total;
+}

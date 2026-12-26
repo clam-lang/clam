@@ -1,0 +1,52 @@
+type Shape = enum union : int { int; long; void; };
+
+long copied(Shape* s) {
+  l1: block {
+    Shape* %2 = s;
+    Shape %3 = volatile(*%2);
+    l8: block {
+      l6: block {
+        l4: block {
+          l9: block {
+            switch (tag(%3)) {
+              case 0: break l4;
+              case 1: break l6;
+              case 2: break l8;
+              default: break l9;
+            }
+          }
+          fail("no case");
+        }
+        {
+          int n%5 = %3.side;
+          return (long)n%5;
+        }
+      }
+      {
+        long n%7 = %3.area;
+        return n%7;
+      }
+    }
+    return 0;
+  }
+}
+
+void pointed(Shape* s) {
+  l11: block {
+    Shape* %12 = s;
+    Shape %13 = volatile(*%12);
+    l16: block {
+      l14: block {
+        switch (tag(%13)) {
+          case 0: break l14;
+          default: break l16;
+        }
+      }
+      {
+        int* n = &(*%12).side;
+        volatile(*n) = 1;
+        break l11;
+      }
+    }
+  }
+}

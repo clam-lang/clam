@@ -1,0 +1,22 @@
+int sum() {
+  int total;
+  total = 0;
+  int[] s;
+  int[1] %2;
+  %2 = array{0};
+  s = slice{&%2[0], 1};
+  {
+    int i;
+    i = 0;
+    int[1] %7;
+    l4: loop {
+      if (i < 3) {} else { break l4; }
+      total = total + s.ptr[index(0, s.len)];
+      int %6 = i;
+      i = %6 + 1;
+      %7 = array{i};
+      s = slice{&%7[0], 1};
+    }
+  }
+  return total;
+}

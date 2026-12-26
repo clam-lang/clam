@@ -28,12 +28,13 @@
   (glob_files_rec same-as-c/*.clm)
   (glob_files_rec same-as-c/*.stdout)
   (glob_files_rec same-as-c/*.stderr)
-  (glob_files_rec c/*.clm)
-  (glob_files_rec c/*.clmi)
-  (glob_files_rec c/*.h)
-  (glob_files_rec c/*.only)
-  (glob_files_rec c/*.c)
-  (glob_files_rec c/*.stderr)
+  (glob_files_rec codegen/*.clm)
+  (glob_files_rec codegen/*.clmi)
+  (glob_files_rec codegen/*.h)
+  (glob_files_rec codegen/*.only)
+  (glob_files_rec codegen/*.c)
+  (glob_files_rec codegen/*.core)
+  (glob_files_rec codegen/*.stderr)
   (glob_files_rec c-testsuite/*.clm)
   (glob_files_rec c-testsuite/*.stdout)
   (glob_files_rec c-testsuite/*.stderr)
@@ -52,7 +53,7 @@
     types
     run
     same-as-c
-    c
+    codegen
     c-testsuite
     --examples
     ../../examples))))

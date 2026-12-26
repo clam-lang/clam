@@ -1,0 +1,9 @@
+type Flags = struct { unsigned int : 1; int : 4; };
+
+void set(Flags* f, int level) {
+  (*f).ready = in_range(1, 0 to 1);
+  (*f).level = in_range(level, -8 to 7);
+  Flags* %2 = f;
+  int %3 = (*%2).level;
+  (*%2).level = in_range(%3 + 1, -8 to 7);
+}

@@ -2,7 +2,7 @@
 
 ## C backend
 
-`C_backend.emit` writes a module as C23 for a debug build. The other two modes are not implemented. `test/cases/c/` has a small module for each feature, with the C that it becomes beside it.
+`C_backend.emit` writes a module as C23 for a debug build. The other two modes are not implemented. `test/cases/codegen/` has a small module for each feature, with the Core and the C that it becomes beside it.
 
 - A name in a module becomes `clam_<module>_<hash>_<name>`, where the hash is of the absolute path of the module's file. The C therefore differs between checkouts. What the program declares `extern` is `clam_extern_<name>`, linked to the symbol by an `__asm__` label, as a header in the same file can declare it too. A struct's tag ends in its own name, `clam_<module>_<hash>_Pair` (`Tags`). Another struct of that name in the module, as a function can declare one, has its number before the name, `2_Pair`, and one with no name has only a number. The structs are counted in the order of their bodies, those of the interface first, and a module has all of the structs of an interface it includes, so every module gives a struct the same tag. The offset of a body is not in its tag, as a comment would then change the C of other modules. A member is known by its index.
 - Arithmetic that is checked calls a function such as `clam_add_int`, one for each operator and integer type, defined in `clam.h` (`Prelude.header`), which every file includes. It calls `clam_fail` when the check fails, which is in a file of its own (`Prelude.runtime`). Each call of a checking function has the line and column of the operator, and `clam_file`, which `clam.h` declares and each file gives a value, names the source.

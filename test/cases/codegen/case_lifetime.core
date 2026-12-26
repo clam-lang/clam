@@ -1,0 +1,24 @@
+int f(int n) {
+  int* p;
+  p = &n;
+  l2: block {
+    int five;
+    l5: block {
+      l3: block {
+        switch (n) {
+          case 1: break l3;
+          case 2: break l5;
+          default: break l2;
+        }
+      }
+      five = 5;
+      p = &five;
+    }
+    {
+      int seven;
+      seven = 7;
+      return *p + seven;
+    }
+  }
+  return 0;
+}

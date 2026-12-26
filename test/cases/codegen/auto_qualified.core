@@ -1,0 +1,17 @@
+int read(int* p) {
+  int %1 = volatile(*p);
+  return %1;
+}
+
+int f() {
+  int a;
+  a = 1;
+  int b;
+  volatile(b) = a;
+  int %4 = volatile(b);
+  volatile(b) = %4 + 1;
+  int %6 = read(&b);
+  int %7 = %6;
+  int %5 = volatile(b);
+  return %7 + %5;
+}

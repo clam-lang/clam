@@ -1,0 +1,15 @@
+int[3] made(int n) {
+  return array{n, n + 1, 2};
+}
+
+int element(int[3] xs, unsigned long i) {
+  return xs[index(i, 3)];
+}
+
+int fixed(int[3] xs) {
+  return xs[index(2, 3)];
+}
+
+int grid(int[2][3] xs, int i) {
+  return xs[index(i, 2)][index(1, 3)];
+}

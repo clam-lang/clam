@@ -1,0 +1,46 @@
+import void extern:done(int);
+
+void each(int n) {
+  {
+    int i;
+    i = 0;
+    l2: loop {
+      if (i < n) {} else { break l2; }
+      l3: block {
+        if (i == 1) {
+          extern:done(1);
+          break l3;
+        }
+        if (i == 2) {
+          extern:done(1);
+          break l2;
+        }
+        if (i == 3) {
+          extern:done(1);
+          extern:done(0);
+          return;
+        }
+        extern:done(2);
+        extern:done(1);
+      }
+      int %4 = i;
+      i = %4 + 1;
+    }
+  }
+  extern:done(0);
+}
+
+void outer(bool b) {
+  l6: loop {
+    if (true) {} else { break l6; }
+    l8: loop {
+      if (true) {} else { break l8; }
+      if (b) {
+        extern:done(2);
+        extern:done(1);
+        break l6;
+      }
+      extern:done(2);
+    }
+  }
+}
