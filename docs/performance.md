@@ -25,7 +25,7 @@ Simple code comes first. A fix that adds a data structure, a cache or a second f
 
 Some steps are quadratic and are left so for this reason:
 
-- finding a member of a struct, and checking an initializer against the values before it
+- finding a member of a struct
 - evaluating the operands of a long chain of operators in `Failures`
 - a diagnostic with a related span far away, as Grace reads all the lines between
 - a C struct with many structs with no tag in it

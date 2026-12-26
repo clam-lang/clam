@@ -8,7 +8,11 @@
 type t
 
 (** What a constant expression in a type is for. *)
-type use = Length | Enumerator | Width  (** of a bit-field *)
+type use =
+  | Length
+  | Index  (** of a designator, where it gives an array its length *)
+  | Enumerator
+  | Width  (** of a bit-field *)
 
 type constant_value = { ty : Integer.t; value : Z.t }
 

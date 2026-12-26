@@ -53,7 +53,7 @@ val part_of_slice : Source.Span.t -> Diagnostic.t
 val no_slice_member : Source.Span.t -> string -> Diagnostic.t
 val too_many_elements : Source.Span.t -> Ty.t -> Diagnostic.t
 
-val missing_elements :
+val too_few_elements :
   Source.Span.t ->
   Ty.t ->
   given:int ->
@@ -61,13 +61,26 @@ val missing_elements :
   has_zero:bool ->
   Diagnostic.t
 
+val no_designated_member : Source.Span.t -> Ty.t -> Diagnostic.t
+(** Of a designator `.m` for what is no struct or union. *)
+
+val no_designated_element : Source.Span.t -> Ty.t -> Diagnostic.t
+(** Of a designator `[n]` for what is no array. *)
+
+val index_out_of_bounds : Source.Span.t -> Ty.t -> Diagnostic.t
+(** Of a designator. *)
+
 val braced_scalar : Source.Span.t -> Ty.t -> Diagnostic.t
 val braced_unknown : Source.Span.t -> Diagnostic.t
 val too_many_members : Source.Span.t -> Ty.t -> Diagnostic.t
 
 type missing =
   | Member of string
+  | Elements of { first : int; last : int }  (** and those between them *)
   | One_of of missing list  (** the members of an anonymous union *)
+
+val missing_elements :
+  Source.Span.t -> Ty.t -> missing list -> has_zero:bool -> Diagnostic.t
 
 val missing_members :
   Source.Span.t ->
@@ -145,6 +158,7 @@ val falls_through : Source.Span.t -> Diagnostic.t
 val case_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
 val default_twice : Source.Span.t -> earlier:Source.Span.t -> Diagnostic.t
 val width_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
+val index_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
 val always_fails : Source.Span.t -> Constant.undefined -> Diagnostic.t
 val address_of_bits : Source.Span.t -> Diagnostic.t
 val address_of_unaligned : Source.Span.t -> Diagnostic.t

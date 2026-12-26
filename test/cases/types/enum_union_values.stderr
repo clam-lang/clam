@@ -53,10 +53,10 @@ error: unexpected value for the `void` case `empty`
  18 │      s = { .empty = { 1 } };
     │                     ^^^^^ expected `{}`
     = help: write `.empty = {}`
-error: designators of elements are not implemented yet
+error: designator of an element in initializer of `Shape`
     ┌─ enum_union_values.clm:19:11
  19 │      s = { [0] = 1 };
-    │            ^^^ 
+    │            ^^^ not an array
 error: mismatched types
     ┌─ enum_union_values.clm:20:9
  20 │      s = 1;

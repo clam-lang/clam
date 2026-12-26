@@ -241,6 +241,7 @@ let rec laid_out values = function
   | Struct_of (_, parts) -> Struct_value (List.map (laid_out values) parts)
   | Union_of (_, member, part) ->
       Union_value { member; value = laid_out values part }
+  | Array_of (_, elements) -> Array_value (List.map (laid_out values) elements)
 
 let rec eval (e : expr) =
   match e.desc with
@@ -309,18 +310,16 @@ let rec eval (e : expr) =
   | Default { value; default } ->
       let* value = eval value in
       if truth value then Ok value else eval default
-  | Elements elements ->
-      let* values = eval_all elements in
-      Ok (Array_value values)
   | Zeroes -> Ok Zero_value
-  | Slice_literal elements ->
-      let* values = eval_all elements in
+  | Slice_literal { values; elements } ->
+      let* values = eval_all values in
+      let values = Array.of_list values in
       Ok
         (Slice_value
            {
              element = element_type e;
-             elements = Unnamed values;
-             length = List.length values;
+             elements = Unnamed (List.map (laid_out values) elements);
+             length = List.length elements;
            })
   | Part { base; low; high; _ } -> part base low high ~element:(element_type e)
   | Load _ | Member_of _ | Element_of _ | Length_of _ | Pointer_of _ | Call _

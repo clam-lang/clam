@@ -24,14 +24,6 @@ error: leaving out inner braces is not implemented yet
     ┌─ arrays.clm:10:18
  10 │  Pair[1] bare = { 1, 2 };
     │                   ^ 
-error: designators of elements are not implemented yet
-    ┌─ arrays.clm:11:23
- 11 │  int[2] designated = { [0] = 1, [1] = 2 };
-    │                        ^^^^^^^ 
-error: designators of elements are not implemented yet
-    ┌─ arrays.clm:11:32
- 11 │  int[2] designated = { [0] = 1, [1] = 2 };
-    │                                 ^^^^^^^ 
 error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ arrays.clm:13:17
  13 │  int[2] copied = constants;

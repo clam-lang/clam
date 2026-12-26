@@ -36,7 +36,8 @@ and desc =
   | Member_of of { value : expr; member : member }
       (** of a struct or a union that is not in a place *)
   | Members of { values : expr list; layout : layout }
-      (** a struct or a union, and its values in the order of evaluation *)
+      (** a struct, a union or an array, and its values in the order of
+          evaluation *)
   | Case_of of { case : member; payload : expr option }
       (** an enum union that holds this case. One that is [Void] has no payload.
       *)
@@ -52,9 +53,10 @@ and desc =
   | To_enum of { value : expr; enumerators : Ty.enumerator list; at : Span.t }
       (** an integer to the enum of the whole, checked to be the value of one of
           these *)
-  | Elements of expr list  (** an array, every element in order *)
   | Zeroes  (** an array, a struct or a union *)
-  | Slice_literal of expr list  (** a slice of an unnamed array of these *)
+  | Slice_literal of { values : expr list; elements : layout list }
+      (** a slice of an unnamed array of these elements, and their values in the
+          order of evaluation *)
   | Element_of of { array : expr; index : expr; at : Span.t }
       (** of an array that is not in a place *)
   | Part of {
@@ -97,6 +99,7 @@ and layout =
   | Value_at of int  (** the place of one among the values *)
   | Struct_of of Ty.Body_id.t * layout list
   | Union_of of Ty.Body_id.t * member * layout
+  | Array_of of Ty.t * layout list  (** the type of an element, and each one *)
 
 (** What can be assigned to and pointed to: an lvalue. *)
 and place =

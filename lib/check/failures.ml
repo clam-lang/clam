@@ -36,7 +36,7 @@ let rec expr (e : expr) =
   | Length_of operand
   | Pointer_of operand ->
       expr operand
-  | Members { values; _ } | Elements values | Slice_literal values ->
+  | Members { values; _ } | Slice_literal { values; _ } ->
       List.concat_map expr values
   | Case_of { payload; _ } -> option payload
   | Call { callee; args } -> List.concat_map expr (callee :: args)

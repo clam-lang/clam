@@ -2,7 +2,7 @@ open Ast
 module Diagnostic = Source.Diagnostic
 module Body_id = Symbol.Body_id
 
-type use = Length | Enumerator | Width
+type use = Length | Index | Enumerator | Width
 type constant_value = { ty : Integer.t; value : Z.t }
 type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
 
@@ -612,13 +612,35 @@ let operand t node =
 let value t node = any t node ~name:None |> complete t node
 let value_named t path = t.name t path |> complete t path
 
-(* The number of values that an initializer gives an array. *)
+(* One more than the largest index that is given a value, as in C. The checker
+   reports a negative index and a designator of a member. *)
+let count t braced =
+  let index_of item ~next =
+    match Init_item.designators item |> List.map Designator.designation with
+    | Some (Designate_index e) :: _ ->
+        evaluate t Index ~names:String.Map.empty e
+        |> Option.map (fun ({ value; _ } : constant_value) ->
+            Z.max Z.zero value)
+    | (Some (Designate_member _) | None) :: _ | [] -> Some next
+  in
+  let add counted item =
+    Option.bind counted (fun (length, next) ->
+        index_of item ~next
+        |> Option.map (fun index ->
+            let next = Z.succ index in
+            (Z.max length next, next)))
+  in
+  Expr_braced.items braced
+  |> List.fold ~init:(Some (Z.zero, Z.zero)) add
+  |> Option.map (fun (length, _) -> length)
+
 let counted_array t suffix initializer_ element =
   match initializer_ with
   | None -> Ty.mutable_ (rejected t suffix nothing_to_count)
   | Some (Expr_braced braced) ->
-      let length = Z.of_int (List.length (Expr_braced.items braced)) in
-      array_of t ~at:(span braced) length element
+      count t braced
+      |> Option.fold ~none:(Ty.mutable_ Error) ~some:(fun length ->
+          array_of t ~at:(span braced) length element)
   | Some _ ->
       Ty.mutable_
         (not_implemented t suffix "counting the elements of this initializer is")
