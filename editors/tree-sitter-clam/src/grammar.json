@@ -4694,6 +4694,10 @@
               "name": "var_decl"
             },
             {
+              "type": "SYMBOL",
+              "name": "attr_decl"
+            },
+            {
               "type": "ALIAS",
               "content": {
                 "type": "SYMBOL",

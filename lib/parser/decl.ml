@@ -424,6 +424,12 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | With_semi | With_body -> Header_declaration_then_condition
     | At_paren -> Header_declaration_alone
 
+  let begins_declaration st ~keyword =
+    match nth st 0 with
+    | Token.Ident _ -> Lookahead.begins_declaration st (position st)
+    | k -> keyword k || Attrs.at_attributes st
+
+  let declares st = begins_declaration st ~keyword:declaration_only_first
   let typed_first k = type_only_first k || storage_first k || k = Token.Alignas
 
   let header_typed st =
@@ -433,11 +439,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
 
   (* The same rule as for a block item, in the parentheses of `if`, `switch`
      and `while`. *)
-  let header_declares st =
-    match nth st 0 with
-    | Token.Ident _ -> Lookahead.begins_declaration st (position st)
-    | k -> typed_first k || Attrs.at_attributes st
-
   let header_declaration st =
-    if header_declares st then header_typed st else Header_no_declaration
+    if begins_declaration st ~keyword:typed_first then header_typed st
+    else Header_no_declaration
 end

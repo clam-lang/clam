@@ -1,0 +1,3 @@
+void f(int i) {
+    for ([[maybe_unused]] i = 0; i < 3; i++) { }
+}

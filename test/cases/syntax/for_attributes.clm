@@ -1,0 +1,6 @@
+void f(int n) {
+    for ([[maybe_unused]] int i = 0; n > 0; n--) { }
+    for ([[maybe_unused]] T* i = 0, j = 1; ; ) { }
+    for ([[maybe_unused]] [[deprecated]] static T i = 0; ; ) { }
+    for ([[maybe_unused]]; n > 0; n--) { }
+}

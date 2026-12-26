@@ -496,7 +496,7 @@ module.exports = grammar({
     for_header: ($) =>
       seq(
         '(',
-        choice($.var_decl, alias($._for_init_list, $.for_list), $.empty_stmt),
+        choice($.var_decl, $.attr_decl, alias($._for_init_list, $.for_list), $.empty_stmt),
         optional(field('condition', $._expression)),
         ';',
         optional(field('step', $.for_list)),

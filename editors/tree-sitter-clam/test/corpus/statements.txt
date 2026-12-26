@@ -178,6 +178,8 @@ void f() {
   for (int a = 0, b = 1; a < b; a++) { }
   for (i = 0; i < 3; i++) ;
   for (;;) break;
+  for ([[a]] int k = 0; ;) ;
+  for ([[a]]; ;) ;
 }
 
 ------------------------------------------------------------
@@ -313,7 +315,27 @@ void f() {
       (for_stmt
         (for_header
           (empty_stmt))
-        (break_stmt)))))
+        (break_stmt))
+      (for_stmt
+        (for_header
+          (var_decl
+            (attr_spec
+              (attr
+                (identifier)))
+            (type
+              (ty_basic))
+            (variable
+              (identifier)
+              (e_lit
+                (number)))))
+        (empty_stmt))
+      (for_stmt
+        (for_header
+          (attr_decl
+            (attr_spec
+              (attr
+                (identifier)))))
+        (empty_stmt)))))
 
 ============================================================
 Jumps and defer

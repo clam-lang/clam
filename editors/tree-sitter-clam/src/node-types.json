@@ -1664,6 +1664,10 @@
       "required": true,
       "types": [
         {
+          "type": "attr_decl",
+          "named": true
+        },
+        {
           "type": "empty_stmt",
           "named": true
         },
