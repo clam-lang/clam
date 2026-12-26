@@ -1,6 +1,7 @@
 (** Core as text, for tests and for errors in the compiler itself. It is written
     like Clam where Clam has the same thing. A local that is not in the source
-    is a number, as [%4]. *)
+    is a number, as [%4]. What Clam has no syntax for is written like a macro,
+    as [#index(i, 3)]. [editors/tree-sitter-clam-core] is its grammar. *)
 
 val pp_ty : Format.formatter -> Core.ty -> unit
 val pp_constant : Format.formatter -> Core.constant -> unit

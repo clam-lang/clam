@@ -1,11 +1,11 @@
 char* c_string() {
-  return text(97, 10, 34, 98, 34);
+  return c"a\n\"b\"";
 }
 
 char[] slice() {
-  return slice{text(97, 98, 99), 3};
+  return (char[]){.ptr = c"abc", .len = 3};
 }
 
 char first(char[] s) {
-  return s.ptr[index(0, s.len)];
+  return s.ptr[#index(0, s.len)];
 }

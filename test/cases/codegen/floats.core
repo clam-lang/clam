@@ -7,7 +7,7 @@ float negative(float x) {
 }
 
 int truncated(double x) {
-  return truncate(int, x);
+  return #truncate(int, x);
 }
 
 double widened(int n) {

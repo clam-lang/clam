@@ -37,7 +37,7 @@ let pp_adt naming ppf id =
   match naming with
   | Numbered -> pp_numbered_adt ppf id
   | Repeated { types; _ } when Names.mem name types ->
-      Format.fprintf ppf "%s.%a"
+      Format.fprintf ppf "%s::%a"
         (Symbol.Module_id.name (Symbol.Body_id.module_ id))
         pp_numbered_adt id
   | Repeated _ -> Format.pp_print_string ppf name
@@ -96,16 +96,16 @@ let pp_symbol naming ppf symbol =
   match naming with
   | Numbered -> Symbol.pp ppf symbol
   | Repeated { globals; _ } when Names.mem name globals ->
-      Format.fprintf ppf "%s.%a"
+      Format.fprintf ppf "%s::%a"
         (Symbol.Module_id.name (Symbol.module_ symbol))
         Symbol.pp symbol
   | Repeated _ -> Format.pp_print_string ppf name
 
 let pp_global naming ppf = function
   | Native symbol -> pp_symbol naming ppf symbol
-  | C_symbol name -> Format.fprintf ppf "extern:%s" name
+  | C_symbol name -> Format.fprintf ppf "extern::%s" name
   | Header_function { name; _ } | Header_variable { name; _ } ->
-      Format.fprintf ppf "header:%s" name
+      Format.fprintf ppf "header::%s" name
 
 let pp_local naming ppf ({ index; name; _ } : local) =
   match name with
@@ -120,15 +120,29 @@ let pp_declared naming ppf (local : local) =
 let pp_member_name ppf ({ index; name; _ } : member) =
   match name with
   | Some name -> Format.pp_print_string ppf name
-  | None -> Format.pp_print_int ppf index
+  | None -> Format.fprintf ppf "_%d" index
 
 let pp_member ppf = Format.fprintf ppf ".%a" pp_member_name
 let pp_label ppf (Label index) = Format.fprintf ppf "l%d" index
 
 (* Constants *)
 
+(* Each escape has all the digits that it can have, so that the unit after it is
+   never read as one more. *)
+let pp_unit ppf unit =
+  match Char.chr unit with
+  | '\n' -> Format.pp_print_string ppf {|\n|}
+  | ('"' | '\\') as c -> Format.fprintf ppf {|\%c|} c
+  | ' ' .. '~' as c -> Format.pp_print_char ppf c
+  | _ -> Format.fprintf ppf {|\%03o|} unit
+  | exception Invalid_argument _ -> Format.fprintf ppf {|\U%08X|} unit
+
 let pp_units ppf units =
-  Format.fprintf ppf "text(%a)" (pp_commas Format.pp_print_int) units
+  Format.fprintf ppf {|c"%a"|} (fun ppf -> List.iter (pp_unit ppf)) units
+
+let pp_slice pp_pointer pointer pp_length ppf length =
+  Format.fprintf ppf "{.ptr = %a, .len = %a}" pp_pointer pointer pp_length
+    length
 
 let pp_address naming ppf { global; path } =
   let pp_step ppf = function
@@ -153,15 +167,15 @@ let rec pp_constant naming ppf = function
       Format.fprintf ppf "{%a = %a}" pp_member member (pp_constant naming) value
   | Case_value { case; payload; _ } ->
       Format.fprintf ppf "{%a = %a}" pp_member case (pp_constant naming) payload
-  | Zero_value -> Format.pp_print_string ppf "zero"
-  | Slice_value { elements = Unnamed values; length; _ } ->
-      Format.fprintf ppf "slice({%a}, %d)"
-        (pp_commas (pp_constant naming))
-        values length
-  | Slice_value { elements = Starting_at address; length; _ } ->
-      Format.fprintf ppf "slice(%a, %d)" (pp_address naming) address length
-  | Slice_value { elements = Text_units units; length; _ } ->
-      Format.fprintf ppf "slice(%a, %d)" pp_units units length
+  | Zero_value -> Format.pp_print_string ppf "{}"
+  | Slice_value { elements; length; _ } ->
+      pp_slice (pp_elements naming) elements Format.pp_print_int ppf length
+
+and pp_elements naming ppf = function
+  | Unnamed values ->
+      Format.fprintf ppf "{%a}" (pp_commas (pp_constant naming)) values
+  | Starting_at address -> pp_address naming ppf address
+  | Text_units units -> pp_units ppf units
 
 (* Expressions *)
 
@@ -196,9 +210,9 @@ let expr_level = function
 let pp_parenthesized pp ppf = Format.fprintf ppf "(%a)" pp
 
 let position_text = function
-  | Index -> "index"
-  | Slice_end -> "slice_end"
-  | Slice_start -> "slice_start"
+  | Index -> "#index"
+  | Slice_end -> "#slice_end"
+  | Slice_start -> "#slice_start"
 
 let rec pp_expr naming ppf = function
   | Constant constant -> pp_constant naming ppf constant
@@ -209,19 +223,22 @@ let rec pp_expr naming ppf = function
         (pp_operand Postfix naming)
         value pp_member member
   | Make_union { id; member; value } ->
-      Format.fprintf ppf "%a{%a = %a}" (pp_adt naming) id pp_member member
+      Format.fprintf ppf "(%a){%a = %a}" (pp_adt naming) id pp_member member
         (pp_expr naming) value
   | Make_case { id; case; payload; _ } ->
-      Format.fprintf ppf "%a{%a = %a}" (pp_adt naming) id pp_member case
+      Format.fprintf ppf "(%a){%a = %a}" (pp_adt naming) id pp_member case
         (pp_expr naming) payload
   | Make_struct (id, values) ->
-      Format.fprintf ppf "%a{%a}" (pp_adt naming) id (pp_exprs naming) values
-  | Make_array { values; _ } ->
-      Format.fprintf ppf "array{%a}" (pp_exprs naming) values
-  | Zero ty -> Format.fprintf ppf "zero(%a)" (pp_ty naming) ty
-  | Make_slice { pointer; length; _ } ->
-      Format.fprintf ppf "slice{%a}" (pp_exprs naming) [ pointer; length ]
-  | Pointer_to_nothing _ -> Format.pp_print_string ppf "nothing"
+      Format.fprintf ppf "(%a){%a}" (pp_adt naming) id (pp_exprs naming) values
+  | Make_array { element; values } ->
+      let ty = Array { element; length = List.length values } in
+      Format.fprintf ppf "(%a){%a}" (pp_ty naming) ty (pp_exprs naming) values
+  | Zero ty -> Format.fprintf ppf "(%a){}" (pp_ty naming) ty
+  | Make_slice { element; pointer; length } ->
+      Format.fprintf ppf "(%a)%a" (pp_ty naming) (Slice element)
+        (pp_slice (pp_expr naming) pointer (pp_expr naming))
+        length
+  | Pointer_to_nothing _ -> Format.pp_print_string ppf "#nothing"
   | Slice_pointer slice ->
       Format.fprintf ppf "%a.ptr" (pp_operand Postfix naming) slice
   | Slice_length slice ->
@@ -236,10 +253,11 @@ let rec pp_expr naming ppf = function
   | Arith { op; lhs; rhs; _ } ->
       pp_infix naming ppf (Operator.arith_text op) lhs rhs
   | In_range { value; range; _ } ->
-      Format.fprintf ppf "in_range(%a, %a)" (pp_expr naming) value
-        Integer.pp_range range
+      let { Integer.from; to_ } = range in
+      Format.fprintf ppf "#in_range(%a, %a, %a)" (pp_expr naming) value
+        Z.pp_print from Z.pp_print to_
   | Floating_to_integer { into; value; _ } ->
-      Format.fprintf ppf "truncate(%a, %a)" Integer.pp into (pp_expr naming)
+      Format.fprintf ppf "#truncate(%a, %a)" Integer.pp into (pp_expr naming)
         value
   | Bit_not (_, e) -> Format.fprintf ppf "~%a" (pp_operand Prefix naming) e
   | Floating_arith { op; lhs; rhs; _ } ->
@@ -270,7 +288,7 @@ and pp_place naming ppf : place -> unit = function
         pointer pp_member_name member
   | Member { place; member; _ } | Payload { place; member; _ } ->
       Format.fprintf ppf "%a%a" (pp_outer naming) place pp_member member
-  | Tag { place; _ } -> Format.fprintf ppf "tag(%a)" (pp_place naming) place
+  | Tag { place; _ } -> Format.fprintf ppf "#tag(%a)" (pp_place naming) place
   | Element (place, index) ->
       Format.fprintf ppf "%a[%a]" (pp_outer naming) place (pp_expr naming) index
   | Pointed_element (pointer, index) ->
@@ -293,9 +311,9 @@ and pp_infix naming ppf op a b =
 let pp_callee naming ppf = function
   | Direct global -> pp_global naming ppf global
   | Header_expression { text; gives = Value } ->
-      Format.fprintf ppf "value[%s]" text
+      Format.fprintf ppf "#value(%S)" text
   | Header_expression { text; gives = Pointer_to_place } ->
-      Format.fprintf ppf "place[%s]" text
+      Format.fprintf ppf "#place(%S)" text
   | Through pointer -> pp_operand Postfix naming ppf pointer
 
 let failure_text = function
@@ -334,7 +352,7 @@ let rec pp_stmt naming ppf = function
       in
       Format.fprintf ppf "%a%a(%a);" pp_result result (pp_callee naming) callee
         (pp_exprs naming) args
-  | Discard e -> Format.fprintf ppf "discard %a;" (pp_expr naming) e
+  | Discard e -> Format.fprintf ppf "#discard(%a);" (pp_expr naming) e
   | If { condition; then_; else_ } ->
       let pp_arm =
         if is_short then_ && is_short else_ then pp_short else pp_body
@@ -347,7 +365,7 @@ let rec pp_stmt naming ppf = function
       Format.fprintf ppf "%a: %a" pp_label label (pp_body naming) body
   | Break label -> Format.fprintf ppf "break %a;" pp_label label
   | Fail { failure; _ } ->
-      Format.fprintf ppf "fail \"%s\";" (failure_text failure)
+      Format.fprintf ppf "#fail \"%s\";" (failure_text failure)
   | Block body -> pp_body naming ppf body
   | Switch { value; cases; default } -> pp_switch naming ppf value cases default
   | Return (Zero Void) -> Format.pp_print_string ppf "return;"
@@ -453,7 +471,7 @@ let pp_field naming ppf = function
   | Whole ty -> pp_ty naming ppf ty
   | Bits { ty; width } -> Format.fprintf ppf "%a : %d" (pp_ty naming) ty width
   | Padding { ty; width } ->
-      Format.fprintf ppf "_ %a : %d" (pp_ty naming) ty width
+      Format.fprintf ppf "%a _ : %d" (pp_ty naming) ty width
 
 let pp_adt_definition naming ppf { id; body; packing = _ } =
   let pp_members pp ppf = List.iter (Format.fprintf ppf "%a; " pp) in

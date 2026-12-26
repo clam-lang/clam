@@ -1,4 +1,4 @@
-import void extern:done(int);
+import void extern::done(int);
 
 int value_first() {
   int n;
@@ -10,16 +10,16 @@ int value_first() {
 
 int exits(int n) {
   if (n == 1) {
-    extern:done(1);
+    extern::done(1);
     return 10;
   }
   if (n == 2) {
-    extern:done(2);
-    extern:done(1);
+    extern::done(2);
+    extern::done(1);
     return 20;
   }
   int %3 = n;
-  extern:done(2);
-  extern:done(1);
+  extern::done(2);
+  extern::done(1);
   return %3;
 }

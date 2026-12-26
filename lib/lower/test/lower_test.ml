@@ -111,7 +111,7 @@ let%expect_test "a value that is not used" =
     {|
     error 21..22: this operation will fail at run time
     void f(int n) {
-      discard n / 0;
+      #discard(n / 0);
       f(n);
       if (n != 0) { f(1); } else { f(2); }
     }
@@ -123,11 +123,11 @@ let%expect_test "extern keeps the name" =
      putchar(errno); }";
   [%expect
     {|
-    import int extern:putchar(int);
-    import int extern:errno;
+    import int extern::putchar(int);
+    import int extern::errno;
 
     int f() {
-      int %0 = extern:putchar(extern:errno);
+      int %0 = extern::putchar(extern::errno);
       return %0;
     }
     |}]
@@ -203,7 +203,7 @@ let%expect_test "structs and pointers" =
     type A = struct { B*; int; };
     type B = struct { A; bool; };
 
-    import B extern:g();
+    import B extern::g();
 
     int f(B* p, void* v) {
       B* %3 = p;
@@ -214,8 +214,8 @@ let%expect_test "structs and pointers" =
       int %5 = f(p, (void*)p);
       %4->a.n = %6 + %5;
       B* %8 = p;
-      B %7 = extern:g();
-      *%8 = B{A{p, 1}, %7.b};
+      B %7 = extern::g();
+      *%8 = (B){(A){p, 1}, %7.b};
       if (p->a.next != nullptr) {}
       B* %9 = p;
       int %10 = %9->a.n;
@@ -234,21 +234,21 @@ let%expect_test "elements are checked, and held when effects follow" =
     import int g(int[]);
 
     void f(int[3] a, int[] xs, int* p, int i) {
-      a[index(i, 3)] = xs.ptr[index(i, xs.len)] + p[i];
-      unsigned long %5 = index(i, 3);
+      a[#index(i, 3)] = xs.ptr[#index(i, xs.len)] + p[i];
+      unsigned long %5 = #index(i, 3);
       int %4 = g(xs);
       a[%5] = %4;
       int %6 = g(xs);
-      unsigned long %7 = index(%6, 3);
+      unsigned long %7 = #index(%6, 3);
       a[%7] = a[%7] + 1;
       int[] %9 = xs;
       int %8 = i;
       i = %8 + 1;
-      %9.ptr[index(%8, %9.len)] = i;
+      %9.ptr[#index(%8, %9.len)] = i;
       int[2] %11;
-      %11 = array{1, 2};
-      int %10 = g(slice{&%11[0], 2});
-      int %12 = g(slice{nothing, 0});
+      %11 = (int[2]){1, 2};
+      int %10 = g((int[]){.ptr = &%11[0], .len = 2});
+      int %12 = g((int[]){.ptr = #nothing, .len = 0});
     }
     |}]
 
@@ -266,32 +266,32 @@ let%expect_test "slices" =
 
     void f(int[3] a, int[][] xs, long i, bool c) {
       int[] s;
-      s = slice{&a[0], 3};
-      unsigned long %5 = slice_start(i, 3);
-      s = slice{&a[%5], 3 - %5};
-      int[] %6 = xs.ptr[index(i, xs.len)];
-      unsigned long %7 = slice_end(i, %6.len);
-      s = slice{&%6.ptr[0], %7};
-      int[] %10 = xs.ptr[index(0, xs.len)];
+      s = (int[]){.ptr = &a[0], .len = 3};
+      unsigned long %5 = #slice_start(i, 3);
+      s = (int[]){.ptr = &a[%5], .len = 3 - %5};
+      int[] %6 = xs.ptr[#index(i, xs.len)];
+      unsigned long %7 = #slice_end(i, %6.len);
+      s = (int[]){.ptr = &%6.ptr[0], .len = %7};
+      int[] %10 = xs.ptr[#index(0, xs.len)];
       long %9 = i;
       int %8 = g(s);
-      unsigned long %11 = slice_end(%8, %10.len);
-      unsigned long %12 = slice_start(%9, %11);
-      s = slice{&%10.ptr[%12], %11 - %12};
+      unsigned long %11 = #slice_end(%8, %10.len);
+      unsigned long %12 = #slice_start(%9, %11);
+      s = (int[]){.ptr = &%10.ptr[%12], .len = %11 - %12};
       int[] %14;
       int[1] %13;
       if (c) {
-        %13 = array{1};
-        %14 = slice{&%13[0], 1};
+        %13 = (int[1]){1};
+        %14 = (int[]){.ptr = &%13[0], .len = 1};
       } else {
-        %14 = slice{&a[0], 3};
+        %14 = (int[]){.ptr = &a[0], .len = 3};
       }
       s = %14;
       int %17 = g(s);
       int %18 = %17;
       int[3] %15 = m();
       int[3] %16 = %15;
-      discard %18 + %16[index(i, 3)];
+      #discard(%18 + %16[#index(i, 3)]);
     }
     |}]
 
@@ -301,15 +301,15 @@ let%expect_test "string literals" =
       puts(c"a"); f("ab", 1); "ab"[i]; const char[] t = s.len == 0 ? "" : s; }|};
   [%expect
     {|
-    import int extern:puts(char*);
+    import int extern::puts(char*);
 
     void f(char[] s, int i) {
-      int %2 = extern:puts(text(97));
-      f(slice{text(97, 98), 2}, 1);
-      char[] %3 = slice{text(97, 98), 2};
-      discard %3.ptr[index(i, %3.len)];
+      int %2 = extern::puts(c"a");
+      f((char[]){.ptr = c"ab", .len = 2}, 1);
+      char[] %3 = (char[]){.ptr = c"ab", .len = 2};
+      #discard(%3.ptr[#index(i, %3.len)]);
       char[] t;
-      t = (s.len == 0) ? slice{text(), 0} : s;
+      t = (s.len == 0) ? (char[]){.ptr = c"", .len = 0} : s;
     }
     |}]
 
@@ -375,7 +375,7 @@ let%expect_test "volatile" =
         if (%23 != 0) {} else { break l21; }
       }
       S* %24 = s;
-      unsigned long %25 = index(n, 4);
+      unsigned long %25 = #index(n, 4);
       int %26 = read volatile %24->c[%25];
       write volatile %24->c[%25] = %26 - 1;
       S copy;
@@ -519,7 +519,7 @@ let%expect_test
       } else if (!(a < b)) {
         return ~(a + b);
       } else {
-        s->a = s->m[index(1, 2)][index(a, 3)];
+        s->a = s->m[#index(1, 2)][#index(a, 3)];
         return (int)(long)a;
       }
     }
@@ -533,7 +533,7 @@ let%expect_test "types" =
      case .both(b): return 2; } }";
   [%expect
     {|
-    type S = struct { int; unsigned int : 3; _ int : 2; };
+    type S = struct { int; unsigned int : 3; int _ : 2; };
     type U = union { S; long; };
     type E = enum union : int { void; U; S*[2][]; };
 
@@ -543,14 +543,14 @@ let%expect_test "types" =
           l3: {
             l2: {
               l7: {
-                switch (tag(e)) {
+                switch (#tag(e)) {
                   case 0: break l2;
                   case 1: break l3;
                   case 2: break l5;
                   default: break l7;
                 }
               }
-              fail "no case";
+              #fail "no case";
             }
             return 0;
           }
@@ -577,6 +577,6 @@ let%expect_test "an arrow is one dereference" =
 
     int f(S* p, S** q) {
       p->a = (*q)->a;
-      return p->next!->next!->a + p->both[index(1, 2)]->a;
+      return p->next!->next!->a + p->both[#index(1, 2)]->a;
     }
     |}]

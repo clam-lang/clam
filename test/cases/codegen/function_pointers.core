@@ -24,11 +24,11 @@ int perhaps(int(int, int)* op) {
 }
 
 int(int, int)*[2] pair(int(int, int)* op) {
-  return array{op, &add};
+  return (int(int, int)*[2]){op, &add};
 }
 
 void nothing() {}
 
 void()*[2] others() {
-  return array{&nothing, &nothing};
+  return (void()*[2]){&nothing, &nothing};
 }

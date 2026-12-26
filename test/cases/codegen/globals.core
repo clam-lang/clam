@@ -1,7 +1,7 @@
 int count = 2;
 int[3] table = {1, 2, 3};
 int* where = &count;
-char* name = text(99, 108, 97, 109);
+char* name = c"clam";
 
 int next() {
   count = count + 1;

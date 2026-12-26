@@ -7,7 +7,7 @@ void copy(void* to, void* from) {
 void set(void* p) {
   void* %3 = p;
   nothing();
-  *%3 = zero(void);
+  *%3 = (void){};
 }
 
 void look(void* p) {

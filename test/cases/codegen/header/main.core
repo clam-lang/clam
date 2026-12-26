@@ -1,10 +1,10 @@
 type struct point = struct { int; int; };
 
 int sum(struct point p) {
-  int %1 = header:add(p.x, p.y);
+  int %1 = header::add(p.x, p.y);
   return %1 + 10;
 }
 
 void clear(struct point* p) {
-  *p = zero(struct point);
+  *p = (struct point){};
 }

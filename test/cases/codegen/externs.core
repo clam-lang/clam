@@ -1,10 +1,10 @@
-import int extern:putchar(int);
-import int extern:errno_like;
+import int extern::putchar(int);
+import int extern::errno_like;
 
 void newline() {
-  int %0 = extern:putchar(10);
+  int %0 = extern::putchar(10);
 }
 
 int last() {
-  return extern:errno_like;
+  return extern::errno_like;
 }

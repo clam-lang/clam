@@ -9,7 +9,7 @@ int flipped(int c) {
             default: break l4;
           }
         }
-        fail "no case";
+        #fail "no case";
       }
       return 5;
     }
@@ -30,7 +30,7 @@ int checked(int n) {
         default: break l9;
       }
     }
-    fail "no enumerator";
+    #fail "no enumerator";
   }
   return (int)%7;
 }
