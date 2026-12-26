@@ -508,3 +508,67 @@ let%expect_test "files opened through a symbolic link" =
     one -> real/shape.clmi:1:5-1:8
     one -> link/shape.clmi:1:5-1:8
     |}]
+
+let%expect_test "a client that can watch files is asked to" =
+  let show capabilities =
+    session ~capabilities @@ fun { received; _ } ->
+    received () |> List.iter show_watched
+  in
+  show watching_files;
+  [%expect
+    {| workspace/didChangeWatchedFiles {"watchers":[{"globPattern":"**/*.{clm,clmi,h}"}]} |}];
+  show (`Assoc []);
+  [%expect {| |}]
+
+let%expect_test "files that change on disk" =
+  session @@ fun session ->
+  open_file session
+    ( "main.clm",
+      "module m = #include \"m\";\n\
+       module c = #include \"c.h\";\n\
+       int f() { return m::one() + c::two(); }\n" );
+  show_received session;
+  [%expect
+    {|
+    main.clm:
+      1:12-1:24 cannot find `m.clmi` or `m.clm` | module not found
+      2:12-2:26 failed to read C headers | cannot be read as C | note: 'c.h' file not found
+    |}];
+  save_file session ("m.clmi", "int one();\n");
+  save_file session ("c.h", "int two(void);\n");
+  changed_on_disk session [ "m.clmi"; "c.h" ];
+  show_received session;
+  [%expect {| main.clm: |}];
+  save_file session ("c.h", "int three(void);\n");
+  changed_on_disk session [ "c.h" ];
+  show_received session;
+  [%expect
+    {|
+    main.clm:
+      3:32-3:35 cannot find `two` in module `c` | not found in `c`
+    |}];
+  remove_file session "m.clmi";
+  changed_on_disk session [ "m.clmi" ];
+  show_received session;
+  [%expect
+    {|
+    main.clm:
+      1:12-1:24 cannot find `m.clmi` or `m.clm` | module not found
+      3:32-3:35 cannot find `two` in module `c` | not found in `c`
+    |}]
+
+let%expect_test "an open file that changes on disk" =
+  session @@ fun session ->
+  open_file session ("m.clmi", "int one();\n");
+  open_file session
+    ("main.clm", "module m = #include \"m\";\nint f() { return m::one(); }\n");
+  show_received session;
+  [%expect {|
+    m.clmi:
+    m.clmi:
+    main.clm:
+    |}];
+  save_file session ("m.clmi", "int two();\n");
+  changed_on_disk session [ "m.clmi" ];
+  show_received session;
+  [%expect {| |}]

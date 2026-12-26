@@ -52,11 +52,53 @@ let publish ~(notify_back : Rpc.notify_back) ?version uri diagnostics =
   notify_back#send_notification
     (Linol.Lsp.Server_notification.PublishDiagnostics params)
 
+(* Whether the client can be asked to say when files change on disk. *)
+let watches_files (params : Types.InitializeParams.t) =
+  match params.capabilities.workspace with
+  | Some
+      { didChangeWatchedFiles = Some { dynamicRegistration = Some true; _ }; _ }
+    ->
+      true
+  | Some _ | None -> false
+
+(* Modules and C headers. A C header can have any other extension too, but to
+   watch every file would check again whenever a build writes one. *)
+let watch_files (notify_back : Rpc.notify_back) =
+  let watcher =
+    Types.FileSystemWatcher.create ~globPattern:(`Pattern "**/*.{clm,clmi,h}")
+      ()
+  in
+  let options =
+    Types.DidChangeWatchedFilesRegistrationOptions.create ~watchers:[ watcher ]
+  in
+  let registration =
+    Types.Registration.create ~id:"watched-files"
+      ~method_:"workspace/didChangeWatchedFiles"
+      ~registerOptions:
+        (Types.DidChangeWatchedFilesRegistrationOptions.yojson_of_t options)
+      ()
+  in
+  let log_error = function
+    | Ok () -> ()
+    | Error (error : Linol.Jsonrpc.Response.Error.t) ->
+        Logs.err (fun m -> m "the client watches no files: %s" error.message)
+  in
+  notify_back#send_request
+    (ClientRegisterCapability
+       (Types.RegistrationParams.create ~registrations:[ registration ]))
+    log_error
+  |> ignore
+
 class server =
   object (self)
     inherit Rpc.server as super
     val checked : (Types.DocumentUri.t, Document.t) Hashtbl.t = Hashtbl.create 8
+    val mutable client_watches_files = false
     method spawn_query_handler f = f ()
+
+    method! on_req_initialize ~notify_back params =
+      client_watches_files <- watches_files params;
+      super#on_req_initialize ~notify_back params
 
     method! set_positionEncoding params =
       positionEncoding <- agreed_encoding params
@@ -133,6 +175,20 @@ class server =
       Hashtbl.remove checked uri;
       publish ~notify_back uri [];
       self#recheck ~notify_back
+
+    (* An open file is read from the client, so what is on disk for it does not
+       matter. *)
+    method private changed_on_disk ~notify_back changes =
+      let is_open ({ uri; _ } : Types.FileEvent.t) = Hashtbl.mem docs uri in
+      if not (List.for_all is_open changes) then self#recheck ~notify_back
+
+    (* Those that [linol] has no method for. *)
+    method! on_notification_unhandled ~notify_back notification =
+      match notification with
+      | Initialized -> if client_watches_files then watch_files notify_back
+      | DidChangeWatchedFiles { changes } ->
+          self#changed_on_disk ~notify_back changes
+      | _ -> super#on_notification_unhandled ~notify_back notification
   end
 
 let run ic oc =

@@ -17,14 +17,17 @@ let frame json =
   let body = Json.to_string json in
   Format.asprintf "Content-Length: %d\r\n\r\n%s" (String.length body) body
 
-let rec frames channel =
-  match In_channel.input_line channel with
-  | None -> []
-  | Some header ->
+let read_frame channel =
+  In_channel.input_line channel
+  |> Option.map (fun header ->
       let length = Scanf.sscanf header "Content-Length: %d" Fun.id in
       ignore (In_channel.input_line channel);
-      let body = really_input_string channel length in
-      Json.from_string body :: frames channel
+      Json.from_string (really_input_string channel length))
+
+let rec frames channel =
+  match read_frame channel with
+  | None -> []
+  | Some json -> json :: frames channel
 
 let in_directory f =
   let directory = Unix.realpath (Filename.temp_dir "clam-lsp" "") in
@@ -185,3 +188,90 @@ let declaration ?saved ?links files places =
 
 let implementation ?saved files places =
   ask ?saved "textDocument/implementation" files places
+
+let watching_files =
+  let supported = `Assoc [ ("dynamicRegistration", `Bool true) ] in
+  `Assoc [ ("workspace", `Assoc [ ("didChangeWatchedFiles", supported) ]) ]
+
+type session = {
+  directory : string;
+  send : Json.t -> unit;
+  received : unit -> Json.t list;
+      (** what the server has sent since the last time, once it has handled
+          everything *)
+}
+
+(* Serve a client that can wait for the server between two messages. *)
+let session ?(capabilities = `Assoc []) f =
+  in_directory @@ fun directory ->
+  let from_client, to_server = Unix.pipe ~cloexec:true () in
+  let from_server, to_client = Unix.pipe ~cloexec:true () in
+  let serve () =
+    let ic = Unix.in_channel_of_descr from_client in
+    let oc = Unix.out_channel_of_descr to_client in
+    Fun.protect
+      ~finally:(fun () ->
+        In_channel.close ic;
+        Out_channel.close oc)
+      (fun () -> Clam_lsp.Server.run ic oc)
+  in
+  let server = Thread.create serve () in
+  let ic = Unix.in_channel_of_descr from_server in
+  let oc = Unix.out_channel_of_descr to_server in
+  let send json =
+    output_string oc (frame json);
+    flush oc
+  in
+  let rec until_reply id =
+    match read_frame ic with
+    | None -> failwith "the server ended"
+    | Some reply when Get.member "id" reply = `Int id -> []
+    | Some other -> other :: until_reply id
+  in
+  let requests = ref 0 in
+  let request_and_wait method_ params =
+    decr requests;
+    send (request !requests method_ params);
+    until_reply !requests
+  in
+  (* Messages are handled in order, so the reply comes after the rest. *)
+  let received () =
+    request_and_wait "textDocument/hover"
+      [
+        ("textDocument", `Assoc [ ("uri", uri directory "none.clm") ]);
+        ("position", `Assoc [ ("line", `Int 0); ("character", `Int 0) ]);
+      ]
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      Out_channel.close oc;
+      Thread.join server;
+      In_channel.close ic)
+    (fun () ->
+      ignore (request_and_wait "initialize" [ ("capabilities", capabilities) ]);
+      send (notification "initialized" []);
+      f { directory; send; received })
+
+let show_watched reply =
+  match Get.member "method" reply with
+  | `String "client/registerCapability" ->
+      Get.member "params" reply |> Get.member "registrations" |> Get.to_list
+      |> List.iter (fun registration ->
+          Format.printf "%s %s@."
+            (Get.to_string (Get.member "method" registration))
+            (Json.to_string (Get.member "registerOptions" registration)))
+  | _ -> ()
+
+let show_received { received; _ } = received () |> List.iter show_published
+let open_file { directory; send; _ } file = send (did_open directory file)
+let save_file { directory; _ } file = save directory file
+
+let remove_file { directory; _ } name =
+  Sys.remove (Filename.concat directory name)
+
+(* Say that files have changed on disk. *)
+let changed_on_disk { directory; send; _ } names =
+  let change name = `Assoc [ ("uri", uri directory name); ("type", `Int 2) ] in
+  send
+    (notification "workspace/didChangeWatchedFiles"
+       [ ("changes", `List (List.map change names)) ])
