@@ -67,32 +67,41 @@ let read st ({ value = { ty; _ }; _ } : operand) node =
       Some { case; span; binding; payload }
   | _ -> None
 
+module By_case = Map.Make (struct
+  type t = Typed.case
+
+  let compare = Stdlib.compare
+end)
+
 let report_repeated st cases =
-  let check earlier ({ case; span; _ } as this) =
-    match List.find_opt (fun other -> other.case = case) earlier with
-    | Some { span = first; _ } ->
+  let check earlier { case; span; _ } =
+    match By_case.find_opt case earlier with
+    | Some first ->
         report st
           (match case with
           | Value _ | Case _ -> Errors.case_twice span ~earlier:first
           | Default -> Errors.default_twice span ~earlier:first);
         earlier
-    | None -> this :: earlier
+    | None -> By_case.add case span earlier
   in
-  ignore (List.fold ~init:[] check cases)
+  ignore (List.fold ~init:By_case.empty check cases)
+
+module Values = Set.Make (Z)
+module Indexes = Set.Make (Int)
 
 (* The enumerators that no case is for, by the first name of each value. *)
 let missing_enumerators st enum cases =
-  let is_covered covered value = List.exists (Z.equal value) covered in
   let values =
     cases
     |> List.filter_map (fun { case; _ } ->
         match case with
         | Typed.Value (Int_value { value; _ }) -> Some value
         | Value _ | Case _ | Default -> None)
+    |> Values.of_list
   in
   let check (covered, missing) ({ name; value } : Ty.enumerator) =
-    if is_covered covered value then (covered, missing)
-    else (value :: covered, name :: missing)
+    if Values.mem value covered then (covered, missing)
+    else (Values.add value covered, name :: missing)
   in
   let _, missing =
     State.enumerators st enum |> List.fold ~init:(values, []) check
@@ -100,16 +109,17 @@ let missing_enumerators st enum cases =
   List.rev missing
 
 let missing_cases st id cases =
-  let is_covered index =
+  let covered =
     cases
-    |> List.exists (fun { case; _ } ->
+    |> List.filter_map (fun { case; _ } ->
         match case with
-        | Typed.Case member -> member.index = index
-        | Value _ | Default -> false)
+        | Typed.Case member -> Some member.index
+        | Value _ | Default -> None)
+    |> Indexes.of_list
   in
   Ty.fields (structs st) id
   |> List.mapi (fun index ({ name; _ } : Ty.field) -> (index, name))
-  |> List.filter (fun (index, _) -> not (is_covered index))
+  |> List.filter (fun (index, _) -> not (Indexes.mem index covered))
   |> List.filter_map (fun (_, name) -> name)
 
 let is_default { case; _ } =
