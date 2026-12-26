@@ -13,6 +13,9 @@ type ty =
   | Void_pointer
   | Function_pointer  (** to a function of any type; it may be null *)
   | Struct of Symbol.Body_id.t  (** a struct, a union or an enum union *)
+  | Abstract of Symbol.t
+      (** the type of that name in another module, which does not say what it
+          is. Only a pointer to one is a value here. *)
   | Array of { element : ty; length : int }
   | Slice of ty  (** a pointer to the first element, and a [size_t] *)
 
@@ -237,9 +240,6 @@ and field =
 
 type import =
   | Import_function of global * signature
-  | Import_address of global
-      (** a function that is only pointed to, as its type has one in it that
-          this module does not know *)
   | Import_variable of global * ty
   | Import_header of ty list
       (** the types of something from a C header, which C has declared *)

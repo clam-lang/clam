@@ -10,9 +10,11 @@ let pp_module ppf id =
     (C_name.part (Symbol.Module_id.name id))
     (String.take 8 hash)
 
-let pp_native ppf symbol =
-  Format.fprintf ppf "clam_%a_%s" pp_module (Symbol.module_ symbol)
+let pp_symbol_name ppf symbol =
+  Format.fprintf ppf "%a_%s" pp_module (Symbol.module_ symbol)
     (Symbol.name symbol)
+
+let pp_native ppf symbol = Format.fprintf ppf "clam_%a" pp_symbol_name symbol
 
 let pp_struct_name tags ppf id =
   Format.fprintf ppf "%a_%s" pp_module
@@ -53,6 +55,7 @@ let rec pp_tag tags ppf = function
   | Function_pointer -> Format.pp_print_string ppf "function"
   | Pointer ty -> Format.fprintf ppf "to_%a" (pp_tag tags) ty
   | Struct id -> Format.fprintf ppf "struct_%a" (pp_struct_name tags) id
+  | Abstract symbol -> Format.fprintf ppf "abstract_%a" pp_symbol_name symbol
   | Array { element; length } ->
       Format.fprintf ppf "array%d_%a" length (pp_tag tags) element
   | Slice element -> Format.fprintf ppf "slice_%a" (pp_tag tags) element
@@ -65,6 +68,7 @@ let rec pp_ty tags ppf = function
   | Void_pointer -> Format.pp_print_string ppf "void*"
   | Function_pointer -> Format.pp_print_string ppf "clam_function"
   | Struct id -> pp_struct tags ppf id
+  | Abstract symbol -> Format.fprintf ppf "struct %a" pp_native symbol
   | (Array _ | Slice _) as ty ->
       Format.fprintf ppf "struct clam_%a" (pp_tag tags) ty
 
@@ -240,7 +244,7 @@ let pp_read (member : member) ty pp ppf value =
   | Integer ty when member.is_bit_field ->
       Format.fprintf ppf "((%a)%a)" Integer.pp ty pp value
   | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-  | Struct _ | Array _ | Slice _ ->
+  | Struct _ | Abstract _ | Array _ | Slice _ ->
       pp ppf value
 
 let rec pp_expr tags ppf = function
@@ -480,7 +484,7 @@ and pp_from_header tags ppf ty pp_value =
   | Integer _ | Floating _ | Bool -> pp_value ppf
   | Pointer _ | Void_pointer | Function_pointer ->
       Format.fprintf ppf "(%a)%t" (pp_ty tags) ty pp_value
-  | Struct _ | Array _ | Slice _ ->
+  | Struct _ | Abstract _ | Array _ | Slice _ ->
       Format.fprintf ppf "*(%a*)(typeof(%t)[1]){%t}" (pp_ty tags) ty pp_value
         pp_value
 
@@ -490,7 +494,7 @@ and pp_argument tags ppf (param, value) =
   | None | Some ((Integer _ | Floating _ | Bool), _) -> pp_expr tags ppf value
   | Some ((Pointer _ | Void_pointer | Function_pointer), _) ->
       Format.fprintf ppf "(void*)%a" (pp_expr tags) value
-  | Some (((Struct _ | Array _ | Slice _) as ty), written) ->
+  | Some (((Struct _ | Abstract _ | Array _ | Slice _) as ty), written) ->
       Format.fprintf ppf "*(typeof(%s)*)(%a[1]){%a}" written (pp_ty tags) ty
         (pp_expr tags) value
 
@@ -510,9 +514,6 @@ let pp_import tags ppf = function
   | Import_function (global, ({ result; _ } as signature)) ->
       Format.fprintf ppf "extern %a %a%a%a;@," (pp_result tags) result
         (pp_global tags) global (pp_params tags) signature pp_symbol global
-  | Import_address global ->
-      Format.fprintf ppf "extern void %a()%a;@," (pp_global tags) global
-        pp_symbol global
   | Import_variable (global, ty) ->
       Format.fprintf ppf "extern %a %a%a;@," (pp_ty tags) ty (pp_global tags)
         global pp_symbol global
@@ -525,6 +526,7 @@ let pp_variable tags ppf ({ symbol; ty; value } : variable) =
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function
   | Struct { id; _ } | Opaque id -> Struct id
+  | Abstract symbol -> Abstract symbol
   | Array { element; length } -> Array { element; length }
   | Slice element -> Slice element
 
@@ -542,7 +544,7 @@ let pp_field tags ppf index = function
       Format.fprintf ppf " %a : %d;" (pp_ty tags) ty width
 
 let pp_members tags ppf : Aggregates.t -> unit = function
-  | Opaque _ -> ()
+  | Opaque _ | Abstract _ -> ()
   | Struct { body = Members members; _ } ->
       List.iteri (pp_field tags ppf) members
   (* Every type that has a body is a struct in C. *)
@@ -570,7 +572,7 @@ let pp_type_definition tags ppf (aggregate : Aggregates.t) =
       (pp_members tags) aggregate
   in
   match aggregate with
-  | Opaque _ -> ()
+  | Opaque _ | Abstract _ -> ()
   | Struct { packing = Some most; _ } ->
       Format.fprintf ppf "#pragma pack(push, %d)@,%a#pragma pack(pop)@," most
         pp_plain ()

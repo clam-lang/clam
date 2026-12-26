@@ -16,7 +16,7 @@ end)
 
 let id_of : Aggregates.t -> Body_id.t option = function
   | Struct { id; _ } | Opaque id -> Some id
-  | Array _ | Slice _ -> None
+  | Abstract _ | Array _ | Slice _ -> None
 
 let tag name number =
   match (name, number) with

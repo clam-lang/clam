@@ -3,13 +3,13 @@ open Core
 let pointee = function
   | Pointer ty -> ty
   | Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Struct _
-  | Array _ | Slice _ ->
+  | Abstract _ | Array _ | Slice _ ->
       failwith "what a value of another type points to"
 
 let element = function
   | Array { element; _ } | Slice element -> element
   | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-  | Struct _ ->
+  | Struct _ | Abstract _ ->
       failwith "the elements of another type"
 
 let of_constant : constant -> ty = function
