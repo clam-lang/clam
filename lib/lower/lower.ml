@@ -32,7 +32,7 @@ let rec ty : Ty.t -> Core.ty = function
   | Pointer pointee -> Pointer (ty pointee.ty)
   | Optional (Pointer _ as pointer) -> ty pointer
   | Optional _ -> failwith "an optional that is not a pointer"
-  | Struct id | Union id | Enum_union id -> Struct id
+  | Struct id | Union id | Enum_union id -> Adt id
   | Array { element; length } -> Array { element = ty element; length }
   | Slice element -> Slice (ty element.ty)
   | Function _ -> failwith "a value of a function type"
@@ -123,7 +123,7 @@ let member
 (* The type of a member, or of the payload of a case, of what is in the place. *)
 let member_ty st outer ({ index; _ } : Typed.member) =
   match Core_type.of_place outer with
-  | Struct id ->
+  | Adt id ->
       let field = List.nth (Ty.fields st.structs id) index in
       ty field.slot.ty
   | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
@@ -269,7 +269,7 @@ let zero : Core.ty -> Core.constant = function
   | Integer ty -> Integer_value { ty; value = Z.zero }
   | Floating ty -> Floating_value { ty; value = Floating.zero }
   | (Pointer _ | Void_pointer | Function_pointer) as ty -> Null ty
-  | Bool | Struct _ | Abstract _ | Array _ | Slice _ ->
+  | Bool | Adt _ | Abstract _ | Array _ | Slice _ ->
       failwith "the zero of another type"
 
 let is_not_zero value : Core.expr =
@@ -278,8 +278,8 @@ let is_not_zero value : Core.expr =
 let truth value =
   match Core_type.of_expr value with
   | Bool -> value
-  | Integer _ | Floating _ | Pointer _ | Void_pointer | Function_pointer
-  | Struct _ | Abstract _ | Array _ | Slice _ ->
+  | Integer _ | Floating _ | Pointer _ | Void_pointer | Function_pointer | Adt _
+  | Abstract _ | Array _ | Slice _ ->
       is_not_zero value
 
 let integer_type : Ty.t -> Integer.t = function
@@ -1051,7 +1051,7 @@ let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =
 
 module Body_id = Symbol.Body_id
 
-let struct_ id (body : Ty.body) : Core.struct_ =
+let adt id (body : Ty.body) : Core.adt =
   let ty_of (field : Ty.field) = field.slot.ty in
   let field ({ name; slot; bits; is_unaligned = _ } : Ty.field) : Core.field =
     match (bits, name) with
@@ -1062,12 +1062,12 @@ let struct_ id (body : Ty.body) : Core.struct_ =
   in
   let (body, packing) : Core.body * int option =
     match body with
-    | Members { fields; packing } -> (Members (List.map field fields), packing)
+    | Members { fields; packing } -> (Struct (List.map field fields), packing)
     | Alternatives { fields; packing } ->
-        (Alternatives (List.map field fields), packing)
+        (Union (List.map field fields), packing)
     | Cases { tag; cases } ->
         let payloads = List.map (fun case -> result_ty (ty_of case)) cases in
-        (Cases { tag; payloads }, None)
+        (Enum_union { tag; payloads }, None)
   in
   { id; body; packing }
 
@@ -1110,7 +1110,7 @@ let run ~(interface : Interface.t) ~file ~text
       used = Symbols.empty;
     }
   in
-  let structs = Body_id.Map.mapi struct_ structs in
+  let adts = Body_id.Map.mapi adt structs in
   let variables = List.map (variable st) variables in
   let functions = List.map (function_ st) functions in
   let imports =
@@ -1120,4 +1120,4 @@ let run ~(interface : Interface.t) ~file ~text
   let headers =
     Symbols.bindings st.used |> List.filter_map (fun (_, value) -> header value)
   in
-  { file; structs; imports; headers; variables; functions }
+  { file; adts; imports; headers; variables; functions }

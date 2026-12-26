@@ -15,7 +15,7 @@ module Alike = Map.Make (struct
 end)
 
 let id_of : Aggregates.t -> Body_id.t option = function
-  | Struct { id; _ } | Incomplete (Core.Struct id) -> Some id
+  | Adt { id; _ } | Incomplete (Core.Adt id) -> Some id
   | Incomplete _ | Array _ | Slice _ -> None
 
 let tag name number =

@@ -54,7 +54,7 @@ let rec pp_tag tags ppf = function
   | Void_pointer -> Format.pp_print_string ppf "pointer"
   | Function_pointer -> Format.pp_print_string ppf "function"
   | Pointer ty -> Format.fprintf ppf "to_%a" (pp_tag tags) ty
-  | Struct id -> Format.fprintf ppf "struct_%a" (pp_struct_name tags) id
+  | Adt id -> Format.fprintf ppf "struct_%a" (pp_struct_name tags) id
   | Abstract symbol -> Format.fprintf ppf "abstract_%a" pp_symbol_name symbol
   | Array { element; length } ->
       Format.fprintf ppf "array%d_%a" length (pp_tag tags) element
@@ -67,7 +67,7 @@ let rec pp_ty tags ppf = function
   | Pointer ty -> Format.fprintf ppf "%a*" (pp_ty tags) ty
   | Void_pointer -> Format.pp_print_string ppf "void*"
   | Function_pointer -> Format.pp_print_string ppf "clam_function"
-  | Struct id -> pp_struct tags ppf id
+  | Adt id -> pp_struct tags ppf id
   | Abstract symbol -> Format.fprintf ppf "struct %a" pp_native symbol
   | (Array _ | Slice _) as ty ->
       Format.fprintf ppf "struct clam_%a" (pp_tag tags) ty
@@ -244,7 +244,7 @@ let pp_read (member : member) ty pp ppf value =
   | Integer ty when member.is_bit_field ->
       Format.fprintf ppf "((%a)%a)" Integer.pp ty pp value
   | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-  | Struct _ | Abstract _ | Array _ | Slice _ ->
+  | Adt _ | Abstract _ | Array _ | Slice _ ->
       pp ppf value
 
 let rec pp_expr tags ppf = function
@@ -484,7 +484,7 @@ and pp_from_header tags ppf ty pp_value =
   | Integer _ | Floating _ | Bool -> pp_value ppf
   | Pointer _ | Void_pointer | Function_pointer ->
       Format.fprintf ppf "(%a)%t" (pp_ty tags) ty pp_value
-  | Struct _ | Abstract _ | Array _ | Slice _ ->
+  | Adt _ | Abstract _ | Array _ | Slice _ ->
       Format.fprintf ppf "*(%a*)(typeof(%t)[1]){%t}" (pp_ty tags) ty pp_value
         pp_value
 
@@ -494,7 +494,7 @@ and pp_argument tags ppf (param, value) =
   | None | Some ((Integer _ | Floating _ | Bool), _) -> pp_expr tags ppf value
   | Some ((Pointer _ | Void_pointer | Function_pointer), _) ->
       Format.fprintf ppf "(void*)%a" (pp_expr tags) value
-  | Some (((Struct _ | Abstract _ | Array _ | Slice _) as ty), written) ->
+  | Some (((Adt _ | Abstract _ | Array _ | Slice _) as ty), written) ->
       Format.fprintf ppf "*(typeof(%s)*)(%a[1]){%a}" written (pp_ty tags) ty
         (pp_expr tags) value
 
@@ -525,7 +525,7 @@ let pp_variable tags ppf ({ symbol; ty; value } : variable) =
 
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function
-  | Struct { id; _ } -> Struct id
+  | Adt { id; _ } -> Adt id
   | Incomplete ty -> ty
   | Array { element; length } -> Array { element; length }
   | Slice element -> Slice element
@@ -545,14 +545,13 @@ let pp_field tags ppf index = function
 
 let pp_members tags ppf : Aggregates.t -> unit = function
   | Incomplete _ -> ()
-  | Struct { body = Members members; _ } ->
-      List.iteri (pp_field tags ppf) members
+  | Adt { body = Struct members; _ } -> List.iteri (pp_field tags ppf) members
   (* Every type that has a body is a struct in C. *)
-  | Struct { body = Alternatives members; _ } ->
+  | Adt { body = Union members; _ } ->
       Format.fprintf ppf " union {%a };"
         (fun ppf -> List.iteri (pp_field tags ppf))
         members
-  | Struct { body = Cases { tag; payloads }; _ } ->
+  | Adt { body = Enum_union { tag; payloads }; _ } ->
       Format.fprintf ppf " %a clam_tag;" Integer.pp tag;
       (* C has no empty union. *)
       if List.exists Option.is_some payloads then
@@ -573,10 +572,10 @@ let pp_type_definition tags ppf (aggregate : Aggregates.t) =
   in
   match aggregate with
   | Incomplete _ -> ()
-  | Struct { packing = Some most; _ } ->
+  | Adt { packing = Some most; _ } ->
       Format.fprintf ppf "#pragma pack(push, %d)@,%a#pragma pack(pop)@," most
         pp_plain ()
-  | Struct { packing = None; _ } | Array _ | Slice _ -> pp_plain ppf ()
+  | Adt { packing = None; _ } | Array _ | Slice _ -> pp_plain ppf ()
 
 let pp_function tags ppf { symbol; params; result; body } =
   Format.fprintf ppf "@,%a %a(%a) %a@," (pp_result tags) result pp_native symbol
@@ -587,7 +586,7 @@ let pp_all pp ppf list = List.iter (pp ppf) list
 
 (* The margin is out of reach, so that lines break only where asked. *)
 let emit ~root
-    ({ file; imports; variables; functions; headers; structs = _ } as core) =
+    ({ file; imports; variables; functions; headers; adts = _ } as core) =
   let types = Aggregates.used core in
   let tags = Tags.of_aggregates types in
   let buffer = Buffer.create 1024 in

@@ -2,14 +2,14 @@ open Core
 
 let pointee = function
   | Pointer ty -> ty
-  | Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Struct _
+  | Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Adt _
   | Abstract _ | Array _ | Slice _ ->
       failwith "what a value of another type points to"
 
 let element = function
   | Array { element; _ } | Slice element -> element
   | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-  | Struct _ | Abstract _ ->
+  | Adt _ | Abstract _ ->
       failwith "the elements of another type"
 
 let of_constant : constant -> ty = function
@@ -29,8 +29,7 @@ let rec of_expr : expr -> ty = function
       ty
   | Load place -> of_place place
   | Address_of place -> Pointer (of_place place)
-  | Make_struct (id, _) | Make_union { id; _ } | Make_case { id; _ } ->
-      Struct id
+  | Make_struct (id, _) | Make_union { id; _ } | Make_case { id; _ } -> Adt id
   | Make_array { element; values } ->
       Array { element; length = List.length values }
   | Make_slice { element; _ } -> Slice element

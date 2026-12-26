@@ -21,25 +21,25 @@ let pp_commas pp =
 (* Types *)
 
 (* The number is where the body is in its file. *)
-let pp_numbered_struct ppf id =
+let pp_numbered_adt ppf id =
   Format.fprintf ppf "%s@%d"
     (Symbol.Body_id.name id |> Option.value ~default:"struct")
     (Symbol.Body_id.start id)
 
 (* One with no name in the source always has the number. *)
-let struct_name id =
+let adt_name id =
   match Symbol.Body_id.name id with
   | Some name -> name
-  | None -> Format.asprintf "%a" pp_numbered_struct id
+  | None -> Format.asprintf "%a" pp_numbered_adt id
 
-let pp_struct naming ppf id =
-  let name = struct_name id in
+let pp_adt naming ppf id =
+  let name = adt_name id in
   match naming with
-  | Numbered -> pp_numbered_struct ppf id
+  | Numbered -> pp_numbered_adt ppf id
   | Repeated { types; _ } when Names.mem name types ->
       Format.fprintf ppf "%s.%a"
         (Symbol.Module_id.name (Symbol.Body_id.module_ id))
-        pp_numbered_struct id
+        pp_numbered_adt id
   | Repeated _ -> Format.pp_print_string ppf name
 
 (* It is always from another module, so the module is always written. *)
@@ -61,7 +61,7 @@ let rec pp_ty naming ppf = function
   | Pointer ty -> Format.fprintf ppf "%a*" (pp_ty naming) ty
   | Void_pointer -> Format.pp_print_string ppf "void*"
   | Function_pointer -> Format.pp_print_string ppf "function*"
-  | Struct id -> pp_struct naming ppf id
+  | Adt id -> pp_adt naming ppf id
   | Abstract symbol -> pp_abstract naming ppf symbol
   | (Array _ | Slice _) as ty ->
       Format.fprintf ppf "%a%a" (pp_ty naming) (innermost ty) pp_brackets ty
@@ -69,7 +69,7 @@ let rec pp_ty naming ppf = function
 and innermost = function
   | Array { element; _ } | Slice element -> innermost element
   | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
-    | Function_pointer | Struct _ | Abstract _ ) as ty ->
+    | Function_pointer | Adt _ | Abstract _ ) as ty ->
       ty
 
 and pp_brackets ppf = function
@@ -77,7 +77,7 @@ and pp_brackets ppf = function
       Format.fprintf ppf "[%d]%a" length pp_brackets element
   | Slice element -> Format.fprintf ppf "[]%a" pp_brackets element
   | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-  | Struct _ | Abstract _ ->
+  | Adt _ | Abstract _ ->
       ()
 
 let pp_result naming ppf = function
@@ -214,15 +214,15 @@ let rec pp_expr naming ppf = function
         (pp_operand Postfix naming)
         value pp_member member
   | Make_union { id; member; value } ->
-      Format.fprintf ppf "%a{%a = %a}" (pp_struct naming) id pp_member member
+      Format.fprintf ppf "%a{%a = %a}" (pp_adt naming) id pp_member member
         (pp_expr naming) value
   | Make_case { id; case; payload; _ } ->
-      Format.fprintf ppf "%a{%a%a}" (pp_struct naming) id pp_member case
+      Format.fprintf ppf "%a{%a%a}" (pp_adt naming) id pp_member case
         (Format.pp_print_option (fun ppf ->
              Format.fprintf ppf " = %a" (pp_expr naming)))
         payload
   | Make_struct (id, values) ->
-      Format.fprintf ppf "%a{%a}" (pp_struct naming) id (pp_exprs naming) values
+      Format.fprintf ppf "%a{%a}" (pp_adt naming) id (pp_exprs naming) values
   | Make_array { values; _ } ->
       Format.fprintf ppf "array{%a}" (pp_exprs naming) values
   | Zero ty -> Format.fprintf ppf "zero(%a)" (pp_ty naming) ty
@@ -464,30 +464,29 @@ let pp_field naming ppf = function
   | Padding { ty; width } ->
       Format.fprintf ppf "_ %a : %d" (pp_ty naming) ty width
 
-let pp_struct_definition naming ppf { id; body; packing = _ } =
+let pp_adt_definition naming ppf { id; body; packing = _ } =
   let pp_members pp ppf = List.iter (Format.fprintf ppf "%a; " pp) in
   match body with
-  | Members members ->
-      Format.fprintf ppf "type %a = struct { %a};" (pp_struct naming) id
+  | Struct members ->
+      Format.fprintf ppf "type %a = struct { %a};" (pp_adt naming) id
         (pp_members (pp_field naming))
         members
-  | Alternatives members ->
-      Format.fprintf ppf "type %a = union { %a};" (pp_struct naming) id
+  | Union members ->
+      Format.fprintf ppf "type %a = union { %a};" (pp_adt naming) id
         (pp_members (pp_field naming))
         members
-  | Cases { tag; payloads } ->
-      Format.fprintf ppf "type %a = enum union : %a { %a};" (pp_struct naming)
-        id Integer.pp tag
+  | Enum_union { tag; payloads } ->
+      Format.fprintf ppf "type %a = enum union : %a { %a};" (pp_adt naming) id
+        Integer.pp tag
         (pp_members (pp_result naming))
         payloads
 
-let pp ppf { structs; imports; variables; functions; file = _; headers = _ } =
+let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
   let globals = global_names imports in
-  let structs =
-    Symbol.Body_id.Map.bindings structs
-    |> List.map (fun (_, struct_) -> struct_)
+  let adts =
+    Symbol.Body_id.Map.bindings adts |> List.map (fun (_, adt) -> adt)
   in
-  let types = List.map (fun ({ id; _ } : struct_) -> struct_name id) structs in
+  let types = List.map (fun ({ id; _ } : adt) -> adt_name id) adts in
   let module_ =
     { types = repeated types; globals = repeated globals; locals = Names.empty }
   in
@@ -509,7 +508,7 @@ let pp ppf { structs; imports; variables; functions; file = _; headers = _ } =
     | items -> [ (fun ppf -> Format.pp_print_list pp ppf items) ]
   in
   let groups =
-    lines (pp_struct_definition naming) structs
+    lines (pp_adt_definition naming) adts
     @ lines (pp_import naming) imports
     @ lines (pp_variable naming) variables
     @ List.map (fun f ppf -> pp_function module_ globals ppf f) functions
