@@ -28,7 +28,7 @@ let pp_global ppf = function
       Format.fprintf ppf "header:%s" name
 
 let pp_local ppf ({ index; name; _ } : local) =
-  Format.fprintf ppf "%s.%d" name index
+  Format.fprintf ppf "%s.%d" (Option.value name ~default:"tmp") index
 
 let pp_member ppf ({ index; name; _ } : member) =
   match name with

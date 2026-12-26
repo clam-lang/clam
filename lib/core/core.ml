@@ -16,8 +16,9 @@ type ty =
   | Array of { element : ty; length : int }
   | Slice of ty  (** a pointer to the first element, and a [size_t] *)
 
-type local = { index : int; name : string; ty : ty }
-(** [index] is unique in a function; [name] is for people. *)
+type local = { index : int; name : string option; ty : ty }
+(** [index] is unique in a function. [name] is for people, and only what has one
+    in the source has it. *)
 
 type global =
   | Native of Symbol.t
