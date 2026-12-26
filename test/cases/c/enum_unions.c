@@ -28,9 +28,7 @@ int clam_enum_unions_area(struct clam_enum_unions_Shape clam_0_s) {
         return clam_mul_int(clam_5_r.clam_0, clam_5_r.clam_1, 6, 35);
     }
     clam_end_6:;
-    {
-        return 0;
-    }
+    return 0;
     clam_end_1:;
 }
 
@@ -49,9 +47,7 @@ void clam_enum_unions_grow(struct clam_enum_unions_Shape* clam_8_s) {
         goto clam_end_9;
     }
     clam_end_15:;
-    {
-        (*clam_8_s) = (struct clam_enum_unions_Shape){.clam_tag = 2};
-    }
+    (*clam_8_s) = (struct clam_enum_unions_Shape){.clam_tag = 2};
     clam_end_9:;
 }
 

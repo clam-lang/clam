@@ -33,12 +33,10 @@ int f(int int_, bool b) {
             } else {
                 goto clam_end_2;
             }
-            {
-                if ((clam_1_b ? (!clam_main_fad58de7_on) : false)) {
-                    clam_main_fad58de7_count = clam_add_int(clam_main_fad58de7_count, clam_0_int_, 5, 45);
-                } else {
-                    return ((int)~clam_0_int_);
-                }
+            if ((clam_1_b ? (!clam_main_fad58de7_on) : false)) {
+                clam_main_fad58de7_count = clam_add_int(clam_main_fad58de7_count, clam_0_int_, 5, 45);
+            } else {
+                return ((int)~clam_0_int_);
             }
         }
         clam_end_2:;
@@ -71,22 +69,16 @@ let%expect_test "switch and continue" =
             } else {
                 goto clam_end_1;
             }
-            {
-                switch (clam_0_n) {
-                    case 1: case (-2): goto clam_end_4;
-                    default: goto clam_end_5;
-                }
-                clam_end_4:;
-                {
-                    goto clam_end_2;
-                }
-                clam_end_5:;
-                {
-                    clam_0_n = 0;
-                }
-                clam_end_3:;
-                clam_0_n = 1;
+            switch (clam_0_n) {
+                case 1: case (-2): goto clam_end_4;
+                default: goto clam_end_5;
             }
+            clam_end_4:;
+            goto clam_end_2;
+            clam_end_5:;
+            clam_0_n = 0;
+            clam_end_3:;
+            clam_0_n = 1;
             clam_end_2:;
         }
         clam_end_1:;

@@ -5,7 +5,8 @@
 An expression becomes the statements that have its effects, then a Core expression with none. Calls, `++` and `--` are such statements. Operands are evaluated from left to right: when a later operand has effects, the value of an earlier one is held in a temporary first (`in_order`).
 
 - `&&`, `||` and `?:` become a `Select`, or an `If` when a side that may not be evaluated has effects.
-- An `if` is inside a `Block` only if its header has statements of its own, so that a chain of `else if` stays a chain in C.
+- A `Block` only says how long the variables declared in it last. One that declares nothing is left out (`block`), and so is one at the end of a function, a loop, an arm of an `if` or another block, as its variables last until the same place without it (`scope`).
+- An `if` is inside a `Block` only if its header declares something, so that a chain of `else if` stays a chain in C.
 - Every loop becomes a `Loop`, with its condition before or after the body and a `Break` when it is false. `continue` is a `Break` out of a `Labeled` block around the body alone, so that the step of a `for` still runs.
 - An enum is an integer of its underlying type. `#to_enum` is a `Core.Switch` with the values of the enumerators, whose default leads to a `Fail`.
 - A `Convert` becomes a `Cast`, an `Is_nonzero` if it is to `bool`, or a `Floating_to_integer`, which is checked. `+=`, `++` and `--` convert what is in the place to the type they are computed in, and the result back.

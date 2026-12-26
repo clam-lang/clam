@@ -14,13 +14,9 @@ int clam_enums_flipped(int clam_0_c) {
     clam_end_4:;
     clam_fail(clam_file, 5, 12, "the `switch` has no case for the value of its enum");
     clam_end_2:;
-    {
-        return 5;
-    }
+    return 5;
     clam_end_3:;
-    {
-        return 0;
-    }
+    return 0;
     clam_end_1:;
 }
 

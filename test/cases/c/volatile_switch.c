@@ -28,9 +28,7 @@ long clam_volatile_switch_copied(struct clam_volatile_switch_Shape* clam_0_s) {
         return clam_7_n;
     }
     clam_end_8:;
-    {
-        return 0L;
-    }
+    return 0L;
     clam_end_1:;
 }
 
@@ -48,8 +46,6 @@ void clam_volatile_switch_pointed(struct clam_volatile_switch_Shape* clam_10_s) 
         goto clam_end_11;
     }
     clam_end_16:;
-    {
-    }
     clam_end_11:;
 }
 

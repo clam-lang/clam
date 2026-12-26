@@ -35,52 +35,42 @@ void clam_loops_do_(int clam_5_n) {
 }
 
 void clam_loops_for_(int clam_9_n) {
-    {
-        int clam_10_i;
-        clam_10_i = 0;
-        while (true) {
-            if ((clam_10_i < clam_9_n)) {
-            } else {
-                goto clam_end_11;
-            }
-            {
-                if ((clam_10_i == 3)) {
-                    goto clam_end_12;
-                }
-                if ((clam_10_i == 5)) {
-                    goto clam_end_11;
-                }
-                clam_loops_use(clam_10_i);
-            }
-            clam_end_12:;
-            int clam_13_tmp = clam_10_i;
-            clam_10_i = clam_add_int(clam_13_tmp, 1, 6, 29);
+    int clam_10_i;
+    clam_10_i = 0;
+    while (true) {
+        if ((clam_10_i < clam_9_n)) {
+        } else {
+            goto clam_end_11;
         }
-        clam_end_11:;
+        if ((clam_10_i == 3)) {
+            goto clam_end_12;
+        }
+        if ((clam_10_i == 5)) {
+            goto clam_end_11;
+        }
+        clam_loops_use(clam_10_i);
+        clam_end_12:;
+        int clam_13_tmp = clam_10_i;
+        clam_10_i = clam_add_int(clam_13_tmp, 1, 6, 29);
     }
+    clam_end_11:;
 }
 
 void clam_loops_named(int clam_14_n) {
-    {
+    while (true) {
         while (true) {
-            {
-                while (true) {
-                    if (true) {
-                    } else {
-                        goto clam_end_17;
-                    }
-                    {
-                        if ((clam_14_n == 1)) {
-                            goto clam_end_16;
-                        }
-                        goto clam_end_15;
-                    }
-                }
-                clam_end_17:;
+            if (true) {
+            } else {
+                goto clam_end_17;
             }
-            clam_end_16:;
+            if ((clam_14_n == 1)) {
+                goto clam_end_16;
+            }
+            goto clam_end_15;
         }
-        clam_end_15:;
+        clam_end_17:;
+        clam_end_16:;
     }
+    clam_end_15:;
 }
 

@@ -23,9 +23,7 @@ int clam_slice_literal_in_step_sum() {
             } else {
                 goto clam_end_4;
             }
-            {
-                clam_0_total = clam_add_int(clam_0_total, clam_1_s.clam_0[clam_index_signed(0, clam_1_s.clam_1, 5, 19)], 5, 15);
-            }
+            clam_0_total = clam_add_int(clam_0_total, clam_1_s.clam_0[clam_index_signed(0, clam_1_s.clam_1, 5, 19)], 5, 15);
             int clam_6_tmp = clam_3_i;
             clam_3_i = clam_add_int(clam_6_tmp, 1, 4, 29);
             clam_7_tmp = (struct clam_array1_int){{clam_3_i}};
