@@ -22,10 +22,11 @@ error: leaving out inner braces is not implemented yet
     ┌─ braced.clm:14:13
  14 │      L h = { 1, 2, true };
     │              ^ 
-error: nested designators are not implemented yet
-    ┌─ braced.clm:15:13
+error: missing members in initializer of `L`
+    ┌─ braced.clm:15:11
  15 │      L i = { .from.x = 1 };
-    │              ^^^^^^^^^^^ 
+    │            ^^^^^^^^^^^^^^^ missing `from.y` and `to`
+    = help: use `{}` to make every member zero
 error: designator of an element in initializer of `P`
     ┌─ braced.clm:16:13
  16 │      P j = { [0] = 1 };

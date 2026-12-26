@@ -613,25 +613,37 @@ let value t node = any t node ~name:None |> complete t node
 let value_named t path = t.name t path |> complete t path
 
 (* One more than the largest index that is given a value, as in C. The checker
-   reports a negative index and a designator of a member. *)
+   reports a negative index and a designator of a member. After [[0].x] a value
+   can be for the next member of the element, which has no types here. *)
 let count t braced =
   let index_of item ~next =
     match Init_item.designators item |> List.map Designator.designation with
+    | [] when Option.is_none next ->
+        ignore
+          (not_implemented t item
+             "counting elements after a nested designator is");
+        None
     | Some (Designate_index e) :: _ ->
         evaluate t Index ~names:String.Map.empty e
         |> Option.map (fun ({ value; _ } : constant_value) ->
             Z.max Z.zero value)
-    | (Some (Designate_member _) | None) :: _ | [] -> Some next
+    | (Some (Designate_member _) | None) :: _ | [] ->
+        Some (Option.value next ~default:Z.zero)
   in
   let add counted item =
     Option.bind counted (fun (length, next) ->
         index_of item ~next
         |> Option.map (fun index ->
-            let next = Z.succ index in
-            (Z.max length next, next)))
+            let after = Z.succ index in
+            let next =
+              match Init_item.designators item with
+              | [] | [ _ ] -> Some after
+              | _ :: _ :: _ -> None
+            in
+            (Z.max length after, next)))
   in
   Expr_braced.items braced
-  |> List.fold ~init:(Some (Z.zero, Z.zero)) add
+  |> List.fold ~init:(Some (Z.zero, Some Z.zero)) add
   |> Option.map (fun (length, _) -> length)
 
 let counted_array t suffix initializer_ element =

@@ -35,10 +35,11 @@ error: missing member in initializer of `Size`
  14 │      s = { .rect = { 1 } };
     │                    ^^^^^ missing `h`
     = help: use `{}` to make every member zero
-error: nested designators are not implemented yet
+error: a designator for a part of a `Shape` is not supported
     ┌─ enum_union_values.clm:15:11
  15 │      s = { .rect.w = 1 };
     │            ^^^^^^^^^^^ 
+    = note: the language has not decided this yet
 error: leaving out inner braces is not implemented yet
     ┌─ enum_union_values.clm:16:11
  16 │      s = { .rect = 1 };

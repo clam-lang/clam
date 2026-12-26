@@ -335,16 +335,29 @@ let zero_note (without_zero : Ty.field option) : Diagnostic.note =
             no zero"
            name Ty.pp_slot slot)
 
+type step = Member of string | Element of int
+
 type missing =
-  | Member of string
-  | Elements of { first : int; last : int }
+  | Part of step list
+  | Elements of { within : step list; first : int; last : int }
   | One_of of missing list
 
+(* As it is written after a value, but with no dot at the start. *)
+let pp_path ppf path =
+  path
+  |> List.iteri (fun index step ->
+      match step with
+      | Member name when index = 0 -> Format.pp_print_string ppf name
+      | Member name -> Format.fprintf ppf ".%s" name
+      | Element index -> Format.fprintf ppf "[%d]" index)
+
 let rec pp_missing ppf = function
-  | Member name -> Format.fprintf ppf "`%s`" name
-  | Elements { first; last } when first = last ->
-      Format.fprintf ppf "`[%d]`" first
-  | Elements { first; last } -> Format.fprintf ppf "`[%d]` to `[%d]`" first last
+  | Part path -> Format.fprintf ppf "`%a`" pp_path path
+  | Elements { within; first; last } when first = last ->
+      Format.fprintf ppf "`%a[%d]`" pp_path within first
+  | Elements { within; first; last } ->
+      Format.fprintf ppf "`%a[%d]` to `%a[%d]`" pp_path within first pp_path
+        within last
   | One_of members ->
       Format.fprintf ppf "one of (%a)"
         (Format.pp_print_list
@@ -391,15 +404,19 @@ let index_out_of_bounds span ty =
   Diagnostic.error span ~label:"no such element"
     (Format.asprintf "index out of bounds of `%a`" Ty.pp ty)
 
-let missing_members span ty ~is_empty ~without_zero names =
+let designator_inside span ty =
+  Diagnostic.not_decided span
+    (Format.asprintf "a designator for a part of a `%a` is" Ty.pp ty)
+
+let missing_members span ty ~is_empty ~without_zero missing =
   let notes =
     match without_zero with
     | Some _ when not is_empty -> []
     | None | Some _ -> [ zero_note without_zero ]
   in
-  Diagnostic.error span ~label:(missing_label names) ~notes
+  Diagnostic.error span ~label:(missing_label missing) ~notes
     (Format.asprintf "missing member%s in initializer of `%a`"
-       (plural (List.length names))
+       (match missing with [ Part _ ] | [ One_of _ ] -> "" | _ -> "s")
        Ty.pp ty)
 
 let no_member_given span ~without_zero ty =
