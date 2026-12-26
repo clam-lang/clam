@@ -2,7 +2,7 @@ module Diagnostic = Source.Diagnostic
 
 (* Two types for one message: with their modules when the names are the same. *)
 let pair a b =
-  let text = Format.asprintf "%a" Ty.pp in
+  let text = Format.asprintf "%a" Ty.pp_slot in
   if String.equal (text a) (text b) then
     ( Format.asprintf "%a" Ty.pp_qualified a,
       Format.asprintf "%a" Ty.pp_qualified b )
@@ -52,26 +52,25 @@ let through_integer underlying : Diagnostic.note =
 (* Whether the types would convert if what is pointed to had no qualifiers. *)
 let loses_qualifiers ~expected ~found =
   let without_qualifiers : Ty.t -> Ty.t = function
-    | Pointer { ty; _ } -> Pointer (Ty.mutable_ (Ty.copied ty))
-    | Slice { ty; _ } | Array { element = { ty; _ }; _ } ->
-        Slice (Ty.mutable_ (Ty.copied ty))
+    | Pointer { ty; _ } -> Pointer (Ty.mutable_ ty)
+    | Slice { ty; _ } | Array { element = ty; _ } -> Slice (Ty.mutable_ ty)
     | ty -> ty
   in
   let from = without_qualifiers found in
-  Ty.agrees from expected || Ty.coerces ~from ~into:expected
+  Ty.agrees from expected || Ty.coerces ~from:(Ty.mutable_ from) ~into:expected
 
-let rec pointee_qualifiers : Ty.t -> Ty.qualifiers = function
-  | Pointer { qualifiers; _ }
-  | Slice { qualifiers; _ }
-  | Array { element = { qualifiers; _ }; _ } ->
-      qualifiers
-  | Optional ty -> pointee_qualifiers ty
+let rec pointee_qualifiers ({ ty; qualifiers } : Ty.slot) : Ty.qualifiers =
+  match ty with
+  | Pointer { qualifiers; _ } | Slice { qualifiers; _ } -> qualifiers
+  | Array _ -> qualifiers
+  | Optional ty -> pointee_qualifiers (Ty.mutable_ ty)
   | Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
   | Struct _ | Union _ | Enum_union _ | Abstract _ | Error ->
       Ty.unqualified
 
 let lost_qualifiers ~expected ~found =
-  let kept = pointee_qualifiers expected and had = pointee_qualifiers found in
+  let kept = pointee_qualifiers (Ty.mutable_ expected)
+  and had = pointee_qualifiers found in
   let const =
     if had.constness <> kept.constness && had.constness = Const then [ "const" ]
     else []
@@ -84,16 +83,17 @@ let lost_qualifiers ~expected ~found =
 let is_char ({ ty; _ } : Ty.slot) =
   match ty with Integer (Plain_char _) -> true | _ -> false
 
-let conversion_note ~(expected : Ty.t) ~(found : Ty.t) : Diagnostic.note list =
-  match (expected, found) with
+let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) : Diagnostic.note list
+    =
+  match (expected, found.ty) with
   | (Integer _ | Floating _ | Bool), Enum _ -> [ written_as expected ]
   | Enum _, Integer _ -> [ written_to_enum expected ]
   | (Pointer _ | Optional _), Integer _ -> [ use_nullptr ]
   | Pointer _, Optional _ -> [ may_be_null ]
   | (Pointer a | Optional (Pointer a)), Slice b when is_char a && is_char b ->
       [ Note "a slice has no NUL after it"; written_as_c_string ]
-  | (Pointer _ | Optional _ | Slice _), _ when loses_qualifiers ~expected ~found
-    ->
+  | (Pointer _ | Optional _ | Slice _), _
+    when loses_qualifiers ~expected ~found:found.ty ->
       lost_qualifiers ~expected ~found
       |> List.map (fun qualifier ->
           Diagnostic.Note
@@ -114,15 +114,15 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.t) : Diagnostic.note list =
       []
 
 let mismatch span ~expected ~found =
-  let expected_text, found_text = pair expected found in
+  let expected_text, found_text = pair (Ty.mutable_ expected) found in
   Diagnostic.error span
     ~label:
       (Format.asprintf "expected `%s`, found `%s`" expected_text found_text)
     ~notes:(conversion_note ~expected ~found)
     "mismatched types"
 
-let operands_note ~(lhs : Ty.t) ~(rhs : Ty.t) : Diagnostic.note list =
-  match (lhs, rhs) with
+let operands_note ~(lhs : Ty.slot) ~(rhs : Ty.slot) : Diagnostic.note list =
+  match (lhs.ty, rhs.ty) with
   | (Pointer _ | Optional _), Integer _ | Integer _, (Pointer _ | Optional _) ->
       [ use_nullptr ]
   | Enum { underlying; _ }, Integer _ | Integer _, Enum { underlying; _ } ->
@@ -423,18 +423,18 @@ let conversion_arguments span macro =
     ~notes:[ Help (Format.asprintf "write `%s(T, x)`" macro) ]
     (Format.asprintf "invalid arguments to `%s`" macro)
 
-let no_conversion span ~(from : Ty.t) ~(into : Ty.t) =
+let no_conversion span ~(from : Ty.slot) ~(into : Ty.t) =
   let notes =
-    match (from, into) with
+    match (from.ty, into) with
     | (Integer _ | Floating _ | Bool), Enum _ -> [ written_to_enum into ]
     | _ -> []
   in
-  let from, into = pair from into in
+  let from, into = pair from (Ty.mutable_ into) in
   Diagnostic.error span ~label:"invalid cast" ~notes
     (Format.asprintf "casting `%s` to `%s` is invalid" from into)
 
 let null_cast_away span ~label ~help ~from ~into =
-  let from, into = pair from into in
+  let from, into = pair (Ty.mutable_ from) (Ty.mutable_ into) in
   Diagnostic.error span ~label ~notes:[ Help help ]
     (Format.asprintf "casting `%s` to `%s` skips a null check" from into)
 

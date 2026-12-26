@@ -1,0 +1,53 @@
+error: cannot assign to a `const` value
+    ┌─ array_qualifiers.clm:5:5
+  5 │      grid[0][0] = 1;
+    │      ^^^^^^^^^^ has type `const int`
+error: cannot assign to a `const` value
+    ┌─ array_qualifiers.clm:6:5
+  6 │      grid[0] = { 1, 2 };
+    │      ^^^^^^^ has type `const int[2]`
+error: mismatched types
+    ┌─ array_qualifiers.clm:7:18
+  7 │      int[] line = grid[0];
+    │                   ^^^^^^^ expected `int[]`, found `const int[2]`
+    = note: a conversion cannot remove `const`
+error: mismatched types
+    ┌─ array_qualifiers.clm:9:23
+  9 │      int[2]* pointer = &grid[0];
+    │                        ^^^^^^^^ expected `int[2]*`, found `const int[2]*`
+    = note: a conversion cannot remove `const`
+error: cannot assign to a `const` value
+    ┌─ array_qualifiers.clm:17:5
+ 17 │      row.cells[0] = 1;
+    │      ^^^^^^^^^^^^ has type `const int`
+error: mismatched types
+    ┌─ array_qualifiers.clm:18:19
+ 18 │      int[] cells = row.cells;
+    │                    ^^^^^^^^^ expected `int[]`, found `const int[2]`
+    = note: a conversion cannot remove `const`
+error: mismatched types
+    ┌─ array_qualifiers.clm:19:18
+ 19 │      int[] part = row.cells[..];
+    │                   ^^^^^^^^^^^^^ expected `int[]`, found `const int[]`
+    = note: a conversion cannot remove `const`
+error: mismatched types
+    ┌─ array_qualifiers.clm:20:24
+ 20 │      int[] live_cells = live.cells;
+    │                         ^^^^^^^^^^ expected `int[]`, found `volatile int[2]`
+    = note: a conversion cannot remove `volatile`
+error: casting `const int[2]` to `int[]` is invalid
+    ┌─ array_qualifiers.clm:23:5
+ 23 │      (int[])grid[0];
+    │      ^^^^^^^^^^^^^^ invalid cast
+error: cannot apply `?:` to `const int[2]` and `int[]`
+    ┌─ array_qualifiers.clm:24:5
+ 24 │      b ? grid[0] : xs;
+    │      ^^^^^^^^^^^^^^^^ the operands have different types
+error: cannot apply `?:` to `int[]` and `const int[2]`
+    ┌─ array_qualifiers.clm:25:5
+ 25 │      b ? xs : grid[0];
+    │      ^^^^^^^^^^^^^^^^ the operands have different types
+error: mismatched types
+    ┌─ array_qualifiers.clm:26:18
+ 26 │      bool truth = grid[0];
+    │                   ^^^^^^^ expected `bool`, found `const int[2]`

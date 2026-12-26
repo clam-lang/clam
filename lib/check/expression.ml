@@ -261,6 +261,14 @@ let whole_array st e (array : Typed.expr) ~length ~into =
       typed (Part { base; low = None; high = None; at }) into
   | _ -> reject st e Errors.slice_of_value
 
+(* What a value converts from. A slice of an array points to where the array was
+   read from, so it needs the qualifiers of that. Any other value is a copy. *)
+let source (value : Typed.expr) : Ty.slot =
+  match (value.desc, value.ty) with
+  | Load { qualifiers; _ }, Array _ ->
+      Ty.qualify qualifiers (Ty.mutable_ value.ty)
+  | _ -> Ty.mutable_ value.ty
+
 let coerce st e (value : Typed.expr) ~into =
   match (value.ty, into) with
   | Array { length; _ }, Ty.Slice _ -> whole_array st e value ~length ~into
@@ -392,9 +400,11 @@ let require st e ~expected (found : Typed.expr) =
   if Ty.agrees expected found.ty then found
   else if Ty.is_arithmetic expected && Ty.is_arithmetic found.ty then
     converted_implicitly st e found expected
-  else if Ty.coerces ~from:found.ty ~into:expected then
+  else if Ty.coerces ~from:(source found) ~into:expected then
     coerce st e found ~into:expected
-  else reject st e (fun span -> Errors.mismatch span ~expected ~found:found.ty)
+  else
+    reject st e (fun span ->
+        Errors.mismatch span ~expected ~found:(source found))
 
 (* What is known after a condition that holds, and after one that does not. *)
 type outcomes = { holds : Flow.facts; fails : Flow.facts }
@@ -404,7 +414,8 @@ type outcomes = { holds : Flow.facts; fails : Flow.facts }
 let rec narrowable (st : State.t) (e : Typed.expr) =
   match (e.desc, e.ty) with
   | Coerce e, _ -> narrowable st e
-  | Load { place = Variable symbol; volatility = Stable }, Optional _
+  | ( Load { place = Variable symbol; qualifiers = { volatility = Stable; _ } },
+      Optional _ )
     when Symbols.mem symbol st.locals
          && not (Symbol.Set.mem symbol st.addressed) ->
       Some symbol
@@ -438,7 +449,7 @@ type located =
 
 type sequence =
   | Sequence of Typed.sequence * Ty.slot  (** and what each element is *)
-  | Array_alone of Typed.expr * Ty.slot  (** in no place of its own *)
+  | Array_alone of Typed.expr * Ty.t  (** in no place of its own *)
 
 (* The type of a length: `size_t`. *)
 let size = Ty.Integer (Ranked (Long, Unsigned))
@@ -690,8 +701,8 @@ and typed_literal st e l =
 (* Places *)
 
 and load = function
-  | In_place (place, { ty; qualifiers = { volatility; _ } }) ->
-      typed (Load { place; volatility }) ty
+  | In_place (place, { ty; qualifiers }) ->
+      typed (Load { place; qualifiers }) ty
   (* As in C, a function that is used as a value is a pointer to it. *)
   | Function_at value | Value value -> value
 
@@ -823,7 +834,7 @@ and locate_element st i =
       | Some (Sequence (base, element)) ->
           In_place (Element { base; index; at }, element)
       | Some (Array_alone (array, element)) ->
-          Value (typed (Element_of { array; index; at }) element.ty)
+          Value (typed (Element_of { array; index; at }) element)
       | None -> Value invalid)
 
 (* What is indexed or sliced. *)
@@ -835,7 +846,8 @@ and sequence st e ~otherwise =
   let located = locate st e in
   let ty = located_ty located in
   match (ty, located) with
-  | Array { element; length }, In_place (place, _) ->
+  | Array { element; length }, In_place (place, { qualifiers; _ }) ->
+      let element = Ty.qualify qualifiers (Ty.mutable_ element) in
       Some (Sequence (In_array { place; length }, element))
   | Array { element; _ }, Value array -> Some (Array_alone (array, element))
   | Array _, Function_at _ -> failwith "a function that is an array"
@@ -944,8 +956,7 @@ and target st e =
   | Some (_, slot) when not (Ty.is_assignable (structs st) slot) ->
       ignore (reject st e (fun span -> Errors.assigned_const span slot));
       None
-  | Some (place, { ty; qualifiers = { volatility; _ } }) ->
-      Some ({ Typed.place; volatility }, ty)
+  | Some (place, { ty; qualifiers }) -> Some ({ Typed.place; qualifiers }, ty)
   | None -> None
 
 and address_of st operand =
@@ -1029,7 +1040,7 @@ and cast st e into (value : Typed.expr) ~at =
   | Integer _, Optional _ ->
       converted value into ~at
   | _, Void -> typed (Convert { value; at }) into
-  | _ when Ty.coerces ~from ~into -> coerce st e value ~into
+  | _ when Ty.coerces ~from:(source value) ~into -> coerce st e value ~into
   | (Optional _ | Nullptr | Integer _), Pointer _ ->
       reject st e (fun span -> Errors.casts_away_null span ~from ~into)
   | (Pointer _ | Optional _), (Pointer _ | Optional _)
@@ -1038,7 +1049,9 @@ and cast st e into (value : Typed.expr) ~at =
   | (Pointer _ | Optional _), (Pointer _ | Optional _)
     when Ty.points_to_function from = Ty.points_to_function into ->
       typed (Coerce value) into
-  | _ -> reject st e (fun span -> Errors.no_conversion span ~from ~into)
+  | _ ->
+      reject st e (fun span ->
+          Errors.no_conversion span ~from:(source value) ~into)
 
 and braced st b ~(expected : Ty.t) =
   match (expected, span b) with
@@ -1049,7 +1062,7 @@ and braced st b ~(expected : Ty.t) =
   | (Struct id | Union id), Some span -> braced_members st b span expected id
   | Enum_union id, Some span -> braced_case st b span id
   | Array { element; length }, Some span ->
-      braced_array st b span expected element.ty ~length
+      braced_array st b span expected element ~length
   | Slice element, Some _ ->
       typed (Slice_literal (elements st b element.ty)) expected
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
@@ -1463,7 +1476,7 @@ and default st e (value : Typed.expr) ~written:lhs rhs =
   | (Optional present as optional), Some written ->
       let gives_present =
         Ty.agrees present default.ty
-        || Ty.coerces ~from:default.ty ~into:present
+        || Ty.coerces ~from:(source default) ~into:present
       in
       let ty = if gives_present then present else optional in
       gives ty written ~expected:ty
@@ -1522,12 +1535,15 @@ and common_type st e ~operator (lhs : Typed.expr) (rhs : Typed.expr) ~at =
   | a, b when Ty.is_arithmetic a && Ty.is_arithmetic b ->
       usual_conversions lhs rhs ~at
   | a, b when Ty.agrees a b -> (lhs, rhs, a)
-  | a, b when Ty.coerces ~from:a ~into:b -> (coerce st e lhs ~into:b, rhs, b)
-  | a, b when Ty.coerces ~from:b ~into:a -> (lhs, coerce st e rhs ~into:a, a)
-  | a, b ->
+  | _, b when Ty.coerces ~from:(source lhs) ~into:b ->
+      (coerce st e lhs ~into:b, rhs, b)
+  | a, _ when Ty.coerces ~from:(source rhs) ~into:a ->
+      (lhs, coerce st e rhs ~into:a, a)
+  | _ ->
       ignore
         (reject st e (fun span ->
-             Errors.operands_differ span ~operator ~lhs:a ~rhs:b));
+             Errors.operands_differ span ~operator ~lhs:(source lhs)
+               ~rhs:(source rhs)));
       (lhs, rhs, Error)
 
 and conditional st e c =

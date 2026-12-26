@@ -2,10 +2,10 @@
 
 module Diagnostic = Source.Diagnostic
 
-val mismatch : Source.Span.t -> expected:Ty.t -> found:Ty.t -> Diagnostic.t
+val mismatch : Source.Span.t -> expected:Ty.t -> found:Ty.slot -> Diagnostic.t
 
 val operands_differ :
-  Source.Span.t -> operator:string -> lhs:Ty.t -> rhs:Ty.t -> Diagnostic.t
+  Source.Span.t -> operator:string -> lhs:Ty.slot -> rhs:Ty.slot -> Diagnostic.t
 
 val no_arithmetic : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_comparable : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
@@ -100,7 +100,7 @@ val too_large : Source.Span.t -> Diagnostic.t
 val conversion_arguments : Source.Span.t -> string -> Diagnostic.t
 (** Of the macro of that name. *)
 
-val no_conversion : Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t
+val no_conversion : Source.Span.t -> from:Ty.slot -> into:Ty.t -> Diagnostic.t
 
 val casts_away_inner_null :
   Source.Span.t -> from:Ty.t -> into:Ty.t -> Diagnostic.t

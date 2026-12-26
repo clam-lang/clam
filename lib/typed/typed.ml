@@ -106,9 +106,10 @@ and place =
   | Element of { base : sequence; index : expr; at : Span.t }
       (** checked, unless [base] is a pointer *)
 
-and access = { place : place; volatility : Ty.volatility }
-(** A place that is read or assigned to. A [Volatile] access happens exactly as
-    often as it is written, and in order with the others. *)
+and access = { place : place; qualifiers : Ty.qualifiers }
+(** A place that is read or assigned to, and the qualifiers of what it holds. A
+    [Volatile] access happens exactly as often as it is written, and in order
+    with the others. *)
 
 (** What has elements one after another. *)
 and sequence =
@@ -130,7 +131,7 @@ type label = Label of int
 type local = {
   symbol : Symbol.t;
   ty : Ty.t;
-  volatility : Ty.volatility;
+  qualifiers : Ty.qualifiers;
   initializer_ : expr option;
 }
 

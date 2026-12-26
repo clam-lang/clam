@@ -147,7 +147,7 @@ let bound_type st { qualifiers; _ } binding ~case (payload : Ty.slot) ~is_alone
   match (binding, payload.ty, qualifiers) with
   | _ when not is_alone -> rejected Errors.shared_binding
   | _, Void, _ -> rejected (fun span -> Errors.binds_nothing span case)
-  | Copy _, ty, _ -> Ty.copied ty
+  | Copy _, ty, _ -> ty
   | Pointer_to _, _, Some qualifiers -> Pointer (Ty.qualify qualifiers payload)
   | Pointer_to _, _, None -> rejected Errors.pointer_into_value
 

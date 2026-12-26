@@ -310,7 +310,7 @@ and signature import ty : Ty.signature =
   let { Clang.result; params; is_variadic } = Clang.signature ty in
   {
     params = List.map (parameter import) params;
-    result = Ty.copied (slot import result).ty;
+    result = (slot import result).ty;
     is_variadic;
   }
 
@@ -321,7 +321,7 @@ and parameter import ty : Ty.t =
   | Function_type -> Optional (Pointer (slot import ty))
   | Void | Bool | Integer _ | Floating _ | Pointer _ | Record _ | Enumeration _
   | Invalid | Unknown_shape ->
-      Ty.copied (slot import ty).ty
+      (slot import ty).ty
 
 (* One that cannot be used in full has no body, unless another import gives it
    one. *)

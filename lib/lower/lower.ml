@@ -33,7 +33,7 @@ let rec ty : Ty.t -> Core.ty = function
   | Optional (Pointer _ as pointer) -> ty pointer
   | Optional _ -> failwith "an optional that is not a pointer"
   | Struct id | Union id | Enum_union id -> Struct id
-  | Array { element; length } -> Array { element = ty element.ty; length }
+  | Array { element; length } -> Array { element = ty element; length }
   | Slice element -> Slice (ty element.ty)
   | Function _ -> failwith "a value of a function type"
   | Void -> failwith "a value of type void"
@@ -195,7 +195,8 @@ let constant_size length =
   Core.Constant (Integer_value { ty = Core_type.size; value = Z.of_int length })
 
 let element_type : Ty.t -> Ty.t = function
-  | Array { element; _ } | Slice element -> element.ty
+  | Array { element; _ } -> element
+  | Slice element -> element.ty
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Error
     ->
@@ -366,7 +367,7 @@ let rec expr st (e : Typed.expr) =
   | Null -> pure (Constant (Null (ty e.ty)))
   | Function symbol -> pure (Constant (Function (global st symbol)))
   | Text units -> pure (text e.ty units)
-  | Load { place = p; volatility } ->
+  | Load { place = p; qualifiers = { volatility; _ } } ->
       let { setup; place } = place st p in
       let { before; value } = read st place volatility in
       { before = setup @ before; value }
@@ -656,8 +657,9 @@ and select st condition ~then_ ~else_ =
         value = Load (Local result);
       }
 
-and step st t ({ place = target; volatility } : Typed.access) direction value
-    ~at =
+and step st t
+    ({ place = target; qualifiers = { volatility; _ } } : Typed.access)
+    direction value ~at =
   let { setup; place } = held_place st target in
   let op : Operator.arith = match direction with Up -> Add | Down -> Sub in
   let computed_in = Ty.promoted t in
@@ -727,8 +729,9 @@ let rec effects st (e : Typed.expr) : Core.stmt list =
 
 (* A variable is in scope in its own initializer, so it is declared before an
    initializer that has it. *)
-let local st ({ symbol; ty; volatility; initializer_ } : Typed.local) :
-    Core.stmt list =
+let local st
+    ({ symbol; ty; qualifiers = { volatility; _ }; initializer_ } : Typed.local)
+    : Core.stmt list =
   let local = bind st symbol ty in
   match initializer_ with
   | None -> [ Declare (local, None) ]
@@ -761,7 +764,7 @@ type switched_on = {
 (* An enum union that is in no place is put in one. *)
 let locate_union st (e : Typed.expr) =
   match e.desc with
-  | Load { place; volatility } -> (
+  | Load { place; qualifiers = { volatility; _ } } -> (
       let { setup; place } = held_place st place in
       match volatility with
       | Stable -> (setup, { at = place; read_from = place })
@@ -792,7 +795,8 @@ let switched st (h : Typed.header) : switched_on =
       { first = before; selector = value; union = None }
 
 (* The place is found before the right side is evaluated. *)
-let assign st ({ place = target; volatility } : Typed.access) compound
+let assign st
+    ({ place = target; qualifiers = { volatility; _ } } : Typed.access) compound
     (value : Typed.expr) : Core.stmt list =
   match (compound : Typed.compound option) with
   | None ->
