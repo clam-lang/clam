@@ -255,6 +255,9 @@ let output =
 
 let file = Arg.(value & pos 0 (some Flags.path) None & info [] ~docv:"FILE")
 
+(* A compiler is over soon: it is worth more memory to collect less often. *)
+let () = Gc.set { (Gc.get ()) with space_overhead = 200 }
+
 let () =
   Cmd.v
     (Cmd.info "clamc"
