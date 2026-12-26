@@ -9,7 +9,7 @@ module Key = struct
     | Linked of string  (** a function or a variable *)
     | Evaluated of { name : string; headers : C_include.t }
         (** a macro, or what is not the same in every C file *)
-    | Typedef of { name : string; written : string }
+    | Typedef of { name : string; slot : Ty.slot }
     | Constant of { name : string; ty : string; value : string }
     | Tag of string
     | Untagged of { file : Path.t option; offset : int; name : string option }
@@ -487,8 +487,7 @@ let type_entry import cursor name ty : entry =
   | Some text -> uses_type name text
   | None ->
       let slot = slot import ty in
-      let written = Format.asprintf "%a" Ty.pp_slot slot in
-      let symbol = symbol import (Typedef { name; written }) name in
+      let symbol = symbol import (Typedef { name; slot }) name in
       let interface = import.shared.interface in
       let types = Symbol.Map.add symbol slot interface.types in
       import.shared.interface <- { interface with types };

@@ -1,0 +1,12 @@
+module a = #include "a.h";
+module b = #include "b.h";
+module one = #include "one";
+module two = #include "two";
+module stdio = #include "<stdio.h>";
+
+int main() {
+    a::T t = { 300 };
+    b::T u = { 3 };
+    stdio::printf(c"%d %d\n", one::one(&t), two::two(&u));
+    return 0;
+}

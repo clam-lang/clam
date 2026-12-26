@@ -1,0 +1,7 @@
+error: the name `T` is declared multiple times
+    ┌─ main.clm:6:10
+  4 │  using a::T;
+    │           - previous declaration of `T` here
+  5 │  using b::T;
+  6 │  using c::T;
+    │           ^ `T` redeclared here

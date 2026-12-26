@@ -1,0 +1,1 @@
+int two(b::T* p) { return p.b; }

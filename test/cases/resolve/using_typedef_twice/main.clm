@@ -1,0 +1,6 @@
+module a = #include "a.h";
+module b = #include "b.h";
+module c = #include "c.h";
+using a::T;
+using b::T;
+using c::T;
