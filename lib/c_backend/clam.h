@@ -14,6 +14,10 @@ typedef void (*clam_function)();
 #define CLAM_PREFIX(x) CLAM_TEXT(x)
 #define CLAM_SYMBOL(name) __asm__(CLAM_PREFIX(__USER_LABEL_PREFIX__) name)
 
+/* The place, for one read or write that is `volatile`. It is variadic as a place
+   can have a comma in it, as in `*(struct S){p, 1}.q`. */
+#define CLAM_VOLATILE(...) (*(volatile typeof(__VA_ARGS__)*)&(__VA_ARGS__))
+
 #define CLAM_AT int line, int column
 #define CLAM_CHECK(condition, reason) \
     if (!(condition)) clam_fail(clam_file, line, column, reason)
