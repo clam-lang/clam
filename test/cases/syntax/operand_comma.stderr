@@ -1,0 +1,26 @@
+error: invalid operator `,`
+    ┌─ operand_comma.clm:1:18
+  1 │  int a = alignof(x, y);
+    │                   ^ not an operator
+    = help: write the expressions as separate statements
+error: invalid operator `,`
+    ┌─ operand_comma.clm:2:18
+  2 │  int b = alignof(1, 2);
+    │                   ^ not an operator
+    = help: write the expressions as separate statements
+error: invalid operator `,`
+    ┌─ operand_comma.clm:3:9
+  3 │  typeof(x, y) c;
+    │          ^ not an operator
+    = help: write the expressions as separate statements
+error: invalid operator `,`
+    ┌─ operand_comma.clm:4:10
+  4 │  alignas(x, y) int d;
+    │           ^ not an operator
+    = help: write the expressions as separate statements
+error: expected `)`, found `,`
+    ┌─ operand_comma.clm:5:20
+  5 │  int e = alignof(int, x);
+    │                 -   ^ expected `)`
+    │                 │
+    │                 unclosed `(`

@@ -1,0 +1,5 @@
+int a = alignof(x, y);
+int b = alignof(1, 2);
+typeof(x, y) c;
+alignas(x, y) int d;
+int e = alignof(int, x);
