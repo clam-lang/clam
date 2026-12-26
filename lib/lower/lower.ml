@@ -65,10 +65,10 @@ let fresh st =
 
 let new_label st = Core.Label (fresh st)
 let new_local st name ty : Core.local = { index = fresh st; name; ty }
-let temporary st ty = new_local st "tmp" ty
+let temporary st ty = new_local st None ty
 
 let bind st symbol t =
-  let local = new_local st (Symbol.name symbol) (ty t) in
+  let local = new_local st (Some (Symbol.name symbol)) (ty t) in
   st.locals <- Symbols.add symbol local st.locals;
   local
 
@@ -1034,7 +1034,7 @@ and default_of clauses =
 let param st ({ symbol; ty = t } : Typed.param) =
   match symbol with
   | Some symbol -> bind st symbol t
-  | None -> new_local st "unnamed" (ty t)
+  | None -> temporary st (ty t)
 
 let function_ st ({ symbol; params; result; body } : Typed.fn) : Core.fn =
   ignore (global st symbol);

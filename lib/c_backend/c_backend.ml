@@ -23,7 +23,7 @@ let pp_struct tags ppf id =
   Format.fprintf ppf "struct clam_%a" (pp_struct_name tags) id
 
 let pp_local ppf ({ index; name; _ } : local) =
-  Format.fprintf ppf "clam_%d_%s" index name
+  Format.fprintf ppf "clam_%d_%s" index (Option.value name ~default:"tmp")
 
 let pp_label ppf (Label index) = Format.fprintf ppf "clam_end_%d" index
 let pp_member ppf ({ index; _ } : member) = Format.fprintf ppf "clam_%d" index
