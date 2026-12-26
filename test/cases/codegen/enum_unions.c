@@ -4,7 +4,7 @@ static const char* clam_file = "enum_unions.clm";
 struct clam_enum_unions_1;
 struct clam_enum_unions_Shape;
 struct clam_enum_unions_1 { int clam_0; int clam_1; };
-struct clam_enum_unions_Shape { int clam_tag; union { int clam_0; struct clam_enum_unions_1 clam_1; }; };
+struct clam_enum_unions_Shape { int clam_tag; union { int clam_0; struct clam_enum_unions_1 clam_1; struct clam_void clam_2; }; };
 extern int clam_enum_unions_area(struct clam_enum_unions_Shape);
 extern void clam_enum_unions_grow(struct clam_enum_unions_Shape*);
 
@@ -47,7 +47,7 @@ void clam_enum_unions_grow(struct clam_enum_unions_Shape* clam_8_s) {
         goto clam_end_9;
     }
     clam_end_15:;
-    (*clam_8_s) = (struct clam_enum_unions_Shape){.clam_tag = 2};
+    (*clam_8_s) = (struct clam_enum_unions_Shape){.clam_tag = 2, .clam_2 = (struct clam_void){}};
     clam_end_9:;
 }
 

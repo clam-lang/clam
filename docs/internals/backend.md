@@ -18,6 +18,7 @@
 - A `Labeled` block is its statements and then its label, with no braces, so a `switch` with thousands of cases does not nest. Clang takes no more than 2048 brackets inside one another. An `If` that is all of an `else` is written `else if`, for the same reason.
 - Every pointer to a function has the C type `clam_function`, and a call converts it back to the type of the function. The C types of the parameters are then needed only where it is called, so a pointer can be to a function that takes an abstract type.
 - A struct and a union are what they are in C, and an enum union is a struct of its tag and an unnamed union of the payloads. `Tags` has the keyword of each beside its name. A union that a header only declares is a `struct` here, as Core does not say which it is.
+- `void` is C's as a result and behind a pointer. A stored one, as the payload of a case, is the empty struct `clam_void`, which has size 0 in clang and GCC.
 - An abstract type is an incomplete struct named after it, `struct clam_<module>_<hash>_Stack`, whatever it is in its own module. C lets a function that takes or returns one be declared and pointed to.
 - `Aggregates.used` finds every struct, array and slice type a module uses, and puts each after those it has in it by value, as C needs.
 - An index calls `clam_index_signed` or `clam_index_unsigned`, and a bound of a slice `clam_slice_end_` or `clam_slice_start_`.

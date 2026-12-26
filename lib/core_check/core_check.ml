@@ -21,7 +21,7 @@ type imports = { native : import Symbol.Map.t; c : import String.Map.t }
 type env = {
   adts : adt Body_id.Map.t;
   imports : imports;
-  result : ty option;  (** of the function *)
+  result : ty;  (** of the function *)
 }
 
 let expect expected found =
@@ -35,41 +35,40 @@ let expect_kind kind found =
 let size = Integer Integer.size
 
 let is_pointer = function
-  | Pointer _ | Void_pointer | Function_pointer -> true
-  | Integer _ | Floating _ | Bool | Adt _ | Abstract _ | Array _ | Slice _ ->
+  | Pointer _ | Function_pointer -> true
+  | Void | Integer _ | Floating _ | Bool | Adt _ | Abstract _ | Array _
+  | Slice _ ->
       false
 
 let is_integer = function
   | Integer _ -> true
-  | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer | Adt _
-  | Abstract _ | Array _ | Slice _ ->
+  | Floating _ | Bool | Pointer _ | Void | Function_pointer | Adt _ | Abstract _
+  | Array _ | Slice _ ->
       false
 
 let is_floating = function
   | Floating _ -> true
-  | Integer _ | Bool | Pointer _ | Void_pointer | Function_pointer | Adt _
-  | Abstract _ | Array _ | Slice _ ->
+  | Integer _ | Bool | Pointer _ | Void | Function_pointer | Adt _ | Abstract _
+  | Array _ | Slice _ ->
       false
 
 let expect_integer ty = if not (is_integer ty) then expect_kind "an integer" ty
 let expect_pointer ty = if not (is_pointer ty) then expect_kind "a pointer" ty
 
 let expect_comparable = function
-  | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-    ->
-      ()
-  | (Adt _ | Abstract _ | Array _ | Slice _) as ty ->
+  | Integer _ | Floating _ | Bool | Pointer _ | Function_pointer -> ()
+  | (Void | Adt _ | Abstract _ | Array _ | Slice _) as ty ->
       expect_kind "a number, a `bool`, or a pointer" ty
 
 let expect_aggregate = function
-  | Adt _ | Array _ -> ()
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
-    | Function_pointer | Abstract _ | Slice _ ) as ty ->
-      expect_kind "an array, a struct or a union" ty
+  | Void | Adt _ | Array _ -> ()
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Function_pointer | Abstract _
+    | Slice _ ) as ty ->
+      expect_kind "`void`, an array, a struct or a union" ty
 
 let expect_pointee = function
   | Pointer _ -> ()
-  | ( Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Adt _
+  | ( Integer _ | Floating _ | Bool | Void | Function_pointer | Adt _
     | Abstract _ | Array _ | Slice _ ) as ty ->
       expect_kind "a pointer to a value" ty
 
@@ -77,23 +76,22 @@ let expect_pointee = function
 let rec expect_value = function
   | Abstract _ as ty -> expect_kind "a type whose size is known" ty
   | Array { element; _ } -> expect_value element
-  | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-  | Adt _ | Slice _ ->
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer | Adt _
+  | Slice _ ->
       ()
 
 let expect_slice = function
   | Slice _ -> ()
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
-    | Function_pointer | Adt _ | Abstract _ | Array _ ) as ty ->
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer
+    | Adt _ | Abstract _ | Array _ ) as ty ->
       expect_kind "a slice" ty
 
 let is_castable ~from ~into =
   match into with
   | Integer _ -> is_pointer from || is_integer from || from = Bool
   | Floating _ -> is_integer from || is_floating from || from = Bool
-  | Pointer _ | Void_pointer | Function_pointer ->
-      is_pointer from || is_integer from
-  | Bool | Adt _ | Abstract _ | Array _ | Slice _ -> false
+  | Pointer _ | Function_pointer -> is_pointer from || is_integer from
+  | Void | Bool | Adt _ | Abstract _ | Array _ | Slice _ -> false
 
 (* Structs, unions and enum unions *)
 
@@ -104,8 +102,8 @@ let body env id =
 
 let body_of env = function
   | Adt id -> body env id
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
-    | Function_pointer | Abstract _ | Array _ | Slice _ ) as ty ->
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer
+    | Abstract _ | Array _ | Slice _ ) as ty ->
       expect_kind "a struct, a union, or an enum union" ty
 
 let nth list index =
@@ -140,19 +138,12 @@ let payload env outer (case : member) =
   let _, payloads = cases env outer in
   nth payloads case.index
 
-let expect_payload env outer case found =
-  match payload env outer case with
-  | Some ty -> expect ty found
-  | None -> disagrees "the case has no payload"
+let expect_payload env outer case found = expect (payload env outer case) found
 
 let expect_case env outer case ~tag ~payload:found ~check =
   let expected, _ = cases env outer in
   expect (Integer expected) (Integer tag);
-  match (payload env outer case, found) with
-  | Some ty, Some value -> check ty value
-  | None, None -> ()
-  | Some _, None -> disagrees "the payload is missing"
-  | None, Some _ -> disagrees "the case has no payload"
+  check (payload env outer case) found
 
 let is_member = function Whole _ | Bits _ -> true | Padding _ -> false
 
@@ -287,8 +278,8 @@ and parts_of_place env : place -> unit = function
       expect size (expr env index);
       match place env array with
       | Array _ -> ()
-      | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
-        | Function_pointer | Adt _ | Abstract _ | Slice _ ) as ty ->
+      | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer
+        | Adt _ | Abstract _ | Slice _ ) as ty ->
           expect_kind "an array" ty)
 
 and cast ~from ~into =
@@ -318,7 +309,7 @@ and scalar = function
 
 (* C converts the address of anything to `void*`. *)
 let expect_address expected found =
-  match expected with Void_pointer -> () | _ -> expect expected found
+  match expected with Pointer Void -> () | _ -> expect expected found
 
 let step env outer = function
   | To_element _ -> (
@@ -402,13 +393,6 @@ let rec arguments params args ~extra =
       | Not_allowed -> disagrees "too many arguments")
   | _ :: _, [] -> disagrees "too few arguments"
 
-let expect_result expected found =
-  match (expected, found) with
-  | Some expected, Some found -> expect expected found
-  | None, None -> ()
-  | Some _, None -> disagrees "the result is missing"
-  | None, Some _ -> disagrees "there is no result"
-
 let declared ({ ty; _ } : local) =
   expect_value ty;
   ty
@@ -418,7 +402,7 @@ let call env result callee args =
   let args = List.map (expr env) args in
   let signature ({ params; result = gives; is_variadic } : signature) =
     arguments params args ~extra:(if is_variadic then Allowed else Not_allowed);
-    expect_result gives result
+    Option.iter (expect gives) result
   in
   match callee with
   | Direct (Header_function { params; _ }) ->
@@ -450,9 +434,7 @@ let rec stmt env s =
   | Loop { body; _ } | Labeled (_, body) | Block body ->
       List.iter (stmt env) body
   | Switch { value; cases; _ } -> switch env value cases
-  | Return value ->
-      within_stmt s (fun () ->
-          expect_result env.result (Option.map (expr env) value))
+  | Return value -> within_stmt s (fun () -> expect env.result (expr env value))
   | Break _ | Fail _ -> ()
 
 and within_stmt s f = within Core_text.pp_stmt s f
@@ -467,7 +449,7 @@ let function_ env ({ symbol; params; result; body } : fn) =
   (match import_of env (Native symbol) with
   | Some (Import_function (_, signature)) ->
       arguments signature.params types ~extra:Not_allowed;
-      expect_result signature.result result
+      expect signature.result result
   | Some (Import_variable _ | Import_header _) | None -> ());
   List.iter (stmt { env with result }) body
 
@@ -484,7 +466,7 @@ let definition symbol check =
   | exception (Disagrees reason | Found reason) -> located reason
 
 let run ({ adts; imports; variables; functions; _ } : t) =
-  let env = { adts; imports = by_global imports; result = None } in
+  let env = { adts; imports = by_global imports; result = Void } in
   match
     List.iter
       (fun (v : variable) -> definition v.symbol (fun () -> variable env v))

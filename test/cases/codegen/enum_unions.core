@@ -48,6 +48,6 @@ void grow(Shape* s) {
         break l9;
       }
     }
-    *s = Shape{.empty};
+    *s = Shape{.empty = zero(void)};
   }
 }

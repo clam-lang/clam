@@ -2,7 +2,7 @@
 static const char* clam_file = "volatile_switch.clm";
 
 struct clam_volatile_switch_Shape;
-struct clam_volatile_switch_Shape { int clam_tag; union { int clam_0; long clam_1; }; };
+struct clam_volatile_switch_Shape { int clam_tag; union { int clam_0; long clam_1; struct clam_void clam_2; }; };
 extern long clam_volatile_switch_copied(struct clam_volatile_switch_Shape*);
 extern void clam_volatile_switch_pointed(struct clam_volatile_switch_Shape*);
 

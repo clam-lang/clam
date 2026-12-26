@@ -9,8 +9,10 @@ type ty =
   | Integer of Integer.t
   | Floating of Floating.t
   | Bool
-  | Pointer of ty  (** may be null; the checker has kept nulls away *)
-  | Void_pointer
+  | Void  (** the empty struct, which has one value and no size *)
+  | Pointer of ty
+      (** may be null; the checker has kept nulls away. One to [Void] is C's
+          untyped pointer. *)
   | Function_pointer  (** to a function of any type; it may be null *)
   | Adt of Symbol.Body_id.t  (** a struct, a union or an enum union *)
   | Abstract of Symbol.t
@@ -47,9 +49,9 @@ type constant =
           program and have a zero after them *)
   | Struct_value of constant list
   | Union_value of { member : member; value : constant }
-  | Case_value of { case : member; tag : Integer.t; payload : constant option }
+  | Case_value of { case : member; tag : Integer.t; payload : constant }
   | Array_value of constant list
-  | Zero_value  (** an array, a struct or a union *)
+  | Zero_value  (** an array, a struct, a union or [Void] *)
   | Slice_value of { element : ty; elements : elements; length : int }
 
 and address = { global : global; path : step list }
@@ -91,10 +93,10 @@ type expr =
       id : Symbol.Body_id.t;
       case : member;
       tag : Integer.t;
-      payload : expr option;
+      payload : expr;
     }  (** an enum union that holds the case. Its tag has this type. *)
   | Make_array of { element : ty; values : expr list }
-  | Zero of ty  (** an array, a struct or a union *)
+  | Zero of ty  (** an array, a struct, a union or [Void] *)
   | Make_slice of { element : ty; pointer : expr; length : expr }
   | Pointer_to_nothing of ty
       (** what an empty slice starts at: not null, and never read *)
@@ -171,7 +173,7 @@ and place =
   | Pointed_element of expr * expr
       (** what is that many elements after the one pointed to, unchecked *)
 
-type signature = { params : ty list; result : ty option; is_variadic : bool }
+type signature = { params : ty list; result : ty; is_variadic : bool }
 
 type callee =
   | Direct of global
@@ -194,7 +196,7 @@ type stmt =
           each happen, once and in order. *)
   | Write_volatile of place * expr  (** as [Assign] *)
   | Call of { result : local option; callee : callee; args : expr list }
-      (** declares [result] *)
+      (** declares [result], if the value is used *)
   | Discard of expr
   | If of { condition : expr; then_ : stmt list; else_ : stmt list }
   | Loop of { label : label; body : stmt list }  (** until a [Break] *)
@@ -209,13 +211,13 @@ type stmt =
           constants are different. *)
   | Fail of { failure : failure; at : position }  (** a failed check *)
   | Block of stmt list
-  | Return of expr option
+  | Return of expr
 
 type fn = {
   symbol : Symbol.t;
   params : local list;
-  result : ty option;
-  body : stmt list;  (** with a [result], its end is never reached *)
+  result : ty;
+  body : stmt list;  (** Its end is only reached if [result] is [Void]. *)
 }
 
 type variable = { symbol : Symbol.t; ty : ty; value : constant }
@@ -229,9 +231,9 @@ type adt = {
 and body =
   | Struct of field list
   | Union of field list
-  | Enum_union of { tag : Integer.t; payloads : ty option list }
-      (** laid out as a struct of the tag and an unnamed union of the payloads.
-          A case can have none. *)
+  | Enum_union of { tag : Integer.t; payloads : ty list }
+      (** laid out as a struct of the tag and an unnamed union of the payloads
+      *)
 
 and field =
   | Whole of ty

@@ -22,7 +22,7 @@ let long : Integer.t = Ranked (Long, Signed)
 let number ty value = Constant (Integer_value { ty; value = Z.of_int value })
 let first (f : fn) = List.hd f.params
 let at : position = { line = 1; column = 1 }
-let returning e _ = [ Return (Some e) ]
+let returning e _ = [ Return e ]
 
 let%expect_test "what Lower makes" =
   show
@@ -38,7 +38,7 @@ int f(S* s, int i) { s.b += 1; return s.a + xs[i] + (int)s.b; }|});
 let%expect_test "operands of two types" =
   with_body "bool f(int a) { return true; }" (fun f ->
       let a = Load (Local (first f)) in
-      [ Return (Some (Compare (Lt, a, number long 1))) ]);
+      [ Return (Compare (Lt, a, number long 1)) ]);
   [%expect {| f#0: expected `int`, found `long` in `a%0 < 1` |}];
   with_body "int f() { return 1; }"
     (returning
@@ -58,7 +58,7 @@ let%expect_test "operands of two types" =
 let%expect_test "operands that cannot be compared" =
   with_body "type S = struct { int a; }; bool f(S s) { return true; }" (fun f ->
       let s = Load (Local (first f)) in
-      [ Return (Some (Compare (Eq, s, s))) ]);
+      [ Return (Compare (Eq, s, s)) ]);
   [%expect
     {| f#1: expected a number, a `bool`, or a pointer, found `S@9` in `s%0 == s%0` |}]
 
@@ -75,8 +75,8 @@ let%expect_test "what is stored, returned and passed" =
   [%expect {| f#0: expected `int`, found `long` in `a%0 = 1;` |}];
   with_body "int f() { return 1; }" (returning (number long 1));
   [%expect {| f#0: expected `int`, found `long` in `return 1;` |}];
-  with_body "int f() { return 1; }" (fun _ -> [ Return None ]);
-  [%expect {| f#0: the result is missing in `return;` |}];
+  with_body "int f() { return 1; }" (fun _ -> [ Return (Zero Void) ]);
+  [%expect {| f#0: expected `int`, found `void` in `return;` |}];
   with_body "void f(int a) {}" (fun { symbol; _ } ->
       [
         Call
@@ -114,7 +114,7 @@ let%expect_test "a condition that is not a bool" =
 
 let%expect_test "only the innermost part is shown" =
   with_body "bool f(int a) { return true; }" (fun f ->
-      [ Return (Some (Not (Not (Load (Deref (Load (Local (first f)))))))) ]);
+      [ Return (Not (Not (Load (Deref (Load (Local (first f))))))) ]);
   [%expect {| f#0: expected a pointer to a value, found `int` in `*a%0` |}]
 
 let%expect_test "the value of a variable" =

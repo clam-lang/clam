@@ -47,7 +47,7 @@ let rec pp_tag tags ppf = function
   | Floating (Long_double _) -> Format.pp_print_string ppf "ldouble"
   | Floating ((Float | Double) as ty) -> Floating.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
-  | Void_pointer -> Format.pp_print_string ppf "pointer"
+  | Void -> Format.pp_print_string ppf "void"
   | Function_pointer -> Format.pp_print_string ppf "function"
   | Pointer ty -> Format.fprintf ppf "to_%a" (pp_tag tags) ty
   | Adt id -> Format.fprintf ppf "adt_%a" (pp_adt_name tags) id
@@ -68,8 +68,8 @@ let rec c_ty tags : ty -> C_ast.ty = function
   | Integer ty -> Integer ty
   | Floating ty -> Floating ty
   | Bool -> Bool
-  | Pointer ty -> Pointer (c_ty tags ty)
-  | Void_pointer -> Pointer Void
+  | Void -> Struct "clam_void"
+  | Pointer ty -> Pointer (c_result tags ty)
   | Function_pointer -> c_function
   | Adt id -> c_adt tags id
   (* What it is in its own module is not known here. *)
@@ -77,7 +77,13 @@ let rec c_ty tags : ty -> C_ast.ty = function
   | (Array _ | Slice _) as ty ->
       Struct (Format.asprintf "clam_%a" (pp_tag tags) ty)
 
-let c_result tags = function Some ty -> c_ty tags ty | None -> C_ast.Void
+(* What a function gives, or a pointer points to. *)
+and c_result tags : ty -> C_ast.ty = function
+  | Void -> Void
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Function_pointer | Adt _
+    | Abstract _ | Array _ | Slice _ ) as ty ->
+      c_ty tags ty
+
 let pp_ty tags ppf ty = C_print.pp_ty ppf (c_ty tags ty)
 let pp_result tags ppf result = C_print.pp_ty ppf (c_result tags result)
 
@@ -131,11 +137,10 @@ let text element units =
 let case_fields (case : member) tag payload : C_ast.field list =
   let index : C_ast.expr = Integer_literal (tag, Z.of_int case.index) in
   { designator = Some "clam_tag"; init = Value index }
-  :: Option.to_list (Option.map (designated case) payload)
+  :: [ designated case payload ]
 
 let pointer_to_nothing tags element =
-  let element = c_ty tags element in
-  cast (Pointer element) (Alignof element)
+  cast (c_ty tags (Pointer element)) (Alignof (c_ty tags element))
 
 let address_of tags { global = variable; path } =
   let step e : step -> C_ast.expr = function
@@ -156,7 +161,7 @@ let rec constant tags : constant -> C_ast.init = function
   | Union_value { member; value } ->
       Braces [ designated member (constant tags value) ]
   | Case_value { case; tag; payload } ->
-      Braces (case_fields case tag (Option.map (constant tags) payload))
+      Braces (case_fields case tag (constant tags payload))
   | Array_value values -> Braces [ field (Braces (constants tags values)) ]
   | Zero_value -> Braces []
   | Slice_value { element; elements; length } ->
@@ -208,8 +213,8 @@ let position ({ line; column } : position) = [ int line; int column ]
 let read (member : member) ty e =
   match ty with
   | Integer ty when member.is_bit_field -> cast (Integer ty) e
-  | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-  | Adt _ | Abstract _ | Array _ | Slice _ ->
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer | Adt _
+  | Abstract _ | Array _ | Slice _ ->
       e
 
 let load at : place -> C_ast.expr = function
@@ -257,8 +262,7 @@ let rec expr tags : expr -> C_ast.expr = function
   | Make_union { id; member; value } ->
       Compound (c_adt tags id, [ designated member (Value (expr tags value)) ])
   | Make_case { id; case; tag; payload } ->
-      let payload = Option.map (fun e -> C_ast.Value (expr tags e)) payload in
-      Compound (c_adt tags id, case_fields case tag payload)
+      Compound (c_adt tags id, case_fields case tag (Value (expr tags payload)))
   | Make_array { element; values } ->
       let ty = Array { element; length = List.length values } in
       Compound (c_ty tags ty, [ field (Braces (values_of tags values)) ])
@@ -343,9 +347,8 @@ let rec with_types params args =
 let argument tags (param, e) =
   let e = expr tags e in
   match param with
-  | None | Some ((Integer _ | Floating _ | Bool), _) -> e
-  | Some ((Pointer _ | Void_pointer | Function_pointer), _) ->
-      cast (Pointer Void) e
+  | None | Some ((Void | Integer _ | Floating _ | Bool), _) -> e
+  | Some ((Pointer _ | Function_pointer), _) -> cast (Pointer Void) e
   | Some (((Adt _ | Abstract _ | Array _ | Slice _) as ty), written) ->
       Compound (Array (c_ty tags ty, Some 1), [ value e ])
       |> cast (Pointer (Typeof_header written))
@@ -375,8 +378,8 @@ let called tags callee args : C_ast.expr =
    read as one of the other type. *)
 let from_header tags ty e =
   match ty with
-  | Integer _ | Floating _ | Bool -> e
-  | Pointer _ | Void_pointer | Function_pointer -> cast (c_ty tags ty) e
+  | Void | Integer _ | Floating _ | Bool -> e
+  | Pointer _ | Function_pointer -> cast (c_ty tags ty) e
   | Adt _ | Abstract _ | Array _ | Slice _ ->
       Compound (Array (Typeof e, Some 1), [ value e ])
       |> cast (Pointer (c_ty tags ty))
@@ -419,8 +422,8 @@ let rec pp_stmt tags ppf = function
       Format.fprintf ppf "%a;" C_print.pp_expr (fail failure ~at)
   | Switch { value; cases; default } -> pp_switch tags ppf value cases default
   | Block body -> pp_block tags ppf body
-  | Return None -> Format.pp_print_string ppf "return;"
-  | Return (Some e) -> Format.fprintf ppf "return %a;" (pp_expr tags) e
+  | Return (Zero Void) -> Format.pp_print_string ppf "return;"
+  | Return e -> Format.fprintf ppf "return %a;" (pp_expr tags) e
 
 and pp_break ppf label = Format.fprintf ppf "goto %a;" pp_label label
 
@@ -500,16 +503,13 @@ let pp_members tags ppf : Aggregates.t -> unit = function
       List.iteri (pp_field tags ppf) members
   | Adt { body = Enum_union { tag; payloads }; _ } ->
       Format.fprintf ppf " %a clam_tag;" Integer.pp tag;
-      (* C has no empty union. *)
-      if List.exists Option.is_some payloads then
-        Format.fprintf ppf " union {%a };"
-          (fun ppf ->
-            List.iteri (fun index -> Option.iter (pp_numbered tags ppf index)))
-          payloads
+      Format.fprintf ppf " union {%a };"
+        (fun ppf -> List.iteri (pp_numbered tags ppf))
+        payloads
   | Array { element; length } ->
       Format.fprintf ppf " %a clam_0[%d];" (pp_ty tags) element length
   | Slice element ->
-      Format.fprintf ppf " %a* clam_0; %a clam_1;" (pp_ty tags) element
+      Format.fprintf ppf " %a clam_0; %a clam_1;" (pp_ty tags) (Pointer element)
         Integer.pp Integer.size
 
 let pp_type_definition tags ppf (aggregate : Aggregates.t) =

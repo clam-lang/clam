@@ -4,7 +4,7 @@ let%expect_test "functions of two modules with one name" =
   let symbol module_ name =
     Symbol.make (Symbol.Module_id.built_in module_) ~index:0 name
   in
-  let signature = { params = []; result = None; is_variadic = false } in
+  let signature = { params = []; result = Void; is_variadic = false } in
   let main = symbol "main" "f" in
   let called = [ Native (symbol "a" "f"); Native (symbol "a" "g") ] in
   let call global = Call { result = None; callee = Direct global; args = [] } in
@@ -21,7 +21,7 @@ let%expect_test "functions of two modules with one name" =
           {
             symbol = main;
             params = [];
-            result = None;
+            result = Void;
             body = List.map call called;
           };
         ];
