@@ -17,9 +17,8 @@ let pp_symbol_name ppf symbol =
 let pp_native ppf symbol = Format.fprintf ppf "clam_%a" pp_symbol_name symbol
 
 let pp_adt_name tags ppf id =
-  Format.fprintf ppf "%a_%s" pp_module
-    (Symbol.Body_id.module_ id)
-    (Tags.find id tags)
+  let { Tags.name; _ } = Tags.find id tags in
+  Format.fprintf ppf "%a_%s" pp_module (Symbol.Body_id.module_ id) name
 
 let pp_local ppf ({ index; name; _ } : local) =
   Format.fprintf ppf "clam_%d_%s" index (Option.value name ~default:"tmp")
@@ -58,7 +57,9 @@ let rec pp_tag tags ppf = function
   | Slice element -> Format.fprintf ppf "slice_%a" (pp_tag tags) element
 
 let c_adt tags id : C_ast.ty =
-  Struct (Format.asprintf "clam_%a" (pp_adt_name tags) id)
+  let { Tags.keyword; _ } = Tags.find id tags in
+  let name = Format.asprintf "clam_%a" (pp_adt_name tags) id in
+  match keyword with Struct -> Struct name | Union -> Union name
 
 (* What every pointer to a function is, in `clam.h`. *)
 let c_function : C_ast.ty = Typedef "clam_function"
@@ -71,6 +72,7 @@ let rec c_ty tags : ty -> C_ast.ty = function
   | Void_pointer -> Pointer Void
   | Function_pointer -> c_function
   | Adt id -> c_adt tags id
+  (* What it is in its own module is not known here. *)
   | Abstract symbol -> Struct (Format.asprintf "%a" pp_native symbol)
   | (Array _ | Slice _) as ty ->
       Struct (Format.asprintf "clam_%a" (pp_tag tags) ty)
@@ -494,12 +496,8 @@ let pp_field tags ppf index = function
 
 let pp_members tags ppf : Aggregates.t -> unit = function
   | Incomplete _ -> ()
-  | Adt { body = Struct members; _ } -> List.iteri (pp_field tags ppf) members
-  (* Every type that has a body is a struct in C. *)
-  | Adt { body = Union members; _ } ->
-      Format.fprintf ppf " union {%a };"
-        (fun ppf -> List.iteri (pp_field tags ppf))
-        members
+  | Adt { body = Struct members | Union members; _ } ->
+      List.iteri (pp_field tags ppf) members
   | Adt { body = Enum_union { tag; payloads }; _ } ->
       Format.fprintf ppf " %a clam_tag;" Integer.pp tag;
       (* C has no empty union. *)
