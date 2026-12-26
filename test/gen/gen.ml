@@ -6,7 +6,10 @@ let nonempty path = Sys.file_exists path && (Unix.stat path).st_size > 0
    or a `.core`. *)
 let rule ~command ~id ~base ~input ~deps =
   let stdout =
-    match command with "compile" -> ".c" | "lower" -> ".core" | _ -> ".stdout"
+    match (command : Command.t) with
+    | Compile -> ".c"
+    | Lower -> ".core"
+    | Parse | Resolve | Check | Run -> ".stdout"
   in
   let pp_keep ppf (expected, ext) =
     if nonempty (Format.asprintf "%s%s" base expected) then
@@ -17,8 +20,10 @@ let rule ~command ~id ~base ~input ~deps =
      (run %%{exe:../../gen/run_case.exe} %%{bin:clamc} %%{bin:clam} %s \
      %%{dep:../%s} %s%a%a) (diff? ../%s%s %s.stdout.actual) (diff? \
      ../%s.stderr %s.stderr.actual))))\n"
-    deps command input id pp_keep (stdout, ".stdout") pp_keep
-    (".stderr", ".stderr") base stdout id base id
+    deps
+    (Command.to_string command)
+    input id pp_keep (stdout, ".stdout") pp_keep (".stderr", ".stderr") base
+    stdout id base id
 
 (* The same file is a C program too, which must print the same. *)
 let rule_as_c ~id ~base ~input =
@@ -43,7 +48,9 @@ let case ~command dir f =
   let path = Filename.concat dir f in
   let name = Filename.remove_extension f in
   let base = Filename.concat dir name in
-  let id name = Format.asprintf "%s.%s.%s" dir name command in
+  let id name =
+    Format.asprintf "%s.%s.%s" dir name (Command.to_string command)
+  in
   if Filename.check_suffix f ".clm" then (
     let interface = Format.asprintf "%s.clmi" base in
     let deps =
@@ -76,7 +83,7 @@ let rec example tree rel =
   else if Filename.check_suffix rel ".clm" || Filename.check_suffix rel ".clmi"
   then
     let id = rel |> String.split_on_char '/' |> String.concat "." in
-    rule ~command:"parse"
+    rule ~command:Parse
       ~id:(Format.asprintf "examples.%s" id)
       ~base:(Filename.concat "examples" id)
       ~input:path ~deps:""
@@ -92,22 +99,24 @@ let runs_on ~system ~architecture base =
   || In_channel.with_open_text only In_channel.input_all
      |> String.split_on_char '\n' |> List.exists is_host
 
-(* What a category's cases do with a file, as [run_case] has it. *)
-let commands = function
-  | "resolve" -> [ "resolve" ]
-  | "types" -> [ "check" ]
-  | "codegen" -> [ "lower"; "compile" ]
-  | "run" | "same-as-c" -> [ "run" ]
-  | _ -> [ "parse" ]
+(* What a category's cases do with a file. *)
+let commands : string -> Command.t list = function
+  | "syntax" | "c-testsuite" -> [ Parse ]
+  | "resolve" -> [ Resolve ]
+  | "types" -> [ Check ]
+  | "codegen" -> [ Lower; Compile ]
+  | "run" | "same-as-c" -> [ Run ]
+  | category -> failwith (Format.asprintf "unknown category `%s`" category)
 
 (* [gen SYSTEM ARCHITECTURE CASES... --examples TREE...] *)
 let rec cases ~runs = function
   | "--examples" :: trees -> List.iter (fun tree -> example tree "") trees
   | dir :: rest ->
+      let commands = commands dir in
       entries dir
       |> List.filter (fun f -> runs (base dir f))
       |> List.iter (fun f ->
-          commands dir |> List.iter (fun command -> case ~command dir f));
+          commands |> List.iter (fun command -> case ~command dir f));
       cases ~runs rest
   | [] -> ()
 
