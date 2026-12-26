@@ -3,12 +3,12 @@ let nonempty path = Sys.file_exists path && (Unix.stat path).st_size > 0
 (* [input] is the file given to clamc or clam, [base] is the path the expected output
    has, without its extension, and [deps] are the other files the case reads.
    What a compiled case writes to stdout is C or Core, and is expected in a `.c`
-   or a `.core`. *)
+   or a `.clmcore`. *)
 let rule ~command ~id ~base ~input ~deps =
   let stdout =
     match (command : Command.t) with
     | Compile -> ".c"
-    | Lower -> ".core"
+    | Lower -> ".clmcore"
     | Parse | Resolve | Check | Run -> ".stdout"
   in
   let pp_keep ppf (expected, ext) =

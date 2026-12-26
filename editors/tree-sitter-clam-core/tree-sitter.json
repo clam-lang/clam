@@ -7,7 +7,7 @@
       "scope": "source.clam-core",
       "path": ".",
       "file-types": [
-        "core"
+        "clmcore"
       ],
       "highlights": [
         "../tree-sitter-clam/queries/highlights.scm",

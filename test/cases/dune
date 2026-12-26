@@ -33,7 +33,7 @@
   (glob_files_rec codegen/*.h)
   (glob_files_rec codegen/*.only)
   (glob_files_rec codegen/*.c)
-  (glob_files_rec codegen/*.core)
+  (glob_files_rec codegen/*.clmcore)
   (glob_files_rec codegen/*.stderr)
   (glob_files_rec c-testsuite/*.clm)
   (glob_files_rec c-testsuite/*.stdout)

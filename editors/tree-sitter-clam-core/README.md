@@ -1,6 +1,6 @@
 # tree-sitter-clam-core
 
-A tree-sitter grammar for the text of Core, as `clamc --emit-core` and the `.core` files in `test/cases/codegen` have it. It extends the grammar and the queries of `../tree-sitter-clam`.
+A tree-sitter grammar for the text of Core, as `clamc --emit-core` and the `.clmcore` files in `test/cases/codegen` have it. It extends the grammar and the queries of `../tree-sitter-clam`.
 
 Only these are not in Clam:
 
@@ -19,14 +19,14 @@ tree-sitter test
 ./test/accept.sh
 ```
 
-`accept.sh` parses every `.core` file under `test/cases/codegen`.
+`accept.sh` parses every `.clmcore` file under `test/cases/codegen`.
 
 ## Neovim
 
 Set up `clam` first, as in `../tree-sitter-clam/README.md`: the queries here inherit from it. Then:
 
 ```lua
-vim.filetype.add({ extension = { core = 'clam_core' } })
+vim.filetype.add({ extension = { clmcore = 'clam_core' } })
 
 vim.api.nvim_create_autocmd('User', {
   pattern = 'TSUpdate',
