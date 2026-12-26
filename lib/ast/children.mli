@@ -17,17 +17,15 @@ val first : (Cst.Node.t -> 'a option) -> Cst.Node.element list -> 'a option
 val child : Cst.kind -> _ node -> 'k node option
 val children : Cst.kind -> _ node -> 'k node list
 
-val take_until :
-  Token.kind list -> Cst.Node.element list -> Cst.Node.element list
-(** The children before the first token of one of these kinds. *)
+val take_until : Token.kind -> Cst.Node.element list -> Cst.Node.element list
+(** The children before the first token of this kind. *)
 
-val drop_through :
-  Token.kind list -> Cst.Node.element list -> Cst.Node.element list
-(** The children after the first token of one of these kinds. *)
+val drop_through : Token.kind -> Cst.Node.element list -> Cst.Node.element list
+(** The children after the first token of this kind. *)
 
-val is_tok : Token.kind list -> Cst.Node.element -> bool
+val is_tok : Token.kind -> Cst.Node.element -> bool
 
-val after : Token.kind list -> _ node -> Cst.Node.element list
+val after : Token.kind -> _ node -> Cst.Node.element list
 (** [drop_through] over a view's children. *)
 
 val kid_tokens : (Token.kind -> bool) -> _ node -> Token.t list

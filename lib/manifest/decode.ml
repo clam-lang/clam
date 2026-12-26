@@ -31,8 +31,8 @@ let text ~rule of_string path value =
 let required key decode =
   let read path fields =
     let path = key :: path in
-    match List.assoc_opt key fields with
-    | Some value -> decode path value
+    match List.find_opt (fun (name, _) -> String.equal name key) fields with
+    | Some (_, value) -> decode path value
     | None -> Error (Missing_key (show path))
   in
   { keys = [ key ]; read }
@@ -45,7 +45,8 @@ let ( let+ ) fields f =
 
 let table { keys; read } path value =
   let* fields = typed ~expected:"a table" Otoml.get_table path value in
-  match List.find_opt (fun (key, _) -> not (List.mem key keys)) fields with
+  let is_known (key, _) = List.exists (String.equal key) keys in
+  match List.find_opt (fun field -> not (is_known field)) fields with
   | Some (key, _) -> Error (Unknown_key (show (key :: path)))
   | None -> read path fields
 

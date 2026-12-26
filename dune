@@ -5,3 +5,10 @@
  (name default)
  (deps
   (alias_rec install)))
+
+; What `Stdx.List` says is not to be used is an error, and not only a warning.
+
+(env
+ (_
+  (flags
+   (:standard -alert ++slow_search))))

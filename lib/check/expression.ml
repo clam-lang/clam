@@ -478,7 +478,8 @@ let rec is_method st (token : Token.t) (ty : Ty.t) =
   | (Struct id | Union id), Some name ->
       Option.is_none (incomplete st ty)
       && Option.is_none (find_member st id name)
-  | Slice _, Some name -> not (List.mem name [ "len"; "ptr" ])
+  | Slice _, Some ("len" | "ptr") -> false
+  | Slice _, Some _ -> true
   | Abstract _, _ -> true
   | ( ( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr | Struct _
       | Union _ | Enum_union _ | Function _ | Enum _ | Array _ | Slice _ | Error

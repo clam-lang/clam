@@ -57,7 +57,7 @@ end
 
 module Variable = struct
   let name = ident
-  let initializer_ n = n |> after [ Token.Eq ] |> first expr
+  let initializer_ n = n |> after Token.Eq |> first expr
 end
 
 module Var_decl = struct

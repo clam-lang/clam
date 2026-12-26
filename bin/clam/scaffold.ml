@@ -48,7 +48,9 @@ let make_repository directory =
 let ignores_target text =
   String.split_on_char '\n' text
   |> List.exists (fun line ->
-      List.mem (String.trim line) [ "target"; "target/"; "/target"; "/target/" ])
+      match String.trim line with
+      | "target" | "target/" | "/target" | "/target/" -> true
+      | _ -> false)
 
 let ignore_target directory =
   let path = Path.(directory / ".gitignore") in

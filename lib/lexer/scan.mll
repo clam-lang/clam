@@ -119,6 +119,9 @@ let number_problem s ~valid ~body =
   let starts prefix =
     s |> String.lowercase_ascii |> String.starts_with ~prefix
   in
+  let rest_is_exponent =
+    match rest with "e" | "E" | "p" | "P" -> true | _ -> false
+  in
   let rest_starts f = rest <> "" && f rest.[0] in
   let plain_digits =
     s |> String.take valid |> String.for_all (fun c -> is_digit c || c = '\'')
@@ -133,7 +136,7 @@ let number_problem s ~valid ~body =
     "invalid digit for a constant that starts with `0`, which is octal"
   else if rest_starts (Char.equal '_') then
     "digits are separated with `'`, as in `1'000`"
-  else if List.mem rest [ "e"; "E"; "p"; "P" ] then
+  else if rest_is_exponent then
     "expected at least one digit in the exponent"
   else
     Format.asprintf "invalid suffix `%s`"

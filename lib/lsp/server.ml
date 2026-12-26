@@ -40,7 +40,9 @@ module Rpc = Linol.Jsonrpc2.Make (Blocking)
 let agreed_encoding (params : Types.InitializeParams.t) =
   match params.capabilities.general with
   | Some { positionEncodings = Some offered; _ }
-    when List.mem Types.PositionEncodingKind.UTF8 offered ->
+    when List.exists
+           (function Types.PositionEncodingKind.UTF8 -> true | _ -> false)
+           offered ->
       `UTF8
   | Some _ | None -> `UTF16
 

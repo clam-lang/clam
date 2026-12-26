@@ -100,26 +100,29 @@ type kind =
   | String_literal
   | Other
 
+module Codes = Map.Make (Int)
+
 let kinds =
-  [
-    (T.function_decl, Function);
-    (T.var_decl, Variable);
-    (T.typedef_decl, Typedef);
-    (T.struct_decl, Struct);
-    (T.union_decl, Union);
-    (T.enum_decl, Enum);
-    (T.enum_constant_decl, Enumerator);
-    (T.field_decl, Field);
-    (T.macro_definition, Macro);
-    (T.reference, Reference);
-    (T.unexposed_expr, Wrapper);
-    (T.paren_expr, Wrapper);
-    (T.string_literal, String_literal);
-    (T.asm_label, Asm_label);
-  ]
+  Codes.of_list
+    [
+      (T.function_decl, Function);
+      (T.var_decl, Variable);
+      (T.typedef_decl, Typedef);
+      (T.struct_decl, Struct);
+      (T.union_decl, Union);
+      (T.enum_decl, Enum);
+      (T.enum_constant_decl, Enumerator);
+      (T.field_decl, Field);
+      (T.macro_definition, Macro);
+      (T.reference, Reference);
+      (T.unexposed_expr, Wrapper);
+      (T.paren_expr, Wrapper);
+      (T.string_literal, String_literal);
+      (T.asm_label, Asm_label);
+    ]
 
 let kind cursor =
-  List.assoc_opt (getf cursor T.cursor_kind) kinds
+  Codes.find_opt (getf cursor T.cursor_kind) kinds
   |> Option.value ~default:Other
 
 let children cursor =
@@ -231,27 +234,29 @@ type shape =
   | Invalid
   | Unknown_shape
 
-let integers : (int * Integer.t) list =
-  [
-    (T.char_u, Plain_char Unsigned);
-    (T.char_s, Plain_char Signed);
-    (T.schar, Ranked (Char, Signed));
-    (T.uchar, Ranked (Char, Unsigned));
-    (T.short_, Ranked (Short, Signed));
-    (T.ushort_, Ranked (Short, Unsigned));
-    (T.int_, Ranked (Int, Signed));
-    (T.uint_, Ranked (Int, Unsigned));
-    (T.long_, Ranked (Long, Signed));
-    (T.ulong_, Ranked (Long, Unsigned));
-    (T.longlong, Ranked (Long_long, Signed));
-    (T.ulonglong, Ranked (Long_long, Unsigned));
-  ]
+let integers =
+  Codes.of_list
+    ([
+       (T.char_u, Plain_char Unsigned);
+       (T.char_s, Plain_char Signed);
+       (T.schar, Ranked (Char, Signed));
+       (T.uchar, Ranked (Char, Unsigned));
+       (T.short_, Ranked (Short, Signed));
+       (T.ushort_, Ranked (Short, Unsigned));
+       (T.int_, Ranked (Int, Signed));
+       (T.uint_, Ranked (Int, Unsigned));
+       (T.long_, Ranked (Long, Signed));
+       (T.ulong_, Ranked (Long, Unsigned));
+       (T.longlong, Ranked (Long_long, Signed));
+       (T.ulonglong, Ranked (Long_long, Unsigned));
+     ]
+      : (int * Integer.t) list)
 
 (* Without the canonical type, which has lost what a pointee is marked with. *)
 let rec shape ty =
   let kind = getf ty T.ty_kind in
   let is other = kind = other in
-  match List.assoc_opt kind integers with
+  match Codes.find_opt kind integers with
   | Some integer -> Integer integer
   | None ->
       if is T.typedef_ then shape (F.underlying (F.declaration ty))
