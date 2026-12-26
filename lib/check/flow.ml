@@ -63,6 +63,16 @@ let goto t point =
 
 let arrive t point = go_on t (from_gotos t point t.here)
 
+let branch t (first_facts, check_first) (second_facts, check_second) =
+  let joined = point t in
+  go_on t first_facts;
+  let first = check_first () in
+  goto t joined;
+  go_on t second_facts;
+  let second = check_second () in
+  arrive t joined;
+  (first, second)
+
 let is_reachable t =
   match t.here.reach with Reachable -> true | Unreachable -> false
 

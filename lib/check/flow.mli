@@ -34,6 +34,10 @@ val arrive : t -> point -> unit
 val either : facts -> facts -> facts
 (** What holds when control comes from one or the other. *)
 
+val branch : t -> facts * (unit -> 'a) -> facts * (unit -> 'b) -> 'a * 'b
+(** Check the first and then the second, each from where its facts hold. Control
+    goes on from the end of either. *)
+
 val is_reachable : t -> bool
 
 (** {1 Falling through}
