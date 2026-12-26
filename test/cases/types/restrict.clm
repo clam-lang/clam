@@ -1,0 +1,63 @@
+type Point = struct { int x; int y; };
+type Fn = int(int);
+type Pointer = int*;
+type Node = struct { Node* restrict next; int restrict wrong; };
+type Either = union { int* restrict p; long restrict q; };
+
+int restrict at_module = 1;
+
+void take(int* p) {}
+void take_deep(int** p) {}
+void take_restrict(int* restrict* p) {}
+void take_any(void* p) {}
+void take_all(int*[] ps) {}
+int restrict result() { return 1; }
+void integer(int restrict x) {}
+void nothing() {}
+void function(Fn* restrict f, Fn*? restrict g) {}
+
+void f(int* restrict p, int*? restrict maybe, int** deep, int* restrict* q) {
+    restrict int* before = p;
+    restrict Point s = { 1, 2 };
+    bool restrict b = true;
+    double restrict d = 1;
+    int[2] restrict xs = { 1, 2 };
+    int[] restrict slice = xs;
+    void restrict* v = p;
+    restrict Fn* fn = nullptr;
+    Fn*[2] restrict fns;
+    int*? restrict? twice = p;
+    int* restrict? misplaced = p;
+    int restrict* restrict both = p;
+
+    take_deep(q);
+    take_deep(&p);
+    take_any(q);
+    int* restrict** deeper = &deep;
+    int* const restrict fixed = p;
+    fixed = p;
+    int** plain = &fixed;
+    int*[2] restrict all = { p, p };
+    take_all(all);
+    all[0] = 1;
+
+    restrict auto one = 1;
+    int[2] numbers = { 1, 2 };
+    restrict auto array = numbers;
+    restrict auto null = nullptr;
+    restrict auto function = &nothing;
+    restrict auto unset;
+    auto restrict pointer = p;
+    pointer = 1;
+    take_deep(&pointer);
+    const auto restrict kept = p;
+    kept = p;
+    auto copy = pointer;
+    take_deep(&copy);
+
+    *maybe = 1;
+    int* restrict unassigned;
+    *unassigned = 1;
+    (int restrict)1;
+    (int**)q;
+}

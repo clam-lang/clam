@@ -77,9 +77,11 @@ let collecting t f =
   t.diagnostics <- before;
   (result, found)
 
-let rejected t node diagnostic : Ty.t =
-  span node |> Option.iter (fun span -> report t (diagnostic span));
+let rejected_at t span diagnostic : Ty.t =
+  span |> Option.iter (fun span -> report t (diagnostic span));
   Error
+
+let rejected t node diagnostic = rejected_at t (span node) diagnostic
 
 let not_implemented t node what =
   rejected t node (fun span -> Diagnostic.not_implemented span what)
@@ -187,6 +189,10 @@ let qualified_function text span =
              text text);
       ]
     (Format.asprintf "a function type cannot be `%s`" text)
+
+let restrict_of_other ty span =
+  Diagnostic.error span ~label:"expected a pointer to an object"
+    (Format.asprintf "type `%a` cannot be `restrict`" Ty.pp ty)
 
 let invalid_underlying span ~label =
   Diagnostic.error span ~label "invalid underlying type for an enum"
@@ -512,16 +518,8 @@ let qualifiers_of (tokens : Token.t list) : Ty.qualifiers =
   {
     constness = (if has Const then Const else Mutable);
     volatility = (if has Volatile then Volatile else Stable);
+    restriction = (if has Restrict then Restrict else Unrestricted);
   }
-
-let qualifiers t node tokens =
-  tokens
-  |> List.filter (fun (token : Token.t) -> token.kind = Restrict)
-  |> List.iter (fun _ ->
-      ignore (not_implemented t node "the qualifier `restrict` is"));
-  qualifiers_of tokens
-
-let inferred_qualifiers t decl = qualifiers t decl (Var_decl.qualifiers decl)
 
 let array_of t ~at length (element : Ty.slot) =
   let rejected diagnostic =
@@ -544,18 +542,25 @@ let written_array t e element =
       array_of t ~at:(Cst.Node.span (expr_syntax e)) length element
   | None -> Ty.mutable_ Error
 
-let qualified t node qualifiers (slot : Ty.slot) =
-  match (Ty.qualifiers_text qualifiers, slot.ty) with
-  | Some qualifier, Function _ ->
-      Ty.mutable_ (rejected t node (qualified_function qualifier))
-  | (Some _ | None), _ -> Ty.qualify qualifiers slot
+let qualified t ~at (qualifiers : Ty.qualifiers) (slot : Ty.slot) =
+  match (qualifiers.restriction, Ty.qualifiers_text qualifiers, slot.ty) with
+  | Restrict, _, ty when not (Ty.can_be_restrict ty) ->
+      Ty.mutable_ (rejected_at t at (restrict_of_other ty))
+  | _, Some qualifier, Function _ ->
+      Ty.mutable_ (rejected_at t at (qualified_function qualifier))
+  | (Restrict | Unrestricted), (Some _ | None), _ -> Ty.qualify qualifiers slot
+
+let inferred t decl ~from ty =
+  let qualifiers = qualifiers_of (Var_decl.qualifiers decl) in
+  let at = Cst.Node.span (expr_syntax from) in
+  qualified t ~at qualifiers (Ty.mutable_ ty)
 
 (* [name] is for a struct that is the whole of the type. *)
 let rec structure t node ~name = function
   | Ty_specifier s -> specifier t ~name s
-  | Ty_qualified { qualifiers = tokens; ty } ->
-      let qualifiers = qualifiers t node tokens in
-      structure t node ~name ty |> qualified t node qualifiers
+  | Ty_qualified { qualifiers; ty } ->
+      structure t node ~name ty
+      |> qualified t ~at:(span node) (qualifiers_of qualifiers)
   | Ty_pointer { pointee; _ } -> pointer (structure t node ~name:None pointee)
   | Ty_optional { suffix; inner } ->
       Ty.mutable_ (optional t suffix (structure t node ~name:None inner))

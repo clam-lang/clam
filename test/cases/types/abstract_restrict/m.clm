@@ -1,0 +1,4 @@
+type T = int*;
+int value = 1;
+T make() { T restrict made = &value; return made; }
+void take(T* t) {}

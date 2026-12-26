@@ -166,6 +166,7 @@ module Functions (F : Ctypes.FOREIGN) = struct
   let alignment = of_type "clang_Type_getAlignOf" llong
   let is_const = of_type "clang_isConstQualifiedType" uint
   let is_volatile = of_type "clang_isVolatileQualifiedType" uint
+  let is_restrict = of_type "clang_isRestrictQualifiedType" uint
 
   let argument =
     foreign "clang_getArgType" (Types.ty @-> uint @-> returning Types.ty)

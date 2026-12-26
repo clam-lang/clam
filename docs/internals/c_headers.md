@@ -12,6 +12,7 @@
 ## Types
 
 - A pointer is `T*?` unless it is marked `_Nonnull`.
+- `const`, `volatile` and `restrict` are kept as the header has them (`qualifiers`). Those of a parameter itself are not in the type of its function, so `char *restrict` in `strcpy` takes any `char*?`.
 - libclang gives a parameter the type it is written with, so `parameter` has an array or a function be a pointer.
 - A struct is a `Ty.Struct` and a union a `Ty.Union`. Either has a body when each member can be used and is where C puts it with some `#pragma pack`, or none (`packing_of`). `has_layout` works out where that is, bit-fields too, and compares it with what clang says, so any other attribute that moves a member leaves the type with no body. One with no body can still be pointed to (`Elaborate.incomplete`). An anonymous member is a field with no name.
 - All imports share the bodies, so a struct that one header only declares is complete for every module read after another header has given its members.

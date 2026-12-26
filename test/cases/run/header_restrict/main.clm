@@ -1,0 +1,16 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+int main() {
+    int[2] xs = { 1, 2 };
+    struct own::holder holder = { &xs[1] };
+    own::restricted p = &xs[0];
+    int*? plain = &xs[1];
+    int*? restrict* at = &own::shared;
+    c::printf(c"%d %d %d\n", own::first(&p), own::first(&plain), own::first(at));
+    int*?[2] all = { holder.data, p };
+    c::printf(c"%d %d\n", own::in_brackets(1, &xs[0]), own::each(&all[0]));
+    int(int, int*?)* function = own::in_brackets;
+    c::printf(c"%d\n", function(0, holder.data));
+    return 0;
+}

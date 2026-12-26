@@ -1,0 +1,4 @@
+error: type `T` cannot be `restrict`
+    ┌─ main.clm:4:8
+  4 │  void g(m::T restrict* p) {}
+    │         ^^^^^^^^^^^^^^ expected a pointer to an object

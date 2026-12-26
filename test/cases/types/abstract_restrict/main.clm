@@ -1,0 +1,5 @@
+module m = #include "m";
+
+void f(m::T* restrict p) { m::take(p); }
+void g(m::T restrict* p) {}
+type S = struct { m::T* restrict fine; m::T* restrict[2] all; };

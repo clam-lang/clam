@@ -37,7 +37,6 @@ void f(volatile int* p, const volatile int* cp, volatile int[] xs, int** pp,
     int* volatile? wrong = a;
     int*? const volatile? twice = a;
     volatile Fn* fn = nullptr;
-    int* restrict r = a;
 
     p = a;
     cp = p;

@@ -143,6 +143,7 @@ parameter-type:
 - `const` is placed as in C. Before or after a *type-specifier* it qualifies that type: `const char*` and `char const*` are pointers to `const char`, and `const char[]` is a slice of `const char`. After a `*`, `[]`, `[N]` or `?` it qualifies that level: `char* const` is a `const` pointer to `char`, and `char* const*` is a pointer to one. A `const` optional pointer is `char*? const`, and `char* const?` is an error.
 - The type in a *type-definition* cannot itself be `const` or `volatile`, though C allows it in a `typedef`: `type T = const int;`, `type T = char* const;` and `type T = const int[3];` are errors. What it points to can be, as in `type T = const char*;` or `type T = const char[];`. The name of a C `typedef` keeps the qualifiers that C gave it.
 - `volatile` is C23's, and is placed where `const` can be. Each read and write of what is `volatile` happens, once and in the order of evaluation (section 4). An initializer is a write, and `++x` does not read `x` again after it. A copy of what is `volatile` is not.
+- `restrict` is C23's (6.7.4), and is placed where `const` can be. It qualifies a pointer to an object, which can be optional, or an array of such pointers: `int* restrict p` and `int*? restrict p`. On any other type it is an error, such as a pointer to a function, a slice or an abstract type. The compiler does not check that a program keeps the promise.
 
 ### Predeclared types
 
@@ -188,7 +189,7 @@ parameter-type:
 
 - `R(P1, P2)` is the type of a function that takes `P1` and `P2` and returns `R`. `R()` takes no parameters. A parameter name in a function type has no meaning.
 - A function type is not the type of any value. It has no size, and it appears only as the type a function pointer points to.
-- A function type is not qualified: `const` or `volatile` on one is an error. The type that defines an abstract type (section 6) cannot be a function type.
+- A function type is not qualified: `const`, `volatile` or `restrict` on one is an error. The type that defines an abstract type (section 6) cannot be a function type.
 - `R(P1, P2)*` is a pointer to such a function, and is never null. `R(P1, P2)*?` may be null and has the representation of the C function pointer.
 
 ### Structs and `void`
@@ -460,7 +461,7 @@ type-argument:
 A cast has C23's semantics:
 
 - Between arithmetic types it makes the conversion that an assignment would (see Arithmetic): `(uint8_t)300` is 44 and `(int)3.7` is 3. An enum converts to an arithmetic type as a value of its underlying type.
-- It converts any object pointer type to any other, any pointer to a function to any other, and an integer to a pointer and back, as C23 does (6.3.2.3). It can remove `const` and `volatile`.
+- It converts any object pointer type to any other, any pointer to a function to any other, and an integer to a pointer and back, as C23 does (6.3.2.3). It can remove `const`, `volatile` and `restrict`.
 - `(void)x` evaluates `x` and discards it.
 - What coerces to `T` can be converted to it.
 - It never removes a check for null: a pointer that may be null, or an integer, converts only to a type that may be null too. `(int*)malloc(n)` is an error, written `(int*?)malloc(n)` and then tested, or `(int*)malloc(n)!`. An address is `((Reg*?)0x40000000)!`. The same holds for pointers to functions, and for a pointer that is behind another, so an `int*?*` does not convert to `int**`. What a function takes and returns is not compared, and `void*` says nothing of what it points to.
@@ -475,7 +476,7 @@ A coercion is a conversion the compiler inserts. These are all of them, besides 
 |---|---|
 | `T*` | `T*?` |
 | `R(P)*` | `R(P)*?` |
-| `T` | `const T` or `volatile T`, at any level of a pointer or slice type where C23 allows it |
+| `T` | `T` with `const`, `volatile` or `restrict`, at any level of a pointer or slice type where C23 allows it |
 | any object pointer type | `void*` |
 | any optional object pointer type | `void*?` |
 | `T[N]` | `T[]` |

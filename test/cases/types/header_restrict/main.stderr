@@ -1,0 +1,10 @@
+error: mismatched types
+    ┌─ main.clm:4:16
+  4 │      int*?* a = &own::shared;
+    │                 ^^^^^^^^^^^^ expected `int*?*`, found `int*? restrict*`
+    = note: a conversion cannot remove `restrict`
+error: mismatched types
+    ┌─ main.clm:5:16
+  5 │      int*?* b = &own::device.data;
+    │                 ^^^^^^^^^^^^^^^^^ expected `int*?*`, found `int*? restrict*`
+    = note: a conversion cannot remove `restrict`

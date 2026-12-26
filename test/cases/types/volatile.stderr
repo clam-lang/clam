@@ -88,7 +88,3 @@ error: a function type cannot be `volatile`
  39 │      volatile Fn* fn = nullptr;
     │      ^^^^^^^^^^^^ function type
     = help: write a `volatile` pointer to a function as `R(P)* volatile`
-error: the qualifier `restrict` is not implemented yet
-    ┌─ volatile.clm:40:5
- 40 │      int* restrict r = a;
-    │      ^^^^^^^^^^^^^ 

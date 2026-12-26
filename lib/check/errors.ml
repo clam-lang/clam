@@ -71,13 +71,13 @@ let rec pointee_qualifiers ({ ty; qualifiers } : Ty.slot) : Ty.qualifiers =
 let lost_qualifiers ~expected ~found =
   let kept = pointee_qualifiers (Ty.mutable_ expected)
   and had = pointee_qualifiers found in
-  let const =
-    if had.constness <> kept.constness && had.constness = Const then [ "const" ]
-    else []
-  in
-  if had.volatility <> kept.volatility && had.volatility = Volatile then
-    const @ [ "volatile" ]
-  else const
+  [
+    (had.constness = Const && kept.constness = Mutable, "const");
+    (had.volatility = Volatile && kept.volatility = Stable, "volatile");
+    (had.restriction = Restrict && kept.restriction = Unrestricted, "restrict");
+  ]
+  |> List.filter_map (fun (is_lost, name) ->
+      if is_lost then Some name else None)
 
 (* A character of a C string, which can be `const`. *)
 let is_char ({ ty; _ } : Ty.slot) =
