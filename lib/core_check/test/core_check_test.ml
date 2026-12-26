@@ -162,3 +162,34 @@ let%expect_test "a value of an abstract type" =
           ({ (local (Pointer (Abstract other))) with index = 10 }, Some value)));
   [%expect
     {| f#0: expected `queue::Queue#0*`, found `stack::Stack#0*` in `queue::Queue#0* %10 = %9;` |}]
+
+let%expect_test "a call through a pointer to a function" =
+  let src = "int g(int a) { return a; } int(int)* f() { return g; }" in
+  let ({ functions; _ } : t) = lowered src in
+  let ({ symbol; _ } : fn) = List.hd functions in
+  let g : signature =
+    { params = [ Integer int ]; result = Integer int; is_variadic = false }
+  in
+  let other : signature =
+    { params = [ Bool ]; result = Floating Double; is_variadic = false }
+  in
+  let call pointer arg ty _ =
+    let result : local = { index = 9; name = None; ty } in
+    [ Call { result = Some result; callee = Through pointer; args = [ arg ] } ]
+  in
+  let pointer signature =
+    Constant (Function { global = Native symbol; signature })
+  in
+  let yes = Constant (Bool_value true) in
+  with_body src (call (pointer g) (number int 1) (Integer int));
+  [%expect {| ok |}];
+  with_body src (call (pointer g) yes (Integer int));
+  [%expect {| g#0: expected `int`, found `bool` in `int %9 = (&g#0)(true);` |}];
+  with_body src (call (pointer g) (number int 1) (Floating Double));
+  [%expect
+    {| g#0: expected `int`, found `double` in `double %9 = (&g#0)(1);` |}];
+  with_body src (call (pointer other) yes (Floating Double));
+  [%expect {| g#0: expected `int(int)*`, found `double(bool)*` in `&g#0` |}];
+  with_body src (call (number int 1) (number int 1) (Integer int));
+  [%expect
+    {| g#0: expected a pointer to a function, found `int` in `int %9 = 1(1);` |}]

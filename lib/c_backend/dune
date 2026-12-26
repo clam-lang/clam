@@ -12,7 +12,8 @@
   zarith
   target
   operator
-  core))
+  core
+  core_type))
 
 ; The two files as strings, so that the compiler has them in it.
 

@@ -60,15 +60,23 @@ let rec pp_ty naming ppf = function
   | Bool -> Format.pp_print_string ppf "bool"
   | Pointer ty -> Format.fprintf ppf "%a*" (pp_ty naming) ty
   | Void -> Format.pp_print_string ppf "void"
-  | Function_pointer -> Format.pp_print_string ppf "function*"
+  | Function_pointer signature ->
+      Format.fprintf ppf "%a%a*" (pp_ty naming) signature.result
+        (pp_params naming) signature
   | Adt id -> pp_adt naming ppf id
   | Abstract symbol -> pp_abstract naming ppf symbol
   | (Array _ | Slice _) as ty ->
       Format.fprintf ppf "%a%a" (pp_ty naming) (innermost ty) pp_brackets ty
 
+and pp_params naming ppf { params; is_variadic; result = _ } =
+  Format.fprintf ppf "(%a%s)"
+    (pp_commas (pp_ty naming))
+    params
+    (if is_variadic then ", ..." else "")
+
 and innermost = function
   | Array { element; _ } | Slice element -> innermost element
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
     | Adt _ | Abstract _ ) as ty ->
       ty
 
@@ -76,15 +84,9 @@ and pp_brackets ppf = function
   | Array { element; length } ->
       Format.fprintf ppf "[%d]%a" length pp_brackets element
   | Slice element -> Format.fprintf ppf "[]%a" pp_brackets element
-  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer | Adt _
-  | Abstract _ ->
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
+  | Adt _ | Abstract _ ->
       ()
-
-let pp_params naming ppf { params; is_variadic; result = _ } =
-  Format.fprintf ppf "(%a%s)"
-    (pp_commas (pp_ty naming))
-    params
-    (if is_variadic then ", ..." else "")
 
 (* Names *)
 
@@ -142,7 +144,7 @@ let rec pp_constant naming ppf = function
   | Floating_value { value; _ } -> Floating.pp_value ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null _ -> Format.pp_print_string ppf "nullptr"
-  | Function global -> Format.fprintf ppf "&%a" (pp_global naming) global
+  | Function { global; _ } -> Format.fprintf ppf "&%a" (pp_global naming) global
   | Address address -> pp_address naming ppf address
   | Text { units; _ } -> pp_units ppf units
   | Struct_value values | Array_value values ->
@@ -294,9 +296,7 @@ let pp_callee naming ppf = function
       Format.fprintf ppf "value[%s]" text
   | Header_expression { text; gives = Pointer_to_place } ->
       Format.fprintf ppf "place[%s]" text
-  | Through { pointer; signature } ->
-      Format.fprintf ppf "(%a as %a%a)" (pp_expr naming) pointer (pp_ty naming)
-        signature.result (pp_params naming) signature
+  | Through pointer -> pp_operand Postfix naming ppf pointer
 
 let failure_text = function
   | No_enumerator -> "no enumerator"

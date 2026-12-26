@@ -35,40 +35,40 @@ let expect_kind kind found =
 let size = Integer Integer.size
 
 let is_pointer = function
-  | Pointer _ | Function_pointer -> true
+  | Pointer _ | Function_pointer _ -> true
   | Void | Integer _ | Floating _ | Bool | Adt _ | Abstract _ | Array _
   | Slice _ ->
       false
 
 let is_integer = function
   | Integer _ -> true
-  | Floating _ | Bool | Pointer _ | Void | Function_pointer | Adt _ | Abstract _
-  | Array _ | Slice _ ->
+  | Floating _ | Bool | Pointer _ | Void | Function_pointer _ | Adt _
+  | Abstract _ | Array _ | Slice _ ->
       false
 
 let is_floating = function
   | Floating _ -> true
-  | Integer _ | Bool | Pointer _ | Void | Function_pointer | Adt _ | Abstract _
-  | Array _ | Slice _ ->
+  | Integer _ | Bool | Pointer _ | Void | Function_pointer _ | Adt _
+  | Abstract _ | Array _ | Slice _ ->
       false
 
 let expect_integer ty = if not (is_integer ty) then expect_kind "an integer" ty
 let expect_pointer ty = if not (is_pointer ty) then expect_kind "a pointer" ty
 
 let expect_comparable = function
-  | Integer _ | Floating _ | Bool | Pointer _ | Function_pointer -> ()
+  | Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ -> ()
   | (Void | Adt _ | Abstract _ | Array _ | Slice _) as ty ->
       expect_kind "a number, a `bool`, or a pointer" ty
 
 let expect_aggregate = function
   | Void | Adt _ | Array _ -> ()
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Function_pointer | Abstract _
-    | Slice _ ) as ty ->
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _
+    | Abstract _ | Slice _ ) as ty ->
       expect_kind "`void`, an array, a struct or a union" ty
 
 let expect_pointee = function
   | Pointer _ -> ()
-  | ( Integer _ | Floating _ | Bool | Void | Function_pointer | Adt _
+  | ( Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
     | Abstract _ | Array _ | Slice _ ) as ty ->
       expect_kind "a pointer to a value" ty
 
@@ -76,13 +76,13 @@ let expect_pointee = function
 let rec expect_value = function
   | Abstract _ as ty -> expect_kind "a type whose size is known" ty
   | Array { element; _ } -> expect_value element
-  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer | Adt _
-  | Slice _ ->
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
+  | Adt _ | Slice _ ->
       ()
 
 let expect_slice = function
   | Slice _ -> ()
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
     | Adt _ | Abstract _ | Array _ ) as ty ->
       expect_kind "a slice" ty
 
@@ -90,7 +90,7 @@ let is_castable ~from ~into =
   match into with
   | Integer _ -> is_pointer from || is_integer from || from = Bool
   | Floating _ -> is_integer from || is_floating from || from = Bool
-  | Pointer _ | Function_pointer -> is_pointer from || is_integer from
+  | Pointer _ | Function_pointer _ -> is_pointer from || is_integer from
   | Void | Bool | Adt _ | Abstract _ | Array _ | Slice _ -> false
 
 (* Structs, unions and enum unions *)
@@ -102,7 +102,7 @@ let body env id =
 
 let body_of env = function
   | Adt id -> body env id
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
     | Abstract _ | Array _ | Slice _ ) as ty ->
       expect_kind "a struct, a union, or an enum union" ty
 
@@ -210,7 +210,7 @@ and place env p : ty =
   Core_type.of_place p
 
 and parts_of_expr env = function
-  | Constant constant -> scalar constant
+  | Constant constant -> scalar env constant
   | Load p | Address_of p -> ignore (place env p)
   | Member_of { value; member; ty } ->
       expect_member env (expr env value) member ty
@@ -278,7 +278,7 @@ and parts_of_place env : place -> unit = function
       expect size (expr env index);
       match place env array with
       | Array _ -> ()
-      | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer
+      | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
         | Adt _ | Abstract _ | Slice _ ) as ty ->
           expect_kind "an array" ty)
 
@@ -297,9 +297,15 @@ and arith env op ty lhs rhs =
   | Add | Sub | Mul | Div | Rem | Bit_and | Bit_xor | Bit_or ->
       expect (Integer ty) rhs
 
-and scalar = function
-  | Integer_value _ | Floating_value _ | Bool_value _ | Function _ | Text _ ->
-      ()
+and scalar env = function
+  | Integer_value _ | Floating_value _ | Bool_value _ | Text _ -> ()
+  | Function { global = (Native _ | C_symbol _) as global; signature } ->
+      expect
+        (Function_pointer (function_signature env global))
+        (Function_pointer signature)
+  | Function { global = Header_function _; _ } -> ()
+  | Function { global = Header_variable _; _ } ->
+      disagrees "a variable is not a function"
   | Null ty -> expect_pointer ty
   | Address _ | Struct_value _ | Union_value _ | Case_value _ | Array_value _
   | Zero_value | Slice_value _ ->
@@ -337,7 +343,7 @@ let rec constant env ty value =
 and parts_of_constant env ty = function
   | (Integer_value _ | Floating_value _ | Bool_value _ | Null _ | Function _) as
     value ->
-      scalar value;
+      scalar env value;
       expect ty (Core_type.of_expr (Constant value))
   | Text _ as value -> expect_address ty (Core_type.of_expr (Constant value))
   | Address address -> expect_address ty (address_ty env address)
@@ -409,9 +415,12 @@ let call env result callee args =
       let params = List.map (fun (ty, _) -> ty) params in
       arguments params args ~extra:Allowed
   | Direct global -> signature (function_signature env global)
-  | Through { pointer; signature = called } ->
-      expect Function_pointer (expr env pointer);
-      signature called
+  | Through pointer -> (
+      match expr env pointer with
+      | Function_pointer called -> signature called
+      | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Adt _ | Abstract _
+        | Array _ | Slice _ ) as ty ->
+          expect_kind "a pointer to a function" ty)
   | Header_expression _ -> arguments [] args ~extra:Not_allowed
 
 let rec stmt env s =
