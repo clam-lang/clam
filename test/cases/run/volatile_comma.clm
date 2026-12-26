@@ -1,0 +1,14 @@
+module c = #include "<stdio.h>";
+
+type S = struct { volatile int* p; int n; };
+
+int read(volatile int* q) { return *(S){ q, 1 }.p; }
+void write(volatile int* q) { *(S){ q, 1 }.p = 7; }
+
+int main() {
+    volatile int x = 3;
+    int before = read(&x);
+    write(&x);
+    c::printf(c"%d %d\n", before, x);
+    return 0;
+}

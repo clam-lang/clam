@@ -8,7 +8,7 @@ extern void clam_volatile_switch_pointed(struct clam_volatile_switch_Shape*);
 
 long clam_volatile_switch_copied(struct clam_volatile_switch_Shape* clam_0_s) {
     struct clam_volatile_switch_Shape* clam_2_tmp = clam_0_s;
-    struct clam_volatile_switch_Shape clam_3_tmp = (*(volatile typeof(*clam_2_tmp)*)clam_2_tmp);
+    struct clam_volatile_switch_Shape clam_3_tmp = CLAM_VOLATILE(*clam_2_tmp);
     switch (clam_3_tmp.clam_tag) {
         case 0: goto clam_end_4;
         case 1: goto clam_end_6;
@@ -36,7 +36,7 @@ long clam_volatile_switch_copied(struct clam_volatile_switch_Shape* clam_0_s) {
 
 void clam_volatile_switch_pointed(struct clam_volatile_switch_Shape* clam_10_s) {
     struct clam_volatile_switch_Shape* clam_12_tmp = clam_10_s;
-    struct clam_volatile_switch_Shape clam_13_tmp = (*(volatile typeof(*clam_12_tmp)*)clam_12_tmp);
+    struct clam_volatile_switch_Shape clam_13_tmp = CLAM_VOLATILE(*clam_12_tmp);
     switch (clam_13_tmp.clam_tag) {
         case 0: goto clam_end_14;
         default: goto clam_end_16;
@@ -44,7 +44,7 @@ void clam_volatile_switch_pointed(struct clam_volatile_switch_Shape* clam_10_s) 
     clam_end_14:;
     {
         int* clam_15_n = (&(*clam_12_tmp).clam_0);
-        (*(volatile typeof(*clam_15_n)*)clam_15_n) = 1;
+        CLAM_VOLATILE(*clam_15_n) = 1;
         goto clam_end_11;
     }
     clam_end_16:;

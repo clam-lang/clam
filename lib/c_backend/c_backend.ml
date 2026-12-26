@@ -328,17 +328,11 @@ and pp_place tags ppf : place -> unit = function
 
 (* C23 makes an access through a `volatile` lvalue a volatile one, whatever the
    object was declared as. A bit-field has no address, so it is the outermost
-   place that is seen as `volatile`. *)
+   place that is seen as `volatile`, by a macro in `clam.h`. *)
 and pp_volatile tags ppf : place -> unit = function
-  | (Local _ | Global _) as place ->
-      Format.fprintf ppf "(*(volatile typeof(%a)*)&%a)" (pp_place tags) place
-        (pp_place tags) place
-  | Deref e ->
-      Format.fprintf ppf "(*(volatile typeof(*%a)*)%a)" (pp_expr tags) e
-        (pp_expr tags) e
-  | Pointed_element (pointer, index) ->
-      Format.fprintf ppf "((volatile typeof(*%a)*)%a)[%a]" (pp_expr tags)
-        pointer (pp_expr tags) pointer (pp_expr tags) index
+  | (Local _ | Global _ | Pointed_element _) as place ->
+      Format.fprintf ppf "CLAM_VOLATILE(%a)" (pp_place tags) place
+  | Deref e -> Format.fprintf ppf "CLAM_VOLATILE(*%a)" (pp_expr tags) e
   | Member { place; member; _ } | Payload { place; member; _ } ->
       Format.fprintf ppf "%a.%a" (pp_volatile tags) place pp_member member
   | Tag { place; _ } ->
