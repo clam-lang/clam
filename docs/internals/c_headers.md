@@ -21,15 +21,92 @@
 
 ## Macros
 
-The macros with no parameters are found in a first reading. A second (`second_reading`) has functions after the headers, each on one line, and what has an error in its line is not valid.
+`#define LIMIT (3 + 4)` says only that a word is replaced by some text. To use `own::LIMIT`, the checker needs its type, and its value if it is a constant. Finding them means parsing the text as C and checking its types, and clang does that, not us.
 
-- `void clam_value_0(void) { __auto_type value = (EOF); }` gives the type, and the value of a number or a string. A macro with an error here is no expression and is left out.
-- `clam_constant_0` has the macro as the initializer of a `static` variable. A number is a constant only if this is valid, as clang gives a value for `(f(), 3)` too, and the call would be lost.
-- `clam_null_0` is valid only for a null pointer constant.
-- A macro that is only the name of a function or variable, as `stdout` is, is that function or variable.
-- Any other is an `Interface.Expression`. `clam_place_0` is valid if it has an address, and `clam_result_0` if a function can return its value. One that is neither is `Not_implemented`.
-- `clam_text_0` has the expansion of the macro as a string. `clam_elsewhere_0` has it again after a `#line` that names another file. If the two differ, as for `__LINE__` and `__FILE__`, the macro depends on where it is used and is `Not_implemented`.
-- `clam_outside_0` has the macro outside of any function. One that is an error there, as `__func__` is, is `Not_implemented` too, since it would be the name of a probe.
+libclang has no call for the type or the value of a macro. The preprocessor has replaced every macro before clang builds a tree, and a definition is listed with only its name and its tokens. So we write C that uses the macro, have clang read it, and ask about that. Such a piece of C is a **probe**. No probe is ever compiled or run.
+
+### The two readings
+
+1. `import` reads the headers alone. Their declarations come from this one, and the names of the macros without parameters (`macros_of`).
+2. `second_reading` reads the headers again with the probes after them (`probes_of`), one set for each macro. Each probe is a function on a line of its own.
+
+A probe answers in one of two ways. Some have a tree to look at, for a type or a value. For most, all that matters is whether the line has an error. `valid_functions` keeps the probes that have none, as `import.valid`.
+
+### An example
+
+```c
+static int tick(void) { return ++ticks; }
+#define SUM (1 + 2)
+#define TICK (tick(), 3)
+```
+
+The first probe declares a variable whose type is that of its initializer:
+
+```c
+void clam_value_0(void) { __auto_type value = (TICK); }
+```
+
+Clang gives this tree:
+
+```
+FunctionDecl 'clam_value_0'
+  VarDecl 'value'  type 'int'
+    ParenExpr
+      BinaryOperator ','
+        CallExpr 'tick'  type 'int'
+        IntegerLiteral   type 'int'
+```
+
+`variable_inside` finds the `VarDecl`. Its type is the type of the macro, and `clang_Cursor_Evaluate` gives its value, 3. If the line has an error, as for `#define T int`, the macro is no expression and is left out.
+
+The value is not enough. Clang folds what it can, and to fold `a, b` it needs only `b`, so `TICK` and `SUM` both give 3 and nothing says that a call was skipped. The second probe asks whether C takes the macro for a constant, which the initializer of a `static` variable must be:
+
+```c
+void clam_constant_0(void) { static __auto_type value = (TICK); }
+```
+
+This is an error for `TICK` and not for `SUM`. So `SUM` is the constant 3, and `TICK` is an expression that is evaluated at each use.
+
+### The probes
+
+| Probe, for a macro `M` | What it tells |
+|---|---|
+| `void clam_value_0(void) { __auto_type value = (M); }` | valid: it is an expression. The type and the value are those of `value`. |
+| `void clam_constant_0(void) { static __auto_type value = (M); }` | valid: its value can be used in place of it |
+| `void clam_null_0(void) { _Generic(1 ? (M) : (int*)0, int*: 0); }` | valid, and it is a `void*` or a `nullptr_t`: it is a null pointer constant |
+| `typeof((M))* clam_place_0(void) { return &(M); }` | valid: it has an address, as `errno` does |
+| `typeof(((void)0, (M))) clam_result_0(void) { return (M); }` | valid: a function can return its value |
+| `void clam_text_0(void) { __auto_type text = CLAM_TEXT_OF(M); }` | the string literal is its expansion |
+| `void clam_elsewhere_0(void) { ... }`, the same after `#line 1 "clam-elsewhere.c"` | another expansion than that of `clam_text_0`: it depends on where it is written |
+| `void clam_outside_0(typeof((M))* value);` | an error: it means something only inside a function |
+
+The last two are for `__LINE__` and `__func__`, which would give the line and the name of a probe. `__LINE__`, `__FILE__` and `__COUNTER__` are gone from an expansion, so two expansions in different places are compared. `__func__` is no macro and is still in the text, but `-Werror=predefined-identifier-outside-function` makes it an error outside of a function. `__BASE_FILE__` is not found, as `#line` does not change it.
+
+`clam_constant_0` alone would nearly do in place of `clam_value_0`: in the headers of the system, the result is the same without the second. But then a macro with `__func__` in a call is not told from one that is no expression, and its error would not say why.
+
+### What a macro becomes
+
+`macro` decides, in this order:
+
+1. `clam_value` is not valid: it is left out.
+2. The initializer is only the name of a function or a variable, as for `stdout` on macOS: it is another name for that.
+3. It depends on where it is used (`depends_on_place`): `Not_implemented`.
+4. It has a value (`macro_constant`): a constant. For a number, `clam_constant` must be valid too.
+5. Otherwise it is an `Interface.Expression` with the text of its expansion (`macro_expression`): a place if `clam_place` is valid, a value if `clam_result` is, and `Not_implemented` if neither is.
+
+### The calls of libclang
+
+| To | `Clang` | libclang |
+|---|---|---|
+| read C from memory, as a file that need not exist | `parse` | `clang_parseTranslationUnit` with a `CXUnsavedFile`. `CXTranslationUnit_DetailedPreprocessingRecord` has the tree list the definitions of macros. |
+| list the errors | `errors` | `clang_getNumDiagnostics`, `clang_getDiagnostic`, `clang_getDiagnosticSeverity`, `clang_getDiagnosticSpelling` |
+| find the line of an error or a probe | `place` | `clang_getDiagnosticLocation` or `clang_getCursorLocation`, then `clang_getExpansionLocation`. This is the line of the probe and not of the `#define`, and a `#line` does not change it. |
+| walk the tree | `declarations`, `children` | `clang_getTranslationUnitCursor`, `clang_visitChildren` |
+| tell what a node is, and its name | `kind`, `name` | the `kind` of the `CXCursor`, `clang_getCursorSpelling`. For a string literal this is its text. |
+| skip macros with parameters | `is_function_like` | `clang_Cursor_isMacroFunctionLike` |
+| get a type | `type_`, `shape` | `clang_getCursorType`, then `clang_getPointeeType` and the like |
+| get what a name stands for | `referenced` | `clang_getCursorReferenced` |
+| get the value of a variable's initializer | `integer_value`, `floating_value` | `clang_Cursor_Evaluate`, which is null if clang cannot fold it. Then `clang_EvalResult_getKind`, and by the kind `clang_EvalResult_isUnsignedInt` with `clang_EvalResult_getAsUnsigned` or `clang_EvalResult_getAsLongLong`, or `clang_EvalResult_getAsDouble`. |
 
 ## Use
 
