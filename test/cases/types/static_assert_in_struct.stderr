@@ -1,0 +1,44 @@
+error: static assertion failed
+    ┌─ static_assert_in_struct.clm:2:19
+  2 │      static_assert(1 == 2);
+    │                    ^^^^^^ this is false
+error: static assertion failed: one is not two
+    ┌─ static_assert_in_struct.clm:4:19
+  4 │      static_assert(1 == 2, "one is not two");
+    │                    ^^^^^^ this is false
+error: attempt to use a non-constant value in the condition of a `static_assert`
+    ┌─ static_assert_in_struct.clm:5:19
+  5 │      static_assert("abc"[0]);
+    │                    ^^^^^^^^ non-constant value
+error: mismatched types
+    ┌─ static_assert_in_struct.clm:6:19
+  6 │      static_assert(1.5);
+    │                    ^^^ expected an integer, found `double`
+error: evaluation of the condition of a `static_assert` failed
+    ┌─ static_assert_in_struct.clm:7:19
+  7 │      static_assert(1 / 0);
+    │                    ^^^^^ this divides by zero
+error: a name in the condition of a `static_assert` is not implemented yet
+    ┌─ static_assert_in_struct.clm:8:19
+  8 │      static_assert(missing == 1);
+    │                    ^^^^^^^ 
+error: static assertion failed: in an anonymous struct
+    ┌─ static_assert_in_struct.clm:11:23
+ 11 │          static_assert(0, "in an anonymous struct");
+    │                        ^ this is false
+error: static assertion failed: in a union
+    ┌─ static_assert_in_struct.clm:17:19
+ 17 │      static_assert(0, "in a union");
+    │                    ^ this is false
+error: static assertion failed: in an enum union
+    ┌─ static_assert_in_struct.clm:21:19
+ 21 │      static_assert(0, "in an enum union");
+    │                    ^ this is false
+error: static assertion failed: in a local struct
+    ┌─ static_assert_in_struct.clm:27:23
+ 27 │          static_assert(0, "in a local struct");
+    │                        ^ this is false
+error: too many values for `S`
+    ┌─ static_assert_in_struct.clm:29:23
+ 29 │      S s = { 1, { 2 }, 3 };
+    │                        ^ no member left for this value

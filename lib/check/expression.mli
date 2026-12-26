@@ -12,6 +12,10 @@ val infer : State.t -> Ast.expr option -> Typed.expr
 val value : State.t -> Ast.expr option -> Typed.expr
 (** The same, where a `void` is an error. *)
 
+val message : State.t -> Token.t -> string option
+(** What a string literal that is only for the compiler says, as it is written.
+    [None] if an escape in it is wrong, which is reported. *)
+
 type outcomes = { holds : Flow.facts; fails : Flow.facts }
 (** What is known where a condition holds, and where it does not. *)
 

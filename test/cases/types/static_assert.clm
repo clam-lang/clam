@@ -1,0 +1,32 @@
+static_assert(1 == 2);
+static_assert(1 == 2, "one is not two");
+static_assert(0, u8"written as \"is\"\n");
+static_assert(false);
+static_assert('a' - 97, "zero");
+static_assert("abc"[0], "not constant");
+static_assert(1.5, "not an integer");
+static_assert("abc");
+static_assert(nullptr);
+static_assert(1 / 0, "never evaluated");
+static_assert(2147483647 + 1 > 0);
+static_assert(limit == 4, "unknown name");
+static_assert(LARGE > 1);
+static_assert(count == 3);
+static_assert((Id)1);
+static_assert(sizeof(int) == 4);
+static_assert(0, "\q");
+static_assert(1, "\q");
+
+type Id = int;
+enum { LARGE = 2 } size = LARGE;
+int count = 3;
+
+static_assert(1);
+static_assert(1 == 1, "holds");
+static_assert(true && !false);
+static_assert(1 || 1 / 0);
+static_assert((unsigned char)300 == 44, c"wraps");
+static_assert(-1, "not zero");
+_Static_assert(-7 / 2 == -3, "C's older name");
+
+int main() { return 0; }

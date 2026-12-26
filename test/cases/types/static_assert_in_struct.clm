@@ -1,0 +1,31 @@
+type S = struct {
+    static_assert(1 == 2);
+    int a;
+    static_assert(1 == 2, "one is not two");
+    static_assert("abc"[0]);
+    static_assert(1.5);
+    static_assert(1 / 0);
+    static_assert(missing == 1);
+    static_assert(1 == 1, "holds");
+    struct {
+        static_assert(0, "in an anonymous struct");
+        int b;
+    };
+};
+type U = union {
+    int a;
+    static_assert(0, "in a union");
+};
+type E = enum union {
+    int a;
+    static_assert(0, "in an enum union");
+};
+
+int main() {
+    type Local = struct {
+        int a;
+        static_assert(0, "in a local struct");
+    };
+    S s = { 1, { 2 }, 3 };
+    return s.a;
+}

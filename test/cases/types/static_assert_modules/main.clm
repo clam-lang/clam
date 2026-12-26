@@ -1,0 +1,5 @@
+module broken = #include "broken";
+static_assert(0, "in the module");
+
+int f() { return broken::g(); }
+int main() { return f(); }

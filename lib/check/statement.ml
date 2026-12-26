@@ -65,8 +65,11 @@ let locals st = function
   | Decl_type decl ->
       local_type st decl;
       []
-  | Decl_fn _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
-  | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
+  | Decl_static_assert decl ->
+      Interface.Elaborate.static_assert st.elaborate decl;
+      []
+  | Decl_fn _ | Decl_macro _ | Decl_attr _ | Decl_module _ | Decl_module_type _
+  | Decl_using _ | Decl_error _ ->
       []
 
 let load_variable ({ symbol; ty; qualifiers; _ } : Typed.local) =

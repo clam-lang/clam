@@ -7,8 +7,12 @@
 
 type t
 
-(** What a constant expression in a type is for. *)
-type use = Length | Enumerator | Width  (** of a bit-field *)
+(** What a constant expression is for. *)
+type use =
+  | Length
+  | Enumerator
+  | Width  (** of a bit-field *)
+  | Assertion of { message : Token.t option }  (** which must not be zero *)
 
 type constant_value = { ty : Integer.t; value : Z.t }
 
@@ -72,6 +76,9 @@ val definition : t -> name:string -> Ast.type_ -> Ty.slot
 val definition_of_abstract : t -> name:string -> Ast.type_ -> Ty.slot
 (** The same, for a name that the interface declares abstract. It must not be
     `void`, as functions can take it by value. *)
+
+val static_assert : t -> Ast.static_assert -> unit
+(** Report an assertion that does not hold. *)
 
 val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
 (** What is said where a type with no size needs one: an abstract type, or one

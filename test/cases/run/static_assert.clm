@@ -1,0 +1,21 @@
+module stdio = #include "<stdio.h>";
+
+static_assert(1 == 1);
+static_assert(3 * 4 == 12, "arithmetic");
+
+type Pair = struct {
+    static_assert(1);
+    int a;
+    static_assert(true, "between the members");
+    int b;
+};
+
+int main() {
+    static_assert(1 << 4 == 16);
+    Pair pair = { 1, 2 };
+    for (int i = 0; i < 2; i++) {
+        static_assert(1, "in a loop");
+        stdio::printf(c"%d %d\n", pair.a + i, pair.b);
+    }
+    return 0;
+}

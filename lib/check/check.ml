@@ -122,13 +122,15 @@ let name_in_constant (use : Interface.Elaborate.use) span =
     | Length -> "a name in the length of an array is"
     | Enumerator ->
         "a name in the value of an enumerator, other than one before it, is"
-    | Width -> "a name in the width of a bit-field is")
+    | Width -> "a name in the width of a bit-field is"
+    | Assertion _ -> "a name in the condition of a `static_assert` is")
 
 let not_a_constant (use : Interface.Elaborate.use) =
   match use with
   | Length -> Errors.length_not_constant
   | Enumerator -> Errors.enumerator_not_constant
   | Width -> Errors.width_not_constant
+  | Assertion _ -> Errors.assertion_not_constant
 
 let integer_constant st use e : Interface.Elaborate.constant_value option =
   let value = Expression.infer st (Some e) in
@@ -143,6 +145,17 @@ let integer_constant st use e : Interface.Elaborate.constant_value option =
   | ty, _, _ ->
       report_expr st e (fun span -> Errors.not_an_integer span ty);
       None
+
+let check_use st (use : Interface.Elaborate.use) e
+    (found : Interface.Elaborate.constant_value option) =
+  match use with
+  | Length | Enumerator | Width -> ()
+  | Assertion { message } -> (
+      let message = Option.bind message (Expression.message st) in
+      match found with
+      | Some { value; _ } when Z.sign value = 0 ->
+          report_expr st e (fun span -> Errors.assertion_failed span message)
+      | Some _ | None -> ())
 
 (* What the names in a constant expression stand for. *)
 let constants module_ names =
@@ -196,6 +209,7 @@ let rec constant target use ~names e : Interface.Elaborate.evaluated =
           ~addressed:Symbol.Set.empty
       in
       let found = integer_constant st use e in
+      check_use st use e found;
       { found; diagnostics = diagnostics @ State.diagnostics st }
 
 let run target module_ ~resolved ~interface file =

@@ -815,10 +815,9 @@ let declaration include_ st = function
   | Decl_module decl -> module_ include_ decl st
   | Decl_type decl -> type_ decl st
   | Decl_module_type decl -> not_implemented_node decl "module types are" st
-  | Decl_static_assert decl -> not_implemented_node decl "`static_assert` is" st
   | Decl_macro decl ->
       not_implemented_node decl "macros that expand to declarations are" st
-  | Decl_using _ | Decl_attr _ | Decl_error _ -> st
+  | Decl_static_assert _ | Decl_using _ | Decl_attr _ | Decl_error _ -> st
 
 let taken_by_file st =
   let earlier name declared_at bound =

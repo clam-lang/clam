@@ -1,0 +1,76 @@
+error: static assertion failed
+    ┌─ static_assert.clm:1:15
+  1 │  static_assert(1 == 2);
+    │                ^^^^^^ this is false
+error: static assertion failed: one is not two
+    ┌─ static_assert.clm:2:15
+  2 │  static_assert(1 == 2, "one is not two");
+    │                ^^^^^^ this is false
+error: static assertion failed: written as \"is\"\n
+    ┌─ static_assert.clm:3:15
+  3 │  static_assert(0, u8"written as \"is\"\n");
+    │                ^ this is false
+error: static assertion failed
+    ┌─ static_assert.clm:4:15
+  4 │  static_assert(false);
+    │                ^^^^^ this is false
+error: static assertion failed: zero
+    ┌─ static_assert.clm:5:15
+  5 │  static_assert('a' - 97, "zero");
+    │                ^^^^^^^^ this is false
+error: attempt to use a non-constant value in the condition of a `static_assert`
+    ┌─ static_assert.clm:6:15
+  6 │  static_assert("abc"[0], "not constant");
+    │                ^^^^^^^^ non-constant value
+error: mismatched types
+    ┌─ static_assert.clm:7:15
+  7 │  static_assert(1.5, "not an integer");
+    │                ^^^ expected an integer, found `double`
+error: mismatched types
+    ┌─ static_assert.clm:8:15
+  8 │  static_assert("abc");
+    │                ^^^^^ expected an integer, found `const char[]`
+error: mismatched types
+    ┌─ static_assert.clm:9:15
+  9 │  static_assert(nullptr);
+    │                ^^^^^^^ expected an integer, found `nullptr_t`
+error: evaluation of the condition of a `static_assert` failed
+    ┌─ static_assert.clm:10:15
+ 10 │  static_assert(1 / 0, "never evaluated");
+    │                ^^^^^ this divides by zero
+error: evaluation of the condition of a `static_assert` failed
+    ┌─ static_assert.clm:11:15
+ 11 │  static_assert(2147483647 + 1 > 0);
+    │                ^^^^^^^^^^^^^^^^^^ this overflows
+error: a name in the condition of a `static_assert` is not implemented yet
+    ┌─ static_assert.clm:12:15
+ 12 │  static_assert(limit == 4, "unknown name");
+    │                ^^^^^ 
+error: a name in the condition of a `static_assert` is not implemented yet
+    ┌─ static_assert.clm:13:15
+ 13 │  static_assert(LARGE > 1);
+    │                ^^^^^ 
+error: a name in the condition of a `static_assert` is not implemented yet
+    ┌─ static_assert.clm:14:15
+ 14 │  static_assert(count == 3);
+    │                ^^^^^ 
+error: cannot find `Id` in this scope
+    ┌─ static_assert.clm:15:16
+ 15 │  static_assert((Id)1);
+    │                 ^^ not found in this scope
+error: `sizeof` is not implemented yet
+    ┌─ static_assert.clm:16:15
+ 16 │  static_assert(sizeof(int) == 4);
+    │                ^^^^^^^^^^^ 
+error: static assertion failed
+    ┌─ static_assert.clm:17:15
+ 17 │  static_assert(0, "\q");
+    │                ^ this is false
+error: unknown escape sequence `\q`
+    ┌─ static_assert.clm:17:18
+ 17 │  static_assert(0, "\q");
+    │                   ^^^^ unknown escape sequence
+error: unknown escape sequence `\q`
+    ┌─ static_assert.clm:18:18
+ 18 │  static_assert(1, "\q");
+    │                   ^^^^ unknown escape sequence

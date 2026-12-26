@@ -1,7 +1,8 @@
 val constant : Target.t -> Interface.Elaborate.constant
-(** The value of an expression that is the length of an array or the value of an
-    enumerator. It reads no names but those it is given, so that the types of a
-    module's interface can be known before its bodies are resolved. *)
+(** The value of an expression that has one of the uses in
+    [Interface.Elaborate.use], such as the length of an array. It reads no names
+    but those it is given, so that the types of a module's interface can be
+    known before its bodies are resolved. *)
 
 val run :
   Target.t ->

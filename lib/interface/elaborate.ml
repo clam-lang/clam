@@ -2,7 +2,12 @@ open Ast
 module Diagnostic = Source.Diagnostic
 module Body_id = Symbol.Body_id
 
-type use = Length | Enumerator | Width
+type use =
+  | Length
+  | Enumerator
+  | Width
+  | Assertion of { message : Token.t option }
+
 type constant_value = { ty : Integer.t; value : Z.t }
 type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
 
@@ -68,6 +73,12 @@ let evaluate t use ~names e =
   let { found; diagnostics } : evaluated = t.constant use ~names e in
   List.iter (report t) diagnostics;
   found
+
+let static_assert t node =
+  let message = Static_assert.message node in
+  Static_assert.condition node
+  |> Option.iter (fun e ->
+      ignore (evaluate t (Assertion { message }) ~names:String.Map.empty e))
 
 let collecting t f =
   let before = t.diagnostics in
@@ -776,7 +787,7 @@ let anonymous t kind slot node =
 
 let members t kind = function
   | Member_static_assert node ->
-      ignore (not_implemented t node "`static_assert` is");
+      static_assert t node;
       []
   | Member_error _ -> []
   | Member_fields node -> (
