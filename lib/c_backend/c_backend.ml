@@ -16,7 +16,7 @@ let pp_symbol_name ppf symbol =
 
 let pp_native ppf symbol = Format.fprintf ppf "clam_%a" pp_symbol_name symbol
 
-let pp_struct_name tags ppf id =
+let pp_adt_name tags ppf id =
   Format.fprintf ppf "%a_%s" pp_module
     (Symbol.Body_id.module_ id)
     (Tags.find id tags)
@@ -51,14 +51,14 @@ let rec pp_tag tags ppf = function
   | Void_pointer -> Format.pp_print_string ppf "pointer"
   | Function_pointer -> Format.pp_print_string ppf "function"
   | Pointer ty -> Format.fprintf ppf "to_%a" (pp_tag tags) ty
-  | Adt id -> Format.fprintf ppf "struct_%a" (pp_struct_name tags) id
+  | Adt id -> Format.fprintf ppf "adt_%a" (pp_adt_name tags) id
   | Abstract symbol -> Format.fprintf ppf "abstract_%a" pp_symbol_name symbol
   | Array { element; length } ->
       Format.fprintf ppf "array%d_%a" length (pp_tag tags) element
   | Slice element -> Format.fprintf ppf "slice_%a" (pp_tag tags) element
 
-let c_struct tags id : C_ast.ty =
-  Struct (Format.asprintf "clam_%a" (pp_struct_name tags) id)
+let c_adt tags id : C_ast.ty =
+  Struct (Format.asprintf "clam_%a" (pp_adt_name tags) id)
 
 (* What every pointer to a function is, in `clam.h`. *)
 let c_function : C_ast.ty = Typedef "clam_function"
@@ -70,7 +70,7 @@ let rec c_ty tags : ty -> C_ast.ty = function
   | Pointer ty -> Pointer (c_ty tags ty)
   | Void_pointer -> Pointer Void
   | Function_pointer -> c_function
-  | Adt id -> c_struct tags id
+  | Adt id -> c_adt tags id
   | Abstract symbol -> Struct (Format.asprintf "%a" pp_native symbol)
   | (Array _ | Slice _) as ty ->
       Struct (Format.asprintf "clam_%a" (pp_tag tags) ty)
@@ -251,14 +251,12 @@ let rec expr tags : expr -> C_ast.expr = function
   | Address_of at -> address (place tags at)
   | Member_of { value; member = m; ty } ->
       read m ty (member (expr tags value) m)
-  | Make_struct (id, values) ->
-      Compound (c_struct tags id, values_of tags values)
+  | Make_struct (id, values) -> Compound (c_adt tags id, values_of tags values)
   | Make_union { id; member; value } ->
-      Compound
-        (c_struct tags id, [ designated member (Value (expr tags value)) ])
+      Compound (c_adt tags id, [ designated member (Value (expr tags value)) ])
   | Make_case { id; case; tag; payload } ->
       let payload = Option.map (fun e -> C_ast.Value (expr tags e)) payload in
-      Compound (c_struct tags id, case_fields case tag payload)
+      Compound (c_adt tags id, case_fields case tag payload)
   | Make_array { element; values } ->
       let ty = Array { element; length = List.length values } in
       Compound (c_ty tags ty, [ field (Braces (values_of tags values)) ])
