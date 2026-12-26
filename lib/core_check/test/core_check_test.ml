@@ -117,20 +117,57 @@ let%expect_test "only the innermost part is shown" =
       [ Return (Not (Not (Load (Deref (Load (Local (first f))))))) ]);
   [%expect {| f#0: expected a pointer to a value, found `int` in `*a%0` |}]
 
-let%expect_test "the value of a variable" =
-  let ({ variables; _ } as core) = lowered "int[2] xs = { 1, 2 };" in
-  let one = Integer_value { ty = int; value = Z.one } in
-  let with_value value =
-    show
-      {
-        core with
-        variables = List.map (fun (v : variable) -> { v with value }) variables;
-      }
+(* The module with another value for its last variable. *)
+let with_value src value =
+  let ({ variables; _ } as core) = lowered src in
+  let last = List.length variables - 1 in
+  let variables =
+    List.mapi
+      (fun index (v : variable) ->
+        if index = last then { v with value = value v } else v)
+      variables
   in
-  with_value (Array_value [ one ]);
-  [%expect {| xs#0: expected 2 elements, found 1 in `{1}` |}];
-  with_value (Array_value [ one; Bool_value true ]);
-  [%expect {| xs#0: expected `int`, found `bool` in `true` |}]
+  show { core with variables }
+
+let%expect_test "the value of a variable" =
+  let src = "int[2] xs = { 1, 2 };" in
+  let array values _ = Make_array { element = Integer int; values } in
+  with_value src (array [ number int 1 ]);
+  [%expect {| xs#0: expected `int[2]`, found `int[1]` |}];
+  with_value src (array [ number int 1; Constant (Bool_value true) ]);
+  [%expect {| xs#0: expected `int`, found `bool` in `(int[2]){1, true}` |}]
+
+let%expect_test "a value that is not constant" =
+  let src = "int x = 1;" in
+  let itself ({ symbol; ty; _ } : variable) =
+    Global { global = Native symbol; ty }
+  in
+  with_value src (fun v -> Load (itself v));
+  [%expect {| x#0: expected a constant in `x#0` |}];
+  with_value src (fun _ ->
+      Arith { op = Add; ty = int; lhs = number int 1; rhs = number int 2; at });
+  [%expect {| x#0: expected a constant in `1 + 2` |}];
+  with_value src (fun _ -> Cast (Integer int, number long 1));
+  [%expect {| x#0: expected a constant in `(int)1` |}];
+  let src = "int x = 1; int*[1] p = { &x };" in
+  let pointers value _ =
+    Make_array { element = Pointer (Integer int); values = [ value ] }
+  in
+  let local : local = { index = 9; name = None; ty = Integer int } in
+  with_value src (pointers (Address_of (Local local)));
+  [%expect {| p#1: expected the address of a variable in `&%9` |}];
+  with_value src
+    (pointers (Address_of (Deref (Constant (Null (Pointer (Integer int)))))));
+  [%expect {| p#1: expected the address of a variable in `&*nullptr` |}]
+
+let%expect_test "the address of a bit-field" =
+  let src = "type S = struct { unsigned b : 3; }; void f(S s) {}" in
+  let member : member = { index = 0; name = Some "b"; is_bit_field = true } in
+  with_body src (fun f ->
+      let place = Local (first f) in
+      let ty = Integer (Ranked (Int, Unsigned)) in
+      [ Discard (Address_of (Member { place; member; ty })) ]);
+  [%expect {| f#1: a bit-field has no address in `&s%0.b` |}]
 
 let%expect_test "a value of an abstract type" =
   let stack =

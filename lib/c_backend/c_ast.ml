@@ -9,7 +9,7 @@ type ty =
   | Union of string
   | Typedef of string
   | Pointer of ty
-  | Array of ty * int option
+  | Array of ty * int
   | Pointer_to_function of { result : ty; params : ty list; is_variadic : bool }
   | Typeof of expr
   | Typeof_header of string  (** a type as a C header writes it *)

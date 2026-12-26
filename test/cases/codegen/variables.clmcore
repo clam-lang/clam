@@ -1,0 +1,30 @@
+type P = struct { int; int[2]; };
+type U = union { int; float; };
+type E = enum union : int { P; void; };
+type B = struct { unsigned int : 3; unsigned int _ : 2; bool : 1; };
+
+int[2] %0 = (int[2]){1, 2};
+int[1] %1 = (int[1]){1};
+int[2] %2 = (int[2]){2, 3};
+int[2][] %3 = (int[2][]){(int[]){.ptr = &%1[0], .len = 1}, (int[]){.ptr = &%2[0], .len = 2}};
+int sum = 7;
+P point = (P){1, (int[2]){2, 3}};
+P zeroes = (P){};
+U either = (U){.f = 0x1.8p+0};
+E holds = (E){.p = (P){1, (int[2]){2, 3}}};
+E empty = (E){.none = (void){}};
+B bits = (B){5, true};
+int* second = &point.ys[1];
+void* untyped = (void*)&point;
+void* words = (void*)c"hi";
+int* nowhere = nullptr;
+int(int)* function = &f;
+int[] slice = (int[]){.ptr = &%0[0], .len = 2};
+int[] part = (int[]){.ptr = &point.ys[1], .len = 1};
+int[] nothing = (int[]){.ptr = #nothing, .len = 0};
+int[][] nested = (int[][]){.ptr = &%3[0], .len = 2};
+char[] text = (char[]){.ptr = c"hi", .len = 2};
+
+int f(int a) {
+  return a;
+}

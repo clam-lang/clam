@@ -106,6 +106,12 @@ let body_of env = function
     | Abstract _ | Array _ | Slice _ ) as ty ->
       expect_kind "a struct, a union, or an enum union" ty
 
+let is_bit_field = function
+  | Member { member = { is_bit_field; _ }; _ } -> is_bit_field
+  | Local _ | Global _ | Deref _ | Tag _ | Payload _ | Element _
+  | Pointed_element _ ->
+      false
+
 let nth list index =
   match List.nth_opt list index with
   | Some found -> found
@@ -211,7 +217,10 @@ and place env p : ty =
 
 and parts_of_expr env = function
   | Constant constant -> scalar env constant
-  | Load p | Address_of p -> ignore (place env p)
+  | Load p -> ignore (place env p)
+  | Address_of p ->
+      if is_bit_field p then disagrees "a bit-field has no address";
+      ignore (place env p)
   | Member_of { value; member; ty } ->
       expect_member env (expr env value) member ty
   | Make_struct (id, values) ->
@@ -307,81 +316,39 @@ and scalar env = function
   | Function { global = Header_variable _; _ } ->
       disagrees "a variable is not a function"
   | Null ty -> expect_pointer ty
-  | Address _ | Struct_value _ | Union_value _ | Case_value _ | Array_value _
-  | Zero_value | Slice_value _ ->
-      disagrees "a constant that is only for the value of a variable"
 
 (* The values of variables *)
 
-(* C converts the address of anything to `void*`. *)
-let expect_address expected found =
-  match expected with Pointer Void -> () | _ -> expect expected found
+(* C computes nothing before the program starts. *)
+let rec expect_constant e =
+  within Core_text.pp_expr e (fun () -> parts_of_constant e)
 
-let step env outer = function
-  | To_element _ -> (
-      match outer with
-      | Array { element; _ } -> element
-      | _ -> expect_kind "an array" outer)
-  | To_member { index; _ } -> (
-      match body_of env outer with
-      | Struct fields | Union fields -> (
-          match nth fields index with
-          | Whole ty -> ty
-          | Bits _ | Padding _ -> disagrees "a bit-field has no address")
-      | Enum_union _ -> disagrees "an enum union has no members")
+and parts_of_constant = function
+  | Constant _ | Zero _ | Pointer_to_nothing _ -> ()
+  | Make_struct (_, values) | Make_array { values; _ } ->
+      List.iter expect_constant values
+  | Make_union { value; _ } | Make_case { payload = value; _ } ->
+      expect_constant value
+  | Make_slice { pointer; length; _ } ->
+      expect_constant pointer;
+      expect_constant length
+  | Address_of place -> expect_static place
+  | Cast (Pointer _, ((Address_of _ | Constant _) as e)) -> expect_constant e
+  | Load _ | Member_of _ | Slice_pointer _ | Slice_length _ | Check_position _
+  | Cast _ | Assert_present _ | Arith _ | In_range _ | Floating_to_integer _
+  | Bit_not _ | Floating_arith _ | Floating_negate _ | Compare _ | Not _
+  | Select _ ->
+      disagrees "expected a constant"
 
-let address_ty env { global; path } =
-  Pointer (List.fold ~init:(variable_ty env global) (step env) path)
-
-let expect_length length values =
-  if List.compare_length_with values length <> 0 then
-    disagrees "expected %d elements, found %d" length (List.length values)
-
-let rec constant env ty value =
-  within Core_text.pp_constant value (fun () -> parts_of_constant env ty value)
-
-and parts_of_constant env ty = function
-  | (Integer_value _ | Floating_value _ | Bool_value _ | Null _ | Function _) as
-    value ->
-      scalar env value;
-      expect ty (Core_type.of_expr (Constant value))
-  | Text _ as value -> expect_address ty (Core_type.of_expr (Constant value))
-  | Address address -> expect_address ty (address_ty env address)
-  | Struct_value values -> (
-      match ty with
-      | Adt id ->
-          iter_pairs ~what:"members" (in_field env) (fields env id) values
-      | _ -> expect_kind "a struct" ty)
-  | Union_value { member; value } -> (
-      match body_of env ty with
-      | Union fields -> in_field env (nth fields member.index) value
-      | Struct _ | Enum_union _ -> expect_kind "a union" ty)
-  | Case_value { case; tag; payload } ->
-      expect_case env ty case ~tag ~payload ~check:(constant env)
-  | Array_value values -> (
-      match ty with
-      | Array { element; length } ->
-          expect_length length values;
-          List.iter (constant env element) values
-      | _ -> expect_kind "an array" ty)
-  | Zero_value -> expect_aggregate ty
-  | Slice_value { element; elements = values; length } ->
-      expect ty (Slice element);
-      elements env element values ~length
-
-and in_field env field value =
-  match (field, value) with
-  | Whole ty, _ | Bits { ty = Bool as ty; _ }, _ -> constant env ty value
-  | Bits _, Integer_value _ -> ()
-  | (Bits _ | Padding _), _ -> disagrees "expected an integer"
-
-and elements env element values ~length =
-  match values with
-  | Unnamed values ->
-      expect_length length values;
-      List.iter (constant env element) values
-  | Starting_at address -> expect (Pointer element) (address_ty env address)
-  | Text_units _ -> expect_integer element
+(* A place that is known before the program starts. *)
+and expect_static = function
+  | Global _ -> ()
+  | Member { place; _ } -> expect_static place
+  | Element (place, index) ->
+      expect_static place;
+      expect_constant index
+  | Local _ | Deref _ | Tag _ | Payload _ | Pointed_element _ ->
+      disagrees "expected the address of a variable"
 
 (* Statements *)
 
@@ -458,7 +425,7 @@ and within_stmt s f = within Core_text.pp_stmt s f
 and switch env value cases =
   let ty = expr env value in
   List.concat_map (fun (constants, _) -> constants) cases
-  |> List.iter (constant env ty)
+  |> List.iter (fun constant -> expect ty (expr env (Constant constant)))
 
 let function_ env ({ symbol; params; result; body } : fn) =
   let types = List.map declared params in
@@ -471,7 +438,8 @@ let function_ env ({ symbol; params; result; body } : fn) =
 
 let variable env ({ symbol; ty; value } : variable) =
   expect (variable_ty env (Native symbol)) ty;
-  constant env ty value
+  expect ty (expr env value);
+  expect_constant value
 
 let definition symbol check =
   let located reason =

@@ -6,13 +6,19 @@ module Names = String.Map
 (* Within one file, where a name starts identifies it. *)
 module Offsets = Map.Make (Int)
 
-type t = { definitions : Symbol.t Offsets.t; uses : Symbol.t Offsets.t }
+type t = {
+  definitions : Symbol.t Offsets.t;
+  uses : Symbol.t Offsets.t;
+  next_index : int;
+}
 
-let empty = { definitions = Offsets.empty; uses = Offsets.empty }
+let empty =
+  { definitions = Offsets.empty; uses = Offsets.empty; next_index = 0 }
+
+let next_index t = t.next_index
 
 type state = {
   module_ : Modules.t;
-  mutable next_index : int;
   mutable resolved : t;
   mutable diagnostics : Diagnostic.t list;  (** the last one first *)
 }
@@ -58,8 +64,8 @@ let declared_in_another_case name span ~earlier =
 (* Definitions and uses *)
 
 let next_symbol st name =
-  let index = st.next_index in
-  st.next_index <- index + 1;
+  let index = st.resolved.next_index in
+  st.resolved <- { st.resolved with next_index = index + 1 };
   Symbol.make (Modules.id st.module_) ~index name
 
 let define st (span : Span.t) symbol =
@@ -391,7 +397,7 @@ and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 
 let in_expression symbols e =
   let module_ = Modules.empty (Symbol.Module_id.built_in "<constant>") in
-  let st = { module_; next_index = 0; resolved = empty; diagnostics = [] } in
+  let st = { module_; resolved = empty; diagnostics = [] } in
   let locals =
     symbols
     |> List.map (fun symbol -> (Symbol.name symbol, symbol))
@@ -431,8 +437,7 @@ let run module_ file =
   let st =
     {
       module_;
-      next_index = Modules.next_index module_;
-      resolved = empty;
+      resolved = { empty with next_index = Modules.next_index module_ };
       diagnostics = [];
     }
   in

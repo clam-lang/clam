@@ -90,9 +90,14 @@ and pp_brackets ppf = function
 
 (* Names *)
 
+(* A variable that the compiler made has a number for a name. *)
+let pp_mark ppf name =
+  match name.[0] with '0' .. '9' -> Format.pp_print_char ppf '%' | _ -> ()
+
 (* The number is that in the module, so another module can have the same one. *)
 let pp_symbol naming ppf symbol =
   let name = Symbol.name symbol in
+  pp_mark ppf name;
   match naming with
   | Numbered -> Symbol.pp ppf symbol
   | Repeated { globals; _ } when Names.mem name globals ->
@@ -140,42 +145,13 @@ let pp_unit ppf unit =
 let pp_units ppf units =
   Format.fprintf ppf {|c"%a"|} (fun ppf -> List.iter (pp_unit ppf)) units
 
-let pp_slice pp_pointer pointer pp_length ppf length =
-  Format.fprintf ppf "{.ptr = %a, .len = %a}" pp_pointer pointer pp_length
-    length
-
-let pp_address naming ppf { global; path } =
-  let pp_step ppf = function
-    | To_member member -> pp_member ppf member
-    | To_element index -> Format.fprintf ppf "[%d]" index
-  in
-  Format.fprintf ppf "&%a%a" (pp_global naming) global
-    (fun ppf -> List.iter (pp_step ppf))
-    path
-
-let rec pp_constant naming ppf = function
+let pp_constant naming ppf = function
   | Integer_value { value; _ } -> Z.pp_print ppf value
   | Floating_value { value; _ } -> Floating.pp_value ppf value
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null _ -> Format.pp_print_string ppf "nullptr"
   | Function { global; _ } -> Format.fprintf ppf "&%a" (pp_global naming) global
-  | Address address -> pp_address naming ppf address
   | Text { units; _ } -> pp_units ppf units
-  | Struct_value values | Array_value values ->
-      Format.fprintf ppf "{%a}" (pp_commas (pp_constant naming)) values
-  | Union_value { member; value } ->
-      Format.fprintf ppf "{%a = %a}" pp_member member (pp_constant naming) value
-  | Case_value { case; payload; _ } ->
-      Format.fprintf ppf "{%a = %a}" pp_member case (pp_constant naming) payload
-  | Zero_value -> Format.pp_print_string ppf "{}"
-  | Slice_value { elements; length; _ } ->
-      pp_slice (pp_elements naming) elements Format.pp_print_int ppf length
-
-and pp_elements naming ppf = function
-  | Unnamed values ->
-      Format.fprintf ppf "{%a}" (pp_commas (pp_constant naming)) values
-  | Starting_at address -> pp_address naming ppf address
-  | Text_units units -> pp_units ppf units
 
 (* Expressions *)
 
@@ -184,10 +160,8 @@ type level = Infix | Prefix | Postfix
 
 let constant_level = function
   | Integer_value { value; _ } when Z.sign value < 0 -> Prefix
-  | Function _ | Address _ -> Prefix
-  | Integer_value _ | Floating_value _ | Bool_value _ | Null _ | Text _
-  | Struct_value _ | Union_value _ | Case_value _ | Array_value _ | Zero_value
-  | Slice_value _ ->
+  | Function _ -> Prefix
+  | Integer_value _ | Floating_value _ | Bool_value _ | Null _ | Text _ ->
       Postfix
 
 let place_level : place -> level = function
@@ -235,9 +209,8 @@ let rec pp_expr naming ppf = function
       Format.fprintf ppf "(%a){%a}" (pp_ty naming) ty (pp_exprs naming) values
   | Zero ty -> Format.fprintf ppf "(%a){}" (pp_ty naming) ty
   | Make_slice { element; pointer; length } ->
-      Format.fprintf ppf "(%a)%a" (pp_ty naming) (Slice element)
-        (pp_slice (pp_expr naming) pointer (pp_expr naming))
-        length
+      Format.fprintf ppf "(%a){.ptr = %a, .len = %a}" (pp_ty naming)
+        (Slice element) (pp_expr naming) pointer (pp_expr naming) length
   | Pointer_to_nothing _ -> Format.pp_print_string ppf "#nothing"
   | Slice_pointer slice ->
       Format.fprintf ppf "%a.ptr" (pp_operand Postfix naming) slice
@@ -450,7 +423,7 @@ let pp_import naming ppf = function
 
 let pp_variable naming ppf ({ symbol; ty; value } : variable) =
   Format.fprintf ppf "%a %a = %a;" (pp_ty naming) ty (pp_symbol naming) symbol
-    (pp_constant naming) value
+    (pp_expr naming) value
 
 let pp_function module_ globals ppf { symbol; params; result; body } =
   let locals = params @ declared body in
@@ -528,7 +501,6 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     groups
 
 let pp_ty = pp_ty Numbered
-let pp_constant = pp_constant Numbered
 let pp_expr = pp_expr Numbered
 let pp_place = pp_place Numbered
 let pp_stmt ppf = Format.fprintf ppf "@[<v>%a@]" (pp_stmt Numbered)

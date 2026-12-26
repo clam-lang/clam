@@ -221,4 +221,13 @@ let run target module_ ~resolved ~interface file =
   |> List.concat_map Failures.in_function
   |> List.iter (fun ({ at; undefined } : Failures.t) ->
       report st (Errors.always_fails at undefined));
-  ({ Typed.functions; variables; structs = structs st }, diagnostics st)
+  let typed : Typed.t =
+    {
+      module_ = Modules.id module_;
+      next_index = Resolve.next_index resolved;
+      functions;
+      variables;
+      structs = structs st;
+    }
+  in
+  (typed, diagnostics st)
