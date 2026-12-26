@@ -168,8 +168,11 @@ let takes ({ params; is_variadic; _ } : Ty.signature) args =
   let compared = List.compare_lengths args params in
   if is_variadic then compared >= 0 else compared = 0
 
-let symbol_of_path (st : State.t) p =
-  Expr_path.path p |> Option.and_then (fun path -> Resolve.use path st.resolved)
+(* The symbol that an expression names, if it is a name alone, and what it is. *)
+let named (st : State.t) e =
+  Uses.named st.resolved e
+  |> Option.and_then (fun symbol ->
+      kind_of st symbol |> Option.map (fun kind -> (symbol, kind)))
 
 (* Members *)
 
@@ -603,15 +606,13 @@ let not_implemented_at st node what =
 let type_in_parens st e =
   match e with
   | Expr_paren parens -> (
-      match
-        Uses.named st.resolved e
-        |> Option.and_then (fun symbol -> kind_of st symbol)
-      with
-      | Some Type_name ->
+      match named st e with
+      | Some (_, Type_name) ->
           Expr_paren.as_type parens |> Option.map (fun ty -> (parens, ty))
       | Some
-          ( Local_or_global _ | Function_name _ | Constant_name _
-          | Expression_name _ )
+          ( _,
+            ( Local_or_global _ | Function_name _ | Constant_name _
+            | Expression_name _ ) )
       | None ->
           None)
   | _ -> None
@@ -714,7 +715,7 @@ and locate st e =
 
 and locate_as_read st e =
   match e with
-  | Expr_path p -> locate_path st e p
+  | Expr_path _ -> locate_name st e
   | Expr_paren p ->
       Expr_paren.inner p |> Option.fold ~none:(Value invalid) ~some:(locate st)
   | Expr_prefix p when Expr_prefix.op p = Some Dereference ->
@@ -724,12 +725,8 @@ and locate_as_read st e =
   | Expr_index i -> locate_element st i
   | _ -> Value (infer_present st e)
 
-and locate_path st e p =
-  match
-    symbol_of_path st p
-    |> Option.and_then (fun symbol ->
-        kind_of st symbol |> Option.map (fun kind -> (symbol, kind)))
-  with
+and locate_name st e =
+  match named st e with
   | None -> Value invalid
   | Some (symbol, Local_or_global { ty; _ }) when Flow.is_unset st.flow symbol
     ->
@@ -938,13 +935,8 @@ and place_of st e located ~otherwise =
 (* A variable alone is not read, so it need not have a value yet, and has its
    type as declared. *)
 and target st e =
-  let named =
-    Uses.named st.resolved e
-    |> Option.and_then (fun symbol ->
-        kind_of st symbol |> Option.map (fun kind -> (symbol, kind)))
-  in
   let found =
-    match named with
+    match named st e with
     | Some (symbol, Local_or_global slot) -> Some (Typed.Variable symbol, slot)
     | Some (_, Function_name _) ->
         report_expr st e Errors.not_a_variable;
