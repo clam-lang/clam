@@ -67,10 +67,7 @@ end
 
 module Mt_with = struct
   let path n = child Cst.Path n
-
-  let bindings n =
-    child Cst.TypeBindings n
-    |> Option.fold ~none:[] ~some:(children Cst.TypeBinding)
+  let bindings n = within Cst.TypeBindings (children Cst.TypeBinding) n
 end
 
 module Mt_body = struct
@@ -83,9 +80,7 @@ end
 
 module Me_apply = struct
   let functor_ n = child Cst.Path n
-
-  let args n =
-    child Cst.ModuleArgs n |> Option.fold ~none:[] ~some:(children Cst.Path)
+  let args n = within Cst.ModuleArgs (children Cst.Path) n
 end
 
 module Module_case = struct

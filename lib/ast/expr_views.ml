@@ -92,7 +92,7 @@ end
 
 module Expr_call = struct
   let callee n = first_kid expr n
-  let args n = child Cst.ArgList n |> Option.fold ~none:[] ~some:(all_kids expr)
+  let args n = within Cst.ArgList (all_kids expr) n
 end
 
 module Expr_index = struct

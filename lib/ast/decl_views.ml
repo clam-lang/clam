@@ -82,10 +82,7 @@ module Fn_decl = struct
   let result n = child Cst.Type n
   let name = ident
   let type_params = type_params
-
-  let params n =
-    child Cst.ParamList n |> Option.fold ~none:[] ~some:(children Cst.Param)
-
+  let params n = within Cst.ParamList (children Cst.Param) n
   let variadic n = child Cst.ParamList n |> Option.and_then variadic
   let body n = child Cst.Block n
 end

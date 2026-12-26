@@ -13,11 +13,10 @@ end
 
 module Ty_name = struct
   let path n = child Cst.Path n
-  let args n = child Cst.TypeArgs n |> Option.fold ~none:[] ~some:type_args
+  let args n = within Cst.TypeArgs type_args n
 end
 
-let members n =
-  child Cst.MemberList n |> Option.fold ~none:[] ~some:(all_kids member_item)
+let members n = within Cst.MemberList (all_kids member_item) n
 
 module Ty_struct = struct
   let kind n =
@@ -49,10 +48,7 @@ end
 
 module Ty_enum = struct
   let underlying n = child Cst.Type n
-
-  let enumerators n =
-    child Cst.EnumeratorList n
-    |> Option.fold ~none:[] ~some:(children Cst.Enumerator)
+  let enumerators n = within Cst.EnumeratorList (children Cst.Enumerator) n
 end
 
 module Ty_enum_union = struct
