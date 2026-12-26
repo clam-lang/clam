@@ -20,7 +20,7 @@ long clam_arithmetic_widened(int clam_4_a, long clam_5_b) {
 }
 
 int clam_arithmetic_bits(int clam_6_a, unsigned char clam_7_count) {
-    return clam_shl_int(((clam_6_a & 7) | (8 ^ ((int)~clam_6_a))), ((int)clam_7_count), 4, 64);
+    return clam_shl_int(((clam_6_a & 7) | (8 ^ ((int)(~clam_6_a)))), ((int)clam_7_count), 4, 64);
 }
 
 void clam_arithmetic_compound(int clam_8_n) {

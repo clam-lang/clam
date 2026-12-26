@@ -15,7 +15,7 @@ int clam_volatile_twice() {
 
 void clam_volatile_step(int* clam_3_at) {
     int* clam_4_tmp = clam_3_at;
-    int clam_5_tmp = CLAM_VOLATILE(*clam_4_tmp);
-    CLAM_VOLATILE(*clam_4_tmp) = clam_add_int(clam_5_tmp, 1, 4, 35);
+    int clam_5_tmp = CLAM_VOLATILE((*clam_4_tmp));
+    CLAM_VOLATILE((*clam_4_tmp)) = clam_add_int(clam_5_tmp, 1, 4, 35);
 }
 

@@ -5,7 +5,7 @@ extern int clam_auto_qualified_read(int*);
 extern int clam_auto_qualified_f();
 
 int clam_auto_qualified_read(int* clam_0_p) {
-    int clam_1_tmp = CLAM_VOLATILE(*clam_0_p);
+    int clam_1_tmp = CLAM_VOLATILE((*clam_0_p));
     return clam_1_tmp;
 }
 
