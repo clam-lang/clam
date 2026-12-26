@@ -8,14 +8,14 @@ long copied(Shape* s) {
       l6: {
         l4: {
           l9: {
-            switch (tag(%3)) {
+            switch (#tag(%3)) {
               case 0: break l4;
               case 1: break l6;
               case 2: break l8;
               default: break l9;
             }
           }
-          fail "no case";
+          #fail "no case";
         }
         {
           int n%5 = %3.side;
@@ -37,7 +37,7 @@ void pointed(Shape* s) {
     Shape %13 = read volatile *%12;
     l16: {
       l14: {
-        switch (tag(%13)) {
+        switch (#tag(%13)) {
           case 0: break l14;
           default: break l16;
         }

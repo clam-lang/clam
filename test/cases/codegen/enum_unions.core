@@ -7,14 +7,14 @@ int area(Shape s) {
       l4: {
         l2: {
           l7: {
-            switch (tag(s)) {
+            switch (#tag(s)) {
               case 0: break l2;
               case 1: break l4;
               case 2: break l6;
               default: break l7;
             }
           }
-          fail "no case";
+          #fail "no case";
         }
         {
           int r%3 = s.circle;
@@ -35,7 +35,7 @@ void grow(Shape* s) {
     Shape* %10 = s;
     l15: {
       l11: {
-        switch (tag(*%10)) {
+        switch (#tag(*%10)) {
           case 1: break l11;
           default: break l15;
         }
@@ -48,6 +48,6 @@ void grow(Shape* s) {
         break l9;
       }
     }
-    *s = Shape{.empty = zero(void)};
+    *s = (Shape){.empty = (void){}};
   }
 }

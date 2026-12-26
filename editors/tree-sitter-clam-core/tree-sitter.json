@@ -1,0 +1,27 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "clam_core",
+      "camelcase": "ClamCore",
+      "scope": "source.clam-core",
+      "path": ".",
+      "file-types": [
+        "core"
+      ],
+      "highlights": [
+        "../tree-sitter-clam/queries/highlights.scm",
+        "queries/highlights.scm"
+      ],
+      "locals": "../tree-sitter-clam/queries/locals.scm"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "Grammar for tree-sitter of the text of Core, the intermediate language of Clam",
+    "links": {
+      "repository": "https://example.invalid/clam"
+    }
+  }
+}

@@ -14,9 +14,9 @@ void* untyped(stack::Stack* s) {
 }
 
 stack::Stack*[2] both(stack::Stack* s) {
-  return array{s, s};
+  return (stack::Stack*[2]){s, s};
 }
 
 void*[2] any(void* p) {
-  return array{p, p};
+  return (void*[2]){p, p};
 }

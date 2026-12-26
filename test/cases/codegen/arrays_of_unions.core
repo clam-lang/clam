@@ -3,13 +3,13 @@ type U = union { int; float; };
 type E = enum union : int { int; void; };
 
 P[2] structs(P p) {
-  return array{p, p};
+  return (P[2]){p, p};
 }
 
 U[2] unions(U u) {
-  return array{u, u};
+  return (U[2]){u, u};
 }
 
 E[2] enums(E e) {
-  return array{e, e};
+  return (E[2]){e, e};
 }

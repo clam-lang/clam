@@ -28,11 +28,11 @@ let%expect_test "functions of two modules with one name" =
     };
   [%expect
     {|
-    import void a.f#0();
+    import void a::f#0();
     import void g();
 
-    void main.f#0() {
-      a.f#0();
+    void main::f#0() {
+      a::f#0();
       g();
     }
     |}]

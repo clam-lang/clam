@@ -1,0 +1,290 @@
+================================================================================
+Names with numbers
+================================================================================
+
+int main::count#1 = 2;
+
+int main::f#0(int x%1) {
+  int %4 = x%1 % 2;
+}
+
+--------------------------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (ty_basic))
+    (variable
+      (path
+        (identifier)
+        (identifier))
+      (e_lit
+        (number))))
+  (fn_decl
+    (type
+      (ty_basic))
+    (path
+      (identifier)
+      (identifier))
+    (param_list
+      (param
+        (type
+          (ty_basic))
+        (identifier)))
+    (block
+      (var_decl
+        (type
+          (ty_basic))
+        (variable
+          (identifier)
+          (e_binary
+            (e_path
+              (path
+                (identifier)))
+            (e_lit
+              (number))))))))
+
+================================================================================
+Volatile accesses, and a function called read
+================================================================================
+
+void f(int* p) {
+  int %1 = read volatile *p;
+  write volatile *p = %1;
+  int %2 = read(1);
+  write(2);
+}
+
+--------------------------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list
+      (param
+        (type
+          (ty_basic)
+          (pointer_suffix))
+        (identifier)))
+    (block
+      (var_decl
+        (type
+          (ty_basic))
+        (variable
+          (identifier)
+          (read_volatile
+            (e_prefix
+              (e_path
+                (path
+                  (identifier)))))))
+      (assign_stmt
+        (e_prefix
+          (e_path
+            (path
+              (identifier))))
+        (e_path
+          (path
+            (identifier))))
+      (var_decl
+        (type
+          (ty_basic))
+        (variable
+          (identifier)
+          (e_call
+            (e_path
+              (path
+                (identifier)))
+            (arg_list
+              (e_lit
+                (number))))))
+      (expr_stmt
+        (e_call
+          (e_path
+            (path
+              (identifier)))
+          (arg_list
+            (e_lit
+              (number))))))))
+
+================================================================================
+A labeled block, a loop and an arrow
+================================================================================
+
+void f(S* p) {
+  l1: {
+    l2: loop { break l1; }
+  }
+  return p->a;
+}
+
+--------------------------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list
+      (param
+        (type
+          (ty_name
+            (path
+              (identifier)))
+          (pointer_suffix))
+        (identifier)))
+    (block
+      (labeled_stmt
+        (identifier)
+        (block
+          (labeled_stmt
+            (identifier)
+            (loop_stmt
+              (block
+                (break_stmt
+                  (identifier)))))))
+      (return_stmt
+        (e_field
+          (e_path
+            (path
+              (identifier)))
+          (identifier))))))
+
+================================================================================
+Construction and checks
+================================================================================
+
+void f() {
+  s = (int[]){.ptr = &xs[#index(i, 3)], .len = 1};
+  #discard(#truncate(int, x));
+  #fail "no case";
+}
+
+--------------------------------------------------------------------------------
+
+(file
+  (fn_decl
+    (type
+      (ty_basic))
+    (identifier)
+    (param_list)
+    (block
+      (assign_stmt
+        (e_path
+          (path
+            (identifier)))
+        (e_compound
+          (type
+            (ty_basic)
+            (array_suffix))
+          (e_braced
+            (init_item
+              (designator
+                (identifier))
+              (e_prefix
+                (e_index
+                  (e_path
+                    (path
+                      (identifier)))
+                  (e_macro
+                    (macro_name)
+                    (macro_args
+                      (type_or_expr
+                        (path
+                          (identifier)))
+                      (e_lit
+                        (number)))))))
+            (init_item
+              (designator
+                (identifier))
+              (e_lit
+                (number))))))
+      (expr_stmt
+        (e_macro
+          (macro_name)
+          (macro_args
+            (e_macro
+              (macro_name)
+              (macro_args
+                (type
+                  (ty_basic))
+                (type_or_expr
+                  (path
+                    (identifier))))))))
+      (expr_stmt
+        (e_macro
+          (macro_name)
+          (e_lit
+            (string
+              (string_content))))))))
+
+================================================================================
+Imports and C names
+================================================================================
+
+type main::Pair@46 = struct { int; int _ : 2; };
+type struct point = struct { int; };
+
+import int extern::printf(char*, ...);
+import int header::errno;
+
+--------------------------------------------------------------------------------
+
+(file
+  (type_def
+    (path
+      (identifier)
+      (identifier))
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (ty_basic)))
+          (member
+            (type
+              (ty_basic))
+            (field
+              (identifier)
+              (e_lit
+                (number))))))))
+  (type_def
+    (ty_tag
+      (path
+        (identifier)))
+    (type
+      (ty_struct
+        (member_list
+          (member
+            (type
+              (ty_basic)))))))
+  (import_decl
+    (type
+      (ty_basic))
+    (path
+      (identifier)
+      (identifier))
+    (param_list
+      (param
+        (type
+          (ty_basic)
+          (pointer_suffix)))
+      (variadic)))
+  (import_decl
+    (type
+      (ty_basic))
+    (path
+      (identifier)
+      (identifier))))
+
+================================================================================
+An import needs a name
+:error
+================================================================================
+
+import int;
+
+--------------------------------------------------------------------------------
+
+

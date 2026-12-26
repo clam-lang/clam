@@ -1,4 +1,4 @@
-import void extern:done(int);
+import void extern::done(int);
 
 void falls(int n) {
   l1: {
@@ -10,9 +10,9 @@ void falls(int n) {
           default: break l1;
         }
       }
-      extern:done(1);
+      extern::done(1);
     }
-    extern:done(2);
+    extern::done(2);
     break l1;
   }
 }

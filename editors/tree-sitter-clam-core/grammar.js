@@ -1,0 +1,56 @@
+/**
+ * Tree-sitter grammar for the text of Core, as `clamc --emit-core` writes it
+ * (lib/core_text). It is Clam's grammar and the few things that only Core has.
+ */
+
+/// <reference types="tree-sitter-cli/dsl" />
+// @ts-check
+
+const clam = require('../tree-sitter-clam/grammar.js');
+
+module.exports = grammar(clam, {
+  name: 'clam_core',
+
+  rules: {
+    // `%4` is a local that the compiler made. A name that several things have is
+    // followed by a number: `x%1`, `f#0`, `Pair@46`. No space is before it.
+    identifier: (_) => /[A-Za-z_][A-Za-z0-9_]*([%#@][0-9]+)?|%[0-9]+/,
+
+    _declaration: ($, original) => choice(original, $.import_decl),
+
+    import_decl: ($) =>
+      seq('import', $.type, field('name', $.path), optional($.param_list), ';'),
+
+    // `extern::f` is a C symbol, and `header::f` is from a C header.
+    _path: ($, original) => choice(original, seq(alias('extern', $.identifier), '::', $.identifier)),
+
+    // The definition of a type can be of one from another module, or from C.
+    type_def: ($, original) =>
+      choice(
+        original,
+        seq('type', choice(alias($._qualified_path, $.path), $.ty_tag), '=', $.type, ';'),
+      ),
+
+    // A function or a variable has its module before it when others have its name.
+    fn_decl: ($, original) => choice(original, seq($.type, $._qualified_name, $.param_list, $.block)),
+    variable: ($, original) =>
+      choice(
+        original,
+        seq($._qualified_name, '=', $._expression),
+        seq(field('name', $.identifier), '=', $.read_volatile),
+      ),
+    _qualified_name: ($) => field('name', alias($._qualified_path, $.path)),
+    read_volatile: ($) => seq('read volatile', field('place', $._expression)),
+
+    assign_stmt: ($, original) =>
+      choice(original, seq('write volatile', original)),
+
+    // `p->a` is exactly `(*p).a`.
+    e_field: ($, original) =>
+      choice(original, seq($._postfix_operand, '->', field('member', $.identifier))),
+
+    // A block can have a label, for the `break` that leaves it.
+    labeled_stmt: ($, original) =>
+      choice(original, seq(field('label', $.identifier), ':', $.block)),
+  },
+});
