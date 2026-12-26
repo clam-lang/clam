@@ -52,7 +52,7 @@ Recovery never changes how correct text is parsed. Once an error has been report
 - `expect_semi`: a `;` missing before a token that starts a line is reported at the end of the line before, and nothing is skipped, so the next line is parsed as written. Otherwise what is in the way is skipped with `skip_to_end`: to a `;` or `}`, a keyword that starts a declaration or statement, or the end of the line. Nothing is skipped at the `)` or `]` of a bracket that the statement is inside (`at_enclosing_closer`), so `if (int x = 1, y)` is one error and its `)` is still read.
 - `expect_name`: a keyword where a member, a case or a binding is named was meant as the name and is skipped, so `p.type = 1;` is one error. It is left when it starts a line or has a name after it, as it then begins what comes next.
 - `at_stray_brace`: while skipping, a `}` in the middle of a line whose `{` is on an earlier line is skipped too. It is more likely a slip than the end of the block.
-- `expect_closing`: a missing `)`, `]` or `}` also points at the bracket it should close. When the closing bracket is further on in the line, what is in the way is skipped up to it (`further_on_line`), so `f(a; b)` is one error.
+- `expect_closing`, which `bracketed` and `delimited` end with: a missing `)`, `]` or `}` also points at the bracket it should close. When the closing bracket is further on in the line, what is in the way is skipped up to it (`further_on_line`), so `f(a; b)` is one error.
 - `delimited` parses `open elem, elem close`. After an element with no comma, or something that is no element, it skips to the next comma or the closing bracket when one is further on in the line (`skip_to_comma`), and otherwise ends the list. When there is neither, the rest of the line is skipped with it (`skip_rest_of_line`). A closing bracket of another kind that closes nothing around it is skipped (`at_stray_closer`). In `<...>` lists a missing `>` is more likely, and the list ends at once. A comma before the closing bracket is reported, as what the list holds is expected after it (`element_after_comma`, which the parameter list uses too), unless the caller allows it, as enumerator lists and braced initializers do, following C23.
 - `junk` wraps a token that starts nothing in an `ErrorTree`, with the rest of its line or its brackets.
 - `Decl.declaration_list`: a run of tokens that start no declaration is reported once. A statement there is taken to be the rest of a function that lost its header or its `{`: it is read as block items for as long as they are indented past the declarations around them, then its `}` (`Stmt.lost_statements`).
@@ -100,7 +100,7 @@ A block item or an operand that starts with a token only a type or declaration c
 
 ## Nesting
 
-`nested st ~too_deep f` counts levels: it is around `Expr.unary`, the middle and right operands of `?:`, `Types.type_`, `Types.neutral`, `Stmt.block_item`, `Decl.declaration` and `Modules.module_expr`, the rules that contain themselves. Past 4096 levels it reports "nesting must not be more than 4096 levels deep" and runs `too_deep`, which skips what is there (`skip_element`, or `stray` for a statement or declaration). It is reported once until the level above the deepest is left, since the operands beside the one that was too deep are as deep. The skip ends at a `:` that no skipped `?` is waiting for, so the `?:` around it still finds its `:`. An `else if` chain counts a level for each `if`, since the tree nests that way.
+`nested st ~too_deep f` counts levels: it is around `Expr.unary`, the middle and right operands of `?:`, `Types.type_`, `Types.neutral`, `Stmt.block_item`, `Decl.declaration` and `Modules.module_expr`, the rules that contain themselves. Past 4096 levels it reports "nesting limit reached" and runs `too_deep`, which skips what is there (`skip_element`, or `stray` for a statement or declaration). It is reported once until the level above the deepest is left, since the operands beside the one that was too deep are as deep. The skip ends at a `:` that no skipped `?` is waiting for, so the `?:` around it still finds its `:`. An `else if` chain counts a level for each `if`, since the tree nests that way.
 
 OCaml 5 grows the stack on the heap, and three million nested parentheses parsed without overflowing before the limit was added. The limit is there so that this does not depend on the stack's size, and so that later phases get a tree of bounded depth.
 
@@ -154,7 +154,7 @@ Where both fit, the type wins, so a macro argument or operand `a < b > (c)` is t
 
 Each is reported with what to write, and read far enough that the next mistake is still found:
 
-- `p->x` is read as `p.x`, with the `->` left in the `EField`, so `Expr_field.access` is `None`.
+- `p->x` is read as `p.x`, with the `->` left in the `EField`, where the views do not show it.
 - `x?.m` is read as an operand and three tokens in an error tree. `?.` is not a token, so `a?.5:b` keeps its C meaning.
 - `T*??` is read as a type with a second `?`, which is reported. `p ?? q` never starts a type: only what could not be an expression can be followed by `??` in one.
 - `f<int>(x)`: `<` then a keyword that only a type starts with is reported as type arguments with no `::`. With a named type, `f<T>(x)` is two comparisons.
@@ -353,7 +353,7 @@ Each is a choice the documents do not make, to confirm with the language owner. 
 - A storage class on a member is reported, and whether the member is read after it goes by the layout (`member_storage_class.clm`).
 - `x = a ## b;` gets two errors: the lexer reports `##` and drops it, and the parser then sees `a b` (`token_paste.clm`). `#  define A 1` gets two as well, one for the space and one for the directive (`hash_spaced_from_name.clm`).
 - A raw identifier that holds no name keeps its text as written, and an unterminated one that starts with a name keeps the name (`raw_identifier_empty_in_message.clm`).
-- Looking past the end-of-file token sees it again. It is the one clamp in the machinery, and a position past the end raises.
+- Looking past the end-of-file token sees it again. `Machinery.nth` and `kind_at` both do this, and the parser itself never moves past that token.
 
 ## Not done
 

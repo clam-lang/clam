@@ -181,8 +181,8 @@ val list_recovery : Token.kind -> bool
 
 val skip_until : state -> stop:(Token.kind -> bool) -> unit
 (** Skip to a token that [stop] holds for and that is not inside brackets opened
-    on the way. A closing bracket whose opening bracket was not skipped ends it
-    too. *)
+    on the way. A closing bracket whose opening bracket was not skipped is
+    skipped too, unless [stop] holds for it. *)
 
 val skip_line : state -> stop:(Token.kind -> bool) -> unit
 (** Skip the current token and the tokens after it on its line, up to one that
