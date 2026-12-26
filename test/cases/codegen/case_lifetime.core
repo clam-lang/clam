@@ -1,10 +1,10 @@
 int f(int n) {
   int* p;
   p = &n;
-  l2: block {
+  l2: {
     int five;
-    l5: block {
-      l3: block {
+    l5: {
+      l3: {
         switch (n) {
           case 1: break l3;
           case 2: break l5;

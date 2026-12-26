@@ -21,7 +21,7 @@ void for_(int n) {
   i = 0;
   l11: loop {
     if (i < n) {} else { break l11; }
-    l12: block {
+    l12: {
       if (i == 3) { break l12; }
       if (i == 5) { break l11; }
       use(i);
@@ -33,7 +33,7 @@ void for_(int n) {
 
 void named(int n) {
   l15: loop {
-    l16: block {
+    l16: {
       l17: loop {
         if (true) {} else { break l17; }
         if (n == 1) { break l16; }

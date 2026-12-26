@@ -142,7 +142,7 @@ let%expect_test "continue leaves the body, and the step still runs" =
       i = 0;
       l2: loop {
         if (i < n) {} else { break l2; }
-        l3: block {
+        l3: {
           if (nonzero(i)) { break l3; }
           f(i);
         }
@@ -173,10 +173,10 @@ let%expect_test "switch" =
   [%expect
     {|
     void f(int n) {
-      l1: block {
-        l4: block {
-          l3: block {
-            l2: block {
+      l1: {
+        l4: {
+          l3: {
+            l2: {
               switch (n) {
                 case 1: case 2: break l2;
                 case 3: break l4;
@@ -313,7 +313,7 @@ let%expect_test "string literals" =
     }
     |}]
 
-(* Each `volatile(...)` below is one access of the program. *)
+(* Each `volatile` below is one access of the program. *)
 let%expect_test "volatile" =
   show
     {|type S = struct { int a; int[4] c; };
@@ -336,57 +336,57 @@ let%expect_test "volatile" =
     type S = struct { int; int[4]; };
 
     int f(int* p, S* s, int** q, int n) {
-      int %4 = volatile(*p);
-      volatile(*p) = 1;
+      int %4 = read volatile *p;
+      write volatile *p = 1;
       int* %5 = p;
-      int %6 = volatile(*%5);
+      int %6 = read volatile *%5;
       int %8 = %6;
-      int %7 = volatile(*p);
-      volatile(*%5) = %8 + %7;
+      int %7 = read volatile *p;
+      write volatile *%5 = %8 + %7;
       int* %9 = p;
-      int %10 = volatile(*%9);
-      volatile(*%9) = %10 + 1;
+      int %10 = read volatile *%9;
+      write volatile *%9 = %10 + 1;
       int* %11 = p;
-      int %13 = volatile(*%11);
+      int %13 = read volatile *%11;
       int %12 = %13 + 1;
-      volatile(*%11) = %12;
+      write volatile *%11 = %12;
       n = %12;
       int %15 = n;
-      int %14 = volatile(*p);
+      int %14 = read volatile *p;
       n = %15 + (%14 * n);
-      int %18 = volatile(*p);
+      int %18 = read volatile *p;
       bool %19;
       if (%18 > 0) {
-        int %17 = volatile(*p);
+        int %17 = read volatile *p;
         %19 = %17 < 5;
       } else {
         %19 = false;
       }
       int %20;
       if (%19) {
-        int %16 = volatile(*p);
+        int %16 = read volatile *p;
         %20 = %16;
       } else {
         %20 = 3;
       }
       n = %20;
       l21: loop {
-        int %23 = volatile(*p);
+        int %23 = read volatile *p;
         if (%23 != 0) {} else { break l21; }
       }
       S* %24 = s;
       unsigned long %25 = index(n, 4);
-      int %26 = volatile((*%24).c[%25]);
-      volatile((*%24).c[%25]) = %26 - 1;
+      int %26 = read volatile (*%24).c[%25];
+      write volatile (*%24).c[%25] = %26 - 1;
       S copy;
-      S %28 = volatile(*s);
+      S %28 = read volatile *s;
       copy = %28;
       int x;
-      volatile(x) = 1;
-      int* %31 = volatile(*q);
-      int %32 = volatile(*%31);
+      write volatile x = 1;
+      int* %31 = read volatile *q;
+      int %32 = read volatile *%31;
       int %33 = %32;
-      int %30 = volatile(x);
+      int %30 = read volatile x;
       return (%33 + %30) + copy.a;
     }
     |}]
@@ -421,7 +421,7 @@ let%expect_test "what is deferred is at each exit, after the value" =
       }
       l5: loop {
         if (a < 0) {} else { break l5; }
-        l6: block {
+        l6: {
           {
             if (a == -2) {
               {
@@ -538,11 +538,11 @@ let%expect_test "types" =
     type E = enum union : int { void; U; S*[2][]; };
 
     int f(E e) {
-      l1: block {
-        l5: block {
-          l3: block {
-            l2: block {
-              l7: block {
+      l1: {
+        l5: {
+          l3: {
+            l2: {
+              l7: {
                 switch (tag(e)) {
                   case 0: break l2;
                   case 1: break l3;

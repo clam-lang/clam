@@ -1,8 +1,8 @@
 int plain(int n) {
-  l1: block {
-    l4: block {
-      l3: block {
-        l2: block {
+  l1: {
+    l4: {
+      l3: {
+        l2: {
           switch (n) {
             case 1: case 2: break l2;
             case 3: break l3;
@@ -22,9 +22,9 @@ int plain(int n) {
 int falls(int n) {
   int total;
   total = 0;
-  l7: block {
-    l9: block {
-      l8: block {
+  l7: {
+    l9: {
+      l8: {
         switch (n) {
           case 1: break l8;
           case 2: break l9;

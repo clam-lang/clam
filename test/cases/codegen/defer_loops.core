@@ -6,7 +6,7 @@ void each(int n) {
     i = 0;
     l2: loop {
       if (i < n) {} else { break l2; }
-      l3: block {
+      l3: {
         if (i == 1) {
           extern:done(1);
           break l3;

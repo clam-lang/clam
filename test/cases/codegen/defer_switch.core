@@ -1,9 +1,9 @@
 import void extern:done(int);
 
 void falls(int n) {
-  l1: block {
-    l3: block {
-      l2: block {
+  l1: {
+    l3: {
+      l2: {
         switch (n) {
           case 1: break l2;
           case 2: break l3;

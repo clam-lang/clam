@@ -1,13 +1,13 @@
 type Shape = enum union : int { int; long; void; };
 
 long copied(Shape* s) {
-  l1: block {
+  l1: {
     Shape* %2 = s;
-    Shape %3 = volatile(*%2);
-    l8: block {
-      l6: block {
-        l4: block {
-          l9: block {
+    Shape %3 = read volatile *%2;
+    l8: {
+      l6: {
+        l4: {
+          l9: {
             switch (tag(%3)) {
               case 0: break l4;
               case 1: break l6;
@@ -32,11 +32,11 @@ long copied(Shape* s) {
 }
 
 void pointed(Shape* s) {
-  l11: block {
+  l11: {
     Shape* %12 = s;
-    Shape %13 = volatile(*%12);
-    l16: block {
-      l14: block {
+    Shape %13 = read volatile *%12;
+    l16: {
+      l14: {
         switch (tag(%13)) {
           case 0: break l14;
           default: break l16;
@@ -44,7 +44,7 @@ void pointed(Shape* s) {
       }
       {
         int* n = &(*%12).side;
-        volatile(*n) = 1;
+        write volatile *n = 1;
         break l11;
       }
     }
