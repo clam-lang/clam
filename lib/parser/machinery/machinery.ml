@@ -317,9 +317,7 @@ let eat st k =
     true)
   else false
 
-let expect ?what st k =
-  if not (eat st k) then
-    expected st (match what with Some w -> w | None -> describe k)
+let expect st k = if not (eat st k) then expected st (describe k)
 
 (* The bracket that what follows must be in. *)
 let expected_opening st k = expected st (describe k)
@@ -750,10 +748,6 @@ let further_on_line st ~found =
   and enclosing = lazy (enclosing_closers st) in
   go 0 []
 
-let recovers_on_line : Token.kind -> bool = function
-  | Token.RParen | RBracket | RBrace -> true
-  | _ -> false
-
 (* A missing closing bracket also points at the bracket it should close. When
    the bracket is further on in the line, what is in the way is skipped, so
    that the mistake is reported once. *)
@@ -764,7 +758,7 @@ let expect_closing st k (opening : Token.t) =
         [
           (opening.span, Format.asprintf "unclosed %a" pp_described opening.kind);
         ];
-    if recovers_on_line k && further_on_line st ~found:(fun found -> found = k)
+    if closing_bracket k && further_on_line st ~found:(fun found -> found = k)
     then (
       let m = open_ st in
       skip_until st ~stop:(fun found -> found = k);

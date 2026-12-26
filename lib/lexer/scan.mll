@@ -229,19 +229,18 @@ and token st = parse
         invalid_number st (lexeme_span lexbuf) s
           ~label:(number_problem s ~valid ~body);
         Tok (Token.Int_const s) }
-  | '"' { Tok (string st Token.Plain (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf) lexbuf) }
-  | "c\"" { Tok (string st Token.C_string (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf) lexbuf) }
-  | "u8\"" { Tok (string st Token.Utf8 (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf) lexbuf) }
-  | "u\"" { Tok (string st Token.Utf16 (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf) lexbuf) }
-  | "U\"" { Tok (string st Token.Utf32 (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf) lexbuf) }
-  | "L\"" { Tok (string st Token.Wide (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf) lexbuf) }
+  | '"' { Tok (string st Token.Plain (lexeme_span lexbuf) lexbuf) }
+  | "c\"" { Tok (string st Token.C_string (lexeme_span lexbuf) lexbuf) }
+  | "u8\"" { Tok (string st Token.Utf8 (lexeme_span lexbuf) lexbuf) }
+  | "u\"" { Tok (string st Token.Utf16 (lexeme_span lexbuf) lexbuf) }
+  | "U\"" { Tok (string st Token.Utf32 (lexeme_span lexbuf) lexbuf) }
+  | "L\"" { Tok (string st Token.Wide (lexeme_span lexbuf) lexbuf) }
   | (('c' encoding | encoding 'c') as prefix) '"'
       { let start = Lexing.lexeme_start lexbuf in
-        let body = Lexing.lexeme_end lexbuf in
-        undecided_prefix st (Span.make start (body - 1)) prefix;
-        Tok (string st Token.C_string start body lexbuf) }
+        undecided_prefix st (Span.make start (start + String.length prefix)) prefix;
+        Tok (string st Token.C_string (lexeme_span lexbuf) lexbuf) }
   | encoding? '\''
-      { Tok (char st (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf) lexbuf) }
+      { Tok (char st (lexeme_span lexbuf) lexbuf) }
   | name as s { Tok (ident s) }
   | '`' { Tok (Token.Ident (raw st (Lexing.lexeme_start lexbuf) lexbuf)) }
   | hash (name as s) { Tok (Token.Macro_name (Name s)) }
@@ -313,23 +312,25 @@ and number_body = parse
   | unsuffixed { Lexing.lexeme_end lexbuf }
   | "" { 0 }
 
-and string st prefix start body = parse
+(* The text after the opening quote, whose span has the prefix too. *)
+and string st prefix opening = parse
   | '"'
       { Token.String
-          { prefix; text = text st (Span.make body (Lexing.lexeme_start lexbuf)) } }
-  | '\\' [^ '\n'] | [^ '"' '\\' '\n']+ { string st prefix start body lexbuf }
+          { prefix; text = text st (Span.make opening.Span.stop (Lexing.lexeme_start lexbuf)) } }
+  | '\\' [^ '\n'] | [^ '"' '\\' '\n']+ { string st prefix opening lexbuf }
   | ""
-      { unterminated_string st (from start lexbuf);
-        Token.String { prefix; text = text st (from body lexbuf) } }
+      { unterminated_string st (from opening.Span.start lexbuf);
+        Token.String { prefix; text = text st (from opening.Span.stop lexbuf) } }
 
-and char st start body = parse
+and char st opening = parse
   | '\''
-      { if Lexing.lexeme_start lexbuf = body then empty_char st (from start lexbuf);
-        Token.Char_const (text st (from start lexbuf)) }
-  | '\\' [^ '\n'] | [^ '\'' '\\' '\n']+ { char st start body lexbuf }
+      { if Lexing.lexeme_start lexbuf = opening.Span.stop then
+          empty_char st (from opening.Span.start lexbuf);
+        Token.Char_const (text st (from opening.Span.start lexbuf)) }
+  | '\\' [^ '\n'] | [^ '\'' '\\' '\n']+ { char st opening lexbuf }
   | ""
-      { unterminated_char st (from start lexbuf);
-        Token.Char_const (text st (from start lexbuf)) }
+      { unterminated_char st (from opening.Span.start lexbuf);
+        Token.Char_const (text st (from opening.Span.start lexbuf)) }
 
 and raw st start = parse
   | (name as s) '`' { Token.Name s }

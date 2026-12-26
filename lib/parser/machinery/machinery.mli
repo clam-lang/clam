@@ -127,7 +127,7 @@ val c_declarator :
 
 val is_keyword : Token.kind -> bool
 val not_supported_yet : state -> unit
-val expect : ?what:string -> state -> Token.kind -> unit
+val expect : state -> Token.kind -> unit
 val expect_closing : state -> Token.kind -> Token.t -> unit
 
 val expected_opening : state -> Token.kind -> unit
