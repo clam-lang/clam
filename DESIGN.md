@@ -54,7 +54,7 @@ struct stdio::tm* t;
 - Declarations in the header are already macro-expanded by the time they are imported. Macro definitions are different: they are not declarations, so each one is imported by parsing its body as a C expression.
   - If the body is a constant expression, the macro becomes a `constexpr` constant: `EOF`, `O_RDONLY`.
   - If it is some other expression, the name stands for that expression, evaluated at each use: `stdout`, and `errno`, which can also be assigned to.
-  - Macros with parameters, and macros whose body is not an expression, are not imported. Wrap them in a C function.
+  - Macros with parameters, and macros whose body is not an expression, are not imported. A C function can wrap one that always takes the same types, as `WIFEXITED(status)` does. One that takes any type, as `MAX(a, b)` does, or a type or a member, as `offsetof` does, cannot be used for now.
 - A C name spelled like a keyword is written in backticks, as in Swift: ``ev.`type` ``. Any name can be written this way.
 
 ## Errors and warnings
