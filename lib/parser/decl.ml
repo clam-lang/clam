@@ -45,17 +45,18 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         ]
 
   (* After `int (x)` the type is the function type `int(x)`, and no name
-     follows. *)
-  let missing_variable_name st =
-    match previous st with
-    | Some Token.RParen ->
+     follows. The other variables of a list follow a comma. *)
+  let missing_variable_name st kind =
+    match (kind, previous st) with
+    | Function_type, Some Token.RParen ->
         expected st "a variable name"
           ~notes:
             [
               Note "what comes before this is a function type";
               Help "if the parentheses hold the name, remove them";
             ]
-    | Some _ | None -> expected_name st "a variable name"
+    | (Function_type | Rejected_tag | Other_type), _ ->
+        expected_name st "a variable name"
 
   let condition_without_initializer st =
     error st ~label:"missing an initializer"
@@ -215,7 +216,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       Initialized)
     else Uninitialized
 
-  let variable st ~ty =
+  let variable st ~ty ~kind =
     let m = open_ st in
     if at st Token.Star then (
       let stars = open_ st in
@@ -228,15 +229,15 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       match T.declared_name st (Variable ty) with
       | Named -> initializer_ st
       | Unnamed ->
-          missing_variable_name st;
+          missing_variable_name st kind;
           Uninitialized
     in
     finish st m C.Variable;
     initialized
 
-  let more_variables st ~ty =
+  let more_variables st ~ty ~kind =
     while eat st Token.Comma do
-      ignore (variable st ~ty)
+      ignore (variable st ~ty ~kind)
     done;
     expect_semi st;
     With_semi
@@ -262,12 +263,13 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
           conditional_as_declaration st ~ty ~place
     | File_level -> ()
 
-  let variables st m ~ty ~level ~place =
-    let first = variable st ~ty in
+  let variables st m ~ty ~kind ~level ~place =
+    let first = variable st ~ty ~kind in
     after_first_variable st ~ty ~level ~place;
     let ended =
       match (place, nth st 0) with
-      | Item, _ | In_header, (Token.Semi | Token.Comma) -> more_variables st ~ty
+      | Item, _ | In_header, (Token.Semi | Token.Comma) ->
+          more_variables st ~ty ~kind
       | In_header, _ -> condition_variable st first
     in
     finish st m C.VarDecl;
@@ -313,7 +315,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
 
   (* After the type: `name(` or `name<` starts a function, and anything else
      is a list of variables. *)
-  let after_type st m ~ty ~level ~place =
+  let after_type st m ~ty ~kind ~level ~place =
     match (nth st 0, nth st 1) with
     | Token.Ident _, (Token.LParen | Token.Lt) ->
         (match level with
@@ -321,7 +323,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         | File_level -> ());
         function_header st;
         function_end st m ~level ~first:ty.first
-    | _ -> variables st m ~ty ~level ~place
+    | _ -> variables st m ~ty ~kind ~level ~place
 
   (* C23's `const auto x = e;` has no type, so its qualifiers belong to the
      declaration. *)
@@ -344,8 +346,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         advance st;
         finish st m C.VarDecl;
         With_semi
-    | (Rejected_tag | Other_type), _ ->
-        after_type st m ~ty:{ first; last = position st } ~level ~place
+    | (Rejected_tag | Function_type | Other_type), _ ->
+        after_type st m ~ty:{ first; last = position st } ~kind ~level ~place
 
   let declaration_after_attributes st m ~attributes ~level =
     match (nth st 0, attributes) with

@@ -1,0 +1,7 @@
+void f() {
+    typeof(int) = 3;
+    typeof(x) const;
+    int(int);
+    int(int) a, ;
+}
+_BitInt(8);

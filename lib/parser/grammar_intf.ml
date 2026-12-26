@@ -59,6 +59,7 @@ type type_kind =
   | Rejected_tag
       (** it has a tag where only C allows one, which was reported, so no name
           is expected after it *)
+  | Function_type  (** it ends with the parameters of a function *)
   | Other_type
 
 module type TYPES = sig
