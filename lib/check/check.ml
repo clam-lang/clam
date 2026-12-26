@@ -124,6 +124,7 @@ let name_in_constant (use : Interface.Elaborate.use) span =
   Diagnostic.not_implemented span
     (match use with
     | Length -> "a name in the length of an array is"
+    | Index -> "a name in a designator of a `T[*]` is"
     | Enumerator ->
         "a name in the value of an enumerator, other than one before it, is"
     | Width -> "a name in the width of a bit-field is")
@@ -131,6 +132,7 @@ let name_in_constant (use : Interface.Elaborate.use) span =
 let not_a_constant (use : Interface.Elaborate.use) =
   match use with
   | Length -> Errors.length_not_constant
+  | Index -> Errors.index_not_constant
   | Enumerator -> Errors.enumerator_not_constant
   | Width -> Errors.width_not_constant
 

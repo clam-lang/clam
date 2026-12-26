@@ -307,17 +307,6 @@ let too_many_elements span ty =
   Diagnostic.error span ~label:"no element left for this value"
     (Format.asprintf "too many values for `%a`" Ty.pp ty)
 
-let missing_elements span ty ~given ~length ~has_zero =
-  let notes : Diagnostic.note list =
-    if has_zero then [ Help "use `{}` to make every element zero" ] else []
-  in
-  Diagnostic.error span
-    ~label:
-      (Format.asprintf "expected %d value%s, found %d" length (plural length)
-         given)
-    ~notes
-    (Format.asprintf "missing elements in initializer of `%a`" Ty.pp ty)
-
 (* Braced initializers *)
 
 let braced_scalar span ty =
@@ -346,10 +335,16 @@ let zero_note (without_zero : Ty.field option) : Diagnostic.note =
             no zero"
            name Ty.pp_slot slot)
 
-type missing = Member of string | One_of of missing list
+type missing =
+  | Member of string
+  | Elements of { first : int; last : int }
+  | One_of of missing list
 
 let rec pp_missing ppf = function
   | Member name -> Format.fprintf ppf "`%s`" name
+  | Elements { first; last } when first = last ->
+      Format.fprintf ppf "`[%d]`" first
+  | Elements { first; last } -> Format.fprintf ppf "`[%d]` to `[%d]`" first last
   | One_of members ->
       Format.fprintf ppf "one of (%a)"
         (Format.pp_print_list
@@ -357,16 +352,52 @@ let rec pp_missing ppf = function
            pp_missing)
         members
 
+(* Every second element of a long array can be missing. *)
+let most_listed = 5
+
+let missing_label missing =
+  let texts = List.map (Format.asprintf "%a" pp_missing) missing in
+  let texts =
+    if List.compare_length_with texts most_listed <= 0 then texts
+    else List.filteri (fun index _ -> index < most_listed) texts @ [ "others" ]
+  in
+  Format.asprintf "missing %s" (listed texts)
+
+let without_elements span ty ~label ~has_zero =
+  let notes : Diagnostic.note list =
+    if has_zero then [ Help "use `{}` to make every element zero" ] else []
+  in
+  Diagnostic.error span ~label ~notes
+    (Format.asprintf "missing elements in initializer of `%a`" Ty.pp ty)
+
+let too_few_elements span ty ~given ~length =
+  without_elements span ty
+    ~label:
+      (Format.asprintf "expected %d value%s, found %d" length (plural length)
+         given)
+
+let missing_elements span ty missing =
+  without_elements span ty ~label:(missing_label missing)
+
+let no_designated_member span ty =
+  Diagnostic.error span ~label:"not a struct or a union"
+    (Format.asprintf "designator of a member in initializer of `%a`" Ty.pp ty)
+
+let no_designated_element span ty =
+  Diagnostic.error span ~label:"not an array"
+    (Format.asprintf "designator of an element in initializer of `%a`" Ty.pp ty)
+
+let index_out_of_bounds span ty =
+  Diagnostic.error span ~label:"no such element"
+    (Format.asprintf "index out of bounds of `%a`" Ty.pp ty)
+
 let missing_members span ty ~is_empty ~without_zero names =
-  let missing = names |> List.map (Format.asprintf "%a" pp_missing) in
   let notes =
     match without_zero with
     | Some _ when not is_empty -> []
     | None | Some _ -> [ zero_note without_zero ]
   in
-  Diagnostic.error span
-    ~label:(Format.asprintf "missing %s" (listed missing))
-    ~notes
+  Diagnostic.error span ~label:(missing_label names) ~notes
     (Format.asprintf "missing member%s in initializer of `%a`"
        (plural (List.length names))
        Ty.pp ty)
@@ -657,6 +688,7 @@ let length_not_constant = must_be_constant "the length of an array"
 let case_not_constant = must_be_constant "a `case` label"
 let enumerator_not_constant = must_be_constant "an enumerator"
 let width_not_constant = must_be_constant "the width of a bit-field"
+let index_not_constant = must_be_constant "the index of a designator"
 
 let missing_cases span (ty : Ty.t) names =
   let missing = names |> List.map (Format.asprintf "`%s`") |> listed in

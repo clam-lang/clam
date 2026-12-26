@@ -145,11 +145,7 @@ error: mismatched types
     ┌─ slices.clm:42:20
  42 │      int[][] rows = grid;
     │                     ^^^^ expected `int[][]`, found `int[2][2]`
-error: designators of elements are not implemented yet
-    ┌─ slices.clm:45:12
- 45 │      xs = { [0] = 1 };
-    │             ^^^^^^^ 
-error: designators of elements are not implemented yet
+error: designator of a member in initializer of `int[]`
     ┌─ slices.clm:46:12
  46 │      xs = { .x = 1 };
-    │             ^^^^^^ 
+    │             ^^ not a struct or a union

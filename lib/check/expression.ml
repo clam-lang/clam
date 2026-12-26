@@ -442,12 +442,30 @@ type sequence =
   | Sequence of Typed.sequence * Ty.slot  (** and what each element is *)
   | Array_alone of Typed.expr * Ty.t  (** in no place of its own *)
 
-(* What a braced initializer can give a value: a member, or one in an anonymous
-   member, which the path goes through. *)
-type position = { path : Typed.member list; slot : Ty.slot }
+(* A part of a struct, a union or an array, and its type. *)
+type part = { which : which; ty : Ty.t }
+and which = Named of Typed.member | Numbered of int
 
-(* The members that a value with no designator can be for, the next one first. *)
-type rest = Known of position list | Unknown
+(* What a braced initializer can give a value: a member or an element, or a
+   member of an anonymous member, which the path goes through. *)
+type position = { path : part list; ty : Ty.t }
+
+(* What a value with no designator can be for, the next one first. *)
+type rest = Known of position Seq.t | Unknown
+
+module Indices = Map.Make (Int)
+
+(* What has a value so far: a whole, by the place of its value among the values,
+   or the parts of one, by their indices. *)
+type given = Whole of int | Parts of (part * given) Indices.t
+
+type filled = {
+  given : given;
+  values : Typed.expr list;  (** the last one first *)
+  count : int;  (** of the values *)
+  rest : rest;
+  is_reported : bool;  (** whether an item was *)
+}
 
 let pointee (pointer : Typed.expr) =
   match pointer.ty with
@@ -483,114 +501,145 @@ let rec is_method st (token : Token.t) (ty : Ty.t) =
 
 let without_zero st id = Ty.field_without_zero (structs st) (enums st) id
 
-(* Braced initializers of structs and unions *)
+(* Braced initializers of structs, unions and arrays *)
 
-let positions st (ty : Ty.t) =
+let index_of { which; _ } =
+  match which with Named { index; _ } | Numbered index -> index
+
+let elements_from first ~length ty =
+  Seq.ints first
+  |> Seq.take (length - first)
+  |> Seq.map (fun index -> { which = Numbered index; ty })
+
+let parts st (ty : Ty.t) =
   match ty with
   | Struct id | Union id ->
       Ty.members (structs st) id
-      |> List.map (fun (index, (field : Ty.field)) ->
-          { path = [ field_member index field ]; slot = field.slot })
-  | _ -> failwith "the members of another type"
+      |> List.to_seq
+      |> Seq.map (fun (index, (field : Ty.field)) ->
+          { which = Named (field_member index field); ty = field.slot.ty })
+  | Array { element; length } -> elements_from 0 ~length element
+  | _ -> failwith "the parts of another type"
 
-let same (a : Typed.member) (b : Typed.member) = a.index = b.index
+let parts_after st (ty : Ty.t) part =
+  match ty with
+  | Union _ -> Seq.empty
+  | Array { length; _ } -> elements_from (index_of part + 1) ~length part.ty
+  | _ ->
+      parts st ty
+      |> Seq.drop_while (fun other -> index_of other <= index_of part)
 
-let member_type st ty member =
-  positions st ty
-  |> List.find_map (fun { path; slot } ->
-      if List.for_all (same member) path then Some slot.ty else None)
-  |> Option.get
+let alone (part : part) = { path = [ part ]; ty = part.ty }
 
-(* As in C, first those left in the anonymous member that the path is in. *)
+(* As in C, first those left in the part that the path goes through. *)
 let rec positions_after st (ty : Ty.t) = function
-  | [] -> []
-  | (member : Typed.member) :: inner ->
+  | [] -> Seq.empty
+  | (part : part) :: inner ->
       let within =
-        match inner with
-        | [] -> []
-        | _ :: _ -> positions_after st (member_type st ty member) inner
+        positions_after st part.ty inner
+        |> Seq.map (fun at -> { at with path = part :: at.path })
       in
-      let after =
-        match ty with
-        | Union _ -> []
-        | _ ->
-            positions st ty
-            |> List.filter (fun { path; _ } ->
-                List.for_all
-                  (fun (other : Typed.member) -> other.index > member.index)
-                  path)
+      Seq.append within (parts_after st ty part |> Seq.map alone)
+
+let same_part a b = index_of a = index_of b
+
+(* Most often the value is for the next one, and what is after it is known. *)
+let left_after st ty path ~rest =
+  let next =
+    match rest with Known rest -> Seq.uncons rest | Unknown -> None
+  in
+  match next with
+  | Some (next, after) when List.equal same_part next.path path -> after
+  | Some _ | None -> positions_after st ty path
+
+type clash = Same_part | Same_union of Ty.t
+
+(* Add the value at [index] for a path. *)
+let rec add (ty : Ty.t) path index given =
+  match (path, given) with
+  | [], None -> Ok (Whole index)
+  | [], Some _ | _ :: _, Some (Whole _) -> Error Same_part
+  | part :: inside, (None | Some (Parts _)) -> (
+      let others =
+        match given with Some (Parts parts) -> parts | _ -> Indices.empty
       in
-      List.map (fun at -> { at with path = member :: at.path }) within @ after
+      let earlier = Indices.find_opt (index_of part) others in
+      match (ty, earlier) with
+      | Union _, None when not (Indices.is_empty others) ->
+          Error (Same_union ty)
+      | _ ->
+          Option.map (fun (_, given) -> given) earlier
+          |> add part.ty inside index
+          |> Result.map (fun given ->
+              Parts (Indices.add (index_of part) (part, given) others)))
 
-(* Most often the member is the next one, and the list need not be made again. *)
-let left_after st (ty : Ty.t) path ~rest =
-  match (ty, rest) with
-  | Struct _, Known (next :: after) when List.equal same next.path path -> after
-  | _ -> positions_after st ty path
-
-type clash = Distinct | Same_member | Same_union of Ty.t
-
-let rec clash_of st (ty : Ty.t) a b =
-  match (a, b) with
-  | [], _ | _, [] -> Same_member
-  | a :: inside_a, b :: inside_b when same a b ->
-      clash_of st (member_type st ty a) inside_a inside_b
-  | _ :: _, _ :: _ -> (
-      match ty with Union _ -> Same_union ty | _ -> Distinct)
-
-let clash st ty path given =
-  given
-  |> List.find_map (fun (other, _) ->
-      match clash_of st ty path other with
-      | Distinct -> None
-      | (Same_member | Same_union _) as clash -> Some clash)
-  |> Option.value ~default:Distinct
-
-(* What the paths that go through a member have after it. *)
-let inside member given =
-  given
-  |> List.filter_map (fun (path, value) ->
-      match path with
-      | first :: rest when same first member -> Some (rest, value)
-      | _ -> None)
+let given_in part parts =
+  Indices.find_opt (index_of part) parts |> Option.map (fun (_, given) -> given)
 
 let rec missing_in st (ty : Ty.t) given : Errors.missing list =
-  let of_member ((member : Typed.member), member_ty) =
-    match (inside member given, member.name) with
-    | ([], _) :: _, _ -> []
-    | _, Some name -> [ Errors.Member name ]
-    | given, None -> missing_in st member_ty given
-  in
-  let all =
-    positions st ty
-    |> List.concat_map (fun { path; slot } ->
-        List.map (fun member -> (member, slot.ty)) path)
-  in
   match (ty, given) with
-  | Union _, [] -> (
-      match List.concat_map of_member all with
-      | [] -> []
-      | names -> [ One_of names ])
-  | Union _, (member :: _, _) :: _ ->
-      of_member (member, member_type st ty member)
-  | _ -> List.concat_map of_member all
+  | _, Whole _ -> []
+  | Array { length; _ }, Parts given -> missing_elements st given ~length
+  | Union _, Parts given -> (
+      match Indices.choose_opt given with
+      | Some (_, ({ ty; _ }, given)) -> missing_in st ty given
+      | None -> (
+          match missing_members st ty given with
+          | [] -> []
+          | names -> [ One_of names ]))
+  | _, Parts given -> missing_members st ty given
+
+and missing_members st ty given =
+  parts st ty |> List.of_seq
+  |> List.concat_map (fun (part : part) ->
+      match (given_in part given, part.which) with
+      | Some given, _ -> missing_in st part.ty given
+      | None, Named { name = Some name; _ } -> [ Errors.Member name ]
+      | None, (Named { name = None; _ } | Numbered _) ->
+          missing_in st part.ty (Parts Indices.empty))
+
+and missing_elements st given ~length =
+  let gap first next =
+    if first < next then [ Errors.Elements { first; last = next - 1 } ] else []
+  in
+  let add index (({ ty; _ } : part), given) (next, missing) =
+    (index + 1, missing_in st ty given :: gap next index :: missing)
+  in
+  let next, missing = Indices.fold add given (0, []) in
+  gap next length :: missing |> List.rev |> List.concat
 
 let rec layout st (ty : Ty.t) given : Typed.layout =
   match (ty, given) with
-  | _, ([], index) :: _ -> Value_at index
-  | Union id, (member :: _, _) :: _ ->
-      Union_of
-        (id, member, layout st (member_type st ty member) (inside member given))
+  | _, Whole index -> Value_at index
+  | Array { element; _ }, Parts given ->
+      Array_of (element, element_layouts st given)
+  | Union id, Parts given when not (Indices.is_empty given) -> (
+      match Indices.choose given with
+      | _, ({ which = Named member; ty }, given) ->
+          Union_of (id, member, layout st ty given)
+      | _, ({ which = Numbered _; _ }, _) -> failwith "an element of a union")
   (* A union with nothing given has no members. *)
-  | (Struct id | Union id), _ ->
-      Struct_of
-        ( id,
-          positions st ty
-          |> List.concat_map (fun { path; slot } ->
-              List.map
-                (fun member -> layout st slot.ty (inside member given))
-                path) )
-  | _ -> failwith "the members of another type"
+  | (Struct id | Union id), Parts given ->
+      let layout_of (part : part) =
+        given_in part given
+        |> Option.value ~default:(Parts Indices.empty)
+        |> layout st part.ty
+      in
+      Struct_of (id, parts st ty |> Seq.map layout_of |> List.of_seq)
+  | _ -> failwith "the parts of another type"
+
+and element_layouts st given =
+  Indices.bindings given
+  |> List.map (fun (_, (({ ty; _ } : part), given)) -> layout st ty given)
+
+let position_of { through; member; slot } =
+  let named (member, ({ ty; _ } : Ty.slot)) = { which = Named member; ty } in
+  { path = List.map named (through @ [ (member, slot) ]); ty = slot.ty }
+
+let second_value path =
+  match List.rev path with
+  | { which = Numbered _; _ } :: _ -> "giving an element a second value is"
+  | { which = Named _; _ } :: _ | [] -> "giving a member a second value is"
 
 let not_implemented_at st node what =
   report_at st (span node) (fun span -> Diagnostic.not_implemented span what);
@@ -1043,12 +1092,13 @@ and braced st b ~(expected : Ty.t) =
     when List.is_empty (Expr_braced.items b)
          && Option.is_none (without_zero st id) ->
       typed Zeroes expected
-  | (Struct id | Union id), Some span -> braced_members st b span expected id
+  | Array { element; _ }, Some _
+    when List.is_empty (Expr_braced.items b)
+         && Ty.has_zero (structs st) (enums st) element ->
+      typed Zeroes expected
+  | (Struct _ | Union _ | Array _), Some span -> braced_whole st b span expected
   | Enum_union id, Some span -> braced_case st b span id
-  | Array { element; length }, Some span ->
-      braced_array st b span expected element ~length
-  | Slice element, Some _ ->
-      typed (Slice_literal (elements st b element.ty)) expected
+  | Slice element, Some span -> braced_slice st b span expected element.ty
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
       | Function _ | Enum _ | Abstract _ ),
       Some span ) ->
@@ -1059,85 +1109,79 @@ and braced st b ~(expected : Ty.t) =
       values_alone st (Expr_braced.items b);
       invalid
 
-and braced_array st b span ty element ~length =
+and braced_whole st b span ty =
+  let ({ given; values; _ } as filled) = filled st b ty in
+  match missing_in st ty given with
+  | [] ->
+      typed
+        (Members { values = List.rev values; layout = layout st ty given })
+        ty
+  | missing -> without_all st b span ty filled missing
+
+(* Its length is known once the items are. *)
+and braced_slice st b span ty element =
+  let ({ given; values; _ } as filled) =
+    filled st b ~shown:ty (Array { element; length = max_int })
+  in
+  match given with
+  | Whole _ -> failwith "a slice with one value"
+  | Parts elements -> (
+      let length =
+        Indices.max_binding_opt elements
+        |> Option.fold ~none:0 ~some:(fun (index, _) -> index + 1)
+      in
+      match missing_elements st elements ~length with
+      | [] ->
+          let values = List.rev values in
+          let elements = element_layouts st elements in
+          typed (Slice_literal { values; elements }) ty
+      | missing -> without_all st b span ty filled missing)
+
+(* What was reported may have been for what is missing. *)
+and without_all st b span ty { is_reported; count; _ } missing =
   let items = Expr_braced.items b in
-  let given = List.length items in
-  let has_zero = Ty.has_zero (structs st) (enums st) element in
-  if given = 0 && has_zero then typed Zeroes ty
-  else if given < length then (
-    values_alone st items;
-    report st (Errors.missing_elements span ty ~given ~length ~has_zero);
-    invalid)
-  else if given > length then (
-    excess_elements st items ty element ~left:length;
-    invalid)
-  else typed (Elements (elements st b element)) ty
+  let is_empty = List.is_empty items in
+  let is_designated item = not (List.is_empty (Init_item.designators item)) in
+  if not is_reported then
+    report st
+      (match ty with
+      | Union id when is_empty ->
+          Errors.no_member_given span ty ~without_zero:(without_zero st id)
+      | Struct id | Union id ->
+          Errors.missing_members span ty missing ~is_empty
+            ~without_zero:(without_zero st id)
+      | Array { element; length } ->
+          let has_zero = Ty.has_zero (structs st) (enums st) element in
+          if List.exists is_designated items then
+            Errors.missing_elements span ty missing ~has_zero
+          else Errors.too_few_elements span ty ~given:count ~length ~has_zero
+      | _ -> Errors.missing_elements span ty missing ~has_zero:false);
+  invalid
 
-(* More values than elements. Where the inner braces are left out, as C allows,
-   a value is for a part of an element, and which are too many is not known. *)
-and excess_elements st items ty element ~left =
-  match items with
-  | [] -> ()
-  | extra :: _ when left = 0 ->
-      values_alone st items;
-      report_at st (Ast.span extra) (fun span ->
-          Errors.too_many_elements span ty)
-  | item :: rest -> (
-      match given_element st element item with
-      | Some _ -> excess_elements st rest ty element ~left:(left - 1)
-      | None -> values_alone st rest)
-
-and elements st b element =
-  Expr_braced.items b |> List.map (element_value st element)
-
-and element_value st element item =
-  given_element st element item |> Option.value ~default:invalid
-
-(* [None] when the item was reported as one that is not implemented, after which
-   the element that comes next is not known. *)
-and given_element st element item =
-  match Init_item.designators item with
-  | [] -> member_value st item element
-  | _ :: _ ->
-      ignore (sub st ~expected:Error (Init_item.value item));
-      not_implemented_at st item "designators of elements are"
+(* Give each item its place, in the order written. [shown] is the type that a
+   message has. *)
+and filled ?shown st b ty =
+  let shown = Option.value shown ~default:ty in
+  let start =
+    {
+      given = Parts Indices.empty;
+      values = [];
+      count = 0;
+      rest = Known (parts st ty |> Seq.map alone);
+      is_reported = false;
+    }
+  in
+  Expr_braced.items b
+  |> List.fold ~init:start (fun filled item ->
+      initialized st ty item filled ~shown
+      |> Option.value
+           ~default:{ filled with rest = Unknown; is_reported = true })
 
 (* The values of a braced initializer whose types are not known. *)
 and values_alone st items =
   List.iter
     (fun item -> ignore (sub st ~expected:Error (Init_item.value item)))
     items
-
-and braced_members st b span ty id =
-  let items = Expr_braced.items b in
-  let given, _ =
-    items
-    |> List.fold
-         ~init:([], Known (positions st ty))
-         (fun (given, rest) item ->
-           match initialized st ty id item ~rest ~given with
-           | Some (path, value) ->
-               ((path, value) :: given, Known (left_after st ty path ~rest))
-           | None -> (given, Unknown))
-  in
-  let given = List.rev given in
-  let any_reported = List.compare_lengths given items <> 0 in
-  match (missing_in st ty given, ty) with
-  | [], _ ->
-      let values = List.map (fun (_, value) -> value) given in
-      let places = List.mapi (fun index (path, _) -> (path, index)) given in
-      typed (Members { values; layout = layout st ty places }) ty
-  (* What was reported may have been for one of them. *)
-  | _ :: _, _ when any_reported -> invalid
-  | _ :: _, Union _ when List.is_empty items ->
-      report st
-        (Errors.no_member_given span ty ~without_zero:(without_zero st id));
-      invalid
-  | (_ :: _ as names), _ ->
-      report st
-        (Errors.missing_members span ty names ~is_empty:(List.is_empty items)
-           ~without_zero:(without_zero st id));
-      invalid
 
 (* One designated case, which the enum union then holds. *)
 and braced_case st b span id =
@@ -1161,7 +1205,7 @@ and designated_case st b item span ty id =
   in
   match Init_item.designators item with
   | [ designator ] -> (
-      match designated st ty id designator with
+      match designated_case_name st ty id designator with
       | Some { member; slot; _ } -> case_of st item ty member slot.ty
       | None -> rejected ())
   | [] ->
@@ -1170,6 +1214,15 @@ and designated_case st b item span ty id =
   | _ :: _ :: _ ->
       ignore (not_implemented_at st item "nested designators are");
       rejected ()
+
+and designated_case_name st ty id designator =
+  match Designator.designation designator with
+  | Some (Designate_member token) -> designated_member st ty id token
+  | Some (Designate_index _) ->
+      report_at st (span designator) (fun span ->
+          Errors.no_designated_element span ty);
+      None
+  | None -> None
 
 and case_of st item ty case (payload : Ty.t) =
   match (payload, Init_item.value item) with
@@ -1186,17 +1239,14 @@ and case_of st item ty case (payload : Ty.t) =
       |> Option.fold ~none:invalid ~some:(fun payload ->
           typed (Case_of { case; payload = Some payload }) ty)
 
-(* The member that an item gives a value, and the value. [None] when the item
-   was reported, after which the member that comes next is not known. *)
-and initialized st ty id item ~rest ~given =
+(* With the value of an item added. [None] when the item was reported, after
+   which the part that comes next is not known. *)
+and initialized st ty item ({ given; values; count; rest; _ } as filled) ~shown
+    =
   let position =
     match Init_item.designators item with
-    | [] -> positional st ty item ~rest ~given
-    | [ designator ] ->
-        designated st ty id designator
-        |> Option.map (fun { through; member; slot } ->
-            let path = List.map (fun (member, _) -> member) through in
-            { path = path @ [ member ]; slot })
+    | [] -> positional st item filled ~shown
+    | [ designator ] -> designated st ty designator ~shown
     | _ :: _ :: _ -> not_implemented_at st item "nested designators are"
   in
   let rejected () =
@@ -1205,22 +1255,29 @@ and initialized st ty id item ~rest ~given =
   in
   match position with
   | None -> rejected ()
-  | Some { path; slot } -> (
-      match clash st ty path given with
-      | Distinct ->
-          member_value st item slot.ty
-          |> Option.map (fun value -> (path, given_to path value item))
-      | Same_member ->
+  | Some position -> (
+      match add ty position.path count (Some given) with
+      | Ok given ->
+          member_value st item position.ty
+          |> Option.map (fun value ->
+              {
+                filled with
+                given;
+                values = given_to position.path value item :: values;
+                count = count + 1;
+                rest = Known (left_after st ty position.path ~rest);
+              })
+      | Error Same_part ->
           ignore (rejected ());
-          not_implemented_at st item "giving a member a second value is"
-      | Same_union union ->
+          not_implemented_at st item (second_value position.path)
+      | Error (Same_union union) ->
           report_at st (span item) (fun span ->
               Errors.several_members span union);
           rejected ())
 
 and given_to path value item =
   match (List.rev path, span item) with
-  | member :: _, Some at -> fitted member value ~at
+  | { which = Named member; _ } :: _, Some at -> fitted member value ~at
   | _ -> value
 
 (* C lets the braces of a member or an element that is a struct or an array be
@@ -1240,35 +1297,70 @@ and member_value st item (ty : Ty.t) =
           not_implemented_at st item "leaving out inner braces is")
   | _, Some e -> Some (expr st ~expected:ty e)
 
-(* As in C, a value with no designator is for the member after the last one. *)
-and positional st ty item ~rest ~given =
+(* As in C, a value with no designator is for the part after the last one. *)
+and positional st item { rest; given; _ } ~shown =
   match rest with
-  | Known (next :: _) -> Some next
-  | Known [] ->
-      report_at st (span item) (fun span ->
-          match (ty, given) with
-          | Ty.Union _, _ :: _ -> Errors.several_members span ty
-          | _ -> Errors.too_many_members span ty);
-      None
   | Unknown -> None
+  | Known rest -> (
+      match (Seq.uncons rest, shown, given) with
+      | Some (next, _), _, _ -> Some next
+      | None, Ty.Union _, Parts given when not (Indices.is_empty given) ->
+          report_at st (span item) (fun span ->
+              Errors.several_members span shown);
+          None
+      | None, Array _, _ ->
+          report_at st (span item) (fun span ->
+              Errors.too_many_elements span shown);
+          None
+      | None, _, _ ->
+          report_at st (span item) (fun span ->
+              Errors.too_many_members span shown);
+          None)
 
-and designated st ty id designator =
-  match Designator.designation designator with
-  | Some (Designate_member token) -> (
-      match Token.name token with
-      | None -> None
-      | Some name -> (
-          match find_member st id name with
-          | Some found -> Some found
-          | None ->
-              report st
-                (match ty with
-                | Ty.Enum_union _ -> Errors.no_case token.span name ty
-                | _ -> Errors.no_member token.span ~name ty);
-              None))
-  | Some (Designate_index _) ->
-      not_implemented_at st designator "designators of elements are"
-  | None -> None
+(* The part of a [ty] that a designator names. *)
+and designated st (ty : Ty.t) designator ~shown =
+  match (ty, Designator.designation designator) with
+  | _, None | Error, _ -> None
+  | (Struct id | Union id), Some (Designate_member token) ->
+      designated_member st ty id token |> Option.map position_of
+  | Array { element; length }, Some (Designate_index e) ->
+      designated_index st e ~length ~shown
+      |> Option.map (fun index ->
+          alone { which = Numbered index; ty = element })
+  | _, Some (Designate_member _) ->
+      report_at st (span designator) (fun span ->
+          Errors.no_designated_member span shown);
+      None
+  | _, Some (Designate_index _) ->
+      report_at st (span designator) (fun span ->
+          Errors.no_designated_element span shown);
+      None
+
+and designated_member st ty id (token : Token.t) =
+  let name = Token.name token in
+  let found = Option.bind name (find_member st id) in
+  (match (name, found) with
+  | Some name, None ->
+      report st
+        (match ty with
+        | Ty.Enum_union _ -> Errors.no_case token.span name ty
+        | _ -> Errors.no_member token.span ~name ty)
+  | Some _, Some _ | None, _ -> ());
+  found
+
+and designated_index st e ~length ~shown =
+  let value = index st (Some e) in
+  match (value.ty, Constant.position value ~at_most:(length - 1)) with
+  | Error, _ -> None
+  | _, Ok index -> Some index
+  | _, Error (Undefined Out_of_bounds) ->
+      report_expr st e (fun span -> Errors.index_out_of_bounds span shown);
+      None
+  | _, Error error ->
+      Cst.Node.span (expr_syntax e)
+      |> Option.and_then (fun span -> Errors.index_not_constant span error)
+      |> Option.iter (report st);
+      None
 
 (* Something used as true or false. Where control goes on from is one of the
    outcomes. *)

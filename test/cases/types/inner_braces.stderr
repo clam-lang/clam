@@ -15,10 +15,6 @@ error: leaving out inner braces is not implemented yet
   8 │  S[2] halves = { 1, 2 };
     │                  ^ 
 error: leaving out inner braces is not implemented yet
-    ┌─ inner_braces.clm:8:20
-  8 │  S[2] halves = { 1, 2 };
-    │                     ^ 
-error: leaving out inner braces is not implemented yet
     ┌─ inner_braces.clm:9:20
   9 │  int[2][2] rows = { 1, 2, 3, 4 };
     │                     ^ 

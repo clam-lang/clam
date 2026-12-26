@@ -43,10 +43,10 @@ error: too many values for `Empty`
     ┌─ unions.clm:20:16
  20 │  Empty full = { 1 };
     │                 ^ no member left for this value
-error: designators of elements are not implemented yet
+error: designator of an element in initializer of `U`
     ┌─ unions.clm:21:18
  21 │  U designated = { [0] = 1 };
-    │                   ^^^ 
+    │                   ^^^ not an array
 error: attempt to use a non-constant value in the initializer of a module-level variable
     ┌─ unions.clm:22:10
  22 │  U read = { .i = both.i };

@@ -195,8 +195,15 @@ let rec expr st scope e =
   | Expr_braced e -> braced st scope e
 
 and braced st scope e =
+  let designator d =
+    match Designator.designation d with
+    | Some (Designate_index e) -> expr st scope e
+    | Some (Designate_member _) | None -> ()
+  in
   Expr_braced.items e
-  |> List.iter (fun item -> Option.iter (expr st scope) (Init_item.value item))
+  |> List.iter (fun item ->
+      List.iter designator (Init_item.designators item);
+      Option.iter (expr st scope) (Init_item.value item))
 
 and macro st scope e m =
   match (Macro.conversion m, Expr_macro.arguments m) with

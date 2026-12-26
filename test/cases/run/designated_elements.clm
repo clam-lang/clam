@@ -1,0 +1,37 @@
+extern int putchar(int c);
+
+void number(int n) {
+    if (n >= 10) number(n / 10);
+    putchar('0' + n % 10);
+}
+
+int say(int n) { number(n); putchar('\n'); return n; }
+
+void all(int[] xs) {
+    for (size_t i = 0; i < xs.len; i++) { number(xs[i]); putchar(' '); }
+    putchar('\n');
+}
+
+type Row = struct { int[2] cells; int tag; };
+
+int[4] goes_on = { [2] = 3, 4, [0] = 1, 2 };
+int[*] counted = { [2] = 30, [0] = 10, 20 };
+int[] slice = { [1] = 6, [0] = 5 };
+Row row = { .tag = 9, .cells = { [1] = 8, [0] = 7 } };
+
+int main() {
+    all(goes_on);
+    all(counted);
+    all(slice);
+    all(row.cells);
+
+    int[3] local = { [2] = say(3), [0] = say(1), say(2) };
+    all(local);
+    int n = 1;
+    local = { [1] = n++, [2] = n++, [0] = n };
+    all(local);
+    int[*] sized = { [1] = n, [0] = say(4) };
+    all(sized);
+    all({ [1] = say(7), [0] = say(6) });
+    return 0;
+}

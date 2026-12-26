@@ -151,6 +151,9 @@ let rec laid_out st values : Typed.layout -> Core.rvalue Build.t = function
   | Union_of (id, inside, part) ->
       let+ value = laid_out_part st values part in
       Core.Aggregate (Make_union { id; member = member inside; value })
+  | Array_of (element, parts) ->
+      let+ values = all (List.map (laid_out_part st values) parts) in
+      Core.Aggregate (Make_array { element = ty element; values })
 
 and laid_out_part st values part =
   let* value = laid_out st values part in
@@ -490,11 +493,9 @@ and used st (e : Typed.expr) =
       use (Load (member_place st outer m))
   | Members { values; layout } -> make_members st values layout
   | Case_of { case; payload } -> make_case st e.ty case payload
-  | Elements elements ->
-      let+ array = make_array st e.ty elements in
-      Core.Aggregate array
   | Zeroes -> pure (constant_value (Zero (ty e.ty)))
-  | Slice_literal elements -> slice_literal st e.ty elements
+  | Slice_literal { values; elements } ->
+      slice_literal st values elements ~element:(element_type e.ty)
   | Element_of { array; index; at } -> element_of st array index ~at
   | Part { base; low; high; at } -> part st e.ty base low high ~at
   | Length_of slice -> part_of_slice st slice Build.slice_length
@@ -664,10 +665,6 @@ and part st t base low high ~at =
 
 and operands st list = in_order st.supply (List.map (operand st) list)
 
-and make_array st t elements : Core.operand Core.aggregate Build.t =
-  let+ values = operands st elements in
-  Core.Make_array { element = ty (element_type t); values }
-
 and to_enum st into (inner : Typed.expr) enumerators ~at =
   let from = integer_type inner.ty in
   let* value = operand st inner in
@@ -690,8 +687,8 @@ and to_enum st into (inner : Typed.expr) enumerators ~at =
   Core.Cast (ty into, value)
 
 (* The array is declared apart from its value, so that [hoisted] finds it. *)
-and slice_literal st t elements =
-  let element = ty (element_type t) in
+and slice_literal st values elements ~element:element_ty =
+  let element = ty element_ty in
   let length : Core.operand = Constant (constant_size (List.length elements)) in
   match elements with
   | [] ->
@@ -701,11 +698,11 @@ and slice_literal st t elements =
       in
       Core.Aggregate (Build.slice ~element ~pointer ~length)
   | _ :: _ ->
-      let* array = make_array st t elements in
-      let local = temporary st.supply (Core_type.of_rvalue (Aggregate array)) in
+      let* array = make_members st values (Array_of (element_ty, elements)) in
+      let local = temporary st.supply (Core_type.of_rvalue array) in
       let place = place_of_local local in
       let* () = emit (Declare (local, None)) in
-      let* () = emit (Assign (place, Aggregate array)) in
+      let* () = emit (Assign (place, array)) in
       let first = project place [ Element (constant_index 0) ] in
       let+ pointer = Build.operand st.supply (Address_of first) in
       Core.Aggregate (Build.slice ~element ~pointer ~length)

@@ -26,10 +26,10 @@ error: nested designators are not implemented yet
     ┌─ braced.clm:15:13
  15 │      L i = { .from.x = 1 };
     │              ^^^^^^^^^^^ 
-error: designators of elements are not implemented yet
+error: designator of an element in initializer of `P`
     ┌─ braced.clm:16:13
  16 │      P j = { [0] = 1 };
-    │              ^^^ 
+    │              ^^^ not an array
 error: a braced initializer for `int` is not implemented yet
     ┌─ braced.clm:17:13
  17 │      int k = { 1 };

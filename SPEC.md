@@ -172,7 +172,7 @@ parameter-type:
 - `T[N]` is an array of `N` elements of type `T`. `N` is an integer constant expression greater than zero, as in C23.
 - An array is a value. It can be assigned, passed as an argument and returned, and each of these copies it. An array and its elements are `const` together, as in C23, and a copy of a `const` array need not be `const`.
 - An array converts implicitly only to a slice (section 4).
-- `T[*]` is an array whose length is the number of elements in its initializer: `int[*] a = { 1, 2, 3 };` declares an `int[3]`. It is valid only as the type of a declaration that has an initializer.
+- `T[*]` is an array whose length is the number of elements in its initializer: `int[*] a = { 1, 2, 3 };` declares an `int[3]`. With designators it is one more than the largest index, as in C23 (6.7.11). It is valid only as the type of a declaration that has an initializer.
 
 ### Slices
 
