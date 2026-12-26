@@ -580,14 +580,16 @@ let implement name { role; kind; span } (entity : entity) st =
 let clashes earlier declared =
   earlier.kind <> declared.kind
   ||
-  match (earlier.role, declared.role) with
-  | _ when declared.kind = Type -> true
-  | Defines, (Defines | Declares_extern)
-  | Declares, Declares_extern
-  | Declares_extern, (Declares | Defines) ->
-      true
-  | Declares, (Declares | Defines) | Defines, Declares -> false
-  | Declares_extern, Declares_extern -> false
+  match declared.kind with
+  | Variable | Type | Constant -> true
+  | Function -> (
+      match (earlier.role, declared.role) with
+      | Defines, (Defines | Declares_extern)
+      | Declares, Declares_extern
+      | Declares_extern, (Declares | Defines) ->
+          true
+      | Declares, (Declares | Defines) | Defines, Declares -> false
+      | Declares_extern, Declares_extern -> false)
 
 let record name declared st =
   { st with declared = Names.add name declared st.declared }

@@ -1,0 +1,11 @@
+extern int x;
+extern int x;
+
+int y = 1;
+int y = 1;
+
+extern int f();
+extern int f();
+
+type E = enum { A };
+type F = enum { A };

@@ -1,3 +1,9 @@
+error: the name `shared` is declared multiple times
+    ┌─ const_declarations.clm:2:12
+  1 │  extern const int shared;
+    │                   ------ previous declaration of `shared` here
+  2 │  extern int shared;
+    │             ^^^^^^ `shared` redeclared here
 error: `shared` redeclared with a different type
     ┌─ const_declarations.clm:2:12
   2 │  extern int shared;

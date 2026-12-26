@@ -1,0 +1,8 @@
+int x;
+int x;
+
+extern int y;
+extern int y;
+
+int f();
+int f();
