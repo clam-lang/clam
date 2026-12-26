@@ -1,16 +1,57 @@
 module G = Grace
 
-let render ~color ~file ~src (d : Source.Diagnostic.t) =
-  let file = Path.to_string file in
-  let source : G.Source.t = `String { name = Some file; content = src } in
-  let len = String.length src in
-  let clamp i = max 0 (min i len) in
-  let range (sp : Source.Span.t) =
-    let start = clamp sp.start in
-    let stop = max start (clamp sp.stop) in
+type file = { name : string; text : string; lines : Source.Lines.t }
+
+let file ~name text =
+  { name = Path.to_string name; text; lines = Source.Lines.of_text text }
+
+(* Grace finds the lines of its whole source again for each diagnostic. So it is
+   given only those that it draws, after as many empty ones as come before them,
+   which keep the line numbers right. *)
+type excerpt = {
+  source : G.Source.t;
+  shift : int;  (** from an offset in the file to one in the source *)
+}
+
+let excerpt { name; text; lines } (spans : Source.Span.t list) =
+  let length = String.length text in
+  let line_of offset = (Source.Lines.position lines offset).line in
+  let first, last =
+    spans
+    |> List.fold ~init:(length, 0) (fun (first, last) (sp : Source.Span.t) ->
+        (min first sp.start, max last sp.stop))
+  in
+  (* Grace can also draw the line before and the line after. *)
+  let first = max 1 (line_of first - 1) in
+  let start = Source.Lines.start lines first |> Option.value ~default:0 in
+  let stop =
+    Source.Lines.start lines (line_of last + 3) |> Option.value ~default:length
+  in
+  let shift = first - 1 - start in
+  let unsafe_get i = if i < first - 1 then '\n' else text.[i - shift] in
+  let source : G.Source.t =
+    `Reader { id = 0; name = Some name; length = stop + shift; unsafe_get }
+  in
+  { source; shift }
+
+let clamp { text; _ } (sp : Source.Span.t) =
+  let within i = max 0 (min i (String.length text)) in
+  let start = within sp.start in
+  Source.Span.make start (max start (within sp.stop))
+
+let render ~color file (d : Source.Diagnostic.t) =
+  let { source; shift } =
+    (match d.location with
+      | At span -> span :: List.map (fun (span, _) -> span) d.related
+      | In_file -> [])
+    |> List.map (clamp file)
+    |> excerpt file
+  in
+  let range span =
+    let { Source.Span.start; stop } = clamp file span in
     G.Range.create ~source
-      (G.Byte_index.of_int start)
-      (G.Byte_index.of_int stop)
+      (G.Byte_index.of_int (start + shift))
+      (G.Byte_index.of_int (stop + shift))
   in
   (* Grace cannot draw a label that touches the primary one, so what such a
      label says is given as a note. *)
@@ -42,7 +83,7 @@ let render ~color ~file ~src (d : Source.Diagnostic.t) =
     let where =
       match d.location with
       | At _ -> []
-      | In_file -> [ Format.asprintf "in %s" file ]
+      | In_file -> [ Format.asprintf "in %s" file.name ]
     in
     let notes =
       where

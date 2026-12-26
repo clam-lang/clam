@@ -6,9 +6,9 @@ let front_end src =
   lexed.diagnostics @ parse_diagnostics
 
 let render ({ path; text; diagnostics } : Driver.source) =
+  let file = Report.file ~name:path text in
   diagnostics
-  |> List.map (fun d ->
-      Report.render ~color:false ~file:path ~src:text d ^ "\n")
+  |> List.map (fun d -> Report.render ~color:false file d ^ "\n")
   |> String.concat ""
 
 let report source = prerr_string (render source)
