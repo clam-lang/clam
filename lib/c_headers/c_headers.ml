@@ -115,12 +115,12 @@ let offset_in whole field =
         - Clang.member_offset (Clang.type_ field) name)
   else Some (Clang.offset field)
 
-(* Whether C puts the fields where it would with nothing said about it, by an
-   attribute, a pragma or a member that is not among the fields. *)
 let alignment_in ~packing ty =
   let own = Clang.alignment ty in
   Option.fold ~none:own ~some:(Int.min own) packing
 
+(* Whether C puts the fields where it would with nothing said about it, by an
+   attribute, a pragma or a member that is not among the fields. *)
 let has_layout cursor fields ~packing =
   let whole = Clang.type_ cursor in
   let is_union = Clang.kind cursor = Union in
