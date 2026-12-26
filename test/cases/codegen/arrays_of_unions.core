@@ -1,0 +1,15 @@
+type P = struct { int; };
+type U = union { int; float; };
+type E = enum union : int { int; void; };
+
+P[2] structs(P p) {
+  return array{p, p};
+}
+
+U[2] unions(U u) {
+  return array{u, u};
+}
+
+E[2] enums(E e) {
+  return array{e, e};
+}

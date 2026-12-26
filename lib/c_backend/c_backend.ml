@@ -20,6 +20,13 @@ let pp_adt_name tags ppf id =
   let { Tags.name; _ } = Tags.find id tags in
   Format.fprintf ppf "%a_%s" pp_module (Symbol.Body_id.module_ id) name
 
+let kind_text tags id =
+  let { Tags.kind; _ } = Tags.find id tags in
+  match kind with
+  | Struct -> "struct"
+  | Union -> "union"
+  | Enum_union -> "enum_union"
+
 let pp_local ppf ({ index; name; _ } : local) =
   Format.fprintf ppf "clam_%d_%s" index (Option.value name ~default:"tmp")
 
@@ -54,16 +61,17 @@ let rec pp_tag tags ppf = function
         (pp_tag tags) result;
       List.iter (Format.fprintf ppf "_%a" (pp_tag tags)) params
   | Pointer ty -> Format.fprintf ppf "to_%a" (pp_tag tags) ty
-  | Adt id -> Format.fprintf ppf "adt_%a" (pp_adt_name tags) id
+  | Adt id ->
+      Format.fprintf ppf "%s_%a" (kind_text tags id) (pp_adt_name tags) id
   | Abstract symbol -> Format.fprintf ppf "abstract_%a" pp_symbol_name symbol
   | Array { element; length } ->
       Format.fprintf ppf "array%d_%a" length (pp_tag tags) element
   | Slice element -> Format.fprintf ppf "slice_%a" (pp_tag tags) element
 
 let c_adt tags id : C_ast.ty =
-  let { Tags.keyword; _ } = Tags.find id tags in
+  let { Tags.kind; _ } = Tags.find id tags in
   let name = Format.asprintf "clam_%a" (pp_adt_name tags) id in
-  match keyword with Struct -> Struct name | Union -> Union name
+  match kind with Struct | Enum_union -> Struct name | Union -> Union name
 
 (* What every pointer to a function is, in `clam.h`. *)
 let c_function : C_ast.ty = Typedef "clam_function"
