@@ -1,10 +1,12 @@
-; `dune build` with no target builds the installed executable, clamc; the tests
-; and their generated rules are built by `dune runtest`.
+; `dune build` with no target builds the installed executables, and the index that
+; ocamllsp needs to find references across files; the tests and their generated
+; rules are built by `dune runtest`.
 
 (alias
  (name default)
  (deps
-  (alias_rec install)))
+  (alias_rec install)
+  (alias_rec ocaml-index)))
 
 ; What `Stdx.List` says is not to be used is an error, and not only a warning.
 
