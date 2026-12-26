@@ -181,8 +181,14 @@ let fits (into : Ty.t) value =
       || not (Floating.is_finite value)
   | _ -> true
 
-let converted_badly value ~into =
-  if fits into value then None else Result.to_option (convert into value)
+type conversion = Fits | Becomes of constant | Has_no_value
+
+let conversion value ~into =
+  if fits into value then Fits
+  else
+    match convert into value with
+    | Ok becomes -> Becomes becomes
+    | Error _ -> Has_no_value
 
 let is_enumerator (enumerators : Ty.enumerator list) value =
   let value = int_of value in

@@ -87,6 +87,9 @@ val not_for_floating : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t
 val constant_does_not_fit :
   Source.Span.t -> becomes:Typed.constant -> Ty.t -> Diagnostic.t
 
+val constant_has_no_value : Source.Span.t -> Ty.t -> Diagnostic.t
+(** Of one that a cast could not convert either. *)
+
 val literal_too_large : Source.Span.t -> Ty.t -> Diagnostic.t
 
 val not_for_c : Source.Span.t -> Ty.t -> Diagnostic.t

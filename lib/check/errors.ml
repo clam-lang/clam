@@ -378,6 +378,8 @@ let several_members span ty =
   Diagnostic.error span ~label:"second value"
     (Format.asprintf "multiple members in initializer of union `%a`" Ty.pp ty)
 
+let does_not_fit ty = Format.asprintf "constant does not fit in `%a`" Ty.pp ty
+
 let constant_does_not_fit span ~(becomes : Typed.constant) ty =
   let label =
     match becomes with
@@ -388,7 +390,12 @@ let constant_does_not_fit span ~(becomes : Typed.constant) ty =
   Diagnostic.error span ~label
     ~notes:
       [ Help (Format.asprintf "use `(%a)(...)` to convert it anyway" Ty.pp ty) ]
-    (Format.asprintf "constant does not fit in `%a`" Ty.pp ty)
+    (does_not_fit ty)
+
+let constant_has_no_value span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "cannot be converted to `%a`" Ty.pp ty)
+    (does_not_fit ty)
 
 let literal_too_large span ty =
   Diagnostic.error span ~label:"too large"
