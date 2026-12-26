@@ -9,6 +9,19 @@ let in_directory path f =
 let exists path = Sys.file_exists (Path.to_string path)
 let canonicalize path = Path.to_string path |> Unix.realpath |> Path.of_string
 
+let canonicalize_file path =
+  match canonicalize path with
+  | path -> path
+  | exception (Unix.Unix_error (ENOENT, _, _) as missing) -> (
+      match (Path.parent path, Path.file_name path) with
+      | Some directory, Some name -> Path.(canonicalize directory / name)
+      | None, _ | _, None -> raise missing)
+
+let canonicalize_file_opt path =
+  match canonicalize_file path with
+  | path -> Some path
+  | exception Unix.Unix_error _ -> None
+
 let is_executable path =
   let path = Path.to_string path in
   match Unix.access path [ X_OK ] with

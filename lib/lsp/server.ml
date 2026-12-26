@@ -108,14 +108,16 @@ class server =
       let open_files =
         open_docs
         |> List.map (fun (doc : Rpc.doc_state) ->
-            (Path.of_string (Types.DocumentUri.to_path doc.uri), doc.content))
+            ({ uri = doc.uri; text = doc.content } : Document.open_file))
       in
       let encoding : Text_pos.encoding =
         match positionEncoding with `UTF8 -> Utf8 | `UTF16 -> Utf16
       in
       open_docs
       |> List.iter (fun ({ uri; content; version; _ } : Rpc.doc_state) ->
-          let doc = Document.analyse encoding ~open_files uri content in
+          let doc =
+            Document.analyse encoding ~open_files { uri; text = content }
+          in
           Hashtbl.replace checked uri doc;
           publish ~notify_back ~version uri (Diagnostics.of_document doc))
 

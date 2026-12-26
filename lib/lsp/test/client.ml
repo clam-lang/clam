@@ -28,12 +28,14 @@ let rec frames channel =
 
 let in_directory f =
   let directory = Unix.realpath (Filename.temp_dir "clam-lsp" "") in
-  let remove () =
-    Sys.readdir directory
-    |> Array.iter (fun name -> Sys.remove (Filename.concat directory name));
-    Sys.rmdir directory
+  let rec remove path =
+    if (Unix.lstat path).st_kind = S_DIR then (
+      Sys.readdir path
+      |> Array.iter (fun name -> remove (Filename.concat path name));
+      Sys.rmdir path)
+    else Sys.remove path
   in
-  Fun.protect ~finally:remove @@ fun () -> f directory
+  Fun.protect ~finally:(fun () -> remove directory) @@ fun () -> f directory
 
 let replies directory messages =
   let input = Filename.concat directory "input" in
@@ -122,14 +124,18 @@ let show_published reply =
       List.iter show_diagnostic (Get.to_list (Get.member "diagnostics" params))
   | _ -> ()
 
-let show_location json =
+(* With the path that the URI has after the directory's. *)
+let show_location directory json =
+  let start = Format.asprintf "file://%s/" directory in
   Format.asprintf "%s:%s"
-    (base (Get.member "uri" json))
+    (Get.to_string (Get.member "uri" json)
+    |> String.replace_all ~sub:start ~by:"")
     (show_range (Get.member "range" json))
 
-let show_result = function
+let show_result directory = function
   | `Null | `List [] -> "nothing"
-  | `List locations -> String.concat ", " (List.map show_location locations)
+  | `List locations ->
+      String.concat ", " (List.map (show_location directory) locations)
   | hover ->
       Get.member "contents" hover
       |> Get.member "value" |> Get.to_string |> String.split_on_char '\n'
@@ -143,14 +149,20 @@ let diagnostics ?(changes = []) files =
   |> replies directory |> List.iter show_published
 
 let save directory (name, text) =
-  Out_channel.with_open_bin (Filename.concat directory name) (fun channel ->
-      output_string channel text)
+  let path = Filename.concat directory name in
+  let parent = Filename.dirname path in
+  if not (Sys.file_exists parent) then Sys.mkdir parent 0o777;
+  Out_channel.with_open_bin path (fun channel -> output_string channel text)
+
+let link directory (name, target) =
+  Unix.symlink target (Filename.concat directory name)
 
 (* Open files and print the reply to a request at each place. Those that are
-   [saved] are only on disk. *)
-let ask ?(saved = []) method_ files places =
+   [saved] are only on disk. [links] are symbolic links, with their targets. *)
+let ask ?(saved = []) ?(links = []) method_ files places =
   in_directory @@ fun directory ->
   List.iter (save directory) saved;
+  List.iter (link directory) links;
   let ask i place = request (i + 1) method_ (position directory files place) in
   let replies =
     List.map (did_open directory) files @ List.mapi ask places
@@ -160,15 +172,16 @@ let ask ?(saved = []) method_ files places =
   |> List.iteri (fun i { text; _ } ->
       let is_reply reply = Get.member "id" reply = `Int (i + 1) in
       let reply = List.find is_reply replies in
-      Format.printf "%s -> %s@." text (show_result (Get.member "result" reply)))
+      Format.printf "%s -> %s@." text
+        (show_result directory (Get.member "result" reply)))
 
 let hover files places = ask "textDocument/hover" files places
 
 let definition ?saved files places =
   ask ?saved "textDocument/definition" files places
 
-let declaration ?saved files places =
-  ask ?saved "textDocument/declaration" files places
+let declaration ?saved ?links files places =
+  ask ?saved ?links "textDocument/declaration" files places
 
 let implementation ?saved files places =
   ask ?saved "textDocument/implementation" files places

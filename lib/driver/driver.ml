@@ -61,25 +61,10 @@ let included_types st ~by =
     (Ids.remove by st.interfaces)
     (Interface.union (C_headers.types st.headers) (Interface.prelude target))
 
-(* A path with symbolic links followed. The file itself need not exist, since one
-   that is open in an editor may not be saved yet. *)
-let canonical path =
-  match Fs.canonicalize path with
-  | path -> path
-  | exception (Unix.Unix_error (ENOENT, _, _) as missing) -> (
-      match (Path.parent path, Path.file_name path) with
-      | Some directory, Some name -> Path.(Fs.canonicalize directory / name)
-      | None, _ | _, None -> raise missing)
-
-let canonical_opt path =
-  match canonical path with
-  | path -> Some path
-  | exception Unix.Unix_error _ -> None
-
 let open_text st path =
   if Path.Map.is_empty st.open_files then None
   else
-    canonical_opt path
+    Fs.canonicalize_file_opt path
     |> Option.and_then (fun path -> Path.Map.find_opt path st.open_files)
 
 let exists st path = Option.is_some (open_text st path) || Fs.exists path
@@ -126,7 +111,8 @@ let file_of ({ path; text; file; _ } : parsed) names =
   { path; text; tree = file; origin = origin_of path; names }
 
 (* The module of a file, by the path without the extension. *)
-let id_of path = Module_id.of_path (Path.without_extension (canonical path))
+let id_of path =
+  Module_id.of_path (Path.without_extension (Fs.canonicalize_file path))
 
 (* From the first time a module is in the path of includes that led here, back
    to itself. *)
@@ -367,7 +353,7 @@ let analyse options ~open_files path =
   let open_files =
     open_files |> List.to_seq
     |> Seq.filter_map (fun (path, text) ->
-        canonical_opt path |> Option.map (fun path -> (path, text)))
+        Fs.canonicalize_file_opt path |> Option.map (fun path -> (path, text)))
     |> Path.Map.of_seq
   in
   with_state options ~open_files @@ fun st ->
