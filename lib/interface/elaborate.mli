@@ -66,9 +66,6 @@ val variable : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.slot
 val either : t -> Ast.type_or_expr -> Ty.slot
 (** The type of a value, where the parser cannot tell it from an expression. *)
 
-val value_named : t -> Ast.path -> Ty.slot
-(** The same, for a type that is only a name. *)
-
 val definition : t -> name:string -> Ast.type_ -> Ty.slot
 (** The type that a `type` gives a name. *)
 

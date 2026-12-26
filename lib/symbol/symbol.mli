@@ -8,7 +8,6 @@ type t
 
 val make : Module_id.t -> index:int -> string -> t
 val module_ : t -> Module_id.t
-val index : t -> int
 val name : t -> string
 val equal : t -> t -> bool
 val compare : t -> t -> int

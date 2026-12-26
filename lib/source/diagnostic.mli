@@ -49,17 +49,11 @@ val warning :
 
 val is_error : t -> bool
 
-val start : t -> int
-(** The offset a diagnostic is ordered by; a file-wide one comes first. *)
-
 val sort_by_position : t list -> t list
-(** Stable: diagnostics at the same position keep their order. *)
-
-val shift : int -> t -> t
-(** Move a diagnostic's spans forward by an offset. *)
+(** By where each starts, a file-wide one first. Stable: diagnostics at the same
+    position keep their order. *)
 
 val pp_note : Format.formatter -> note -> unit
-val pp_severity : Format.formatter -> severity -> unit
 
 val pp : Format.formatter -> t -> unit
 (** The severity, the span as offsets and the message, on one line. *)

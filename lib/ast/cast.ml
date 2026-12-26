@@ -31,29 +31,6 @@ let decl_syntax = function
   | Decl_using n -> syntax n
   | Decl_error n -> syntax n
 
-let module_type_syntax = function
-  | Mt_path n -> syntax n
-  | Mt_with n -> syntax n
-  | Mt_body n -> syntax n
-  | Mt_error n -> syntax n
-
-let module_expr_syntax = function
-  | Me_path n -> syntax n
-  | Me_macro n -> syntax n
-  | Me_apply n -> syntax n
-  | Me_switch n -> syntax n
-  | Me_error n -> syntax n
-
-let specifier_syntax = function
-  | Spec_basic n -> syntax n
-  | Spec_name n -> syntax n
-  | Spec_struct n -> syntax n
-  | Spec_enum n -> syntax n
-  | Spec_enum_union n -> syntax n
-  | Spec_tag n -> syntax n
-  | Spec_typeof n -> syntax n
-  | Spec_error n -> syntax n
-
 let expr_syntax = function
   | Expr_lit n -> syntax n
   | Expr_path n -> syntax n

@@ -182,12 +182,9 @@ module type S = sig
   (** A name as it is written: in backticks, as a raw identifier, when it is a
       keyword. *)
 
-  val spelling : kind -> string
+  val pp_spelling : Format.formatter -> kind -> unit
   (** How a token is written: [to_string], except that a name that is a keyword
       is in backticks, as a raw identifier: [`type`]. *)
-
-  val pp_spelling : Format.formatter -> kind -> unit
-  (** Prints what [spelling] gives. *)
 
   val keyword : string -> kind option
   (** The keyword a word is, by any of its C23 spellings: [_Bool] is [Bool]. *)

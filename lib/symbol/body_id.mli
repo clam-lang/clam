@@ -10,7 +10,6 @@ val make : Module_id.t -> origin -> start:int -> name:string option -> t
 (** [start] is the offset of the body, and [name] the one a [type] gives it. *)
 
 val module_ : t -> Module_id.t
-val origin : t -> origin
 val start : t -> int
 val name : t -> string option
 val equal : t -> t -> bool

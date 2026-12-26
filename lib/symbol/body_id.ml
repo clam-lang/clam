@@ -9,7 +9,6 @@ type t = {
 
 let make module_ origin ~start ~name = { module_; origin; start; name }
 let module_ t = t.module_
-let origin t = t.origin
 let start t = t.start
 let name t = t.name
 let origin_rank = function Interface -> 0 | Implementation -> 1

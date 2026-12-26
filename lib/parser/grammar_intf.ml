@@ -90,9 +90,6 @@ module type DECL = sig
   val declaration_only_first : Token.kind -> bool
   (** What starts a declaration and no expression or statement. *)
 
-  val declaration_first : state -> bool
-  (** What starts a declaration at file level. *)
-
   val declaration : state -> level:level -> unit
 
   val declaration_after_attributes :
