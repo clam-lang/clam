@@ -21,6 +21,7 @@ Status: first draft, 2026-12-24. The name is an anagram of Caml that starts with
 
 ## C compatibility
 
+- C here is the C of clang and GCC, with their extensions, such as an empty struct of size 0. MSVC is not supported, and never will be: it is no reason to avoid anything.
 - C headers are imported directly by the compiler, with `#include`. No bindings step.
 - Nothing is visible to C unless it is exported. A function is exported by giving it a C name, and is then an ordinary C function with that symbol:
 
