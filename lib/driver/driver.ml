@@ -200,6 +200,11 @@ let include_headers st ~from names =
   | Ok module_ -> Modules.Included module_
   | Error errors -> Modules.Headers_failed errors
 
+(* What those that include a module read, if it is there: its [.clmi], or its
+   [.clm] when it has none. *)
+let interface_file st implementation =
+  List.find_opt (exists st) [ interface_of implementation; implementation ]
+
 (* [including] is the modules being read, the innermost first. *)
 let rec include_ st ~including ~from :
     Modules.file -> Modules.t Modules.included = function
@@ -208,9 +213,7 @@ let rec include_ st ~including ~from :
 
 and include_module st ~including ~from name =
   let implementation = included_module ~from name in
-  match
-    List.find_opt (exists st) [ interface_of implementation; implementation ]
-  with
+  match interface_file st implementation with
   | None -> Modules.Not_found
   | Some path -> (
       let id = id_of path in
@@ -220,7 +223,7 @@ and include_module st ~including ~from name =
       | Some interface -> Modules.Included interface.names
       | None -> Modules.Included (read_interface st ~including id path).names)
 
-(* A module as others see it: its [.clmi], or its [.clm] when it has none. *)
+(* A module as others see it, from its {!interface_file}. *)
 and read_interface st ~including id path =
   let parsed = parse st path in
   let include_ = include_ st ~including:(id :: including) ~from:path in
@@ -537,20 +540,16 @@ let require_code implementation =
          (Format.asprintf "cannot find `%a` to compile for `%a`" Path.pp
             implementation Path.pp interface))
 
-(* What those that include a module read. One that is not there is an error for
-   the compiler to report. *)
-let interface_file implementation =
-  List.find_opt Fs.exists [ interface_of implementation; implementation ]
-
+(* An included module that is not there is an error for the compiler to report. *)
 let scan_module st implementation =
   let own_interface = List.filter Fs.exists [ interface_of implementation ] in
   let included =
     own_interface @ [ implementation ]
     |> List.concat_map (included_by st)
-    |> List.filter (fun included -> Option.is_some (interface_file included))
+    |> List.filter (fun included -> Option.is_some (interface_file st included))
   in
   let interfaces =
-    own_interface @ List.filter_map interface_file included
+    own_interface @ List.filter_map (interface_file st) included
     |> List.sort_uniq Path.compare
   in
   ({ implementation; interfaces }, included)
