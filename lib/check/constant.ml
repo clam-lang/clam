@@ -126,7 +126,7 @@ let compare_constants op a b =
 
 let text (ty : Ty.t) units =
   match ty with
-  | Pointer { ty = Integer element; _ } -> Text_value { element; units }
+  | Pointer { ty = Integer element; _ } -> Text_value { element; units; ty }
   | Slice { ty = element; _ } ->
       let length = List.length units in
       Slice_value { element; elements = Text_units units; length }
@@ -214,6 +214,28 @@ let undefined_with (ty : Ty.t) op ~lhs ~rhs =
 
 let step_into address step = { address with path = address.path @ [ step ] }
 
+let rec pointee : Ty.t -> Ty.t = function
+  | Pointer { ty; _ } -> ty
+  | Optional ty -> pointee ty
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
+  | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error
+    ->
+      failwith "what a value of another type points to"
+
+(* A pointer as one of another type. *)
+let coerce value ~(from : Ty.t) ~(into : Ty.t) =
+  match value with
+  | Null_value _ -> Null_value into
+  | Function_address { symbol; _ } -> Function_address { symbol; ty = into }
+  | Text_value text -> Text_value { text with ty = into }
+  | Address address ->
+      let from = pointee from and into = pointee into in
+      if Ty.agrees from into then value
+      else Address (step_into address (As into))
+  | Int_value _ | Floating_value _ | Bool_value _ | Struct_value _
+  | Union_value _ | Case_value _ | Array_value _ | Zero_value | Slice_value _ ->
+      value
+
 let rec laid_out values = function
   | Value_at index -> values.(index)
   | Struct_of (_, parts) -> Struct_value (List.map (laid_out values) parts)
@@ -268,19 +290,14 @@ let rec eval (e : expr) =
       let* value = eval condition in
       eval (if truth value then then_ else else_)
   | Null -> Ok (Null_value e.ty)
-  | Function symbol -> Ok (Function_address symbol)
+  | Function symbol -> Ok (Function_address { symbol; ty = e.ty })
   | Text units -> Ok (text e.ty units)
   | Address_of place ->
       let* address = address place in
       Ok (Address address)
-  | Coerce operand -> (
+  | Coerce operand ->
       let* value = eval operand in
-      match value with
-      | Null_value _ -> Ok (Null_value e.ty)
-      | Int_value _ | Floating_value _ | Bool_value _ | Function_address _
-      | Address _ | Text_value _ | Struct_value _ | Union_value _ | Case_value _
-      | Array_value _ | Zero_value | Slice_value _ ->
-          Ok value)
+      Ok (coerce value ~from:operand.ty ~into:e.ty)
   | Members { values; layout } ->
       let* values = eval_all values in
       Ok (laid_out (Array.of_list values) layout)

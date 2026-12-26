@@ -10,12 +10,18 @@ type t =
 (* The types written in a module's code. That of any other part of an
    expression is one of these or is inside one. *)
 
+let of_address { path; global = _ } =
+  List.filter_map
+    (function As ty -> Some (Pointer ty) | To_member _ | To_element _ -> None)
+    path
+
 let rec of_constant : constant -> ty list = function
-  | Null ty -> [ ty ]
+  | Null ty | Text { ty; _ } -> [ ty ]
+  | Address address -> of_address address
   | Union_value { value; _ } -> of_constant value
   | Case_value { payload; _ } -> of_constant payload
   | Bool_value _ | Integer_value _ | Floating_value _ | Zero_value | Function _
-  | Address _ | Text _ ->
+    ->
       []
   | Struct_value values | Array_value values ->
       List.concat_map of_constant values
@@ -24,7 +30,8 @@ let rec of_constant : constant -> ty list = function
       ::
       (match elements with
       | Unnamed values -> List.concat_map of_constant values
-      | Starting_at _ | Text_units _ -> [])
+      | Starting_at address -> of_address address
+      | Text_units _ -> [])
 
 let rec of_expr : expr -> ty list = function
   | Constant constant -> of_constant constant

@@ -1,0 +1,16 @@
+type A = struct { char; char; int; };
+type B = struct { int; int; };
+
+A a = {1, 2, 3};
+int* plain = &a.c;
+void* untyped = (void*)&a;
+B* cast = (B*)&a;
+int* member = &((B*)&a)->y;
+int[2] numbers = {1, 2};
+int* element = &(*(int[1]*)&numbers[1])[0];
+unsigned char* text = (unsigned char*)c"a";
+unsigned int(unsigned int)* function = (unsigned int(unsigned int)*)&twice;
+
+int twice(int x) {
+  return 2 * x;
+}

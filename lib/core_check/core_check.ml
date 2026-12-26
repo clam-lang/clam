@@ -298,12 +298,15 @@ and arith env op ty lhs rhs =
       expect (Integer ty) rhs
 
 and scalar env = function
-  | Integer_value _ | Floating_value _ | Bool_value _ | Text _ -> ()
-  | Function { global = (Native _ | C_symbol _) as global; signature } ->
+  | Integer_value _ | Floating_value _ | Bool_value _ -> ()
+  | Text { element; ty; _ } -> cast ~from:(Pointer (Integer element)) ~into:ty
+  | Function { global = (Native _ | C_symbol _) as global; signature; ty } ->
       expect
         (Function_pointer (function_signature env global))
-        (Function_pointer signature)
-  | Function { global = Header_function _; _ } -> ()
+        (Function_pointer signature);
+      cast ~from:(Function_pointer signature) ~into:ty
+  | Function { global = Header_function _; signature; ty } ->
+      cast ~from:(Function_pointer signature) ~into:ty
   | Function { global = Header_variable _; _ } ->
       disagrees "a variable is not a function"
   | Null ty -> expect_pointer ty
@@ -312,10 +315,6 @@ and scalar env = function
       disagrees "a constant that is only for the value of a variable"
 
 (* The values of variables *)
-
-(* C converts the address of anything to `void*`. *)
-let expect_address expected found =
-  match expected with Pointer Void -> () | _ -> expect expected found
 
 let step env outer = function
   | To_element _ -> (
@@ -329,6 +328,9 @@ let step env outer = function
           | Whole ty -> ty
           | Bits _ | Padding _ -> disagrees "a bit-field has no address")
       | Enum_union _ -> disagrees "an enum union has no members")
+  | As ty ->
+      cast ~from:(Pointer outer) ~into:(Pointer ty);
+      ty
 
 let address_ty env { global; path } =
   Pointer (List.fold ~init:(variable_ty env global) (step env) path)
@@ -341,12 +343,11 @@ let rec constant env ty value =
   within Core_text.pp_constant value (fun () -> parts_of_constant env ty value)
 
 and parts_of_constant env ty = function
-  | (Integer_value _ | Floating_value _ | Bool_value _ | Null _ | Function _) as
-    value ->
+  | ( Integer_value _ | Floating_value _ | Bool_value _ | Null _ | Function _
+    | Text _ ) as value ->
       scalar env value;
       expect ty (Core_type.of_expr (Constant value))
-  | Text _ as value -> expect_address ty (Core_type.of_expr (Constant value))
-  | Address address -> expect_address ty (address_ty env address)
+  | Address address -> expect ty (address_ty env address)
   | Struct_value values -> (
       match ty with
       | Adt id ->

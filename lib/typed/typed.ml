@@ -192,10 +192,12 @@ and constant =
   | Floating_value of { ty : Floating.t; value : Floating.value }
   | Bool_value of bool
   | Null_value of Ty.t  (** of this type *)
-  | Function_address of Symbol.t
+  | Function_address of { symbol : Symbol.t; ty : Ty.t }
+      (** [ty] is that of the pointer, which a cast can have changed. *)
   | Address of address
-  | Text_value of { element : Integer.t; units : int list }
-      (** a pointer to the units, which have a zero after them *)
+  | Text_value of { element : Integer.t; units : int list; ty : Ty.t }
+      (** a pointer to the units, which have a zero after them. [ty] is as for
+          [Function_address]. *)
   | Array_value of constant list
   | Zero_value  (** an array, a struct or a union *)
   | Slice_value of { element : Ty.t; elements : elements; length : int }
@@ -211,7 +213,10 @@ and address = { variable : Symbol.t; path : step list }
 (** Of a module's variable, or of what the path leads to inside it, the
     outermost step first. *)
 
-and step = To_member of member | To_element of int
+and step =
+  | To_member of member
+  | To_element of int
+  | As of Ty.t  (** the same place, through a pointer that was cast to this *)
 
 and elements =
   | Unnamed of constant list  (** an array of their own *)

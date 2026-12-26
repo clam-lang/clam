@@ -178,7 +178,9 @@ let%expect_test "a call through a pointer to a function" =
     [ Call { result = Some result; callee = Through pointer; args = [ arg ] } ]
   in
   let pointer signature =
-    Constant (Function { global = Native symbol; signature })
+    Constant
+      (Function
+         { global = Native symbol; signature; ty = Function_pointer signature })
   in
   let yes = Constant (Bool_value true) in
   with_body src (call (pointer g) (number int 1) (Integer int));
@@ -206,3 +208,31 @@ let%expect_test "a call that gives a `void`" =
   [%expect {| ok |}];
   with_body src (called (Some result));
   [%expect {| g#0: the result of a call is a `void` in `void %9 = g#0();` |}]
+
+let%expect_test "the type of an address" =
+  let src = "type S = struct { int a; }; S s = { 1 }; int* p = &s.a;" in
+  let ({ variables; _ } as core) = lowered src in
+  let ({ symbol; _ } : variable) = List.hd variables in
+  let pointing_to ty path =
+    let value = Address { global = Native symbol; path } in
+    let variable (v : variable) =
+      if Symbol.equal v.symbol symbol then v
+      else { v with ty = Pointer ty; value }
+    in
+    let imports =
+      List.map
+        (function
+          | Import_variable (Native other, _)
+            when not (Symbol.equal other symbol) ->
+              Import_variable (Native other, Pointer ty)
+          | import -> import)
+        core.imports
+    in
+    show { core with variables = List.map variable variables; imports }
+  in
+  pointing_to Void [ As Void ];
+  [%expect {| ok |}];
+  pointing_to Void [];
+  [%expect {| p#2: expected `void*`, found `S@9*` in `&s#1` |}];
+  pointing_to (Integer long) [ As (Integer int) ];
+  [%expect {| p#2: expected `long*`, found `int*` in `(int*)&s#1` |}]

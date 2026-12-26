@@ -22,9 +22,7 @@ let of_constant : constant -> ty = function
   | Integer_value { ty; _ } -> Integer ty
   | Floating_value { ty; _ } -> Floating ty
   | Bool_value _ -> Bool
-  | Null ty -> ty
-  | Function { signature; _ } -> Function_pointer signature
-  | Text { element; _ } -> Pointer (Integer element)
+  | Null ty | Function { ty; _ } | Text { ty; _ } -> ty
   | Address _ | Struct_value _ | Union_value _ | Case_value _ | Array_value _
   | Zero_value | Slice_value _ ->
       failwith "a constant that is only in the value of a variable"

@@ -44,12 +44,12 @@ type constant =
   | Floating_value of { ty : Floating.t; value : Floating.value }
   | Bool_value of bool
   | Null of ty  (** of this pointer type *)
-  | Function of { global : global; signature : signature }
-      (** a pointer to it *)
+  | Function of { global : global; signature : signature; ty : ty }
+      (** a pointer to it, of the type [ty], which a cast can have changed *)
   | Address of address
-  | Text of { element : Integer.t; units : int list }
+  | Text of { element : Integer.t; units : int list; ty : ty }
       (** a pointer to the first of these units, which last as long as the
-          program and have a zero after them *)
+          program and have a zero after them. [ty] is as for [Function]. *)
   | Struct_value of constant list
   | Union_value of { member : member; value : constant }
   | Case_value of { case : member; tag : Integer.t; payload : constant }
@@ -60,7 +60,10 @@ type constant =
 and address = { global : global; path : step list }
 (** The outermost step first. *)
 
-and step = To_member of member | To_element of int
+and step =
+  | To_member of member
+  | To_element of int
+  | As of ty  (** the same place, through a pointer that was cast to this *)
 
 and elements =
   | Unnamed of constant list  (** an array of their own *)
