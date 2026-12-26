@@ -4,11 +4,13 @@ module Body_id = Symbol.Body_id
 
 type use = Length | Enumerator | Width
 type constant_value = { ty : Integer.t; value : Z.t }
-type named = { name : string; known : constant_value }
 type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
 
 type constant =
-  use -> names:named list -> expr -> (constant_value, Diagnostic.t list) result
+  use ->
+  names:constant_value String.Map.t ->
+  expr ->
+  (constant_value, Diagnostic.t list) result
 
 type body_kind =
   | Struct_body
@@ -315,10 +317,6 @@ let enum_union t fixed_type ~name node : Ty.t =
 
 type enumerator = { token : Token.t; name : string; known : constant_value }
 
-(* What the value of an enumerator can have in it. *)
-let names_of found =
-  found |> List.map (fun { name; known; _ } : named -> { name; known })
-
 let as_int_if_it_fits { ty; value } =
   { ty = (if Integer.fits Integer.int value then Integer.int else ty); value }
 
@@ -326,11 +324,11 @@ let constant_after { ty; value } =
   let value = Z.succ value in
   { ty = Integer.for_next ty value; value }
 
-let constant_of_enumerator t ~found ~next node =
+let constant_of_enumerator t ~names ~next node =
   match Enumerator.value node with
   | None -> next
   | Some e -> (
-      match t.constant Enumerator ~names:(names_of found) e with
+      match t.constant Enumerator ~names e with
       | Ok constant -> as_int_if_it_fits constant
       | Error diagnostics ->
           List.iter (report t) diagnostics;
@@ -343,17 +341,23 @@ let enumerators t ~fixed node =
   let in_fixed constant =
     match fixed with Some ty -> { constant with ty } | None -> constant
   in
-  let add (found, next) node =
+  let add (found, names, next) node =
     List.iter (report t) (Annotation.attributes (Enumerator.attributes node));
-    let known = constant_of_enumerator t ~found ~next node |> in_fixed in
+    let known = constant_of_enumerator t ~names ~next node |> in_fixed in
     let named (token : Token.t) =
       Token.name token |> Option.map (fun name -> { token; name; known })
     in
-    let enumerator = Option.bind (Enumerator.name node) named in
-    (Option.to_list enumerator @ found, constant_after known)
+    let next = constant_after known in
+    match Option.bind (Enumerator.name node) named with
+    | Some ({ name; _ } as enumerator) ->
+        (enumerator :: found, String.Map.add name known names, next)
+    | None -> (found, names, next)
   in
   let first = in_fixed { ty = Integer.int; value = Z.zero } in
-  let found, _ = Ty_enum.enumerators node |> List.fold ~init:([], first) add in
+  let found, _, _ =
+    Ty_enum.enumerators node
+    |> List.fold ~init:([], String.Map.empty, first) add
+  in
   List.rev found
 
 let check_fits t underlying { token; name; known = { value; _ } } =
@@ -532,7 +536,7 @@ let array_of t ~at length (element : Ty.slot) =
     slot
 
 let written_array t e element =
-  match t.constant Length ~names:[] e with
+  match t.constant Length ~names:String.Map.empty e with
   | Ok { value = length; _ } ->
       array_of t ~at:(Cst.Node.span (expr_syntax e)) length element
   | Error diagnostics ->
@@ -670,7 +674,9 @@ let bits t ~name (slot : Ty.slot) width : Ty.bits option =
     at |> Option.iter (fun span -> report t (diagnostic span));
     None
   in
-  match (laid_out_as slot.ty, t.constant Width ~names:[] width) with
+  match
+    (laid_out_as slot.ty, t.constant Width ~names:String.Map.empty width)
+  with
   | None, _ when Ty.is_error slot.ty -> None
   | None, _ -> rejected (not_for_bits slot.ty)
   | Some _, Error diagnostics ->
