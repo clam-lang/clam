@@ -6,11 +6,12 @@ type use = Length | Enumerator | Width
 type constant_value = { ty : Integer.t; value : Z.t }
 type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
 
-type constant =
-  use ->
-  names:constant_value String.Map.t ->
-  expr ->
-  (constant_value, Diagnostic.t list) result
+type evaluated = {
+  found : constant_value option;
+  diagnostics : Diagnostic.t list;
+}
+
+type constant = use -> names:constant_value String.Map.t -> expr -> evaluated
 
 type body_kind =
   | Struct_body
@@ -62,6 +63,11 @@ let enumerators_of t id =
 
 let diagnostics t = List.rev t.diagnostics
 let report t diagnostic = t.diagnostics <- diagnostic :: t.diagnostics
+
+let evaluate t use ~names e =
+  let { found; diagnostics } : evaluated = t.constant use ~names e in
+  List.iter (report t) diagnostics;
+  found
 
 let collecting t f =
   let before = t.diagnostics in
@@ -327,12 +333,9 @@ let constant_after { ty; value } =
 let constant_of_enumerator t ~names ~next node =
   match Enumerator.value node with
   | None -> next
-  | Some e -> (
-      match t.constant Enumerator ~names e with
-      | Ok constant -> as_int_if_it_fits constant
-      | Error diagnostics ->
-          List.iter (report t) diagnostics;
-          next)
+  | Some e ->
+      evaluate t Enumerator ~names e
+      |> Option.fold ~none:next ~some:as_int_if_it_fits
 
 (* As in C, each has a value one more than the one before, unless it is given
    one, which can have the names before it. Until the body ends they have the
@@ -536,12 +539,10 @@ let array_of t ~at length (element : Ty.slot) =
     slot
 
 let written_array t e element =
-  match t.constant Length ~names:String.Map.empty e with
-  | Ok { value = length; _ } ->
+  match evaluate t Length ~names:String.Map.empty e with
+  | Some { value = length; _ } ->
       array_of t ~at:(Cst.Node.span (expr_syntax e)) length element
-  | Error diagnostics ->
-      List.iter (report t) diagnostics;
-      Ty.mutable_ Error
+  | None -> Ty.mutable_ Error
 
 let qualified t node qualifiers (slot : Ty.slot) =
   match (Ty.qualifiers_text qualifiers, slot.ty) with
@@ -674,28 +675,28 @@ let bits t ~name (slot : Ty.slot) width : Ty.bits option =
     at |> Option.iter (fun span -> report t (diagnostic span));
     None
   in
-  match
-    (laid_out_as slot.ty, t.constant Width ~names:String.Map.empty width)
-  with
-  | None, _ when Ty.is_error slot.ty -> None
-  | None, _ -> rejected (not_for_bits slot.ty)
-  | Some _, Error diagnostics ->
-      List.iter (report t) diagnostics;
-      None
-  | Some laid_out_as, Ok { value = width; _ } -> (
-      let most = widest laid_out_as in
-      if Z.sign width < 0 || Z.gt width (Z.of_int most) then
-        rejected (width_out_of_range slot.ty ~most)
-      else
-        let width = Z.to_int width in
-        let bits : Ty.bits = { width; laid_out_as } in
-        match name with
-        | None -> Some bits
-        | Some _ when width = 0 -> rejected no_width
-        | Some _ -> (
-            match too_narrow_range t slot.ty ~width with
-            | Some range -> rejected (too_narrow_for_enum slot.ty range)
-            | None -> Some bits))
+  let of_width laid_out_as width : Ty.bits option =
+    let most = widest laid_out_as in
+    if Z.sign width < 0 || Z.gt width (Z.of_int most) then
+      rejected (width_out_of_range slot.ty ~most)
+    else
+      let width = Z.to_int width in
+      let bits : Ty.bits = { width; laid_out_as } in
+      match name with
+      | None -> Some bits
+      | Some _ when width = 0 -> rejected no_width
+      | Some _ -> (
+          match too_narrow_range t slot.ty ~width with
+          | Some range -> rejected (too_narrow_for_enum slot.ty range)
+          | None -> Some bits)
+  in
+  match laid_out_as slot.ty with
+  | None when Ty.is_error slot.ty -> None
+  | None -> rejected (not_for_bits slot.ty)
+  | Some laid_out_as ->
+      evaluate t Width ~names:String.Map.empty width
+      |> Option.and_then (fun ({ value; _ } : constant_value) ->
+          of_width laid_out_as value)
 
 let bit_field t kind slot node width =
   match (kind, span node) with
