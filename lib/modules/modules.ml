@@ -13,6 +13,7 @@ type t = {
   entities : entity entry Names.t;
   modules : t entry Names.t;
   tags : tag Names.t;
+  unusable_macros : unusable_macro Names.t;
   used : used;  (** by its own file, and not seen by other modules *)
   next_index : int;
 }
@@ -182,6 +183,23 @@ let not_in_module name span ~module_name =
     ~label:(Format.asprintf "not found in `%s`" module_name)
     (Format.asprintf "cannot find `%s` in module `%s`" name module_name)
 
+let unusable_macro name reason span =
+  let label, what, note =
+    match reason with
+    | Has_parameters ->
+        ( "macro with parameters",
+          "with parameters",
+          Diagnostic.Help "wrap it in a C function, and call that" )
+    | No_usable_expression ->
+        ( "not a usable expression",
+          "that does not expand to a usable expression",
+          Note
+            "a macro of a C header is imported as the expression it expands to"
+        )
+  in
+  Diagnostic.error span ~label ~notes:[ note ]
+    (Format.asprintf "cannot use `%s`, a macro %s" name what)
+
 let no_module name span =
   Diagnostic.error span ~label:"not found in this scope"
     (Format.asprintf "cannot find module `%s` in this scope" name)
@@ -241,6 +259,14 @@ let tag_in_using name span ~module_name kind =
              pp_tag_kind kind module_name name);
       ]
     "cannot bring a tag into scope with `using`"
+
+(* What to say of a name that is in none of these modules. *)
+let explained ~otherwise name (token : Token.t) modules =
+  match
+    List.find_map (fun m -> Names.find_opt name m.unusable_macros) modules
+  with
+  | Some reason -> unusable_macro name reason token.span
+  | None -> otherwise
 
 let entity_of (token : Token.t) = function
   | Known entity -> Ok (Some entity)
@@ -347,7 +373,10 @@ let entity_at_top module_ (token : Token.t) name =
   | Some (Error diagnostic), _ -> Error diagnostic
   | None, Some symbol ->
       Ok (Some { symbol; kind = Type; completeness = Complete })
-  | None, None -> missing module_ (not_declared name token.span)
+  | None, None ->
+      List.filter_map (fun { contents; _ } -> contents) module_.used.opened
+      |> explained name token ~otherwise:(not_declared name token.span)
+      |> missing module_
 
 let from_top module_ (first : Token.t) name ~last next rest =
   match module_at_top module_ first name with
@@ -357,7 +386,9 @@ let from_top module_ (first : Token.t) name ~last next rest =
 
 let entity module_ ~module_name (token : Token.t) name =
   find name module_
-  |> entry_or_missing token (not_in_module name token.span ~module_name)
+  |> entry_or_missing token
+       (explained name token [ module_ ]
+          ~otherwise:(not_in_module name token.span ~module_name))
 
 (* A path is [alone] when it has one name, and ends in [last] otherwise. *)
 let along segments module_ ~alone ~last =
@@ -425,7 +456,11 @@ let brought source ~module_name (token : Token.t) name =
       | None, None, Some { kind; _ } ->
           (unknown, [ tag_in_using name token.span ~module_name kind ])
       | None, None, None ->
-          (unknown, [ not_in_module name token.span ~module_name ])
+          ( unknown,
+            [
+              explained name token [ m ]
+                ~otherwise:(not_in_module name token.span ~module_name);
+            ] )
       | entity, module_, _ -> ((entity, module_), []))
 
 let use_name ~taken source ~module_name (used, diagnostics) (token : Token.t) =
@@ -798,16 +833,18 @@ let empty id =
     entities = Names.empty;
     modules = Names.empty;
     tags = Names.empty;
+    unusable_macros = Names.empty;
     used = nothing_used;
     next_index = 0;
   }
 
-let of_headers ~files ~tags entries =
+let of_headers ~files ~tags ~unusable_macros entries =
   {
     (empty Module_id.c) with
     header_files = files;
     entities = Names.of_seq (List.to_seq entries);
     tags = Names.of_seq (List.to_seq tags);
+    unusable_macros = Names.of_seq (List.to_seq unusable_macros);
   }
 
 let owes_definition name st =

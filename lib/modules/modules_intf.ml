@@ -24,6 +24,9 @@ module Types = struct
   (** A tag of a C header, such as `struct stat`. Tags have names of their own.
   *)
 
+  (** Why a macro of a C header is not among what the header declares. *)
+  type unusable_macro = Has_parameters | No_usable_expression
+
   (** What an [#include] names. *)
   type file =
     | Module of string
@@ -79,10 +82,12 @@ module type S = sig
   val of_headers :
     files:Path.t list ->
     tags:(string * tag) list ->
+    unusable_macros:(string * unusable_macro) list ->
     (string * entity entry) list ->
     t
   (** The declarations of C headers, which are these files. The last of a name
-      counts. *)
+      counts. An unusable macro is only for the error when nothing else has its
+      name. *)
 
   type include_ := file -> t included
   (** The module that [#include "name"] denotes in the file being read. *)

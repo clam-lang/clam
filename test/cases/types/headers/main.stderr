@@ -60,18 +60,21 @@ error: expected a function, found `int`
     ┌─ main.clm:27:5
  27 │      own::ONE();
     │      ^^^^^^^^ not a function
-error: cannot find `TWICE` in module `own`
+error: cannot use `TWICE`, a macro with parameters
     ┌─ main.clm:31:10
  31 │      own::TWICE(1);
-    │           ^^^^^ not found in `own`
-error: cannot find `KEYWORD` in module `own`
+    │           ^^^^^ macro with parameters
+    = help: wrap it in a C function, and call that
+error: cannot use `KEYWORD`, a macro that does not expand to a usable expression
     ┌─ main.clm:32:10
  32 │      own::KEYWORD;
-    │           ^^^^^^^ not found in `own`
-error: cannot find `EMPTY` in module `own`
+    │           ^^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `EMPTY`, a macro that does not expand to a usable expression
     ┌─ main.clm:33:10
  33 │      own::EMPTY;
-    │           ^^^^^ not found in `own`
+    │           ^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
 error: cannot find `nothing` in module `own`
     ┌─ main.clm:34:10
  34 │      own::nothing;

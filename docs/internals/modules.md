@@ -24,6 +24,7 @@ Two definitions of a name are an error, and so are two declarations of one varia
 - They are read after every declaration, each without the others, so their order does not matter.
 - They are kept in the `Modules.t` for its own file. `find` does not see them, so neither does a path from another module.
 - `lookup` looks in what the module declares, then the names given one by one, then the modules opened whole, then the prelude.
+- The macros of a C header that cannot be used are kept apart, in `unusable_macros`. They are looked at only when a name was not found, for an error that says why (`explained`).
 - All headers are modules with one id, so two of them are compared as values and what they declare by symbol.
 - When a module opened whole was not found, a name that is not in scope is not reported, as it could have been in that module.
 

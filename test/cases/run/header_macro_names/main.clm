@@ -1,0 +1,12 @@
+module own = #include "own.h";
+module mine = #include "mine";
+module c = #include "<stdio.h>";
+using module own;
+using module mine;
+
+int main() {
+    c::printf(c"%d %d\n", own::twice(4), twice(5));
+    c::printf(c"%d %d\n", max(1, 2), word());
+    c::printf(c"%d\n", CALLED);
+    return 0;
+}

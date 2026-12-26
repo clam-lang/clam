@@ -27,7 +27,7 @@ libclang has no call for the type or the value of a macro. The preprocessor has 
 
 ### The two readings
 
-1. `import` reads the headers alone. Their declarations come from this one, and the names of the macros without parameters (`macros_of`). A macro whose brackets do not match, as `#define BEGIN {`, is left out, and so is one that uses such a macro (`unbalanced`): its probes would take in every line after them.
+1. `import` reads the headers alone. Their declarations come from this one, and the names of the macros without parameters (`macros_of`). A macro whose brackets do not match, as `#define BEGIN {`, has no probes, and neither has one that uses such a macro (`unbalanced`), as they would take in every line after them.
 2. `second_reading` reads the headers again with the probes after them (`probes_of`), one set for each macro. Each probe is a function on a line of its own.
 
 A probe answers in one of two ways. Some have a tree to look at, for a type or a value. For most, all that matters is whether the line has an error. `valid_functions` keeps the probes that have none, as `import.valid`.
@@ -79,8 +79,9 @@ This is an error for `TICK` and not for `SUM`. So `SUM` is the constant 3, and `
 | `void clam_text_0(void) { __auto_type text = CLAM_TEXT_OF(M); }` | the string literal is its expansion |
 | `void clam_elsewhere_0(void) { ... }`, the same after `#line 1 "clam-elsewhere.c"` | another expansion than that of `clam_text_0`: it depends on where it is written |
 | `void clam_outside_0(typeof((M))* value);` | an error: it means something only inside a function |
+| `void clam_defined_M(void);` between `#ifdef M` and `#endif` | there: the headers do not `#undef` it. This is the only one for a macro with parameters or with brackets that do not match. |
 
-The last two are for `__LINE__` and `__func__`, which would give the line and the name of a probe. `__LINE__`, `__FILE__` and `__COUNTER__` are gone from an expansion, so two expansions in different places are compared. `__func__` is no macro and is still in the text, but `-Werror=predefined-identifier-outside-function` makes it an error outside of a function. `__BASE_FILE__` is not found, as `#line` does not change it.
+`clam_elsewhere` and `clam_outside` are for `__LINE__` and `__func__`, which would give the line and the name of a probe. `__LINE__`, `__FILE__` and `__COUNTER__` are gone from an expansion, so two expansions in different places are compared. `__func__` is no macro and is still in the text, but `-Werror=predefined-identifier-outside-function` makes it an error outside of a function. `__BASE_FILE__` is not found, as `#line` does not change it.
 
 `clam_constant_0` alone would nearly do in place of `clam_value_0`: in the headers of the system, the result is the same without the second. But then a macro with `__func__` in a call is not told from one that is no expression, and its error would not say why.
 
@@ -93,6 +94,8 @@ The last two are for `__LINE__` and `__func__`, which would give the line and th
 3. It depends on where it is used (`depends_on_place`): `Not_implemented`.
 4. It has a value (`macro_constant`): a constant. For a number, `clam_constant` must be valid too.
 5. Otherwise it is an `Interface.Expression` with the text of its expansion (`macro_expression`): a place if `clam_place` is valid, a value if `clam_result` is, and `Not_implemented` if neither is.
+
+A macro that is left out, or that has parameters, is one of the `unusable_macros` of the module, with the reason. `Modules` looks there only when nothing has the name, so that the error can say more than that it was not found. Such a macro never hides a function of the same name, or makes a name ambiguous.
 
 ### The calls of libclang
 

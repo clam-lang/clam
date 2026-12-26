@@ -1,52 +1,65 @@
-error: cannot find `BEGIN` in module `own`
+error: cannot use `BEGIN`, a macro that does not expand to a usable expression
     ┌─ main.clm:4:10
   4 │      own::BEGIN;
-    │           ^^^^^ not found in `own`
-error: cannot find `END` in module `own`
+    │           ^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `END`, a macro that does not expand to a usable expression
     ┌─ main.clm:5:10
   5 │      own::END;
-    │           ^^^ not found in `own`
-error: cannot find `OPEN` in module `own`
+    │           ^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `OPEN`, a macro that does not expand to a usable expression
     ┌─ main.clm:6:10
   6 │      own::OPEN;
-    │           ^^^^ not found in `own`
-error: cannot find `CLOSE` in module `own`
+    │           ^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `CLOSE`, a macro that does not expand to a usable expression
     ┌─ main.clm:7:10
   7 │      own::CLOSE;
-    │           ^^^^^ not found in `own`
-error: cannot find `INDEX` in module `own`
+    │           ^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `INDEX`, a macro that does not expand to a usable expression
     ┌─ main.clm:8:10
   8 │      own::INDEX;
-    │           ^^^^^ not found in `own`
-error: cannot find `DIGRAPH` in module `own`
+    │           ^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `DIGRAPH`, a macro that does not expand to a usable expression
     ┌─ main.clm:9:10
   9 │      own::DIGRAPH;
-    │           ^^^^^^^ not found in `own`
-error: cannot find `CROSSED` in module `own`
+    │           ^^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `CROSSED`, a macro that does not expand to a usable expression
     ┌─ main.clm:10:10
  10 │      own::CROSSED;
-    │           ^^^^^^^ not found in `own`
-error: cannot find `ESCAPE` in module `own`
+    │           ^^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `ESCAPE`, a macro that does not expand to a usable expression
     ┌─ main.clm:11:10
  11 │      own::ESCAPE;
-    │           ^^^^^^ not found in `own`
-error: cannot find `USES_BEGIN` in module `own`
+    │           ^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `USES_BEGIN`, a macro that does not expand to a usable expression
     ┌─ main.clm:12:10
  12 │      own::USES_BEGIN;
-    │           ^^^^^^^^^^ not found in `own`
-error: cannot find `USES_USER` in module `own`
+    │           ^^^^^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `USES_USER`, a macro that does not expand to a usable expression
     ┌─ main.clm:13:10
  13 │      own::USES_USER;
-    │           ^^^^^^^^^ not found in `own`
-error: cannot find `USES_CALL` in module `own`
+    │           ^^^^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `USES_CALL`, a macro that does not expand to a usable expression
     ┌─ main.clm:14:10
  14 │      own::USES_CALL;
-    │           ^^^^^^^^^ not found in `own`
-error: cannot find `INITIALIZER` in module `own`
+    │           ^^^^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `INITIALIZER`, a macro that does not expand to a usable expression
     ┌─ main.clm:15:10
  15 │      own::INITIALIZER;
-    │           ^^^^^^^^^^^ not found in `own`
-error: cannot find `SPLIT_BEGIN` in module `own`
+    │           ^^^^^^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `SPLIT_BEGIN`, a macro that does not expand to a usable expression
     ┌─ main.clm:16:10
  16 │      own::SPLIT_BEGIN;
-    │           ^^^^^^^^^^^ not found in `own`
+    │           ^^^^^^^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to

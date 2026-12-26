@@ -1,0 +1,89 @@
+error: cannot use `MAX`, a macro with parameters
+    ┌─ main.clm:4:12
+  4 │  using own::MAX;
+    │             ^^^ macro with parameters
+    = help: wrap it in a C function, and call that
+error: cannot use `TYPE`, a macro that does not expand to a usable expression
+    ┌─ main.clm:5:12
+  5 │  using own::TYPE;
+    │             ^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot find `MISSING` in module `own`
+    ┌─ main.clm:6:12
+  6 │  using own::MISSING;
+    │             ^^^^^^^ not found in `own`
+error: cannot use `MAX`, a macro with parameters
+    ┌─ main.clm:9:10
+  9 │      own::MAX(1, 2);
+    │           ^^^ macro with parameters
+    = help: wrap it in a C function, and call that
+error: cannot use `MAX`, a macro with parameters
+    ┌─ main.clm:10:10
+ 10 │      own::MAX;
+    │           ^^^ macro with parameters
+    = help: wrap it in a C function, and call that
+error: cannot use `NO_PARAMETERS`, a macro with parameters
+    ┌─ main.clm:11:10
+ 11 │      own::NO_PARAMETERS();
+    │           ^^^^^^^^^^^^^ macro with parameters
+    = help: wrap it in a C function, and call that
+error: cannot use `ANY`, a macro with parameters
+    ┌─ main.clm:12:10
+ 12 │      own::ANY(1);
+    │           ^^^ macro with parameters
+    = help: wrap it in a C function, and call that
+error: cannot use `GUARD`, a macro that does not expand to a usable expression
+    ┌─ main.clm:13:10
+ 13 │      own::GUARD;
+    │           ^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `TYPE`, a macro that does not expand to a usable expression
+    ┌─ main.clm:14:10
+ 14 │      own::TYPE x = 1;
+    │           ^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `BLOCK`, a macro that does not expand to a usable expression
+    ┌─ main.clm:15:10
+ 15 │      own::BLOCK;
+    │           ^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot use `BEGIN`, a macro that does not expand to a usable expression
+    ┌─ main.clm:16:10
+ 16 │      own::BEGIN;
+    │           ^^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot find `GONE` in module `own`
+    ┌─ main.clm:17:10
+ 17 │      own::GONE(1);
+    │           ^^^^ not found in `own`
+error: cannot find `ALSO_GONE` in module `own`
+    ┌─ main.clm:18:10
+ 18 │      own::ALSO_GONE;
+    │           ^^^^^^^^^ not found in `own`
+error: cannot find `MISSING` in module `own`
+    ┌─ main.clm:19:10
+ 19 │      own::MISSING;
+    │           ^^^^^^^ not found in `own`
+error: cannot find `struct MAX` in module `own`
+    ┌─ main.clm:20:17
+ 20 │      struct own::MAX z;
+    │                  ^^^ not found in `own`
+error: cannot use `tag`, a macro with parameters
+    ┌─ main.clm:21:10
+ 21 │      own::tag(1);
+    │           ^^^ macro with parameters
+    = help: wrap it in a C function, and call that
+error: cannot use `MIN`, a macro with parameters
+    ┌─ main.clm:22:5
+ 22 │      MIN(1, 2);
+    │      ^^^ macro with parameters
+    = help: wrap it in a C function, and call that
+error: cannot use `WORD`, a macro that does not expand to a usable expression
+    ┌─ main.clm:23:5
+ 23 │      WORD;
+    │      ^^^^ not a usable expression
+    = note: a macro of a C header is imported as the expression it expands to
+error: cannot find `NOWHERE` in this scope
+    ┌─ main.clm:24:5
+ 24 │      NOWHERE;
+    │      ^^^^^^^ not found in this scope
