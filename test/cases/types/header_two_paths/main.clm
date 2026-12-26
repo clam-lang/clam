@@ -1,0 +1,10 @@
+module own = #include "own.h";
+module other = #include "sub/other.h";
+using own::T;
+using other::T;
+
+int f() {
+    own::T t = { 1 };
+    other::T* p = &t;
+    return own::get(p) + other::get(&t);
+}

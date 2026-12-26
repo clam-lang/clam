@@ -30,6 +30,8 @@ type t = {
   mutable interface : Interface.t;
   mutable files : Path.t list;
   mutable places : places Symbol.Map.t;
+  mutable canonical : Path.t Path.Map.t;
+      (** the canonical path of each file that a type with no tag is in *)
 }
 
 type configuration = {
@@ -44,6 +46,7 @@ let create () =
     interface = Interface.empty;
     files = [];
     places = Symbol.Map.empty;
+    canonical = Path.Map.empty;
   }
 
 let types t = t.interface
@@ -239,7 +242,16 @@ let written_name cursor =
 let has_tag cursor =
   written_name cursor |> Option.exists (fun name -> String.contains name ' ')
 
-let rec record_key cursor : Key.t =
+(* A header can be read by several paths. One of our own is in no file. *)
+let same_for_every_path { shared; _ } file =
+  match Path.Map.find_opt file shared.canonical with
+  | Some canonical -> canonical
+  | None ->
+      let canonical = if Fs.exists file then Fs.canonicalize file else file in
+      shared.canonical <- Path.Map.add file canonical shared.canonical;
+      canonical
+
+let rec record_key import cursor : Key.t =
   let parent = Clang.parent cursor in
   match Clang.kind parent with
   | _ when has_tag cursor -> Tag (Clang.name cursor)
@@ -249,9 +261,10 @@ let rec record_key cursor : Key.t =
         |> List.find_index (Clang.equal cursor)
         |> Option.get
       in
-      Inside { parent = record_key parent; index }
+      Inside { parent = record_key import parent; index }
   | _ ->
       let { Clang.file; offset; _ } = Clang.place cursor in
+      let file = Option.map (same_for_every_path import) file in
       Untagged { file; offset; name = written_name cursor }
 
 let same_bits (a : Ty.bits) (b : Ty.bits) =
@@ -330,7 +343,7 @@ and parameter import ty : Ty.t =
    one. *)
 and record import cursor : Ty.t =
   let definition = Clang.definition cursor |> Option.value ~default:cursor in
-  let start = index import (record_key definition) in
+  let start = index import (record_key import definition) in
   let name = written_name definition in
   let id = Body_id.make Symbol.Module_id.c Interface ~start ~name in
   complete cursor
