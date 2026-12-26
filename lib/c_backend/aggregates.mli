@@ -5,6 +5,8 @@ type t =
   | Opaque of Symbol.Body_id.t
       (** a struct of C's whose members are not known, which is only pointed to
       *)
+  | Abstract of Symbol.t
+      (** of another module, which is a struct in C whatever it is there *)
   | Array of { element : Core.ty; length : int }
   | Slice of Core.ty
 

@@ -131,3 +131,34 @@ let%expect_test "the value of a variable" =
   [%expect {| xs#0: expected 2 elements, found 1 in `{1}` |}];
   with_value (Array_value [ one; Bool_value true ]);
   [%expect {| xs#0: expected `int`, found `bool` in `true` |}]
+
+let%expect_test "a value of an abstract type" =
+  let stack =
+    Symbol.make (Symbol.Module_id.built_in "stack") ~index:0 "Stack"
+  in
+  let local ty : local = { index = 9; name = None; ty } in
+  with_body "void f() {}" (fun _ -> [ Declare (local (Abstract stack), None) ]);
+  [%expect
+    {| f#0: expected a type whose size is known, found `stack::Stack#0` in `stack::Stack#0 %9;` |}];
+  let pointer = local (Pointer (Abstract stack)) in
+  let after_pointer stmt _ = [ Declare (pointer, None); stmt ] in
+  let value = Load (Local pointer) in
+  with_body "void f() {}" (after_pointer (Discard (Load (Deref value))));
+  [%expect
+    {| f#0: expected a type whose size is known, found `stack::Stack#0` in `*%9` |}];
+  with_body "void f() {}"
+    (after_pointer
+       (Discard (Address_of (Pointed_element (value, number int 1)))));
+  [%expect
+    {| f#0: expected a type whose size is known, found `stack::Stack#0` in `%9[1]` |}];
+  with_body "void f() {}" (after_pointer (Discard (Address_of (Deref value))));
+  [%expect {| ok |}];
+  let other =
+    Symbol.make (Symbol.Module_id.built_in "queue") ~index:0 "Queue"
+  in
+  with_body "void f() {}"
+    (after_pointer
+       (Declare
+          ({ (local (Pointer (Abstract other))) with index = 10 }, Some value)));
+  [%expect
+    {| f#0: expected `queue::Queue#0*`, found `stack::Stack#0*` in `queue::Queue#0* %10 = %9;` |}]

@@ -1,3 +1,4 @@
 type Stack = struct { int[8] items; int count; };
 
 void push(Stack* s, int value) { s.items[s.count++] = value; }
+Stack copy(Stack* s) { return *s; }

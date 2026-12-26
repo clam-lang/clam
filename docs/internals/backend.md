@@ -16,6 +16,7 @@
 - An array is a C struct with a C array as its one member, so that it can be assigned, passed and returned. A slice is a struct of a pointer and an `unsigned long`. Their tags are made from the type of the elements (`clam_array3_int`, `clam_slice_int`).
 - A `Labeled` block is its statements and then its label, with no braces, so a `switch` with thousands of cases does not nest. Clang takes no more than 2048 brackets inside one another. An `If` that is all of an `else` is written `else if`, for the same reason.
 - Every pointer to a function has the C type `clam_function`, and a call converts it back to the type of the function. The C types of the parameters are then needed only where it is called, so a pointer can be to a function that takes an abstract type.
+- An abstract type is an incomplete struct named after it, `struct clam_<module>_<hash>_Stack`, whatever it is in its own module. C lets a function that takes or returns one be declared and pointed to.
 - `Aggregates.used` finds every struct, array and slice type a module uses, and puts each after those it has in it by value, as C needs.
 - An index calls `clam_index_signed` or `clam_index_unsigned`, and a bound of a slice `clam_slice_end_` or `clam_slice_start_`.
 - A string literal is C's, with a cast to a pointer to its elements. One with elements of 16 or 32 bits is `u"\x..."` or `U"\x..."`, with a literal for each unit, as a hexadecimal escape has no end.

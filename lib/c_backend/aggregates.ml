@@ -4,6 +4,7 @@ module Body_id = Symbol.Body_id
 type t =
   | Struct of struct_
   | Opaque of Body_id.t
+  | Abstract of Symbol.t
   | Array of { element : ty; length : int }
   | Slice of ty
 
@@ -100,7 +101,6 @@ let of_function { params; result; body; _ } =
 let of_import = function
   | Import_variable (_, ty) -> [ ty ]
   | Import_function (_, signature) -> of_signature signature
-  | Import_address _ -> []
   | Import_header types -> types
 
 let of_variable ({ ty; value; _ } : variable) = ty :: of_constant value
@@ -139,12 +139,15 @@ let used ({ structs; _ } as core) =
     | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
     | Function_pointer ->
         progress
-    | (Struct _ | Array _ | Slice _) when Types.mem ty progress.seen -> progress
+    | (Struct _ | Abstract _ | Array _ | Slice _)
+      when Types.mem ty progress.seen ->
+        progress
     | Struct id -> (
         match Body_id.Map.find_opt id structs with
         | Some struct_ ->
             define progress ty (Struct struct_) ~parts:(members_of struct_)
         | None -> define progress ty (Opaque id) ~parts:[])
+    | Abstract symbol -> define progress ty (Abstract symbol) ~parts:[]
     | Array { element; length } ->
         define progress ty (Array { element; length }) ~parts:[ element ]
     | Slice element -> define progress ty (Slice element) ~parts:[]
@@ -157,7 +160,7 @@ let used ({ structs; _ } as core) =
     let progress = by_value progress ty in
     match ty with
     | Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Struct _
-      ->
+    | Abstract _ ->
         progress
     | Pointer inside | Array { element = inside; _ } | Slice inside ->
         all progress inside

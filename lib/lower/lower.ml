@@ -27,7 +27,7 @@ let rec ty : Ty.t -> Core.ty = function
   | Integer ty | Enum { underlying = ty; _ } -> Integer ty
   | Floating ty -> Floating ty
   | Bool -> Bool
-  | Pointer { ty = Void | Abstract _; _ } | Nullptr -> Void_pointer
+  | Pointer { ty = Void; _ } | Nullptr -> Void_pointer
   | Pointer { ty = Function _; _ } -> Function_pointer
   | Pointer pointee -> Pointer (ty pointee.ty)
   | Optional (Pointer _ as pointer) -> ty pointer
@@ -37,7 +37,7 @@ let rec ty : Ty.t -> Core.ty = function
   | Slice element -> Slice (ty element.ty)
   | Function _ -> failwith "a value of a function type"
   | Void -> failwith "a value of type void"
-  | Abstract _ -> failwith "a value of an abstract type"
+  | Abstract symbol -> Abstract symbol
   | Error -> failwith "a type that was reported reached Lower"
 
 let result_ty : Ty.t -> Core.ty option = function
@@ -127,7 +127,7 @@ let member_ty st outer ({ index; _ } : Typed.member) =
       let field = List.nth (Ty.fields st.structs id) index in
       ty field.slot.ty
   | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-  | Array _ | Slice _ ->
+  | Abstract _ | Array _ | Slice _ ->
       failwith "a member of another type"
 
 let member_place st place m : Core.place =
@@ -269,7 +269,8 @@ let zero : Core.ty -> Core.constant = function
   | Integer ty -> Integer_value { ty; value = Z.zero }
   | Floating ty -> Floating_value { ty; value = Floating.zero }
   | (Pointer _ | Void_pointer | Function_pointer) as ty -> Null ty
-  | Bool | Struct _ | Array _ | Slice _ -> failwith "the zero of another type"
+  | Bool | Struct _ | Abstract _ | Array _ | Slice _ ->
+      failwith "the zero of another type"
 
 let is_not_zero value : Core.expr =
   Compare (Ne, value, Constant (zero (Core_type.of_expr value)))
@@ -278,7 +279,7 @@ let truth value =
   match Core_type.of_expr value with
   | Bool -> value
   | Integer _ | Floating _ | Pointer _ | Void_pointer | Function_pointer
-  | Struct _ | Array _ | Slice _ ->
+  | Struct _ | Abstract _ | Array _ | Slice _ ->
       is_not_zero value
 
 let integer_type : Ty.t -> Integer.t = function
@@ -1084,11 +1085,6 @@ let declaration symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
   match value.kind with
   | Variable slot -> Import_variable (global, ty slot.ty)
-  | Function { params; result; _ }
-    when List.exists
-           (fun ty -> Option.is_some (Ty.abstract ty))
-           (result :: params) ->
-      Import_address global
   | Function called -> Import_function (global, signature called)
   | Constant _ | Expression _ -> failwith "a value that is linked against"
 

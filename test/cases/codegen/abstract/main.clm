@@ -1,3 +1,7 @@
 module stack = #include "stack";
 
 void add(stack::Stack* s) { stack::push(s, 1); }
+stack::Stack(stack::Stack*)* copier() { return stack::copy; }
+void* untyped(stack::Stack* s) { return s; }
+stack::Stack*[2] both(stack::Stack* s) { return { s, s }; }
+void*[2] any(void* p) { return { p, p }; }

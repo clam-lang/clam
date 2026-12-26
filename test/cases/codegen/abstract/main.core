@@ -1,5 +1,22 @@
-import void push(void*, int);
+import void push(stack::Stack*, int);
+import stack::Stack copy(stack::Stack*);
 
-void add(void* s) {
+void add(stack::Stack* s) {
   push(s, 1);
+}
+
+function* copier() {
+  return &copy;
+}
+
+void* untyped(stack::Stack* s) {
+  return (void*)s;
+}
+
+stack::Stack*[2] both(stack::Stack* s) {
+  return array{s, s};
+}
+
+void*[2] any(void* p) {
+  return array{p, p};
 }

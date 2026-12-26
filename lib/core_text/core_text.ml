@@ -42,6 +42,17 @@ let pp_struct naming ppf id =
         pp_numbered_struct id
   | Repeated _ -> Format.pp_print_string ppf name
 
+(* It is always from another module, so the module is always written. *)
+let pp_abstract naming ppf symbol =
+  let pp_name ppf =
+    match naming with
+    | Numbered -> Symbol.pp ppf symbol
+    | Repeated _ -> Format.pp_print_string ppf (Symbol.name symbol)
+  in
+  Format.fprintf ppf "%s::%t"
+    (Symbol.Module_id.name (Symbol.module_ symbol))
+    pp_name
+
 (* Adjacent brackets are written outermost first, as in Clam. *)
 let rec pp_ty naming ppf = function
   | Integer ty -> Integer.pp ppf ty
@@ -51,13 +62,14 @@ let rec pp_ty naming ppf = function
   | Void_pointer -> Format.pp_print_string ppf "void*"
   | Function_pointer -> Format.pp_print_string ppf "function*"
   | Struct id -> pp_struct naming ppf id
+  | Abstract symbol -> pp_abstract naming ppf symbol
   | (Array _ | Slice _) as ty ->
       Format.fprintf ppf "%a%a" (pp_ty naming) (innermost ty) pp_brackets ty
 
 and innermost = function
   | Array { element; _ } | Slice element -> innermost element
   | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
-    | Function_pointer | Struct _ ) as ty ->
+    | Function_pointer | Struct _ | Abstract _ ) as ty ->
       ty
 
 and pp_brackets ppf = function
@@ -65,7 +77,7 @@ and pp_brackets ppf = function
       Format.fprintf ppf "[%d]%a" length pp_brackets element
   | Slice element -> Format.fprintf ppf "[]%a" pp_brackets element
   | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-  | Struct _ ->
+  | Struct _ | Abstract _ ->
       ()
 
 let pp_result naming ppf = function
@@ -405,10 +417,7 @@ and declared_by = function
       []
 
 let imported = function
-  | Import_function (global, _)
-  | Import_address global
-  | Import_variable (global, _) ->
-      Some global
+  | Import_function (global, _) | Import_variable (global, _) -> Some global
   | Import_header _ -> None
 
 let native = function
@@ -425,8 +434,6 @@ let pp_import naming ppf = function
   | Import_function (global, signature) ->
       Format.fprintf ppf "import %a %a%a;" (pp_result naming) signature.result
         (pp_global naming) global (pp_params naming) signature
-  | Import_address global ->
-      Format.fprintf ppf "import function %a;" (pp_global naming) global
   | Import_variable (global, ty) ->
       Format.fprintf ppf "import %a %a;" (pp_ty naming) ty (pp_global naming)
         global
