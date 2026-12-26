@@ -14,7 +14,7 @@ int area(Shape s) {
               default: break l7;
             }
           }
-          fail("no case");
+          fail "no case";
         }
         {
           int r%3 = s.circle;
@@ -41,10 +41,10 @@ void grow(Shape* s) {
         }
       }
       {
-        struct@38* r = &(*%10).rect;
+        struct@38* r = &%10->rect;
         struct@38* %13 = r;
-        int %14 = (*%13).w;
-        (*%13).w = %14 + 1;
+        int %14 = %13->w;
+        %13->w = %14 + 1;
         break l9;
       }
     }

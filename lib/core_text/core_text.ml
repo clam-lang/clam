@@ -107,11 +107,12 @@ let pp_local naming ppf ({ index; name; _ } : local) =
 let pp_declared naming ppf (local : local) =
   Format.fprintf ppf "%a %a" (pp_ty naming) local.ty (pp_local naming) local
 
-let pp_member ppf ({ index; name; _ } : member) =
+let pp_member_name ppf ({ index; name; _ } : member) =
   match name with
-  | Some name -> Format.fprintf ppf ".%s" name
-  | None -> Format.fprintf ppf ".%d" index
+  | Some name -> Format.pp_print_string ppf name
+  | None -> Format.pp_print_int ppf index
 
+let pp_member ppf = Format.fprintf ppf ".%a" pp_member_name
 let pp_label ppf (Label index) = Format.fprintf ppf "l%d" index
 
 (* Constants *)
@@ -224,7 +225,7 @@ let rec pp_expr naming ppf = function
       Format.fprintf ppf "%s(%a)" (position_text kind) (pp_exprs naming)
         [ value; limit ]
   | Assert_present { pointer; _ } ->
-      Format.fprintf ppf "present(%a)" (pp_expr naming) pointer
+      Format.fprintf ppf "%a!" (pp_operand Postfix naming) pointer
   | Cast (ty, e) ->
       Format.fprintf ppf "(%a)%a" (pp_ty naming) ty (pp_operand Prefix naming) e
   | Arith { op; lhs; rhs; _ } ->
@@ -258,6 +259,11 @@ and pp_place naming ppf : place -> unit = function
   | Local local -> pp_local naming ppf local
   | Global { global; _ } -> pp_global naming ppf global
   | Deref e -> Format.fprintf ppf "*%a" (pp_operand Prefix naming) e
+  | Member { place = Deref pointer; member; _ }
+  | Payload { place = Deref pointer; member; _ } ->
+      Format.fprintf ppf "%a->%a"
+        (pp_operand Postfix naming)
+        pointer pp_member_name member
   | Member { place; member; _ } | Payload { place; member; _ } ->
       Format.fprintf ppf "%a%a" (pp_outer naming) place pp_member member
   | Tag { place; _ } -> Format.fprintf ppf "tag(%a)" (pp_place naming) place
@@ -339,7 +345,7 @@ let rec pp_stmt naming ppf = function
       Format.fprintf ppf "%a: %a" pp_label label (pp_body naming) body
   | Break label -> Format.fprintf ppf "break %a;" pp_label label
   | Fail { failure; _ } ->
-      Format.fprintf ppf "fail(\"%s\");" (failure_text failure)
+      Format.fprintf ppf "fail \"%s\";" (failure_text failure)
   | Block body -> pp_body naming ppf body
   | Switch { value; cases; default } -> pp_switch naming ppf value cases default
   | Return None -> Format.pp_print_string ppf "return;"

@@ -15,7 +15,7 @@ long copied(Shape* s) {
               default: break l9;
             }
           }
-          fail("no case");
+          fail "no case";
         }
         {
           int n%5 = %3.side;
@@ -43,7 +43,7 @@ void pointed(Shape* s) {
         }
       }
       {
-        int* n = &(*%12).side;
+        int* n = &%12->side;
         write volatile *n = 1;
         break l11;
       }
