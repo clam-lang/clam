@@ -32,7 +32,7 @@ let expect expected found =
 let expect_kind kind found =
   disagrees "expected %s, found `%a`" kind Core_text.pp_ty found
 
-let size = Integer Core_type.size
+let size = Integer Integer.size
 
 let is_pointer = function
   | Pointer _ | Void_pointer | Function_pointer -> true

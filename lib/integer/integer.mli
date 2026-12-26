@@ -11,6 +11,10 @@ type t =
   | Ranked of rank * sign
 
 val int : t
+
+val size : t
+(** C's `size_t`, the same on every target there is. *)
+
 val equal : t -> t -> bool
 val sign : t -> sign
 val width : t -> int

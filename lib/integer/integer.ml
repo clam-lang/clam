@@ -3,6 +3,7 @@ type rank = Char | Short | Int | Long | Long_long
 type t = Plain_char of sign | Ranked of rank * sign
 
 let int = Ranked (Int, Signed)
+let size = Ranked (Long, Unsigned)
 let equal (a : t) b = a = b
 let sign = function Plain_char sign | Ranked (_, sign) -> sign
 let rank = function Plain_char _ -> Char | Ranked (rank, _) -> rank

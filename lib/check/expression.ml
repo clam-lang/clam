@@ -448,9 +448,6 @@ type sequence =
   | Sequence of Typed.sequence * Ty.slot  (** and what each element is *)
   | Array_alone of Typed.expr * Ty.t  (** in no place of its own *)
 
-(* The type of a length: `size_t`. *)
-let size = Ty.Integer (Ranked (Long, Unsigned))
-
 (* What a braced initializer can give a value: a member, or one in an anonymous
    member, which the path goes through. *)
 type position = { path : Typed.member list; slot : Ty.slot }
@@ -808,7 +805,7 @@ and step_into located (member, (slot : Ty.slot)) =
 
 and slice_member st (token : Token.t) slice element =
   match Token.name token with
-  | Some "len" -> typed (Length_of slice) size
+  | Some "len" -> typed (Length_of slice) (Integer Integer.size)
   | Some "ptr" -> typed (Pointer_of slice) (Pointer element)
   | Some name ->
       report st (Errors.no_slice_member token.span name);
