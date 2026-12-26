@@ -4012,6 +4012,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "loop_stmt"
+        },
+        {
+          "type": "SYMBOL",
           "name": "break_stmt"
         },
         {
@@ -4679,6 +4683,35 @@
         }
       ]
     },
+    "loop_stmt": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "CHOICE",
+          "members": [
+            {
+              "type": "SYMBOL",
+              "name": "_attrs"
+            },
+            {
+              "type": "BLANK"
+            }
+          ]
+        },
+        {
+          "type": "STRING",
+          "value": "loop"
+        },
+        {
+          "type": "FIELD",
+          "name": "body",
+          "content": {
+            "type": "SYMBOL",
+            "name": "block"
+          }
+        }
+      ]
+    },
     "for_header": {
       "type": "SEQ",
       "members": [
@@ -4988,6 +5021,10 @@
             {
               "type": "SYMBOL",
               "name": "for_stmt"
+            },
+            {
+              "type": "SYMBOL",
+              "name": "loop_stmt"
             },
             {
               "type": "SYMBOL",
@@ -5770,6 +5807,10 @@
       {
         "type": "STRING",
         "value": "long"
+      },
+      {
+        "type": "STRING",
+        "value": "loop"
       },
       {
         "type": "STRING",

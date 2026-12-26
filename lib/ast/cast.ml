@@ -63,6 +63,7 @@ let stmt_syntax = function
   | Stmt_while n -> syntax n
   | Stmt_do n -> syntax n
   | Stmt_for n -> syntax n
+  | Stmt_loop n -> syntax n
   | Stmt_break n -> syntax n
   | Stmt_continue n -> syntax n
   | Stmt_defer n -> syntax n
@@ -126,6 +127,7 @@ let category (n : Node.t) =
   | Cst.WhileStmt -> Stmt (Stmt_while (view n))
   | Cst.DoStmt -> Stmt (Stmt_do (view n))
   | Cst.ForStmt -> Stmt (Stmt_for (view n))
+  | Cst.LoopStmt -> Stmt (Stmt_loop (view n))
   | Cst.BreakStmt -> Stmt (Stmt_break (view n))
   | Cst.ContinueStmt -> Stmt (Stmt_continue (view n))
   | Cst.DeferStmt -> Stmt (Stmt_defer (view n))

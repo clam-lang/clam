@@ -47,7 +47,7 @@ int main(char*[] args) {
     counts::Map<size_t> seen = { .entries = {}, .len = 0 };
     Scanner s = { .text = text[0..n], .pos = 0 };
 
-    scan: while (true) {
+    scan: loop {
         switch (s.next()) {
             case .word(w):
                 auto slot = seen.find(w);

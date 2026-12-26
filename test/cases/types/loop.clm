@@ -1,0 +1,8 @@
+int endless() { loop {} }
+int returns(int n) { loop { if (n > 3) return n; n++; } }
+int inner_break(int n) { loop { while (n) break; } }
+int assigned(bool b) { int n; loop { n = 1; if (b) break; } return n; }
+
+int left(int n) { loop { if (n) break; } }
+int left_by_name(int n) { a: loop { loop { if (n) break a; } } }
+int unset(bool b) { int n; loop { if (b) break; n = 1; } return n; }

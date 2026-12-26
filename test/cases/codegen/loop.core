@@ -1,0 +1,16 @@
+int first_over(int limit) {
+  int n;
+  n = 1;
+  l2: loop {
+    l3: {
+      if (n == 7) {
+        int %4 = n;
+        n = %4 + 1;
+        break l3;
+      }
+      if (n > limit) { break l2; }
+      n = n * 2;
+    }
+  }
+  return n;
+}

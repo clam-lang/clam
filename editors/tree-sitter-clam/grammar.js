@@ -48,7 +48,7 @@ const varDeclHead = ($) =>
 const KEYWORDS = [
   'alignas', 'alignof', 'auto', 'bool', 'break', 'case', 'char', 'const', 'constexpr',
   'continue', 'default', 'defer', 'do', 'double', 'else', 'enum', 'extern',
-  'false', 'float', 'for', 'if', 'inline', 'int', 'long', 'module', 'nullptr', 'register',
+  'false', 'float', 'for', 'if', 'inline', 'int', 'long', 'loop', 'module', 'nullptr', 'register',
   'restrict', 'return', 'short', 'signed', 'sizeof', 'static', 'static_assert', 'struct',
   'switch', 'thread_local', 'true', 'type', 'typeof', 'typeof_unqual', 'union', 'unsigned',
   'using', 'void', 'volatile', 'while', '_Alignas', '_Alignof', '_Bool', '_Complex', '_Decimal128',
@@ -443,6 +443,7 @@ module.exports = grammar({
         $.while_stmt,
         $.do_stmt,
         $.for_stmt,
+        $.loop_stmt,
         $.break_stmt,
         $.continue_stmt,
         $.defer_stmt,
@@ -493,6 +494,7 @@ module.exports = grammar({
       seq(optional($._attrs), 'do', field('body', $._statement), 'while', alias($._do_header, $.cond_header), ';'),
     _do_header: ($) => seq('(', field('condition', $._expression), ')'),
     for_stmt: ($) => seq(optional($._attrs), 'for', $.for_header, field('body', $._statement)),
+    loop_stmt: ($) => seq(optional($._attrs), 'loop', field('body', $.block)),
     for_header: ($) =>
       seq(
         '(',
@@ -514,7 +516,7 @@ module.exports = grammar({
         optional($._attrs),
         field('label', $.identifier),
         ':',
-        choice($.while_stmt, $.do_stmt, $.for_stmt, $.switch_stmt),
+        choice($.while_stmt, $.do_stmt, $.for_stmt, $.loop_stmt, $.switch_stmt),
       ),
 
     // 6. Modules, and the module switch of section 10

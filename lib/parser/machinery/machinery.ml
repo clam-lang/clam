@@ -406,7 +406,7 @@ let stmt_end : Token.kind -> bool = function
 let recovery_keyword : Token.kind -> bool = function
   | Token.Type | Static_assert | Module | Using | Typedef | Static | Extern
   | Constexpr | Thread_local | Register | Inline | Return | If | Switch | While
-  | Do | For | Break | Continue | Goto | Defer | Case | Default ->
+  | Do | For | Loop | Break | Continue | Goto | Defer | Case | Default ->
       true
   | _ -> false
 

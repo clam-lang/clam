@@ -510,6 +510,7 @@ outer: for (size_t i = 0; i < n; i++) {
 - Conditions accept what C accepts: a pointer, an optional or a number can be used directly in `if`, `while`, `!`, `&&` and `||`.
 - `if` and `switch` can declare a variable in their condition, as in C2y (N3356): `if (int n = read(fd, buf); n > 0)` and `if (FILE*? f = open(path))`.
 - `while` takes a declaration the same way: `while (int c = next(); c != end)` and `while (T*? p = next())`. Assignment is a statement, so the value that C assigns inside the condition needs somewhere to go. The declaration is evaluated before each iteration, as the condition is, and the variable is a new one each time. `do ... while (e);` does not take one: its condition comes after the body, where the variable would not be in scope.
+- `loop { ... }` is an infinite loop, as in Rust. It says what `while (true)` and `for (;;)` say, which stay valid as they are C. `loop` is a keyword, so C that uses it as a name is rejected. The braces are required: `loop (n);` and `loop;` are expressions in C, and must not become loops.
 - There is no comma operator, as `m[1, 2]` and `if (a, b)` are more often mistakes. The first and last parts of a `for` may be lists: `i++, j--`.
 - There is no strict aliasing rule: pointers of different types may point to the same object, as with `-fno-strict-aliasing`.
 - There is no `goto`. `defer` covers cleanup, and named `break` and `continue` cover nested loops. A label can only name a loop or a `switch`.

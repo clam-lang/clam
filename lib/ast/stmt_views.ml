@@ -140,6 +140,10 @@ module For_stmt = struct
   let body n = first_kid stmt n
 end
 
+module Loop_stmt = struct
+  let body n = child Cst.Block n
+end
+
 module Break_stmt = struct
   let label = ident
 end

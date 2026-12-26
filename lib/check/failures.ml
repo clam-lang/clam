@@ -149,6 +149,7 @@ let rec stmt = function
       let is_never = Option.and_then known condition = Some false in
       stmts init @ option condition
       @ if is_never then [] else stmts body @ stmts step
+  | Loop { body; _ } -> stmts body
   | Switch { header = h; clauses; _ } ->
       header h
       @ List.concat_map (fun ({ body; _ } : clause) -> stmts body) clauses

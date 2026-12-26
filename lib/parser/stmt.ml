@@ -7,14 +7,22 @@ module Make (E : EXPR) (D : DECL) = struct
   type declares = May_declare | Must_not_declare
 
   let statement_only_first : Token.kind -> bool = function
-    | Token.Return | If | Switch | While | Do | For | Break | Continue | Goto
-    | Defer ->
+    | Token.Return | If | Switch | While | Do | For | Loop | Break | Continue
+    | Goto | Defer ->
         true
     | _ -> false
 
   let loop_or_switch : Token.kind -> bool = function
-    | Token.While | Do | For | Switch -> true
+    | Token.While | Do | For | Loop | Switch -> true
     | _ -> false
+
+  let loop_without_braces st =
+    expected st "`{`"
+      ~notes:
+        [
+          Help "write the body in braces: `loop { ... }`";
+          Help "write `loop` in backticks to use it as a name";
+        ]
 
   let declaration_as_body st span =
     error_at st span ~label:"declaration with no block around it"
@@ -307,6 +315,7 @@ module Make (E : EXPR) (D : DECL) = struct
     | While -> while_ st m
     | Do -> do_ st m
     | For -> for_ st m
+    | Loop -> loop st m
     | Break -> jump st m C.BreakStmt
     | Continue -> jump st m C.ContinueStmt
     | Defer -> defer st m
@@ -359,6 +368,19 @@ module Make (E : EXPR) (D : DECL) = struct
     for_header st;
     statement st;
     finish st m C.ForStmt
+
+  (* In C, `loop (n);` is a call and `loop;` an expression, so the body needs its
+     braces. *)
+  and loop st m =
+    advance st;
+    if at st Token.LBrace then block_at st (open_ st)
+    else (
+      loop_without_braces st;
+      if not (at_line_start st) then (
+        let next = nth st 0 in
+        if not (stmt_end next || recovery_keyword next) then stray st;
+        ignore (eat st Token.Semi)));
+    finish st m C.LoopStmt
 
   and defer st m =
     advance st;

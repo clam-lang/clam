@@ -61,6 +61,7 @@ module Types = struct
   type while_stmt = [ `While_stmt ] node
   type do_stmt = [ `Do_stmt ] node
   type for_stmt = [ `For_stmt ] node
+  type loop_stmt = [ `Loop_stmt ] node
   type break_stmt = [ `Break_stmt ] node
   type continue_stmt = [ `Continue_stmt ] node
   type defer_stmt = [ `Defer_stmt ] node
@@ -228,6 +229,7 @@ module Types = struct
     | Stmt_while of while_stmt
     | Stmt_do of do_stmt
     | Stmt_for of for_stmt
+    | Stmt_loop of loop_stmt
     | Stmt_break of break_stmt
     | Stmt_continue of continue_stmt
     | Stmt_defer of defer_stmt
@@ -695,6 +697,10 @@ module type STMT_VIEWS = sig
     val condition : for_stmt -> expr option
     val step : for_stmt -> for_item list
     val body : for_stmt -> stmt option
+  end
+
+  module Loop_stmt : sig
+    val body : loop_stmt -> block option
   end
 
   module Break_stmt : sig

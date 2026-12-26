@@ -1,0 +1,6 @@
+int loop(int n) { return n; }
+int f() {
+    int loop = 1;
+    return loop;
+}
+int g() { return `loop`(1); }

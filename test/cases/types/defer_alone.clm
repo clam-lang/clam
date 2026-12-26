@@ -7,7 +7,7 @@ void warned(bool b) {
     while (b) defer f(3);
     do defer f(4); while (b);
     for (;b;) defer f(5);
-    loop: while (b) defer f(6);
+    again: while (b) defer f(6);
     if (b) f(1); else if (!b) defer f(7);
     defer if (b) defer f(8);
     if (b) return;

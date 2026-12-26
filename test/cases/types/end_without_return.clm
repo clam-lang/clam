@@ -8,7 +8,7 @@ int neither(int n) {
     if (n) n = 1; else return 2;
 }
 
-int loop(int n) {
+int looped(int n) {
     while (n) return n;
 }
 

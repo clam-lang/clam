@@ -36,9 +36,9 @@ warning: `defer` is the only statement in its block
     = note: the body of an `if` or a loop is a block, even without braces
     = help: if this is intended, put braces around the `defer`
 warning: `defer` is the only statement in its block
-    ┌─ defer_alone.clm:10:21
- 10 │      loop: while (b) defer f(6);
-    │                      ^^^^^^^^^^^ runs at once
+    ┌─ defer_alone.clm:10:22
+ 10 │      again: while (b) defer f(6);
+    │                       ^^^^^^^^^^^ runs at once
     = note: the body of an `if` or a loop is a block, even without braces
     = help: if this is intended, put braces around the `defer`
 warning: `defer` is the only statement in its block

@@ -56,7 +56,7 @@ Result group(Lexer* l) {
 // Operators that bind at least as tightly as `lowest`.
 Result expression(Lexer* l, int lowest) {
     auto left = operand(l);
-    while (true) {
+    loop {
         auto operator = '\0';
         switch (lexer::peek(l)) {
             case .symbol(c):

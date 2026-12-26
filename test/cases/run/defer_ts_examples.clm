@@ -20,7 +20,7 @@ int braces() {
     return 0;
 }
 
-int loop() {
+int looped() {
     const char*[3] names = { c"cat", c"kitty", c"ferocious little baby" };
     defer { say(c" meow\n"); }
     for (unsigned int i = 0; i < 3; ++i)
@@ -54,7 +54,7 @@ int before_the_value() {
 int main() {
     not_reached();
     braces();
-    loop();
+    looped();
     stdio::printf(c"%d %d\n", nested(), before_the_value());
     return 0;
 }
