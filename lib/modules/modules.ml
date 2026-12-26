@@ -752,8 +752,7 @@ let included include_ macro span =
   | Module name -> included_file include_ (Module name) name span
   | C_headers names ->
       included_file include_ (Headers names) (String.concat ", " names) span
-  | System_module _ ->
-      Error (Diagnostic.not_implemented span "include paths are")
+  | System_module -> Error (Diagnostic.not_implemented span "include paths are")
   | Source_extension extension -> Error (source_extension extension span)
   | Several_modules -> Error (several_modules span)
   | Malformed -> Error (malformed_include span)
@@ -772,7 +771,7 @@ let included_module = function
       | Some (Module_bound (Me_macro macro)) when Include.is_include macro -> (
           match Include.of_macro macro with
           | Module name -> Some name
-          | C_headers _ | System_module _ | Source_extension _ | Several_modules
+          | C_headers _ | System_module | Source_extension _ | Several_modules
           | Malformed ->
               None)
       | Some
@@ -881,24 +880,17 @@ let of_headers ~files ~tags ~unusable_macros entries =
     unusable_macros = Names.of_seq (List.to_seq unusable_macros);
   }
 
-let owes_definition name st =
-  match find name st.module_ with
-  | Some (Known { completeness = Needs_definition; _ }) -> true
-  | Some (Known { completeness = Complete; _ } | Unknown | Not_implemented _)
-  | None ->
-      false
-
 (* A function declared without a body is completed by its definition in
    whichever order the two come. *)
 let definitions_owed st =
   Names.fold
     (fun name (entry : entity entry) st ->
-      match (entry, Names.find_opt name st.declared) with
-      | Known { kind; _ }, None when owes_definition name st ->
-          report (interface_not_satisfied name kind) st
-      | Known _, Some { span; _ } when owes_definition name st ->
-          report (never_defined name span) st
-      | (Known _ | Unknown | Not_implemented _), _ -> st)
+      match entry with
+      | Known { kind; completeness = Needs_definition; _ } -> (
+          match Names.find_opt name st.declared with
+          | None -> report (interface_not_satisfied name kind) st
+          | Some { span; _ } -> report (never_defined name span) st)
+      | Known { completeness = Complete; _ } | Unknown | Not_implemented _ -> st)
     st.module_.entities st
 
 let read id file_kind ~interface ~include_ file =
