@@ -54,9 +54,19 @@ module type EXPR = sig
   (** [#name], [#name "string"] or [#name(a, T)], at the macro name. *)
 end
 
+(** What was read as the type of a declaration. *)
+type type_kind =
+  | Rejected_tag
+      (** it has a tag where only C allows one, which was reported, so no name
+          is expected after it *)
+  | Other_type
+
 module type TYPES = sig
   val type_ : state -> unit
   (** A whole type. Reports an error and reads nothing when none starts here. *)
+
+  val type_kind : state -> type_kind
+  (** [type_], and what kind of type it was. *)
 
   val type_in_definition : state -> unit
   (** The same, for what a [type] names. A qualifier of the type itself, as in

@@ -1,0 +1,56 @@
+error: `enum union` with a body cannot have a tag
+    ┌─ c_tag_without_name.clm:1:12
+  1 │  enum union S { int a; };
+    │             ^ unexpected tag
+    = help: name the type with `type`: `type S = enum union { ... };`
+error: `struct` with a body cannot have a tag
+    ┌─ c_tag_without_name.clm:2:14
+  2 │  const struct S { int a; };
+    │               ^ unexpected tag
+    = help: name the type with `type`: `type S = struct { ... };`
+error: a tag from a C header cannot have a body
+    ┌─ c_tag_without_name.clm:3:13
+  3 │  struct m::s { int x; };
+    │              ^ unexpected body
+error: `enum union` cannot have a tag
+    ┌─ c_tag_without_name.clm:4:12
+  4 │  enum union m::S { int a; };
+    │             ^^^^ unexpected tag
+    = note: C has no enum unions, so no C header declares one
+    = help: name the type with `type`: `type S = enum union { ... };`
+error: tag without the module of its C header
+    ┌─ c_tag_without_name.clm:5:12
+  5 │  enum union S;
+    │             ^ missing a module
+    = note: only a C header can declare a tag
+    = help: write `enum union m::S` for a tag from the header `m`, or `S` alone for a type named with `type`
+error: tag without the module of its C header
+    ┌─ c_tag_without_name.clm:6:21
+  6 │  static const struct S;
+    │                      ^ missing a module
+    = note: only a C header can declare a tag
+    = help: write `struct m::S` for a tag from the header `m`, or `S` alone for a type named with `type`
+error: `enum` with a body cannot have a tag
+    ┌─ c_tag_without_name.clm:8:10
+  8 │      enum E { A };
+    │           ^ unexpected tag
+    = help: name the type with `type`: `type E = enum { ... };`
+error: `struct` with a body cannot have a tag
+    ┌─ c_tag_without_name.clm:9:18
+  9 │      const struct S { int a; };
+    │                   ^ unexpected tag
+    = help: name the type with `type`: `type S = struct { ... };`
+error: a tag from a C header cannot have a body
+    ┌─ c_tag_without_name.clm:10:17
+ 10 │      struct m::s { int x; };
+    │                  ^ unexpected body
+error: tag without the module of its C header
+    ┌─ c_tag_without_name.clm:11:12
+ 11 │      struct S;
+    │             ^ missing a module
+    = note: only a C header can declare a tag
+    = help: write `struct m::S` for a tag from the header `m`, or `S` alone for a type named with `type`
+error: expected a variable name, found `;`
+    ┌─ c_tag_without_name.clm:13:12
+ 13 │  struct m::s;
+    │             ^ expected a variable name

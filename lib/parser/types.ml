@@ -8,6 +8,8 @@ module Make (E : EXPR) (D : DECL) = struct
   type previous = Bracket | Not_bracket
   type seen = No_params | Some_params
   type length = Sized | Unsized
+  type tag = Rejected | Accepted
+  type read = { qualifier : Token.t option; kind : type_kind }
 
   let native_tag st ~keyword =
     let name = nth st 0 in
@@ -281,28 +283,33 @@ module Make (E : EXPR) (D : DECL) = struct
 
   let first a b = match a with Some _ -> a | None -> b
 
-  let rec type_ st = ignore (type_with_qualifier st)
+  let rec type_ st = ignore (read_type st)
 
   and type_in_definition st =
-    type_with_qualifier st |> Option.iter (qualified_definition st)
+    (read_type st).qualifier |> Option.iter (qualified_definition st)
+
+  and type_kind st = (read_type st).kind
 
   (* Gives the first qualifier of the whole type, and not of what it points to:
      that of [int* const], and none for [const int*]. *)
-  and type_with_qualifier st =
+  and read_type st =
     nested st
       ~too_deep:(fun () ->
         ignore (skip_element st);
-        None)
+        { qualifier = None; kind = Other_type })
       (fun () ->
         let m = open_ st in
         let before = qualifiers st in
-        specifier st;
+        let tag = specifier st in
         let after = qualifiers st in
         let qualifier =
           suffixes st ~previous:Not_bracket ~qualifier:(first before after)
         in
         finish st m C.Type;
-        qualifier)
+        let kind =
+          match tag with Rejected -> Rejected_tag | Accepted -> Other_type
+        in
+        { qualifier; kind })
 
   and qualifiers st =
     let start = current st in
@@ -319,9 +326,15 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and specifier st =
     match nth st 0 with
-    | Token.Ident _ -> name st
-    | Struct | Union -> struct_or_union st
+    | Token.Struct | Union -> struct_or_union st
     | Enum -> enum st
+    | _ ->
+        untagged_specifier st;
+        Accepted
+
+  and untagged_specifier st =
+    match nth st 0 with
+    | Token.Ident _ -> name st
     | Typeof | Typeof_unqual -> typeof st
     | Atomic -> unsupported_with_argument st
     | k when basic_first k -> basic st
@@ -376,7 +389,8 @@ module Make (E : EXPR) (D : DECL) = struct
     if is_ident (nth st 0) && nth st 1 = Token.ColonColon then (
       enum_union_tag st;
       if at st Token.LBrace || at st Token.Colon then body st;
-      finish st m C.TyEnumUnion)
+      finish st m C.TyEnumUnion;
+      Rejected)
     else tagged st m ~keyword:"enum union" ~kind:C.TyEnumUnion ~body
 
   (* After `struct`, `union`, `enum` or `enum union`: a body, or a tag from a C
@@ -388,23 +402,30 @@ module Make (E : EXPR) (D : DECL) = struct
         native_tag st ~keyword;
         advance st;
         body st;
-        finish st m kind
+        finish st m kind;
+        Rejected
     | Token.Ident _, _ ->
         tag_without_module st ~keyword;
         advance st;
-        finish st m C.TyTag
+        finish st m C.TyTag;
+        Rejected
     | _ ->
         body st;
-        finish st m kind
+        finish st m kind;
+        Accepted
 
   and tag st m =
     path st;
-    if at st Token.LBrace then (
-      let body = open_ st in
-      tag_with_body st;
-      balanced st;
-      finish st body C.ErrorTree);
-    finish st m C.TyTag
+    let tag = if at st Token.LBrace then body_after_tag st else Accepted in
+    finish st m C.TyTag;
+    tag
+
+  and body_after_tag st =
+    let m = open_ st in
+    tag_with_body st;
+    balanced st;
+    finish st m C.ErrorTree;
+    Rejected
 
   and enum_base st = if eat st Token.Colon then type_ st
 
@@ -459,19 +480,20 @@ module Make (E : EXPR) (D : DECL) = struct
       done;
       let specifier = nth st 0 in
       let first = position st in
-      type_ st;
+      let kind = type_kind st in
       let ty = { first; last = position st } in
-      if not (at st Token.Semi && anonymous_member st ~specifier) then
+      if not (at st Token.Semi && needs_no_name st kind ~specifier) then
         fields st ~ty;
       expect_semi st;
       finish st m C.Member)
 
   (* C23's anonymous structure or union: a member whose type is a `struct` or
      `union` body and nothing else needs no name. *)
-  and anonymous_member st ~specifier =
-    match (specifier, previous st) with
-    | (Token.Struct | Token.Union), Some Token.RBrace -> true
-    | _ -> false
+  and needs_no_name st kind ~specifier =
+    match (kind, specifier, previous st) with
+    | Rejected_tag, _, _ -> true
+    | Other_type, (Token.Struct | Token.Union), Some Token.RBrace -> true
+    | Other_type, _, _ -> false
 
   and fields st ~ty =
     field st ~ty;
