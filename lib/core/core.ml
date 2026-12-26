@@ -12,7 +12,7 @@ type ty =
   | Pointer of ty  (** may be null; the checker has kept nulls away *)
   | Void_pointer
   | Function_pointer  (** to a function of any type; it may be null *)
-  | Struct of Symbol.Body_id.t  (** a struct, a union or an enum union *)
+  | Adt of Symbol.Body_id.t  (** a struct, a union or an enum union *)
   | Abstract of Symbol.t
       (** the type of that name in another module, which does not say what it
           is. Only a pointer to one is a value here. *)
@@ -220,18 +220,18 @@ type fn = {
 
 type variable = { symbol : Symbol.t; ty : ty; value : constant }
 
-type struct_ = {
+type adt = {
   id : Symbol.Body_id.t;
   body : body;
   packing : int option;  (** the most bytes that a member is aligned to *)
 }
 
 and body =
-  | Members of field list
-  | Alternatives of field list  (** a union *)
-  | Cases of { tag : Integer.t; payloads : ty option list }
-      (** an enum union, laid out as a struct of the tag and an unnamed union of
-          the payloads. A case can have none. *)
+  | Struct of field list
+  | Union of field list
+  | Enum_union of { tag : Integer.t; payloads : ty option list }
+      (** laid out as a struct of the tag and an unnamed union of the payloads.
+          A case can have none. *)
 
 and field =
   | Whole of ty
@@ -246,7 +246,7 @@ type import =
 
 type t = {
   file : Path.t;  (** that the positions are in, as a failed check names it *)
-  structs : struct_ Symbol.Body_id.Map.t;
+  adts : adt Symbol.Body_id.Map.t;
   imports : import list;
       (** every function and variable the module uses or defines, declared *)
   headers : C_include.entity list;  (** what it uses of C headers *)

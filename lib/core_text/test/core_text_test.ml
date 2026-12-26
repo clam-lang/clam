@@ -12,7 +12,7 @@ let%expect_test "functions of two modules with one name" =
   Format.printf "%a" Core_text.pp
     {
       file = Path.of_string "main.clm";
-      structs = Symbol.Body_id.Map.empty;
+      adts = Symbol.Body_id.Map.empty;
       imports = List.map import (Native main :: called);
       headers = [];
       variables = [];

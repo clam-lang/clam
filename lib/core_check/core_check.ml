@@ -19,7 +19,7 @@ let within pp part f =
 type imports = { native : import Symbol.Map.t; c : import String.Map.t }
 
 type env = {
-  structs : struct_ Body_id.Map.t;
+  adts : adt Body_id.Map.t;
   imports : imports;
   result : ty option;  (** of the function *)
 }
@@ -36,18 +36,18 @@ let size = Integer Integer.size
 
 let is_pointer = function
   | Pointer _ | Void_pointer | Function_pointer -> true
-  | Integer _ | Floating _ | Bool | Struct _ | Abstract _ | Array _ | Slice _ ->
+  | Integer _ | Floating _ | Bool | Adt _ | Abstract _ | Array _ | Slice _ ->
       false
 
 let is_integer = function
   | Integer _ -> true
-  | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer | Struct _
+  | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer | Adt _
   | Abstract _ | Array _ | Slice _ ->
       false
 
 let is_floating = function
   | Floating _ -> true
-  | Integer _ | Bool | Pointer _ | Void_pointer | Function_pointer | Struct _
+  | Integer _ | Bool | Pointer _ | Void_pointer | Function_pointer | Adt _
   | Abstract _ | Array _ | Slice _ ->
       false
 
@@ -58,18 +58,18 @@ let expect_comparable = function
   | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
     ->
       ()
-  | (Struct _ | Abstract _ | Array _ | Slice _) as ty ->
+  | (Adt _ | Abstract _ | Array _ | Slice _) as ty ->
       expect_kind "a number, a `bool`, or a pointer" ty
 
 let expect_aggregate = function
-  | Struct _ | Array _ -> ()
+  | Adt _ | Array _ -> ()
   | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
     | Function_pointer | Abstract _ | Slice _ ) as ty ->
       expect_kind "an array, a struct or a union" ty
 
 let expect_pointee = function
   | Pointer _ -> ()
-  | ( Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Struct _
+  | ( Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Adt _
     | Abstract _ | Array _ | Slice _ ) as ty ->
       expect_kind "a pointer to a value" ty
 
@@ -78,13 +78,13 @@ let rec expect_value = function
   | Abstract _ as ty -> expect_kind "a type whose size is known" ty
   | Array { element; _ } -> expect_value element
   | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer | Function_pointer
-  | Struct _ | Slice _ ->
+  | Adt _ | Slice _ ->
       ()
 
 let expect_slice = function
   | Slice _ -> ()
   | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
-    | Function_pointer | Struct _ | Abstract _ | Array _ ) as ty ->
+    | Function_pointer | Adt _ | Abstract _ | Array _ ) as ty ->
       expect_kind "a slice" ty
 
 let is_castable ~from ~into =
@@ -93,20 +93,20 @@ let is_castable ~from ~into =
   | Floating _ -> is_integer from || is_floating from || from = Bool
   | Pointer _ | Void_pointer | Function_pointer ->
       is_pointer from || is_integer from
-  | Bool | Struct _ | Abstract _ | Array _ | Slice _ -> false
+  | Bool | Adt _ | Abstract _ | Array _ | Slice _ -> false
 
-(* Structs *)
+(* Structs, unions and enum unions *)
 
 let body env id =
-  match Body_id.Map.find_opt id env.structs with
+  match Body_id.Map.find_opt id env.adts with
   | Some { body; _ } -> body
-  | None -> disagrees "a struct whose body is not known"
+  | None -> disagrees "a type whose body is not known"
 
 let body_of env = function
-  | Struct id -> body env id
+  | Adt id -> body env id
   | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
     | Function_pointer | Abstract _ | Array _ | Slice _ ) as ty ->
-      expect_kind "a struct" ty
+      expect_kind "a struct, a union, or an enum union" ty
 
 let nth list index =
   match List.nth_opt list index with
@@ -122,19 +122,19 @@ let expect_in_field field found =
 
 let expect_member env outer ({ index; is_bit_field; _ } : member) found =
   match body_of env outer with
-  | Members fields | Alternatives fields -> (
+  | Struct fields | Union fields -> (
       let field = nth fields index in
       expect_in_field field found;
       match (field, is_bit_field) with
       | Whole _, false | (Bits _ | Padding _), true -> ()
       | Whole _, true -> disagrees "the member is not a bit-field"
       | (Bits _ | Padding _), false -> disagrees "the member is a bit-field")
-  | Cases _ -> disagrees "an enum union has no members"
+  | Enum_union _ -> disagrees "an enum union has no members"
 
 let cases env outer =
   match body_of env outer with
-  | Cases { tag; payloads } -> (tag, payloads)
-  | Members _ | Alternatives _ -> expect_kind "an enum union" outer
+  | Enum_union { tag; payloads } -> (tag, payloads)
+  | Struct _ | Union _ -> expect_kind "an enum union" outer
 
 let payload env outer (case : member) =
   let _, payloads = cases env outer in
@@ -159,8 +159,8 @@ let is_member = function Whole _ | Bits _ -> true | Padding _ -> false
 (* The fields that a struct has a value for. *)
 let fields env id =
   match body env id with
-  | Members fields -> List.filter is_member fields
-  | Alternatives _ | Cases _ -> expect_kind "a struct" (Struct id)
+  | Struct fields -> List.filter is_member fields
+  | Union _ | Enum_union _ -> expect_kind "a struct" (Adt id)
 
 let iter_pairs ~what f expected found =
   if List.compare_lengths expected found <> 0 then
@@ -227,9 +227,9 @@ and parts_of_expr env = function
       let values = List.map (expr env) values in
       iter_pairs ~what:"members" expect_in_field (fields env id) values
   | Make_union { id; member; value } ->
-      expect_member env (Struct id) member (expr env value)
+      expect_member env (Adt id) member (expr env value)
   | Make_case { id; case; tag; payload } ->
-      expect_case env (Struct id) case ~tag ~payload ~check:(fun ty value ->
+      expect_case env (Adt id) case ~tag ~payload ~check:(fun ty value ->
           expect ty (expr env value))
   | Make_array { element; values } ->
       List.iter (fun value -> expect element (expr env value)) values
@@ -288,7 +288,7 @@ and parts_of_place env : place -> unit = function
       match place env array with
       | Array _ -> ()
       | ( Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
-        | Function_pointer | Struct _ | Abstract _ | Slice _ ) as ty ->
+        | Function_pointer | Adt _ | Abstract _ | Slice _ ) as ty ->
           expect_kind "an array" ty)
 
 and cast ~from ~into =
@@ -327,11 +327,11 @@ let step env outer = function
       | _ -> expect_kind "an array" outer)
   | To_member { index; _ } -> (
       match body_of env outer with
-      | Members fields | Alternatives fields -> (
+      | Struct fields | Union fields -> (
           match nth fields index with
           | Whole ty -> ty
           | Bits _ | Padding _ -> disagrees "a bit-field has no address")
-      | Cases _ -> disagrees "an enum union has no members")
+      | Enum_union _ -> disagrees "an enum union has no members")
 
 let address_ty env { global; path } =
   Pointer (List.fold ~init:(variable_ty env global) (step env) path)
@@ -352,13 +352,13 @@ and parts_of_constant env ty = function
   | Address address -> expect_address ty (address_ty env address)
   | Struct_value values -> (
       match ty with
-      | Struct id ->
+      | Adt id ->
           iter_pairs ~what:"members" (in_field env) (fields env id) values
       | _ -> expect_kind "a struct" ty)
   | Union_value { member; value } -> (
       match body_of env ty with
-      | Alternatives fields -> in_field env (nth fields member.index) value
-      | Members _ | Cases _ -> expect_kind "a union" ty)
+      | Union fields -> in_field env (nth fields member.index) value
+      | Struct _ | Enum_union _ -> expect_kind "a union" ty)
   | Case_value { case; tag; payload } ->
       expect_case env ty case ~tag ~payload ~check:(constant env)
   | Array_value values -> (
@@ -483,8 +483,8 @@ let definition symbol check =
   | () -> ()
   | exception (Disagrees reason | Found reason) -> located reason
 
-let run ({ structs; imports; variables; functions; _ } : t) =
-  let env = { structs; imports = by_global imports; result = None } in
+let run ({ adts; imports; variables; functions; _ } : t) =
+  let env = { adts; imports = by_global imports; result = None } in
   match
     List.iter
       (fun (v : variable) -> definition v.symbol (fun () -> variable env v))

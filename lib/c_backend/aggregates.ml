@@ -2,7 +2,7 @@ open Core
 module Body_id = Symbol.Body_id
 
 type t =
-  | Struct of struct_
+  | Adt of adt
   | Incomplete of ty
   | Array of { element : ty; length : int }
   | Slice of ty
@@ -107,14 +107,14 @@ let ty_of_field = function Whole ty | Bits { ty; _ } | Padding { ty; _ } -> ty
 
 let members_of { body; _ } =
   match body with
-  | Members members | Alternatives members -> List.map ty_of_field members
-  | Cases { tag; payloads } -> Integer tag :: List.filter_map Fun.id payloads
+  | Struct members | Union members -> List.map ty_of_field members
+  | Enum_union { tag; payloads } ->
+      Integer tag :: List.filter_map Fun.id payloads
 
-let written { structs; imports; variables; functions; file = _; headers = _ } =
+let written { adts; imports; variables; functions; file = _; headers = _ } =
   let members =
-    Body_id.Map.bindings structs
-    |> List.concat_map (fun (id, struct_) ->
-        (Struct id : ty) :: members_of struct_)
+    Body_id.Map.bindings adts
+    |> List.concat_map (fun (id, adt) -> (Adt id : ty) :: members_of adt)
   in
   members
   @ List.concat_map of_import imports
@@ -132,19 +132,18 @@ end)
 
 type progress = { seen : unit Types.t; defined : t list  (** the last first *) }
 
-let used ({ structs; _ } as core) =
+let used ({ adts; _ } as core) =
   let rec by_value progress (ty : ty) =
     match ty with
     | Integer _ | Floating _ | Bool | Pointer _ | Void_pointer
     | Function_pointer ->
         progress
-    | (Struct _ | Abstract _ | Array _ | Slice _)
-      when Types.mem ty progress.seen ->
+    | (Adt _ | Abstract _ | Array _ | Slice _) when Types.mem ty progress.seen
+      ->
         progress
-    | Struct id -> (
-        match Body_id.Map.find_opt id structs with
-        | Some struct_ ->
-            define progress ty (Struct struct_) ~parts:(members_of struct_)
+    | Adt id -> (
+        match Body_id.Map.find_opt id adts with
+        | Some adt -> define progress ty (Adt adt) ~parts:(members_of adt)
         | None -> define progress ty (Incomplete ty) ~parts:[])
     | Abstract _ -> define progress ty (Incomplete ty) ~parts:[]
     | Array { element; length } ->
@@ -158,7 +157,7 @@ let used ({ structs; _ } as core) =
   let rec all progress (ty : ty) =
     let progress = by_value progress ty in
     match ty with
-    | Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Struct _
+    | Integer _ | Floating _ | Bool | Void_pointer | Function_pointer | Adt _
     | Abstract _ ->
         progress
     | Pointer inside | Array { element = inside; _ } | Slice inside ->
