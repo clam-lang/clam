@@ -6,7 +6,7 @@ type ty =
   | Integer of Integer.t
   | Floating of Floating.t
   | Struct of string
-  | Function  (** `clam_function`, which every pointer to a function is *)
+  | Typedef of string
   | Pointer of ty
   | Array of ty * int option
   | Pointer_to_function of { result : ty; params : ty list; is_variadic : bool }

@@ -60,13 +60,16 @@ let rec pp_tag tags ppf = function
 let c_struct tags id : C_ast.ty =
   Struct (Format.asprintf "clam_%a" (pp_struct_name tags) id)
 
+(* What every pointer to a function is, in `clam.h`. *)
+let c_function : C_ast.ty = Typedef "clam_function"
+
 let rec c_ty tags : ty -> C_ast.ty = function
   | Integer ty -> Integer ty
   | Floating ty -> Floating ty
   | Bool -> Bool
   | Pointer ty -> Pointer (c_ty tags ty)
   | Void_pointer -> Pointer Void
-  | Function_pointer -> Function
+  | Function_pointer -> c_function
   | Adt id -> c_struct tags id
   | Abstract symbol -> Struct (Format.asprintf "%a" pp_native symbol)
   | (Array _ | Slice _) as ty ->
@@ -144,7 +147,7 @@ let rec constant tags : constant -> C_ast.init = function
   | Integer_value { ty; value } -> Value (Integer_literal (ty, value))
   | Floating_value { ty; value } -> Value (Floating_literal (ty, value))
   | Null _ -> Value (cast (Pointer Void) (int 0))
-  | Function f -> Value (cast Function (global tags f))
+  | Function f -> Value (cast c_function (global tags f))
   | Address address -> Value (address_of tags address)
   | Text { element; units } -> Value (text element units)
   | Struct_value values -> Braces (constants tags values)
