@@ -1,15 +1,20 @@
 unsigned char wrapped(int n) {
-  return (unsigned char)n;
+  unsigned char %1 = (unsigned char)n;
+  return %1;
 }
 
 bool truth(int n) {
-  return n != 0;
+  bool %3 = n != 0;
+  return %3;
 }
 
 unsigned long address(int* p) {
-  return (unsigned long)p;
+  unsigned long %5 = (unsigned long)p;
+  return %5;
 }
 
-int* found(unsigned long address%3) {
-  return ((int*)address%3)!;
+int* found(unsigned long address%6) {
+  int* %7 = (int*)address%6;
+  int* %8 = %7!;
+  return %8;
 }

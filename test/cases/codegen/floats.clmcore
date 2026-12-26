@@ -1,15 +1,21 @@
 double area(double r) {
-  return (0x1.cp+1 * r) * r;
+  double %1 = 0x1.cp+1 * r;
+  double %2 = %1 * r;
+  return %2;
 }
 
 float negative(float x) {
-  return -x;
+  float %4 = -x;
+  return %4;
 }
 
 int truncated(double x) {
-  return #truncate(int, x);
+  int %6 = #truncate(int, x);
+  return %6;
 }
 
 double widened(int n) {
-  return (double)n / 0x1p+1;
+  double %8 = (double)n;
+  double %9 = %8 / 0x1p+1;
+  return %9;
 }

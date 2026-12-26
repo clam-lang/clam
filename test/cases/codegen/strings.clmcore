@@ -3,9 +3,11 @@ char* c_string() {
 }
 
 char[] slice() {
-  return (char[]){.ptr = c"abc", .len = 3};
+  char[] %0 = (char[]){.ptr = c"abc", .len = 3};
+  return %0;
 }
 
 char first(char[] s) {
-  return s.ptr[#index(0, s.len)];
+  unsigned long %2 = #index(0, s.len);
+  return s.ptr[%2];
 }

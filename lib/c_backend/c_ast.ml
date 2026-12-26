@@ -35,7 +35,6 @@ and expr =
   | Text of text
   | Unary of unary * expr
   | Binary of expr * binary * expr
-  | Conditional of expr * expr * expr
   | Cast of ty * expr
   | Alignof of ty
   | Call of expr * expr list

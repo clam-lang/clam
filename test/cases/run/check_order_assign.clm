@@ -1,0 +1,12 @@
+// Both indexes are out of bounds, and that of the target stops the program.
+void copy(int[] a, size_t i, int[] b, size_t j) {
+    a[i] =
+        b[j];
+}
+
+int main() {
+    int[2] a = { 1, 2 };
+    int[2] b = { 3, 4 };
+    copy(a, 5, b, 7);
+    return 0;
+}

@@ -15,5 +15,6 @@ void look(void* p) {
 }
 
 void* same(void* p) {
-  return &*p;
+  void* %7 = &*p;
+  return %7;
 }

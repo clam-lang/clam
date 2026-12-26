@@ -152,132 +152,156 @@ let pp_constant naming ppf = function
   | Null _ -> Format.pp_print_string ppf "nullptr"
   | Function { global; _ } -> Format.fprintf ppf "&%a" (pp_global naming) global
   | Text { units; _ } -> pp_units ppf units
+  | Zero ty -> Format.fprintf ppf "(%a){}" (pp_ty naming) ty
+  | Pointer_to_nothing _ -> Format.pp_print_string ppf "#nothing"
 
-(* Expressions *)
+(* Places *)
 
 (** How tightly the outermost operator holds its operands, the loosest first. *)
-type level = Infix | Prefix | Postfix
+type level = Prefix | Postfix
+
+let pp_parenthesized pp ppf = Format.fprintf ppf "(%a)" pp
+
+let pp_root naming ppf = function
+  | Local local -> pp_local naming ppf local
+  | Global { global; _ } -> pp_global naming ppf global
+
+let pp_index naming ppf = function
+  | Index_local local -> pp_local naming ppf local
+  | Index_constant { value; _ } -> Z.pp_print ppf value
+
+type written = { level : level; pp : Format.formatter -> unit }
+
+(* What a postfix operator comes after. *)
+let pp_before_postfix ppf { level; pp } =
+  match level with
+  | Prefix -> pp_parenthesized (fun ppf () -> pp ppf) ppf ()
+  | Postfix -> pp ppf
+
+let rec projected naming outer projections =
+  let postfix format =
+    Format.kdprintf (fun pp -> { level = Postfix; pp }) format
+  in
+  match projections with
+  | [] -> outer
+  | Deref :: (Member { member; _ } | Payload { member; _ }) :: rest ->
+      projected naming
+        (postfix "%a->%a" pp_before_postfix outer pp_member_name member)
+        rest
+  | next :: rest ->
+      let written =
+        match next with
+        | Deref -> { level = Prefix; pp = Format.dprintf "*%t" outer.pp }
+        | Member { member; _ } | Payload { member; _ } ->
+            postfix "%a%a" pp_before_postfix outer pp_member member
+        | Tag _ -> postfix "#tag(%t)" outer.pp
+        | Slice_pointer -> postfix "%a.ptr" pp_before_postfix outer
+        | Slice_length -> postfix "%a.len" pp_before_postfix outer
+        | Element index | Pointed_element index ->
+            postfix "%a[%a]" pp_before_postfix outer (pp_index naming) index
+      in
+      projected naming written rest
+
+let written_place naming { root; projections } =
+  let pp ppf = pp_root naming ppf root in
+  projected naming { level = Postfix; pp } projections
+
+let pp_place naming ppf place = (written_place naming place).pp ppf
+
+(* Values *)
 
 let constant_level = function
   | Integer_value { value; _ } when Z.sign value < 0 -> Prefix
   | Function _ -> Prefix
-  | Integer_value _ | Floating_value _ | Bool_value _ | Null _ | Text _ ->
+  | Integer_value _ | Floating_value _ | Bool_value _ | Null _ | Text _ | Zero _
+  | Pointer_to_nothing _ ->
       Postfix
-
-let place_level : place -> level = function
-  | Deref _ -> Prefix
-  | Local _ | Global _ | Member _ | Tag _ | Payload _ | Element _
-  | Pointed_element _ ->
-      Postfix
-
-let expr_level = function
-  | Constant constant -> constant_level constant
-  | Load place -> place_level place
-  | Arith _ | Floating_arith _ | Compare _ | Select _ -> Infix
-  | Address_of _ | Cast _ | Bit_not _ | Floating_negate _ | Not _ -> Prefix
-  | Member_of _ | Make_struct _ | Make_union _ | Make_case _ | Make_array _
-  | Zero _ | Make_slice _ | Pointer_to_nothing _ | Slice_pointer _
-  | Slice_length _ | Check_position _ | In_range _ | Floating_to_integer _
-  | Assert_present _ ->
-      Postfix
-
-let pp_parenthesized pp ppf = Format.fprintf ppf "(%a)" pp
 
 let position_text = function
   | Index -> "#index"
   | Slice_end -> "#slice_end"
   | Slice_start -> "#slice_start"
 
-let rec pp_expr naming ppf = function
+let pp_operand naming ppf = function
   | Constant constant -> pp_constant naming ppf constant
   | Load place -> pp_place naming ppf place
-  | Address_of place -> Format.fprintf ppf "&%a" (pp_place naming) place
-  | Member_of { value; member; _ } ->
-      Format.fprintf ppf "%a%a"
-        (pp_operand Postfix naming)
-        value pp_member member
+
+let pp_operands naming = pp_commas (pp_operand naming)
+
+(* An operand that a postfix operator comes after. *)
+let pp_postfix_operand naming ppf operand =
+  let level =
+    match operand with
+    | Constant constant -> constant_level constant
+    | Load place -> (written_place naming place).level
+  in
+  pp_before_postfix ppf
+    { level; pp = (fun ppf -> pp_operand naming ppf operand) }
+
+let pp_aggregate pp_part naming ppf = function
+  | Make_struct (id, values) ->
+      Format.fprintf ppf "(%a){%a}" (pp_adt naming) id (pp_commas pp_part)
+        values
   | Make_union { id; member; value } ->
       Format.fprintf ppf "(%a){%a = %a}" (pp_adt naming) id pp_member member
-        (pp_expr naming) value
+        pp_part value
   | Make_case { id; case; payload; _ } ->
       Format.fprintf ppf "(%a){%a = %a}" (pp_adt naming) id pp_member case
-        (pp_expr naming) payload
-  | Make_struct (id, values) ->
-      Format.fprintf ppf "(%a){%a}" (pp_adt naming) id (pp_exprs naming) values
+        pp_part payload
   | Make_array { element; values } ->
       let ty = Array { element; length = List.length values } in
-      Format.fprintf ppf "(%a){%a}" (pp_ty naming) ty (pp_exprs naming) values
-  | Zero ty -> Format.fprintf ppf "(%a){}" (pp_ty naming) ty
+      Format.fprintf ppf "(%a){%a}" (pp_ty naming) ty (pp_commas pp_part) values
   | Make_slice { element; pointer; length } ->
       Format.fprintf ppf "(%a){.ptr = %a, .len = %a}" (pp_ty naming)
-        (Slice element) (pp_expr naming) pointer (pp_expr naming) length
-  | Pointer_to_nothing _ -> Format.pp_print_string ppf "#nothing"
-  | Slice_pointer slice ->
-      Format.fprintf ppf "%a.ptr" (pp_operand Postfix naming) slice
-  | Slice_length slice ->
-      Format.fprintf ppf "%a.len" (pp_operand Postfix naming) slice
+        (Slice element) pp_part pointer pp_part length
+
+let rec pp_static naming ppf : static -> unit = function
+  | Constant constant -> pp_constant naming ppf constant
+  | Address_of { root; projections } ->
+      let { pp; _ } =
+        match root with
+        | Variable { global; _ } ->
+            let pp ppf = pp_global naming ppf global in
+            projected naming { level = Postfix; pp } projections
+        | Pointed_to pointer ->
+            let pp ppf = pp_static naming ppf pointer in
+            projected naming { level = Prefix; pp } (Deref :: projections)
+      in
+      Format.fprintf ppf "&%t" pp
+  | Cast (ty, value) ->
+      Format.fprintf ppf "(%a)%a" (pp_ty naming) ty (pp_static naming) value
+  | Aggregate aggregate -> pp_aggregate (pp_static naming) naming ppf aggregate
+
+let pp_rvalue naming ppf =
+  let pp_operand = pp_operand naming in
+  let pp_infix op a b =
+    Format.fprintf ppf "%a %s %a" pp_operand a op pp_operand b
+  in
+  function
+  | Use operand -> pp_operand ppf operand
+  | Address_of place -> Format.fprintf ppf "&%a" (pp_place naming) place
+  | Aggregate aggregate -> pp_aggregate pp_operand naming ppf aggregate
   | Check_position { kind; value; limit; _ } ->
-      Format.fprintf ppf "%s(%a)" (position_text kind) (pp_exprs naming)
+      Format.fprintf ppf "%s(%a)" (position_text kind) (pp_operands naming)
         [ value; limit ]
   | Assert_present { pointer; _ } ->
-      Format.fprintf ppf "%a!" (pp_operand Postfix naming) pointer
-  | Cast (ty, e) ->
-      Format.fprintf ppf "(%a)%a" (pp_ty naming) ty (pp_operand Prefix naming) e
-  | Arith { op; lhs; rhs; _ } ->
-      pp_infix naming ppf (Operator.arith_text op) lhs rhs
+      Format.fprintf ppf "%a!" (pp_postfix_operand naming) pointer
+  | Cast (ty, operand) ->
+      Format.fprintf ppf "(%a)%a" (pp_ty naming) ty pp_operand operand
+  | Arith { op; lhs; rhs; _ } -> pp_infix (Operator.arith_text op) lhs rhs
   | In_range { value; range; _ } ->
       let { Integer.from; to_ } = range in
-      Format.fprintf ppf "#in_range(%a, %a, %a)" (pp_expr naming) value
-        Z.pp_print from Z.pp_print to_
+      Format.fprintf ppf "#in_range(%a, %a, %a)" pp_operand value Z.pp_print
+        from Z.pp_print to_
   | Floating_to_integer { into; value; _ } ->
-      Format.fprintf ppf "#truncate(%a, %a)" Integer.pp into (pp_expr naming)
-        value
-  | Bit_not (_, e) -> Format.fprintf ppf "~%a" (pp_operand Prefix naming) e
+      Format.fprintf ppf "#truncate(%a, %a)" Integer.pp into pp_operand value
+  | Bit_not (_, operand) -> Format.fprintf ppf "~%a" pp_operand operand
   | Floating_arith { op; lhs; rhs; _ } ->
-      pp_infix naming ppf (Floating.operator_text op) lhs rhs
-  | Floating_negate e -> Format.fprintf ppf "-%a" (pp_operand Postfix naming) e
-  | Compare (op, a, b) -> pp_infix naming ppf (Operator.compare_text op) a b
-  | Not e -> Format.fprintf ppf "!%a" (pp_operand Prefix naming) e
-  | Select { condition; then_; else_ } ->
-      let pp_operand = pp_operand Prefix naming in
-      Format.fprintf ppf "%a ? %a : %a" pp_operand condition pp_operand then_
-        pp_operand else_
-
-and pp_exprs naming = pp_commas (pp_expr naming)
-
-(* In parentheses if its own operator is looser than what it is an operand of. *)
-and pp_operand level naming ppf e =
-  if expr_level e < level then pp_parenthesized (pp_expr naming) ppf e
-  else pp_expr naming ppf e
-
-and pp_place naming ppf : place -> unit = function
-  | Local local -> pp_local naming ppf local
-  | Global { global; _ } -> pp_global naming ppf global
-  | Deref e -> Format.fprintf ppf "*%a" (pp_operand Prefix naming) e
-  | Member { place = Deref pointer; member; _ }
-  | Payload { place = Deref pointer; member; _ } ->
-      Format.fprintf ppf "%a->%a"
-        (pp_operand Postfix naming)
-        pointer pp_member_name member
-  | Member { place; member; _ } | Payload { place; member; _ } ->
-      Format.fprintf ppf "%a%a" (pp_outer naming) place pp_member member
-  | Tag { place; _ } -> Format.fprintf ppf "#tag(%a)" (pp_place naming) place
-  | Element (place, index) ->
-      Format.fprintf ppf "%a[%a]" (pp_outer naming) place (pp_expr naming) index
-  | Pointed_element (pointer, index) ->
-      Format.fprintf ppf "%a[%a]"
-        (pp_operand Postfix naming)
-        pointer (pp_expr naming) index
-
-(* A place that another one is part of. *)
-and pp_outer naming ppf place =
-  if place_level place < Postfix then
-    pp_parenthesized (pp_place naming) ppf place
-  else pp_place naming ppf place
-
-and pp_infix naming ppf op a b =
-  Format.fprintf ppf "%a %s %a" (pp_operand Prefix naming) a op
-    (pp_operand Prefix naming) b
+      pp_infix (Floating.operator_text op) lhs rhs
+  | Floating_negate operand ->
+      Format.fprintf ppf "-%a" (pp_postfix_operand naming) operand
+  | Compare (op, a, b) -> pp_infix (Operator.compare_text op) a b
+  | Not operand -> Format.fprintf ppf "!%a" pp_operand operand
 
 (* Statements *)
 
@@ -287,7 +311,7 @@ let pp_callee naming ppf = function
       Format.fprintf ppf "#value(%S)" text
   | Header_expression { text; gives = Pointer_to_place } ->
       Format.fprintf ppf "#place(%S)" text
-  | Through pointer -> pp_operand Postfix naming ppf pointer
+  | Through pointer -> pp_postfix_operand naming ppf pointer
 
 let failure_text = function
   | No_enumerator -> "no enumerator"
@@ -295,8 +319,8 @@ let failure_text = function
 
 let has_body = function
   | If _ | Loop _ | Labeled _ | Switch _ | Block _ -> true
-  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _
-  | Discard _ | Break _ | Fail _ | Return _ ->
+  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _ | Break _
+  | Fail _ | Return _ ->
       false
 
 (* At most one statement, with no others in it. *)
@@ -308,29 +332,28 @@ let is_short = function
 let rec pp_stmt naming ppf = function
   | Declare (local, None) -> Format.fprintf ppf "%a;" (pp_declared naming) local
   | Declare (local, Some e) ->
-      Format.fprintf ppf "%a = %a;" (pp_declared naming) local (pp_expr naming)
-        e
+      Format.fprintf ppf "%a = %a;" (pp_declared naming) local
+        (pp_rvalue naming) e
   | Assign (place, e) ->
-      Format.fprintf ppf "%a = %a;" (pp_place naming) place (pp_expr naming) e
+      Format.fprintf ppf "%a = %a;" (pp_place naming) place (pp_rvalue naming) e
   | Read_volatile (local, place) ->
       Format.fprintf ppf "%a = read volatile %a;" (pp_declared naming) local
         (pp_place naming) place
   | Write_volatile (place, e) ->
       Format.fprintf ppf "write volatile %a = %a;" (pp_place naming) place
-        (pp_expr naming) e
+        (pp_operand naming) e
   | Call { result; callee; args } ->
       let pp_result =
         Format.pp_print_option (fun ppf ->
             Format.fprintf ppf "%a = " (pp_declared naming))
       in
       Format.fprintf ppf "%a%a(%a);" pp_result result (pp_callee naming) callee
-        (pp_exprs naming) args
-  | Discard e -> Format.fprintf ppf "#discard(%a);" (pp_expr naming) e
+        (pp_operands naming) args
   | If { condition; then_; else_ } ->
       let pp_arm =
         if is_short then_ && is_short else_ then pp_short else pp_body
       in
-      Format.fprintf ppf "if (%a) %a%a" (pp_expr naming) condition
+      Format.fprintf ppf "if (%a) %a%a" (pp_operand naming) condition
         (pp_arm naming) then_ (pp_else pp_arm naming) else_
   | Loop { label; body } ->
       Format.fprintf ppf "%a: loop %a" pp_label label (pp_body naming) body
@@ -341,8 +364,8 @@ let rec pp_stmt naming ppf = function
       Format.fprintf ppf "#fail \"%s\";" (failure_text failure)
   | Block body -> pp_body naming ppf body
   | Switch { value; cases; default } -> pp_switch naming ppf value cases default
-  | Return (Zero Void) -> Format.pp_print_string ppf "return;"
-  | Return e -> Format.fprintf ppf "return %a;" (pp_expr naming) e
+  | Return (Constant (Zero Void)) -> Format.pp_print_string ppf "return;"
+  | Return e -> Format.fprintf ppf "return %a;" (pp_operand naming) e
 
 and pp_body naming ppf = function
   | [] -> Format.pp_print_string ppf "{}"
@@ -373,7 +396,7 @@ and pp_switch naming ppf value cases default =
       constants pp_label label
   in
   Format.fprintf ppf "switch (%a) {%a@;<0 2>default: break %a;@,}"
-    (pp_expr naming) value
+    (pp_operand naming) value
     (fun ppf -> List.iter (pp_case ppf))
     cases pp_label default
 
@@ -394,9 +417,7 @@ and declared_by = function
   | Call { result; _ } -> Option.to_list result
   | If { then_; else_; _ } -> declared then_ @ declared else_
   | Loop { body; _ } | Labeled (_, body) | Block body -> declared body
-  | Assign _ | Write_volatile _ | Discard _ | Break _ | Switch _ | Fail _
-  | Return _ ->
-      []
+  | Assign _ | Write_volatile _ | Break _ | Switch _ | Fail _ | Return _ -> []
 
 let imported = function
   | Import_function (global, _) | Import_variable (global, _) -> Some global
@@ -423,7 +444,7 @@ let pp_import naming ppf = function
 
 let pp_variable naming ppf ({ symbol; ty; value } : variable) =
   Format.fprintf ppf "%a %a = %a;" (pp_ty naming) ty (pp_symbol naming) symbol
-    (pp_expr naming) value
+    (pp_static naming) value
 
 let pp_function module_ globals ppf { symbol; params; result; body } =
   let locals = params @ declared body in
@@ -501,6 +522,8 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     groups
 
 let pp_ty = pp_ty Numbered
-let pp_expr = pp_expr Numbered
 let pp_place = pp_place Numbered
+let pp_static = pp_static Numbered
+let pp_operand = pp_operand Numbered
+let pp_rvalue = pp_rvalue Numbered
 let pp_stmt ppf = Format.fprintf ppf "@[<v>%a@]" (pp_stmt Numbered)

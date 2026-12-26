@@ -2,17 +2,17 @@ void use(int n) {}
 
 void while_(int n) {
   l2: loop {
-    if (n > 0) {} else { break l2; }
-    int %4 = n;
-    n = %4 - 1;
+    bool %4 = n > 0;
+    if (%4) {} else { break l2; }
+    n = n - 1;
   }
 }
 
 void do_(int n) {
   l6: loop {
-    int %8 = n;
-    n = %8 - 1;
-    if (n > 0) {} else { break l6; }
+    n = n - 1;
+    bool %8 = n > 0;
+    if (%8) {} else { break l6; }
   }
 }
 
@@ -20,24 +20,27 @@ void for_(int n) {
   int i;
   i = 0;
   l11: loop {
-    if (i < n) {} else { break l11; }
+    bool %13 = i < n;
+    if (%13) {} else { break l11; }
     l12: {
-      if (i == 3) { break l12; }
-      if (i == 5) { break l11; }
+      bool %15 = i == 3;
+      if (%15) { break l12; }
+      bool %17 = i == 5;
+      if (%17) { break l11; }
       use(i);
     }
-    int %13 = i;
-    i = %13 + 1;
+    i = i + 1;
   }
 }
 
 void named(int n) {
-  l15: loop {
-    l16: {
-      l17: loop {
-        if (true) {} else { break l17; }
-        if (n == 1) { break l16; }
-        break l15;
+  l19: loop {
+    l20: {
+      l21: loop {
+        if (true) {} else { break l21; }
+        bool %24 = n == 1;
+        if (%24) { break l20; }
+        break l19;
       }
     }
   }

@@ -1,15 +1,21 @@
 int[3] made(int n) {
-  return (int[3]){n, n + 1, 2};
+  int %1 = n + 1;
+  int[3] %2 = (int[3]){n, %1, 2};
+  return %2;
 }
 
 int element(int[3] xs, unsigned long i) {
-  return xs[#index(i, 3)];
+  unsigned long %5 = #index(i, 3);
+  return xs[%5];
 }
 
 int fixed(int[3] xs) {
-  return xs[#index(2, 3)];
+  unsigned long %7 = #index(2, 3);
+  return xs[%7];
 }
 
 int grid(int[2][3] xs, int i) {
-  return xs[#index(i, 2)][#index(1, 3)];
+  unsigned long %10 = #index(i, 2);
+  unsigned long %11 = #index(1, 3);
+  return xs[%10][%11];
 }

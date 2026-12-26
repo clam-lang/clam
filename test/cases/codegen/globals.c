@@ -14,7 +14,8 @@ int* clam_globals_where = (&clam_globals_count);
 char* clam_globals_name = ((char*)"clam");
 
 int clam_globals_next() {
-    clam_globals_count = clam_add_int(clam_globals_count, 1, 6, 21);
-    return clam_globals_count;
+    int clam_0_tmp = clam_add_int(clam_globals_count, 1, 6, 21);
+    clam_globals_count = clam_0_tmp;
+    return clam_0_tmp;
 }
 

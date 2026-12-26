@@ -160,6 +160,8 @@ let constant tags : constant -> C_ast.expr = function
   | Null _ -> cast (Pointer Void) (int 0)
   | Function { global = f; _ } -> cast c_function (global tags f)
   | Text { element; units } -> text element units
+  | Zero ty -> Compound (c_ty tags ty, [])
+  | Pointer_to_nothing element -> pointer_to_nothing tags element
 
 let pp_constant tags ppf value = C_print.pp_expr ppf (constant tags value)
 
@@ -197,11 +199,11 @@ let read (member : member) ty e =
   | Adt _ | Abstract _ | Array _ | Slice _ ->
       e
 
-let load at : place -> C_ast.expr = function
-  | Member { member; ty; _ } as place -> read member ty (at place)
-  | ( Local _ | Global _ | Deref _ | Tag _ | Payload _ | Element _
-    | Pointed_element _ ) as place ->
-      at place
+(* What is read from a place, of which [at] is the C. *)
+let rec load at = function
+  | [] -> at
+  | [ Member { member; ty } ] -> read member ty at
+  | _ :: rest -> load at rest
 
 (* The checks are made in the widest type of the operand's sign. *)
 let in_range ty { Integer.from = min; to_ = max } value ~at =
@@ -229,86 +231,127 @@ let to_integer ~from into value ~at =
     ([ value; limit above; limit below ] @ position at)
   |> cast (Integer into)
 
-let rec expr tags : expr -> C_ast.expr = function
+(* C has no value to read or write through a `void*`. *)
+let typed_pointer tags ty e =
+  match Core_type.pointee ty with
+  | Void -> cast (Pointer (c_ty tags Void)) e
+  | Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Adt _
+  | Abstract _ | Array _ | Slice _ ->
+      e
+
+let local at : C_ast.expr = Name (Format.asprintf "%a" pp_local at)
+
+let root tags = function
+  | Local at -> local at
+  | Global { global = variable; _ } -> global tags variable
+
+let index : index -> C_ast.expr = function
+  | Index_local at -> local at
+  | Index_constant { ty; value } -> Integer_literal (ty, value)
+
+(* The step from [e], which has the type [ty]. *)
+let projection tags ty e : projection -> C_ast.expr = function
+  | Deref -> deref (typed_pointer tags ty e)
+  | Member { member = m; _ } | Payload { member = m; _ } -> member e m
+  | Tag _ -> Member (e, "clam_tag")
+  | Slice_pointer -> Member (e, "clam_0")
+  | Slice_length -> Member (e, "clam_1")
+  | Element at -> Index (Member (e, "clam_0"), index at)
+  | Pointed_element at -> Index (e, index at)
+
+type seen = { ty : ty; e : C_ast.expr }
+
+let project tags { ty; e } next =
+  { ty = Core_type.of_projection ty next; e = projection tags ty e next }
+
+let start tags from = { ty = Core_type.of_root from; e = root tags from }
+
+let projected tags from projections =
+  let { e; _ } = List.fold ~init:from (project tags) projections in
+  e
+
+let place tags { root; projections } =
+  projected tags (start tags root) projections
+
+(* C23 makes an access through a `volatile` lvalue a volatile one, whatever the
+   object was declared as. A bit-field has no address, so it is the outermost
+   place that is seen as `volatile`, by a macro in `clam.h`: the root, or what
+   the last pointer leads to. *)
+let volatile tags { root; projections } =
+  let as_volatile { ty; e } = { ty; e = call "CLAM_VOLATILE" [ e ] } in
+  let step (plain, seen) next =
+    let plain = project tags plain next in
+    match next with
+    | Deref | Pointed_element _ -> (plain, as_volatile plain)
+    | Member _ | Tag _ | Payload _ | Slice_pointer | Slice_length | Element _ ->
+        (plain, project tags seen next)
+  in
+  let from = start tags root in
+  let _, { e; _ } = List.fold ~init:(from, as_volatile from) step projections in
+  e
+
+let operand tags : operand -> C_ast.expr = function
   | Constant value -> constant tags value
-  | Load at -> load (place tags) at
-  | Address_of at -> address (place tags at)
-  | Member_of { value; member = m; ty } ->
-      read m ty (member (expr tags value) m)
-  | Make_struct (id, values) -> Compound (c_adt tags id, values_of tags values)
+  | Load ({ projections; _ } as at) -> load (place tags at) projections
+
+let aggregate tags part : _ aggregate -> C_ast.expr =
+  let values_of = List.map (fun e -> value (part e)) in
+  function
+  | Make_struct (id, values) -> Compound (c_adt tags id, values_of values)
   | Make_union { id; member; value } ->
-      Compound (c_adt tags id, [ designated member (Value (expr tags value)) ])
+      Compound (c_adt tags id, [ designated member (Value (part value)) ])
   | Make_case { id; case; tag; payload } ->
-      Compound (c_adt tags id, case_fields case tag (Value (expr tags payload)))
+      Compound (c_adt tags id, case_fields case tag (Value (part payload)))
   | Make_array { element; values } ->
       let ty = Array { element; length = List.length values } in
-      Compound (c_ty tags ty, [ field (Braces (values_of tags values)) ])
-  | Zero ty -> Compound (c_ty tags ty, [])
+      Compound (c_ty tags ty, [ field (Braces (values_of values)) ])
   | Make_slice { element; pointer; length } ->
-      Compound (c_ty tags (Slice element), values_of tags [ pointer; length ])
-  | Pointer_to_nothing element -> pointer_to_nothing tags element
-  | Slice_pointer slice -> Member (expr tags slice, "clam_0")
-  | Slice_length slice -> Member (expr tags slice, "clam_1")
+      Compound (c_ty tags (Slice element), values_of [ pointer; length ])
+
+let rec static tags : static -> C_ast.expr = function
+  | Constant value -> constant tags value
+  | Address_of { root; projections } ->
+      address (projected tags (static_root tags root) projections)
+  | Cast (ty, value) -> cast (c_ty tags ty) (static tags value)
+  | Aggregate parts -> aggregate tags (static tags) parts
+
+and static_root tags = function
+  | Variable { global = variable; ty } -> { ty; e = global tags variable }
+  | Pointed_to pointer ->
+      let from =
+        { ty = Core_type.of_static pointer; e = static tags pointer }
+      in
+      project tags from Deref
+
+let rvalue tags : rvalue -> C_ast.expr =
+  let operand = operand tags in
+  function
+  | Use e -> operand e
+  | Address_of at -> address (place tags at)
+  | Aggregate parts -> aggregate tags operand parts
   | Check_position { kind; ty; value; limit; at } ->
       helper (position_helper kind) (sign_suffix ty)
-        ([ expr tags value; expr tags limit ] @ position at)
-  | Cast (ty, e) -> cast (c_ty tags ty) (expr tags e)
+        ([ operand value; operand limit ] @ position at)
+  | Cast (ty, e) -> cast (c_ty tags ty) (operand e)
   | Assert_present { ty; pointer; at } ->
-      call "clam_present" (expr tags pointer :: position at)
+      call "clam_present" (operand pointer :: position at)
       |> cast (c_ty tags ty)
   | Arith { op; ty; lhs; rhs; at } -> (
-      let lhs = expr tags lhs and rhs = expr tags rhs in
+      let lhs = operand lhs and rhs = operand rhs in
       match spelling op with
       | Infix -> Binary (lhs, Arith op, rhs)
       | Helper name ->
           helper name (helper_suffix ty) ([ lhs; rhs ] @ position at))
-  | In_range { ty; value; range; at } -> in_range ty range (expr tags value) ~at
+  | In_range { ty; value; range; at } -> in_range ty range (operand value) ~at
   | Floating_to_integer { from; into; value; at } ->
-      to_integer ~from into (expr tags value) ~at
+      to_integer ~from into (operand value) ~at
   (* C promotes the operand, which gives bits the type does not have. *)
-  | Bit_not (ty, e) -> cast (Integer ty) (Unary (Bit_not, expr tags e))
+  | Bit_not (ty, e) -> cast (Integer ty) (Unary (Bit_not, operand e))
   | Floating_arith { op; lhs; rhs; _ } ->
-      Binary (expr tags lhs, Floating_arith op, expr tags rhs)
-  | Floating_negate e -> Unary (Negate, expr tags e)
-  | Compare (op, a, b) -> Binary (expr tags a, Compare op, expr tags b)
-  | Not e -> Unary (Not, expr tags e)
-  | Select { condition; then_; else_ } ->
-      Conditional (expr tags condition, expr tags then_, expr tags else_)
-
-and values_of tags = List.map (fun e -> value (expr tags e))
-
-(* C has no value to read or write through a `void*`. *)
-and typed_pointer tags e =
-  match Core_type.pointee (Core_type.of_expr e) with
-  | Void -> cast (Pointer (c_ty tags Void)) (expr tags e)
-  | Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Adt _
-  | Abstract _ | Array _ | Slice _ ->
-      expr tags e
-
-and place tags : place -> C_ast.expr = function
-  | Local local -> Name (Format.asprintf "%a" pp_local local)
-  | Global { global = variable; _ } -> global tags variable
-  | Deref e -> deref (typed_pointer tags e)
-  | Member { place = outer; member = m; _ }
-  | Payload { place = outer; member = m; _ } ->
-      member (place tags outer) m
-  | Tag { place = outer; _ } -> Member (place tags outer, "clam_tag")
-  | Element (array, index) ->
-      Index (Member (place tags array, "clam_0"), expr tags index)
-  | Pointed_element (pointer, index) ->
-      Index (expr tags pointer, expr tags index)
-
-(* C23 makes an access through a `volatile` lvalue a volatile one, whatever the
-   object was declared as. A bit-field has no address, so it is the outermost
-   place that is seen as `volatile`, by a macro in `clam.h`. *)
-let rec volatile tags : place -> C_ast.expr = function
-  | (Local _ | Global _ | Deref _ | Pointed_element _) as at ->
-      call "CLAM_VOLATILE" [ place tags at ]
-  | Member { place; member = m; _ } | Payload { place; member = m; _ } ->
-      member (volatile tags place) m
-  | Tag { place; _ } -> Member (volatile tags place, "clam_tag")
-  | Element (array, index) ->
-      Index (Member (volatile tags array, "clam_0"), expr tags index)
+      Binary (operand lhs, Floating_arith op, operand rhs)
+  | Floating_negate e -> Unary (Negate, operand e)
+  | Compare (op, a, b) -> Binary (operand a, Compare op, operand b)
+  | Not e -> Unary (Not, operand e)
 
 (* What a variable starts as. With its type before the braces it would not be a
    constant in C. *)
@@ -322,9 +365,10 @@ let rec without_types : C_ast.init -> C_ast.init = function
   | Value _ as init -> init
 
 let pp_initial tags ppf e =
-  C_print.pp_init ppf (without_types (Value (expr tags e)))
+  C_print.pp_init ppf (without_types (Value (static tags e)))
 
-let pp_expr tags ppf e = C_print.pp_expr ppf (expr tags e)
+let pp_operand tags ppf e = C_print.pp_expr ppf (operand tags e)
+let pp_rvalue tags ppf e = C_print.pp_expr ppf (rvalue tags e)
 let pp_place tags ppf at = C_print.pp_expr ppf (place tags at)
 let pp_volatile tags ppf at = C_print.pp_expr ppf (volatile tags at)
 
@@ -344,7 +388,7 @@ let rec with_types params args =
 
 (* C converts `void*` to any pointer. *)
 let argument tags (param, e) =
-  let e = expr tags e in
+  let e = operand tags e in
   match param with
   | None | Some ((Void | Integer _ | Floating _ | Bool), _) -> e
   | Some ((Pointer _ | Function_pointer _), _) -> cast (Pointer Void) e
@@ -357,10 +401,10 @@ let called tags callee args : C_ast.expr =
   match callee with
   | Direct (Header_function { params; _ } as f) ->
       Call (global tags f, List.map (argument tags) (with_types params args))
-  | Direct f -> Call (global tags f, List.map (expr tags) args)
+  | Direct f -> Call (global tags f, List.map (operand tags) args)
   | Through pointer ->
       let { params; result; is_variadic } =
-        Core_type.signature (Core_type.of_expr pointer)
+        Core_type.signature (Core_type.of_operand pointer)
       in
       let ty : C_ast.ty =
         Pointer_to_function
@@ -370,7 +414,7 @@ let called tags callee args : C_ast.expr =
             is_variadic;
           }
       in
-      Call (cast ty (expr tags pointer), List.map (expr tags) args)
+      Call (cast ty (operand tags pointer), List.map (operand tags) args)
   | Header_expression { text; gives = Value } -> Header_text text
   | Header_expression { text; gives = Pointer_to_place } ->
       address (Header_text text)
@@ -395,24 +439,24 @@ let rec pp_stmt tags ppf = function
   | Declare (local, None) ->
       Format.fprintf ppf "%a;" (pp_declaration tags) local
   | Declare (local, Some e) ->
-      Format.fprintf ppf "%a = %a;" (pp_declaration tags) local (pp_expr tags) e
+      Format.fprintf ppf "%a = %a;" (pp_declaration tags) local (pp_rvalue tags)
+        e
   | Assign (place, e) ->
-      Format.fprintf ppf "%a = %a;" (pp_place tags) place (pp_expr tags) e
+      Format.fprintf ppf "%a = %a;" (pp_place tags) place (pp_rvalue tags) e
   | Read_volatile (local, place) ->
       Format.fprintf ppf "%a = %a;" (pp_declaration tags) local C_print.pp_expr
-        (load (volatile tags) place)
+        (load (volatile tags place) place.projections)
   | Write_volatile (place, e) ->
-      Format.fprintf ppf "%a = %a;" (pp_volatile tags) place (pp_expr tags) e
+      Format.fprintf ppf "%a = %a;" (pp_volatile tags) place (pp_operand tags) e
   | Call { result; callee; args } -> pp_call tags ppf result callee args
-  | Discard e -> Format.fprintf ppf "(void)%a;" (pp_expr tags) e
   | If { condition; then_; else_ = [] } ->
-      Format.fprintf ppf "if (%a) %a" (pp_expr tags) condition (pp_block tags)
-        then_
+      Format.fprintf ppf "if (%a) %a" (pp_operand tags) condition
+        (pp_block tags) then_
   | If { condition; then_; else_ = [ (If _ as next) ] } ->
-      Format.fprintf ppf "if (%a) %a else %a" (pp_expr tags) condition
+      Format.fprintf ppf "if (%a) %a else %a" (pp_operand tags) condition
         (pp_block tags) then_ (pp_stmt tags) next
   | If { condition; then_; else_ } ->
-      Format.fprintf ppf "if (%a) %a else %a" (pp_expr tags) condition
+      Format.fprintf ppf "if (%a) %a else %a" (pp_operand tags) condition
         (pp_block tags) then_ (pp_block tags) else_
   | Loop { label; body } ->
       Format.fprintf ppf "while (true) %a@,%a:;" (pp_block tags) body pp_label
@@ -424,8 +468,8 @@ let rec pp_stmt tags ppf = function
       Format.fprintf ppf "%a;" C_print.pp_expr (fail failure ~at)
   | Switch { value; cases; default } -> pp_switch tags ppf value cases default
   | Block body -> pp_block tags ppf body
-  | Return (Zero Void) -> Format.pp_print_string ppf "return;"
-  | Return e -> Format.fprintf ppf "return %a;" (pp_expr tags) e
+  | Return (Constant (Zero Void)) -> Format.pp_print_string ppf "return;"
+  | Return e -> Format.fprintf ppf "return %a;" (pp_operand tags) e
 
 and pp_break ppf label = Format.fprintf ppf "goto %a;" pp_label label
 
@@ -436,7 +480,8 @@ and pp_switch tags ppf value cases default =
   let pp_case ppf (constants, label) =
     Format.fprintf ppf "@;<0 4>%a%a" pp_constants constants pp_break label
   in
-  Format.fprintf ppf "switch (%a) {%a@;<0 4>default: %a@,}" (pp_expr tags) value
+  Format.fprintf ppf "switch (%a) {%a@;<0 4>default: %a@,}" (pp_operand tags)
+    value
     (fun ppf -> List.iter (pp_case ppf))
     cases pp_break default
 

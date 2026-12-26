@@ -4,6 +4,7 @@ int* where = &count;
 char* name = c"clam";
 
 int next() {
-  count = count + 1;
-  return count;
+  int %0 = count + 1;
+  count = %0;
+  return %0;
 }

@@ -12,5 +12,6 @@ unsigned char* text = (unsigned char*)c"a";
 unsigned int(unsigned int)* function = (unsigned int(unsigned int)*)&twice;
 
 int twice(int x) {
-  return 2 * x;
+  int %1 = 2 * x;
+  return %1;
 }

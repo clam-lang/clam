@@ -15,7 +15,7 @@
 - The headers of what a module uses are included after `clam.h`, and what they declare is called by its name. A struct from a header has a type of its own here, with the same layout, because an array in it is a value. A pointer to one is cast where it is passed or returned, and a struct is read through a pointer to the other type. A variable is seen as the type it has here, `(*((T*)(&(name))))`.
 - `Prelude.runtime` is preceded by `static_assert`s that C's types are those of `Target`, so that a mismatch stops the C compiler.
 - An array is a C struct with a C array as its one member, so that it can be assigned, passed and returned. A slice is a struct of a pointer and an `unsigned long`. Their tags are made from the type of the elements (`clam_array3_int`, `clam_slice_int`).
-- A `Labeled` block is its statements and then its label, with no braces, so a `switch` with thousands of cases does not nest. Clang takes no more than 2048 brackets inside one another. An `If` that is all of an `else` is written `else if`, for the same reason.
+- A `Labeled` block is its statements and then its label, with no braces, so a `switch` with thousands of cases does not nest. Clang takes no more than 2048 brackets inside one another. A chain of `else if` is flat in Core already.
 - Every pointer to a function has the C type `clam_function`, and a call converts it back to the type of the function. The C types of the parameters are then needed only where it is called, so a pointer can be to a function that takes an abstract type. The tag of an array or a slice of them has the whole type in it, as `clam_array2_function2_int_int_int`, as Core has a type for each.
 - A struct and a union are what they are in C, and an enum union is a struct of its tag and an unnamed union of the payloads. `Tags` has the kind of each beside its name, and an array or a slice of one has the kind in its own, as `clam_slice_enum_union_<module>_<hash>_Shape`. A union that a header only declares is a `struct` here, as Core does not say which it is.
 - `void` is C's as a result and behind a pointer. A stored one, as the payload of a case, is the empty struct `clam_void`, which has size 0 in clang and GCC. What a `void*` points to is read and written as one too.
@@ -25,7 +25,6 @@
 - An index calls `clam_index_signed` or `clam_index_unsigned`, and a bound of a slice `clam_slice_end_` or `clam_slice_start_`.
 - A string literal is C's, with a cast to a pointer to its elements. One with elements of 16 or 32 bits is `u"\x..."` or `U"\x..."`, with a literal for each unit, as a hexadecimal escape has no end.
 - An empty slice literal points to the address `alignof(T)`, which is not null.
-- When both operands of an operator fail a check, C decides which one is reported.
 - The program's C `main` is generated and calls the root module's, with a slice of `argv` if it takes one.
 
 ## Driver

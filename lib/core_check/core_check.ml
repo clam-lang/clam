@@ -106,11 +106,11 @@ let body_of env = function
     | Abstract _ | Array _ | Slice _ ) as ty ->
       expect_kind "a struct, a union, or an enum union" ty
 
-let is_bit_field = function
-  | Member { member = { is_bit_field; _ }; _ } -> is_bit_field
-  | Local _ | Global _ | Deref _ | Tag _ | Payload _ | Element _
-  | Pointed_element _ ->
-      false
+(* Whether the place is a bit-field, which the last projection says. *)
+let rec is_bit_field = function
+  | [] -> false
+  | [ Member { member = { is_bit_field; _ }; _ } ] -> is_bit_field
+  | _ :: rest -> is_bit_field rest
 
 let nth list index =
   match List.nth_opt list index with
@@ -202,112 +202,62 @@ let function_signature env global =
   | Some (Import_variable _ | Import_header _) | None ->
       disagrees "a function that is not imported"
 
-(* Expressions *)
+(* Places *)
 
-let rec expr env e : ty =
-  within Core_text.pp_expr e (fun () ->
-      parts_of_expr env e;
-      let ty = Core_type.of_expr e in
-      expect_value ty;
-      ty)
+let expect_index expect_ty = function
+  | Index_local { ty; _ } -> expect_ty ty
+  | Index_constant { ty; _ } -> expect_ty (Integer ty)
 
-and place env p : ty =
-  within Core_text.pp_place p (fun () -> parts_of_place env p);
-  Core_type.of_place p
-
-and parts_of_expr env = function
-  | Constant constant -> scalar env constant
-  | Load p -> ignore (place env p)
-  | Address_of p ->
-      if is_bit_field p then disagrees "a bit-field has no address";
-      ignore (place env p)
-  | Member_of { value; member; ty } ->
-      expect_member env (expr env value) member ty
-  | Make_struct (id, values) ->
-      let values = List.map (expr env) values in
-      iter_pairs ~what:"members" expect_in_field (fields env id) values
-  | Make_union { id; member; value } ->
-      expect_member env (Adt id) member (expr env value)
-  | Make_case { id; case; tag; payload } ->
-      expect_case env (Adt id) case ~tag ~payload ~check:(fun ty value ->
-          expect ty (expr env value))
-  | Make_array { element; values } ->
-      List.iter (fun value -> expect element (expr env value)) values
-  | Zero ty -> expect_aggregate ty
-  | Make_slice { element; pointer; length } ->
-      expect (Pointer element) (expr env pointer);
-      expect size (expr env length)
-  | Pointer_to_nothing _ -> ()
-  | Slice_pointer slice | Slice_length slice -> expect_slice (expr env slice)
-  | Check_position { ty; value; limit; _ } ->
-      expect (Integer ty) (expr env value);
-      expect size (expr env limit)
-  | Cast (into, operand) -> cast ~from:(expr env operand) ~into
-  | In_range { ty; value; _ } | Bit_not (ty, value) ->
-      expect (Integer ty) (expr env value)
-  | Floating_to_integer { from; value; _ } ->
-      expect (Floating from) (expr env value)
-  | Assert_present { ty; pointer; _ } ->
-      expect_pointer ty;
-      expect ty (expr env pointer)
-  | Arith { op; ty; lhs; rhs; _ } -> arith env op ty lhs rhs
-  | Floating_arith { ty; lhs; rhs; _ } ->
-      expect (Floating ty) (expr env lhs);
-      expect (Floating ty) (expr env rhs)
-  | Floating_negate operand ->
-      let ty = expr env operand in
-      if not (is_floating ty) then expect_kind "a floating number" ty
-  | Compare (_, a, b) ->
-      let a = expr env a in
-      expect_comparable a;
-      expect a (expr env b)
-  | Not operand -> expect Bool (expr env operand)
-  | Select { condition; then_; else_ } ->
-      expect Bool (expr env condition);
-      let then_ = expr env then_ in
-      expect then_ (expr env else_)
-
-and parts_of_place env : place -> unit = function
-  | Local _ -> ()
-  | Global { global; ty } -> expect (variable_ty env global) ty
-  | Deref pointer -> expect_pointee (expr env pointer)
-  | Pointed_element (pointer, index) ->
-      let ty = expr env pointer in
-      expect_pointee ty;
-      expect_value (Core_type.pointee ty);
-      expect_integer (expr env index)
-  | Member { place = outer; member; ty } ->
-      expect_member env (place env outer) member ty
-  | Payload { place = outer; member; ty } ->
-      expect_payload env (place env outer) member ty
-  | Tag { place = outer; ty } ->
-      let tag, _ = cases env (place env outer) in
+(* A step from a place of type [outer]. *)
+let projection env outer = function
+  | Deref -> expect_pointee outer
+  | Pointed_element index ->
+      expect_pointee outer;
+      expect_value (Core_type.pointee outer);
+      expect_index expect_integer index
+  | Member { member; ty } -> expect_member env outer member ty
+  | Payload { member; ty } -> expect_payload env outer member ty
+  | Tag ty ->
+      let tag, _ = cases env outer in
       expect (Integer tag) (Integer ty)
-  | Element (array, index) -> (
-      expect size (expr env index);
-      match place env array with
+  | Slice_pointer | Slice_length -> expect_slice outer
+  | Element index -> (
+      expect_index (expect size) index;
+      match outer with
       | Array _ -> ()
       | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
         | Adt _ | Abstract _ | Slice _ ) as ty ->
           expect_kind "an array" ty)
 
-and cast ~from ~into =
-  if not (is_castable ~from ~into) then
-    disagrees "cannot cast `%a` to `%a`" Core_text.pp_ty from Core_text.pp_ty
-      into
+let root env = function
+  | Local _ -> ()
+  | Global { global; ty } -> expect (variable_ty env global) ty
 
-(* The count of a shift can have any integer type. *)
-and arith env op ty lhs rhs =
-  expect (Integer (Integer.promoted ty)) (Integer ty);
-  expect (Integer ty) (expr env lhs);
-  let rhs = expr env rhs in
-  match (op : Operator.arith) with
-  | Shl | Shr -> expect_integer rhs
-  | Add | Sub | Mul | Div | Rem | Bit_and | Bit_xor | Bit_or ->
-      expect (Integer ty) rhs
+let projected env outer projections : ty =
+  let step outer next =
+    projection env outer next;
+    Core_type.of_projection outer next
+  in
+  List.fold ~init:outer step projections
 
-and scalar env = function
-  | Integer_value _ | Floating_value _ | Bool_value _ | Text _ -> ()
+let place env ({ root = from; projections } as p) : ty =
+  within Core_text.pp_place p (fun () ->
+      root env from;
+      projected env (Core_type.of_root from) projections)
+
+let expect_address projections =
+  if is_bit_field projections then disagrees "a bit-field has no address"
+
+let address_of env ({ projections; _ } as p) =
+  expect_address projections;
+  ignore (place env p)
+
+(* Values *)
+
+let constant env = function
+  | Integer_value _ | Floating_value _ | Bool_value _ | Text _
+  | Pointer_to_nothing _ ->
+      ()
   | Function { global = (Native _ | C_symbol _) as global; signature } ->
       expect
         (Function_pointer (function_signature env global))
@@ -316,44 +266,132 @@ and scalar env = function
   | Function { global = Header_variable _; _ } ->
       disagrees "a variable is not a function"
   | Null ty -> expect_pointer ty
+  | Zero ty -> expect_aggregate ty
+
+let aggregate env part = function
+  | Make_struct (id, values) ->
+      let values = List.map part values in
+      iter_pairs ~what:"members" expect_in_field (fields env id) values
+  | Make_union { id; member; value } ->
+      expect_member env (Adt id) member (part value)
+  | Make_case { id; case; tag; payload } ->
+      expect_case env (Adt id) case ~tag ~payload ~check:(fun ty value ->
+          expect ty (part value))
+  | Make_array { element; values } ->
+      List.iter (fun value -> expect element (part value)) values
+  | Make_slice { element; pointer; length } ->
+      expect (Pointer element) (part pointer);
+      expect size (part length)
+
+let cast ~from ~into =
+  if not (is_castable ~from ~into) then
+    disagrees "cannot cast `%a` to `%a`" Core_text.pp_ty from Core_text.pp_ty
+      into
+
+(* What has a value has a size. *)
+let sized ty =
+  expect_value ty;
+  ty
+
+let operand env e : ty =
+  within Core_text.pp_operand e (fun () ->
+      match e with
+      | Constant value ->
+          constant env value;
+          sized (Core_type.of_operand e)
+      | Load from -> sized (place env from))
+
+(* The count of a shift can have any integer type. *)
+let arith env op ty lhs rhs =
+  expect (Integer (Integer.promoted ty)) (Integer ty);
+  expect (Integer ty) (operand env lhs);
+  let rhs = operand env rhs in
+  match (op : Operator.arith) with
+  | Shl | Shr -> expect_integer rhs
+  | Add | Sub | Mul | Div | Rem | Bit_and | Bit_xor | Bit_or ->
+      expect (Integer ty) rhs
+
+let parts_of_rvalue env = function
+  | Use value -> ignore (operand env value)
+  | Address_of p -> address_of env p
+  | Aggregate parts -> aggregate env (operand env) parts
+  | Check_position { ty; value; limit; _ } ->
+      expect (Integer ty) (operand env value);
+      expect size (operand env limit)
+  | Cast (into, value) -> cast ~from:(operand env value) ~into
+  | In_range { ty; value; _ } | Bit_not (ty, value) ->
+      expect (Integer ty) (operand env value)
+  | Floating_to_integer { from; value; _ } ->
+      expect (Floating from) (operand env value)
+  | Assert_present { ty; pointer; _ } ->
+      expect_pointer ty;
+      expect ty (operand env pointer)
+  | Arith { op; ty; lhs; rhs; _ } -> arith env op ty lhs rhs
+  | Floating_arith { ty; lhs; rhs; _ } ->
+      expect (Floating ty) (operand env lhs);
+      expect (Floating ty) (operand env rhs)
+  | Floating_negate value ->
+      let ty = operand env value in
+      if not (is_floating ty) then expect_kind "a floating number" ty
+  | Compare (_, a, b) ->
+      let a = operand env a in
+      expect_comparable a;
+      expect a (operand env b)
+  | Not value -> expect Bool (operand env value)
+
+let rvalue env e : ty =
+  within Core_text.pp_rvalue e (fun () ->
+      parts_of_rvalue env e;
+      sized (Core_type.of_rvalue e))
 
 (* The values of variables *)
 
-(* C computes nothing before the program starts. *)
-let rec expect_constant e =
-  within Core_text.pp_expr e (fun () -> parts_of_constant e)
+(* Whether it leads to a part that is known before the program starts. *)
+let is_known = function
+  | Member _ | Element (Index_constant _) -> true
+  | Element (Index_local _)
+  | Deref | Tag _ | Payload _ | Slice_pointer | Slice_length | Pointed_element _
+    ->
+      false
 
-and parts_of_constant = function
-  | Constant _ | Zero _ | Pointer_to_nothing _ -> ()
-  | Make_struct (_, values) | Make_array { values; _ } ->
-      List.iter expect_constant values
-  | Make_union { value; _ } | Make_case { payload = value; _ } ->
-      expect_constant value
-  | Make_slice { pointer; length; _ } ->
-      expect_constant pointer;
-      expect_constant length
-  | Address_of place -> expect_static place
-  | Cast
-      ( (Pointer _ | Function_pointer _),
-        ((Address_of _ | Constant _ | Cast _) as e) ) ->
-      expect_constant e
-  | Load _ | Member_of _ | Slice_pointer _ | Slice_length _ | Check_position _
-  | Cast _ | Assert_present _ | Arith _ | In_range _ | Floating_to_integer _
-  | Bit_not _ | Floating_arith _ | Floating_negate _ | Compare _ | Not _
-  | Select _ ->
-      disagrees "expected a constant"
+let rec is_address_of_variable : static -> bool = function
+  | Address_of { root; projections } ->
+      is_variable root && List.for_all is_known projections
+  | Cast (_, pointer) -> is_address_of_variable pointer
+  | Constant _ | Aggregate _ -> false
 
-(* A place that is known before the program starts. *)
-and expect_static = function
-  | Global _ -> ()
-  | Member { place; _ } -> expect_static place
-  | Element (place, index) ->
-      expect_static place;
-      expect_constant index
-  | Deref (Address_of place) -> expect_static place
-  | Deref (Cast (Pointer _, pointer)) -> expect_static (Deref pointer)
-  | Local _ | Deref _ | Tag _ | Payload _ | Pointed_element _ ->
-      disagrees "expected the address of a variable"
+and is_variable = function
+  | Variable _ -> true
+  | Pointed_to pointer -> is_address_of_variable pointer
+
+let expect_address_of_variable e =
+  if not (is_address_of_variable e) then
+    disagrees "expected the address of a variable"
+
+let rec static env (e : static) : ty =
+  within Core_text.pp_static e (fun () ->
+      (match e with
+      | Constant value -> constant env value
+      | Address_of { root; projections } ->
+          expect_address projections;
+          ignore (projected env (static_root env root) projections);
+          expect_address_of_variable e
+      | Cast (into, value) ->
+          let from = static env value in
+          if not (is_pointer from && is_pointer into) then
+            disagrees "expected a cast from a pointer to a pointer";
+          cast ~from ~into
+      | Aggregate parts -> aggregate env (static env) parts);
+      sized (Core_type.of_static e))
+
+and static_root env = function
+  | Variable { global; ty } ->
+      expect (variable_ty env global) ty;
+      ty
+  | Pointed_to pointer ->
+      let pointer = static env pointer in
+      expect_pointee pointer;
+      Core_type.pointee pointer
 
 (* Statements *)
 
@@ -384,7 +422,7 @@ let expect_result ty =
 
 let call env result callee args =
   let result = Option.map expect_result result in
-  let args = List.map (expr env) args in
+  let args = List.map (operand env) args in
   let signature ({ params; result = gives; is_variadic } : signature) =
     arguments params args ~extra:(if is_variadic then Allowed else Not_allowed);
     Option.iter (expect gives) result
@@ -395,7 +433,7 @@ let call env result callee args =
       arguments params args ~extra:Allowed
   | Direct global -> signature (function_signature env global)
   | Through pointer -> (
-      match expr env pointer with
+      match operand env pointer with
       | Function_pointer called -> signature called
       | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Adt _ | Abstract _
         | Array _ | Slice _ ) as ty ->
@@ -407,30 +445,32 @@ let rec stmt env s =
   | Declare (local, value) ->
       within_stmt s (fun () ->
           let ty = declared local in
-          Option.iter (fun value -> expect ty (expr env value)) value)
+          Option.iter (fun value -> expect ty (rvalue env value)) value)
   | Read_volatile (local, source) ->
       within_stmt s (fun () -> expect (declared local) (place env source))
-  | Assign (target, value) | Write_volatile (target, value) ->
-      within_stmt s (fun () -> expect (place env target) (expr env value))
+  | Assign (target, value) ->
+      within_stmt s (fun () -> expect (place env target) (rvalue env value))
+  | Write_volatile (target, value) ->
+      within_stmt s (fun () -> expect (place env target) (operand env value))
   | Call { result; callee; args } ->
       within_stmt s (fun () -> call env result callee args)
-  | Discard value -> ignore (expr env value)
   | If { condition; then_; else_ } ->
-      within Core_text.pp_expr condition (fun () ->
-          expect Bool (expr env condition));
+      within Core_text.pp_operand condition (fun () ->
+          expect Bool (operand env condition));
       List.iter (stmt env) (then_ @ else_)
   | Loop { body; _ } | Labeled (_, body) | Block body ->
       List.iter (stmt env) body
   | Switch { value; cases; _ } -> switch env value cases
-  | Return value -> within_stmt s (fun () -> expect env.result (expr env value))
+  | Return value ->
+      within_stmt s (fun () -> expect env.result (operand env value))
   | Break _ | Fail _ -> ()
 
 and within_stmt s f = within Core_text.pp_stmt s f
 
 and switch env value cases =
-  let ty = expr env value in
+  let ty = operand env value in
   List.concat_map (fun (constants, _) -> constants) cases
-  |> List.iter (fun constant -> expect ty (expr env (Constant constant)))
+  |> List.iter (fun constant -> expect ty (operand env (Constant constant)))
 
 let function_ env ({ symbol; params; result; body } : fn) =
   let types = List.map declared params in
@@ -443,8 +483,7 @@ let function_ env ({ symbol; params; result; body } : fn) =
 
 let variable env ({ symbol; ty; value } : variable) =
   expect (variable_ty env (Native symbol)) ty;
-  expect ty (expr env value);
-  expect_constant value
+  expect ty (static env value)
 
 let definition symbol check =
   let located reason =

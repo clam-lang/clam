@@ -1,34 +1,38 @@
 int add(int a, int b) {
-  return a + b;
+  int %2 = a + b;
+  return %2;
 }
 
 int apply(int(int, int)* op, int n) {
-  int %4 = op(n, 1);
-  return %4;
-}
-
-int called() {
-  int %5 = apply(&add, 2);
+  int %5 = op(n, 1);
   return %5;
 }
 
+int called() {
+  int %6 = apply(&add, 2);
+  return %6;
+}
+
 int perhaps(int(int, int)* op) {
-  int %8;
-  if (op != nullptr) {
-    int %7 = op(1, 2);
-    %8 = %7;
+  bool %9 = op != nullptr;
+  int %10;
+  if (%9) {
+    int %8 = op(1, 2);
+    %10 = %8;
   } else {
-    %8 = 0;
+    %10 = 0;
   }
-  return %8;
+  return %10;
 }
 
 int(int, int)*[2] pair(int(int, int)* op) {
-  return (int(int, int)*[2]){op, &add};
+  int(int, int)*[2] %12 = (int(int, int)*[2]){op, &add};
+  return %12;
 }
 
 void nothing() {}
 
 void()*[2] others() {
-  return (void()*[2]){&nothing, &nothing};
+  void()*[2] %13 = (void()*[2]){&nothing, &nothing};
+  return %13;
 }

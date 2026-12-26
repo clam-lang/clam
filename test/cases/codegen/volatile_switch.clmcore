@@ -4,27 +4,28 @@ long copied(Shape* s) {
   l1: {
     Shape* %2 = s;
     Shape %3 = read volatile *%2;
-    l8: {
-      l6: {
+    l9: {
+      l7: {
         l4: {
-          l9: {
+          l10: {
             switch (#tag(%3)) {
               case 0: break l4;
-              case 1: break l6;
-              case 2: break l8;
-              default: break l9;
+              case 1: break l7;
+              case 2: break l9;
+              default: break l10;
             }
           }
           #fail "no case";
         }
         {
           int n%5 = %3.side;
-          return (long)n%5;
+          long %6 = (long)n%5;
+          return %6;
         }
       }
       {
-        long n%7 = %3.area;
-        return n%7;
+        long n%8 = %3.area;
+        return n%8;
       }
     }
     return 0;
@@ -32,20 +33,20 @@ long copied(Shape* s) {
 }
 
 void pointed(Shape* s) {
-  l11: {
-    Shape* %12 = s;
-    Shape %13 = read volatile *%12;
-    l16: {
-      l14: {
-        switch (#tag(%13)) {
-          case 0: break l14;
-          default: break l16;
+  l12: {
+    Shape* %13 = s;
+    Shape %14 = read volatile *%13;
+    l17: {
+      l15: {
+        switch (#tag(%14)) {
+          case 0: break l15;
+          default: break l17;
         }
       }
       {
-        int* n = &%12->side;
+        int* n = &%13->side;
         write volatile *n = 1;
-        break l11;
+        break l12;
       }
     }
   }

@@ -21,18 +21,19 @@ int clam_enums_flipped(int clam_0_c) {
 }
 
 int clam_enums_number(unsigned char clam_5_s) {
-    return ((int)clam_5_s);
+    int clam_6_tmp = ((int)clam_5_s);
+    return clam_6_tmp;
 }
 
-int clam_enums_checked(int clam_6_n) {
-    int clam_7_tmp = clam_6_n;
-    switch (clam_7_tmp) {
+int clam_enums_checked(int clam_7_n) {
+    switch (clam_7_n) {
         case 0: case 5: goto clam_end_8;
         default: goto clam_end_9;
     }
     clam_end_9:;
     clam_fail(clam_file, 11, 31, "no enumerator has the value of the operand of `#to_enum`");
     clam_end_8:;
-    return ((int)clam_7_tmp);
+    int clam_10_tmp = ((int)clam_7_n);
+    return clam_10_tmp;
 }
 

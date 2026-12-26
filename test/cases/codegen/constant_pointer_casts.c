@@ -30,6 +30,7 @@ unsigned char* clam_constant_pointer_casts_text = ((unsigned char*)((char*)"a"))
 clam_function clam_constant_pointer_casts_function = ((clam_function)((clam_function)clam_constant_pointer_casts_twice));
 
 int clam_constant_pointer_casts_twice(int clam_0_x) {
-    return clam_mul_int(2, clam_0_x, 13, 29);
+    int clam_1_tmp = clam_mul_int(2, clam_0_x, 13, 29);
+    return clam_1_tmp;
 }
 

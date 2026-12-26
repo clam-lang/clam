@@ -1,7 +1,8 @@
 (** A small typed language with no sugar, between the typed tree and the
-    backends. Expressions have no effects, except that evaluating one can fail a
-    check. Everything else is a statement, in the order it happens: a read of
-    what is `volatile` too. *)
+    backends. It is flat: a statement does one thing, with values that are
+    already there. An {!operand} is such a value, and an {!rvalue} makes a new
+    one from operands. Only an [rvalue] can fail a check, and a statement has at
+    most one, so the statements say in which order everything happens. *)
 
 type position = Source.Lines.position
 
@@ -49,6 +50,9 @@ type constant =
   | Text of { element : Integer.t; units : int list }
       (** a pointer to the first of these units, which last as long as the
           program and have a zero after them *)
+  | Zero of ty  (** an array, a struct, a union or [Void] *)
+  | Pointer_to_nothing of ty
+      (** what an empty slice of these starts at: not null, and never read *)
 
 (** What a checked position must not be greater than, or for an [Index] not even
     equal to. *)
@@ -62,104 +66,134 @@ type failure =
   | No_enumerator  (** has the operand of a [#to_enum] as its value *)
   | No_case  (** is for the value of a [switch] on an enum or an enum union *)
 
-(** An expression or a place has its type in it where its parts do not give one.
-    {!Core_type} works out the others. *)
-type expr =
-  | Constant of constant
-  | Load of place
-      (** the value there. That of a bit-field has the member's own type,
-          whatever it is laid out as. *)
-  | Address_of of place
-  | Member_of of { value : expr; member : member; ty : ty }
-  | Make_struct of Symbol.Body_id.t * expr list  (** a value for each member *)
-  | Make_union of { id : Symbol.Body_id.t; member : member; value : expr }
+(** A place has its type in it where its parts do not give one, and so has an
+    [rvalue]. {!Core_type} works out the others. *)
+
+type root = Local of local | Global of { global : global; ty : ty }
+
+type index =
+  | Index_local of local
+  | Index_constant of { ty : Integer.t; value : Z.t }
+
+(** A step from a place to another one. *)
+type projection =
+  | Deref  (** to what the pointer there points to *)
+  | Member of { member : member; ty : ty }
+      (** [ty] is the member's own type. A bit-field can be laid out as another
+          one. *)
+  | Tag of Integer.t
+      (** of an enum union: the index of the case it holds, of this type *)
+  | Payload of { member : member; ty : ty }
+      (** of the case that an enum union holds *)
+  | Slice_pointer
+  | Slice_length
+  | Element of index  (** of an array, unchecked *)
+  | Pointed_element of index
+      (** what is that many elements after the one that the pointer there points
+          to, unchecked *)
+
+type place = { root : root; projections : projection list }
+(** Where the projections lead from the root, the first one first. Finding a
+    place cannot fail. *)
+
+(** A value made of several others. *)
+type 'part aggregate =
+  | Make_struct of Symbol.Body_id.t * 'part list  (** a value for each member *)
+  | Make_union of { id : Symbol.Body_id.t; member : member; value : 'part }
   | Make_case of {
       id : Symbol.Body_id.t;
       case : member;
       tag : Integer.t;
-      payload : expr;
+      payload : 'part;
     }  (** an enum union that holds the case. Its tag has this type. *)
-  | Make_array of { element : ty; values : expr list }
-  | Zero of ty  (** an array, a struct, a union or [Void] *)
-  | Make_slice of { element : ty; pointer : expr; length : expr }
-  | Pointer_to_nothing of ty
-      (** what an empty slice starts at: not null, and never read *)
-  | Slice_pointer of expr
-  | Slice_length of expr
+  | Make_array of { element : ty; values : 'part list }
+  | Make_slice of { element : ty; pointer : 'part; length : 'part }
+
+(** What a module's variable starts as. Nothing computes it, so it is the one
+    kind of value that is inside others. *)
+type static =
+  | Constant of constant
+  | Address_of of { root : static_root; projections : projection list }
+      (** of a variable, or of a part of one that is known without running
+          anything *)
+  | Cast of ty * static  (** from a pointer to another pointer type *)
+  | Aggregate of static aggregate
+
+and static_root =
+  | Variable of { global : global; ty : ty }
+  | Pointed_to of static
+      (** a variable, or a part of one, seen as the type that a cast of its
+          address points to *)
+
+(** A value that is already there. *)
+type operand =
+  | Constant of constant
+  | Load of place
+      (** the value there. That of a bit-field has the member's own type,
+          whatever it is laid out as. *)
+
+(** One step of computing a new value. *)
+type rvalue =
+  | Use of operand
+  | Address_of of place
+  | Aggregate of operand aggregate
   | Check_position of {
       kind : position_kind;
       ty : Integer.t;
-      value : expr;
-      limit : expr;  (** a [size_t] *)
+      value : operand;
+      limit : operand;  (** a [size_t] *)
       at : position;
     }
       (** [value], of type [ty], as a [size_t]. One that is negative or past the
           limit is a failed check. *)
-  | Cast of ty * expr
+  | Cast of ty * operand
       (** from a pointer to another pointer type, between a pointer and an
           integer, from an integer or a [Bool] to an integer type, keeping the
           low bits, or from a number or a [Bool] to the nearest value of a
           floating type *)
   | In_range of {
       ty : Integer.t;
-      value : expr;
+      value : operand;
       range : Integer.range;
       at : position;
     }  (** One outside of it is a failed check. *)
   | Floating_to_integer of {
       from : Floating.t;
       into : Integer.t;
-      value : expr;
+      value : operand;
       at : position;
     }
       (** without its fraction. One that [into] does not have then is a failed
           check. *)
-  | Assert_present of { ty : ty; pointer : expr; at : position }
+  | Assert_present of { ty : ty; pointer : operand; at : position }
       (** a pointer of that type. One that is null is a failed check. *)
   | Arith of {
       op : Operator.arith;
       ty : Integer.t;
-      lhs : expr;
-      rhs : expr;
+      lhs : operand;
+      rhs : operand;
       at : position;
     }
       (** Both operands and the result have the type, which is no narrower than
           `int`, except that the count of a shift can have any integer type. One
           that is unsigned wraps. What C23 leaves undefined for the operator is
           a failed check. *)
-  | Bit_not of Integer.t * expr
+  | Bit_not of Integer.t * operand
   | Floating_arith of {
       op : Floating.operator;
       ty : Floating.t;
-      lhs : expr;
-      rhs : expr;
+      lhs : operand;
+      rhs : operand;
     }
       (** as IEEE 754 has it, which leaves nothing undefined: both operands and
           the result have the type, to which the result is rounded *)
-  | Floating_negate of expr  (** of a zero too, which has a sign *)
-  | Compare of Operator.compare * expr * expr
-  | Not of expr  (** of a [Bool] *)
-  | Select of { condition : expr; then_ : expr; else_ : expr }
-      (** evaluates only the one it selects *)
-
-and place =
-  | Local of local
-  | Global of { global : global; ty : ty }  (** a variable *)
-  | Deref of expr
-  | Member of { place : place; member : member; ty : ty }
-      (** [ty] is the member's own type. A bit-field can be laid out as another
-          one. *)
-  | Tag of { place : place; ty : Integer.t }
-      (** of an enum union: the index of the case it holds *)
-  | Payload of { place : place; member : member; ty : ty }
-      (** of the case that an enum union holds *)
-  | Element of place * expr  (** of an array, unchecked *)
-  | Pointed_element of expr * expr
-      (** what is that many elements after the one pointed to, unchecked *)
+  | Floating_negate of operand  (** of a zero too, which has a sign *)
+  | Compare of Operator.compare * operand * operand
+  | Not of operand  (** of a [Bool] *)
 
 type callee =
   | Direct of global
-  | Through of expr  (** a [Function_pointer] *)
+  | Through of operand  (** a [Function_pointer] *)
   | Header_expression of { text : string; gives : gives }
       (** what a macro stands for, which takes nothing *)
 
@@ -169,23 +203,22 @@ and gives = Pointer_to_place | Value
 type label = Label of int
 
 type stmt =
-  | Declare of local * expr option
+  | Declare of local * rvalue option
       (** a new variable each time it is reached *)
-  | Assign of place * expr
+  | Assign of place * rvalue
   | Read_volatile of local * place
       (** declares the local, with the value there. This and [Write_volatile]
           each happen, once and in order. *)
-  | Write_volatile of place * expr  (** as [Assign] *)
-  | Call of { result : local option; callee : callee; args : expr list }
+  | Write_volatile of place * operand
+  | Call of { result : local option; callee : callee; args : operand list }
       (** declares [result], if the value is used. It is not a [Void], of which
           the value is known. *)
-  | Discard of expr
-  | If of { condition : expr; then_ : stmt list; else_ : stmt list }
+  | If of { condition : operand; then_ : stmt list; else_ : stmt list }
   | Loop of { label : label; body : stmt list }  (** until a [Break] *)
   | Labeled of label * stmt list  (** a block that a [Break] can leave *)
   | Break of label  (** leaves what it names, which is around it *)
   | Switch of {
-      value : expr;
+      value : operand;
       cases : (constant list * label) list;
       default : label;
     }
@@ -193,7 +226,7 @@ type stmt =
           constants are different. *)
   | Fail of { failure : failure; at : position }  (** a failed check *)
   | Block of stmt list
-  | Return of expr
+  | Return of operand
 
 type fn = {
   symbol : Symbol.t;
@@ -202,13 +235,7 @@ type fn = {
   body : stmt list;  (** Its end is only reached if [result] is [Void]. *)
 }
 
-type variable = {
-  symbol : Symbol.t;
-  ty : ty;
-  value : expr;
-      (** A constant one: it has nothing that is loaded or computed. The
-          addresses in it are of variables, or of parts of them. *)
-}
+type variable = { symbol : Symbol.t; ty : ty; value : static }
 
 type adt = {
   id : Symbol.Body_id.t;

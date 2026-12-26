@@ -23,14 +23,17 @@ clam_function clam_main_copier() {
 }
 
 void* clam_main_untyped(struct clam_stack_Stack* clam_1_s) {
-    return ((void*)clam_1_s);
+    void* clam_2_tmp = ((void*)clam_1_s);
+    return clam_2_tmp;
 }
 
-struct clam_array2_to_abstract_stack_Stack clam_main_both(struct clam_stack_Stack* clam_2_s) {
-    return (struct clam_array2_to_abstract_stack_Stack){{clam_2_s, clam_2_s}};
+struct clam_array2_to_abstract_stack_Stack clam_main_both(struct clam_stack_Stack* clam_3_s) {
+    struct clam_array2_to_abstract_stack_Stack clam_4_tmp = (struct clam_array2_to_abstract_stack_Stack){{clam_3_s, clam_3_s}};
+    return clam_4_tmp;
 }
 
-struct clam_array2_to_void clam_main_any(void* clam_3_p) {
-    return (struct clam_array2_to_void){{clam_3_p, clam_3_p}};
+struct clam_array2_to_void clam_main_any(void* clam_5_p) {
+    struct clam_array2_to_void clam_6_tmp = (struct clam_array2_to_void){{clam_5_p, clam_5_p}};
+    return clam_6_tmp;
 }
 

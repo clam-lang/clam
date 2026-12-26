@@ -5,10 +5,11 @@ int sum(int[] xs) {
     unsigned long i;
     i = 0;
     l3: loop {
-      if (i < xs.len) {} else { break l3; }
-      total = total + xs.ptr[#index(i, xs.len)];
-      unsigned long %5 = i;
-      i = %5 + 1;
+      bool %5 = i < xs.len;
+      if (%5) {} else { break l3; }
+      unsigned long %6 = #index(i, xs.len);
+      total = total + xs.ptr[%6];
+      i = i + 1;
     }
   }
   return total;
@@ -17,21 +18,32 @@ int sum(int[] xs) {
 int whole() {
   int[4] xs;
   xs = (int[4]){1, 2, 3, 4};
-  int %14 = sum((int[]){.ptr = &xs[0], .len = 4});
-  int %15 = %14;
-  unsigned long %12 = #slice_end(3, 4);
-  unsigned long %13 = #slice_start(1, %12);
-  int %11 = sum((int[]){.ptr = &xs[%13], .len = %12 - %13});
-  int %16 = %15 + %11;
-  unsigned long %10 = #slice_start(2, 4);
-  int %9 = sum((int[]){.ptr = &xs[%10], .len = 4 - %10});
-  int %17 = %16 + %9;
-  int[2] %8;
-  %8 = (int[2]){5, 6};
-  int %7 = sum((int[]){.ptr = &%8[0], .len = 2});
-  return %17 + %7;
+  int* %8 = &xs[0];
+  int[] %9 = (int[]){.ptr = %8, .len = 4};
+  int %10 = sum(%9);
+  unsigned long %11 = #slice_end(3, 4);
+  unsigned long %12 = #slice_start(1, %11);
+  unsigned long %13 = %11 - %12;
+  int* %14 = &xs[%12];
+  int[] %15 = (int[]){.ptr = %14, .len = %13};
+  int %16 = sum(%15);
+  int %17 = %10 + %16;
+  unsigned long %18 = #slice_start(2, 4);
+  unsigned long %19 = 4 - %18;
+  int* %20 = &xs[%18];
+  int[] %21 = (int[]){.ptr = %20, .len = %19};
+  int %22 = sum(%21);
+  int %23 = %17 + %22;
+  int[2] %24;
+  %24 = (int[2]){5, 6};
+  int* %25 = &%24[0];
+  int[] %26 = (int[]){.ptr = %25, .len = 2};
+  int %27 = sum(%26);
+  int %28 = %23 + %27;
+  return %28;
 }
 
 int[] none() {
-  return (int[]){.ptr = #nothing, .len = 0};
+  int[] %29 = (int[]){.ptr = #nothing, .len = 0};
+  return %29;
 }

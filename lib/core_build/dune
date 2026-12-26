@@ -1,0 +1,5 @@
+(library
+ (name core_build)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx zarith integer core core_type))

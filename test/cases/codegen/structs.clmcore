@@ -3,16 +3,18 @@ type Line = struct { Point; Point; };
 type Empty = struct { };
 
 Point swapped(Point p) {
-  return (Point){p.y, p.x};
+  Point %1 = (Point){p.y, p.x};
+  return %1;
 }
 
 Line line(int n) {
-  return (Line){(Point){}, (Point){n, n}};
+  Point %3 = (Point){n, n};
+  Line %4 = (Line){(Point){}, %3};
+  return %4;
 }
 
 void move(Point* p, int by) {
-  Point* %4 = p;
-  %4->x = %4->x + by;
+  p->x = p->x + by;
 }
 
 Empty nothing(Empty e) {

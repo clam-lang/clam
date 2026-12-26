@@ -4,8 +4,10 @@
     as [#index(i, 3)]. [editors/tree-sitter-clam-core] is its grammar. *)
 
 val pp_ty : Format.formatter -> Core.ty -> unit
-val pp_expr : Format.formatter -> Core.expr -> unit
 val pp_place : Format.formatter -> Core.place -> unit
+val pp_static : Format.formatter -> Core.static -> unit
+val pp_operand : Format.formatter -> Core.operand -> unit
+val pp_rvalue : Format.formatter -> Core.rvalue -> unit
 val pp_stmt : Format.formatter -> Core.stmt -> unit
 
 val pp : Format.formatter -> Core.t -> unit

@@ -16,4 +16,5 @@
   interface
   typed
   core
+  core_build
   core_type))

@@ -19,7 +19,8 @@ int clam_case_lifetime_f(int clam_0_n) {
     {
         int clam_6_seven;
         clam_6_seven = 7;
-        return clam_add_int((*clam_1_p), clam_6_seven, 10, 23);
+        int clam_7_tmp = clam_add_int((*clam_1_p), clam_6_seven, 10, 23);
+        return clam_7_tmp;
     }
     clam_end_2:;
     return 0;

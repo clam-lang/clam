@@ -13,7 +13,8 @@ let%expect_test "a value is held when a later operand has effects" =
       int %2 = a;
       int %1 = a;
       a = %1 + 1;
-      return %2 + %1;
+      int %3 = %2 + %1;
+      return %3;
     }
     |}]
 
@@ -24,7 +25,8 @@ let%expect_test "a value is not held when nothing follows it" =
     int f(int a) {
       int %1 = a;
       a = %1 + 1;
-      return %1 + a;
+      int %2 = %1 + a;
+      return %2;
     }
     |}]
 
@@ -33,11 +35,12 @@ let%expect_test "calls happen in order, each into a temporary" =
   [%expect
     {|
     int f(int a) {
-      int %3 = f(1);
-      int %2 = f(%3 + a);
-      int %4 = %2;
-      int %1 = f(2);
-      return %4 - %1;
+      int %1 = f(1);
+      int %2 = %1 + a;
+      int %3 = f(%2);
+      int %4 = f(2);
+      int %5 = %3 - %4;
+      return %5;
     }
     |}]
 
@@ -48,18 +51,20 @@ let%expect_test "only an operand with effects needs a branch" =
   [%expect
     {|
     bool f(bool a, bool b) {
-      return a ? b : false;
+      bool %2;
+      if (a) { %2 = b; } else { %2 = false; }
+      return %2;
     }
 
     bool g(bool a) {
-      bool %4;
+      bool %5;
       if (a) {
-        %4 = true;
+        %5 = true;
       } else {
-        bool %3 = f(a, a);
-        %4 = %3;
+        bool %4 = f(a, a);
+        %5 = %4;
       }
-      return %4;
+      return %5;
     }
     |}]
 
@@ -73,7 +78,8 @@ let%expect_test "a condition is evaluated on each iteration" =
         int %4 = n;
         n = %4 - 1;
         m = %4;
-        if (m > 1) {} else { break l1; }
+        bool %5 = m > 1;
+        if (%5) {} else { break l1; }
         m = 0;
       }
     }
@@ -84,7 +90,16 @@ let%expect_test "an int as a condition is compared with zero" =
   [%expect
     {|
     int f(int n) {
-      if (n != 0) { return !(n != 0) ? 1 : 2; } else { return 3; }
+      bool %2 = n != 0;
+      if (%2) {
+        bool %3 = n != 0;
+        bool %4 = !%3;
+        int %5;
+        if (%4) { %5 = 1; } else { %5 = 2; }
+        return %5;
+      } else {
+        return 3;
+      }
     }
     |}]
 
@@ -111,9 +126,10 @@ let%expect_test "a value that is not used" =
     {|
     error 21..22: this operation will fail at run time
     void f(int n) {
-      #discard(n / 0);
+      int %1 = n / 0;
       f(n);
-      if (n != 0) { f(1); } else { f(2); }
+      bool %2 = n != 0;
+      if (%2) { f(1); } else { f(2); }
     }
     |}]
 
@@ -141,13 +157,14 @@ let%expect_test "continue leaves the body, and the step still runs" =
       int i;
       i = 0;
       l2: loop {
-        if (i < n) {} else { break l2; }
+        bool %4 = i < n;
+        if (%4) {} else { break l2; }
         l3: {
-          if (i != 0) { break l3; }
+          bool %6 = i != 0;
+          if (%6) { break l3; }
           f(i);
         }
-        int %4 = i;
-        i = %4 + 1;
+        i = i + 1;
       }
     }
     |}]
@@ -158,10 +175,12 @@ let%expect_test "do tests its condition after the body" =
     {|
     void f(int n) {
       l1: loop {
-        if (n != 0) { break l1; }
-        int %3 = n;
-        n = %3 - 1;
-        if (%3 != 0) {} else { break l1; }
+        bool %4 = n != 0;
+        if (%4) { break l1; }
+        int %5 = n;
+        n = %5 - 1;
+        bool %6 = %5 != 0;
+        if (%6) {} else { break l1; }
       }
     }
     |}]
@@ -209,18 +228,20 @@ let%expect_test "structs and pointers" =
       B* %3 = p;
       int %2 = f(p, v);
       %3->a.n = %2;
-      B* %4 = p;
-      int %6 = %4->a.n;
-      int %5 = f(p, (void*)p);
-      %4->a.n = %6 + %5;
-      B* %8 = p;
-      B %7 = extern::g();
-      *%8 = (B){(A){p, 1}, %7.b};
-      if (p->a.next != nullptr) {}
-      B* %9 = p;
-      int %10 = %9->a.n;
-      %9->a.n = %10 + 1;
-      return %10;
+      B* %6 = p;
+      int %7 = %6->a.n;
+      void* %4 = (void*)p;
+      int %5 = f(p, %4);
+      %6->a.n = %7 + %5;
+      B* %10 = p;
+      B %8 = extern::g();
+      A %9 = (A){p, 1};
+      *%10 = (B){%9, %8.b};
+      bool %12 = p->a.next != nullptr;
+      if (%12) {}
+      int %13 = p->a.n;
+      p->a.n = %13 + 1;
+      return %13;
     }
     |}]
 
@@ -234,21 +255,27 @@ let%expect_test "elements are checked, and held when effects follow" =
     import int g(int[]);
 
     void f(int[3] a, int[] xs, int* p, int i) {
-      a[#index(i, 3)] = xs.ptr[#index(i, xs.len)] + p[i];
-      unsigned long %5 = #index(i, 3);
-      int %4 = g(xs);
-      a[%5] = %4;
-      int %6 = g(xs);
-      unsigned long %7 = #index(%6, 3);
-      a[%7] = a[%7] + 1;
-      int[] %9 = xs;
-      int %8 = i;
-      i = %8 + 1;
-      %9.ptr[#index(%8, %9.len)] = i;
-      int[2] %11;
-      %11 = (int[2]){1, 2};
-      int %10 = g((int[]){.ptr = &%11[0], .len = 2});
-      int %12 = g((int[]){.ptr = #nothing, .len = 0});
+      unsigned long %4 = #index(i, 3);
+      unsigned long %5 = #index(i, xs.len);
+      a[%4] = xs.ptr[%5] + p[i];
+      unsigned long %6 = #index(i, 3);
+      int %7 = g(xs);
+      a[%6] = %7;
+      int %8 = g(xs);
+      unsigned long %9 = #index(%8, 3);
+      a[%9] = a[%9] + 1;
+      int[] %11 = xs;
+      int %10 = i;
+      i = %10 + 1;
+      unsigned long %12 = #index(%10, %11.len);
+      %11.ptr[%12] = i;
+      int[2] %13;
+      %13 = (int[2]){1, 2};
+      int* %14 = &%13[0];
+      int[] %15 = (int[]){.ptr = %14, .len = 2};
+      g(%15);
+      int[] %16 = (int[]){.ptr = #nothing, .len = 0};
+      g(%16);
     }
     |}]
 
@@ -266,32 +293,41 @@ let%expect_test "slices" =
 
     void f(int[3] a, int[][] xs, long i, bool c) {
       int[] s;
-      s = (int[]){.ptr = &a[0], .len = 3};
-      unsigned long %5 = #slice_start(i, 3);
-      s = (int[]){.ptr = &a[%5], .len = 3 - %5};
-      int[] %6 = xs.ptr[#index(i, xs.len)];
-      unsigned long %7 = #slice_end(i, %6.len);
-      s = (int[]){.ptr = &%6.ptr[0], .len = %7};
-      int[] %10 = xs.ptr[#index(0, xs.len)];
-      long %9 = i;
-      int %8 = g(s);
-      unsigned long %11 = #slice_end(%8, %10.len);
-      unsigned long %12 = #slice_start(%9, %11);
-      s = (int[]){.ptr = &%10.ptr[%12], .len = %11 - %12};
-      int[] %14;
-      int[1] %13;
+      int* %5 = &a[0];
+      s = (int[]){.ptr = %5, .len = 3};
+      unsigned long %6 = #slice_start(i, 3);
+      unsigned long %7 = 3 - %6;
+      int* %8 = &a[%6];
+      s = (int[]){.ptr = %8, .len = %7};
+      unsigned long %9 = #index(i, xs.len);
+      unsigned long %10 = #slice_end(i, xs.ptr[%9].len);
+      int* %11 = &xs.ptr[%9].ptr[0];
+      s = (int[]){.ptr = %11, .len = %10};
+      unsigned long %12 = #index(0, xs.len);
+      int[] %15 = xs.ptr[%12];
+      long %14 = i;
+      int %13 = g(s);
+      unsigned long %16 = #slice_end(%13, %15.len);
+      unsigned long %17 = #slice_start(%14, %16);
+      unsigned long %18 = %16 - %17;
+      int* %19 = &%15.ptr[%17];
+      s = (int[]){.ptr = %19, .len = %18};
+      int[] %23;
+      int[1] %20;
       if (c) {
-        %13 = (int[1]){1};
-        %14 = (int[]){.ptr = &%13[0], .len = 1};
+        %20 = (int[1]){1};
+        int* %21 = &%20[0];
+        %23 = (int[]){.ptr = %21, .len = 1};
       } else {
-        %14 = (int[]){.ptr = &a[0], .len = 3};
+        int* %22 = &a[0];
+        %23 = (int[]){.ptr = %22, .len = 3};
       }
-      s = %14;
-      int %17 = g(s);
-      int %18 = %17;
-      int[3] %15 = m();
-      int[3] %16 = %15;
-      #discard(%18 + %16[#index(i, 3)]);
+      s = %23;
+      int %24 = g(s);
+      int[3] %25 = m();
+      int[3] %26 = %25;
+      unsigned long %27 = #index(i, 3);
+      int %28 = %24 + %26[%27];
     }
     |}]
 
@@ -304,12 +340,16 @@ let%expect_test "string literals" =
     import int extern::puts(char*);
 
     void f(char[] s, int i) {
-      int %2 = extern::puts(c"a");
-      f((char[]){.ptr = c"ab", .len = 2}, 1);
+      extern::puts(c"a");
+      char[] %2 = (char[]){.ptr = c"ab", .len = 2};
+      f(%2, 1);
       char[] %3 = (char[]){.ptr = c"ab", .len = 2};
-      #discard(%3.ptr[#index(i, %3.len)]);
+      unsigned long %4 = #index(i, %3.len);
       char[] t;
-      t = (s.len == 0) ? (char[]){.ptr = c"", .len = 0} : s;
+      bool %6 = s.len == 0;
+      char[] %7;
+      if (%6) { %7 = (char[]){.ptr = c"", .len = 0}; } else { %7 = s; }
+      t = %7;
     }
     |}]
 
@@ -338,56 +378,57 @@ let%expect_test "volatile" =
     int f(int* p, S* s, int** q, int n) {
       int %4 = read volatile *p;
       write volatile *p = 1;
-      int* %5 = p;
-      int %6 = read volatile *%5;
-      int %8 = %6;
-      int %7 = read volatile *p;
-      write volatile *%5 = %8 + %7;
-      int* %9 = p;
-      int %10 = read volatile *%9;
-      write volatile *%9 = %10 + 1;
-      int* %11 = p;
-      int %13 = read volatile *%11;
-      int %12 = %13 + 1;
-      write volatile *%11 = %12;
-      n = %12;
-      int %15 = n;
+      int %6 = read volatile *p;
+      int %5 = read volatile *p;
+      int %7 = %6 + %5;
+      write volatile *p = %7;
+      int %8 = read volatile *p;
+      int %9 = %8 + 1;
+      write volatile *p = %9;
+      int %10 = read volatile *p;
+      int %11 = %10 + 1;
+      write volatile *p = %11;
+      n = %11;
+      int %12 = read volatile *p;
+      int %13 = %12 * n;
+      n = n + %13;
       int %14 = read volatile *p;
-      n = %15 + (%14 * n);
-      int %18 = read volatile *p;
-      bool %19;
-      if (%18 > 0) {
-        int %17 = read volatile *p;
-        %19 = %17 < 5;
+      bool %16 = %14 > 0;
+      bool %17;
+      if (%16) {
+        int %15 = read volatile *p;
+        %17 = %15 < 5;
       } else {
-        %19 = false;
+        %17 = false;
       }
-      int %20;
-      if (%19) {
-        int %16 = read volatile *p;
-        %20 = %16;
+      int %19;
+      if (%17) {
+        int %18 = read volatile *p;
+        %19 = %18;
       } else {
-        %20 = 3;
+        %19 = 3;
       }
-      n = %20;
-      l21: loop {
-        int %23 = read volatile *p;
-        if (%23 != 0) {} else { break l21; }
+      n = %19;
+      l20: loop {
+        int %22 = read volatile *p;
+        bool %23 = %22 != 0;
+        if (%23) {} else { break l20; }
       }
-      S* %24 = s;
-      unsigned long %25 = #index(n, 4);
-      int %26 = read volatile %24->c[%25];
-      write volatile %24->c[%25] = %26 - 1;
+      unsigned long %24 = #index(n, 4);
+      int %25 = read volatile s->c[%24];
+      int %26 = %25 - 1;
+      write volatile s->c[%24] = %26;
       S copy;
       S %28 = read volatile *s;
       copy = %28;
       int x;
       write volatile x = 1;
-      int* %31 = read volatile *q;
-      int %32 = read volatile *%31;
-      int %33 = %32;
-      int %30 = read volatile x;
-      return (%33 + %30) + copy.a;
+      int* %30 = read volatile *q;
+      int %31 = read volatile *%30;
+      int %32 = read volatile x;
+      int %33 = %31 + %32;
+      int %34 = %33 + copy.a;
+      return %34;
     }
     |}]
 
@@ -406,56 +447,47 @@ let%expect_test "what is deferred is at each exit, after the value" =
   [%expect
     {|
     int f(int a) {
-      if (a > 0) {
-        int %4 = a;
+      bool %2 = a > 0;
+      if (%2) {
+        int %5 = a;
         {
-          int b%1;
-          b%1 = a;
-          int %2 = f(b%1);
+          int b%3;
+          b%3 = a;
+          f(b%3);
         }
-        {
-          int %3 = f(1);
-          a = %3;
-        }
-        return %4;
+        int %4 = f(1);
+        a = %4;
+        return %5;
       }
-      l5: loop {
-        if (a < 0) {} else { break l5; }
-        l6: {
-          {
-            if (a == -2) {
-              {
-                int %7 = a;
-                a = %7 + 1;
-              }
-              break l6;
-            }
-            if (a == -3) {
-              {
-                int %8 = a;
-                a = %8 + 1;
-              }
-              break l5;
-            }
-            int %9 = a;
-            a = %9 + 1;
+      l6: loop {
+        bool %8 = a < 0;
+        if (%8) {} else { break l6; }
+        l7: {
+          bool %10 = a == -2;
+          if (%10) {
+            a = a + 1;
+            break l7;
           }
+          bool %12 = a == -3;
+          if (%12) {
+            a = a + 1;
+            break l6;
+          }
+          a = a + 1;
         }
       }
       {
-        int b%10;
-        b%10 = a;
-        int %11 = f(b%10);
+        int b%13;
+        b%13 = a;
+        f(b%13);
       }
-      {
-        int %12 = f(1);
-        a = %12;
-      }
+      int %14 = f(1);
+      a = %14;
       return 3;
     }
 
     void g() {
-      int %13 = f(1);
+      f(1);
     }
     |}]
 
@@ -472,7 +504,8 @@ let%expect_test "a block is kept if a variable in it would last longer" =
         a = n;
         f(a);
       }
-      if (n != 0) {
+      bool %3 = n != 0;
+      if (%3) {
         int b;
         b = n;
         f(b);
@@ -514,13 +547,26 @@ let%expect_test
     type S = struct { int; int[2][3]; };
 
     int f(S* s, int a, int b) {
-      if (a < 0) {
-        return (0 - a) * (b + 1);
-      } else if (!(a < b)) {
-        return ~(a + b);
+      bool %4 = a < 0;
+      if (%4) {
+        int %5 = 0 - a;
+        int %6 = b + 1;
+        int %7 = %5 * %6;
+        return %7;
+      }
+      bool %8 = a < b;
+      bool %9 = !%8;
+      if (%9) {
+        int %10 = a + b;
+        int %11 = ~%10;
+        return %11;
       } else {
-        s->a = s->m[#index(1, 2)][#index(a, 3)];
-        return (int)(long)a;
+        unsigned long %12 = #index(1, 2);
+        unsigned long %13 = #index(a, 3);
+        s->a = s->m[%12][%13];
+        long %14 = (long)a;
+        int %15 = (int)%14;
+        return %15;
       }
     }
     |}]
@@ -577,6 +623,10 @@ let%expect_test "an arrow is one dereference" =
 
     int f(S* p, S** q) {
       p->a = (*q)->a;
-      return p->next!->next!->a + p->both[#index(1, 2)]->a;
+      S* %2 = p->next!;
+      S* %3 = %2->next!;
+      unsigned long %4 = #index(1, 2);
+      int %5 = %3->a + p->both[%4]->a;
+      return %5;
     }
     |}]

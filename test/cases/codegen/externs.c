@@ -7,7 +7,7 @@ extern void clam_externs_newline();
 extern int clam_externs_last();
 
 void clam_externs_newline() {
-    int clam_0_tmp = clam_extern_putchar(10);
+    clam_extern_putchar(10);
 }
 
 int clam_externs_last() {
