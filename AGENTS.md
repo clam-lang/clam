@@ -36,6 +36,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 - Prefer pattern matching to `fst`/`snd`. Name results with records, not tuples of three or more.
 - Prefer typed errors to string errors when code will inspect them.
 - Represent "absent" with an option or a variant, never a sentinel.
+- Write a string of several lines as `{|...|}`, also as a format string, and not with `\n` and `\` in it. A `\n` at the end of a string of one line is fine.
 - Put code needed by more than one library in a shared library; don't copy it.
 - Don't search a list for each item of something that can grow: use a `Set` or a `Map`. `List.mem`, `List.assoc` and the like do not compile (`lib/stdx/list.mli`). Match on a few fixed values instead, and use `List.exists` for a list that is always short.
 - **No dead code.** Everything in the repository is used by the compiler or its tools now: no module, function, constructor, field, parameter or dependency that nothing uses, none kept for later, and no code that is commented out. A change that removes the last use of something removes the thing too. The compiler does not warn about an unused `val` in an `.mli`, so search for its uses.
