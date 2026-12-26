@@ -490,6 +490,7 @@ A coercion is a conversion the compiler inserts. These are all of them, besides 
 - `"hello"` has type `const char[]`. It is a slice of 5 elements with static storage duration, and no NUL follows it.
 - `c"hello"` has type `const char*` and points to the 6 bytes of a C23 string literal, including the terminating NUL.
 - A string literal with an encoding prefix is likewise a slice with static storage duration and no terminator. `u8"..."` has type `const char8_t[]`, `u"..."` `const char16_t[]`, `U"..."` `const char32_t[]` and `L"..."` `const wchar_t[]`.
+- `u8'a'` is a `char8_t`, `u'a'` a `char16_t`, `U'a'` a `char32_t` and `L'a'` a `wchar_t`, as in C23 (6.4.4.5). A character constant must be one character that is one element in the encoding of its prefix (see below), so `'ab'`, `'é'`, `u8'é'` and `u'😀'` are errors, also where C23 leaves the value to the implementation. `u'é'` is 233.
 - The text is encoded as UTF-8, or as UTF-16 or UTF-32 for elements of 16 or 32 bits. A numeric escape gives one element, whose type must have its value. An escape sequence that C23 does not list is an error.
 
 ### Braced initializers

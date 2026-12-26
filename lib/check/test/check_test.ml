@@ -72,6 +72,20 @@ let%expect_test "integer literals and character constants" =
     i#8 = 39
     |}]
 
+let%expect_test "character constants with a prefix" =
+  show
+    {|char8_t a = u8'a'; char8_t b = u8'\xff'; char16_t c = u'é';
+      char32_t d = U'😀'; wchar_t e = L'é'; char16_t f = u'\xD800';|};
+  [%expect
+    {|
+    a#0 = 97
+    b#1 = 255
+    c#2 = 233
+    d#3 = 128512
+    e#4 = 233
+    f#5 = 55296
+    |}]
+
 let%expect_test "a literal takes the type that is required" =
   show "bool a = 1; bool b = 0; int c = true ? 1 : 2; bool d = 1 == true;";
   [%expect {|

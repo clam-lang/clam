@@ -1,0 +1,18 @@
+extern int putchar(int c);
+
+void show(bool holds) { putchar(holds ? 'y' : 'n'); }
+
+int main() {
+    show(u8'\xff' == 255);
+    show(u8'a' - 98 < 0);
+    show(u'\xffff' == 65535);
+    show(u'é' == 233);
+    show(u'a' - 98 < 0);
+    show(U'😀' == 0x1F600);
+    show(U'a' - 98 > 0);
+    show(U'\xffffffff' > 0);
+    show(L'é' == 233);
+    show(L'\xffffffff' == -1);
+    putchar('\n');
+    return 0;
+}

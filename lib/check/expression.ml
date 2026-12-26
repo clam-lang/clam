@@ -50,14 +50,22 @@ let string_literal : Token.t -> string_literal option = function
   | { kind = String { prefix; text }; _ } -> Some { prefix; text }
   | _ -> None
 
+(* The type of an element of a string with this prefix. *)
+let unit_type (st : State.t) : Token.string_prefix -> Integer.t = function
+  | Plain | C_string -> Plain_char st.target.char
+  | Utf8 -> Ranked (Char, Unsigned)
+  | Utf16 -> Ranked (Short, Unsigned)
+  | Utf32 -> Ranked (Int, Unsigned)
+  | Wide -> st.target.wchar
+
 let literal (st : State.t) l =
   let tokens = Expr_lit.tokens l in
   match List.map (fun (t : Token.t) -> t.kind) tokens with
   | [ Int_const text ] -> Number (Literal.integer text)
   | [ Float_const text ] ->
       Number (Literal.floating text ~long_double:st.target.long_double)
-  | [ Char_const text ] ->
-      Number (Literal.character text ~char:(Plain_char st.target.char))
+  | [ Char_const { prefix; text } ] ->
+      Number (Literal.character text ~prefix ~unit_type:(unit_type st prefix))
   | [ True ] -> Boolean true
   | [ False ] -> Boolean false
   | [ Nullptr ] -> Null_pointer
@@ -82,20 +90,6 @@ let number st e : Literal.t -> Typed.expr = function
   | Not_implemented what ->
       reject st e (fun span -> Diagnostic.not_implemented span what)
 
-let string_element (st : State.t) : Token.string_prefix -> Integer.t = function
-  | Plain | C_string -> Plain_char st.target.char
-  | Utf8 -> Ranked (Char, Unsigned)
-  | Utf16 -> Ranked (Short, Unsigned)
-  | Utf32 -> Ranked (Int, Unsigned)
-  | Wide -> st.target.wchar
-
-let text_width element : Text.width =
-  match Integer.width element with
-  | 8 -> Bits8
-  | 16 -> Bits16
-  | 32 -> Bits32
-  | _ -> failwith "a character of another width"
-
 (* Each literal is decoded alone, so that an escape ends with it. *)
 let units_of width strings =
   strings
@@ -106,7 +100,7 @@ let units_of width strings =
   |> Result.map List.rev
 
 let string_of_prefix st e prefix strings =
-  let element = string_element st prefix in
+  let element = unit_type st prefix in
   let slot =
     Ty.qualify
       { Ty.unqualified with constness = Const }
@@ -117,7 +111,7 @@ let string_of_prefix st e prefix strings =
     | C_string -> Pointer slot
     | Plain | Utf8 | Utf16 | Utf32 | Wide -> Slice slot
   in
-  match units_of (text_width element) strings with
+  match units_of (Text.width_of element) strings with
   | Ok units -> typed (Text units) ty
   | Error error -> reject st e (fun span -> Errors.text span error)
 

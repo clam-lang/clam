@@ -27,9 +27,10 @@ val floating : string -> long_double:Floating.extended -> t
 (** From the constant as it is written: ["1.5e3f"], ["0x1p-2"]. [long_double] is
     what the target has that type be. *)
 
-val character : string -> char:Integer.t -> t
-(** From the constant as it is written, with its quotes. It is an `int` with the
-    value it has as a [char], which is the type given. *)
+val character : string -> prefix:Token.string_prefix -> unit_type:Integer.t -> t
+(** From the text between the quotes. [unit_type] is the type of an element of a
+    string with that prefix. The constant has that type too, or without a prefix
+    is an `int` with the value it has as a `char` (6.4.4.5). *)
 
 val integer_type : whole -> Integer.t option
 (** The type C gives it. [None] if it is too large for any. *)

@@ -1,0 +1,32 @@
+module stdio = #include "<stdio.h>";
+
+type Letter = enum { ACUTE = u'é', AFTER_ACUTE, FACE = U'😀' };
+
+char8_t utf8 = u8'\xff';
+char16_t utf16 = u'é';
+char32_t utf32 = U'😀';
+wchar_t wide = L'é';
+char32_t named = U'\U0001F600';
+int[u8'\3'] three = { 1, 2, 3 };
+char16_t[2] pair = { u'a', u'\xffff' };
+
+int kind(char32_t c) {
+    switch (c) {
+        case U'a': return 1;
+        case u'é': return 2;
+        case U'😀': return 3;
+        default: return 4;
+    }
+}
+
+int main() {
+    stdio::printf(c"%d %d %u %d\n", utf8, utf16, utf32, (int)wide);
+    int[] slice = three;
+    stdio::printf(c"%d %d %d\n", named == utf32, (int)slice.len, pair[1]);
+    stdio::printf(c"%d %d %d\n", (int)ACUTE, (int)AFTER_ACUTE, (int)FACE);
+    stdio::printf(c"%d %d %d %d\n", kind(U'a'), kind(utf16), kind(utf32), kind(u'b'));
+    auto local = u'a';
+    local += 65536 - u'a';
+    stdio::printf(c"%d\n", local);
+    return 0;
+}

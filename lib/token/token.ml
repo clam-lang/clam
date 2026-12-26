@@ -14,7 +14,9 @@ let pp_string_prefix ppf prefix =
 let text ~name = function
   | Ident (Name s) -> name s
   | Ident (Malformed written) -> written
-  | Int_const s | Float_const s | Char_const s -> s
+  | Int_const s | Float_const s -> s
+  | Char_const { prefix; text } ->
+      Format.asprintf "%a'%s'" pp_string_prefix prefix text
   | String { prefix; text } ->
       Format.asprintf "%a\"%s\"" pp_string_prefix prefix text
   | Macro_name (Name written | Malformed written) ->

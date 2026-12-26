@@ -239,8 +239,11 @@ and token st = parse
       { let start = Lexing.lexeme_start lexbuf in
         undecided_prefix st (Span.make start (start + String.length prefix)) prefix;
         Tok (string st Token.C_string (lexeme_span lexbuf) lexbuf) }
-  | encoding? '\''
-      { Tok (char st (lexeme_span lexbuf) lexbuf) }
+  | '\'' { Tok (char st Token.Plain (lexeme_span lexbuf) lexbuf) }
+  | "u8'" { Tok (char st Token.Utf8 (lexeme_span lexbuf) lexbuf) }
+  | "u'" { Tok (char st Token.Utf16 (lexeme_span lexbuf) lexbuf) }
+  | "U'" { Tok (char st Token.Utf32 (lexeme_span lexbuf) lexbuf) }
+  | "L'" { Tok (char st Token.Wide (lexeme_span lexbuf) lexbuf) }
   | name as s { Tok (ident s) }
   | '`' { Tok (Token.Ident (raw st (Lexing.lexeme_start lexbuf) lexbuf)) }
   | hash (name as s) { Tok (Token.Macro_name (Name s)) }
@@ -322,15 +325,17 @@ and string st prefix opening = parse
       { unterminated_string st (from opening.Span.start lexbuf);
         Token.String { prefix; text = text st (from opening.Span.stop lexbuf) } }
 
-and char st opening = parse
+(* As for [string]. *)
+and char st prefix opening = parse
   | '\''
       { if Lexing.lexeme_start lexbuf = opening.Span.stop then
           empty_char st (from opening.Span.start lexbuf);
-        Token.Char_const (text st (from opening.Span.start lexbuf)) }
-  | '\\' [^ '\n'] | [^ '\'' '\\' '\n']+ { char st opening lexbuf }
+        Token.Char_const
+          { prefix; text = text st (Span.make opening.Span.stop (Lexing.lexeme_start lexbuf)) } }
+  | '\\' [^ '\n'] | [^ '\'' '\\' '\n']+ { char st prefix opening lexbuf }
   | ""
       { unterminated_char st (from opening.Span.start lexbuf);
-        Token.Char_const (text st (from opening.Span.start lexbuf)) }
+        Token.Char_const { prefix; text = text st (from opening.Span.stop lexbuf) } }
 
 and raw st start = parse
   | (name as s) '`' { Token.Name s }

@@ -5,9 +5,18 @@ type error =
   | Too_large of string
   | Not_a_character of string
   | Not_utf8
+  | Several_characters
+  | Several_units of string
 
 let ( let* ) = Result.bind
 let bits = function Bits8 -> 8 | Bits16 -> 16 | Bits32 -> 32
+
+let width_of element =
+  match Integer.width element with
+  | 8 -> Bits8
+  | 16 -> Bits16
+  | 32 -> Bits32
+  | _ -> failwith "a character of another width"
 
 let encoded width character =
   let buffer = Buffer.create 4 in
@@ -46,7 +55,8 @@ let digits is_digit ?(limit = max_int) text start =
   in
   String.sub text start (go 0)
 
-type escape = { units : int list; next : int }
+(* What one character or escape gives, and where the next starts. *)
+type decoded = { units : int list; next : int }
 
 let numeric width ~written ~next digits =
   match Z.of_string digits with
@@ -103,20 +113,29 @@ let escape width text start =
     | 'U' -> universal width text start ~length:8
     | _ -> unknown 2
 
+(* The character or the escape at [start]. *)
+let character_at width text start =
+  if text.[start] = '\\' then escape width text start
+  else
+    let decoded = String.get_utf_8_uchar text start in
+    if Uchar.utf_decode_is_valid decoded then
+      let units = encoded width (Uchar.utf_decode_uchar decoded) in
+      Ok { units; next = start + Uchar.utf_decode_length decoded }
+    else Error Not_utf8
+
 let units width text =
   let rec from start =
     if start >= String.length text then Ok []
     else
-      let* { units; next } =
-        if text.[start] = '\\' then escape width text start
-        else
-          let decoded = String.get_utf_8_uchar text start in
-          if Uchar.utf_decode_is_valid decoded then
-            let units = encoded width (Uchar.utf_decode_uchar decoded) in
-            Ok { units; next = start + Uchar.utf_decode_length decoded }
-          else Error Not_utf8
-      in
+      let* { units; next } = character_at width text start in
       let* rest = from next in
       Ok (units @ rest)
   in
   from 0
+
+let single_unit width text =
+  let* { units; next } = character_at width text 0 in
+  match units with
+  | _ when next < String.length text -> Error Several_characters
+  | [ unit ] -> Ok unit
+  | _ -> Error (Several_units text)

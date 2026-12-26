@@ -1,0 +1,30 @@
+int two_bytes = 'é';
+char8_t two_bytes_utf8 = u8'é';
+char16_t two_units = u'😀';
+int named = '\u00e9';
+int several = 'ab';
+char16_t several_wide = u'ab';
+wchar_t combining = L'é';
+int large = '\x100';
+char8_t large_utf8 = u8'\400';
+char16_t large_utf16 = u'\x10000';
+char32_t large_utf32 = U'\x100000000';
+char32_t surrogate = U'\uD800';
+wchar_t unknown = L'\q';
+
+int* plain_type = 'a';
+int* utf8_type = u8'a';
+int* utf16_type = u'a';
+int* utf32_type = U'a';
+
+char8_t narrowed = u'Ā';
+
+void f(char8_t c) {
+    switch (c) {
+        case u8'a': break;
+        case 'a': break;
+        case u'é': break;
+        case u'Ā': break;
+        default: break;
+    }
+}
