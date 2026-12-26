@@ -4,7 +4,7 @@ let timeout = 15.
 type arguments = {
   clamc : string;
   clam : string;
-  command : string;
+  command : Command.t;
   file : string;
   id : string;
   keep : string list;
@@ -23,22 +23,22 @@ let flags file =
    built with one job, so that the order of its errors is always the same. *)
 let invocation { clamc; clam; command; _ } ~build_dir =
   match command with
-  | "parse" -> (clamc, [ "-fparse-only" ])
-  | "resolve" -> (clamc, [ "-fresolve-only" ])
-  | "check" -> (clamc, [ "-fsyntax-only"; "-fverify-intermediate-code" ])
-  | "lower" -> (clamc, [ "--emit-core"; "-fverify-intermediate-code" ])
-  | "compile" -> (clamc, [ "-fverify-intermediate-code" ])
-  | "run" ->
+  | Parse -> (clamc, [ "-fparse-only" ])
+  | Resolve -> (clamc, [ "-fresolve-only" ])
+  | Check -> (clamc, [ "-fsyntax-only"; "-fverify-intermediate-code" ])
+  | Lower -> (clamc, [ "--emit-core"; "-fverify-intermediate-code" ])
+  | Compile -> (clamc, [ "-fverify-intermediate-code" ])
+  | Run ->
       ( clam,
         [ "run"; "-fverify-intermediate-code"; "-j1"; "--build-dir"; build_dir ]
       )
-  | _ ->
-      invalid_arg
-        "run_case: COMMAND is parse, resolve, check, lower, compile or run"
 
 (* Whether the case stops before there is any C. Then it is also compiled, only
    to see that the compiler does not crash on it. *)
-let stops_early = function "parse" | "resolve" | "check" -> true | _ -> false
+let stops_early : Command.t -> bool = function
+  | Parse | Resolve | Check -> true
+  | Lower | Compile | Run -> false
+
 let is_hex = function '0' .. '9' | 'a' .. 'f' -> true | _ -> false
 
 (* A part of a name, between two `_`. *)
@@ -72,7 +72,7 @@ let () =
   let ({ command; file; id; keep; _ } as arguments) =
     match Sys.args with
     | clamc :: clam :: command :: file :: id :: keep ->
-        { clamc; clam; command; file; id; keep }
+        { clamc; clam; command = Command.of_string command; file; id; keep }
     | _ -> invalid_arg "run_case: CLAMC CLAM COMMAND FILE ID KEEP..."
   in
   let stdout_file = Format.asprintf "%s.stdout.actual" id
@@ -125,7 +125,7 @@ let () =
     let line =
       match status with
       | Unix.WEXITED 0 -> None
-      | WEXITED 2 when not (String.equal command "run") -> None
+      | WEXITED 2 when command <> Run -> None
       | WEXITED code -> Some (Format.asprintf "exit status %d\n" code)
       | WSIGNALED _ | WSTOPPED _ -> Some "killed by a signal\n"
     in
@@ -139,7 +139,7 @@ let () =
   if stops_early command then (
     let nowhere = Unix.openfile "/dev/null" [ O_WRONLY ] 0 in
     let program, args =
-      invocation { arguments with command = "compile" } ~build_dir
+      invocation { arguments with command = Compile } ~build_dir
     in
     record_failure
       (run_command ~stdout:nowhere ~stderr:nowhere (absolute program)
@@ -150,7 +150,7 @@ let () =
   Sys.chdir cwd;
   Unix.close o;
   Unix.close e;
-  if String.equal command "compile" then make_portable ~directory stdout_file;
+  if command = Compile then make_portable ~directory stdout_file;
   outputs
   |> List.iter (fun (ext, f) ->
       if (Unix.stat f).st_size = 0 && not (List.exists (String.equal ext) keep)
