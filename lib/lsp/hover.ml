@@ -25,15 +25,16 @@ let value name ({ kind; _ } : Interface.value) =
       Format.asprintf "%a %s" Ty.pp_slot slot name
   | Constant c -> constant name c
 
-let field ({ name; slot; _ } : Ty.field) =
+let member ({ name; slot; _ } : Ty.member) =
   Format.asprintf "    %a%s;" Ty.pp_slot slot
     (Option.fold ~none:"" ~some:(Format.asprintf " %s") name)
 
 let body keyword (types : Interface.t) id =
-  let fields =
-    Ty.members types.structs id |> List.map (fun (_, member) -> field member)
+  let members =
+    Ty.members types.structs id
+    |> List.map (fun (_, declared) -> member declared)
   in
-  String.concat "\n" (((keyword ^ " {") :: fields) @ [ "}" ])
+  String.concat "\n" (((keyword ^ " {") :: members) @ [ "}" ])
 
 let type_ types name (slot : Ty.slot) =
   let definition =

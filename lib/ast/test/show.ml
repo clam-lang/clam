@@ -159,15 +159,16 @@ and either_type_s = function
 and alignas_s a = form "alignas" [ opt operand_s (Alignas.operand a) ]
 
 and member_s = function
-  | Member_fields m ->
+  | Member_declaration m ->
       form "member"
         ((attrs_s (Member.attributes m) :: List.map alignas_s (Member.alignas m))
-        @ (opt type_s (Member.ty m) :: List.map field_s (Member.fields m)))
+        @ opt type_s (Member.ty m)
+          :: List.map member_declarator_s (Member.declarators m))
   | Member_static_assert s -> static_assert_s s
   | Member_error _ -> "<error>"
 
-and field_s f =
-  match (Field.name f, Field.width f) with
+and member_declarator_s f =
+  match (Member_declarator.name f, Member_declarator.width f) with
   | name, Some w -> form ":" [ Option.fold ~none:"_" ~some:text name; expr_s w ]
   | name, None -> tok name
 
@@ -228,8 +229,8 @@ and expr_s = function
   | Expr_index i ->
       form "index"
         [ opt expr_s (Expr_index.base i); opt expr_s (Expr_index.index i) ]
-  | Expr_field f ->
-      form "." [ opt expr_s (Expr_field.base f); tok (Expr_field.name f) ]
+  | Expr_member f ->
+      form "." [ opt expr_s (Expr_member.base f); tok (Expr_member.name f) ]
   | Expr_slice s ->
       form "slice"
         [

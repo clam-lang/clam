@@ -68,12 +68,14 @@ let of_type structs =
         known := Body_id.Map.add id layout !known;
         layout
   and of_body : Ty.body -> t = function
-    | Members { fields; packing } -> List.map (field packing) fields |> in_order
-    | Alternatives { fields; packing } ->
-        List.map (field packing) fields |> in_one_place
+    | Members { members; packing } ->
+        List.map (member packing) members |> in_order
+    | Alternatives { members; packing } ->
+        List.map (member packing) members |> in_one_place
     | Cases { tag; cases } ->
-        in_order [ of_integer tag; List.map (field None) cases |> in_one_place ]
-  and field packing ({ slot; bits; _ } : Ty.field) =
+        in_order
+          [ of_integer tag; List.map (member None) cases |> in_one_place ]
+  and member packing ({ slot; bits; _ } : Ty.member) =
     let ty =
       Option.fold ~none:slot.ty ~some:(fun (b : Ty.bits) -> b.laid_out_as) bits
     in

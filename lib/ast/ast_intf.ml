@@ -38,7 +38,7 @@ module Types = struct
   type ty_tag = [ `Ty_tag ] node
   type ty_typeof = [ `Ty_typeof ] node
   type member = [ `Member ] node
-  type field = [ `Field ] node
+  type member_declarator = [ `Member_declarator ] node
   type enumerator = [ `Enumerator ] node
   type pointer_suffix = [ `Pointer_suffix ] node
   type optional_suffix = [ `Optional_suffix ] node
@@ -75,7 +75,7 @@ module Types = struct
   type expr_cond = [ `Expr_cond ] node
   type expr_call = [ `Expr_call ] node
   type expr_index = [ `Expr_index ] node
-  type expr_field = [ `Expr_field ] node
+  type expr_member = [ `Expr_member ] node
   type expr_slice = [ `Expr_slice ] node
   type expr_sizeof = [ `Expr_sizeof ] node
   type expr_alignof = [ `Expr_alignof ] node
@@ -158,7 +158,7 @@ module Types = struct
     | Expr_cond of expr_cond
     | Expr_call of expr_call
     | Expr_index of expr_index
-    | Expr_field of expr_field
+    | Expr_member of expr_member
     | Expr_slice of expr_slice
     | Expr_sizeof of expr_sizeof
     | Expr_alignof of expr_alignof
@@ -260,7 +260,7 @@ module Types = struct
     | For_nothing
 
   type member_item =
-    | Member_fields of member
+    | Member_declaration of member
     | Member_static_assert of static_assert
     | Member_error of error
 
@@ -552,15 +552,15 @@ module type TYPE_VIEWS = sig
     val alignas : member -> alignas list
     val ty : member -> type_ option
 
-    val fields : member -> field list
+    val declarators : member -> member_declarator list
     (** Empty for an anonymous struct or union member. *)
   end
 
-  module Field : sig
-    val name : field -> Token.t option
+  module Member_declarator : sig
+    val name : member_declarator -> Token.t option
     (** [None] for an unnamed bit-field. *)
 
-    val width : field -> expr option
+    val width : member_declarator -> expr option
   end
 
   module Ty_enum : sig
@@ -775,9 +775,9 @@ module type EXPR_VIEWS = sig
     val index : expr_index -> expr option
   end
 
-  module Expr_field : sig
-    val base : expr_field -> expr option
-    val name : expr_field -> Token.t option
+  module Expr_member : sig
+    val base : expr_member -> expr option
+    val name : expr_member -> Token.t option
   end
 
   module Expr_slice : sig

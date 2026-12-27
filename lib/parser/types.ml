@@ -487,7 +487,7 @@ module Make (E : EXPR) (D : DECL) = struct
       let kind = type_kind st in
       let ty = { first; last = position st } in
       if not (at st Token.Semi && needs_no_name st kind ~specifier) then
-        fields st ~ty;
+        member_declarators st ~ty;
       expect_semi st;
       finish st m C.Member)
 
@@ -500,19 +500,19 @@ module Make (E : EXPR) (D : DECL) = struct
         true
     | (Function_type | Other_type), _, _ -> false
 
-  and fields st ~ty =
-    field st ~ty;
+  and member_declarators st ~ty =
+    member_declarator st ~ty;
     while eat st Token.Comma do
-      field st ~ty
+      member_declarator st ~ty
     done
 
-  and field st ~ty =
+  and member_declarator st ~ty =
     let m = open_ st in
     (match (declared_name st (Member ty), nth st 0) with
     | Named, _ | Unnamed, Token.Colon -> ()
     | Unnamed, _ -> expected_member_name st);
     if eat st Token.Colon then E.constant_expr st;
-    finish st m C.Field
+    finish st m C.MemberDeclarator
 
   and enumerator_list st =
     if at st Token.LBrace then (

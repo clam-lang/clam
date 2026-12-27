@@ -513,7 +513,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     if at st Token.Arrow then arrow_operator st;
     advance st;
     expect_member_name st;
-    close st m C.EField
+    close st m C.EMember
 
   (* `x?.m`, which the language does not have *)
   and optional_member st lhs =

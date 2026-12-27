@@ -96,7 +96,7 @@ let body env id =
 
 let body_of env = function
   | Adt id -> body env id
-  | Slice element -> Struct (Core_type.slice_fields element)
+  | Slice element -> Struct (Core_type.slice_members element)
   | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
     | Abstract _ | Array _ ) as ty ->
       expect_kind "a struct, a union, or an enum union" ty
@@ -113,20 +113,20 @@ let nth list index =
   | None -> disagrees "there is no member %d" index
 
 (* A bit-field can be laid out as another integer type than its own. *)
-let expect_in_field field found =
-  match field with
+let expect_in_member declared found =
+  match declared with
   | Whole ty | Bits { ty = Bool as ty; _ } -> expect ty found
   | Bits _ -> expect_integer found
   | Padding _ -> disagrees "padding is not a member"
 
 let expect_member_of body ({ index; is_bit_field; _ } : member) found =
-  let field =
+  let declared =
     match body with
-    | Struct fields | Union fields -> nth fields index
+    | Struct members | Union members -> nth members index
     | Enum_union { payloads; _ } -> Whole (nth payloads index)
   in
-  expect_in_field field found;
-  match (field, is_bit_field) with
+  expect_in_member declared found;
+  match (declared, is_bit_field) with
   | Whole _, false | (Bits _ | Padding _), true -> ()
   | Whole _, true -> disagrees "the member is not a bit-field"
   | (Bits _ | Padding _), false -> disagrees "the member is a bit-field"
@@ -154,10 +154,10 @@ let expect_case env outer case ~tag ~payload:found ~check =
 
 let is_member = function Whole _ | Bits _ -> true | Padding _ -> false
 
-(* The fields that a struct has a value for. *)
-let fields env ty =
+(* The members that a struct has a value for. *)
+let members env ty =
   match body_of env ty with
-  | Struct fields -> List.filter is_member fields
+  | Struct members -> List.filter is_member members
   | Union _ | Enum_union _ -> expect_kind "a struct" ty
 
 let iter_pairs ~what f expected found =
@@ -269,7 +269,7 @@ let constant env = function
 let aggregate env part = function
   | Make_struct (ty, values) ->
       let values = List.map part values in
-      iter_pairs ~what:"members" expect_in_field (fields env ty) values
+      iter_pairs ~what:"members" expect_in_member (members env ty) values
   | Make_union { id; member; value } ->
       expect_member_of (expect_union env id) member (part value)
   | Make_case { id; case; tag; payload } ->

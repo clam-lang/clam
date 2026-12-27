@@ -180,7 +180,7 @@ tcp::connect(addr);
 - The search is C's: a plain name is looked up relative to the including file, and may start with `./`; a name in angle brackets, `"<std/io>"`, through the paths in the build configuration.
 - A module is identified by its resolved file. Including it from several places gives the same module, with the same types, and it is compiled once.
 - There is no global module tree and no other way to refer to a module in another file. Directories do not nest by themselves: `net.clm` containing `module tcp = #include "net/tcp";` is what makes `net::tcp` exist.
-- Module paths are written with `::`. `.` is only for fields and method calls, so a local variable never hides a module. Module names are lower case.
+- Module paths are written with `::`. `.` is only for members and method calls, so a local variable never hides a module. Module names are lower case.
 - Modules and module types each have their own name space, as in OCaml, so a module `string` and a variable `string` can coexist. Types still share a name space with functions and variables. There is no real choice: C does the same for typedef names, so imported headers rely on it, and it is what makes `sizeof(x)`, `typeof(x)` and a macro argument unambiguous when the operand can be either a type or an expression.
 - Includes cannot form a cycle.
 - A functor's body must be available wherever it is applied, so a library that exports a functor ships its source or a compiled form of it, not only a `.clmi`.
@@ -231,7 +231,7 @@ v.push(1);            // vec::push(&v, 1), with T inferred as int
 swap(&x, &y);
 ```
 
-- **A type parameter is opaque.** Inside the definition a `T` can be stored, copied, passed, pointed to and measured with `sizeof`. Nothing else: no arithmetic, comparison, field access or method calls.
+- **A type parameter is opaque.** Inside the definition a `T` can be stored, copied, passed, pointed to and measured with `sizeof`. Nothing else: no arithmetic, comparison, member access or method calls.
 - **Checked once.** Because the body cannot depend on what `T` is, it is type checked at the definition, and no error can appear only at some use.
 - **Inferred.** Type arguments are found by matching argument types against parameter types, and from the type the result is used as: `int* p = alloc(a);`. They are written explicitly only when neither determines them.
 - **Explicit type arguments follow Rust.** Where a type is expected they are written plainly, `Vec<int>`. In an expression, `<` after a name is always less-than, so type arguments need `::` first: `alloc::<int>(a)`. The list is complete or absent; `auto` stands for one to infer, `map::<int, auto>(&v, f)`, as C23's `auto` already means "infer this type".
@@ -377,7 +377,7 @@ type Handler = void(Request* req, Response* res)*;    // named
 - Parameter names in the type are optional.
 - A function's name used as a value is a pointer to it, and `&f` and `*f` are the same pointer, as in C.
 - A function pointer does not convert to `void*`, as in C.
-- A function type without the `*` is not a value type, as in C. It has no size and cannot be the type of a variable, parameter, field or return value. It only appears as what a function pointer points to.
+- A function type without the `*` is not a value type, as in C. It has no size and cannot be the type of a variable, parameter, member or return value. It only appears as what a function pointer points to.
 - `foo(a, b) * c;` is a declaration under the declaration-wins rule.
 
 ### Slices and strings

@@ -684,7 +684,7 @@ let either t node =
 
 (* Structs and unions *)
 
-type member = { field : Ty.field; span : Source.Span.t }
+type declared_member = { member : Ty.member; span : Source.Span.t }
 
 let laid_out_as (ty : Ty.t) : Ty.t option =
   match ty with
@@ -744,36 +744,39 @@ let bit_field t kind slot node width =
       ignore (not_implemented t node "bit-fields are");
       None
   | (Struct_body | Union_body), Some span -> (
-      let name = Option.bind (Field.name node) Token.name in
+      let name = Option.bind (Member_declarator.name node) Token.name in
       match (bits t ~name slot width, name) with
       | Some bits, Some _ ->
           Some
             {
-              field = { name; slot; bits = Some bits; is_unaligned = false };
+              member = { name; slot; bits = Some bits; is_unaligned = false };
               span;
             }
       | Some bits, None ->
           let slot = Ty.mutable_ slot.ty in
           Some
             {
-              field = { name; slot; bits = Some bits; is_unaligned = false };
+              member = { name; slot; bits = Some bits; is_unaligned = false };
               span;
             }
       (* It is still a member, so that its uses are not reported. *)
       | None, Some _ ->
           let slot = Ty.mutable_ Error in
           Some
-            { field = { name; slot; bits = None; is_unaligned = false }; span }
+            { member = { name; slot; bits = None; is_unaligned = false }; span }
       | None, None -> None)
 
 let member t kind slot node =
-  match (Field.width node, Option.map Token.name (Field.name node)) with
+  match
+    ( Member_declarator.width node,
+      Option.map Token.name (Member_declarator.name node) )
+  with
   | Some width, _ -> bit_field t kind slot node width
   | None, Some (Some name) ->
       span node
       |> Option.map (fun span ->
           {
-            field =
+            member =
               { name = Some name; slot; bits = None; is_unaligned = false };
             span;
           })
@@ -804,7 +807,7 @@ let anonymous t kind slot node =
   | (Struct_body | Union_body), Some _, Some span ->
       [
         {
-          field = { name = None; slot; bits = None; is_unaligned = false };
+          member = { name = None; slot; bits = None; is_unaligned = false };
           span;
         };
       ]
@@ -818,24 +821,24 @@ let members t kind = function
       ignore (not_implemented t node "`static_assert` is");
       []
   | Member_error _ -> []
-  | Member_fields node -> (
+  | Member_declaration node -> (
       List.iter (report t) (Annotation.attributes (Member.attributes node));
       List.iter (report t) (Annotation.alignas (Member.alignas node));
       let slot =
         Member.ty node
         |> Option.fold ~none:(Ty.mutable_ Error) ~some:(member_type t kind)
       in
-      match Member.fields node with
+      match Member.declarators node with
       | [] -> anonymous t kind slot node
-      | fields -> List.filter_map (member t kind slot) fields)
+      | declarators -> List.filter_map (member t kind slot) declarators)
 
 (* The names that a body declares, each once, with those in its anonymous
    members. One that is declared twice in an anonymous member is reported for
    its own body. *)
 let rec declared_names = function
   | Member_static_assert _ | Member_error _ -> []
-  | Member_fields node -> (
-      match (Member.fields node, anonymous_body node) with
+  | Member_declaration node -> (
+      match (Member.declarators node, anonymous_body node) with
       | [], Some body ->
           Ty_struct.members body
           |> List.concat_map declared_names
@@ -843,11 +846,12 @@ let rec declared_names = function
               if String.Map.mem name names then names
               else String.Map.add name span names)
           |> String.Map.bindings
-      | fields, _ ->
-          fields
-          |> List.filter_map (fun field ->
+      | declarators, _ ->
+          declarators
+          |> List.filter_map (fun node ->
               match
-                (Option.and_then Token.name (Field.name field), span field)
+                ( Option.and_then Token.name (Member_declarator.name node),
+                  span node )
               with
               | Some name, Some span -> Some (name, span)
               | _ -> None))
@@ -867,18 +871,18 @@ let report_repeated t members =
 
 (* The type of a member that has the struct in it becomes [Error], so that
    nothing after this meets a value with no end. *)
-let without_itself t id { field; span } : Ty.field =
-  if Ty.holds_by_value t.structs id field.slot.ty then (
+let without_itself t id { member; span } : Ty.member =
+  if Ty.holds_by_value t.structs id member.slot.ty then (
     report t (contains_itself span);
-    { field with slot = Ty.mutable_ Error })
-  else field
+    { member with slot = Ty.mutable_ Error })
+  else member
 
-let define t { id; kind; _ } fields =
+let define t { id; kind; _ } members =
   let body : Ty.body =
     match kind with
-    | Struct_body -> Members { fields; packing = None }
-    | Union_body -> Alternatives { fields; packing = None }
-    | Enum_union_body { tag } -> Cases { tag; cases = fields }
+    | Struct_body -> Members { members; packing = None }
+    | Union_body -> Alternatives { members; packing = None }
+    | Enum_union_body { tag } -> Cases { tag; cases = members }
   in
   t.structs <- Body_id.Map.add id body t.structs
 
@@ -900,7 +904,7 @@ let rec elaborate_waiting t done_ =
       let members = List.concat_map (members t body.kind) body.members in
       report_repeated t body.members;
       check_tags t body.kind members;
-      define t body (List.map (fun member -> member.field) members);
+      define t body (List.map (fun { member; _ } -> member) members);
       elaborate_waiting t ((body, members) :: done_)
 
 (* What has a type that is too large in it is not reported again. *)
@@ -913,7 +917,7 @@ let check_array_size t layout_of { whole; element; span } =
 let check_body_size t layout_of (ty, members) =
   let largest =
     members
-    |> List.map (fun { field; span } -> (layout_of field.slot.ty, span))
+    |> List.map (fun { member; span } -> (layout_of member.slot.ty, span))
     |> List.fold ~init:None (fun largest (layout, span) ->
         match largest with
         | Some ((other : Layout.t), _) when Z.geq other.size layout.Layout.size
@@ -945,10 +949,10 @@ let finish t =
   |> List.map (fun (body, members) ->
       let members =
         members
-        |> List.map (fun member ->
-            { member with field = without_itself t body.id member })
+        |> List.map (fun declared ->
+            { declared with member = without_itself t body.id declared })
       in
-      define t body (List.map (fun member -> member.field) members);
+      define t body (List.map (fun { member; _ } -> member) members);
       (type_of_body body, members))
   |> check_sizes t;
   let declared = List.rev t.declared in

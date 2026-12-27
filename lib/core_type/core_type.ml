@@ -12,7 +12,7 @@ let element = function
   | Adt _ | Abstract _ ->
       failwith "the elements of another type"
 
-let slice_fields element =
+let slice_members element =
   [ Whole (Pointer element); Whole (Integer Integer.size) ]
 
 let signature = function

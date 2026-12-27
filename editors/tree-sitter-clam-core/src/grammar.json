@@ -988,7 +988,7 @@
               "members": [
                 {
                   "type": "SYMBOL",
-                  "name": "field"
+                  "name": "member_declarator"
                 },
                 {
                   "type": "REPEAT",
@@ -1001,7 +1001,7 @@
                       },
                       {
                         "type": "SYMBOL",
-                        "name": "field"
+                        "name": "member_declarator"
                       }
                     ]
                   }
@@ -1019,7 +1019,7 @@
         }
       ]
     },
-    "field": {
+    "member_declarator": {
       "type": "CHOICE",
       "members": [
         {
@@ -2661,7 +2661,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "e_field"
+          "name": "e_member"
         },
         {
           "type": "SYMBOL",
@@ -3142,7 +3142,7 @@
         }
       ]
     },
-    "e_field": {
+    "e_member": {
       "type": "CHOICE",
       "members": [
         {

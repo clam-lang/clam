@@ -250,13 +250,13 @@ type adt = {
 }
 
 and body =
-  | Struct of field list
-  | Union of field list
+  | Struct of member_decl list
+  | Union of member_decl list
   | Enum_union of { tag : Integer.t; payloads : ty list }
       (** laid out as a struct of the tag and an unnamed union of the payloads
       *)
 
-and field =
+and member_decl =
   | Whole of ty
   | Bits of { ty : ty; width : int }
   | Padding of { ty : ty; width : int }  (** a bit-field that is no member *)

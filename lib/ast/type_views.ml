@@ -28,7 +28,7 @@ module Ty_struct = struct
   let members = members
 end
 
-module Field = struct
+module Member_declarator = struct
   let name = ident
   let width n = n |> after Token.Colon |> first expr
 end
@@ -37,7 +37,7 @@ module Member = struct
   let attributes = attributes
   let alignas = children Cst.Alignas
   let ty n = child Cst.Type n
-  let fields = children Cst.Field
+  let declarators = children Cst.MemberDeclarator
 end
 
 module Enumerator = struct
@@ -269,6 +269,7 @@ module Type = struct
   and enumerators_of members =
     members
     |> List.concat_map (function
-      | Member_fields m -> Member.ty m |> Option.fold ~none:[] ~some:enumerators
+      | Member_declaration m ->
+          Member.ty m |> Option.fold ~none:[] ~some:enumerators
       | Member_static_assert _ | Member_error _ -> [])
 end

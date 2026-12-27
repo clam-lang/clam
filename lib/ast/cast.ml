@@ -41,7 +41,7 @@ let expr_syntax = function
   | Expr_cond n -> syntax n
   | Expr_call n -> syntax n
   | Expr_index n -> syntax n
-  | Expr_field n -> syntax n
+  | Expr_member n -> syntax n
   | Expr_slice n -> syntax n
   | Expr_sizeof n -> syntax n
   | Expr_alignof n -> syntax n
@@ -141,7 +141,7 @@ let category (n : Node.t) =
   | Cst.ECond -> Expr (Expr_cond (view n))
   | Cst.ECall -> Expr (Expr_call (view n))
   | Cst.EIndex -> Expr (Expr_index (view n))
-  | Cst.EField -> Expr (Expr_field (view n))
+  | Cst.EMember -> Expr (Expr_member (view n))
   | Cst.ESlice -> Expr (Expr_slice (view n))
   | Cst.ESizeof -> Expr (Expr_sizeof (view n))
   | Cst.EAlignof -> Expr (Expr_alignof (view n))
@@ -152,11 +152,11 @@ let category (n : Node.t) =
   | Cst.File | Cst.Variable | Cst.TypeParams | Cst.TypeParam | Cst.ParamList
   | Cst.Param | Cst.Variadic | Cst.AttrSpec | Cst.Attr | Cst.AttrArgs
   | Cst.Alignas | Cst.Path | Cst.TypeArgs | Cst.AutoArg | Cst.MemberList
-  | Cst.Member | Cst.Field | Cst.EnumeratorList | Cst.Enumerator | Cst.ArgList
-  | Cst.InitItem | Cst.Designator | Cst.NeutralIndex | Cst.NeutralArgs
-  | Cst.MacroArgs | Cst.CondHeader | Cst.CaseClause | Cst.CaseLabel
-  | Cst.CasePattern | Cst.ForHeader | Cst.ForList | Cst.ModuleBody
-  | Cst.FunctorParams | Cst.FunctorParam | Cst.ModuleAscription
+  | Cst.Member | Cst.MemberDeclarator | Cst.EnumeratorList | Cst.Enumerator
+  | Cst.ArgList | Cst.InitItem | Cst.Designator | Cst.NeutralIndex
+  | Cst.NeutralArgs | Cst.MacroArgs | Cst.CondHeader | Cst.CaseClause
+  | Cst.CaseLabel | Cst.CasePattern | Cst.ForHeader | Cst.ForList
+  | Cst.ModuleBody | Cst.FunctorParams | Cst.FunctorParam | Cst.ModuleAscription
   | Cst.TypeBindings | Cst.TypeBinding | Cst.ModuleArgs | Cst.ModuleCase
   | Cst.UsingNames ->
       Part
@@ -190,7 +190,7 @@ let module_expr n =
   | Expr (Expr_macro m) -> Some (Me_macro m)
   | Expr
       ( Expr_lit _ | Expr_path _ | Expr_paren _ | Expr_prefix _ | Expr_postfix _
-      | Expr_binary _ | Expr_cond _ | Expr_call _ | Expr_index _ | Expr_field _
+      | Expr_binary _ | Expr_cond _ | Expr_call _ | Expr_index _ | Expr_member _
       | Expr_slice _ | Expr_sizeof _ | Expr_alignof _ | Expr_compound _
       | Expr_cast _ | Expr_braced _ | Expr_error _ )
   | Decl _ | Whole_type _ | Specifier _ | Suffix _ | Stmt _ | Either _
@@ -252,7 +252,7 @@ let member_item n =
   match category n with
   | Error_tree e -> Some (Member_error e)
   | Decl (Decl_static_assert s) -> Some (Member_static_assert s)
-  | Part -> of_kind Cst.Member n |> Option.map (fun m -> Member_fields m)
+  | Part -> of_kind Cst.Member n |> Option.map (fun m -> Member_declaration m)
   | Decl
       ( Decl_type _ | Decl_var _ | Decl_fn _ | Decl_macro _ | Decl_attr _
       | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ )

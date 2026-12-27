@@ -217,8 +217,8 @@ let define_value definition value =
   in
   { value with kind }
 
-let define_field definition (field : Ty.field) =
-  { field with slot = Ty.define definition field.slot }
+let define_member definition (member : Ty.member) =
+  { member with slot = Ty.define definition member.slot }
 
 (* Whether a C function, or a function type shared with C, takes or returns an
    abstract type by value. *)
@@ -430,7 +430,7 @@ let read target module_ origin ~declared ~included ~constant file =
     Elaborate.structs elaborate
     |> Symbol.Body_id.Map.filter (fun id _ ->
         is_own (Symbol.Body_id.module_ id))
-    |> Symbol.Body_id.Map.map (Ty.map_fields (define_field definition))
+    |> Symbol.Body_id.Map.map (Ty.map_members (define_member definition))
   in
   let enums =
     Elaborate.enums elaborate

@@ -324,7 +324,7 @@ let too_many_members span ty =
     (Format.asprintf "too many values for `%a`" Ty.pp ty)
 
 (* Why empty braces are not enough, or that they are. *)
-let zero_note (without_zero : Ty.field option) : Diagnostic.note =
+let zero_note (without_zero : Ty.member option) : Diagnostic.note =
   match without_zero with
   | None -> Help "use `{}` to make every member zero"
   | Some { name = None; _ } -> failwith "an anonymous member with no zero"

@@ -375,7 +375,7 @@ struct {} c;|xx};
               Member
                 Type
                   TyBasic 'int'
-                Field 'x'
+                MemberDeclarator 'x'
                 ';'
               Member
                 Type
@@ -383,7 +383,7 @@ struct {} c;|xx};
                     Path 'Node'
                   PointerSuffix '*'
                   OptionalSuffix '?'
-                Field 'next'
+                MemberDeclarator 'next'
                 ';'
               '}'
         Variable 'a'
@@ -397,12 +397,12 @@ struct {} c;|xx};
               Member
                 Type
                   TyBasic 'int'
-                Field 'i'
+                MemberDeclarator 'i'
                 ';'
               Member
                 Type
                   TyBasic 'float'
-                Field 'f'
+                MemberDeclarator 'f'
                 ';'
               '}'
         Variable 'b'
@@ -440,12 +440,12 @@ let%expect_test "members: bit-fields, lists, anonymous members" =
               Member
                 Type
                   TyBasic 'unsigned'
-                Field
+                MemberDeclarator
                   'a'
                   ':'
                   ELit '3'
                 ','
-                Field
+                MemberDeclarator
                   'b'
                   ':'
                   ELit '5'
@@ -453,7 +453,7 @@ let%expect_test "members: bit-fields, lists, anonymous members" =
               Member
                 Type
                   TyBasic 'int'
-                Field
+                MemberDeclarator
                   ':'
                   ELit '0'
                 ';'
@@ -466,7 +466,7 @@ let%expect_test "members: bit-fields, lists, anonymous members" =
                       Member
                         Type
                           TyBasic 'int'
-                        Field 'x'
+                        MemberDeclarator 'x'
                         ';'
                       '}'
                 ';'
@@ -484,7 +484,7 @@ let%expect_test "members: bit-fields, lists, anonymous members" =
                   ')'
                 Type
                   TyBasic 'char'
-                Field 'c'
+                MemberDeclarator 'c'
                 ';'
               StaticAssert
                 'static_assert'
@@ -576,18 +576,18 @@ type S = enum union : unsigned char { int a; };|xx};
                 Type
                   TyName
                     Path 'Circle'
-                Field 'circle'
+                MemberDeclarator 'circle'
                 ';'
               Member
                 Type
                   TyName
                     Path 'Rect'
-                Field 'rect'
+                MemberDeclarator 'rect'
                 ';'
               Member
                 Type
                   TyBasic 'void'
-                Field 'none'
+                MemberDeclarator 'none'
                 ';'
               '}'
         ';'
@@ -607,7 +607,7 @@ type S = enum union : unsigned char { int a; };|xx};
               Member
                 Type
                   TyBasic 'int'
-                Field 'a'
+                MemberDeclarator 'a'
                 ';'
               '}'
         ';'
@@ -768,13 +768,13 @@ type Box<T>;
                 Type
                   TyName
                     Path 'T'
-                Field 'first'
+                MemberDeclarator 'first'
                 ';'
               Member
                 Type
                   TyName
                     Path 'U'
-                Field 'second'
+                MemberDeclarator 'second'
                 ';'
               '}'
         ';'
@@ -1424,7 +1424,7 @@ let%expect_test "more declaration or expression" =
             ';'
           ExprStmt
             EBinary
-              EField
+              EMember
                 EPath
                   Path 'a'
                 '.'
@@ -1564,7 +1564,7 @@ let%expect_test "more declaration or expression" =
                   Member
                     Type
                       TyBasic 'int'
-                    Field 'a'
+                    MemberDeclarator 'a'
                     ';'
                   '}'
             Variable 's'
@@ -2078,7 +2078,7 @@ let%expect_test "loops" =
                   EPath
                     Path 'p'
                   '='
-                  EField
+                  EMember
                     EPath
                       Path 'p'
                     '.'
@@ -2224,7 +2224,7 @@ let%expect_test "switch" =
                 CasePattern '.' 'rect' '(' '*' 'r' ')'
                 ':'
               AssignStmt
-                EField
+                EMember
                   EPath
                     Path 'r'
                   '.'
@@ -2946,9 +2946,9 @@ auto e = xs[i][j];|xx};
           'a'
           '='
           EPostfix
-            EField
+            EMember
               EPostfix
-                EField
+                EMember
                   EIndex
                     ECall
                       EPath
@@ -3241,7 +3241,7 @@ auto h = alignof(T[4]) + alignof(struct { int a; });|xx};
           '='
           ESizeof
             'sizeof'
-            EField
+            EMember
               ECompound
                 '('
                 TypeOrExpr
@@ -3297,7 +3297,7 @@ auto h = alignof(T[4]) + alignof(struct { int a; });|xx};
                     Member
                       Type
                         TyBasic 'int'
-                      Field 'a'
+                      MemberDeclarator 'a'
                       ';'
                     '}'
               ')'
@@ -3645,7 +3645,7 @@ auto g = &(f(x)){};|xx};
         Variable
           'd'
           '='
-          EField
+          EMember
             ECompound
               '('
               Type
@@ -3656,7 +3656,7 @@ auto g = &(f(x)){};|xx};
                     Member
                       Type
                         TyBasic 'int'
-                      Field 'x'
+                      MemberDeclarator 'x'
                       ';'
                     '}'
               ')'
@@ -3957,13 +3957,13 @@ int f() {
               Member
                 Type
                   TyBasic 'int'
-                Field 'a'
+                MemberDeclarator 'a'
                 ';'
               ErrorTree '#else'
               Member
                 Type
                   TyBasic 'int'
-                Field 'b'
+                MemberDeclarator 'b'
                 ';'
               ErrorTree '#endif'
               '}'
@@ -4030,7 +4030,7 @@ void f() {
         Block
           '{'
           AssignStmt
-            EField
+            EMember
               EPath
                 Path 'p'
               '->'
@@ -4200,7 +4200,7 @@ auto c = (T)1 + (T)"s" + (m::T)!x + (f(x))~y;|xx};
                   ELit '0'
                   ']'
               '+'
-              EField
+              EMember
                 EParen
                   '('
                   EPath
@@ -4493,14 +4493,14 @@ type T = struct { int a[2]; int (*cb)(); };|xx};
               Member
                 Type
                   TyBasic 'int'
-                Field
+                MemberDeclarator
                   'a'
                   ErrorTree '[' '2' ']'
                 ';'
               Member
                 Type
                   TyBasic 'int'
-                Field
+                MemberDeclarator
                   ErrorTree '(' '*' 'cb' ')' '(' ')'
                 ';'
               '}'
@@ -4540,7 +4540,7 @@ enum union u { int a; } e;|xx};
               Member
                 Type
                   TyBasic 'int'
-                Field 'x'
+                MemberDeclarator 'x'
                 ';'
               '}'
         Variable 'b'
@@ -4575,7 +4575,7 @@ enum union u { int a; } e;|xx};
               Member
                 Type
                   TyBasic 'int'
-                Field 'a'
+                MemberDeclarator 'a'
                 ';'
               '}'
         Variable 'e'
@@ -4783,7 +4783,7 @@ int(int, ..., int)* u;|xx};
               Member
                 Type
                   TyBasic 'int'
-                Field 'x'
+                MemberDeclarator 'x'
                 ErrorTree 'int' 'y'
                 ';'
               '}'
@@ -4798,12 +4798,12 @@ int(int, ..., int)* u;|xx};
               Member
                 Type
                   TyBasic 'int'
-                Field
+                MemberDeclarator
                 ';'
               Member
                 Type
                   TyBasic 'float'
-                Field
+                MemberDeclarator
               '}'
         Variable 't'
         ';'
@@ -4957,7 +4957,7 @@ T g<int>(T x);|xx};
               Member
                 Type
                   TyBasic 'int'
-                Field
+                MemberDeclarator
                   ErrorTree 'if'
                 ';'
               '}'
@@ -5063,7 +5063,7 @@ let%expect_test "end of file inside a struct" =
               Member
                 Type
                   TyBasic 'int'
-                Field 'a'
+                MemberDeclarator 'a'
                 ';'
     t:1:26: error: expected `}`, found the end of the file
     |}]

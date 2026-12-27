@@ -87,11 +87,13 @@ let of_import = function
   | Import_header types -> types
 
 let of_variable ({ ty; value; _ } : variable) = ty :: of_static value
-let ty_of_field = function Whole ty | Bits { ty; _ } | Padding { ty; _ } -> ty
+
+let ty_of_member = function
+  | Whole ty | Bits { ty; _ } | Padding { ty; _ } -> ty
 
 let members_of { body; _ } =
   match body with
-  | Struct members | Union members -> List.map ty_of_field members
+  | Struct members | Union members -> List.map ty_of_member members
   | Enum_union { tag; payloads } -> Integer tag :: payloads
 
 let written { adts; imports; variables; functions; file = _; headers = _ } =

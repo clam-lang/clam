@@ -190,8 +190,8 @@ module.exports = grammar({
 
     member_list: ($) => seq('{', repeat(choice($.member, $.static_assert)), '}'),
     member: ($) =>
-      seq(optional($._attrs), repeat($.alignas), $.type, commaSep($.field), ';'),
-    field: ($) =>
+      seq(optional($._attrs), repeat($.alignas), $.type, commaSep($.member_declarator), ';'),
+    member_declarator: ($) =>
       choice(
         seq(field('name', $.identifier), optional(seq(':', field('width', $._expression)))),
         seq(':', field('width', $._expression)),
@@ -315,7 +315,7 @@ module.exports = grammar({
         $.e_call,
         $.e_index,
         $.e_slice,
-        $.e_field,
+        $.e_member,
         $.e_postfix,
       ),
 
@@ -349,7 +349,7 @@ module.exports = grammar({
         ']',
       ),
 
-    e_field: ($) =>
+    e_member: ($) =>
       seq($._postfix_operand, '.', field('member', $.identifier)),
 
     e_postfix: ($) => seq($._postfix_operand, choice('++', '--', '!')),

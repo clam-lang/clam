@@ -581,7 +581,7 @@ void f() {
               (identifier)
               (identifier)))
           (assign_stmt
-            (e_field
+            (e_member
               (e_path
                 (path
                   (identifier)))

@@ -78,10 +78,6 @@
         "named": true
       },
       {
-        "type": "e_field",
-        "named": true
-      },
-      {
         "type": "e_index",
         "named": true
       },
@@ -91,6 +87,10 @@
       },
       {
         "type": "e_macro",
+        "named": true
+      },
+      {
+        "type": "e_member",
         "named": true
       },
       {
@@ -932,10 +932,6 @@
             "named": true
           },
           {
-            "type": "e_field",
-            "named": true
-          },
-          {
             "type": "e_index",
             "named": true
           },
@@ -945,6 +941,10 @@
           },
           {
             "type": "e_macro",
+            "named": true
+          },
+          {
+            "type": "e_member",
             "named": true
           },
           {
@@ -1060,72 +1060,6 @@
     }
   },
   {
-    "type": "e_field",
-    "named": true,
-    "fields": {
-      "member": {
-        "multiple": false,
-        "required": true,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          }
-        ]
-      }
-    },
-    "children": {
-      "multiple": false,
-      "required": true,
-      "types": [
-        {
-          "type": "e_braced",
-          "named": true
-        },
-        {
-          "type": "e_call",
-          "named": true
-        },
-        {
-          "type": "e_compound",
-          "named": true
-        },
-        {
-          "type": "e_field",
-          "named": true
-        },
-        {
-          "type": "e_index",
-          "named": true
-        },
-        {
-          "type": "e_lit",
-          "named": true
-        },
-        {
-          "type": "e_macro",
-          "named": true
-        },
-        {
-          "type": "e_paren",
-          "named": true
-        },
-        {
-          "type": "e_path",
-          "named": true
-        },
-        {
-          "type": "e_postfix",
-          "named": true
-        },
-        {
-          "type": "e_slice",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
     "type": "e_index",
     "named": true,
     "fields": {
@@ -1157,10 +1091,6 @@
           "named": true
         },
         {
-          "type": "e_field",
-          "named": true
-        },
-        {
           "type": "e_index",
           "named": true
         },
@@ -1170,6 +1100,10 @@
         },
         {
           "type": "e_macro",
+          "named": true
+        },
+        {
+          "type": "e_member",
           "named": true
         },
         {
@@ -1250,6 +1184,72 @@
     }
   },
   {
+    "type": "e_member",
+    "named": true,
+    "fields": {
+      "member": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "e_braced",
+          "named": true
+        },
+        {
+          "type": "e_call",
+          "named": true
+        },
+        {
+          "type": "e_compound",
+          "named": true
+        },
+        {
+          "type": "e_index",
+          "named": true
+        },
+        {
+          "type": "e_lit",
+          "named": true
+        },
+        {
+          "type": "e_macro",
+          "named": true
+        },
+        {
+          "type": "e_member",
+          "named": true
+        },
+        {
+          "type": "e_paren",
+          "named": true
+        },
+        {
+          "type": "e_path",
+          "named": true
+        },
+        {
+          "type": "e_postfix",
+          "named": true
+        },
+        {
+          "type": "e_slice",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "e_paren",
     "named": true,
     "fields": {},
@@ -1304,10 +1304,6 @@
           "named": true
         },
         {
-          "type": "e_field",
-          "named": true
-        },
-        {
           "type": "e_index",
           "named": true
         },
@@ -1317,6 +1313,10 @@
         },
         {
           "type": "e_macro",
+          "named": true
+        },
+        {
+          "type": "e_member",
           "named": true
         },
         {
@@ -1418,10 +1418,6 @@
           "named": true
         },
         {
-          "type": "e_field",
-          "named": true
-        },
-        {
           "type": "e_index",
           "named": true
         },
@@ -1431,6 +1427,10 @@
         },
         {
           "type": "e_macro",
+          "named": true
+        },
+        {
+          "type": "e_member",
           "named": true
         },
         {
@@ -1525,32 +1525,6 @@
           "named": true
         }
       ]
-    }
-  },
-  {
-    "type": "field",
-    "named": true,
-    "fields": {
-      "name": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "identifier",
-            "named": true
-          }
-        ]
-      },
-      "width": {
-        "multiple": false,
-        "required": false,
-        "types": [
-          {
-            "type": "_expression",
-            "named": true
-          }
-        ]
-      }
     }
   },
   {
@@ -2088,7 +2062,7 @@
           "named": true
         },
         {
-          "type": "field",
+          "type": "member_declarator",
           "named": true
         },
         {
@@ -2096,6 +2070,32 @@
           "named": true
         }
       ]
+    }
+  },
+  {
+    "type": "member_declarator",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "width": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "_expression",
+            "named": true
+          }
+        ]
+      }
     }
   },
   {

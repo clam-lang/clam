@@ -464,7 +464,7 @@ let pp_function module_ globals ppf { symbol; params; result; body } =
     (pp_commas (pp_param naming))
     params (pp_body naming) body
 
-let pp_field naming ppf = function
+let pp_member_decl naming ppf = function
   | Whole ty -> pp_ty naming ppf ty
   | Bits { ty; width } -> Format.fprintf ppf "%a : %d" (pp_ty naming) ty width
   | Padding { ty; width } ->
@@ -475,11 +475,11 @@ let pp_adt_definition naming ppf { id; body; packing = _ } =
   match body with
   | Struct members ->
       Format.fprintf ppf "type %a = struct { %a};" (pp_adt naming) id
-        (pp_members (pp_field naming))
+        (pp_members (pp_member_decl naming))
         members
   | Union members ->
       Format.fprintf ppf "type %a = union { %a};" (pp_adt naming) id
-        (pp_members (pp_field naming))
+        (pp_members (pp_member_decl naming))
         members
   | Enum_union { tag; payloads } ->
       Format.fprintf ppf "type %a = enum union : %a { %a};" (pp_adt naming) id

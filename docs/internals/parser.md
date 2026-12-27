@@ -154,7 +154,7 @@ Where both fit, the type wins, so a macro argument or operand `a < b > (c)` is t
 
 Each is reported with what to write, and read far enough that the next mistake is still found:
 
-- `p->x` is read as `p.x`, with the `->` left in the `EField`, where the views do not show it.
+- `p->x` is read as `p.x`, with the `->` left in the `EMember`, where the views do not show it.
 - `x?.m` is read as an operand and three tokens in an error tree. `?.` is not a token, so `a?.5:b` keeps its C meaning.
 - `T*??` is read as a type with a second `?`, which is reported. `p ?? q` never starts a type: only what could not be an expression can be followed by `??` in one.
 - `f<int>(x)`: `<` then a keyword that only a type starts with is reported as type arguments with no `::`. With a named type, `f<T>(x)` is two comparisons.
@@ -253,7 +253,7 @@ Type
 | `char* const*` | pointer to `const` pointer to `char` |
 | `const char[]` | slice of `const char` |
 
-A `Member` of a `struct`, `union` or `enum union` body is a type and then `Field`s, each a name, a name and a bit-field width, or a width alone. A member with no field is reported, unless its type is a `struct` or `union` body and nothing else: C23's anonymous member. The body of an `enum` or an `enum union` must not be empty.
+A `Member` of a `struct`, `union` or `enum union` body is a type and then `MemberDeclarator`s, each a name, a name and a bit-field width, or a width alone. A member with no declarator is reported, unless its type is a `struct` or `union` body and nothing else: C23's anonymous member. The body of an `enum` or an `enum union` must not be empty.
 
 A qualifier after the last bracket of a run applies to the whole run. A qualifier between two brackets (`int[3] const [4]`) is rejected: the spec does not say whether it ends the run.
 

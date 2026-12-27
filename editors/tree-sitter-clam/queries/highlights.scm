@@ -29,18 +29,18 @@
 
 (fn_decl name: (identifier) @function)
 (param name: (identifier) @variable.parameter)
-(field name: (identifier) @property)
+(member_declarator name: (identifier) @property)
 (enumerator name: (identifier) @constant)
 (attr prefix: (identifier) @attribute)
 (attr name: (identifier) @attribute)
 
 ; Expressions
 
-(e_field member: (identifier) @property)
+(e_member member: (identifier) @property)
 (designator member: (identifier) @property)
 (case_pattern case: (identifier) @property)
 (e_call function: (e_path (path (identifier) @function.call .)))
-(e_call function: (e_field member: (identifier) @function.method.call))
+(e_call function: (e_member member: (identifier) @function.method.call))
 
 (macro_name) @function.macro
 ((macro_name) @keyword.import

@@ -15,7 +15,7 @@ type member = {
   is_bit_field : bool;
   range : Integer.range option;
       (** the values that a bit-field has, if they are not all of its type's *)
-  is_unaligned : bool;  (** as in {!Ty.field} *)
+  is_unaligned : bool;  (** as in {!Ty.member} *)
 }
 (** Of a struct, by its place among the members. *)
 

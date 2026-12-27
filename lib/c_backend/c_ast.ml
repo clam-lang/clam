@@ -40,9 +40,9 @@ and expr =
   | Call of expr * expr list
   | Member of expr * string
   | Index of expr * expr
-  | Compound of ty * field list  (** `(ty){...}` *)
+  | Compound of ty * init_item list  (** `(ty){...}` *)
 
 (** What a variable can start as. Braces are not an expression in C. *)
-and init = Value of expr | Braces of field list
+and init = Value of expr | Braces of init_item list
 
-and field = { designator : string option; init : init }
+and init_item = { designator : string option; init : init }
