@@ -371,9 +371,13 @@ let%expect_test "an expression of C's" =
   with_body src
     (evaluate (pointer_to (unqualified (Integer int))) Pointer_to_place);
   [%expect {| ok |}];
+  let signature = { params = []; result = Void; is_variadic = false } in
+  with_body src (evaluate (Function_pointer signature) Pointer_to_place);
+  [%expect
+    {| f#0: expected a pointer to a value, found `void()*` in `void()* %9 = #place("level()");` |}];
   with_body src (evaluate (Integer int) Pointer_to_place);
   [%expect
-    {| f#0: expected a pointer, found `int` in `int %9 = #place("level()");` |}]
+    {| f#0: expected a pointer to a value, found `int` in `int %9 = #place("level()");` |}]
 
 let%expect_test "a call that gives a `void`" =
   let src = "void g() {} void f() { g(); }" in

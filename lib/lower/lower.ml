@@ -90,14 +90,19 @@ let gives : Interface.gives -> Core.gives = function
   | Place -> Pointer_to_place
   | Value -> Value
 
+let expression_text ({ linkage; _ } : Interface.value) =
+  match linkage with
+  | C_header { text; _ } -> text
+  | Native | C_symbol -> failwith "an expression of C's that no header has"
+
 (* A macro that stands for an expression is a function to [Check]. *)
 let call_by_name st symbol args result : Core.stmt_kind =
-  match (use st symbol, args) with
-  | ( { kind = Expression { gives = given; _ }; linkage = C_header { text; _ } },
-      [] ) ->
-      Evaluate_c { result; text; gives = gives given }
-  | { kind = Expression _; _ }, _ -> failwith "arguments for a macro"
-  | _ ->
+  let value = use st symbol in
+  match (value.kind, args) with
+  | Expression { gives = given; _ }, [] ->
+      Evaluate_c { result; text = expression_text value; gives = gives given }
+  | Expression _, _ :: _ -> failwith "arguments for an expression of C's"
+  | (Function _ | Variable _ | Constant _), _ ->
       Call { result; callee = Constant (pointer_to_function st symbol); args }
 
 (* A module's variable, and what it holds. *)
