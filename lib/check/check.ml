@@ -62,13 +62,14 @@ let sized st node ty =
   | None -> ty
 
 let function_ st module_ decl : Typed.fn option =
-  match (Fn_decl.body decl, top_level st module_ (Fn_decl.name decl)) with
-  | Some block, Some (symbol, Function { params; result; _ })
+  let name = Fn_decl.name decl in
+  match (Fn_decl.body decl, name, top_level st module_ name) with
+  | Some block, Some { span; _ }, Some (symbol, Function { params; result; _ })
     when List.compare_lengths params (Fn_decl.params decl) = 0 ->
       let sized_param p ty = sized st (Param.ty p) ty |> param st module_ p in
       let params = List.map2 sized_param (Fn_decl.params decl) params in
       let result = sized st (Fn_decl.result decl) result in
-      Some { symbol; params; result; body = body st ~result block }
+      Some { symbol; params; result; body = body st ~result block; span }
   | _ -> None
 
 let constant st span value =
@@ -79,16 +80,20 @@ let constant st span value =
       None
 
 let variable st module_ v : Typed.variable option =
-  match (top_level st module_ (Variable.name v), Variable.initializer_ v) with
-  | Some (_, Variable _), None ->
+  let name = Variable.name v in
+  match (name, top_level st module_ name, Variable.initializer_ v) with
+  | _, Some (_, Variable _), None ->
       report_at st (span v) Errors.no_initializer;
       None
-  | Some (symbol, Variable { ty; _ }), Some e ->
+  | Some { span; _ }, Some (symbol, Variable { ty; _ }), Some e ->
       let value = Expression.expr st ~expected:ty e in
       Cst.Node.span (expr_syntax e)
       |> Option.and_then (fun span -> constant st span value)
-      |> Option.map (fun value -> { Typed.symbol; ty; value })
-  | Some (_, (Function _ | Constant _ | Expression _)), _ | None, _ -> None
+      |> Option.map (fun value -> { Typed.symbol; ty; value; span })
+  | _, Some (_, (Function _ | Constant _ | Expression _)), _
+  | None, _, _
+  | _, None, _ ->
+      None
 
 let is_extern (token : Token.t) =
   match token.kind with Extern -> true | _ -> false

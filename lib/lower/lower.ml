@@ -6,14 +6,15 @@ type values = Interface.value Symbols.t
 
 type state = {
   module_ : Symbol.Module_id.t;
-  mutable next_index : int;  (** of a symbol *)
+  next_index : int ref;  (** of a symbol *)
   values : values;
   lines : Source.Lines.t;
   supply : Build.supply;
-  mutable locals : Core.local Symbols.t;
+      (** for the part of the source that is being lowered *)
+  locals : Core.local Symbols.t ref;
   structs : Ty.structs;
-  mutable used : values;  (** the top-level names used so far *)
-  mutable arrays : Core.variable list;
+  used : values ref;  (** the top-level names used so far *)
+  arrays : Core.variable list ref;
       (** what the slices in the values of variables point to, the last first *)
 }
 
@@ -46,9 +47,11 @@ and signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
 let position st (span : Source.Span.t) =
   Source.Lines.position st.lines span.start
 
+let within st span = { st with supply = Build.within st.supply span }
+
 let bind st symbol t =
   let local = Build.local st.supply (Some (Symbol.name symbol)) (ty t) in
-  st.locals <- Symbols.add symbol local st.locals;
+  st.locals := Symbols.add symbol local !(st.locals);
   local
 
 let global_of symbol (value : Interface.value) : Core.global =
@@ -68,7 +71,7 @@ let use st symbol =
   match Symbols.find_opt symbol st.values with
   | None -> failwith "a symbol with no declaration"
   | Some value ->
-      st.used <- Symbols.add symbol value st.used;
+      st.used := Symbols.add symbol value !(st.used);
       value
 
 let global st symbol = global_of symbol (use st symbol)
@@ -100,7 +103,7 @@ let global_variable st symbol =
       failwith "the place of what is not a variable"
 
 let variable_place st symbol : Core.place =
-  match Symbols.find_opt symbol st.locals with
+  match Symbols.find_opt symbol !(st.locals) with
   | Some local -> place_of_local local
   | None ->
       let global, ty = global_variable st symbol in
@@ -189,14 +192,14 @@ let read st place : Ty.volatility -> Core.operand Build.t = function
   | Stable -> pure (Core.Load place)
   | Volatile ->
       let local = temporary st.supply (Core_type.of_place place) in
-      let+ () = emit (Read_volatile (local, place)) in
+      let+ () = emit st.supply (Read_volatile (local, place)) in
       Core.Load (place_of_local local)
 
 let write st place value : Ty.volatility -> unit Build.t = function
-  | Stable -> emit (Assign (place, value))
+  | Stable -> emit st.supply (Assign (place, value))
   | Volatile ->
       let* value = Build.operand st.supply value in
-      emit (Write_volatile (place, value))
+      emit st.supply (Write_volatile (place, value))
 
 let zero : Core.ty -> Core.constant = function
   | Integer ty -> Integer_value { ty; value = Z.zero }
@@ -293,8 +296,8 @@ let text (t : Ty.t) units : Core.rvalue =
 (* The values of variables *)
 
 let new_symbol st name =
-  let index = st.next_index in
-  st.next_index <- index + 1;
+  let index = !(st.next_index) in
+  st.next_index := index + 1;
   Symbol.make st.module_ ~index name
 
 let address_of_variable global ty : Core.static =
@@ -304,7 +307,8 @@ let address_of_variable global ty : Core.static =
    name is a number, which no name in a program is. *)
 let new_array st ty value =
   let symbol = new_symbol st (string_of_int (Build.fresh st.supply)) in
-  st.arrays <- { symbol; ty; value } :: st.arrays;
+  let span = Build.span st.supply in
+  st.arrays := { symbol; ty; value; span } :: !(st.arrays);
   address_of_variable (Native symbol) ty
 
 (* The address of what the projection leads to from what is at this one. *)
@@ -439,9 +443,14 @@ let coerce st from into (value : Core.rvalue) =
       let+ value = Build.operand st.supply value in
       Core.Cast (ty into, value)
 
+let made st desc : Core.stmt = Build.stmt st.supply desc
+
 (* Statements that go to [failed] where the check fails, and what does it. *)
-let or_fail st failed stmt failure ~at : Core.stmt list =
-  [ Labeled (failed, [ stmt ]); Fail { failure; at = position st at } ]
+let or_fail st failed search failure ~at : Core.stmt list =
+  [
+    made st (Labeled (failed, [ made st search ]));
+    made st (Fail { failure; at = position st at });
+  ]
 
 (* Only the selected side is evaluated. *)
 let select st condition ~then_ ~else_ =
@@ -451,13 +460,20 @@ let select st condition ~then_ ~else_ =
   let place = place_of_local result in
   let side value =
     let* value = value in
-    emit (Assign (place, value))
+    emit st.supply (Assign (place, value))
   in
-  let* () = emit (Declare (result, None)) in
-  let+ () = if_ condition ~then_:(side then_) ~else_:(side else_) in
+  let* () = emit st.supply (Declare (result, None)) in
+  let+ () = if_ st.supply condition ~then_:(side then_) ~else_:(side else_) in
   use (Load place)
 
+(* What has a span of its own in the statement that it is in. *)
+let within_expr st (e : Typed.expr) =
+  match e.desc with
+  | Call { at; _ } | Compare { at; _ } -> within st at
+  | _ -> st
+
 let rec rvalue st (e : Typed.expr) : Core.rvalue Build.t =
+  let st = within_expr st e in
   match (e.ty, e.desc) with
   | Void, (Call _ | Convert _ | Conditional _) ->
       let+ () = effects st e in
@@ -465,6 +481,7 @@ let rec rvalue st (e : Typed.expr) : Core.rvalue Build.t =
   | _ -> used st e
 
 and operand st e =
+  let st = within_expr st e in
   let* value = rvalue st e in
   Build.operand st.supply value
 
@@ -511,7 +528,7 @@ and used st (e : Typed.expr) =
       Core.Bit_not (integer_type e.ty, value)
   | Convert { value; at } ->
       let* converted = rvalue st value in
-      convert st value.ty e.ty converted ~at
+      convert (within_expr st value) value.ty e.ty converted ~at
   | In_range { value; range; at } ->
       let+ value = operand st value in
       in_range st e.ty range value ~at
@@ -520,7 +537,8 @@ and used st (e : Typed.expr) =
       let+ value = condition st inner in
       Core.Not value
   | Arith { op; lhs; rhs; at } -> binary st lhs rhs (arith st e.ty op ~at)
-  | Compare (op, a, b) -> binary st a b (fun a b -> Core.Compare (op, a, b))
+  | Compare { op; lhs; rhs; at = _ } ->
+      binary st lhs rhs (fun a b -> Core.Compare (op, a, b))
   | And (a, b) ->
       let a = truth_of st a in
       let b = truth_of st b in
@@ -546,10 +564,10 @@ and used st (e : Typed.expr) =
         ~else_:(rvalue st default)
   | Step { target; direction; value; at } ->
       step st e.ty target direction value ~at
-  | Call { callee; args } ->
+  | Call { callee; args; at = _ } ->
       let* call = call st callee args in
       let result = temporary st.supply (ty e.ty) in
-      let+ () = emit (call (Some result)) in
+      let+ () = emit st.supply (call (Some result)) in
       use (Load (place_of_local result))
   | Invalid -> failwith "an expression that was reported reached Lower"
 
@@ -682,7 +700,7 @@ and to_enum st into (inner : Typed.expr) enumerators ~at =
   in
   let search = Core.Switch { value; cases; default = failed } in
   let+ () =
-    emit (Labeled (found, or_fail st failed search No_enumerator ~at))
+    emit st.supply (Labeled (found, or_fail st failed search No_enumerator ~at))
   in
   Core.Cast (ty into, value)
 
@@ -701,8 +719,8 @@ and slice_literal st values elements ~element:element_ty =
       let* array = make_members st values (Array_of (element_ty, elements)) in
       let local = temporary st.supply (Core_type.of_rvalue array) in
       let place = place_of_local local in
-      let* () = emit (Declare (local, None)) in
-      let* () = emit (Assign (place, array)) in
+      let* () = emit st.supply (Declare (local, None)) in
+      let* () = emit st.supply (Assign (place, array)) in
       let first = project place [ Element (constant_index 0) ] in
       let+ pointer = Build.operand st.supply (Address_of first) in
       Core.Aggregate (Build.slice ~element ~pointer ~length)
@@ -733,10 +751,12 @@ and binary st a b f =
   f a b
 
 and truth_of st e =
+  let st = within_expr st e in
   let* value = rvalue st e in
   truth st value
 
 and condition st e =
+  let st = within_expr st e in
   let* value = truth_of st e in
   Build.operand st.supply value
 
@@ -786,16 +806,17 @@ and call st (callee : Typed.expr) args =
 
 (* An expression whose value is not used, which may have none. *)
 and effects st (e : Typed.expr) : unit Build.t =
+  let st = within_expr st e in
   match (e.ty, e.desc) with
-  | _, Call { callee; args } ->
+  | _, Call { callee; args; at = _ } ->
       let* call = call st callee args in
-      emit (call None)
+      emit st.supply (call None)
   | Void, Convert { value; _ } -> effects st value
   | Void, Conditional { condition = c; then_; else_ } ->
       let* c = condition st c in
       let then_ = effects st then_ in
       let else_ = effects st else_ in
-      if_ c ~then_ ~else_
+      if_ st.supply c ~then_ ~else_
   | t, Step { target; direction; at; value = _ } ->
       let { place = p; qualifiers = { volatility; _ } } : Typed.access =
         target
@@ -814,10 +835,11 @@ and effects st (e : Typed.expr) : unit Build.t =
 (* A variable is in scope in its own initializer, so it is declared before an
    initializer that has it. *)
 let local st
-    ({ symbol; ty; qualifiers = { volatility; _ }; initializer_ } : Typed.local)
-    =
+    ({ symbol; ty; qualifiers = { volatility; _ }; initializer_; span } :
+      Typed.local) =
+  let st = within st span in
   let local = bind st symbol ty in
-  let* () = emit (Declare (local, None)) in
+  let* () = emit st.supply (Declare (local, None)) in
   match initializer_ with
   | None -> pure ()
   | Some e ->
@@ -921,7 +943,8 @@ let continue label exits =
 
 let rec breaks label body = List.exists (stmt_breaks label) body
 
-and stmt_breaks label : Core.stmt -> bool = function
+and stmt_breaks label ({ desc; _ } : Core.stmt) =
+  match desc with
   | Break target -> target = label
   | Switch { cases; default; _ } ->
       default = label || List.exists (fun (_, target) -> target = label) cases
@@ -932,8 +955,8 @@ and stmt_breaks label : Core.stmt -> bool = function
       false
 
 (* A block that can be left early, if anything in it does so. *)
-let labeled label body : Core.stmt list =
-  if breaks label body then [ Labeled (label, body) ] else body
+let labeled st label body =
+  if breaks label body then [ made st (Labeled (label, body)) ] else body
 
 (* A temporary is not counted, as nothing points to one, except for the array of
    a slice literal. *)
@@ -947,7 +970,8 @@ let lasts ({ name; ty; _ } : Core.local) =
 
 let rec declares body = List.exists stmt_declares body
 
-and stmt_declares : Core.stmt -> bool = function
+and stmt_declares ({ desc; _ } : Core.stmt) =
+  match desc with
   | Declare (local, _)
   | Read_volatile (local, _)
   | Call { result = Some local; _ } ->
@@ -962,25 +986,26 @@ and stmt_declares : Core.stmt -> bool = function
    the end of them ends where they do, so it is not needed. *)
 let scope body : Core.stmt list =
   match List.rev body with
-  | Core.Block last :: before -> List.rev_append before last
+  | { Core.desc = Block last; _ } :: before -> List.rev_append before last
   | _ -> body
 
 (* A block, if anything is declared in it. Its only use is to say how long that
    lasts. *)
-let block body : Core.stmt list =
+let block st body =
   let body = scope body in
-  if declares body then [ Block body ] else body
+  if declares body then [ made st (Block body) ] else body
 
 (* Statements that end by leaving the block. *)
-let leaving label body : Core.stmt list =
+let leaving st label body : Core.stmt list =
   match List.rev body with
-  | (Core.Break _ | Return _) :: _ -> body
-  | _ -> body @ [ Break label ]
+  | { Core.desc = Break _ | Return _; _ } :: _ -> body
+  | _ -> body @ [ made st (Break label) ]
 
-let leave_unless label condition =
+let leave_unless st label condition =
   stmts
     (let* condition = condition in
-     if_ condition ~then_:(pure ()) ~else_:(emit (Break label)))
+     if_ st.supply condition ~then_:(pure ())
+       ~else_:(emit st.supply (Break label)))
 
 type clause = {
   entry : Core.label;  (** of the block that the body comes after *)
@@ -995,40 +1020,42 @@ let has_default { cases; _ } =
     (function Typed.Default -> true | Value _ | Case _ -> false)
     cases
 
-let rec stmt st exits : Typed.stmt -> Core.stmt list = function
+let rec stmt st exits ({ desc; span } : Typed.stmt) : Core.stmt list =
+  let st = within st span in
+  match desc with
   | Local l -> Build.stmts (local st l)
   | Assign { target; compound; value } ->
       Build.stmts (assign st target compound value)
   | Expr e -> Build.stmts (effects st e)
   | Return { value = None; deferred } ->
-      stmts st exits deferred @ [ Core.Return (Constant nothing) ]
+      stmts st exits deferred @ [ made st (Return (Constant nothing)) ]
   | Return { value = Some e; deferred } -> return_value st exits e deferred
-  | Block body -> block (stmts st exits body)
+  | Block body -> block st (stmts st exits body)
   | If { header; then_; else_ } ->
       let leave = label st.supply in
-      block (labeled leave (chain st exits leave header then_ else_))
+      block st (labeled st leave (chain st exits leave header then_ else_))
   | While { label; header = h; body } ->
-      let before leave = leave_unless leave (header st h) in
+      let before leave = leave_unless st leave (header st h) in
       loop st exits label ~before ~body ~after:(fun _ -> [])
   | Do { label; body; condition = c } ->
-      let after leave = leave_unless leave (condition st c) in
+      let after leave = leave_unless st leave (condition st c) in
       loop st exits label ~before:(fun _ -> []) ~body ~after
   | For { label; init; condition = c; step; body } ->
       let init = stmts st exits init in
       let before leave =
         match c with
         | None -> []
-        | Some c -> leave_unless leave (condition st c)
+        | Some c -> leave_unless st leave (condition st c)
       in
       let after _ = stmts st exits step in
-      block (init @ loop st exits label ~before ~body ~after)
+      block st (init @ loop st exits label ~before ~body ~after)
   | Loop { label; body } ->
       let nothing _ = [] in
       loop st exits label ~before:nothing ~body ~after:nothing
   | Switch { label; header = h; clauses; otherwise } ->
       [ switch st exits label h clauses otherwise ]
-  | Break label -> [ Break (find label exits).leave ]
-  | Continue label -> [ Break (continue label exits) ]
+  | Break label -> [ made st (Break (find label exits).leave) ]
+  | Continue label -> [ made st (Break (continue label exits)) ]
   | Invalid_stmt -> failwith "a statement that was reported reached Lower"
 
 and stmts st exits list = List.concat_map (stmt st exits) list
@@ -1042,22 +1069,22 @@ and chain st exits leave h then_ else_ : Core.stmt list =
   let choose then_ else_ =
     Build.stmts
       (let* condition = condition in
-       emit (If { condition; then_; else_ }))
+       emit st.supply (If { condition; then_; else_ }))
   in
   match else_ with
-  | [ Typed.If { header; then_ = next; else_ } ] ->
-      let rest = chain st exits leave header next else_ in
-      choose (leaving leave then_) [] @ rest
+  | [ { Typed.desc = If { header; then_ = next; else_ }; span } ] ->
+      let rest = chain (within st span) exits leave header next else_ in
+      choose (leaving st leave then_) [] @ rest
   | _ -> choose then_ (scope (stmts st exits else_))
 
 (* What is deferred can change what the value was computed from. *)
 and return_value st exits e deferred =
   let returned =
     let value = operand st e in
-    let deferred = all (List.map emit (stmts st exits deferred)) in
+    let deferred = of_stmts (stmts st exits deferred) in
     let* value = before ~later:deferred (hold st.supply) value in
-    let* _ = deferred in
-    emit (Return value)
+    let* () = deferred in
+    emit st.supply (Return value)
   in
   Build.stmts returned
 
@@ -1070,10 +1097,10 @@ and loop st exits around ~before ~body ~after : Core.stmt list =
   let continue = label st.supply in
   let before_declared, before = hoisted (before leave) in
   let exits = add around { leave; continue = Some continue } exits in
-  let body = labeled continue (stmts st exits body) in
+  let body = labeled st continue (stmts st exits body) in
   let after_declared, after = hoisted (after leave) in
   before_declared @ after_declared
-  @ [ Core.Loop { label = leave; body = scope (before @ body @ after) } ]
+  @ [ made st (Loop { label = leave; body = scope (before @ body @ after) }) ]
 
 (* Each clause has a block around the ones before it and the [Switch], and its
    body comes after that block:
@@ -1098,7 +1125,12 @@ and switch st exits around h clauses otherwise : Core.stmt =
         let entry = label st.supply in
         let bound = Option.map (bind_payload st union) bound in
         let declared, body = hoisted (stmts st exits body) in
-        { entry; cases; declared; body = block (Option.to_list bound @ body) })
+        {
+          entry;
+          cases;
+          declared;
+          body = block st (Option.to_list bound @ body);
+        })
       clauses
   in
   let default, unmatched =
@@ -1109,7 +1141,7 @@ and switch st exits around h clauses otherwise : Core.stmt =
         let unmatched = label st.supply in
         (unmatched, Some at)
   in
-  let dispatch : Core.stmt =
+  let dispatch : Core.stmt_desc =
     Switch
       {
         value = selector;
@@ -1123,12 +1155,15 @@ and switch st exits around h clauses otherwise : Core.stmt =
   in
   let dispatched =
     match unmatched with
-    | None -> [ dispatch ]
+    | None -> [ made st dispatch ]
     | Some at -> or_fail st default dispatch No_case ~at
   in
-  let enter inner { entry; body; _ } = Core.Labeled (entry, inner) :: body in
+  let enter inner { entry; body; _ } =
+    made st (Labeled (entry, inner)) :: body
+  in
   let declared = List.concat_map (fun { declared; _ } -> declared) clauses in
-  Labeled (leave, first @ declared @ List.fold ~init:dispatched enter clauses)
+  made st
+    (Labeled (leave, first @ declared @ List.fold ~init:dispatched enter clauses))
 
 (* The variable for what the case holds, which its body starts with. *)
 and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) :
@@ -1140,7 +1175,7 @@ and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) :
     | Some { at; _ }, Pointer_to -> Address_of (payload_of at)
     | None, _ -> failwith "a payload of what is not an enum union"
   in
-  Declare (bind st symbol t, Some value)
+  made st (Declare (bind st symbol t, Some value))
 
 and constants st t cases =
   cases
@@ -1166,16 +1201,17 @@ let param st ({ symbol; ty = t; aliasing } : Typed.param) : Core.param =
   in
   { local; is_restrict = is_restrict aliasing local.ty }
 
-let function_ st ({ symbol; params; result; body } : Typed.fn) : Core.fn =
+let function_ st ({ symbol; params; result; body; span } : Typed.fn) : Core.fn =
   ignore (global st symbol);
   let params = List.map (param st) params in
   let body = scope (stmts st Labels.empty body) in
-  { symbol; params; result = ty result; body }
+  { symbol; params; result = ty result; body; span }
 
-let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =
+let variable st ({ symbol; ty = t; value; span } : Typed.variable) :
+    Core.variable =
   let ty = ty t in
   ignore (global st symbol);
-  { symbol; ty; value = constant st ty value }
+  { symbol; ty; value = constant st ty value; span }
 
 module Body_id = Symbol.Body_id
 
@@ -1234,29 +1270,39 @@ let header (value : Interface.value) =
 let run ~(interface : Interface.t) ~file ~text
     ({ module_; next_index; functions; variables; structs } : Typed.t) : Core.t
     =
-  let st =
+  let lines = Source.Lines.of_text text in
+  let counter = Build.counter () in
+  let next_index = ref next_index in
+  let locals = ref Symbols.empty in
+  let used = ref Symbols.empty in
+  let arrays = ref [] in
+  let start span =
     {
       module_;
       next_index;
       values = interface.values;
-      lines = Source.Lines.of_text text;
-      supply = Build.supply ();
-      locals = Symbols.empty;
+      lines;
+      supply = Build.supply counter span;
+      locals;
       structs;
-      used = Symbols.empty;
-      arrays = [];
+      used;
+      arrays;
     }
   in
   let adts = Body_id.Map.mapi adt structs in
-  let variables = List.map (variable st) variables in
-  let arrays = List.rev st.arrays in
-  let functions = List.map (function_ st) functions in
+  let variables =
+    List.map (fun (v : Typed.variable) -> variable (start v.span) v) variables
+  in
+  let arrays = List.rev !arrays in
+  let functions =
+    List.map (fun (f : Typed.fn) -> function_ (start f.span) f) functions
+  in
   let imports =
-    Symbols.bindings st.used
+    Symbols.bindings !used
     |> List.map (fun (symbol, value) -> import symbol value)
     |> List.append (List.map import_array arrays)
   in
   let headers =
-    Symbols.bindings st.used |> List.filter_map (fun (_, value) -> header value)
+    Symbols.bindings !used |> List.filter_map (fun (_, value) -> header value)
   in
   { file; adts; imports; headers; variables = arrays @ variables; functions }

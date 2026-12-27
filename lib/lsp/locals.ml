@@ -7,7 +7,8 @@ let param ({ symbol; ty; aliasing = _ } : param) =
 
 let bound ({ symbol; ty; _ } : bound) = (symbol, ty)
 
-let rec stmt = function
+let rec stmt ({ desc; _ } : stmt) =
+  match desc with
   | Local l -> [ local l ]
   | Block body | Do { body; _ } | Loop { body; _ } -> stmts body
   | If { header = h; then_; else_ } -> header h @ stmts then_ @ stmts else_

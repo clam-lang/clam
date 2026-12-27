@@ -12,9 +12,11 @@ let show core =
 (* What Lower never makes: the module with another body for each function. *)
 let with_body src body =
   let ({ functions; _ } as core) = lowered src in
-  let functions =
-    List.map (fun (f : fn) -> { f with body = body f }) functions
+  let with_body (f : fn) =
+    let stmt desc : stmt = { desc; span = f.span } in
+    { f with body = List.map stmt (body f) }
   in
+  let functions = List.map with_body functions in
   show { core with functions }
 
 let int = Integer.int

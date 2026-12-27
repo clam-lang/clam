@@ -201,7 +201,11 @@ and gives = Pointer_to_place | Value
 (** Names a loop or a block, for [Break]. Unique in a function. *)
 type label = Label of int
 
-type stmt =
+type stmt = { desc : stmt_desc; span : Source.Span.t }
+(** [span] is the part of the source that it was made from: a statement, or a
+    call or a comparison in one. *)
+
+and stmt_desc =
   | Declare of local * rvalue option
       (** a new variable each time it is reached *)
   | Assign of place * rvalue
@@ -239,9 +243,15 @@ type fn = {
   params : param list;
   result : ty;
   body : stmt list;  (** Its end is only reached if [result] is [Void]. *)
+  span : Source.Span.t;  (** of its name *)
 }
 
-type variable = { symbol : Symbol.t; ty : ty; value : static }
+type variable = {
+  symbol : Symbol.t;
+  ty : ty;
+  value : static;
+  span : Source.Span.t;
+}
 
 type adt = {
   id : Symbol.Body_id.t;

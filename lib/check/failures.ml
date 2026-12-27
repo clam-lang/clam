@@ -39,8 +39,8 @@ let rec expr (e : expr) =
   | Members { values; _ } | Slice_literal { values; _ } ->
       List.concat_map expr values
   | Case_of { payload; _ } -> option payload
-  | Call { callee; args } -> List.concat_map expr (callee :: args)
-  | Compare (_, a, b) -> expr a @ expr b
+  | Call { callee; args; at = _ } -> List.concat_map expr (callee :: args)
+  | Compare { lhs; rhs; _ } -> expr lhs @ expr rhs
   | Convert { value; at }
   | In_range { value; at; _ }
   | To_enum { value; at; _ }
@@ -128,7 +128,8 @@ let header { declared; condition } =
 let compound ({ op; at; computed_in; _ } : compound) (value : expr) =
   with_one_known computed_in op ~lhs:None ~rhs:(constant value) ~at
 
-let rec stmt = function
+let rec stmt ({ desc; _ } : stmt) =
+  match desc with
   | Local l -> local l
   | Assign { target; compound = c; value } ->
       place target.place

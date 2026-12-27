@@ -46,13 +46,17 @@ let stmts { code; _ } =
 
 (* Names *)
 
-type supply = { mutable next : int }
+type counter = { mutable next : int }
+type supply = { counter : counter; span : Source.Span.t }
 
-let supply () = { next = 0 }
+let counter () = { next = 0 }
+let supply counter span = { counter; span }
+let within supply span = { supply with span }
+let span { span; _ } = span
 
-let fresh supply =
-  let index = supply.next in
-  supply.next <- index + 1;
+let fresh { counter; _ } =
+  let index = counter.next in
+  counter.next <- index + 1;
   index
 
 let local supply name ty : local = { index = fresh supply; name; ty }
@@ -103,24 +107,35 @@ let is_fixed { root; projections } =
 (* Statements *)
 
 (* What is inside another statement is not looked at. *)
-let can_write = function
+let can_write ({ desc; _ } : stmt) =
+  match desc with
   | Assign (place, _) -> not (is_fixed place)
   | Write_volatile _ | Call _ | If _ | Loop _ | Labeled _ | Switch _ | Block _
     ->
       true
   | Declare _ | Read_volatile _ | Break _ | Fail _ | Return _ -> false
 
-let emit stmt = { code = One stmt; writes = can_write stmt; value = () }
+let stmt { span; _ } desc : stmt = { desc; span }
+let made stmt = { code = One stmt; writes = can_write stmt; value = () }
+let emit supply desc = made (stmt supply desc)
+
+let of_stmts stmts =
+  let+ _ = all (List.map made stmts) in
+  ()
 
 let hoisted stmts =
-  List.partition (function Declare (_, None) -> true | _ -> false) stmts
+  List.partition
+    (fun ({ desc; _ } : stmt) ->
+      match desc with Declare (_, None) -> true | _ -> false)
+    stmts
 
-let if_ condition ~then_ ~else_ =
+let if_ supply condition ~then_ ~else_ =
   let then_declared, then_stmts = hoisted (stmts then_) in
   let else_declared, else_stmts = hoisted (stmts else_) in
-  let* _ = all (List.map emit (then_declared @ else_declared)) in
+  let* () = of_stmts (then_declared @ else_declared) in
+  let desc = If { condition; then_ = then_stmts; else_ = else_stmts } in
   {
-    code = One (If { condition; then_ = then_stmts; else_ = else_stmts });
+    code = One (stmt supply desc);
     writes = then_.writes || else_.writes;
     value = ();
   }
@@ -129,7 +144,7 @@ let if_ condition ~then_ ~else_ =
 
 let declare supply rvalue =
   let local = temporary supply (Core_type.of_rvalue rvalue) in
-  let+ () = emit (Declare (local, Some rvalue)) in
+  let+ () = emit supply (Declare (local, Some rvalue)) in
   local
 
 let operand supply = function

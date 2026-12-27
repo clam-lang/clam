@@ -3,15 +3,22 @@ open State
 
 let assigned (st : State.t) = Option.iter (Flow.assign st.flow)
 
-let local st ({ ty; qualifiers } as slot : Ty.slot) v =
+(* [None] for a variable with no name, which has been reported. *)
+let typed_local v symbol ({ ty; qualifiers } : Ty.slot) initializer_ :
+    Typed.local option =
+  match (symbol, span v) with
+  | Some symbol, Some span ->
+      Some { symbol; ty; qualifiers; initializer_; span }
+  | None, _ | _, None -> None
+
+let local st ({ ty; _ } as slot : Ty.slot) v =
   let symbol = bind st (Variable.name v) slot in
   Option.iter (Flow.declare st.flow) symbol;
   let initializer_ =
     Variable.initializer_ v |> Option.map (Expression.expr st ~expected:ty)
   in
   if Option.is_some initializer_ then assigned st symbol;
-  symbol
-  |> Option.map (fun symbol -> { Typed.symbol; ty; qualifiers; initializer_ })
+  typed_local v symbol slot initializer_
 
 (* `auto x = e;`. Unlike other variables, [x] is not in scope in [e]. *)
 let inferred_local (st : State.t) decl v =
@@ -22,12 +29,8 @@ let inferred_local (st : State.t) decl v =
       None
   | Some from ->
       let e = Expression.value st (Some from) in
-      let ({ ty; qualifiers } as slot : Ty.slot) =
-        Interface.Elaborate.inferred st.elaborate decl ~from e.ty
-      in
-      bind st (Variable.name v) slot
-      |> Option.map (fun symbol ->
-          { Typed.symbol; ty; qualifiers; initializer_ = Some e })
+      let slot = Interface.Elaborate.inferred st.elaborate decl ~from e.ty in
+      typed_local v (bind st (Variable.name v) slot) slot (Some e)
 
 let variables st decl =
   match (Var_decl.ty decl, Var_decl.variables decl) with
@@ -67,6 +70,18 @@ let locals st = function
   | Decl_fn _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
   | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
       []
+
+(* Statements that are written as the node. One with no tokens has been
+   reported. *)
+let of_node node descs : Typed.stmt list =
+  match span node with
+  | Some span -> List.map (fun desc : Typed.stmt -> { desc; span }) descs
+  | None -> []
+
+let declared locals : Typed.stmt list =
+  List.map
+    (fun (l : Typed.local) : Typed.stmt -> { desc = Local l; span = l.span })
+    locals
 
 let load_variable ({ symbol; ty; qualifiers; _ } : Typed.local) =
   typed (Load { place = Variable symbol; qualifiers }) ty
@@ -116,7 +131,7 @@ let compound_operator op =
   | None -> failwith "a compound assignment that is not arithmetic"
 
 let compound_assignment st op ~at ~target (lhs : Expression.side) rhs :
-    Typed.stmt list =
+    Typed.stmt_desc list =
   Expression.operation st op lhs rhs ~at
   |> Option.fold ~none:[]
        ~some:(fun ({ rhs; computed_in; _ } : Expression.operation) ->
@@ -124,8 +139,8 @@ let compound_assignment st op ~at ~target (lhs : Expression.side) rhs :
          let compound = Some { Typed.op; at; target_ty; computed_in } in
          [ Typed.Assign { target; compound; value = rhs } ])
 
-let assign st written (target : Typed.access) ty op ~at value : Typed.stmt list
-    =
+let assign st written (target : Typed.access) ty op ~at value :
+    Typed.stmt_desc list =
   match (op : assign_op) with
   | Assign ->
       let at =
@@ -152,17 +167,17 @@ let assign_target st op target =
 let assignment st s =
   let value = Assign_stmt.value s in
   match (Assign_stmt.target s, Assign_stmt.op s) with
-  | Some written, Some op ->
+  | Some target, Some op ->
       let assignment =
-        match assign_target st op written with
-        | Some (target, ty) ->
-            assign st written target ty op ~at:(operator_span s) value
+        match assign_target st op target with
+        | Some (access, ty) ->
+            assign st target access ty op ~at:(operator_span s) value
         | None ->
             ignore (Expression.sub st ~expected:Error value);
             []
       in
-      assigned st (Uses.named st.resolved written);
-      assignment
+      assigned st (Uses.named st.resolved target);
+      of_node s assignment
   | _ ->
       ignore (Expression.sub st ~expected:Error value);
       []
@@ -256,13 +271,13 @@ let is_named name enclosing =
 
 (* What was reported is taken to go elsewhere, so that nothing after it is
    reported because of it. *)
-let invalid_stmt (st : State.t) : Typed.stmt =
+let invalid_stmt (st : State.t) node =
   Flow.stop st.flow;
-  Invalid_stmt
+  of_node node [ Typed.Invalid_stmt ]
 
 let rejected_jump st s diagnostic =
   report_at st (span s) diagnostic;
-  [ invalid_stmt st ]
+  invalid_stmt st s
 
 (* What is deferred inside the loop or `switch` that a jump leaves or continues
    runs before the jump. *)
@@ -276,7 +291,7 @@ let jump_to (st : State.t) context s { deferred_outside; _ } point jump :
   in
   let deferred = Deferred.run st ~at:(span s) (inside context.deferred) in
   Flow.goto st.flow point;
-  deferred @ [ jump ]
+  deferred @ of_node s [ jump ]
 
 let break_to st context s enclosing =
   jump_to st context s enclosing enclosing.leave (Break enclosing.label)
@@ -286,7 +301,7 @@ let no_label st context s (token : Token.t) name ~leaves =
     rejected_jump st s leaves
   else (
     report st (Errors.no_such_label token.span name);
-    [ invalid_stmt st ])
+    invalid_stmt st s)
 
 let break st context s =
   let leaves = Errors.leaves_deferred "break" in
@@ -298,7 +313,7 @@ let break st context s =
          else leaves)
   | Some token, enclosing -> (
       match Token.name token with
-      | None -> [ invalid_stmt st ]
+      | None -> invalid_stmt st s
       | Some name -> (
           match List.find_opt (is_named name) enclosing with
           | Some enclosing -> break_to st context s enclosing
@@ -325,14 +340,14 @@ let continue st context s =
       | None, None -> rejected_jump st s Errors.nothing_to_continue)
   | Some token -> (
       match Token.name token with
-      | None -> [ invalid_stmt st ]
+      | None -> invalid_stmt st s
       | Some name -> (
           match List.find_opt (is_named name) context.enclosing with
           | Some ({ kind = Loop { next }; _ } as enclosing) ->
               continue_to st context s enclosing next
           | Some { kind = Switch_; _ } ->
               report st (Errors.continue_of_switch token.span name);
-              [ invalid_stmt st ]
+              invalid_stmt st s
           | None -> no_label st context s token name ~leaves))
 
 let return (st : State.t) context s : Typed.stmt list =
@@ -342,7 +357,7 @@ let return (st : State.t) context s : Typed.stmt list =
       let value = returned st s ~result:context.result in
       let deferred = Deferred.run st ~at:(span s) context.deferred in
       Flow.stop st.flow;
-      [ Return { value; deferred } ]
+      of_node s [ Typed.Return { value; deferred } ]
 
 (* What a `switch` is on *)
 
@@ -392,7 +407,7 @@ let attribute_declaration st context decl : Typed.stmt list =
       []
   | Fallthrough span, Another_statement ->
       report st (Interface.Annotation.misplaced_fallthrough span);
-      [ invalid_stmt st ]
+      invalid_stmt st decl
 
 (* Control comes to a clause from the end of the one before it. *)
 let fall_into (st : State.t) cases written =
@@ -419,7 +434,11 @@ let then_body s : Errors.body =
 (* Statements *)
 
 let for_item st : for_item -> Typed.stmt list = function
-  | Item_expr e -> [ Expr (Expression.infer st (Some e)) ]
+  | Item_expr e ->
+      Cst.Node.span (expr_syntax e)
+      |> Option.map (fun span : Typed.stmt ->
+          { desc = Expr (Expression.infer st (Some e)); span })
+      |> Option.to_list
   | Item_assign s -> assignment st s
 
 let rec stmt st context s : Typed.stmt list = named_stmt st context ~name:None s
@@ -430,17 +449,18 @@ and named_stmt st context ~name s : Typed.stmt list =
   List.iter (report st) (Interface.Annotation.attributes (attributes_before s));
   match s with
   | Stmt_decl (Decl_attr decl) -> attribute_declaration st context decl
-  | Stmt_decl decl -> List.map (fun l -> Typed.Local l) (locals st decl)
-  | Stmt_block b -> [ Block (block st context b) ]
+  | Stmt_decl decl -> declared (locals st decl)
+  | Stmt_block b -> of_node b [ Typed.Block (block st context b) ]
   | Stmt_return s -> return st context s
-  | Stmt_expr s -> [ Expr (Expression.infer st (Expr_stmt.expr s)) ]
+  | Stmt_expr s ->
+      of_node s [ Typed.Expr (Expression.infer st (Expr_stmt.expr s)) ]
   | Stmt_assign s -> assignment st s
-  | Stmt_if s -> [ if_ st context s ]
-  | Stmt_while s -> [ while_ st context ~name s ]
-  | Stmt_do s -> [ do_ st context ~name s ]
-  | Stmt_for s -> [ for_ st context ~name s ]
-  | Stmt_loop s -> [ loop st context ~name s ]
-  | Stmt_switch s -> [ switch st context ~name s ]
+  | Stmt_if s -> of_node s [ if_ st context s ]
+  | Stmt_while s -> of_node s [ while_ st context ~name s ]
+  | Stmt_do s -> of_node s [ do_ st context ~name s ]
+  | Stmt_for s -> of_node s [ for_ st context ~name s ]
+  | Stmt_loop s -> of_node s [ loop st context ~name s ]
+  | Stmt_switch s -> of_node s [ switch st context ~name s ]
   | Stmt_break s -> break st context s
   | Stmt_continue s -> continue st context s
   | Stmt_labeled s ->
@@ -448,7 +468,7 @@ and named_stmt st context ~name s : Typed.stmt list =
       Labeled_stmt.body s
       |> Option.fold ~none:[] ~some:(named_stmt st context ~name)
   | Stmt_defer s -> defer st context ~ends:None s []
-  | Stmt_error _ -> [ invalid_stmt st ]
+  | Stmt_error s -> invalid_stmt st s
   | Stmt_empty _ -> []
 
 (* The statement that is the body of another is a block of its own. *)
@@ -474,7 +494,8 @@ and defer st context ~ends s rest =
     (Interface.Annotation.attributes (stmt_attributes (Stmt_defer s)));
   let check () : Typed.stmt list =
     let body = Option.to_list (Defer_stmt.body s) in
-    [ Block (stmts st (inside_deferred context) ~ends:None body) ]
+    let body = stmts st (inside_deferred context) ~ends:None body in
+    of_node s [ Typed.Block body ]
   in
   let deferred = Deferred.create st check in
   let context = { context with deferred = deferred :: context.deferred } in
@@ -483,7 +504,7 @@ and defer st context ~ends s rest =
   Deferred.conclude st deferred;
   rest @ at_end
 
-and if_ st context s : Typed.stmt =
+and if_ st context s : Typed.stmt_desc =
   let header, { Expression.holds; fails } = header_opt st (If_stmt.header s) in
   let then_, else_ =
     Flow.branch st.flow
@@ -492,7 +513,7 @@ and if_ st context s : Typed.stmt =
   in
   If { header; then_; else_ }
 
-and while_ st context ~name s : Typed.stmt =
+and while_ st context ~name s : Typed.stmt_desc =
   in_loop st context ~name s @@ fun label ~next:_ ~leave context ->
   let header, outcomes = header_opt st (While_stmt.header s) in
   loop_while st leave header.condition outcomes;
@@ -500,7 +521,7 @@ and while_ st context ~name s : Typed.stmt =
   Flow.stop st.flow;
   Typed.While { label; header; body }
 
-and do_ st context ~name s : Typed.stmt =
+and do_ st context ~name s : Typed.stmt_desc =
   in_loop st context ~name s @@ fun label ~next ~leave context ->
   let body = body_of st context ~of_:Other_body (Do_stmt.body s) in
   Flow.arrive st.flow next;
@@ -509,11 +530,10 @@ and do_ st context ~name s : Typed.stmt =
   Flow.stop st.flow;
   Typed.Do { label; body; condition }
 
-and for_ st context ~name s : Typed.stmt =
+and for_ st context ~name s : Typed.stmt_desc =
   let init : Typed.stmt list =
     match For_stmt.init s with
-    | Some (For_declaration decl) ->
-        List.map (fun l -> Typed.Local l) (locals st decl)
+    | Some (For_declaration decl) -> declared (locals st decl)
     | Some (For_items items) -> List.concat_map (for_item st) items
     | Some For_nothing | None -> []
   in
@@ -531,7 +551,7 @@ and for_ st context ~name s : Typed.stmt =
   Flow.stop st.flow;
   Typed.For { label; init; condition; step; body }
 
-and loop st context ~name s : Typed.stmt =
+and loop st context ~name s : Typed.stmt_desc =
   in_loop st context ~name s @@ fun label ~next:_ ~leave:_ context ->
   let body =
     Loop_stmt.body s |> Option.fold ~none:[] ~some:(block st context)
@@ -561,7 +581,7 @@ and loop_while (st : State.t) leave condition
     Flow.goto st.flow leave);
   Flow.go_on st.flow holds
 
-and switch st context ~name s : Typed.stmt =
+and switch st context ~name s : Typed.stmt_desc =
   let label = new_label st in
   let clauses = Switch_stmt.clauses s in
   let header, operand, otherwise_at =

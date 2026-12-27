@@ -17,10 +17,21 @@ val stmts : unit t -> Core.stmt list
 
 (** {1 Names} *)
 
-type supply
-(** The locals and labels of a module, each with an index of its own. *)
+type counter
+(** Gives the locals and labels of a module an index each. *)
 
-val supply : unit -> supply
+val counter : unit -> counter
+
+type supply
+(** What a statement is made with: a counter, and the part of the source that it
+    is for. *)
+
+val supply : counter -> Source.Span.t -> supply
+
+val within : supply -> Source.Span.t -> supply
+(** For a smaller part of the source. *)
+
+val span : supply -> Source.Span.t
 val fresh : supply -> int
 val local : supply -> string option -> Core.ty -> Core.local
 
@@ -44,9 +55,11 @@ val slice :
 
 (** {1 Statements} *)
 
-val emit : Core.stmt -> unit t
+val stmt : supply -> Core.stmt_desc -> Core.stmt
+val emit : supply -> Core.stmt_desc -> unit t
+val of_stmts : Core.stmt list -> unit t
 
-val if_ : Core.operand -> then_:unit t -> else_:unit t -> unit t
+val if_ : supply -> Core.operand -> then_:unit t -> else_:unit t -> unit t
 (** What a side declares without a value is declared in front instead, so that
     an unnamed array lasts as long as the block it is written in. *)
 

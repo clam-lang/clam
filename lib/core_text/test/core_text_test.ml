@@ -7,7 +7,10 @@ let%expect_test "functions of two modules with one name" =
   let signature = { params = []; result = Void; is_variadic = false } in
   let main = symbol "main" "f" in
   let called = [ Native (symbol "a" "f"); Native (symbol "a" "g") ] in
-  let call global = Call { result = None; callee = Direct global; args = [] } in
+  let span = Source.Span.make 0 1 in
+  let call global : stmt =
+    { desc = Call { result = None; callee = Direct global; args = [] }; span }
+  in
   let import global = Import_function (global, signature) in
   Format.printf "%a" Core_text.pp
     {
@@ -23,6 +26,7 @@ let%expect_test "functions of two modules with one name" =
             params = [];
             result = Void;
             body = List.map call called;
+            span;
           };
         ];
     };

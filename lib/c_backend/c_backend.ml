@@ -439,7 +439,8 @@ let fail failure ~at =
   let text : C_ast.expr = Text (Bytes (failure_text failure)) in
   call "clam_fail" ((C_ast.Name "clam_file" :: position at) @ [ text ])
 
-let rec pp_stmt tags ppf = function
+let rec pp_stmt tags ppf ({ desc; _ } : stmt) =
+  match desc with
   | Declare (local, None) ->
       Format.fprintf ppf "%a;" (pp_declaration tags) local
   | Declare (local, Some e) ->
@@ -456,7 +457,7 @@ let rec pp_stmt tags ppf = function
   | If { condition; then_; else_ = [] } ->
       Format.fprintf ppf "if (%a) %a" (pp_operand tags) condition
         (pp_block tags) then_
-  | If { condition; then_; else_ = [ (If _ as next) ] } ->
+  | If { condition; then_; else_ = [ ({ desc = If _; _ } as next) ] } ->
       Format.fprintf ppf "if (%a) %a else %a" (pp_operand tags) condition
         (pp_block tags) then_ (pp_stmt tags) next
   | If { condition; then_; else_ } ->
@@ -524,7 +525,7 @@ let pp_import tags ppf = function
         global pp_symbol global
   | Import_header _ -> ()
 
-let pp_variable tags ppf ({ symbol; ty; value } : variable) =
+let pp_variable tags ppf ({ symbol; ty; value; _ } : variable) =
   Format.fprintf ppf "%a %a = %a;@," (pp_ty tags) ty pp_native symbol
     (pp_initial tags) value
 
@@ -579,7 +580,7 @@ let pp_type_definition tags ppf (aggregate : Aggregates.t) =
   | Adt { packing = None; _ } | Array _ | Slice _ ->
       Format.fprintf ppf "%a;@," pp_body ()
 
-let pp_function tags ppf { symbol; params; result; body } =
+let pp_function tags ppf ({ symbol; params; result; body; _ } : fn) =
   Format.fprintf ppf "@,%a %a(%a) %a@," (pp_result tags) result pp_native symbol
     (C_print.pp_commas (pp_param tags))
     params (pp_block tags) body
