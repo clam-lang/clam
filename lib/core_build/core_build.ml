@@ -83,7 +83,7 @@ let slice ~element ~pointer ~length =
 
 let is_through_pointer = function
   | Deref | Pointed_element _ -> true
-  | Member _ | Tag _ | Payload _ | Element _ -> false
+  | Member _ | Tag _ | Element _ -> false
 
 let is_fixed_index = function
   | Index_constant _ | Index_local { name = None; _ } -> true
@@ -92,7 +92,7 @@ let is_fixed_index = function
 let is_fixed_projection = function
   | Deref | Pointed_element _ -> false
   | Element index -> is_fixed_index index
-  | Member _ | Tag _ | Payload _ -> true
+  | Member _ | Tag _ -> true
 
 (* Whether it is in a temporary, which nothing else writes to. *)
 let is_fixed { root; projections } =
@@ -175,7 +175,7 @@ let hold_projection supply = function
   | Pointed_element index ->
       let+ index = hold_index supply index in
       Pointed_element index
-  | (Deref | Member _ | Tag _ | Payload _) as projection -> pure projection
+  | (Deref | Member _ | Tag _) as projection -> pure projection
 
 (* The steps to the last pointer that is followed, and those from there. *)
 let split_at_pointer projections =

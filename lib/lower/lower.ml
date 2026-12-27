@@ -1133,16 +1133,7 @@ and switch st exits around h clauses otherwise : Core.stmt =
 (* The variable for what the case holds, which its body starts with. *)
 and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) :
     Core.stmt =
-  let payload_of place =
-    project place
-      [
-        Payload
-          {
-            member = member case;
-            ty = member_ty st (Core_type.of_place place) case;
-          };
-      ]
-  in
+  let payload_of place = member_place st place case in
   let value : Core.rvalue =
     match (union, by) with
     | Some { read_from; _ }, Copy -> Use (Load (payload_of read_from))

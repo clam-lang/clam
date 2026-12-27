@@ -198,6 +198,38 @@ let%expect_test "a slice is a struct" =
   with_body src (fun f -> [ Return (Load (first f ~projections)) ]);
   [%expect {| f#0: expected `unsigned long`, found `int` in `a%0.len` |}]
 
+let%expect_test "the payload of an enum union" =
+  let src =
+    "type E = enum union { int a; void b; }; type S = struct { int a; }; void \
+     f(E e, S s) {}"
+  in
+  let member index : member =
+    { index; name = Some "a"; is_bit_field = false }
+  in
+  let payload index ty f =
+    let projections = [ Member { member = member index; ty } ] in
+    [ computed ty (Use (Load (first f ~projections))) ]
+  in
+  with_body src (payload 0 (Integer int));
+  [%expect {| ok |}];
+  with_body src (payload 0 (Integer long));
+  [%expect {| f#2: expected `int`, found `long` in `e%0.a` |}];
+  with_body src (payload 2 (Integer int));
+  [%expect {| f#2: there is no member 2 in `e%0.a` |}];
+  let union nth ({ params; _ } : fn) =
+    match (List.nth params nth).local.ty with
+    | Adt id as ty ->
+        let value = number int 1 in
+        [
+          computed ty (Aggregate (Make_union { id; member = member 0; value }));
+        ]
+    | _ -> failwith "the type of a parameter"
+  in
+  with_body src (union 0);
+  [%expect {| f#2: expected a union, found `E@9` in `(E@9){.a = 1}` |}];
+  with_body src (union 1);
+  [%expect {| f#2: expected a union, found `S@49` in `(S@49){.a = 1}` |}]
+
 let%expect_test "the address of a bit-field" =
   let src = "type S = struct { unsigned b : 3; }; void f(S s) {}" in
   let member : member = { index = 0; name = Some "b"; is_bit_field = true } in

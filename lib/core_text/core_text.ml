@@ -189,7 +189,7 @@ let rec projected naming outer projections =
   in
   match projections with
   | [] -> outer
-  | Deref :: (Member { member; _ } | Payload { member; _ }) :: rest ->
+  | Deref :: Member { member; _ } :: rest ->
       projected naming
         (postfix "%a->%a" pp_before_postfix outer pp_member_name member)
         rest
@@ -197,7 +197,7 @@ let rec projected naming outer projections =
       let written =
         match next with
         | Deref -> { level = Prefix; pp = Format.dprintf "*%t" outer.pp }
-        | Member { member; _ } | Payload { member; _ } ->
+        | Member { member; _ } ->
             postfix "%a%a" pp_before_postfix outer pp_member member
         | Tag _ -> postfix "#tag(%t)" outer.pp
         | Element index | Pointed_element index ->

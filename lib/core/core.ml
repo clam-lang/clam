@@ -80,12 +80,11 @@ type index =
 type projection =
   | Deref  (** to what the pointer there points to *)
   | Member of { member : member; ty : ty }
-      (** [ty] is the member's own type. A bit-field can be laid out as another
+      (** of a struct or a union, or the payload of a case of an enum union.
+          [ty] is the member's own type. A bit-field can be laid out as another
           one. *)
   | Tag of Integer.t
       (** of an enum union: the index of the case it holds, of this type *)
-  | Payload of { member : member; ty : ty }
-      (** of the case that an enum union holds *)
   | Element of index  (** of an array, unchecked *)
   | Pointed_element of index
       (** what is that many elements after the one that the pointer there points
