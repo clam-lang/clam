@@ -63,10 +63,10 @@ val param_qualifiers :
 (** Whether a parameter is `const` in the body of the function, which its type
     is not. [named] gives the qualifiers of a type by its name. *)
 
-val variable : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.slot
-(** The type of each variable that a type is written for, by its initializer,
-    which gives `T[*]` its length. The type is elaborated once, before the first
-    of them. *)
+val variables :
+  t -> Ast.type_ -> Ast.variable list -> (Ast.variable * Ty.slot) list
+(** The type of each variable that a type is written for. Its initializer gives
+    `T[*]` its length. The type is elaborated once. *)
 
 val either : t -> Ast.type_or_expr -> Ty.slot
 (** The type of a value, where the parser cannot tell it from an expression. *)

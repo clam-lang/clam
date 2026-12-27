@@ -9,7 +9,7 @@ let typed_local v symbol slot initializer_ : Typed.local option =
   | Some symbol, Some span -> Some { symbol; slot; initializer_; span }
   | None, _ | _, None -> None
 
-let local st ({ ty; _ } as slot : Ty.slot) v =
+let local st (v, ({ ty; _ } as slot : Ty.slot)) =
   let symbol = bind st (Variable.name v) slot in
   Option.iter (Flow.declare st.flow) symbol;
   let initializer_ =
@@ -34,11 +34,7 @@ let inferred_local (st : State.t) decl v =
 let variables st decl =
   match (Var_decl.ty decl, Var_decl.variables decl) with
   | Some written, variables ->
-      let slot = variable_type st written in
-      let variable v =
-        local st (slot ~initializer_:(Variable.initializer_ v)) v
-      in
-      List.filter_map variable variables
+      variable_types st written variables |> List.filter_map (local st)
   | None, variables ->
       (match variables with
       | _ :: second :: _ -> report_at st (span second) Errors.inferred_several

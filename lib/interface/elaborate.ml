@@ -661,14 +661,15 @@ let counted_array t suffix initializer_ element =
       Ty.mutable_
         (not_implemented t suffix "counting the elements of this initializer is")
 
-let variable t node =
-  match Type.structure node with
-  | Some (Ty_array { suffix; length = Length_inferred; elem }) ->
-      let element = element t node elem in
-      fun ~initializer_ -> counted_array t suffix initializer_ element
-  | Some _ | None ->
-      let ty = value t node in
-      fun ~initializer_:_ -> ty
+let variables t node variables =
+  let slot =
+    match Type.structure node with
+    | Some (Ty_array { suffix; length = Length_inferred; elem }) ->
+        let element = element t node elem in
+        fun v -> counted_array t suffix (Variable.initializer_ v) element
+    | Some _ | None -> Fun.const (value t node)
+  in
+  List.map (fun v -> (v, slot v)) variables
 
 let either t node =
   let rec structure = function

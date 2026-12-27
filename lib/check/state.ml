@@ -83,23 +83,24 @@ let finish st =
           let constant = Interface.Enumerator { enum; value } in
           st.constants <- Symbols.add symbol constant st.constants))
 
-let value_type st written =
-  let slot = Elaborate.operand st.elaborate written in
+let elaborated st f =
+  let result = f st.elaborate in
   finish st;
+  result
+
+let value_type st written =
+  let slot = elaborated st @@ fun t -> Elaborate.operand t written in
   Ty.drop_outer_restrict slot.ty
 
 let result_type st written =
-  let ty = Elaborate.result st.elaborate written in
-  finish st;
-  ty
+  elaborated st @@ fun t -> Elaborate.result t written
 
-let variable_type st written =
-  let ty = Elaborate.variable st.elaborate written in
-  finish st;
-  ty
+let variable_types st written variables =
+  elaborated st @@ fun t -> Elaborate.variables t written variables
 
 let value_type_either st written =
-  Ty.drop_outer_restrict (Elaborate.either st.elaborate written).ty
+  let slot = elaborated st @@ fun t -> Elaborate.either t written in
+  Ty.drop_outer_restrict slot.ty
 
 let bind st token slot =
   let symbol =
@@ -115,8 +116,7 @@ let define_type st symbol written =
   in
   set Being_defined;
   let name = Symbol.name symbol in
-  set (Defined (Elaborate.definition st.elaborate ~name written));
-  finish st
+  elaborated st @@ fun t -> set (Defined (Elaborate.definition t ~name written))
 
 let new_label st =
   let label = st.next_label in

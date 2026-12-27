@@ -50,8 +50,9 @@ val value_type : t -> Ast.type_ -> Ty.t
 val result_type : t -> Ast.type_ -> Ty.t
 (** As {!Interface.Elaborate.result}, which can be `void`. *)
 
-val variable_type : t -> Ast.type_ -> initializer_:Ast.expr option -> Ty.slot
-(** As {!Interface.Elaborate.variable}. *)
+val variable_types :
+  t -> Ast.type_ -> Ast.variable list -> (Ast.variable * Ty.slot) list
+(** As {!Interface.Elaborate.variables}. *)
 
 val value_type_either : t -> Ast.type_or_expr -> Ty.t
 

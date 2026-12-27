@@ -1,0 +1,5 @@
+error: type is too large
+    ┌─ too_large_last.clm:5:20
+  5 │      Bigger[*] xs = { {}, {} };
+    │                     ^^^^^^^^^^ too many elements
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

@@ -1,0 +1,5 @@
+error: type is too large
+    ┌─ too_large_literal.clm:5:13
+  5 │      (Bigger[2]){ {}, {} };
+    │              ^ too many elements
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
