@@ -1,10 +1,19 @@
 {
   description = "Clam: a successor to C23 with an OCaml-style module system";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+  inputs = {
+    nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+    # cmt2scip reads only what the OCaml it was built with compiled, so both use our nixpkgs.
+    git-nit.url = "github:andyyu-io/git-nit";
+    git-nit.inputs.nixpkgs.follows = "nixpkgs";
+  };
 
   outputs =
-    { self, nixpkgs }:
+    {
+      self,
+      nixpkgs,
+      git-nit,
+    }:
     let
       systems = [
         "aarch64-darwin"
@@ -50,6 +59,7 @@
               inherit (pkgs.ocamlPackages.merlin) version src;
               buildInputs = [ pkgs.ocamlPackages.merlin-lib ];
             })
+            git-nit.packages.${pkgs.stdenv.hostPlatform.system}.cmt2scip
           ];
         };
       });
