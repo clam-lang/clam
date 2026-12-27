@@ -13,6 +13,7 @@ type options = {
   include_paths : Path.t list;
   defines : string list;
   verify : bool;
+  line_directives : bool;
 }
 
 type failure = string
@@ -441,8 +442,6 @@ let generate st path =
 let check options path =
   start options @@ fun st -> generate st path |> Option.map ignore
 
-type main = { symbol : Symbol.t; parameters : C_backend.parameters }
-
 let main_parameters : Ty.t list -> C_backend.parameters option = function
   | [] -> Some No_parameters
   | [
@@ -463,7 +462,8 @@ let main_parameters : Ty.t list -> C_backend.parameters option = function
   | _ -> None
 
 (* The program's `main`. *)
-let entry_point st { module_ = { names; types; parsed; _ }; _ } =
+let entry_point st { module_ = { names; types; parsed; _ }; _ } :
+    C_backend.entry_point option =
   match Modules.find "main" names with
   | Some (Known { symbol; _ }) -> (
       let parameters =
@@ -478,7 +478,7 @@ let entry_point st { module_ = { names; types; parsed; _ }; _ } =
         | _ -> None
       in
       match parameters with
-      | Some parameters -> Some { symbol; parameters }
+      | Some parameters -> Some { main = symbol; parameters }
       | None ->
           entry_error st parsed
             ~notes:[ Note "expected `int()` or `int(char*[] args)`" ]
@@ -495,13 +495,10 @@ type compiled = { c : string; files : Path.t list }
 let files_read st =
   List.map (fun (s : source) -> s.path) st.read @ C_headers.files st.headers
 
-(* The C at the end of the module's. *)
-let role_text st checked = function
-  | Module -> Some ""
-  | Root ->
-      entry_point st checked
-      |> Option.map (fun { symbol; parameters } ->
-          C_backend.entry_point ~main:symbol parameters)
+(* [None] if a module that must have a `main` has none. *)
+let entry_point_of_role st checked = function
+  | Module -> Some None
+  | Root -> entry_point st checked |> Option.map Option.some
 
 let lower options path =
   start options @@ fun st ->
@@ -516,23 +513,28 @@ let configuration_for st (core : Core.t) : C_headers.configuration =
   | _ :: _ -> header_configuration st
 
 (* The C is made here, so what clang finds in it is about the program. *)
-let emit st { module_; _ } core ~rest =
+let emit st { module_ = { parsed; _ }; _ } core ~entry_point =
   let root = Fs.working_directory () in
-  let { C_backend.text; source_map } = C_backend.emit ~root core in
-  let c = text ^ rest in
+  let module_lines =
+    if st.options.line_directives then Some (Source.Lines.of_text parsed.text)
+    else None
+  in
+  let { C_backend.text; source_map } =
+    C_backend.emit ?module_lines ?entry_point ~root core
+  in
   C_warnings.diagnostics
     (configuration_for st core)
-    ~root ~header:C_backend.header source_map c
-  |> add_diagnostics st module_.parsed;
-  c
+    ~root ~header:C_backend.header source_map text
+  |> add_diagnostics st parsed;
+  text
 
 let compile options role path =
   start options @@ fun st ->
   generate st path
   |> Option.and_then (fun (checked, core) ->
-      role_text st checked role
-      |> Option.map (fun rest ->
-          { c = emit st checked core ~rest; files = files_read st }))
+      entry_point_of_role st checked role
+      |> Option.map (fun entry_point ->
+          { c = emit st checked core ~entry_point; files = files_read st }))
 
 let runtime = C_backend.runtime target
 let header = C_backend.header
@@ -572,7 +574,12 @@ let scan_module st implementation =
 
 let scan path =
   with_state
-    { include_paths = []; defines = []; verify = false }
+    {
+      include_paths = [];
+      defines = [];
+      verify = false;
+      line_directives = false;
+    }
     ~open_files:Path.Map.empty
   @@ fun st ->
   require_implementation path;

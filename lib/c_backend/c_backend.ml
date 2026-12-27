@@ -625,13 +625,16 @@ let write_type_definition tags w (aggregate : Aggregates.t) =
   | Adt { packing = None; _ } | Array _ | Slice _ ->
       Writer.line w "%a;" pp_body ()
 
-let write_function tags w ({ symbol; params; result; body; span } : fn) =
+let write_function tags w
+    ({ symbol; params; result; body; span; closing_brace } : fn) =
   Writer.line w "";
   let w = Writer.within w span in
   Writer.line w "%a %a(%a)" (pp_result tags) result pp_native symbol
     (C_print.pp_commas (pp_param tags))
     params;
-  write_block tags w body
+  Writer.line w "{";
+  write_flat tags (Writer.indented w) body;
+  Writer.line (Writer.within w closing_brace) "}"
 
 (* The compiler reports no warnings in a system header, which these line markers
    have it take the program's headers for: only the C made here is ours to fix.
@@ -653,13 +656,48 @@ let write_start w file =
   Writer.line w {|#include "clam.h"|};
   Writer.line w "static const char* clam_file = %a;" C_print.pp_string file
 
+type parameters = No_parameters | Arguments
+type entry_point = { main : Symbol.t; parameters : parameters }
+
+(* C's `main`, which is at the program's own for a debugger. *)
+let write_entry_point w functions { main; parameters } =
+  Writer.line w "";
+  let w =
+    List.find_opt
+      (fun ({ symbol; _ } : fn) -> Symbol.equal symbol main)
+      functions
+    |> Option.fold ~none:w ~some:(fun ({ span; _ } : fn) ->
+        Writer.within w span)
+  in
+  let write signature pp_args =
+    Writer.line w "int main(%s)" signature;
+    Writer.line w "{";
+    Writer.line (Writer.indented w) "return %a(%t);" pp_native main pp_args;
+    Writer.line w "}"
+  in
+  match parameters with
+  | No_parameters -> write "void" ignore
+  | Arguments ->
+      let char = Core_type.unqualified (Integer (Plain_char Signed)) in
+      let args =
+        Core_type.pointer_to char |> Core_type.unqualified |> Core_type.slice_of
+      in
+      write "int argc, char** argv" (fun ppf ->
+          Format.fprintf ppf "(%a){argv, (unsigned long)argc}"
+            (pp_ty Tags.empty) args)
+
 type emitted = { text : string; source_map : Source_map.t }
 
-let emit ~root
+let emit ?module_lines ?entry_point ~root
     ({ file; imports; variables; functions; headers; adts = _ } as core) =
   let types = Aggregates.used core in
   let tags = Tags.of_aggregates types in
-  let w = Writer.create () in
+  let w =
+    Option.map
+      (fun lines : Writer.line_directives -> { file; lines })
+      module_lines
+    |> Writer.create
+  in
   write_start w file;
   C_include.include_all ~root (C_include.imports headers) |> write_includes w;
   Writer.line w "";
@@ -668,6 +706,7 @@ let emit ~root
   List.iter (write_import tags w) imports;
   List.iter (write_variable tags w) variables;
   List.iter (write_function tags w) functions;
+  Option.iter (write_entry_point w functions) entry_point;
   { text = Writer.text w; source_map = Writer.source_map w }
 
 (* Stops the C compiler if its types are not those the program was checked
@@ -695,32 +734,6 @@ static_assert((char)-1 %s 0);
 let header = Prelude.header
 let runtime target = Format.asprintf "%a%s" pp_target target Prelude.runtime
 
-type parameters = No_parameters | Arguments
-
-(* After the program's `main`, which has declared the types. *)
-let entry_point ~main parameters =
-  match parameters with
-  | No_parameters ->
-      Format.asprintf {|
-int main(void)
-{
-    return %a();
-}
-|} pp_native main
-  | Arguments ->
-      let char = Core_type.unqualified (Integer (Plain_char Signed)) in
-      let args =
-        Core_type.pointer_to char |> Core_type.unqualified |> Core_type.slice_of
-      in
-      Format.asprintf
-        {|
-int main(int argc, char** argv)
-{
-    return %a((%a){argv, (unsigned long)argc});
-}
-|}
-        pp_native main (pp_ty Tags.empty) args
-
 (* A warning is a bug in what is generated here, so those that a correct program
    can cause are off. *)
 let warnings =
@@ -739,6 +752,9 @@ let warnings =
     "-Wno-unused";
     "-Wno-unused-parameter";
     "-Wno-parentheses-equality";
+    (* What a header says with `#warning`, as glibc does where `cc` defines
+       `_FORTIFY_SOURCE`, as that of nix does, and does not optimize. *)
+    "-Wno-cpp";
     (* What the program says, which can be pointless and is not wrong: the
        arguments of its `printf`, a result that C wants used, a comparison that
        is always false or is of two addresses, `x = x`, a `switch` on a

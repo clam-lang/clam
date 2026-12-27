@@ -27,6 +27,7 @@ let%expect_test "functions of two modules with one name" =
             result = Void;
             body = List.map call called;
             span;
+            closing_brace = span;
           };
         ];
     };

@@ -256,6 +256,7 @@ type fn = {
   result : ty;
   body : stmt list;  (** Its end is only reached if [result] is [Void]. *)
   span : Source.Span.t;  (** of its name *)
+  closing_brace : Source.Span.t;
 }
 
 type variable = {

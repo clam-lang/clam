@@ -184,11 +184,20 @@ let input =
                  no FILE." );
         ])
 
+let line_directives =
+  Arg.(
+    value & flag
+    & info [ "g" ]
+        ~doc:
+          "Say in the C which line of FILE each line was made from, with \
+           `#line`. A debugger then shows FILE and not the C.")
+
 let options =
-  let make include_paths defines verify : Driver.options =
-    { include_paths; defines; verify }
+  let make include_paths defines verify line_directives : Driver.options =
+    { include_paths; defines; verify; line_directives }
   in
-  Term.(const make $ Flags.include_paths $ Flags.defines $ verify)
+  Term.(
+    const make $ Flags.include_paths $ Flags.defines $ verify $ line_directives)
 
 let emitted =
   Arg.(

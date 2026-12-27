@@ -10,6 +10,8 @@ The compiler takes one module.
   f.c
   f.clm
   f.d
+  $ clamc -g f.clm | grep '#line.*clm'
+  #line 1 "f.clm"
   $ clamc --emit-core f.clm
   int f() {
     return 1;

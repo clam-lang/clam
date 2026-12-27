@@ -17,6 +17,9 @@ type options = {
   defines : string list;  (** `-D`: macros defined before every C header *)
   verify : bool;
       (** whether to run {!Core_check}, and raise if the types do not agree *)
+  line_directives : bool;
+      (** `-g`: whether the C has `#line`, so that a debugger shows the module
+      *)
 }
 
 type failure = string

@@ -25,22 +25,29 @@ typedef void (*clam_function)();
 #define CLAM_PREFIX(x) CLAM_TEXT(x)
 #define CLAM_SYMBOL(name) __asm__(CLAM_PREFIX(__USER_LABEL_PREFIX__) name)
 
+/* A debugger steps over one, as over an operator. GCC has no such attribute. */
+#if defined(__clang__)
+#define CLAM_HELPER __attribute__((nodebug)) static inline
+#else
+#define CLAM_HELPER static inline
+#endif
+
 #define CLAM_AT int line, int column
 #define CLAM_CHECK(condition, reason) \
     if (!(condition)) clam_fail(clam_file, line, column, reason)
 
 /* A negative count is converted to one that is too large. */
 #define CLAM_EVERY(T, name) \
-    static inline void clam_check_shift_##name(unsigned long long b, CLAM_AT) { \
+    CLAM_HELPER void clam_check_shift_##name(unsigned long long b, CLAM_AT) { \
         CLAM_CHECK(b < 8 * sizeof(T), "shift count out of range"); \
     } \
-    static inline T clam_shr_##name(T a, unsigned long long b, CLAM_AT) { \
+    CLAM_HELPER T clam_shr_##name(T a, unsigned long long b, CLAM_AT) { \
         clam_check_shift_##name(b, line, column); \
         return a >> b; \
     }
 
 #define CLAM_CHECKED(T, name, op) \
-    static inline T clam_##op##_##name(T a, T b, CLAM_AT) { \
+    CLAM_HELPER T clam_##op##_##name(T a, T b, CLAM_AT) { \
         T result; \
         CLAM_CHECK(!__builtin_##op##_overflow(a, b, &result), "signed integer overflow"); \
         return result; \
@@ -50,19 +57,19 @@ typedef void (*clam_function)();
     CLAM_CHECKED(T, name, add) \
     CLAM_CHECKED(T, name, sub) \
     CLAM_CHECKED(T, name, mul) \
-    static inline void clam_check_division_##name(T a, T b, CLAM_AT) { \
+    CLAM_HELPER void clam_check_division_##name(T a, T b, CLAM_AT) { \
         CLAM_CHECK(b != 0, "division by zero"); \
         CLAM_CHECK(a != -max - 1 || b != -1, "signed integer overflow"); \
     } \
-    static inline T clam_div_##name(T a, T b, CLAM_AT) { \
+    CLAM_HELPER T clam_div_##name(T a, T b, CLAM_AT) { \
         clam_check_division_##name(a, b, line, column); \
         return a / b; \
     } \
-    static inline T clam_rem_##name(T a, T b, CLAM_AT) { \
+    CLAM_HELPER T clam_rem_##name(T a, T b, CLAM_AT) { \
         clam_check_division_##name(a, b, line, column); \
         return a % b; \
     } \
-    static inline T clam_shl_##name(T a, unsigned long long b, CLAM_AT) { \
+    CLAM_HELPER T clam_shl_##name(T a, unsigned long long b, CLAM_AT) { \
         clam_check_shift_##name(b, line, column); \
         CLAM_CHECK(a >= 0, "left shift of a negative number"); \
         CLAM_CHECK(a <= max >> b, "signed integer overflow"); \
@@ -70,7 +77,7 @@ typedef void (*clam_function)();
     }
 
 #define CLAM_WRAPPING(T, name, op, symbol) \
-    static inline T clam_##op##_##name(T a, T b, CLAM_AT) { \
+    CLAM_HELPER T clam_##op##_##name(T a, T b, CLAM_AT) { \
         return (T)((unsigned long long)a symbol b); \
     }
 #define CLAM_UNSIGNED(T, name) \
@@ -78,15 +85,15 @@ typedef void (*clam_function)();
     CLAM_WRAPPING(T, name, add, +) \
     CLAM_WRAPPING(T, name, sub, -) \
     CLAM_WRAPPING(T, name, mul, *) \
-    static inline T clam_div_##name(T a, T b, CLAM_AT) { \
+    CLAM_HELPER T clam_div_##name(T a, T b, CLAM_AT) { \
         CLAM_CHECK(b != 0, "division by zero"); \
         return a / b; \
     } \
-    static inline T clam_rem_##name(T a, T b, CLAM_AT) { \
+    CLAM_HELPER T clam_rem_##name(T a, T b, CLAM_AT) { \
         CLAM_CHECK(b != 0, "division by zero"); \
         return a % b; \
     } \
-    static inline T clam_shl_##name(T a, unsigned long long b, CLAM_AT) { \
+    CLAM_HELPER T clam_shl_##name(T a, unsigned long long b, CLAM_AT) { \
         clam_check_shift_##name(b, line, column); \
         return (T)((unsigned long long)a << b); \
     }
@@ -99,17 +106,17 @@ CLAM_UNSIGNED(unsigned long, ulong)
 CLAM_UNSIGNED(unsigned long long, ullong)
 
 #define CLAM_STORED "the value does not fit in the bit-field"
-static inline long long clam_stored_signed(long long value, long long min, unsigned long long max, CLAM_AT) {
+CLAM_HELPER long long clam_stored_signed(long long value, long long min, unsigned long long max, CLAM_AT) {
     CLAM_CHECK(value >= min && (value < 0 || (unsigned long long)value <= max), CLAM_STORED);
     return value;
 }
-static inline unsigned long long clam_stored_unsigned(unsigned long long value, unsigned long long max, CLAM_AT) {
+CLAM_HELPER unsigned long long clam_stored_unsigned(unsigned long long value, unsigned long long max, CLAM_AT) {
     CLAM_CHECK(value <= max, CLAM_STORED);
     return value;
 }
 
 #define CLAM_TO_INTEGER(T, F, suffix) \
-    static inline T clam_to_integer##suffix(F value, F above, F below, CLAM_AT) { \
+    CLAM_HELPER T clam_to_integer##suffix(F value, F above, F below, CLAM_AT) { \
         CLAM_CHECK(value > above && value < below, "the value does not fit in the integer type"); \
         return (T)value; \
     }
@@ -119,11 +126,11 @@ CLAM_TO_INTEGER(long long, long double, _long_signed)
 CLAM_TO_INTEGER(unsigned long long, long double, _long_unsigned)
 
 #define CLAM_POSITION(name, condition, reason) \
-    static inline unsigned long clam_##name##_unsigned(unsigned long long value, unsigned long limit, CLAM_AT) { \
+    CLAM_HELPER unsigned long clam_##name##_unsigned(unsigned long long value, unsigned long limit, CLAM_AT) { \
         CLAM_CHECK(condition, reason); \
         return value; \
     } \
-    static inline unsigned long clam_##name##_signed(long long value, unsigned long limit, CLAM_AT) { \
+    CLAM_HELPER unsigned long clam_##name##_signed(long long value, unsigned long limit, CLAM_AT) { \
         CLAM_CHECK(value >= 0, reason); \
         return clam_##name##_unsigned((unsigned long long)value, limit, line, column); \
     }
@@ -131,7 +138,7 @@ CLAM_POSITION(index, value < limit, "index out of bounds")
 CLAM_POSITION(slice_end, value <= limit, "the end of the slice is out of bounds")
 CLAM_POSITION(slice_start, value <= limit, "the slice starts after its end")
 
-static inline void* clam_present(const volatile void* pointer, CLAM_AT) {
+CLAM_HELPER void* clam_present(const volatile void* pointer, CLAM_AT) {
     CLAM_CHECK(pointer, "the operand of `!` is null");
     return (void*)pointer;
 }
