@@ -559,11 +559,13 @@ The name is that of the executable. It starts with a letter and has only letters
 
 There are three, as in Zig:
 
-| Mode | Checks | Optimised |
-|---|---|---|
-| Debug | kept | no |
-| ReleaseSafe | kept | yes |
-| ReleaseFast | removed, and the operation is undefined, as in C | yes |
+| Mode | Checks | Optimised | Debug information |
+|---|---|---|---|
+| Debug | kept | no | yes |
+| ReleaseSafe | kept | yes | no |
+| ReleaseFast | removed, and the operation is undefined, as in C | yes | no |
+
+Debug information is what a debugger needs to show the source. The release modes have none by default, as in Rust.
 
 The checks are for signed overflow, division by zero, everything C leaves undefined about shifts, an index out of bounds, a null operand of `!`, a value that does not fit in the bit-field it is stored in, a floating one that does not fit in the integer type it is converted to, and a value that is no enumerator's in a `#to_enum` or a `switch` on an enum. One that fails writes its position in the source and the reason to standard error, in both modes that have checks, and calls `abort`, which stops the program the same way on every target.
 
