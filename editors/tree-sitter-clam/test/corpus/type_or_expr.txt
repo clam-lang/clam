@@ -165,7 +165,7 @@ auto c = sizeof(x.y);
       (identifier)
       (e_sizeof
         (e_paren
-          (e_field
+          (e_member
             (e_path
               (path
                 (identifier)))

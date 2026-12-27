@@ -55,8 +55,8 @@ int main() {
     print(q.a);
     *q = y;
     print(x.a);
-    int* field = &q.b;
-    *field = 8;
+    int* member = &q.b;
+    *member = 8;
     print(x.b);
 
     Node last = { 2, nullptr };

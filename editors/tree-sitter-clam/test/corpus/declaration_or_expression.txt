@@ -308,7 +308,7 @@ void f() {
               (member
                 (type
                   (ty_basic))
-                (field
+                (member_declarator
                   (identifier))))))
         (variable
           (identifier))))))
@@ -578,7 +578,7 @@ void f() {
               (e_path
                 (path
                   (identifier)))
-              (e_field
+              (e_member
                 (e_path
                   (path
                     (identifier)))

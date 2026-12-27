@@ -112,13 +112,13 @@ let member
   { index; name; is_bit_field }
 
 (* The type of a member, or of the payload of a case. *)
-let field_ty st id ({ index; _ } : Typed.member) =
-  let field = List.nth (Ty.fields st.structs id) index in
-  ty field.slot.ty
+let adt_member_ty st id ({ index; _ } : Typed.member) =
+  let member : Ty.member = List.nth (Ty.all_members st.structs id) index in
+  ty member.slot.ty
 
 let member_ty st (outer : Core.ty) m =
   match outer with
-  | Adt id -> field_ty st id m
+  | Adt id -> adt_member_ty st id m
   | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
   | Abstract _ | Array _ | Slice _ ->
       failwith "a member of another type"
@@ -356,16 +356,16 @@ let rec constant st (into : Core.ty) : Typed.constant -> Core.static = function
       Aggregate (Build.slice ~element ~pointer ~length)
   | Struct_value values ->
       let id = adt_id into in
-      let value_of (_, (field : Ty.field)) = constant st (ty field.slot.ty) in
+      let value_of (_, ({ slot; _ } : Ty.member)) = constant st (ty slot.ty) in
       let values = List.map2 value_of (Ty.members st.structs id) values in
       Aggregate (Make_struct (into, values))
   | Union_value { member = m; value } ->
       let id = adt_id into in
-      let value = constant st (field_ty st id m) value in
+      let value = constant st (adt_member_ty st id m) value in
       Aggregate (Make_union { id; member = member m; value })
   | Case_value { union = id; case; payload } ->
       let tag = tag_of st (Enum_union id) in
-      let value_of = constant st (field_ty st id case) in
+      let value_of = constant st (adt_member_ty st id case) in
       let none : Core.static = Constant nothing in
       let payload = Option.fold ~none ~some:value_of payload in
       Aggregate (Make_case { id; case = member case; tag; payload })
@@ -1180,8 +1180,9 @@ let variable st ({ symbol; ty = t; value } : Typed.variable) : Core.variable =
 module Body_id = Symbol.Body_id
 
 let adt id (body : Ty.body) : Core.adt =
-  let ty_of (field : Ty.field) = field.slot.ty in
-  let field ({ name; slot; bits; is_unaligned = _ } : Ty.field) : Core.field =
+  let ty_of ({ slot; _ } : Ty.member) = slot.ty in
+  let member_decl ({ name; slot; bits; is_unaligned = _ } : Ty.member) :
+      Core.member_decl =
     match (bits, name) with
     | None, _ -> Whole (ty slot.ty)
     | Some { width; laid_out_as }, Some _ -> Bits { ty = ty laid_out_as; width }
@@ -1190,9 +1191,10 @@ let adt id (body : Ty.body) : Core.adt =
   in
   let (body, packing) : Core.body * int option =
     match body with
-    | Members { fields; packing } -> (Struct (List.map field fields), packing)
-    | Alternatives { fields; packing } ->
-        (Union (List.map field fields), packing)
+    | Members { members; packing } ->
+        (Struct (List.map member_decl members), packing)
+    | Alternatives { members; packing } ->
+        (Union (List.map member_decl members), packing)
     | Cases { tag; cases } ->
         let payloads = List.map (fun case -> ty (ty_of case)) cases in
         (Enum_union { tag; payloads }, None)

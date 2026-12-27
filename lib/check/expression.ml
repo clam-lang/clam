@@ -170,16 +170,16 @@ let named (st : State.t) e =
 (* Members *)
 
 (* A C enum's bits have another sign than its type. *)
-let range_of ({ slot; bits; _ } : Ty.field) =
+let range_of ({ slot; bits; _ } : Ty.member) =
   match (bits, slot.ty) with
   | Some { width; laid_out_as = Integer laid_out_as }, Integer ty
     when width > 0 && width < Integer.width ty ->
       Some (Integer.range laid_out_as ~bits:width)
   | _ -> None
 
-let field_member index ({ name; bits; is_unaligned; _ } as field : Ty.field) =
+let typed_member index ({ name; bits; is_unaligned; _ } as member : Ty.member) =
   let is_bit_field = Option.is_some bits in
-  { Typed.index; name; is_bit_field; range = range_of field; is_unaligned }
+  { Typed.index; name; is_bit_field; range = range_of member; is_unaligned }
 
 (* A value that a member is given. *)
 let fitted (member : Typed.member) (value : Typed.expr) ~at =
@@ -199,15 +199,15 @@ type found = {
 }
 
 let rec find_member st id name =
-  Ty.fields (structs st) id
-  |> List.find_mapi (fun index ({ slot; _ } as field : Ty.field) ->
-      match (field.name, slot.ty) with
+  Ty.all_members (structs st) id
+  |> List.find_mapi (fun index ({ slot; _ } as member : Ty.member) ->
+      match (member.name, slot.ty) with
       | Some other, _ when String.equal other name ->
-          Some { through = []; member = field_member index field; slot }
+          Some { through = []; member = typed_member index member; slot }
       | None, (Struct inner | Union inner) ->
           find_member st inner name
           |> Option.map (fun found ->
-              let through = (field_member index field, slot) in
+              let through = (typed_member index member, slot) in
               { found with through = through :: found.through })
       | (Some _ | None), _ -> None)
 
@@ -499,7 +499,7 @@ let rec is_method st (token : Token.t) (ty : Ty.t) =
       _ ) ->
       false
 
-let without_zero st id = Ty.field_without_zero (structs st) (enums st) id
+let without_zero st id = Ty.member_without_zero (structs st) (enums st) id
 
 (* Braced initializers of structs, unions and arrays *)
 
@@ -516,8 +516,8 @@ let parts st (ty : Ty.t) =
   | Struct id | Union id ->
       Ty.members (structs st) id
       |> List.to_seq
-      |> Seq.map (fun (index, (field : Ty.field)) ->
-          { which = Named (field_member index field); ty = field.slot.ty })
+      |> Seq.map (fun (index, (member : Ty.member)) ->
+          { which = Named (typed_member index member); ty = member.slot.ty })
   | Array { element; length } -> elements_from 0 ~length element
   | _ -> failwith "the parts of another type"
 
@@ -677,7 +677,7 @@ let type_in_parens st e =
 let postfix_base = function
   | Expr_call c -> Expr_call.callee c
   | Expr_index i -> Expr_index.base i
-  | Expr_field f -> Expr_field.base f
+  | Expr_member f -> Expr_member.base f
   | Expr_slice s -> Expr_slice.base s
   | Expr_postfix p -> Expr_postfix.operand p
   | Expr_lit _ | Expr_path _ | Expr_paren _ | Expr_prefix _ | Expr_binary _
@@ -726,7 +726,7 @@ and infer_present st e =
 and infer_as_read st e =
   match e with
   | Expr_lit l -> typed_literal st e l
-  | Expr_path _ | Expr_field _ | Expr_index _ -> load (locate st e)
+  | Expr_path _ | Expr_member _ | Expr_index _ -> load (locate st e)
   | Expr_paren p -> infer st (Expr_paren.inner p)
   | Expr_prefix p -> prefix st e p
   | Expr_postfix p -> postfix st e p
@@ -775,7 +775,7 @@ and locate_as_read st e =
   | Expr_prefix p when Expr_prefix.op p = Some Dereference ->
       let pointer = infer st (Expr_prefix.operand p) in
       dereference st e pointer
-  | Expr_field f -> locate_member st f
+  | Expr_member f -> locate_member st f
   | Expr_index i -> locate_element st i
   | _ -> Value (infer_present st e)
 
@@ -840,7 +840,7 @@ and through_pointers st e located =
   | In_place _ | Function_at _ | Value _ -> located
 
 and locate_member st f =
-  match (Expr_field.base f, Expr_field.name f) with
+  match (Expr_member.base f, Expr_member.name f) with
   | Some base, Some token -> locate st base |> member_at st base token
   | _ -> Value invalid
 
@@ -1700,8 +1700,8 @@ and called st written =
 
 and called_as_read st written =
   match written with
-  | Expr_field f -> (
-      match (Expr_field.base f, Expr_field.name f) with
+  | Expr_member f -> (
+      match (Expr_member.base f, Expr_member.name f) with
       | Some base, Some token ->
           let located = locate st base in
           if is_method st token (located_ty located) then

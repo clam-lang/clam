@@ -116,8 +116,8 @@ let missing_cases st id cases =
         | Value _ | Default -> None)
     |> Indexes.of_list
   in
-  Ty.fields (structs st) id
-  |> List.mapi (fun index ({ name; _ } : Ty.field) -> (index, name))
+  Ty.all_members (structs st) id
+  |> List.mapi (fun index ({ name; _ } : Ty.member) -> (index, name))
   |> List.filter (fun (index, _) -> not (Indexes.mem index covered))
   |> List.filter_map (fun (_, name) -> name)
 

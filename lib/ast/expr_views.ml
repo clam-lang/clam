@@ -100,7 +100,7 @@ module Expr_index = struct
   let index = nth_expr 1
 end
 
-module Expr_field = struct
+module Expr_member = struct
   let base n = first_kid expr n
   let name = ident
 end

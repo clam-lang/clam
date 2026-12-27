@@ -155,7 +155,7 @@ int `type` = `x`.`module`;
       (ty_basic))
     (variable
       (identifier)
-      (e_field
+      (e_member
         (e_path
           (path
             (identifier)))

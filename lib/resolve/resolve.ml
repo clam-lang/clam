@@ -150,7 +150,7 @@ let rec ty st scope = function
       |> List.iter (fun p -> Option.iter (type_ st scope) (Param.ty p))
 
 and member st scope = function
-  | Member_fields m -> Option.iter (type_ st scope) (Member.ty m)
+  | Member_declaration m -> Option.iter (type_ st scope) (Member.ty m)
   | Member_static_assert _ | Member_error _ -> ()
 
 and type_ st scope t = Option.iter (ty st scope) (Type.structure t)
@@ -178,7 +178,7 @@ let rec expr st scope e =
   | Expr_index e ->
       sub (Expr_index.base e);
       sub (Expr_index.index e)
-  | Expr_field e -> sub (Expr_field.base e)
+  | Expr_member e -> sub (Expr_member.base e)
   | Expr_slice e ->
       sub (Expr_slice.base e);
       sub (Expr_slice.low e);

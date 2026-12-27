@@ -145,7 +145,7 @@ void f(S* p) {
                 (break_stmt
                   (identifier)))))))
       (return_stmt
-        (e_field
+        (e_member
           (e_path
             (path
               (identifier)))
@@ -245,7 +245,7 @@ import int header::errno;
           (member
             (type
               (ty_basic))
-            (field
+            (member_declarator
               (identifier)
               (e_lit
                 (number))))))))

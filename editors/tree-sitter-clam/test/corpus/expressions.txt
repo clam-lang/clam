@@ -128,7 +128,7 @@ auto c = &a;
                   (path
                     (identifier)))))
             (e_prefix
-              (e_field
+              (e_member
                 (e_path
                   (path
                     (identifier)))
@@ -226,7 +226,7 @@ void f() {
           (path
             (identifier))))
       (assign_stmt
-        (e_field
+        (e_member
           (e_index
             (e_path
               (path
@@ -335,9 +335,9 @@ auto d = x.f(a)!.g();
     (variable
       (identifier)
       (e_postfix
-        (e_field
+        (e_member
           (e_postfix
-            (e_field
+            (e_member
               (e_index
                 (e_call
                   (e_path
@@ -387,10 +387,10 @@ auto d = x.f(a)!.g();
     (variable
       (identifier)
       (e_call
-        (e_field
+        (e_member
           (e_postfix
             (e_call
-              (e_field
+              (e_member
                 (e_path
                   (path
                     (identifier)))
@@ -612,7 +612,7 @@ void f() { s = { .rect = { 2, 3 } }; return { .x = 1 }.x; }
                 (e_lit
                   (number)))))))
       (return_stmt
-        (e_field
+        (e_member
           (e_braced
             (init_item
               (designator
@@ -771,7 +771,7 @@ auto d = (a) + (b)[0] + (c).m;
                   (identifier))))
             (e_lit
               (number))))
-        (e_field
+        (e_member
           (e_paren
             (e_path
               (path
@@ -818,7 +818,7 @@ auto f = sizeof (int) - 1;
               (identifier)))
           (pointer_suffix))
         (e_prefix
-          (e_field
+          (e_member
             (e_path
               (path
                 (identifier)))
@@ -912,7 +912,7 @@ auto c = alignof(Point) + alignof(int[4]);
         (e_binary
           (e_binary
             (e_sizeof
-              (e_field
+              (e_member
                 (e_paren
                   (e_prefix
                     (e_path
@@ -928,7 +928,7 @@ auto c = alignof(Point) + alignof(int[4]);
                 (e_lit
                   (number)))))
           (e_sizeof
-            (e_field
+            (e_member
               (e_compound
                 (type_or_expr
                   (path

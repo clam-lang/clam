@@ -57,7 +57,7 @@ type kind =
   | TyTypeof
   | MemberList
   | Member
-  | Field
+  | MemberDeclarator
       (** a member's name and bit-field width, either of which can be missing *)
   | EnumeratorList
   | Enumerator
@@ -119,7 +119,7 @@ type kind =
   | EAlignof
   | ECompound  (** [(T){ ... }]: a [Type] or [TypeOrExpr], then an [EBraced] *)
   | ECast  (** [(T)x]: a [Type] or [TypeOrExpr], then an expression *)
-  | EField
+  | EMember
   | EMacro  (** [#name], [#name "string"] or [#name(a, T)] *)
   | MacroArgs  (** each a [Type], a [TypeOrExpr] or an expression *)
   | EBraced

@@ -94,15 +94,16 @@ and pp_expr ppf = function
       Format.fprintf ppf "%a(%a)" pp_expr callee (pp_commas pp_expr) args
   | Member (e, name) -> Format.fprintf ppf "%a.%s" pp_expr e name
   | Index (e, index) -> Format.fprintf ppf "%a[%a]" pp_expr e pp_expr index
-  | Compound (ty, fields) ->
-      Format.fprintf ppf "(%a)%a" pp_ty ty pp_fields fields
+  | Compound (ty, items) ->
+      Format.fprintf ppf "(%a)%a" pp_ty ty pp_init_items items
 
 and pp_init ppf = function
   | Value e -> pp_expr ppf e
-  | Braces fields -> pp_fields ppf fields
+  | Braces items -> pp_init_items ppf items
 
-and pp_fields ppf fields = Format.fprintf ppf "{%a}" (pp_commas pp_field) fields
+and pp_init_items ppf items =
+  Format.fprintf ppf "{%a}" (pp_commas pp_init_item) items
 
-and pp_field ppf { designator; init } =
+and pp_init_item ppf { designator; init } =
   Option.iter (Format.fprintf ppf ".%s = ") designator;
   pp_init ppf init

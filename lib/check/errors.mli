@@ -92,13 +92,13 @@ val missing_members :
   Source.Span.t ->
   Ty.t ->
   is_empty:bool ->
-  without_zero:Ty.field option ->
+  without_zero:Ty.member option ->
   missing list ->
   Diagnostic.t
 (** [without_zero] is a member that empty braces cannot give a value. *)
 
 val no_member_given :
-  Source.Span.t -> without_zero:Ty.field option -> Ty.t -> Diagnostic.t
+  Source.Span.t -> without_zero:Ty.member option -> Ty.t -> Diagnostic.t
 
 val several_members : Source.Span.t -> Ty.t -> Diagnostic.t
 val not_for_floating : Source.Span.t -> operator:string -> Ty.t -> Diagnostic.t

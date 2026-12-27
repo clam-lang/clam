@@ -277,12 +277,12 @@ type E = struct {};
           (member
             (type
               (ty_basic))
-            (field
+            (member_declarator
               (identifier)))
           (member
             (type
               (ty_basic))
-            (field
+            (member_declarator
               (identifier)))))))
   (type_def
     (identifier)
@@ -292,12 +292,12 @@ type E = struct {};
           (member
             (type
               (ty_basic))
-            (field
+            (member_declarator
               (identifier)))
           (member
             (type
               (ty_basic))
-            (field
+            (member_declarator
               (identifier)))))))
   (type_def
     (identifier)
@@ -328,18 +328,18 @@ type T = struct {
           (member
             (type
               (ty_basic))
-            (field
+            (member_declarator
               (identifier)
               (e_lit
                 (number)))
-            (field
+            (member_declarator
               (identifier)
               (e_lit
                 (number))))
           (member
             (type
               (ty_basic))
-            (field
+            (member_declarator
               (e_lit
                 (number))))
           (member
@@ -349,7 +349,7 @@ type T = struct {
                   (member
                     (type
                       (ty_basic))
-                    (field
+                    (member_declarator
                       (identifier)))))))
           (member
             (attr_spec
@@ -360,7 +360,7 @@ type T = struct {
                 (number)))
             (type
               (ty_basic))
-            (field
+            (member_declarator
               (identifier)))
           (static_assert
             (e_binary
@@ -431,7 +431,7 @@ type Tagged = enum union : unsigned char { int a; };
           (member
             (type
               (ty_basic))
-            (field
+            (member_declarator
               (identifier)))
           (member
             (type
@@ -440,19 +440,19 @@ type Tagged = enum union : unsigned char { int a; };
                   (member
                     (type
                       (ty_basic))
-                    (field
+                    (member_declarator
                       (identifier)))
                   (member
                     (type
                       (ty_basic))
-                    (field
+                    (member_declarator
                       (identifier))))))
-            (field
+            (member_declarator
               (identifier)))
           (member
             (type
               (ty_basic))
-            (field
+            (member_declarator
               (identifier)))))))
   (type_def
     (identifier)
@@ -464,7 +464,7 @@ type Tagged = enum union : unsigned char { int a; };
           (member
             (type
               (ty_basic))
-            (field
+            (member_declarator
               (identifier))))))))
 
 ============================================================

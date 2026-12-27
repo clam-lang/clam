@@ -46,7 +46,7 @@ module.exports = grammar(clam, {
       choice(original, seq('write volatile', original)),
 
     // `p->a` is exactly `(*p).a`.
-    e_field: ($, original) =>
+    e_member: ($, original) =>
       choice(original, seq($._postfix_operand, '->', field('member', $.identifier))),
 
     // A block can have a label, for the `break` that leaves it.

@@ -74,7 +74,7 @@ type bits = {
 }
 (** Of a bit-field. *)
 
-type field = {
+type member = {
   name : string option;
   slot : slot;
   bits : bits option;
@@ -84,7 +84,7 @@ type field = {
     padding, which is a bit-field. *)
 
 type members = {
-  fields : field list;
+  members : member list;
   packing : int option;
       (** the most bytes that a member is aligned to, as C's `#pragma pack` has
           it. Only a type from a C header has one. *)
@@ -93,7 +93,7 @@ type members = {
 type body =
   | Members of members  (** of a struct *)
   | Alternatives of members  (** of a union *)
-  | Cases of { tag : Integer.t; cases : field list }
+  | Cases of { tag : Integer.t; cases : member list }
       (** of an enum union. The type of one with no payload is [Void]. *)
 
 type structs = body Body_id.Map.t
@@ -105,17 +105,17 @@ type enumerator = { name : string; value : Z.t }
 type enums = enumerator list Body_id.Map.t
 (** The enumerators of enums, in order. *)
 
-val fields : structs -> Body_id.t -> field list
+val all_members : structs -> Body_id.t -> member list
 (** The members or the cases. Raises if the body is not known, as that of a C
     struct that is only declared. *)
 
-val members : structs -> Body_id.t -> (int * field) list
-(** Those of [fields] that are not padding, each with its index there. *)
+val members : structs -> Body_id.t -> (int * member) list
+(** Those of [all_members] that are not padding, each with its index there. *)
 
 val has_any_alignment : t -> bool
 (** Whether a value of the type can be at every address. *)
 
-val map_fields : (field -> field) -> body -> body
+val map_members : (member -> member) -> body -> body
 val mutable_ : t -> slot
 
 val qualify : qualifiers -> slot -> slot
@@ -169,7 +169,7 @@ val has_zero : structs -> enums -> t -> bool
     that empty braces can stand for it. An enum has a zero if one of its
     enumerators does. *)
 
-val field_without_zero : structs -> enums -> Body_id.t -> field option
+val member_without_zero : structs -> enums -> Body_id.t -> member option
 (** The first member that keeps a struct or a union from having a zero. It can
     be in an anonymous one. *)
 

@@ -30,14 +30,14 @@ type Box<T>;
               (ty_name
                 (path
                   (identifier))))
-            (field
+            (member_declarator
               (identifier)))
           (member
             (type
               (ty_name
                 (path
                   (identifier))))
-            (field
+            (member_declarator
               (identifier)))))))
   (type_def
     (identifier))

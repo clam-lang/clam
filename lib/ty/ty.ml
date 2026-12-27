@@ -37,19 +37,19 @@ and enum = { id : Body_id.t; underlying : Integer.t; in_bits : Integer.t }
 
 type bits = { width : int; laid_out_as : t }
 
-type field = {
+type member = {
   name : string option;
   slot : slot;
   bits : bits option;
   is_unaligned : bool;
 }
 
-type members = { fields : field list; packing : int option }
+type members = { members : member list; packing : int option }
 
 type body =
   | Members of members
   | Alternatives of members
-  | Cases of { tag : Integer.t; cases : field list }
+  | Cases of { tag : Integer.t; cases : member list }
 
 type structs = body Body_id.Map.t
 type enumerator = { name : string; value : Z.t }
@@ -240,30 +240,30 @@ let abstract = function
 let reconcile a b = if agrees a b then a else Error
 let reconcile_slots a b = if slots_agree a b then a else mutable_ Error
 
-let map_fields f = function
+let map_members f = function
   | Members members ->
-      Members { members with fields = List.map f members.fields }
+      Members { members with members = List.map f members.members }
   | Alternatives members ->
-      Alternatives { members with fields = List.map f members.fields }
+      Alternatives { members with members = List.map f members.members }
   | Cases { tag; cases } -> Cases { tag; cases = List.map f cases }
 
-let fields_of = function
-  | Members { fields; _ }
-  | Alternatives { fields; _ }
-  | Cases { cases = fields; _ } ->
-      fields
+let members_of = function
+  | Members { members; _ }
+  | Alternatives { members; _ }
+  | Cases { cases = members; _ } ->
+      members
 
-let fields structs id =
+let all_members structs id =
   match Body_id.Map.find_opt id structs with
-  | Some body -> fields_of body
+  | Some body -> members_of body
   | None -> failwith "the members of a struct whose body is not known"
 
 let is_padding { name; bits; _ } = Option.is_none name && Option.is_some bits
 
 let members structs id =
-  fields structs id
-  |> List.mapi (fun index field -> (index, field))
-  |> List.filter (fun (_, field) -> not (is_padding field))
+  all_members structs id
+  |> List.mapi (fun index member -> (index, member))
+  |> List.filter (fun (_, member) -> not (is_padding member))
 
 let rec has_any_alignment = function
   | Bool -> true
@@ -282,9 +282,9 @@ let held_by_value structs ty =
         held
     | Struct id | Union id | Enum_union id ->
         Body_id.Map.find_opt id structs
-        |> Option.fold ~none:[] ~some:fields_of
-        |> List.fold ~init:(Body_id.Set.add id held) (fun held field ->
-            add held field.slot.ty)
+        |> Option.fold ~none:[] ~some:members_of
+        |> List.fold ~init:(Body_id.Set.add id held) (fun held member ->
+            add held member.slot.ty)
     | Optional ty | Array { element = ty; _ } -> add held ty
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Slice _ | Nullptr
     | Function _ | Enum _ | Abstract _ | Error ->
@@ -308,7 +308,7 @@ let passed_in structs ty =
              (Body_id.Set.mem id seen
              || Symbol.Module_id.equal (Body_id.module_ id) Symbol.Module_id.c)
       ->
-        fields structs id
+        all_members structs id
         |> List.map (fun { slot; _ } -> slot.ty)
         |> List.fold ~init:(Body_id.Set.add id seen, passed) add
     | Struct _ | Union _ | Enum_union _ | Integer _ | Floating _ | Bool | Void
@@ -440,15 +440,16 @@ let has_zero structs enums ty =
   in
   for_all_parts structs (mutable_ ty) ~holds
 
-let rec field_without_zero structs enums id =
+let rec member_without_zero structs enums id =
   members structs id
   |> List.find_opt (fun (_, { slot; _ }) ->
       not (has_zero structs enums slot.ty))
-  |> Option.map (fun (_, field) ->
-      match field with
+  |> Option.map (fun (_, member) ->
+      match member with
       | { name = None; slot = { ty = Struct inner | Union inner; _ }; _ } ->
-          field_without_zero structs enums inner |> Option.value ~default:field
-      | { name = Some _ | None; _ } -> field)
+          member_without_zero structs enums inner
+          |> Option.value ~default:member
+      | { name = Some _ | None; _ } -> member)
 
 let { pp; pp_slot; pp_signature } = pp_with (fun _ _ -> ())
 

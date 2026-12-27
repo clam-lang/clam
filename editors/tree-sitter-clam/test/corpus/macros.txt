@@ -47,7 +47,7 @@ auto d = #table "data" [0] + #count(a, b).len;
                 (string_content))))
           (e_lit
             (number)))
-        (e_field
+        (e_member
           (e_macro
             (macro_name)
             (macro_args
@@ -159,7 +159,7 @@ void f() {
             (string
               (string_content)))))
       (assign_stmt
-        (e_field
+        (e_member
           (e_macro
             (macro_name)
             (macro_args

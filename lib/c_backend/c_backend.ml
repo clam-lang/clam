@@ -106,13 +106,13 @@ let deref e : C_ast.expr = Unary (Deref, e)
 let cast ty e : C_ast.expr = Cast (ty, e)
 let call name args : C_ast.expr = Call (Name name, args)
 let int value : C_ast.expr = Integer_literal (Integer.int, Z.of_int value)
-let field init : C_ast.field = { designator = None; init }
-let value e = field (C_ast.Value e)
+let init_item init : C_ast.init_item = { designator = None; init }
+let value e = init_item (C_ast.Value e)
 
 let member e member : C_ast.expr =
   Member (e, Format.asprintf "%a" pp_member member)
 
-let designated member init : C_ast.field =
+let designated member init : C_ast.init_item =
   { designator = Some (Format.asprintf "%a" pp_member member); init }
 
 (* An array or a pointer has another type here than in the header, so a variable
@@ -145,7 +145,7 @@ let text element units =
   cast (Pointer (Integer element)) (Text text)
 
 (* The tag and the payload of an enum union. *)
-let case_fields (case : member) tag payload : C_ast.field list =
+let case_items (case : member) tag payload : C_ast.init_item list =
   let index : C_ast.expr = Integer_literal (tag, Z.of_int case.index) in
   { designator = Some "clam_tag"; init = Value index }
   :: [ designated case payload ]
@@ -301,10 +301,10 @@ let aggregate tags part : _ aggregate -> C_ast.expr =
   | Make_union { id; member; value } ->
       Compound (c_adt tags id, [ designated member (Value (part value)) ])
   | Make_case { id; case; tag; payload } ->
-      Compound (c_adt tags id, case_fields case tag (Value (part payload)))
+      Compound (c_adt tags id, case_items case tag (Value (part payload)))
   | Make_array { element; values } ->
       let ty = Array { element; length = List.length values } in
-      Compound (c_ty tags ty, [ field (Braces (values_of values)) ])
+      Compound (c_ty tags ty, [ init_item (Braces (values_of values)) ])
 
 let rec static tags : static -> C_ast.expr = function
   | Constant value -> constant tags value
@@ -355,12 +355,12 @@ let rvalue tags : rvalue -> C_ast.expr =
 (* What a variable starts as. With its type before the braces it would not be a
    constant in C. *)
 let rec without_types : C_ast.init -> C_ast.init = function
-  | Value (Compound (_, fields)) | Braces fields ->
+  | Value (Compound (_, items)) | Braces items ->
       Braces
         (List.map
-           (fun (field : C_ast.field) ->
-             { field with init = without_types field.init })
-           fields)
+           (fun (item : C_ast.init_item) ->
+             { item with init = without_types item.init })
+           items)
   | Value _ as init -> init
 
 let pp_initial tags ppf e =
@@ -541,7 +541,7 @@ let pp_type_declaration tags ppf aggregate =
 let pp_numbered tags ppf index ty =
   Format.fprintf ppf " %a clam_%d;" (pp_ty tags) ty index
 
-let pp_field tags ppf index = function
+let pp_member_decl tags ppf index = function
   | Whole ty -> pp_numbered tags ppf index ty
   | Bits { ty; width } ->
       Format.fprintf ppf " %a clam_%d : %d;" (pp_ty tags) ty index width
@@ -551,7 +551,7 @@ let pp_field tags ppf index = function
 let pp_members tags ppf : Aggregates.t -> unit = function
   | Incomplete _ -> ()
   | Adt { body = Struct members | Union members; _ } ->
-      List.iteri (pp_field tags ppf) members
+      List.iteri (pp_member_decl tags ppf) members
   | Adt { body = Enum_union { tag; payloads }; _ } ->
       Format.fprintf ppf " %a clam_tag;" Integer.pp tag;
       Format.fprintf ppf " union {%a };"
@@ -560,7 +560,7 @@ let pp_members tags ppf : Aggregates.t -> unit = function
   | Array { element; length } ->
       Format.fprintf ppf " %a clam_0[%d];" (pp_ty tags) element length
   | Slice element ->
-      List.iteri (pp_field tags ppf) (Core_type.slice_fields element)
+      List.iteri (pp_member_decl tags ppf) (Core_type.slice_members element)
 
 (* The attribute aligns each member to one byte. Only the pragma can give another
    limit where there are bit-fields. *)
