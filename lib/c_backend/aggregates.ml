@@ -11,7 +11,7 @@ type t =
    of these or is inside one. *)
 
 let of_constant : constant -> ty list = function
-  | Null ty | Zero ty | Pointer_to_nothing ty -> [ ty ]
+  | Null ty | Zero ty | Align_of ty -> [ ty ]
   | Bool_value _ | Integer_value _ | Floating_value _ | Function _ | Text _ ->
       []
 

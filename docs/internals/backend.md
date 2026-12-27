@@ -24,7 +24,7 @@
 - `Aggregates.used` finds every struct, array and slice type a module uses, and puts each after those it has in it by value, as C needs.
 - An index calls `clam_index_signed` or `clam_index_unsigned`, and a bound of a slice `clam_slice_end_` or `clam_slice_start_`.
 - A string literal is C's, with a cast to a pointer to its elements. One with elements of 16 or 32 bits is `u"\x..."` or `U"\x..."`, with a literal for each unit, as a hexadecimal escape has no end.
-- An empty slice literal points to the address `alignof(T)`, which is not null.
+- C gives every type its size and alignment. Core has only the `packing` of a struct, which becomes a `#pragma pack`, and `Align_of`, which becomes an `alignof`.
 - The program's C `main` is generated and calls the root module's, with a slice of `argv` if it takes one.
 
 ## Driver

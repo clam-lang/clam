@@ -249,9 +249,8 @@ let address_of env ({ projections; _ } as p) =
 (* Values *)
 
 let constant env = function
-  | Integer_value _ | Floating_value _ | Bool_value _ | Text _
-  | Pointer_to_nothing _ ->
-      ()
+  | Integer_value _ | Floating_value _ | Bool_value _ | Text _ -> ()
+  | Align_of ty -> expect_value ty
   | Function { global = (Native _ | C_symbol _) as global; signature } ->
       expect
         (Function_pointer (function_signature env global))
@@ -367,8 +366,7 @@ let rec static env (e : static) : ty =
           expect_address_of_variable e
       | Cast (into, value) ->
           let from = static env value in
-          if not (is_pointer from && is_pointer into) then
-            disagrees "expected a cast from a pointer to a pointer";
+          if not (is_pointer into) then disagrees "expected a cast to a pointer";
           cast ~from ~into
       | Aggregate parts -> aggregate env (static env) parts);
       sized (Core_type.of_static e))

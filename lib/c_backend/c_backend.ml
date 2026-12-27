@@ -150,9 +150,6 @@ let case_fields (case : member) tag payload : C_ast.field list =
   { designator = Some "clam_tag"; init = Value index }
   :: [ designated case payload ]
 
-let pointer_to_nothing tags element =
-  cast (c_ty tags (Pointer element)) (Alignof (c_ty tags element))
-
 let constant tags : constant -> C_ast.expr = function
   | Bool_value b -> Bool_literal b
   | Integer_value { ty; value } -> Integer_literal (ty, value)
@@ -161,7 +158,7 @@ let constant tags : constant -> C_ast.expr = function
   | Function { global = f; _ } -> cast c_function (global tags f)
   | Text { element; units } -> text element units
   | Zero ty -> Compound (c_ty tags ty, [])
-  | Pointer_to_nothing element -> pointer_to_nothing tags element
+  | Align_of ty -> Alignof (c_ty tags ty)
 
 let pp_constant tags ppf value = C_print.pp_expr ppf (constant tags value)
 

@@ -44,6 +44,7 @@ int whole() {
 }
 
 int[] none() {
-  int[] %29 = (int[]){.ptr = #nothing, .len = 0};
-  return %29;
+  int* %29 = (int*)alignof(int);
+  int[] %30 = (int[]){.ptr = %29, .len = 0};
+  return %30;
 }
