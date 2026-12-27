@@ -525,7 +525,6 @@ let write_import tags w = function
   | Import_variable (global, ty) ->
       Writer.line w "extern %a %a%a;" (pp_ty tags) ty (pp_global tags) global
         pp_symbol global
-  | Import_header _ -> ()
 
 let write_variable tags w ({ symbol; ty; value; span } : variable) =
   Writer.line (Writer.within w span) "%a %a = %a;" (pp_ty tags) ty pp_native
