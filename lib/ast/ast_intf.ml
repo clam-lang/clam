@@ -327,6 +327,7 @@ module type CAST = sig
   val file : Cst.Node.t -> file option
   val decl : Cst.Node.t -> decl option
   val type_ : Cst.Node.t -> type_ option
+  val path : Cst.Node.t -> path option
   val specifier : Cst.Node.t -> specifier option
   val module_type : Cst.Node.t -> module_type option
   val module_expr : Cst.Node.t -> module_expr option

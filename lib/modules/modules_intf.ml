@@ -66,6 +66,10 @@ module type S = sig
       its file's [using]s bring in, every name but the last being a module.
       [None] when that has been reported. *)
 
+  val modules_along : Ast.path -> t -> (Token.t * t) list
+  (** The modules that the names of a path stand for, looked up as [lookup]
+      does, up to one that is not found. The last name is not among them. *)
+
   val lookup_tag :
     Ast.ty_tag -> t -> (entity option, Source.Diagnostic.t) result
   (** The same, for [struct m::name]. *)
