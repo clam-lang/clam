@@ -74,7 +74,7 @@ let lost_qualifiers ~expected ~found =
   [
     (had.constness = Const && kept.constness = Mutable, "const");
     (had.volatility = Volatile && kept.volatility = Stable, "volatile");
-    (had.restriction = Restrict && kept.restriction = Unrestricted, "restrict");
+    (had.aliasing = Restrict && kept.aliasing = May_alias, "restrict");
   ]
   |> List.filter_map (fun (is_lost, name) ->
       if is_lost then Some name else None)
