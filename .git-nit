@@ -1,0 +1,2 @@
+[index]
+	command = nix develop -c sh -c 'dune build --root . @check && cmt2scip --output $SCIP_OUTDIR/ocaml.scip'
