@@ -177,7 +177,6 @@ let by_global imports =
             { others with native = Symbol.Map.add symbol import native }
         | C_symbol name -> { others with c = String.Map.add name import c }
         | Header_function _ | Header_variable _ -> others)
-    | Import_header _ -> others
   in
   List.fold_right add imports
     { native = Symbol.Map.empty; c = String.Map.empty }
@@ -194,13 +193,13 @@ let variable_ty env global =
   | Native _ | C_symbol _ -> (
       match import_of env global with
       | Some (Import_variable (_, ty)) -> ty
-      | Some (Import_function _ | Import_header _) | None ->
+      | Some (Import_function _) | None ->
           disagrees "a variable that is not imported")
 
 let function_signature env global =
   match import_of env global with
   | Some (Import_function (_, signature)) -> signature
-  | Some (Import_variable _ | Import_header _) | None ->
+  | Some (Import_variable _) | None ->
       disagrees "a function that is not imported"
 
 (* Places *)
@@ -478,7 +477,7 @@ let function_ env ({ symbol; params; result; body; _ } : fn) =
   | Some (Import_function (_, signature)) ->
       arguments signature.params types ~extra:Not_allowed;
       expect signature.result result
-  | Some (Import_variable _ | Import_header _) | None -> ());
+  | Some (Import_variable _) | None -> ());
   List.iter (stmt { env with result }) body
 
 let variable env ({ symbol; ty; value; _ } : variable) =

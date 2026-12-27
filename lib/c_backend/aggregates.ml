@@ -15,6 +15,9 @@ let of_constant : constant -> ty list = function
   | Bool_value _ | Integer_value _ | Floating_value _ | Function _ | Text _ ->
       []
 
+let of_place ({ root; projections = _ } : place) =
+  match root with Local _ -> [] | Global { ty; _ } -> [ ty ]
+
 let of_aggregate (of_part : _ -> ty list) : _ aggregate -> ty list = function
   | Make_struct (ty, values) -> ty :: List.concat_map of_part values
   | Make_union { value; _ } -> of_part value
@@ -25,17 +28,17 @@ let of_aggregate (of_part : _ -> ty list) : _ aggregate -> ty list = function
 
 let rec of_static : static -> ty list = function
   | Constant constant -> of_constant constant
-  | Address_of { root = Variable _; _ } -> []
+  | Address_of { root = Variable { ty; _ }; _ } -> [ ty ]
   | Address_of { root = Pointed_to pointer; _ } -> of_static pointer
   | Cast (ty, value) -> ty :: of_static value
   | Aggregate aggregate -> of_aggregate of_static aggregate
 
 let of_operand = function
   | Constant constant -> of_constant constant
-  | Load _ -> []
+  | Load place -> of_place place
 
 let of_rvalue = function
-  | Address_of _ -> []
+  | Address_of place -> of_place place
   | Aggregate aggregate -> of_aggregate of_operand aggregate
   | Use e
   | Bit_not (_, e)
@@ -60,9 +63,9 @@ let of_callee = function
 let rec of_stmt ({ kind; _ } : stmt) =
   match kind with
   | Declare ({ ty; _ }, value) -> ty :: of_option of_rvalue value
-  | Read_volatile ({ ty; _ }, _) -> [ ty ]
-  | Assign (_, e) -> of_rvalue e
-  | Write_volatile (_, e) -> of_operand e
+  | Read_volatile ({ ty; _ }, place) -> ty :: of_place place
+  | Assign (place, e) -> of_place place @ of_rvalue e
+  | Write_volatile (place, e) -> of_place place @ of_operand e
   | Call { result; callee; args } ->
       of_option (fun (local : local) -> [ local.ty ]) result
       @ of_callee callee
@@ -85,7 +88,6 @@ let of_function { params; result; body; _ } =
 let of_import = function
   | Import_variable (_, ty) -> [ ty ]
   | Import_function (_, signature) -> of_signature signature
-  | Import_header types -> types
 
 let of_variable ({ ty; value; _ } : variable) = ty :: of_static value
 

@@ -1,0 +1,14 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+int* start = &own::from_static[3];
+
+int main() {
+    c::printf(c"%d\n", own::loaded[0]);
+    own::assigned[1] = 20;
+    int* p = &own::addressed[2];
+    c::printf(c"%d %d\n", *p, *start);
+    c::printf(c"%d\n", own::read[0]);
+    own::written[5] = 60;
+    return 0;
+}

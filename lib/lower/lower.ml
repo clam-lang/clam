@@ -1231,16 +1231,6 @@ let adt id (body : Ty.body) : Core.adt =
   in
   { id; body; packing }
 
-let types_of ({ params; result; is_variadic = _ } : Core.signature) =
-  result :: params
-
-let types_from_header : Interface.kind -> Core.ty list = function
-  | Variable slot -> [ ty slot.ty ]
-  | Function called -> types_of (signature called)
-  | Expression { slot; gives } ->
-      types_of (signature (Interface.evaluating slot gives))
-  | Constant _ -> failwith "a constant that is linked against"
-
 let declaration symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
   match value.kind with
@@ -1248,10 +1238,10 @@ let declaration symbol (value : Interface.value) : Core.import =
   | Function called -> Import_function (global, signature called)
   | Constant _ | Expression _ -> failwith "a value that is linked against"
 
-let import symbol (value : Interface.value) : Core.import =
+let import symbol (value : Interface.value) =
   match value.linkage with
-  | C_header _ -> Import_header (types_from_header value.kind)
-  | Native | C_symbol -> declaration symbol value
+  | C_header _ -> None
+  | Native | C_symbol -> Some (declaration symbol value)
 
 let import_array ({ symbol; ty; _ } : Core.variable) : Core.import =
   Import_variable (Native symbol, ty)
@@ -1293,7 +1283,7 @@ let run ~(interface : Interface.t) ~file ~text
   in
   let imports =
     Symbols.bindings !used
-    |> List.map (fun (symbol, value) -> import symbol value)
+    |> List.filter_map (fun (symbol, value) -> import symbol value)
     |> List.append (List.map import_array arrays)
   in
   let headers =

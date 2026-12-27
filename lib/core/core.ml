@@ -274,14 +274,13 @@ and member_decl =
 type import =
   | Import_function of global * signature
   | Import_variable of global * ty
-  | Import_header of ty list
-      (** the types of something from a C header, which C has declared *)
 
 type t = {
   file : Path.t;  (** that the positions are in, as a failed check names it *)
   adts : adt Symbol.Body_id.Map.t;
   imports : import list;
-      (** every function and variable the module uses or defines, declared *)
+      (** every function and variable the module uses or defines, declared.
+          Those of a C header are not here, as the header declares them. *)
   headers : C_include.entity list;  (** what it uses of C headers *)
   variables : variable list;
   functions : fn list;
