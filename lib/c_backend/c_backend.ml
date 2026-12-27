@@ -469,7 +469,8 @@ let write_call tags w result callee args =
   in
   Writer.line w "%a%a;" pp_result result C_print.pp_expr value
 
-let rec write_stmt tags w ({ kind; _ } : stmt) =
+let rec write_stmt tags w ({ kind; span } : stmt) =
+  let w = Writer.within w span in
   match kind with
   | Declare (local, None) -> Writer.line w "%a;" (pp_declaration tags) local
   | Declare (local, Some e) ->
@@ -526,9 +527,9 @@ let write_import tags w = function
         pp_symbol global
   | Import_header _ -> ()
 
-let write_variable tags w ({ symbol; ty; value; _ } : variable) =
-  Writer.line w "%a %a = %a;" (pp_ty tags) ty pp_native symbol (pp_initial tags)
-    value
+let write_variable tags w ({ symbol; ty; value; span } : variable) =
+  Writer.line (Writer.within w span) "%a %a = %a;" (pp_ty tags) ty pp_native
+    symbol (pp_initial tags) value
 
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function
@@ -582,8 +583,9 @@ let write_type_definition tags w (aggregate : Aggregates.t) =
   | Adt { packing = None; _ } | Array _ | Slice _ ->
       Writer.line w "%a;" pp_body ()
 
-let write_function tags w ({ symbol; params; result; body; _ } : fn) =
+let write_function tags w ({ symbol; params; result; body; span } : fn) =
   Writer.line w "";
+  let w = Writer.within w span in
   Writer.line w "%a %a(%a)" (pp_result tags) result pp_native symbol
     (C_print.pp_commas (pp_param tags))
     params;
@@ -609,6 +611,8 @@ let write_start w file =
   Writer.line w {|#include "clam.h"|};
   Writer.line w "static const char* clam_file = %a;" C_print.pp_string file
 
+type emitted = { text : string; source_map : Source_map.t }
+
 let emit ~root
     ({ file; imports; variables; functions; headers; adts = _ } as core) =
   let types = Aggregates.used core in
@@ -622,7 +626,7 @@ let emit ~root
   List.iter (write_import tags w) imports;
   List.iter (write_variable tags w) variables;
   List.iter (write_function tags w) functions;
-  Writer.text w
+  { text = Writer.text w; source_map = Writer.source_map w }
 
 (* Stops the C compiler if its types are not those the program was checked
    with. *)
