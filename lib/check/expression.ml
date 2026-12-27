@@ -1438,9 +1438,7 @@ and designated_index st e ~length ~shown =
       report_expr st e (fun span -> Errors.index_out_of_bounds span shown);
       None
   | _, Error error ->
-      Cst.Node.span (expr_syntax e)
-      |> Option.and_then (fun span -> Errors.index_not_constant span error)
-      |> Option.iter (report st);
+      Errors.index_not_constant (expr_span e) error |> Option.iter (report st);
       None
 
 (* Something used as true or false. Where control goes on from is one of the

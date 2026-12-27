@@ -31,7 +31,7 @@ let enumerators st ({ id; _ } : Ty.enum) =
   | Some enumerators -> enumerators
   | None -> failwith "an enum with no body"
 
-let report_expr st e = report_at st (Cst.Node.span (Ast.expr_syntax e))
+let report_expr st e = report_at st (Ast.expr_span e)
 
 (* A path with no symbol has been reported. *)
 let named st path =

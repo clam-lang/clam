@@ -21,9 +21,7 @@ let case_value st ~(ty : Ty.t) e =
   match Constant.eval value with
   | Ok value -> Some (Typed.Value value)
   | Error error ->
-      Cst.Node.span (expr_syntax e)
-      |> Option.and_then (fun span -> Errors.case_not_constant span error)
-      |> Option.iter (report st);
+      Errors.case_not_constant (expr_span e) error |> Option.iter (report st);
       None
 
 let bound_token = function Copy token | Pointer_to token -> token

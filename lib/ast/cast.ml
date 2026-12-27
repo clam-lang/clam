@@ -51,6 +51,8 @@ let expr_syntax = function
   | Expr_braced n -> syntax n
   | Expr_error n -> syntax n
 
+let expr_span e = Node.span (expr_syntax e)
+
 let stmt_syntax = function
   | Stmt_decl d -> decl_syntax d
   | Stmt_block n -> syntax n

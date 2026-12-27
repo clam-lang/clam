@@ -138,10 +138,7 @@ let assign st written (target : Typed.accessed) ty op ~at ~within value :
     Typed.stmt_kind list =
   match (op : assign_op) with
   | Assign ->
-      let at =
-        Option.and_then (fun e -> Cst.Node.span (expr_syntax e)) value
-        |> Option.value ~default:at
-      in
+      let at = Option.fold ~none:at ~some:expr_span value in
       let value = Expression.sub st ~within ~expected:ty value in
       let value = Expression.stored target.place value ~at in
       [ Assign { target; compound = None; value } ]
@@ -425,10 +422,7 @@ let then_body s : Errors.body =
 
 let for_item st : for_item -> Typed.stmt list = function
   | Item_expr e ->
-      Cst.Node.span (expr_syntax e)
-      |> Option.map (fun span : Typed.stmt ->
-          { kind = Expr (Expression.infer_present st e); span })
-      |> Option.to_list
+      [ { kind = Expr (Expression.infer_present st e); span = expr_span e } ]
   | Item_assign s -> assignment st s
 
 let rec stmt st context s : Typed.stmt list = named_stmt st context ~name:None s

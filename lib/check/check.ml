@@ -92,9 +92,8 @@ let variable st module_ v : Typed.variable option =
       report_at st (span v) Errors.no_initializer;
       None
   | Some { span; _ }, Some (symbol, Variable { ty; _ }), Some e ->
-      let value = Expression.expr st ~expected:(Ty.drop_outer_restrict ty) e in
-      Cst.Node.span (expr_syntax e)
-      |> Option.and_then (fun span -> constant st span value)
+      Expression.expr st ~expected:(Ty.drop_outer_restrict ty) e
+      |> constant st (expr_span e)
       |> Option.map (fun value -> { Typed.symbol; value; span })
   | _, Some (_, (Function _ | Constant _ | Expression _)), _
   | None, _, _
@@ -149,15 +148,15 @@ let not_a_constant (use : Interface.Elaborate.use) =
 
 let integer_constant st use e : Interface.Elaborate.constant_value option =
   let value = Expression.infer_present st e in
-  match (value.ty, Constant.eval value, Cst.Node.span (expr_syntax e)) with
-  | Integer ty, Ok constant, _ -> Some { ty; value = Constant.int_of constant }
-  | Bool, Ok constant, _ ->
+  match (value.ty, Constant.eval value) with
+  | Integer ty, Ok constant -> Some { ty; value = Constant.int_of constant }
+  | Bool, Ok constant ->
       Some { ty = Integer.int; value = Constant.int_of constant }
-  | (Integer _ | Bool), Error error, Some span ->
-      not_a_constant use span error |> Option.iter (report st);
+  | (Integer _ | Bool), Error error ->
+      not_a_constant use (expr_span e) error |> Option.iter (report st);
       None
-  | (Integer _ | Bool | Error), _, _ -> None
-  | ty, _, _ ->
+  | Error, _ -> None
+  | ty, _ ->
       report_expr st e (fun span -> Errors.not_an_integer span ty);
       None
 

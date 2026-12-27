@@ -539,8 +539,7 @@ let array_of t ~at length (element : Ty.slot) =
 
 let written_array t e element =
   match evaluate t Length ~names:String.Map.empty e with
-  | Some { value = length; _ } ->
-      array_of t ~at:(Cst.Node.span (expr_syntax e)) length element
+  | Some { value = length; _ } -> array_of t ~at:(expr_span e) length element
   | None -> Ty.mutable_ Error
 
 let qualified t ~at (qualifiers : Ty.qualifiers) (slot : Ty.slot) =
@@ -553,7 +552,7 @@ let qualified t ~at (qualifiers : Ty.qualifiers) (slot : Ty.slot) =
 
 let inferred t decl ~from ty =
   let qualifiers = qualifiers_of (Var_decl.qualifiers decl) in
-  let at = Cst.Node.span (expr_syntax from) in
+  let at = expr_span from in
   qualified t ~at qualifiers (Ty.mutable_ ty)
 
 (* [name] is for a struct that is the whole of the type. *)
@@ -710,7 +709,7 @@ let too_narrow_range t (ty : Ty.t) ~width =
 
 (* The bits of a member, unless something is wrong with them. *)
 let bits t ~name (slot : Ty.slot) width : Ty.bits option =
-  let at = Cst.Node.span (expr_syntax width) in
+  let at = expr_span width in
   let rejected diagnostic =
     report_at t at diagnostic;
     None
