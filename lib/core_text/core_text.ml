@@ -311,7 +311,7 @@ let pp_callee naming ppf = function
       Format.fprintf ppf "#value(%S)" text
   | Header_expression { text; gives = Pointer_to_place } ->
       Format.fprintf ppf "#place(%S)" text
-  | Through pointer -> pp_postfix_operand naming ppf pointer
+  | Indirect pointer -> pp_postfix_operand naming ppf pointer
 
 let failure_text = function
   | No_enumerator -> "no enumerator"

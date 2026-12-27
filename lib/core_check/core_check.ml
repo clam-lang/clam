@@ -432,7 +432,7 @@ let call env result callee args =
       let params = List.map (fun (ty, _) -> ty) params in
       arguments params args ~extra:Allowed
   | Direct global -> signature (function_signature env global)
-  | Through pointer -> (
+  | Indirect pointer -> (
       match operand env pointer with
       | Function_pointer called -> signature called
       | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Adt _ | Abstract _

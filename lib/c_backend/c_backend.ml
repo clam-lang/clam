@@ -402,7 +402,7 @@ let called tags callee args : C_ast.expr =
   | Direct (Header_function { params; _ } as f) ->
       Call (global tags f, List.map (argument tags) (with_types params args))
   | Direct f -> Call (global tags f, List.map (operand tags) args)
-  | Through pointer ->
+  | Indirect pointer ->
       let { params; result; is_variadic } =
         Core_type.signature (Core_type.of_operand pointer)
       in
@@ -495,7 +495,7 @@ and pp_call tags ppf result callee args =
     | ( (Direct (Header_function _) | Header_expression _),
         Some ({ ty; _ } : local) ) ->
         from_header tags ty value
-    | (Direct _ | Through _ | Header_expression _), _ -> value
+    | (Direct _ | Indirect _ | Header_expression _), _ -> value
   in
   Format.fprintf ppf "%a%a;" pp_result result C_print.pp_expr value
 

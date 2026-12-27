@@ -783,7 +783,7 @@ and call st (callee : Typed.expr) args =
       let+ values = operands st (callee :: args) in
       match values with
       | pointer :: args ->
-          fun result -> Core.Call { result; callee = Through pointer; args }
+          fun result -> Core.Call { result; callee = Indirect pointer; args }
       | [] -> failwith "a call of nothing")
 
 (* An expression whose value is not used, which may have none. *)

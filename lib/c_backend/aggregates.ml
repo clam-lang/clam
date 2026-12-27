@@ -57,7 +57,7 @@ let of_signature { params; result; is_variadic = _ } = result :: params
 
 let of_callee = function
   | Direct _ | Header_expression _ -> []
-  | Through pointer -> of_operand pointer
+  | Indirect pointer -> of_operand pointer
 
 let rec of_stmt = function
   | Declare ({ ty; _ }, value) -> ty :: of_option of_rvalue value
