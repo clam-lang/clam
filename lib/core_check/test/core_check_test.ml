@@ -234,7 +234,7 @@ let%expect_test "a call through a pointer to a function" =
   in
   let call pointer arg ty _ =
     let result : local = { index = 9; name = None; ty } in
-    [ Call { result = Some result; callee = Through pointer; args = [ arg ] } ]
+    [ Call { result = Some result; callee = Indirect pointer; args = [ arg ] } ]
   in
   let pointer signature =
     Constant (Function { global = Native symbol; signature })

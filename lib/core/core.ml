@@ -193,7 +193,7 @@ type rvalue =
 
 type callee =
   | Direct of global
-  | Through of operand  (** a [Function_pointer] *)
+  | Indirect of operand  (** a [Function_pointer] *)
   | Header_expression of { text : string; gives : gives }
       (** what a macro stands for, which takes nothing *)
 
