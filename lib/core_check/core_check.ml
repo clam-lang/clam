@@ -15,7 +15,8 @@ let within pp part f =
   | exception Disagrees reason ->
       raise (Found (Format.asprintf "%s in `%a`" reason pp part))
 
-(* The first import of each. One from a header says its type itself. *)
+(* The first import of each. What is from a header has none: a variable has its
+   slot with it, and a function its signature in the constant that points to it. *)
 type imports = { native : import Symbol.Map.t; c : import String.Map.t }
 
 type env = {
@@ -480,7 +481,7 @@ let call env result callee args =
 let evaluate_c result gives =
   let result = Option.map expect_result result in
   match gives with
-  | Pointer_to_place -> Option.iter expect_pointer result
+  | Pointer_to_place -> Option.iter expect_pointee result
   | Value -> ()
 
 let rec stmt env ({ kind; _ } as s) =
