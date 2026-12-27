@@ -137,9 +137,17 @@ let macro_span macro =
   | Some token -> token.span
   | None -> failwith "a macro with no name"
 
-let invalid : Typed.expr = { desc = Invalid; ty = Error }
-let typed desc ty : Typed.expr = { desc; ty }
+(* The root has a token if any node has one. *)
+let span_within syntax =
+  match List.find_map Cst.Node.span (Cst.Node.ancestors syntax) with
+  | Some span -> span
+  | None -> failwith "a file with no token"
+
+let node_span node = span_within (Ast.syntax node)
+let expr_span e = span_within (Ast.expr_syntax e)
+let typed span kind ty : Typed.expr = { kind; ty; span }
+let invalid span = typed span Invalid Error
 
 let reject st e diagnostic =
   report_expr st e diagnostic;
-  invalid
+  invalid (expr_span e)

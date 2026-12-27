@@ -83,10 +83,17 @@ val closing_brace : _ Ast.node -> Source.Span.t option
 
 val macro_span : Ast.expr_macro -> Source.Span.t
 
-val invalid : Typed.expr
-(** What stands for an expression that has been reported. *)
+val node_span : _ Ast.node -> Source.Span.t
+(** From the first token to the last. One with no token is missing, and has the
+    span of what it is missing from. *)
 
-val typed : Typed.desc -> Ty.t -> Typed.expr
+val expr_span : Ast.expr -> Source.Span.t
+(** As {!node_span}. *)
+
+val typed : Source.Span.t -> Typed.expr_kind -> Ty.t -> Typed.expr
+
+val invalid : Source.Span.t -> Typed.expr
+(** What stands for an expression that has been reported. *)
 
 val reject : t -> Ast.expr -> (Source.Span.t -> Diagnostic.t) -> Typed.expr
 (** Report about an expression, and give {!invalid}. *)

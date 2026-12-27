@@ -201,11 +201,11 @@ and gives = Pointer_to_place | Value
 (** Names a loop or a block, for [Break]. Unique in a function. *)
 type label = Label of int
 
-type stmt = { desc : stmt_desc; span : Source.Span.t }
-(** [span] is the part of the source that it was made from: a statement, or a
-    call or a comparison in one. *)
+type stmt = { kind : stmt_kind; span : Source.Span.t }
+(** [span] is the part of the source that it was made from: the innermost
+    expression or statement. *)
 
-and stmt_desc =
+and stmt_kind =
   | Declare of local * rvalue option
       (** a new variable each time it is reached *)
   | Assign of place * rvalue

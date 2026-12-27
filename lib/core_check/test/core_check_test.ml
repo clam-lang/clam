@@ -13,7 +13,7 @@ let show core =
 let with_body src body =
   let ({ functions; _ } as core) = lowered src in
   let with_body (f : fn) =
-    let stmt desc : stmt = { desc; span = f.span } in
+    let stmt kind : stmt = { kind; span = f.span } in
     { f with body = List.map stmt (body f) }
   in
   let functions = List.map with_body functions in

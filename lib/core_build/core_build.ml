@@ -107,17 +107,17 @@ let is_fixed { root; projections } =
 (* Statements *)
 
 (* What is inside another statement is not looked at. *)
-let can_write ({ desc; _ } : stmt) =
-  match desc with
+let can_write ({ kind; _ } : stmt) =
+  match kind with
   | Assign (place, _) -> not (is_fixed place)
   | Write_volatile _ | Call _ | If _ | Loop _ | Labeled _ | Switch _ | Block _
     ->
       true
   | Declare _ | Read_volatile _ | Break _ | Fail _ | Return _ -> false
 
-let stmt { span; _ } desc : stmt = { desc; span }
+let stmt { span; _ } kind : stmt = { kind; span }
 let made stmt = { code = One stmt; writes = can_write stmt; value = () }
-let emit supply desc = made (stmt supply desc)
+let emit supply kind = made (stmt supply kind)
 
 let of_stmts stmts =
   let+ _ = all (List.map made stmts) in
@@ -125,17 +125,17 @@ let of_stmts stmts =
 
 let hoisted stmts =
   List.partition
-    (fun ({ desc; _ } : stmt) ->
-      match desc with Declare (_, None) -> true | _ -> false)
+    (fun ({ kind; _ } : stmt) ->
+      match kind with Declare (_, None) -> true | _ -> false)
     stmts
 
 let if_ supply condition ~then_ ~else_ =
   let then_declared, then_stmts = hoisted (stmts then_) in
   let else_declared, else_stmts = hoisted (stmts else_) in
   let* () = of_stmts (then_declared @ else_declared) in
-  let desc = If { condition; then_ = then_stmts; else_ = else_stmts } in
+  let kind = If { condition; then_ = then_stmts; else_ = else_stmts } in
   {
-    code = One (stmt supply desc);
+    code = One (stmt supply kind);
     writes = then_.writes || else_.writes;
     value = ();
   }

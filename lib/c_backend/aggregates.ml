@@ -57,8 +57,8 @@ let of_callee = function
   | Direct _ | Header_expression _ -> []
   | Indirect pointer -> of_operand pointer
 
-let rec of_stmt ({ desc; _ } : stmt) =
-  match desc with
+let rec of_stmt ({ kind; _ } : stmt) =
+  match kind with
   | Declare ({ ty; _ }, value) -> ty :: of_option of_rvalue value
   | Read_volatile ({ ty; _ }, _) -> [ ty ]
   | Assign (_, e) -> of_rvalue e

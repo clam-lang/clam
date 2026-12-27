@@ -22,7 +22,7 @@ let with_one_known ty op ~lhs ~rhs ~at =
   |> Option.to_list
 
 let rec expr (e : expr) =
-  match e.desc with
+  match e.kind with
   | Int _ | Floating _ | Bool _ | Null | Text _ | Function _ | Zeroes | Invalid
     ->
       []
@@ -39,8 +39,8 @@ let rec expr (e : expr) =
   | Members { values; _ } | Slice_literal { values; _ } ->
       List.concat_map expr values
   | Case_of { payload; _ } -> option payload
-  | Call { callee; args; at = _ } -> List.concat_map expr (callee :: args)
-  | Compare { lhs; rhs; _ } -> expr lhs @ expr rhs
+  | Call { callee; args } -> List.concat_map expr (callee :: args)
+  | Compare { lhs; rhs; op = _ } -> expr lhs @ expr rhs
   | Convert { value; at }
   | In_range { value; at; _ }
   | To_enum { value; at; _ }
@@ -128,8 +128,8 @@ let header { declared; condition } =
 let compound ({ op; at; computed_in; _ } : compound) (value : expr) =
   with_one_known computed_in op ~lhs:None ~rhs:(constant value) ~at
 
-let rec stmt ({ desc; _ } : stmt) =
-  match desc with
+let rec stmt ({ kind; _ } : stmt) =
+  match kind with
   | Local l -> local l
   | Assign { target; compound = c; value } ->
       place target.place

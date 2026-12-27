@@ -431,8 +431,8 @@ let call env result callee args =
           expect_kind "a pointer to a function" ty)
   | Header_expression _ -> arguments [] args ~extra:Not_allowed
 
-let rec stmt env ({ desc; _ } as s) =
-  match desc with
+let rec stmt env ({ kind; _ } as s) =
+  match kind with
   | Declare (local, value) ->
       within_stmt s (fun () ->
           let ty = declared local in

@@ -19,9 +19,13 @@ type member = {
 }
 (** Of a struct, by its place among the members. *)
 
-type expr = { desc : desc; ty : Ty.t }
+type expr = {
+  kind : expr_kind;
+  ty : Ty.t;
+  span : Span.t;  (** of a conversion that is not written, that of the value *)
+}
 
-and desc =
+and expr_kind =
   | Int of Z.t  (** of the type of the whole, which has the value *)
   | Floating of Floating.value
       (** of the type of the whole, which has the value *)
@@ -67,16 +71,15 @@ and desc =
     }  (** a slice: [xs[low..high]] *)
   | Length_of of expr  (** of a slice *)
   | Pointer_of of expr  (** of a slice, to its first element *)
-  | Call of { callee : expr; args : expr list; at : Span.t }
-      (** [callee] is a pointer to a function. [at] is all of it, as for a
-          [Compare]. *)
+  | Call of { callee : expr; args : expr list }
+      (** [callee] is a pointer to a function. *)
   | Negate of { operand : expr; at : Span.t }
   | Bit_not of expr
   | Not of expr  (** of a condition, as the operands of [And] and [Or] are *)
   | Arith of { op : Operator.arith; lhs : expr; rhs : expr; at : Span.t }
       (** The operands have the type of the whole, except that the count of a
           shift has an integer type of its own. *)
-  | Compare of { op : Operator.compare; lhs : expr; rhs : expr; at : Span.t }
+  | Compare of { op : Operator.compare; lhs : expr; rhs : expr }
       (** This, [Not], [And] and [Or] are of type [Bool], and are converted to
           C's `int` where they are not conditions. *)
   | And of expr * expr
@@ -140,9 +143,9 @@ type local = {
   span : Span.t;
 }
 
-type stmt = { desc : stmt_desc; span : Span.t }
+type stmt = { kind : stmt_kind; span : Span.t }
 
-and stmt_desc =
+and stmt_kind =
   | Local of local
   | Assign of { target : access; compound : compound option; value : expr }
   | Expr of expr

@@ -1,21 +1,30 @@
-(** Expressions. [sub] and [condition] take what the tree holds: a part that is
-    missing has been reported by the parser, and gives [State.invalid]. *)
+(** Expressions. What takes an [Ast.expr option] takes what the tree holds: a
+    part that is missing has been reported by the parser, and gives
+    [State.invalid]. [within] is the span of what it is missing from. *)
 
 val expr : State.t -> expected:Ty.t -> Ast.expr -> Typed.expr
 (** An expression where a type is required. *)
 
-val sub : State.t -> expected:Ty.t -> Ast.expr option -> Typed.expr
+val sub :
+  State.t ->
+  within:Source.Span.t ->
+  expected:Ty.t ->
+  Ast.expr option ->
+  Typed.expr
 
-val infer : State.t -> Ast.expr option -> Typed.expr
+val infer : State.t -> within:Source.Span.t -> Ast.expr option -> Typed.expr
 (** An expression with nothing around it that requires a type. *)
 
-val value : State.t -> Ast.expr option -> Typed.expr
+val infer_present : State.t -> Ast.expr -> Typed.expr
+
+val value : State.t -> within:Source.Span.t -> Ast.expr option -> Typed.expr
 (** The same, where a `void` is an error. *)
 
 type outcomes = { holds : Flow.facts; fails : Flow.facts }
 (** What is known where a condition holds, and where it does not. *)
 
-val condition : State.t -> Ast.expr option -> Typed.expr * outcomes
+val condition :
+  State.t -> within:Source.Span.t -> Ast.expr option -> Typed.expr * outcomes
 (** Something used as true or false. Control goes on from one of the outcomes,
     which is for the caller to say. *)
 
@@ -56,7 +65,11 @@ val require : State.t -> Ast.expr -> expected:Ty.t -> Typed.expr -> Typed.expr
 
 val arithmetic_operator : Ast.binary_op -> Operator.arith option
 
-val selection : State.t -> Ast.expr option -> Typed.expr * Ty.qualifiers option
+val selection :
+  State.t ->
+  within:Source.Span.t ->
+  Ast.expr option ->
+  Typed.expr * Ty.qualifiers option
 (** What a `switch` is on, of any type, and whether the place it is in is
     `const`, if it is in one. *)
 

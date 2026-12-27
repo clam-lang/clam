@@ -244,7 +244,7 @@ let rec laid_out values = function
   | Array_of (_, elements) -> Array_value (List.map (laid_out values) elements)
 
 let rec eval (e : expr) =
-  match e.desc with
+  match e.kind with
   | Int value -> Ok (int_value (integer_type e) value)
   | Floating value -> Ok (floating_value (floating_type e) value)
   | Bool b -> Ok (Bool_value b)
@@ -274,7 +274,7 @@ let rec eval (e : expr) =
       let* a = eval lhs in
       let* b = eval rhs in
       arith_on e.ty op a b
-  | Compare { op; lhs; rhs; at = _ } ->
+  | Compare { op; lhs; rhs } ->
       let* a = eval lhs in
       let* b = eval rhs in
       compare_constants op a b

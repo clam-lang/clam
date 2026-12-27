@@ -142,7 +142,7 @@ let not_a_constant (use : Interface.Elaborate.use) =
   | Width -> Errors.width_not_constant
 
 let integer_constant st use e : Interface.Elaborate.constant_value option =
-  let value = Expression.infer st (Some e) in
+  let value = Expression.infer_present st e in
   match (value.ty, Constant.eval value, Cst.Node.span (expr_syntax e)) with
   | Integer ty, Ok constant, _ -> Some { ty; value = Constant.int_of constant }
   | Bool, Ok constant, _ ->
