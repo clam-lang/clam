@@ -1,8 +1,8 @@
 type Shape = enum union : int { int; long; void; };
 
-long copied(Shape* s) {
+long copied(volatile Shape* s) {
   l1: {
-    Shape* %2 = s;
+    volatile Shape* %2 = s;
     Shape %3 = read volatile *%2;
     l9: {
       l7: {
@@ -32,9 +32,9 @@ long copied(Shape* s) {
   }
 }
 
-void pointed(Shape* s) {
+void pointed(volatile Shape* s) {
   l12: {
-    Shape* %13 = s;
+    volatile Shape* %13 = s;
     Shape %14 = read volatile *%13;
     l17: {
       l15: {
@@ -44,7 +44,7 @@ void pointed(Shape* s) {
         }
       }
       {
-        int* n = &%13->side;
+        volatile int* n = &%13->side;
         write volatile *n = 1;
         break l12;
       }

@@ -29,7 +29,7 @@ clam_function clam_main_copier()
 
 void* clam_main_untyped(struct clam_stack_Stack* clam_1_s)
 {
-    void* clam_2_tmp = ((void*)clam_1_s);
+    void* clam_2_tmp = clam_1_s;
     return clam_2_tmp;
 }
 

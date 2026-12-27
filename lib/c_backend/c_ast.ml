@@ -9,6 +9,7 @@ type ty =
   | Union of string
   | Typedef of string
   | Pointer of ty
+  | Qualified of Qualifier.qualifiers * ty
   | Array of ty * int
   | Pointer_to_function of { result : ty; params : ty list; is_variadic : bool }
   | Typeof of expr

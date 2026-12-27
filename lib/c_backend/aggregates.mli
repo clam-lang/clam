@@ -7,7 +7,7 @@ type t =
           another module, which is a struct in C whatever it is there. It is
           only declared. *)
   | Array of { element : Core.ty; length : int }
-  | Slice of Core.ty
+  | Slice of Core.slot
 
 val used : Core.t -> t list
 (** Those in a module, each after the ones it has in it by value. *)

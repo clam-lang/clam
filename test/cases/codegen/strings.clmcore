@@ -1,13 +1,13 @@
-char* c_string() {
+const char* c_string() {
   return c"a\n\"b\"";
 }
 
-char[] slice() {
-  char[] %0 = (char[]){.ptr = c"abc", .len = 3};
+const char[] slice() {
+  const char[] %0 = (const char[]){.ptr = c"abc", .len = 3};
   return %0;
 }
 
-char first(char[] s) {
+char first(const char[] s) {
   unsigned long %2 = #check_index(0, s.len);
   return s.ptr[%2];
 }

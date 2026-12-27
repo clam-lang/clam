@@ -6,10 +6,10 @@ static const char* clam_file = "restrict.clm";
 
 struct clam_array2_to_int;
 struct clam_array2_to_int { int* clam_0[2]; };
-extern void clam_restrict_add(unsigned long, int*, int*);
+extern void clam_restrict_add(unsigned long, int*, const int*);
 extern int clam_restrict_first(int**, struct clam_array2_to_int);
 
-void clam_restrict_add(unsigned long clam_0_n, int* restrict clam_1_into, int* restrict clam_2_from)
+void clam_restrict_add(unsigned long clam_0_n, int* restrict clam_1_into, const int* restrict clam_2_from)
 {
     bool clam_4_tmp = (clam_2_from == ((void*)0));
     if (clam_4_tmp)

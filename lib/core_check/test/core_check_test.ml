@@ -20,12 +20,21 @@ let with_body src body =
   show { core with functions }
 
 let int = Integer.int
+let unqualified = Core_type.unqualified
+let pointer_to = Core_type.pointer_to
+let slice_of = Core_type.slice_of
+let const ty = { ty; access = Qualifier.read_only }
+
+let volatile ty =
+  { ty; access = { Qualifier.full_access with volatility = Volatile } }
+
+let nine slot : local = { index = 9; name = None; slot }
 let long : Integer.t = Ranked (Long, Signed)
 let integer ty value : constant = Integer_value { ty; value = Z.of_int value }
 let number ty value = Constant (integer ty value)
 let local ?(projections = []) local = { root = Local local; projections }
-let first ?projections (f : fn) = local ?projections (List.hd f.params).local
-let computed ty value = Declare ({ index = 9; name = None; ty }, Some value)
+let first ?projections (f : fn) = local ?projections (List.hd f.params)
+let computed ty value = Declare (nine (unqualified ty), Some value)
 let at : position = { line = 1; column = 1 }
 let returning e _ = [ Return e ]
 let computing ty value _ = [ computed ty value ]
@@ -93,13 +102,17 @@ let%expect_test "a type that is stored on a place" =
       let member : member =
         { index = 0; name = Some "a"; is_bit_field = false }
       in
-      let projections = [ Member { member; ty = Integer long } ] in
+      let projections =
+        [ Member { member; slot = unqualified (Integer long) } ]
+      in
       [ Return (Load (first f ~projections)) ]);
   [%expect {| f#1: expected `int`, found `long` in `s%0.a` |}];
   with_body "int x = 1; void f() {}" (fun _ ->
       let { variables; _ } = lowered "int x = 1; void f() {}" in
       let ({ symbol; _ } : variable) = List.hd variables in
-      let root = Global { global = Native symbol; ty = Integer long } in
+      let root =
+        Global { global = Native symbol; slot = unqualified (Integer long) }
+      in
       [ Return (Load { root; projections = [] }) ]);
   [%expect {| f#1: expected `int`, found `long` in `x#0` |}]
 
@@ -140,8 +153,8 @@ let%expect_test "a value that is not constant" =
   with_value "int x = 1;" (fun _ ->
       Cast (Integer int, Constant (integer long 1)));
   [%expect {| x#0: expected a cast to a pointer in `(int)1` |}];
-  with_value "int x = 1; int* p = &x; int* q = &x;" (fun { symbol; ty; _ } ->
-      let root = Variable { global = Native symbol; ty } in
+  with_value "int x = 1; int* p = &x; int* q = &x;" (fun { symbol; slot; _ } ->
+      let root = Variable { global = Native symbol; slot } in
       Address_of { root; projections = [ Deref ] });
   [%expect {| q#2: expected the address of a variable in `&*q#2` |}]
 
@@ -149,23 +162,29 @@ let%expect_test "the cast of an address" =
   let src =
     "type S = struct { char a; int b; }; S s = { 1, 2 }; int* p = &s.b;"
   in
-  let ({ symbol; ty; _ } : variable) = List.hd (lowered src).variables in
-  let root = Variable { global = Native symbol; ty } in
+  let ({ symbol; slot; _ } : variable) = List.hd (lowered src).variables in
+  let root = Variable { global = Native symbol; slot } in
   let s : static = Address_of { root; projections = [] } in
-  let int_pointer = Pointer (Integer int) in
-  with_value src (fun _ -> Cast (int_pointer, Cast (Pointer Void, s)));
+  let int_pointer = pointer_to (unqualified (Integer int)) in
+  with_value src (fun _ ->
+      Cast (int_pointer, Cast (pointer_to (unqualified Void), s)));
   [%expect {| ok |}];
   with_value src (fun _ -> s);
   [%expect {| p#2: expected `int*`, found `S@9*` |}];
-  with_value src (fun _ -> Cast (Pointer Void, s));
+  with_value src (fun _ -> Cast (pointer_to (unqualified Void), s));
   [%expect {| p#2: expected `int*`, found `void*` |}];
   let member : member = { index = 0; name = Some "a"; is_bit_field = false } in
-  let member = Member { member; ty = Integer int } in
+  let member = Member { member; slot = unqualified (Integer int) } in
   with_value src (fun _ ->
       Address_of
-        { root = Pointed_to (Cast (Pointer ty, s)); projections = [ member ] });
+        {
+          root = Pointed_to (Cast (pointer_to slot, s));
+          projections = [ member ];
+        });
   [%expect {| p#2: expected `char`, found `int` in `&((S@9*)&s#1)->a` |}];
-  let numbers = Pointer (Array { element = Integer int; length = 1 }) in
+  let numbers =
+    pointer_to (unqualified (Array { element = Integer int; length = 1 }))
+  in
   let element pointer index _ : static =
     let root = Pointed_to (Cast (numbers, pointer)) in
     Address_of { root; projections = [ Element index ] }
@@ -173,19 +192,21 @@ let%expect_test "the cast of an address" =
   let first = Index_constant { ty = Integer.size; value = Z.zero } in
   with_value src (element s first);
   [%expect {| ok |}];
-  with_value src (element (Constant (Null (Pointer Void))) first);
+  with_value src
+    (element (Constant (Null (pointer_to (unqualified Void)))) first);
   [%expect
     {| p#2: expected the address of a variable in `&(*(int[1]*)nullptr)[0]` |}];
-  let nine : local = { index = 9; name = None; ty = Integer Integer.size } in
+  let nine = nine (unqualified (Integer Integer.size)) in
   with_value src (element s (Index_local nine));
   [%expect
     {| p#2: expected the address of a variable in `&(*(int[1]*)&s#1)[%9]` |}]
 
 let%expect_test "a slice is a struct" =
   let src = "void f(int[] a) {}" in
-  let null = Constant (Null (Pointer (Integer int))) in
-  let slice values = Aggregate (Make_struct (Slice (Integer int), values)) in
-  let computing value _ = [ computed (Slice (Integer int)) value ] in
+  let int_slot = unqualified (Integer int) in
+  let null = Constant (Null (pointer_to int_slot)) in
+  let slice values = Aggregate (Make_struct (slice_of int_slot, values)) in
+  let computing value _ = [ computed (slice_of int_slot) value ] in
   with_body src (computing (slice [ null; number Integer.size 0 ]));
   [%expect {| ok |}];
   with_body src (computing (slice [ null; number int 0 ]));
@@ -196,7 +217,7 @@ let%expect_test "a slice is a struct" =
   let member : member =
     { index = 1; name = Some "len"; is_bit_field = false }
   in
-  let projections = [ Member { member; ty = Integer int } ] in
+  let projections = [ Member { member; slot = unqualified (Integer int) } ] in
   with_body src (fun f -> [ Return (Load (first f ~projections)) ]);
   [%expect {| f#0: expected `unsigned long`, found `int` in `a%0.len` |}]
 
@@ -209,7 +230,9 @@ let%expect_test "the payload of an enum union" =
     { index; name = Some "a"; is_bit_field = false }
   in
   let payload index ty f =
-    let projections = [ Member { member = member index; ty } ] in
+    let projections =
+      [ Member { member = member index; slot = unqualified ty } ]
+    in
     [ computed ty (Use (Load (first f ~projections))) ]
   in
   with_body src (payload 0 (Integer int));
@@ -219,7 +242,7 @@ let%expect_test "the payload of an enum union" =
   with_body src (payload 2 (Integer int));
   [%expect {| f#2: there is no member 2 in `e%0.a` |}];
   let union nth ({ params; _ } : fn) =
-    match (List.nth params nth).local.ty with
+    match (List.nth params nth).slot.ty with
     | Adt id as ty ->
         let value = number int 1 in
         [
@@ -237,25 +260,31 @@ let%expect_test "the address of a bit-field" =
   let member : member = { index = 0; name = Some "b"; is_bit_field = true } in
   with_body src (fun f ->
       let ty = Integer (Ranked (Int, Unsigned)) in
-      let projections = [ Member { member; ty } ] in
-      [ computed (Pointer ty) (Address_of (first f ~projections)) ]);
+      let projections = [ Member { member; slot = unqualified ty } ] in
+      [
+        computed
+          (pointer_to (unqualified ty))
+          (Address_of (first f ~projections));
+      ]);
   [%expect {| f#1: a bit-field has no address in `&s%0.b` |}]
 
 let%expect_test "a value of an abstract type" =
   let stack =
     Symbol.make (Symbol.Module_id.built_in "stack") ~index:0 "Stack"
   in
-  let nine ty : local = { index = 9; name = None; ty } in
+  let nine ty = nine (unqualified ty) in
   with_body "void f() {}" (fun _ -> [ Declare (nine (Abstract stack), None) ]);
   [%expect
     {| f#0: expected a type whose size is known, found `stack::Stack#0` in `stack::Stack#0 %9;` |}];
-  let pointer = nine (Pointer (Abstract stack)) in
+  let pointer = nine (pointer_to (unqualified (Abstract stack))) in
   let after_pointer stmt _ = [ Declare (pointer, None); stmt ] in
   let deref = local pointer ~projections:[ Deref ] in
   with_body "void f() {}" (after_pointer (Return (Load deref)));
   [%expect
     {| f#0: expected a type whose size is known, found `stack::Stack#0` in `*%9` |}];
-  let address place = computed (Pointer (Abstract stack)) (Address_of place) in
+  let address place =
+    computed (pointer_to (unqualified (Abstract stack))) (Address_of place)
+  in
   let index = Index_constant { ty = int; value = Z.one } in
   with_body "void f() {}"
     (after_pointer
@@ -270,7 +299,10 @@ let%expect_test "a value of an abstract type" =
   with_body "void f() {}"
     (after_pointer
        (Declare
-          ( { (nine (Pointer (Abstract other))) with index = 10 },
+          ( {
+              (nine (pointer_to (unqualified (Abstract other)))) with
+              index = 10;
+            },
             Some (Use (Load (local pointer))) )));
   [%expect
     {| f#0: expected `queue::Queue#0*`, found `stack::Stack#0*` in `queue::Queue#0* %10 = %9;` |}]
@@ -286,7 +318,7 @@ let%expect_test "a call through a pointer to a function" =
     { params = [ Bool ]; result = Floating Double; is_variadic = false }
   in
   let call pointer arg ty _ =
-    let result : local = { index = 9; name = None; ty } in
+    let result = nine (unqualified ty) in
     [ Call { result = Some result; callee = Indirect pointer; args = [ arg ] } ]
   in
   let pointer signature =
@@ -310,7 +342,7 @@ let%expect_test "a call that gives a `void`" =
   let src = "void g() {} void f() { g(); }" in
   let ({ functions; _ } : t) = lowered src in
   let ({ symbol; _ } : fn) = List.hd functions in
-  let result : local = { index = 9; name = None; ty = Void } in
+  let result = nine (unqualified Void) in
   let called result _ =
     [ Call { result; callee = Direct (Native symbol); args = [] } ]
   in
@@ -319,16 +351,70 @@ let%expect_test "a call that gives a `void`" =
   with_body src (called (Some result));
   [%expect {| g#0: the result of a call is a `void` in `void %9 = g#0();` |}]
 
-let%expect_test "a `restrict` parameter" =
-  let show_restrict src =
-    let ({ functions; _ } as core) = lowered src in
-    let restricted (f : fn) =
-      let params = List.map (fun p -> { p with is_restrict = true }) f.params in
-      { f with params }
-    in
-    show { core with functions = List.map restricted functions }
+let%expect_test "a copy of a `restrict` pointer" =
+  let src = "void f(int* restrict p) {}" in
+  let int_slot = unqualified (Integer int) in
+  let restricted =
+    Pointer
+      {
+        pointee = Integer int;
+        access = Qualifier.full_access;
+        aliasing = Restrict;
+      }
   in
-  show_restrict "int f(int* p) { return *p; }";
+  with_body src (fun f ->
+      [ computed (pointer_to int_slot) (Use (Load (first f))) ]);
   [%expect {| ok |}];
-  show_restrict "int f(int a) { return a; }";
-  [%expect {| f#0: a `restrict` parameter is not a pointer |}]
+  with_body src (fun f ->
+      [ computed (pointer_to (unqualified restricted)) (Address_of (first f)) ]);
+  [%expect {| ok |}];
+  with_body src (fun f ->
+      let at = pointer_to (unqualified (pointer_to int_slot)) in
+      [ computed at (Address_of (first f)) ]);
+  [%expect
+    {| f#0: expected `int**`, found `int* restrict*` in `int** %9 = &p%0;` |}]
+
+let%expect_test "what is `const` is not assigned to" =
+  let one = Use (number int 1) in
+  with_body "void f() {}" (fun _ ->
+      [ Declare (nine (const (Integer int)), Some one) ]);
+  [%expect
+    {| f#0: a local that is `const` and not a parameter in `const int %9 = 1;` |}];
+  with_body "void f(const int a) {}" (fun f -> [ Assign (first f, one) ]);
+  [%expect {| f#0: assignment to what is `const`: `const int` in `a%0 = 1;` |}];
+  with_body "void f(const int* p) {}" (fun f ->
+      [ Assign (first f ~projections:[ Deref ], one) ]);
+  [%expect {| f#0: assignment to what is `const`: `const int` in `*p%0 = 1;` |}];
+  with_body "type S = struct { const int a; }; void f(S s) {}" (fun f ->
+      [ Assign (first f, Use (Load (first f))) ]);
+  [%expect {| ok |}];
+  with_body "type S = struct { const int a; }; void f(S* p) {}" (fun f ->
+      let at = first f ~projections:[ Deref ] in
+      [ Assign (at, Use (Load at)) ]);
+  [%expect {| f#1: assignment to what is `const`: `S@9` in `*p%0 = *p%0;` |}]
+
+let%expect_test "a pointer that loses a `const`" =
+  with_body "void f(const int* p) {}" (fun f ->
+      let pointer = pointer_to (unqualified (Integer int)) in
+      [ computed pointer (Use (Load (first f))) ]);
+  [%expect {| f#0: expected `int*`, found `const int*` in `int* %9 = p%0;` |}]
+
+let%expect_test "what is `volatile` has statements of its own" =
+  let one = number int 1 in
+  let read = nine (unqualified (Integer int)) in
+  let src = "void f(volatile int a) {}" in
+  with_body src (fun f ->
+      [ Read_volatile (read, first f); Write_volatile (first f, one) ]);
+  [%expect {| ok |}];
+  with_body src (fun f -> [ Declare (read, Some (Use (Load (first f)))) ]);
+  [%expect {| f#0: a plain read of what is `volatile` in `a%0` |}];
+  with_body src (fun f -> [ Assign (first f, Use one) ]);
+  [%expect {| f#0: a plain assignment to what is `volatile` in `a%0 = 1;` |}];
+  with_body "void f(int a) {}" (fun f -> [ Read_volatile (read, first f) ]);
+  [%expect
+    {| f#0: expected a `volatile` place in `int %9 = read volatile a%0;` |}];
+  with_body "void f(int a) {}" (fun f -> [ Write_volatile (first f, one) ]);
+  [%expect {| f#0: expected a `volatile` place in `write volatile a%0 = 1;` |}];
+  let volatile_nine = nine (volatile (Integer int)) in
+  with_body "void f() {}" (fun _ -> [ Declare (volatile_nine, Some (Use one)) ]);
+  [%expect {| ok |}]

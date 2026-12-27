@@ -4,18 +4,17 @@ open State
 let assigned (st : State.t) = Option.iter (Flow.assign st.flow)
 
 (* [None] for a variable with no name, which has been reported. *)
-let typed_local v symbol ({ ty; qualifiers } : Ty.slot) initializer_ :
-    Typed.local option =
+let typed_local v symbol slot initializer_ : Typed.local option =
   match (symbol, span v) with
-  | Some symbol, Some span ->
-      Some { symbol; ty; qualifiers; initializer_; span }
+  | Some symbol, Some span -> Some { symbol; slot; initializer_; span }
   | None, _ | _, None -> None
 
 let local st ({ ty; _ } as slot : Ty.slot) v =
   let symbol = bind st (Variable.name v) slot in
   Option.iter (Flow.declare st.flow) symbol;
   let initializer_ =
-    Variable.initializer_ v |> Option.map (Expression.expr st ~expected:ty)
+    Variable.initializer_ v
+    |> Option.map (Expression.expr st ~expected:(Ty.drop_outer_restrict ty))
   in
   if Option.is_some initializer_ then assigned st symbol;
   typed_local v symbol slot initializer_
@@ -83,11 +82,14 @@ let declared locals : Typed.stmt list =
     (fun (l : Typed.local) : Typed.stmt -> { kind = Local l; span = l.span })
     locals
 
-let load_variable ({ symbol; ty; qualifiers; span; _ } : Typed.local) =
-  typed span (Load { place = Variable symbol; qualifiers }) ty
+let load_variable ({ symbol; slot; span; _ } : Typed.local) =
+  typed span
+    (Load { place = Variable symbol; slot })
+    (Ty.drop_outer_restrict slot.ty)
 
 let variable_condition st h
-    ({ symbol; ty; initializer_; _ } as variable : Typed.local) =
+    ({ symbol; slot; initializer_; _ } as variable : Typed.local) =
+  let ty = Ty.drop_outer_restrict slot.ty in
   let condition =
     match (ty, initializer_) with
     | ( ( Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
@@ -139,7 +141,7 @@ let compound_assignment st op ~at ~target (lhs : Expression.side) rhs :
          let compound = Some { Typed.op; at; target_ty; computed_in } in
          [ Typed.Assign { target; compound; value = rhs } ])
 
-let assign st written (target : Typed.access) ty op ~at ~within value :
+let assign st written (target : Typed.accessed) ty op ~at ~within value :
     Typed.stmt_kind list =
   match (op : assign_op) with
   | Assign ->
@@ -368,17 +370,15 @@ let selection st h : Typed.local list * Cases.operand =
   in
   let operand : Cases.operand =
     match (Cond_header.condition h, List.rev declared) with
-    | None, ({ qualifiers; initializer_ = Some _; _ } as variable) :: _ ->
-        { value = load_variable variable; qualifiers = Some qualifiers }
-    | None, { symbol; ty; initializer_ = None; _ } :: _ ->
+    | None, ({ slot; initializer_ = Some _; _ } as variable) :: _ ->
+        { value = load_variable variable; access = Some slot.access }
+    | None, { symbol; slot; initializer_ = None; _ } :: _ ->
         report_at st (span h) (fun span ->
-            Errors.unset span (Symbol.name symbol) ty);
-        { value = invalid (node_span h); qualifiers = None }
+            Errors.unset span (Symbol.name symbol) slot.ty);
+        { value = invalid (node_span h); access = None }
     | e, _ ->
-        let value, qualifiers =
-          Expression.selection st ~within:(node_span h) e
-        in
-        { value; qualifiers }
+        let value, access = Expression.selection st ~within:(node_span h) e in
+        { value; access }
   in
   (declared, operand)
 
@@ -594,7 +594,7 @@ and switch st context ~name s : Typed.stmt_kind =
     match Switch_stmt.header s with
     | None ->
         let value = invalid (node_span s) in
-        let none : Cases.operand = { value; qualifiers = None } in
+        let none : Cases.operand = { value; access = None } in
         ({ Typed.declared = []; condition = value }, none, None)
     | Some h ->
         let declared, operand = selection st h in

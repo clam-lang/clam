@@ -31,10 +31,10 @@ val condition :
 val simple_outcomes : State.t -> Typed.expr -> outcomes
 (** Of a condition that has no conditions in it. *)
 
-val target : State.t -> Ast.expr -> (Typed.access * Ty.t) option
+val target : State.t -> Ast.expr -> (Typed.accessed * Ty.t) option
 (** The place that an expression names, to be assigned to. *)
 
-val changed : State.t -> Ast.expr -> (Typed.access * Ty.t) option
+val changed : State.t -> Ast.expr -> (Typed.accessed * Ty.t) option
 (** The same, for what is read first. *)
 
 type side = { written : Ast.expr; value : Typed.expr }
@@ -69,7 +69,7 @@ val selection :
   State.t ->
   within:Source.Span.t ->
   Ast.expr option ->
-  Typed.expr * Ty.qualifiers option
+  Typed.expr * Ty.access option
 (** What a `switch` is on, of any type, and whether the place it is in is
     `const`, if it is in one. *)
 

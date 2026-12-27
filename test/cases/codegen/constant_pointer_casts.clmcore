@@ -8,7 +8,7 @@ B* cast = (B*)&a;
 int* member = &((B*)&a)->y;
 int[2] numbers = (int[2]){1, 2};
 int* element = &(*(int[1]*)&numbers[1])[0];
-unsigned char* text = (unsigned char*)c"a";
+const unsigned char* text = (const unsigned char*)c"a";
 unsigned int(unsigned int)* function = (unsigned int(unsigned int)*)&twice;
 
 int twice(int x) {

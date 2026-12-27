@@ -2,4 +2,13 @@
  (name core_text)
  (flags
   (:standard -open Stdx))
- (libraries stdx symbol integer floating zarith operator core))
+ (libraries
+  stdx
+  qualifier
+  symbol
+  integer
+  floating
+  zarith
+  operator
+  core
+  core_type))

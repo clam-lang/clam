@@ -53,40 +53,61 @@ let pp_abstract naming ppf symbol =
     (Symbol.Module_id.name (Symbol.module_ symbol))
     pp_name
 
-(* Adjacent brackets are written outermost first, as in Clam. *)
-let rec pp_ty naming ppf = function
+type bracket = Fixed of int | Unknown_length
+
+(* The brackets after an element, the outermost first, as in Clam. A slice with
+   qualifiers of its own is an element, as they come after its brackets. *)
+let rec bracketed ({ ty; access } as slot : slot) =
+  match ty with
+  | Array { element; length } ->
+      let brackets, element = bracketed { ty = element; access } in
+      (Fixed length :: brackets, element)
+  | Slice _ when access = Qualifier.full_access ->
+      let brackets, element = bracketed (Core_type.slice_element ty) in
+      (Unknown_length :: brackets, element)
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
+  | Adt _ | Abstract _ | Slice _ ->
+      ([], slot)
+
+let pp_bracket ppf = function
+  | Fixed length -> Format.fprintf ppf "[%d]" length
+  | Unknown_length -> Format.pp_print_string ppf "[]"
+
+let rec pp_slot naming ppf slot =
+  let brackets, element = bracketed slot in
+  let qualifiers = Core_type.qualifiers element in
+  (match (Qualifier.qualifiers_text qualifiers, element.ty) with
+  | None, ty -> pp_element naming ppf ty
+  | Some text, ((Pointer _ | Function_pointer _ | Slice _) as ty) ->
+      Format.fprintf ppf "%a %s" (pp_element naming) ty text
+  | ( Some text,
+      ((Integer _ | Floating _ | Bool | Void | Adt _ | Abstract _ | Array _) as
+       ty) ) ->
+      Format.fprintf ppf "%s %a" text (pp_element naming) ty);
+  List.iter (pp_bracket ppf) brackets
+
+(* Without the qualifiers around it. *)
+and pp_element naming ppf = function
   | Integer ty -> Integer.pp ppf ty
   | Floating ty -> Floating.pp ppf ty
   | Bool -> Format.pp_print_string ppf "bool"
-  | Pointer ty -> Format.fprintf ppf "%a*" (pp_ty naming) ty
+  | Pointer _ as ty ->
+      Format.fprintf ppf "%a*" (pp_slot naming) (Core_type.pointee ty)
   | Void -> Format.pp_print_string ppf "void"
   | Function_pointer signature ->
       Format.fprintf ppf "%a%a*" (pp_ty naming) signature.result
         (pp_params naming) signature
   | Adt id -> pp_adt naming ppf id
   | Abstract symbol -> pp_abstract naming ppf symbol
-  | (Array _ | Slice _) as ty ->
-      Format.fprintf ppf "%a%a" (pp_ty naming) (innermost ty) pp_brackets ty
+  | (Array _ | Slice _) as ty -> pp_ty naming ppf ty
+
+and pp_ty naming ppf ty = pp_slot naming ppf (Core_type.unqualified ty)
 
 and pp_params naming ppf { params; is_variadic; result = _ } =
   Format.fprintf ppf "(%a%s)"
     (pp_commas (pp_ty naming))
     params
     (if is_variadic then ", ..." else "")
-
-and innermost = function
-  | Array { element; _ } | Slice element -> innermost element
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
-    | Adt _ | Abstract _ ) as ty ->
-      ty
-
-and pp_brackets ppf = function
-  | Array { element; length } ->
-      Format.fprintf ppf "[%d]%a" length pp_brackets element
-  | Slice element -> Format.fprintf ppf "[]%a" pp_brackets element
-  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
-  | Adt _ | Abstract _ ->
-      ()
 
 (* Names *)
 
@@ -120,12 +141,7 @@ let pp_local naming ppf ({ index; name; _ } : local) =
   | Some name -> Format.pp_print_string ppf name
 
 let pp_declared naming ppf (local : local) =
-  Format.fprintf ppf "%a %a" (pp_ty naming) local.ty (pp_local naming) local
-
-let pp_param naming ppf { local; is_restrict } =
-  Format.fprintf ppf "%a%s %a" (pp_ty naming) local.ty
-    (if is_restrict then " restrict" else "")
-    (pp_local naming) local
+  Format.fprintf ppf "%a %a" (pp_slot naming) local.slot (pp_local naming) local
 
 let pp_member_name ppf ({ index; name; _ } : member) =
   match name with
@@ -443,16 +459,16 @@ let pp_import naming ppf = function
   | Import_function (global, signature) ->
       Format.fprintf ppf "import %a %a%a;" (pp_ty naming) signature.result
         (pp_global naming) global (pp_params naming) signature
-  | Import_variable (global, ty) ->
-      Format.fprintf ppf "import %a %a;" (pp_ty naming) ty (pp_global naming)
-        global
+  | Import_variable (global, slot) ->
+      Format.fprintf ppf "import %a %a;" (pp_slot naming) slot
+        (pp_global naming) global
 
-let pp_variable naming ppf ({ symbol; ty; value; _ } : variable) =
-  Format.fprintf ppf "%a %a = %a;" (pp_ty naming) ty (pp_symbol naming) symbol
-    (pp_static naming) value
+let pp_variable naming ppf ({ symbol; slot; value; _ } : variable) =
+  Format.fprintf ppf "%a %a = %a;" (pp_slot naming) slot (pp_symbol naming)
+    symbol (pp_static naming) value
 
 let pp_function module_ globals ppf ({ symbol; params; result; body; _ } : fn) =
-  let locals = List.map (fun { local; _ } -> local) params @ declared body in
+  let locals = params @ declared body in
   let names = List.filter_map (fun ({ name; _ } : local) -> name) locals in
   let naming =
     Repeated
@@ -463,12 +479,13 @@ let pp_function module_ globals ppf ({ symbol; params; result; body; _ } : fn) =
   in
   Format.fprintf ppf "%a %a(%a) %a" (pp_ty naming) result (pp_symbol naming)
     symbol
-    (pp_commas (pp_param naming))
+    (pp_commas (pp_declared naming))
     params (pp_body naming) body
 
 let pp_member_decl naming ppf = function
-  | Whole ty -> pp_ty naming ppf ty
-  | Bits { ty; width } -> Format.fprintf ppf "%a : %d" (pp_ty naming) ty width
+  | Whole slot -> pp_slot naming ppf slot
+  | Bits { slot; width } ->
+      Format.fprintf ppf "%a : %d" (pp_slot naming) slot width
   | Padding { ty; width } ->
       Format.fprintf ppf "%a _ : %d" (pp_ty naming) ty width
 
@@ -486,7 +503,7 @@ let pp_adt_definition naming ppf { id; body; packing = _ } =
   | Enum_union { tag; payloads } ->
       Format.fprintf ppf "type %a = enum union : %a { %a};" (pp_adt naming) id
         Integer.pp tag
-        (pp_members (pp_ty naming))
+        (pp_members (pp_slot naming))
         payloads
 
 let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
@@ -526,6 +543,7 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     groups
 
 let pp_ty = pp_ty Numbered
+let pp_slot = pp_slot Numbered
 let pp_place = pp_place Numbered
 let pp_static = pp_static Numbered
 let pp_operand = pp_operand Numbered

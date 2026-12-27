@@ -6,13 +6,13 @@ static const char* clam_file = "volatile_switch.clm";
 
 struct clam_volatile_switch_Shape;
 struct clam_volatile_switch_Shape { int clam_tag; union { int clam_0; long clam_1; struct clam_void clam_2; }; };
-extern long clam_volatile_switch_copied(struct clam_volatile_switch_Shape*);
-extern void clam_volatile_switch_pointed(struct clam_volatile_switch_Shape*);
+extern long clam_volatile_switch_copied(volatile struct clam_volatile_switch_Shape*);
+extern void clam_volatile_switch_pointed(volatile struct clam_volatile_switch_Shape*);
 
-long clam_volatile_switch_copied(struct clam_volatile_switch_Shape* clam_0_s)
+long clam_volatile_switch_copied(volatile struct clam_volatile_switch_Shape* clam_0_s)
 {
-    struct clam_volatile_switch_Shape* clam_2_tmp = clam_0_s;
-    struct clam_volatile_switch_Shape clam_3_tmp = CLAM_VOLATILE((*clam_2_tmp));
+    volatile struct clam_volatile_switch_Shape* clam_2_tmp = clam_0_s;
+    struct clam_volatile_switch_Shape clam_3_tmp = (*clam_2_tmp);
     switch (clam_3_tmp.clam_tag)
     {
         case 0: goto clam_end_4;
@@ -38,10 +38,10 @@ long clam_volatile_switch_copied(struct clam_volatile_switch_Shape* clam_0_s)
     clam_end_1:;
 }
 
-void clam_volatile_switch_pointed(struct clam_volatile_switch_Shape* clam_11_s)
+void clam_volatile_switch_pointed(volatile struct clam_volatile_switch_Shape* clam_11_s)
 {
-    struct clam_volatile_switch_Shape* clam_13_tmp = clam_11_s;
-    struct clam_volatile_switch_Shape clam_14_tmp = CLAM_VOLATILE((*clam_13_tmp));
+    volatile struct clam_volatile_switch_Shape* clam_13_tmp = clam_11_s;
+    struct clam_volatile_switch_Shape clam_14_tmp = (*clam_13_tmp);
     switch (clam_14_tmp.clam_tag)
     {
         case 0: goto clam_end_15;
@@ -49,8 +49,8 @@ void clam_volatile_switch_pointed(struct clam_volatile_switch_Shape* clam_11_s)
     }
     clam_end_15:;
     {
-        int* clam_16_n = (&(*clam_13_tmp).clam_0);
-        CLAM_VOLATILE((*clam_16_n)) = 1;
+        volatile int* clam_16_n = (&(*clam_13_tmp).clam_0);
+        (*clam_16_n) = 1;
         goto clam_end_12;
     }
     clam_end_17:;

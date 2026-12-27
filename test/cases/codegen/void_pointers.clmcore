@@ -10,7 +10,7 @@ void set(void* p) {
   *%3 = (void){};
 }
 
-void look(void* p) {
+void look(volatile void* p) {
   void %5 = read volatile *p;
 }
 

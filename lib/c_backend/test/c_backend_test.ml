@@ -222,21 +222,21 @@ let%expect_test "string literals" =
     #include "clam.h"
     static const char* clam_file = "main.clm";
 
-    struct clam_slice_char;
-    struct clam_slice_ushort;
-    struct clam_slice_char { char* clam_0; unsigned long clam_1; };
-    struct clam_slice_ushort { unsigned short* clam_0; unsigned long clam_1; };
-    extern struct clam_slice_char clam_main_fad58de7_a;
-    extern struct clam_slice_ushort clam_main_fad58de7_b;
-    extern char* clam_main_fad58de7_c;
-    extern void clam_main_fad58de7_f(struct clam_slice_char);
-    struct clam_slice_char clam_main_fad58de7_a = {((char*)"a\"\0121?"), 5UL};
-    struct clam_slice_ushort clam_main_fad58de7_b = {((unsigned short*)u"" u"\xe9" u"\x31"), 2UL};
-    char* clam_main_fad58de7_c = ((char*)"");
+    struct clam_slice_const_char;
+    struct clam_slice_const_ushort;
+    struct clam_slice_const_char { const char* clam_0; unsigned long clam_1; };
+    struct clam_slice_const_ushort { const unsigned short* clam_0; unsigned long clam_1; };
+    extern struct clam_slice_const_char clam_main_fad58de7_a;
+    extern struct clam_slice_const_ushort clam_main_fad58de7_b;
+    extern const char* clam_main_fad58de7_c;
+    extern void clam_main_fad58de7_f(struct clam_slice_const_char);
+    struct clam_slice_const_char clam_main_fad58de7_a = {((const char*)"a\"\0121?"), 5UL};
+    struct clam_slice_const_ushort clam_main_fad58de7_b = {((const unsigned short*)u"" u"\xe9" u"\x31"), 2UL};
+    const char* clam_main_fad58de7_c = ((const char*)"");
 
-    void clam_main_fad58de7_f(struct clam_slice_char clam_0_s)
+    void clam_main_fad58de7_f(struct clam_slice_const_char clam_0_s)
     {
-        struct clam_slice_char clam_1_tmp = (struct clam_slice_char){((char*)"x"), 1UL};
+        struct clam_slice_const_char clam_1_tmp = (struct clam_slice_const_char){((const char*)"x"), 1UL};
         clam_main_fad58de7_f(clam_1_tmp);
     }
     |}]

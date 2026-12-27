@@ -1,0 +1,30 @@
+error: mismatched types
+    ┌─ restrict_elements.clm:3:16
+  3 │      int*[] a = s;
+    │                 ^ expected `int*[]`, found `int* restrict[]`
+    = note: a conversion cannot remove `restrict`
+error: mismatched types
+    ┌─ restrict_elements.clm:4:16
+  4 │      int*[] b = ps[0..1];
+    │                 ^^^^^^^^ expected `int*[]`, found `int* restrict[]`
+    = note: a conversion cannot remove `restrict`
+error: mismatched types
+    ┌─ restrict_elements.clm:5:15
+  5 │      int** c = s.ptr;
+    │                ^^^^^ expected `int**`, found `int* restrict*`
+    = note: a conversion cannot remove `restrict`
+error: mismatched types
+    ┌─ restrict_elements.clm:6:10
+  6 │      take(&ps[0]);
+    │           ^^^^^^ expected `int**`, found `int* restrict*`
+    = note: a conversion cannot remove `restrict`
+error: mismatched types
+    ┌─ restrict_elements.clm:7:18
+  7 │      int*[2]* d = &ps;
+    │                   ^^^ expected `int*[2]*`, found `int* restrict[2]*`
+    = note: a conversion cannot remove `restrict`
+error: mismatched types
+    ┌─ restrict_elements.clm:8:15
+  8 │      int** e = &s[0];
+    │                ^^^^^ expected `int**`, found `int* restrict*`
+    = note: a conversion cannot remove `restrict`
