@@ -1,0 +1,23 @@
+warning: comparison with a string literal
+    ┌─ c_warnings.clm:5:23
+  5 │  bool texts() { return c"a" == c"a"; }
+    │                        ^^^^^^^^^^^^ compares addresses, not text
+warning: suspicious format string
+    ┌─ c_warnings.clm:9:11
+  9 │      defer c::printf(c"%d\n", count);
+    │            ^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: format specifies type 'int' but the argument has type 'long'
+warning: assignment of a variable to itself
+    ┌─ c_warnings.clm:10:5
+ 10 │      count = count;
+    │      ^^^^^^^^^^^^^^ has no effect
+warning: suspicious format string
+    ┌─ c_warnings.clm:12:5
+ 12 │      c::printf(c"%d\n", 1, 2);
+    │      ^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: data argument not used by format string
+warning: suspicious format string
+    ┌─ c_warnings.clm:14:5
+ 14 │      c::printf(format);
+    │      ^^^^^^^^^^^^^^^^^ 
+    = note: clang says: format string is not a string literal (potentially insecure)

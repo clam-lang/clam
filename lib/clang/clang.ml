@@ -17,26 +17,37 @@ let is_set flag = Unsigned.UInt.to_int flag <> 0
 
 let index = lazy (F.create_index 0 0)
 
-let parse ~args ~path text =
-  let path = Path.to_string path in
+let unsaved name contents =
+  let file = make T.unsaved in
+  setf file T.unsaved_name (CArray.start name);
+  setf file T.unsaved_contents (CArray.start contents);
+  (* Without the zero at the end. *)
+  setf file T.unsaved_length
+    (Unsigned.ULong.of_int (CArray.length contents - 1));
+  file
+
+let parse ?(others = []) ~args ~path text =
+  let files = (path, text) :: others in
   let args = List.map CArray.of_string args in
   let starts = CArray.of_list (ptr char) (List.map CArray.start args) in
-  let name = CArray.of_string path and contents = CArray.of_string text in
-  let unsaved = make T.unsaved in
-  setf unsaved T.unsaved_name (CArray.start name);
-  setf unsaved T.unsaved_contents (CArray.start contents);
-  setf unsaved T.unsaved_length (Unsigned.ULong.of_int (String.length text));
+  let names =
+    List.map (fun (path, _) -> CArray.of_string (Path.to_string path)) files
+  in
+  let contents = List.map (fun (_, text) -> CArray.of_string text) files in
+  let unsaved = CArray.of_list T.unsaved (List.map2 unsaved names contents) in
   let unit_ =
-    F.parse (Lazy.force index) path (CArray.start starts) (CArray.length starts)
-      (addr unsaved) Unsigned.UInt.one
+    F.parse (Lazy.force index) (Path.to_string path) (CArray.start starts)
+      (CArray.length starts) (CArray.start unsaved)
+      (Unsigned.UInt.of_int (CArray.length unsaved))
       (Unsigned.UInt.of_int (T.detailed_record lor T.attributed_types))
   in
   (* C has only had the addresses of these. *)
-  ignore (Sys.opaque_identity (args, starts, name, contents, unsaved));
+  ignore (Sys.opaque_identity (args, starts, names, contents, unsaved));
   if Ctypes.is_null unit_ then None else Some unit_
 
 type place = { file : Path.t option; line : int; offset : int }
 type error = { message : string; place : place }
+type warning = { message : string; flag : string; place : place }
 
 let path_of file = taken (F.file_name file) |> Path.of_string
 
@@ -52,14 +63,28 @@ let place_of location =
     offset = Unsigned.UInt.to_int !@offset;
   }
 
-let errors unit_ =
+let diagnostics unit_ =
   List.init
     (Unsigned.UInt.to_int (F.diagnostic_count unit_))
     (fun i -> F.diagnostic unit_ (Unsigned.UInt.of_int i))
+
+let errors unit_ : error list =
+  diagnostics unit_
   |> List.filter (fun diagnostic -> F.severity diagnostic >= T.severity_error)
+  |> List.map (fun diagnostic : error ->
+      {
+        message = taken (F.diagnostic_text diagnostic);
+        place = place_of (F.diagnostic_location diagnostic);
+      })
+
+let warnings unit_ =
+  diagnostics unit_
+  |> List.filter (fun diagnostic -> F.severity diagnostic = T.severity_warning)
   |> List.map (fun diagnostic ->
       {
         message = taken (F.diagnostic_text diagnostic);
+        flag =
+          taken (F.diagnostic_option diagnostic (from_voidp T.cx_string null));
         place = place_of (F.diagnostic_location diagnostic);
       })
 

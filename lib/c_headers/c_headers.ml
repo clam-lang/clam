@@ -873,7 +873,8 @@ let describe path ({ message; place } : Clang.error) =
       Format.asprintf "%a:%d: %s" Path.pp file place.line message
   | Some _ | None -> message
 
-let parse { include_paths; system_paths; defines = _ } ~warnings ~path text =
+let parse ?others { include_paths; system_paths; defines = _ } ~warnings ~path
+    text =
   let each flag =
     List.concat_map (fun directory -> [ flag; Path.to_string directory ])
   in
@@ -883,7 +884,7 @@ let parse { include_paths; system_paths; defines = _ } ~warnings ~path text =
     @ warnings @ each "-I" include_paths
     @ each "-isystem" system_paths
   in
-  Clang.parse ~args ~path text
+  Clang.parse ?others ~args ~path text
 
 (* The functions with no error in them. *)
 module Lines = Set.Make (Int)

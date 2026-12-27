@@ -82,6 +82,7 @@ module Types (F : Ctypes.TYPE) = struct
     int_constant "CXTranslationUnit_DetailedPreprocessingRecord"
 
   let attributed_types = int_constant "CXTranslationUnit_IncludeAttributedTypes"
+  let severity_warning = int_constant "CXDiagnostic_Warning"
   let severity_error = int_constant "CXDiagnostic_Error"
   let storage_static = int_constant "CX_SC_Static"
   let storage_extern = int_constant "CX_SC_Extern"

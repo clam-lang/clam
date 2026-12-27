@@ -13,6 +13,16 @@ type configuration = {
   defines : string list;  (** as in {!C_include.t} *)
 }
 
+val parse :
+  ?others:(Path.t * string) list ->
+  configuration ->
+  warnings:string list ->
+  path:Path.t ->
+  string ->
+  Clang.unit_ option
+(** {!Clang.parse} for C that can include the headers. [warnings] is the options
+    for those. *)
+
 val import :
   t ->
   configuration ->

@@ -5,9 +5,15 @@ type unit_
 type cursor
 type ty
 
-val parse : args:string list -> path:Path.t -> string -> unit_ option
+val parse :
+  ?others:(Path.t * string) list ->
+  args:string list ->
+  path:Path.t ->
+  string ->
+  unit_ option
 (** Parse the text as if it were the file at that path, which need not exist.
-    [None] when clang gives nothing at all. *)
+    [others] are more such files, which it can include. [None] when clang gives
+    nothing at all. *)
 
 type place = {
   file : Path.t option;
@@ -18,6 +24,14 @@ type place = {
 type error = { message : string; place : place }
 
 val errors : unit_ -> error list
+
+type warning = {
+  message : string;
+  flag : string;  (** what turns it on, such as [-Wformat] *)
+  place : place;
+}
+
+val warnings : unit_ -> warning list
 
 val files : unit_ -> Path.t list
 (** Every file that was read, with the one that was parsed. *)

@@ -56,6 +56,10 @@ module Functions (F : Ctypes.FOREIGN) = struct
     foreign "clang_getDiagnosticSpelling"
       (ptr void @-> returning Types.cx_string)
 
+  let diagnostic_option =
+    foreign "clang_getDiagnosticOption"
+      (ptr void @-> ptr Types.cx_string @-> returning Types.cx_string)
+
   let diagnostic_location =
     foreign "clang_getDiagnosticLocation" (ptr void @-> returning Types.location)
 
