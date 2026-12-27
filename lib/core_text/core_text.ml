@@ -130,7 +130,9 @@ let pp_symbol naming ppf symbol =
 let pp_global naming ppf = function
   | Native symbol -> pp_symbol naming ppf symbol
   | C_symbol name -> Format.fprintf ppf "extern::%s" name
-  | Header_function { name; _ } | Header_variable { name; _ } ->
+  | Header_function { name; _ }
+  | Header_variable { name; _ }
+  | Header_macro name ->
       Format.fprintf ppf "header::%s" name
 
 let pp_local naming ppf ({ index; name; _ } : local) =
@@ -332,8 +334,6 @@ let pp_result naming =
   Format.pp_print_option (fun ppf ->
       Format.fprintf ppf "%a = " (pp_declared naming))
 
-let gives_text = function Value -> "value" | Pointer_to_place -> "place"
-
 let failure_text = function
   | No_enumerator -> "no enumerator"
   | No_case -> "no case"
@@ -341,8 +341,8 @@ let failure_text = function
 let has_body ({ kind; _ } : stmt) =
   match kind with
   | If _ | Loop _ | Labeled _ | Switch _ | Block _ -> true
-  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _
-  | Evaluate_c _ | Break _ | Fail _ | Return _ ->
+  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _ | Break _
+  | Fail _ | Return _ ->
       false
 
 (* At most one statement, with no others in it. *)
@@ -368,9 +368,6 @@ let rec pp_stmt naming ppf ({ kind; _ } : stmt) =
   | Call { result; callee; args } ->
       Format.fprintf ppf "%a%a(%a);" (pp_result naming) result
         (pp_callee naming) callee (pp_operands naming) args
-  | Evaluate_c { result; text; gives } ->
-      Format.fprintf ppf "%a#%s(%S);" (pp_result naming) result
-        (gives_text gives) text
   | If { condition; then_; else_ } ->
       let pp_arm =
         if is_short then_ && is_short else_ then pp_short else pp_body
@@ -438,7 +435,7 @@ let rec declared stmts = List.concat_map declared_by stmts
 and declared_by ({ kind; _ } : stmt) =
   match kind with
   | Declare (local, _) | Read_volatile (local, _) -> [ local ]
-  | Call { result; _ } | Evaluate_c { result; _ } -> Option.to_list result
+  | Call { result; _ } -> Option.to_list result
   | If { then_; else_; _ } -> declared then_ @ declared else_
   | Loop { body; _ } | Labeled (_, body) | Block body -> declared body
   | Assign _ | Write_volatile _ | Break _ | Switch _ | Fail _ | Return _ -> []
@@ -448,7 +445,7 @@ let imported = function
 
 let native = function
   | Native symbol -> Some symbol
-  | C_symbol _ | Header_function _ | Header_variable _ -> None
+  | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ -> None
 
 (* Every function and variable is among the imports, defined here or not. *)
 let global_names imports =
@@ -525,7 +522,8 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
   let is_from_elsewhere import =
     match imported import with
     | Native symbol -> not (Symbol.Set.mem symbol defined)
-    | C_symbol _ | Header_function _ | Header_variable _ -> true
+    | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ ->
+        true
   in
   let imports = List.filter is_from_elsewhere imports in
   let lines pp = function

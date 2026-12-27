@@ -194,7 +194,7 @@ let by_global imports =
         | Native symbol ->
             { others with native = Symbol.Map.add symbol import native }
         | C_symbol name -> { others with c = String.Map.add name import c }
-        | Header_function _ | Header_variable _ -> others)
+        | Header_function _ | Header_variable _ | Header_macro _ -> others)
   in
   List.fold_right add imports
     { native = Symbol.Map.empty; c = String.Map.empty }
@@ -202,12 +202,13 @@ let by_global imports =
 let import_of { imports = { native; c }; _ } = function
   | Native symbol -> Symbol.Map.find_opt symbol native
   | C_symbol name -> String.Map.find_opt name c
-  | Header_function _ | Header_variable _ -> None
+  | Header_function _ | Header_variable _ | Header_macro _ -> None
 
 let variable_slot env global =
   match global with
   | Header_variable { slot; _ } -> slot
   | Header_function _ -> disagrees "a function is not a variable"
+  | Header_macro _ -> disagrees "a macro is not a variable"
   | Native _ | C_symbol _ -> (
       match import_of env global with
       | Some (Import_variable (_, slot)) -> slot
@@ -281,6 +282,8 @@ let constant env = function
       expect_same_length ~what:"parameters" signature.params param_types_in_c
   | Function { global = Header_variable _; _ } ->
       disagrees "a variable is not a function"
+  | Function { global = Header_macro _; _ } ->
+      disagrees "a macro has no address"
   | Null ty -> expect_pointer ty
   | Zero ty -> expect_aggregate ty
 
@@ -466,10 +469,19 @@ let expect_result ty =
     | Abstract _ | Array _ | Slice _ ) as ty ->
       ty
 
+(* A macro is no value, but it can be called. *)
+let called env = function
+  | Constant (Function { global = Header_macro _; signature }) -> (
+      match signature with
+      | { params = []; is_variadic = false; _ } -> Function_pointer signature
+      | { params = _ :: _; _ } | { is_variadic = true; _ } ->
+          disagrees "a macro with parameters")
+  | (Constant _ | Load _) as pointer -> operand env pointer
+
 let call env result callee args =
   let result = Option.map expect_result result in
   let args = List.map (operand env) args in
-  match operand env callee with
+  match called env callee with
   | Function_pointer { params; result = gives; is_variadic } ->
       let extra = if is_variadic then Allowed else Not_allowed in
       arguments params args ~extra;
@@ -477,12 +489,6 @@ let call env result callee args =
   | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Adt _ | Abstract _
     | Array _ | Slice _ ) as ty ->
       expect_kind "a pointer to a function" ty
-
-let evaluate_c result gives =
-  let result = Option.map expect_result result in
-  match gives with
-  | Pointer_to_place -> Option.iter expect_pointee result
-  | Value -> ()
 
 let rec stmt env ({ kind; _ } as s) =
   match kind with
@@ -501,8 +507,6 @@ let rec stmt env ({ kind; _ } as s) =
           expect (assigned env target Volatile) (operand env value))
   | Call { result; callee; args } ->
       within_stmt s (fun () -> call env result callee args)
-  | Evaluate_c { result; gives; text = _ } ->
-      within_stmt s (fun () -> evaluate_c result gives)
   | If { condition; then_; else_ } ->
       within Core_text.pp_operand condition (fun () ->
           expect Bool (operand env condition));

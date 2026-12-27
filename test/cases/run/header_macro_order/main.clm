@@ -1,0 +1,15 @@
+module own = #include "own.h";
+module c = #include "<stdio.h>";
+
+int main() {
+    own::SLOT += 5;
+    c::printf(c"%d %d\n", own::calls, own::slots[1]);
+    int first = own::calls + own::SLOT;
+    c::printf(c"%d %d\n", first, own::calls);
+    int second = own::calls + own::NEXT;
+    c::printf(c"%d %d\n", second, own::calls);
+    own::calls = 0;
+    own::SLOT;
+    c::printf(c"%d\n", own::calls);
+    return 0;
+}

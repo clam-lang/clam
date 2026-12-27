@@ -1,10 +1,10 @@
 int main() {
-  int* %0 = #place("(levels[1])");
+  int* %0 = &header::LEVEL;
   *%0 = *%0 + 2;
-  #value("(next())");
-  int* %1 = #place("(levels[1])");
+  header::NEXT();
+  int* %1 = &header::LEVEL;
   int %3 = *%1;
-  int %2 = #value("(next())");
+  int %2 = header::NEXT();
   int %4 = %3 + %2;
   int %5 = %4 - 4;
   return %5;

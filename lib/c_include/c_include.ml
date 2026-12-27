@@ -19,11 +19,12 @@ let include_lines { names; defines; directory = _ } =
 
 type entity = {
   headers : t;
-  text : string;
+  name : string;
   params : string list;
-  place : place option;
+  meaning : meaning;
 }
 
+and meaning = Same_everywhere | Defined_at of place | Expands_to of string
 and place = { file : Path.t; offset : int }
 
 (* The file is not in the directory that the names are relative to. *)

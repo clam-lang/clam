@@ -29,7 +29,6 @@ and binary =
 and expr =
   | Name of string
   | Header_name of string  (** can be a macro's too, which it is not read as *)
-  | Header_text of string  (** what a macro stands for *)
   | Bool_literal of bool
   | Integer_literal of Integer.t * Z.t
   | Floating_literal of Floating.t * Floating.value

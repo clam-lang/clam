@@ -94,7 +94,7 @@ This is an error for `TICK` and not for `SUM`. So `SUM` is the constant 3, and `
 2. The initializer is only the name of a function or a variable, as for `stdout` on macOS: it is another name for that.
 3. It depends on where it is used (`depends_on_place`): `Not_implemented`.
 4. It has a value (`macro_constant`): a constant. For a number, `clam_constant` must be valid too.
-5. Otherwise it is an `Interface.Expression` with the text of its expansion (`macro_expression`): a place if `clam_place` is valid, a value if `clam_result` is, and `Not_implemented` if neither is.
+5. Otherwise it is an `Interface.Expression` (`macro_expression`): a place if `clam_place` is valid, a value if `clam_result` is, and `Not_implemented` if neither is.
 
 A macro that is left out, or that has parameters, is one of the `unusable_macros` of the module, with the reason. `Modules` looks there only when nothing has the name, so that the error can say more than that it was not found. Such a macro never hides a function of the same name, or makes a name ambiguous.
 
@@ -117,11 +117,11 @@ A macro that is left out, or that has parameters, is one of the `unusable_macros
 
 The C of a module includes the headers of what it uses (`Core.t` has a `C_include.entity` for each) and names it directly. It declares nothing from a header itself, as that could conflict.
 
-- An `Expression` is written as its expansion and not as the macro's name. Another import can then define that macro differently.
-- The checker has an `Expression` be a call, or what the pointer from a call points to, so that it is evaluated once for each use. `Lower` makes it an `Evaluate_c`.
+- An `Expression` is written as the macro's name. Its expansion is only kept to compare (`C_include.meaning`).
+- The checker has an `Expression` be a call, or what the pointer from a call points to, so that it is evaluated once for each use. `Lower` makes a value a `Call` of a `Header_macro`, and takes the address of a place, a `Header_variable`, once. As that can have an effect, `Core_build.can_write` counts it as one.
 - A `_Thread_local` variable is an `Expression` too, since its address is not a constant.
 - What a header defines as `static` is a symbol for each list of headers.
-- When a module uses more than one import, `C_headers.combine` reads their headers together. An error there is the module's, and so is a `static` function or variable that is then defined in another place.
+- When a module uses more than one import, `C_headers.combine` reads their headers together. An error there is the module's, and so is a `static` function or variable that is then defined in another place, or a macro that then has another expansion (`changed`).
 
 ### The C that we generate
 
@@ -146,8 +146,8 @@ each use becomes, with shorter names than the real ones:
 |---|---|---|
 | `own::tick()` | `(tick)()` | The parentheses keep a macro `tick(...)` from being used in its place. |
 | `own::SUM` | `3` | A constant is its value. |
-| `own::TICK` | `int tmp = ((tick(), 3));` | An expression is its expansion, evaluated once for each use. |
-| `own::PLACE = 5;` | `int* tmp = (int*)&((*where())); (*tmp) = 5;` | A place is used through its address, also taken once. |
+| `own::TICK` | `int tmp = (TICK);` | An expression is evaluated once for each use. |
+| `own::PLACE = 5;` | `int* tmp = &(*(int*)&(PLACE)); (*tmp) = 5;` | A place is used through its address, also taken once. |
 | `own::COUNTER` | `(*(int*)&(ticks))` | It is another name for the variable. |
 | `struct own::point p;` | `struct clam_point p;` | A struct of our own with the same layout, as an array in it is a value in Clam. |
 | `own::move(&p);` | `(move)((void*)(&p));` | The two structs are different types in C, so a pointer is cast. |

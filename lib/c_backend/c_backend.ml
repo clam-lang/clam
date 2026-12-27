@@ -142,7 +142,7 @@ let designated member init : C_ast.init_item =
 let global tags : global -> C_ast.expr = function
   | Native symbol -> Name (Format.asprintf "%a" pp_native symbol)
   | C_symbol name -> Name (Format.asprintf "clam_extern_%s" name)
-  | Header_function { name; _ } -> Header_name name
+  | Header_function { name; _ } | Header_macro name -> Header_name name
   | Header_variable { name; slot } ->
       Header_name name |> address |> cast (Pointer (c_slot tags slot)) |> deref
 
@@ -150,7 +150,7 @@ let pp_global tags ppf name = C_print.pp_expr ppf (global tags name)
 
 let pp_symbol ppf = function
   | C_symbol name -> Format.fprintf ppf " CLAM_SYMBOL(\"%s\")" name
-  | Native _ | Header_function _ | Header_variable _ -> ()
+  | Native _ | Header_function _ | Header_variable _ | Header_macro _ -> ()
 
 let failure_text = function
   | No_enumerator -> "no enumerator has the value of the operand of `#to_enum`"
@@ -448,6 +448,8 @@ let called tags callee args : C_ast.expr =
          }) ->
       let params = List.combine params param_types_in_c in
       Call (global tags f, List.map (argument tags) (with_types params args))
+  | Constant (Function { global = Header_macro _ as macro; _ }) ->
+      global tags macro
   | Constant (Function { global = f; _ }) ->
       Call (global tags f, List.map (operand tags) args)
   | Constant _ | Load _ ->
@@ -496,35 +498,19 @@ let write_switch tags w value cases default =
   Writer.line (Writer.indented w) "default: goto %a;" pp_label default;
   Writer.line w "}"
 
-type origin = From_clam | From_header
-
-(* A statement that evaluates this, and declares the result if there is one. *)
-let write_evaluation tags w (result : local option) value origin =
-  match (result, origin) with
-  | None, (From_clam | From_header) -> Writer.line w "%a;" C_print.pp_expr value
-  | Some ({ slot = { ty; _ }; _ } as local), origin ->
+let write_call tags w (result : local option) callee args =
+  let value = called tags callee args in
+  match (result, callee) with
+  | None, _ -> Writer.line w "%a;" C_print.pp_expr value
+  | Some ({ slot = { ty; _ }; _ } as local), callee ->
       let value =
-        match origin with
-        | From_clam -> value
-        | From_header -> from_header tags ty value
+        match callee with
+        | Constant (Function { global = Header_function _ | Header_macro _; _ })
+          ->
+            from_header tags ty value
+        | Constant _ | Load _ -> value
       in
       Writer.line w "%a = %a;" (pp_declaration tags) local C_print.pp_expr value
-
-let write_call tags w result callee args =
-  let origin =
-    match callee with
-    | Constant (Function { global = Header_function _; _ }) -> From_header
-    | Constant _ | Load _ -> From_clam
-  in
-  write_evaluation tags w result (called tags callee args) origin
-
-let write_evaluate_c tags w result text gives =
-  let value : C_ast.expr =
-    match gives with
-    | Value -> Header_text text
-    | Pointer_to_place -> address (Header_text text)
-  in
-  write_evaluation tags w result value From_header
 
 let rec write_stmt tags w ({ kind; span } : stmt) =
   let w = Writer.within w span in
@@ -540,8 +526,6 @@ let rec write_stmt tags w ({ kind; span } : stmt) =
   | Write_volatile (place, e) ->
       Writer.line w "%a = %a;" (pp_place tags) place (pp_operand tags) e
   | Call { result; callee; args } -> write_call tags w result callee args
-  | Evaluate_c { result; text; gives } ->
-      write_evaluate_c tags w result text gives
   | If { condition; then_; else_ } ->
       Writer.line w "if (%a)" (pp_operand tags) condition;
       write_block tags w then_;

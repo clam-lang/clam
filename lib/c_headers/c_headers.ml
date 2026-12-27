@@ -461,9 +461,12 @@ let is_internal cursor = Clang.linkage cursor = Internal
 let declared import cursor name ~params : C_include.entity =
   {
     headers = import.headers;
-    text = name;
+    name;
     params;
-    place = (if is_internal cursor then place_of cursor else None);
+    meaning =
+      (if is_internal cursor then place_of cursor else None)
+      |> Option.fold ~none:C_include.Same_everywhere ~some:(fun place ->
+          C_include.Defined_at place);
   }
 
 let from_header import cursor name ~params kind =
@@ -599,6 +602,9 @@ let text_macros =
 #define CLAM_TEXT(...) #__VA_ARGS__
 |}
 
+let probe_text =
+  Format.asprintf "void %s(void) { __auto_type text = CLAM_TEXT_OF(%s); }\n"
+
 (* C finds what a macro stands for, as the initializer of a variable, each on a
    line of its own. One that is no expression is an error there. The variable is
    in a function, where its initializer need not be constant. That of the second
@@ -620,20 +626,14 @@ let probes_of i name =
       (place_probe i) name;
     Format.asprintf "typeof(((void)0, (%s))) %s(void) { return (%s); }\n" name
       (result_probe i) name;
-    Format.asprintf "void %s(void) { __auto_type text = CLAM_TEXT_OF(%s); }\n"
-      (text_probe i) name;
+    probe_text (text_probe i) name;
     Format.asprintf "void %s(typeof((%s))* value);\n" (outside_probe i) name;
   ]
 
 (* The expansions again, on other lines and as if in another file. *)
 let probes_elsewhere names =
   "#line 1 \"clam-elsewhere.c\"\n"
-  :: List.mapi
-       (fun i name ->
-         Format.asprintf
-           "void %s(void) { __auto_type text = CLAM_TEXT_OF(%s); }\n"
-           (elsewhere_probe i) name)
-       names
+  :: List.mapi (fun i name -> probe_text (elsewhere_probe i) name) names
 
 (* Whether the headers leave a macro defined, and have no `#undef` of it. Its
    name is not replaced inside of another. *)
@@ -808,15 +808,14 @@ let place_type import i =
           Some pointee
       | _ -> None)
 
-let expansion_in probe import i =
-  String.Map.find_opt (probe i) import.valid
+let text_of_probe probe valid =
+  String.Map.find_opt probe valid
   |> Option.and_then text_inside
   |> Option.map (fun literal ->
       Clang.name literal |> units_written |> List.map Char.chr |> List.to_seq
       |> String.of_seq)
 
-(* With no macro left in it, it means the same after other headers. *)
-let expansion = expansion_in text_probe
+let expansion import i = text_of_probe (text_probe i) import.valid
 
 (* Why a macro cannot be evaluated here for the place that uses it: `__LINE__`
    is another number there, and `__func__` another name. *)
@@ -826,7 +825,7 @@ let depends_on_place import i =
   else if
     not
       (Option.equal String.equal (expansion import i)
-         (expansion_in elsewhere_probe import i))
+         (text_of_probe (elsewhere_probe i) import.valid))
   then Some "whose value depends on where it is used"
   else None
 
@@ -841,7 +840,12 @@ let macro_expression import i cursor name probe =
         Expression { slot = slot import ty; gives }
         |> Fun.flip (add_value import symbol)
              (C_header
-                { headers = import.headers; text; params = []; place = None });
+                {
+                  headers = import.headers;
+                  name;
+                  params = [];
+                  meaning = Expands_to text;
+                });
         locate import symbol cursor;
         known Variable symbol
   in
@@ -1011,26 +1015,41 @@ let same_place ~root (own : C_include.place) (combined : C_include.place) =
 let is_function_or_variable cursor =
   match Clang.kind cursor with Function | Variable -> true | _ -> false
 
+(* What the macros among them expand to after the headers of every import. *)
+let probe_expansions entities =
+  List.mapi
+    (fun i ({ name; meaning; _ } : C_include.entity) ->
+      match meaning with
+      | Expands_to _ -> probe_text (text_probe i) name
+      | Same_everywhere | Defined_at _ -> "")
+    entities
+  |> String.concat ""
+
 (* The names of what a header defines that is not the same after the headers of
    another import. *)
-let changed ~root declarations (entities : C_include.entity list) =
-  let is_changed ({ text; place; _ } : C_include.entity) =
-    let is_it cursor =
-      String.equal (Clang.name cursor) text && is_function_or_variable cursor
-    in
-    match place with
-    | None -> false
-    | Some own ->
-        not
-          (List.exists
-             (fun cursor ->
-               is_it cursor
-               && Option.exists (same_place ~root own) (place_of cursor))
-             declarations)
+let changed ~root ~path unit_ (entities : C_include.entity list) =
+  let declarations = Clang.declarations unit_ in
+  let valid = valid_functions ~path unit_ in
+  let is_defined_at own name =
+    List.exists
+      (fun cursor ->
+        String.equal (Clang.name cursor) name
+        && is_function_or_variable cursor
+        && Option.exists (same_place ~root own) (place_of cursor))
+      declarations
   in
-  List.filter is_changed entities
-  |> List.map (fun ({ text; _ } : C_include.entity) ->
-      Format.asprintf "`%s` is defined differently after the other headers" text)
+  let is_changed i ({ name; meaning; _ } : C_include.entity) =
+    match meaning with
+    | Same_everywhere -> false
+    | Defined_at own -> not (is_defined_at own name)
+    | Expands_to own ->
+        text_of_probe (text_probe i) valid
+        |> Option.equal String.equal (Some own)
+        |> not
+  in
+  List.filteri is_changed entities
+  |> List.map (fun ({ name; _ } : C_include.entity) ->
+      Format.asprintf "`%s` is defined differently after the other headers" name)
 
 (* With its file from the root, if it is in it. *)
 let from_root ~root ({ place; _ } as error : Clang.error) : Clang.error =
@@ -1047,6 +1066,7 @@ let combine configuration ~root entities =
       let path = Path.join root name in
       match
         C_include.include_all ~root imports
+        ^ text_macros ^ probe_expansions entities
         |> parse configuration ~path ~warnings:[ "-w" ]
       with
       | None -> Error [ "clang could not read them" ]
@@ -1056,6 +1076,6 @@ let combine configuration ~root entities =
               Error
                 (List.map (fun e -> from_root ~root e |> describe name) errors)
           | [] -> (
-              match changed ~root (Clang.declarations unit_) entities with
+              match changed ~root ~path unit_ entities with
               | [] -> Ok ()
               | changed -> Error changed)))

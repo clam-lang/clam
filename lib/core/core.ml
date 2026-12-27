@@ -53,6 +53,10 @@ type global =
   | Header_function of { name : string; param_types_in_c : string list }
       (** with the types of its parameters as C writes them *)
   | Header_variable of { name : string; slot : slot }
+      (** or a macro that stands for a place, as `errno` *)
+  | Header_macro of string
+      (** a macro that stands for a value. It can only be called, with no
+          arguments, which evaluates it. *)
 
 type member = { index : int; name : string option; is_bit_field : bool }
 (** Of a struct, or a case of an enum union, by its place among the members; the
@@ -206,9 +210,6 @@ type rvalue =
   | Compare of Operator.compare * operand * operand
   | Not of operand  (** of a [Bool] *)
 
-(** What an expression of C's is evaluated for. *)
-type gives = Pointer_to_place | Value
-
 (** Names a loop or a block, for [Break]. Unique in a function. *)
 type label = Label of int
 
@@ -231,9 +232,6 @@ and stmt_kind =
       (** declares [result], if the value is used. It is not a [Void], of which
           the value is known. [callee] is a [Function_pointer], and a constant
           for a function that is called by its name. *)
-  | Evaluate_c of { result : local option; text : string; gives : gives }
-      (** evaluates an expression of C's, which a macro of a header stands for,
-          and declares [result] as [Call] does *)
   | If of { condition : operand; then_ : stmt list; else_ : stmt list }
   | Loop of { label : label; body : stmt list }  (** until a [Break] *)
   | Labeled of label * stmt list  (** a block that a [Break] can leave *)
