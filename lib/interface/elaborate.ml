@@ -78,18 +78,20 @@ let rejected_at t span diagnostic : Ty.t =
 
 let rejected t node diagnostic = rejected_at t (span node) diagnostic
 
-let not_implemented t node what =
-  rejected t node (fun span -> Diagnostic.not_implemented span what)
+let report_not_implemented t node what =
+  report_at t (span node) (fun span -> Diagnostic.not_implemented span what)
+
+let not_implemented t node what : Ty.t =
+  report_not_implemented t node what;
+  Error
 
 (* Where C has a scope for the enumerators that is not the block's. *)
 let without_enum t node =
   match Type.enumerators node with
   | [] -> ()
   | _ :: _ ->
-      ignore
-        (not_implemented t node
-           "an `enum` body in the type of a parameter, a result, or an operand \
-            is")
+      report_not_implemented t node
+        "an `enum` body in the type of a parameter, a result, or an operand is"
 
 (* Diagnostics *)
 
@@ -372,7 +374,7 @@ let type_for_values t node found =
   let found =
     Integer.for_values (List.map (fun { known; _ } -> known.value) found)
   in
-  if Option.is_none found then ignore (rejected t node no_type_for_enumerators);
+  if Option.is_none found then report_at t (span node) no_type_for_enumerators;
   found
 
 let define_enum t (enum : Ty.enum) found =
@@ -424,7 +426,7 @@ let named t node =
 (* The type written after `enum :`, where C has only the name of one. *)
 let fixed_type t node : Integer.t option =
   let not_integer ty =
-    ignore (rejected t node (underlying_not_integer ty));
+    report_at t (span node) (underlying_not_integer ty);
     None
   in
   let integer ({ ty; _ } : Ty.slot) =
@@ -447,7 +449,7 @@ let fixed_type t node : Integer.t option =
       | Ty_qualified { ty = Ty_specifier (Spec_basic basic_); _ } ) ->
       integer (Ty.mutable_ (basic t basic_))
   | Some _ ->
-      ignore (rejected t node underlying_not_named);
+      report_at t (span node) underlying_not_named;
       None
 
 let specifier t ~name = function
@@ -618,9 +620,8 @@ let count t braced =
   let index_of item ~next =
     match Init_item.designators item |> List.map Designator.designation with
     | [] when Option.is_none next ->
-        ignore
-          (not_implemented t item
-             "counting elements after a nested designator is");
+        report_not_implemented t item
+          "counting elements after a nested designator is";
         None
     | Some (Designate_index e) :: _ ->
         evaluate t Index ~names:String.Map.empty e
@@ -741,7 +742,7 @@ let bit_field t kind slot node width =
   match (kind, span node) with
   | _, None -> None
   | Enum_union_body _, _ ->
-      ignore (not_implemented t node "bit-fields are");
+      report_not_implemented t node "bit-fields are";
       None
   | (Struct_body | Union_body), Some span -> (
       let name = Option.bind (Member_declarator.name node) Token.name in
@@ -818,7 +819,7 @@ let anonymous t kind slot node =
 
 let members t kind = function
   | Member_static_assert node ->
-      ignore (not_implemented t node "`static_assert` is");
+      report_not_implemented t node "`static_assert` is";
       []
   | Member_error _ -> []
   | Member_declaration node -> (
