@@ -218,9 +218,9 @@ let constant_level = function
       Postfix
 
 let position_text = function
-  | Index -> "#index"
-  | Slice_end -> "#slice_end"
-  | Slice_start -> "#slice_start"
+  | Index -> "#check_index"
+  | Slice_end -> "#check_slice_end"
+  | Slice_start -> "#check_slice_start"
 
 let pp_operand naming ppf = function
   | Constant constant -> pp_constant naming ppf constant

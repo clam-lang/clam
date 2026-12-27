@@ -7,7 +7,7 @@ int sum(int[] xs) {
     l3: loop {
       bool %5 = i < xs.len;
       if (%5) {} else { break l3; }
-      unsigned long %6 = #index(i, xs.len);
+      unsigned long %6 = #check_index(i, xs.len);
       total = total + xs.ptr[%6];
       i = i + 1;
     }
@@ -21,14 +21,14 @@ int whole() {
   int* %8 = &xs[0];
   int[] %9 = (int[]){.ptr = %8, .len = 4};
   int %10 = sum(%9);
-  unsigned long %11 = #slice_end(3, 4);
-  unsigned long %12 = #slice_start(1, %11);
+  unsigned long %11 = #check_slice_end(3, 4);
+  unsigned long %12 = #check_slice_start(1, %11);
   unsigned long %13 = %11 - %12;
   int* %14 = &xs[%12];
   int[] %15 = (int[]){.ptr = %14, .len = %13};
   int %16 = sum(%15);
   int %17 = %10 + %16;
-  unsigned long %18 = #slice_start(2, 4);
+  unsigned long %18 = #check_slice_start(2, 4);
   unsigned long %19 = 4 - %18;
   int* %20 = &xs[%18];
   int[] %21 = (int[]){.ptr = %20, .len = %19};

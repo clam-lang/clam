@@ -5,17 +5,17 @@ int[3] made(int n) {
 }
 
 int element(int[3] xs, unsigned long i) {
-  unsigned long %5 = #index(i, 3);
+  unsigned long %5 = #check_index(i, 3);
   return xs[%5];
 }
 
 int fixed(int[3] xs) {
-  unsigned long %7 = #index(2, 3);
+  unsigned long %7 = #check_index(2, 3);
   return xs[%7];
 }
 
 int grid(int[2][3] xs, int i) {
-  unsigned long %10 = #index(i, 2);
-  unsigned long %11 = #index(1, 3);
+  unsigned long %10 = #check_index(i, 2);
+  unsigned long %11 = #check_index(1, 3);
   return xs[%10][%11];
 }

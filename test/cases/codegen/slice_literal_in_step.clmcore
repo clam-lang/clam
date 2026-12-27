@@ -13,7 +13,7 @@ int sum() {
     l5: loop {
       bool %7 = i < 3;
       if (%7) {} else { break l5; }
-      unsigned long %8 = #index(0, s.len);
+      unsigned long %8 = #check_index(0, s.len);
       total = total + s.ptr[%8];
       i = i + 1;
       %9 = (int[1]){i};
