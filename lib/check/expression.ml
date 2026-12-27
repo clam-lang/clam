@@ -105,6 +105,19 @@ let units_of width strings =
           |> Result.map (fun more -> List.rev_append more units)))
   |> Result.map List.rev
 
+let units_with_prefix st prefix strings =
+  units_of (text_width (string_element st prefix)) strings
+
+let message st (token : Token.t) =
+  match string_literal token with
+  | None -> None
+  | Some ({ prefix; text } as string) -> (
+      match units_with_prefix st prefix [ string ] with
+      | Ok _ -> Some text
+      | Error error ->
+          report st (Errors.text token.span error);
+          None)
+
 let string_of_prefix st e prefix strings =
   let element = string_element st prefix in
   let slot =
@@ -117,7 +130,7 @@ let string_of_prefix st e prefix strings =
     | C_string -> Pointer slot
     | Plain | Utf8 | Utf16 | Utf32 | Wide -> Slice slot
   in
-  match units_of (text_width element) strings with
+  match units_with_prefix st prefix strings with
   | Ok units -> typed (Text units) ty
   | Error error -> reject st e (fun span -> Errors.text span error)
 

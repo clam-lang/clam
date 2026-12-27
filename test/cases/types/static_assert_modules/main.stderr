@@ -1,0 +1,24 @@
+error: static assertion failed: in its interface
+    ┌─ main.clmi:1:15
+  1 │  static_assert(0, "in its interface");
+    │                ^ this is false
+error: evaluation of the condition of a `static_assert` failed
+    ┌─ main.clmi:2:15
+  2 │  static_assert(1 / 0);
+    │                ^^^^^ this divides by zero
+error: a name in the condition of a `static_assert` is not implemented yet
+    ┌─ main.clmi:3:15
+  3 │  static_assert(missing);
+    │                ^^^^^^^ 
+error: static assertion failed: in a struct of its interface
+    ┌─ main.clmi:5:40
+  5 │  type T = struct { int a; static_assert(0, "in a struct of its interface"); };
+    │                                         ^ this is false
+error: static assertion failed: in an included interface
+    ┌─ broken.clmi:1:15
+  1 │  static_assert(0, "in an included interface");
+    │                ^ this is false
+error: static assertion failed: in the module
+    ┌─ main.clm:2:15
+  2 │  static_assert(0, "in the module");
+    │                ^ this is false

@@ -9,7 +9,6 @@ module type S { }
 type T<A> = A;
 type U;
 void swap<A>(A* a, A* b) { }
-static_assert(1);
 constexpr int limit = 3;
 
 int f() { return nested::f() + limit + T + swap(1, 2); }

@@ -1,0 +1,40 @@
+error: static assertion failed
+    ┌─ static_assert_in_block.clm:2:19
+  2 │      static_assert(1 == 2);
+    │                    ^^^^^^ this is false
+error: static assertion failed: one is not two
+    ┌─ static_assert_in_block.clm:3:19
+  3 │      static_assert(1 == 2, "one is not two");
+    │                    ^^^^^^ this is false
+error: attempt to use a non-constant value in the condition of a `static_assert`
+    ┌─ static_assert_in_block.clm:4:19
+  4 │      static_assert("abc"[0]);
+    │                    ^^^^^^^^ non-constant value
+error: mismatched types
+    ┌─ static_assert_in_block.clm:5:19
+  5 │      static_assert(1.5);
+    │                    ^^^ expected an integer, found `double`
+error: evaluation of the condition of a `static_assert` failed
+    ┌─ static_assert_in_block.clm:6:19
+  6 │      static_assert(1 / 0);
+    │                    ^^^^^ this divides by zero
+error: a name in the condition of a `static_assert` is not implemented yet
+    ┌─ static_assert_in_block.clm:7:19
+  7 │      static_assert(missing == 1);
+    │                    ^^^^^^^ 
+error: a name in the condition of a `static_assert` is not implemented yet
+    ┌─ static_assert_in_block.clm:8:19
+  8 │      static_assert(n == 1);
+    │                    ^ 
+error: static assertion failed: not reached
+    ┌─ static_assert_in_block.clm:12:23
+ 12 │          static_assert(0, "not reached");
+    │                        ^ this is false
+error: static assertion failed: in a case
+    ┌─ static_assert_in_block.clm:16:23
+ 16 │          static_assert(0, "in a case");
+    │                        ^ this is false
+error: static assertion failed: deferred, with two exits
+    ┌─ static_assert_in_block.clm:23:27
+ 23 │              static_assert(0, "deferred, with two exits");
+    │                            ^ this is false

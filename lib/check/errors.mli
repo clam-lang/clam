@@ -154,6 +154,12 @@ val case_not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
 val enumerator_not_constant :
   Source.Span.t -> Constant.error -> Diagnostic.t option
 
+val assertion_not_constant :
+  Source.Span.t -> Constant.error -> Diagnostic.t option
+
+val assertion_failed : Source.Span.t -> string option -> Diagnostic.t
+(** With the message that is written in the `static_assert`. *)
+
 val missing_cases : Source.Span.t -> Ty.t -> string list -> Diagnostic.t
 val case_not_named : Source.Span.t -> Ty.t -> Diagnostic.t
 val several_cases : Source.Span.t -> Ty.t -> Diagnostic.t

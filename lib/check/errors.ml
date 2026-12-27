@@ -652,6 +652,15 @@ let case_not_constant = must_be_constant "a `case` label"
 let enumerator_not_constant = must_be_constant "an enumerator"
 let width_not_constant = must_be_constant "the width of a bit-field"
 
+let assertion_not_constant =
+  must_be_constant "the condition of a `static_assert`"
+
+let assertion_failed span message =
+  Diagnostic.error span ~label:"this is false"
+    (match message with
+    | Some message -> Format.asprintf "static assertion failed: %s" message
+    | None -> "static assertion failed")
+
 let missing_cases span (ty : Ty.t) names =
   let missing = names |> List.map (Format.asprintf "`%s`") |> listed in
   Diagnostic.error span

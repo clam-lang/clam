@@ -1,0 +1,6 @@
+static_assert(0, "in its interface");
+static_assert(1 / 0);
+static_assert(missing);
+static_assert(1);
+type T = struct { int a; static_assert(0, "in a struct of its interface"); };
+int f();

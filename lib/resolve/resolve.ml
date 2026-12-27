@@ -275,14 +275,11 @@ let local_type st scope decl =
 let local_declaration st scope = function
   | Decl_var decl -> local_variables st scope decl
   | Decl_type decl -> local_type st scope decl
-  | Decl_static_assert decl ->
-      not_implemented st decl "`static_assert` is";
-      scope
   | Decl_macro decl ->
       not_implemented st decl "macros that expand to declarations are";
       scope
-  | Decl_fn _ | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_attr _
-  | Decl_error _ ->
+  | Decl_fn _ | Decl_static_assert _ | Decl_module _ | Decl_module_type _
+  | Decl_using _ | Decl_attr _ | Decl_error _ ->
       scope
 
 (* The scope a header's condition and the statements under it are in. *)
