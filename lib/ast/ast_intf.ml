@@ -320,6 +320,7 @@ module type CAST = sig
   (** The first token of the operator of an expression or an assignment. *)
 
   val expr_syntax : expr -> Cst.Node.t
+  val expr_span : expr -> Source.Span.t option
 
   val stmt_attributes : stmt -> attr_spec list
   (** The attributes written before a statement. *)

@@ -678,10 +678,7 @@ let misplaced_body decl ~extern st =
   | Some _, false, Implementation | None, _, _ -> st
 
 let extern_initializer variable st =
-  match
-    Option.bind (Variable.initializer_ variable) (fun e ->
-        Cst.Node.span (expr_syntax e))
-  with
+  match Option.bind (Variable.initializer_ variable) expr_span with
   | Some span -> report (extern_with_initializer span) st
   | None -> st
 

@@ -43,9 +43,8 @@ let not_implemented st node what =
   report_at st (span node) (fun span -> Diagnostic.not_implemented span what)
 
 let not_implemented_expr st expr what =
-  report_at st
-    (Cst.Node.span (expr_syntax expr))
-    (fun span -> Diagnostic.not_implemented span what)
+  report_at st (expr_span expr) (fun span ->
+      Diagnostic.not_implemented span what)
 
 (* Diagnostics *)
 
