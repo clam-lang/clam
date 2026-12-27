@@ -56,24 +56,16 @@ let whole_path (analysis : Driver.analysis) (path : Cst.Node.t) =
       |> Option.and_then (type_at_top analysis.root.names)
 
 (* Every name in a path but the last is a module. *)
-let in_path (analysis : Driver.analysis) (at : Cst.Node.token) =
-  let names =
-    Cst.Node.tokens at.owner
-    |> List.map (fun (t : Cst.Node.token) -> t.token)
-    |> List.filter (fun token -> Option.is_some (Token.name token))
+let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
+  let is_at_cursor ((name : Token.t), _) =
+    Source.Span.equal name.span at.token.span
   in
-  let rec find names = function
-    | [] -> None
-    | [ _ ] ->
-        whole_path analysis at.owner |> Option.map (fun symbol -> Symbol symbol)
-    | name :: rest -> (
-        match find_module name names with
-        | Some module_ when Source.Span.equal name.span at.token.span ->
-            Some (Module module_)
-        | Some module_ -> find module_ rest
-        | None -> None)
-  in
-  find analysis.root.names names
+  match
+    Modules.modules_along path analysis.root.names |> List.find_opt is_at_cursor
+  with
+  | Some (_, module_) -> Some (Module module_)
+  | None ->
+      whole_path analysis at.owner |> Option.map (fun symbol -> Symbol symbol)
 
 (* The module that a declaration names, with the cursor anywhere in it. *)
 let in_module_declaration (analysis : Driver.analysis) at =
@@ -93,9 +85,9 @@ let subject analysis (at : Cst.Node.token) =
   match declared analysis at.token with
   | Some symbol -> Some (Symbol symbol)
   | None -> (
-      match Cst.Node.kind at.owner with
-      | Path -> in_path analysis at
-      | _ -> in_module_declaration analysis at)
+      match Ast.path at.owner with
+      | Some path -> in_path analysis at path
+      | None -> in_module_declaration analysis at)
 
 let covering (analysis : Driver.analysis) offset =
   Cst.Node.token_at_offset offset (Ast.syntax analysis.root.tree)

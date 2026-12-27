@@ -205,6 +205,46 @@ let%expect_test "definition" =
     Point -> shape.clmi:1:6-1:11
     |}]
 
+let%expect_test "a path through a `using`" =
+  let files =
+    [
+      ("inner.clmi", "int f();\n");
+      ("lib.clmi", {|module inner = #include "inner";
+|});
+      ( "main.clm",
+        {|module lib = #include "lib";
+using lib::inner;
+
+int g() { return inner::f() + lib::inner::f(); }
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "inner::f";
+      place "main.clm" "f()";
+      place "main.clm" "lib::inner::f";
+      place "main.clm" "inner::f" ~nth:1;
+      place "main.clm" "f()" ~nth:1;
+    ]
+  in
+  hover files places;
+  declaration files places;
+  [%expect
+    {|
+    inner::f -> module inner
+    f() -> int f()
+    lib::inner::f -> module lib
+    inner::f -> module inner
+    f() -> int f()
+    inner::f -> inner.clmi:1:1-1:1
+    f() -> inner.clmi:1:5-1:6
+    lib::inner::f -> lib.clmi:1:1-1:1
+    inner::f -> inner.clmi:1:1-1:1
+    f() -> inner.clmi:1:5-1:6
+    |}]
+
 let%expect_test "in a file with errors" =
   let files =
     [ ("main.clm", {|int f(int n) {

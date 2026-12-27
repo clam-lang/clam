@@ -166,6 +166,7 @@ let of_kind kind (n : Node.t) =
 
 let file = of_kind Cst.File
 let type_ = of_kind Cst.Type
+let path = of_kind Cst.Path
 
 let decl n =
   match category n with
