@@ -3,13 +3,13 @@ open Source
 
 type state = {
   src : string;
-  mutable diagnostics : Diagnostic.t list;  (** newest first *)
+  diagnostics : Diagnostics.t;
   mutable comments : Span.t list;  (** newest first *)
 }
 
 type scanned = Tok of Token.kind | Skip | End
 
-let report st d = st.diagnostics <- d :: st.diagnostics
+let report st = Diagnostics.report st.diagnostics
 let comment st start stop = st.comments <- Span.make start stop :: st.comments
 
 let lexeme_span lexbuf =

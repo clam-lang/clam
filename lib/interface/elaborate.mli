@@ -1,6 +1,5 @@
 (** Written types as types. It keeps what elaborating the types of one file
-    accumulates: the structs and enums whose bodies it has seen and the
-    diagnostics.
+    accumulates: the structs and enums whose bodies it has seen.
 
     The members of a struct wait until [finish], so that a name can be bound to
     a struct whose members use that name. *)
@@ -33,15 +32,17 @@ val create :
   Target.t ->
   Symbol.Module_id.t ->
   Symbol.Body_id.origin ->
+  diagnostics:Source.Diagnostics.t ->
   structs:Ty.structs ->
   enums:Ty.enums ->
   constant:constant ->
   name:(t -> Ast.path -> Ty.slot) ->
   tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
   t
-(** [structs] and [enums] are the ones known already. [name] gives the type that
-    a path names, and reports one that names no type. [tag] does the same for
-    the path of a [struct m::name]. *)
+(** What is wrong is reported to [diagnostics]. [structs] and [enums] are the
+    ones known already. [name] gives the type that a path names, and reports one
+    that names no type. [tag] does the same for the path of a [struct m::name].
+*)
 
 val result : t -> Ast.type_ -> Ty.t
 (** The type of what a function returns, which can be `void`. *)
@@ -88,8 +89,3 @@ val finish : t -> declared list
 
 val structs : t -> Ty.structs
 val enums : t -> Ty.enums
-val report : t -> Source.Diagnostic.t -> unit
-val diagnostics : t -> Source.Diagnostic.t list
-
-val collecting : t -> (unit -> 'a) -> 'a * Source.Diagnostic.t list
-(** What a function gives, and what it reports, which is only given here. *)

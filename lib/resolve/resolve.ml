@@ -1,5 +1,6 @@
 open Ast
 module Diagnostic = Source.Diagnostic
+module Diagnostics = Source.Diagnostics
 module Span = Source.Span
 module Names = String.Map
 
@@ -20,7 +21,7 @@ let next_index t = t.next_index
 type state = {
   module_ : Modules.t;
   mutable resolved : t;
-  mutable diagnostics : Diagnostic.t list;  (** the last one first *)
+  diagnostics : Diagnostics.t;
 }
 
 type scope = {
@@ -35,15 +36,16 @@ let outside_functions =
   { locals = Names.empty; block = Names.empty; other_cases = Names.empty }
 
 let enter scope = { scope with block = Names.empty }
-let report st diagnostic = st.diagnostics <- diagnostic :: st.diagnostics
+let report st = Diagnostics.report st.diagnostics
+let report_at st = Diagnostics.report_at st.diagnostics
 
 let not_implemented st node what =
-  span node
-  |> Option.iter (fun span -> report st (Diagnostic.not_implemented span what))
+  report_at st (span node) (fun span -> Diagnostic.not_implemented span what)
 
 let not_implemented_expr st expr what =
-  Cst.Node.span (expr_syntax expr)
-  |> Option.iter (fun span -> report st (Diagnostic.not_implemented span what))
+  report_at st
+    (Cst.Node.span (expr_syntax expr))
+    (fun span -> Diagnostic.not_implemented span what)
 
 (* Diagnostics *)
 
@@ -269,9 +271,7 @@ let local_type st scope decl =
       not_implemented st param "generic types are";
       scope
   | [], None ->
-      span decl
-      |> Option.iter (fun span ->
-          report st (Modules.abstract_type_in_module span));
+      report_at st (span decl) Modules.abstract_type_in_module;
       scope
   | [], Some ty ->
       let scope = bind st scope (Type_def.name decl) in
@@ -404,14 +404,14 @@ and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 
 let in_expression symbols e =
   let module_ = Modules.empty (Symbol.Module_id.built_in "<constant>") in
-  let st = { module_; resolved = empty; diagnostics = [] } in
+  let st = { module_; resolved = empty; diagnostics = Diagnostics.create () } in
   let locals =
     symbols
     |> List.map (fun symbol -> (Symbol.name symbol, symbol))
     |> List.to_seq |> Names.of_seq
   in
   expr st { outside_functions with locals } e;
-  (st.resolved, List.rev st.diagnostics)
+  (st.resolved, Diagnostics.to_list st.diagnostics)
 
 (* Declarations *)
 
@@ -445,11 +445,11 @@ let run module_ file =
     {
       module_;
       resolved = { empty with next_index = Modules.next_index module_ };
-      diagnostics = [];
+      diagnostics = Diagnostics.create ();
     }
   in
   List.iter (declaration st) (File.decls file);
-  (st.resolved, List.rev st.diagnostics)
+  (st.resolved, Diagnostics.to_list st.diagnostics)
 
 let definition (token : Token.t) t =
   Offsets.find_opt token.span.start t.definitions

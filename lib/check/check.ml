@@ -213,7 +213,7 @@ let rec constant target use ~names e : Interface.Elaborate.evaluated =
           ~addressed:Symbol.Set.empty
       in
       let found = integer_constant st use e in
-      { found; diagnostics = diagnostics @ State.diagnostics st }
+      { found; diagnostics = diagnostics @ Diagnostics.to_list st.diagnostics }
 
 let run target module_ ~resolved ~interface file =
   let st =
@@ -247,4 +247,4 @@ let run target module_ ~resolved ~interface file =
       structs = structs st;
     }
   in
-  (typed, diagnostics st)
+  (typed, Diagnostics.to_list st.diagnostics)

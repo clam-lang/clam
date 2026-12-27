@@ -1,5 +1,6 @@
 open Ast
 module Diagnostic = Source.Diagnostic
+module Diagnostics = Source.Diagnostics
 module Body_id = Symbol.Body_id
 
 type use = Length | Index | Enumerator | Width
@@ -36,10 +37,11 @@ type t = {
   mutable structs : Ty.structs;
   mutable enums : Ty.enums;
   mutable declared : declared list;  (** since the last [finish] *)
-  mutable diagnostics : Diagnostic.t list;  (** the last one first *)
+  diagnostics : Diagnostics.t;
 }
 
-let create target module_ origin ~structs ~enums ~constant ~name ~tag =
+let create target module_ origin ~diagnostics ~structs ~enums ~constant ~name
+    ~tag =
   {
     target;
     module_;
@@ -52,7 +54,7 @@ let create target module_ origin ~structs ~enums ~constant ~name ~tag =
     structs;
     enums;
     declared = [];
-    diagnostics = [];
+    diagnostics;
   }
 
 let structs t = t.structs
@@ -61,24 +63,17 @@ let enums t = t.enums
 let enumerators_of t id =
   Body_id.Map.find_opt id t.enums |> Option.value ~default:[]
 
-let diagnostics t = List.rev t.diagnostics
-let report t diagnostic = t.diagnostics <- diagnostic :: t.diagnostics
+let report t = Diagnostics.report t.diagnostics
+let report_all t = Diagnostics.report_all t.diagnostics
+let report_at t = Diagnostics.report_at t.diagnostics
 
 let evaluate t use ~names e =
   let { found; diagnostics } : evaluated = t.constant use ~names e in
-  List.iter (report t) diagnostics;
+  report_all t diagnostics;
   found
 
-let collecting t f =
-  let before = t.diagnostics in
-  t.diagnostics <- [];
-  let result = f () in
-  let found = diagnostics t in
-  t.diagnostics <- before;
-  (result, found)
-
 let rejected_at t span diagnostic : Ty.t =
-  span |> Option.iter (fun span -> report t (diagnostic span));
+  report_at t span diagnostic;
   Error
 
 let rejected t node diagnostic = rejected_at t (span node) diagnostic
@@ -351,7 +346,7 @@ let enumerators t ~fixed node =
     match fixed with Some ty -> { constant with ty } | None -> constant
   in
   let add (found, names, next) node =
-    List.iter (report t) (Annotation.attributes (Enumerator.attributes node));
+    report_all t (Annotation.attributes (Enumerator.attributes node));
     let known = constant_of_enumerator t ~names ~next node |> in_fixed in
     let named (token : Token.t) =
       Token.name token |> Option.map (fun name -> { token; name; known })
@@ -527,7 +522,7 @@ let qualifiers_of (tokens : Token.t list) : Ty.qualifiers =
 
 let array_of t ~at length (element : Ty.slot) =
   let rejected diagnostic =
-    at |> Option.iter (fun span -> report t (diagnostic span));
+    report_at t at diagnostic;
     Ty.mutable_ Error
   in
   if Z.sign length <= 0 then rejected length_not_positive
@@ -589,7 +584,7 @@ and signature t node suffix result : Ty.signature =
   }
 
 and param t node =
-  List.iter (report t) (Annotation.attributes (Param.attributes node));
+  report_all t (Annotation.attributes (Param.attributes node));
   match Param.ty node with
   | None -> Error
   | Some ty ->
@@ -716,7 +711,7 @@ let too_narrow_range t (ty : Ty.t) ~width =
 let bits t ~name (slot : Ty.slot) width : Ty.bits option =
   let at = Cst.Node.span (expr_syntax width) in
   let rejected diagnostic =
-    at |> Option.iter (fun span -> report t (diagnostic span));
+    report_at t at diagnostic;
     None
   in
   let of_width laid_out_as width : Ty.bits option =
@@ -827,8 +822,8 @@ let members t kind = function
       []
   | Member_error _ -> []
   | Member_declaration node -> (
-      List.iter (report t) (Annotation.attributes (Member.attributes node));
-      List.iter (report t) (Annotation.alignas (Member.alignas node));
+      report_all t (Annotation.attributes (Member.attributes node));
+      report_all t (Annotation.alignas (Member.alignas node));
       let slot =
         Member.ty node
         |> Option.fold ~none:(Ty.mutable_ Error) ~some:(member_type t kind)

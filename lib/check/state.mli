@@ -1,6 +1,7 @@
 (** What checking a module accumulates. *)
 
 module Diagnostic = Source.Diagnostic
+module Diagnostics = Source.Diagnostics
 module Symbols = Symbol.Map
 
 (** A type that a `type` in a function names. *)
@@ -10,6 +11,7 @@ type t = {
   target : Target.t;
   resolved : Resolve.t;
   interface : Interface.t;
+  diagnostics : Diagnostics.t;
   elaborate : Interface.Elaborate.t;
   mutable locals : Ty.slot Symbols.t;  (** of every function checked so far *)
   mutable local_types : local_type Symbols.t;
@@ -64,17 +66,13 @@ val define_type : t -> Symbol.t -> Ast.type_ -> unit
 (** A `type` in a function. *)
 
 val report : t -> Diagnostic.t -> unit
+val report_all : t -> Diagnostic.t list -> unit
 
 val report_at :
   t -> Source.Span.t option -> (Source.Span.t -> Diagnostic.t) -> unit
-(** Report about a node by its span. One with no span has no token: it is
-    missing, which the parser has reported. *)
+(** As {!Source.Diagnostics.report_at}. *)
 
 val report_expr : t -> Ast.expr -> (Source.Span.t -> Diagnostic.t) -> unit
-val diagnostics : t -> Diagnostic.t list
-
-val collecting : t -> (unit -> 'a) -> 'a * Diagnostic.t list
-(** As {!Interface.Elaborate.collecting}. *)
 
 val operator_span : _ Ast.node -> Source.Span.t
 (** Where the operator of an expression or an assignment that has one is. *)

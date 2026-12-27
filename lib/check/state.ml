@@ -1,4 +1,5 @@
 module Diagnostic = Source.Diagnostic
+module Diagnostics = Source.Diagnostics
 module Symbols = Symbol.Map
 module Elaborate = Interface.Elaborate
 
@@ -8,6 +9,7 @@ type t = {
   target : Target.t;
   resolved : Resolve.t;
   interface : Interface.t;
+  diagnostics : Diagnostics.t;
   elaborate : Elaborate.t;
   mutable locals : Ty.slot Symbols.t;
   mutable local_types : local_type Symbols.t;
@@ -17,9 +19,9 @@ type t = {
   addressed : Symbol.Set.t;
 }
 
-let report st = Elaborate.report st.elaborate
-let diagnostics st = Elaborate.diagnostics st.elaborate
-let collecting st f = Elaborate.collecting st.elaborate f
+let report st = Diagnostics.report st.diagnostics
+let report_all st = Diagnostics.report_all st.diagnostics
+let report_at st = Diagnostics.report_at st.diagnostics
 let structs st = Elaborate.structs st.elaborate
 let enums st = Elaborate.enums st.elaborate
 let incomplete st ty = Elaborate.incomplete st.elaborate ty
@@ -28,9 +30,6 @@ let enumerators st ({ id; _ } : Ty.enum) =
   match Ty.Body_id.Map.find_opt id (Elaborate.enums st.elaborate) with
   | Some enumerators -> enumerators
   | None -> failwith "an enum with no body"
-
-let report_at st span diagnostic =
-  Option.iter (fun span -> report st (diagnostic span)) span
 
 let report_expr st e = report_at st (Cst.Node.span (Ast.expr_syntax e))
 
@@ -53,14 +52,16 @@ let named st path =
       | None, None -> reported Interface.not_a_type)
 
 let create target module_ ~resolved ~interface ~constant ~addressed =
+  let diagnostics = Diagnostics.create () in
   let rec st =
     lazy
       {
         target;
         resolved;
         interface;
+        diagnostics;
         elaborate =
-          Elaborate.create target module_ Implementation
+          Elaborate.create target module_ Implementation ~diagnostics
             ~structs:interface.structs ~enums:interface.enums ~constant
             ~name:(fun _ path -> named (Lazy.force st) path)
             ~tag:(fun _ _ path -> named (Lazy.force st) path);

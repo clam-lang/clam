@@ -67,10 +67,17 @@ let relocate splice (d : Diagnostic.t) =
 
 let run src =
   let splice = Splice.remove src in
-  let st = { Scan.src = Splice.text splice; diagnostics = []; comments = [] } in
+  let st =
+    {
+      Scan.src = Splice.text splice;
+      diagnostics = Diagnostics.create ();
+      comments = [];
+    }
+  in
   let scanned = scan st in
   {
     tokens = place src splice scanned;
-    diagnostics = List.rev_map (relocate splice) st.diagnostics;
+    diagnostics =
+      List.map (relocate splice) (Diagnostics.to_list st.diagnostics);
     comments = List.rev_map (Splice.span splice) st.comments;
   }
