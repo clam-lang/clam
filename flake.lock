@@ -26,11 +26,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1798365816,
-        "narHash": "sha256-NRxU0g1k3AtvOqirRD8owOvbk/eaE1SoDSbY4LmZFLU=",
+        "lastModified": 1798368085,
+        "narHash": "sha256-mR+4IfT15YfA/XThhqUf+ES7635LwEUP3vIDJDVkN/I=",
         "owner": "andyyu-io",
         "repo": "git-nit",
-        "rev": "2b935aa137da7f5d96f0ab54779dca1c4de3a6b6",
+        "rev": "77073ac40674c7d0a0b20b1f0ec8022cabb4a30e",
         "type": "github"
       },
       "original": {
