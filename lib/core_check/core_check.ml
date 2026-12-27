@@ -228,7 +228,7 @@ let expect_index expect_ty = function
 (* A step from a place that holds an [outer]. *)
 let projection env outer = function
   | Deref -> expect_pointee outer
-  | Pointed_element index ->
+  | Deref_element index ->
       expect_pointee outer;
       expect_value (Core_type.pointee outer).ty;
       expect_index expect_integer index
@@ -365,7 +365,7 @@ let rvalue env e : ty =
 (* Whether it leads to a part that is known before the program starts. *)
 let is_known = function
   | Member _ | Element (Index_constant _) -> true
-  | Element (Index_local _) | Deref | Tag _ | Pointed_element _ -> false
+  | Element (Index_local _) | Deref | Tag _ | Deref_element _ -> false
 
 let rec is_address_of_variable : static -> bool = function
   | Address_of { root; projections } ->
@@ -375,7 +375,7 @@ let rec is_address_of_variable : static -> bool = function
 
 and is_variable = function
   | Variable _ -> true
-  | Pointed_to pointer -> is_address_of_variable pointer
+  | Variable_at pointer -> is_address_of_variable pointer
 
 let expect_address_of_variable e =
   if not (is_address_of_variable e) then
@@ -400,7 +400,7 @@ and static_root env = function
   | Variable { global; slot } ->
       expect_slot (variable_slot env global) slot;
       slot
-  | Pointed_to pointer ->
+  | Variable_at pointer ->
       let pointer = static env pointer in
       expect_pointee pointer;
       Core_type.pointee pointer

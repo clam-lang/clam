@@ -29,7 +29,7 @@ let of_aggregate (of_part : _ -> ty list) : _ aggregate -> ty list = function
 let rec of_static : static -> ty list = function
   | Constant constant -> of_constant constant
   | Address_of { root = Variable { slot; _ }; _ } -> [ slot.ty ]
-  | Address_of { root = Pointed_to pointer; _ } -> of_static pointer
+  | Address_of { root = Variable_at pointer; _ } -> of_static pointer
   | Cast (ty, value) -> ty :: of_static value
   | Aggregate aggregate -> of_aggregate of_static aggregate
 

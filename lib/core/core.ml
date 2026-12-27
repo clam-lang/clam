@@ -102,7 +102,7 @@ type projection =
   | Tag of Integer.t
       (** of an enum union: the index of the case it holds, of this type *)
   | Element of index  (** of an array, unchecked *)
-  | Pointed_element of index
+  | Deref_element of index
       (** what is that many elements after the one that the pointer there points
           to, unchecked *)
 
@@ -136,7 +136,7 @@ type static =
 
 and static_root =
   | Variable of { global : global; slot : slot }
-  | Pointed_to of static
+  | Variable_at of static
       (** a variable, or a part of one, seen as the type that a cast of its
           address points to *)
 
