@@ -67,15 +67,16 @@ and desc =
     }  (** a slice: [xs[low..high]] *)
   | Length_of of expr  (** of a slice *)
   | Pointer_of of expr  (** of a slice, to its first element *)
-  | Call of { callee : expr; args : expr list }
-      (** [callee] is a pointer to a function *)
+  | Call of { callee : expr; args : expr list; at : Span.t }
+      (** [callee] is a pointer to a function. [at] is all of it, as for a
+          [Compare]. *)
   | Negate of { operand : expr; at : Span.t }
   | Bit_not of expr
   | Not of expr  (** of a condition, as the operands of [And] and [Or] are *)
   | Arith of { op : Operator.arith; lhs : expr; rhs : expr; at : Span.t }
       (** The operands have the type of the whole, except that the count of a
           shift has an integer type of its own. *)
-  | Compare of Operator.compare * expr * expr
+  | Compare of { op : Operator.compare; lhs : expr; rhs : expr; at : Span.t }
       (** This, [Not], [And] and [Or] are of type [Bool], and are converted to
           C's `int` where they are not conditions. *)
   | And of expr * expr
@@ -136,9 +137,12 @@ type local = {
   ty : Ty.t;
   qualifiers : Ty.qualifiers;
   initializer_ : expr option;
+  span : Span.t;
 }
 
-type stmt =
+type stmt = { desc : stmt_desc; span : Span.t }
+
+and stmt_desc =
   | Local of local
   | Assign of { target : access; compound : compound option; value : expr }
   | Expr of expr
@@ -234,9 +238,15 @@ type fn = {
   params : param list;
   result : Ty.t;
   body : stmt list;
+  span : Span.t;  (** of its name *)
 }
 
-type variable = { symbol : Symbol.t; ty : Ty.t; value : constant }
+type variable = {
+  symbol : Symbol.t;
+  ty : Ty.t;
+  value : constant;
+  span : Span.t;
+}
 
 type t = {
   module_ : Symbol.Module_id.t;

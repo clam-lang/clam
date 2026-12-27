@@ -431,8 +431,8 @@ let call env result callee args =
           expect_kind "a pointer to a function" ty)
   | Header_expression _ -> arguments [] args ~extra:Not_allowed
 
-let rec stmt env s =
-  match s with
+let rec stmt env ({ desc; _ } as s) =
+  match desc with
   | Declare (local, value) ->
       within_stmt s (fun () ->
           let ty = declared local in
@@ -472,7 +472,7 @@ let param { local; is_restrict } =
       if is_restrict then disagrees "a `restrict` parameter is not a pointer");
   ty
 
-let function_ env ({ symbol; params; result; body } : fn) =
+let function_ env ({ symbol; params; result; body; _ } : fn) =
   let types = List.map param params in
   (match import_of env (Native symbol) with
   | Some (Import_function (_, signature)) ->
@@ -481,7 +481,7 @@ let function_ env ({ symbol; params; result; body } : fn) =
   | Some (Import_variable _ | Import_header _) | None -> ());
   List.iter (stmt { env with result }) body
 
-let variable env ({ symbol; ty; value } : variable) =
+let variable env ({ symbol; ty; value; _ } : variable) =
   expect (variable_ty env (Native symbol)) ty;
   expect ty (static env value)
 

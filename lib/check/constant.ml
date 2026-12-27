@@ -274,9 +274,9 @@ let rec eval (e : expr) =
       let* a = eval lhs in
       let* b = eval rhs in
       arith_on e.ty op a b
-  | Compare (op, a, b) ->
-      let* a = eval a in
-      let* b = eval b in
+  | Compare { op; lhs; rhs; at = _ } ->
+      let* a = eval lhs in
+      let* b = eval rhs in
       compare_constants op a b
   | Not e ->
       let* value = eval e in

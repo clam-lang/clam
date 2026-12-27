@@ -2,4 +2,4 @@
  (name core_build)
  (flags
   (:standard -open Stdx))
- (libraries stdx zarith integer core core_type))
+ (libraries stdx source zarith integer core core_type))

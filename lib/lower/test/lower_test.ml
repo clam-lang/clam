@@ -631,3 +631,79 @@ let%expect_test "an arrow is one dereference" =
       return %5;
     }
     |}]
+
+(* Each statement with no others in it, and the source that it was made from. *)
+let show_spans src =
+  let { Front_end.interface; typed } = Front_end.check src in
+  let file = Path.of_string "main.clm" in
+  let core = Lower.run ~interface ~file ~text:src typed in
+  let rec show_stmt ({ desc; span } as stmt : Core.stmt) =
+    match desc with
+    | If { then_; else_; _ } -> List.iter show_stmt (then_ @ else_)
+    | Loop { body; _ } | Labeled (_, body) | Block body ->
+        List.iter show_stmt body
+    | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _
+    | Break _ | Switch _ | Fail _ | Return _ ->
+        Format.printf "%a  <-  %s@." Core_text.pp_stmt stmt
+          (Source.Span.text src span)
+  in
+  List.iter
+    (fun ({ body; span; _ } : Core.fn) ->
+      Format.printf "%s:@." (Source.Span.text src span);
+      List.iter show_stmt body)
+    core.functions
+
+let%expect_test "a call and a comparison have a span of their own" =
+  show_spans
+    "int f(int a) { if (a == f(a + 1)) { return 1; } int b = f(2) + 3; return \
+     b; }";
+  [%expect
+    {|
+    f:
+    int %4 = a%0;  <-  a == f(a + 1)
+    int %2 = a%0 + 1;  <-  f(a + 1)
+    int %3 = f#0(%2);  <-  f(a + 1)
+    bool %5 = %4 == %3;  <-  a == f(a + 1)
+    return 1;  <-  return 1;
+    int b%6;  <-  b = f(2) + 3
+    int %7 = f#0(2);  <-  f(2)
+    b%6 = %7 + 3;  <-  b = f(2) + 3
+    return b%6;  <-  return b;
+    |}]
+
+let%expect_test "a comparison that is converted to a number" =
+  show_spans "int f(int a) { return f(a < 1) + 2; }";
+  [%expect
+    {|
+    f:
+    bool %1 = a%0 < 1;  <-  a < 1
+    int %2 = (int)%1;  <-  f(a < 1)
+    int %3 = f#0(%2);  <-  f(a < 1)
+    int %4 = %3 + 2;  <-  return f(a < 1) + 2;
+    return %4;  <-  return f(a < 1) + 2;
+    |}]
+
+let%expect_test "each copy of a deferred statement has the same span" =
+  show_spans "void g() {} void f(bool a) { defer g(); if (a) return; g(); }";
+  [%expect
+    {|
+    g:
+    f:
+    g#0();  <-  g()
+    return;  <-  return;
+    g#0();  <-  g()
+    g#0();  <-  g()
+    |}]
+
+let%expect_test "what a loop is made of" =
+  show_spans "void f(int n) { for (int i = 0; i < n; i++) { f(i); } }";
+  [%expect
+    {|
+    f:
+    int i%1;  <-  i = 0
+    i%1 = 0;  <-  i = 0
+    bool %4 = i%1 < n%0;  <-  i < n
+    break l2;  <-  for (int i = 0; i < n; i++) { f(i); }
+    f#0(i%1);  <-  f(i)
+    i%1 = i%1 + 1;  <-  i++
+    |}]

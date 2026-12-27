@@ -300,6 +300,11 @@ let converted_at e value into =
   Cst.Node.span (expr_syntax e)
   |> Option.fold ~none:invalid ~some:(fun at -> converted value into ~at)
 
+(* The same for one that has a span itself. *)
+let typed_at e desc ty =
+  Cst.Node.span (expr_syntax e)
+  |> Option.fold ~none:invalid ~some:(fun at -> typed (desc at) ty)
+
 let int_of_truth e (truth : Typed.expr) =
   match truth.ty with
   | Bool -> converted_at e truth (Integer Integer.int)
@@ -426,10 +431,10 @@ let simple_outcomes (st : State.t) (condition : Typed.expr) =
   let finds_present symbol = Flow.with_present symbol here in
   let found = Option.fold ~none:here ~some:finds_present in
   match condition.desc with
-  | Compare (Ne, a, b) ->
-      { holds = found (compared_to_null st a b); fails = here }
-  | Compare (Eq, a, b) ->
-      { holds = here; fails = found (compared_to_null st a b) }
+  | Compare { op = Ne; lhs; rhs; _ } ->
+      { holds = found (compared_to_null st lhs rhs); fails = here }
+  | Compare { op = Eq; lhs; rhs; _ } ->
+      { holds = here; fails = found (compared_to_null st lhs rhs) }
   | _ -> { holds = found (narrowable st condition); fails = here }
 
 (* What an expression is before it is used. *)
@@ -804,15 +809,16 @@ and locate_name st e =
       Value (typed (Text units) (Interface.c_string element))
   | Some (_, Constant_name Null) -> Value (typed Null Nullptr)
   | Some (symbol, Expression_name { slot; gives }) ->
-      evaluated symbol slot gives
+      evaluated e symbol slot gives
   | Some (_, Type_name) -> Value (reject st e Errors.type_as_value)
 
-and evaluated symbol slot gives =
+and evaluated e symbol slot gives =
   let signature = Interface.evaluating slot gives in
   let callee =
     typed (Function symbol) (Pointer (Ty.mutable_ (Function signature)))
   in
-  let result = typed (Call { callee; args = [] }) signature.result in
+  let call at = Typed.Call { callee; args = []; at } in
+  let result = typed_at e call signature.result in
   match gives with
   | Place -> In_place (Deref result, slot)
   | Value -> Value result
@@ -1598,12 +1604,14 @@ and comparison st e op lhs rhs ~at =
     | _ -> (left, right)
   in
   let lhs, rhs, (ty : Ty.t) = common_type st e ~operator left right ~at in
+  let compared () =
+    typed_at e (fun at -> Typed.Compare { op; lhs; rhs; at }) Bool
+  in
   match ty with
-  | Integer _ | Floating _ | Bool | Enum _ ->
-      typed (Compare (op, lhs, rhs)) Bool
+  | Integer _ | Floating _ | Bool | Enum _ -> compared ()
   | Pointer _ | Optional _ | Nullptr -> (
       match op with
-      | Eq | Ne -> typed (Compare (op, lhs, rhs)) Bool
+      | Eq | Ne -> compared ()
       | (Lt | Gt | Le | Ge) when Ty.points_to_function ty ->
           reject st e (fun span -> Errors.functions_in_order span ~operator)
       | Lt | Gt | Le | Ge ->
@@ -1756,4 +1764,6 @@ and call_function st c callee signature =
     typed Invalid signature.result)
   else
     let args = arguments st signature.params args in
-    typed (Call { callee; args }) signature.result
+    typed_at (Expr_call c)
+      (fun at -> Typed.Call { callee; args; at })
+      signature.result
