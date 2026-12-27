@@ -1,0 +1,7 @@
+type Big = struct { char[1000000000] a; char[1000000000] b; };
+type Bigger = struct { Big[400000000] a; };
+
+int main() {
+    Bigger[*] xs = { {}, {} };
+    return 0;
+}

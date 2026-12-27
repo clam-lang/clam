@@ -357,17 +357,17 @@ let variables st decl =
   report st (Annotation.attributes (Var_decl.attributes decl));
   report st (Annotation.alignas (Var_decl.alignas decl));
   let linkage = linkage (Var_decl.specifiers decl) in
-  let slot =
+  let variables = Var_decl.variables decl in
+  let typed =
     match Var_decl.ty decl with
-    | Some written -> Elaborate.variable st.elaborate written
-    | None -> fun ~initializer_:_ -> Ty.mutable_ Error
+    | Some written -> Elaborate.variables st.elaborate written variables
+    | None -> List.map (fun v -> (v, Ty.mutable_ Error)) variables
   in
-  let variable v =
-    let slot = slot ~initializer_:(Variable.initializer_ v) in
+  let variable (v, (slot : Ty.slot)) =
     add st (Variable.name v) { kind = Variable slot; linkage };
     slot.ty
   in
-  match List.map variable (Var_decl.variables decl) with
+  match List.map variable typed with
   | ty :: _ -> share st linkage (Var_decl.ty decl) ty
   | [] -> ()
 
