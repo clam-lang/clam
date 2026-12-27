@@ -7,8 +7,8 @@ Core is flat. An `operand` is a value that is already there: a constant, or what
 ```
 return a[i] + b[j];
 
-unsigned long %1 = #index(i, a.len);
-unsigned long %2 = #index(j, b.len);
+unsigned long %1 = #check_index(i, a.len);
+unsigned long %2 = #check_index(j, b.len);
 int %3 = a.ptr[%1] + b.ptr[%2];
 return %3;
 ```

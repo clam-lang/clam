@@ -255,19 +255,19 @@ let%expect_test "elements are checked, and held when effects follow" =
     import int g(int[]);
 
     void f(int[3] a, int[] xs, int* p, int i) {
-      unsigned long %4 = #index(i, 3);
-      unsigned long %5 = #index(i, xs.len);
+      unsigned long %4 = #check_index(i, 3);
+      unsigned long %5 = #check_index(i, xs.len);
       a[%4] = xs.ptr[%5] + p[i];
-      unsigned long %6 = #index(i, 3);
+      unsigned long %6 = #check_index(i, 3);
       int %7 = g(xs);
       a[%6] = %7;
       int %8 = g(xs);
-      unsigned long %9 = #index(%8, 3);
+      unsigned long %9 = #check_index(%8, 3);
       a[%9] = a[%9] + 1;
       int[] %11 = xs;
       int %10 = i;
       i = %10 + 1;
-      unsigned long %12 = #index(%10, %11.len);
+      unsigned long %12 = #check_index(%10, %11.len);
       %11.ptr[%12] = i;
       int[2] %13;
       %13 = (int[2]){1, 2};
@@ -295,20 +295,20 @@ let%expect_test "slices" =
       int[] s;
       int* %5 = &a[0];
       s = (int[]){.ptr = %5, .len = 3};
-      unsigned long %6 = #slice_start(i, 3);
+      unsigned long %6 = #check_slice_start(i, 3);
       unsigned long %7 = 3 - %6;
       int* %8 = &a[%6];
       s = (int[]){.ptr = %8, .len = %7};
-      unsigned long %9 = #index(i, xs.len);
-      unsigned long %10 = #slice_end(i, xs.ptr[%9].len);
+      unsigned long %9 = #check_index(i, xs.len);
+      unsigned long %10 = #check_slice_end(i, xs.ptr[%9].len);
       int* %11 = &xs.ptr[%9].ptr[0];
       s = (int[]){.ptr = %11, .len = %10};
-      unsigned long %12 = #index(0, xs.len);
+      unsigned long %12 = #check_index(0, xs.len);
       int[] %15 = xs.ptr[%12];
       long %14 = i;
       int %13 = g(s);
-      unsigned long %16 = #slice_end(%13, %15.len);
-      unsigned long %17 = #slice_start(%14, %16);
+      unsigned long %16 = #check_slice_end(%13, %15.len);
+      unsigned long %17 = #check_slice_start(%14, %16);
       unsigned long %18 = %16 - %17;
       int* %19 = &%15.ptr[%17];
       s = (int[]){.ptr = %19, .len = %18};
@@ -326,7 +326,7 @@ let%expect_test "slices" =
       int %24 = g(s);
       int[3] %25 = m();
       int[3] %26 = %25;
-      unsigned long %27 = #index(i, 3);
+      unsigned long %27 = #check_index(i, 3);
       int %28 = %24 + %26[%27];
     }
     |}]
@@ -344,7 +344,7 @@ let%expect_test "string literals" =
       char[] %2 = (char[]){.ptr = c"ab", .len = 2};
       f(%2, 1);
       char[] %3 = (char[]){.ptr = c"ab", .len = 2};
-      unsigned long %4 = #index(i, %3.len);
+      unsigned long %4 = #check_index(i, %3.len);
       char[] t;
       bool %6 = s.len == 0;
       char[] %7;
@@ -414,7 +414,7 @@ let%expect_test "volatile" =
         bool %23 = %22 != 0;
         if (%23) {} else { break l20; }
       }
-      unsigned long %24 = #index(n, 4);
+      unsigned long %24 = #check_index(n, 4);
       int %25 = read volatile s->c[%24];
       int %26 = %25 - 1;
       write volatile s->c[%24] = %26;
@@ -561,8 +561,8 @@ let%expect_test
         int %11 = ~%10;
         return %11;
       } else {
-        unsigned long %12 = #index(1, 2);
-        unsigned long %13 = #index(a, 3);
+        unsigned long %12 = #check_index(1, 2);
+        unsigned long %13 = #check_index(a, 3);
         s->a = s->m[%12][%13];
         long %14 = (long)a;
         int %15 = (int)%14;
@@ -625,7 +625,7 @@ let%expect_test "an arrow is one dereference" =
       p->a = (*q)->a;
       S* %2 = p->next!;
       S* %3 = %2->next!;
-      unsigned long %4 = #index(1, 2);
+      unsigned long %4 = #check_index(1, 2);
       int %5 = %3->a + p->both[%4]->a;
       return %5;
     }

@@ -156,7 +156,7 @@ Construction and checks
 ================================================================================
 
 void f() {
-  s = (int[]){.ptr = &xs[#index(i, 3)], .len = 1};
+  s = (int[]){.ptr = &xs[#check_index(i, 3)], .len = 1};
   #discard(#truncate(int, x));
   #fail "no case";
 }

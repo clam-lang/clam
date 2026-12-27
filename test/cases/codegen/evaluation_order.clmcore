@@ -20,7 +20,7 @@ int changed(int a) {
 }
 
 void place(int[4] xs, int i) {
-  unsigned long %13 = #index(i, 4);
+  unsigned long %13 = #check_index(i, 4);
   int %14 = next(i);
   xs[%13] = %14;
 }

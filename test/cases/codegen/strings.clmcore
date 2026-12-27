@@ -8,6 +8,6 @@ char[] slice() {
 }
 
 char first(char[] s) {
-  unsigned long %2 = #index(0, s.len);
+  unsigned long %2 = #check_index(0, s.len);
   return s.ptr[%2];
 }
