@@ -439,58 +439,23 @@ let fail failure ~at =
   let text : C_ast.expr = Text (Bytes (failure_text failure)) in
   call "clam_fail" ((C_ast.Name "clam_file" :: position at) @ [ text ])
 
-let rec pp_stmt tags ppf ({ kind; _ } : stmt) =
-  match kind with
-  | Declare (local, None) ->
-      Format.fprintf ppf "%a;" (pp_declaration tags) local
-  | Declare (local, Some e) ->
-      Format.fprintf ppf "%a = %a;" (pp_declaration tags) local (pp_rvalue tags)
-        e
-  | Assign (place, e) ->
-      Format.fprintf ppf "%a = %a;" (pp_place tags) place (pp_rvalue tags) e
-  | Read_volatile (local, place) ->
-      Format.fprintf ppf "%a = %a;" (pp_declaration tags) local C_print.pp_expr
-        (load (volatile tags place) place.projections)
-  | Write_volatile (place, e) ->
-      Format.fprintf ppf "%a = %a;" (pp_volatile tags) place (pp_operand tags) e
-  | Call { result; callee; args } -> pp_call tags ppf result callee args
-  | If { condition; then_; else_ = [] } ->
-      Format.fprintf ppf "if (%a) %a" (pp_operand tags) condition
-        (pp_block tags) then_
-  | If { condition; then_; else_ = [ ({ kind = If _; _ } as next) ] } ->
-      Format.fprintf ppf "if (%a) %a else %a" (pp_operand tags) condition
-        (pp_block tags) then_ (pp_stmt tags) next
-  | If { condition; then_; else_ } ->
-      Format.fprintf ppf "if (%a) %a else %a" (pp_operand tags) condition
-        (pp_block tags) then_ (pp_block tags) else_
-  | Loop { label; body } ->
-      Format.fprintf ppf "while (true) %a@,%a:;" (pp_block tags) body pp_label
-        label
-  | Labeled (label, body) ->
-      Format.fprintf ppf "%a%a:;" (pp_flat tags) body pp_label label
-  | Break label -> pp_break ppf label
-  | Fail { failure; at } ->
-      Format.fprintf ppf "%a;" C_print.pp_expr (fail failure ~at)
-  | Switch { value; cases; default } -> pp_switch tags ppf value cases default
-  | Block body -> pp_block tags ppf body
-  | Return (Constant (Zero Void)) -> Format.pp_print_string ppf "return;"
-  | Return e -> Format.fprintf ppf "return %a;" (pp_operand tags) e
+let write_break w label = Writer.line w "goto %a;" pp_label label
+let write_label w label = Writer.line w "%a:;" pp_label label
 
-and pp_break ppf label = Format.fprintf ppf "goto %a;" pp_label label
-
-and pp_switch tags ppf value cases default =
+let write_switch tags w value cases default =
   let pp_constants ppf =
     List.iter (Format.fprintf ppf "case %a: " (pp_constant tags))
   in
-  let pp_case ppf (constants, label) =
-    Format.fprintf ppf "@;<0 4>%a%a" pp_constants constants pp_break label
+  let write_case w (constants, label) =
+    Writer.line w "%agoto %a;" pp_constants constants pp_label label
   in
-  Format.fprintf ppf "switch (%a) {%a@;<0 4>default: %a@,}" (pp_operand tags)
-    value
-    (fun ppf -> List.iter (pp_case ppf))
-    cases pp_break default
+  Writer.line w "switch (%a)" (pp_operand tags) value;
+  Writer.line w "{";
+  List.iter (write_case (Writer.indented w)) cases;
+  Writer.line (Writer.indented w) "default: goto %a;" pp_label default;
+  Writer.line w "}"
 
-and pp_call tags ppf result callee args =
+let write_call tags w result callee args =
   let pp_result ppf =
     Option.iter (Format.fprintf ppf "%a = " (pp_declaration tags))
   in
@@ -502,32 +467,68 @@ and pp_call tags ppf result callee args =
         from_header tags ty value
     | (Direct _ | Indirect _ | Header_expression _), _ -> value
   in
-  Format.fprintf ppf "%a%a;" pp_result result C_print.pp_expr value
+  Writer.line w "%a%a;" pp_result result C_print.pp_expr value
+
+let rec write_stmt tags w ({ kind; _ } : stmt) =
+  match kind with
+  | Declare (local, None) -> Writer.line w "%a;" (pp_declaration tags) local
+  | Declare (local, Some e) ->
+      Writer.line w "%a = %a;" (pp_declaration tags) local (pp_rvalue tags) e
+  | Assign (place, e) ->
+      Writer.line w "%a = %a;" (pp_place tags) place (pp_rvalue tags) e
+  | Read_volatile (local, place) ->
+      Writer.line w "%a = %a;" (pp_declaration tags) local C_print.pp_expr
+        (load (volatile tags place) place.projections)
+  | Write_volatile (place, e) ->
+      Writer.line w "%a = %a;" (pp_volatile tags) place (pp_operand tags) e
+  | Call { result; callee; args } -> write_call tags w result callee args
+  | If { condition; then_; else_ } ->
+      Writer.line w "if (%a)" (pp_operand tags) condition;
+      write_block tags w then_;
+      write_else tags w else_
+  | Loop { label; body } ->
+      Writer.line w "while (true)";
+      write_block tags w body;
+      write_label w label
+  | Labeled (label, body) ->
+      write_flat tags w body;
+      write_label w label
+  | Break label -> write_break w label
+  | Fail { failure; at } ->
+      Writer.line w "%a;" C_print.pp_expr (fail failure ~at)
+  | Switch { value; cases; default } -> write_switch tags w value cases default
+  | Block body -> write_block tags w body
+  | Return (Constant (Zero Void)) -> Writer.line w "return;"
+  | Return e -> Writer.line w "return %a;" (pp_operand tags) e
+
+and write_else tags w = function
+  | [] -> ()
+  | body ->
+      Writer.line w "else";
+      write_block tags w body
 
 (* Without braces, as clang takes no more than 2048 pairs inside one another and
    each case of a `switch` has the ones before it in its block. Every local has a
    name of its own, and C lets a `goto` skip a declaration. *)
-and pp_flat tags ppf body =
-  List.iter (Format.fprintf ppf "%a@," (pp_stmt tags)) body
+and write_flat tags w body = List.iter (write_stmt tags w) body
 
-and pp_block tags ppf body =
-  Format.fprintf ppf "{%a@,}"
-    (fun ppf ->
-      List.iter (Format.fprintf ppf "@;<0 4>@[<v>%a@]" (pp_stmt tags)))
-    body
+and write_block tags w body =
+  Writer.line w "{";
+  write_flat tags (Writer.indented w) body;
+  Writer.line w "}"
 
-let pp_import tags ppf = function
+let write_import tags w = function
   | Import_function (global, ({ result; _ } as signature)) ->
-      Format.fprintf ppf "extern %a %a%a%a;@," (pp_result tags) result
-        (pp_global tags) global (pp_params tags) signature pp_symbol global
+      Writer.line w "extern %a %a%a%a;" (pp_result tags) result (pp_global tags)
+        global (pp_params tags) signature pp_symbol global
   | Import_variable (global, ty) ->
-      Format.fprintf ppf "extern %a %a%a;@," (pp_ty tags) ty (pp_global tags)
-        global pp_symbol global
+      Writer.line w "extern %a %a%a;" (pp_ty tags) ty (pp_global tags) global
+        pp_symbol global
   | Import_header _ -> ()
 
-let pp_variable tags ppf ({ symbol; ty; value; _ } : variable) =
-  Format.fprintf ppf "%a %a = %a;@," (pp_ty tags) ty pp_native symbol
-    (pp_initial tags) value
+let write_variable tags w ({ symbol; ty; value; _ } : variable) =
+  Writer.line w "%a %a = %a;" (pp_ty tags) ty pp_native symbol (pp_initial tags)
+    value
 
 (* The names of the members are not kept: a member is known by its place. *)
 let type_of : Aggregates.t -> ty = function
@@ -536,8 +537,8 @@ let type_of : Aggregates.t -> ty = function
   | Array { element; length } -> Array { element; length }
   | Slice element -> Slice element
 
-let pp_type_declaration tags ppf aggregate =
-  Format.fprintf ppf "%a;@," (pp_ty tags) (type_of aggregate)
+let write_type_declaration tags w aggregate =
+  Writer.line w "%a;" (pp_ty tags) (type_of aggregate)
 
 let pp_numbered tags ppf index ty =
   Format.fprintf ppf " %a clam_%d;" (pp_ty tags) ty index
@@ -565,7 +566,7 @@ let pp_members tags ppf : Aggregates.t -> unit = function
 
 (* The attribute aligns each member to one byte. Only the pragma can give another
    limit where there are bit-fields. *)
-let pp_type_definition tags ppf (aggregate : Aggregates.t) =
+let write_type_definition tags w (aggregate : Aggregates.t) =
   let pp_body ppf () =
     Format.fprintf ppf "%a {%a }" (pp_ty tags) (type_of aggregate)
       (pp_members tags) aggregate
@@ -573,59 +574,55 @@ let pp_type_definition tags ppf (aggregate : Aggregates.t) =
   match aggregate with
   | Incomplete _ -> ()
   | Adt { packing = Some 1; _ } ->
-      Format.fprintf ppf "%a __attribute__((packed));@," pp_body ()
+      Writer.line w "%a __attribute__((packed));" pp_body ()
   | Adt { packing = Some most; _ } ->
-      Format.fprintf ppf "#pragma pack(push, %d)@,%a;@,#pragma pack(pop)@," most
-        pp_body ()
+      Writer.line w "#pragma pack(push, %d)" most;
+      Writer.line w "%a;" pp_body ();
+      Writer.line w "#pragma pack(pop)"
   | Adt { packing = None; _ } | Array _ | Slice _ ->
-      Format.fprintf ppf "%a;@," pp_body ()
+      Writer.line w "%a;" pp_body ()
 
-let pp_function tags ppf ({ symbol; params; result; body; _ } : fn) =
-  Format.fprintf ppf "@,%a %a(%a) %a@," (pp_result tags) result pp_native symbol
+let write_function tags w ({ symbol; params; result; body; _ } : fn) =
+  Writer.line w "";
+  Writer.line w "%a %a(%a)" (pp_result tags) result pp_native symbol
     (C_print.pp_commas (pp_param tags))
-    params (pp_block tags) body
-
-let pp_all pp ppf list = List.iter (pp ppf) list
+    params;
+  write_block tags w body
 
 (* The compiler reports no warnings in a system header, which these line markers
    have it take the program's headers for: only the C made here is ours to fix.
-   The second one goes back to this file, where [includes] starts at line 3. *)
-let as_system includes =
-  match
-    String.fold_left (fun n c -> if c = '\n' then n + 1 else n) 0 includes
-  with
-  | 0 -> includes
+   The second one goes back to this file, at the line after it. *)
+let write_includes w text =
+  match String.split_on_char '\n' (String.trim text) with
+  | [ "" ] -> ()
   | lines ->
-      Format.asprintf {|# 1 "clam-headers" 1 3
-%s# %d "" 2
-|} includes
-        (3 + lines + 2)
+      Writer.line w {|# 1 "clam-headers" 1 3|};
+      List.iter (Writer.line w "%s") lines;
+      Writer.line w {|# %d "" 2|} (Writer.next_line w + 1)
 
-(* The margin is out of reach, so that lines break only where asked. *)
+(* `clang-format` does not know the usual text for generated code. *)
+let write_start w file =
+  let file = Path.to_string file in
+  Writer.line w "// Code generated by clam. DO NOT EDIT.";
+  Writer.line w "// Source: %a" C_print.pp_string file;
+  Writer.line w "// clang-format off";
+  Writer.line w {|#include "clam.h"|};
+  Writer.line w "static const char* clam_file = %a;" C_print.pp_string file
+
 let emit ~root
     ({ file; imports; variables; functions; headers; adts = _ } as core) =
   let types = Aggregates.used core in
   let tags = Tags.of_aggregates types in
-  let buffer = Buffer.create 1024 in
-  let ppf = Format.formatter_of_buffer buffer in
-  Format.pp_set_geometry ppf ~max_indent:100_000 ~margin:100_001;
-  Format.fprintf ppf
-    {|#include "clam.h"
-static const char* clam_file = %a;
-%s@.@[<v>%a%a%a%a%a@]@.|}
-    C_print.pp_string (Path.to_string file)
-    (C_include.include_all ~root (C_include.imports headers) |> as_system)
-    (pp_all (pp_type_declaration tags))
-    types
-    (pp_all (pp_type_definition tags))
-    types
-    (pp_all (pp_import tags))
-    imports
-    (pp_all (pp_variable tags))
-    variables
-    (pp_all (pp_function tags))
-    functions;
-  Buffer.contents buffer
+  let w = Writer.create () in
+  write_start w file;
+  C_include.include_all ~root (C_include.imports headers) |> write_includes w;
+  Writer.line w "";
+  List.iter (write_type_declaration tags w) types;
+  List.iter (write_type_definition tags w) types;
+  List.iter (write_import tags w) imports;
+  List.iter (write_variable tags w) variables;
+  List.iter (write_function tags w) functions;
+  Writer.text w
 
 (* Stops the C compiler if its types are not those the program was checked
    with. *)
@@ -659,13 +656,19 @@ let entry_point ~main parameters =
   match parameters with
   | No_parameters ->
       Format.asprintf {|
-int main(void) { return %a(); }
+int main(void)
+{
+    return %a();
+}
 |} pp_native main
   | Arguments ->
       let args = Slice (Pointer (Integer (Plain_char Signed))) in
       Format.asprintf
         {|
-int main(int argc, char** argv) { return %a((%a){argv, (unsigned long)argc}); }
+int main(int argc, char** argv)
+{
+    return %a((%a){argv, (unsigned long)argc});
+}
 |}
         pp_native main (pp_ty Tags.empty) args
 
