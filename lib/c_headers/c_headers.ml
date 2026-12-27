@@ -829,6 +829,23 @@ let depends_on_place import i =
   then Some "whose value depends on where it is used"
   else None
 
+let is_function_or_variable cursor =
+  match Clang.kind cursor with Function | Variable -> true | _ -> false
+
+(* What is in an expression that can differ for each list of headers. *)
+let rec internal_uses cursor =
+  let used =
+    match Clang.kind cursor with
+    | Reference ->
+        let referenced = Clang.referenced cursor in
+        if is_function_or_variable referenced && is_internal referenced then
+          place_of referenced
+          |> Option.map (fun place -> (Clang.name referenced, place))
+        else None
+    | _ -> None
+  in
+  Option.to_list used @ List.concat_map internal_uses (Clang.children cursor)
+
 let macro_expression import i cursor name probe =
   let expression text ty gives =
     match unsupported Value ty with
@@ -844,7 +861,7 @@ let macro_expression import i cursor name probe =
                   headers = import.headers;
                   name;
                   params = [];
-                  meaning = Expands_to text;
+                  meaning = Expands_to { text; uses = internal_uses probe };
                 });
         locate import symbol cursor;
         known Variable symbol
@@ -1012,9 +1029,6 @@ let same_place ~root (own : C_include.place) (combined : C_include.place) =
   && (Path.equal own.file combined.file
      || Path.equal (Path.join root own.file) combined.file)
 
-let is_function_or_variable cursor =
-  match Clang.kind cursor with Function | Variable -> true | _ -> false
-
 (* What the macros among them expand to after the headers of every import. *)
 let probe_expansions entities =
   List.mapi
@@ -1042,10 +1056,11 @@ let changed ~root ~path unit_ (entities : C_include.entity list) =
     match meaning with
     | Same_everywhere -> false
     | Defined_at own -> not (is_defined_at own name)
-    | Expands_to own ->
-        text_of_probe (text_probe i) valid
-        |> Option.equal String.equal (Some own)
-        |> not
+    | Expands_to { text; uses } ->
+        let expansion = text_of_probe (text_probe i) valid in
+        not
+          (Option.equal String.equal (Some text) expansion
+          && List.for_all (fun (used, own) -> is_defined_at own used) uses)
   in
   List.filteri is_changed entities
   |> List.map (fun ({ name; _ } : C_include.entity) ->

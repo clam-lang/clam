@@ -24,7 +24,11 @@ type entity = {
   meaning : meaning;
 }
 
-and meaning = Same_everywhere | Defined_at of place | Expands_to of string
+and meaning =
+  | Same_everywhere
+  | Defined_at of place
+  | Expands_to of { text : string; uses : (string * place) list }
+
 and place = { file : Path.t; offset : int }
 
 (* The file is not in the directory that the names are relative to. *)

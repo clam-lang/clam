@@ -117,11 +117,11 @@ A macro that is left out, or that has parameters, is one of the `unusable_macros
 
 The C of a module includes the headers of what it uses (`Core.t` has a `C_include.entity` for each) and names it directly. It declares nothing from a header itself, as that could conflict.
 
-- An `Expression` is written as the macro's name. Its expansion is only kept to compare (`C_include.meaning`).
+- An `Expression` is written as the macro's name. Its expansion, and where the `static` functions and variables in it are defined, are only kept to compare (`C_include.meaning`).
 - The checker has an `Expression` be a call, or what the pointer from a call points to, so that it is evaluated once for each use. `Lower` makes a value a `Call` of a `Header_macro`, and takes the address of a place, a `Header_variable`, once. As that can have an effect, `Core_build.can_write` counts it as one.
 - A `_Thread_local` variable is an `Expression` too, since its address is not a constant.
 - What a header defines as `static` is a symbol for each list of headers.
-- When a module uses more than one import, `C_headers.combine` reads their headers together. An error there is the module's, and so is a `static` function or variable that is then defined in another place, or a macro that then has another expansion (`changed`).
+- When a module uses more than one import, `C_headers.combine` reads their headers together. An error there is the module's, and so is a `static` function or variable that is then defined in another place, or a macro that then has another expansion, or one that uses such a `static` (`changed`).
 
 ### The C that we generate
 
