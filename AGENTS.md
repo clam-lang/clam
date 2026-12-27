@@ -30,7 +30,7 @@ Most of what follows is taken from `~/dream`, an earlier compiler by the same au
 - The lexer and parser don't share state.
 - The parser builds a lossless CST. The AST is typed views over CST nodes, and accessors return options or lists so broken code never raises.
 - The grammar is context free (`DESIGN.md`, "Parsing"). The parser never asks whether a name is a type. Where the spec says name resolution decides, the tree carries both readings.
-- **Names are precise.** A name says exactly what the thing does or is, and is clear where it is used without its comment. Name a function for its effect, not for where it is used: `drop_outer_restrict`, not `value` or `read_type`. A longer exact name is better than a short vague one.
+- **Names are precise.** A name says exactly what the thing does or is, and is clear where it is used without its comment. Name a function for its effect, not for where it is used: `drop_outer_restrict`, not `value` or `read_type`. Short is fine where the module, the arguments or the type make it clear, as in `record output span` for a private helper. What is exported, or used far from where it is defined, needs more. A vague name is wrong at any length.
 - Don't identify things by strings. A definition is a symbol with an id, compared by id. Strings are for text shown to people.
 - Match on your own variants exhaustively, without a `_ ->` arm where you can, so a new constructor is a compile error wherever it needs a decision. FIRST and recovery sets over token kinds are the exception.
 - Use a `bool` only for something with exactly two states. Prefer a labelled argument or a two-constructor variant to a bare `true` at a call site.
