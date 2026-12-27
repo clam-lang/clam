@@ -223,7 +223,7 @@ and elements =
   | Starting_at of address  (** of the first *)
   | Text_units of int list
 
-type param = { symbol : Symbol.t option; ty : Ty.t }
+type param = { symbol : Symbol.t option; ty : Ty.t; aliasing : Ty.aliasing }
 (** [symbol] is [None] for a parameter with no name. *)
 
 type fn = {

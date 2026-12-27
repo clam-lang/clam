@@ -1,7 +1,10 @@
 open Typed
 
 let local ({ symbol; ty; _ } : local) = (symbol, ty)
-let param ({ symbol; ty } : param) = Option.map (fun s -> (s, ty)) symbol
+
+let param ({ symbol; ty; aliasing = _ } : param) =
+  Option.map (fun s -> (s, ty)) symbol
+
 let bound ({ symbol; ty; _ } : bound) = (symbol, ty)
 
 let rec stmt = function

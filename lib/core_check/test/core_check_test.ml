@@ -22,7 +22,7 @@ let long : Integer.t = Ranked (Long, Signed)
 let integer ty value : constant = Integer_value { ty; value = Z.of_int value }
 let number ty value = Constant (integer ty value)
 let local ?(projections = []) local = { root = Local local; projections }
-let first ?projections (f : fn) = local ?projections (List.hd f.params)
+let first ?projections (f : fn) = local ?projections (List.hd f.params).local
 let computed ty value = Declare ({ index = 9; name = None; ty }, Some value)
 let at : position = { line = 1; column = 1 }
 let returning e _ = [ Return e ]
@@ -284,3 +284,17 @@ let%expect_test "a call that gives a `void`" =
   [%expect {| ok |}];
   with_body src (called (Some result));
   [%expect {| g#0: the result of a call is a `void` in `void %9 = g#0();` |}]
+
+let%expect_test "a `restrict` parameter" =
+  let show_restrict src =
+    let ({ functions; _ } as core) = lowered src in
+    let restricted (f : fn) =
+      let params = List.map (fun p -> { p with is_restrict = true }) f.params in
+      { f with params }
+    in
+    show { core with functions = List.map restricted functions }
+  in
+  show_restrict "int f(int* p) { return *p; }";
+  [%expect {| ok |}];
+  show_restrict "int f(int a) { return a; }";
+  [%expect {| f#0: a `restrict` parameter is not a pointer |}]

@@ -40,6 +40,7 @@ A `Load` reads its place where it is used, which is after the statements of the 
 - The place that is assigned to is found before the right side is evaluated. If the right side can write, the pointer or slice that leads to the place, and each index that is a variable, is held in a temporary (`Core_build.hold_place`).
 - The values of a struct or a union are evaluated in the order written and put where its `layout` says.
 - `const` is not in Core. The checker has already used it. `volatile` is not in Core's types or places either, but in the statements `Read_volatile` and `Write_volatile`.
+- `restrict` is kept only for a parameter that is itself a `restrict` pointer (`Core.param`), and the C has it there. On a variable, a member or what is pointed to it is left out, which is always allowed, as it only lets a C compiler assume more.
 - A `volatile` read is an effect, so it is a statement that declares a temporary (`read`). It happens once, and in order with the others.
 - An index becomes a `Check_position` around the index, which gives a `size_t`. An index into a pointer has none. The bounds of a slice are evaluated first, then the end is checked against the length and the start against the end.
 - `void` is a `Core.Void`, a type with one value, `Zero Void`. It is what `return;` returns, and the payload of a case that has none. C's `void*` is a pointer to it. A call, a cast or a conditional of type `void` whose value is used is lowered to its effects, and the value is `Zero Void`, so a `Call` never declares a `void`.

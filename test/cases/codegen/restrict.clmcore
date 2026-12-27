@@ -1,0 +1,20 @@
+void add(unsigned long n, int* restrict into, int* restrict from) {
+  bool %4 = from == nullptr;
+  if (%4) { return; }
+  unsigned long i;
+  i = 0;
+  l6: loop {
+    bool %8 = i < n;
+    if (%8) {} else { break l6; }
+    into[i] = into[i] + from[i];
+    i = i + 1;
+  }
+}
+
+int first(int** at, int*[2] both) {
+  int* p;
+  p = *at;
+  unsigned long %12 = #check_index(0, 2);
+  int %13 = *p + *both[%12];
+  return %13;
+}
