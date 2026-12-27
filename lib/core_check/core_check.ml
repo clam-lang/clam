@@ -460,7 +460,7 @@ let read_volatile env source =
 
 let expect_result ty =
   match declared ty with
-  | Void -> disagrees "the result of a call is a `void`"
+  | Void -> disagrees "the result is a `void`"
   | ( Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Adt _
     | Abstract _ | Array _ | Slice _ ) as ty ->
       ty
@@ -468,17 +468,20 @@ let expect_result ty =
 let call env result callee args =
   let result = Option.map expect_result result in
   let args = List.map (operand env) args in
-  match callee with
-  | Function_at pointer -> (
-      match operand env pointer with
-      | Function_pointer { params; result = gives; is_variadic } ->
-          let extra = if is_variadic then Allowed else Not_allowed in
-          arguments params args ~extra;
-          Option.iter (expect gives) result
-      | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Adt _ | Abstract _
-        | Array _ | Slice _ ) as ty ->
-          expect_kind "a pointer to a function" ty)
-  | Header_expression _ -> arguments [] args ~extra:Not_allowed
+  match operand env callee with
+  | Function_pointer { params; result = gives; is_variadic } ->
+      let extra = if is_variadic then Allowed else Not_allowed in
+      arguments params args ~extra;
+      Option.iter (expect gives) result
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Adt _ | Abstract _
+    | Array _ | Slice _ ) as ty ->
+      expect_kind "a pointer to a function" ty
+
+let evaluate_c result gives =
+  let result = Option.map expect_result result in
+  match gives with
+  | Pointer_to_place -> Option.iter expect_pointer result
+  | Value -> ()
 
 let rec stmt env ({ kind; _ } as s) =
   match kind with
@@ -497,6 +500,8 @@ let rec stmt env ({ kind; _ } as s) =
           expect (assigned env target Volatile) (operand env value))
   | Call { result; callee; args } ->
       within_stmt s (fun () -> call env result callee args)
+  | Evaluate_c { result; gives; text = _ } ->
+      within_stmt s (fun () -> evaluate_c result gives)
   | If { condition; then_; else_ } ->
       within Core_text.pp_operand condition (fun () ->
           expect Bool (operand env condition));

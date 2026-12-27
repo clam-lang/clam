@@ -90,12 +90,15 @@ let gives : Interface.gives -> Core.gives = function
   | Place -> Pointer_to_place
   | Value -> Value
 
-let named_callee st symbol : Core.callee =
-  match use st symbol with
-  | { kind = Expression { gives = given; _ }; linkage = C_header { text; _ } }
-    ->
-      Header_expression { text; gives = gives given }
-  | _ -> Function_at (Constant (pointer_to_function st symbol))
+(* A macro that stands for an expression is a function to [Check]. *)
+let call_by_name st symbol args result : Core.stmt_kind =
+  match (use st symbol, args) with
+  | ( { kind = Expression { gives = given; _ }; linkage = C_header { text; _ } },
+      [] ) ->
+      Evaluate_c { result; text; gives = gives given }
+  | { kind = Expression _; _ }, _ -> failwith "arguments for a macro"
+  | _ ->
+      Call { result; callee = Constant (pointer_to_function st symbol); args }
 
 (* A module's variable, and what it holds. *)
 let global_variable st symbol =
@@ -838,12 +841,12 @@ and call st (callee : Typed.expr) args =
   match callee.kind with
   | Function symbol ->
       let+ args = operands st args in
-      fun result -> Core.Call { result; callee = named_callee st symbol; args }
+      call_by_name st symbol args
   | _ -> (
       let+ values = operands st (callee :: args) in
       match values with
       | pointer :: args ->
-          fun result -> Core.Call { result; callee = Function_at pointer; args }
+          fun result -> Core.Call { result; callee = pointer; args }
       | [] -> failwith "a call of nothing")
 
 (* An expression whose value is not used, which may have none. *)
@@ -995,8 +998,8 @@ and stmt_breaks label ({ kind; _ } : Core.stmt) =
       default = label || List.exists (fun (_, target) -> target = label) cases
   | If { then_; else_; _ } -> breaks label then_ || breaks label else_
   | Loop { body; _ } | Labeled (_, body) | Block body -> breaks label body
-  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _ | Fail _
-  | Return _ ->
+  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _
+  | Evaluate_c _ | Fail _ | Return _ ->
       false
 
 (* A block that can be left early, if anything in it does so. *)
@@ -1019,10 +1022,12 @@ and stmt_declares ({ kind; _ } : Core.stmt) =
   match kind with
   | Declare (local, _)
   | Read_volatile (local, _)
-  | Call { result = Some local; _ } ->
+  | Call { result = Some local; _ }
+  | Evaluate_c { result = Some local; _ } ->
       lasts local
   | Labeled (_, body) -> declares body
   | Call { result = None; _ }
+  | Evaluate_c { result = None; _ }
   | Assign _ | Write_volatile _ | If _ | Loop _ | Break _ | Switch _ | Fail _
   | Block _ | Return _ ->
       false

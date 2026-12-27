@@ -1,0 +1,7 @@
+module own = #include "own.h";
+
+int main() {
+    own::LEVEL += 2;
+    own::NEXT;
+    return own::LEVEL + own::NEXT - 4;
+}

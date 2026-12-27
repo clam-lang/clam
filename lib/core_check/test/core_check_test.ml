@@ -40,9 +40,7 @@ let at : position = { line = 1; column = 1 }
 let function_constant global signature =
   Constant (Function { global; signature })
 
-let named symbol signature =
-  Function_at (function_constant (Native symbol) signature)
-
+let named symbol signature = function_constant (Native symbol) signature
 let returning e _ = [ Return e ]
 let computing ty value _ = [ computed ty value ]
 
@@ -323,8 +321,7 @@ let%expect_test "a call through a pointer to a function" =
   in
   let call pointer arg ty _ =
     let result = nine (unqualified ty) in
-    let callee = Function_at pointer in
-    [ Call { result = Some result; callee; args = [ arg ] } ]
+    [ Call { result = Some result; callee = pointer; args = [ arg ] } ]
   in
   let pointer = function_constant (Native symbol) in
   let yes = Constant (Bool_value true) in
@@ -344,7 +341,7 @@ let%expect_test "a call of a function from a header" =
   let abs = Header_function { name = "abs"; param_types_in_c = [ "int" ] } in
   let call ?(is_variadic = false) params args ty _ =
     let signature = { params; result = Integer int; is_variadic } in
-    let callee = Function_at (function_constant abs signature) in
+    let callee = function_constant abs signature in
     [ Call { result = Some (nine (unqualified ty)); callee; args } ]
   in
   let src = "void f() {}" and one = number int 1 in
@@ -361,6 +358,23 @@ let%expect_test "a call of a function from a header" =
   with_body src (call [] [] (Integer int));
   [%expect {| f#0: expected 0 parameters, found 1 in `&header::abs` |}]
 
+let%expect_test "an expression of C's" =
+  let evaluate ty gives _ =
+    let result = Some (nine (unqualified ty)) in
+    [ Evaluate_c { result; text = "level()"; gives } ]
+  in
+  let src = "void f() {}" in
+  with_body src (evaluate (Integer int) Value);
+  [%expect {| ok |}];
+  with_body src (evaluate Void Value);
+  [%expect {| f#0: the result is a `void` in `void %9 = #value("level()");` |}];
+  with_body src
+    (evaluate (pointer_to (unqualified (Integer int))) Pointer_to_place);
+  [%expect {| ok |}];
+  with_body src (evaluate (Integer int) Pointer_to_place);
+  [%expect
+    {| f#0: expected a pointer, found `int` in `int %9 = #place("level()");` |}]
+
 let%expect_test "a call that gives a `void`" =
   let src = "void g() {} void f() { g(); }" in
   let ({ functions; _ } : t) = lowered src in
@@ -373,7 +387,7 @@ let%expect_test "a call that gives a `void`" =
   with_body src (called None);
   [%expect {| ok |}];
   with_body src (called (Some result));
-  [%expect {| g#0: the result of a call is a `void` in `void %9 = g#0();` |}]
+  [%expect {| g#0: the result is a `void` in `void %9 = g#0();` |}]
 
 let%expect_test "a copy of a `restrict` pointer" =
   let src = "void f(int* restrict p) {}" in
