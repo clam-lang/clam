@@ -20,7 +20,9 @@ type ty =
       (** the type of that name in another module, which does not say what it
           is. Only a pointer to one is a value here. *)
   | Array of { element : ty; length : int }
-  | Slice of ty  (** a pointer to the first element, and a [size_t] *)
+  | Slice of ty
+      (** a struct of a pointer to the first element and a [size_t]. It has no
+          declaration, as it is the same type in every module. *)
 
 and signature = { params : ty list; result : ty; is_variadic : bool }
 
@@ -85,8 +87,6 @@ type projection =
       (** of an enum union: the index of the case it holds, of this type *)
   | Payload of { member : member; ty : ty }
       (** of the case that an enum union holds *)
-  | Slice_pointer
-  | Slice_length
   | Element of index  (** of an array, unchecked *)
   | Pointed_element of index
       (** what is that many elements after the one that the pointer there points
@@ -98,7 +98,8 @@ type place = { root : root; projections : projection list }
 
 (** A value made of several others. *)
 type 'part aggregate =
-  | Make_struct of Symbol.Body_id.t * 'part list  (** a value for each member *)
+  | Make_struct of ty * 'part list
+      (** a struct or a slice, with a value for each member *)
   | Make_union of { id : Symbol.Body_id.t; member : member; value : 'part }
   | Make_case of {
       id : Symbol.Body_id.t;
@@ -107,7 +108,6 @@ type 'part aggregate =
       payload : 'part;
     }  (** an enum union that holds the case. Its tag has this type. *)
   | Make_array of { element : ty; values : 'part list }
-  | Make_slice of { element : ty; pointer : 'part; length : 'part }
 
 (** What a module's variable starts as. Nothing computes it, so it is the one
     kind of value that is inside others. *)

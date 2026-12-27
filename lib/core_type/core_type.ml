@@ -12,6 +12,9 @@ let element = function
   | Adt _ | Abstract _ ->
       failwith "the elements of another type"
 
+let slice_fields element =
+  [ Whole (Pointer element); Whole (Integer Integer.size) ]
+
 let signature = function
   | Function_pointer signature -> signature
   | Integer _ | Floating _ | Bool | Pointer _ | Void | Adt _ | Abstract _
@@ -34,18 +37,16 @@ let of_projection outer = function
   | Deref | Pointed_element _ -> pointee outer
   | Member { ty; _ } | Payload { ty; _ } -> ty
   | Tag ty -> Integer ty
-  | Slice_pointer -> Pointer (element outer)
-  | Slice_length -> Integer Integer.size
   | Element _ -> element outer
 
 let of_projections outer = List.fold ~init:outer of_projection
 let of_place { root; projections } = of_projections (of_root root) projections
 
 let of_aggregate = function
-  | Make_struct (id, _) | Make_union { id; _ } | Make_case { id; _ } -> Adt id
+  | Make_struct (ty, _) -> ty
+  | Make_union { id; _ } | Make_case { id; _ } -> Adt id
   | Make_array { element; values } ->
       Array { element; length = List.length values }
-  | Make_slice { element; _ } -> Slice element
 
 let rec of_static : static -> ty = function
   | Constant constant -> of_constant constant

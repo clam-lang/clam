@@ -195,8 +195,6 @@ let rec projected naming outer projections =
         | Member { member; _ } | Payload { member; _ } ->
             postfix "%a%a" pp_before_postfix outer pp_member member
         | Tag _ -> postfix "#tag(%t)" outer.pp
-        | Slice_pointer -> postfix "%a.ptr" pp_before_postfix outer
-        | Slice_length -> postfix "%a.len" pp_before_postfix outer
         | Element index | Pointed_element index ->
             postfix "%a[%a]" pp_before_postfix outer (pp_index naming) index
       in
@@ -239,9 +237,12 @@ let pp_postfix_operand naming ppf operand =
     { level; pp = (fun ppf -> pp_operand naming ppf operand) }
 
 let pp_aggregate pp_part naming ppf = function
-  | Make_struct (id, values) ->
-      Format.fprintf ppf "(%a){%a}" (pp_adt naming) id (pp_commas pp_part)
-        values
+  (* In Clam, braces with no names in them would list the elements. *)
+  | Make_struct ((Slice _ as ty), [ pointer; length ]) ->
+      Format.fprintf ppf "(%a){.ptr = %a, .len = %a}" (pp_ty naming) ty pp_part
+        pointer pp_part length
+  | Make_struct (ty, values) ->
+      Format.fprintf ppf "(%a){%a}" (pp_ty naming) ty (pp_commas pp_part) values
   | Make_union { id; member; value } ->
       Format.fprintf ppf "(%a){%a = %a}" (pp_adt naming) id pp_member member
         pp_part value
@@ -251,9 +252,6 @@ let pp_aggregate pp_part naming ppf = function
   | Make_array { element; values } ->
       let ty = Array { element; length = List.length values } in
       Format.fprintf ppf "(%a){%a}" (pp_ty naming) ty (pp_commas pp_part) values
-  | Make_slice { element; pointer; length } ->
-      Format.fprintf ppf "(%a){.ptr = %a, .len = %a}" (pp_ty naming)
-        (Slice element) pp_part pointer pp_part length
 
 let rec pp_static naming ppf : static -> unit = function
   | Constant constant -> pp_constant naming ppf constant

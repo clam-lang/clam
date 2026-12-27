@@ -254,8 +254,6 @@ let projection tags ty e : projection -> C_ast.expr = function
   | Deref -> deref (typed_pointer tags ty e)
   | Member { member = m; _ } | Payload { member = m; _ } -> member e m
   | Tag _ -> Member (e, "clam_tag")
-  | Slice_pointer -> Member (e, "clam_0")
-  | Slice_length -> Member (e, "clam_1")
   | Element at -> Index (Member (e, "clam_0"), index at)
   | Pointed_element at -> Index (e, index at)
 
@@ -283,8 +281,7 @@ let volatile tags { root; projections } =
     let plain = project tags plain next in
     match next with
     | Deref | Pointed_element _ -> (plain, as_volatile plain)
-    | Member _ | Tag _ | Payload _ | Slice_pointer | Slice_length | Element _ ->
-        (plain, project tags seen next)
+    | Member _ | Tag _ | Payload _ | Element _ -> (plain, project tags seen next)
   in
   let from = start tags root in
   let _, { e; _ } = List.fold ~init:(from, as_volatile from) step projections in
@@ -297,7 +294,7 @@ let operand tags : operand -> C_ast.expr = function
 let aggregate tags part : _ aggregate -> C_ast.expr =
   let values_of = List.map (fun e -> value (part e)) in
   function
-  | Make_struct (id, values) -> Compound (c_adt tags id, values_of values)
+  | Make_struct (ty, values) -> Compound (c_ty tags ty, values_of values)
   | Make_union { id; member; value } ->
       Compound (c_adt tags id, [ designated member (Value (part value)) ])
   | Make_case { id; case; tag; payload } ->
@@ -305,8 +302,6 @@ let aggregate tags part : _ aggregate -> C_ast.expr =
   | Make_array { element; values } ->
       let ty = Array { element; length = List.length values } in
       Compound (c_ty tags ty, [ field (Braces (values_of values)) ])
-  | Make_slice { element; pointer; length } ->
-      Compound (c_ty tags (Slice element), values_of [ pointer; length ])
 
 let rec static tags : static -> C_ast.expr = function
   | Constant value -> constant tags value
@@ -556,8 +551,7 @@ let pp_members tags ppf : Aggregates.t -> unit = function
   | Array { element; length } ->
       Format.fprintf ppf " %a clam_0[%d];" (pp_ty tags) element length
   | Slice element ->
-      Format.fprintf ppf " %a clam_0; %a clam_1;" (pp_ty tags) (Pointer element)
-        Integer.pp Integer.size
+      List.iteri (pp_field tags ppf) (Core_type.slice_fields element)
 
 let pp_type_definition tags ppf (aggregate : Aggregates.t) =
   let pp_plain ppf () =
