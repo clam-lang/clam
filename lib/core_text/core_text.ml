@@ -216,7 +216,7 @@ let rec projected naming outer projections =
         | Member { member; _ } ->
             postfix "%a%a" pp_before_postfix outer pp_member member
         | Tag _ -> postfix "#tag(%t)" outer.pp
-        | Element index | Pointed_element index ->
+        | Element index | Deref_element index ->
             postfix "%a[%a]" pp_before_postfix outer (pp_index naming) index
       in
       projected naming written rest
@@ -282,7 +282,7 @@ let rec pp_static naming ppf : static -> unit = function
         | Variable { global; _ } ->
             let pp ppf = pp_global naming ppf global in
             projected naming { level = Postfix; pp } projections
-        | Pointed_to pointer ->
+        | Variable_at pointer ->
             let pp ppf = pp_static naming ppf pointer in
             projected naming { level = Prefix; pp } (Deref :: projections)
       in

@@ -182,7 +182,7 @@ let%expect_test "the cast of an address" =
   with_value src (fun _ ->
       Address_of
         {
-          root = Pointed_to (Cast (pointer_to slot, s));
+          root = Variable_at (Cast (pointer_to slot, s));
           projections = [ member ];
         });
   [%expect {| p#2: expected `char`, found `int` in `&((S@9*)&s#1)->a` |}];
@@ -190,7 +190,7 @@ let%expect_test "the cast of an address" =
     pointer_to (unqualified (Array { element = Integer int; length = 1 }))
   in
   let element pointer index _ : static =
-    let root = Pointed_to (Cast (numbers, pointer)) in
+    let root = Variable_at (Cast (numbers, pointer)) in
     Address_of { root; projections = [ Element index ] }
   in
   let first = Index_constant { ty = Integer.size; value = Z.zero } in
@@ -292,7 +292,7 @@ let%expect_test "a value of an abstract type" =
   let index = Index_constant { ty = int; value = Z.one } in
   with_body "void f() {}"
     (after_pointer
-       (address (local pointer ~projections:[ Pointed_element index ])));
+       (address (local pointer ~projections:[ Deref_element index ])));
   [%expect
     {| f#0: expected a type whose size is known, found `stack::Stack#0` in `%9[1]` |}];
   with_body "void f() {}" (after_pointer (address deref));

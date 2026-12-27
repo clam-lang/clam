@@ -348,7 +348,7 @@ let part_of (address : Core.static) projection : Core.static =
   | Address_of { root; projections } ->
       Address_of { root; projections = projections @ [ projection ] }
   | Cast _ ->
-      Address_of { root = Pointed_to address; projections = [ projection ] }
+      Address_of { root = Variable_at address; projections = [ projection ] }
   | Constant _ | Aggregate _ -> failwith "a part of what is not an address"
 
 let address st ({ variable; path } : Typed.address) : Core.static =
@@ -462,8 +462,8 @@ let element_place sequence index =
   match sequence with
   | In_array { array; _ } -> project array [ Element index ]
   | In_slice slice ->
-      project (Build.slice_pointer slice) [ Pointed_element index ]
-  | At_pointer pointer -> project pointer [ Pointed_element index ]
+      project (Build.slice_pointer slice) [ Deref_element index ]
+  | At_pointer pointer -> project pointer [ Deref_element index ]
 
 (* The same elements, whatever is written later. *)
 let hold_sequence st sequence =

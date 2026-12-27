@@ -88,7 +88,7 @@ let slice ~element ~pointer ~length =
   Make_struct (Core_type.slice_of element, [ pointer; length ])
 
 let is_through_pointer = function
-  | Deref | Pointed_element _ -> true
+  | Deref | Deref_element _ -> true
   | Member _ | Tag _ | Element _ -> false
 
 let is_fixed_index = function
@@ -96,7 +96,7 @@ let is_fixed_index = function
   | Index_local { name = Some _; _ } -> false
 
 let is_fixed_projection = function
-  | Deref | Pointed_element _ -> false
+  | Deref | Deref_element _ -> false
   | Element index -> is_fixed_index index
   | Member _ | Tag _ -> true
 
@@ -189,9 +189,9 @@ let hold_projection supply = function
   | Element index ->
       let+ index = hold_index supply index in
       Element index
-  | Pointed_element index ->
+  | Deref_element index ->
       let+ index = hold_index supply index in
-      Pointed_element index
+      Deref_element index
   | (Deref | Member _ | Tag _) as projection -> pure projection
 
 (* The steps to the last pointer that is followed, and those from there. *)

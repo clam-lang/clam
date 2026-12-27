@@ -69,7 +69,7 @@ let of_constant : constant -> ty = function
 let of_root = function Local { slot; _ } | Global { slot; _ } -> slot
 
 let of_projection (outer : slot) : projection -> slot = function
-  | Deref | Pointed_element _ -> pointee outer.ty
+  | Deref | Deref_element _ -> pointee outer.ty
   | Member { slot; _ } ->
       { slot with access = Qualifier.both_access outer.access slot.access }
   | Tag ty -> { outer with ty = Integer ty }
@@ -93,7 +93,7 @@ let rec of_static : static -> ty = function
 
 and of_static_root = function
   | Variable { slot; _ } -> slot
-  | Pointed_to pointer -> pointee (of_static pointer)
+  | Variable_at pointer -> pointee (of_static pointer)
 
 let of_operand = function
   | Constant constant -> of_constant constant

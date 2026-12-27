@@ -294,7 +294,7 @@ let projection tags ty e : projection -> C_ast.expr = function
   | Member { member = m; _ } -> member e m
   | Tag _ -> Member (e, "clam_tag")
   | Element at -> Index (Member (e, "clam_0"), index at)
-  | Pointed_element at -> Index (e, index at)
+  | Deref_element at -> Index (e, index at)
 
 type seen = { slot : slot; e : C_ast.expr }
 
@@ -341,7 +341,7 @@ let rec static tags : static -> C_ast.expr = function
 
 and static_root tags = function
   | Variable { global = variable; slot } -> { slot; e = global tags variable }
-  | Pointed_to pointer ->
+  | Variable_at pointer ->
       let from =
         {
           slot = Core_type.unqualified (Core_type.of_static pointer);
