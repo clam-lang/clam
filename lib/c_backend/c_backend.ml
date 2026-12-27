@@ -439,8 +439,8 @@ let fail failure ~at =
   let text : C_ast.expr = Text (Bytes (failure_text failure)) in
   call "clam_fail" ((C_ast.Name "clam_file" :: position at) @ [ text ])
 
-let rec pp_stmt tags ppf ({ desc; _ } : stmt) =
-  match desc with
+let rec pp_stmt tags ppf ({ kind; _ } : stmt) =
+  match kind with
   | Declare (local, None) ->
       Format.fprintf ppf "%a;" (pp_declaration tags) local
   | Declare (local, Some e) ->
@@ -457,7 +457,7 @@ let rec pp_stmt tags ppf ({ desc; _ } : stmt) =
   | If { condition; then_; else_ = [] } ->
       Format.fprintf ppf "if (%a) %a" (pp_operand tags) condition
         (pp_block tags) then_
-  | If { condition; then_; else_ = [ ({ desc = If _; _ } as next) ] } ->
+  | If { condition; then_; else_ = [ ({ kind = If _; _ } as next) ] } ->
       Format.fprintf ppf "if (%a) %a else %a" (pp_operand tags) condition
         (pp_block tags) then_ (pp_stmt tags) next
   | If { condition; then_; else_ } ->

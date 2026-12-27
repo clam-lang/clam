@@ -637,8 +637,8 @@ let show_spans src =
   let { Front_end.interface; typed } = Front_end.check src in
   let file = Path.of_string "main.clm" in
   let core = Lower.run ~interface ~file ~text:src typed in
-  let rec show_stmt ({ desc; span } as stmt : Core.stmt) =
-    match desc with
+  let rec show_stmt ({ kind; span } as stmt : Core.stmt) =
+    match kind with
     | If { then_; else_; _ } -> List.iter show_stmt (then_ @ else_)
     | Loop { body; _ } | Labeled (_, body) | Block body ->
         List.iter show_stmt body
@@ -653,7 +653,7 @@ let show_spans src =
       List.iter show_stmt body)
     core.functions
 
-let%expect_test "a call and a comparison have a span of their own" =
+let%expect_test "each expression has a span of its own" =
   show_spans
     "int f(int a) { if (a == f(a + 1)) { return 1; } int b = f(2) + 3; return \
      b; }";
@@ -661,7 +661,7 @@ let%expect_test "a call and a comparison have a span of their own" =
     {|
     f:
     int %4 = a%0;  <-  a == f(a + 1)
-    int %2 = a%0 + 1;  <-  f(a + 1)
+    int %2 = a%0 + 1;  <-  a + 1
     int %3 = f#0(%2);  <-  f(a + 1)
     bool %5 = %4 == %3;  <-  a == f(a + 1)
     return 1;  <-  return 1;
@@ -677,9 +677,9 @@ let%expect_test "a comparison that is converted to a number" =
     {|
     f:
     bool %1 = a%0 < 1;  <-  a < 1
-    int %2 = (int)%1;  <-  f(a < 1)
+    int %2 = (int)%1;  <-  a < 1
     int %3 = f#0(%2);  <-  f(a < 1)
-    int %4 = %3 + 2;  <-  return f(a < 1) + 2;
+    int %4 = %3 + 2;  <-  f(a < 1) + 2
     return %4;  <-  return f(a < 1) + 2;
     |}]
 

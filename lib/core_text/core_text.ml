@@ -320,8 +320,8 @@ let failure_text = function
   | No_enumerator -> "no enumerator"
   | No_case -> "no case"
 
-let has_body ({ desc; _ } : stmt) =
-  match desc with
+let has_body ({ kind; _ } : stmt) =
+  match kind with
   | If _ | Loop _ | Labeled _ | Switch _ | Block _ -> true
   | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _ | Break _
   | Fail _ | Return _ ->
@@ -333,8 +333,8 @@ let is_short = function
   | [ only ] -> not (has_body only)
   | _ :: _ :: _ -> false
 
-let rec pp_stmt naming ppf ({ desc; _ } : stmt) =
-  match desc with
+let rec pp_stmt naming ppf ({ kind; _ } : stmt) =
+  match kind with
   | Declare (local, None) -> Format.fprintf ppf "%a;" (pp_declared naming) local
   | Declare (local, Some e) ->
       Format.fprintf ppf "%a = %a;" (pp_declared naming) local
@@ -390,7 +390,7 @@ and pp_short naming ppf = function
 
 and pp_else pp_arm naming ppf = function
   | [] -> ()
-  | [ ({ desc = If _; _ } as next) ] ->
+  | [ ({ kind = If _; _ } as next) ] ->
       Format.fprintf ppf " else %a" (pp_stmt naming) next
   | body -> Format.fprintf ppf " else %a" (pp_arm naming) body
 
@@ -418,8 +418,8 @@ let repeated names =
 
 let rec declared stmts = List.concat_map declared_by stmts
 
-and declared_by ({ desc; _ } : stmt) =
-  match desc with
+and declared_by ({ kind; _ } : stmt) =
+  match kind with
   | Declare (local, _) | Read_volatile (local, _) -> [ local ]
   | Call { result; _ } -> Option.to_list result
   | If { then_; else_; _ } -> declared then_ @ declared else_

@@ -11,7 +11,7 @@ type t = {
 }
 
 let case_value st ~(ty : Ty.t) e =
-  let found = Expression.infer st (Some e) in
+  let found = Expression.infer_present st e in
   let value =
     match found.ty with
     | Floating _ when Ty.is_arithmetic ty ->

@@ -55,8 +55,8 @@ val slice :
 
 (** {1 Statements} *)
 
-val stmt : supply -> Core.stmt_desc -> Core.stmt
-val emit : supply -> Core.stmt_desc -> unit t
+val stmt : supply -> Core.stmt_kind -> Core.stmt
+val emit : supply -> Core.stmt_kind -> unit t
 val of_stmts : Core.stmt list -> unit t
 
 val if_ : supply -> Core.operand -> then_:unit t -> else_:unit t -> unit t

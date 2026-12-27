@@ -443,7 +443,7 @@ let coerce st from into (value : Core.rvalue) =
       let+ value = Build.operand st.supply value in
       Core.Cast (ty into, value)
 
-let made st desc : Core.stmt = Build.stmt st.supply desc
+let made st kind : Core.stmt = Build.stmt st.supply kind
 
 (* Statements that go to [failed] where the check fails, and what does it. *)
 let or_fail st failed search failure ~at : Core.stmt list =
@@ -466,22 +466,16 @@ let select st condition ~then_ ~else_ =
   let+ () = if_ st.supply condition ~then_:(side then_) ~else_:(side else_) in
   use (Load place)
 
-(* What has a span of its own in the statement that it is in. *)
-let within_expr st (e : Typed.expr) =
-  match e.desc with
-  | Call { at; _ } | Compare { at; _ } -> within st at
-  | _ -> st
-
 let rec rvalue st (e : Typed.expr) : Core.rvalue Build.t =
-  let st = within_expr st e in
-  match (e.ty, e.desc) with
+  let st = within st e.span in
+  match (e.ty, e.kind) with
   | Void, (Call _ | Convert _ | Conditional _) ->
       let+ () = effects st e in
       constant_value nothing
   | _ -> used st e
 
-and operand st e =
-  let st = within_expr st e in
+and operand st (e : Typed.expr) =
+  let st = within st e.span in
   let* value = rvalue st e in
   Build.operand st.supply value
 
@@ -491,7 +485,7 @@ and place_of st e =
   Build.place st.supply value
 
 and used st (e : Typed.expr) =
-  match e.desc with
+  match e.kind with
   | Int value -> pure (constant_value (integer e.ty value))
   | Floating value -> pure (constant_value (floating e.ty value))
   | Bool b -> pure (constant_value (Bool_value b))
@@ -528,7 +522,7 @@ and used st (e : Typed.expr) =
       Core.Bit_not (integer_type e.ty, value)
   | Convert { value; at } ->
       let* converted = rvalue st value in
-      convert (within_expr st value) value.ty e.ty converted ~at
+      convert st value.ty e.ty converted ~at
   | In_range { value; range; at } ->
       let+ value = operand st value in
       in_range st e.ty range value ~at
@@ -537,7 +531,7 @@ and used st (e : Typed.expr) =
       let+ value = condition st inner in
       Core.Not value
   | Arith { op; lhs; rhs; at } -> binary st lhs rhs (arith st e.ty op ~at)
-  | Compare { op; lhs; rhs; at = _ } ->
+  | Compare { op; lhs; rhs } ->
       binary st lhs rhs (fun a b -> Core.Compare (op, a, b))
   | And (a, b) ->
       let a = truth_of st a in
@@ -564,7 +558,7 @@ and used st (e : Typed.expr) =
         ~else_:(rvalue st default)
   | Step { target; direction; value; at } ->
       step st e.ty target direction value ~at
-  | Call { callee; args; at = _ } ->
+  | Call { callee; args } ->
       let* call = call st callee args in
       let result = temporary st.supply (ty e.ty) in
       let+ () = emit st.supply (call (Some result)) in
@@ -750,13 +744,13 @@ and binary st a b f =
   let+ b = b in
   f a b
 
-and truth_of st e =
-  let st = within_expr st e in
+and truth_of st (e : Typed.expr) =
+  let st = within st e.span in
   let* value = rvalue st e in
   truth st value
 
-and condition st e =
-  let st = within_expr st e in
+and condition st (e : Typed.expr) =
+  let st = within st e.span in
   let* value = truth_of st e in
   Build.operand st.supply value
 
@@ -793,7 +787,7 @@ and step st t
 (* The function is found before the arguments, and called after them. The call
    is still to be given the local for its result. *)
 and call st (callee : Typed.expr) args =
-  match callee.desc with
+  match callee.kind with
   | Function symbol ->
       let+ args = operands st args in
       fun result -> Core.Call { result; callee = direct_callee st symbol; args }
@@ -806,9 +800,9 @@ and call st (callee : Typed.expr) args =
 
 (* An expression whose value is not used, which may have none. *)
 and effects st (e : Typed.expr) : unit Build.t =
-  let st = within_expr st e in
-  match (e.ty, e.desc) with
-  | _, Call { callee; args; at = _ } ->
+  let st = within st e.span in
+  match (e.ty, e.kind) with
+  | _, Call { callee; args } ->
       let* call = call st callee args in
       emit st.supply (call None)
   | Void, Convert { value; _ } -> effects st value
@@ -869,7 +863,7 @@ type switched_on = {
 
 (* An enum union that is in no place is put in one. *)
 let locate_union st (e : Typed.expr) =
-  match e.desc with
+  match e.kind with
   | Load { place = p; qualifiers = { volatility; _ } } -> (
       let* at = place st p in
       let* at = hold_place st.supply at in
@@ -943,8 +937,8 @@ let continue label exits =
 
 let rec breaks label body = List.exists (stmt_breaks label) body
 
-and stmt_breaks label ({ desc; _ } : Core.stmt) =
-  match desc with
+and stmt_breaks label ({ kind; _ } : Core.stmt) =
+  match kind with
   | Break target -> target = label
   | Switch { cases; default; _ } ->
       default = label || List.exists (fun (_, target) -> target = label) cases
@@ -970,8 +964,8 @@ let lasts ({ name; ty; _ } : Core.local) =
 
 let rec declares body = List.exists stmt_declares body
 
-and stmt_declares ({ desc; _ } : Core.stmt) =
-  match desc with
+and stmt_declares ({ kind; _ } : Core.stmt) =
+  match kind with
   | Declare (local, _)
   | Read_volatile (local, _)
   | Call { result = Some local; _ } ->
@@ -986,7 +980,7 @@ and stmt_declares ({ desc; _ } : Core.stmt) =
    the end of them ends where they do, so it is not needed. *)
 let scope body : Core.stmt list =
   match List.rev body with
-  | { Core.desc = Block last; _ } :: before -> List.rev_append before last
+  | { Core.kind = Block last; _ } :: before -> List.rev_append before last
   | _ -> body
 
 (* A block, if anything is declared in it. Its only use is to say how long that
@@ -998,7 +992,7 @@ let block st body =
 (* Statements that end by leaving the block. *)
 let leaving st label body : Core.stmt list =
   match List.rev body with
-  | { Core.desc = Break _ | Return _; _ } :: _ -> body
+  | { Core.kind = Break _ | Return _; _ } :: _ -> body
   | _ -> body @ [ made st (Break label) ]
 
 let leave_unless st label condition =
@@ -1020,9 +1014,9 @@ let has_default { cases; _ } =
     (function Typed.Default -> true | Value _ | Case _ -> false)
     cases
 
-let rec stmt st exits ({ desc; span } : Typed.stmt) : Core.stmt list =
+let rec stmt st exits ({ kind; span } : Typed.stmt) : Core.stmt list =
   let st = within st span in
-  match desc with
+  match kind with
   | Local l -> Build.stmts (local st l)
   | Assign { target; compound; value } ->
       Build.stmts (assign st target compound value)
@@ -1072,7 +1066,7 @@ and chain st exits leave h then_ else_ : Core.stmt list =
        emit st.supply (If { condition; then_; else_ }))
   in
   match else_ with
-  | [ { Typed.desc = If { header; then_ = next; else_ }; span } ] ->
+  | [ { Typed.kind = If { header; then_ = next; else_ }; span } ] ->
       let rest = chain (within st span) exits leave header next else_ in
       choose (leaving st leave then_) [] @ rest
   | _ -> choose then_ (scope (stmts st exits else_))
@@ -1141,7 +1135,7 @@ and switch st exits around h clauses otherwise : Core.stmt =
         let unmatched = label st.supply in
         (unmatched, Some at)
   in
-  let dispatch : Core.stmt_desc =
+  let dispatch : Core.stmt_kind =
     Switch
       {
         value = selector;

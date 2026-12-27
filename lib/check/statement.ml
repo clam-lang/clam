@@ -28,7 +28,7 @@ let inferred_local (st : State.t) decl v =
       ignore (bind st (Variable.name v) (Ty.mutable_ Error));
       None
   | Some from ->
-      let e = Expression.value st (Some from) in
+      let e = Expression.value st ~within:(expr_span from) (Some from) in
       let slot = Interface.Elaborate.inferred st.elaborate decl ~from e.ty in
       typed_local v (bind st (Variable.name v) slot) slot (Some e)
 
@@ -73,18 +73,18 @@ let locals st = function
 
 (* Statements that are written as the node. One with no tokens has been
    reported. *)
-let of_node node descs : Typed.stmt list =
+let of_node node kinds : Typed.stmt list =
   match span node with
-  | Some span -> List.map (fun desc : Typed.stmt -> { desc; span }) descs
+  | Some span -> List.map (fun kind : Typed.stmt -> { kind; span }) kinds
   | None -> []
 
 let declared locals : Typed.stmt list =
   List.map
-    (fun (l : Typed.local) : Typed.stmt -> { desc = Local l; span = l.span })
+    (fun (l : Typed.local) : Typed.stmt -> { kind = Local l; span = l.span })
     locals
 
-let load_variable ({ symbol; ty; qualifiers; _ } : Typed.local) =
-  typed (Load { place = Variable symbol; qualifiers }) ty
+let load_variable ({ symbol; ty; qualifiers; span; _ } : Typed.local) =
+  typed span (Load { place = Variable symbol; qualifiers }) ty
 
 let variable_condition st h
     ({ symbol; ty; initializer_; _ } as variable : Typed.local) =
@@ -94,11 +94,11 @@ let variable_condition st h
         | Slice _ ),
         _ ) ->
         report_at st (span h) (fun span -> Errors.not_a_condition span ty);
-        invalid
+        invalid (node_span h)
     | _, None ->
         report_at st (span h) (fun span ->
             Errors.unset span (Symbol.name symbol) ty);
-        invalid
+        invalid (node_span h)
     | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _
         | Nullptr | Enum _ | Error ),
         Some _ ) ->
@@ -114,15 +114,15 @@ let header st h : Typed.header * Expression.outcomes =
   let condition, outcomes =
     match (Cond_header.condition h, List.rev declared) with
     | None, last :: _ -> variable_condition st h last
-    | e, _ -> Expression.condition st e
+    | e, _ -> Expression.condition st ~within:(node_span h) e
   in
   ({ declared; condition }, outcomes)
 
-let header_opt st h =
+let header_opt st h ~within =
   match h with
   | Some h -> header st h
   | None ->
-      let condition, outcomes = Expression.condition st None in
+      let condition, outcomes = Expression.condition st ~within None in
       ({ declared = []; condition }, outcomes)
 
 let compound_operator op =
@@ -131,7 +131,7 @@ let compound_operator op =
   | None -> failwith "a compound assignment that is not arithmetic"
 
 let compound_assignment st op ~at ~target (lhs : Expression.side) rhs :
-    Typed.stmt_desc list =
+    Typed.stmt_kind list =
   Expression.operation st op lhs rhs ~at
   |> Option.fold ~none:[]
        ~some:(fun ({ rhs; computed_in; _ } : Expression.operation) ->
@@ -139,23 +139,23 @@ let compound_assignment st op ~at ~target (lhs : Expression.side) rhs :
          let compound = Some { Typed.op; at; target_ty; computed_in } in
          [ Typed.Assign { target; compound; value = rhs } ])
 
-let assign st written (target : Typed.access) ty op ~at value :
-    Typed.stmt_desc list =
+let assign st written (target : Typed.access) ty op ~at ~within value :
+    Typed.stmt_kind list =
   match (op : assign_op) with
   | Assign ->
       let at =
         Option.and_then (fun e -> Cst.Node.span (expr_syntax e)) value
         |> Option.value ~default:at
       in
-      let value = Expression.sub st ~expected:ty value in
+      let value = Expression.sub st ~within ~expected:ty value in
       let value = Expression.stored target.place value ~at in
       [ Assign { target; compound = None; value } ]
   | Compound op ->
-      let found = Expression.infer st value in
+      let found = Expression.infer st ~within value in
       value
       |> Option.fold ~none:[] ~some:(fun value ->
           compound_assignment st (compound_operator op) ~at ~target
-            { written; value = typed (Load target) ty }
+            { written; value = typed (expr_span written) (Load target) ty }
             { written = value; value = found })
 
 (* [op=] reads its target first, and [=] does not. *)
@@ -165,21 +165,21 @@ let assign_target st op target =
   | Compound _ -> Expression.changed st target
 
 let assignment st s =
-  let value = Assign_stmt.value s in
+  let value = Assign_stmt.value s and within = node_span s in
   match (Assign_stmt.target s, Assign_stmt.op s) with
   | Some target, Some op ->
       let assignment =
         match assign_target st op target with
         | Some (access, ty) ->
-            assign st target access ty op ~at:(operator_span s) value
+            assign st target access ty op ~at:(operator_span s) ~within value
         | None ->
-            ignore (Expression.sub st ~expected:Error value);
+            ignore (Expression.sub st ~within ~expected:Error value);
             []
       in
       assigned st (Uses.named st.resolved target);
       of_node s assignment
   | _ ->
-      ignore (Expression.sub st ~expected:Error value);
+      ignore (Expression.sub st ~within ~expected:Error value);
       []
 
 let returned st s ~(result : Ty.t) : Typed.expr option =
@@ -373,9 +373,11 @@ let selection st h : Typed.local list * Cases.operand =
     | None, { symbol; ty; initializer_ = None; _ } :: _ ->
         report_at st (span h) (fun span ->
             Errors.unset span (Symbol.name symbol) ty);
-        { value = invalid; qualifiers = None }
+        { value = invalid (node_span h); qualifiers = None }
     | e, _ ->
-        let value, qualifiers = Expression.selection st e in
+        let value, qualifiers =
+          Expression.selection st ~within:(node_span h) e
+        in
         { value; qualifiers }
   in
   (declared, operand)
@@ -383,17 +385,12 @@ let selection st h : Typed.local list * Cases.operand =
 let switchable st h ({ value; _ } as operand : Cases.operand) : Cases.operand =
   match value.ty with
   | Integer _ | Bool ->
-      let value =
-        span h
-        |> Option.fold ~none:invalid ~some:(fun at ->
-            Expression.promote value ~at)
-      in
-      { operand with value }
+      { operand with value = Expression.promote value ~at:(node_span h) }
   | Enum _ | Enum_union _ | Error -> operand
   | ( Floating _ | Void | Pointer _ | Optional _ | Nullptr | Function _
     | Struct _ | Union _ | Abstract _ | Array _ | Slice _ ) as ty ->
       report_at st (span h) (fun span -> Errors.not_switchable span ty);
-      { operand with value = invalid }
+      { operand with value = invalid (node_span h) }
 
 (* The end of a clause leads to the next one, so `[[fallthrough]];` only says
    that it is meant. *)
@@ -437,7 +434,7 @@ let for_item st : for_item -> Typed.stmt list = function
   | Item_expr e ->
       Cst.Node.span (expr_syntax e)
       |> Option.map (fun span : Typed.stmt ->
-          { desc = Expr (Expression.infer st (Some e)); span })
+          { kind = Expr (Expression.infer_present st e); span })
       |> Option.to_list
   | Item_assign s -> assignment st s
 
@@ -453,7 +450,8 @@ and named_stmt st context ~name s : Typed.stmt list =
   | Stmt_block b -> of_node b [ Typed.Block (block st context b) ]
   | Stmt_return s -> return st context s
   | Stmt_expr s ->
-      of_node s [ Typed.Expr (Expression.infer st (Expr_stmt.expr s)) ]
+      let e = Expr_stmt.expr s in
+      of_node s [ Typed.Expr (Expression.infer st ~within:(node_span s) e) ]
   | Stmt_assign s -> assignment st s
   | Stmt_if s -> of_node s [ if_ st context s ]
   | Stmt_while s -> of_node s [ while_ st context ~name s ]
@@ -504,8 +502,10 @@ and defer st context ~ends s rest =
   Deferred.conclude st deferred;
   rest @ at_end
 
-and if_ st context s : Typed.stmt_desc =
-  let header, { Expression.holds; fails } = header_opt st (If_stmt.header s) in
+and if_ st context s : Typed.stmt_kind =
+  let header, { Expression.holds; fails } =
+    header_opt st (If_stmt.header s) ~within:(node_span s)
+  in
   let then_, else_ =
     Flow.branch st.flow
       (holds, fun () -> body_of st context ~of_:(then_body s) (If_stmt.then_ s))
@@ -513,24 +513,28 @@ and if_ st context s : Typed.stmt_desc =
   in
   If { header; then_; else_ }
 
-and while_ st context ~name s : Typed.stmt_desc =
+and while_ st context ~name s : Typed.stmt_kind =
   in_loop st context ~name s @@ fun label ~next:_ ~leave context ->
-  let header, outcomes = header_opt st (While_stmt.header s) in
+  let header, outcomes =
+    header_opt st (While_stmt.header s) ~within:(node_span s)
+  in
   loop_while st leave header.condition outcomes;
   let body = body_of st context ~of_:Other_body (While_stmt.body s) in
   Flow.stop st.flow;
   Typed.While { label; header; body }
 
-and do_ st context ~name s : Typed.stmt_desc =
+and do_ st context ~name s : Typed.stmt_kind =
   in_loop st context ~name s @@ fun label ~next ~leave context ->
   let body = body_of st context ~of_:Other_body (Do_stmt.body s) in
   Flow.arrive st.flow next;
-  let { Typed.condition; _ }, outcomes = header_opt st (Do_stmt.header s) in
+  let { Typed.condition; _ }, outcomes =
+    header_opt st (Do_stmt.header s) ~within:(node_span s)
+  in
   loop_while st leave condition outcomes;
   Flow.stop st.flow;
   Typed.Do { label; body; condition }
 
-and for_ st context ~name s : Typed.stmt_desc =
+and for_ st context ~name s : Typed.stmt_kind =
   let init : Typed.stmt list =
     match For_stmt.init s with
     | Some (For_declaration decl) -> declared (locals st decl)
@@ -541,7 +545,9 @@ and for_ st context ~name s : Typed.stmt_desc =
   let condition =
     For_stmt.condition s
     |> Option.map (fun e ->
-        let condition, outcomes = Expression.condition st (Some e) in
+        let condition, outcomes =
+          Expression.condition st ~within:(expr_span e) (Some e)
+        in
         loop_while st leave condition outcomes;
         condition)
   in
@@ -551,7 +557,7 @@ and for_ st context ~name s : Typed.stmt_desc =
   Flow.stop st.flow;
   Typed.For { label; init; condition; step; body }
 
-and loop st context ~name s : Typed.stmt_desc =
+and loop st context ~name s : Typed.stmt_kind =
   in_loop st context ~name s @@ fun label ~next:_ ~leave:_ context ->
   let body =
     Loop_stmt.body s |> Option.fold ~none:[] ~some:(block st context)
@@ -581,14 +587,15 @@ and loop_while (st : State.t) leave condition
     Flow.goto st.flow leave);
   Flow.go_on st.flow holds
 
-and switch st context ~name s : Typed.stmt_desc =
+and switch st context ~name s : Typed.stmt_kind =
   let label = new_label st in
   let clauses = Switch_stmt.clauses s in
   let header, operand, otherwise_at =
     match Switch_stmt.header s with
     | None ->
-        let none : Cases.operand = { value = invalid; qualifiers = None } in
-        ({ Typed.declared = []; condition = invalid }, none, None)
+        let value = invalid (node_span s) in
+        let none : Cases.operand = { value; qualifiers = None } in
+        ({ Typed.declared = []; condition = value }, none, None)
     | Some h ->
         let declared, operand = selection st h in
         let operand = switchable st h operand in
