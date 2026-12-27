@@ -24,4 +24,5 @@
   core
   core_check
   lower
-  c_backend))
+  c_backend
+  c_warnings))

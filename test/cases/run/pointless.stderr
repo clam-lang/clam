@@ -1,0 +1,8 @@
+warning: function always calls itself
+    ┌─ pointless.clm:5:5
+  5 │  int forever(int n) { return forever(n + 1); }
+    │      ^^^^^^^ never returns
+warning: comparison always has the same result
+    ┌─ pointless.clm:8:27
+  8 │  bool same(int x) { return x == x; }
+    │                            ^^^^^^ 

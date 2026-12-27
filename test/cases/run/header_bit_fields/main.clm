@@ -9,7 +9,7 @@ int main() {
     f.on = true;
     f.wide = 0xffffffffff;
     f.last = 'x';
-    c::printf(c"%d %d %d %llx %c\n", f.level, f.color, f.small, f.wide, f.last);
+    c::printf(c"%d %d %d %llx %c\n", f.level, f.color, f.small, (unsigned long long)f.wide, f.last);
     c::printf(c"%d\n", (int)(f.color == own::WHITE));
     own::port p = { 1, 2, 3, .disposition = 4, .`type` = 5 };
     c::printf(c"%u %u\n", p.disposition, p.`type`);

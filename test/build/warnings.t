@@ -24,6 +24,23 @@ A warning is shown by each command, whether or not its module is compiled again:
   $ clam run main.clm 2>&1 | grep -c '^warning'
   1
 
+What clang finds in the C is shown by `check` too, and by a build after it:
+
+  $ cat > recursive.clm <<EOF
+  > int f(int n) { return f(n); }
+  > int main() { return 0; }
+  > EOF
+  $ clam check recursive.clm
+  warning: function always calls itself
+      ┌─ recursive.clm:1:5
+    1 │  int f(int n) { return f(n); }
+      │      ^ never returns
+  $ clam build recursive.clm
+  warning: function always calls itself
+      ┌─ recursive.clm:1:5
+    1 │  int f(int n) { return f(n); }
+      │      ^ never returns
+
 With an error in the same module it is shown once, and with one in another too:
 
   $ echo 'int bad() { return x; }' >> other.clm

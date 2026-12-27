@@ -1,0 +1,17 @@
+// What clang finds in the C is shown where the module has it. What is deferred
+// is in the C twice here, and is shown once.
+module c = #include "<stdio.h>";
+
+bool texts() { return c"a" == c"a"; }
+
+int main() {
+    long count = 1;
+    defer c::printf(c"%d\n", count);
+    count = count;
+    if (texts() && count == 2) return 1;
+    c::printf(c"%d\n", 1, 2);
+    const char* format = c"x\n";
+    c::printf(format);
+    c::printf(c"%d\n", 3);
+    return 0;
+}

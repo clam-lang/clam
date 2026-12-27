@@ -390,17 +390,20 @@ let analyse options ~open_files path =
   | Implementation -> analyse_implementation st path
 
 (* For a file that is finished, whose other diagnostics stay. *)
-let entry_error ?notes st ({ path; _ } : parsed) message =
-  let error = Source.Diagnostic.file_error ?notes message in
+let add_diagnostics st ({ path; _ } : parsed) diagnostics =
   let add (s : source) =
     if Path.equal s.path path then
       {
         s with
-        diagnostics = Source.Diagnostic.sort_by_position (error :: s.diagnostics);
+        diagnostics =
+          Source.Diagnostic.sort_by_position (diagnostics @ s.diagnostics);
       }
     else s
   in
-  st.read <- List.map add st.read;
+  st.read <- List.map add st.read
+
+let entry_error ?notes st parsed message =
+  add_diagnostics st parsed [ Source.Diagnostic.file_error ?notes message ];
   None
 
 (* A module becomes one C file, which includes all the headers that it uses. *)
@@ -499,14 +502,31 @@ let lower options path =
   generate st path
   |> Option.map (fun (_, core) -> { core; files = files_read st })
 
+(* Asking the C compiler for its directories takes longer than the rest, so it is
+   only done for C that includes headers. *)
+let configuration_for st (core : Core.t) : C_headers.configuration =
+  match core.headers with
+  | [] -> { include_paths = []; system_paths = []; defines = [] }
+  | _ :: _ -> header_configuration st
+
+(* The C is made here, so what clang finds in it is about the program. *)
+let emit st { module_; _ } core ~rest =
+  let root = Fs.working_directory () in
+  let { C_backend.text; source_map } = C_backend.emit ~root core in
+  let c = text ^ rest in
+  C_warnings.diagnostics
+    (configuration_for st core)
+    ~root ~header:C_backend.header source_map c
+  |> add_diagnostics st module_.parsed;
+  c
+
 let compile options role path =
   start options @@ fun st ->
   generate st path
   |> Option.and_then (fun (checked, core) ->
       role_text st checked role
       |> Option.map (fun rest ->
-          let emitted = C_backend.emit ~root:(Fs.working_directory ()) core in
-          { c = emitted.text ^ rest; files = files_read st }))
+          { c = emit st checked core ~rest; files = files_read st }))
 
 let runtime = C_backend.runtime target
 let header = C_backend.header
