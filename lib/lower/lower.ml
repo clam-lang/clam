@@ -144,7 +144,7 @@ let constant_value value : Core.rvalue = Use (Constant value)
 
 (* A value whose parts are values that are inside others. *)
 let rec laid_out st values : Typed.layout -> Core.rvalue Build.t = function
-  | Value_at index -> return (use values.(index))
+  | Value_at index -> pure (use values.(index))
   | Struct_of (id, parts) ->
       let+ parts = all (List.map (laid_out_part st values) parts) in
       Core.Aggregate (Make_struct (Adt id, parts))
@@ -183,7 +183,7 @@ let nothing : Core.constant = Zero Void
 
 (* A `volatile` read is an effect, which happens once and in order. *)
 let read st place : Ty.volatility -> Core.operand Build.t = function
-  | Stable -> return (Core.Load place)
+  | Stable -> pure (Core.Load place)
   | Volatile ->
       let local = temporary st.supply (Core_type.of_place place) in
       let+ () = emit (Read_volatile (local, place)) in
@@ -207,7 +207,7 @@ let is_not_zero value : Core.rvalue =
 
 let truth st value =
   match Core_type.of_rvalue value with
-  | Bool -> return value
+  | Bool -> pure value
   | Integer _ | Floating _ | Pointer _ | Void | Function_pointer _ | Adt _
   | Abstract _ | Array _ | Slice _ ->
       let+ value = Build.operand st.supply value in
@@ -237,7 +237,7 @@ let one (t : Ty.t) =
 
 (* C's cast from one type to another. *)
 let convert st (from : Ty.t) (into : Ty.t) value ~at =
-  if ty from = ty into then return value
+  if ty from = ty into then pure value
   else
     let+ value = Build.operand st.supply value in
     match (from, into) with
@@ -257,7 +257,7 @@ let stored st (target : Typed.place) t ~computed_in result ~at =
       let+ value = Build.operand st.supply value in
       in_range st t range value ~at
   | Member (_, { range = None; _ }) | Variable _ | Deref _ | Element _ ->
-      return value
+      pure value
 
 let floating_operator op =
   match Floating.operator op with
@@ -430,8 +430,8 @@ let hold_sequence st sequence =
 (* Optional pointers are pointers here, and a null is of every type. *)
 let coerce st from into (value : Core.rvalue) =
   match value with
-  | Use (Constant (Null _)) -> return (constant_value (Null (ty into)))
-  | _ when ty from = ty into -> return value
+  | Use (Constant (Null _)) -> pure (constant_value (Null (ty into)))
+  | _ when ty from = ty into -> pure value
   | _ ->
       let+ value = Build.operand st.supply value in
       Core.Cast (ty into, value)
@@ -472,12 +472,12 @@ and place_of st e =
 
 and used st (e : Typed.expr) =
   match e.desc with
-  | Int value -> return (constant_value (integer e.ty value))
-  | Floating value -> return (constant_value (floating e.ty value))
-  | Bool b -> return (constant_value (Bool_value b))
-  | Null -> return (constant_value (Null (ty e.ty)))
-  | Function symbol -> return (constant_value (pointer_to_function st symbol))
-  | Text units -> return (text e.ty units)
+  | Int value -> pure (constant_value (integer e.ty value))
+  | Floating value -> pure (constant_value (floating e.ty value))
+  | Bool b -> pure (constant_value (Bool_value b))
+  | Null -> pure (constant_value (Null (ty e.ty)))
+  | Function symbol -> pure (constant_value (pointer_to_function st symbol))
+  | Text units -> pure (text e.ty units)
   | Load { place = p; qualifiers = { volatility; _ } } ->
       let* place = place st p in
       let+ value = read st place volatility in
@@ -493,7 +493,7 @@ and used st (e : Typed.expr) =
   | Elements elements ->
       let+ array = make_array st e.ty elements in
       Core.Aggregate array
-  | Zeroes -> return (constant_value (Zero (ty e.ty)))
+  | Zeroes -> pure (constant_value (Zero (ty e.ty)))
   | Slice_literal elements -> slice_literal st e.ty elements
   | Element_of { array; index; at } -> element_of st array index ~at
   | Part { base; low; high; at } -> part st e.ty base low high ~at
@@ -523,11 +523,11 @@ and used st (e : Typed.expr) =
   | And (a, b) ->
       let a = truth_of st a in
       let b = truth_of st b in
-      select st a ~then_:b ~else_:(return (constant_value (Bool_value false)))
+      select st a ~then_:b ~else_:(pure (constant_value (Bool_value false)))
   | Or (a, b) ->
       let a = truth_of st a in
       let b = truth_of st b in
-      select st a ~then_:(return (constant_value (Bool_value true))) ~else_:b
+      select st a ~then_:(pure (constant_value (Bool_value true))) ~else_:b
   | Conditional { condition; then_; else_ } ->
       let condition = truth_of st condition in
       let then_ = rvalue st then_ in
@@ -540,8 +540,8 @@ and used st (e : Typed.expr) =
   | Default { value; default } ->
       let* value = operand st value in
       select st
-        (return (is_not_zero value))
-        ~then_:(return (use value))
+        (pure (is_not_zero value))
+        ~then_:(pure (use value))
         ~else_:(rvalue st default)
   | Step { target; direction; value; at } ->
       step st e.ty target direction value ~at
@@ -553,7 +553,7 @@ and used st (e : Typed.expr) =
   | Invalid -> failwith "an expression that was reported reached Lower"
 
 and place st : Typed.place -> Core.place Build.t = function
-  | Variable symbol -> return (variable_place st symbol)
+  | Variable symbol -> pure (variable_place st symbol)
   | Deref pointer ->
       let+ pointer = place_of st pointer in
       project pointer [ Deref ]
@@ -569,7 +569,7 @@ and element st base (index : Typed.expr) ~at =
   let* i = i in
   let* i =
     match sequence_length sequence with
-    | None -> return i
+    | None -> pure i
     | Some limit ->
         Build.operand st.supply (check st Index index.ty i ~limit ~at)
   in
@@ -605,20 +605,20 @@ and part_of_slice st slice part =
 and part st t base low high ~at =
   let supply = st.supply in
   let bound = function
-    | None -> return None
+    | None -> pure None
     | Some (e : Typed.expr) ->
         let+ value = operand st e in
         Some (e.ty, value)
   in
   let hold_bound = function
-    | None -> return None
+    | None -> pure None
     | Some (ty, value) ->
         let+ value = hold supply value in
         Some (ty, value)
   in
   let checked kind bound ~limit ~default =
     match bound with
-    | None -> return default
+    | None -> pure default
     | Some (ty, value) ->
         Build.operand supply (check st kind ty value ~limit ~at)
   in
@@ -644,7 +644,7 @@ and part st t base low high ~at =
   in
   let* length =
     match low with
-    | None -> return high_end
+    | None -> pure high_end
     | Some _ ->
         Build.operand supply
           (Arith
@@ -722,7 +722,7 @@ and make_case st t case payload =
   in
   let+ payload =
     match payload with
-    | None -> return (Core.Constant nothing)
+    | None -> pure (Core.Constant nothing)
     | Some payload -> operand st payload
   in
   Core.Aggregate
@@ -822,7 +822,7 @@ let local st
   let local = bind st symbol ty in
   let* () = emit (Declare (local, None)) in
   match initializer_ with
-  | None -> return ()
+  | None -> pure ()
   | Some e ->
       let* value = rvalue st e in
       write st (place_of_local local) value volatility
@@ -855,7 +855,7 @@ let locate_union st (e : Typed.expr) =
       let* at = place st p in
       let* at = hold_place st.supply at in
       match volatility with
-      | Stable -> return { at; read_from = at }
+      | Stable -> pure { at; read_from = at }
       | Volatile ->
           let* copy = read st at volatility in
           let+ read_from = Build.place st.supply copy in
@@ -983,7 +983,7 @@ let leaving label body : Core.stmt list =
 let leave_unless label condition =
   stmts
     (let* condition = condition in
-     if_ condition ~then_:(return ()) ~else_:(emit (Break label)))
+     if_ condition ~then_:(pure ()) ~else_:(emit (Break label)))
 
 type clause = {
   entry : Core.label;  (** of the block that the body comes after *)

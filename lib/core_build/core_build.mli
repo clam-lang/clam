@@ -3,7 +3,7 @@
 
 type 'a t
 
-val return : 'a -> 'a t
+val pure : 'a -> 'a t
 val ( let* ) : 'a t -> ('a -> 'b t) -> 'b t
 val ( let+ ) : 'a t -> ('a -> 'b) -> 'b t
 

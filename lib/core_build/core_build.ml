@@ -9,7 +9,7 @@ type 'a t = {
   value : 'a;
 }
 
-let return value = { code = Nothing; writes = false; value }
+let pure value = { code = Nothing; writes = false; value }
 
 let both a b =
   match (a, b) with
@@ -33,7 +33,7 @@ let all list =
     let+ rest = rest in
     item :: rest
   in
-  List.fold_right add list (return [])
+  List.fold_right add list (pure [])
 
 let stmts { code; _ } =
   let rec add code rest =
@@ -133,21 +133,21 @@ let declare supply rvalue =
   local
 
 let operand supply = function
-  | Use operand -> return operand
+  | Use operand -> pure operand
   | rvalue ->
       let+ local = declare supply rvalue in
       Load (place_of_local local)
 
 let place supply = function
-  | Load place -> return place
+  | Load place -> pure place
   | Constant _ as operand ->
       let+ local = declare supply (Use operand) in
       place_of_local local
 
 let index supply = function
   | Constant (Integer_value { ty; value }) ->
-      return (Index_constant { ty; value })
-  | Load { root = Local local; projections = [] } -> return (Index_local local)
+      pure (Index_constant { ty; value })
+  | Load { root = Local local; projections = [] } -> pure (Index_local local)
   | operand ->
       let+ local = declare supply (Use operand) in
       Index_local local
@@ -155,15 +155,15 @@ let index supply = function
 (* Order *)
 
 let hold supply = function
-  | Constant _ as operand -> return operand
-  | Load place as operand when is_fixed place -> return operand
+  | Constant _ as operand -> pure operand
+  | Load place as operand when is_fixed place -> pure operand
   | Load _ as operand ->
       let+ local = declare supply (Use operand) in
       Load (place_of_local local)
 
 let hold_index supply = function
-  | index when is_fixed_index index -> return index
-  | Index_constant _ as index -> return index
+  | index when is_fixed_index index -> pure index
+  | Index_constant _ as index -> pure index
   | Index_local local ->
       let+ held = declare supply (Use (Load (place_of_local local))) in
       Index_local held
@@ -175,7 +175,7 @@ let hold_projection supply = function
   | Pointed_element index ->
       let+ index = hold_index supply index in
       Pointed_element index
-  | (Deref | Member _ | Tag _ | Payload _) as projection -> return projection
+  | (Deref | Member _ | Tag _ | Payload _) as projection -> pure projection
 
 (* The steps to the last pointer that is followed, and those from there. *)
 let split_at_pointer projections =
@@ -212,4 +212,4 @@ let in_order supply operands =
     let+ later = later in
     operand :: later
   in
-  List.fold_right add operands (return [])
+  List.fold_right add operands (pure [])
