@@ -79,7 +79,7 @@ and of_option : 'a. ('a -> ty list) -> 'a option -> ty list =
  fun f -> Option.fold ~none:[] ~some:f
 
 let of_function { params; result; body; _ } =
-  (result :: List.map (fun (param : local) -> param.ty) params) @ of_stmts body
+  (result :: List.map (fun { local; _ } -> local.ty) params) @ of_stmts body
 
 let of_import = function
   | Import_variable (_, ty) -> [ ty ]

@@ -122,6 +122,11 @@ let pp_local naming ppf ({ index; name; _ } : local) =
 let pp_declared naming ppf (local : local) =
   Format.fprintf ppf "%a %a" (pp_ty naming) local.ty (pp_local naming) local
 
+let pp_param naming ppf { local; is_restrict } =
+  Format.fprintf ppf "%a%s %a" (pp_ty naming) local.ty
+    (if is_restrict then " restrict" else "")
+    (pp_local naming) local
+
 let pp_member_name ppf ({ index; name; _ } : member) =
   match name with
   | Some name -> Format.pp_print_string ppf name
@@ -445,7 +450,7 @@ let pp_variable naming ppf ({ symbol; ty; value } : variable) =
     (pp_static naming) value
 
 let pp_function module_ globals ppf { symbol; params; result; body } =
-  let locals = params @ declared body in
+  let locals = List.map (fun { local; _ } -> local) params @ declared body in
   let names = List.filter_map (fun ({ name; _ } : local) -> name) locals in
   let naming =
     Repeated
@@ -456,7 +461,7 @@ let pp_function module_ globals ppf { symbol; params; result; body } =
   in
   Format.fprintf ppf "%a %a(%a) %a" (pp_ty naming) result (pp_symbol naming)
     symbol
-    (pp_commas (pp_declared naming))
+    (pp_commas (pp_param naming))
     params (pp_body naming) body
 
 let pp_field naming ppf = function

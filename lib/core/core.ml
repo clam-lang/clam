@@ -228,9 +228,16 @@ type stmt =
   | Block of stmt list
   | Return of operand
 
+type param = {
+  local : local;
+  is_restrict : bool;
+      (** as C's `restrict`, which only a [Pointer] can be. For a C compiler to
+          optimize with. *)
+}
+
 type fn = {
   symbol : Symbol.t;
-  params : local list;
+  params : param list;
   result : ty;
   body : stmt list;  (** Its end is only reached if [result] is [Void]. *)
 }

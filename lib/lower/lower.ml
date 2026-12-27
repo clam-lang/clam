@@ -1164,10 +1164,19 @@ and constants st t cases =
 
 (* Declarations *)
 
-let param st ({ symbol; ty = t } : Typed.param) =
-  match symbol with
-  | Some symbol -> bind st symbol t
-  | None -> temporary st.supply (ty t)
+(* An array is a struct in C, so one of `restrict` pointers is not `restrict`. *)
+let is_restrict (aliasing : Ty.aliasing) (ty : Core.ty) =
+  match (aliasing, ty) with
+  | Restrict, Pointer _ -> true
+  | (Restrict | May_alias), _ -> false
+
+let param st ({ symbol; ty = t; aliasing } : Typed.param) : Core.param =
+  let local =
+    match symbol with
+    | Some symbol -> bind st symbol t
+    | None -> temporary st.supply (ty t)
+  in
+  { local; is_restrict = is_restrict aliasing local.ty }
 
 let function_ st ({ symbol; params; result; body } : Typed.fn) : Core.fn =
   ignore (global st symbol);

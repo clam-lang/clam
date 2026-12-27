@@ -371,6 +371,11 @@ let pp_params tags ppf { params; is_variadic; result = _ } =
 let pp_declaration tags ppf (local : local) =
   Format.fprintf ppf "%a %a" (pp_ty tags) local.ty pp_local local
 
+let pp_param tags ppf { local; is_restrict } =
+  Format.fprintf ppf "%a%s %a" (pp_ty tags) local.ty
+    (if is_restrict then " restrict" else "")
+    pp_local local
+
 (* Those after the last parameter are variable arguments. *)
 let rec with_types params args =
   match (params, args) with
@@ -564,7 +569,7 @@ let pp_type_definition tags ppf (aggregate : Aggregates.t) =
 
 let pp_function tags ppf { symbol; params; result; body } =
   Format.fprintf ppf "@,%a %a(%a) %a@," (pp_result tags) result pp_native symbol
-    (C_print.pp_commas (pp_declaration tags))
+    (C_print.pp_commas (pp_param tags))
     params (pp_block tags) body
 
 let pp_all pp ppf list = List.iter (pp ppf) list

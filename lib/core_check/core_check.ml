@@ -459,8 +459,17 @@ and switch env value cases =
   List.concat_map (fun (constants, _) -> constants) cases
   |> List.iter (fun constant -> expect ty (operand env (Constant constant)))
 
+let param { local; is_restrict } =
+  let ty = declared local in
+  (match ty with
+  | Pointer _ -> ()
+  | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
+  | Abstract _ | Array _ | Slice _ ->
+      if is_restrict then disagrees "a `restrict` parameter is not a pointer");
+  ty
+
 let function_ env ({ symbol; params; result; body } : fn) =
-  let types = List.map declared params in
+  let types = List.map param params in
   (match import_of env (Native symbol) with
   | Some (Import_function (_, signature)) ->
       arguments signature.params types ~extra:Not_allowed;
