@@ -65,7 +65,17 @@ let function_ st module_ decl : Typed.fn option =
       let sized_param p ty = sized st (Param.ty p) ty |> param st module_ p in
       let params = List.map2 sized_param (Fn_decl.params decl) params in
       let result = sized st (Fn_decl.result decl) result in
-      Some { symbol; params; result; body = body st ~result block; span }
+      let { Source.Span.stop; _ } = node_span block in
+      let closing_brace = Source.Span.make (stop - 1) stop in
+      Some
+        {
+          symbol;
+          params;
+          result;
+          body = body st ~result block;
+          span;
+          closing_brace;
+        }
   | _ -> None
 
 let constant st span value =

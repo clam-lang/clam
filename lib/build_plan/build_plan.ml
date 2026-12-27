@@ -94,7 +94,7 @@ let clamc_rules { compiler; options = { include_paths; defines; verify; _ }; _ }
   let features = if verify then [ "verify-intermediate-code" ] else [] in
   Format.asprintf
     {|rule clamc
-  command = %s $in -o $out --depfile $out.d --warnings $warnings --own-errors $role %s
+  command = %s -g $in -o $out --depfile $out.d --warnings $warnings --own-errors $role %s
   depfile = $out.d
   deps = gcc
   restat = 1
@@ -110,11 +110,13 @@ rule runtime
        (path_flags "I" include_paths @ flags "D" defines @ flags "f" features))
     compiler
 
-(* The macros of `-D` are in the C. *)
+(* The macros of `-D` are in the C. A build is a debug build, and `-O0` is given
+   as the `cc` of nix optimizes without it. A column would be that of the C, as
+   `#line` only gives a line. *)
 let cc_rule { options = { include_paths; _ }; _ } =
   Format.asprintf
     {|rule cc
-  command = cc %s -c $in -o $out -MD -MF $out.d
+  command = cc -g -gno-column-info -O0 %s -c $in -o $out -MD -MF $out.d
   depfile = $out.d
   deps = gcc
   description = cc $in

@@ -241,6 +241,7 @@ type fn = {
   result : Ty.t;
   body : stmt list;
   span : Span.t;  (** of its name *)
+  closing_brace : Span.t;
 }
 
 type variable = { symbol : Symbol.t; value : constant; span : Span.t }

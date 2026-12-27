@@ -1239,11 +1239,13 @@ let param st ({ symbol; slot = held } : Typed.param) =
   | Some symbol -> bind st symbol slot
   | None -> Build.local st.supply None slot
 
-let function_ st ({ symbol; params; result; body; span } : Typed.fn) : Core.fn =
+let function_ st
+    ({ symbol; params; result; body; span; closing_brace } : Typed.fn) : Core.fn
+    =
   ignore (global st symbol);
   let params = List.map (param st) params in
   let body = scope (stmts st Labels.empty body) in
-  { symbol; params; result = ty result; body; span }
+  { symbol; params; result = ty result; body; span; closing_brace }
 
 let variable st ({ symbol; value; span } : Typed.variable) : Core.variable =
   let _, slot = global_variable st symbol in

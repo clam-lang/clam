@@ -2,7 +2,12 @@
 
 type t
 
-val create : unit -> t
+type line_directives = { file : Path.t; lines : Source.Lines.t }
+(** The path and the lines of the module that the text is made from. *)
+
+val create : line_directives option -> t
+(** With [line_directives], a C compiler takes each line for the one of the
+    module that it was made from, as `#line` says so where it has to. *)
 
 val within : t -> Source.Span.t -> t
 (** Writes to the same text, what is made from that part of the source. *)
