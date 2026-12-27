@@ -147,7 +147,7 @@ let rec laid_out st values : Typed.layout -> Core.rvalue Build.t = function
   | Value_at index -> return (use values.(index))
   | Struct_of (id, parts) ->
       let+ parts = all (List.map (laid_out_part st values) parts) in
-      Core.Aggregate (Make_struct (id, parts))
+      Core.Aggregate (Make_struct (Adt id, parts))
   | Union_of (id, inside, part) ->
       let+ value = laid_out_part st values part in
       Core.Aggregate (Make_union { id; member = member inside; value })
@@ -282,12 +282,9 @@ let text (t : Ty.t) units : Core.rvalue =
       constant_value (Text { element; units })
   | Slice { ty = Integer element; _ } ->
       Aggregate
-        (Make_slice
-           {
-             element = Integer element;
-             pointer = Constant (Text { element; units });
-             length = Constant (constant_size (List.length units));
-           })
+        (Build.slice ~element:(Core.Integer element)
+           ~pointer:(Core.Constant (Text { element; units }))
+           ~length:(Core.Constant (constant_size (List.length units))))
   | _ -> failwith "a string literal of another type"
 
 (* The values of variables *)
@@ -353,12 +350,12 @@ let rec constant st (into : Core.ty) : Typed.constant -> Core.static = function
       let element = ty element in
       let pointer = first_of st element elements in
       let length : Core.static = Constant (constant_size length) in
-      Aggregate (Make_slice { element; pointer; length })
+      Aggregate (Build.slice ~element ~pointer ~length)
   | Struct_value values ->
       let id = adt_id into in
       let value_of (_, (field : Ty.field)) = constant st (ty field.slot.ty) in
       let values = List.map2 value_of (Ty.members st.structs id) values in
-      Aggregate (Make_struct (id, values))
+      Aggregate (Make_struct (into, values))
   | Union_value { member = m; value } ->
       let id = adt_id into in
       let value = constant st (field_ty st id m) value in
@@ -403,13 +400,14 @@ let check st kind (t : Ty.t) value ~limit ~at : Core.rvalue =
 
 let sequence_length : sequence -> Core.operand option = function
   | In_array { length; _ } -> Some (Constant (constant_size length))
-  | In_slice slice -> Some (Load (project slice [ Slice_length ]))
+  | In_slice slice -> Some (Load (Build.slice_length slice))
   | At_pointer _ -> None
 
 let element_place sequence index =
   match sequence with
   | In_array { array; _ } -> project array [ Element index ]
-  | In_slice slice -> project slice [ Slice_pointer; Pointed_element index ]
+  | In_slice slice ->
+      project (Build.slice_pointer slice) [ Pointed_element index ]
   | At_pointer pointer -> project pointer [ Pointed_element index ]
 
 (* The same elements, whatever is written later. *)
@@ -499,8 +497,8 @@ and used st (e : Typed.expr) =
   | Slice_literal elements -> slice_literal st e.ty elements
   | Element_of { array; index; at } -> element_of st array index ~at
   | Part { base; low; high; at } -> part st e.ty base low high ~at
-  | Length_of slice -> part_of_slice st slice Core.Slice_length
-  | Pointer_of slice -> part_of_slice st slice Core.Slice_pointer
+  | Length_of slice -> part_of_slice st slice Build.slice_length
+  | Pointer_of slice -> part_of_slice st slice Build.slice_pointer
   | Coerce inner ->
       let* value = rvalue st inner in
       coerce st inner.ty e.ty value
@@ -599,9 +597,9 @@ and element_of st (array : Typed.expr) index ~at =
   let+ i = Build.index st.supply i in
   use (Load (project (place_of_local local) [ Element i ]))
 
-and part_of_slice st slice projection =
+and part_of_slice st slice part =
   let+ slice = place_of st slice in
-  use (Load (project slice [ projection ]))
+  use (Load (part slice))
 
 (* The end is checked against the length, then the start against the end. *)
 and part st t base low high ~at =
@@ -662,7 +660,7 @@ and part st t base low high ~at =
   let+ pointer =
     Build.operand supply (Address_of (element_place sequence start))
   in
-  Core.Aggregate (Make_slice { element = ty (element_type t); pointer; length })
+  Core.Aggregate (Build.slice ~element:(ty (element_type t)) ~pointer ~length)
 
 and operands st list = in_order st.supply (List.map (operand st) list)
 
@@ -698,7 +696,7 @@ and slice_literal st t elements =
   match elements with
   | [] ->
       let pointer : Core.operand = Constant (Pointer_to_nothing element) in
-      return (Core.Aggregate (Make_slice { element; pointer; length }))
+      return (Core.Aggregate (Build.slice ~element ~pointer ~length))
   | _ :: _ ->
       let* array = make_array st t elements in
       let local = temporary st.supply (Core_type.of_rvalue (Aggregate array)) in
@@ -707,7 +705,7 @@ and slice_literal st t elements =
       let* () = emit (Assign (place, Aggregate array)) in
       let first = project place [ Element (constant_index 0) ] in
       let+ pointer = Build.operand st.supply (Address_of first) in
-      Core.Aggregate (Make_slice { element; pointer; length })
+      Core.Aggregate (Build.slice ~element ~pointer ~length)
 
 and make_members st values layout =
   let* values = operands st values in

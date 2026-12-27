@@ -7,6 +7,9 @@ val pointee : Core.ty -> Core.ty
 val element : Core.ty -> Core.ty
 (** Of an array or a slice. Raises for any other type. *)
 
+val slice_fields : Core.ty -> Core.field list
+(** The members of a slice of elements of the type. *)
+
 val signature : Core.ty -> Core.signature
 (** Of what a pointer to a function points to. Raises for any other type. *)
 

@@ -16,14 +16,12 @@ let of_constant : constant -> ty list = function
       []
 
 let of_aggregate (of_part : _ -> ty list) : _ aggregate -> ty list = function
-  | Make_struct (_, values) -> List.concat_map of_part values
+  | Make_struct (ty, values) -> ty :: List.concat_map of_part values
   | Make_union { value; _ } -> of_part value
   | Make_case { payload; _ } -> of_part payload
   | Make_array { element; values } ->
       Array { element; length = List.length values }
       :: List.concat_map of_part values
-  | Make_slice { element; pointer; length } ->
-      Slice element :: (of_part pointer @ of_part length)
 
 let rec of_static : static -> ty list = function
   | Constant constant -> of_constant constant

@@ -34,6 +34,14 @@ val label : supply -> Core.label
 val place_of_local : Core.local -> Core.place
 val project : Core.place -> Core.projection list -> Core.place
 
+(** {1 Slices} *)
+
+val slice_pointer : Core.place -> Core.place
+val slice_length : Core.place -> Core.place
+
+val slice :
+  element:Core.ty -> pointer:'part -> length:'part -> 'part Core.aggregate
+
 (** {1 Statements} *)
 
 val emit : Core.stmt -> unit t

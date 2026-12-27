@@ -80,12 +80,6 @@ let rec expect_value = function
   | Adt _ | Slice _ ->
       ()
 
-let expect_slice = function
-  | Slice _ -> ()
-  | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
-    | Adt _ | Abstract _ | Array _ ) as ty ->
-      expect_kind "a slice" ty
-
 let is_castable ~from ~into =
   match into with
   | Integer _ -> is_pointer from || is_integer from || from = Bool
@@ -102,8 +96,9 @@ let body env id =
 
 let body_of env = function
   | Adt id -> body env id
+  | Slice element -> Struct (Core_type.slice_fields element)
   | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
-    | Abstract _ | Array _ | Slice _ ) as ty ->
+    | Abstract _ | Array _ ) as ty ->
       expect_kind "a struct, a union, or an enum union" ty
 
 (* Whether the place is a bit-field, which the last projection says. *)
@@ -154,10 +149,10 @@ let expect_case env outer case ~tag ~payload:found ~check =
 let is_member = function Whole _ | Bits _ -> true | Padding _ -> false
 
 (* The fields that a struct has a value for. *)
-let fields env id =
-  match body env id with
+let fields env ty =
+  match body_of env ty with
   | Struct fields -> List.filter is_member fields
-  | Union _ | Enum_union _ -> expect_kind "a struct" (Adt id)
+  | Union _ | Enum_union _ -> expect_kind "a struct" ty
 
 let iter_pairs ~what f expected found =
   if List.compare_lengths expected found <> 0 then
@@ -220,7 +215,6 @@ let projection env outer = function
   | Tag ty ->
       let tag, _ = cases env outer in
       expect (Integer tag) (Integer ty)
-  | Slice_pointer | Slice_length -> expect_slice outer
   | Element index -> (
       expect_index (expect size) index;
       match outer with
@@ -269,9 +263,9 @@ let constant env = function
   | Zero ty -> expect_aggregate ty
 
 let aggregate env part = function
-  | Make_struct (id, values) ->
+  | Make_struct (ty, values) ->
       let values = List.map part values in
-      iter_pairs ~what:"members" expect_in_field (fields env id) values
+      iter_pairs ~what:"members" expect_in_field (fields env ty) values
   | Make_union { id; member; value } ->
       expect_member env (Adt id) member (part value)
   | Make_case { id; case; tag; payload } ->
@@ -279,9 +273,6 @@ let aggregate env part = function
           expect ty (part value))
   | Make_array { element; values } ->
       List.iter (fun value -> expect element (part value)) values
-  | Make_slice { element; pointer; length } ->
-      expect (Pointer element) (part pointer);
-      expect size (part length)
 
 let cast ~from ~into =
   if not (is_castable ~from ~into) then
@@ -349,9 +340,7 @@ let rvalue env e : ty =
 (* Whether it leads to a part that is known before the program starts. *)
 let is_known = function
   | Member _ | Element (Index_constant _) -> true
-  | Element (Index_local _)
-  | Deref | Tag _ | Payload _ | Slice_pointer | Slice_length | Pointed_element _
-    ->
+  | Element (Index_local _) | Deref | Tag _ | Payload _ | Pointed_element _ ->
       false
 
 let rec is_address_of_variable : static -> bool = function

@@ -179,6 +179,25 @@ let%expect_test "the cast of an address" =
   [%expect
     {| p#2: expected the address of a variable in `&(*(int[1]*)&s#1)[%9]` |}]
 
+let%expect_test "a slice is a struct" =
+  let src = "void f(int[] a) {}" in
+  let null = Constant (Null (Pointer (Integer int))) in
+  let slice values = Aggregate (Make_struct (Slice (Integer int), values)) in
+  let computing value _ = [ computed (Slice (Integer int)) value ] in
+  with_body src (computing (slice [ null; number Integer.size 0 ]));
+  [%expect {| ok |}];
+  with_body src (computing (slice [ null; number int 0 ]));
+  [%expect
+    {| f#0: expected `unsigned long`, found `int` in `(int[]){.ptr = nullptr, .len = 0}` |}];
+  with_body src (computing (slice [ null ]));
+  [%expect {| f#0: expected 2 members, found 1 in `(int[]){nullptr}` |}];
+  let member : member =
+    { index = 1; name = Some "len"; is_bit_field = false }
+  in
+  let projections = [ Member { member; ty = Integer int } ] in
+  with_body src (fun f -> [ Return (Load (first f ~projections)) ]);
+  [%expect {| f#0: expected `unsigned long`, found `int` in `a%0.len` |}]
+
 let%expect_test "the address of a bit-field" =
   let src = "type S = struct { unsigned b : 3; }; void f(S s) {}" in
   let member : member = { index = 0; name = Some "b"; is_bit_field = true } in
