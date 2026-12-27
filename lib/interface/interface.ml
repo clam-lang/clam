@@ -3,6 +3,7 @@ open Ast
 module Elaborate = Elaborate
 module Annotation = Annotation
 module Diagnostic = Source.Diagnostic
+module Diagnostics = Source.Diagnostics
 
 let empty =
   {
@@ -97,7 +98,11 @@ type definition = { name : string; written : type_; role : role }
 (** How far the definition of a type is. *)
 type progress = Waiting of definition | Being_defined | Defined of Ty.slot
 
-type types = { module_ : Modules.t; mutable progress : progress Symbol.Map.t }
+type types = {
+  module_ : Modules.t;
+  diagnostics : Diagnostics.t;
+  mutable progress : progress Symbol.Map.t;
+}
 
 let set types symbol progress =
   types.progress <- Symbol.Map.add symbol progress types.progress
@@ -131,16 +136,16 @@ let type_found types elaborate path found =
   let unknown = Ty.mutable_ Error in
   match (found, span path) with
   | Error diagnostic, _ ->
-      Elaborate.report elaborate diagnostic;
+      Diagnostics.report types.diagnostics diagnostic;
       unknown
   | Ok (Some ({ kind = Type; symbol; _ } : Modules.entity)), Some span ->
       let cyclic () =
-        Elaborate.report elaborate (defined_as_itself span);
+        Diagnostics.report types.diagnostics (defined_as_itself span);
         unknown
       in
       type_of types elaborate ~cyclic symbol
   | Ok (Some { kind = Function | Variable | Constant; _ }), Some span ->
-      Elaborate.report elaborate (not_a_type span);
+      Diagnostics.report types.diagnostics (not_a_type span);
       unknown
   | Ok _, _ -> unknown
 
@@ -245,7 +250,7 @@ let check_passed_to_c types elaborate declared decl =
            declared.values -> (
       match (settled types elaborate symbol, span written) with
       | { ty = Array _ as ty; _ }, Some span ->
-          Elaborate.report elaborate (array_in_c span ty)
+          Diagnostics.report types.diagnostics (array_in_c span ty)
       | _ -> ())
   | _ -> ()
 
@@ -253,6 +258,7 @@ let check_passed_to_c types elaborate declared decl =
 
 type state = {
   module_ : Modules.t;
+  diagnostics : Diagnostics.t;
   elaborate : Elaborate.t;
   mutable values : value Symbol.Map.t;
   mutable shared : (Source.Span.t * Ty.t) list;
@@ -260,8 +266,8 @@ type state = {
           members of every struct are known *)
 }
 
-let report st diagnostics =
-  List.iter (Elaborate.report st.elaborate) diagnostics
+let report st = Diagnostics.report st.diagnostics
+let report_all st = Diagnostics.report_all st.diagnostics
 
 (* What stands for two declarations that differ, so that neither the body of the
    function nor its uses are reported for the difference again. *)
@@ -286,7 +292,7 @@ let add_symbol st symbol span value =
   | None -> set value
   | Some earlier when agree earlier.kind value.kind -> ()
   | Some earlier ->
-      report st [ type_differs (Symbol.name symbol) span ~earlier:earlier.kind ];
+      report st (type_differs (Symbol.name symbol) span ~earlier:earlier.kind);
       set { earlier with kind = reconcile earlier.kind value.kind }
 
 let add st (token : Token.t option) value =
@@ -303,9 +309,8 @@ let linkage specifiers =
 (* C passes no array by value. *)
 let passed_to_c st node : Ty.t -> Ty.t = function
   | Array _ as ty ->
-      span node
-      |> Option.iter (fun span ->
-          Elaborate.report st.elaborate (array_in_c span ty));
+      Diagnostics.report_at st.diagnostics (span node) (fun span ->
+          array_in_c span ty);
       Error
   | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
     | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
@@ -328,13 +333,13 @@ let check_shared st =
   in
   let check (span, ty) =
     Ty.passed_in structs ty |> List.find_opt is_array
-    |> Option.iter (fun array -> report st [ array_in_callback span array ])
+    |> Option.iter (fun array -> report st (array_in_callback span array))
   in
   List.rev st.shared |> List.iter check
 
 let function_ st decl =
-  report st (Annotation.attributes (Fn_decl.attributes decl));
-  report st (Annotation.alignas (Fn_decl.alignas decl));
+  report_all st (Annotation.attributes (Fn_decl.attributes decl));
+  report_all st (Annotation.alignas (Fn_decl.alignas decl));
   let linkage = linkage (Fn_decl.specifiers decl) in
   let passed node ty =
     share st linkage node ty;
@@ -354,8 +359,8 @@ let function_ st decl =
     { kind = Function { params; result; is_variadic = false }; linkage }
 
 let variables st decl =
-  report st (Annotation.attributes (Var_decl.attributes decl));
-  report st (Annotation.alignas (Var_decl.alignas decl));
+  report_all st (Annotation.attributes (Var_decl.attributes decl));
+  report_all st (Annotation.alignas (Var_decl.alignas decl));
   let linkage = linkage (Var_decl.specifiers decl) in
   let variables = Var_decl.variables decl in
   let typed =
@@ -381,21 +386,27 @@ let declaration st = function
       function_ st decl
   | Decl_var decl -> variables st decl
   | Decl_attr decl ->
-      report st (Annotation.attributes (Attr_decl.attributes decl))
+      report_all st (Annotation.attributes (Attr_decl.attributes decl))
   | Decl_using decl ->
-      report st (Annotation.attributes (Using_decl.attributes decl))
+      report_all st (Annotation.attributes (Using_decl.attributes decl))
   | Decl_fn _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
   | Decl_module _ | Decl_module_type _ | Decl_error _ ->
       ()
 
 let read target module_ origin ~declared ~included ~constant file =
   let known = union declared included in
+  let diagnostics = Diagnostics.create () in
   let types : types =
-    { module_; progress = Symbol.Map.map (fun ty -> Defined ty) known.types }
+    {
+      module_;
+      diagnostics;
+      progress = Symbol.Map.map (fun ty -> Defined ty) known.types;
+    }
   in
   let elaborate =
-    Elaborate.create target (Modules.id module_) origin ~structs:known.structs
-      ~enums:known.enums ~constant ~name:(named types) ~tag:(tagged types)
+    Elaborate.create target (Modules.id module_) origin ~diagnostics
+      ~structs:known.structs ~enums:known.enums ~constant ~name:(named types)
+      ~tag:(tagged types)
   in
   let decls = File.decls file in
   let type_defs =
@@ -404,8 +415,7 @@ let read target module_ origin ~declared ~included ~constant file =
   in
   type_defs
   |> List.iter (fun decl ->
-      List.iter
-        (Elaborate.report elaborate)
+      Diagnostics.report_all diagnostics
         (Annotation.attributes (Type_def.attributes decl));
       add_definition types decl);
   (match (origin : Symbol.Body_id.origin) with
@@ -415,7 +425,7 @@ let read target module_ origin ~declared ~included ~constant file =
   List.iter (check_passed_to_c types elaborate declared) type_defs;
   let definition = settled types elaborate in
   let values = Symbol.Map.map (define_value definition) declared.values in
-  let st = { module_; elaborate; values; shared = [] } in
+  let st = { module_; diagnostics; elaborate; values; shared = [] } in
   List.iter (declaration st) decls;
   List.iter (enumerator st) (Elaborate.finish elaborate);
   check_shared st;
@@ -437,4 +447,4 @@ let read target module_ origin ~declared ~included ~constant file =
         is_own (Symbol.Body_id.module_ id))
   in
   ( { values = st.values; types; structs; enums },
-    Elaborate.diagnostics elaborate )
+    Diagnostics.to_list diagnostics )

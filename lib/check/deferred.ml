@@ -1,4 +1,5 @@
 module Diagnostic = Source.Diagnostic
+module Diagnostics = Source.Diagnostics
 module Span = Source.Span
 
 type exit = { at : Span.t option; found : Diagnostic.t list }
@@ -14,7 +15,7 @@ let create (st : State.t) check =
 
 let run_one (st : State.t) ~at deferred =
   if Flow.is_reachable st.flow then (
-    let body, found = State.collecting st deferred.check in
+    let body, found = Diagnostics.collecting st.diagnostics deferred.check in
     deferred.exits <- { at; found } :: deferred.exits;
     body)
   else []
@@ -24,7 +25,7 @@ let run st ~at deferred = List.concat_map (run_one st ~at) deferred
 let found_where_written (st : State.t) { check; reached; _ } =
   let here = Flow.here st.flow in
   Flow.go_on st.flow reached;
-  let _, found = State.collecting st check in
+  let _, found = Diagnostics.collecting st.diagnostics check in
   Flow.go_on st.flow here;
   found
 
@@ -70,6 +71,6 @@ let report_found st ~written exits =
 let conclude st deferred =
   let is_clean { found; _ } = List.is_empty found in
   match List.rev deferred.exits with
-  | [] -> List.iter (State.report st) (found_where_written st deferred)
+  | [] -> State.report_all st (found_where_written st deferred)
   | exits when List.for_all is_clean exits -> ()
   | exits -> report_found st ~written:(found_where_written st deferred) exits

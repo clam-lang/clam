@@ -42,8 +42,7 @@ let variables st decl =
       List.filter_map (inferred_local st decl) variables
 
 let local_type st decl =
-  List.iter (report st)
-    (Interface.Annotation.attributes (Type_def.attributes decl));
+  report_all st (Interface.Annotation.attributes (Type_def.attributes decl));
   match
     ( Option.bind (Type_def.name decl) (fun token ->
           Resolve.definition token st.resolved),
@@ -54,10 +53,8 @@ let local_type st decl =
 
 let locals st = function
   | Decl_var decl ->
-      List.iter (report st)
-        (Interface.Annotation.attributes (Var_decl.attributes decl));
-      List.iter (report st)
-        (Interface.Annotation.alignas (Var_decl.alignas decl));
+      report_all st (Interface.Annotation.attributes (Var_decl.attributes decl));
+      report_all st (Interface.Annotation.alignas (Var_decl.alignas decl));
       variables st decl
   | Decl_type decl ->
       local_type st decl;
@@ -392,7 +389,7 @@ let switchable st h ({ value; _ } as operand : Cases.operand) : Cases.operand =
    that it is meant. *)
 let attribute_declaration st context decl : Typed.stmt list =
   let meaning, diagnostics = Interface.Annotation.declaration decl in
-  List.iter (report st) diagnostics;
+  report_all st diagnostics;
   match (meaning, context.next) with
   | Nothing, _ -> []
   | Fallthrough _, Next_case ->
@@ -439,7 +436,7 @@ let rec stmt st context s : Typed.stmt list = named_stmt st context ~name:None s
 (* [name] is the label written before it, which only a loop or a `switch` can
    have. *)
 and named_stmt st context ~name s : Typed.stmt list =
-  List.iter (report st) (Interface.Annotation.attributes (attributes_before s));
+  report_all st (Interface.Annotation.attributes (attributes_before s));
   match s with
   | Stmt_decl (Decl_attr decl) -> attribute_declaration st context decl
   | Stmt_decl decl -> declared (locals st decl)
@@ -484,7 +481,7 @@ and stmts st context ~ends = function
 
 (* [rest] is what comes after it in its block. *)
 and defer st context ~ends s rest =
-  List.iter (report st)
+  report_all st
     (Interface.Annotation.attributes (stmt_attributes (Stmt_defer s)));
   let check () : Typed.stmt list =
     let body = Option.to_list (Defer_stmt.body s) in

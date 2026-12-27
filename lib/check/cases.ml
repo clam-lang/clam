@@ -58,8 +58,7 @@ let case_of st (ty : Ty.t) label :
       case_value st ~ty e |> Option.map (fun case -> (case, None, nothing))
 
 let read st ({ value = { ty; _ }; _ } : operand) node =
-  List.iter (report st)
-    (Interface.Annotation.attributes (Case_label.attributes node));
+  report_all st (Interface.Annotation.attributes (Case_label.attributes node));
   let found = Case_label.label node |> Option.and_then (case_of st ty) in
   match (found, span node) with
   | Some (case, binding, payload), Some span ->
