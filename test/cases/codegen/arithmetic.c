@@ -32,7 +32,7 @@ int clam_arithmetic_bits(int clam_13_a, unsigned char clam_14_count) {
     int clam_17_tmp = (8 ^ clam_16_tmp);
     int clam_18_tmp = (clam_15_tmp | clam_17_tmp);
     int clam_19_tmp = ((int)clam_14_count);
-    int clam_20_tmp = clam_shl_int(clam_18_tmp, clam_19_tmp, 4, 64);
+    int clam_20_tmp = clam_shl_int(clam_18_tmp, ((unsigned long long)clam_19_tmp), 4, 64);
     return clam_20_tmp;
 }
 

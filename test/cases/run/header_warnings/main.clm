@@ -1,0 +1,11 @@
+// The warnings that a C compiler has for `own.h`, and for a result that `own.h`
+// wants used, do not stop the build.
+module own = #include "own.h";
+extern int putchar(int c);
+
+int main() {
+    own::own_result();
+    putchar(own::own_unsigned(-1) > 5 ? 'y' : 'n');
+    putchar('\n');
+    return 0;
+}

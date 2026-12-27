@@ -1,0 +1,21 @@
+// What C compilers warn about, though each of these is allowed.
+extern int putchar(int c);
+
+int forever(int n) { return forever(n + 1); }
+bool never(unsigned x) { return x < 0; }
+bool always(unsigned char x) { return x <= 255 && x >= 0; }
+bool same(int x) { return x == x; }
+bool inexact(float x) { return x == 0.1; }
+bool complement(unsigned char x) { return ~x == 255; }
+bool texts() { return c"a" == c"a"; }
+int choose(int x) { switch (x > 0) { case 1: return 1; default: return 2; } }
+
+int main() {
+    int x = 1;
+    x = x;
+    texts();
+    putchar(never(1) || inexact(0.1f) || complement(0) ? 'n' : 'y');
+    putchar(always(1) && same(2) && choose(x) == 1 ? 'y' : 'n');
+    putchar('\n');
+    return 0;
+}

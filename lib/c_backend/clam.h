@@ -1,5 +1,13 @@
 #pragma once
 
+/* GCC warns that a value may not fit in a bit-field, also after a check that it
+   does, and that `~x == 255` is always false, which is up to the program. These
+   are parts of warnings that clang has without them. */
+#if defined(__GNUC__) && !defined(__clang__)
+#pragma GCC diagnostic ignored "-Wconversion"
+#pragma GCC diagnostic ignored "-Wsign-compare"
+#endif
+
 /* The name of the source. A module's C gives it a value after it includes this. */
 static const char* clam_file;
 
@@ -121,7 +129,7 @@ CLAM_TO_INTEGER(unsigned long long, long double, _long_unsigned)
     } \
     static inline unsigned long clam_##name##_signed(long long value, unsigned long limit, CLAM_AT) { \
         CLAM_CHECK(value >= 0, reason); \
-        return clam_##name##_unsigned(value, limit, line, column); \
+        return clam_##name##_unsigned((unsigned long long)value, limit, line, column); \
     }
 CLAM_POSITION(index, value < limit, "index out of bounds")
 CLAM_POSITION(slice_end, value <= limit, "the end of the slice is out of bounds")
