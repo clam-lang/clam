@@ -255,7 +255,7 @@ let index : index -> C_ast.expr = function
 (* The step from [e], which has the type [ty]. *)
 let projection tags ty e : projection -> C_ast.expr = function
   | Deref -> deref (typed_pointer tags ty e)
-  | Member { member = m; _ } | Payload { member = m; _ } -> member e m
+  | Member { member = m; _ } -> member e m
   | Tag _ -> Member (e, "clam_tag")
   | Element at -> Index (Member (e, "clam_0"), index at)
   | Pointed_element at -> Index (e, index at)
@@ -284,7 +284,7 @@ let volatile tags { root; projections } =
     let plain = project tags plain next in
     match next with
     | Deref | Pointed_element _ -> (plain, as_volatile plain)
-    | Member _ | Tag _ | Payload _ | Element _ -> (plain, project tags seen next)
+    | Member _ | Tag _ | Element _ -> (plain, project tags seen next)
   in
   let from = start tags root in
   let _, { e; _ } = List.fold ~init:(from, as_volatile from) step projections in

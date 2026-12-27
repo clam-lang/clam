@@ -35,7 +35,7 @@ let of_root = function Local { ty; _ } | Global { ty; _ } -> ty
 
 let of_projection outer = function
   | Deref | Pointed_element _ -> pointee outer
-  | Member { ty; _ } | Payload { ty; _ } -> ty
+  | Member { ty; _ } -> ty
   | Tag ty -> Integer ty
   | Element _ -> element outer
 

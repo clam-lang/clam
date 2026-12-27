@@ -119,16 +119,24 @@ let expect_in_field field found =
   | Bits _ -> expect_integer found
   | Padding _ -> disagrees "padding is not a member"
 
-let expect_member env outer ({ index; is_bit_field; _ } : member) found =
-  match body_of env outer with
-  | Struct fields | Union fields -> (
-      let field = nth fields index in
-      expect_in_field field found;
-      match (field, is_bit_field) with
-      | Whole _, false | (Bits _ | Padding _), true -> ()
-      | Whole _, true -> disagrees "the member is not a bit-field"
-      | (Bits _ | Padding _), false -> disagrees "the member is a bit-field")
-  | Enum_union _ -> disagrees "an enum union has no members"
+let expect_member_of body ({ index; is_bit_field; _ } : member) found =
+  let field =
+    match body with
+    | Struct fields | Union fields -> nth fields index
+    | Enum_union { payloads; _ } -> Whole (nth payloads index)
+  in
+  expect_in_field field found;
+  match (field, is_bit_field) with
+  | Whole _, false | (Bits _ | Padding _), true -> ()
+  | Whole _, true -> disagrees "the member is not a bit-field"
+  | (Bits _ | Padding _), false -> disagrees "the member is a bit-field"
+
+let expect_member env outer = expect_member_of (body_of env outer)
+
+let expect_union env id =
+  match body env id with
+  | Union _ as union -> union
+  | Struct _ | Enum_union _ -> expect_kind "a union" (Adt id)
 
 let cases env outer =
   match body_of env outer with
@@ -138,8 +146,6 @@ let cases env outer =
 let payload env outer (case : member) =
   let _, payloads = cases env outer in
   nth payloads case.index
-
-let expect_payload env outer case found = expect (payload env outer case) found
 
 let expect_case env outer case ~tag ~payload:found ~check =
   let expected, _ = cases env outer in
@@ -211,7 +217,6 @@ let projection env outer = function
       expect_value (Core_type.pointee outer);
       expect_index expect_integer index
   | Member { member; ty } -> expect_member env outer member ty
-  | Payload { member; ty } -> expect_payload env outer member ty
   | Tag ty ->
       let tag, _ = cases env outer in
       expect (Integer tag) (Integer ty)
@@ -266,7 +271,7 @@ let aggregate env part = function
       let values = List.map part values in
       iter_pairs ~what:"members" expect_in_field (fields env ty) values
   | Make_union { id; member; value } ->
-      expect_member env (Adt id) member (part value)
+      expect_member_of (expect_union env id) member (part value)
   | Make_case { id; case; tag; payload } ->
       expect_case env (Adt id) case ~tag ~payload ~check:(fun ty value ->
           expect ty (part value))
@@ -339,8 +344,7 @@ let rvalue env e : ty =
 (* Whether it leads to a part that is known before the program starts. *)
 let is_known = function
   | Member _ | Element (Index_constant _) -> true
-  | Element (Index_local _) | Deref | Tag _ | Payload _ | Pointed_element _ ->
-      false
+  | Element (Index_local _) | Deref | Tag _ | Pointed_element _ -> false
 
 let rec is_address_of_variable : static -> bool = function
   | Address_of { root; projections } ->
