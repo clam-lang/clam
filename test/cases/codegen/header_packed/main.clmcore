@@ -1,0 +1,7 @@
+type struct packet = struct { char; int; char; };
+type struct two = struct { char; int : 20; int : 20; };
+
+int sum(struct packet p, struct two t) {
+  int %2 = p.b + t.c;
+  return %2;
+}
