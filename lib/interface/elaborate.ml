@@ -474,19 +474,20 @@ let pointer (slot : Ty.slot) =
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
   | Array _ | Slice _ ->
-      Ty.mutable_ (Pointer slot)
+      Ty.mutable_ (Ty.pointer_to slot)
 
-let optional t suffix ({ ty; qualifiers } : Ty.slot) : Ty.t =
-  match (ty, Ty.qualifiers_text qualifiers) with
+let optional t suffix (slot : Ty.slot) : Ty.t =
+  match (slot.ty, Ty.qualifiers_text (Ty.qualifiers slot)) with
   | Pointer _, Some qualifier ->
       rejected t suffix (qualifier_before_optional qualifier)
-  | Pointer _, None -> Optional ty
+  | (Pointer _ as ty), None -> Optional ty
   | Error, _ -> Error
   | ( (( Integer _ | Floating _ | Bool | Void | Optional _ | Nullptr
        | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
        | Array _ | Slice _ ) as inner),
       _ ) ->
-      rejected t suffix (fun span -> optional_of_other span inner)
+      rejected t suffix (fun span ->
+          optional_of_other span (Ty.drop_outer_restrict inner))
 
 let not_function t node (slot : Ty.slot) =
   match slot.ty with
@@ -516,8 +517,11 @@ let qualifiers_of (tokens : Token.t list) : Ty.qualifiers =
     List.exists (fun (token : Token.t) -> token.kind = kind) tokens
   in
   {
-    constness = (if has Const then Const else Mutable);
-    volatility = (if has Volatile then Volatile else Stable);
+    access =
+      {
+        constness = (if has Const then Const else Mutable);
+        volatility = (if has Volatile then Volatile else Stable);
+      };
     aliasing = (if has Restrict then Restrict else May_alias);
   }
 
@@ -569,7 +573,7 @@ let rec structure t node ~name = function
   | Ty_array { suffix; length = Length_inferred; elem } ->
       ignore (element t node elem);
       Ty.mutable_ (rejected t suffix nothing_to_count)
-  | Ty_slice { elem; _ } -> Ty.mutable_ (Slice (element t node elem))
+  | Ty_slice { elem; _ } -> Ty.mutable_ (Ty.slice_of (element t node elem))
   | Ty_function { suffix; result } ->
       Ty.mutable_ (Function (signature t node suffix result))
 
@@ -579,7 +583,7 @@ and element t node written =
 and signature t node suffix result : Ty.signature =
   let result = structure t node ~name:None result |> not_function t node in
   {
-    result = result.ty;
+    result = Ty.drop_outer_restrict result.ty;
     params = List.map (param t) (Fn_suffix.params suffix);
     is_variadic = Option.is_some (Fn_suffix.variadic suffix);
   }
@@ -590,7 +594,7 @@ and param t node =
   | None -> Error
   | Some ty ->
       without_enum t ty;
-      (any t ty ~name:None |> object_ t ty).ty
+      Ty.drop_outer_restrict (any t ty ~name:None |> object_ t ty).ty
 
 and any t node ~name =
   Type.structure node
@@ -598,7 +602,7 @@ and any t node ~name =
 
 let result t node =
   without_enum t node;
-  (any t node ~name:None |> not_function t node).ty
+  Ty.drop_outer_restrict (any t node ~name:None |> not_function t node).ty
 
 let definition t ~name node = any t node ~name:(Some name)
 

@@ -69,9 +69,8 @@ let floating_type (e : expr) =
   | Slice _ | Error ->
       failwith "a floating number of another type"
 
-let element_type (e : expr) =
-  match e.ty with
-  | Slice { ty; _ } -> ty
+let slice_element : Ty.t -> Ty.slot = function
+  | Slice slice -> Ty.element slice
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
   | Array _ | Error ->
@@ -126,8 +125,10 @@ let compare_constants op a b =
 
 let text (ty : Ty.t) units =
   match ty with
-  | Pointer { ty = Integer element; _ } -> Text_value { element; units; ty }
-  | Slice { ty = element; _ } ->
+  | Pointer { pointee = Integer element; _ } ->
+      Text_value { element; units; ty }
+  | Slice slice ->
+      let element = Ty.element slice in
       let length = List.length units in
       Slice_value { element; elements = Text_units units; length }
   | _ -> failwith "a string literal of another type"
@@ -214,26 +215,35 @@ let undefined_with (ty : Ty.t) op ~lhs ~rhs =
 
 let step_into address step = { address with path = address.path @ [ step ] }
 
-let rec pointee : Ty.t -> Ty.t = function
-  | Pointer { ty; _ } -> ty
+let rec pointee : Ty.t -> Ty.slot = function
+  | Pointer pointer -> Ty.pointee pointer
   | Optional ty -> pointee ty
   | Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
   | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error
     ->
       failwith "what a value of another type points to"
 
-(* A pointer as one of another type. *)
+let seen_as into address ~(from : Ty.slot) =
+  if Ty.slots_agree from into then address else step_into address (As into)
+
+(* A pointer or a slice as one of another type. *)
 let coerce value ~(from : Ty.t) ~(into : Ty.t) =
   match value with
   | Null_value _ -> Null_value into
   | Function_address { symbol; _ } -> Function_address { symbol; ty = into }
   | Text_value text -> Text_value { text with ty = into }
   | Address address ->
-      let from = pointee from and into = pointee into in
-      if Ty.agrees from into then value
-      else Address (step_into address (As into))
+      Address (seen_as (pointee into) address ~from:(pointee from))
+  | Slice_value ({ element = from; elements; _ } as slice) ->
+      let element = slice_element into in
+      let elements =
+        match elements with
+        | Starting_at first -> Starting_at (seen_as element first ~from)
+        | Unnamed _ | Text_units _ -> elements
+      in
+      Slice_value { slice with element; elements }
   | Int_value _ | Floating_value _ | Bool_value _ | Struct_value _
-  | Union_value _ | Case_value _ | Array_value _ | Zero_value | Slice_value _ ->
+  | Union_value _ | Case_value _ | Array_value _ | Zero_value ->
       value
 
 let rec laid_out values = function
@@ -317,11 +327,12 @@ let rec eval (e : expr) =
       Ok
         (Slice_value
            {
-             element = element_type e;
+             element = slice_element e.ty;
              elements = Unnamed (List.map (laid_out values) elements);
              length = List.length elements;
            })
-  | Part { base; low; high; _ } -> part base low high ~element:(element_type e)
+  | Part { base; low; high; _ } ->
+      part base low high ~element:(slice_element e.ty)
   | Load _ | Member_of _ | Element_of _ | Length_of _ | Pointer_of _ | Call _
   | Step _ ->
       Error Not_constant

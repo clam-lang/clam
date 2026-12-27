@@ -448,11 +448,17 @@ let main_parameters : Ty.t list -> C_backend.parameters option = function
   | [
       Slice
         {
-          ty = Pointer { ty = Integer (Plain_char _); qualifiers = pointee };
-          qualifiers = element;
+          element =
+            Pointer
+              {
+                pointee = Integer (Plain_char _);
+                access = to_char;
+                aliasing = May_alias;
+              };
+          access = to_pointer;
         };
     ]
-    when pointee = Ty.unqualified && element = Ty.unqualified ->
+    when to_char = Ty.full_access && to_pointer = Ty.full_access ->
       Some Arguments
   | _ -> None
 

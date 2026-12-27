@@ -1,4 +1,4 @@
-void add(unsigned long n, int* restrict into, int* restrict from) {
+void add(unsigned long n, int* restrict into, const int* restrict from) {
   bool %4 = from == nullptr;
   if (%4) { return; }
   unsigned long i;
@@ -11,8 +11,8 @@ void add(unsigned long n, int* restrict into, int* restrict from) {
   }
 }
 
-int first(int** at, int*[2] both) {
-  int* p;
+int first(int* restrict* at, int* restrict[2] both) {
+  int* restrict p;
   p = *at;
   unsigned long %12 = #check_index(0, 2);
   int %13 = *p + *both[%12];

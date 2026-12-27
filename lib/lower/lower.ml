@@ -27,18 +27,22 @@ let rec ty : Ty.t -> Core.ty = function
   | Integer ty | Enum { underlying = ty; _ } -> Integer ty
   | Floating ty -> Floating ty
   | Bool -> Bool
-  | Nullptr -> Pointer Void
-  | Pointer { ty = Function called; _ } -> Function_pointer (signature called)
-  | Pointer pointee -> Pointer (ty pointee.ty)
+  | Nullptr -> Core_type.pointer_to (Core_type.unqualified Void)
+  | Pointer { pointee = Function called; _ } ->
+      Function_pointer (signature called)
+  | Pointer { pointee; access; aliasing } ->
+      Pointer { pointee = ty pointee; access; aliasing }
   | Optional (Pointer _ as pointer) -> ty pointer
   | Optional _ -> failwith "an optional that is not a pointer"
   | Struct id | Union id | Enum_union id -> Adt id
   | Array { element; length } -> Array { element = ty element; length }
-  | Slice element -> Slice (ty element.ty)
+  | Slice { element; access } -> Slice { element = ty element; access }
   | Function _ -> failwith "a value of a function type"
   | Void -> Void
   | Abstract symbol -> Abstract symbol
   | Error -> failwith "a type that was reported reached Lower"
+
+and slot ({ ty = t; access } : Ty.slot) : Core.slot = { ty = ty t; access }
 
 and signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
     =
@@ -49,8 +53,8 @@ let position st (span : Source.Span.t) =
 
 let within st span = { st with supply = Build.within st.supply span }
 
-let bind st symbol t =
-  let local = Build.local st.supply (Some (Symbol.name symbol)) (ty t) in
+let bind st symbol slot =
+  let local = Build.local st.supply (Some (Symbol.name symbol)) slot in
   st.locals := Symbols.add symbol local !(st.locals);
   local
 
@@ -63,7 +67,7 @@ let global_of symbol (value : Interface.value) : Core.global =
       | Function { params = types; _ } ->
           Header_function
             { name; params = List.combine (List.map ty types) params }
-      | Variable slot -> Header_variable { name; ty = ty slot.ty }
+      | Variable held -> Header_variable { name; slot = slot held }
       | Constant _ | Expression _ ->
           failwith "what a macro stands for has no symbol")
 
@@ -95,10 +99,10 @@ let direct_callee st symbol : Core.callee =
       Header_expression { text; gives = gives given }
   | value -> Direct (global_of symbol value)
 
-(* A module's variable, and its type. *)
+(* A module's variable, and what it holds. *)
 let global_variable st symbol =
   match use st symbol with
-  | { kind = Variable slot; _ } as value -> (global_of symbol value, ty slot.ty)
+  | { kind = Variable held; _ } as value -> (global_of symbol value, slot held)
   | { kind = Function _ | Constant _ | Expression _; _ } ->
       failwith "the place of what is not a variable"
 
@@ -106,31 +110,31 @@ let variable_place st symbol : Core.place =
   match Symbols.find_opt symbol !(st.locals) with
   | Some local -> place_of_local local
   | None ->
-      let global, ty = global_variable st symbol in
-      { root = Global { global; ty }; projections = [] }
+      let global, slot = global_variable st symbol in
+      { root = Global { global; slot }; projections = [] }
 
 let member
     ({ index; name; is_bit_field; range = _; is_unaligned = _ } : Typed.member)
     : Core.member =
   { index; name; is_bit_field }
 
-(* The type of a member, or of the payload of a case. *)
-let adt_member_ty st id ({ index; _ } : Typed.member) =
+(* What a member holds, or the payload of a case. *)
+let adt_member_slot st id ({ index; _ } : Typed.member) =
   let member : Ty.member = List.nth (Ty.all_members st.structs id) index in
-  ty member.slot.ty
+  slot member.slot
 
-let member_ty st (outer : Core.ty) m =
+let member_slot st (outer : Core.ty) m =
   match outer with
-  | Adt id -> adt_member_ty st id m
+  | Adt id -> adt_member_slot st id m
   | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
   | Abstract _ | Array _ | Slice _ ->
       failwith "a member of another type"
 
 let member_projection st outer m : Core.projection =
-  Member { member = member m; ty = member_ty st outer m }
+  Member { member = member m; slot = member_slot st outer m }
 
 let member_place st place m =
-  project place [ member_projection st (Core_type.of_place place) m ]
+  project place [ member_projection st (Core_type.of_place place).ty m ]
 
 (* The type of the tag of an enum union. *)
 let tag_of st (t : Ty.t) =
@@ -170,13 +174,12 @@ let constant_size length : Core.constant =
 let constant_index index : Core.index =
   Index_constant { ty = Integer.size; value = Z.of_int index }
 
-let element_type : Ty.t -> Ty.t = function
-  | Array { element; _ } -> element
-  | Slice element -> element.ty
+let slice_element : Ty.t -> Ty.slot = function
+  | Slice slice -> Ty.element slice
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Error
-    ->
-      failwith "elements of another type"
+  | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
+  | Array _ | Error ->
+      failwith "the elements of what is not a slice"
 
 let array_length : Ty.t -> int = function
   | Array { length; _ } -> length
@@ -191,7 +194,8 @@ let nothing : Core.constant = Zero Void
 let read st place : Ty.volatility -> Core.operand Build.t = function
   | Stable -> pure (Core.Load place)
   | Volatile ->
-      let local = temporary st.supply (Core_type.of_place place) in
+      let ty = Core_type.drop_outer_restrict (Core_type.of_place place).ty in
+      let local = temporary st.supply ty in
       let+ () = emit st.supply (Read_volatile (local, place)) in
       Core.Load (place_of_local local)
 
@@ -241,16 +245,44 @@ let floating (t : Ty.t) value =
 let one (t : Ty.t) =
   match t with Floating _ -> floating t Floating.one | _ -> integer t Z.one
 
+(* A pointer or an integer as one of another type. One slice is another struct
+   than one of other elements, so it is made again. *)
+let retyped st into value =
+  let* value = Build.operand st.supply value in
+  match (into : Core.ty) with
+  | Slice _ ->
+      let element = Core_type.slice_element into in
+      let* slice = Build.place st.supply value in
+      let+ pointer =
+        Build.operand st.supply
+          (Cast (Core_type.pointer_to element, Load (Build.slice_pointer slice)))
+      in
+      let length = Core.Load (Build.slice_length slice) in
+      Core.Aggregate (Build.slice ~element ~pointer ~length)
+  | _ -> pure (Core.Cast (into, value))
+
+(* The type can have a `const` that is on a local, which Core leaves out. *)
+let address_of st place ~as_ =
+  let address : Core.rvalue = Address_of place in
+  if Core_type.of_rvalue address = as_ then pure address
+  else retyped st as_ address
+
+let pointer_to st place ~element =
+  let* address = address_of st place ~as_:(Core_type.pointer_to element) in
+  Build.operand st.supply address
+
 (* C's cast from one type to another. *)
 let convert st (from : Ty.t) (into : Ty.t) value ~at =
   if ty from = ty into then pure value
   else
-    let+ value = Build.operand st.supply value in
     match (from, into) with
     | Floating from, (Integer into | Enum { underlying = into; _ }) ->
+        let+ value = Build.operand st.supply value in
         Core.Floating_to_integer { from; into; value; at = position st at }
-    | _, Bool -> is_not_zero value
-    | _ -> Cast (ty into, value)
+    | _, Bool ->
+        let+ value = Build.operand st.supply value in
+        is_not_zero value
+    | _ -> retyped st (ty into) value
 
 let in_range st (t : Ty.t) range value ~at =
   Core.In_range { ty = integer_type t; value; range; at = position st at }
@@ -284,11 +316,12 @@ let negate st (t : Ty.t) value ~at : Core.rvalue =
 
 let text (t : Ty.t) units : Core.rvalue =
   match t with
-  | Pointer { ty = Integer element; _ } ->
+  | Pointer { pointee = Integer element; _ } ->
       constant_value (Text { element; units })
-  | Slice { ty = Integer element; _ } ->
+  | Slice ({ element = Integer element; _ } as slice) ->
       Aggregate
-        (Build.slice ~element:(Core.Integer element)
+        (Build.slice
+           ~element:(slot (Ty.element slice))
            ~pointer:(Core.Constant (Text { element; units }))
            ~length:(Core.Constant (constant_size (List.length units))))
   | _ -> failwith "a string literal of another type"
@@ -300,16 +333,16 @@ let new_symbol st name =
   st.next_index := index + 1;
   Symbol.make st.module_ ~index name
 
-let address_of_variable global ty : Core.static =
-  Address_of { root = Variable { global; ty }; projections = [] }
+let address_of_variable global slot : Core.static =
+  Address_of { root = Variable { global; slot }; projections = [] }
 
 (* The address of a variable for an array that the program gives no name. Its own
    name is a number, which no name in a program is. *)
-let new_array st ty value =
+let new_array st slot value =
   let symbol = new_symbol st (string_of_int (Build.fresh st.supply)) in
   let span = Build.span st.supply in
-  st.arrays := { symbol; ty; value; span } :: !(st.arrays);
-  address_of_variable (Native symbol) ty
+  st.arrays := { symbol; slot; value; span } :: !(st.arrays);
+  address_of_variable (Native symbol) slot
 
 (* The address of what the projection leads to from what is at this one. *)
 let part_of (address : Core.static) projection : Core.static =
@@ -324,12 +357,12 @@ let address st ({ variable; path } : Typed.address) : Core.static =
   let step (address : Core.static) : Typed.step -> Core.static = function
     | To_member m ->
         let outer = Core_type.pointee (Core_type.of_static address) in
-        part_of address (member_projection st outer m)
+        part_of address (member_projection st outer.ty m)
     | To_element index -> part_of address (Element (constant_index index))
-    | As t -> Cast (Pointer (ty t), address)
+    | As held -> Cast (Core_type.pointer_to (slot held), address)
   in
-  let global, ty = global_variable st variable in
-  let whole = address_of_variable global ty in
+  let global, slot = global_variable st variable in
+  let whole = address_of_variable global slot in
   List.fold ~init:whole step path
 
 let converted into value : Core.static =
@@ -351,25 +384,35 @@ let rec constant st (into : Core.ty) : Typed.constant -> Core.static = function
   | Address a -> address st a
   | Text_value { element; units; ty = t } ->
       Constant (Text { element; units }) |> converted (ty t)
-  | Array_value values -> constant_array st (Core_type.element into) values
+  | Array_value values ->
+      constant_array st (Core_type.array_element into) values
   | Zero_value -> Constant (Zero into)
   | Slice_value { element; elements; length } ->
-      let element = ty element in
+      let element = slot element in
       let pointer = first_of st element elements in
       let length : Core.static = Constant (constant_size length) in
       Aggregate (Build.slice ~element ~pointer ~length)
   | Struct_value values ->
       let id = adt_id into in
-      let value_of (_, ({ slot; _ } : Ty.member)) = constant st (ty slot.ty) in
+      let value_of (_, ({ slot; _ } : Ty.member)) =
+        constant st (ty (Ty.drop_outer_restrict slot.ty))
+      in
       let values = List.map2 value_of (Ty.members st.structs id) values in
       Aggregate (Make_struct (into, values))
   | Union_value { member = m; value } ->
       let id = adt_id into in
-      let value = constant st (adt_member_ty st id m) value in
+      let value =
+        constant st
+          (Core_type.drop_outer_restrict (adt_member_slot st id m).ty)
+          value
+      in
       Aggregate (Make_union { id; member = member m; value })
   | Case_value { union = id; case; payload } ->
       let tag = tag_of st (Enum_union id) in
-      let value_of = constant st (adt_member_ty st id case) in
+      let value_of =
+        constant st
+          (Core_type.drop_outer_restrict (adt_member_slot st id case).ty)
+      in
       let none : Core.static = Constant nothing in
       let payload = Option.fold ~none ~some:value_of payload in
       Aggregate (Make_case { id; case = member case; tag; payload })
@@ -379,16 +422,23 @@ and constant_array st element values : Core.static =
     (Make_array { element; values = List.map (constant st element) values })
 
 (* What a slice points to. *)
-and first_of st element : Typed.elements -> Core.static = function
-  | Unnamed [] -> Cast (Pointer element, Constant (Align_of element))
+and first_of st (element : Core.slot) : Typed.elements -> Core.static = function
+  | Unnamed [] ->
+      Cast (Core_type.pointer_to element, Constant (Align_of element.ty))
   | Unnamed values ->
-      let value = constant_array st element values in
-      let array = new_array st (Core_type.of_static value) value in
+      let value =
+        constant_array st (Core_type.drop_outer_restrict element.ty) values
+      in
+      let length = List.length values in
+      let held = { element with ty = Array { element = element.ty; length } } in
+      let array = new_array st held value in
       part_of array (Element (constant_index 0))
   | Starting_at first -> address st first
   | Text_units units -> (
-      match element with
-      | Integer element -> Constant (Text { element; units })
+      match element.ty with
+      | Integer character ->
+          Constant (Text { element = character; units })
+          |> converted (Core_type.pointer_to element)
       | _ -> failwith "text of what is not a character")
 
 let case_value : Typed.constant -> Core.constant = function
@@ -439,9 +489,7 @@ let coerce st from into (value : Core.rvalue) =
   match value with
   | Use (Constant (Null _)) -> pure (constant_value (Null (ty into)))
   | _ when ty from = ty into -> pure value
-  | _ ->
-      let+ value = Build.operand st.supply value in
-      Core.Cast (ty into, value)
+  | _ -> retyped st (ty into) value
 
 let made st kind : Core.stmt = Build.stmt st.supply kind
 
@@ -492,13 +540,13 @@ and used st (e : Typed.expr) =
   | Null -> pure (constant_value (Null (ty e.ty)))
   | Function symbol -> pure (constant_value (pointer_to_function st symbol))
   | Text units -> pure (text e.ty units)
-  | Load { place = p; qualifiers = { volatility; _ } } ->
+  | Load { place = p; slot = { access = { volatility; _ }; _ } } ->
       let* place = place st p in
       let+ value = read st place volatility in
       use value
   | Address_of p ->
-      let+ place = place st p in
-      Core.Address_of place
+      let* place = place st p in
+      address_of st place ~as_:(ty e.ty)
   | Member_of { value; member = m } ->
       let+ outer = place_of st value in
       use (Load (member_place st outer m))
@@ -506,7 +554,7 @@ and used st (e : Typed.expr) =
   | Case_of { case; payload } -> make_case st e.ty case payload
   | Zeroes -> pure (constant_value (Zero (ty e.ty)))
   | Slice_literal { values; elements } ->
-      slice_literal st values elements ~element:(element_type e.ty)
+      slice_literal st values elements ~element:(slice_element e.ty)
   | Element_of { array; index; at } -> element_of st array index ~at
   | Part { base; low; high; at } -> part st e.ty base low high ~at
   | Length_of slice -> part_of_slice st slice Build.slice_length
@@ -670,10 +718,9 @@ and part st t base low high ~at =
              })
   in
   let* start = Build.index supply start in
-  let+ pointer =
-    Build.operand supply (Address_of (element_place sequence start))
-  in
-  Core.Aggregate (Build.slice ~element:(ty (element_type t)) ~pointer ~length)
+  let element = slot (slice_element t) in
+  let+ pointer = pointer_to st (element_place sequence start) ~element in
+  Core.Aggregate (Build.slice ~element ~pointer ~length)
 
 and operands st list = in_order st.supply (List.map (operand st) list)
 
@@ -699,24 +746,27 @@ and to_enum st into (inner : Typed.expr) enumerators ~at =
   Core.Cast (ty into, value)
 
 (* The array is declared apart from its value, so that [hoisted] finds it. *)
-and slice_literal st values elements ~element:element_ty =
-  let element = ty element_ty in
+and slice_literal st values elements ~element:held =
+  let element = slot held in
   let length : Core.operand = Constant (constant_size (List.length elements)) in
   match elements with
   | [] ->
       let+ pointer =
         Build.operand st.supply
-          (Cast (Pointer element, Constant (Align_of element)))
+          (Cast (Core_type.pointer_to element, Constant (Align_of element.ty)))
       in
       Core.Aggregate (Build.slice ~element ~pointer ~length)
   | _ :: _ ->
-      let* array = make_members st values (Array_of (element_ty, elements)) in
+      let* array =
+        make_members st values
+          (Array_of (Ty.drop_outer_restrict held.ty, elements))
+      in
       let local = temporary st.supply (Core_type.of_rvalue array) in
       let place = place_of_local local in
       let* () = emit st.supply (Declare (local, None)) in
       let* () = emit st.supply (Assign (place, array)) in
       let first = project place [ Element (constant_index 0) ] in
-      let+ pointer = Build.operand st.supply (Address_of first) in
+      let+ pointer = pointer_to st first ~element in
       Core.Aggregate (Build.slice ~element ~pointer ~length)
 
 and make_members st values layout =
@@ -768,8 +818,8 @@ and stepped st t (target : Typed.place) direction old ~at =
 (* Its value is what was there or what is stored, and the place is not read
    again for either. *)
 and step st t
-    ({ place = target; qualifiers = { volatility; _ } } : Typed.access)
-    direction value ~at =
+    ({ place = target; slot = { access = { volatility; _ }; _ } } :
+      Typed.accessed) direction value ~at =
   let* place = place st target in
   let* old = read st place volatility in
   match value with
@@ -812,7 +862,8 @@ and effects st (e : Typed.expr) : unit Build.t =
       let else_ = effects st else_ in
       if_ st.supply c ~then_ ~else_
   | t, Step { target; direction; at; value = _ } ->
-      let { place = p; qualifiers = { volatility; _ } } : Typed.access =
+      let { place = p; slot = { access = { volatility; _ }; _ } } :
+          Typed.accessed =
         target
       in
       let* place = place st p in
@@ -827,18 +878,20 @@ and effects st (e : Typed.expr) : unit Build.t =
 (* Statements *)
 
 (* A variable is in scope in its own initializer, so it is declared before an
-   initializer that has it. *)
-let local st
-    ({ symbol; ty; qualifiers = { volatility; _ }; initializer_; span } :
-      Typed.local) =
+   initializer that has it. It is not `const` in Core, as it is then assigned
+   its first value: `Check` has seen to it that nothing else is. *)
+let local st ({ symbol; slot = held; initializer_; span } : Typed.local) =
   let st = within st span in
-  let local = bind st symbol ty in
+  let { ty; access } : Core.slot = slot held in
+  let local =
+    bind st symbol { ty; access = { access with constness = Mutable } }
+  in
   let* () = emit st.supply (Declare (local, None)) in
   match initializer_ with
   | None -> pure ()
   | Some e ->
       let* value = rvalue st e in
-      write st (place_of_local local) value volatility
+      write st (place_of_local local) value access.volatility
 
 let locals st list =
   let+ _ = all (List.map (local st) list) in
@@ -864,7 +917,7 @@ type switched_on = {
 (* An enum union that is in no place is put in one. *)
 let locate_union st (e : Typed.expr) =
   match e.kind with
-  | Load { place = p; qualifiers = { volatility; _ } } -> (
+  | Load { place = p; slot = { access = { volatility; _ }; _ } } -> (
       let* at = place st p in
       let* at = hold_place st.supply at in
       match volatility with
@@ -891,8 +944,8 @@ let switched st ({ declared; condition = on } : Typed.header) =
 
 (* The place is found before the right side is evaluated. *)
 let assign st
-    ({ place = target; qualifiers = { volatility; _ } } : Typed.access) compound
-    (value : Typed.expr) =
+    ({ place = target; slot = { access = { volatility; _ }; _ } } :
+      Typed.accessed) compound (value : Typed.expr) =
   let hold_target = hold_place st.supply in
   match (compound : Typed.compound option) with
   | None ->
@@ -954,8 +1007,8 @@ let labeled st label body =
 
 (* A temporary is not counted, as nothing points to one, except for the array of
    a slice literal. *)
-let lasts ({ name; ty; _ } : Core.local) =
-  match (name, ty) with
+let lasts ({ name; slot; _ } : Core.local) =
+  match (name, slot.ty) with
   | Some _, _ | None, Array _ -> true
   | ( None,
       ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
@@ -1117,14 +1170,12 @@ and switch st exits around h clauses otherwise : Core.stmt =
     List.map
       (fun ({ cases; bound; body } : Typed.clause) ->
         let entry = label st.supply in
-        let bound = Option.map (bind_payload st union) bound in
+        let bound =
+          Option.fold bound ~none:[] ~some:(fun bound ->
+              Build.stmts (bind_payload st union bound))
+        in
         let declared, body = hoisted (stmts st exits body) in
-        {
-          entry;
-          cases;
-          declared;
-          body = block st (Option.to_list bound @ body);
-        })
+        { entry; cases; declared; body = block st (bound @ body) })
       clauses
   in
   let default, unmatched =
@@ -1160,16 +1211,17 @@ and switch st exits around h clauses otherwise : Core.stmt =
     (Labeled (leave, first @ declared @ List.fold ~init:dispatched enter clauses))
 
 (* The variable for what the case holds, which its body starts with. *)
-and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) :
-    Core.stmt =
+and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) =
   let payload_of place = member_place st place case in
-  let value : Core.rvalue =
+  let ty = ty t in
+  let* value =
     match (union, by) with
-    | Some { read_from; _ }, Copy -> Use (Load (payload_of read_from))
-    | Some { at; _ }, Pointer_to -> Address_of (payload_of at)
+    | Some { read_from; _ }, Copy -> pure (use (Load (payload_of read_from)))
+    | Some { at; _ }, Pointer_to -> address_of st (payload_of at) ~as_:ty
     | None, _ -> failwith "a payload of what is not an enum union"
   in
-  made st (Declare (bind st symbol t, Some value))
+  emit st.supply
+    (Declare (bind st symbol (Core_type.unqualified ty), Some value))
 
 and constants st t cases =
   cases
@@ -1181,19 +1233,11 @@ and constants st t cases =
 
 (* Declarations *)
 
-(* An array is a struct in C, so one of `restrict` pointers is not `restrict`. *)
-let is_restrict (aliasing : Ty.aliasing) (ty : Core.ty) =
-  match (aliasing, ty) with
-  | Restrict, Pointer _ -> true
-  | (Restrict | May_alias), _ -> false
-
-let param st ({ symbol; ty = t; aliasing } : Typed.param) : Core.param =
-  let local =
-    match symbol with
-    | Some symbol -> bind st symbol t
-    | None -> temporary st.supply (ty t)
-  in
-  { local; is_restrict = is_restrict aliasing local.ty }
+let param st ({ symbol; slot = held } : Typed.param) =
+  let slot = slot held in
+  match symbol with
+  | Some symbol -> bind st symbol slot
+  | None -> Build.local st.supply None slot
 
 let function_ st ({ symbol; params; result; body; span } : Typed.fn) : Core.fn =
   ignore (global st symbol);
@@ -1201,21 +1245,24 @@ let function_ st ({ symbol; params; result; body; span } : Typed.fn) : Core.fn =
   let body = scope (stmts st Labels.empty body) in
   { symbol; params; result = ty result; body; span }
 
-let variable st ({ symbol; ty = t; value; span } : Typed.variable) :
-    Core.variable =
-  let ty = ty t in
-  ignore (global st symbol);
-  { symbol; ty; value = constant st ty value; span }
+let variable st ({ symbol; value; span } : Typed.variable) : Core.variable =
+  let _, slot = global_variable st symbol in
+  {
+    symbol;
+    slot;
+    value = constant st (Core_type.drop_outer_restrict slot.ty) value;
+    span;
+  }
 
 module Body_id = Symbol.Body_id
 
 let adt id (body : Ty.body) : Core.adt =
-  let ty_of ({ slot; _ } : Ty.member) = slot.ty in
-  let member_decl ({ name; slot; bits; is_unaligned = _ } : Ty.member) :
+  let member_decl ({ name; slot = held; bits; is_unaligned = _ } : Ty.member) :
       Core.member_decl =
     match (bits, name) with
-    | None, _ -> Whole (ty slot.ty)
-    | Some { width; laid_out_as }, Some _ -> Bits { ty = ty laid_out_as; width }
+    | None, _ -> Whole (slot held)
+    | Some { width; laid_out_as }, Some _ ->
+        Bits { slot = { (slot held) with ty = ty laid_out_as }; width }
     | Some { width; laid_out_as }, None ->
         Padding { ty = ty laid_out_as; width }
   in
@@ -1226,7 +1273,9 @@ let adt id (body : Ty.body) : Core.adt =
     | Alternatives { members; packing } ->
         (Union (List.map member_decl members), packing)
     | Cases { tag; cases } ->
-        let payloads = List.map (fun case -> ty (ty_of case)) cases in
+        let payloads =
+          List.map (fun (case : Ty.member) -> slot case.slot) cases
+        in
         (Enum_union { tag; payloads }, None)
   in
   { id; body; packing }
@@ -1234,7 +1283,7 @@ let adt id (body : Ty.body) : Core.adt =
 let declaration symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
   match value.kind with
-  | Variable slot -> Import_variable (global, ty slot.ty)
+  | Variable held -> Import_variable (global, slot held)
   | Function called -> Import_function (global, signature called)
   | Constant _ | Expression _ -> failwith "a value that is linked against"
 
@@ -1243,8 +1292,8 @@ let import symbol (value : Interface.value) =
   | C_header _ -> None
   | Native | C_symbol -> Some (declaration symbol value)
 
-let import_array ({ symbol; ty; _ } : Core.variable) : Core.import =
-  Import_variable (Native symbol, ty)
+let import_array ({ symbol; slot; _ } : Core.variable) : Core.import =
+  Import_variable (Native symbol, slot)
 
 let header (value : Interface.value) =
   match value.linkage with

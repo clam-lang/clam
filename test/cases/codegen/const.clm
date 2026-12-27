@@ -1,0 +1,23 @@
+type Named = struct { const int id; int uses; };
+
+const int limit = 3;
+int[*] numbers = { 1, 2, 3 };
+const int[] view = numbers;
+const int* first = &numbers[0];
+
+int length(const int[] xs) { return (int)xs.len; }
+int read(const int* const p) { return *p; }
+void store(int* p, const int n) { *p = n; }
+int same(const int n) { return read(&n); }
+int id(Named* named) { return read(&named.id); }
+
+int locals(int n) {
+    const int twice = n * 2;
+    int[] slice = numbers;
+    store(&n, twice);
+    return read(&n) + length(slice) + read(&twice);
+}
+
+int* removed(const int* p) { return (int*)p; }
+
+Named either(bool a, Named x, Named y) { return a ? x : y; }

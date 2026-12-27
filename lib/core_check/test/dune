@@ -6,12 +6,14 @@
  (libraries
   stdx
   fs
+  qualifier
   symbol
   integer
   floating
   zarith
   operator
   core
+  core_type
   core_check
   lower
   front_end)

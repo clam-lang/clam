@@ -1,24 +1,12 @@
 module Body_id = Symbol.Body_id
-
-type constness = Mutable | Const
-type volatility = Stable | Volatile
-type aliasing = May_alias | Restrict
-
-type qualifiers = {
-  constness : constness;
-  volatility : volatility;
-  aliasing : aliasing;
-}
-
-let unqualified =
-  { constness = Mutable; volatility = Stable; aliasing = May_alias }
+include Qualifier
 
 type t =
   | Integer of Integer.t
   | Floating of Floating.t
   | Bool
   | Void
-  | Pointer of slot
+  | Pointer of pointer
   | Optional of t
   | Nullptr
   | Struct of Body_id.t
@@ -26,12 +14,14 @@ type t =
   | Enum_union of Body_id.t
   | Abstract of Symbol.t
   | Array of { element : t; length : int }
-  | Slice of slot
+  | Slice of slice
   | Function of signature
   | Enum of enum
   | Error
 
-and slot = { ty : t; qualifiers : qualifiers }
+and pointer = { pointee : t; access : access; aliasing : aliasing }
+and slice = { element : t; access : access }
+and slot = { ty : t; access : access }
 and signature = { params : t list; result : t; is_variadic : bool }
 and enum = { id : Body_id.t; underlying : Integer.t; in_bits : Integer.t }
 
@@ -55,42 +45,61 @@ type structs = body Body_id.Map.t
 type enumerator = { name : string; value : Z.t }
 type enums = enumerator list Body_id.Map.t
 
-let mutable_ ty = { ty; qualifiers = unqualified }
+let mutable_ ty : slot = { ty; access = full_access }
 
-let both a b =
-  let constness =
-    match (a.constness, b.constness) with
-    | Const, _ | _, Const -> Const
-    | Mutable, Mutable -> Mutable
+let inside access (slot : slot) : slot =
+  { slot with access = both_access access slot.access }
+
+let pointee ({ pointee; access; _ } : pointer) : slot = { ty = pointee; access }
+
+let pointer_to ({ ty; access } : slot) =
+  Pointer { pointee = ty; access; aliasing = May_alias }
+
+let element ({ element; access } : slice) : slot = { ty = element; access }
+let slice_of ({ ty; access } : slot) = Slice { element = ty; access }
+
+let array ({ ty; access } : slot) length : slot =
+  { ty = Array { element = ty; length }; access }
+
+(* The pointer itself, or each one in an array. *)
+let rec aliased aliasing = function
+  | Pointer pointer -> Pointer { pointer with aliasing }
+  | Optional ty -> Optional (aliased aliasing ty)
+  | Array { element; length } ->
+      Array { element = aliased aliasing element; length }
+  | ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
+    | Struct _ | Union _ | Enum_union _ | Abstract _ | Slice _ | Error ) as ty
+    ->
+      ty
+
+let rec aliasing = function
+  | Pointer { aliasing; _ } -> aliasing
+  | Optional ty | Array { element = ty; _ } -> aliasing ty
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
+  | Struct _ | Union _ | Enum_union _ | Abstract _ | Slice _ | Error ->
+      May_alias
+
+let drop_outer_restrict ty = aliased May_alias ty
+
+let qualify ({ access; aliasing } : qualifiers) (slot : slot) =
+  let ty =
+    match aliasing with
+    | Restrict -> aliased Restrict slot.ty
+    | May_alias -> slot.ty
   in
-  let volatility =
-    match (a.volatility, b.volatility) with
-    | Volatile, _ | _, Volatile -> Volatile
-    | Stable, Stable -> Stable
-  in
-  let aliasing =
-    match (a.aliasing, b.aliasing) with
-    | Restrict, _ | _, Restrict -> Restrict
-    | May_alias, May_alias -> May_alias
-  in
-  { constness; volatility; aliasing }
+  inside access { slot with ty }
 
-let qualify added { ty; qualifiers } =
-  { ty; qualifiers = both added qualifiers }
+let qualifiers ({ ty; access } : slot) = { access; aliasing = aliasing ty }
 
-let array element length =
-  {
-    ty = Array { element = element.ty; length };
-    qualifiers = element.qualifiers;
-  }
-
-let rec define definition { ty; qualifiers } =
-  let held ty = { ty; qualifiers } in
+let rec define definition ({ ty; access } : slot) : slot =
+  let held ty : slot = { ty; access } in
   match ty with
-  | Abstract symbol -> qualify qualifiers (definition symbol)
+  | Abstract symbol -> inside access (definition symbol)
   | Array { element; length } -> array (define definition (held element)) length
-  | Pointer slot -> held (Pointer (define definition slot))
-  | Slice slot -> held (Slice (define definition slot))
+  | Pointer pointer ->
+      let defined = define definition (pointee pointer) in
+      held (pointer_to defined |> aliased pointer.aliasing)
+  | Slice slice -> held (slice_of (define definition (element slice)))
   | Optional ty -> held (Optional (define definition (mutable_ ty)).ty)
   | Function signature ->
       held (Function (define_signature definition signature))
@@ -99,7 +108,7 @@ let rec define definition { ty; qualifiers } =
       held ty
 
 and define_signature definition { params; result; is_variadic } =
-  let passed ty = (define definition (mutable_ ty)).ty in
+  let passed ty = drop_outer_restrict (define definition (mutable_ ty)).ty in
   { params = List.map passed params; result = passed result; is_variadic }
 
 let rec is_error = function
@@ -119,7 +128,9 @@ let rec agrees a b =
   | Floating a, Floating b -> Floating.equal a b
   | Bool, Bool | Void, Void | Nullptr, Nullptr -> true
   | Optional a, Optional b -> agrees a b
-  | Pointer a, Pointer b | Slice a, Slice b -> slots_agree a b
+  | Pointer a, Pointer b ->
+      a.aliasing = b.aliasing && slots_agree (pointee a) (pointee b)
+  | Slice a, Slice b -> slots_agree (element a) (element b)
   | Struct a, Struct b | Union a, Union b | Enum_union a, Enum_union b ->
       Body_id.equal a b
   | Abstract a, Abstract b -> Symbol.equal a b
@@ -132,10 +143,10 @@ let rec agrees a b =
       _ ) ->
       false
 
-and slots_agree a b =
+and slots_agree (a : slot) (b : slot) =
   match (a.ty, b.ty) with
   | Error, _ | _, Error -> true
-  | _ -> a.qualifiers = b.qualifiers && agrees a.ty b.ty
+  | _ -> a.access = b.access && agrees a.ty b.ty
 
 and signatures_agree a b =
   has_unknown_params a || has_unknown_params b
@@ -144,29 +155,39 @@ and signatures_agree a b =
      && List.for_all2 agrees a.params b.params
      && agrees a.result b.result
 
+let keeps_aliasing ~from ~into =
+  match (aliasing from, aliasing into) with
+  | Restrict, May_alias -> false
+  | Restrict, Restrict | May_alias, (Restrict | May_alias) -> true
+
 (* Whether what is pointed to can be seen as [into]: a qualifier can be added,
    and not deeper than this, as in C. *)
-let sees ~from ~into =
-  both from.qualifiers into.qualifiers = into.qualifiers
-  && agrees from.ty into.ty
+let sees ~(from : slot) ~(into : slot) =
+  both_access from.access into.access = into.access
+  && keeps_aliasing ~from:from.ty ~into:into.ty
+  && agrees (drop_outer_restrict from.ty) (drop_outer_restrict into.ty)
 
 (* As `void*`, which can point to anything but a function. *)
-let sees_untyped ~from ~into =
+let sees_untyped ~(from : slot) ~(into : slot) =
   match from.ty with
   | Function _ -> false
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
   | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
   | Error ->
-      sees ~from:{ from with ty = Void } ~into
+      keeps_aliasing ~from:from.ty ~into:into.ty
+      && sees ~from:{ from with ty = Void } ~into
 
-let rec coerces ~from ~into =
+let rec coerces ~(from : slot) ~into =
   match (from.ty, into) with
   | Pointer from, Pointer into ->
+      let from = pointee from and into = pointee into in
       (not (slots_agree from into))
       && (sees ~from ~into || sees_untyped ~from ~into)
-  | Slice from, Slice into -> (not (slots_agree from into)) && sees ~from ~into
-  | Array { element; _ }, Slice into ->
-      sees ~from:{ from with ty = element } ~into
+  | Slice from, Slice into ->
+      let from = element from and into = element into in
+      (not (slots_agree from into)) && sees ~from ~into
+  | Array { element = ty; _ }, Slice into ->
+      sees ~from:{ from with ty } ~into:(element into)
   | Nullptr, Optional (Pointer _) -> true
   | Optional from, Optional into -> coerces ~from:(mutable_ from) ~into
   | ty, Optional inner ->
@@ -203,8 +224,9 @@ let rec forgets_null ~from ~into =
   | Optional _, Pointer _ -> true
   | Optional from, Optional into -> forgets_null ~from ~into
   | (Pointer _ as from), Optional into -> forgets_null ~from ~into
-  | Pointer from, Pointer into | Slice from, Slice into ->
-      forgets_null ~from:from.ty ~into:into.ty
+  | Pointer { pointee = from; _ }, Pointer { pointee = into; _ }
+  | Slice { element = from; _ }, Slice { element = into; _ } ->
+      forgets_null ~from ~into
   | Array { element = from; _ }, Array { element = into; _ } ->
       forgets_null ~from ~into
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
@@ -214,8 +236,8 @@ let rec forgets_null ~from ~into =
       false
 
 let points_to_function = function
-  | Pointer { ty = Function _; _ } | Optional (Pointer { ty = Function _; _ })
-    ->
+  | Pointer { pointee = Function _; _ }
+  | Optional (Pointer { pointee = Function _; _ }) ->
       true
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
@@ -223,7 +245,7 @@ let points_to_function = function
       false
 
 let rec can_be_restrict = function
-  | Pointer { ty = Function _; _ } -> false
+  | Pointer { pointee = Function _; _ } -> false
   | Pointer _ | Error -> true
   | Optional ty | Array { element = ty; _ } -> can_be_restrict ty
   | Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
@@ -238,7 +260,7 @@ let abstract = function
       None
 
 let reconcile a b = if agrees a b then a else Error
-let reconcile_slots a b = if slots_agree a b then a else mutable_ Error
+let reconcile_slots a b : slot = if slots_agree a b then a else mutable_ Error
 
 let map_members f = function
   | Members members ->
@@ -298,7 +320,8 @@ let holds_by_value structs target ty =
 let passed_in structs ty =
   let rec add (seen, passed) ty =
     match ty with
-    | Pointer { ty; _ } | Slice { ty; _ } -> add (seen, passed) ty
+    | Pointer { pointee = ty; _ } | Slice { element = ty; _ } ->
+        add (seen, passed) ty
     | Optional ty | Array { element = ty; _ } -> add (seen, passed) ty
     | Function { params; result; _ } ->
         let by_value = result :: params in
@@ -319,28 +342,28 @@ let passed_in structs ty =
   List.rev passed
 
 (* [holds] is asked of the value, and of each member of what it has in it. *)
-let for_all_parts structs slot ~holds =
+let for_all_parts structs (slot : slot) ~holds =
   holds slot
   && held_by_value structs slot.ty
      |> Body_id.Set.for_all (fun id ->
          members structs id |> List.for_all (fun (_, { slot; _ }) -> holds slot))
 
 let is_assignable structs slot =
-  let holds { qualifiers; _ } =
-    match qualifiers.constness with Const -> false | Mutable -> true
+  let holds ({ access; _ } : slot) =
+    match access.constness with Const -> false | Mutable -> true
   in
   for_all_parts structs slot ~holds
 
 type bracket = Fixed of int | Unknown_length
 
 (* The brackets after an element, the outermost first, as they are written. *)
-let rec bracketed slot =
+let rec bracketed (slot : slot) =
   match slot with
-  | { ty = Array { element; length }; qualifiers } ->
-      let brackets, element = bracketed { ty = element; qualifiers } in
+  | { ty = Array { element; length }; access } ->
+      let brackets, element = bracketed { ty = element; access } in
       (Fixed length :: brackets, element)
-  | { ty = Slice element; qualifiers } when qualifiers = unqualified ->
-      let brackets, element = bracketed element in
+  | { ty = Slice slice; access } when access = full_access ->
+      let brackets, element = bracketed (element slice) in
       (Unknown_length :: brackets, element)
   | {
    ty =
@@ -350,18 +373,6 @@ let rec bracketed slot =
    _;
   } ->
       ([], slot)
-
-let qualifiers_text { constness; volatility; aliasing } =
-  let const = match constness with Const -> [ "const" ] | Mutable -> [] in
-  let volatile =
-    match volatility with Volatile -> [ "volatile" ] | Stable -> []
-  in
-  let restrict =
-    match aliasing with Restrict -> [ "restrict" ] | May_alias -> []
-  in
-  match const @ volatile @ restrict with
-  | [] -> None
-  | names -> Some (String.concat " " names)
 
 let pp_bracket ppf = function
   | Fixed length -> Format.fprintf ppf "[%d]" length
@@ -378,12 +389,13 @@ let pp_with pp_module =
     Format.fprintf ppf "%a%s" pp_module (Body_id.module_ id)
       (Body_id.name id |> Option.value ~default:unnamed)
   in
-  let rec pp ppf = function
+  let rec pp ppf ty = pp_slot ppf (mutable_ ty)
+  and pp_value ppf = function
     | Integer ty -> Integer.pp ppf ty
     | Floating ty -> Floating.pp ppf ty
     | Bool -> Format.pp_print_string ppf "bool"
     | Void -> Format.pp_print_string ppf "void"
-    | Pointer slot -> Format.fprintf ppf "%a*" pp_slot slot
+    | Pointer pointer -> Format.fprintf ppf "%a*" pp_slot (pointee pointer)
     | Optional ty -> Format.fprintf ppf "%a?" pp ty
     | Nullptr -> Format.pp_print_string ppf "nullptr_t"
     | Struct id -> pp_body ~unnamed:"struct { ... }" ppf id
@@ -400,16 +412,17 @@ let pp_with pp_module =
     let brackets, element = bracketed slot in
     pp_slot ppf element;
     List.iter (pp_bracket ppf) brackets
-  and pp_slot ppf ({ ty; qualifiers } as slot) =
-    match (qualifiers_text qualifiers, ty) with
-    | None, _ | Some _, Error -> pp ppf ty
+  and pp_slot ppf (slot : slot) =
+    let ty = drop_outer_restrict slot.ty in
+    match (qualifiers_text (qualifiers slot), ty) with
+    | None, _ | Some _, Error -> pp_value ppf ty
     | Some _, Array _ -> pp_bracketed ppf slot
     | ( Some text,
         ( Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
         | Struct _ | Union _ | Enum_union _ | Abstract _ ) ) ->
-        Format.fprintf ppf "%s %a" text pp ty
+        Format.fprintf ppf "%s %a" text pp_value ty
     | Some text, (Pointer _ | Optional _ | Slice _) ->
-        Format.fprintf ppf "%a %s" pp ty text
+        Format.fprintf ppf "%a %s" pp_value ty text
   and pp_signature ppf { params; result; is_variadic } =
     let pp_sep ppf () = Format.pp_print_string ppf ", " in
     let rest =
@@ -425,7 +438,7 @@ let pp_with pp_module =
   { pp; pp_slot; pp_signature }
 
 let has_zero structs enums ty =
-  let rec holds { ty; _ } =
+  let rec holds ({ ty; _ } : slot) =
     match ty with
     | Integer _ | Floating _ | Bool | Optional _ | Struct _ | Union _ | Error ->
         true

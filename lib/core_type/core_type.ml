@@ -1,19 +1,53 @@
 open Core
 
-let pointee = function
-  | Pointer ty -> ty
+let unqualified ty : slot = { ty; access = Qualifier.full_access }
+
+let rec drop_outer_restrict = function
+  | Pointer pointer -> Pointer { pointer with aliasing = May_alias }
+  | Array { element; length } ->
+      Array { element = drop_outer_restrict element; length }
+  | ( Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
+    | Abstract _ | Slice _ ) as ty ->
+      ty
+
+let rec aliasing : ty -> Qualifier.aliasing = function
+  | Pointer { aliasing; _ } -> aliasing
+  | Array { element; _ } -> aliasing element
+  | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
+  | Abstract _ | Slice _ ->
+      May_alias
+
+let qualifiers ({ ty; access } : slot) : Qualifier.qualifiers =
+  { access; aliasing = aliasing ty }
+
+let pointer_to ({ ty; access } : slot) =
+  Pointer { pointee = ty; access; aliasing = May_alias }
+
+let slice_of ({ ty; access } : slot) = Slice { element = ty; access }
+
+let pointee : ty -> slot = function
+  | Pointer { pointee; access; _ } -> { ty = pointee; access }
   | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
   | Abstract _ | Array _ | Slice _ ->
       failwith "what a value of another type points to"
 
-let element = function
-  | Array { element; _ } | Slice element -> element
+let array_element = function
+  | Array { element; _ } -> element
   | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
-  | Adt _ | Abstract _ ->
-      failwith "the elements of another type"
+  | Adt _ | Abstract _ | Slice _ ->
+      failwith "the elements of what is not an array"
+
+let slice_element : ty -> slot = function
+  | Slice { element; access } -> { ty = element; access }
+  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
+  | Adt _ | Abstract _ | Array _ ->
+      failwith "the elements of what is not a slice"
 
 let slice_members element =
-  [ Whole (Pointer element); Whole (Integer Integer.size) ]
+  [
+    Whole (unqualified (pointer_to element));
+    Whole (unqualified (Integer Integer.size));
+  ]
 
 let signature = function
   | Function_pointer signature -> signature
@@ -27,17 +61,19 @@ let of_constant : constant -> ty = function
   | Bool_value _ -> Bool
   | Null ty -> ty
   | Function { signature; _ } -> Function_pointer signature
-  | Text { element; _ } -> Pointer (Integer element)
+  | Text { element; _ } ->
+      pointer_to { ty = Integer element; access = Qualifier.read_only }
   | Zero ty -> ty
   | Align_of _ -> Integer Integer.size
 
-let of_root = function Local { ty; _ } | Global { ty; _ } -> ty
+let of_root = function Local { slot; _ } | Global { slot; _ } -> slot
 
-let of_projection outer = function
-  | Deref | Pointed_element _ -> pointee outer
-  | Member { ty; _ } -> ty
-  | Tag ty -> Integer ty
-  | Element _ -> element outer
+let of_projection (outer : slot) : projection -> slot = function
+  | Deref | Pointed_element _ -> pointee outer.ty
+  | Member { slot; _ } ->
+      { slot with access = Qualifier.both_access outer.access slot.access }
+  | Tag ty -> { outer with ty = Integer ty }
+  | Element _ -> { outer with ty = array_element outer.ty }
 
 let of_projections outer = List.fold ~init:outer of_projection
 let of_place { root; projections } = of_projections (of_root root) projections
@@ -51,21 +87,21 @@ let of_aggregate = function
 let rec of_static : static -> ty = function
   | Constant constant -> of_constant constant
   | Address_of { root; projections } ->
-      Pointer (of_projections (of_static_root root) projections)
+      pointer_to (of_projections (of_static_root root) projections)
   | Cast (ty, _) -> ty
   | Aggregate aggregate -> of_aggregate aggregate
 
 and of_static_root = function
-  | Variable { ty; _ } -> ty
+  | Variable { slot; _ } -> slot
   | Pointed_to pointer -> pointee (of_static pointer)
 
 let of_operand = function
   | Constant constant -> of_constant constant
-  | Load place -> of_place place
+  | Load place -> drop_outer_restrict (of_place place).ty
 
 let of_rvalue = function
   | Use operand | Floating_negate operand -> of_operand operand
-  | Address_of place -> Pointer (of_place place)
+  | Address_of place -> pointer_to (of_place place)
   | Aggregate aggregate -> of_aggregate aggregate
   | Cast (ty, _) | Assert_present { ty; _ } -> ty
   | Check_position _ -> Integer Integer.size
@@ -76,3 +112,24 @@ let of_rvalue = function
       Integer ty
   | Floating_arith { ty; _ } -> Floating ty
   | Compare _ | Not _ -> Bool
+
+let slots_of = function
+  | Struct members | Union members ->
+      List.filter_map
+        (function
+          | Whole slot | Bits { slot; _ } -> Some slot | Padding _ -> None)
+        members
+  | Enum_union { payloads; _ } -> payloads
+
+let rec is_assignable adts ({ ty; access } : slot) =
+  match (access.constness, ty) with
+  | Const, _ -> false
+  | Mutable, Adt id ->
+      Symbol.Body_id.Map.find_opt id adts
+      |> Option.fold ~none:[] ~some:(fun { body; _ } -> slots_of body)
+      |> List.for_all (is_assignable adts)
+  | Mutable, Array { element; _ } -> is_assignable adts (unqualified element)
+  | ( Mutable,
+      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+      | Abstract _ | Slice _ ) ) ->
+      true

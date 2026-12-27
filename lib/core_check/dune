@@ -2,4 +2,13 @@
  (name core_check)
  (flags
   (:standard -open Stdx))
- (libraries stdx symbol integer floating operator core core_type core_text))
+ (libraries
+  stdx
+  qualifier
+  symbol
+  integer
+  floating
+  operator
+  core
+  core_type
+  core_text))

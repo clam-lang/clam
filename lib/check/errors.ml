@@ -52,17 +52,20 @@ let through_integer underlying : Diagnostic.note =
 (* Whether the types would convert if what is pointed to had no qualifiers. *)
 let loses_qualifiers ~expected ~found =
   let without_qualifiers : Ty.t -> Ty.t = function
-    | Pointer { ty; _ } -> Pointer (Ty.mutable_ ty)
-    | Slice { ty; _ } | Array { element = ty; _ } -> Slice (Ty.mutable_ ty)
+    | Pointer { pointee; _ } ->
+        Ty.pointer_to (Ty.mutable_ (Ty.drop_outer_restrict pointee))
+    | Slice { element; _ } | Array { element; _ } ->
+        Ty.slice_of (Ty.mutable_ (Ty.drop_outer_restrict element))
     | ty -> ty
   in
   let from = without_qualifiers found in
   Ty.agrees from expected || Ty.coerces ~from:(Ty.mutable_ from) ~into:expected
 
-let rec pointee_qualifiers ({ ty; qualifiers } : Ty.slot) : Ty.qualifiers =
-  match ty with
-  | Pointer { qualifiers; _ } | Slice { qualifiers; _ } -> qualifiers
-  | Array _ -> qualifiers
+let rec pointee_qualifiers (slot : Ty.slot) =
+  match slot.ty with
+  | Pointer pointer -> Ty.qualifiers (Ty.pointee pointer)
+  | Slice slice -> Ty.qualifiers (Ty.element slice)
+  | Array _ -> Ty.qualifiers slot
   | Optional ty -> pointee_qualifiers (Ty.mutable_ ty)
   | Integer _ | Floating _ | Bool | Void | Nullptr | Function _ | Enum _
   | Struct _ | Union _ | Enum_union _ | Abstract _ | Error ->
@@ -72,16 +75,18 @@ let lost_qualifiers ~expected ~found =
   let kept = pointee_qualifiers (Ty.mutable_ expected)
   and had = pointee_qualifiers found in
   [
-    (had.constness = Const && kept.constness = Mutable, "const");
-    (had.volatility = Volatile && kept.volatility = Stable, "volatile");
+    (had.access.constness = Const && kept.access.constness = Mutable, "const");
+    ( had.access.volatility = Volatile && kept.access.volatility = Stable,
+      "volatile" );
     (had.aliasing = Restrict && kept.aliasing = May_alias, "restrict");
   ]
   |> List.filter_map (fun (is_lost, name) ->
       if is_lost then Some name else None)
 
 (* A character of a C string, which can be `const`. *)
-let is_char ({ ty; _ } : Ty.slot) =
-  match ty with Integer (Plain_char _) -> true | _ -> false
+let is_char : Ty.t -> bool = function
+  | Integer (Plain_char _) -> true
+  | _ -> false
 
 let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) : Diagnostic.note list
     =
@@ -90,7 +95,9 @@ let conversion_note ~(expected : Ty.t) ~(found : Ty.slot) : Diagnostic.note list
   | Enum _, Integer _ -> [ written_to_enum expected ]
   | (Pointer _ | Optional _), Integer _ -> [ use_nullptr ]
   | Pointer _, Optional _ -> [ may_be_null ]
-  | (Pointer a | Optional (Pointer a)), Slice b when is_char a && is_char b ->
+  | ( (Pointer { pointee; _ } | Optional (Pointer { pointee; _ })),
+      Slice { element; _ } )
+    when is_char pointee && is_char element ->
       [ Note "a slice has no NUL after it"; written_as_c_string ]
   | (Pointer _ | Optional _ | Slice _), _
     when loses_qualifiers ~expected ~found:found.ty ->
@@ -560,7 +567,7 @@ let argument_count span ~(signature : Ty.signature) ~found =
 let not_for_c span (ty : Ty.t) =
   let notes : Diagnostic.note list =
     match ty with
-    | Slice element when is_char element -> [ written_as_c_string ]
+    | Slice { element; _ } when is_char element -> [ written_as_c_string ]
     | Slice _ -> [ Help "use `.ptr` for a pointer to the elements" ]
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
     | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
@@ -573,7 +580,7 @@ let not_for_c span (ty : Ty.t) =
 
 let assigned_const span (slot : Ty.slot) =
   let label =
-    match slot.qualifiers.constness with
+    match slot.access.constness with
     | Const -> Format.asprintf "has type `%a`" Ty.pp_slot slot
     | Mutable -> Format.asprintf "`%a` has a `const` member" Ty.pp slot.ty
   in

@@ -86,7 +86,7 @@ let finish st =
 let value_type st written =
   let slot = Elaborate.operand st.elaborate written in
   finish st;
-  slot.ty
+  Ty.drop_outer_restrict slot.ty
 
 let result_type st written =
   let ty = Elaborate.result st.elaborate written in
@@ -98,7 +98,8 @@ let variable_type st written =
   finish st;
   ty
 
-let value_type_either st written = (Elaborate.either st.elaborate written).ty
+let value_type_either st written =
+  Ty.drop_outer_restrict (Elaborate.either st.elaborate written).ty
 
 let bind st token slot =
   let symbol =

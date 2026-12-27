@@ -33,7 +33,7 @@ val within : supply -> Source.Span.t -> supply
 
 val span : supply -> Source.Span.t
 val fresh : supply -> int
-val local : supply -> string option -> Core.ty -> Core.local
+val local : supply -> string option -> Core.slot -> Core.local
 
 val temporary : supply -> Core.ty -> Core.local
 (** A local with no name. It must get its value once, before it is read. *)
@@ -51,7 +51,7 @@ val slice_pointer : Core.place -> Core.place
 val slice_length : Core.place -> Core.place
 
 val slice :
-  element:Core.ty -> pointer:'part -> length:'part -> 'part Core.aggregate
+  element:Core.slot -> pointer:'part -> length:'part -> 'part Core.aggregate
 
 (** {1 Statements} *)
 

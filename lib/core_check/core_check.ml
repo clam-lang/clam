@@ -29,6 +29,11 @@ let expect expected found =
     disagrees "expected `%a`, found `%a`" Core_text.pp_ty expected
       Core_text.pp_ty found
 
+let expect_slot expected found =
+  if found <> expected then
+    disagrees "expected `%a`, found `%a`" Core_text.pp_slot expected
+      Core_text.pp_slot found
+
 let expect_kind kind found =
   disagrees "expected %s, found `%a`" kind Core_text.pp_ty found
 
@@ -96,7 +101,8 @@ let body env id =
 
 let body_of env = function
   | Adt id -> body env id
-  | Slice element -> Struct (Core_type.slice_members element)
+  | Slice _ as ty ->
+      Struct (Core_type.slice_members (Core_type.slice_element ty))
   | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
     | Abstract _ | Array _ ) as ty ->
       expect_kind "a struct, a union, or an enum union" ty
@@ -115,23 +121,31 @@ let nth list index =
 (* A bit-field can be laid out as another integer type than its own. *)
 let expect_in_member declared found =
   match declared with
-  | Whole ty | Bits { ty = Bool as ty; _ } -> expect ty found
+  | Whole { ty; _ } | Bits { slot = { ty = Bool as ty; _ }; _ } ->
+      expect (Core_type.drop_outer_restrict ty) found
   | Bits _ -> expect_integer found
   | Padding _ -> disagrees "padding is not a member"
 
-let expect_member_of body ({ index; is_bit_field; _ } : member) found =
-  let declared =
-    match body with
-    | Struct members | Union members -> nth members index
-    | Enum_union { payloads; _ } -> Whole (nth payloads index)
-  in
+let member_decl body ({ index; _ } : member) =
+  match body with
+  | Struct members | Union members -> nth members index
+  | Enum_union { payloads; _ } -> Whole (nth payloads index)
+
+let expect_member_of body ({ is_bit_field; _ } as member : member) found =
+  let declared = member_decl body member in
   expect_in_member declared found;
   match (declared, is_bit_field) with
   | Whole _, false | (Bits _ | Padding _), true -> ()
   | Whole _, true -> disagrees "the member is not a bit-field"
   | (Bits _ | Padding _), false -> disagrees "the member is a bit-field"
 
-let expect_member env outer = expect_member_of (body_of env outer)
+let expect_member env outer member (found : slot) =
+  let body = body_of env outer in
+  expect_member_of body member (Core_type.drop_outer_restrict found.ty);
+  match member_decl body member with
+  | Whole slot -> expect_slot slot found
+  | Bits { slot = { access; _ }; _ } -> expect_slot { found with access } found
+  | Padding _ -> ()
 
 let expect_union env id =
   match body env id with
@@ -150,7 +164,7 @@ let payload env outer (case : member) =
 let expect_case env outer case ~tag ~payload:found ~check =
   let expected, _ = cases env outer in
   expect (Integer expected) (Integer tag);
-  check (payload env outer case) found
+  check (Core_type.drop_outer_restrict (payload env outer case).ty) found
 
 let is_member = function Whole _ | Bits _ -> true | Padding _ -> false
 
@@ -186,13 +200,13 @@ let import_of { imports = { native; c }; _ } = function
   | C_symbol name -> String.Map.find_opt name c
   | Header_function _ | Header_variable _ -> None
 
-let variable_ty env global =
+let variable_slot env global =
   match global with
-  | Header_variable { ty; _ } -> ty
+  | Header_variable { slot; _ } -> slot
   | Header_function _ -> disagrees "a function is not a variable"
   | Native _ | C_symbol _ -> (
       match import_of env global with
-      | Some (Import_variable (_, ty)) -> ty
+      | Some (Import_variable (_, slot)) -> slot
       | Some (Import_function _) | None ->
           disagrees "a variable that is not imported")
 
@@ -205,17 +219,17 @@ let function_signature env global =
 (* Places *)
 
 let expect_index expect_ty = function
-  | Index_local { ty; _ } -> expect_ty ty
+  | Index_local { slot; _ } -> expect_ty slot.ty
   | Index_constant { ty; _ } -> expect_ty (Integer ty)
 
-(* A step from a place of type [outer]. *)
+(* A step from a place that holds an [outer]. *)
 let projection env outer = function
   | Deref -> expect_pointee outer
   | Pointed_element index ->
       expect_pointee outer;
-      expect_value (Core_type.pointee outer);
+      expect_value (Core_type.pointee outer).ty;
       expect_index expect_integer index
-  | Member { member; ty } -> expect_member env outer member ty
+  | Member { member; slot } -> expect_member env outer member slot
   | Tag ty ->
       let tag, _ = cases env outer in
       expect (Integer tag) (Integer ty)
@@ -229,16 +243,16 @@ let projection env outer = function
 
 let root env = function
   | Local _ -> ()
-  | Global { global; ty } -> expect (variable_ty env global) ty
+  | Global { global; slot } -> expect_slot (variable_slot env global) slot
 
-let projected env outer projections : ty =
+let projected env outer projections : slot =
   let step outer next =
-    projection env outer next;
+    projection env outer.ty next;
     Core_type.of_projection outer next
   in
   List.fold ~init:outer step projections
 
-let place env ({ root = from; projections } as p) : ty =
+let place env ({ root = from; projections } as p) : slot =
   within Core_text.pp_place p (fun () ->
       root env from;
       projected env (Core_type.of_root from) projections)
@@ -293,7 +307,11 @@ let operand env e : ty =
       | Constant value ->
           constant env value;
           sized (Core_type.of_operand e)
-      | Load from -> sized (place env from))
+      | Load from ->
+          (match (place env from).access.volatility with
+          | Stable -> ()
+          | Volatile -> disagrees "a plain read of what is `volatile`");
+          sized (Core_type.of_operand e))
 
 (* The count of a shift can have any integer type. *)
 let arith env op ty lhs rhs =
@@ -375,9 +393,9 @@ let rec static env (e : static) : ty =
       sized (Core_type.of_static e))
 
 and static_root env = function
-  | Variable { global; ty } ->
-      expect (variable_ty env global) ty;
-      ty
+  | Variable { global; slot } ->
+      expect_slot (variable_slot env global) slot;
+      slot
   | Pointed_to pointer ->
       let pointer = static env pointer in
       expect_pointee pointer;
@@ -399,9 +417,42 @@ let rec arguments params args ~extra =
       | Not_allowed -> disagrees "too many arguments")
   | _ :: _, [] -> disagrees "too few arguments"
 
-let declared ({ ty; _ } : local) =
-  expect_value ty;
-  ty
+(* The type of the value that it is given. *)
+let parameter ({ slot = { ty; _ }; _ } : local) =
+  sized (Core_type.drop_outer_restrict ty)
+
+let declared ({ slot = { access; _ }; _ } as local : local) =
+  (match access.constness with
+  | Mutable -> ()
+  | Const -> disagrees "a local that is `const` and not a parameter");
+  parameter local
+
+(* A local can get its first value from an assignment, also if its type has a
+   `const` member. *)
+let is_mutable_local = function
+  | {
+      root = Local { slot = { access = { constness; _ }; _ }; _ };
+      projections = [];
+    } -> (
+      match constness with Mutable -> true | Const -> false)
+  | { root = Local _ | Global _; _ } -> false
+
+(* What is assigned to: its type. *)
+let assigned env target volatility =
+  let ({ ty; access } as slot) = place env target in
+  if not (is_mutable_local target || Core_type.is_assignable env.adts slot) then
+    disagrees "assignment to what is `const`: `%a`" Core_text.pp_slot slot;
+  (match (access.volatility, (volatility : Qualifier.volatility)) with
+  | Stable, Stable | Volatile, Volatile -> ()
+  | Volatile, Stable -> disagrees "a plain assignment to what is `volatile`"
+  | Stable, Volatile -> disagrees "expected a `volatile` place");
+  Core_type.drop_outer_restrict ty
+
+let read_volatile env source =
+  let { ty; access } = place env source in
+  match access.volatility with
+  | Volatile -> Core_type.drop_outer_restrict ty
+  | Stable -> disagrees "expected a `volatile` place"
 
 let expect_result ty =
   match declared ty with
@@ -437,11 +488,14 @@ let rec stmt env ({ kind; _ } as s) =
           let ty = declared local in
           Option.iter (fun value -> expect ty (rvalue env value)) value)
   | Read_volatile (local, source) ->
-      within_stmt s (fun () -> expect (declared local) (place env source))
+      within_stmt s (fun () ->
+          expect (declared local) (read_volatile env source))
   | Assign (target, value) ->
-      within_stmt s (fun () -> expect (place env target) (rvalue env value))
+      within_stmt s (fun () ->
+          expect (assigned env target Stable) (rvalue env value))
   | Write_volatile (target, value) ->
-      within_stmt s (fun () -> expect (place env target) (operand env value))
+      within_stmt s (fun () ->
+          expect (assigned env target Volatile) (operand env value))
   | Call { result; callee; args } ->
       within_stmt s (fun () -> call env result callee args)
   | If { condition; then_; else_ } ->
@@ -462,17 +516,8 @@ and switch env value cases =
   List.concat_map (fun (constants, _) -> constants) cases
   |> List.iter (fun constant -> expect ty (operand env (Constant constant)))
 
-let param { local; is_restrict } =
-  let ty = declared local in
-  (match ty with
-  | Pointer _ -> ()
-  | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
-  | Abstract _ | Array _ | Slice _ ->
-      if is_restrict then disagrees "a `restrict` parameter is not a pointer");
-  ty
-
 let function_ env ({ symbol; params; result; body; _ } : fn) =
-  let types = List.map param params in
+  let types = List.map parameter params in
   (match import_of env (Native symbol) with
   | Some (Import_function (_, signature)) ->
       arguments signature.params types ~extra:Not_allowed;
@@ -480,9 +525,9 @@ let function_ env ({ symbol; params; result; body; _ } : fn) =
   | Some (Import_variable _) | None -> ());
   List.iter (stmt { env with result }) body
 
-let variable env ({ symbol; ty; value; _ } : variable) =
-  expect (variable_ty env (Native symbol)) ty;
-  expect ty (static env value)
+let variable env ({ symbol; slot; value; _ } : variable) =
+  expect_slot (variable_slot env (Native symbol)) slot;
+  expect (Core_type.drop_outer_restrict slot.ty) (static env value)
 
 let definition symbol check =
   let located reason =

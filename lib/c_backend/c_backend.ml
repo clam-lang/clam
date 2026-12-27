@@ -60,13 +60,24 @@ let rec pp_tag tags ppf = function
         (if is_variadic then "v" else "")
         (pp_tag tags) result;
       List.iter (Format.fprintf ppf "_%a" (pp_tag tags)) params
-  | Pointer ty -> Format.fprintf ppf "to_%a" (pp_tag tags) ty
+  | Pointer _ as ty ->
+      Format.fprintf ppf "to_%a" (pp_slot_tag tags) (Core_type.pointee ty)
   | Adt id ->
       Format.fprintf ppf "%s_%a" (kind_text tags id) (pp_adt_name tags) id
   | Abstract symbol -> Format.fprintf ppf "abstract_%a" pp_symbol_name symbol
   | Array { element; length } ->
       Format.fprintf ppf "array%d_%a" length (pp_tag tags) element
-  | Slice element -> Format.fprintf ppf "slice_%a" (pp_tag tags) element
+  | Slice _ as ty ->
+      Format.fprintf ppf "slice_%a" (pp_slot_tag tags)
+        (Core_type.slice_element ty)
+
+and pp_slot_tag tags ppf slot =
+  let pp_text ppf text =
+    String.split_on_char ' ' text |> List.iter (Format.fprintf ppf "%s_")
+  in
+  Core_type.qualifiers slot |> Qualifier.qualifiers_text
+  |> Format.pp_print_option pp_text ppf;
+  pp_tag tags ppf (Core_type.drop_outer_restrict slot.ty)
 
 let c_adt tags id : C_ast.ty =
   let { Tags.kind; _ } = Tags.find id tags in
@@ -76,18 +87,27 @@ let c_adt tags id : C_ast.ty =
 (* What every pointer to a function is, in `clam.h`. *)
 let c_function : C_ast.ty = Typedef "clam_function"
 
+(* `restrict` is only on a parameter. It is a promise about the block that a
+   variable is in, and a block here can have more in it than in the source. It is
+   always allowed to leave it out. *)
+let qualified access ty : C_ast.ty =
+  Qualified ({ access; aliasing = May_alias }, ty)
+
 let rec c_ty tags : ty -> C_ast.ty = function
   | Integer ty -> Integer ty
   | Floating ty -> Floating ty
   | Bool -> Bool
   | Void -> Struct "clam_void"
-  | Pointer ty -> Pointer (c_result tags ty)
+  | Pointer { pointee; access; _ } ->
+      Pointer (qualified access (c_result tags pointee))
   | Function_pointer _ -> c_function
   | Adt id -> c_adt tags id
   (* What it is in its own module is not known here. *)
   | Abstract symbol -> Struct (Format.asprintf "%a" pp_native symbol)
   | (Array _ | Slice _) as ty ->
-      Struct (Format.asprintf "clam_%a" (pp_tag tags) ty)
+      Struct
+        (Format.asprintf "clam_%a" (pp_tag tags)
+           (Core_type.drop_outer_restrict ty))
 
 (* What a function gives, or a pointer points to. *)
 and c_result tags : ty -> C_ast.ty = function
@@ -96,7 +116,9 @@ and c_result tags : ty -> C_ast.ty = function
     | Abstract _ | Array _ | Slice _ ) as ty ->
       c_ty tags ty
 
+let c_slot tags ({ ty; access } : slot) = qualified access (c_ty tags ty)
 let pp_ty tags ppf ty = C_print.pp_ty ppf (c_ty tags ty)
+let pp_slot tags ppf slot = C_print.pp_ty ppf (c_slot tags slot)
 let pp_result tags ppf result = C_print.pp_ty ppf (c_result tags result)
 
 (* Short names for what is built most. *)
@@ -121,8 +143,8 @@ let global tags : global -> C_ast.expr = function
   | Native symbol -> Name (Format.asprintf "%a" pp_native symbol)
   | C_symbol name -> Name (Format.asprintf "clam_extern_%s" name)
   | Header_function { name; _ } -> Header_name name
-  | Header_variable { name; ty } ->
-      Header_name name |> address |> cast (Pointer (c_ty tags ty)) |> deref
+  | Header_variable { name; slot } ->
+      Header_name name |> address |> cast (Pointer (c_slot tags slot)) |> deref
 
 let pp_global tags ppf name = C_print.pp_expr ppf (global tags name)
 
@@ -142,7 +164,7 @@ let text element units =
     | 32 -> Units { prefix = "U"; units }
     | _ -> failwith "a character of another width"
   in
-  cast (Pointer (Integer element)) (Text text)
+  cast (Pointer (qualified Qualifier.read_only (Integer element))) (Text text)
 
 (* The tag and the payload of an enum union. *)
 let case_items (case : member) tag payload : C_ast.init_item list =
@@ -205,7 +227,7 @@ let read (member : member) ty e =
 (* What is read from a place, of which [at] is the C. *)
 let rec load at = function
   | [] -> at
-  | [ Member { member; ty } ] -> read member ty at
+  | [ Member { member; slot } ] -> read member slot.ty at
   | _ :: rest -> load at rest
 
 (* The checks are made in the widest type of the operand's sign. *)
@@ -236,8 +258,9 @@ let to_integer ~from into value ~at =
 
 (* C has no value to read or write through a `void*`. *)
 let typed_pointer tags ty e =
-  match Core_type.pointee ty with
-  | Void -> cast (Pointer (c_ty tags Void)) e
+  let ({ ty; _ } as pointee) = Core_type.pointee ty in
+  match ty with
+  | Void -> cast (Pointer (c_slot tags pointee)) e
   | Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Adt _
   | Abstract _ | Array _ | Slice _ ->
       e
@@ -252,6 +275,19 @@ let index : index -> C_ast.expr = function
   | Index_local at -> local at
   | Index_constant { ty; value } -> Integer_literal (ty, value)
 
+(* C makes these itself, and only if no qualifier is lost. *)
+let is_implicit ~from ~into =
+  match (from, into) with
+  | Pointer from, Pointer into ->
+      (into.pointee = Void
+      || Core_type.drop_outer_restrict into.pointee
+         = Core_type.drop_outer_restrict from.pointee)
+      && Qualifier.both_access from.access into.access = into.access
+  | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
+      | Adt _ | Abstract _ | Array _ | Slice _ ),
+      _ ) ->
+      false
+
 (* The step from [e], which has the type [ty]. *)
 let projection tags ty e : projection -> C_ast.expr = function
   | Deref -> deref (typed_pointer tags ty e)
@@ -260,12 +296,15 @@ let projection tags ty e : projection -> C_ast.expr = function
   | Element at -> Index (Member (e, "clam_0"), index at)
   | Pointed_element at -> Index (e, index at)
 
-type seen = { ty : ty; e : C_ast.expr }
+type seen = { slot : slot; e : C_ast.expr }
 
-let project tags { ty; e } next =
-  { ty = Core_type.of_projection ty next; e = projection tags ty e next }
+let project tags { slot; e } next =
+  {
+    slot = Core_type.of_projection slot next;
+    e = projection tags slot.ty e next;
+  }
 
-let start tags from = { ty = Core_type.of_root from; e = root tags from }
+let start tags from = { slot = Core_type.of_root from; e = root tags from }
 
 let projected tags from projections =
   let { e; _ } = List.fold ~init:from (project tags) projections in
@@ -273,22 +312,6 @@ let projected tags from projections =
 
 let place tags { root; projections } =
   projected tags (start tags root) projections
-
-(* C23 makes an access through a `volatile` lvalue a volatile one, whatever the
-   object was declared as. A bit-field has no address, so it is the outermost
-   place that is seen as `volatile`, by a macro in `clam.h`: the root, or what
-   the last pointer leads to. *)
-let volatile tags { root; projections } =
-  let as_volatile { ty; e } = { ty; e = call "CLAM_VOLATILE" [ e ] } in
-  let step (plain, seen) next =
-    let plain = project tags plain next in
-    match next with
-    | Deref | Pointed_element _ -> (plain, as_volatile plain)
-    | Member _ | Tag _ | Element _ -> (plain, project tags seen next)
-  in
-  let from = start tags root in
-  let _, { e; _ } = List.fold ~init:(from, as_volatile from) step projections in
-  e
 
 let operand tags : operand -> C_ast.expr = function
   | Constant value -> constant tags value
@@ -310,14 +333,20 @@ let rec static tags : static -> C_ast.expr = function
   | Constant value -> constant tags value
   | Address_of { root; projections } ->
       address (projected tags (static_root tags root) projections)
+  | Cast (into, value) when is_implicit ~from:(Core_type.of_static value) ~into
+    ->
+      static tags value
   | Cast (ty, value) -> cast (c_ty tags ty) (static tags value)
   | Aggregate parts -> aggregate tags (static tags) parts
 
 and static_root tags = function
-  | Variable { global = variable; ty } -> { ty; e = global tags variable }
+  | Variable { global = variable; slot } -> { slot; e = global tags variable }
   | Pointed_to pointer ->
       let from =
-        { ty = Core_type.of_static pointer; e = static tags pointer }
+        {
+          slot = Core_type.unqualified (Core_type.of_static pointer);
+          e = static tags pointer;
+        }
       in
       project tags from Deref
 
@@ -330,6 +359,8 @@ let rvalue tags : rvalue -> C_ast.expr =
   | Check_position { kind; ty; value; limit; at } ->
       helper (position_helper kind) (sign_suffix ty)
         ([ operand value; operand limit ] @ position at)
+  | Cast (into, e) when is_implicit ~from:(Core_type.of_operand e) ~into ->
+      operand e
   | Cast (ty, e) -> cast (c_ty tags ty) (operand e)
   | Assert_present { ty; pointer; at } ->
       call "clam_present" (operand pointer :: position at)
@@ -369,19 +400,24 @@ let pp_initial tags ppf e =
 let pp_operand tags ppf e = C_print.pp_expr ppf (operand tags e)
 let pp_rvalue tags ppf e = C_print.pp_expr ppf (rvalue tags e)
 let pp_place tags ppf at = C_print.pp_expr ppf (place tags at)
-let pp_volatile tags ppf at = C_print.pp_expr ppf (volatile tags at)
 
 let pp_params tags ppf { params; is_variadic; result = _ } =
   let rest = if is_variadic then ", ..." else "" in
   Format.fprintf ppf "(%a%s)" (C_print.pp_commas (pp_ty tags)) params rest
 
 let pp_declaration tags ppf (local : local) =
-  Format.fprintf ppf "%a %a" (pp_ty tags) local.ty pp_local local
+  Format.fprintf ppf "%a %a" (pp_slot tags) local.slot pp_local local
 
-let pp_param tags ppf { local; is_restrict } =
-  Format.fprintf ppf "%a%s %a" (pp_ty tags) local.ty
-    (if is_restrict then " restrict" else "")
-    pp_local local
+(* An array is a struct here, so one of `restrict` pointers is not `restrict`. *)
+let pp_param tags ppf ({ slot = { ty; access }; _ } as local : local) =
+  let slot : C_ast.ty =
+    match ty with
+    | Pointer { aliasing; _ } -> Qualified ({ access; aliasing }, c_ty tags ty)
+    | Integer _ | Floating _ | Bool | Void | Function_pointer _ | Adt _
+    | Abstract _ | Array _ | Slice _ ->
+        qualified access (c_ty tags ty)
+  in
+  Format.fprintf ppf "%a %a" C_print.pp_ty slot pp_local local
 
 (* Those after the last parameter are variable arguments. *)
 let rec with_types params args =
@@ -390,12 +426,13 @@ let rec with_types params args =
   | [], args -> List.map (fun arg -> (None, arg)) args
   | _ :: _, [] -> failwith "a call with too few arguments"
 
-(* C converts `void*` to any pointer. *)
+(* C converts `void*` to any pointer, and only if no qualifier is lost. *)
 let argument tags (param, e) =
   let e = operand tags e in
   match param with
   | None | Some ((Void | Integer _ | Floating _ | Bool), _) -> e
-  | Some ((Pointer _ | Function_pointer _), _) -> cast (Pointer Void) e
+  | Some (Pointer { access; _ }, _) -> cast (Pointer (qualified access Void)) e
+  | Some (Function_pointer _, _) -> cast (Pointer Void) e
   | Some (((Adt _ | Abstract _ | Array _ | Slice _) as ty), written) ->
       Compound (Array (c_ty tags ty, 1), [ value e ])
       |> cast (Pointer (Typeof_header written))
@@ -463,7 +500,7 @@ let write_call tags w result callee args =
   let value =
     match (callee, result) with
     | ( (Direct (Header_function _) | Header_expression _),
-        Some ({ ty; _ } : local) ) ->
+        Some ({ slot = { ty; _ }; _ } : local) ) ->
         from_header tags ty value
     | (Direct _ | Indirect _ | Header_expression _), _ -> value
   in
@@ -477,11 +514,11 @@ let rec write_stmt tags w ({ kind; span } : stmt) =
       Writer.line w "%a = %a;" (pp_declaration tags) local (pp_rvalue tags) e
   | Assign (place, e) ->
       Writer.line w "%a = %a;" (pp_place tags) place (pp_rvalue tags) e
-  | Read_volatile (local, place) ->
+  | Read_volatile (local, from) ->
       Writer.line w "%a = %a;" (pp_declaration tags) local C_print.pp_expr
-        (load (volatile tags place) place.projections)
+        (load (place tags from) from.projections)
   | Write_volatile (place, e) ->
-      Writer.line w "%a = %a;" (pp_volatile tags) place (pp_operand tags) e
+      Writer.line w "%a = %a;" (pp_place tags) place (pp_operand tags) e
   | Call { result; callee; args } -> write_call tags w result callee args
   | If { condition; then_; else_ } ->
       Writer.line w "if (%a)" (pp_operand tags) condition;
@@ -522,12 +559,12 @@ let write_import tags w = function
   | Import_function (global, ({ result; _ } as signature)) ->
       Writer.line w "extern %a %a%a%a;" (pp_result tags) result (pp_global tags)
         global (pp_params tags) signature pp_symbol global
-  | Import_variable (global, ty) ->
-      Writer.line w "extern %a %a%a;" (pp_ty tags) ty (pp_global tags) global
-        pp_symbol global
+  | Import_variable (global, slot) ->
+      Writer.line w "extern %a %a%a;" (pp_slot tags) slot (pp_global tags)
+        global pp_symbol global
 
-let write_variable tags w ({ symbol; ty; value; span } : variable) =
-  Writer.line (Writer.within w span) "%a %a = %a;" (pp_ty tags) ty pp_native
+let write_variable tags w ({ symbol; slot; value; span } : variable) =
+  Writer.line (Writer.within w span) "%a %a = %a;" (pp_slot tags) slot pp_native
     symbol (pp_initial tags) value
 
 (* The names of the members are not kept: a member is known by its place. *)
@@ -535,18 +572,24 @@ let type_of : Aggregates.t -> ty = function
   | Adt { id; _ } -> Adt id
   | Incomplete ty -> ty
   | Array { element; length } -> Array { element; length }
-  | Slice element -> Slice element
+  | Slice element -> Core_type.slice_of element
 
 let write_type_declaration tags w aggregate =
   Writer.line w "%a;" (pp_ty tags) (type_of aggregate)
 
-let pp_numbered tags ppf index ty =
-  Format.fprintf ppf " %a clam_%d;" (pp_ty tags) ty index
+(* C cannot assign to a struct with a `const` member, and a local can get its
+   first value after it is declared. *)
+let pp_member_slot tags ppf ({ ty; access } : slot) =
+  pp_slot tags ppf { ty; access = { access with constness = Mutable } }
+
+let pp_numbered tags ppf index slot =
+  Format.fprintf ppf " %a clam_%d;" (pp_member_slot tags) slot index
 
 let pp_member_decl tags ppf index = function
-  | Whole ty -> pp_numbered tags ppf index ty
-  | Bits { ty; width } ->
-      Format.fprintf ppf " %a clam_%d : %d;" (pp_ty tags) ty index width
+  | Whole slot -> pp_numbered tags ppf index slot
+  | Bits { slot; width } ->
+      Format.fprintf ppf " %a clam_%d : %d;" (pp_member_slot tags) slot index
+        width
   | Padding { ty; width } ->
       Format.fprintf ppf " %a : %d;" (pp_ty tags) ty width
 
@@ -665,7 +708,10 @@ int main(void)
 }
 |} pp_native main
   | Arguments ->
-      let args = Slice (Pointer (Integer (Plain_char Signed))) in
+      let char = Core_type.unqualified (Integer (Plain_char Signed)) in
+      let args =
+        Core_type.pointer_to char |> Core_type.unqualified |> Core_type.slice_of
+      in
       Format.asprintf
         {|
 int main(int argc, char** argv)

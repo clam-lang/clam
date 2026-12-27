@@ -1,0 +1,64 @@
+type Named = struct { const int; int; };
+
+const int limit = 3;
+int[3] numbers = (int[3]){1, 2, 3};
+const int[] view = (const int[]){.ptr = (const int*)&numbers[0], .len = 3};
+const int* first = (const int*)&numbers[0];
+
+int length(const int[] xs) {
+  int %1 = (int)xs.len;
+  return %1;
+}
+
+int read(const int* const p) {
+  return *p;
+}
+
+void store(int* p, const int n) {
+  *p = n;
+}
+
+int same(const int n) {
+  const int* %6 = &n;
+  int %7 = read(%6);
+  return %7;
+}
+
+int id(Named* named) {
+  const int* %9 = &named->id;
+  int %10 = read(%9);
+  return %10;
+}
+
+int locals(int n) {
+  int twice;
+  twice = n * 2;
+  int[] slice;
+  int* %14 = &numbers[0];
+  slice = (int[]){.ptr = %14, .len = 3};
+  int* %15 = &n;
+  store(%15, twice);
+  int* %16 = &n;
+  const int* %17 = (const int*)%16;
+  int %18 = read(%17);
+  const int* %19 = (const int*)slice.ptr;
+  const int[] %20 = (const int[]){.ptr = %19, .len = slice.len};
+  int %21 = length(%20);
+  int %22 = %18 + %21;
+  int* %23 = &twice;
+  const int* %24 = (const int*)%23;
+  int %25 = read(%24);
+  int %26 = %22 + %25;
+  return %26;
+}
+
+int* removed(const int* p) {
+  int* %28 = (int*)p;
+  return %28;
+}
+
+Named either(bool a, Named x, Named y) {
+  Named %32;
+  if (a) { %32 = x; } else { %32 = y; }
+  return %32;
+}

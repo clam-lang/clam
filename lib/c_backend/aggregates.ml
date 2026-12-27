@@ -5,7 +5,7 @@ type t =
   | Adt of adt
   | Incomplete of ty
   | Array of { element : ty; length : int }
-  | Slice of ty
+  | Slice of slot
 
 (* The types written in a module's code. That of any other part of a value is one
    of these or is inside one. *)
@@ -16,7 +16,7 @@ let of_constant : constant -> ty list = function
       []
 
 let of_place ({ root; projections = _ } : place) =
-  match root with Local _ -> [] | Global { ty; _ } -> [ ty ]
+  match root with Local _ -> [] | Global { slot; _ } -> [ slot.ty ]
 
 let of_aggregate (of_part : _ -> ty list) : _ aggregate -> ty list = function
   | Make_struct (ty, values) -> ty :: List.concat_map of_part values
@@ -28,7 +28,7 @@ let of_aggregate (of_part : _ -> ty list) : _ aggregate -> ty list = function
 
 let rec of_static : static -> ty list = function
   | Constant constant -> of_constant constant
-  | Address_of { root = Variable { ty; _ }; _ } -> [ ty ]
+  | Address_of { root = Variable { slot; _ }; _ } -> [ slot.ty ]
   | Address_of { root = Pointed_to pointer; _ } -> of_static pointer
   | Cast (ty, value) -> ty :: of_static value
   | Aggregate aggregate -> of_aggregate of_static aggregate
@@ -62,12 +62,12 @@ let of_callee = function
 
 let rec of_stmt ({ kind; _ } : stmt) =
   match kind with
-  | Declare ({ ty; _ }, value) -> ty :: of_option of_rvalue value
-  | Read_volatile ({ ty; _ }, place) -> ty :: of_place place
+  | Declare ({ slot; _ }, value) -> slot.ty :: of_option of_rvalue value
+  | Read_volatile ({ slot; _ }, place) -> slot.ty :: of_place place
   | Assign (place, e) -> of_place place @ of_rvalue e
   | Write_volatile (place, e) -> of_place place @ of_operand e
   | Call { result; callee; args } ->
-      of_option (fun (local : local) -> [ local.ty ]) result
+      of_option (fun (local : local) -> [ local.slot.ty ]) result
       @ of_callee callee
       @ List.concat_map of_operand args
   | If { condition; then_; else_ } ->
@@ -83,21 +83,23 @@ and of_option : 'a. ('a -> ty list) -> 'a option -> ty list =
  fun f -> Option.fold ~none:[] ~some:f
 
 let of_function { params; result; body; _ } =
-  (result :: List.map (fun { local; _ } -> local.ty) params) @ of_stmts body
+  (result :: List.map (fun ({ slot; _ } : local) -> slot.ty) params)
+  @ of_stmts body
 
 let of_import = function
-  | Import_variable (_, ty) -> [ ty ]
+  | Import_variable (_, { ty; _ }) -> [ ty ]
   | Import_function (_, signature) -> of_signature signature
 
-let of_variable ({ ty; value; _ } : variable) = ty :: of_static value
+let of_variable ({ slot; value; _ } : variable) = slot.ty :: of_static value
 
 let ty_of_member = function
-  | Whole ty | Bits { ty; _ } | Padding { ty; _ } -> ty
+  | Whole { ty; _ } | Bits { slot = { ty; _ }; _ } | Padding { ty; _ } -> ty
 
 let members_of { body; _ } =
   match body with
   | Struct members | Union members -> List.map ty_of_member members
-  | Enum_union { tag; payloads } -> Integer tag :: payloads
+  | Enum_union { tag; payloads } ->
+      Integer tag :: List.map (fun { ty; _ } -> ty) payloads
 
 let written { adts; imports; variables; functions; file = _; headers = _ } =
   let members =
@@ -121,7 +123,8 @@ end)
 type progress = { seen : unit Types.t; defined : t list  (** the last first *) }
 
 let used ({ adts; _ } as core) =
-  let rec by_value progress (ty : ty) =
+  let rec by_value progress held =
+    let ty = Core_type.drop_outer_restrict held in
     match ty with
     | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _ ->
         progress
@@ -135,7 +138,8 @@ let used ({ adts; _ } as core) =
     | Abstract _ -> define progress ty (Incomplete ty) ~parts:[]
     | Array { element; length } ->
         define progress ty (Array { element; length }) ~parts:[ element ]
-    | Slice element -> define progress ty (Slice element) ~parts:[]
+    | Slice _ ->
+        define progress ty (Slice (Core_type.slice_element ty)) ~parts:[]
   and define progress ty aggregate ~parts =
     let progress = { progress with seen = Types.add ty () progress.seen } in
     let progress = List.fold ~init:progress by_value parts in
@@ -147,8 +151,10 @@ let used ({ adts; _ } as core) =
     | Integer _ | Floating _ | Bool | Void | Adt _ | Abstract _ -> progress
     | Function_pointer signature ->
         List.fold ~init:progress all (of_signature signature)
-    | Pointer inside | Array { element = inside; _ } | Slice inside ->
-        all progress inside
+    | Pointer { pointee = ty; _ }
+    | Array { element = ty; _ }
+    | Slice { element = ty; _ } ->
+        all progress ty
   in
   let { defined; _ } =
     written core |> List.fold ~init:{ seen = Types.empty; defined = [] } all

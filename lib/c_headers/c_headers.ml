@@ -307,8 +307,11 @@ let add_body import id body =
 
 let qualifiers ty : Ty.qualifiers =
   {
-    constness = (if Clang.is_const ty then Const else Mutable);
-    volatility = (if Clang.is_volatile ty then Volatile else Stable);
+    access =
+      {
+        constness = (if Clang.is_const ty then Const else Mutable);
+        volatility = (if Clang.is_volatile ty then Volatile else Stable);
+      };
     aliasing = (if Clang.is_restrict ty then Restrict else May_alias);
   }
 
@@ -321,7 +324,7 @@ let rec slot import ty : Ty.slot =
     | Integer integer -> Ty.mutable_ (Integer integer)
     | Floating floating -> Ty.mutable_ (Floating floating)
     | Pointer pointee ->
-        let pointer : Ty.t = Pointer (slot import pointee) in
+        let pointer = Ty.pointer_to (slot import pointee) in
         Ty.mutable_ (if Clang.is_non_null ty then pointer else Optional pointer)
     | Record cursor -> Ty.mutable_ (record import cursor)
     | Array { element; length } -> Ty.array (slot import element) length
@@ -339,18 +342,19 @@ and signature import ty : Ty.signature =
   let { Clang.result; params; is_variadic } = Clang.signature ty in
   {
     params = List.map (parameter import) params;
-    result = (slot import result).ty;
+    result = Ty.drop_outer_restrict (slot import result).ty;
     is_variadic;
   }
 
 and parameter import ty : Ty.t =
   match Clang.shape ty with
   | Array { element; _ } | Unsized_array element ->
-      Optional (Pointer (Ty.qualify (qualifiers ty) (slot import element)))
-  | Function_type -> Optional (Pointer (slot import ty))
+      let element = slot import element |> Ty.inside (qualifiers ty).access in
+      Optional (Ty.pointer_to element |> Ty.drop_outer_restrict)
+  | Function_type -> Optional (Ty.pointer_to (slot import ty))
   | Void | Bool | Integer _ | Floating _ | Pointer _ | Record _ | Enumeration _
   | Invalid | Unknown_shape ->
-      (slot import ty).ty
+      Ty.drop_outer_restrict (slot import ty).ty
 
 (* One that cannot be used in full has no body, unless another import gives it
    one. *)

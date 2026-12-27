@@ -22,7 +22,9 @@ let prelude target =
 
 let evaluating (slot : Ty.slot) gives : Ty.signature =
   let result : Ty.t =
-    match gives with Place -> Pointer slot | Value -> slot.ty
+    match gives with
+    | Place -> Ty.pointer_to slot
+    | Value -> Ty.drop_outer_restrict slot.ty
   in
   { params = []; result; is_variadic = false }
 
@@ -38,10 +40,7 @@ let union a b =
 (* Diagnostics *)
 
 let c_string element : Ty.t =
-  Pointer
-    (Ty.qualify
-       { Ty.unqualified with constness = Const }
-       (Ty.mutable_ (Integer element)))
+  Ty.mutable_ (Integer element) |> Ty.inside Ty.read_only |> Ty.pointer_to
 
 let pp_kind ppf = function
   | Function signature -> Ty.pp_signature ppf signature

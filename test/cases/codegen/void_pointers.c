@@ -7,7 +7,7 @@ static const char* clam_file = "void_pointers.clm";
 extern void clam_void_pointers_nothing();
 extern void clam_void_pointers_copy(void*, void*);
 extern void clam_void_pointers_set(void*);
-extern void clam_void_pointers_look(void*);
+extern void clam_void_pointers_look(volatile void*);
 extern void* clam_void_pointers_same(void*);
 
 void clam_void_pointers_nothing()
@@ -26,9 +26,9 @@ void clam_void_pointers_set(void* clam_2_p)
     (*((struct clam_void*)clam_3_tmp)) = (struct clam_void){};
 }
 
-void clam_void_pointers_look(void* clam_4_p)
+void clam_void_pointers_look(volatile void* clam_4_p)
 {
-    struct clam_void clam_5_tmp = CLAM_VOLATILE((*((struct clam_void*)clam_4_p)));
+    struct clam_void clam_5_tmp = (*((volatile struct clam_void*)clam_4_p));
 }
 
 void* clam_void_pointers_same(void* clam_6_p)

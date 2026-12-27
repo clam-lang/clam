@@ -338,18 +338,18 @@ let%expect_test "string literals" =
       puts(c"a"); f("ab", 1); "ab"[i]; const char[] t = s.len == 0 ? "" : s; }|};
   [%expect
     {|
-    import int extern::puts(char*);
+    import int extern::puts(const char*);
 
-    void f(char[] s, int i) {
+    void f(const char[] s, int i) {
       extern::puts(c"a");
-      char[] %2 = (char[]){.ptr = c"ab", .len = 2};
+      const char[] %2 = (const char[]){.ptr = c"ab", .len = 2};
       f(%2, 1);
-      char[] %3 = (char[]){.ptr = c"ab", .len = 2};
+      const char[] %3 = (const char[]){.ptr = c"ab", .len = 2};
       unsigned long %4 = #check_index(i, %3.len);
-      char[] t;
+      const char[] t;
       bool %6 = s.len == 0;
-      char[] %7;
-      if (%6) { %7 = (char[]){.ptr = c"", .len = 0}; } else { %7 = s; }
+      const char[] %7;
+      if (%6) { %7 = (const char[]){.ptr = c"", .len = 0}; } else { %7 = s; }
       t = %7;
     }
     |}]
@@ -376,7 +376,7 @@ let%expect_test "volatile" =
     {|
     type S = struct { int; int[4]; };
 
-    int f(int* p, S* s, int** q, int n) {
+    int f(volatile int* p, volatile S* s, volatile int* volatile* q, int n) {
       int %4 = read volatile *p;
       write volatile *p = 1;
       int %6 = read volatile *p;
@@ -422,9 +422,9 @@ let%expect_test "volatile" =
       S copy;
       S %28 = read volatile *s;
       copy = %28;
-      int x;
+      volatile int x;
       write volatile x = 1;
-      int* %30 = read volatile *q;
+      volatile int* %30 = read volatile *q;
       int %31 = read volatile *%30;
       int %32 = read volatile x;
       int %33 = %31 + %32;

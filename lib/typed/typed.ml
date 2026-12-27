@@ -35,7 +35,7 @@ and expr_kind =
       (** a string literal, by its units: a slice of them, or a pointer to them
           with a zero after them, by the type of the whole *)
   | Function of Symbol.t  (** a pointer to it *)
-  | Load of access  (** the value a place has *)
+  | Load of accessed  (** the value a place has *)
   | Address_of of place
   | Member_of of { value : expr; member : member }
       (** of a struct or a union that is not in a place *)
@@ -91,7 +91,7 @@ and expr_kind =
       (** [p ?? q]: [value] is an optional, and [default] has the type of the
           whole *)
   | Step of {
-      target : access;
+      target : accessed;
       direction : direction;
       value : step_value;
       at : Span.t;
@@ -113,10 +113,9 @@ and place =
   | Element of { base : sequence; index : expr; at : Span.t }
       (** checked, unless [base] is a pointer *)
 
-and access = { place : place; qualifiers : Ty.qualifiers }
-(** A place that is read or assigned to, and the qualifiers of what it holds. A
-    [Volatile] access happens exactly as often as it is written, and in order
-    with the others. *)
+and accessed = { place : place; slot : Ty.slot }
+(** A place that is read or assigned to, and what it is. A [Volatile] access
+    happens exactly as often as it is written, and in order with the others. *)
 
 (** What has elements one after another. *)
 and sequence =
@@ -137,8 +136,7 @@ type label = Label of int
 
 type local = {
   symbol : Symbol.t;
-  ty : Ty.t;
-  qualifiers : Ty.qualifiers;
+  slot : Ty.slot;
   initializer_ : expr option;
   span : Span.t;
 }
@@ -147,7 +145,7 @@ type stmt = { kind : stmt_kind; span : Span.t }
 
 and stmt_kind =
   | Local of local
-  | Assign of { target : access; compound : compound option; value : expr }
+  | Assign of { target : accessed; compound : compound option; value : expr }
   | Expr of expr
   | Return of { value : expr option; deferred : stmt list }
       (** [deferred] runs once the value is known, and does not change it. *)
@@ -210,7 +208,7 @@ and constant =
           [Function_address]. *)
   | Array_value of constant list
   | Zero_value  (** an array, a struct or a union *)
-  | Slice_value of { element : Ty.t; elements : elements; length : int }
+  | Slice_value of { element : Ty.slot; elements : elements; length : int }
   | Struct_value of constant list
   | Union_value of { member : member; value : constant }
   | Case_value of {
@@ -226,14 +224,15 @@ and address = { variable : Symbol.t; path : step list }
 and step =
   | To_member of member
   | To_element of int
-  | As of Ty.t  (** the same place, through a pointer that was cast to this *)
+  | As of Ty.slot
+      (** the same place, through a pointer that was cast to one to this *)
 
 and elements =
   | Unnamed of constant list  (** an array of their own *)
   | Starting_at of address  (** of the first *)
   | Text_units of int list
 
-type param = { symbol : Symbol.t option; ty : Ty.t; aliasing : Ty.aliasing }
+type param = { symbol : Symbol.t option; slot : Ty.slot }
 (** [symbol] is [None] for a parameter with no name. *)
 
 type fn = {
@@ -244,12 +243,7 @@ type fn = {
   span : Span.t;  (** of its name *)
 }
 
-type variable = {
-  symbol : Symbol.t;
-  ty : Ty.t;
-  value : constant;
-  span : Span.t;
-}
+type variable = { symbol : Symbol.t; value : constant; span : Span.t }
 
 type t = {
   module_ : Symbol.Module_id.t;

@@ -1,0 +1,94 @@
+module c = #include "<stdio.h>";
+module s = #include "<string.h>";
+
+type Named = struct { const int id; int uses; };
+type Reg = struct { volatile unsigned a; const volatile unsigned b; const unsigned c : 3; };
+type Shape = enum union { const int num; Named named; const char[] text; };
+type Links = struct { int* const p; const int[2] pair; };
+
+int[*] numbers = { 1, 2, 3 };
+const int[] view = numbers;
+const int[] tail = numbers[1..];
+const int[*][] views = { numbers, numbers[0..1], { 7, 8 } };
+const int* first = &numbers[0];
+const void* untyped = &numbers;
+Links links = { &numbers[2], { 4, 5 } };
+const Links* const linked = &links;
+volatile int ticks = 0;
+const volatile int port = 9;
+
+int sum(const int[] xs) {
+    int total = 0;
+    for (size_t i = 0; i < xs.len; i++) total += xs[i];
+    return total;
+}
+
+Named pick(bool a, Named x) { return a ? x : (Named){ 20, 2 }; }
+
+int in_switch(int n) {
+    int total = 0;
+    switch (n) {
+    case 1:
+        const Named one = { 10, 1 };
+        const int plain = 5;
+        total += one.id + plain;
+        [[fallthrough]];
+    case 2:
+        Named two = pick(n == 1, { 30, 3 });
+        two.uses += 1;
+        total += two.id + two.uses;
+        break;
+    default:
+        const volatile int v = n;
+        total = v;
+    }
+    return total;
+}
+
+int size(Shape s) {
+    switch (s) {
+    case .num(n): return n;
+    case .named(*p): return p.id + p.uses;
+    case .text(t): return (int)t.len;
+    }
+}
+
+int main() {
+    c::printf(c"%d %d %d\n", sum(view), sum(tail), sum(views[2]));
+    c::printf(c"%d %d %d\n", in_switch(1), in_switch(2), in_switch(3));
+
+    const Named[] all = { { 1, 2 }, { 3, 4 } };
+    Named[] some = numbers[2] == 3 ? (Named[]){ { 5, 6 } } : (Named[]){ { 7, 8 }, { 9, 9 } };
+    some[0].uses = 60;
+    c::printf(c"%d %d %d\n", all[1].id, some[0].id, some[0].uses);
+
+    for (int i = 0; i < 2; i++) {
+        const Named copy = pick(i == 0, all[0]);
+        c::printf(c"%d %d\n", copy.id, copy.uses);
+    }
+
+    Named later;
+    volatile Named seen = pick(true, all[0]);
+    c::printf(c"%d %d\n", seen.id, seen.uses);
+
+    Reg reg = { 1, 2, 3 };
+    reg.a = reg.b + reg.c;
+    volatile Reg* at = &reg;
+    at.a += 1;
+    c::printf(c"%u %u\n", reg.a, at.c);
+
+    const int[2] pair = linked.pair;
+    const int[] slice = pair;
+    *linked.p = 33;
+    ticks += port;
+    c::printf(c"%d %d %d\n", sum(slice), numbers[2], ticks);
+
+    char[4] buffer = {};
+    s::memcpy(&buffer, c"abc", 4);
+    c::printf(c"%s %d\n", &buffer[0], *(int*)untyped);
+    c::printf(c"%d %d %d\n", size({ .num = 4 }), size({ .named = { 1, 2 } }), size({ .text = "four!" }));
+    int* restrict[2] both = { &numbers[0], &numbers[1] };
+    int* restrict p = both[1];
+    c::printf(c"%d %d\n", *p, *both[0]);
+    return 0;
+}

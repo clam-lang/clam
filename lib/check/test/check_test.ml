@@ -42,7 +42,7 @@ and pp_address ppf { variable; path } =
   let pp_step ppf : Typed.step -> unit = function
     | To_member member -> pp_member ppf member
     | To_element index -> Format.fprintf ppf "[%d]" index
-    | As ty -> Format.fprintf ppf ".as(%a)" Ty.pp ty
+    | As ty -> Format.fprintf ppf ".as(%a)" Ty.pp_slot ty
   in
   Format.fprintf ppf "&%a%a" Symbol.pp variable
     (Format.pp_print_list ~pp_sep:(fun _ () -> ()) pp_step)

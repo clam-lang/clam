@@ -59,8 +59,8 @@ let fresh { counter; _ } =
   counter.next <- index + 1;
   index
 
-let local supply name ty : local = { index = fresh supply; name; ty }
-let temporary supply ty = local supply None ty
+let local supply name slot : local = { index = fresh supply; name; slot }
+let temporary supply ty = local supply None (Core_type.unqualified ty)
 let label supply = Label (fresh supply)
 
 (* Places *)
@@ -73,17 +73,19 @@ let project place projections =
 (* Slices *)
 
 let slice_member index name ty =
-  Member { member = { index; name = Some name; is_bit_field = false }; ty }
+  let slot = Core_type.unqualified ty in
+  Member { member = { index; name = Some name; is_bit_field = false }; slot }
 
 let slice_pointer slice =
-  let element = Core_type.element (Core_type.of_place slice) in
-  project slice [ slice_member 0 "ptr" (Pointer element) ]
+  let { ty; _ } = Core_type.of_place slice in
+  let element = Core_type.slice_element ty in
+  project slice [ slice_member 0 "ptr" (Core_type.pointer_to element) ]
 
 let slice_length slice =
   project slice [ slice_member 1 "len" (Integer Integer.size) ]
 
 let slice ~element ~pointer ~length =
-  Make_struct (Slice element, [ pointer; length ])
+  Make_struct (Core_type.slice_of element, [ pointer; length ])
 
 let is_through_pointer = function
   | Deref | Pointed_element _ -> true

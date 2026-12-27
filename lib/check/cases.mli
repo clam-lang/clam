@@ -2,7 +2,7 @@
 
 type operand = {
   value : Typed.expr;
-  qualifiers : Ty.qualifiers option;
+  access : Ty.access option;
       (** of the place that the value is in. [None] if it is in none. *)
 }
 

@@ -8,6 +8,7 @@
   c_include
   source
   source_map
+  qualifier
   symbol
   integer
   floating

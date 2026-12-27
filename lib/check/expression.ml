@@ -102,15 +102,11 @@ let units_of width strings =
 
 let string_of_prefix st e prefix strings =
   let element = unit_type st prefix in
-  let slot =
-    Ty.qualify
-      { Ty.unqualified with constness = Const }
-      (Ty.mutable_ (Integer element))
-  in
-  let ty : Ty.t =
+  let slot = Ty.mutable_ (Integer element) |> Ty.inside Ty.read_only in
+  let ty =
     match (prefix : Token.string_prefix) with
-    | C_string -> Pointer slot
-    | Plain | Utf8 | Utf16 | Utf32 | Wide -> Slice slot
+    | C_string -> Ty.pointer_to slot
+    | Plain | Utf8 | Utf16 | Utf32 | Wide -> Ty.slice_of slot
   in
   match units_of (Text.width_of element) strings with
   | Ok units -> typed (expr_span e) (Text units) ty
@@ -250,27 +246,29 @@ let is_unaligned place (ty : Ty.t) =
   (not (Ty.has_any_alignment ty)) && inside place
 
 (* A slice points to the elements, so they must be somewhere. *)
-let whole_array st e (array : Typed.expr) ~length ~into =
+let whole_array st e (array : Typed.expr) ~into =
   match array.kind with
   | Load { place; _ } when is_unaligned place array.ty ->
       reject st e Errors.address_of_unaligned
-  | Load { place; _ } ->
+  | Load { place; slot = { ty = Array { element; length }; access } } ->
       let base = Typed.In_array { place; length } in
       let at = expr_span e in
-      typed array.span (Part { base; low = None; high = None; at }) into
+      let ty = Ty.mutable_ element |> Ty.inside access |> Ty.slice_of in
+      let part = Typed.Part { base; low = None; high = None; at } in
+      let slice = typed array.span part ty in
+      if Ty.agrees ty into then slice else typed array.span (Coerce slice) into
   | _ -> reject st e Errors.slice_of_value
 
 (* What a value converts from. A slice of an array points to where the array was
-   read from, so it needs the qualifiers of that. Any other value is a copy. *)
+   read from, so it needs the access to that. Any other value is a copy. *)
 let source (value : Typed.expr) : Ty.slot =
   match (value.kind, value.ty) with
-  | Load { qualifiers; _ }, Array _ ->
-      Ty.qualify qualifiers (Ty.mutable_ value.ty)
+  | Load { slot; _ }, Array _ -> slot
   | _ -> Ty.mutable_ value.ty
 
 let coerce st e (value : Typed.expr) ~into =
   match (value.ty, into) with
-  | Array { length; _ }, Ty.Slice _ -> whole_array st e value ~length ~into
+  | Array _, Ty.Slice _ -> whole_array st e value ~into
   | _ -> typed value.span (Coerce value) into
 
 (* Arithmetic *)
@@ -408,7 +406,11 @@ type outcomes = { holds : Flow.facts; fails : Flow.facts }
 let rec narrowable (st : State.t) (e : Typed.expr) =
   match (e.kind, e.ty) with
   | Coerce e, _ -> narrowable st e
-  | ( Load { place = Variable symbol; qualifiers = { volatility = Stable; _ } },
+  | ( Load
+        {
+          place = Variable symbol;
+          slot = { access = { volatility = Stable; _ }; _ };
+        },
       Optional _ )
     when Symbols.mem symbol st.locals
          && not (Symbol.Set.mem symbol st.addressed) ->
@@ -472,11 +474,12 @@ type filled = {
 
 let pointee (pointer : Typed.expr) =
   match pointer.ty with
-  | Pointer { ty; _ } -> ty
+  | Pointer { pointee; _ } -> pointee
   | _ -> failwith "a function that nothing points to"
 
 let located_ty = function
-  | In_place (_, { ty; _ }) | Value { ty; _ } -> ty
+  | In_place (_, { ty; _ }) -> Ty.drop_outer_restrict ty
+  | Value { ty; _ } -> ty
   | Function_at pointer -> pointee pointer
 
 type slice_member = Length | First
@@ -490,7 +493,7 @@ let slice_member_of = function
    module of its own that has no member of that name. *)
 let rec is_method st (token : Token.t) (ty : Ty.t) =
   match (ty, Token.name token) with
-  | Pointer { ty; _ }, _ -> is_method st token ty
+  | Pointer { pointee; _ }, _ -> is_method st token pointee
   | (Struct id | Union id), Some name ->
       Option.is_none (incomplete st ty)
       && Option.is_none (find_member st id name)
@@ -520,7 +523,10 @@ let parts st (ty : Ty.t) =
       Ty.members (structs st) id
       |> List.to_seq
       |> Seq.map (fun (index, (member : Ty.member)) ->
-          { which = Named (typed_member index member); ty = member.slot.ty })
+          {
+            which = Named (typed_member index member);
+            ty = Ty.drop_outer_restrict member.slot.ty;
+          })
   | Array { element; length } -> elements_from 0 ~length element
   | _ -> failwith "the parts of another type"
 
@@ -650,8 +656,13 @@ and element_layouts st given =
   |> List.map (fun (_, (({ ty; _ } : part), given)) -> layout st ty given)
 
 let position_of { through; member; slot } =
-  let named (member, ({ ty; _ } : Ty.slot)) = { which = Named member; ty } in
-  { path = List.map named (through @ [ (member, slot) ]); ty = slot.ty }
+  let named (member, ({ ty; _ } : Ty.slot)) =
+    { which = Named member; ty = Ty.drop_outer_restrict ty }
+  in
+  {
+    path = List.map named (through @ [ (member, slot) ]);
+    ty = Ty.drop_outer_restrict slot.ty;
+  }
 
 let second_value path =
   match List.rev path with
@@ -765,8 +776,10 @@ and typed_literal st e l =
 (* Places *)
 
 and load e = function
-  | In_place (place, { ty; qualifiers }) ->
-      typed (expr_span e) (Load { place; qualifiers }) ty
+  | In_place (place, slot) ->
+      typed (expr_span e)
+        (Load { place; slot })
+        (Ty.drop_outer_restrict slot.ty)
   (* As in C, a function that is used as a value is a pointer to it. *)
   | Function_at value | Value value -> value
 
@@ -797,13 +810,13 @@ and locate_name st e =
       Flow.assign st.flow symbol;
       Value
         (reject st e (fun span -> Errors.unset span (Symbol.name symbol) ty))
-  | Some (symbol, Local_or_global { ty = Optional ty; qualifiers })
+  | Some (symbol, Local_or_global { ty = Optional ty; access })
     when Flow.is_present st.flow symbol ->
-      In_place (Variable symbol, Ty.qualify qualifiers (Ty.mutable_ ty))
+      In_place (Variable symbol, Ty.inside access (Ty.mutable_ ty))
   | Some (symbol, Local_or_global slot) -> In_place (Variable symbol, slot)
   | Some (symbol, Function_name signature) ->
       let ty = Ty.mutable_ (Function signature) in
-      Function_at (typed (expr_span e) (Function symbol) (Pointer ty))
+      Function_at (typed (expr_span e) (Function symbol) (Ty.pointer_to ty))
   | Some (_, Constant_name (Integer_constant { ty; value })) ->
       constant (Int value) (Integer ty)
   | Some (_, Constant_name (Floating_constant { ty; value })) ->
@@ -821,7 +834,7 @@ and evaluated e symbol slot gives =
   let signature = Interface.evaluating slot gives in
   let typed = typed (expr_span e) in
   let callee =
-    typed (Function symbol) (Pointer (Ty.mutable_ (Function signature)))
+    typed (Function symbol) (Ty.pointer_to (Ty.mutable_ (Function signature)))
   in
   let result = typed (Call { callee; args = [] }) signature.result in
   match gives with
@@ -831,8 +844,9 @@ and evaluated e symbol slot gives =
 and dereference st e (pointer : Typed.expr) =
   let rejected diagnostic = Value (reject st e diagnostic) in
   match pointer.ty with
-  | Pointer { ty = Function _; _ } -> Function_at pointer
-  | Pointer slot -> (
+  | Pointer { pointee = Function _; _ } -> Function_at pointer
+  | Pointer to_ -> (
+      let slot = Ty.pointee to_ in
       match incomplete st slot.ty with
       | Some diagnostic -> rejected diagnostic
       | None -> In_place (Deref pointer, slot))
@@ -860,7 +874,8 @@ and locate_member st f =
 and member_at st base token located ~span =
   let located = through_pointers st base located in
   match located_ty located with
-  | Slice element ->
+  | Slice slice ->
+      let element = Ty.element slice in
       Value (slice_member st token (load base located) element ~span)
   | ty -> member_of st base token located ty ~span
 
@@ -874,9 +889,13 @@ and member_of st base token located ty ~span =
 (* As in C, a member of what is `const` or `volatile` is so too. *)
 and step_into ~span located (member, (slot : Ty.slot)) =
   match located with
-  | In_place (place, { qualifiers; _ }) ->
-      In_place (Member (place, member), Ty.qualify qualifiers slot)
-  | Value value -> Value (typed span (Member_of { value; member }) slot.ty)
+  | In_place (place, { access; _ }) ->
+      In_place (Member (place, member), Ty.inside access slot)
+  | Value value ->
+      Value
+        (typed span
+           (Member_of { value; member })
+           (Ty.drop_outer_restrict slot.ty))
   | Function_at _ -> failwith "a member of a function"
 
 and slice_member st (token : Token.t) slice element ~span =
@@ -885,7 +904,7 @@ and slice_member st (token : Token.t) slice element ~span =
   | Some name -> (
       match slice_member_of name with
       | Some Length -> typed span (Length_of slice) (Integer Integer.size)
-      | Some First -> typed span (Pointer_of slice) (Pointer element)
+      | Some First -> typed span (Pointer_of slice) (Ty.pointer_to element)
       | None ->
           report st (Errors.no_slice_member token.span name);
           invalid span)
@@ -913,16 +932,19 @@ and sequence st e ~otherwise =
   let located = locate st e in
   let ty = located_ty located in
   match (ty, located) with
-  | Array { element; length }, In_place (place, { qualifiers; _ }) ->
-      let element = Ty.qualify qualifiers (Ty.mutable_ element) in
+  | _, In_place (place, { ty = Array { element; length }; access }) ->
+      let element = Ty.inside access (Ty.mutable_ element) in
       Some (Sequence (In_array { place; length }, element))
   | Array { element; _ }, Value array -> Some (Array_alone (array, element))
-  | Array _, Function_at _ -> failwith "a function that is an array"
-  | Slice element, _ -> Some (Sequence (In_slice (load e located), element))
-  | Pointer { ty = Void; _ }, _ -> rejected Errors.no_elements_of_void
-  | Pointer { ty = Function _; _ }, _ ->
+  | Array _, (In_place _ | Function_at _) ->
+      failwith "an array that is another type"
+  | Slice slice, _ ->
+      Some (Sequence (In_slice (load e located), Ty.element slice))
+  | Pointer { pointee = Void; _ }, _ -> rejected Errors.no_elements_of_void
+  | Pointer { pointee = Function _; _ }, _ ->
       rejected (fun span -> Errors.no_elements_of_function span ty)
-  | Pointer element, _ -> (
+  | Pointer pointer, _ -> (
+      let element = Ty.pointee pointer in
       match incomplete st element.ty with
       | Some diagnostic -> rejected diagnostic
       | None -> Some (Sequence (At_pointer (load e located), element)))
@@ -960,7 +982,7 @@ and part st s =
       | Some (Sequence (base, element)) ->
           typed (node_span s)
             (Part { base; low; high; at = operator_span s })
-            (Slice element)
+            (Ty.slice_of element)
       | Some (Array_alone _) -> reject st written Errors.slice_of_value
       | None -> invalid (node_span s))
 
@@ -1021,7 +1043,8 @@ and target st e =
   | Some (_, slot) when not (Ty.is_assignable (structs st) slot) ->
       report_expr st e (fun span -> Errors.assigned_const span slot);
       None
-  | Some (place, { ty; qualifiers }) -> Some ({ Typed.place; qualifiers }, ty)
+  | Some (place, slot) ->
+      Some ({ Typed.place; slot }, Ty.drop_outer_restrict slot.ty)
   | None -> None
 
 and address_of st operand ~span =
@@ -1036,7 +1059,8 @@ and address_of st operand ~span =
               reject st e Errors.address_of_bits
           | Some (place, { ty; _ }) when is_unaligned place ty ->
               reject st e Errors.address_of_unaligned
-          | Some (place, slot) -> typed span (Address_of place) (Pointer slot)
+          | Some (place, slot) ->
+              typed span (Address_of place) (Ty.pointer_to slot)
           | None -> invalid span))
 
 (* Braced initializers *)
@@ -1134,7 +1158,8 @@ and braced st b ~(expected : Ty.t) =
       typed span Zeroes expected
   | (Struct _ | Union _ | Array _), Some span -> braced_whole st b span expected
   | Enum_union id, Some span -> braced_case st b span id
-  | Slice element, Some span -> braced_slice st b span expected element.ty
+  | Slice { element; _ }, Some span ->
+      braced_slice st b span expected (Ty.drop_outer_restrict element)
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
       | Function _ | Enum _ | Abstract _ ),
       Some span ) ->
@@ -1244,7 +1269,8 @@ and designated_case st b item span ty id =
   match Init_item.designators item with
   | [ designator ] -> (
       match designated_case_name st ty id designator with
-      | Some { member; slot; _ } -> case_of st item ty member slot.ty ~span
+      | Some { member; slot; _ } ->
+          case_of st item ty member (Ty.drop_outer_restrict slot.ty) ~span
       | None -> rejected ())
   | [] ->
       report st (Errors.case_not_named span ty);
@@ -1482,8 +1508,7 @@ and selection st ~within = function
   | None -> (invalid within, None)
   | Some e -> (
       match locate st e with
-      | In_place (_, { qualifiers; _ }) as located ->
-          (load e located, Some qualifiers)
+      | In_place (_, { access; _ }) as located -> (load e located, Some access)
       | (Function_at _ | Value _) as located -> (load e located, None))
 
 and value st ~within e =
@@ -1726,9 +1751,9 @@ and call_value st c =
         reject st written diagnostic
       in
       match callee.ty with
-      | Pointer { ty = Function signature; _ } ->
+      | Pointer { pointee = Function signature; _ } ->
           call_sized st c written callee signature
-      | Optional (Pointer { ty = Function _; _ }) as ty ->
+      | Optional (Pointer { pointee = Function _; _ }) as ty ->
           rejected (fun span -> Errors.optional_function span ty)
       | Error ->
           arguments_alone st c;

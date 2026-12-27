@@ -1,0 +1,15 @@
+void take(int** p) {}
+void f(int* restrict[2] ps, int* restrict[] s) {
+    int*[] a = s;
+    int*[] b = ps[0..1];
+    int** c = s.ptr;
+    take(&ps[0]);
+    int*[2]* d = &ps;
+    int** e = &s[0];
+    int*[2] copy = ps;
+    int*[] g = copy;
+    auto same = ps;
+    int*[] h = same;
+    auto one = s[0];
+    take(&one);
+}

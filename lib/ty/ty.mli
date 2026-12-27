@@ -2,37 +2,17 @@
 
 module Body_id = Symbol.Body_id
 
-type constness = Mutable | Const
+include module type of struct
+  include Qualifier
+end
 
-type volatility =
-  | Stable
-  | Volatile  (** each read and write happens, once and in order *)
-
-type aliasing =
-  | May_alias
-  | Restrict  (** what it points to is reached only through it, as C has it *)
-
-type qualifiers = {
-  constness : constness;
-  volatility : volatility;
-  aliasing : aliasing;
-}
-
-val unqualified : qualifiers
-
-val both : qualifiers -> qualifiers -> qualifiers
-(** Those of either. *)
-
-val qualifiers_text : qualifiers -> string option
-(** As they are written, if there are any. *)
-
-(** The type of a value, which has no qualifiers itself. *)
+(** The type of a value. *)
 type t =
   | Integer of Integer.t
   | Floating of Floating.t
   | Bool
   | Void
-  | Pointer of slot  (** never null; to [Void], C's untyped pointer *)
+  | Pointer of pointer  (** never null; to [Void], C's untyped pointer *)
   | Optional of t
   | Nullptr  (** the type of [nullptr] *)
   | Struct of Body_id.t
@@ -42,17 +22,26 @@ type t =
       (** the type of that name, seen from outside the module that defines it:
           an incomplete type, equal to no other *)
   | Array of { element : t; length : int }
-      (** Its elements have the qualifiers of the slot that it is in. *)
-  | Slice of slot  (** a pointer to the first element, and how many there are *)
+      (** Its elements have the access of the slot that it is in. *)
+  | Slice of slice
+      (** a pointer to the first element, and how many there are *)
   | Function of signature
       (** not the type of any value: what a pointer to a function points to *)
   | Enum of enum  (** the value of one of its enumerators *)
   | Error  (** of something that has been reported; it agrees with any type *)
 
-and slot = private { ty : t; qualifiers : qualifiers }
-(** What a variable, a member or an element holds, and what a pointer points to:
-    a type of C's with its qualifiers. As in C, those of an array are those of
-    its elements too. *)
+and pointer = {
+  pointee : t;
+  access : access;  (** to what it points to, through it *)
+  aliasing : aliasing;
+}
+
+and slice = { element : t; access : access }
+
+and slot = private { ty : t; access : access }
+(** A place: a variable, a member or an element. What it holds, and the access
+    to the place itself. As in C, that to an array is that to its elements too.
+*)
 
 and signature = {
   params : t list;
@@ -118,8 +107,29 @@ val has_any_alignment : t -> bool
 val map_members : (member -> member) -> body -> body
 val mutable_ : t -> slot
 
+val drop_outer_restrict : t -> t
+(** The type of what is read from a place that holds this. As in C, a copy of a
+    `restrict` pointer is not `restrict`. *)
+
+val pointer_to : slot -> t
+(** The type of the address of such a place. *)
+
+val slice_of : slot -> t
+(** Of such elements. *)
+
+val pointee : pointer -> slot
+(** The place, as it is seen through the pointer. *)
+
+val element : slice -> slot
+
 val qualify : qualifiers -> slot -> slot
 (** Add these. *)
+
+val qualifiers : slot -> qualifiers
+(** As they are written after the type. *)
+
+val inside : access -> slot -> slot
+(** The place as a part of one with this access. *)
 
 val array : slot -> int -> slot
 (** Of elements that are held as this. *)

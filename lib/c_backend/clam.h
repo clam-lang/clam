@@ -25,10 +25,6 @@ typedef void (*clam_function)();
 #define CLAM_PREFIX(x) CLAM_TEXT(x)
 #define CLAM_SYMBOL(name) __asm__(CLAM_PREFIX(__USER_LABEL_PREFIX__) name)
 
-/* The place, for one read or write that is `volatile`. It is variadic as a place
-   can have a comma in it, as in `*(struct S){p, 1}.q`. */
-#define CLAM_VOLATILE(...) (*(volatile typeof(__VA_ARGS__)*)&(__VA_ARGS__))
-
 #define CLAM_AT int line, int column
 #define CLAM_CHECK(condition, reason) \
     if (!(condition)) clam_fail(clam_file, line, column, reason)
@@ -135,7 +131,7 @@ CLAM_POSITION(index, value < limit, "index out of bounds")
 CLAM_POSITION(slice_end, value <= limit, "the end of the slice is out of bounds")
 CLAM_POSITION(slice_start, value <= limit, "the slice starts after its end")
 
-static inline void* clam_present(const void* pointer, CLAM_AT) {
+static inline void* clam_present(const volatile void* pointer, CLAM_AT) {
     CLAM_CHECK(pointer, "the operand of `!` is null");
     return (void*)pointer;
 }

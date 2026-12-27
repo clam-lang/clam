@@ -7,7 +7,7 @@ let qualifiers_named (st : State.t) module_ path =
   | Ok (Some { symbol; _ }) ->
       Symbols.find_opt symbol st.interface.types
       |> Option.fold ~none:Ty.unqualified ~some:(fun (slot : Ty.slot) ->
-          slot.qualifiers)
+          Ty.qualifiers slot)
   | Ok None | Error _ -> Ty.unqualified
 
 let param (st : State.t) module_ p ty : Typed.param =
@@ -19,11 +19,7 @@ let param (st : State.t) module_ p ty : Typed.param =
     | Some _ | None -> Ty.unqualified
   in
   let slot = Ty.qualify qualifiers (Ty.mutable_ ty) in
-  {
-    symbol = bind st (Param.name p) slot;
-    ty;
-    aliasing = slot.qualifiers.aliasing;
-  }
+  { symbol = bind st (Param.name p) slot; slot }
 
 (* The symbol and type [Interface] gave a function at the module's top level.
    [None] when its declaration has been reported. *)
@@ -86,10 +82,10 @@ let variable st module_ v : Typed.variable option =
       report_at st (span v) Errors.no_initializer;
       None
   | Some { span; _ }, Some (symbol, Variable { ty; _ }), Some e ->
-      let value = Expression.expr st ~expected:ty e in
+      let value = Expression.expr st ~expected:(Ty.drop_outer_restrict ty) e in
       Cst.Node.span (expr_syntax e)
       |> Option.and_then (fun span -> constant st span value)
-      |> Option.map (fun value -> { Typed.symbol; ty; value; span })
+      |> Option.map (fun value -> { Typed.symbol; value; span })
   | _, Some (_, (Function _ | Constant _ | Expression _)), _
   | None, _, _
   | _, None, _ ->

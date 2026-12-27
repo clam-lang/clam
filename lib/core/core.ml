@@ -11,7 +11,7 @@ type ty =
   | Floating of Floating.t
   | Bool
   | Void  (** the empty struct, which has one value and no size *)
-  | Pointer of ty
+  | Pointer of pointer
       (** may be null; the checker has kept nulls away. One to [Void] is C's
           untyped pointer. *)
   | Function_pointer of signature  (** may be null *)
@@ -20,15 +20,31 @@ type ty =
       (** the type of that name in another module, which does not say what it
           is. Only a pointer to one is a value here. *)
   | Array of { element : ty; length : int }
-  | Slice of ty
+      (** Its elements have the access of the slot that it is in. *)
+  | Slice of slice
       (** a struct of a pointer to the first element and a [size_t]. It has no
           declaration, as it is the same type in every module. *)
 
+and pointer = {
+  pointee : ty;
+  access : Qualifier.access;  (** to what it points to, through it *)
+  aliasing : Qualifier.aliasing;
+}
+
+and slice = { element : ty; access : Qualifier.access }
+
+and slot = { ty : ty; access : Qualifier.access }
+(** A place: a variable, a member or an element. What it holds, and the access
+    to the place itself. The value there has the type without a `restrict` of
+    its own, as a copy of what is `restrict` is not. *)
+
 and signature = { params : ty list; result : ty; is_variadic : bool }
 
-type local = { index : int; name : string option; ty : ty }
+type local = { index : int; name : string option; slot : slot }
 (** [index] is unique in a function. [name] is for people, and only what has one
-    in the source has it. *)
+    in the source has it. Only a parameter can be `const`: another local can get
+    its first value from an [Assign], and `Check` has seen to it that the
+    program has no other to what is `const`. *)
 
 type global =
   | Native of Symbol.t
@@ -36,7 +52,7 @@ type global =
       (** a function or variable of that name in C, declared `extern` *)
   | Header_function of { name : string; params : (ty * string) list }
       (** The types of the parameters are given as C writes them too. *)
-  | Header_variable of { name : string; ty : ty }
+  | Header_variable of { name : string; slot : slot }
 
 type member = { index : int; name : string option; is_bit_field : bool }
 (** Of a struct, or a case of an enum union, by its place among the members; the
@@ -70,7 +86,7 @@ type failure =
 (** A place has its type in it where its parts do not give one, and so has an
     [rvalue]. {!Core_type} works out the others. *)
 
-type root = Local of local | Global of { global : global; ty : ty }
+type root = Local of local | Global of { global : global; slot : slot }
 
 type index =
   | Index_local of local
@@ -79,10 +95,10 @@ type index =
 (** A step from a place to another one. *)
 type projection =
   | Deref  (** to what the pointer there points to *)
-  | Member of { member : member; ty : ty }
+  | Member of { member : member; slot : slot }
       (** of a struct or a union, or the payload of a case of an enum union.
-          [ty] is the member's own type. A bit-field can be laid out as another
-          one. *)
+          [slot] is the member's own. What it is in can allow less, and a
+          bit-field can be laid out as another type. *)
   | Tag of Integer.t
       (** of an enum union: the index of the case it holds, of this type *)
   | Element of index  (** of an array, unchecked *)
@@ -119,7 +135,7 @@ type static =
   | Aggregate of static aggregate
 
 and static_root =
-  | Variable of { global : global; ty : ty }
+  | Variable of { global : global; slot : slot }
   | Pointed_to of static
       (** a variable, or a part of one, seen as the type that a cast of its
           address points to *)
@@ -209,9 +225,12 @@ and stmt_kind =
   | Declare of local * rvalue option
       (** a new variable each time it is reached *)
   | Assign of place * rvalue
+      (** Neither this nor [Write_volatile] is to a place with anything `const`
+          in it, except to a whole local, for its first value. *)
   | Read_volatile of local * place
       (** declares the local, with the value there. This and [Write_volatile]
-          each happen, once and in order. *)
+          each happen, once and in order, and nothing else reads or assigns to a
+          `volatile` place. *)
   | Write_volatile of place * operand
   | Call of { result : local option; callee : callee; args : operand list }
       (** declares [result], if the value is used. It is not a [Void], of which
@@ -231,16 +250,9 @@ and stmt_kind =
   | Block of stmt list
   | Return of operand
 
-type param = {
-  local : local;
-  is_restrict : bool;
-      (** as C's `restrict`, which only a [Pointer] can be. For a C compiler to
-          optimize with. *)
-}
-
 type fn = {
   symbol : Symbol.t;
-  params : param list;
+  params : local list;
   result : ty;
   body : stmt list;  (** Its end is only reached if [result] is [Void]. *)
   span : Source.Span.t;  (** of its name *)
@@ -248,7 +260,7 @@ type fn = {
 
 type variable = {
   symbol : Symbol.t;
-  ty : ty;
+  slot : slot;
   value : static;
   span : Source.Span.t;
 }
@@ -262,18 +274,18 @@ type adt = {
 and body =
   | Struct of member_decl list
   | Union of member_decl list
-  | Enum_union of { tag : Integer.t; payloads : ty list }
+  | Enum_union of { tag : Integer.t; payloads : slot list }
       (** laid out as a struct of the tag and an unnamed union of the payloads
       *)
 
 and member_decl =
-  | Whole of ty
-  | Bits of { ty : ty; width : int }
+  | Whole of slot
+  | Bits of { slot : slot; width : int }
   | Padding of { ty : ty; width : int }  (** a bit-field that is no member *)
 
 type import =
   | Import_function of global * signature
-  | Import_variable of global * ty
+  | Import_variable of global * slot
 
 type t = {
   file : Path.t;  (** that the positions are in, as a failed check names it *)

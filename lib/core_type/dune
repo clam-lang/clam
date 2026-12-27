@@ -2,4 +2,4 @@
  (name core_type)
  (flags
   (:standard -open Stdx))
- (libraries stdx integer floating core))
+ (libraries stdx qualifier symbol integer floating core))
