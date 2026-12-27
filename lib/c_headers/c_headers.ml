@@ -308,7 +308,7 @@ let qualifiers ty : Ty.qualifiers =
   {
     constness = (if Clang.is_const ty then Const else Mutable);
     volatility = (if Clang.is_volatile ty then Volatile else Stable);
-    restriction = (if Clang.is_restrict ty then Restrict else Unrestricted);
+    aliasing = (if Clang.is_restrict ty then Restrict else May_alias);
   }
 
 (* Of a type that is supported. *)

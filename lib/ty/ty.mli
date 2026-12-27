@@ -8,14 +8,14 @@ type volatility =
   | Stable
   | Volatile  (** each read and write happens, once and in order *)
 
-type restriction =
-  | Unrestricted
+type aliasing =
+  | May_alias
   | Restrict  (** what it points to is reached only through it, as C has it *)
 
 type qualifiers = {
   constness : constness;
   volatility : volatility;
-  restriction : restriction;
+  aliasing : aliasing;
 }
 
 val unqualified : qualifiers

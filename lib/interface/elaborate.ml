@@ -518,7 +518,7 @@ let qualifiers_of (tokens : Token.t list) : Ty.qualifiers =
   {
     constness = (if has Const then Const else Mutable);
     volatility = (if has Volatile then Volatile else Stable);
-    restriction = (if has Restrict then Restrict else Unrestricted);
+    aliasing = (if has Restrict then Restrict else May_alias);
   }
 
 let array_of t ~at length (element : Ty.slot) =
@@ -543,12 +543,12 @@ let written_array t e element =
   | None -> Ty.mutable_ Error
 
 let qualified t ~at (qualifiers : Ty.qualifiers) (slot : Ty.slot) =
-  match (qualifiers.restriction, Ty.qualifiers_text qualifiers, slot.ty) with
+  match (qualifiers.aliasing, Ty.qualifiers_text qualifiers, slot.ty) with
   | Restrict, _, ty when not (Ty.can_be_restrict ty) ->
       Ty.mutable_ (rejected_at t at (restrict_of_other ty))
   | _, Some qualifier, Function _ ->
       Ty.mutable_ (rejected_at t at (qualified_function qualifier))
-  | (Restrict | Unrestricted), (Some _ | None), _ -> Ty.qualify qualifiers slot
+  | (Restrict | May_alias), (Some _ | None), _ -> Ty.qualify qualifiers slot
 
 let inferred t decl ~from ty =
   let qualifiers = qualifiers_of (Var_decl.qualifiers decl) in

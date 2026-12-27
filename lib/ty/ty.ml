@@ -2,16 +2,16 @@ module Body_id = Symbol.Body_id
 
 type constness = Mutable | Const
 type volatility = Stable | Volatile
-type restriction = Unrestricted | Restrict
+type aliasing = May_alias | Restrict
 
 type qualifiers = {
   constness : constness;
   volatility : volatility;
-  restriction : restriction;
+  aliasing : aliasing;
 }
 
 let unqualified =
-  { constness = Mutable; volatility = Stable; restriction = Unrestricted }
+  { constness = Mutable; volatility = Stable; aliasing = May_alias }
 
 type t =
   | Integer of Integer.t
@@ -68,12 +68,12 @@ let both a b =
     | Volatile, _ | _, Volatile -> Volatile
     | Stable, Stable -> Stable
   in
-  let restriction =
-    match (a.restriction, b.restriction) with
+  let aliasing =
+    match (a.aliasing, b.aliasing) with
     | Restrict, _ | _, Restrict -> Restrict
-    | Unrestricted, Unrestricted -> Unrestricted
+    | May_alias, May_alias -> May_alias
   in
-  { constness; volatility; restriction }
+  { constness; volatility; aliasing }
 
 let qualify added { ty; qualifiers } =
   { ty; qualifiers = both added qualifiers }
@@ -351,13 +351,13 @@ let rec bracketed slot =
   } ->
       ([], slot)
 
-let qualifiers_text { constness; volatility; restriction } =
+let qualifiers_text { constness; volatility; aliasing } =
   let const = match constness with Const -> [ "const" ] | Mutable -> [] in
   let volatile =
     match volatility with Volatile -> [ "volatile" ] | Stable -> []
   in
   let restrict =
-    match restriction with Restrict -> [ "restrict" ] | Unrestricted -> []
+    match aliasing with Restrict -> [ "restrict" ] | May_alias -> []
   in
   match const @ volatile @ restrict with
   | [] -> None
