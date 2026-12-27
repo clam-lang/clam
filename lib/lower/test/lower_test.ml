@@ -274,8 +274,9 @@ let%expect_test "elements are checked, and held when effects follow" =
       int* %14 = &%13[0];
       int[] %15 = (int[]){.ptr = %14, .len = 2};
       g(%15);
-      int[] %16 = (int[]){.ptr = #nothing, .len = 0};
-      g(%16);
+      int* %16 = (int*)alignof(int);
+      int[] %17 = (int[]){.ptr = %16, .len = 0};
+      g(%17);
     }
     |}]
 

@@ -137,7 +137,7 @@ let%expect_test "the value of a variable" =
 let%expect_test "a value that is not constant" =
   with_value "int x = 1;" (fun _ ->
       Cast (Integer int, Constant (integer long 1)));
-  [%expect {| x#0: expected a cast from a pointer to a pointer in `(int)1` |}];
+  [%expect {| x#0: expected a cast to a pointer in `(int)1` |}];
   with_value "int x = 1; int* p = &x; int* q = &x;" (fun { symbol; ty; _ } ->
       let root = Variable { global = Native symbol; ty } in
       Address_of { root; projections = [ Deref ] });

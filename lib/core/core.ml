@@ -53,8 +53,7 @@ type constant =
       (** a pointer to the first of these units, which last as long as the
           program and have a zero after them *)
   | Zero of ty  (** an array, a struct, a union or [Void] *)
-  | Pointer_to_nothing of ty
-      (** what an empty slice of these starts at: not null, and never read *)
+  | Align_of of ty  (** a [size_t] *)
 
 (** What a checked position must not be greater than, or for an [Index] not even
     equal to. *)
@@ -116,7 +115,8 @@ type static =
   | Address_of of { root : static_root; projections : projection list }
       (** of a variable, or of a part of one that is known without running
           anything *)
-  | Cast of ty * static  (** from a pointer to another pointer type *)
+  | Cast of ty * static
+      (** to a pointer type, from another one or from an integer *)
   | Aggregate of static aggregate
 
 and static_root =

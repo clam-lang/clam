@@ -373,7 +373,7 @@ and constant_array st element values : Core.static =
 
 (* What a slice points to. *)
 and first_of st element : Typed.elements -> Core.static = function
-  | Unnamed [] -> Constant (Pointer_to_nothing element)
+  | Unnamed [] -> Cast (Pointer element, Constant (Align_of element))
   | Unnamed values ->
       let value = constant_array st element values in
       let array = new_array st (Core_type.of_static value) value in
@@ -695,8 +695,11 @@ and slice_literal st t elements =
   let length : Core.operand = Constant (constant_size (List.length elements)) in
   match elements with
   | [] ->
-      let pointer : Core.operand = Constant (Pointer_to_nothing element) in
-      return (Core.Aggregate (Build.slice ~element ~pointer ~length))
+      let+ pointer =
+        Build.operand st.supply
+          (Cast (Pointer element, Constant (Align_of element)))
+      in
+      Core.Aggregate (Build.slice ~element ~pointer ~length)
   | _ :: _ ->
       let* array = make_array st t elements in
       let local = temporary st.supply (Core_type.of_rvalue (Aggregate array)) in

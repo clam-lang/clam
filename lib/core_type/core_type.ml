@@ -29,7 +29,7 @@ let of_constant : constant -> ty = function
   | Function { signature; _ } -> Function_pointer signature
   | Text { element; _ } -> Pointer (Integer element)
   | Zero ty -> ty
-  | Pointer_to_nothing element -> Pointer element
+  | Align_of _ -> Integer Integer.size
 
 let of_root = function Local { ty; _ } | Global { ty; _ } -> ty
 

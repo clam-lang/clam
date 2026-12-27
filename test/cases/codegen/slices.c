@@ -61,7 +61,8 @@ int clam_slices_whole() {
 }
 
 struct clam_slice_int clam_slices_none() {
-    struct clam_slice_int clam_29_tmp = (struct clam_slice_int){((int*)alignof(int)), 0UL};
-    return clam_29_tmp;
+    int* clam_29_tmp = ((int*)alignof(int));
+    struct clam_slice_int clam_30_tmp = (struct clam_slice_int){clam_29_tmp, 0UL};
+    return clam_30_tmp;
 }
 

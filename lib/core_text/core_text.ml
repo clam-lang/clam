@@ -153,7 +153,7 @@ let pp_constant naming ppf = function
   | Function { global; _ } -> Format.fprintf ppf "&%a" (pp_global naming) global
   | Text { units; _ } -> pp_units ppf units
   | Zero ty -> Format.fprintf ppf "(%a){}" (pp_ty naming) ty
-  | Pointer_to_nothing _ -> Format.pp_print_string ppf "#nothing"
+  | Align_of ty -> Format.fprintf ppf "alignof(%a)" (pp_ty naming) ty
 
 (* Places *)
 
@@ -212,7 +212,7 @@ let constant_level = function
   | Integer_value { value; _ } when Z.sign value < 0 -> Prefix
   | Function _ -> Prefix
   | Integer_value _ | Floating_value _ | Bool_value _ | Null _ | Text _ | Zero _
-  | Pointer_to_nothing _ ->
+  | Align_of _ ->
       Postfix
 
 let position_text = function
