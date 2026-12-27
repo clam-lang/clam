@@ -6,6 +6,8 @@
   stdx
   fs
   c_include
+  source
+  source_map
   symbol
   integer
   floating

@@ -505,8 +505,8 @@ let compile options role path =
   |> Option.and_then (fun (checked, core) ->
       role_text st checked role
       |> Option.map (fun rest ->
-          let c = C_backend.emit ~root:(Fs.working_directory ()) core ^ rest in
-          { c; files = files_read st }))
+          let emitted = C_backend.emit ~root:(Fs.working_directory ()) core in
+          { c = emitted.text ^ rest; files = files_read st }))
 
 let runtime = C_backend.runtime target
 let header = C_backend.header
