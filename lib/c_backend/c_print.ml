@@ -84,7 +84,7 @@ let rec pp_ty ppf = function
 
 and pp_expr ppf = function
   | Name name -> Format.pp_print_string ppf name
-  | Header_name text | Header_text text -> Format.fprintf ppf "(%s)" text
+  | Header_name text -> Format.fprintf ppf "(%s)" text
   | Bool_literal value -> Format.pp_print_bool ppf value
   | Integer_literal (ty, value) -> pp_integer ppf ty value
   | Floating_literal (ty, value) -> pp_floating ty ppf value

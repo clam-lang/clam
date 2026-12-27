@@ -18,13 +18,17 @@ val include_all : root:Path.t -> t list -> string
 
 type entity = {
   headers : t;  (** what has to be included for it *)
-  text : string;
-      (** the name of a function or a variable, or the expression that a macro
-          stands for *)
+  name : string;  (** of a function, a variable or a macro *)
   params : string list;  (** the types of a function's, as C writes them *)
-  place : place option;  (** of one that is not the same in every C file *)
+  meaning : meaning;
 }
 (** Something that a header declares or defines. *)
+
+(** What the name has to mean in a C file that uses it. *)
+and meaning =
+  | Same_everywhere  (** as the program has only one of that name *)
+  | Defined_at of place
+  | Expands_to of string  (** a macro, with no macro left in the text *)
 
 and place = { file : Path.t; offset : int }
 (** Where a header has something. *)

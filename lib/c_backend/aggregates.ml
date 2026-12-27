@@ -56,9 +56,6 @@ let of_rvalue = function
 
 let of_signature { params; result; is_variadic = _ } = result :: params
 
-let of_result result =
-  Option.to_list result |> List.map (fun ({ slot; _ } : local) -> slot.ty)
-
 let rec of_stmt ({ kind; _ } : stmt) =
   match kind with
   | Declare ({ slot; _ }, value) -> slot.ty :: of_option of_rvalue value
@@ -66,8 +63,8 @@ let rec of_stmt ({ kind; _ } : stmt) =
   | Assign (place, e) -> of_place place @ of_rvalue e
   | Write_volatile (place, e) -> of_place place @ of_operand e
   | Call { result; callee; args } ->
-      of_result result @ List.concat_map of_operand (callee :: args)
-  | Evaluate_c { result; _ } -> of_result result
+      of_option (fun (local : local) -> [ local.slot.ty ]) result
+      @ List.concat_map of_operand (callee :: args)
   | If { condition; then_; else_ } ->
       of_operand condition @ of_stmts then_ @ of_stmts else_
   | Loop { body; _ } | Labeled (_, body) | Block body -> of_stmts body

@@ -62,12 +62,13 @@ let global_of symbol (value : Interface.value) : Core.global =
   match value.linkage with
   | Native -> Native symbol
   | C_symbol -> C_symbol (Symbol.name symbol)
-  | C_header { text = name; params; _ } -> (
+  | C_header { name; params; _ } -> (
       match value.kind with
       | Function _ -> Header_function { name; param_types_in_c = params }
-      | Variable held -> Header_variable { name; slot = slot held }
-      | Constant _ | Expression _ ->
-          failwith "what a macro stands for has no symbol")
+      | Variable held | Expression { slot = held; gives = Place } ->
+          Header_variable { name; slot = slot held }
+      | Expression { gives = Value; _ } -> Header_macro name
+      | Constant _ -> failwith "a constant has no symbol")
 
 let use st symbol =
   match Symbols.find_opt symbol st.values with
@@ -86,21 +87,28 @@ let pointer_to_function st symbol : Core.constant =
   | Variable _ | Constant _ | Expression _ ->
       failwith "a pointer to what is not a function"
 
-let gives : Interface.gives -> Core.gives = function
-  | Place -> Pointer_to_place
-  | Value -> Value
-
-let expression_text ({ linkage; _ } : Interface.value) =
-  match linkage with
-  | C_header { text; _ } -> text
-  | Native | C_symbol -> failwith "an expression of C's that no header has"
-
-(* A macro that stands for an expression is a function to [Check]. *)
+(* A macro that stands for an expression is a function to [Check], which gives
+   its value, or a pointer to its place. *)
 let call_by_name st symbol args result : Core.stmt_kind =
   let value = use st symbol in
   match (value.kind, args) with
-  | Expression { gives = given; _ }, [] ->
-      Evaluate_c { result; text = expression_text value; gives = gives given }
+  | Expression { slot = held; gives = Place }, [] ->
+      let root : Core.root =
+        Global { global = global_of symbol value; slot = slot held }
+      in
+      let address : Core.rvalue = Address_of { root; projections = [] } in
+      let local =
+        match result with
+        | Some local -> local
+        | None -> temporary st.supply (Core_type.of_rvalue address)
+      in
+      Declare (local, Some address)
+  | Expression { slot; gives = Value }, [] ->
+      let signature = signature (Interface.evaluating slot Value) in
+      let callee : Core.operand =
+        Constant (Function { global = global_of symbol value; signature })
+      in
+      Call { result; callee; args }
   | Expression _, _ :: _ -> failwith "arguments for an expression of C's"
   | (Function _ | Variable _ | Constant _), _ ->
       Call { result; callee = Constant (pointer_to_function st symbol); args }
@@ -1003,8 +1011,8 @@ and stmt_breaks label ({ kind; _ } : Core.stmt) =
       default = label || List.exists (fun (_, target) -> target = label) cases
   | If { then_; else_; _ } -> breaks label then_ || breaks label else_
   | Loop { body; _ } | Labeled (_, body) | Block body -> breaks label body
-  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _
-  | Evaluate_c _ | Fail _ | Return _ ->
+  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _ | Fail _
+  | Return _ ->
       false
 
 (* A block that can be left early, if anything in it does so. *)
@@ -1027,12 +1035,10 @@ and stmt_declares ({ kind; _ } : Core.stmt) =
   match kind with
   | Declare (local, _)
   | Read_volatile (local, _)
-  | Call { result = Some local; _ }
-  | Evaluate_c { result = Some local; _ } ->
+  | Call { result = Some local; _ } ->
       lasts local
   | Labeled (_, body) -> declares body
   | Call { result = None; _ }
-  | Evaluate_c { result = None; _ }
   | Assign _ | Write_volatile _ | If _ | Loop _ | Break _ | Switch _ | Fail _
   | Block _ | Return _ ->
       false

@@ -108,12 +108,16 @@ let is_fixed { root; projections } =
 
 (* Statements *)
 
-(* What is inside another statement is not looked at. *)
+(* What is inside another statement is not looked at. A variable of a header can
+   be a macro, which can have an effect where its place is found. *)
 let can_write ({ kind; _ } : stmt) =
   match kind with
   | Assign (place, _) -> not (is_fixed place)
-  | Write_volatile _ | Call _ | Evaluate_c _ | If _ | Loop _ | Labeled _
-  | Switch _ | Block _ ->
+  | Write_volatile _ | Call _ | If _ | Loop _ | Labeled _ | Switch _ | Block _
+  | Declare
+      ( _,
+        Some (Address_of { root = Global { global = Header_variable _; _ }; _ })
+      ) ->
       true
   | Declare _ | Read_volatile _ | Break _ | Fail _ | Return _ -> false
 

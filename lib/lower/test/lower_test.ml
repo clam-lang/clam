@@ -643,7 +643,7 @@ let show_spans src =
     | Loop { body; _ } | Labeled (_, body) | Block body ->
         List.iter show_stmt body
     | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _
-    | Evaluate_c _ | Break _ | Switch _ | Fail _ | Return _ ->
+    | Break _ | Switch _ | Fail _ | Return _ ->
         Format.printf "%a  <-  %s@." Core_text.pp_stmt stmt
           (Source.Span.text src span)
   in

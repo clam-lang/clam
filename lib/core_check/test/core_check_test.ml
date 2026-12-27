@@ -358,26 +358,34 @@ let%expect_test "a call of a function from a header" =
   with_body src (call [] [] (Integer int));
   [%expect {| f#0: expected 0 parameters, found 1 in `&header::abs` |}]
 
-let%expect_test "an expression of C's" =
-  let evaluate ty gives _ =
-    let result = Some (nine (unqualified ty)) in
-    [ Evaluate_c { result; text = "level()"; gives } ]
+let%expect_test "a macro from a header" =
+  let next ?(is_variadic = false) params =
+    let signature = { params; result = Integer int; is_variadic } in
+    function_constant (Header_macro "NEXT") signature
   in
-  let src = "void f() {}" in
-  with_body src (evaluate (Integer int) Value);
+  let call ?(ty = Integer int) callee args _ =
+    [ Call { result = Some (nine (unqualified ty)); callee; args } ]
+  in
+  let src = "void f() {}" and one = number int 1 in
+  with_body src (call (next []) []);
   [%expect {| ok |}];
-  with_body src (evaluate Void Value);
-  [%expect {| f#0: the result is a `void` in `void %9 = #value("level()");` |}];
-  with_body src
-    (evaluate (pointer_to (unqualified (Integer int))) Pointer_to_place);
-  [%expect {| ok |}];
-  let signature = { params = []; result = Void; is_variadic = false } in
-  with_body src (evaluate (Function_pointer signature) Pointer_to_place);
+  with_body src (call ~ty:(Integer long) (next []) []);
   [%expect
-    {| f#0: expected a pointer to a value, found `void()*` in `void()* %9 = #place("level()");` |}];
-  with_body src (evaluate (Integer int) Pointer_to_place);
-  [%expect
-    {| f#0: expected a pointer to a value, found `int` in `int %9 = #place("level()");` |}]
+    {| f#0: expected `int`, found `long` in `long %9 = header::NEXT();` |}];
+  with_body src (call (next []) [ one ]);
+  [%expect {| f#0: too many arguments in `int %9 = header::NEXT(1);` |}];
+  with_body src (call (next [ Integer int ]) [ one ]);
+  [%expect {| f#0: a macro with parameters in `int %9 = header::NEXT(1);` |}];
+  with_body src (call (next ~is_variadic:true []) []);
+  [%expect {| f#0: a macro with parameters in `int %9 = header::NEXT();` |}];
+  with_body src (computing (Core_type.of_operand (next [])) (Use (next [])));
+  [%expect {| f#0: a macro has no address in `&header::NEXT` |}];
+  let slot = unqualified (Integer int) in
+  let place =
+    { root = Global { global = Header_macro "NEXT"; slot }; projections = [] }
+  in
+  with_body src (computing (Integer int) (Use (Load place)));
+  [%expect {| f#0: a macro is not a variable in `header::NEXT` |}]
 
 let%expect_test "a call that gives a `void`" =
   let src = "void g() {} void f() { g(); }" in
