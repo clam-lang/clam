@@ -440,10 +440,18 @@ let argument tags (param, e) =
 
 let called tags callee args : C_ast.expr =
   match callee with
-  | Direct (Header_function { params; _ } as f) ->
+  | Function_at
+      (Constant
+         (Function
+            {
+              global = Header_function { param_types_in_c; _ } as f;
+              signature = { params; _ };
+            })) ->
+      let params = List.combine params param_types_in_c in
       Call (global tags f, List.map (argument tags) (with_types params args))
-  | Direct f -> Call (global tags f, List.map (operand tags) args)
-  | Indirect pointer ->
+  | Function_at (Constant (Function { global = f; _ })) ->
+      Call (global tags f, List.map (operand tags) args)
+  | Function_at pointer ->
       let { params; result; is_variadic } =
         Core_type.signature (Core_type.of_operand pointer)
       in
@@ -499,10 +507,11 @@ let write_call tags w result callee args =
   let value = called tags callee args in
   let value =
     match (callee, result) with
-    | ( (Direct (Header_function _) | Header_expression _),
+    | ( ( Function_at (Constant (Function { global = Header_function _; _ }))
+        | Header_expression _ ),
         Some ({ slot = { ty; _ }; _ } : local) ) ->
         from_header tags ty value
-    | (Direct _ | Indirect _ | Header_expression _), _ -> value
+    | (Function_at _ | Header_expression _), _ -> value
   in
   Writer.line w "%a%a;" pp_result result C_print.pp_expr value
 

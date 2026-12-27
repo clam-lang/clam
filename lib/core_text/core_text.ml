@@ -325,12 +325,13 @@ let pp_rvalue naming ppf =
 (* Statements *)
 
 let pp_callee naming ppf = function
-  | Direct global -> pp_global naming ppf global
+  | Function_at (Constant (Function { global; _ })) ->
+      pp_global naming ppf global
+  | Function_at pointer -> pp_postfix_operand naming ppf pointer
   | Header_expression { text; gives = Value } ->
       Format.fprintf ppf "#value(%S)" text
   | Header_expression { text; gives = Pointer_to_place } ->
       Format.fprintf ppf "#place(%S)" text
-  | Indirect pointer -> pp_postfix_operand naming ppf pointer
 
 let failure_text = function
   | No_enumerator -> "no enumerator"

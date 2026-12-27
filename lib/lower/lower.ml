@@ -64,9 +64,7 @@ let global_of symbol (value : Interface.value) : Core.global =
   | C_symbol -> C_symbol (Symbol.name symbol)
   | C_header { text = name; params; _ } -> (
       match value.kind with
-      | Function { params = types; _ } ->
-          Header_function
-            { name; params = List.combine (List.map ty types) params }
+      | Function _ -> Header_function { name; param_types_in_c = params }
       | Variable held -> Header_variable { name; slot = slot held }
       | Constant _ | Expression _ ->
           failwith "what a macro stands for has no symbol")
@@ -92,12 +90,12 @@ let gives : Interface.gives -> Core.gives = function
   | Place -> Pointer_to_place
   | Value -> Value
 
-let direct_callee st symbol : Core.callee =
+let named_callee st symbol : Core.callee =
   match use st symbol with
   | { kind = Expression { gives = given; _ }; linkage = C_header { text; _ } }
     ->
       Header_expression { text; gives = gives given }
-  | value -> Direct (global_of symbol value)
+  | _ -> Function_at (Constant (pointer_to_function st symbol))
 
 (* A module's variable, and what it holds. *)
 let global_variable st symbol =
@@ -840,12 +838,12 @@ and call st (callee : Typed.expr) args =
   match callee.kind with
   | Function symbol ->
       let+ args = operands st args in
-      fun result -> Core.Call { result; callee = direct_callee st symbol; args }
+      fun result -> Core.Call { result; callee = named_callee st symbol; args }
   | _ -> (
       let+ values = operands st (callee :: args) in
       match values with
       | pointer :: args ->
-          fun result -> Core.Call { result; callee = Indirect pointer; args }
+          fun result -> Core.Call { result; callee = Function_at pointer; args }
       | [] -> failwith "a call of nothing")
 
 (* An expression whose value is not used, which may have none. *)

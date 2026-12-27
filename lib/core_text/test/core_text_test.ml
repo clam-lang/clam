@@ -9,7 +9,8 @@ let%expect_test "functions of two modules with one name" =
   let called = [ Native (symbol "a" "f"); Native (symbol "a" "g") ] in
   let span = Source.Span.make 0 1 in
   let call global : stmt =
-    { kind = Call { result = None; callee = Direct global; args = [] }; span }
+    let callee = Function_at (Constant (Function { global; signature })) in
+    { kind = Call { result = None; callee; args = [] }; span }
   in
   let import global = Import_function (global, signature) in
   Format.printf "%a" Core_text.pp
