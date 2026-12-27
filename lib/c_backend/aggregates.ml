@@ -57,8 +57,8 @@ let of_rvalue = function
 let of_signature { params; result; is_variadic = _ } = result :: params
 
 let of_callee = function
-  | Direct _ | Header_expression _ -> []
-  | Indirect pointer -> of_operand pointer
+  | Header_expression _ -> []
+  | Function_at pointer -> of_operand pointer
 
 let rec of_stmt ({ kind; _ } : stmt) =
   match kind with

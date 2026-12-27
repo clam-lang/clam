@@ -36,6 +36,13 @@ let local ?(projections = []) local = { root = Local local; projections }
 let first ?projections (f : fn) = local ?projections (List.hd f.params)
 let computed ty value = Declare (nine (unqualified ty), Some value)
 let at : position = { line = 1; column = 1 }
+
+let function_constant global signature =
+  Constant (Function { global; signature })
+
+let named symbol signature =
+  Function_at (function_constant (Native symbol) signature)
+
 let returning e _ = [ Return e ]
 let computing ty value _ = [ computed ty value ]
 
@@ -82,18 +89,15 @@ let%expect_test "what is stored, returned and passed" =
   [%expect {| f#0: expected `int`, found `long` in `return 1;` |}];
   with_body "int f() { return 1; }" (fun _ -> [ Return (Constant (Zero Void)) ]);
   [%expect {| f#0: expected `int`, found `void` in `return;` |}];
-  with_body "void f(int a) {}" (fun { symbol; _ } ->
-      [
-        Call
-          {
-            result = None;
-            callee = Direct (Native symbol);
-            args = [ number long 1 ];
-          };
-      ]);
+  let takes_int =
+    { params = [ Integer int ]; result = Void; is_variadic = false }
+  in
+  let call args ({ symbol; _ } : fn) =
+    [ Call { result = None; callee = named symbol takes_int; args } ]
+  in
+  with_body "void f(int a) {}" (call [ number long 1 ]);
   [%expect {| f#0: expected `int`, found `long` in `f#0(1);` |}];
-  with_body "void f(int a) {}" (fun { symbol; _ } ->
-      [ Call { result = None; callee = Direct (Native symbol); args = [] } ]);
+  with_body "void f(int a) {}" (call []);
   [%expect {| f#0: too few arguments in `f#0();` |}]
 
 let%expect_test "a type that is stored on a place" =
@@ -319,24 +323,43 @@ let%expect_test "a call through a pointer to a function" =
   in
   let call pointer arg ty _ =
     let result = nine (unqualified ty) in
-    [ Call { result = Some result; callee = Indirect pointer; args = [ arg ] } ]
+    let callee = Function_at pointer in
+    [ Call { result = Some result; callee; args = [ arg ] } ]
   in
-  let pointer signature =
-    Constant (Function { global = Native symbol; signature })
-  in
+  let pointer = function_constant (Native symbol) in
   let yes = Constant (Bool_value true) in
   with_body src (call (pointer g) (number int 1) (Integer int));
   [%expect {| ok |}];
   with_body src (call (pointer g) yes (Integer int));
-  [%expect {| g#0: expected `int`, found `bool` in `int %9 = (&g#0)(true);` |}];
+  [%expect {| g#0: expected `int`, found `bool` in `int %9 = g#0(true);` |}];
   with_body src (call (pointer g) (number int 1) (Floating Double));
-  [%expect
-    {| g#0: expected `int`, found `double` in `double %9 = (&g#0)(1);` |}];
+  [%expect {| g#0: expected `int`, found `double` in `double %9 = g#0(1);` |}];
   with_body src (call (pointer other) yes (Floating Double));
   [%expect {| g#0: expected `int(int)*`, found `double(bool)*` in `&g#0` |}];
   with_body src (call (number int 1) (number int 1) (Integer int));
   [%expect
     {| g#0: expected a pointer to a function, found `int` in `int %9 = 1(1);` |}]
+
+let%expect_test "a call of a function from a header" =
+  let abs = Header_function { name = "abs"; param_types_in_c = [ "int" ] } in
+  let call ?(is_variadic = false) params args ty _ =
+    let signature = { params; result = Integer int; is_variadic } in
+    let callee = Function_at (function_constant abs signature) in
+    [ Call { result = Some (nine (unqualified ty)); callee; args } ]
+  in
+  let src = "void f() {}" and one = number int 1 in
+  let takes_int = [ Integer int ] in
+  with_body src (call takes_int [ one ] (Integer int));
+  [%expect {| ok |}];
+  with_body src (call takes_int [ one ] (Integer long));
+  [%expect
+    {| f#0: expected `int`, found `long` in `long %9 = header::abs(1);` |}];
+  with_body src (call takes_int [ one; one ] (Integer int));
+  [%expect {| f#0: too many arguments in `int %9 = header::abs(1, 1);` |}];
+  with_body src (call ~is_variadic:true takes_int [ one; one ] (Integer int));
+  [%expect {| ok |}];
+  with_body src (call [] [] (Integer int));
+  [%expect {| f#0: expected 0 parameters, found 1 in `&header::abs` |}]
 
 let%expect_test "a call that gives a `void`" =
   let src = "void g() {} void f() { g(); }" in
@@ -344,7 +367,8 @@ let%expect_test "a call that gives a `void`" =
   let ({ symbol; _ } : fn) = List.hd functions in
   let result = nine (unqualified Void) in
   let called result _ =
-    [ Call { result; callee = Direct (Native symbol); args = [] } ]
+    let signature = { params = []; result = Void; is_variadic = false } in
+    [ Call { result; callee = named symbol signature; args = [] } ]
   in
   with_body src (called None);
   [%expect {| ok |}];

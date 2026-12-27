@@ -50,8 +50,8 @@ type global =
   | Native of Symbol.t
   | C_symbol of string
       (** a function or variable of that name in C, declared `extern` *)
-  | Header_function of { name : string; params : (ty * string) list }
-      (** The types of the parameters are given as C writes them too. *)
+  | Header_function of { name : string; param_types_in_c : string list }
+      (** with the types of its parameters as C writes them *)
   | Header_variable of { name : string; slot : slot }
 
 type member = { index : int; name : string option; is_bit_field : bool }
@@ -207,8 +207,9 @@ type rvalue =
   | Not of operand  (** of a [Bool] *)
 
 type callee =
-  | Direct of global
-  | Indirect of operand  (** a [Function_pointer] *)
+  | Function_at of operand
+      (** what this [Function_pointer] points to. That is a constant for a
+          function that is called by its name. *)
   | Header_expression of { text : string; gives : gives }
       (** what a macro stands for, which takes nothing *)
 

@@ -174,10 +174,13 @@ let members env ty =
   | Struct members -> List.filter is_member members
   | Union _ | Enum_union _ -> expect_kind "a struct" ty
 
-let iter_pairs ~what f expected found =
+let expect_same_length ~what expected found =
   if List.compare_lengths expected found <> 0 then
     disagrees "expected %d %s, found %d" (List.length expected) what
-      (List.length found);
+      (List.length found)
+
+let iter_pairs ~what f expected found =
+  expect_same_length ~what expected found;
   List.iter2 f expected found
 
 (* Globals *)
@@ -273,7 +276,8 @@ let constant env = function
       expect
         (Function_pointer (function_signature env global))
         (Function_pointer signature)
-  | Function { global = Header_function _; _ } -> ()
+  | Function { global = Header_function { param_types_in_c; _ }; signature } ->
+      expect_same_length ~what:"parameters" signature.params param_types_in_c
   | Function { global = Header_variable _; _ } ->
       disagrees "a variable is not a function"
   | Null ty -> expect_pointer ty
@@ -464,18 +468,13 @@ let expect_result ty =
 let call env result callee args =
   let result = Option.map expect_result result in
   let args = List.map (operand env) args in
-  let signature ({ params; result = gives; is_variadic } : signature) =
-    arguments params args ~extra:(if is_variadic then Allowed else Not_allowed);
-    Option.iter (expect gives) result
-  in
   match callee with
-  | Direct (Header_function { params; _ }) ->
-      let params = List.map (fun (ty, _) -> ty) params in
-      arguments params args ~extra:Allowed
-  | Direct global -> signature (function_signature env global)
-  | Indirect pointer -> (
+  | Function_at pointer -> (
       match operand env pointer with
-      | Function_pointer called -> signature called
+      | Function_pointer { params; result = gives; is_variadic } ->
+          let extra = if is_variadic then Allowed else Not_allowed in
+          arguments params args ~extra;
+          Option.iter (expect gives) result
       | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Adt _ | Abstract _
         | Array _ | Slice _ ) as ty ->
           expect_kind "a pointer to a function" ty)
