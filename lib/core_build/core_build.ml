@@ -112,8 +112,8 @@ let is_fixed { root; projections } =
 let can_write ({ kind; _ } : stmt) =
   match kind with
   | Assign (place, _) -> not (is_fixed place)
-  | Write_volatile _ | Call _ | If _ | Loop _ | Labeled _ | Switch _ | Block _
-    ->
+  | Write_volatile _ | Call _ | Evaluate_c _ | If _ | Loop _ | Labeled _
+  | Switch _ | Block _ ->
       true
   | Declare _ | Read_volatile _ | Break _ | Fail _ | Return _ -> false
 

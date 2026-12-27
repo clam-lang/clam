@@ -325,13 +325,14 @@ let pp_rvalue naming ppf =
 (* Statements *)
 
 let pp_callee naming ppf = function
-  | Function_at (Constant (Function { global; _ })) ->
-      pp_global naming ppf global
-  | Function_at pointer -> pp_postfix_operand naming ppf pointer
-  | Header_expression { text; gives = Value } ->
-      Format.fprintf ppf "#value(%S)" text
-  | Header_expression { text; gives = Pointer_to_place } ->
-      Format.fprintf ppf "#place(%S)" text
+  | Constant (Function { global; _ }) -> pp_global naming ppf global
+  | (Constant _ | Load _) as pointer -> pp_postfix_operand naming ppf pointer
+
+let pp_result naming =
+  Format.pp_print_option (fun ppf ->
+      Format.fprintf ppf "%a = " (pp_declared naming))
+
+let gives_text = function Value -> "value" | Pointer_to_place -> "place"
 
 let failure_text = function
   | No_enumerator -> "no enumerator"
@@ -340,8 +341,8 @@ let failure_text = function
 let has_body ({ kind; _ } : stmt) =
   match kind with
   | If _ | Loop _ | Labeled _ | Switch _ | Block _ -> true
-  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _ | Break _
-  | Fail _ | Return _ ->
+  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _
+  | Evaluate_c _ | Break _ | Fail _ | Return _ ->
       false
 
 (* At most one statement, with no others in it. *)
@@ -365,12 +366,11 @@ let rec pp_stmt naming ppf ({ kind; _ } : stmt) =
       Format.fprintf ppf "write volatile %a = %a;" (pp_place naming) place
         (pp_operand naming) e
   | Call { result; callee; args } ->
-      let pp_result =
-        Format.pp_print_option (fun ppf ->
-            Format.fprintf ppf "%a = " (pp_declared naming))
-      in
-      Format.fprintf ppf "%a%a(%a);" pp_result result (pp_callee naming) callee
-        (pp_operands naming) args
+      Format.fprintf ppf "%a%a(%a);" (pp_result naming) result
+        (pp_callee naming) callee (pp_operands naming) args
+  | Evaluate_c { result; text; gives } ->
+      Format.fprintf ppf "%a#%s(%S);" (pp_result naming) result
+        (gives_text gives) text
   | If { condition; then_; else_ } ->
       let pp_arm =
         if is_short then_ && is_short else_ then pp_short else pp_body
@@ -438,7 +438,7 @@ let rec declared stmts = List.concat_map declared_by stmts
 and declared_by ({ kind; _ } : stmt) =
   match kind with
   | Declare (local, _) | Read_volatile (local, _) -> [ local ]
-  | Call { result; _ } -> Option.to_list result
+  | Call { result; _ } | Evaluate_c { result; _ } -> Option.to_list result
   | If { then_; else_; _ } -> declared then_ @ declared else_
   | Loop { body; _ } | Labeled (_, body) | Block body -> declared body
   | Assign _ | Write_volatile _ | Break _ | Switch _ | Fail _ | Return _ -> []

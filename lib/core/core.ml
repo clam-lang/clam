@@ -206,14 +206,8 @@ type rvalue =
   | Compare of Operator.compare * operand * operand
   | Not of operand  (** of a [Bool] *)
 
-type callee =
-  | Function_at of operand
-      (** what this [Function_pointer] points to. That is a constant for a
-          function that is called by its name. *)
-  | Header_expression of { text : string; gives : gives }
-      (** what a macro stands for, which takes nothing *)
-
-and gives = Pointer_to_place | Value
+(** What an expression of C's is evaluated for. *)
+type gives = Pointer_to_place | Value
 
 (** Names a loop or a block, for [Break]. Unique in a function. *)
 type label = Label of int
@@ -233,9 +227,13 @@ and stmt_kind =
           each happen, once and in order, and nothing else reads or assigns to a
           `volatile` place. *)
   | Write_volatile of place * operand
-  | Call of { result : local option; callee : callee; args : operand list }
+  | Call of { result : local option; callee : operand; args : operand list }
       (** declares [result], if the value is used. It is not a [Void], of which
-          the value is known. *)
+          the value is known. [callee] is a [Function_pointer], and a constant
+          for a function that is called by its name. *)
+  | Evaluate_c of { result : local option; text : string; gives : gives }
+      (** evaluates an expression of C's, which a macro of a header stands for,
+          and declares [result] as [Call] does *)
   | If of { condition : operand; then_ : stmt list; else_ : stmt list }
   | Loop of { label : label; body : stmt list }  (** until a [Break] *)
   | Labeled of label * stmt list  (** a block that a [Break] can leave *)

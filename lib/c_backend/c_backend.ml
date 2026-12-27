@@ -440,20 +440,19 @@ let argument tags (param, e) =
 
 let called tags callee args : C_ast.expr =
   match callee with
-  | Function_at
-      (Constant
-         (Function
-            {
-              global = Header_function { param_types_in_c; _ } as f;
-              signature = { params; _ };
-            })) ->
+  | Constant
+      (Function
+         {
+           global = Header_function { param_types_in_c; _ } as f;
+           signature = { params; _ };
+         }) ->
       let params = List.combine params param_types_in_c in
       Call (global tags f, List.map (argument tags) (with_types params args))
-  | Function_at (Constant (Function { global = f; _ })) ->
+  | Constant (Function { global = f; _ }) ->
       Call (global tags f, List.map (operand tags) args)
-  | Function_at pointer ->
+  | Constant _ | Load _ ->
       let { params; result; is_variadic } =
-        Core_type.signature (Core_type.of_operand pointer)
+        Core_type.signature (Core_type.of_operand callee)
       in
       let ty : C_ast.ty =
         Pointer_to_function
@@ -463,10 +462,7 @@ let called tags callee args : C_ast.expr =
             is_variadic;
           }
       in
-      Call (cast ty (operand tags pointer), List.map (operand tags) args)
-  | Header_expression { text; gives = Value } -> Header_text text
-  | Header_expression { text; gives = Pointer_to_place } ->
-      address (Header_text text)
+      Call (cast ty (operand tags callee), List.map (operand tags) args)
 
 (* The structs of a header have a type of their own here, as an array in one is
    a value, with the same layout. So a pointer is converted, and a struct is
@@ -500,20 +496,35 @@ let write_switch tags w value cases default =
   Writer.line (Writer.indented w) "default: goto %a;" pp_label default;
   Writer.line w "}"
 
+type origin = From_clam | From_header
+
+(* A statement that evaluates this, and declares the result if there is one. *)
+let write_evaluation tags w (result : local option) value origin =
+  match (result, origin) with
+  | None, (From_clam | From_header) -> Writer.line w "%a;" C_print.pp_expr value
+  | Some ({ slot = { ty; _ }; _ } as local), origin ->
+      let value =
+        match origin with
+        | From_clam -> value
+        | From_header -> from_header tags ty value
+      in
+      Writer.line w "%a = %a;" (pp_declaration tags) local C_print.pp_expr value
+
 let write_call tags w result callee args =
-  let pp_result ppf =
-    Option.iter (Format.fprintf ppf "%a = " (pp_declaration tags))
+  let origin =
+    match callee with
+    | Constant (Function { global = Header_function _; _ }) -> From_header
+    | Constant _ | Load _ -> From_clam
   in
-  let value = called tags callee args in
-  let value =
-    match (callee, result) with
-    | ( ( Function_at (Constant (Function { global = Header_function _; _ }))
-        | Header_expression _ ),
-        Some ({ slot = { ty; _ }; _ } : local) ) ->
-        from_header tags ty value
-    | (Function_at _ | Header_expression _), _ -> value
+  write_evaluation tags w result (called tags callee args) origin
+
+let write_evaluate_c tags w result text gives =
+  let value : C_ast.expr =
+    match gives with
+    | Value -> Header_text text
+    | Pointer_to_place -> address (Header_text text)
   in
-  Writer.line w "%a%a;" pp_result result C_print.pp_expr value
+  write_evaluation tags w result value From_header
 
 let rec write_stmt tags w ({ kind; span } : stmt) =
   let w = Writer.within w span in
@@ -529,6 +540,8 @@ let rec write_stmt tags w ({ kind; span } : stmt) =
   | Write_volatile (place, e) ->
       Writer.line w "%a = %a;" (pp_place tags) place (pp_operand tags) e
   | Call { result; callee; args } -> write_call tags w result callee args
+  | Evaluate_c { result; text; gives } ->
+      write_evaluate_c tags w result text gives
   | If { condition; then_; else_ } ->
       Writer.line w "if (%a)" (pp_operand tags) condition;
       write_block tags w then_;
