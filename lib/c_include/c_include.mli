@@ -28,7 +28,9 @@ type entity = {
 and meaning =
   | Same_everywhere  (** as the program has only one of that name *)
   | Defined_at of place
-  | Expands_to of string  (** a macro, with no macro left in the text *)
+  | Expands_to of { text : string; uses : (string * place) list }
+      (** a macro, with no macro left in the text, and where the functions and
+          variables in it are defined that are not the same everywhere *)
 
 and place = { file : Path.t; offset : int }
 (** Where a header has something. *)
