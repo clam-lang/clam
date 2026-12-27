@@ -31,4 +31,4 @@
 
 `Driver.compile` checks one module and gives its C, which for the program's root ends with C's `main`. `Driver.runtime` is the C that a program needs once, and `Driver.header` is `clam.h`, which both include. Nothing here runs the C compiler, except to ask where it looks for headers.
 
-The C must be compiled with `C_backend.compiler_flags`: C23, with `_DEFAULT_SOURCE` defined, there and where headers are read (`C_include.dialect`), so that glibc declares what it does for a plain `cc` and not only ISO C. Strict aliasing is off, as the language has no such rule, and so is the contraction of floating expressions.
+The C must be compiled with `C_backend.compiler_flags`: C23, with `_DEFAULT_SOURCE` defined, there and where headers are read (`C_include.dialect`), so that glibc declares what it does for a plain `cc` and not only ISO C. Strict aliasing is off, as the language has no such rule, and so is the contraction of floating expressions. Warnings are strict, and errors, as one is a bug in the backend (`warnings`). The program's own C headers are included as system headers (`as_system`), so that a warning in one does not stop the build.

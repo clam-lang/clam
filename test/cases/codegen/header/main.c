@@ -1,10 +1,12 @@
 #include "clam.h"
 static const char* clam_file = "main.clm";
+# 1 "clam-headers" 1 3
 #if __has_include("own.h")
 #include "own.h"
 #else
 #include "own.h"
 #endif
+# 10 "" 2
 
 struct clam__C__struct_point;
 struct clam__C__struct_point { int clam_0; int clam_1; };

@@ -55,7 +55,7 @@ int f(int int_, bool b) {
             clam_8_tmp = 2;
         }
         clam_extern_putchar(clam_8_tmp);
-        int clam_9_tmp = clam_shl_int(clam_main_fad58de7_count, 1, 7, 18);
+        int clam_9_tmp = clam_shl_int(clam_main_fad58de7_count, ((unsigned long long)1), 7, 18);
         return clam_9_tmp;
     }
     |}]
@@ -114,7 +114,7 @@ let%expect_test "modules of one name in two places have different symbols" =
 
     int main(void) { return clam_m_75a66af8_main(); }
 
-    int main(int argc, char** argv) { return clam_m_75a66af8_main((struct clam_slice_to_char){argv, argc}); }
+    int main(int argc, char** argv) { return clam_m_75a66af8_main((struct clam_slice_to_char){argv, (unsigned long)argc}); }
     |}]
 
 let%expect_test "arrays and slices" =

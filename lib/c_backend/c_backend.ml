@@ -174,6 +174,12 @@ let spelling : Operator.arith -> spelling = function
   | Shr -> Helper "clam_shr"
   | Bit_and | Bit_xor | Bit_or -> Infix
 
+(* The helper of a shift takes any count as an `unsigned long long`. *)
+let right_operand (op : Operator.arith) rhs =
+  match op with
+  | Shl | Shr -> cast (Integer (Ranked (Long_long, Unsigned))) rhs
+  | Add | Sub | Mul | Div | Rem | Bit_and | Bit_xor | Bit_or -> rhs
+
 let position_helper = function
   | Index -> "clam_index"
   | Slice_end -> "clam_slice_end"
@@ -333,7 +339,8 @@ let rvalue tags : rvalue -> C_ast.expr =
       match spelling op with
       | Infix -> Binary (lhs, Arith op, rhs)
       | Helper name ->
-          helper name (helper_suffix ty) ([ lhs; rhs ] @ position at))
+          helper name (helper_suffix ty)
+            ([ lhs; right_operand op rhs ] @ position at))
   | In_range { ty; value; range; at } -> in_range ty range (operand value) ~at
   | Floating_to_integer { from; into; value; at } ->
       to_integer ~from into (operand value) ~at
@@ -579,6 +586,20 @@ let pp_function tags ppf { symbol; params; result; body } =
 
 let pp_all pp ppf list = List.iter (pp ppf) list
 
+(* The compiler reports no warnings in a system header, which these line markers
+   have it take the program's headers for: only the C made here is ours to fix.
+   The second one goes back to this file, where [includes] starts at line 3. *)
+let as_system includes =
+  match
+    String.fold_left (fun n c -> if c = '\n' then n + 1 else n) 0 includes
+  with
+  | 0 -> includes
+  | lines ->
+      Format.asprintf {|# 1 "clam-headers" 1 3
+%s# %d "" 2
+|} includes
+        (3 + lines + 2)
+
 (* The margin is out of reach, so that lines break only where asked. *)
 let emit ~root
     ({ file; imports; variables; functions; headers; adts = _ } as core) =
@@ -592,7 +613,7 @@ let emit ~root
 static const char* clam_file = %a;
 %s@.@[<v>%a%a%a%a%a@]@.|}
     C_print.pp_string (Path.to_string file)
-    (C_include.include_all ~root (C_include.imports headers))
+    (C_include.include_all ~root (C_include.imports headers) |> as_system)
     (pp_all (pp_type_declaration tags))
     types
     (pp_all (pp_type_definition tags))
@@ -643,9 +664,44 @@ int main(void) { return %a(); }
       let args = Slice (Pointer (Integer (Plain_char Signed))) in
       Format.asprintf
         {|
-int main(int argc, char** argv) { return %a((%a){argv, argc}); }
+int main(int argc, char** argv) { return %a((%a){argv, (unsigned long)argc}); }
 |}
         pp_native main (pp_ty Tags.empty) args
 
+(* A warning is a bug in what is generated here, so those that a correct program
+   can cause are off. *)
+let warnings =
+  [
+    "-Werror";
+    "-Wall";
+    "-Wextra";
+    "-Wconversion";
+    "-Wsign-conversion";
+    "-Wstrict-prototypes";
+    "-Wshadow";
+    "-Wundef";
+    "-Wvla";
+    (* Not every name that is made is used, and every operator is in
+       parentheses. *)
+    "-Wno-unused";
+    "-Wno-unused-parameter";
+    "-Wno-parentheses-equality";
+    (* What the program says, which can be pointless and is not wrong: the
+       arguments of its `printf`, a result that C wants used, a comparison that
+       is always false or is of two addresses, `x = x`, a `switch` on a
+       `bool`, and a function that always calls itself. *)
+    "-Wno-unused-result";
+    "-Wno-format";
+    "-Wno-format-security";
+    "-Wno-literal-range";
+    "-Wno-tautological-compare";
+    "-Wno-type-limits";
+    "-Wno-string-compare";
+    "-Wno-address";
+    "-Wno-self-assign";
+    "-Wno-switch-bool";
+    "-Wno-infinite-recursion";
+  ]
+
 let compiler_flags =
-  C_include.dialect @ [ "-w"; "-fno-strict-aliasing"; "-ffp-contract=off" ]
+  C_include.dialect @ warnings @ [ "-fno-strict-aliasing"; "-ffp-contract=off" ]
