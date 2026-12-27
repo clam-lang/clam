@@ -555,17 +555,22 @@ let pp_members tags ppf : Aggregates.t -> unit = function
   | Slice element ->
       List.iteri (pp_field tags ppf) (Core_type.slice_fields element)
 
+(* The attribute aligns each member to one byte. Only the pragma can give another
+   limit where there are bit-fields. *)
 let pp_type_definition tags ppf (aggregate : Aggregates.t) =
-  let pp_plain ppf () =
-    Format.fprintf ppf "%a {%a };@," (pp_ty tags) (type_of aggregate)
+  let pp_body ppf () =
+    Format.fprintf ppf "%a {%a }" (pp_ty tags) (type_of aggregate)
       (pp_members tags) aggregate
   in
   match aggregate with
   | Incomplete _ -> ()
+  | Adt { packing = Some 1; _ } ->
+      Format.fprintf ppf "%a __attribute__((packed));@," pp_body ()
   | Adt { packing = Some most; _ } ->
-      Format.fprintf ppf "#pragma pack(push, %d)@,%a#pragma pack(pop)@," most
-        pp_plain ()
-  | Adt { packing = None; _ } | Array _ | Slice _ -> pp_plain ppf ()
+      Format.fprintf ppf "#pragma pack(push, %d)@,%a;@,#pragma pack(pop)@," most
+        pp_body ()
+  | Adt { packing = None; _ } | Array _ | Slice _ ->
+      Format.fprintf ppf "%a;@," pp_body ()
 
 let pp_function tags ppf { symbol; params; result; body } =
   Format.fprintf ppf "@,%a %a(%a) %a@," (pp_result tags) result pp_native symbol

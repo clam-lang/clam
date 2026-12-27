@@ -1,0 +1,3 @@
+module own = #include "own.h";
+
+int sum(struct own::packet p, struct own::two t) { return p.b + t.c; }
