@@ -27,8 +27,6 @@
     It does not say which definition something is: {!Symbol.equal} and
     {!Body_id.equal} do not look at it. *)
 
-(** The last line of the program above is still reported as not implemented, so
-    nothing has the owner [Module] yet. *)
 type t =
   | File  (** the top level of the file, or a function in it *)
   | Module of string list

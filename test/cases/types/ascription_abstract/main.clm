@@ -1,0 +1,22 @@
+module stack = #include "stack";
+module s : stack::Stack = stack;
+module t : stack::Stack = stack;
+module i : stack::Stack<Item = int> = stack;
+
+void f() {
+    s::Item local = *s::make();
+    int* p = s::make();
+    s::Item* q = stack::make();
+    s::Item* r = t::make();
+    s::Items items = { s::make() };
+    stack::Items other = items;
+    t::Items third = items;
+    s::push(&items, 1);
+    s::hidden();
+    int* fine = i::make();
+    i::Items mine = { fine };
+    i::push(&mine, 1);
+    s::Item*[] all = { s::make(), t::make() };
+    mine.top = items.top;
+    int(s::Items*)* callback = s::push;
+}

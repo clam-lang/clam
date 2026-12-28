@@ -1,0 +1,8 @@
+module shape = #include "shape";
+module s : { type Point; int count; int sum(Point* p); } = shape;
+module p : { type Point = struct { int x; int y; }; int sum(Point* p); } = shape;
+
+int f(s::Point* point) {
+    p::Point own = { 1, 2 };
+    return s::sum(point) + p::sum(&own) + s::count;
+}

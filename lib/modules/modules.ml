@@ -30,9 +30,14 @@ and bodies =
   | Of_file  (** a file: all that have the id of the module *)
   | Written_in of { origin : Body_id.origin; span : Source.Span.t }
       (** a module type that is written: those that start in its span *)
-  | Instance of Instance_id.t  (** a `S<N = T>`: those of that instance *)
+  | Instance of { instance : Instance_id.t; owner : Symbol.Owner.t }
+      (** a `S<N = T>`, or the `m` of a `module m : S = a;`: those of that
+          instance, which belong to [owner] *)
 
-and written = Body of t | Refined of { base : t; result : t }
+and written =
+  | Body of t
+  | Refined of { base : t; result : t }
+  | Ascribed of { base : t; result : t; implementation : t; at : Source.Span.t }
 
 and used = {
   named_entities : entity named Names.t;
@@ -69,12 +74,20 @@ let empty id =
   }
 
 let id m = m.id
+
+let pp_name ppf m =
+  match m.bodies with
+  | Instance { owner = Module path; _ } ->
+      Format.pp_print_string ppf (String.concat "::" path)
+  | Instance _ | Of_file | Written_in _ ->
+      Format.pp_print_string ppf (Module_id.name m.id)
+
 let header_files m = m.header_files
 let find name m = Names.find_opt name m.entities
 let find_module name m = Names.find_opt name m.modules
 let find_module_type name m = Names.find_opt name m.module_types
 let within ~around m = { m with around = Some around }
-let written_module_type ~start m = Offsets.find_opt start m.written
+let written ~start m = Offsets.find_opt start m.written
 let next_index m = m.next_index
 
 let entities m =
@@ -91,12 +104,12 @@ let has_body m id =
   | Written_in { origin; span }, None ->
       let start = Body_id.start id in
       Body_id.origin id = origin && span.start <= start && start < span.stop
-  | Instance instance, Some other -> Instance_id.equal instance other
+  | Instance { instance; _ }, Some other -> Instance_id.equal instance other
   | Written_in _, Some _ | Instance _, None -> false
 
 let instance_body m id =
   match m.bodies with
-  | Instance instance -> Body_id.instantiate id instance ~owner:Module_type
+  | Instance { instance; owner } -> Body_id.instantiate id instance ~owner
   | Of_file | Written_in _ -> failwith "a module type that is not an instance"
 
 (** Where a name that the module declares itself was declared. *)
@@ -321,6 +334,21 @@ let no_type_to_define name span =
   Diagnostic.error span ~label:"not found in this module type"
     (Format.asprintf "cannot find type `%s` in this module type" name)
 
+let kind_not_as_asked name span ~wanted ~found =
+  Diagnostic.error span
+    ~label:(Format.asprintf "`%s` is %a here" name pp_kind found)
+    (Format.asprintf "`%s` is %a in the module type" name pp_kind wanted)
+
+let not_the_same ~what name span =
+  Diagnostic.error span ~label:"has another one"
+    (Format.asprintf "%s `%s` is not the one in the module type" what name)
+
+let not_all_declared names span =
+  let names = List.map (Format.asprintf "`%s`") names in
+  Diagnostic.error span
+    ~label:(Format.asprintf "missing %s" (String.concat ", " names))
+    "module does not have everything that its module type declares"
+
 let not_abstract name span =
   Diagnostic.error span ~label:"not an abstract type"
     ~notes:[ Note "only a type that is declared as `type N;` can be given" ]
@@ -447,12 +475,15 @@ let same_entity a b =
       Module_id.equal (Symbol.module_id symbol) Module_id.c
   | Not_implemented _, Not_implemented _ | Unknown, _ | _, Unknown -> true
 
-(* Every list of headers is a module with the one id. *)
+(* Every list of headers is a module with the one id, and one that is given a
+   module type has that of its file. *)
 let same_module a b =
   match (a, b) with
-  | Known a, Known b ->
+  | Known ({ bodies = Of_file; _ } as a), Known ({ bodies = Of_file; _ } as b)
+    ->
       a == b
       || (Module_id.equal a.id b.id && not (Module_id.equal a.id Module_id.c))
+  | Known a, Known b -> a == b
   | (Known _ | Unknown | Not_implemented _), _ -> true
 
 (* Each is made where it is declared, and shared by all who name it. *)
@@ -1104,13 +1135,24 @@ let included include_ macro span =
   | Several_modules -> Error (several_modules span)
   | Malformed -> Error (malformed_include span)
 
-let bind_include include_ macro name st =
+let known_or_report st = function
+  | Ok (Some found) -> (Known found, st)
+  | Ok None -> (Unknown, st)
+  | Error diagnostic -> (Unknown, report diagnostic st)
+
+let included_entry include_ macro st =
   match span macro with
-  | None -> add_module name Unknown st
-  | Some span -> (
-      match included include_ macro span with
-      | Ok m -> add_module name (Known m) st
-      | Error diagnostic -> st |> report diagnostic |> add_module name Unknown)
+  | None -> (Unknown, st)
+  | Some span ->
+      included include_ macro span
+      |> Result.map Option.some |> known_or_report st
+
+let module_expr_span = function
+  | Me_path node -> span node
+  | Me_macro node -> span node
+  | Me_apply node -> span node
+  | Me_switch node -> span node
+  | Me_error node -> span node
 
 let included_name = function
   | Me_macro macro when Include.is_include macro -> (
@@ -1123,54 +1165,43 @@ let included_name = function
 
 let rec included_modules = function
   | Decl_module decl -> (
+      let by_module_type =
+        Module_decl.ascription decl
+        |> Option.and_then Module_ascription.module_type
+        |> included_by_module_type
+      in
       match Module_decl.form decl with
-      | Some (Module_bound expr) -> Option.to_list (included_name expr)
+      | Some (Module_bound expr) ->
+          by_module_type @ Option.to_list (included_name expr)
       | Some (Module_with_body _ | Functor_with_body _ | Functor_declared _)
       | None ->
-          [])
-  | Decl_module_type decl -> (
-      match Module_type_decl.module_type decl with
-      | Some (Mt_body body) ->
-          List.concat_map included_modules (Mt_body.decls body)
-      | Some (Mt_path _ | Mt_with _ | Mt_error _) | None -> [])
+          by_module_type)
+  | Decl_module_type decl ->
+      included_by_module_type (Module_type_decl.module_type decl)
   | Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _ | Decl_macro _
   | Decl_attr _ | Decl_using _ | Decl_error _ ->
       []
 
-let alias name path st =
-  let segments =
-    Me_path.path path |> Option.fold ~none:[] ~some:Path.segments
-  in
-  match module_of_path ~first_named:st.first_named segments st.module_ with
-  | Ok (Some m) -> add_module name (Known m) st
-  | Ok None -> add_module name Unknown st
-  | Error diagnostic -> st |> report diagnostic |> add_module name Unknown
+and included_by_module_type = function
+  | Some (Mt_body body) -> List.concat_map included_modules (Mt_body.decls body)
+  | Some (Mt_path _ | Mt_with _ | Mt_error _) | None -> []
 
-let module_not_implemented decl what st =
-  st
-  |> not_implemented_node decl what
-  |> add_module (Module_decl.name decl) Unknown
+let named_module path st =
+  let segments = path |> Option.fold ~none:[] ~some:Path.segments in
+  module_of_path ~first_named:st.first_named segments st.module_
+  |> known_or_report st
 
-let module_expr include_ decl expr st =
+(* What the declaration binds its name to. *)
+let bound include_ decl expr st =
+  let not_implemented what = (Unknown, not_implemented_node decl what st) in
   match expr with
   | Me_macro macro when Include.is_include macro ->
-      bind_include include_ macro (Module_decl.name decl) st
-  | Me_macro _ -> module_not_implemented decl "this macro as a module is" st
-  | Me_path path -> alias (Module_decl.name decl) path st
-  | Me_apply _ -> module_not_implemented decl "functor applications are" st
-  | Me_switch _ -> module_not_implemented decl "module switches are" st
-  | Me_error _ -> add_module (Module_decl.name decl) Unknown st
-
-let module_ include_ decl st =
-  match (Module_decl.ascription decl, Module_decl.form decl) with
-  | _, Some (Module_with_body _) ->
-      module_not_implemented decl "nested modules are" st
-  | _, Some (Functor_with_body _ | Functor_declared _) ->
-      module_not_implemented decl "functors are" st
-  | Some _, Some (Module_bound _) ->
-      module_not_implemented decl "module types are" st
-  | None, Some (Module_bound expr) -> module_expr include_ decl expr st
-  | _, None -> add_module (Module_decl.name decl) Unknown st
+      included_entry include_ macro st
+  | Me_macro _ -> not_implemented "this macro as a module is"
+  | Me_path path -> named_module (Me_path.path path) st
+  | Me_apply _ -> not_implemented "functor applications are"
+  | Me_switch _ -> not_implemented "module switches are"
+  | Me_error _ -> (Unknown, st)
 
 let declaration st = function
   | Decl_fn decl -> function_ decl st
@@ -1271,19 +1302,24 @@ let either_named inner outer =
    The instance takes an index of the symbols, so that no two instances of a
    module are equal. `Key` is still abstract here, and [define_type] then
    completes it. *)
-let instantiate base st =
+let instantiate base ~owner st =
   let { id; next_index = index; _ } = st.module_ in
   let instantiate_entity name entry (entities, index) =
     match entry with
     | Known entity ->
-        let symbol = Symbol.make ~owner:Module_type id ~index name in
+        let symbol = Symbol.make ~owner id ~index name in
         (Names.add name (Known { entity with symbol }) entities, index + 1)
     | Unknown | Not_implemented _ -> (Names.add name entry entities, index)
   in
   let entities, next_index =
     Names.fold instantiate_entity base.entities (Names.empty, index + 1)
   in
-  ( { base with id; entities; bodies = Instance (Instance_id.make id ~index) },
+  ( {
+      base with
+      id;
+      entities;
+      bodies = Instance { instance = Instance_id.make id ~index; owner };
+    },
     { st with module_ = { st.module_ with next_index } } )
 
 let write_down node written st =
@@ -1326,15 +1362,13 @@ let define_type binding ({ result; given }, st) =
 
 let named_module_type path st =
   let segments = path |> Option.fold ~none:[] ~some:Path.segments in
-  match module_type_of_path ~first_named:st.first_named segments st.module_ with
-  | Ok (Some found) -> (Known found, st)
-  | Ok None -> (Unknown, st)
-  | Error diagnostic -> (Unknown, report diagnostic st)
+  module_type_of_path ~first_named:st.first_named segments st.module_
+  |> known_or_report st
 
 let refined node st =
   match named_module_type (Mt_with.path node) st with
   | Known base, st ->
-      let instance, st = instantiate base st in
+      let instance, st = instantiate base ~owner:Module_type st in
       let { result; _ }, st =
         Mt_with.bindings node
         |> List.fold
@@ -1343,6 +1377,66 @@ let refined node st =
       in
       (Known result, write_down node (Refined { base; result }) st)
   | ((Unknown | Not_implemented _) as entry), st -> (entry, st)
+
+(* Whether a module has what a module type asks for, by name. The types are for
+   [Interface]. *)
+
+type unmatched = { missing : string list; differing : Diagnostic.t list }
+
+let match_entity span implementation unmatched name entry =
+  match (entry, find name implementation) with
+  | (Unknown | Not_implemented _), _ | _, Some Unknown -> unmatched
+  | Known (wanted : entity), Some (Known found) when wanted.kind = found.kind ->
+      unmatched
+  | Known wanted, Some (Known found) ->
+      let diagnostic =
+        kind_not_as_asked name span ~wanted:wanted.kind ~found:found.kind
+      in
+      { unmatched with differing = diagnostic :: unmatched.differing }
+  | Known _, Some (Not_implemented what) ->
+      let diagnostic = Diagnostic.not_implemented span what in
+      { unmatched with differing = diagnostic :: unmatched.differing }
+  | Known _, None -> { unmatched with missing = name :: unmatched.missing }
+
+let match_nested find ~same ~what span implementation unmatched name entry =
+  match find name implementation with
+  | None -> { unmatched with missing = name :: unmatched.missing }
+  | Some found when same entry found -> unmatched
+  | Some _ ->
+      let diagnostic = not_the_same ~what name span in
+      { unmatched with differing = diagnostic :: unmatched.differing }
+
+let unmatched span base implementation =
+  let each match_ names unmatched =
+    Names.fold
+      (fun name entry unmatched ->
+        match_ span implementation unmatched name entry)
+      names unmatched
+  in
+  let { missing; differing } =
+    { missing = []; differing = [] }
+    |> each match_entity base.entities
+    |> each
+         (match_nested find_module ~same:same_module ~what:"module")
+         base.modules
+    |> each
+         (match_nested find_module_type ~same:same_module_type
+            ~what:"module type")
+         base.module_types
+  in
+  match List.rev missing with
+  | [] -> differing
+  | missing -> not_all_declared missing span :: differing
+
+let ascribe decl ~name ~at base implementation st =
+  match unmatched at base implementation with
+  | _ :: _ as unmatched ->
+      (Unknown, List.fold ~init:st (Fun.flip report) unmatched)
+  | [] ->
+      let owner : Symbol.Owner.t = Module [ name ] in
+      let result, st = instantiate base ~owner st in
+      ( Known result,
+        write_down decl (Ascribed { base; result; implementation; at }) st )
 
 (* Goes through the declarations of a file or a module type twice:
 
@@ -1374,7 +1468,9 @@ let rec declarations include_ ~place ~origin ~first_named module_ decls =
   List.fold ~init:st (in_order include_) decls
 
 and in_order include_ st = function
-  | Decl_module decl -> module_ include_ decl st
+  | Decl_module decl ->
+      let entry, st = module_ include_ decl st in
+      add_module (Module_decl.name decl) entry st
   | Decl_module_type decl ->
       let entry, st =
         module_type include_ (Module_type_decl.module_type decl) st
@@ -1384,6 +1480,32 @@ and in_order include_ st = function
   | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
   | Decl_attr _ | Decl_error _ ->
       st
+
+and module_ include_ decl st =
+  let not_implemented what = (Unknown, not_implemented_node decl what st) in
+  match (Module_decl.ascription decl, Module_decl.form decl) with
+  | _, Some (Module_with_body _) -> not_implemented "nested modules are"
+  | _, Some (Functor_with_body _ | Functor_declared _) ->
+      not_implemented "functors are"
+  | Some ascription, Some (Module_bound expr) ->
+      let base, st =
+        module_type include_ (Module_ascription.module_type ascription) st
+      in
+      let implementation, st = bound include_ decl expr st in
+      ascribed decl expr base implementation st
+  | None, Some (Module_bound expr) -> bound include_ decl expr st
+  | _, None -> (Unknown, st)
+
+and ascribed decl expr base implementation st =
+  match
+    ( base,
+      implementation,
+      declared_name (Module_decl.name decl),
+      module_expr_span expr )
+  with
+  | Known base, Known implementation, Some (name, _), Some at ->
+      ascribe decl ~name ~at base implementation st
+  | _ -> (Unknown, st)
 
 and module_type include_ node st =
   match node with

@@ -1,0 +1,17 @@
+module other = #include "other";
+module type Inner { }
+type Id = int;
+type Point = struct { int x; long y; };
+type Fewer = struct { int x; };
+type Same = struct { Point p; int[2] n; };
+type Colour = enum { RED, GREEN = 3 };
+type Small = enum : char { TINY };
+type Untagged = union { int i; float f; };
+type Number = int;
+int kind;
+int count;
+const int fixed = 1;
+int f(int x) { return x; }
+int g(Point p) { return p.x; }
+extern int puts(const char* text);
+int twice(int x) { return x * 2; }

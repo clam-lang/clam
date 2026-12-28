@@ -1,0 +1,208 @@
+open Interface_intf.Types
+module Body_id = Symbol.Body_id
+
+type known = {
+  type_of : Symbol.t -> Ty.slot;
+  value : Symbol.t -> value option;
+  structs : Ty.structs;
+  enums : Ty.enums;
+}
+
+type state = {
+  known : known;
+  result : Modules.t;
+  implementation : Modules.t;
+  mutable bodies : Body_id.t Body_id.Map.t;
+      (** what each body of the result is in the implementation *)
+}
+
+let symbol_in names symbol =
+  match Modules.find (Symbol.name symbol) names with
+  | Some (Known (entity : Modules.entity)) -> Some entity.symbol
+  | Some (Unknown | Not_implemented _) | None -> None
+
+(* What a name of the result is in the implementation. *)
+let counterpart st symbol =
+  match symbol_in st.result symbol with
+  | Some own when Symbol.equal own symbol -> symbol_in st.implementation symbol
+  | Some _ | None -> None
+
+let real_type st symbol =
+  counterpart st symbol |> Option.value ~default:symbol |> st.known.type_of
+
+let same_enumerator (a : Ty.enumerator) (b : Ty.enumerator) =
+  String.equal a.name b.name && Z.equal a.value b.value
+
+let same_bits (a : Ty.bits option) (b : Ty.bits option) =
+  match (a, b) with
+  | None, None -> true
+  | Some a, Some b -> a.width = b.width && Ty.agrees a.laid_out_as b.laid_out_as
+  | Some _, None | None, Some _ -> false
+
+(* Whether [wanted], a struct or enum in a type of the result, is [found]. What it
+   stands for is noted once and then only looked up: by [pair_named] for one that
+   a `type` names, and here for one that is written inside another type, as
+
+     type Line = struct { struct { int x; } from; };
+
+   It is noted before the members are compared, as they can have a pointer to
+   the struct itself in them. *)
+let rec same_body st wanted found =
+  if not (Modules.has_body st.result wanted) then Body_id.equal wanted found
+  else
+    match Body_id.Map.find_opt wanted st.bodies with
+    | Some body -> Body_id.equal body found
+    | None ->
+        st.bodies <- Body_id.Map.add wanted found st.bodies;
+        Option.is_none (difference st wanted found)
+
+and same_slot st wanted found =
+  Ty.slots_agree_with ~same_body:(same_body st)
+    (Ty.define (real_type st) wanted)
+    (Ty.define st.known.type_of found)
+
+and difference st wanted found : Mismatch.body option =
+  let { structs; enums; _ } = st.known in
+  let body = Body_id.Map.find_opt in
+  match (body wanted enums, body found enums) with
+  | Some wanted, Some found ->
+      if List.equal same_enumerator wanted found then None else Some Enumerators
+  | Some _, None | None, Some _ -> Some Only_one_is_an_enum
+  | None, None -> (
+      match (body wanted structs, body found structs) with
+      | Some (Members wanted), Some (Members found)
+      | Some (Alternatives wanted), Some (Alternatives found) ->
+          if wanted.packing = found.packing then
+            members_difference st wanted.members found.members
+          else Some Packing
+      | Some (Cases wanted), Some (Cases found) ->
+          if Integer.equal wanted.tag found.tag then
+            members_difference st wanted.cases found.cases
+          else Some Tags
+      | _, None -> Some Not_in_header
+      | _ -> Some Kinds)
+
+and members_difference st wanted found =
+  let names = List.map (fun (member : Ty.member) -> member.name) in
+  if List.equal (Option.equal String.equal) (names wanted) (names found) then
+    List.combine wanted found
+    |> List.find_map (fun (wanted, found) -> member_difference st wanted found)
+  else Some (Member_names { wanted; found })
+
+and member_difference st (wanted : Ty.member) (found : Ty.member) :
+    Mismatch.body option =
+  if not (same_slot st wanted.slot found.slot) then
+    Some (Member_type { member = wanted; found = found.slot })
+  else if
+    same_bits wanted.bits found.bits && wanted.is_unaligned = found.is_unaligned
+  then None
+  else Some (Member_bits wanted)
+
+let body_of : Ty.t -> Body_id.t option = function
+  | Struct id | Union id | Enum_union id | Enum { id; _ } -> Some id
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Abstract _ | Array _ | Slice _ | Function _ | Error ->
+      None
+
+let different_values (wanted : Ty.t) (found : Ty.t) : Mismatch.body option =
+  match (wanted, found) with
+  | Enum { underlying = wanted; _ }, Enum { underlying = found; _ }
+    when not (Integer.equal wanted found) ->
+      Some (Underlying { wanted; found })
+  | _ -> None
+
+let own_body st ty =
+  body_of ty
+  |> Option.and_then (fun id ->
+      if Modules.has_body st.result id then Some id else None)
+
+(* A type with a body stands for the one of its name, whatever is compared
+   first. *)
+let pair_named st (wanted : Symbol.t) found =
+  match
+    ( own_body st (st.known.type_of wanted).ty,
+      body_of (st.known.type_of found).ty )
+  with
+  | Some wanted, Some found ->
+      st.bodies <- Body_id.Map.add wanted found st.bodies
+  | _ -> ()
+
+let match_type st (wanted : Symbol.t) found : Mismatch.t option =
+  let slot = st.known.type_of wanted in
+  let found = st.known.type_of found in
+  let is_abstract =
+    Ty.abstract slot.ty |> Option.exists (Symbol.equal wanted)
+  in
+  match (own_body st slot.ty, body_of found.ty) with
+  | _ when is_abstract -> None
+  | Some wanted_body, Some found_body when slot.access = found.access ->
+      let body =
+        match different_values slot.ty found.ty with
+        | Some body -> Some body
+        | None -> difference st wanted_body found_body
+      in
+      Option.map (fun body -> Mismatch.Body body) body
+  | _ ->
+      if same_slot st slot found then None
+      else Some (Type { wanted = slot; found })
+
+(* The enumerators of an enum are compared with it. *)
+let match_value st wanted found : Mismatch.t option =
+  let is_native = function Native -> true | C_symbol | C_header _ -> false in
+  match (st.known.value wanted, st.known.value found) with
+  | Some { linkage = C_symbol; _ }, Some { linkage; _ } when is_native linkage
+    ->
+      Some Not_extern
+  | Some { kind = Function wanted; _ }, Some { kind = Function found; _ } ->
+      if
+        Ty.signatures_agree_with ~same_body:(same_body st)
+          (Ty.substitute_signature (Ty.definitions (real_type st)) wanted)
+          (Ty.substitute_signature (Ty.definitions st.known.type_of) found)
+      then None
+      else Some (Signature { wanted; found })
+  | ( Some { kind = Variable wanted; _ },
+      Some
+        {
+          kind = Variable found | Expression { slot = found; gives = Place };
+          _;
+        } ) ->
+      if same_slot st wanted found then None else Some (Type { wanted; found })
+  | ( Some { kind = Variable _; _ },
+      Some
+        { kind = Function _ | Constant _ | Expression { gives = Value; _ }; _ }
+    )
+  | ( Some { kind = Function _; _ },
+      Some { kind = Variable _ | Constant _ | Expression _; _ } ) ->
+      failwith "a value of another kind than `Modules` found"
+  | Some { kind = Constant _ | Expression _; _ }, _ | None, _ | _, None -> None
+
+let run known ~at ~result ~implementation =
+  let st = { known; result; implementation; bodies = Body_id.Map.empty } in
+  let types, values =
+    Modules.entities result
+    |> List.filter_map (fun ({ symbol; kind; _ } : Modules.entity) ->
+        counterpart st symbol
+        |> Option.map (fun found -> (kind, (symbol, found))))
+    |> List.partition_map (fun ((kind : Modules.entity_kind), pair) ->
+        match kind with
+        | Type -> Left pair
+        | Function | Variable | Constant -> Right pair)
+  in
+  let mismatches match_ =
+    List.filter_map (fun (wanted, found) ->
+        match_ st wanted found
+        |> Option.map (Mismatch.diagnostic ~name:(Symbol.name wanted) ~at))
+  in
+  List.iter (fun (wanted, found) -> pair_named st wanted found) types;
+  let diagnostics =
+    mismatches match_type types @ mismatches match_value values
+  in
+  let types =
+    List.map (fun (symbol, found) -> (symbol, known.type_of found)) types
+  in
+  ( {
+      type_of = Symbol.Map.of_list types;
+      symbol_of = Symbol.Map.of_list values;
+      body_of = st.bodies;
+    },
+    diagnostics )

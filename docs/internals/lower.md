@@ -924,13 +924,13 @@ module type Output {
 module out : Output = other;
 ```
 
-Say `other` is a module that has a `puts`. This is not implemented yet: `Modules` rejects the last line. But `Lower` is ready for it.
+Say `other` is a module that has such a `puts`.
 
 - `out::puts` can be C's or be written in Clam, and only the module `other` says which. So `Lower` uses every function and variable of such a module as one of Clam's, also if the module type says `extern` (`State.global_of`).
 - `Lower.realized` says what each of them really is, in the types and names of Core. [mono.md](mono.md) shows what `Mono` does with that.
 - `Lower.run` leaves out the structs that are written in a module type, as no value has one for its type.
 
-The last one can be seen today. This module has three structs, and its Core has one:
+This module shows the last one. It has three structs, and its Core has one:
 
 ```c
 module type Ord {

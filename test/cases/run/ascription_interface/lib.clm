@@ -1,0 +1,4 @@
+int value(Own* own) {
+    owns::Item* same = own;
+    return same.value + hides::take(hides::make());
+}

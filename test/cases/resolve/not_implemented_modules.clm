@@ -2,7 +2,6 @@ module nested { int f(); }
 module functor(p : S) { }
 module applied = functor(nested);
 module chosen = switch (1) { default: nested; };
-module sealed : S = nested;
 module failed = #error "no";
 type T<A> = A;
 type U;

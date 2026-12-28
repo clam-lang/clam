@@ -70,7 +70,7 @@ let symbol (analysis : Driver.analysis) symbol =
 
 let subject analysis : Cursor.subject -> string option = function
   | Symbol s -> symbol analysis s
-  | Module m -> Some ("module " ^ Symbol.Module_id.name (Modules.id m))
+  | Module m -> Some (Format.asprintf "module %a" Modules.pp_name m)
 
 let hover (doc : Document.t) span text =
   let value = Format.asprintf {|```clam

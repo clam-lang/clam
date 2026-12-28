@@ -72,17 +72,14 @@ module Types = struct
 
       `Check` does not look at it, as `m::Item` is not known to be an `int`. It
       is for `Lower.realized`, and so for `Mono`. The module on the right can be
-      one like `m` too, and then it has entries of its own.
-
-      `module m : List = ints;` is still reported as not implemented. So all
-      three are always empty for now. *)
+      one like `m` too, and then it has entries of its own. *)
 
   type t = {
     values : value Symbol.Map.t;  (** the functions, variables and constants *)
     types : Ty.slot Symbol.Map.t;  (** what each named type stands for *)
     structs : Ty.structs;
     enums : Ty.enums;
-    realized : realized;  (** for `Mono`, and empty for now *)
+    realized : realized;  (** for `Mono` *)
   }
   (** What the names at a module's top level are, by symbol, with the members of
       the structs in them and the enumerators of the enums. For

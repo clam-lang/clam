@@ -108,11 +108,13 @@ end
                                          it declares
     module type Ints = Ord<Key = int>;   an instance of it, with a symbol of its
                                          own for each name
+    module ids : Ord = other;            a module, which is an instance of Ord
+                                         too, and not other itself
     v}
 
-    Other modules can use `shape`, `s`, `Ord` and `Ints` through this one. What
-    the two `using` bring in is only for this file. The `.clm` does not see what
-    a `using` in its own `.clmi` brings in.
+    Other modules can use `shape`, `s`, `Ord`, `Ints` and `ids` through this
+    one. What the two `using` bring in is only for this file. The `.clm` does
+    not see what a `using` in its own `.clmi` brings in.
 
     {1 How a path is looked up}
 
@@ -165,11 +167,24 @@ module type S = sig
     | Refined of { base : t; result : t }
         (** `S<N = T>`, where [base] is `S`. The [result] has its own symbol for
             each of what [base] declares. *)
+    | Ascribed of {
+        base : t;
+        result : t;
+        implementation : t;
+        at : Source.Span.t;  (** where the implementation is named *)
+      }
+        (** `module m : S = a;`, where [base] is `S`, [implementation] is `a`
+            and [result] is `m`. `a` has each name that `S` declares, and it is
+            for `Interface` to say whether the types agree. *)
 
   val empty : Symbol.Module_id.t -> t
   (** [empty id] is the module [id], with nothing declared in it. *)
 
   val id : t -> Symbol.Module_id.t
+  (** Of the file it is from. *)
+
+  val pp_name : Format.formatter -> t -> unit
+  (** Its file's name, or its own for one that is in a file, for people. *)
 
   val header_files : t -> Path.t list
   (** [header_files m] is the headers that [m] was made from if it is a module
@@ -220,10 +235,11 @@ module type S = sig
       it, as the declarations in it see them. A name in [m] hides the one
       around. *)
 
-  val written_module_type : start:int -> t -> written option
-  (** [written_module_type ~start m] is the module type that is written at the
-      offset [start] of the file of [m]. It is [None] for one that is only a
-      path, as in `module type A = B;`, and for one that has been reported. *)
+  val written : start:int -> t -> written option
+  (** [written ~start m] is what is written at the offset [start] of the file of
+      [m]: a module type, or a `module m : S = a;`, whose offset is that of the
+      declaration. It is [None] for a module type that is only a path, as in
+      `module type A = B;`, and for one that has been reported. *)
 
   val has_body : t -> Symbol.Body_id.t -> bool
   (** [has_body m id] is whether the struct or enum [id] is written in the
@@ -234,7 +250,7 @@ module type S = sig
   val instance_body : t -> Symbol.Body_id.t -> Symbol.Body_id.t
   (** [instance_body m id] is what the struct or enum [id] of the base of [m] is
       in [m]: for `Ints` and the `Pair` of `Ord`, the `Pair` of `Ints`. It
-      raises if [m] is not the [result] of a [Refined]. *)
+      raises if [m] is not the [result] of a [Refined] or an [Ascribed]. *)
 
   (** {1 Looking up a path} *)
 

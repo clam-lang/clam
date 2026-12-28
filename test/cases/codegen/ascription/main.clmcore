@@ -1,0 +1,15 @@
+type Point = struct { int; int; };
+
+import int count;
+import int sum(Point*);
+
+int f(Point* point) {
+  Point own;
+  own = (Point){1, 2};
+  int %2 = sum(point);
+  Point* %3 = &own;
+  int %4 = sum(%3);
+  int %5 = %2 + %4;
+  int %6 = %5 + count;
+  return %6;
+}

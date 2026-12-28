@@ -405,6 +405,14 @@ val slots_agree : slot -> slot -> bool
     `int x` and `const int y` it is false. A slot that holds an [Error] agrees
     with every other. *)
 
+val slots_agree_with :
+  same_body:(Body_id.t -> Body_id.t -> bool) -> slot -> slot -> bool
+(** The same, with another idea of which structs, unions and enums are the same.
+    It is asked of two of one kind. *)
+
+val signatures_agree_with :
+  same_body:(Body_id.t -> Body_id.t -> bool) -> signature -> signature -> bool
+
 val is_assignable : structs -> slot -> bool
 (** [is_assignable structs slot] is whether nothing in [slot] is `const`:
     neither the place, nor a member however deep in it.
