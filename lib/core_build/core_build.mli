@@ -96,5 +96,8 @@ val before : later:'b t -> ('a -> 'a t) -> 'a t -> 'a t
 (** [before ~later hold value] holds the value if [later], which comes after it,
     writes anything. *)
 
+val both : hold:('a -> 'a t) -> 'a t -> 'b t -> ('a * 'b) t
+(** One and then the other. The first is held if the second writes anything. *)
+
 val in_order : supply -> Core.operand t list -> Core.operand list t
 (** The operands of one operation, evaluated from left to right. *)

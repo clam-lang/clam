@@ -11,7 +11,7 @@ type 'a t = {
 
 let pure value = { code = Nothing; writes = false; value }
 
-let both a b =
+let append a b =
   match (a, b) with
   | Nothing, code | code, Nothing -> code
   | (One _ | Both _), (One _ | Both _) -> Both (a, b)
@@ -19,7 +19,7 @@ let both a b =
 let ( let* ) { code; writes; value } f =
   let next = f value in
   {
-    code = both code next.code;
+    code = append code next.code;
     writes = writes || next.writes;
     value = next.value;
   }
@@ -227,10 +227,14 @@ let before ~later hold value =
     hold value
   else value
 
+let both ~hold first second =
+  let* first = before ~later:second hold first in
+  let+ second = second in
+  (first, second)
+
 let in_order supply operands =
   let add operand later =
-    let* operand = before ~later (hold supply) operand in
-    let+ later = later in
+    let+ operand, later = both ~hold:(hold supply) operand later in
     operand :: later
   in
   List.fold_right add operands (pure [])
