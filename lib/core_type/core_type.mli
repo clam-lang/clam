@@ -1,50 +1,148 @@
 (** The types of Core's values and places. Each is found from the value or the
-    place alone. *)
+    place alone, with no table of variables, as Core has a type wherever its
+    parts do not give one.
+
+    {1 How the type of a place is found}
+
+    It starts with the slot of the root, and each projection leads from one slot
+    to the next. For `&p.x` in this program:
+
+    {v
+    type P = struct { int x; int y; };
+
+    const int* x_of(const P* p) {
+        return &p.x;
+    }
+    v}
+
+    the slots are
+
+    {v
+    place     found by                      slot
+    -----     --------                      ----
+    p         of_root                       const P*
+    *p        of_projection Deref           const P
+    p->x      of_projection (Member x)      const int
+    v}
+
+    `x` is declared as an `int`, but it is inside of something `const`, so it is
+    `const` too. The address of a `const int` is a `const int*`, which is what
+    {!of_rvalue} gives for the [Address_of]:
+
+    {v const int* %1 = &p->x; v} *)
+
+(** {1 Types and slots}
+
+    A {!Core.slot} is what a place can hold, with the access to the place
+    itself. *)
 
 val unqualified : Core.ty -> Core.slot
+(** [unqualified ty] is a place that holds a [ty], and is neither `const` nor
+    `volatile`. *)
 
 val drop_outer_restrict : Core.ty -> Core.ty
-(** The type of what is read from a place that holds this: as in C, a copy of a
-    `restrict` pointer is not `restrict`. *)
+(** [drop_outer_restrict ty] is the type of what is read from a place that holds
+    a [ty]. As in C, a copy of a `restrict` pointer is not `restrict`. With the
+    types as the text of Core has them:
+
+    {v
+    int* restrict              gives  int*
+    int* restrict[2]           gives  int*[2]           an array of them
+    int* restrict*             gives  int* restrict*    it is not the outer one
+    v} *)
 
 val qualifiers : Core.slot -> Qualifier.qualifiers
-(** As they are written after the type. *)
+(** [qualifiers slot] is what is written after the type of [slot]: `const` and
+    `restrict` for `int* const restrict p`. Only the `const` is in the access of
+    the slot, as the `restrict` is in the type of the pointer. *)
 
 val pointer_to : Core.slot -> Core.ty
-(** The type of the address of such a place. *)
+(** [pointer_to slot] is the type of the address of such a place: `const int*`
+    for a `const int`. *)
 
 val slice_of : Core.slot -> Core.ty
-(** Of such elements. *)
+(** [slice_of element] is the type of a slice of such elements: `const int[]`
+    for a `const int`. *)
+
+(** {1 What is behind or inside a type}
+
+    Those that take a type raise for one of another kind. [Core_check], where it
+    is run, finds such a mistake first and says where it is. *)
 
 val pointee : Core.ty -> Core.slot
-(** What a pointer to a value points to, as it is seen through it. Raises for
-    any other type. *)
+(** [pointee ty] is the place that a pointer of type [ty] leads to, as it is
+    seen through the pointer: a `const int` for a `const int*`. It raises if
+    [ty] is not a [Pointer], and so for a [Function_pointer]. *)
 
 val array_element : Core.ty -> Core.ty
-(** Raises for what is not an array. *)
+(** [array_element ty] is what an array of type [ty] has in it: `int` for
+    `int[2]`. It raises if [ty] is not an array. *)
 
 val slice_element : Core.ty -> Core.slot
-(** Raises for what is not a slice. *)
+(** [slice_element ty] is the place of an element of a slice of type [ty]: a
+    `const int` for `const int[]`. It raises if [ty] is not a slice. *)
 
 val slice_members : Core.slot -> Core.member_decl list
-(** The members of a slice of elements of the type. *)
+(** [slice_members element] is the two members of a slice of such elements: the
+    pointer `ptr` and the `size_t` `len`. So a slice can be handled as a struct,
+    although it has no declaration. *)
 
 val signature : Core.ty -> Core.signature
-(** Of what a pointer to a function points to. Raises for any other type. *)
+(** [signature ty] is that of the functions that a pointer of type [ty] can
+    point to. It raises if [ty] is not a [Function_pointer]. *)
+
+(** {1 Places} *)
 
 val of_root : Core.root -> Core.slot
+(** [of_root root] is the slot of the variable [root]. *)
 
 val is_through_pointer : Core.projection -> bool
-(** Whether it leads out of what the outer place is in. *)
+(** [is_through_pointer projection] is whether [projection] leads out of what
+    the outer place is in. It is true for `*p` and `p[i]`, and false for `s.x`,
+    `#tag(s)` and an element of an array, which are parts of the outer place. *)
 
 val of_projection : Core.slot -> Core.projection -> Core.slot
-(** Where the projection leads from such a place. As in C, a part of what is
-    `const` or `volatile` is so too. *)
+(** [of_projection outer projection] is the place that [projection] leads to
+    from a place [outer]. As in C, a part of what is `const` or `volatile` is so
+    too. What a pointer leads to has only the access that is in the type of the
+    pointer.
+
+    It raises if [outer] is not what [projection] starts from, as for a [Deref]
+    of an `int`. It does not check that a [Member] is one of [outer]. *)
 
 val of_place : Core.place -> Core.slot
+(** [of_place place] is the slot at the end of all the projections of [place].
+*)
+
+(** {1 Values} *)
+
 val of_static : Core.static -> Core.ty
+(** [of_static static] is the type of a value that a module's variable starts
+    as. *)
+
 val of_operand : Core.operand -> Core.ty
+(** [of_operand operand] is the type of a value that is already there. What is
+    loaded from a place has the type there, without a `restrict` of its own. *)
+
 val of_rvalue : Core.rvalue -> Core.ty
+(** [of_rvalue rvalue] is the type of what the step gives, and so that of a
+    temporary for it. A [Check_position] gives a `size_t`, and a [Compare] a
+    `bool`. *)
 
 val is_assignable : Core.adt Symbol.Body_id.Map.t -> Core.slot -> bool
-(** Whether nothing in it is `const`. *)
+(** [is_assignable adts slot] is whether nothing in [slot] is `const`, neither
+    the place itself nor a member of a struct in it, at any depth. A pointer to
+    something `const` does not count.
+
+    {v
+    type Named = struct { const int id; int uses; };
+
+    Named          no: the member id is const
+    Named[2]       no: its elements are not assignable
+    Named*         yes
+    const int*     yes
+    int* const     no
+    v}
+
+    [adts] are the structs of the module. One that is not in it counts as
+    assignable. *)

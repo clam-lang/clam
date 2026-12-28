@@ -1,23 +1,45 @@
-(** The C that types and expressions become. *)
+(** The C that types and expressions become, as a tree, which {!C_print} writes.
+    There is no tree for statements: `C_backend` writes those line by line.
+
+    For `a[i] + 1`, where `%2` is the index after its check, it is a call of a
+    function in `clam.h`:
+
+    {v
+    clam_add_int(clam_0_a.clam_0[clam_2_tmp], 1, 2, 17)
+
+    Call
+     +- Name clam_add_int
+     +- Index
+     |   +- Member clam_0
+     |   |   +- Name clam_0_a
+     |   +- Name clam_2_tmp
+     +- Integer_literal 1
+     +- Integer_literal 2
+     +- Integer_literal 17
+    v} *)
 
 type ty =
   | Void
   | Bool
   | Integer of Integer.t
   | Floating of Floating.t
-  | Struct of string
+  | Struct of string  (** by its tag: `struct clam_slice_int` *)
   | Union of string
-  | Typedef of string
+  | Typedef of string  (** a name alone, as `clam_function` *)
   | Pointer of ty
   | Qualified of Qualifier.qualifiers * ty
+      (** `const int`, or `int* const` for a pointer *)
   | Array of ty * int
+      (** C's own, which is only in the type of a compound literal. An array of
+          the program is a [Struct]. *)
   | Pointer_to_function of { result : ty; params : ty list; is_variadic : bool }
   | Typeof of expr
   | Typeof_header of string  (** a type as a C header writes it *)
 
 and text =
   | Bytes of string
-  | Units of { prefix : string; units : int list }  (** of 16 or 32 bits *)
+  | Units of { prefix : string; units : int list }
+      (** of 16 or 32 bits, with the prefix `u` or `U` *)
 
 and unary = Address | Deref | Negate | Bit_not | Not
 
@@ -28,7 +50,9 @@ and binary =
 
 and expr =
   | Name of string
-  | Header_name of string  (** can be a macro's too, which it is not read as *)
+  | Header_name of string
+      (** something of a C header, in parentheses: `(abs)`. If a macro with
+          parameters has the name too, C does not read it as that. *)
   | Bool_literal of bool
   | Integer_literal of Integer.t * Z.t
   | Floating_literal of Floating.t * Floating.value
@@ -40,9 +64,13 @@ and expr =
   | Call of expr * expr list
   | Member of expr * string
   | Index of expr * expr
-  | Compound of ty * init_item list  (** `(ty){...}` *)
+  | Compound of ty * init_item list
+      (** a compound literal: [(struct clam_slice_int){clam_3_tmp, 2UL}] *)
 
 (** What a variable can start as. Braces are not an expression in C. *)
 and init = Value of expr | Braces of init_item list
 
-and init_item = { designator : string option; init : init }
+and init_item = {
+  designator : string option;  (** the member that it is for: `.clam_1 = ` *)
+  init : init;
+}

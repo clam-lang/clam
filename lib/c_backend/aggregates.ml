@@ -107,7 +107,24 @@ let written { adts; imports; variables; functions; file = _; headers = _ } =
   @ List.concat_map of_function functions
 
 (* C needs the definition of a type before one that has it by value. What a
-   pointer or a slice points to is defined too, but anywhere. *)
+   pointer or a slice points to is defined too, but anywhere.
+
+   There are two walks. [by_value] defines a type after its parts, and does not
+   follow pointers. [all] starts one for a type that is written in the module,
+   and then for what is behind its pointers. For `int[][]`, a slice of slices:
+
+   {v
+   all int[][]
+     by_value int[][]       defined: clam_slice_slice_int
+     all int[]
+       by_value int[]       defined: clam_slice_int
+       all int              nothing to define
+   v}
+
+   The outer one is first, as it has only a pointer to the other in it.
+
+   The members of every struct of the module are written types too, so a pointer
+   in a struct needs no other walk. *)
 
 module Types = Map.Make (struct
   type t = ty
@@ -115,6 +132,9 @@ module Types = Map.Make (struct
   let compare = Stdlib.compare
 end)
 
+(* [seen] has a type from when its parts are looked at, and not only once it is
+   defined. Two types that only differ in a `restrict` are one here, as they are
+   one struct in C. *)
 type progress = { seen : unit Types.t; defined : t list  (** the last first *) }
 
 let used ({ adts; _ } as core) =

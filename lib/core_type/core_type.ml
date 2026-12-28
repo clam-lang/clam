@@ -10,6 +10,8 @@ let rec drop_outer_restrict = function
     | Abstract _ | Slice _ ) as ty ->
       ty
 
+(* That of the pointers in an array, if it is one: C has the `restrict` on the
+   elements. *)
 let rec aliasing : ty -> Qualifier.aliasing = function
   | Pointer { aliasing; _ } -> aliasing
   | Array { element; _ } -> aliasing element
@@ -72,6 +74,9 @@ let is_through_pointer : projection -> bool = function
   | Deref | Deref_element _ -> true
   | Member _ | Tag _ | Element _ -> false
 
+(* A part of a place has the access that both allow: a member of a `const`
+   struct is `const`. Behind a pointer only the type of the pointer counts, so for
+   `int* const p`, `*p` can be assigned to. *)
 let of_projection (outer : slot) : projection -> slot = function
   | Deref | Deref_element _ -> pointee outer.ty
   | Member { slot; _ } ->
@@ -117,6 +122,7 @@ let of_rvalue = function
   | Floating_arith { ty; _ } | Floating_negate (ty, _) -> Floating ty
   | Compare _ | Not _ -> Bool
 
+(* What a value of the type has in it. Padding is no member. *)
 let slots_of = function
   | Struct members | Union members ->
       List.filter_map

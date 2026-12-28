@@ -1,3 +1,5 @@
+(* The text, which every writer for it shares. The rest of a writer never changes:
+   [within] and [indented] make another one. *)
 type output = {
   buffer : Buffer.t;
   mutable next_line : int;
@@ -43,7 +45,8 @@ let write_line output ~depth text =
   output.next_line <- output.next_line + 1;
   output.line_expected_by_cc <- Option.map succ output.line_expected_by_cc
 
-(* Only where the C compiler would count to another line by itself. *)
+(* Only where the C compiler would count to another line by itself. The first one
+   names the file too, and those after it are still about that file. *)
 let write_line_directive_if_needed output { file; lines } (span : Source.Span.t)
     =
   let { Source.Lines.line; _ } = Source.Lines.position lines span.start in
@@ -65,6 +68,8 @@ let write_line_directive { output; line_directives; _ } span =
       write_line_directive_if_needed output line_directives span)
     line_directives
 
+(* The directive comes first, as it is a line of the C itself: [record] then has
+   the number of the line that is written after it. *)
 let line t format =
   let write text =
     Option.iter (write_line_directive t) t.span;
