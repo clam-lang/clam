@@ -42,8 +42,10 @@ A thin slice goes through every phase to a running program first. Features are t
 8. Floating types.
 9. Function pointers.
 10. Enums and enum unions.
-11. Generics.
-12. Functors.
+11. Nested modules and module aliases.
+12. Module types and ascription.
+13. Functors, with `mono`.
+14. Generics.
 
 A construct that parses but is not implemented yet is an error that says so. What is missing from the steps that are done, and known bugs, are GitHub issues.
 
