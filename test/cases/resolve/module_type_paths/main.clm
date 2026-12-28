@@ -1,0 +1,24 @@
+module type Below = Later;
+module type Later { }
+module type Itself { module type Again = Itself; }
+module type Mine = Mine;
+module type Missing = Nope;
+module other = #include "other";
+module type Deep = other::inner::Deep;
+module type No_such = other::inner::Nope;
+module type No_module = other::nope::Deep;
+module type A_module = other::inner;
+module type A_function = other::inner::f;
+module alias = other::S;
+module type Nested {
+    module type Early = Inner;
+    module type Inner { }
+    module type Fine = Inner;
+    module type Outside = Last;
+    module late = last;
+}
+module last = other;
+module type Last { }
+
+using module other;
+module type Used = S;

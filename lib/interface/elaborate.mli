@@ -44,6 +44,14 @@ val create :
     that names no type. [tag] does the same for the path of a [struct m::name].
 *)
 
+val in_scope :
+  t ->
+  name:(t -> Ast.path -> Ty.slot) ->
+  tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
+  t
+(** For types of the same file that see other names, as those in a module type.
+    What either has seen of the bodies in the file, the other knows. *)
+
 val result : t -> Ast.type_ -> Ty.t
 (** The type of what a function returns, which can be `void`. *)
 
@@ -83,9 +91,11 @@ val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
 (** What is said where a type with no size needs one: an abstract type, or one
     of C's whose body is not known. [None] if it has a size. *)
 
-val finish : t -> declared list
-(** Elaborate the members of every struct seen since the last time, and give the
-    enumerators seen since then. *)
+val finish : t -> unit
+(** Elaborate the members of every struct seen since the last time. *)
+
+val take_declared : t -> declared list
+(** The enumerators seen since the last time, not those of another scope. *)
 
 val structs : t -> Ty.structs
 val enums : t -> Ty.enums

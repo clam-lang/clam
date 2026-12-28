@@ -1,0 +1,18 @@
+module ord = #include "ord";
+
+module type Empty { }
+module type Ord = ord::Ord;
+module type Again = Ord;
+module type In_place = {
+    type Key = const char[];
+    module type Inner { type Key; Key* of(Below* below); }
+    Key key;
+    extern int puts(const char* text);
+};
+
+type Below = struct { int[3] values; };
+
+using ord::Pair;
+using module ord;
+
+int main() { return 0; }

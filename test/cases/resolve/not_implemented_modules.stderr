@@ -18,14 +18,14 @@ error: module types are not implemented yet
     ┌─ not_implemented_modules.clm:5:1
   5 │  module sealed : S = nested;
     │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: refining a module type is not implemented yet
+    ┌─ not_implemented_modules.clm:6:23
+  6 │  module type Refined = S<T = int>;
+    │                        ^^^^^^^^^^ 
 error: this macro as a module is not implemented yet
-    ┌─ not_implemented_modules.clm:6:1
-  6 │  module failed = #error "no";
-    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
-error: module types are not implemented yet
     ┌─ not_implemented_modules.clm:7:1
-  7 │  module type S { }
-    │  ^^^^^^^^^^^^^^^^^ 
+  7 │  module failed = #error "no";
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
 error: generic types are not implemented yet
     ┌─ not_implemented_modules.clm:8:8
   8 │  type T<A> = A;

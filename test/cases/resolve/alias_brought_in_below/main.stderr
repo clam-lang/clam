@@ -4,5 +4,5 @@ error: `vec` is used before it is declared
     │             ^^^ used before its declaration
   4 │  using std::{vec};
     │              --- `vec` declared here
-    = note: the path in a `using` or an alias sees only what is above it
+    = note: the path of a module or a module type in a declaration sees only what is above it
     = help: move the declaration of `vec` above this

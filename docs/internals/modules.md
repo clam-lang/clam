@@ -36,6 +36,13 @@ Two definitions of a name are an error, and so are two declarations of one varia
 - `module_names` has where the file first gives each name that a module can have, by a module declaration or by `using m::name`. A path that starts with one of these before it is declared is an error (`declared_below`), also where a module opened whole has the name, which would otherwise mean one module in the path and another in the rest of the file. The names of `using m::name` count even if they turn out not to be modules.
 - `lookup`, for everything else, uses the finished `Modules.t`, so a function can use an alias that is declared below it.
 
+## Module types
+
+A module type is a `Modules.t` too: what a module of it declares. It is read as an interface is, with a scope around it (`around`) for the names of the file, and is in the same second pass as modules, so its path sees only what is above it.
+
+- What it declares has symbols of the file, numbered after those above it. `written` has the module types of a file by their offset, as `Interface` goes through the syntax again to read the types in them.
+- An alias, `module type A = B;`, is the same `Modules.t`.
+
 ## Errors
 
 A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error.

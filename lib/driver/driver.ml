@@ -547,7 +547,7 @@ type scanned = { implementation : Path.t; interfaces : Path.t list }
 
 let included_by st path =
   Ast.File.decls (parse_file st path).file
-  |> List.filter_map Modules.included_module
+  |> List.concat_map Modules.included_modules
   |> List.map (included_module ~from:path)
 
 let require_code implementation =

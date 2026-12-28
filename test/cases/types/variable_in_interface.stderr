@@ -1,0 +1,5 @@
+error: variable with an initializer in an interface
+    ┌─ variable_in_interface.clmi:1:9
+  1 │  int x = 1;
+    │          ^ not allowed here
+    = help: give the variable its value where the module defines it

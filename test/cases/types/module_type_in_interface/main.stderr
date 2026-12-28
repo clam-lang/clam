@@ -1,0 +1,4 @@
+error: `Stack` is already defined by the module's interface
+    ┌─ main.clm:3:13
+  3 │  module type Stack { }
+    │              ^^^^^ defined again here

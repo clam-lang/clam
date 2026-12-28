@@ -1,0 +1,10 @@
+module type Ord { type Key; int compare(Key a, Key b); }
+module type Pair {
+    type Id;
+    type Both = struct { Id* first; struct { Id* inner; } nested; Both*? next; };
+    type Colour = enum { RED, GREEN };
+    type Shape = enum union { Id* round; void empty; };
+    void set(Both both, Colour colour, Shape* shape);
+    int count;
+}
+type Point = struct { int x; int y; };

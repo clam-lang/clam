@@ -93,7 +93,12 @@ let defined_as_itself span =
 (** What a definition is to the module's interface. *)
 type role = New | Completes_abstract
 
-type definition = { name : string; written : type_; role : role }
+type definition = {
+  name : string;
+  written : type_;
+  role : role;
+  within : Elaborate.t;
+}
 
 (** How far the definition of a type is. *)
 type progress = Waiting of definition | Being_defined | Defined of Ty.slot
@@ -107,32 +112,38 @@ type types = {
 let set types symbol progress =
   types.progress <- Symbol.Map.add symbol progress types.progress
 
-let define types elaborate symbol { name; written; role } =
-  set types symbol Being_defined;
-  let ty =
-    match role with
-    | New -> Elaborate.definition elaborate ~name written
-    | Completes_abstract ->
-        Elaborate.definition_of_abstract elaborate ~name written
-  in
-  set types symbol (Defined ty);
-  ty
-
 let stays_abstract symbol (slot : Ty.slot) =
   Option.exists (Symbol.equal symbol) (Ty.abstract slot.ty)
 
+let symbol_in names symbol =
+  match Modules.find (Symbol.name symbol) names with
+  | Some (Known (entity : Modules.entity)) -> Some entity.symbol
+  | Some (Unknown | Not_implemented _) | None -> None
+
+let declares names symbol =
+  symbol_in names symbol |> Option.exists (Symbol.equal symbol)
+
+let define { name; written; role; within } =
+  match role with
+  | New -> Elaborate.definition within ~name written
+  | Completes_abstract -> Elaborate.definition_of_abstract within ~name written
+
 (* What the interface has given can have an abstract type in it that this file
    defines. *)
-let rec type_of types elaborate ~cyclic symbol =
+let rec type_of types ~cyclic symbol =
   match Symbol.Map.find_opt symbol types.progress with
   | Some (Defined slot) when stays_abstract symbol slot -> slot
-  | Some (Defined slot) -> Ty.define (type_of types elaborate ~cyclic) slot
-  | Some (Waiting definition) -> define types elaborate symbol definition
+  | Some (Defined slot) -> Ty.define (type_of types ~cyclic) slot
+  | Some (Waiting definition) ->
+      set types symbol Being_defined;
+      let slot = define definition in
+      set types symbol (Defined slot);
+      slot
   | Some Being_defined -> cyclic ()
   | None -> failwith "a type with no definition"
 
 (* The type that a path was found to name, if it names one. *)
-let type_found types elaborate path found =
+let type_found types path found =
   let unknown = Ty.mutable_ Error in
   match (found, span path) with
   | Error diagnostic, _ ->
@@ -143,17 +154,17 @@ let type_found types elaborate path found =
         Diagnostics.report types.diagnostics (defined_as_itself span);
         unknown
       in
-      type_of types elaborate ~cyclic symbol
+      type_of types ~cyclic symbol
   | Ok (Some { kind = Function | Variable | Constant; _ }), Some span ->
       Diagnostics.report types.diagnostics (not_a_type span);
       unknown
   | Ok _, _ -> unknown
 
-let named types elaborate path =
-  Modules.lookup path types.module_ |> type_found types elaborate path
+let named types names (_ : Elaborate.t) path =
+  Modules.lookup path names |> type_found types path
 
-let tagged types elaborate node path =
-  Modules.lookup_tag node types.module_ |> type_found types elaborate path
+let tagged types names (_ : Elaborate.t) node path =
+  Modules.lookup_tag node names |> type_found types path
 
 (* The module's symbol for a name that a file declares. [None] when the
    declaration has been reported. *)
@@ -166,12 +177,12 @@ let declared_symbol module_ (token : Token.t option) =
       | Some (Unknown | Not_implemented _) | None -> None)
 
 (* A type that is defined twice has been reported, and the first counts. *)
-let add_definition types decl =
-  match
-    (declared_symbol types.module_ (Type_def.name decl), Type_def.ty decl)
-  with
+let add_definition types names within decl =
+  match (declared_symbol names (Type_def.name decl), Type_def.ty decl) with
   | Some ({ symbol; kind = Type; _ }, name), Some written -> (
-      let wait role = set types symbol (Waiting { name; written; role }) in
+      let wait role =
+        set types symbol (Waiting { name; written; role; within })
+      in
       match Symbol.Map.find_opt symbol types.progress with
       | None -> wait New
       | Some (Defined slot) when stays_abstract symbol slot ->
@@ -188,27 +199,20 @@ let give_up_undefined types =
     types.progress
     |> Symbol.Map.mapi (fun symbol -> function
       | Defined slot
-        when stays_abstract symbol slot
-             && Symbol.Module_id.equal (Symbol.module_ symbol)
-                  (Modules.id types.module_) ->
+        when stays_abstract symbol slot && declares types.module_ symbol ->
           Defined (Ty.mutable_ Error)
       | (Defined _ | Waiting _ | Being_defined) as progress -> progress)
 
-let define_waiting types elaborate =
+(* For when no definition is being read. *)
+let settled types =
+  let cyclic () = failwith "a definition that is still being read" in
+  type_of types ~cyclic
+
+let define_waiting types =
   types.progress
   |> Symbol.Map.iter (fun symbol -> function
-    | Waiting _ -> (
-        (* An earlier one may have needed this one. *)
-        match Symbol.Map.find symbol types.progress with
-        | Waiting definition ->
-            ignore (define types elaborate symbol definition)
-        | Being_defined | Defined _ -> ())
+    | Waiting _ -> ignore (settled types symbol)
     | Being_defined | Defined _ -> ())
-
-(* For when every definition has been read. *)
-let settled types elaborate =
-  let cyclic () = failwith "a definition that is still being read" in
-  type_of types elaborate ~cyclic
 
 let define_value definition value =
   let kind =
@@ -240,7 +244,7 @@ let passes_to_c structs symbol value =
   List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty)) passed
 
 (* The interface could not tell that the type is an array. *)
-let check_passed_to_c types elaborate declared decl =
+let check_passed_to_c types declared decl =
   match
     (declared_symbol types.module_ (Type_def.name decl), Type_def.ty decl)
   with
@@ -248,7 +252,7 @@ let check_passed_to_c types elaborate declared decl =
     when Symbol.Map.exists
            (fun _ -> passes_to_c declared.structs symbol)
            declared.values -> (
-      match (settled types elaborate symbol, span written) with
+      match (settled types symbol, span written) with
       | { ty = Array _ as ty; _ }, Some span ->
           Diagnostics.report types.diagnostics (array_in_c span ty)
       | _ -> ())
@@ -260,7 +264,7 @@ type state = {
   module_ : Modules.t;
   diagnostics : Diagnostics.t;
   elaborate : Elaborate.t;
-  mutable values : value Symbol.Map.t;
+  values : value Symbol.Map.t ref;  (** of the whole file *)
   mutable shared : (Source.Span.t * Ty.t) list;
       (** the types written in `extern` declarations, to be checked when the
           members of every struct are known *)
@@ -287,8 +291,8 @@ let agree a b =
   | (Function _ | Variable _ | Constant _ | Expression _), _ -> true
 
 let add_symbol st symbol span value =
-  let set value = st.values <- Symbol.Map.add symbol value st.values in
-  match Symbol.Map.find_opt symbol st.values with
+  let set value = st.values := Symbol.Map.add symbol value !(st.values) in
+  match Symbol.Map.find_opt symbol !(st.values) with
   | None -> set value
   | Some earlier when agree earlier.kind value.kind -> ()
   | Some earlier ->
@@ -385,9 +389,56 @@ let declaration st = function
       report_all st (Annotation.attributes (Attr_decl.attributes decl))
   | Decl_using decl ->
       report_all st (Annotation.attributes (Using_decl.attributes decl))
+  | Decl_module_type decl ->
+      report_all st (Annotation.attributes (Module_type_decl.attributes decl))
   | Decl_fn _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
-  | Decl_module _ | Decl_module_type _ | Decl_error _ ->
+  | Decl_module _ | Decl_error _ ->
       ()
+
+(* The scopes in a file *)
+
+type scope = { names : Modules.t; elaborate : Elaborate.t; decls : decl list }
+(** Declarations that see the same names: those of the file, or of a module type
+    in it. *)
+
+(* In the order they are written, but each before what it has inside. *)
+let rec scopes (types : types) names elaborate decls =
+  let inside = function
+    | Decl_module_type decl ->
+        Module_type_decl.module_type decl
+        |> Option.fold ~none:[]
+             ~some:(scopes_of_module_type types names elaborate)
+    | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_module _ | Decl_using _
+    | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_error _ ->
+        []
+  in
+  { names; elaborate; decls } :: List.concat_map inside decls
+
+and scopes_of_module_type (types : types) names elaborate = function
+  | Mt_body body -> (
+      match
+        span body
+        |> Option.and_then (fun ({ start; _ } : Source.Span.t) ->
+            Modules.written_module_type ~start types.module_)
+      with
+      | Some contents ->
+          let names = Modules.within ~around:names contents in
+          let elaborate =
+            Elaborate.in_scope elaborate ~name:(named types names)
+              ~tag:(tagged types names)
+          in
+          scopes types names elaborate (Mt_body.decls body)
+      | None -> [])
+  | Mt_with _ | Mt_path _ | Mt_error _ -> []
+
+let add_definitions (types : types) { names; elaborate; decls } =
+  decls
+  |> List.iter (function
+    | Decl_type decl ->
+        Diagnostics.report_all types.diagnostics
+          (Annotation.attributes (Type_def.attributes decl));
+        add_definition types names elaborate decl
+    | _ -> ())
 
 let read target module_ origin ~declared ~included ~constant file =
   let known = union declared included in
@@ -401,30 +452,37 @@ let read target module_ origin ~declared ~included ~constant file =
   in
   let elaborate =
     Elaborate.create target (Modules.id module_) origin ~diagnostics
-      ~structs:known.structs ~enums:known.enums ~constant ~name:(named types)
-      ~tag:(tagged types)
+      ~structs:known.structs ~enums:known.enums ~constant
+      ~name:(named types module_) ~tag:(tagged types module_)
   in
   let decls = File.decls file in
-  let type_defs =
-    decls
-    |> List.filter_map (function Decl_type decl -> Some decl | _ -> None)
-  in
-  type_defs
-  |> List.iter (fun decl ->
-      Diagnostics.report_all diagnostics
-        (Annotation.attributes (Type_def.attributes decl));
-      add_definition types decl);
+  let scopes = scopes types module_ elaborate decls in
+  List.iter (add_definitions types) scopes;
   (match (origin : Symbol.Body_id.origin) with
   | Implementation -> give_up_undefined types
   | Interface -> ());
-  define_waiting types elaborate;
-  List.iter (check_passed_to_c types elaborate declared) type_defs;
-  let definition = settled types elaborate in
-  let values = Symbol.Map.map (define_value definition) declared.values in
-  let st = { module_; diagnostics; elaborate; values; shared = [] } in
-  List.iter (declaration st) decls;
-  List.iter (enumerator st) (Elaborate.finish elaborate);
-  check_shared st;
+  define_waiting types;
+  decls
+  |> List.iter (function
+    | Decl_type decl -> check_passed_to_c types declared decl
+    | _ -> ());
+  let definition = settled types in
+  let values = ref (Symbol.Map.map (define_value definition) declared.values) in
+  let states =
+    List.map
+      (fun { names; elaborate; decls } ->
+        let st =
+          { module_ = names; diagnostics; elaborate; values; shared = [] }
+        in
+        List.iter (declaration st) decls;
+        st)
+      scopes
+  in
+  Elaborate.finish elaborate;
+  List.iter
+    (fun st -> List.iter (enumerator st) (Elaborate.take_declared st.elaborate))
+    states;
+  List.iter check_shared states;
   let is_own = Symbol.Module_id.equal (Modules.id module_) in
   let types =
     types.progress
@@ -442,5 +500,4 @@ let read target module_ origin ~declared ~included ~constant file =
     |> Symbol.Body_id.Map.filter (fun id _ ->
         is_own (Symbol.Body_id.module_ id))
   in
-  ( { values = st.values; types; structs; enums },
-    Diagnostics.to_list diagnostics )
+  ({ values = !values; types; structs; enums }, Diagnostics.to_list diagnostics)

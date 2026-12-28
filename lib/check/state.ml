@@ -77,7 +77,8 @@ let create target module_ ~resolved ~interface ~constant ~addressed =
 
 (* Read the members and declare the enumerators of the types seen. *)
 let finish st =
-  Elaborate.finish st.elaborate
+  Elaborate.finish st.elaborate;
+  Elaborate.take_declared st.elaborate
   |> List.iter (fun ({ token; enum; value } : Elaborate.declared) ->
       Resolve.definition token st.resolved
       |> Option.iter (fun symbol ->

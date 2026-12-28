@@ -1,0 +1,61 @@
+error: function defined in a module type
+    ┌─ module_type_errors.clm:2:13
+  2 │      int f() { return 1; }
+    │              ^^^^^^^^^^^^^ defined here
+    = help: define it in the modules that have this type
+error: variable with an initializer in a module type
+    ┌─ module_type_errors.clm:3:13
+  3 │      int x = 1;
+    │              ^ not allowed here
+    = help: give the variable its value where the module defines it
+error: the name `y` is declared multiple times
+    ┌─ module_type_errors.clm:5:9
+  4 │      int y;
+    │          - previous declaration of `y` here
+  5 │      int y;
+    │          ^ `y` redeclared here
+error: the name `T` is declared multiple times
+    ┌─ module_type_errors.clm:7:10
+  6 │      type T;
+    │           - previous declaration of `T` here
+  7 │      type T = int;
+    │           ^ `T` redeclared here
+error: cannot find `Missing` in this scope
+    ┌─ module_type_errors.clm:8:14
+  8 │      type U = Missing;
+    │               ^^^^^^^ not found in this scope
+error: cannot find `Missing` in this scope
+    ┌─ module_type_errors.clm:9:16
+  9 │      void takes(Missing* m);
+    │                 ^^^^^^^ not found in this scope
+error: the size of `Abstract` is not known
+    ┌─ module_type_errors.clm:10:32
+ 10 │      type Holds = struct { T t; Abstract a; };
+    │                                 ^^^^^^^^ abstract type
+    = note: only `module_type_errors.clm` knows its definition
+    = help: use it behind a pointer: `Abstract*`
+error: recursive type has infinite size
+    ┌─ module_type_errors.clm:12:31
+ 12 │      type Loop = struct { Loop again; };
+    │                                ^^^^^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+error: `static_assert` is not implemented yet
+    ┌─ module_type_errors.clm:13:5
+ 13 │      static_assert(1);
+    │      ^^^^^^^^^^^^^^^^^ 
+error: generic types are not implemented yet
+    ┌─ module_type_errors.clm:14:12
+ 14 │      type V<A> = A;
+    │             ^ 
+error: cannot find `Key` in this scope
+    ┌─ module_type_errors.clm:17:1
+ 17 │  Key key = 1;
+    │  ^^^ not found in this scope
+error: cannot find `Ord` in this scope
+    ┌─ module_type_errors.clm:18:1
+ 18 │  Ord ord = 1;
+    │  ^^^ not found in this scope
+error: cannot find module `Bodies` in this scope
+    ┌─ module_type_errors.clm:20:21
+ 20 │  int main() { return Bodies::f(); }
+    │                      ^^^^^^ not found in this scope

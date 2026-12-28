@@ -4,7 +4,7 @@ error: `b` is used before it is declared
     │             ^ used before its declaration
   2 │  module b = a;
     │         - `b` declared here
-    = note: the path in a `using` or an alias sees only what is above it
+    = note: the path of a module or a module type in a declaration sees only what is above it
     = help: move the declaration of `b` above this
 error: cannot find module `c` in this scope
     ┌─ main.clm:3:12
