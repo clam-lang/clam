@@ -107,6 +107,7 @@ module array_stack : IntStack {
 - A struct body in a module type gives each module ascribed to it its own type, as in OCaml. Unlike OCaml the module does not write the body again.
 - Matching a module against a signature, and scoping, follow OCaml: order does not matter, extra declarations are hidden, and a nested module sees the names of the modules around it.
 - A signature can give a type with its definition, `type Point = struct { int x; int y; };`, so that users see its members, as in an OCaml `.mli`.
+- What a signature defines in full is supplied only to a module whose body is written with the ascription. A module that already exists, as in `module m : S = a;` or the argument of a functor, must have the same definitions itself, as in OCaml.
 - A type left abstract in a signature is an incomplete type outside the module, as `struct Stack;` is in C: it can be used only behind a pointer. Its size is not in the interface, so a module compiles against the `.clmi` alone, and changing a private representation does not recompile the modules that use it. A type that users hold by value is given with its definition.
 - The exception is an abstract type of a functor parameter, such as `Key` in `sorted_set(elem : Ord)` below. It is complete inside the functor, because the functor is compiled for each application, where the type is known. The argument must supply a complete type for it, which is checked at the application.
 
@@ -147,6 +148,7 @@ int_set::insert(&s, 5);
 - A module type can be written by name, refined as above, or in place as `{ ... }`, which is OCaml's `sig ... end`.
 - In a `.clmi` a functor is declared by its header and its module type, with no body: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The definition in the `.clm` need not repeat the module type.
 - A functor is for a parameter that comes with operations. Code that is generic over a bare type uses a type parameter instead (see Generics).
+- A functor cannot be applied in its own body, directly or through another functor, as in OCaml. It has to be said because the order of declarations does not matter, so the name is in scope there. It also means that there are finitely many applications to compile.
 - An application bound to a name is a concrete module. For now an application must be bound, and its arguments are module names; `sorted_set(int_ord)::Set` and `f(g(x))` are not accepted. Whether to relax this will be decided during implementation.
 - A module or module type can be given another name: `module tcp = net::tcp;`, `module type Stack = IntStack;`. Like `type`, this is only an alias.
 - A file is always a plain module, never a functor. A functor is declared inside one, as OCaml's `Set.Make` is: `coll::sorted_map(word_ord)`.

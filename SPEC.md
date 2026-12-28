@@ -884,7 +884,7 @@ In a module type:
 - A variable declared with no initializer is a variable that users can read and assign. The module defines it.
 - A module binding, such as `module tcp = #include "net/tcp";`, makes that module a member that users can name.
 - In a `.clmi`, what the interface defines in full (a type with its definition, a constant, a module binding) is not written again in the `.clm`. What it only declares (an abstract type, a function, a variable) is defined there.
-- The same holds for every module type: what it defines in full is supplied to each module ascribed to it and is not written again there.
+- The same holds for every module type: what it defines in full is supplied to each module whose body is ascribed to it, as in `module m : S { ... }`, and is not written again there.
 - A struct, union, enum or enum union body in a module type gives each ascribed module its own type, different from that of every other module ascribed to the same module type, as in OCaml.
 
 ### Ascription
@@ -901,7 +901,8 @@ In a module type:
   - for a function or a variable, a definition with the same type;
   - for a functor, a functor with the same parameters whose result matches the declared module type;
   - for a nested module with a module type, a module that matches it.
-- A type with its definition, a constant and a module binding in `S` are supplied by `S` and are not checked.
+- In `module m : S { ... }`, a type with its definition, a constant and a module binding in `S` are supplied by `S` and are not checked.
+- In `module m : S = ...;`, and for the argument of a functor, the module already exists and must have them itself: the same type, a constant of the same type and value, and the same module. For a struct, union, enum or enum union body in `S`, it must have a type of the same kind whose members have the same names and types in the same order, or whose enumerators have the same names and values.
 - The order of declarations does not matter, and `m` may declare more than `S` lists.
 
 ### Functors
@@ -912,6 +913,7 @@ In a module type:
 - A type that `S` declares abstract is complete inside the body, as `p::Key`: a value of it can be declared, copied, passed and returned.
 - Nothing that must be a constant expression can depend on a type that `S` declares abstract: `sizeof(p::Key)` is a value in the body, but not in the length of an array, the value of an enumerator, a `case` or a `static_assert`.
 - `f(a)` applies the functor. `a` is checked against `S`, and must provide a complete type for each type that `S` declares abstract. The result is a module, compiled separately for each distinct list of arguments.
+- A functor must not be applied in its own body, directly or through the bodies of other functors.
 - Applying one functor to the same arguments always gives the same module, with the same types (section 2).
 - A functor may have a *module-ascription*, which is the module type of every application. The functor's parameters are in scope in it: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`.
 - In a module type, and so in a `.clmi`, a functor is declared without its body and must have a *module-ascription*: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The module defines it. The definition may leave the ascription out, in which case it is the one declared; if it is written, it must be the same module type.
