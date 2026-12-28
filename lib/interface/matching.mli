@@ -45,3 +45,20 @@ val run :
 
     [result] must be an instance of the module type, with symbols and bodies of
     its own. *)
+
+val given_types :
+  known ->
+  at:Source.Span.t ->
+  Modules.paired list ->
+  Symbol.Body_id.t Symbol.Body_id.Map.t * Source.Diagnostic.t list
+(** [given_types known ~at pairs] compares a module type with an instance of it,
+    for the types that it defines and that are given all the same:
+
+    {v
+    module type Shape { type Point = struct { int x; int y; }; }
+    module type Same = Shape<Point = shape::Point>;
+    v}
+
+    [pairs] is `Shape` with `Same`, as {!Modules.pair_with} gives it. The result
+    is what each struct and enum of `Shape` is in `Same`, and an error at [at]
+    for each type that is given and is not the same. *)

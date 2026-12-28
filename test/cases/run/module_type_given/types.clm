@@ -1,0 +1,15 @@
+module type Shape {
+    type Point = struct { int x; int y; Point*? next; };
+    type Pair = struct { Point first; Point* second; };
+    type Colour = enum { RED, GREEN = 5 };
+    type Value = union { int i; float f; };
+    type Kind = struct {
+        enum { ROUND = 3, SQUARE } corner;
+        struct { int a; } inner;
+    };
+    type Id = int;
+    int sum(Point* p);
+    Point* origin();
+    int number(Colour colour);
+    int corner(Kind* kind);
+}

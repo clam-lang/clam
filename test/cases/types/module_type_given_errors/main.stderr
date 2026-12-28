@@ -1,0 +1,46 @@
+error: `Point` is not defined as in the module type
+    ┌─ main.clm:11:22
+ 11 │  module type Member = Shape<Point = a::Point>;
+    │                       ^^^^^^^^^^^^^^^^^^^^^^^ has another definition
+    = note: `y` is `int` in the module type, and `long` in the type given for it
+error: `Point` is not defined as in the module type
+    ┌─ main.clm:12:20
+ 12 │  module type Name = Shape<Point = a::Named>;
+    │                     ^^^^^^^^^^^^^^^^^^^^^^^ has another definition
+    = note: the module type has `x`, `y`, and the type given for it has `a`, `b`
+error: `Point` is not defined as in the module type
+    ┌─ main.clm:13:21
+ 13 │  module type Order = Shape<Point = a::Order>;
+    │                      ^^^^^^^^^^^^^^^^^^^^^^^ has another definition
+    = note: the module type has `x`, `y`, and the type given for it has `y`, `x`
+error: `Point` does not have the type that the module type gives it
+    ┌─ main.clm:14:26
+ 14 │  module type NotAStruct = Shape<Point = int>;
+    │                           ^^^^^^^^^^^^^^^^^^ expected `Point`, found `int`
+error: `Colour` is not defined as in the module type
+    ┌─ main.clm:15:26
+ 15 │  module type Enumerator = Shape<Colour = a::Colour>;
+    │                           ^^^^^^^^^^^^^^^^^^^^^^^^^ has another definition
+    = note: the enumerators or their values are different
+error: `Id` does not have the type that the module type gives it
+    ┌─ main.clm:16:21
+ 16 │  module type Alias = Shape<Id = long>;
+    │                      ^^^^^^^^^^^^^^^^ expected `int`, found `long`
+error: `Node` is not defined as in the module type
+    ┌─ main.clm:17:26
+ 17 │  module type HiddenItem = Shape<Node = a::Node>;
+    │                           ^^^^^^^^^^^^^^^^^^^^^ has another definition
+    = note: `item` is `Item*` in the module type, and `int*` in the type given for it
+error: cannot find `Missing` in this scope
+    ┌─ main.clm:20:37
+ 20 │  module type Unknown = Shape<Point = Missing>;
+    │                                      ^^^^^^^ not found in this scope
+error: `Id` does not have the type that the module type gives it
+    ┌─ main.clm:21:19
+ 21 │  module type Two = Shape<Point = a::Point, Id = bool>;
+    │                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `int`, found `bool`
+error: `Point` is not defined as in the module type
+    ┌─ main.clm:21:19
+ 21 │  module type Two = Shape<Point = a::Point, Id = bool>;
+    │                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ has another definition
+    = note: `y` is `int` in the module type, and `long` in the type given for it

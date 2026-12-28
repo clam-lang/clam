@@ -14,10 +14,14 @@ module type Bodies {
     type V<A> = A;
 }
 
-module type Ord { type Key; type Fixed = int; int compare(Key a, Key b); }
+module type Ord {
+    type Key;
+    type Fixed = int;
+    int compare(Key a, Key b);
+}
 module type A = Ord<Key = Missing>;
 module type B = Ord<Keys = int>;
-module type C = Ord<Fixed = int>;
+module type C = Ord<Fixed = bool>;
 module type D = Ord<compare = int>;
 module type E = Ord<Key = int, Key = bool>;
 module type F = Ord<Key = void>;

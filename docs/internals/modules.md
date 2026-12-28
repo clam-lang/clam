@@ -274,7 +274,7 @@ It is read as an interface is, with a scope around it (`around`) for the names o
 
 - What it declares has symbols of the file, numbered after those above it.
 - `written` has the module types of a file by their offset, as `Interface` goes through the syntax again to read the types in them.
-- `S<N = T>` is an instance of `S` (`instantiate`): every name in it has a symbol of its own, and `N` is complete. `Interface` gives each symbol its type, from that of the symbol in `S` that has the same name.
+- `S<N = T>` is an instance of `S` (`instantiate`): every name in it has a symbol of its own, and `N` is complete. `S` can define `N` already, and then `Interface` compares the two ([check.md](check.md)). `Interface` gives each symbol its type, from that of the symbol in `S` that has the same name.
 - The body of a struct or an enum is a type of its own in each instance, so a `Body_id` has the `Instance_id` of the one that it is from. `has_body` tells whether a body is the module type's own.
 - The symbols and bodies of a module type have another owner than those of the file: `Module_type` and not `File` ([owner.mli](../../lib/symbol/owner.mli)). `Lower` and some messages need to know that. It is not a part of what makes two symbols equal.
 - An alias, `module type A = B;`, is the same `Modules.t`.
