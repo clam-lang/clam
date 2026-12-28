@@ -887,7 +887,7 @@ module type MODULE_VIEWS = sig
       {v
       case target::OS_LINUX: linux;
       |                      |
-      case                   module_
+      case                   module_expr
       v} *)
   module Module_case : sig
     val case : module_case -> case option

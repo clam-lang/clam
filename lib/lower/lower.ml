@@ -84,7 +84,9 @@ let header (value : Interface.value) =
   | C_header entity -> Some entity
   | Native | C_symbol -> None
 
-(* The types and globals of Core for those of [Interface]. *)
+(* The types and globals of Core for those of [Interface]. [global] is asked for
+   the function or variable that another one stands for, and its declaration
+   says whether it is C's. *)
 let realized ({ realized; values; _ } : Interface.t) : Mono.realized =
   let global symbol : Mono.real_global =
     match Symbols.find_opt symbol values with

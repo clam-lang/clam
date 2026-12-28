@@ -1,13 +1,10 @@
-val realized : Interface.t -> Mono.realized
-(** What {!Mono} is to put in the place of what a module type gives a module. *)
-
 (** Turns a checked module into Core, the small language that the backends read.
 
     {v
-    source -> tokens -> tree -> names -> checked module -> Core -> C
-                                         Typed.t        ^  Core.t
-                                                        |
-                                                      Lower
+    source -> tokens -> tree -> names -> checked module -> Core -> Core -> C
+                                         Typed.t        ^       ^
+                                                        |       |
+                                                      Lower    Mono
     v}
 
     The checked module still has the shape of the program: expressions inside
@@ -38,13 +35,37 @@ val realized : Interface.t -> Mono.realized
     runs.
 
     Operands are evaluated from left to right, which C does not promise. In Core
-    the order of the statements says so. *)
+    the order of the statements says so.
+
+    {1 What is left for Mono}
+
+    After `module s : Shape = shape;`, `s::sum` is really `shape::sum`. {!run}
+    does not look at that: it uses the symbol of `s::sum` like that of any other
+    function of a Clam module. {!Mono} puts `shape::sum` in its place, and gets
+    from {!realized} what to put where. *)
+
+val realized : Interface.t -> Mono.realized
+(** [realized interface] is what each thing that a module type gives a module
+    stands for, for {!Mono.run}. It is the [realized] of [interface], with types
+    and names of Core for those of the program:
+
+    {v
+    in the Interface.t                   for Mono
+    s::Item  is  int                     Integer int
+    s::sum   is  the symbol shape::sum
+      if that is written in Clam         Clam_symbol
+      if it is C's                       C_global, with its header if it has one
+    v}
+
+    It raises if [interface] has no declaration for a function or a variable
+    that another one stands for. *)
 
 val run :
   interface:Interface.t -> file:Path.t -> text:string -> Typed.t -> Core.t
 (** [run ~interface ~file ~text typed] is the module [typed] in Core.
     [interface] has the declarations that the module sees, its own and those it
-    includes. [file] and [text] are the source, which the message of a failed
-    check gives a position in.
+    includes. A struct in a module type is not in the result, as no value has it
+    for a type: only a module of that module type has values. [file] and [text]
+    are the source, which the message of a failed check gives a position in.
 
     The module must have no errors: this raises on [Typed.Invalid]. *)

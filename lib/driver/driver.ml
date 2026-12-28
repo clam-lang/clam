@@ -455,7 +455,9 @@ let check_core core =
   | Ok () -> ()
   | Error reason -> failwith (Format.asprintf "ill-typed Core: %s" reason)
 
-(* From a file to Core, or [None] if there is an error. *)
+(* From a file to the Core that the C is made of, or [None] if there is an error.
+   The Core is checked after each phase that makes it, so that a mistake is found
+   in the one that made it. *)
 let generate st path =
   let checked = check_module st path in
   if has_errors st then None

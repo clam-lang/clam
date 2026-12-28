@@ -12,6 +12,7 @@ The compiler takes a file of Clam through a row of phases, each of which makes s
    Resolve       v   names in functions         what does each name stand for?
    Check         v   typed tree                 do the types fit?
    Lower         v   Core                       what happens, step by step?
+   Mono          v   Core                       what is each name really?
    C_backend     v   C
               add.c
 ```
@@ -116,6 +117,12 @@ long add(long total, int[] xs, int i) {
 
 The check of the index is now a step of its own. A name with a `%` is a temporary, which holds the result of one step. Document: [lower.md](lower.md). Code: [lib/lower](../../lib/lower/lower.mli), with Core in [lib/core](../../lib/core/core.ml).
 
+### Core again
+
+A module can be given a module type, as `module s : Shape = shape;`. `Mono` puts `shape::sum` wherever the Core has `s::sum`. There is nothing of the kind in `add.clm`, so its Core stays as it is. What `--emit-core` prints is the Core after this phase.
+
+An ascription is not implemented yet, so this is so for every program today. Document: [mono.md](mono.md). Code: [lib/mono](../../lib/mono/mono.mli).
+
 ### C
 
 Each step becomes a line of C. This is what `clamc add.clm` prints, without the start of the file, and with the longest lines broken:
@@ -145,7 +152,7 @@ A check is a call of a small function in `clam.h`. `2, 22` is the line and the c
 
 ## The whole plan
 
-One phase does not exist yet, `mono`. These are all of them:
+Every phase exists, for the steps that are done (see "Order of work"). These are all of them, with what they are for in the end:
 
 ```
 source -> lex -> parse -> CST/AST
@@ -156,13 +163,16 @@ source -> lex -> parse -> CST/AST
   -> resolve    names in bodies bound to symbols
   -> check      types, coercions, narrowing, inference, members, method calls
   -> lower      to Core, a small typed IR, still generic
-  -> mono       generics and functors instantiated             (not there yet)
+  -> mono       ascribed modules replaced by what they are made from,
+                generics and functors instantiated
   -> backend    one C file for each module
   -> link       cc compiles each C file, and links them
 ```
 
 - `modules` comes before `resolve` because resolving `counts::Map` will need the contents of `coll::sorted_map(word_ord)`, and a module switch needs `target::os` evaluated.
-- Functor headers and module switches are parsed, and `modules` reports them as not implemented.
+- Functor headers and module switches are parsed, and `modules` reports them as not implemented. The same goes for ascriptions, `module m : S = n;`.
+- `mono` can replace ascribed modules, but nothing gives it one yet. It does nothing for generics and functors so far.
+- The backend writes one C file for each module, and the files are compiled together.
 
 ## Backends can be exchanged
 
@@ -255,7 +265,7 @@ So a backend never has to look a type up in a table. And a type that is stored c
 
 ### `Core_check` finds mistakes of the compiler
 
-[Core_check](../../lib/core_check/core_check.mli) goes through finished Core and compares the types: both sides of a comparison or an assignment, arguments with their parameters, and what is stored on a node with the structs and the imports.
+[Core_check](../../lib/core_check/core_check.mli) goes through the Core that `Lower` makes, and again through what `Mono` makes of it, and compares the types: both sides of a comparison or an assignment, arguments with their parameters, and what is stored on a node with the structs and the imports.
 
 No program can cause an error there, so it runs only with `-fverify-intermediate-code`, a flag of `clamc` and `clam`. Clang has a flag of that name for LLVM's code. The test cases are always run with it.
 
@@ -302,7 +312,7 @@ A thin slice goes through every phase to a running program first. Features are t
 | 9 | Function pointers | done |
 | 10 | Enums and enum unions | done |
 | 11 | Module aliases | done |
-| 12 | Module types and ascription | module types are read, and `module m : S = n;` is not implemented |
+| 12 | Module types and ascription | module types are read, also `S<N = T>`, and `mono` is there. `module m : S = n;` is not implemented |
 | 13 | Functors, with `mono`. Until step 15 an argument is a module in a file of its own, or an application. | |
 | 14 | Generics | |
 | 15 | Modules written inside a file, such as `module m { int x = 1; }` | |

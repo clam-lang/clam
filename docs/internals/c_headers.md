@@ -15,7 +15,7 @@ clang's tree of declarations, and what clang says about each macro
    v
 the module `geo`: symbols, types and the values of constants
    |
-   |  check, lower, C_backend
+   |  check, lower, mono, C_backend
    v
 C that includes point.h and calls distance(...)
 ```

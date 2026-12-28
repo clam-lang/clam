@@ -48,7 +48,13 @@ let bind st symbol slot =
   local
 
 (* What is in a module that was given a module type is not known before [Mono],
-   even if it is C's. *)
+   even if it is C's:
+
+     module type Output { extern int puts(const char* text); }
+     module out : Output = other;
+
+   `out::puts` is the `puts` that `other` has, with a header or without, so it
+   is a [Native] symbol until then. *)
 let global_of symbol (value : Interface.value) : Core.global =
   match (value.linkage, Symbol.owner symbol) with
   | Native, _ | C_symbol, Module _ -> Native symbol

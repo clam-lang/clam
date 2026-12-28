@@ -49,9 +49,9 @@ val create :
   constant:Interface.Elaborate.constant ->
   addressed:Symbol.Set.t ->
   t
-(** [create target module_ ~resolved ~interface ~constant ~addressed] is the
-    state before any function of [module_] is checked. [constant] evaluates the
-    length of an array and the value of an enumerator, as for
+(** [create target module_id ~resolved ~interface ~constant ~addressed] is the
+    state before any function of [module_id] is checked. [constant] evaluates
+    the length of an array and the value of an enumerator, as for
     [Interface.Elaborate.create]. *)
 
 val new_label : t -> Typed.label
@@ -69,8 +69,9 @@ val enums : t -> Ty.enums
 
 val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
 (** [incomplete st ty] is the error for the use of a [ty] where a type must have
-    a size, if it has none: an abstract type of another module, or a C struct
-    whose members are not known. It is [None] if [ty] has a size. *)
+    a size, if it has none: an abstract type of another module or of a module
+    type, or a C struct whose members are not known. It is [None] if [ty] has a
+    size. *)
 
 val enumerators : t -> Ty.enum -> Ty.enumerator list
 (** [enumerators st enum] is the enumerators of [enum], in the order written. *)

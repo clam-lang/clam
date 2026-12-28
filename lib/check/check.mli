@@ -67,10 +67,10 @@ val run :
   interface:Interface.t ->
   Ast.file ->
   Typed.t * Source.Diagnostic.t list
-(** [run target module_ ~resolved ~interface file] type checks [file], the
-    [.clm] of [module_]. [resolved] has what each name in it means, and
-    [interface] the types of its own names and of those of the modules it
-    includes.
+(** [run target names ~resolved ~interface file] type checks [file], the [.clm]
+    of the module that [names] is, as [Modules] read it. [resolved] has what
+    each name in it means, and [interface] the types of its own names and of
+    those of the modules it includes.
 
     The result has [Typed.Invalid] in it only where something was reported, by
     this phase or an earlier one. *)

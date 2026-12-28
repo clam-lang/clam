@@ -17,12 +17,12 @@
 type t
 
 val make : Module_id.t -> index:int -> t
-(** [make module_ ~index] is an instance that is made in [module_id]. No other
+(** [make module_id ~index] is an instance that is made in [module_id]. No other
     instance or symbol of [module_id] can have this [index]. *)
 
 val module_id : t -> Module_id.t
-(** [module_id t] is the module that made the instance, by writing `S<N = T>`. The
-    module type `S` can be from another module. *)
+(** [module_id t] is the module that made the instance, by writing `S<N = T>`.
+    The module type `S` can be from another module. *)
 
 val equal : t -> t -> bool
 

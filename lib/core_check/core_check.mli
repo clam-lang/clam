@@ -1,8 +1,9 @@
 (** Whether the types in Core agree, and whether its locals are used correctly.
 
     It is for finding mistakes in the compiler: what [Lower] makes of a checked
-    module always passes, so a program cannot cause an error here. The tests run
-    it, and `clamc -fverify-intermediate-code`. An error stops the compiler.
+    module always passes, and so does what [Mono] makes of that. So a program
+    cannot cause an error here. The tests run it, and `clamc
+    -fverify-intermediate-code`. An error stops the compiler.
 
     {1 Example}
 

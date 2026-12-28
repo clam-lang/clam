@@ -589,8 +589,9 @@ val pp_slot : Format.formatter -> slot -> unit
 
 val pp_qualified : Format.formatter -> slot -> unit
 (** [pp_qualified ppf slot] is [pp_slot], with the module that each struct and
-    each abstract type is from, as [shape::Point*]. It is for a message about
-    two types with one name. *)
+    each abstract type is from, as [shape::Point*]. For one of a module that is
+    in the file `main` and was given a module type, it has both:
+    [main::s::Point*]. It is for a message about two types with one name. *)
 
 val pp_signature : Format.formatter -> signature -> unit
 (** [pp_signature ppf signature] writes a function type: [int(int, bool)]. *)
