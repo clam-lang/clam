@@ -6,13 +6,17 @@ let equal (a : t) b = a = b
 type sign = Positive | Negative
 
 (* [significand * 2 ^ exponent]. The significand is odd, so that a value is
-   written in one way. *)
+   written in one way: 3 is [3 * 2 ^ 0], 12 is [3 * 2 ^ 2] and 0.75 is
+   [3 * 2 ^ -2]. *)
 type finite = { significand : Z.t; exponent : int }
 type magnitude = Zero | Finite of finite | Infinite
 type value = Number of { sign : sign; magnitude : magnitude } | Not_a_number
 
 (* The bits of a significand, the exponent of the smallest number, and the one
-   of the smallest power of two that is too large. *)
+   of the smallest power of two that is too large.
+
+   A `float` has 24 bits, and its smallest number is 2 to the power -149. Close
+   to that a number has fewer bits, as none has a bit below that one. *)
 type format = { precision : int; smallest : int; limit : int }
 
 let format = function
@@ -55,11 +59,27 @@ let normal significand exponent =
         exponent = exponent + zeros;
       }
 
-(* Shifted left, or right by a negative count that drops only zeros. *)
+(* [value * 2 ^ count], and [value] itself for a negative count. A caller has a
+   fraction, and instead of dividing one side by a power of two it multiplies
+   the other side by it: only one of [shifted a count] and [shifted b (-count)]
+   is a shift. *)
 let shifted value count = Z.shift_left value (max 0 count)
 
 (* The nearest number to [numerator / denominator], which are positive, and of
-   two as near the one whose last bit is zero. *)
+   two as near the one whose last bit is zero.
+
+   It finds the exponent that leaves an integer of [precision] bits, divides,
+   and rounds by what is left over. For 1 / 10 as a `float`, which has 24 bits:
+
+     top         -4     2 ^ -4 <= 1/10 < 2 ^ -3
+     exponent    -27    -4 - 24 + 1, so that the quotient has 24 bits
+     quotient    13421772, and 8 left over, from 2 ^ 27 / 10
+     is_up       true, as 8 is more than half of 10
+     result      13421773 * 2 ^ -27, which is 0x1.99999ap-4
+
+   [exponent] is never less than [smallest]: a number close to zero gets fewer
+   bits instead. If rounding up gives one bit more, the number is a power of
+   two, which [normal] writes as any other. *)
 let nearest ty numerator denominator =
   let { precision; smallest; limit } = format ty in
   let estimate = Z.numbits numerator - Z.numbits denominator in
@@ -79,6 +99,7 @@ let nearest ty numerator denominator =
   if Z.numbits significand + exponent > limit then Infinite
   else normal significand exponent
 
+(* The nearest number to [significand * 2 ^ exponent]. *)
 let nearest_scaled ty significand exponent =
   if Z.equal significand Z.zero then Zero
   else nearest ty (shifted significand exponent) (shifted Z.one (-exponent))
@@ -110,6 +131,8 @@ let of_float value =
 
 (* Literals *)
 
+(* The parts of a constant: `1.5e-3` has the digits 15, one of them after the
+   point, and the exponent -3. So it is [15 * 10 ^ (-3 - 1)]. *)
 type literal = { digits : string; after_point : int; exponent : int }
 
 (* An exponent that is too long for an [int] is as good as any large one. *)
@@ -119,6 +142,8 @@ let exponent_of text =
   | Some exponent -> max (-huge) (min huge exponent)
   | None -> if String.starts_with ~prefix:"-" text then -huge else huge
 
+(* [marker] is what comes before the exponent: `e`, or `p` if the digits are
+   hexadecimal. The text is in lower case. *)
 let literal text ~marker =
   let number, exponent =
     match String.index_opt text marker with
@@ -144,10 +169,13 @@ let literal text ~marker =
 let digits_value base digits =
   if String.equal digits "" then Z.zero else Z.of_string_base base digits
 
-(* Beyond every type on either side, where the exact value could take a lot of
-   memory. *)
+(* A number whose exponent is beyond this, on either side, is infinite or zero
+   in every type. That is decided from the exponent alone, as the exact value of
+   `1e999999999` would take a lot of memory. *)
 let furthest = 20_000
 
+(* A hexadecimal digit is four bits, so each one after the point lowers the
+   exponent by four. *)
 let hexadecimal ty text =
   let { digits; after_point; exponent } =
     literal (String.drop 2 text) ~marker:'p'
@@ -159,6 +187,8 @@ let hexadecimal ty text =
   else if top > furthest then Infinite
   else nearest_scaled ty significand exponent
 
+(* A power of ten is not one of two, so this is a fraction: `1.5e-3` is
+   15 over 10 ^ 4, and `1.5e3` is 15 * 10 ^ 2 over 1. *)
 let decimal ty text =
   let { digits; after_point; exponent } = literal text ~marker:'e' in
   let value = digits_value 10 digits in
@@ -215,7 +245,8 @@ let to_integer integer value =
 type range = { above : value; below : value }
 
 (* One less than the smallest value of 64 bits is no `double`: the next one is
-   further by a step of the type. *)
+   further by a step of the type. A `double` keeps 53 bits, and the smallest
+   `long` is a number of 64, so there the step is 2 ^ (64 - 53), or 2048. *)
 let truncatable integer ~from =
   let smallest = Integer.min integer in
   let above =
@@ -242,7 +273,9 @@ let operator : Operator.arith -> operator option = function
 
 let operator_text = function Add -> "+" | Sub -> "-" | Mul -> "*" | Div -> "/"
 
-(* Two finite numbers as integers with one exponent. *)
+(* Two finite numbers as integers with one exponent, the lower of the two: 3 and
+   1.25, which are [3 * 2 ^ 0] and [5 * 2 ^ -2], are 12 and 5 with the exponent
+   -2. *)
 let aligned (a_sign, (a : finite)) (b_sign, (b : finite)) =
   let exponent = min a.exponent b.exponent in
   let part sign ({ significand; exponent = own } : finite) =
@@ -346,7 +379,9 @@ let pp ppf ty =
     | Double -> "double"
     | Long_double _ -> "long double")
 
-(* The first digit is the first bit, and the others are of four bits. *)
+(* The first digit is the first bit, and the others are of four bits. Zeros are
+   added at the end to fill the last one: 3 has the bits 1 1, so after the first
+   bit there is 1000, which is 8, and it is printed as [0x1.8p+1]. *)
 let pp_finite ppf { significand; exponent } =
   let after = Z.numbits significand - 1 in
   let digits = (after + 3) / 4 in

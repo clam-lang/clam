@@ -1,8 +1,15 @@
+(** OCaml's [List], without the searches that are slow. It hides the standard
+    one everywhere in the compiler. *)
+
 include module type of Stdlib.List
 
 (** {1 Not to be used}
 
-    These search with OCaml's generic equality, and are slow on a long list. *)
+    Each of these compares the elements one by one, so that searching for every
+    item of a list takes a time that grows with its square. They also compare
+    with OCaml's generic equality, whatever the type has as its own.
+
+    Using one is a compile error, whose message is the text here. *)
 
 val mem : 'a -> 'a list -> bool
 [@@alert slow_search "match on the value, or use a Set or List.exists"]
@@ -22,4 +29,5 @@ val remove_assoc : 'a -> ('a * 'b) list -> ('a * 'b) list
 (** {1 Added} *)
 
 val fold : init:'acc -> ('acc -> 'a -> 'acc) -> 'a list -> 'acc
-(** [fold_left] with the starting value first and the list last. *)
+(** [fold ~init f xs] is [fold_left f init xs]: [f (f init x0) x1] for the list
+    [[ x0; x1 ]]. The list is last, so that it can come from a [|>]. *)

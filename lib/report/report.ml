@@ -5,9 +5,18 @@ type file = { name : string; text : string; lines : Source.Lines.t }
 let file ~name text =
   { name = Path.to_string name; text; lines = Source.Lines.of_text text }
 
-(* Grace finds the lines of its whole source again for each diagnostic. So it is
-   given only those that it draws, after as many empty ones as come before them,
-   which keep the line numbers right. *)
+(* Grace, the library that draws, finds the lines of its whole source again for
+   each diagnostic. So it is given only those that it draws, after as many empty
+   ones as come before them, which keep the line numbers right. For a mistake in
+   line 1000:
+
+     line        the file            what Grace is given
+     1 to 998    998 lines           998 newlines
+     999, ...    the lines around    the same lines
+                 the mistake
+     the rest    more lines          nothing
+
+   The empty lines take no memory: [unsafe_get] makes them as they are read. *)
 type excerpt = {
   source : G.Source.t;
   shift : int;  (** from an offset in the file to one in the source *)
@@ -34,6 +43,7 @@ let excerpt { name; text; lines } (spans : Source.Span.t list) =
   in
   { source; shift }
 
+(* The part of a span that is in the file. *)
 let clamp { text; _ } (sp : Source.Span.t) =
   let within i = max 0 (min i (String.length text)) in
   let start = within sp.start in

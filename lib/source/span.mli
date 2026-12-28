@@ -1,10 +1,30 @@
+(** A part of a source text: the tokens, the nodes of the tree and the
+    diagnostics all say with one where they are.
+
+    [start] is the offset of the first byte, from 0, and [stop] is the offset
+    after the last one. In `int x = 1;` the span of `x` is [4..5] and that of
+    the whole declaration is [0..10]:
+
+    {v
+    i n t   x   =   1 ;
+    0 1 2 3 4 5 6 7 8 9 10
+            |-|               4..5
+    v}
+
+    A span with [start = stop] covers nothing and is a place between two bytes,
+    such as the end of the file. *)
+
 type t = { start : int; stop : int }
 
 val make : int -> int -> t
+(** [make start stop] is the span from [start] up to [stop], which is not
+    included. *)
+
 val equal : t -> t -> bool
 
 val text : string -> t -> string
-(** The part of a source text that a span covers. *)
+(** [text source span] is the part of [source] that [span] covers. It raises
+    [Invalid_argument] if [source] ends before the span does. *)
 
 val pp : Format.formatter -> t -> unit
-(** [start..stop]. *)
+(** Prints the span as [4..5]. *)

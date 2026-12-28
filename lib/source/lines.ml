@@ -7,7 +7,9 @@ let of_text text =
   |> Seq.filter_map (fun (i, c) -> start_after i c)
   |> Seq.cons 0 |> Array.of_seq
 
-(* The last line that starts at or before the offset. *)
+(* The last line that starts at or before the offset, by halving the range of
+   lines that it can be. The line [low] always starts at or before the offset,
+   and the line [high] after it. *)
 let position starts offset =
   let rec find low high =
     if high - low <= 1 then low

@@ -9,11 +9,16 @@ type result = {
 (* A token as the scanner finds it, in the spliced text. *)
 type scanned = { kind : Token.kind; span : Span.t; spacing : Token.spacing }
 
+(* [prev_stop] is where the token before this one ends. *)
 let spacing ~prev_stop ~start : Token.spacing =
   match prev_stop with
   | Some stop when stop = start -> Joined
   | Some _ | None -> Spaced
 
+(* Every token of the text, with [Eof] at the end. Each step skips what is
+   between tokens and then takes one. What is skipped as a mistake leaves
+   [prev_stop] as it was, so the token after it is not [Joined] to the one
+   before it. *)
 let scan (st : Scan.state) =
   let lexbuf = Lexing.from_string st.src in
   let rec loop prev_stop acc =
@@ -30,8 +35,11 @@ let scan (st : Scan.state) =
   in
   List.rev (loop None [])
 
+(* A place in the source, with the number of its line and the offset that the
+   line starts at. *)
 type cursor = { offset : int; line : int; line_start : int }
 
+(* Moves [cursor] on to [target], and counts the newlines on the way. *)
 let rec advance src cursor target =
   if cursor.offset >= target then cursor
   else
@@ -43,6 +51,9 @@ let rec advance src cursor target =
     in
     advance src cursor target
 
+(* Moves each token from the spliced text to the source, and gives it its line
+   and column there. The tokens are in order, so one cursor goes through the
+   source once for all of them. *)
 let place src splice scanned =
   let step (cursor, placed) { kind; span; spacing } =
     let span = Splice.span splice span in
@@ -54,6 +65,7 @@ let place src splice scanned =
   let _, placed = scanned |> List.fold ~init:(start, []) step in
   List.rev placed
 
+(* Moves a diagnostic from the spliced text to the source. *)
 let relocate splice (d : Diagnostic.t) =
   let location =
     match d.location with

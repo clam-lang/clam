@@ -1,34 +1,46 @@
-(** The filesystem, by {!Path}. A relative path is from the working directory. A
-    failure raises [Sys_error] or [Unix.Unix_error]. *)
+(** The filesystem, by {!Path}. A relative path is from the working directory.
+
+    Any function here can raise [Sys_error] or [Unix.Unix_error] if the system
+    refuses, except where it says otherwise. *)
 
 val working_directory : unit -> Path.t
 
 val in_directory : Path.t -> (unit -> 'a) -> 'a
-(** Run a function with another working directory. *)
+(** [in_directory path f] runs [f] with [path] as the working directory, and
+    then goes back to the one before, also if [f] raises. *)
 
 val exists : Path.t -> bool
-(** Whether something is there, through symlinks. *)
+(** [exists path] is whether a file or directory is at [path]. A symbolic link
+    counts only if what it leads to is there. *)
 
 val canonicalize : Path.t -> Path.t
-(** The absolute path without symlinks or [..]. Something has to be there. *)
+(** [canonicalize path] is the absolute path of what is at [path], without
+    symbolic links or [..]. Two paths to one file give the same result. It
+    raises if nothing is there. *)
 
 val canonicalize_file : Path.t -> Path.t
-(** The same for a file that may not be there, as one that is open in an editor
-    may not be saved yet. Its directory has to be. *)
+(** [canonicalize_file path] is as [canonicalize], but the file at [path] does
+    not have to be there: one that is open in an editor may not be saved yet.
+    Its directory does have to be there. *)
 
 val canonicalize_file_opt : Path.t -> Path.t option
-(** {!canonicalize_file}, or [None] if it fails. *)
+(** [canonicalize_file_opt path] is [canonicalize_file path], or [None] if the
+    system refuses, as when the directory is not there. *)
 
 val is_executable : Path.t -> bool
-(** Whether it is a file that this process can run. *)
+(** [is_executable path] is whether [path] is a file that this process can run.
+    A directory is not. It does not raise if nothing is there. *)
 
 val read : Path.t -> string
+(** [read path] is the whole of the file at [path], byte for byte. *)
 
 val write : Path.t -> string -> unit
-(** Make the file, or replace what it holds. *)
+(** [write path text] makes a file at [path] that holds [text], or replaces what
+    the one there holds. *)
 
 val remove : Path.t -> unit
-(** Of a file. *)
+(** [remove path] deletes the file at [path], which cannot be a directory. *)
 
 val make_directory : Path.t -> unit
-(** With those above it. Nothing happens if it is there already. *)
+(** [make_directory path] makes the directory [path], and those above it that
+    are missing. Nothing happens if it is there already. *)

@@ -11,6 +11,8 @@ let prefix_to_string = function
 let pp_string_prefix ppf prefix =
   Format.pp_print_string ppf (prefix_to_string prefix)
 
+(* The text of a token, where [name] says how to give a name: as it is, or in
+   backticks if it is a keyword. *)
 let text ~name = function
   | Ident (Name s) -> name s
   | Ident (Malformed written) -> written
