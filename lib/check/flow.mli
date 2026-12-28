@@ -2,18 +2,67 @@
     checked from its start to its end: whether control can get there, which
     variables may have no value yet, and which optionals are not null.
 
+    {1 A variable that may have no value}
+
     {v
     int pick(bool b) {
-        int x;         // declare: x may have no value
-        if (b) {       // branch: each side starts from what is known here
-            x = 1;     // assign: x has a value, on this side only
-        }              // the sides join: x may have no value
-        return x;      // is_unset: an error is reported
+        int x;
+        if (b) {
+            x = 1;
+        }
+        return x;
     }
     v}
 
-    A [t] is at one point at a time, which is "here" below. Checking a statement
-    moves it to the end of that statement. *)
+    The check goes through this from top to bottom. At the `if` the path splits,
+    and each side starts from what was known before it. After the `if` the sides
+    join, and only what is true on both is still known:
+
+    {v
+                  int x;               declare: x may have no value
+                    |
+                  if (b)               branch
+                 /      \
+            holds        fails
+              |            |
+            x = 1;         |           assign: x has a value, on the left only
+              |            |
+               \          /
+                return x;              is_unset: x may have no value
+    v}
+
+    So the `return` is an error:
+
+    {v error: used variable `x` is possibly uninitialized v}
+
+    {1 An optional that is not null}
+
+    {v
+    int read(int*? p) {
+        if (p == nullptr) {
+            return 0;
+        }
+        return *p;
+    }
+    v}
+
+    {v
+             if (p == nullptr)         branch
+               /          \
+           holds          fails        with_present: p is not null, on the right
+             |              |
+         return 0;          |          stop: control does not go on
+                            |
+                       return *p;      is_present: p is not null, so *p is allowed
+    v}
+
+    The left side never gets to the end of the `if`, so it has no say in what is
+    known there.
+
+    {1 How it is used}
+
+    A [t] is at one point of the function at a time, which is called "here"
+    below. Checking a statement moves it to the end of that statement. *)
 
 type t
 
@@ -21,8 +70,8 @@ type facts
 (** What is known at one point. It does not change when the [t] moves on. *)
 
 type point
-(** A place that control jumps to, as the end of a loop is for each `break` in
-    it. *)
+(** A place that control jumps to, such as the end of a loop, which each `break`
+    in it jumps to. See {!section-jumps}. *)
 
 val create : unit -> t
 (** [create ()] is at a point that control can reach, where nothing is known. *)
@@ -43,6 +92,30 @@ val stop : t -> unit
     code that follows is still checked, with what was known, but it adds nothing
     to what is known where paths join. *)
 
+(** {1:jumps Jumps}
+
+    A path that jumps is put aside with [goto], and joins the others when the
+    check gets to where it leads, with [arrive]. This is a `while`, where
+    [leave] is the point after it:
+
+    {v
+        forget what the loop assigns to
+                 |
+        +--> condition --- fails ---> goto leave ---+
+        |        |                                  |
+        |      holds                                |
+        |        |                                  |
+        |      body ------ break ---> goto leave ---+
+        |        |                                  |
+        +------ stop                          arrive leave
+                                                    |
+                                          what is after the loop
+    v}
+
+    The body is checked once, and nothing is carried back to the condition along
+    the arrow on the left. That is what the [forget] at the top is for: what an
+    earlier iteration may have changed is not known from the start. *)
+
 val point : t -> point
 (** [point t] is a new point, which nothing jumps to yet. *)
 
@@ -54,11 +127,20 @@ val arrive : t -> point -> unit
 (** [arrive t point] moves to [point]. What is known there is what holds on
     every path to it: from each [goto t point] so far, and from here. *)
 
+(** {1 Paths that split and join} *)
+
 val either : facts -> facts -> facts
 (** [either a b] is what is known where a path with [a] and a path with [b]
-    join. A variable may have no value if it may have none in one of them, and
-    is not null only if it is not in both. If control cannot get to one of them,
-    it is the other. *)
+    join:
+
+    {v
+    in a                    in b                    in either a b
+    ----------------------  ----------------------  ----------------------
+    x has a value           x may have no value     x may have no value
+    p is not null           p may be null           p may be null
+    p is not null           p is not null           p is not null
+    control cannot get here anything                what is in b
+    v} *)
 
 val branch : t -> facts * (unit -> 'a) -> facts * (unit -> 'b) -> 'a * 'b
 (** [branch t (first_facts, check_first) (second_facts, check_second)] runs
@@ -72,9 +154,32 @@ val is_reachable : t -> bool
 
 (** {1 Falling through}
 
-    Whether each path to here has said, with `[[fallthrough]];`, that it goes on
-    to the next case of a `switch`. *)
+    Going on from one case of a `switch` to the next is a warning, unless
+    `[[fallthrough]];` says that it is meant:
 
+    {v
+    int weight(int n) {
+        int total = 0;
+        switch (n) {
+            case 0:
+                total = 1;
+                [[fallthrough]];   // mark_fallthrough
+                                   // falls_through: Some Marked
+            case 1:                // enter_case
+                total += 2;
+                break;
+                                   // falls_through: None
+            default:               // enter_case
+                break;
+        }
+        return total;
+    }
+    v}
+
+    Without the `[[fallthrough]];` it would be [Some Unmarked] at the end of
+    `case 0`, which is reported. *)
+
+(** Whether every path to a point has met a `[[fallthrough]];` in this case. *)
 type fallthrough = Unmarked | Marked
 
 val mark_fallthrough : t -> unit
