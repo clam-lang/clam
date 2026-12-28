@@ -1,4 +1,60 @@
-(** Types. *)
+(** The types of Clam, as values that the compiler can compare, print and take
+    apart. `Interface.Elaborate` makes them from what is written, and every
+    phase after it uses them.
+
+    {1 What is written, and its value}
+
+    {v
+    int                Integer int
+    bool               Bool
+    int*               Pointer { pointee = Integer int }
+    const int*         Pointer { pointee = Integer int; access = Const }
+    int*?              Optional (Pointer { pointee = Integer int })
+    int[4]             Array { element = Integer int; length = 4 }
+    int[2][3]          Array { element = the Array of int[3]; length = 2 }
+    int[]              Slice { element = Integer int }
+    const char[]       Slice { element = Integer char; access = Const }
+    int(int, bool)*    Pointer { pointee = Function { params = int, bool;
+                                                      result = int } }
+    Point              Struct id, for a struct of this module or another
+    stack::Stack       Abstract symbol, if stack.clmi only has: type Stack;
+    v}
+
+    A field that is not shown says that there is no qualifier.
+
+    A name is not a part of a type. After `type Pixel = Point;` and `type Row =
+    int[4];`, `Pixel` is the [Struct] that `Point` is, and `Row` is an [Array].
+
+    {1 The two places of a const}
+
+    `const` can be about a place, or about what a pointer in that place points
+    to. A type has only the second. The first is beside the type, in a {!slot}:
+
+    {v
+    const int* const p
+        |        |
+        |        +---- the place p:        p = q;   is an error
+        +------------- what p points to:   *p = 1;  is an error
+
+    slot
+    +-----------------------------------+
+    | access = Const     <- of p        |
+    | ty = Pointer                      |
+    |   +-----------------------------+ |
+    |   | access = Const   <- of *p   | |
+    |   | pointee = Integer int       | |
+    |   +-----------------------------+ |
+    +-----------------------------------+
+    v}
+
+    So a copy of `p` has the type `const int*`: the `const` of `p` stays behind,
+    and the one of what it points to goes along. The two meet at `&`, where the
+    access to a place becomes that of a pointer ({!pointer_to}), and at `*`,
+    where it goes back ({!val-pointee}).
+
+    `volatile` is in the same two places as `const`, and both are in an
+    [access]. `restrict` is only about a pointer, so it is a part of the
+    pointer's type, the [aliasing]. *)
 
 module Body_id = Symbol.Body_id
 
@@ -6,29 +62,43 @@ include module type of struct
   include Qualifier
 end
 
+(** {1 The types} *)
+
 (** The type of a value. *)
 type t =
-  | Integer of Integer.t
-  | Floating of Floating.t
+  | Integer of Integer.t  (** `int`, `unsigned char`, `size_t` *)
+  | Floating of Floating.t  (** `float`, `double`, `long double` *)
   | Bool
-  | Void
-  | Pointer of pointer  (** never null; to [Void], C's untyped pointer *)
+  | Void  (** a result, what a `void*` points to, or a case with no payload *)
+  | Pointer of pointer
+      (** `T*`, which is never null. One to [Void] is `void*`, C's untyped
+          pointer. *)
   | Optional of t
-  | Nullptr  (** the type of [nullptr] *)
+      (** `T*?`, a pointer that may be null. What is inside is a [Pointer]. *)
+  | Nullptr  (** the type of `nullptr` *)
   | Struct of Body_id.t
-  | Union of Body_id.t  (** untagged, as C's are *)
+      (** The members are in a {!structs}, and not here, so that a struct can
+          have a pointer to itself. *)
+  | Union of Body_id.t  (** `union`: untagged, as C's are *)
   | Enum_union of Body_id.t
+      (** `enum union`: one of several cases, with a tag that says which *)
   | Abstract of Symbol.t
-      (** the type of that name, seen from outside the module that defines it:
-          an incomplete type, equal to no other *)
+      (** What `type Stack;` in `stack.clmi` is to other modules, or in a module
+          type to anyone. Its size is not known, and it is equal to no other
+          type. The symbol is that of `Stack`. *)
   | Array of { element : t; length : int }
-      (** Its elements have the access of the slot that it is in. *)
+      (** `T[4]`. Its elements have the access of the slot that it is in: with
+          `const int[4] a`, the slot of `a` is [Const], and so is that of
+          `a[0]`. *)
   | Slice of slice
-      (** a pointer to the first element, and how many there are *)
+      (** `T[]`: a pointer to the first element, and how many there are *)
   | Function of signature
-      (** not the type of any value: what a pointer to a function points to *)
+      (** `int(bool)`, which is not the type of any value: what a pointer to a
+          function points to *)
   | Enum of enum  (** the value of one of its enumerators *)
-  | Error  (** of something that has been reported; it agrees with any type *)
+  | Error
+      (** What was wrong and has been reported. It agrees with every type, so
+          that one mistake gives one message. *)
 
 and pointer = {
   pointee : t;
@@ -39,9 +109,12 @@ and pointer = {
 and slice = { element : t; access : access }
 
 and slot = private { ty : t; access : access }
-(** A place: a variable, a member or an element. What it holds, and the access
-    to the place itself. As in C, that to an array is that to its elements too.
-*)
+(** A place: a variable, a member or an element. It is the type of what the
+    place holds, and the access to the place itself. For `int* const p` these
+    are `int*` and [Const].
+
+    As in C, the access to an array is that to its elements too, so `int[4]` is
+    never in a slot whose elements have another access. *)
 
 and signature = {
   params : t list;
@@ -52,8 +125,33 @@ and signature = {
 and enum = {
   id : Body_id.t;
   underlying : Integer.t;
-  in_bits : Integer.t;  (** the type that a bit-field of it is laid out as *)
+      (** `unsigned char` in `enum : unsigned char`, or the type that C gives an
+          enum with no type written, most often `int` *)
+  in_bits : Integer.t;
+      (** The type that a bit-field of it is laid out as. It is unsigned where
+          no type is written and no enumerator is negative, as C compilers have
+          it, though [underlying] is `int`. *)
 }
+
+(** {1 Members and enumerators}
+
+    A [t] says only which struct it is. What is in it is in a map beside the
+    types:
+
+    {v
+    type Reading = struct {
+        const char[] name;        name = name     slot = const char[]
+        unsigned int kind : 3;    name = kind     bits = 3 of unsigned int
+        int : 0;                  no name         bits = 0, only padding
+        union {                   no name         slot = the union, anonymous
+            int whole;
+            float part;
+        };
+    };
+    v}
+
+    The index of a member is its place in this list, with the padding counted.
+*)
 
 type bits = {
   width : int;  (** none only for padding: what is after it is in a new unit *)
@@ -61,7 +159,8 @@ type bits = {
       (** the type that C is given, of numbers or `bool`. Its sign can be
           another than that of the member's type. *)
 }
-(** Of a bit-field. *)
+(** What a member that is a bit-field has besides its type. For `unsigned int a
+    : 3` the width is 3. *)
 
 type member = {
   name : string option;
@@ -69,8 +168,9 @@ type member = {
   bits : bits option;
   is_unaligned : bool;  (** may be where its type must not be, in a packed one *)
 }
-(** One with no name is an anonymous member, which is a struct or a union, or
-    padding, which is a bit-field. *)
+(** A member of a struct or a union, or a case of an enum union. One with no
+    name is an anonymous struct or union, or a bit-field that is only padding.
+*)
 
 type members = {
   members : member list;
@@ -86,58 +186,141 @@ type body =
       (** of an enum union. The type of one with no payload is [Void]. *)
 
 type structs = body Body_id.Map.t
-(** The bodies of structs, unions and enum unions, in order. A member that a [t]
-    has the index of is found here. *)
+(** The body of each struct, union and enum union. In a body the members are in
+    the order they are written, which is what the index of a member counts. *)
 
 type enumerator = { name : string; value : Z.t }
 
 type enums = enumerator list Body_id.Map.t
-(** The enumerators of enums, in order. *)
+(** The enumerators of each enum, in the order they are written. For
+    [enum { A, B = 5, C }] they are `A` with 0, `B` with 5 and `C` with 6. *)
 
 val members_of : body -> member list
-(** The members of a struct or a union, or the cases of an enum union. *)
+(** [members_of body] is the members of a struct or a union, or the cases of an
+    enum union. Padding is among them. *)
 
 val with_members : member list -> body -> body
-(** The body with these in the place of its [members_of]. *)
+(** [with_members members body] is [body] with [members] in the place of
+    [members_of body]. The packing or the tag stays. *)
 
 val all_members : structs -> Body_id.t -> member list
-(** The members or the cases. Raises if the body is not known, as that of a C
-    struct that is only declared. *)
+(** [all_members structs id] is the members or the cases of [id], with the
+    padding. It raises if [structs] does not have [id], as for a C struct that
+    is only declared (`struct opaque;`). *)
 
 val members : structs -> Body_id.t -> (int * member) list
-(** Those of [all_members] that are not padding, each with its index there. *)
+(** [members structs id] is those of [all_members structs id] that are not
+    padding, each with its index there. For `Reading` above the indexes are 0, 1
+    and 3. It raises where [all_members] does. *)
 
 val has_any_alignment : t -> bool
-(** Whether a value of the type can be at every address. *)
+(** [has_any_alignment t] is whether a value of type [t] can be at every
+    address: a `bool`, an integer of 8 bits, or an array of these. A member of a
+    packed struct can be pointed to only if its type is one of them. *)
+
+(** {1 Places} *)
 
 val mutable_ : t -> slot
+(** [mutable_ t] is a place that holds a [t] and has no qualifier, as `x` in
+    `int x`. It is also what a [t] that is in no place becomes where a [slot] is
+    asked for. *)
 
 val drop_outer_restrict : t -> t
-(** The type of what is read from a place that holds this. As in C, a copy of a
-    `restrict` pointer is not `restrict`. *)
+(** [drop_outer_restrict t] is the type of what is read from a place that holds
+    a [t]. As in C, a copy of a `restrict` pointer is not `restrict`:
+
+    {v
+    int* restrict         int*
+    int* restrict[2]      int*[2]
+    int* restrict*        int* restrict*     only behind the copied pointer
+    v} *)
 
 val pointer_to : slot -> t
-(** The type of the address of such a place. *)
+(** [pointer_to slot] is the type of the address of a place like [slot]. The
+    access to the place becomes that of the pointer:
+
+    {v
+    the place x         the type of &x
+    ----------------    ----------------
+    int x               int*
+    const int x         const int*
+    int* const x        int* const*
+    const int[4] x      const int[4]*
+    v} *)
 
 val slice_of : slot -> t
-(** Of such elements. *)
+(** [slice_of slot] is the type of a slice whose elements are places like
+    [slot]. For `const int` it is `const int[]`. *)
 
 val pointee : pointer -> slot
-(** The place, as it is seen through the pointer. *)
+(** [pointee pointer] is the place that [pointer] leads to, as it is seen
+    through it. For a `const int*` it holds an `int` and is [Const], also if the
+    variable that it points to can be assigned to by its name. *)
 
 val element : slice -> slot
+(** [element slice] is the place of one element, as it is seen through [slice].
+    For a `const char[]` it holds a `char` and is [Const]. *)
 
 val qualify : qualifiers -> slot -> slot
-(** Add these. *)
+(** [qualify qualifiers slot] is [slot] with [qualifiers] added. None is taken
+    away. `const` and `volatile` go on the place, and `restrict` on the pointer
+    in it, or on each one in an array:
+
+    {v
+    slot          qualifiers        result
+    int           const             const int
+    int*          const restrict    int* const restrict
+    const int*    const             const int* const
+    v} *)
 
 val qualifiers : slot -> qualifiers
-(** As they are written after the type. *)
+(** [qualifiers slot] is what is written about the place and the pointer in it.
+    For `const int* restrict p` it is only `restrict`, as the `const` is about
+    what `p` points to. *)
 
 val inside : access -> slot -> slot
-(** The place as a part of one with this access. *)
+(** [inside access slot] is [slot] as a part of something with this [access]. It
+    is how a `const` gets to a member:
+
+    {v
+    type Size = struct { int width; };
+
+    void f(const Size size) {
+        size.width = 1;     // the member is an int, inside a const place
+    }
+    v}
+
+    So the place `size.width` is a `const int`, and the assignment is an error.
+*)
 
 val array : slot -> int -> slot
-(** Of elements that are held as this. *)
+(** [array slot length] is a place that holds [length] elements like [slot]. The
+    access goes from the element to the array: an array of `const int` is a
+    [Const] place that holds an [int[4]]. *)
+
+(** {1 Putting types in the place of others}
+
+    A module type has types in it that a use of it fills in:
+
+    {v
+    module type Ord {
+        type Key;
+        type Pair = struct { Key* first; Key* second; };
+        int compare(Pair* pair);
+    }
+    module type Ints = Ord<Key = int>;
+    v}
+
+    `Interface` makes the types of `Ints` from those of `Ord`. The
+    [substitution] has [int] for `Key`, and for the body of `Pair` a new one:
+
+    {v
+    in Ord                                     in Ints
+    Key*                                       int*
+    Pair of Ord          substitute        Pair of Ints
+    struct { Key* first;     ----------->      struct { int* first;
+             Key* second; }                             int* second; }
+    v} *)
 
 type substitution = {
   abstract : Symbol.t -> slot;  (** what to put for an abstract type *)
@@ -145,98 +328,263 @@ type substitution = {
       (** which struct, union, enum or enum union to put for one *)
 }
 (** What to put in the place of the abstract types and the bodies in a type. For
-    one that stays as it is, the function returns the same one. *)
+    one that stays as it is, [body] returns the same id, and [abstract] a place
+    that holds the same [Abstract]. *)
 
 val substitute : substitution -> slot -> slot
-(** Goes through the whole type. If [abstract] gives [int] for [Key], then
-    [Key*[4]] becomes [int*[4]]. The members of a struct are not a part of its
-    type, so they are not looked at. *)
+(** [substitute substitution slot] is [slot] with [substitution] applied to
+    every part of its type:
+
+    {v
+    abstract gives int for Key         abstract gives int* for Key
+    Key*[4]       int*[4]              const Key*       int* const*
+    v}
+
+    On the right, the `const` stays about the `Key` that is pointed to, which is
+    now a pointer. It is not on the `int`, as it would be if the text were
+    replaced.
+
+    The members of a struct are not a part of its type, so they are not looked
+    at: see {!substitute_body}. *)
 
 val substitute_signature : substitution -> signature -> signature
-(** The same for each parameter and the result. *)
+(** [substitute_signature substitution signature] is [signature] with
+    [substitution] applied to each parameter and to the result. *)
 
 val substitute_body : substitution -> body -> body
-(** The same for each member. *)
+(** [substitute_body substitution body] is [body] with [substitution] applied to
+    the type of each member. *)
 
 val definitions : (Symbol.t -> slot) -> substitution
-(** Puts what each abstract type is defined as in its place. *)
+(** [definitions definition] is the substitution that puts [definition symbol]
+    in the place of each abstract type, and leaves the bodies as they are. *)
 
 val define : (Symbol.t -> slot) -> slot -> slot
-(** [substitute] with [definitions]. *)
+(** [define definition slot] is [slot] with each abstract type in it replaced by
+    what [definition] gives for it. A module sees its own abstract types so:
+
+    {v
+    stack.clmi    type Stack;
+                  int depth(Stack* stack);
+    stack.clm     type Stack = struct { int depth; };
+    v}
+
+    The interface gave `depth` a parameter of the type `Stack*`, to an
+    [Abstract]. In `stack.clm` the same parameter points to the [Struct]. *)
+
+(** {1 Comparing two types}
+
+    There are three questions, from the strictest to the loosest:
+
+    {v
+    agrees           are they one type?
+    coerces          is a value of one accepted where the other is asked for?
+    is_arithmetic    (of both) is a number converted to another type of numbers?
+    v} *)
 
 val agrees : t -> t -> bool
+(** [agrees a b] is whether [a] and [b] are one type:
+
+    {v
+    a                b                agrees a b
+    int              int              true
+    long             long long        false, also where both have 64 bits
+    int*             const int*       false
+    Point            Size             false, also with the same members
+    [Error]          anything         true
+    v} *)
+
 val slots_agree : slot -> slot -> bool
+(** [slots_agree a b] is whether [a] and [b] hold one type with one access. For
+    `int x` and `const int y` it is false. A slot that holds an [Error] agrees
+    with every other. *)
 
 val is_assignable : structs -> slot -> bool
-(** Whether nothing in it is `const`. *)
+(** [is_assignable structs slot] is whether nothing in [slot] is `const`:
+    neither the place, nor a member however deep in it.
+
+    {v
+    type Item = struct { const int id; int count; };
+
+    void f(Item a, Item b) {
+        a = b;
+    }
+    v}
+
+    Here it is false for `a`, whose own access is [Mutable], as the assignment
+    would change `a.id`:
+
+    {v error: cannot assign to a `const` value v}
+
+    What is behind a pointer is not in the place, so a `const int* p` can be
+    assigned to. *)
 
 val coerces : from:slot -> into:t -> bool
-(** Whether a value converts without being asked to. Not true of types that
-    agree, which need no conversion. The qualifiers of [from] are those of the
-    place that an array is read from, as a slice of it points there. Of another
-    value they do not matter. *)
+(** [coerces ~from ~into] is whether a value from the place [from] is accepted
+    as an [into] with no cast. It is false where the types agree, as nothing has
+    to be converted there.
+
+    {v
+    from               into               coerces ~from ~into
+    ----------------   ----------------   ------------------------------
+    int*               const int*         true
+    const int*         int*               false: it would lose the const
+    int**              const int**        false: the const is too deep, as in C
+    int**              int* const*        true
+    int*               int*?              true
+    int*?              int*               false: it may be null
+    nullptr            int*?              true
+    int*               void*              true
+    int()*             void*              false: void* is for objects
+    int[4]             int[]              true
+    const int[4]       int[]              false: it would lose the const
+    int*               int*               false: they agree
+    int                long               false: see is_arithmetic
+    v}
+
+    [from] is a place because of an array: a slice of it points to the elements
+    in that place, so their `const` matters. For another value it is copied, and
+    the qualifiers of the place do not count. *)
 
 val is_arithmetic : t -> bool
-(** Whether it is a type of numbers or `bool`. A value of one converts to any
-    other without being asked to, which {!coerces} does not say. *)
+(** [is_arithmetic t] is whether [t] is a type of numbers or `bool`. A value of
+    one converts to any other with no cast, which {!coerces} does not say. *)
 
 val promoted : t -> t
-(** By C's integer promotions, if it is an integer type or `bool`. *)
+(** [promoted t] is what C's integer promotions make of [t]: `int` for `bool`,
+    `char` and `short`. A type that is not an integer or `bool` stays as it is.
+*)
 
 val common : t -> t -> t
-(** The type that arithmetic on two promoted types of numbers is in: C's usual
-    arithmetic conversions. *)
+(** [common a b] is the type that `+` and the like are computed in, for operands
+    of the types [a] and [b]. It is C's usual arithmetic conversions, and both
+    must be [promoted] first:
+
+    {v
+    a                b                common a b
+    int              int              int            as for char + short
+    unsigned int     int              unsigned int
+    long long        long             long long
+    long             float            float
+    v}
+
+    It raises for what is not a number. *)
 
 val reconcile : t -> t -> t
-(** What two types that should be one stand for: [Error] when they differ. *)
+(** [reconcile a b] is what two types that should be one stand for: [a] if they
+    agree, and [Error] if not. The caller has reported the difference, and the
+    [Error] keeps later uses from being reported for it again. *)
 
 val reconcile_slots : slot -> slot -> slot
+(** [reconcile_slots a b] is [a] if [a] and [b] agree as {!slots_agree} has it,
+    and a place that holds an [Error] if not. *)
+
+(** {1 What is inside a type} *)
 
 val holds_by_value : structs -> Body_id.t -> t -> bool
-(** Whether a value of the type has one of the struct or union in it. *)
+(** [holds_by_value structs id t] is whether a value of type [t] has a whole
+    [id] somewhere in it. It finds a type with no end:
+
+    {v
+    type Node = struct { int value; Node next; };       next holds a Node
+    type Node = struct { int value; Node*? next; };     next only points to one
+    v}
+
+    A struct that [structs] does not have yet counts as empty. *)
 
 val passed_in : structs -> t -> t list
-(** What the function types in a type take or return by value, however far
-    behind pointers and members they are. Not looked for in the members of a C
-    struct, which a header has declared. *)
+(** [passed_in structs t] is every type that a function type in [t] takes or
+    returns by value, the result before the parameters. It looks behind pointers
+    and in members too:
+
+    {v
+    type Handler = struct { void(int[4])* call; };
+
+    Handler*                    void, int[4]
+    int(Handler* handler)*      int, Handler*, void, int[4]
+    v}
+
+    `Interface` looks for an array among them, as C can pass none. The members
+    of a C struct are left out, as a header has declared them. *)
 
 val has_zero : structs -> enums -> t -> bool
-(** Whether every part of a value of the type can be zero, `false` or null, so
-    that empty braces can stand for it. An enum has a zero if one of its
-    enumerators does. *)
+(** [has_zero structs enums t] is whether every part of a [t] can be zero,
+    `false` or null, so that empty braces can stand for one:
+
+    {v
+    int, bool, double             yes
+    int*?                         yes, null
+    int*                          no, it is never null
+    int[]                         no, it has a pointer to the first element
+    int[2]                        as its element
+    enum { A, B }                 yes, A is 0
+    enum { ONE = 1, TWO }         no
+    struct, union                 if every member has one
+    enum union                    no
+    v} *)
 
 val member_without_zero : structs -> enums -> Body_id.t -> member option
-(** The first member that keeps a struct or a union from having a zero. It can
-    be in an anonymous one. *)
+(** [member_without_zero structs enums id] is the first member that keeps the
+    struct or union [id] from having a zero, for the message, or [None] if it
+    has one. If that member is an anonymous struct or union, it is the one
+    inside that is to blame. *)
+
+(** {1 Questions about one type} *)
 
 val is_error : t -> bool
-(** Whether it, or what an array holds, has been reported. *)
+(** [is_error t] is whether [t] is an [Error], or an array of them. *)
 
 val forgets_null : from:t -> into:t -> bool
-(** Whether a pointer that may be null in [from] is one that never is in [into],
-    at any level of pointers, arrays and slices. The parameters and the result
-    of a function are not compared. *)
+(** [forgets_null ~from ~into] is whether a pointer that may be null in [from]
+    is in a place of [into] where it must not be. A mismatch then gets the help
+    that is about null.
+
+    {v
+    from          into
+    int*?         int*         true
+    int*?*        int**        true
+    int*?[]       int*[]       true
+    int*          int*?        false
+    v}
+
+    The parameters and the result of a function are not compared, and neither is
+    anything but the null. *)
 
 val points_to_function : t -> bool
-(** Whether it is a pointer to a function, which may be null. *)
+(** [points_to_function t] is whether [t] is a pointer to a function, as
+    `int(bool)*`, or an optional one. *)
 
 val can_be_restrict : t -> bool
-(** Whether it is a pointer to an object, which may be null, or an array of
-    them. *)
+(** [can_be_restrict t] is whether `restrict` can be written on a [t]: a pointer
+    to an object, one that may be null, or an array of them. A pointer to a
+    function cannot have it. It is true for an [Error]. *)
 
 val abstract : t -> Symbol.t option
-(** The abstract type it is, if it is one. *)
+(** [abstract t] is the symbol of the abstract type that [t] is, or [None] if it
+    is another type. A pointer to an abstract type is another type. *)
 
 val has_unknown_params : signature -> bool
-(** Whether the type of a parameter was reported, as in `f(void)`. The number of
-    parameters says nothing then. *)
+(** [has_unknown_params signature] is whether the type of a parameter was
+    reported, as in `f(void)`. How many arguments the function takes is not
+    known then, so a call is not checked for it. *)
 
 val signatures_agree : signature -> signature -> bool
+(** [signatures_agree a b] is whether [a] and [b] take and return the same
+    types. It is true if either [has_unknown_params]. *)
+
+(** {1 Writing a type} *)
+
 val pp : Format.formatter -> t -> unit
+(** [pp ppf t] writes [t] as it is written in Clam, as [const int*[4]]. *)
+
 val pp_slot : Format.formatter -> slot -> unit
+(** [pp_slot ppf slot] writes the type and the qualifiers of the place, as
+    [int* const]. *)
 
 val pp_qualified : Format.formatter -> slot -> unit
-(** With the module that each struct and each abstract type is from. *)
+(** [pp_qualified ppf slot] is [pp_slot], with the module that each struct and
+    each abstract type is from, as [shape::Point*]. It is for a message about
+    two types with one name. *)
 
 val pp_signature : Format.formatter -> signature -> unit
-(** As the language writes a function type: [int(int, bool)]. *)
+(** [pp_signature ppf signature] writes a function type: [int(int, bool)]. *)

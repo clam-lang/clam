@@ -375,8 +375,15 @@ let constant_of_enumerator t ~names ~next node =
       |> Option.fold ~none:next ~some:as_int_if_it_fits
 
 (* As in C, each has a value one more than the one before, unless it is given
-   one, which can have the names before it. Until the body ends they have the
-   integer types that C23 gives them, and not yet the type of the enum. *)
+   one, which can have the names before it. In [enum { A, B = A + 5, C }]:
+
+     enumerator    names it can use    value    the next one is
+     A                                 0        1
+     B = A + 5     A                   5        6
+     C             A, B                6
+
+   Until the body ends they have the integer types that C23 gives them, and not
+   yet the type of the enum. *)
 let enumerators t ~fixed node =
   let in_fixed constant =
     match fixed with Some ty -> { constant with ty } | None -> constant
@@ -421,7 +428,9 @@ let define_enum t (enum : Ty.enum) found =
       t.declare { token; enum; value = known.value })
 
 (* As in C compilers, an enum with no fixed type and no negative value is laid
-   out as unsigned, so that no bit is lost to a sign. *)
+   out as unsigned, so that no bit is lost to a sign. For [enum { A, B, C, D }]
+   a bit-field of 2 bits has the values from 0 to 3, and with a sign it would
+   have those from -2 to 1. *)
 let type_in_bits ~fixed underlying found =
   let is_negative { known; _ } = Z.sign known.value < 0 in
   match fixed with
@@ -496,7 +505,8 @@ let specifier t ~name = function
       |> Option.fold ~none:(Ty.mutable_ Error) ~some:(t.tag t node)
   | Spec_typeof node -> Ty.mutable_ (not_implemented t node "`typeof` is")
 
-(* What a type that was reported is behind is not known either. *)
+(* A pointer to [slot]. One to an [Error] is an [Error] too, so that a mistake
+   in `Missing*` is reported once and not again where the pointer is used. *)
 let pointer (slot : Ty.slot) =
   match slot.ty with
   | Error -> Ty.mutable_ Error
@@ -540,7 +550,8 @@ let complete t node (slot : Ty.slot) =
   | Some diagnostic -> Ty.mutable_ (rejected t node diagnostic)
   | None -> object_ t node slot
 
-(* What is written at one level of a type. *)
+(* What is written at one level of a type: only the last `const` of
+   `const int* const` for the level of the pointer. *)
 let qualifiers_of (tokens : Token.t list) : Ty.qualifiers =
   let has kind =
     List.exists (fun (token : Token.t) -> token.kind = kind) tokens
@@ -588,7 +599,13 @@ let inferred t decl ~from ty =
   let at = expr_span from in
   qualified t ~at qualifiers (Ty.mutable_ ty)
 
-(* [name] is for a struct that is the whole of the type. *)
+(* The slot for a type as it is written. The tree has the last thing written on
+   the outside, so this goes in to the specifier first and builds the slot on
+   the way out. See the diagram in `elaborate.mli`.
+
+   [name] is for a struct that is the whole of the type: `Point` in
+   `type Point = struct { int x; };`. In `type Points = struct { int x; }*;` the
+   struct is only a part, and has no name. *)
 let rec structure t node ~name = function
   | Ty_specifier s -> specifier t ~name s
   | Ty_qualified { qualifiers; ty } ->
@@ -645,9 +662,18 @@ let operand t node =
 let value t node = any t node ~name:None |> complete t node
 let value_named t path = t.name t path |> complete t path
 
-(* One more than the largest index that is given a value, as in C. The checker
-   reports a negative index and a designator of a member. After [[0].x] a value
-   can be for the next member of the element, which has no types here. *)
+(* The length that an initializer gives an array: one more than the largest
+   index that is given a value, as in C. For [{ [2] = 7, [0] = 5, 6 }]:
+
+     item       index    length so far    next index
+                         0                0
+     [2] = 7    2        3                3
+     [0] = 5    0        3                1
+     6          1        3                2
+
+   The checker reports a negative index and a designator of a member. After
+   [[0].x] a value can be for the next member of the element, which has no types
+   here, so [next] is [None]. *)
 let count t braced =
   let index_of item ~next =
     match Init_item.designators item |> List.map Designator.designation with
@@ -866,8 +892,12 @@ let members t kind = function
       | declarators -> List.filter_map (member t kind slot) declarators)
 
 (* The names that a body declares, each once, with those in its anonymous
-   members. One that is declared twice in an anonymous member is reported for
-   its own body. *)
+   members: `x`, `whole` and `part` for
+
+     struct { int x; union { int whole; float part; }; }
+
+   One that is declared twice in an anonymous member is reported for its own
+   body. *)
 let rec declared_names = function
   | Member_static_assert _ | Member_error _ -> []
   | Member_declaration node -> (
@@ -903,7 +933,13 @@ let report_repeated t members =
   |> ignore
 
 (* The type of a member that has the struct in it becomes [Error], so that
-   nothing after this meets a value with no end. *)
+   nothing after this meets a value with no end:
+
+     type A = struct { B b; };
+     type B = struct { A a; };
+
+   Here only the member of the body that is checked first is reported. Once its
+   type is [Error], the other struct has an end. *)
 let without_itself t id { member; span } : Ty.member =
   if Ty.holds_by_value t.store.structs id member.slot.ty then (
     report t (contains_itself span);
@@ -919,7 +955,8 @@ let define t { id; kind; _ } members =
   | Union_body -> set_body t id (Alternatives { members; packing = None })
   | Enum_union_body { tag } -> set_body t id (Cases { tag; cases = members })
 
-(* The tag of a case is its place among them. *)
+(* The tag of a case is its place among them, so an [enum union : unsigned char]
+   can have 256. The first case with no tag left is reported. *)
 let check_tags t kind members =
   match kind with
   | Struct_body | Union_body -> ()
@@ -975,7 +1012,10 @@ let instantiate t id ~of_ ~used_at substitution =
         t.store.instances <-
           Body_id.Map.add id { of_; substitution; used_at } instances
 
-(* What has a type that is too large in it is not reported again. *)
+(* Reports a written array that is too large. What has a type that is too large in
+   it is not reported again, so of `int[2][3]` and the `int[3]` in it only the
+   innermost that is too large is. The same goes for a body, below, which is
+   reported at its largest member. *)
 let check_array_size t layout_of { whole; element; span } =
   if
     Layout.is_too_large (layout_of whole)
@@ -1011,6 +1051,14 @@ let check_sizes t bodies =
   List.rev t.store.arrays |> List.iter (check_array_size t layout_of);
   t.store.arrays <- []
 
+(* In four steps, as each needs all the bodies to have been through the one
+   before:
+
+     elaborate_waiting    the members of each body get their types
+     without_itself       a member that has its own struct in it becomes [Error]
+     with_members         the body is stored again, without such members
+     check_sizes          each body and array has a size now, and it can be
+                          worked out as none is without an end *)
 let finish t =
   elaborate_waiting t [] |> List.rev
   |> List.map (fun (id, declared) ->

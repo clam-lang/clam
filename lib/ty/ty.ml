@@ -61,7 +61,9 @@ let slice_of ({ ty; access } : slot) = Slice { element = ty; access }
 let array ({ ty; access } : slot) length : slot =
   { ty = Array { element = ty; length }; access }
 
-(* The pointer itself, or each one in an array. *)
+(* [ty] with this aliasing on the pointer itself, or on each one in an array.
+   With [Restrict], `int*` becomes `int* restrict` and `int*[2]` becomes
+   `int* restrict[2]`. What the pointer points to is not changed. *)
 let rec aliased aliasing = function
   | Pointer pointer -> Pointer { pointer with aliasing }
   | Optional ty -> Optional (aliased aliasing ty)
@@ -96,6 +98,23 @@ type substitution = {
   body : Body_id.t -> Body_id.t;
 }
 
+(* Each arm keeps the access of the slot that it is given. Say [Key] is [int*]
+   and the slot is the parameter `const Key* const key`:
+
+     slot { access = const; ty = Pointer }      held: the const of the parameter
+              |
+              v
+     slot { access = const; ty = Key }          the const of what it points to
+              |
+              v  the arm for [Abstract]
+     slot { access = const; ty = int* }
+
+   and the result is `int* const* const`. In that arm, [inside] adds the access
+   of the slot to the one that the definition of [Key] has itself.
+
+   An element of an array has the access of the slot that the array is in, so
+   the arm for [Array] goes on with [held element] and [array] takes the access
+   back. *)
 let rec substitute ({ abstract; body } as substitution) ({ ty; access } : slot)
     : slot =
   let held ty : slot = { ty; access } in
@@ -169,13 +188,23 @@ and signatures_agree a b =
      && List.for_all2 agrees a.params b.params
      && agrees a.result b.result
 
+(* A pointer that has `restrict` must still have it when it is seen through
+   another pointer: `int* restrict*` is not an `int**`. It can be added. *)
 let keeps_aliasing ~from ~into =
   match (aliasing from, aliasing into) with
   | Restrict, May_alias -> false
   | Restrict, Restrict | May_alias, (Restrict | May_alias) -> true
 
 (* Whether what is pointed to can be seen as [into]: a qualifier can be added,
-   and not deeper than this, as in C. *)
+   and not deeper than this, as in C.
+
+     int*   as  const int*      from: int       into: const int      yes
+     int**  as  int* const*     from: int*      into: int* const     yes
+     int**  as  const int**     from: int*      into: const int*     no
+
+   In the last line the two types themselves differ, and not only the access.
+   C has the same rule, since with such a pointer the address of a `const int`
+   could be put in an `int*`, and the `const int` then changed through that. *)
 let sees ~(from : slot) ~(into : slot) =
   both_access from.access into.access = into.access
   && keeps_aliasing ~from:from.ty ~into:into.ty
@@ -191,6 +220,11 @@ let sees_untyped ~(from : slot) ~(into : slot) =
       keeps_aliasing ~from:from.ty ~into:into.ty
       && sees ~from:{ from with ty = Void } ~into
 
+(* The arms for an optional take one `?` off at a time:
+
+     int*   to  const int*?     is  int*  to  const int*
+     int*?  to  const int*?     is  int*  to  const int*?, as above
+     int*?  to  int*            no arm: it may be null *)
 let rec coerces ~(from : slot) ~into =
   match (from.ty, into) with
   | Pointer from, Pointer into ->
@@ -335,6 +369,8 @@ let held_by_value structs ty =
 let holds_by_value structs target ty =
   held_by_value structs ty |> Body_id.Set.mem target
 
+(* [seen] is the structs whose members have been looked at, so that a struct
+   with a pointer to itself does not go on forever. [passed] is in reverse. *)
 let passed_in structs ty =
   let rec add (seen, passed) ty =
     match ty with
@@ -359,7 +395,10 @@ let passed_in structs ty =
   let _, passed = add (Body_id.Set.empty, []) ty in
   List.rev passed
 
-(* [holds] is asked of the value, and of each member of what it has in it. *)
+(* [holds] is asked of the value, and of each member of what it has in it. For a
+   [Line] with `type Point = struct { int x; int y; };` and
+   `type Line = struct { Point[2] ends; };` that is the [Line], the [Point[2]],
+   and the two [int]. A [Point] is asked about once, however many there are. *)
 let for_all_parts structs (slot : slot) ~holds =
   holds slot
   && held_by_value structs slot.ty
@@ -374,7 +413,10 @@ let is_assignable structs slot =
 
 type bracket = Fixed of int | Unknown_length
 
-(* The brackets after an element, the outermost first, as they are written. *)
+(* The brackets after an element, the outermost first, as they are written:
+   `[2]` and `[3]` and the element `int` for `int[2][3]`. A slice with a
+   qualifier of its own, as in `int[] const[2]`, ends the brackets, as the
+   qualifier has to be written between them. *)
 let rec bracketed (slot : slot) =
   match slot with
   | { ty = Array { element; length }; access } ->
@@ -396,6 +438,10 @@ let pp_bracket ppf = function
   | Fixed length -> Format.fprintf ppf "[%d]" length
   | Unknown_length -> Format.pp_print_string ppf "[]"
 
+(* The three printers are made together, as each needs the others. [pp_module]
+   is what makes [pp_qualified] differ from [pp_slot]. A qualifier goes after a
+   type that ends in `*`, `?` or `[]`, and before any other: `int* const`,
+   `const int`. *)
 type printers = {
   pp : Format.formatter -> t -> unit;
   pp_slot : Format.formatter -> slot -> unit;
@@ -457,6 +503,8 @@ let pp_with pp_module =
   in
   { pp; pp_slot; pp_signature }
 
+(* A struct or a union has a zero here, as [for_all_parts] asks about its
+   members one by one. *)
 let has_zero structs enums ty =
   let rec holds ({ ty; _ } : slot) =
     match ty with

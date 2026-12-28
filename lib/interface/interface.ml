@@ -127,7 +127,26 @@ type definition =
     }
   | Instantiated of { instance : instance; from : Symbol.t }
 
-(** How far the definition of a type is. *)
+(** How far the definition of a type is:
+
+    {v
+    Waiting  ------->  Being_defined  ------->  Defined
+              first                    its type
+              needed                   is known
+    v}
+
+    Definitions are read when they are needed and not in order, as in Clam a
+    type can be used above its definition:
+
+    {v
+    type Row = Cell*;      Row waits, and needs Cell
+    type Cell = int;       Cell waits
+    v}
+
+    [Row] is asked for first. While it is [Being_defined], [Cell] is asked for,
+    and becomes [Defined]. Then [Row] does. After `type T = T*;`, [T] is asked
+    for while it is [Being_defined], which is how a type that is defined as
+    itself is found. *)
 type progress = Waiting of definition | Being_defined | Defined of Ty.slot
 
 type types = {
@@ -151,8 +170,14 @@ let symbol_in names symbol =
 let declares names symbol =
   symbol_in names symbol |> Option.exists (Symbol.equal symbol)
 
-(* What the interface has given can have an abstract type in it that this file
-   defines. *)
+(* The type that [symbol] stands for, whose definition is read now if it is
+   [Waiting]. See {!progress}. [cyclic] is called if it is [Being_defined].
+
+   What the interface has given can have an abstract type in it that this file
+   defines, so a [Defined] type is looked through once more:
+
+     stack.clmi    type Stack;  type Ref = Stack*;     Ref is a Abstract*
+     stack.clm     type Stack = struct { int n; };     Ref is a Struct* now *)
 let rec type_of types ~cyclic symbol =
   match Symbol.Map.find_opt symbol types.progress with
   | Some (Defined slot) when stays_abstract symbol slot -> slot
@@ -214,7 +239,9 @@ and substitution types ~cyclic ({ base; result; used_at; within } as instance) :
   in
   { abstract; body }
 
-(* The type that a path was found to name, if it names one. *)
+(* The type that [path] names, where [found] is what [Modules] says of it. It
+   reports a name that is not of a type, and a type that is defined as itself,
+   at the path that leads back. *)
 let type_found types path found =
   let unknown = Ty.mutable_ Error in
   match (found, span path) with
@@ -279,6 +306,7 @@ let give_up_undefined types =
 let not_cyclic () = failwith "a definition that is still being read"
 let settled types = type_of types ~cyclic:not_cyclic
 
+(* Reads the definitions that nothing has asked for. *)
 let define_waiting types =
   types.progress
   |> Symbol.Map.iter (fun symbol -> function
@@ -348,7 +376,11 @@ let report st = Diagnostics.report st.diagnostics
 let report_all st = Diagnostics.report_all st.diagnostics
 
 (* What stands for two declarations that differ, so that neither the body of the
-   function nor its uses are reported for the difference again. *)
+   function nor its uses are reported for the difference again. Only the parts
+   that differ become an [Error]:
+
+     int f(int a, bool b);
+     int f(int a, long b) { return a; }      int(int, <error>)  *)
 let reconcile earlier later =
   match (earlier, later) with
   | Function a, Function b when List.compare_lengths a.params b.params = 0 ->
@@ -486,9 +518,22 @@ type scope = { names : Modules.t; elaborate : Elaborate.t; decls : decl list }
     in it. *)
 
 type refinement = { instance : instance; bindings : type_binding list }
+(** A `S<N = T>`, with the types that it gives. *)
+
 type part = Scope of scope | Refinement of refinement
 
-(* In the order they are written, but each before what it has inside. *)
+(* The parts of a file, in the order they are written, but each before what it
+   has inside:
+
+     type Id = int;                       Scope: Id, Ord and Ints
+     module type Ord {                    Scope: Key and compare, and around
+         type Key;                               them those of the file
+         int compare(Key a, Key b);
+     }
+     module type Ints = Ord<Key = Id>;    Refinement: Ord, with Key = Id
+
+   A type in one scope can need one of another, so all the definitions are in
+   the one map of [types]. Which names a scope sees is in its [elaborate]. *)
 let rec parts (types : types) names elaborate decls =
   let inside = function
     | Decl_module_type decl ->
@@ -548,6 +593,14 @@ let given_types bindings =
           String.Map.add name written given
       | _ -> given)
 
+(* Has a definition wait for each type of an instance. For `Ord<Key = Id>`,
+   where [Ord] has the types [Key] and [Pair]:
+
+     Key     is abstract in Ord and given here      Written: `Id`
+     Pair    is defined in Ord                      Instantiated from that Pair
+
+   An abstract type that is not given is [Instantiated] too, and stays
+   abstract. *)
 let add_instance (types : types) { instance; bindings } =
   let given = given_types bindings in
   let definition ({ completeness; symbol; _ } : Modules.entity) =
@@ -566,6 +619,9 @@ let add_instance (types : types) { instance; bindings } =
           set types instantiated (Waiting (definition entity))
       | Type, None | (Function | Variable | Constant), _ -> ())
 
+(* Gives each function, variable and enumerator of an instance the type of the
+   one in the module type that it is made from, with the types of the instance
+   in it. That one can be of another module, and is then in [included]. *)
 let add_instance_values (types : types) values ~(included : t) { instance; _ } =
   let substitution = substitution types ~cyclic:not_cyclic instance in
   let value symbol =
@@ -583,6 +639,29 @@ let add_instance_values (types : types) values ~(included : t) { instance; _ } =
               !values
       | _ -> ())
 
+(* A file is read in this order, as each step needs the ones before it:
+
+     parts                     which declarations see which names
+       |
+     add_definitions,          every `type` waits
+     add_instance
+       |
+     define_waiting            every `type` has a type, but the members of the
+       |                       structs are not read
+     declaration               every function and variable has a type
+       |
+     finish                    the members of the structs that were written
+       |
+     add_instance_values       the functions and variables of instances
+       |
+     finish                    the members of the structs that these need
+       |
+     check_shared              arrays in what is shared with C, which can be in
+                               a member
+
+   What the interface has given is there from the start, as if it had been read
+   by this. At the end only what belongs to the module is kept, and an abstract
+   type that is still in a member is replaced by its definition. *)
 let read target names origin ~declared ~included ~constant file =
   let known = union declared included in
   let diagnostics = Diagnostics.create () in
