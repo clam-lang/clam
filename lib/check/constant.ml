@@ -291,10 +291,10 @@ let rec eval (e : expr) =
   | Not e ->
       let* value = eval e in
       Ok (Bool_value (not (truth value)))
-  | And (a, b) ->
+  | Logical_and (a, b) ->
       let* a = eval a in
       if truth a then condition b else Ok (Bool_value false)
-  | Or (a, b) ->
+  | Logical_or (a, b) ->
       let* a = eval a in
       if truth a then Ok (Bool_value true) else condition b
   | Conditional { condition; then_; else_ } ->
@@ -317,7 +317,7 @@ let rec eval (e : expr) =
   | Case_of { case; payload = Some payload } ->
       let* payload = eval payload in
       Ok (Case_value { union = union_of e; case; payload = Some payload })
-  | Default { value; default } ->
+  | Null_coalesce { value; default } ->
       let* value = eval value in
       if truth value then Ok value else eval default
   | Zeroes -> Ok Zero_value

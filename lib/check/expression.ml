@@ -1422,14 +1422,14 @@ and condition st ~within e : Typed.expr * outcomes =
       Flow.go_on st.flow first.holds;
       let rhs, second = condition st ~within:span (Expr_binary.rhs b) in
       let fails = Flow.either first.fails second.fails in
-      (typed span (And (lhs, rhs)) Bool, { second with fails })
+      (typed span (Logical_and (lhs, rhs)) Bool, { second with fails })
   | Some (Expr_binary b) when Expr_binary.op b = Some Logical_or ->
       let span = node_span b in
       let lhs, first = condition st ~within:span (Expr_binary.lhs b) in
       Flow.go_on st.flow first.fails;
       let rhs, second = condition st ~within:span (Expr_binary.rhs b) in
       let holds = Flow.either first.holds second.holds in
-      (typed span (Or (lhs, rhs)) Bool, { second with holds })
+      (typed span (Logical_or (lhs, rhs)) Bool, { second with holds })
   | Some _ | None ->
       let condition = simple_condition st ~within e in
       (condition, simple_outcomes st condition)
@@ -1565,7 +1565,7 @@ and binary st e b =
   | None -> invalid span
   | Some (Logical_and | Logical_or) -> truth_value st e |> int_of_truth e
   | Some Null_coalesce ->
-      default st e (infer st ~within:span lhs) ~written:lhs rhs
+      null_coalesce st e (infer st ~within:span lhs) ~written:lhs rhs
   | Some (Arithmetic op) ->
       binary_arithmetic st e op lhs rhs ~at:(operator_span b)
   | Some (Comparison op) ->
@@ -1587,7 +1587,7 @@ and binary_arithmetic st e op lhs rhs ~at =
   | None, _ | _, None -> invalid span
 
 (* [rhs] is evaluated only when [value] is null. *)
-and default st e (value : Typed.expr) ~written:lhs rhs =
+and null_coalesce st e (value : Typed.expr) ~written:lhs rhs =
   let span = expr_span e in
   let present = Flow.here st.flow in
   let default = infer st ~within:span rhs in
@@ -1596,7 +1596,7 @@ and default st e (value : Typed.expr) ~written:lhs rhs =
     let default = require st written ~expected default in
     match default.ty with
     | Error -> invalid span
-    | _ -> typed span (Default { value; default }) ty
+    | _ -> typed span (Null_coalesce { value; default }) ty
   in
   match (value.ty, rhs) with
   | Error, _ | _, None -> invalid span
