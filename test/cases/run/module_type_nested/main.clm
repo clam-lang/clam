@@ -1,0 +1,23 @@
+module lib = #include "lib";
+module types = #include "types";
+module box = #include "box";
+module stdio = #include "<stdio.h>";
+module b : types::Box<Key = long> = box;
+module item = lib::d::box::item;
+module again : types::Item = item;
+
+int* made = &lib::d::box::item::made;
+int(const again::T*)* get = again::get;
+
+int main() {
+    b::item::T* t = b::item::make(7);
+    long five = 5;
+    b::Holder mine = { t, &five };
+    stdio::printf(c"%d %ld\n", b::item::get(b::open(&mine)), b::key(&mine));
+    lib::d::box::Holder* theirs = lib::d::box::holder();
+    stdio::printf(c"%d %ld\n", lib::d::level(lib::d::box::open(theirs)), lib::d::box::key(theirs));
+    stdio::printf(c"%d %d\n", get(again::make(9)), *made);
+    lib::visible::item::Pair pair = { { 3 }, { 4 } };
+    stdio::printf(c"%d\n", lib::visible::item::both(pair));
+    return 0;
+}

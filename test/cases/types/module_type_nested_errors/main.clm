@@ -1,0 +1,34 @@
+module a = #include "a";
+module type Inner {
+    type T;
+    T* make();
+    int f();
+}
+module type Outer { module inner : Inner; }
+
+module m1 : { module absent : Inner; } = a;
+module m2 : { module plain : Inner; } = a;
+module m3 : {
+    module inner : {
+        type T;
+        long f();
+    };
+} = a;
+module m4 : { module inner : { type T = long; }; } = a;
+module m5 : { module inner_count : Inner; } = a;
+module m6 : { module inner : Nope; } = a;
+module m7 : {
+    module inner : Inner;
+    module inner : Inner;
+} = a;
+module m8 : Outer<T = int> = a;
+module x : Outer = a;
+module y : Outer = a;
+
+void test() {
+    x::inner::T* p = x::inner::make();
+    y::inner::T* q = p;
+    x::inner::T value = *p;
+    x::inner::missing();
+    x::inner::one = 2;
+}

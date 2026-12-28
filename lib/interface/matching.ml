@@ -10,25 +10,20 @@ type known = {
 
 type state = {
   known : known;
-  result : Modules.t;
-  implementation : Modules.t;
+  pairs : Modules.paired list;  (** of the result with the implementation *)
   mutable bodies : Body_id.t Body_id.Map.t;
       (** what each body of the result is in the implementation *)
 }
 
-let symbol_in names symbol =
-  match Modules.find (Symbol.name symbol) names with
-  | Some (Known (entity : Modules.entity)) -> Some entity.symbol
-  | Some (Unknown | Not_implemented _) | None -> None
-
-(* What a name of the result is in the implementation. *)
-let counterpart st symbol =
-  match symbol_in st.result symbol with
-  | Some own when Symbol.equal own symbol -> symbol_in st.implementation symbol
-  | Some _ | None -> None
+let is_of_result st id =
+  List.exists
+    (fun ({ declared; _ } : Modules.paired) -> Modules.has_body declared id)
+    st.pairs
 
 let real_type st symbol =
-  counterpart st symbol |> Option.value ~default:symbol |> st.known.type_of
+  Modules.counterpart st.pairs symbol
+  |> Option.value ~default:symbol
+  |> st.known.type_of
 
 let same_enumerator (a : Ty.enumerator) (b : Ty.enumerator) =
   String.equal a.name b.name && Z.equal a.value b.value
@@ -48,7 +43,7 @@ let same_bits (a : Ty.bits option) (b : Ty.bits option) =
    It is noted before the members are compared, as they can have a pointer to
    the struct itself in them. *)
 let rec same_body st wanted found =
-  if not (Modules.has_body st.result wanted) then Body_id.equal wanted found
+  if not (is_of_result st wanted) then Body_id.equal wanted found
   else
     match Body_id.Map.find_opt wanted st.bodies with
     | Some body -> Body_id.equal body found
@@ -113,8 +108,7 @@ let different_values (wanted : Ty.t) (found : Ty.t) : Mismatch.body option =
 
 let own_body st ty =
   body_of ty
-  |> Option.and_then (fun id ->
-      if Modules.has_body st.result id then Some id else None)
+  |> Option.and_then (fun id -> if is_of_result st id then Some id else None)
 
 (* A type with a body stands for the one of its name, whatever is compared
    first. *)
@@ -176,12 +170,30 @@ let match_value st wanted found : Mismatch.t option =
       failwith "a value of another kind than `Modules` found"
   | Some { kind = Constant _ | Expression _; _ }, _ | None, _ | _, None -> None
 
+(* The name of [symbol] with the modules that it is inside in the module type:
+   `inner::Key`, for the `Key` of `module inner : T;`. *)
+let written_name symbol =
+  let inside =
+    match Symbol.owner symbol with
+    | Module (_ :: inside) -> inside
+    | Module [] | File | Module_type -> []
+  in
+  String.concat "::" (inside @ [ Symbol.name symbol ])
+
 let run known ~at ~result ~implementation =
-  let st = { known; result; implementation; bodies = Body_id.Map.empty } in
+  let st =
+    {
+      known;
+      pairs = Modules.pair_with result implementation;
+      bodies = Body_id.Map.empty;
+    }
+  in
   let types, values =
-    Modules.entities result
+    st.pairs
+    |> List.concat_map (fun ({ declared; _ } : Modules.paired) ->
+        Modules.entities declared)
     |> List.filter_map (fun ({ symbol; kind; _ } : Modules.entity) ->
-        counterpart st symbol
+        Modules.counterpart st.pairs symbol
         |> Option.map (fun found -> (kind, (symbol, found))))
     |> List.partition_map (fun ((kind : Modules.entity_kind), pair) ->
         match kind with
@@ -191,7 +203,7 @@ let run known ~at ~result ~implementation =
   let mismatches match_ =
     List.filter_map (fun (wanted, found) ->
         match_ st wanted found
-        |> Option.map (Mismatch.diagnostic ~name:(Symbol.name wanted) ~at))
+        |> Option.map (Mismatch.diagnostic ~name:(written_name wanted) ~at))
   in
   List.iter (fun (wanted, found) -> pair_named st wanted found) types;
   let diagnostics =

@@ -1,0 +1,19 @@
+module type Item {
+    type T;
+    type Pair;
+    int made;
+    T* make(int value);
+    int get(const T* t);
+}
+module type Box {
+    type Key;
+    module item : Item;
+    type Holder = struct { item::T* held; Key* key; };
+    Holder* holder();
+    item::T* open(Holder* h);
+    Key key(Holder* h);
+}
+module type Deep {
+    module box : Box<Key = long>;
+    int level(box::item::T* t);
+}

@@ -1,0 +1,3 @@
+module inner = #include "inner";
+module plain = #include "plain";
+int inner_count;

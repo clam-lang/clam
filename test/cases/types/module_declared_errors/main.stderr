@@ -36,13 +36,9 @@ error: module `here` is declared but not defined
     │         ^^^^ missing a definition
     = help: say which module it is: `module here : S = a;`
     = note: only an interface can declare a module by its module type alone
-error: modules that a module type declares by type are not implemented yet
-    ┌─ main.clm:14:28
- 14 │  module type Inner { module m : Shape; }
-    │                             ^ 
 error: the size of `Item` is not known
-    ┌─ main.clm:16:36
- 16 │  int f(sealed::Item* item) { return *item + wrong::f(1) + here::count; }
+    ┌─ main.clm:15:36
+ 15 │  int f(sealed::Item* item) { return *item + wrong::f(1) + here::count; }
     │                                     ^^^^^ abstract type
     = note: the module type of `sealed` does not say what it is
     = help: use it behind a pointer: `Item*`

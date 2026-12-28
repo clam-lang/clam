@@ -1,0 +1,9 @@
+module types = #include "types";
+module d : types::Deep;
+module visible : {
+    module item : {
+        type T = struct { int value; };
+        type Pair = struct { T a; T b; };
+        int both(Pair p);
+    };
+};
