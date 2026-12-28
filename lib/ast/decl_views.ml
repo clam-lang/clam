@@ -55,6 +55,8 @@ module Type_def = struct
   let ty n = child Cst.Type n
 end
 
+let is_extern n = Option.is_some (kid_token (fun k -> k = Token.Extern) n)
+
 module Variable = struct
   let name = ident
   let initializer_ n = n |> after Token.Eq |> first expr
@@ -63,6 +65,7 @@ end
 module Var_decl = struct
   let attributes = attributes
   let specifiers n = kid_tokens is_specifier n
+  let is_extern = is_extern
   let alignas = children Cst.Alignas
   let qualifiers n = kid_tokens is_qualifier n
   let ty n = child Cst.Type n
@@ -78,6 +81,7 @@ end
 module Fn_decl = struct
   let attributes = attributes
   let specifiers n = kid_tokens is_specifier n
+  let is_extern = is_extern
   let alignas = children Cst.Alignas
   let result n = child Cst.Type n
   let name = ident
