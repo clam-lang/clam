@@ -55,12 +55,6 @@ and laid_out_part st values part =
   let* value = laid_out st values part in
   Build.operand st.supply value
 
-let constant_size length : Core.constant =
-  Integer_value { ty = Integer.size; value = Z.of_int length }
-
-let constant_index index : Core.index =
-  Index_constant { ty = Integer.size; value = Z.of_int index }
-
 let slice_element : Ty.t -> Ty.slot = function
   | Slice slice -> Ty.element slice
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
@@ -74,8 +68,6 @@ let array_length : Ty.t -> int = function
   | Nullptr | Function _ | Enum _ | Struct _ | Union _ | Enum_union _
   | Abstract _ | Error ->
       failwith "the length of another type"
-
-let nothing : Core.constant = Zero Void
 
 (* A `volatile` read is an effect, which happens once and in order. *)
 let read st place : Ty.volatility -> Core.operand Build.t = function
@@ -92,15 +84,8 @@ let write st place value : Ty.volatility -> unit Build.t = function
       let* value = Build.operand st.supply value in
       emit st.supply (Write_volatile (place, value))
 
-let zero : Core.ty -> Core.constant = function
-  | Integer ty -> Integer_value { ty; value = Z.zero }
-  | Floating ty -> Floating_value { ty; value = Floating.zero }
-  | (Pointer _ | Function_pointer _) as ty -> Null ty
-  | Void | Bool | Adt _ | Abstract _ | Array _ | Slice _ ->
-      failwith "the zero of another type"
-
 let is_not_zero value : Core.rvalue =
-  Compare (Ne, value, Constant (zero (Core_type.of_operand value)))
+  Compare (Ne, value, Constant (Constant.zero (Core_type.of_operand value)))
 
 let truth st value =
   match Core_type.of_rvalue value with
@@ -109,14 +94,6 @@ let truth st value =
   | Abstract _ | Array _ | Slice _ ->
       let+ value = Build.operand st.supply value in
       is_not_zero value
-
-let integer (t : Ty.t) value = Core.Integer_value { ty = integer_type t; value }
-
-let floating (t : Ty.t) value =
-  Core.Floating_value { ty = floating_type t; value }
-
-let one (t : Ty.t) =
-  match t with Floating _ -> floating t Floating.one | _ -> integer t Z.one
 
 (* A pointer or an integer as one of another type. One slice is another struct
    than one of other elements, so it is made again. *)
@@ -185,7 +162,7 @@ let arith st (t : Ty.t) op lhs rhs ~at : Core.rvalue =
 let negate st (t : Ty.t) value ~at : Core.rvalue =
   match t with
   | Floating _ -> Floating_negate value
-  | _ -> arith st t Sub (Constant (integer t Z.zero)) value ~at
+  | _ -> arith st t Sub (Constant (Constant.integer t Z.zero)) value ~at
 
 let text (t : Ty.t) units : Core.rvalue =
   match t with
@@ -196,123 +173,15 @@ let text (t : Ty.t) units : Core.rvalue =
         (Build.slice
            ~element:(slot (Ty.element slice))
            ~pointer:(Core.Constant (Text { element; units }))
-           ~length:(Core.Constant (constant_size (List.length units))))
+           ~length:(Core.Constant (Constant.size (List.length units))))
   | _ -> failwith "a string literal of another type"
-
-let address_of_variable global slot : Core.static =
-  Address_of { root = Variable { global; slot }; projections = [] }
-
-(* The address of what the projection leads to from what is at this one. *)
-let part_of (address : Core.static) projection : Core.static =
-  match address with
-  | Address_of { root; projections } ->
-      Address_of { root; projections = projections @ [ projection ] }
-  | Cast _ ->
-      Address_of { root = Variable_at address; projections = [ projection ] }
-  | Constant _ | Aggregate _ -> failwith "a part of what is not an address"
-
-let address st ({ variable; path } : Typed.address) : Core.static =
-  let step (address : Core.static) : Typed.step -> Core.static = function
-    | To_member m ->
-        let outer = Core_type.pointee (Core_type.of_static address) in
-        part_of address (member_projection st outer.ty m)
-    | To_element index -> part_of address (Element (constant_index index))
-    | As held -> Cast (Core_type.pointer_to (slot held), address)
-  in
-  let global, slot = global_variable st variable in
-  let whole = address_of_variable global slot in
-  List.fold ~init:whole step path
-
-let converted into value : Core.static =
-  if Core_type.of_static value = into then value else Cast (into, value)
-
-let adt_id : Core.ty -> Symbol.Body_id.t = function
-  | Adt id -> id
-  | Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
-  | Abstract _ | Array _ | Slice _ ->
-      failwith "the members of another type"
-
-let rec constant st (into : Core.ty) : Typed.constant -> Core.static = function
-  | Int_value { ty; value } -> Constant (Integer_value { ty; value })
-  | Floating_value { ty; value } -> Constant (Floating_value { ty; value })
-  | Bool_value b -> Constant (Bool_value b)
-  | Null_value t -> Constant (Null (ty t))
-  | Function_address { symbol; ty = t } ->
-      Constant (pointer_to_function st symbol) |> converted (ty t)
-  | Address a -> address st a
-  | Text_value { element; units; ty = t } ->
-      Constant (Text { element; units }) |> converted (ty t)
-  | Array_value values ->
-      constant_array st (Core_type.array_element into) values
-  | Zero_value -> Constant (Zero into)
-  | Slice_value { element; elements; length } ->
-      let element = slot element in
-      let pointer = first_of st element elements in
-      let length : Core.static = Constant (constant_size length) in
-      Aggregate (Build.slice ~element ~pointer ~length)
-  | Struct_value values ->
-      let id = adt_id into in
-      let value_of (_, ({ slot; _ } : Ty.member)) =
-        constant st (ty (Ty.drop_outer_restrict slot.ty))
-      in
-      let values = List.map2 value_of (members st id) values in
-      Aggregate (Make_struct (into, values))
-  | Union_value { member = m; value } ->
-      let id = adt_id into in
-      let value =
-        constant st
-          (Core_type.drop_outer_restrict (adt_member_slot st id m).ty)
-          value
-      in
-      Aggregate (Make_union { id; member = member m; value })
-  | Case_value { union = id; case; payload } ->
-      let tag = tag_of st (Enum_union id) in
-      let value_of =
-        constant st
-          (Core_type.drop_outer_restrict (adt_member_slot st id case).ty)
-      in
-      let none : Core.static = Constant nothing in
-      let payload = Option.fold ~none ~some:value_of payload in
-      Aggregate (Make_case { id; case = member case; tag; payload })
-
-and constant_array st element values : Core.static =
-  Aggregate
-    (Make_array { element; values = List.map (constant st element) values })
-
-(* What a slice points to. *)
-and first_of st (element : Core.slot) : Typed.elements -> Core.static = function
-  | Unnamed [] ->
-      Cast (Core_type.pointer_to element, Constant (Align_of element.ty))
-  | Unnamed values ->
-      let value =
-        constant_array st (Core_type.drop_outer_restrict element.ty) values
-      in
-      let length = List.length values in
-      let held = { element with ty = Array { element = element.ty; length } } in
-      let array = address_of_variable (new_array st held value) held in
-      part_of array (Element (constant_index 0))
-  | Starting_at first -> address st first
-  | Text_units units -> (
-      match element.ty with
-      | Integer character ->
-          Constant (Text { element = character; units })
-          |> converted (Core_type.pointer_to element)
-      | _ -> failwith "text of what is not a character")
-
-let case_value : Typed.constant -> Core.constant = function
-  | Int_value { ty; value } -> Integer_value { ty; value }
-  | Bool_value b -> Bool_value b
-  | Floating_value _ | Null_value _ | Function_address _ | Address _
-  | Text_value _ | Array_value _ | Zero_value | Slice_value _ | Struct_value _
-  | Union_value _ | Case_value _ ->
-      failwith "a case that is not a number or a `bool`"
 
 let check st kind (t : Ty.t) value ~limit ~at : Core.rvalue =
   Check_position
     { kind; ty = integer_type t; value; limit; at = position st at }
 
 let sequence_length : sequence -> Core.operand option = function
-  | In_array { length; _ } -> Some (Constant (constant_size length))
+  | In_array { length; _ } -> Some (Constant (Constant.size length))
   | In_slice slice -> Some (Load (Build.slice_length slice))
   | At_pointer _ -> None
 
@@ -366,7 +235,7 @@ let rec rvalue st (e : Typed.expr) : Core.rvalue Build.t =
   match (e.ty, e.kind) with
   | Void, (Call _ | Convert _ | Conditional _) ->
       let+ () = effects st e in
-      constant_value nothing
+      constant_value Constant.nothing
   | _ -> used st e
 
 and operand st (e : Typed.expr) =
@@ -381,8 +250,8 @@ and place_of st e =
 
 and used st (e : Typed.expr) =
   match e.kind with
-  | Int value -> pure (constant_value (integer e.ty value))
-  | Floating value -> pure (constant_value (floating e.ty value))
+  | Int value -> pure (constant_value (Constant.integer e.ty value))
+  | Floating value -> pure (constant_value (Constant.floating e.ty value))
   | Bool b -> pure (constant_value (Bool_value b))
   | Null -> pure (constant_value (Null (ty e.ty)))
   | Function symbol -> pure (constant_value (pointer_to_function st symbol))
@@ -499,7 +368,7 @@ and element_of st (array : Typed.expr) index ~at =
   let* value = rvalue st array in
   let* local = declare st.supply value in
   let* i = operand st index in
-  let limit : Core.operand = Constant (constant_size (array_length array.ty)) in
+  let limit : Core.operand = Constant (Constant.size (array_length array.ty)) in
   let* i = Build.operand st.supply (check st Index index.ty i ~limit ~at) in
   let+ i = Build.index st.supply i in
   use (Load (project (place_of_local local) [ Element i ]))
@@ -541,7 +410,7 @@ and part st t base low high ~at =
   in
   let* high_end = checked Slice_end high ~limit:length ~default:length in
   let* start =
-    let default : Core.operand = Constant (constant_size 0) in
+    let default : Core.operand = Constant (Constant.size 0) in
     checked Slice_start low ~limit:high_end ~default
   in
   let* length =
@@ -590,7 +459,7 @@ and to_enum st into (inner : Typed.expr) enumerators ~at =
 (* The array is declared apart from its value, so that [hoisted] finds it. *)
 and slice_literal st values elements ~element:held =
   let element = slot held in
-  let length : Core.operand = Constant (constant_size (List.length elements)) in
+  let length : Core.operand = Constant (Constant.size (List.length elements)) in
   match elements with
   | [] ->
       let+ pointer =
@@ -608,7 +477,7 @@ and slice_literal st values elements ~element:held =
       let place = place_of_local local in
       let* () = emit st.supply (Declare (local, None)) in
       let* () = emit st.supply (Assign (place, array)) in
-      let first = project place [ Element (constant_index 0) ] in
+      let first = project place [ Element (Constant.index 0) ] in
       let+ pointer = pointer_to st first ~element in
       Core.Aggregate (Build.slice ~element ~pointer ~length)
 
@@ -624,7 +493,7 @@ and make_case st t case payload =
   in
   let+ payload =
     match payload with
-    | None -> pure (Core.Constant nothing)
+    | None -> pure (Core.Constant Constant.nothing)
     | Some payload -> operand st payload
   in
   Core.Aggregate
@@ -654,7 +523,9 @@ and stepped st t (target : Typed.place) direction old ~at =
   let computed_in = Ty.promoted t in
   let* old = convert st t computed_in (use old) ~at in
   let* old = Build.operand st.supply old in
-  let result = arith st computed_in op old (Constant (one computed_in)) ~at in
+  let result =
+    arith st computed_in op old (Constant (Constant.one computed_in)) ~at
+  in
   stored st target t ~computed_in result ~at
 
 (* Its value is what was there or what is stored, and the place is not read
@@ -852,7 +723,7 @@ let rec stmt st exits ({ kind; span } : Typed.stmt) : Core.stmt list =
       Build.stmts (assign st target compound value)
   | Expr e -> Build.stmts (effects st e)
   | Return { value = None; deferred } ->
-      stmts st exits deferred @ [ made st (Return (Constant nothing)) ]
+      stmts st exits deferred @ [ made st (Return (Constant Constant.nothing)) ]
   | Return { value = Some e; deferred } -> return_value st exits e deferred
   | Block body -> Block.block st (stmts st exits body)
   | If { header; then_; else_ } ->
@@ -1006,7 +877,7 @@ and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) =
 and constants st t cases =
   cases
   |> List.filter_map (function
-    | Typed.Value value -> Some (case_value value)
+    | Typed.Value value -> Some (Constant.case_value value)
     | Case { index; _ } ->
         Some (Integer_value { ty = tag_of st t; value = Z.of_int index })
     | Default -> None)
@@ -1030,7 +901,7 @@ let variable st ({ symbol; value; span } : Typed.variable) : Core.variable =
   {
     symbol;
     slot;
-    value = constant st (Core_type.drop_outer_restrict slot.ty) value;
+    value = Constant.static st (Core_type.drop_outer_restrict slot.ty) value;
     span;
   }
 
