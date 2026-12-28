@@ -157,7 +157,13 @@ let integer_constant st use e : Interface.Elaborate.constant_value option =
       report_expr st e (fun span -> Errors.not_an_integer span ty);
       None
 
-(* What the names in a constant expression stand for. *)
+(* An interface with only the names that a constant expression can have in it.
+   For `Small * 4` in
+
+     type Size = enum { Small = 1, Large = Small * 4 };
+
+   it has one value: `Small`, an `int` of 1. The expression is then resolved and
+   checked as any other, in a module that has nothing else. *)
 let constants module_id names =
   let add interface
       (index, (name, ({ ty; value } : Interface.Elaborate.constant_value))) =

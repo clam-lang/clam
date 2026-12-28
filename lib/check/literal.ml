@@ -25,7 +25,12 @@ let without_separators text =
   text |> String.split_on_char '\'' |> String.concat ""
 
 (* The radix as OCaml writes it, the characters that can be digits, and what
-   follows the radix's prefix. *)
+   follows the radix's prefix. In C a number that starts with 0 is octal, which
+   OCaml writes as 0o:
+
+     0x1F      "0x"    "1F"
+     017       "0o"    "17"
+     42        ""      "42" *)
 let radix text =
   match
     String.lowercase_ascii (String.take (min 2 (String.length text)) text)
@@ -36,6 +41,7 @@ let radix text =
       ("0o", is_digit, String.drop 1 text)
   | _ -> ("", is_digit, text)
 
+(* The digits, as OCaml reads them, and the suffix: "0x1Fu" is "0x1F" and "u". *)
 let split text =
   let radix, is_digit, rest = radix (without_separators text) in
   let length = prefix_length is_digit rest in

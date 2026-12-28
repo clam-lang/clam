@@ -16,11 +16,14 @@ type error = Not_constant | Undefined of undefined | Already_reported
 let ( let* ) = Result.bind
 let int_value ty value = Int_value { ty; value }
 
+(* The numbers are of any size ([Z.t]), so an operation is first done exactly,
+   and then the result is looked at: does the type have it? *)
 let checked ty value ~otherwise =
   if Integer.fits ty value then Ok (int_value ty value)
   else Error (Undefined otherwise)
 
-(* The result of an operation. *)
+(* The result of an operation. A signed one that the type does not have
+   overflows. An unsigned one wraps. *)
 let result ty value =
   match Integer.sign ty with
   | Signed -> checked ty value ~otherwise:Overflow
@@ -31,6 +34,9 @@ let shift ty f a count =
     Error (Undefined Shift_count)
   else result ty (f a (Z.to_int count))
 
+(* `a / b` or `a % b`. For the smallest `int`, both are undefined with a [b] of
+   -1: the quotient is one more than the largest `int`. The remainder would fit,
+   but C defines it only where the quotient does. *)
 let divide ty f a b =
   if Z.equal b Z.zero then Error (Undefined Division_by_zero)
   else
@@ -157,6 +163,9 @@ let convert (into : Ty.t) value =
   (* Of a pointer and an integer, or to `void`. *)
   | _ -> Error Not_constant
 
+(* Whether a constant can become an [into] without a cast. For a negative number
+   in an unsigned type of 8 bits, the question is whether the signed type of 8
+   bits has it: -128 is accepted, and -129 is not. *)
 let fits (into : Ty.t) value =
   match (into, value) with
   | Integer ty, Int_value { value; _ } -> (
@@ -197,6 +206,9 @@ let arith_on (ty : Ty.t) op a b =
            (Floating.apply ty op (floating_of a) (floating_of b)))
   | _ -> failwith "arithmetic on what is not a number"
 
+(* The operand that is not known is taken to be 1, and only the errors that do
+   not depend on it count. `x << 40` is tried as `1 << 40`. `x << 31` is tried
+   as `1 << 31`, which overflows, but for an `x` of 0 it does not. *)
 let undefined_with (ty : Ty.t) op ~lhs ~rhs =
   match ty with
   | Integer ty -> (
@@ -223,6 +235,12 @@ let rec pointee : Ty.t -> Ty.slot = function
     ->
       failwith "what a value of another type points to"
 
+(* An address through a pointer that was cast. For
+
+     int x = 1;
+     void* raw = (void* )(&x);
+
+   the path is [ As void ]: the place `x`, seen as another type. *)
 let seen_as into address ~(from : Ty.slot) =
   if Ty.slots_agree from into then address else step_into address (As into)
 
@@ -246,6 +264,12 @@ let coerce value ~(from : Ty.t) ~(into : Ty.t) =
   | Union_value _ | Case_value _ | Array_value _ | Zero_value ->
       value
 
+(* The values of a braced initializer, each in its place. For
+
+     Line b = { .to = { 3, 4 }, .from = { 1, 2 } };
+
+   [values] has the one for `to` first, and the [Struct_value] the one for
+   `from`. *)
 let rec laid_out values = function
   | Value_at index -> values.(index)
   | Struct_of (_, parts) -> Struct_value (List.map (laid_out values) parts)

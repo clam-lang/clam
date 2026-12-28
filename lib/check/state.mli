@@ -1,24 +1,41 @@
-(** What checking a module accumulates. *)
+(** What checking one module accumulates, and the helpers that every part of the
+    checker uses to report and to make nodes of the typed tree.
+
+    {v
+    fixed for the module            grows as functions are checked
+    ------------------------------  --------------------------------------
+    target, resolved, interface     locals, local_types, constants
+    addressed                       diagnostics, next_label, flow, and the
+                                    bodies that [elaborate] has met
+    v}
+
+    [locals] keeps those of earlier functions. They cannot be confused, as each
+    is known by its symbol and not by its name. *)
 
 module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
 module Symbols = Symbol.Map
 
-(** A type that a `type` in a function names. *)
+(** What a `type` in a function names. It is [Being_defined] while its own
+    definition is read, so that `type T = T*;` is found and reported. *)
 type local_type = Being_defined | Defined of Ty.slot
 
 type t = {
   target : Target.t;
-  resolved : Resolve.t;
+  resolved : Resolve.t;  (** the symbol of each name *)
   interface : Interface.t;
+      (** the types of the module's own names and of those it includes *)
   diagnostics : Diagnostics.t;
   elaborate : Interface.Elaborate.t;
-  mutable locals : Ty.slot Symbols.t;  (** of every function checked so far *)
+      (** turns the types that are written in functions into a [Ty.t] *)
+  mutable locals : Ty.slot Symbols.t;
+      (** the parameters and variables of every function checked so far *)
   mutable local_types : local_type Symbols.t;
+      (** what each `type` in a function names *)
   mutable constants : Interface.constant Symbols.t;
       (** the enumerators declared in functions *)
   mutable next_label : int;
-  flow : Flow.t;
+  flow : Flow.t;  (** what is known at the point the check has reached *)
   addressed : Symbol.Set.t;
       (** the variables whose address is taken, so that what they hold can
           change where no assignment to them is written *)
@@ -32,67 +49,110 @@ val create :
   constant:Interface.Elaborate.constant ->
   addressed:Symbol.Set.t ->
   t
-(** [constant] is as for [Interface.Elaborate.create]. *)
+(** [create target module_ ~resolved ~interface ~constant ~addressed] is the
+    state before any function of [module_] is checked. [constant] evaluates the
+    length of an array and the value of an enumerator, as for
+    [Interface.Elaborate.create]. *)
 
 val new_label : t -> Typed.label
+(** [new_label st] is a label for a loop or a `switch` that no other has. *)
+
+(** {1 Types} *)
 
 val structs : t -> Ty.structs
-(** Those of the interface and those met in functions so far. *)
+(** [structs st] has the members of each struct, union and enum union: those of
+    the interface and those met in functions so far. *)
 
 val enums : t -> Ty.enums
+(** [enums st] has the enumerators of each enum: those of the interface and
+    those met in functions so far. *)
 
 val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
-(** As [Interface.Elaborate.incomplete]. *)
+(** [incomplete st ty] is the error for the use of a [ty] where a type must have
+    a size, if it has none: an abstract type of another module, or a C struct
+    whose members are not known. It is [None] if [ty] has a size. *)
 
 val enumerators : t -> Ty.enum -> Ty.enumerator list
+(** [enumerators st enum] is the enumerators of [enum], in the order written. *)
 
 val value_type : t -> Ast.type_ -> Ty.t
-(** The type of a compound literal, or of a conversion. *)
+(** [value_type st written] is the type that [written] gives a value: the
+    `Point` of a compound literal, or the target of a conversion. It must have a
+    size, or that is reported. *)
 
 val result_type : t -> Ast.type_ -> Ty.t
-(** As {!Interface.Elaborate.result}, which can be `void`. *)
+(** [result_type st written] is as [value_type], but can also be `void`, as in a
+    cast that drops a value. *)
 
 val variable_types :
   t -> Ast.type_ -> Ast.variable list -> (Ast.variable * Ty.slot) list
-(** As {!Interface.Elaborate.variables}. *)
+(** [variable_types st written variables] is each of [variables] with its type,
+    for a declaration that starts with the type [written]. For `int[*] xs` the
+    length comes from the initializer. *)
 
 val value_type_either : t -> Ast.type_or_expr -> Ty.t
+(** [value_type_either st written] is as [value_type], for what the parser could
+    not tell from an expression, such as the `T` of `(T)(x)`. *)
+
+(** {1 Declarations in functions} *)
 
 val bind : t -> Token.t option -> Ty.slot -> Symbol.t option
-(** Give a parameter or a variable its type, by the token that names it. [None]
-    when that is missing or names nothing. *)
+(** [bind st token slot] gives the parameter or the variable that [token] names
+    the type in [slot], and is its symbol. It is [None] if [token] is missing or
+    names nothing. *)
 
 val define_type : t -> Symbol.t -> Ast.type_ -> unit
-(** A `type` in a function. *)
+(** [define_type st symbol written] is for a `type` in a function, which gives
+    [symbol] the type [written]. *)
+
+(** {1 Reporting} *)
 
 val report : t -> Diagnostic.t -> unit
 val report_all : t -> Diagnostic.t list -> unit
 
 val report_at :
   t -> Source.Span.t option -> (Source.Span.t -> Diagnostic.t) -> unit
-(** As {!Source.Diagnostics.report_at}. *)
+(** [report_at st span diagnostic] reports [diagnostic span]. Without a span it
+    reports nothing, as the parser has reported what is missing. *)
 
 val report_expr : t -> Ast.expr -> (Source.Span.t -> Diagnostic.t) -> unit
+(** [report_expr st e diagnostic] is [report_at] with the span of [e]. *)
+
+(** {1 Places in the source} *)
 
 val operator_span : _ Ast.node -> Source.Span.t
-(** Where the operator of an expression or an assignment that has one is. *)
+(** [operator_span node] is where the operator of an expression or an assignment
+    is, such as the `+` of `a + b`. It raises if [node] has none. *)
 
 val closing_brace : _ Ast.node -> Source.Span.t option
-(** Of a block. [None] where it is missing. *)
+(** [closing_brace block] is where the brace at the end of [block] is, or [None]
+    if it is missing. *)
 
 val macro_span : Ast.expr_macro -> Source.Span.t
+(** [macro_span macro] is where the name of [macro] is. *)
 
 val node_span : _ Ast.node -> Source.Span.t
-(** From the first token to the last. One with no token is missing, and has the
-    span of what it is missing from. *)
+(** [node_span node] is from the first token of [node] to the last. A node with
+    no token is missing from the source, and gets the span of what it is missing
+    from. *)
 
 val expr_span : Ast.expr -> Source.Span.t
-(** As {!node_span}. *)
+(** [expr_span e] is [node_span] for an expression. *)
+
+(** {1 Typed expressions} *)
 
 val typed : Source.Span.t -> Typed.expr_kind -> Ty.t -> Typed.expr
+(** [typed span kind ty] is the typed expression [kind], of the type [ty]. *)
 
 val invalid : Source.Span.t -> Typed.expr
-(** What stands for an expression that has been reported. *)
+(** [invalid span] stands for an expression that has been reported. Its type is
+    [Error], which agrees with every type, so nothing around it is reported
+    because of it. *)
 
 val reject : t -> Ast.expr -> (Source.Span.t -> Diagnostic.t) -> Typed.expr
-(** Report about an expression, and give {!invalid}. *)
+(** [reject st e diagnostic] reports [diagnostic] with the span of [e], and is
+    [invalid] there. It is how most of the checker ends on a mistake:
+
+    {[
+    reject st e (fun span -> Errors.not_a_pointer span ty)
+    ]} *)

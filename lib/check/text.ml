@@ -18,6 +18,9 @@ let width_of element =
   | 32 -> Bits32
   | _ -> failwith "a character of another width"
 
+(* The units of a character, for the encoding of that width. It is written as
+   bytes, with the first byte the highest, and the bytes of each unit are then
+   put together. *)
 let encoded width character =
   let buffer = Buffer.create 4 in
   let size =

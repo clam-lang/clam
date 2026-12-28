@@ -6,7 +6,8 @@ let failure at = function
   | Error (Constant.Undefined undefined) -> [ { at; undefined } ]
   | Ok _ | Error (Not_constant | Already_reported) -> []
 
-(* Of an operation, unless one of its operands is what fails. *)
+(* The failures of an operation. If an operand has one, that is the mistake, and
+   the operation is not looked at: in `(1 / 0) + 1` only the `/` is reported. *)
 let first operands own = match operands with [] -> own () | _ :: _ -> operands
 
 let known e =
@@ -16,6 +17,7 @@ let known e =
 
 let constant e = Result.to_option (Constant.eval e)
 
+(* An operation such as `x / 0`, which has no value but is sure to fail. *)
 let with_one_known ty op ~lhs ~rhs ~at =
   Constant.undefined_with ty op ~lhs ~rhs
   |> Option.map (fun undefined -> { at; undefined })
@@ -103,7 +105,9 @@ and sequence = function
   | In_array { place = p; _ } -> place p
   | In_slice e | At_pointer e -> expr e
 
-(* The length of a slice is not known here. *)
+(* The bounds of `xs[low..high]`. [high] can be at most the length, and [low] at
+   most [high] if that is known: `ys[3..2]` fails for every slice `ys`. The length
+   of a slice is not known here. *)
 and part base low high ~at =
   let length =
     match base with

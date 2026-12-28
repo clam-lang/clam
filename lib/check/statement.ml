@@ -194,7 +194,39 @@ let attributes_before = function
   | Stmt_decl _ | Stmt_defer _ -> []
   | s -> stmt_attributes s
 
-(* What a `break` or a `continue` can name. *)
+(* What a `break` or a `continue` can name, and what is deferred when it does.
+
+   Both are lists in the [context] of a statement, with the innermost first. This
+   is a program with a jump out of two of them:
+
+     void done(int x) {}
+
+     int f(int n) {
+         outer: loop {
+             defer done(1);
+             switch (n) {
+                 case 0:
+                     defer done(2);
+                     break outer;
+                 default:
+                     break;
+             }
+             n -= 1;
+         }
+         return n;
+     }
+
+   At the `break outer;` the context is
+
+     enclosing    switch                 outer
+                  outside: [ done(1) ]   outside: [ ]
+     deferred     [ done(2); done(1) ]
+
+   where "outside" is [deferred_outside], what was deferred already when the loop
+   or the `switch` was entered. Leaving it does not run those. So
+
+     break;          leaves the switch, and runs done(2)
+     break outer;    leaves the loop, and runs done(2), then done(1) *)
 
 type kind = Loop of { next : Flow.point } | Switch_
 
@@ -233,6 +265,14 @@ let inside label ~name kind ~leave context =
     next = Another_statement;
   }
 
+(* The context of a deferred statement. It runs at the exits of its block, so
+   there is nothing in it that a jump could leave but the loops inside it. Those
+   around it are kept only to say why a jump is wrong:
+
+     loop {
+         defer { break; }        cannot leave a deferred statement
+         break;
+     } *)
 let inside_deferred context =
   let outside =
     match context.within with
@@ -267,7 +307,8 @@ let rejected_jump st s diagnostic =
   invalid_stmt st s
 
 (* What is deferred inside the loop or `switch` that a jump leaves or continues
-   runs before the jump. *)
+   runs before the jump. [deferred_outside] is the end of the list
+   [context.deferred], so what is before that end is what is inside. *)
 let jump_to (st : State.t) context s { deferred_outside; _ } point jump :
     Typed.stmt list =
   let rec inside deferred =
@@ -459,7 +500,10 @@ and body_of st context ~of_ s =
 and block st context b =
   stmts st context ~ends:(closing_brace b) (Block.stmts b)
 
-(* All of a block. [ends] is what shows its end. *)
+(* All of a block. [ends] is what shows its end. A `defer` takes the rest of the
+   block with it, as it changes what each exit there does:
+
+     a; defer d; b; c;        stmt a, then defer d ~rest:[ b; c ] *)
 and stmts st context ~ends = function
   | [] -> []
   | Stmt_defer s :: rest -> defer st context ~ends s rest
@@ -468,7 +512,9 @@ and stmts st context ~ends = function
       let first = stmt st { context with next = Another_statement } s in
       first @ stmts st context ~ends rest
 
-(* [rest] is what comes after it in its block. *)
+(* [rest] is what comes after the `defer` in its block. It is checked with the
+   deferred statement in the context, where each exit finds it. The end of the
+   block is an exit too. *)
 and defer st context ~ends s rest =
   report_all st
     (Interface.Annotation.attributes (stmt_attributes (Stmt_defer s)));
@@ -548,8 +594,21 @@ and loop st context ~name s : Typed.stmt_kind =
   Typed.Loop { label; body }
 
 (* What a loop does on each iteration. What it assigns to may have been assigned
-   to when an iteration starts. [check] ends where control goes back to the
-   start. *)
+   to when an iteration starts, so what is known of that is forgotten. [check]
+   ends where control goes back to the start.
+
+   The four loops differ in where the condition is, and where `continue` goes:
+
+     while           do              for             loop
+     ------------    ------------    ------------    ------------
+     condition       body            condition       body
+     body            next:           body
+                     condition       next:
+                                     step
+
+   [next] is the point that a `continue` goes to. Where it has no line, that is
+   the start of the loop, and nothing more is learned there. Every `break` and every
+   condition that fails goes to [leave]. {!Flow} has a drawing of a `while`. *)
 and in_loop : 'k. State.t -> context -> name:string option -> 'k node -> _ =
  fun st context ~name s check ->
   let label = new_label st in
@@ -561,7 +620,10 @@ and in_loop : 'k. State.t -> context -> name:string option -> 'k node -> _ =
   Flow.arrive st.flow leave;
   loop
 
-(* The loop is left where the condition fails, and goes on where it holds. *)
+(* The loop is left where the condition fails, and goes on where it holds. One on
+   `true` is not left here, so this needs no `return` after the loop:
+
+     int wait() { while (true) {} } *)
 and loop_while (st : State.t) leave condition
     ({ holds; fails } : Expression.outcomes) =
   if not (Constant.is_true condition) then (
@@ -569,6 +631,21 @@ and loop_while (st : State.t) leave condition
     Flow.goto st.flow leave);
   Flow.go_on st.flow holds
 
+(* Control comes to a clause from the operand, with what is known at [start], or
+   from the end of the clause before it:
+
+              switch (n)                   start
+            /     |      \
+        case 0  case 1  no label is for it
+          |       |        |
+        body ---> body     |               falls through
+                  |        |
+                break      |               goto leave
+                   \       |
+                    +------+               arrive leave
+
+   The line on the right is there only for a `switch` with no `default` that need
+   not cover every value: one on an integer, and not one on an enum. *)
 and switch st context ~name s : Typed.stmt_kind =
   let label = new_label st in
   let clauses = Switch_stmt.clauses s in

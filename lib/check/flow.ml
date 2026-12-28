@@ -13,6 +13,14 @@ type facts = {
 
 type point = int
 
+(* A path that jumps is in [waiting] until the check gets to where it leads:
+
+     goto t leave        waiting: leave has [a]
+     goto t leave        waiting: leave has [either a b]
+     arrive t leave      here is [either (either a b) here]
+
+   As only the join is kept, a point costs the same for one `break` as for a
+   thousand. *)
 type t = {
   mutable here : facts;
   mutable waiting : facts Points.t;  (** what holds at each [goto], joined *)
