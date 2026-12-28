@@ -654,7 +654,7 @@ What starts with one of those keywords is a type whatever the scan finds, since 
 
 Scans start at a statement, after a `(` and at an operand. No scan starts inside what another one looked at, only inside what it skipped. `lib/parser/test/nesting_test.ml` parses 20,000 levels of each form that never closes.
 
-**A chain of casts is the exception.** At the first `(T)` of `(T)(U)(V)x` the parser looks past all that follow it, and at `(U)` it does so again. So such a chain costs time quadratic in its length, unless only a type can be in the parentheses, as in `(int)`.
+**A chain of casts is looked at once.** At the first `(T)` of `(T)(U)(V)x` the parser looks past all that follow it, and finds that the `x` makes it a cast. The same `x` makes `(U)` and `(V)` casts, so `Expr.paren_neutral` passes that on to the operand (`~shown:true`). At `(U)` the parser then only looks for the end of the type.
 
 A type inside a type counts as a level of nesting, as in the parser. Past the limit there is no type, so a scan uses a bounded amount of stack.
 

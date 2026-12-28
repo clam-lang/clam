@@ -71,6 +71,48 @@ let%expect_test "what is never closed is looked at once" =
     t:1:100016: error: expected `]`, found the end of the file
     |}]
 
+(* What parsing allocates grows with the steps it takes and, unlike the time,
+   is the same in every run. *)
+let words_to_parse src =
+  let tokens = (Lexer.run src).tokens in
+  let before = Gc.minor_words () in
+  ignore (Parser.parse_file tokens);
+  Gc.minor_words () -. before
+
+let%expect_test "a chain of casts is looked at once" =
+  let growth name chain =
+    let words n =
+      words_to_parse (Format.asprintf "int a = %s;" (chain (repeat n)))
+    in
+    Format.printf "%s: %s@." name
+      (if words 4000 < 3. *. words 2000 then "linear" else "more than linear")
+  in
+  growth "(T)(T)x" (fun repeat -> repeat "(T)" ^ "x");
+  growth "(T)(T){ 1 }" (fun repeat -> repeat "(T)" ^ "{ 1 }");
+  growth "(T)(T)(int)x" (fun repeat -> repeat "(T)" ^ "(int)x");
+  growth "(T)(U*)(T)(U*)x" (fun repeat -> repeat "(T)(U*)" ^ "x");
+  growth "(f(a))(f(a))x" (fun repeat -> repeat "(f(a))" ^ "x");
+  growth "(T[0 0])(T[0 0])x" (fun repeat -> repeat "(T[0 0])" ^ "x");
+  growth "(T)(T)(x)" (fun repeat -> repeat "(T)" ^ "(x)");
+  growth "(T)(T)-x" (fun repeat -> repeat "(T)" ^ "-x");
+  growth "(T)(T)(1)" (fun repeat -> repeat "(T)" ^ "(1)");
+  growth "(T)((T)(1))" (fun repeat -> repeat "(T)(" ^ "1" ^ repeat ")");
+  growth "(T)(T)" (fun repeat -> repeat "(T)");
+  [%expect
+    {|
+    (T)(T)x: linear
+    (T)(T){ 1 }: linear
+    (T)(T)(int)x: linear
+    (T)(U*)(T)(U*)x: linear
+    (f(a))(f(a))x: linear
+    (T[0 0])(T[0 0])x: linear
+    (T)(T)(x): linear
+    (T)(T)-x: linear
+    (T)(T)(1): linear
+    (T)((T)(1)): linear
+    (T)(T): linear
+    |}]
+
 (* Wrapping the left operand must not move what was read before it. *)
 let%expect_test "long chains of operators parse cleanly" =
   let n = 50_000 in
