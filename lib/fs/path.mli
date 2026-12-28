@@ -1,9 +1,17 @@
 (** A path in the filesystem, absolute or relative, after Rust's [std::path].
     Nothing here looks at the filesystem: {!Fs} does.
 
-    A path has no empty or [.] components and no trailing slash, so two ways of
-    writing one path are equal: [./a//b/] is [a/b]. [..] is kept, since what it
-    means depends on symlinks. *)
+    A path has one way to be written, so that equal paths have equal texts. It
+    has no empty component, no [.] and no slash at the end:
+
+    {v
+    of_string "./a//b/"     a/b
+    of_string ""            .       the same as here
+    of_string "a/../b"      a/../b
+    v}
+
+    [..] is kept. If `a` is a symbolic link, `a/..` is the directory above what
+    it leads to, so only the filesystem knows what [a/../b] is. *)
 
 type t
 
@@ -19,32 +27,53 @@ val compare : t -> t -> int
 module Map : Map.S with type key = t
 
 val join : t -> t -> t
-(** The second path, taken from the first: the second alone if it is absolute.
-*)
+(** [join directory path] is [path], taken from [directory]: [lib/a.clm] from
+    [/src] is [/src/lib/a.clm]. An absolute [path] stays as it is. *)
 
 val ( / ) : t -> string -> t
-(** {!join} with a path written out. *)
+(** [directory / text] is [join directory (of_string text)]. *)
+
+(** {1 The parts of a path}
+
+    {v
+    path              parent      file_name     file_stem     extension
+    lib/a.test.ml     lib         a.test.ml     a.test        ml
+    lib               .           lib           lib           None
+    .bashrc           .           .bashrc       .bashrc       None
+    a/..              a           None          None          None
+    .  and  /         None        None          None          None
+    v} *)
 
 val parent : t -> t option
-(** The directory it is in: {!here} for a relative path of one component, and
+(** [parent path] is the directory that [path] is in, which is [path] without
+    its last component. It is {!here} for a relative path of one component, and
     [None] for {!here} and [/]. *)
 
 val file_name : t -> string option
-(** The last component, unless there is none or it is [..]. *)
+(** [file_name path] is the last component. It is [None] if there is none, or if
+    it is [..]. *)
 
 val file_stem : t -> string option
-(** The file name without what follows its last dot, unless that dot starts it:
-    [a.test] for [a.test.ml], and the whole of [.bashrc]. *)
+(** [file_stem path] is the file name without what follows its last dot. A dot
+    that starts the name does not count, as in [.bashrc]. *)
 
 val extension : t -> string option
-(** What follows that dot: [ml] for [a.test.ml]. *)
+(** [extension path] is what follows the last dot of the file name, without the
+    dot. It is [None] where [file_stem] is the whole name. *)
 
 val with_extension : string -> t -> t
-(** With this extension in place of the one it has, or added if it has none. A
-    path with no {!file_name} stays as it is. *)
+(** [with_extension extension path] is [path] with [extension] in place of the
+    one it has, or added if it has none. [extension] is given without a dot:
+    [with_extension "c"] gives [lib/a.c] for [lib/a.clm]. A path with no
+    {!file_name} stays as it is. *)
 
 val without_extension : t -> t
+(** [without_extension path] is [lib/a] for [lib/a.clm]. *)
 
 val strip_prefix : prefix:t -> t -> t option
-(** The path from a directory that it is in. Whole components are compared:
-    [ab/c] is not in [a]. *)
+(** [strip_prefix ~prefix path] is [path] as it is written from the directory
+    [prefix], or [None] if it is not in [prefix]. [lib/a.clm] from [lib] is
+    [a.clm], and [lib] from itself is {!here}.
+
+    Whole components are compared, so [ab/c] is not in [a]. A relative path is
+    never in an absolute one, nor the other way round. *)

@@ -1,3 +1,12 @@
+(* Finds the tokens of a text whose lines are joined already ([Splice]). [Lexer]
+   calls two of the rules here in turn, until [token] gives [End]:
+
+     trivia    goes past white space and comments, and notes each comment
+     token     reads one token
+
+   The other rules read a part of a token. [block_comment], [string], [char] and
+   [raw] go on after an opening quote or sign until the closing one. The others
+   measure how much of a wrong number is right, for its message. *)
 {
 open Source
 
@@ -7,6 +16,8 @@ type state = {
   mutable comments : Span.t list;  (** newest first *)
 }
 
+(* What [token] found. [Skip] is for something that it reported and that no
+   token stands for, such as a lone [#]. *)
 type scanned = Tok of Token.kind | Skip | End
 
 let report st = Diagnostics.report st.diagnostics
@@ -15,9 +26,11 @@ let comment st start stop = st.comments <- Span.make start stop :: st.comments
 let lexeme_span lexbuf =
   Span.make (Lexing.lexeme_start lexbuf) (Lexing.lexeme_end lexbuf)
 
+(* From [start] to the end of what was read last. *)
 let from start lexbuf = Span.make start (Lexing.lexeme_end lexbuf)
 let text st span = Span.text st.src span
 
+(* Gives back the last [n] characters, so that they are read again. *)
 let retreat lexbuf n =
   let p = lexbuf.Lexing.lex_curr_p in
   lexbuf.Lexing.lex_curr_pos <- lexbuf.Lexing.lex_curr_pos - n;
@@ -51,6 +64,7 @@ let empty_char st span =
     (Diagnostic.error ~label:"expected a character" span
        "empty character constant")
 
+(* [c] together with the prefix of another encoding, as in [cu8"text"]. *)
 let undecided_prefix st span prefix =
   let other = prefix |> String.split_on_char 'c' |> String.concat "" in
   report st
@@ -96,6 +110,8 @@ let unterminated_raw st span =
     (Diagnostic.error ~label:"missing closing backtick" span
        "unterminated raw identifier")
 
+(* A character for a message: a byte that is not printable is given by its
+   number, as [\x00]. *)
 let show_char s =
   if String.length s = 1 && (s.[0] < ' ' || s.[0] > '~') then
     Format.asprintf "\\x%02X" (Char.code s.[0])
@@ -112,8 +128,17 @@ let unexpected_character st span s =
     (Diagnostic.error ?label:(unexpected_character_label s) span
        (Format.asprintf "unexpected character `%s`" (show_char s)))
 
-(* Why a number is wrong, given how much of its start is a valid constant,
-   and how much of that is not its suffix. *)
+(* Why a number is wrong. [valid] is the length of the longest valid constant
+   that it starts with, and [body] is that of its digits, without a suffix:
+
+     number    valid              body             the problem
+     1_000     1  (1)             1  (1)           digits are separated with '
+     0b102     4  (0b10)          4  (0b10)        invalid digit
+     1e        1  (1)             1  (1)           no digit in the exponent
+     10uu      3  (10u)           2  (10)          invalid suffix [uu]
+
+   The suffix is all that follows [body], and not only what follows [valid], so
+   that the message shows it as it is written. *)
 let number_problem s ~valid ~body =
   let rest = String.drop valid s in
   let starts prefix =
@@ -149,10 +174,13 @@ let invalid_number st span s ~label =
   report st
     (Diagnostic.error ~label span (Format.asprintf "invalid number `%s`" s))
 
+(* A word as a keyword, if it is one, or as a name. *)
 let ident s =
   match Token.keyword s with Some keyword -> keyword | None -> Token.Ident (Name s)
 }
 
+(* The names of C23's grammar for constants (6.4.4). [dseq] and [hseq] are
+   digits that a single quote can separate, as in 1'000. *)
 let digit = ['0'-'9']
 let nondigit = ['a'-'z' 'A'-'Z' '_']
 let ident_char = nondigit | digit
@@ -178,6 +206,7 @@ let hex_float = hex_prefix (hex_fraction | hseq) bin_exponent
 let dec_suffix = ['f' 'l' 'F' 'L'] | "df" | "dd" | "dl" | "DF" | "DD" | "DL"
 let floating = dec_float dec_suffix? | hex_float ['f' 'l' 'F' 'L']?
 let number = integer | floating
+(* A number without a suffix, for [number_body]. *)
 let unsuffixed = decimal | octal | hexadecimal | binary | dec_float | hex_float
 let encoding = "u8" | 'u' | 'U' | 'L'
 let hash = '#' | "%:"
@@ -187,6 +216,7 @@ let utf8_multi =
   | ['\xE0'-'\xEF'] utf8_tail utf8_tail
   | ['\xF0'-'\xF7'] utf8_tail utf8_tail utf8_tail
 
+(* Goes past white space and comments, however many follow each other. *)
 rule trivia st = parse
   | [' ' '\t' '\r' '\n' '\x0B' '\x0C']+ { trivia st lexbuf }
   | "//" [^ '\n']*
@@ -199,11 +229,16 @@ rule trivia st = parse
         trivia st lexbuf }
   | "" { () }
 
+(* The rest of a comment, after its opening, whose span is [opener]. It has no
+   comments in it, as in C: the first closing sign ends it. *)
 and block_comment st opener = parse
   | "*/" { () }
   | [^ '*']+ | '*' { block_comment st opener lexbuf }
   | eof { unterminated_block_comment st opener }
 
+(* One token. Of the cases that match, ocamllex takes the one with the longest
+   text, and the first of those. So [<<=] is one token, and [1e] is no number
+   but a wrong one: the case for a number with letters after it is longer. *)
 and token st = parse
   | integer as s { Tok (Token.Int_const s) }
   | floating as s
@@ -315,7 +350,10 @@ and number_body = parse
   | unsuffixed { Lexing.lexeme_end lexbuf }
   | "" { 0 }
 
-(* The text after the opening quote, whose span has the prefix too. *)
+(* The rest of a string, after its opening quote. [opening] is the span of the
+   prefix and that quote. A string that does not end on its line is reported,
+   and its text is the rest of the line. A backslash keeps the character after
+   it, so that an escaped quote doesn't end the string. *)
 and string st prefix opening = parse
   | '"'
       { Token.String
@@ -325,7 +363,7 @@ and string st prefix opening = parse
       { unterminated_string st (from opening.Span.start lexbuf);
         Token.String { prefix; text = text st (from opening.Span.stop lexbuf) } }
 
-(* As for [string]. *)
+(* The rest of a character constant, as [string] reads that of a string. *)
 and char st prefix opening = parse
   | '\''
       { if Lexing.lexeme_start lexbuf = opening.Span.stop then
@@ -337,6 +375,9 @@ and char st prefix opening = parse
       { unterminated_char st (from opening.Span.start lexbuf);
         Token.Char_const { prefix; text = text st (from opening.Span.stop lexbuf) } }
 
+(* The rest of a raw identifier, after its opening backtick, which is at
+   [start]. One with no closing backtick is still a name if it starts with
+   one. *)
 and raw st start = parse
   | (name as s) '`' { Token.Name s }
   | '`'

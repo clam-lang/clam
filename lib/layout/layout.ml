@@ -19,9 +19,13 @@ let of_floating : Floating.t -> t = function
 
 let of_integer ty = scalar (Integer.width ty / 8)
 
+(* With the padding at the end, so that the next one after it in an array is
+   aligned. *)
 let whole { size; alignment } =
   { size = round_up size ~multiple:alignment; alignment }
 
+(* What the members so far, [before], are with [member] after them. Padding goes
+   between the two if [before] does not end at a multiple of its alignment. *)
 let after before member =
   let start = round_up before.size ~multiple:member.alignment in
   {
@@ -29,6 +33,8 @@ let after before member =
     alignment = Int.max before.alignment member.alignment;
   }
 
+(* What the members so far, [other], are with [member] in the same place, as in
+   a union. *)
 let beside other member =
   {
     size = Z.max other.size member.size;
@@ -38,12 +44,17 @@ let beside other member =
 let in_order members = List.fold ~init:nothing after members |> whole
 let in_one_place members = List.fold ~init:nothing beside members |> whole
 
+(* [packing] is the largest alignment that a member can have, as C's
+   `#pragma pack` gives it. It is [None] where nothing is packed. With 1, no
+   member has padding before it. *)
 let packed packing layout =
   let alignment =
     Option.fold ~none:layout.alignment ~some:(Int.min layout.alignment) packing
   in
   { layout with alignment }
 
+(* [known] has the layout of each struct that was asked for, so that one which
+   many others have in them is worked out once. *)
 let of_type structs =
   let known = ref Body_id.Map.empty in
   let rec of_type : Ty.t -> t = function

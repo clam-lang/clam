@@ -24,7 +24,8 @@ let types target =
   definitions target
   |> List.mapi (fun index (name, ty) -> (Symbol.make id ~index name, ty))
 
-(* The names are the same on every target. *)
+(* The names and their order are the same on every target, so that the symbols
+   are too. *)
 let symbols =
   types Target.host
   |> List.map (fun (symbol, _) -> (Symbol.name symbol, symbol))

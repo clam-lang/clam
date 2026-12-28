@@ -1,13 +1,19 @@
+(** OCaml's [String], with a few functions that cut one, and with maps and sets
+    of strings. The functions raise [Invalid_argument] for a part that the
+    string does not have. *)
+
 include module type of Stdlib.String
 
 val take : int -> string -> string
-(** The first [n] characters. *)
+(** [take n s] is the first [n] characters of [s]: [take 2 "0x1F"] is ["0x"]. *)
 
 val drop : int -> string -> string
-(** What follows the first [n] characters. *)
+(** [drop n s] is [s] without its first [n] characters: [drop 2 "0x1F"] is
+    ["1F"]. *)
 
 val slice : start:int -> stop:int -> string -> string
-(** The characters from [start] up to [stop], which is not included. *)
+(** [slice ~start ~stop s] is the characters of [s] from [start] up to [stop],
+    which is not included: [slice ~start:1 ~stop:3 "total"] is ["ot"]. *)
 
 module Map : Stdlib.Map.S with type key = string
 module Set : Stdlib.Set.S with type elt = string

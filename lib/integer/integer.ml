@@ -56,6 +56,9 @@ let position = function
 let promoted ty =
   match rank ty with Char | Short -> int | Int | Long | Long_long -> ty
 
+(* C's usual arithmetic conversions, C23 6.3.1.8. An unsigned type wins against
+   a signed one, unless that has a higher rank and every value of the unsigned
+   one. If it only has the higher rank, both become its unsigned type. *)
 let wider a b =
   let higher, lower =
     if position (rank a) >= position (rank b) then (a, b) else (b, a)

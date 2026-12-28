@@ -1,9 +1,17 @@
 open Source
 
 (* [origin.(i)] is where [text.[i]] is in the source; a last entry holds the
-   source's length. [None] when the source has no splice. *)
+   source's length. Where `ab` is split into `a`, a backslash, a newline and
+   `b`:
+
+     text      a  b
+     index     0  1  2
+     origin    0  3  4
+
+   [None] when the source has no backslash, and so no splice. *)
 type t = { text : string; origin : int array option }
 
+(* The number of bytes of the splice at [i], if there is one. *)
 let splice_length src i =
   let at j c = j < String.length src && src.[j] = c in
   if not (at i '\\') then None
@@ -31,6 +39,8 @@ let remove src =
 
 let text t = t.text
 
+(* The end of a span is one after its last character, and not where the next one
+   is: a splice between the two would be in the span otherwise. *)
 let span t (sp : Span.t) =
   match t.origin with
   | None -> sp
