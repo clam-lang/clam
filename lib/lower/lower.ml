@@ -347,13 +347,6 @@ let coerce st from into (value : Core.rvalue) =
   | _ when ty from = ty into -> pure value
   | _ -> retyped st (ty into) value
 
-(* Statements that go to [failed] where the check fails, and what does it. *)
-let or_fail st failed search failure ~at : Core.stmt list =
-  [
-    made st (Labeled (failed, [ made st search ]));
-    made st (Fail { failure; at = position st at });
-  ]
-
 (* Only the selected side is evaluated. *)
 let select st condition ~then_ ~else_ =
   let* condition = condition in
@@ -589,7 +582,8 @@ and to_enum st into (inner : Typed.expr) enumerators ~at =
   in
   let search = Core.Switch { value; cases; default = failed } in
   let+ () =
-    emit st.supply (Labeled (found, or_fail st failed search No_enumerator ~at))
+    emit st.supply
+      (Labeled (found, Block.or_fail st failed search No_enumerator ~at))
   in
   Core.Cast (ty into, value)
 
@@ -831,60 +825,6 @@ let continue label exits =
   | Some label -> label
   | None -> failwith "a `continue` of a `switch`"
 
-let rec breaks label body = List.exists (stmt_breaks label) body
-
-and stmt_breaks label ({ kind; _ } : Core.stmt) =
-  match kind with
-  | Break target -> target = label
-  | Switch { cases; default; _ } ->
-      default = label || List.exists (fun (_, target) -> target = label) cases
-  | If { then_; else_; _ } -> breaks label then_ || breaks label else_
-  | Loop { body; _ } | Labeled (_, body) | Block body -> breaks label body
-  | Declare _ | Assign _ | Read_volatile _ | Write_volatile _ | Call _ | Fail _
-  | Return _ ->
-      false
-
-(* A block that can be left early, if anything in it does so. *)
-let labeled st label body =
-  if breaks label body then [ made st (Labeled (label, body)) ] else body
-
-(* Whether something can point to it. *)
-let lasts ({ kind; _ } : Core.local) =
-  match kind with Variable _ -> true | Temporary -> false
-
-let rec declares body = List.exists stmt_declares body
-
-and stmt_declares ({ kind; _ } : Core.stmt) =
-  match kind with
-  | Declare (local, _)
-  | Read_volatile (local, _)
-  | Call { result = Some local; _ } ->
-      lasts local
-  | Labeled (_, body) -> declares body
-  | Call { result = None; _ }
-  | Assign _ | Write_volatile _ | If _ | Loop _ | Break _ | Switch _ | Fail _
-  | Block _ | Return _ ->
-      false
-
-(* The statements of a function, a loop, an arm of an `if` or a block. A block at
-   the end of them ends where they do, so it is not needed. *)
-let scope body : Core.stmt list =
-  match List.rev body with
-  | { Core.kind = Block last; _ } :: before -> List.rev_append before last
-  | _ -> body
-
-(* A block, if anything is declared in it. Its only use is to say how long that
-   lasts. *)
-let block st body =
-  let body = scope body in
-  if declares body then [ made st (Block body) ] else body
-
-(* Statements that end by leaving the block. *)
-let leaving st label body : Core.stmt list =
-  match List.rev body with
-  | { Core.kind = Break _ | Return _; _ } :: _ -> body
-  | _ -> body @ [ made st (Break label) ]
-
 let leave_unless st label condition =
   stmts
     (let* condition = condition in
@@ -914,10 +854,11 @@ let rec stmt st exits ({ kind; span } : Typed.stmt) : Core.stmt list =
   | Return { value = None; deferred } ->
       stmts st exits deferred @ [ made st (Return (Constant nothing)) ]
   | Return { value = Some e; deferred } -> return_value st exits e deferred
-  | Block body -> block st (stmts st exits body)
+  | Block body -> Block.block st (stmts st exits body)
   | If { header; then_; else_ } ->
       let leave = label st.supply in
-      block st (labeled st leave (chain st exits leave header then_ else_))
+      Block.block st
+        (Block.labeled st leave (chain st exits leave header then_ else_))
   | While { label; header = h; body } ->
       let before leave = leave_unless st leave (header st h) in
       loop st exits label ~before ~body ~after:(fun _ -> [])
@@ -932,7 +873,7 @@ let rec stmt st exits ({ kind; span } : Typed.stmt) : Core.stmt list =
         | Some c -> leave_unless st leave (condition st c)
       in
       let after _ = stmts st exits step in
-      block st (init @ loop st exits label ~before ~body ~after)
+      Block.block st (init @ loop st exits label ~before ~body ~after)
   | Loop { label; body } ->
       let nothing _ = [] in
       loop st exits label ~before:nothing ~body ~after:nothing
@@ -949,7 +890,7 @@ and stmts st exits list = List.concat_map (stmt st exits) list
    deeper than a C compiler takes. *)
 and chain st exits leave h then_ else_ : Core.stmt list =
   let condition = header st h in
-  let then_ = scope (stmts st exits then_) in
+  let then_ = Block.scope (stmts st exits then_) in
   let choose then_ else_ =
     Build.stmts
       (let* condition = condition in
@@ -958,8 +899,8 @@ and chain st exits leave h then_ else_ : Core.stmt list =
   match else_ with
   | [ { Typed.kind = If { header; then_ = next; else_ }; span } ] ->
       let rest = chain (within st span) exits leave header next else_ in
-      choose (leaving st leave then_) [] @ rest
-  | _ -> choose then_ (scope (stmts st exits else_))
+      choose (Block.leaving st leave then_) [] @ rest
+  | _ -> choose then_ (Block.scope (stmts st exits else_))
 
 (* What is deferred can change what the value was computed from. *)
 and return_value st exits e deferred =
@@ -980,10 +921,13 @@ and loop st exits around ~before ~body ~after : Core.stmt list =
   let continue = label st.supply in
   let before_declared, before = hoisted (before leave) in
   let exits = add around { leave; continue = Some continue } exits in
-  let body = labeled st continue (stmts st exits body) in
+  let body = Block.labeled st continue (stmts st exits body) in
   let after_declared, after = hoisted (after leave) in
   before_declared @ after_declared
-  @ [ made st (Loop { label = leave; body = scope (before @ body @ after) }) ]
+  @ [
+      made st
+        (Loop { label = leave; body = Block.scope (before @ body @ after) });
+    ]
 
 (* Each clause has a block around the ones before it and the [Switch], and its
    body comes after that block:
@@ -1011,7 +955,7 @@ and switch st exits around h clauses otherwise : Core.stmt =
               Build.stmts (bind_payload st union bound))
         in
         let declared, body = hoisted (stmts st exits body) in
-        { entry; cases; declared; body = block st (bound @ body) })
+        { entry; cases; declared; body = Block.block st (bound @ body) })
       clauses
   in
   let default, unmatched =
@@ -1037,7 +981,7 @@ and switch st exits around h clauses otherwise : Core.stmt =
   let dispatched =
     match unmatched with
     | None -> [ made st dispatch ]
-    | Some at -> or_fail st default dispatch No_case ~at
+    | Some at -> Block.or_fail st default dispatch No_case ~at
   in
   let enter inner { entry; body; _ } =
     made st (Labeled (entry, inner)) :: body
@@ -1078,7 +1022,7 @@ let function_ st
     =
   ignore (global st symbol);
   let params = List.map (param st) params in
-  let body = scope (stmts st Labels.empty body) in
+  let body = Block.scope (stmts st Labels.empty body) in
   { symbol; params; result = ty result; body; span; closing_brace }
 
 let variable st ({ symbol; value; span } : Typed.variable) : Core.variable =
