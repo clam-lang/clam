@@ -792,6 +792,7 @@ C23 has no modules. This section replaces translation units and linkage (5.1.1.1
 ```
 module-declaration:
     module identifier module-ascription(opt) { declaration-list(opt) }
+    module identifier module-ascription ;
     module identifier ( functor-parameter-list ) module-ascription(opt) { declaration-list(opt) }
     module identifier ( functor-parameter-list ) module-ascription ;
     module identifier module-ascription(opt) = module-expression ;
@@ -839,9 +840,10 @@ module-type-path:
     module-path :: identifier
 ```
 
-- The forms of *module-declaration* declare a module, a functor, a functor without its body, a module bound to a *module-expression*, a module type, and a module type bound to a *module-type*.
+- The forms of *module-declaration* declare a module, a module without its body, a functor, a functor without its body, a module bound to a *module-expression*, a module type, and a module type bound to a *module-type*.
 - `module a = b::c;` and `module type A = B;` are aliases. The new name denotes the same module or module type, and replacing it with the full path of that module or module type never changes the meaning of a program.
 - The *module-path* of `module a = b::c;` sees only what is above the declaration: the modules declared there and the names that a *using-declaration* there brings in. What the `.clmi` declares is above everything in the `.clm`. If the module declares the first name of the path only further down, the path is an error, even where a `using module` above brings in that name. This rule is provisional.
+- The same holds for a path that names a module type, wherever it is written, so a module type cannot contain itself. The types that a module type mentions can be declared below it, as any type can.
 - *module-switch* is given in section 10.
 - A functor application appears only as the *module-expression* of a module binding, and each argument is a *module-path*. Whether to allow an application inside a path or as an argument is to be decided during implementation.
 - Modules are in one name space and module types in another, both separate from ordinary identifiers. A module, a module type and a variable may have the same name. A module is named only before `::` or in a *module-expression*, and a module type only in a *module-ascription*, a *functor-parameter* or a `module type` declaration.
@@ -875,7 +877,7 @@ A module type lists declarations that a module must provide. It is written in on
 
 - A path names a declared module type.
 - `{ ... }` is a module type written in place.
-- `S<N = T>` is the module type `S` with its abstract type `N` defined as `T`. `N` must be declared abstract in `S`. Several types are given as `S<N1 = T1, N2 = T2>`.
+- `S<N = T>` is the module type `S` with its abstract type `N` defined as `T`. `N` must be declared abstract in `S`. Several types are given as `S<N1 = T1, N2 = T2>`. `T` is looked up where it is written, and does not see the names that `S` declares.
 
 In a module type:
 
@@ -884,6 +886,7 @@ In a module type:
 - A `constexpr` declaration with its value defines a constant that users of the module can see.
 - A variable declared with no initializer is a variable that users can read and assign. The module defines it.
 - A module binding, such as `module tcp = #include "net/tcp";`, makes that module a member that users can name.
+- `module m : S;` declares a member `m` with the module type `S`, and not which module it is. The module defines it in any way, and what it defines is checked against `S`. This form is an error outside a module type.
 - In a `.clmi`, what the interface defines in full (a type with its definition, a constant, a module binding) is not written again in the `.clm`. What it only declares (an abstract type, a function, a variable) is defined there.
 - The same holds for every module type: what it defines in full is supplied to each module whose body is ascribed to it, as in `module m : S { ... }`, and is not written again there.
 - A struct, union, enum or enum union body in a module type gives each ascribed module its own type, different from that of every other module ascribed to the same module type, as in OCaml.
@@ -899,7 +902,7 @@ In a module type:
 - As in OCaml, a `.clmi` or a module type must not declare a type twice, even when one of the declarations is abstract.
 - The check follows OCaml. For each declaration in `S`, `m` must provide an entity of the same name and kind:
   - for an abstract type, a type with the same number of type parameters;
-  - for a function or a variable, a definition with the same type;
+  - for a function or a variable, a definition with the same type. An `extern` one satisfies a declaration with or without `extern`, and any other only one without. For a `.clmi` and its `.clm`, `extern` must be on both or on neither;
   - for a functor, a functor with the same parameters whose result matches the declared module type;
   - for a nested module with a module type, a module that matches it.
 - In `module m : S { ... }`, a type with its definition, a constant and a module binding in `S` are supplied by `S` and are not checked.
