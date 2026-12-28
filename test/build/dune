@@ -1,3 +1,11 @@
+; Cmdliner quotes a word in an error only if it cannot style it, so the terminal is
+; the same everywhere.
+
+(env
+ (_
+  (env-vars
+   (TERM dumb))))
+
 (cram
  (deps %{bin:clam} %{bin:clamc}))
 

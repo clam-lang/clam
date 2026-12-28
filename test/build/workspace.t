@@ -66,7 +66,7 @@ A directory of the workspace that is in no package is as the root:
   [2]
   $ clam run -p 3
   Usage: clam run [--help] [OPTION]… [FILE]
-  clam: option -p: invalid package name `3`: a name starts with a letter, and
+  clam: option '-p': invalid package name `3`: a name starts with a letter, and
         has only letters, digits, `-`, and `_`
   [124]
   $ clam run -p one one/src/main.clm

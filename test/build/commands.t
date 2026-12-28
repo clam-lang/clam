@@ -112,7 +112,7 @@ What follows `--` is given to the program:
   $ clam run echo.clm --
   $ clam run echo.clm one
   Usage: clam run [--help] [OPTION]… [FILE]
-  clam: too many arguments, don't know what to do with one
+  clam: too many arguments, don't know what to do with 'one'
   [124]
   $ clam build echo.clm -- one
   Usage: clam build [--help] [OPTION]… [FILE]
