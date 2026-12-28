@@ -17,33 +17,22 @@ int main() {
 
 (* Git *)
 
-type outcome = Succeeded | Failed
-
-(* Only its errors are shown, if anything is. *)
-type errors = Shown | Hidden
-
 let run_git git directory errors args =
   Fs.in_directory directory @@ fun () ->
-  let null = Unix.openfile "/dev/null" [ O_RDWR; O_CLOEXEC ] 0 in
-  Fun.protect ~finally:(fun () -> Unix.close null) @@ fun () ->
-  let stderr = match errors with Shown -> Unix.stderr | Hidden -> null in
-  let pid = Programs.start git args ~stdin:null ~stdout:null ~stderr in
-  match Unix.waitpid [] pid with
-  | _, WEXITED 0 -> Succeeded
-  | _, (WEXITED _ | WSIGNALED _ | WSTOPPED _) -> Failed
+  Process.run_quietly (At git) args ~errors
 
 (* A package can be used without git, so it need not be installed. *)
 let make_repository directory =
-  match Programs.find "git" with
+  match Process.find_on_path "git" with
   | None -> Ok ()
   | Some git -> (
       let git = Path.join (Fs.working_directory ()) git in
       match run_git git directory Hidden [ "rev-parse" ] with
-      | Succeeded -> Ok ()
-      | Failed -> (
+      | Exited 0 -> Ok ()
+      | Exited _ | Killed_by _ -> (
           match run_git git directory Shown [ "init"; "--quiet" ] with
-          | Succeeded -> Ok ()
-          | Failed -> Error (Git_failed directory)))
+          | Exited 0 -> Ok ()
+          | Exited _ | Killed_by _ -> Error (Git_failed directory)))
 
 let ignores_target text =
   String.split_on_char '\n' text
