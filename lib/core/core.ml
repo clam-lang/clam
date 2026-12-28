@@ -40,11 +40,19 @@ and slot = { ty : ty; access : Qualifier.access }
 
 and signature = { params : ty list; result : ty; is_variadic : bool }
 
-type local = { index : int; name : string option; slot : slot }
-(** [index] is unique in a function. [name] is for people, and only what has one
-    in the source has it. Only a parameter can be `const`: another local can get
-    its first value from an [Assign], and `Check` has seen to it that the
-    program has no other to what is `const`. *)
+type local = { index : int; kind : local_kind; slot : slot }
+(** [index] is unique in a function. Only a parameter can be `const`: another
+    local can get its first value from an [Assign], and `Check` has seen to it
+    that the program has no other to what is `const`. *)
+
+and local_kind =
+  | Variable of string option
+      (** Something can point to it, and it can be written at any time. The name
+          is for people: a parameter can have none, and the array of a slice
+          literal has none. *)
+  | Temporary
+      (** gets its value once each time it is declared, before it is read, and
+          nothing points to it *)
 
 type global =
   | Native of Symbol.t

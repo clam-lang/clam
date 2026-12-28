@@ -85,6 +85,21 @@ let%expect_test "a condition is evaluated on each iteration" =
     }
     |}]
 
+let%expect_test "a temporary in a condition is declared on each iteration" =
+  show "bool f(int n) { while (f(n) && n > 1) {} return true; }";
+  [%expect
+    {|
+    bool f(int n) {
+      l1: loop {
+        bool %3 = f(n);
+        bool %4;
+        if (%3) { %4 = n > 1; } else { %4 = false; }
+        if (%4) {} else { break l1; }
+      }
+      return true;
+    }
+    |}]
+
 let%expect_test "an int as a condition is compared with zero" =
   show "int f(int n) { if (n) return !n ? 1 : 2; else return 3; }";
   [%expect

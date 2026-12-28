@@ -135,8 +135,11 @@ let pp_global naming ppf = function
   | Header_macro name ->
       Format.fprintf ppf "header::%s" name
 
-let pp_local naming ppf ({ index; name; _ } : local) =
-  match name with
+let local_name ({ kind; _ } : local) =
+  match kind with Variable name -> name | Temporary -> None
+
+let pp_local naming ppf ({ index; _ } as local : local) =
+  match local_name local with
   | None -> Format.fprintf ppf "%%%d" index
   | Some name when is_repeated name naming ->
       Format.fprintf ppf "%s%%%d" name index
@@ -467,7 +470,7 @@ let pp_variable naming ppf ({ symbol; slot; value; _ } : variable) =
 
 let pp_function module_ globals ppf ({ symbol; params; result; body; _ } : fn) =
   let locals = params @ declared body in
-  let names = List.filter_map (fun ({ name; _ } : local) -> name) locals in
+  let names = List.filter_map local_name locals in
   let naming =
     Repeated
       {

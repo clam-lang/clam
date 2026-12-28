@@ -28,7 +28,7 @@ let const ty = { ty; access = Qualifier.read_only }
 let volatile ty =
   { ty; access = { Qualifier.full_access with volatility = Volatile } }
 
-let nine slot : local = { index = 9; name = None; slot }
+let nine slot : local = { index = 9; kind = Temporary; slot }
 let long : Integer.t = Ranked (Long, Signed)
 let integer ty value : constant = Integer_value { ty; value = Z.of_int value }
 let number ty value = Constant (integer ty value)

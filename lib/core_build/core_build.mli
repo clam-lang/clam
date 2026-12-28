@@ -33,10 +33,10 @@ val within : supply -> Source.Span.t -> supply
 
 val span : supply -> Source.Span.t
 val fresh : supply -> int
-val local : supply -> string option -> Core.slot -> Core.local
+val variable : supply -> string option -> Core.slot -> Core.local
 
 val temporary : supply -> Core.ty -> Core.local
-(** A local with no name. It must get its value once, before it is read. *)
+(** It must get its value once, before it is read. *)
 
 val label : supply -> Core.label
 
@@ -60,11 +60,12 @@ val emit : supply -> Core.stmt_kind -> unit t
 val of_stmts : Core.stmt list -> unit t
 
 val if_ : supply -> Core.operand -> then_:unit t -> else_:unit t -> unit t
-(** What a side declares without a value is declared in front instead, so that
-    an unnamed array lasts as long as the block it is written in. *)
+(** A variable that a side declares without a value is declared in front
+    instead, so that the array of a slice literal lasts as long as the block it
+    is written in. *)
 
 val hoisted : Core.stmt list -> Core.stmt list * Core.stmt list
-(** The declarations without a value, and the rest. *)
+(** The declarations of variables without a value, and the rest. *)
 
 (** {1 Values}
 
