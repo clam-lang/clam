@@ -3,13 +3,17 @@ open Grammar_intf
 module C = Cst
 
 module Make (E : EXPR) (D : DECL) = struct
-  (* Bracket suffixes read in C order within a run, so what comes before a
-     suffix matters. *)
+  (* The suffix before the one that is read. Bracket suffixes read in C order
+     within a run, so a qualifier between two of them, `int[3] const [4]`, is
+     reported. And a type that ends in parameters is a function. *)
   type previous = Bracket | Parameters | Neither
   type seen = No_params | Some_params
   type length = Sized | Unsized
   type tag = Rejected | Accepted
   type suffixes = { qualifier : Token.t option; last : previous }
+
+  (* [qualifier] is one of the type itself: the `const` of `int* const`, and not
+     that of `const int*`. *)
   type read = { qualifier : Token.t option; kind : type_kind }
 
   let native_tag st ~keyword =
@@ -284,6 +288,8 @@ module Make (E : EXPR) (D : DECL) = struct
 
   let first a b = match a with Some _ -> a | None -> b
 
+  (* What a type is, from whether it had a tag that was rejected and from the
+     last of its suffixes. *)
   let kind_of tag last =
     match (tag, last) with
     | Rejected, _ -> Rejected_tag
@@ -453,7 +459,12 @@ module Make (E : EXPR) (D : DECL) = struct
 
   (* A keyword that starts a declaration or a statement is taken to come
      after a `}` that is missing, unless it is a storage class that by its
-     layout goes with the members, the first of which is at [first]. *)
+     layout goes with the members, the first of which is at [first].
+
+       type S = struct {
+           int x;
+           static int y;     in line with `x`: a member, and `static` is wrong
+       static int z;         further left: the struct ended before this *)
   and members_end st ~first =
     at st Token.RBrace || at_eof st
     || recovery_keyword (nth st 0)
@@ -543,7 +554,11 @@ module Make (E : EXPR) (D : DECL) = struct
     finish st m C.Alignas
 
   (* [qualifier] is that of the type so far. An array has the one of its
-     elements, and any other suffix makes a type with none. *)
+     elements, and any other suffix makes a type with none:
+
+       const int          const
+       const int[3]       const
+       const int[3]*      none, as the pointer can change *)
   and suffixes st ~previous ~qualifier =
     match (nth st 0, nth st 1) with
     | Token.Star, _ ->

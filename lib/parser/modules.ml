@@ -3,6 +3,8 @@ open Grammar_intf
 module C = Cst
 
 module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
+  (* These two say which forms are complete without a body: only a functor with
+     a module type, `module f(p : S) : T;`. *)
   type parameters = Functor | Not_functor
   type ascribed = Ascribed | Unascribed
 
@@ -313,6 +315,8 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     | Token.Ident _, Token.LParen, Token.Ident _, Token.Colon -> true
     | _ -> false
 
+  (* What another language writes here: reported, and skipped to the end of the
+     declaration. *)
   let rejected_to_end st report =
     let m = open_ st in
     report st;
@@ -320,6 +324,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     skip_until st ~stop:stmt_end;
     finish st m C.ErrorTree
 
+  (* `a::b` or `f(a)`. *)
   let path_or_application st =
     let m = open_ st in
     module_path st;
@@ -473,6 +478,12 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     | Not_functor, (Ascribed | Unascribed) -> module_without_body st);
     advance st
 
+  (* What follows the name, the parameters and the module type of a module:
+
+       module m { ... }          a body
+       module m = e;             a module expression
+       module f(p : S) : T;      nothing, for a functor defined elsewhere
+       module m e;               a module expression with its `=` missing *)
   let definition st ~parameters ~ascribed =
     match nth st 0 with
     | Token.LBrace -> module_body st
@@ -509,6 +520,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     skip_until st ~stop:stmt_end;
     finish st m C.ErrorTree
 
+  (* The `{a, b}` of `using m::{a, b};`. *)
   let using_names st =
     let m = open_ st in
     delimited st ~skip:skip_expected_name ~emptiness:Not_empty

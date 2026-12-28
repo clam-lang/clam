@@ -3,6 +3,8 @@ open Machinery
 type shape = Type_only | Name_like | Call_like
 type scanned = { stop : int; shape : shape }
 
+(* The shape of a type made of two parts, as `f(x)` of `f` and `x`. If one part
+   can only be a type, so can the whole: `f(int)` is no call. *)
 let join a b =
   match (a, b) with
   | Type_only, (Type_only | Name_like | Call_like)
@@ -10,6 +12,10 @@ let join a b =
       Type_only
   | Call_like, (Name_like | Call_like) | Name_like, Call_like -> Call_like
   | Name_like, Name_like -> Name_like
+
+(* The functions below each take the position where something may start. They
+   give the position after it, or [None] when what is there cannot be a part of
+   a type. *)
 
 let only_a_type stop = { stop; shape = Type_only }
 
@@ -63,7 +69,7 @@ let array_suffix st position =
           if holds_range st (position + 1) ~close then None
           else Some { stop = close + 1; shape = Name_like })
 
-(* A run of arithmetic type keywords. *)
+(* A run of arithmetic type keywords, as `unsigned long`. *)
 let rec basic st position =
   match kind_at st position with
   | Token.Bitint ->
@@ -146,6 +152,17 @@ and type_args st ~depth position =
       | Token.Comma -> type_args st ~depth (stop + 1)
       | _ -> None)
 
+(* What follows a type and makes another of it, one suffix at a time. For
+   `T(a)[2]* x` the type grows like this:
+
+     T           stop 1   Name_like
+     T(a)        stop 4   Call_like
+     T(a)[2]     stop 7   Call_like
+     T(a)[2]*    stop 8   Type_only
+     `x` is no suffix, so this is the type
+
+   A suffix that starts and goes wrong, as the `(1)` of `f(1)`, makes the whole
+   no type, and not a shorter one. *)
 and suffixes st ~depth ({ stop; shape } as scanned) =
   match (kind_at st stop, kind_at st (stop + 1)) with
   | (Token.Star | Token.Question), _ ->
@@ -178,7 +195,7 @@ and suffix st ~depth ~shape = function
   | Some { stop; shape = added } ->
       suffixes st ~depth { stop; shape = join shape added }
 
-(* At a `(`. *)
+(* At a `(`: parameters, up to and with the `)`. *)
 and params st ~depth position =
   match kind_at st (position + 1) with
   | Token.RParen -> Some { stop = position + 2; shape = Call_like }
