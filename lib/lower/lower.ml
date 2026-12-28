@@ -2,71 +2,17 @@ module Build = Core_build
 module Symbols = Symbol.Map
 open Build
 open Lower_type
-
-type values = Interface.value Symbols.t
-
-type state = {
-  module_ : Symbol.Module_id.t;
-  next_index : int ref;  (** of a symbol *)
-  values : values;
-  lines : Source.Lines.t;
-  supply : Build.supply;
-      (** for the part of the source that is being lowered *)
-  locals : Core.local Symbols.t ref;
-  structs : Ty.structs;
-  used : values ref;  (** the top-level names used so far *)
-  arrays : Core.variable list ref;
-      (** what the slices in the values of variables point to, the last first *)
-}
+open State
 
 type sequence =
   | In_array of { array : Core.place; length : int }
   | In_slice of Core.place
   | At_pointer of Core.place  (** which has no length *)
 
-let position st (span : Source.Span.t) =
-  Source.Lines.position st.lines span.start
-
-let within st span = { st with supply = Build.within st.supply span }
-
-let bind st symbol slot =
-  let local = Build.variable st.supply (Some (Symbol.name symbol)) slot in
-  st.locals := Symbols.add symbol local !(st.locals);
-  local
-
-let global_of symbol (value : Interface.value) : Core.global =
-  match value.linkage with
-  | Native -> Native symbol
-  | C_symbol -> C_symbol (Symbol.name symbol)
-  | C_header { name; params; _ } -> (
-      match value.kind with
-      | Function _ -> Header_function { name; param_types_in_c = params }
-      | Variable held | Expression { slot = held; gives = Place } ->
-          Header_variable { name; slot = slot held }
-      | Expression { gives = Value; _ } -> Header_macro name
-      | Constant _ -> failwith "a constant has no symbol")
-
-let use st symbol =
-  match Symbols.find_opt symbol st.values with
-  | None -> failwith "a symbol with no declaration"
-  | Some value ->
-      st.used := Symbols.add symbol value !(st.used);
-      value
-
-let global st symbol = global_of symbol (use st symbol)
-
-let pointer_to_function st symbol : Core.constant =
-  let value = use st symbol in
-  match value.kind with
-  | Function called ->
-      Function { global = global_of symbol value; signature = signature called }
-  | Variable _ | Constant _ | Expression _ ->
-      failwith "a pointer to what is not a function"
-
 (* A macro that stands for an expression is a function to [Check], which gives
    its value, or a pointer to its place. *)
 let call_by_name st symbol args result : Core.stmt_kind =
-  let value = use st symbol in
+  let value = use_global st symbol in
   match (value.kind, args) with
   | Expression { slot = held; gives = Place }, [] ->
       let root : Core.root =
@@ -88,48 +34,6 @@ let call_by_name st symbol args result : Core.stmt_kind =
   | Expression _, _ :: _ -> failwith "arguments for an expression of C's"
   | (Function _ | Variable _ | Constant _), _ ->
       Call { result; callee = Constant (pointer_to_function st symbol); args }
-
-(* A module's variable, and what it holds. *)
-let global_variable st symbol =
-  match use st symbol with
-  | { kind = Variable held; _ } as value -> (global_of symbol value, slot held)
-  | { kind = Function _ | Constant _ | Expression _; _ } ->
-      failwith "the place of what is not a variable"
-
-let variable_place st symbol : Core.place =
-  match Symbols.find_opt symbol !(st.locals) with
-  | Some local -> place_of_local local
-  | None ->
-      let global, slot = global_variable st symbol in
-      { root = Global { global; slot }; projections = [] }
-
-(* What a member holds, or the payload of a case. *)
-let adt_member_slot st id ({ index; _ } : Typed.member) =
-  let member : Ty.member = List.nth (Ty.all_members st.structs id) index in
-  slot member.slot
-
-let member_slot st (outer : Core.ty) m =
-  match outer with
-  | Adt id -> adt_member_slot st id m
-  | Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
-  | Abstract _ | Array _ | Slice _ ->
-      failwith "a member of another type"
-
-let member_projection st outer m : Core.projection =
-  Member { member = member m; slot = member_slot st outer m }
-
-let member_place st place m =
-  project place [ member_projection st (Core_type.of_place place).ty m ]
-
-(* The type of the tag of an enum union. *)
-let tag_of st (t : Ty.t) =
-  match t with
-  | Enum_union id -> (
-      match Ty.Body_id.Map.find_opt id st.structs with
-      | Some (Cases { tag; _ }) -> tag
-      | Some (Members _ | Alternatives _) | None ->
-          failwith "an enum union with no cases")
-  | _ -> failwith "the tag of another type"
 
 let use operand : Core.rvalue = Use operand
 let constant_value value : Core.rvalue = Use (Constant value)
@@ -295,21 +199,8 @@ let text (t : Ty.t) units : Core.rvalue =
            ~length:(Core.Constant (constant_size (List.length units))))
   | _ -> failwith "a string literal of another type"
 
-let new_symbol st name =
-  let index = !(st.next_index) in
-  st.next_index := index + 1;
-  Symbol.make st.module_ ~index name
-
 let address_of_variable global slot : Core.static =
   Address_of { root = Variable { global; slot }; projections = [] }
-
-(* The address of a variable for an array that the program gives no name. Its own
-   name is a number, which no name in a program is. *)
-let new_array st slot value =
-  let symbol = new_symbol st (string_of_int (Build.fresh st.supply)) in
-  let span = Build.span st.supply in
-  st.arrays := { symbol; slot; value; span } :: !(st.arrays);
-  address_of_variable (Native symbol) slot
 
 (* The address of what the projection leads to from what is at this one. *)
 let part_of (address : Core.static) projection : Core.static =
@@ -364,7 +255,7 @@ let rec constant st (into : Core.ty) : Typed.constant -> Core.static = function
       let value_of (_, ({ slot; _ } : Ty.member)) =
         constant st (ty (Ty.drop_outer_restrict slot.ty))
       in
-      let values = List.map2 value_of (Ty.members st.structs id) values in
+      let values = List.map2 value_of (members st id) values in
       Aggregate (Make_struct (into, values))
   | Union_value { member = m; value } ->
       let id = adt_id into in
@@ -398,7 +289,7 @@ and first_of st (element : Core.slot) : Typed.elements -> Core.static = function
       in
       let length = List.length values in
       let held = { element with ty = Array { element = element.ty; length } } in
-      let array = new_array st held value in
+      let array = address_of_variable (new_array st held value) held in
       part_of array (Element (constant_index 0))
   | Starting_at first -> address st first
   | Text_units units -> (
@@ -455,8 +346,6 @@ let coerce st from into (value : Core.rvalue) =
   | Use (Constant (Null _)) -> pure (constant_value (Null (ty into)))
   | _ when ty from = ty into -> pure value
   | _ -> retyped st (ty into) value
-
-let made st kind : Core.stmt = Build.stmt st.supply kind
 
 (* Statements that go to [failed] where the check fails, and what does it. *)
 let or_fail st failed search failure ~at : Core.stmt list =
@@ -1250,39 +1139,22 @@ let header (value : Interface.value) =
 let run ~(interface : Interface.t) ~file ~text
     ({ module_; next_index; functions; variables; structs } : Typed.t) : Core.t
     =
-  let lines = Source.Lines.of_text text in
-  let counter = Build.counter () in
-  let next_index = ref next_index in
-  let locals = ref Symbols.empty in
-  let used = ref Symbols.empty in
-  let arrays = ref [] in
-  let start span =
-    {
-      module_;
-      next_index;
-      values = interface.values;
-      lines;
-      supply = Build.supply counter span;
-      locals;
-      structs;
-      used;
-      arrays;
-    }
-  in
+  let shared = State.create module_ ~interface ~structs ~text ~next_index in
   let adts = Body_id.Map.mapi adt structs in
   let variables =
-    List.map (fun (v : Typed.variable) -> variable (start v.span) v) variables
+    List.map
+      (fun (v : Typed.variable) -> variable (start shared v.span) v)
+      variables
   in
-  let arrays = List.rev !arrays in
+  let arrays = State.arrays shared in
   let functions =
-    List.map (fun (f : Typed.fn) -> function_ (start f.span) f) functions
+    List.map (fun (f : Typed.fn) -> function_ (start shared f.span) f) functions
   in
+  let used = Symbols.bindings (State.used shared) in
   let imports =
-    Symbols.bindings !used
+    used
     |> List.filter_map (fun (symbol, value) -> import symbol value)
     |> List.append (List.map import_array arrays)
   in
-  let headers =
-    Symbols.bindings !used |> List.filter_map (fun (_, value) -> header value)
-  in
+  let headers = List.filter_map (fun (_, value) -> header value) used in
   { file; adts; imports; headers; variables = arrays @ variables; functions }
