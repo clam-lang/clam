@@ -555,6 +555,21 @@ name = "hello"
 
 The name is that of the executable. It starts with a letter and has only letters, digits, `-` and `_`. There are no other keys yet, and one that is not known is an error, so that a misspelt key is not ignored. A manifest rather than a convention alone marks where a package starts, and is where its libraries and dependencies can be named later.
 
+A workspace is a directory whose `clam.toml` lists packages below it, after cargo's:
+
+```toml
+[workspace]
+members = ["examples/calc", "examples/life"]
+```
+
+- Every member is built in the workspace's directory, with its files in `target/NAME` there, from wherever the command is given. So two members cannot have the same name.
+- In a member, a command takes that package. Elsewhere in the workspace, `clam check` and `clam build` take every member, and `clam run` is an error if there is more than one. `-p NAME` chooses one, anywhere in the workspace.
+- `members` has only paths, and no patterns such as `examples/*`, so that one that is misspelt is an error.
+- A package below a workspace that does not list it is on its own, with its own `target`. In cargo it is an error. This way one that does not compile yet can be left out without a key for that.
+- A manifest is of a package or of a workspace, and not of both.
+
+`clam run` gives the program what follows `--`, as in cargo.
+
 ## Build modes
 
 There are three, as in Zig:

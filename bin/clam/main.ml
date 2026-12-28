@@ -162,25 +162,55 @@ let settings_from directory settings =
     build_dir = Option.map absolute settings.build_dir;
   }
 
-(* A package is built in its own directory, so that its build is the same from
-   each directory in it. *)
-let build_package goal settings ~output =
+(* A package is built in the root of its project, so that its build is the same
+   from each directory in it. *)
+let build_package goal settings ~output (project : Project.t)
+    (package : Project.package) =
   let here = Fs.working_directory () in
-  let ({ root; manifest } : Project.t) =
-    Project.find ~from:here |> or_fail Project.pp_error
-  in
   let tools = find_tools () in
   let output = Option.map (Path.join here) output in
-  let name = Manifest.Name.to_string manifest.package.name in
-  Fs.in_directory root (fun () ->
+  let name = Manifest.Name.to_string package.name in
+  Fs.in_directory project.root (fun () ->
       build goal tools
         (settings_from here settings)
-        ~output ~name Project.main_file)
-  |> Result.map (Path.join root)
+        ~output ~name
+        (Project.main_file package))
+  |> Result.map (Path.join project.root)
 
-let build_program goal settings ~output = function
-  | Some file -> build_file goal settings ~output file
-  | None -> build_package goal settings ~output
+(* What a command is given. *)
+type program = File of Path.t | Packages of Manifest.Name.t option
+
+let find_project () =
+  Project.find ~from:(Fs.working_directory ()) |> or_fail Project.pp_error
+
+let select name project =
+  Project.select name project |> or_fail Project.pp_error
+
+let not_one_package what packages =
+  let message =
+    Format.asprintf
+      {|%s
+    = note: the workspace has %a
+    = help: choose one with `-p`|}
+      what Project.pp_names packages
+  in
+  raise (Failed message)
+
+(* An error in one package does not stop the others. *)
+let build_packages goal settings ~output project packages =
+  let reject option =
+    not_one_package
+      (Format.asprintf "`%s` can only be used with one package" option)
+      packages
+  in
+  if Option.is_some output then reject "-o";
+  if Option.is_some settings.build_dir then reject "--build-dir";
+  packages
+  |> List.map (build_package goal settings ~output:None project)
+  |> List.fold ~init:(Ok ()) (fun all result ->
+      match (all, result) with
+      | Ok (), Ok (_ : Path.t) -> Ok ()
+      | Error (), _ | _, Error () -> Error ())
 
 let reporting f =
   let fail message =
@@ -193,11 +223,24 @@ let reporting f =
   | exception Unix.Unix_error (error, _, file) ->
       fail (Format.asprintf "%s: %s" file (Unix.error_message error))
 
-let build_command goal () settings output file =
+(* Build the program and go on with [one], or with [several] if it is more than
+   one package. *)
+let build_program goal settings ~output ~one ~several = function
+  | File file -> build_file goal settings ~output file |> one
+  | Packages name -> (
+      let project = find_project () in
+      match select name project with
+      | [ package ] ->
+          build_package goal settings ~output project package |> one
+      | packages -> several project packages)
+
+let status_of = function Ok _ -> 0 | Error () -> failed
+
+let build_command goal () settings output program =
   reporting @@ fun () ->
-  match build_program goal settings ~output file with
-  | Ok _ -> 0
-  | Error () -> failed
+  build_program goal settings ~output program ~one:status_of
+    ~several:(fun project packages ->
+      build_packages goal settings ~output project packages |> status_of)
 
 (* As a shell reports it. *)
 let exit_status : Unix.process_status -> int = function
@@ -212,11 +255,13 @@ let execute program arguments =
   let _, status = Unix.waitpid [] pid in
   exit_status status
 
-let run_command arguments settings file =
+let run_command arguments settings program =
   reporting @@ fun () ->
-  match build_program Executable settings ~output:None file with
-  | Ok program -> execute program arguments
-  | Error () -> failed
+  build_program Executable settings ~output:None program
+    ~one:(function
+      | Ok program -> execute program arguments | Error () -> failed)
+    ~several:(fun _ packages ->
+      not_one_package "cannot tell which package to run" packages)
 
 let create_command create () name directory =
   reporting @@ fun () ->
@@ -284,14 +329,43 @@ let settings =
     const make $ Flags.include_paths $ Flags.defines $ verify $ library_paths
     $ libraries $ build_dir $ jobs $ detail)
 
-let file =
-  Arg.(
-    value & pos 0 some_path None
-    & info [] ~docv:"FILE"
-        ~doc:
-          "The root module of the program. Without it, the program is the \
-           package that the working directory is in, and its root module is \
-           `src/main.clm`.")
+let package_name =
+  let parse text =
+    Manifest.Name.of_string text
+    |> Option.to_result
+         ~none:
+           (`Msg
+              (Format.asprintf "invalid package name `%s`: %s" text
+                 Manifest.Name.rule))
+  in
+  let pp ppf name = Format.pp_print_string ppf (Manifest.Name.to_string name) in
+  Arg.conv (parse, pp)
+
+let program =
+  let file =
+    Arg.(
+      value & pos 0 some_path None
+      & info [] ~docv:"FILE"
+          ~doc:
+            "The root module of the program. Without it, the program is the \
+             package that the working directory is in, and its root module is \
+             `src/main.clm`. In a workspace and in none of its packages, it is \
+             each of them.")
+  in
+  let package =
+    Arg.(
+      value
+      & opt (some package_name) None
+      & info [ "p"; "package" ] ~docv:"NAME"
+          ~doc:"Take the package of the workspace that is named $(docv).")
+  in
+  let make file package =
+    match (file, package) with
+    | Some _, Some _ -> `Error (true, "`-p` cannot be used with a FILE")
+    | Some file, None -> `Ok (File file)
+    | None, name -> `Ok (Packages name)
+  in
+  Term.(ret (const make $ file $ package))
 
 let output =
   Arg.(
@@ -304,7 +378,7 @@ let build_cmd =
     (Cmd.info "build" ~doc:"Build a package, or the program whose root is FILE.")
     Term.(
       const (build_command Executable)
-      $ no_program_arguments $ settings $ output $ file)
+      $ no_program_arguments $ settings $ output $ program)
 
 let check_cmd =
   Cmd.v
@@ -314,7 +388,7 @@ let check_cmd =
           FILE, without making an executable.")
     Term.(
       const (build_command Check)
-      $ no_program_arguments $ settings $ const None $ file)
+      $ no_program_arguments $ settings $ const None $ program)
 
 let run_cmd =
   Cmd.v
@@ -323,7 +397,7 @@ let run_cmd =
          "Build a package, or the program whose root is FILE, run it and exit \
           as it does. If a signal stops it, the exit status is 128 and the \
           signal's number. What follows `--` is given to the program.")
-    Term.(const run_command $ const program_arguments $ settings $ file)
+    Term.(const run_command $ const program_arguments $ settings $ program)
 
 let name =
   Arg.(

@@ -1,6 +1,8 @@
 let show text =
   match Manifest.parse text with
-  | Ok manifest -> print_string (Manifest.print manifest)
+  | Ok (Package package) -> print_string (Manifest.print package)
+  | Ok (Workspace { members }) ->
+      List.iter (Format.printf "member %a@." Path.pp) members
   | Error error -> Format.printf "%a@." Manifest.pp_error error
 
 let%expect_test "a name" =
@@ -22,7 +24,7 @@ let%expect_test "an inline table" =
 
 let%expect_test "nothing" =
   show {||};
-  [%expect {| missing key `package` |}]
+  [%expect {| missing key `package` or `workspace` |}]
 
 let%expect_test "no name" =
   show {|[package]
@@ -112,3 +114,80 @@ let%expect_test "a number that is too large" =
 name = 99999999999999999999999
 |};
   [%expect {| a number is too large |}]
+
+let%expect_test "a workspace" =
+  show {|[workspace]
+members = ["a", "./b/c/"]
+|};
+  [%expect {|
+    member a
+    member b/c
+    |}]
+
+let%expect_test "a workspace with no members" =
+  show {|[workspace]
+members = []
+|};
+  [%expect]
+
+let%expect_test "no list of members" =
+  show {|[workspace]
+|};
+  [%expect {| missing key `workspace.members` |}]
+
+let%expect_test "a package and a workspace" =
+  show {|[package]
+name = "a"
+[workspace]
+members = ["b"]
+|};
+  [%expect {| `package` and `workspace` cannot be in the same file |}]
+
+let%expect_test "members that are a string" =
+  show {|[workspace]
+members = "a"
+|};
+  [%expect {| expected `workspace.members` to be an array |}]
+
+let%expect_test "a member that is a number" =
+  show {|[workspace]
+members = ["a", 1]
+|};
+  [%expect {| expected `workspace.members[1]` to be a string |}]
+
+let%expect_test "a member above the workspace" =
+  show {|[workspace]
+members = ["a/../../b"]
+|};
+  [%expect
+    {|
+    invalid `workspace.members[0]`: `a/../../b`
+        = note: a member is a directory below that of the workspace
+    |}]
+
+let%expect_test "a member with an absolute path" =
+  show {|[workspace]
+members = ["/a"]
+|};
+  [%expect
+    {|
+    invalid `workspace.members[0]`: `/a`
+        = note: a member is a directory below that of the workspace
+    |}]
+
+let%expect_test "the workspace as a member" =
+  show {|[workspace]
+members = ["."]
+|};
+  [%expect
+    {|
+    invalid `workspace.members[0]`: `.`
+        = note: a member is a directory below that of the workspace
+    |}]
+
+let%expect_test "an unknown key of a workspace" =
+  show {|[workspace]
+members = ["a"]
+exclude = ["b"]
+|};
+  [%expect {| unknown key `workspace.exclude` |}]

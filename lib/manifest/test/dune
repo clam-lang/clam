@@ -3,6 +3,6 @@
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx manifest)
+ (libraries stdx fs manifest)
  (preprocess
   (pps ppx_expect)))

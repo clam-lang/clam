@@ -58,12 +58,10 @@ A file can still be named, with or without a package:
   $ echo 'int main() { return 3; }' > hello/three.clm
   $ (cd hello && clam run three.clm)
   [3]
-  $ mkdir none && cd none
-  $ clam build
-  clam: cannot find `clam.toml` in `$TESTCASE_ROOT/none` or any directory above it
+  $ (cd / && clam build)
+  clam: cannot find `clam.toml` in `/` or any directory above it
       = help: name a file to build, or create a package with `clam init`
   [2]
-  $ cd ..
 
 Its name can be that of a command, or of the lock that a build takes:
 

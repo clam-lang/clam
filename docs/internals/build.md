@@ -20,11 +20,13 @@ A path here is a `Path.t` (`lib/fs`) from the command line on, and never a strin
 
 ## Packages
 
-Without a file, `clam check`, `clam build` and `clam run` take a package.
+Without a file, `clam check`, `clam build` and `clam run` take a package, or those of a workspace.
 
-- `Project.find` looks for a `clam.toml` in the working directory and then in each one above it, and `Manifest` (`lib/manifest`) reads it into records that have the shape of the file. `Decode` makes the reader of a table from its keys, over what `otoml` parses, so a new key is a field and a line there, and any key without one is an error. otoml keeps no positions, so only an error in the syntax has a line.
-- The build runs in the package's directory, whichever one the command was given in, so the paths in the ninja file and in errors are always the same. The paths in the command's options are made absolute first, as they are from where it was given. The program then runs in that directory too.
-- The build's files are in `target/NAME`, as for a file of that name.
+- `Project.find` looks for a `clam.toml` in the working directory and then in each one above it. If it is a package's, it looks further up for the first workspace, and takes that if the package is one of its `members`. The `Project.t` has the root, which is the directory of the workspace or of a package on its own, the packages in it and the one that the command was given in. `Project.select` chooses from them, with the name that `-p` gives.
+- All the members' manifests are read, also to build one of them, as two with one name would share a directory in `target`.
+- `Manifest` (`lib/manifest`) reads a `clam.toml` into records that have the shape of the file. `Decode` makes the reader of a table from its keys, over what `otoml` parses, so a new key is a field and a line there, and any key without one is an error. otoml keeps no positions, so only an error in the syntax has a line.
+- The build runs in the root, whichever one the command was given in, so the paths in the ninja file and in errors are always the same. The paths in the command's options are made absolute first, as they are from where it was given. The program then runs in that directory too.
+- The build's files are in `target/NAME`, as for a file of that name. Several packages are built one after another, each with its own ninja file, and an error in one does not stop the next.
 
 `clam new` and `clam init` are `Scaffold`. Both write what is missing of `src/main.clm`, a git repository, `target/` in `.gitignore` and `clam.toml`. There is no new repository inside another one, or without git. `clam.toml` is written last, so that `clam init` can be run again after a failure. `new` only differs in that the directory must not exist.
 
