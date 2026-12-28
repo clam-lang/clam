@@ -2,7 +2,14 @@ module G = Grace
 
 type file = { name : string; text : string; lines : Source.Lines.t }
 
+(* Grace takes a single byte after the last label of a line for its newline, and
+   does not draw it. So a last line that has no newline is given one, which is
+   after everything that a span covers and moves no position. *)
+let end_last_line text =
+  if String.ends_with ~suffix:"\n" text then text else text ^ "\n"
+
 let file ~name text =
+  let text = end_last_line text in
   { name = Path.to_string name; text; lines = Source.Lines.of_text text }
 
 (* Grace, the library that draws, finds the lines of its whole source again for
