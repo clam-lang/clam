@@ -25,8 +25,8 @@ type entity = {
 }
 
 and meaning =
-  | Same_everywhere
-  | Defined_at of place
+  | One_in_program
+  | Static_at of place
   | Expands_to of { text : string; uses : (string * place) list }
 
 and place = { file : Path.t; offset : int }

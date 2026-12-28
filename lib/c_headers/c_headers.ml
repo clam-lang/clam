@@ -458,15 +458,22 @@ let locate import symbol cursor =
 (* One that a header defines can differ for each list of headers. *)
 let is_internal cursor = Clang.linkage cursor = Internal
 
+let static_place cursor =
+  if is_internal cursor then
+    match place_of cursor with
+    | Some _ as place -> place
+    | None -> failwith "a static definition that is in no file"
+  else None
+
 let declared import cursor name ~params : C_include.entity =
   {
     headers = import.headers;
     name;
     params;
     meaning =
-      (if is_internal cursor then place_of cursor else None)
-      |> Option.fold ~none:C_include.Same_everywhere ~some:(fun place ->
-          C_include.Defined_at place);
+      (match static_place cursor with
+      | Some place -> Static_at place
+      | None -> One_in_program);
   }
 
 let from_header import cursor name ~params kind =
@@ -838,8 +845,8 @@ let rec internal_uses cursor =
     match Clang.kind cursor with
     | Reference ->
         let referenced = Clang.referenced cursor in
-        if is_function_or_variable referenced && is_internal referenced then
-          place_of referenced
+        if is_function_or_variable referenced then
+          static_place referenced
           |> Option.map (fun place -> (Clang.name referenced, place))
         else None
     | _ -> None
@@ -1035,7 +1042,7 @@ let probe_expansions entities =
     (fun i ({ name; meaning; _ } : C_include.entity) ->
       match meaning with
       | Expands_to _ -> probe_text (text_probe i) name
-      | Same_everywhere | Defined_at _ -> "")
+      | One_in_program | Static_at _ -> "")
     entities
   |> String.concat ""
 
@@ -1054,8 +1061,8 @@ let changed ~root ~path unit_ (entities : C_include.entity list) =
   in
   let is_changed i ({ name; meaning; _ } : C_include.entity) =
     match meaning with
-    | Same_everywhere -> false
-    | Defined_at own -> not (is_defined_at own name)
+    | One_in_program -> false
+    | Static_at own -> not (is_defined_at own name)
     | Expands_to { text; uses } ->
         let expansion = text_of_probe (text_probe i) valid in
         not
