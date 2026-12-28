@@ -326,8 +326,10 @@ So it never hides a function of the same name, or makes a name ambiguous. A macr
 | tell what a node is, and its name | `kind`, `name` | the `kind` of the `CXCursor`, `clang_getCursorSpelling`. For a string literal this is its text. |
 | read what a macro is written as, for its brackets | `tokens` | `clang_getCursorExtent`, `clang_tokenize`, `clang_getTokenSpelling` |
 | skip macros with parameters | `is_function_like` | `clang_Cursor_isMacroFunctionLike` |
+| print a definition with its macros replaced | `source` | `clang_getCursorPrettyPrinted` |
 | get a type | `type_`, `shape` | `clang_getCursorType`, then `clang_getPointeeType` and the like |
 | get what a name stands for | `referenced` | `clang_getCursorReferenced` |
+| print a definition with its macros replaced | `source` | `clang_getCursorPrettyPrinted` |
 | get the value of a variable's initializer | `integer_value`, `floating_value` | `clang_Cursor_Evaluate`, which is null if clang cannot fold it. Then `clang_EvalResult_getKind`, and by the kind `clang_EvalResult_isUnsignedInt` with `clang_EvalResult_getAsUnsigned` or `clang_EvalResult_getAsLongLong`, or `clang_EvalResult_getAsDouble`. |
 
 ## The C that we generate
@@ -416,8 +418,19 @@ In the C, an `Expression` is written as the macro's name. Its expansion is kept 
 Each import is read alone, but a module becomes one C file, where all of them meet. When a module uses more than one import, `C_headers.check_compatible` reads their headers together. These are errors of the module:
 
 - an error that clang finds there
-- a `static` function or variable that is then defined in another place
+- a `static` function or variable that is then defined in another place, or that then means something else
 - a macro that then has another expansion, or that uses such a `static`
+
+The second kind of `static` is one whose body has a macro that a header before it defines too. After `#define SIZE 7`, this is `return 7;` and not `return 4;`:
+
+```c
+#ifndef SIZE
+#define SIZE 4
+#endif
+static int room(void) { return SIZE; }
+```
+
+To find it, `changed` reads the headers of the import once more by themselves, and only if such a `static` is used. `same_definitions` compares the two definitions as clang prints them from its tree (`Clang.source`), where every macro is replaced. Then it compares each `static` and each type that they use. A struct that the header only declares is left out, as another header can complete it.
 
 What a header defines as `static` is a symbol for each list of headers, as its meaning can differ from one list to the next.
 

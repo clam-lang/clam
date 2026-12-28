@@ -120,6 +120,8 @@ type kind =
   | Reference
       (** an expression that is the name of something, as `ticks` in `ticks + 1`
       *)
+  | Type_reference
+      (** the name of a typedef or a tag in a type, as `Point` in `Point p;` *)
   | Wrapper
       (** parentheses, or a conversion that is not written, such as that of an
           array to a pointer *)
@@ -157,6 +159,12 @@ val tokens : unit_ -> cursor -> string list
 (** [tokens unit_ cursor] is the words that [cursor] is written as. Those of a
     macro start with its name: `#define LIMIT 10` gives [["LIMIT"; "10"]]. *)
 
+val source : cursor -> string
+(** [source cursor] is a declaration as C, with its body and with every macro
+    replaced. After `#define SIZE 7`, that of `static int area = SIZE;` is
+    `static int area = 7`. An enumerator that is used is only its name, whatever
+    its value. *)
+
 val definition : cursor -> cursor option
 (** [definition cursor] is the declaration that says what [cursor] is, wherever
     it is in the unit: that of a struct or an enum with the members, or that of
@@ -170,7 +178,8 @@ val parent : cursor -> cursor
 val equal : cursor -> cursor -> bool
 
 val referenced : cursor -> cursor
-(** [referenced cursor] is the declaration that a [Reference] names. *)
+(** [referenced cursor] is the declaration that a [Reference] or a
+    [Type_reference] names. *)
 
 val is_function_like : cursor -> bool
 (** [is_function_like cursor] is whether a [Macro] has parameters, as `SQUARE`

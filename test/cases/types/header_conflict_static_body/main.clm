@@ -1,0 +1,9 @@
+module size = #include "size.h";
+module room = #include "room.h";
+
+int main() {
+    return size::unit() + room::room() + room::by_function()
+        + room::by_enumerator() + room::by_variable() + room::area
+        + room::by_struct() + room::by_unnamed_struct() + room::by_typedef()
+        + room::BY_MACRO + room::same();
+}

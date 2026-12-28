@@ -1,0 +1,9 @@
+module io = #include "<stdio.h>";
+module first = #include "first.h";
+module second = #include "inner/second.h";
+
+int main() {
+    io::printf(c"%d %d %d %d\n", first::first(), second::second(),
+        second::second(), second::is_even(10) + second::is_hidden(nullptr));
+    return 0;
+}

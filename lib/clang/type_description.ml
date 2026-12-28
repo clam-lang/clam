@@ -103,6 +103,10 @@ module Types (F : Ctypes.TYPE) = struct
   let attributed_types = int_constant "CXTranslationUnit_IncludeAttributedTypes"
   let severity_warning = int_constant "CXDiagnostic_Warning"
   let severity_error = int_constant "CXDiagnostic_Error"
+
+  let anonymous_tag_locations =
+    int_constant "CXPrintingPolicy_AnonymousTagLocations"
+
   let storage_static = int_constant "CX_SC_Static"
   let storage_extern = int_constant "CX_SC_Extern"
   let non_null = int_constant "CXTypeNullability_NonNull"
@@ -122,6 +126,7 @@ module Types (F : Ctypes.TYPE) = struct
   let typedef_decl = int_constant "CXCursor_TypedefDecl"
   let macro_definition = int_constant "CXCursor_MacroDefinition"
   let reference = int_constant "CXCursor_DeclRefExpr"
+  let type_reference = int_constant "CXCursor_TypeRef"
   let asm_label = int_constant "CXCursor_AsmLabelAttr"
   let unexposed_expr = int_constant "CXCursor_UnexposedExpr"
   let paren_expr = int_constant "CXCursor_ParenExpr"
