@@ -1,0 +1,6 @@
+error: expected `]`, found the end of the file
+    ┌─ c_array_declarator_unclosed_at_end.clm:2:1
+  1 │  int a[4
+    │       -  ^ expected `]`
+    │       │
+    │       unclosed `[`

@@ -1,0 +1,25 @@
+// Only the bracket is reported, and what follows it is read as written.
+int top[4;
+int top_with_initializer[4 = { 1 };
+type Named[4 = int;
+type Members = struct {
+    int member[4;
+    int after;
+};
+void parameters(int a[4, int b);
+void last_parameter(int a[4);
+void locals() {
+    int local[4;
+    int initialized[4 = { 1 };
+    int second_pair[2][3;
+    int first_pair[2[3];
+    int both_pairs[2[3;
+    int list[4, b;
+    int no_length[;
+    int wrong_closer[4);
+    int no_semicolon[4
+    int[4 clam_order;
+    x = ;
+}
+void one_line() { int a[4; }
+int after;

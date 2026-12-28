@@ -4416,6 +4416,60 @@ int f(int n, ...);|xx};
     t:5:14: error: a function with `...` cannot be declared yet
     |}]
 
+let%expect_test
+    "only the length is read after a C array bracket that is not closed" =
+  parse "void f() { int a[4 = { 1 }; int b[2][3; } int c[4";
+  [%expect
+    {|
+    File
+      FnDecl
+        Type
+          TyBasic 'void'
+        'f'
+        ParamList '(' ')'
+        Block
+          '{'
+          VarDecl
+            Type
+              TyBasic 'int'
+            Variable
+              'a'
+              ErrorTree
+                '['
+                ELit '4'
+              '='
+              EBraced
+                '{'
+                InitItem
+                  ELit '1'
+                '}'
+            ';'
+          VarDecl
+            Type
+              TyBasic 'int'
+            Variable
+              'b'
+              ErrorTree
+                '['
+                '2'
+                ']'
+                '['
+                ELit '3'
+            ';'
+          '}'
+      VarDecl
+        Type
+          TyBasic 'int'
+        Variable
+          'c'
+          ErrorTree
+            '['
+            ELit '4'
+    t:1:20: error: expected `]`, found `=`
+    t:1:39: error: expected `]`, found `;`
+    t:1:50: error: expected `]`, found the end of the file
+    |}]
+
 let%expect_test "C declarators are reported" =
   parse
     {xx|char buf[4096];

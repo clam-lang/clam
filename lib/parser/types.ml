@@ -9,6 +9,7 @@ module Make (E : EXPR) (D : DECL) = struct
   type previous = Bracket | Parameters | Neither
   type seen = No_params | Some_params
   type length = Sized | Unsized
+  type closed = Closed | Unclosed
   type tag = Rejected | Accepted
   type suffixes = { qualifier : Token.t option; last : previous }
 
@@ -180,17 +181,9 @@ module Make (E : EXPR) (D : DECL) = struct
     c_array_declarator_error st ~brackets
       ~notes:[ Help "write the brackets in the type, after the `=`" ]
 
-  (* `name[3]`, `name[]`: C's declarator, after the name. What to write for
-     it depends on what is declared and on whether a length is given. *)
-  let c_array_declarator st declaring ~name =
-    let length = if nth st 1 = Token.RBracket then Unsized else Sized in
-    let first = position st in
-    let m = open_ st in
-    while at st Token.LBracket do
-      balanced st
-    done;
-    finish st m C.ErrorTree;
-    let brackets = { first; last = position st } in
+  (* What to write for C's declarator depends on what is declared and on
+     whether a length is given. *)
+  let c_array_declarator_with_help st declaring ~brackets ~length ~name =
     match (declaring, length) with
     | (Variable ty | Member ty), Sized ->
         sized_array_declarator st ~brackets ~ty ~name
@@ -199,6 +192,31 @@ module Make (E : EXPR) (D : DECL) = struct
     | Parameter ty, Unsized -> unsized_array_parameter st ~brackets ~ty ~name
     | Member ty, Unsized -> flexible_array_member st ~brackets ~ty ~name
     | Type_name, (Sized | Unsized) -> array_declarator_on_type_name st ~brackets
+
+  (* A bracket that is not closed is reported, and only its length is read. *)
+  let rec array_declarator_brackets st =
+    match (nth st 0, closing st (position st)) with
+    | Token.LBracket, Some _ ->
+        balanced st;
+        array_declarator_brackets st
+    | Token.LBracket, None ->
+        bracketed st E.constant_expr;
+        Unclosed
+    | _ -> Closed
+
+  (* `name[3]`, `name[]`: C's declarator, after the name. With a bracket that
+     is not closed there is nothing to respell, and that is the one error. *)
+  let c_array_declarator st declaring ~name =
+    let length = if nth st 1 = Token.RBracket then Unsized else Sized in
+    let first = position st in
+    let m = open_ st in
+    let closed = array_declarator_brackets st in
+    finish st m C.ErrorTree;
+    match closed with
+    | Closed ->
+        let brackets = { first; last = position st } in
+        c_array_declarator_with_help st declaring ~brackets ~length ~name
+    | Unclosed -> ()
 
   let storage_class_on_member st =
     error st ~label:"unexpected storage class"
