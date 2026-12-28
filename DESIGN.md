@@ -141,6 +141,7 @@ int_set::insert(&s, 5);
 ```
 
 - There is no separate system of bounds. The parameter's signature is the bound: the functor body may use exactly what the signature declares, and is checked against it at the definition, not at instantiation.
+- No compile-time constant depends on a functor's parameter, for now. `sizeof(elem::Key)` is an ordinary value in the body, and cannot be in the length of an array, the value of an enumerator, a `case` or a `static_assert`. A signature cannot ask for a constant without giving its value, so a container with an inline array of `cfg::SIZE` elements cannot be written. With such constants, either two types would be compared by the expressions in them, or an error could appear only at an application. Allowing a constant of the parameter by its name alone, as Rust's const generics do, can be added later and breaks no program.
 - A functor can have a signature on its result, with the parameters in scope: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`. This is how a functor hides its representation.
 - `SetOf<Key = elem::Key>` is `SetOf` with its abstract type `Key` made equal to `elem::Key`. It does the job of OCaml's `with type`, in the syntax of Rust's `Iterator<Item = u32>`.
 - A module type can be written by name, refined as above, or in place as `{ ... }`, which is OCaml's `sig ... end`.
