@@ -9,7 +9,9 @@ let suffix : Integer.t -> string = function
   | Ranked (Long_long, Signed) -> "LL"
   | Ranked (Long_long, Unsigned) -> "ULL"
 
-(* C has no negative constants, so the smallest of a type is written as a sum. *)
+(* C has no negative constants, only `-` and a constant. The smallest `int` would
+   be `-` and 2147483648, which is not an `int`, so it is written as
+   `(-2147483647 - 1)`. *)
 let pp_integer ppf ty value =
   let suffix = suffix ty in
   if Z.sign value >= 0 then Format.fprintf ppf "%a%s" Z.pp_print value suffix
@@ -17,7 +19,8 @@ let pp_integer ppf ty value =
     Format.fprintf ppf "(%a%s - 1)" Z.pp_print (Z.succ value) suffix
   else Format.fprintf ppf "(%a%s)" Z.pp_print value suffix
 
-(* In hexadecimal, which is exact. *)
+(* In hexadecimal, which is exact: `0.5f` is `(0x1p-1f)`. C has no literal for an
+   infinity or a NaN, which are calls of a builtin of the compiler. *)
 let pp_floating (ty : Floating.t) ppf value =
   let suffix =
     match ty with Float -> "f" | Double -> "" | Long_double _ -> "l"
@@ -40,7 +43,7 @@ let pp_string ppf text =
   Format.fprintf ppf "\"%a\"" (fun ppf -> String.iter (pp_char ppf)) text
 
 (* Hexadecimal escapes have no end of their own, so each unit is a literal,
-   and C joins them. *)
+   and C joins them: `u"hi"` is `u"" u"h" u"i"`. *)
 let pp_wide_units prefix ppf units =
   Format.fprintf ppf "%s\"\"" prefix;
   List.iter (Format.fprintf ppf " %s\"\\x%x\"" prefix) units
@@ -61,6 +64,8 @@ let binary_text = function
   | Compare op -> Operator.compare_text op
   | Floating_arith op -> Floating.operator_text op
 
+(* A qualifier comes before a type, as in `const int`, but after a pointer, as in
+   `int* const`. Before it, it would be about what the pointer points to. *)
 let rec pp_ty ppf = function
   | Void -> Format.pp_print_string ppf "void"
   | Bool -> Format.pp_print_string ppf "bool"

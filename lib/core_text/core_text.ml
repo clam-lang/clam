@@ -2,7 +2,8 @@ open Core
 module Names = Set.Make (String)
 
 (* A name that several things have is written with a number, so that a plain one
-   always means the only thing with that name. *)
+   always means the only thing with that name. In `x + y%1`, `x` is the only `x`
+   and there is another `y`. *)
 type naming =
   | Numbered  (** every one: what else has the name is not known *)
   | Repeated of repeated
@@ -55,8 +56,11 @@ let pp_abstract naming ppf symbol =
 
 type bracket = Fixed of int | Unknown_length
 
-(* The brackets after an element, the outermost first, as in Clam. A slice with
-   qualifiers of its own is an element, as they come after its brackets. *)
+(* The brackets after an element, the outermost first, as in Clam. `int[2][3]`
+   is an array of 2 arrays of 3, so it is [Fixed 2; Fixed 3] and `int`.
+
+   A slice with qualifiers of its own is an element, as they come after its
+   brackets. *)
 let rec bracketed ({ ty; access } as slot : slot) =
   match ty with
   | Array { element; length } ->
@@ -198,12 +202,21 @@ let pp_index naming ppf = function
 
 type written = { level : level; pp : Format.formatter -> unit }
 
-(* What a postfix operator comes after. *)
+(* What a postfix operator comes after. It needs parentheses if its own operator
+   is a prefix, as `*p[0]` is `*(p[0])` and not `( *p )[0]`. *)
 let pp_before_postfix ppf { level; pp } =
   match level with
   | Prefix -> pp_parenthesized (fun ppf () -> pp ppf) ppf ()
   | Postfix -> pp ppf
 
+(* The text grows with each projection. A [Deref] with a [Member] after it is
+   one arrow, so `p->next->count` is
+
+   {v
+   p                            the root
+   p->next                      Deref, Member next
+   p->next->count               Deref, Member count
+   v} *)
 let rec projected naming outer projections =
   let postfix format =
     Format.kdprintf (fun pp -> { level = Postfix; pp }) format
@@ -234,6 +247,7 @@ let pp_place naming ppf place = (written_place naming place).pp ppf
 
 (* Values *)
 
+(* `-1` and `&f` start with an operator. *)
 let constant_level = function
   | Integer_value { value; _ } when Z.sign value < 0 -> Prefix
   | Function _ -> Prefix
@@ -425,6 +439,7 @@ and pp_switch naming ppf value cases default =
 
 (* The module *)
 
+(* The names that are there more than once. *)
 let repeated names =
   let add (seen, repeated) name =
     if Names.mem name seen then (seen, Names.add name repeated)
@@ -433,6 +448,7 @@ let repeated names =
   let _, repeated = List.fold ~init:(Names.empty, Names.empty) add names in
   repeated
 
+(* Every local that is declared somewhere in the statements, for [repeated]. *)
 let rec declared stmts = List.concat_map declared_by stmts
 
 and declared_by ({ kind; _ } : stmt) =
@@ -468,6 +484,8 @@ let pp_variable naming ppf ({ symbol; slot; value; _ } : variable) =
   Format.fprintf ppf "%a %a = %a;" (pp_slot naming) slot (pp_symbol naming)
     symbol (pp_static naming) value
 
+(* A global is in the list of names once, however many globals have the name. So
+   a local `x` gets a number if there is a global `x`. *)
 let pp_function module_names globals ppf
     ({ symbol; params; result; body; _ } : fn) =
   let locals = params @ declared body in
@@ -508,6 +526,7 @@ let pp_adt_definition naming ppf { id; body; packing = _ } =
         (pp_members (pp_slot naming))
         payloads
 
+(* Of the imports, only what the module does not define itself is written. *)
 let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
   let globals = global_names imports in
   let adts =

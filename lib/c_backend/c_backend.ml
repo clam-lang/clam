@@ -1,9 +1,40 @@
 open Core
 
-(* Every name made here starts with `clam_`, so none is a C keyword or a C
-   symbol the program uses. *)
+(* Names
 
-(* The module's path tells apart two modules whose files have one name. *)
+   Every name made here starts with `clam_`, so none is a C keyword or a C
+   symbol the program uses. For
+
+   {v
+   extern int abs(int n);
+   type Pair = struct { int a; int b; };
+
+   int limit = 3;
+
+   int[2] f(Pair p, const char[] name) {
+       int count = abs(p.a);
+       return { count, limit };
+   }
+   v}
+
+   in `names.clm`, they are
+
+   {v
+   abs                 clam_extern_abs
+   Pair                struct clam_names_3db52073_Pair
+   its members a, b    clam_0, clam_1
+   limit               clam_names_3db52073_limit
+   int[2]              struct clam_array2_int
+   const char[]        struct clam_slice_const_char
+   p, name, count      clam_0_p, clam_1_name, clam_2_count
+   the result of abs   clam_3_tmp
+   v}
+
+   Array and slice types have no module in their names, as they are the same
+   types in every module. *)
+
+(* The module's path tells apart two modules whose files have one name:
+   `/a/m.clm` gives `m_e6f4e20d`, and `/b/m.clm` gives `m_75a66af8`. *)
 let pp_module ppf id =
   let hash = Symbol.Module_id.text id |> Digest.string |> Digest.to_hex in
   Format.fprintf ppf "%s_%s"
@@ -53,7 +84,16 @@ let helper_suffix : Integer.t -> string = function
   | Ranked (Long_long, Unsigned) -> "ullong"
 
 (* Part of the names of array and slice types, which are alike in every module.
-   Each kind of type starts in its own way, so no two types have one name. *)
+   Each kind of type starts in its own way, so no two types have one name:
+
+   {v
+   int[][]                       slice_slice_int
+   const int*[2]                 array2_to_const_int
+   int(int, bool)*[2]            array2_function2_int_int_bool
+   v}
+
+   A function has the number of its parameters, then its result and then the
+   parameters. A `v` after the number is for a variadic one. *)
 let rec pp_tag tags ppf = function
   | Integer ty -> Format.pp_print_string ppf (helper_suffix ty)
   | Floating (Long_double _) -> Format.pp_print_string ppf "ldouble"
@@ -114,7 +154,8 @@ let rec c_ty tags : ty -> C_ast.ty = function
         (Format.asprintf "clam_%a" (pp_tag tags)
            (Core_type.drop_outer_restrict ty))
 
-(* What a function gives, or a pointer points to. *)
+(* What a function gives, or a pointer points to. Only there is `void` a type of
+   C, and elsewhere it is the empty struct `clam_void`. *)
 and c_result tags : ty -> C_ast.ty = function
   | Void -> Void
   | ( Integer _ | Floating _ | Bool | Pointer _ | Function_pointer _ | Adt _
@@ -142,8 +183,11 @@ let member e member : C_ast.expr =
 let designated member init : C_ast.init_item =
   { designator = Some (Format.asprintf "%a" pp_member member); init }
 
-(* An array or a pointer has another type here than in the header, so a variable
-   is seen as one of the type it has here. *)
+(* Values
+
+   An array or a pointer has another type here than in the header, so a variable
+   is seen as one of the type it has here: its address is cast to a pointer to
+   that type, which is then followed. *)
 let global tags : global -> C_ast.expr = function
   | Native symbol -> Name (Format.asprintf "%a" pp_native symbol)
   | C_symbol name -> Name (Format.asprintf "clam_extern_%s" name)
@@ -189,6 +233,8 @@ let constant tags : constant -> C_ast.expr = function
 
 let pp_constant tags ppf value = C_print.pp_expr ppf (constant tags value)
 
+(* Whether an operator is C's own, or a function in `clam.h` that also makes the
+   check. *)
 type spelling = Infix | Helper of string
 
 let spelling : Operator.arith -> spelling = function
@@ -280,7 +326,9 @@ let index : index -> C_ast.expr = function
   | Index_local at -> local at
   | Index_constant { ty; value } -> Integer_literal (ty, value)
 
-(* C makes these itself, and only if no qualifier is lost. *)
+(* C makes these itself, and only if no qualifier is lost. So there is no cast in
+   the C from `int*` to `const int*` or to `void*`. If there was one everywhere,
+   C could not say that a `const` is lost by mistake. *)
 let is_implicit ~from ~into =
   match (from, into) with
   | Pointer from, Pointer into ->
@@ -301,6 +349,17 @@ let projection tags ty e : projection -> C_ast.expr = function
   | Element at -> Index (Member (e, "clam_0"), index at)
   | Deref_element at -> Index (e, index at)
 
+(* A place so far, as the projections are followed one after another. For the text
+   of Core `a.ptr[%2]`, where `a` is an `int[]`:
+
+   {v
+   root a              int[]    clam_0_a
+   Member ptr          int*     clam_0_a.clam_0
+   Deref_element %2    int      clam_0_a.clam_0[clam_2_tmp]
+   v}
+
+   The type is needed for the next step: a `void*` is cast before it is
+   followed. *)
 type seen = { slot : slot; e : C_ast.expr }
 
 let project tags { slot; e } next =
@@ -355,6 +414,17 @@ and static_root tags = function
       in
       project tags from Deref
 
+(* One step is one expression of C:
+
+   {v
+   Core                        C
+   #check_index(i, xs.len)     clam_index_signed(i, len, line, column)
+   a + 1                       clam_add_int(a, 1, line, column)
+   a & 1                       (a & 1)
+   p!                          clam_present(p, line, column), and a cast
+   v}
+
+   The operands here are short for their names in C. *)
 let rvalue tags : rvalue -> C_ast.expr =
   let operand = operand tags in
   function
@@ -389,7 +459,7 @@ let rvalue tags : rvalue -> C_ast.expr =
   | Not e -> Unary (Not, operand e)
 
 (* What a variable starts as. With its type before the braces it would not be a
-   constant in C. *)
+   constant in C, so [(struct P){1, 2}] is [{1, 2}] here. *)
 let rec without_types : C_ast.init -> C_ast.init = function
   | Value (Compound (_, items)) | Braces items ->
       Braces
@@ -431,7 +501,15 @@ let rec with_types params args =
   | [], args -> List.map (fun arg -> (None, arg)) args
   | _ :: _, [] -> failwith "a call with too few arguments"
 
-(* C converts `void*` to any pointer, and only if no qualifier is lost. *)
+(* An argument for a function from a header, whose types are not the ones here. A
+   pointer to a struct is of another type there.
+
+   - A pointer is passed as a `void*`. C converts that to any pointer, and only if
+     no qualifier is lost.
+   - A struct is put in an array of one, and read from there as one of the type
+     that [written] has: `struct point` of the header, and not the struct that is
+     made from it here. Both have the same layout.
+   - A number needs nothing. *)
 let argument tags (param, e) =
   let e = operand tags e in
   match param with
@@ -443,6 +521,16 @@ let argument tags (param, e) =
       |> cast (Pointer (Typeof_header written))
       |> deref
 
+(* A call. What is called decides how:
+
+   {v
+   a function from a header    (abs)(clam_1_n)
+   a macro from a header       (NEXT)
+   a function by its name      clam_m_2437b8c1_first(clam_0_p)
+   v}
+
+   A pointer to a function is a `clam_function`, whatever its type in Clam, so it
+   is cast to its own type and then called. *)
 let called tags callee args : C_ast.expr =
   match callee with
   | Constant
@@ -487,9 +575,29 @@ let fail failure ~at =
   let text : C_ast.expr = Text (Bytes (failure_text failure)) in
   call "clam_fail" ((C_ast.Name "clam_file" :: position at) @ [ text ])
 
+(* Statements
+
+   C can only leave the innermost loop with a `break`, so each [Break] is a `goto`
+   to a label after what it leaves. The label is written with an empty statement,
+   as `clam_end_2:;`, since there may be nothing after it. *)
+
 let write_break w label = Writer.line w "goto %a;" pp_label label
 let write_label w label = Writer.line w "%a:;" pp_label label
 
+(* It only jumps, as in Core:
+
+   {v
+   switch (clam_0_n)
+   {
+       case 1: case 2: goto clam_end_2;
+       default: goto clam_end_3;
+   }
+   clam_end_2:;
+   return 10;
+   clam_end_3:;
+   return 20;
+   clam_end_1:;
+   v} *)
 let write_switch tags w value cases default =
   let pp_constants ppf =
     List.iter (Format.fprintf ppf "case %a: " (pp_constant tags))
@@ -565,6 +673,8 @@ and write_block tags w body =
   Writer.line w "{";
   write_flat tags (Writer.indented w) body;
   Writer.line w "}"
+
+(* Declarations *)
 
 let write_import tags w = function
   | Import_function (global, ({ result; _ } as signature)) ->

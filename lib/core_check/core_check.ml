@@ -1,7 +1,21 @@
 open Core
 module Body_id = Symbol.Body_id
 
-(* What is wrong, before and after it is known where. *)
+(* What is wrong, before and after it is known where.
+
+   In Core with the mistake `bool %9 = !*a;`, where `a` is an `int`, the calls are
+   inside one another. The innermost [within] around the mistake turns the one
+   into the other:
+
+   {v
+   within `!*a%0`
+     within `*a%0`
+       raises Disagrees "expected a pointer to a value, found `int`"
+     raises Found "expected a pointer to a value, found `int` in `*a%0`"
+   lets Found pass, so `!*a%0` is not in the error
+   v}
+
+   Neither leaves this module: [run] gives a result. *)
 exception Disagrees of string
 exception Found of string
 
@@ -21,7 +35,9 @@ type imports = { native : import Symbol.Map.t; c : import String.Map.t }
 
 module Indices = Map.Make (Int)
 
-(* What is known of a temporary that does not surely have a value. *)
+(* What is known of a temporary that does not surely have a value. With
+   [No_value] it can be given one. With [Maybe_value] it can be neither read nor
+   given one, as after an `if` that gives it a value on one side only. *)
 type unset = No_value | Maybe_value
 
 type env = {
@@ -126,7 +142,9 @@ let nth list index =
   | Some found -> found
   | None -> disagrees "there is no member %d" index
 
-(* A bit-field can be laid out as another integer type than its own. *)
+(* [found] is the type of a value for the member, or of the member as a
+   projection has it. A bit-field can be laid out as another integer type than
+   its own. *)
 let expect_in_member declared found =
   match declared with
   | Whole { ty; _ } | Bits { slot = { ty = Bool as ty; _ }; _ } ->
@@ -193,6 +211,7 @@ let iter_pairs ~what f expected found =
 
 (* Globals *)
 
+(* From the right, so that the first import of a name replaces the others. *)
 let by_global imports =
   let add import ({ native; c } as others) =
     match import with
@@ -237,6 +256,8 @@ let expect_declared env ({ index; slot; _ } as local : local) =
       expect_slot declared.slot slot;
       if declared <> local then disagrees "a local that is declared differently"
 
+(* It must have a value on every way to here. Whether a variable has one is for
+   [Check], so none is ever in [unset]. *)
 let expect_set env ({ index; _ } as local : local) =
   expect_declared env local;
   if Indices.mem index env.unset then
@@ -309,6 +330,8 @@ let place env ({ root = from; projections } as p) : slot =
 let expect_address projections =
   if is_bit_field projections then disagrees "a bit-field has no address"
 
+(* Whether it is a temporary or a part of one: `%8` and `%8[0]`, but not `*%8`,
+   which is where the pointer in it leads. *)
 let is_in_temporary { root; projections } =
   match root with
   | Local { kind = Temporary; _ } ->
@@ -382,6 +405,8 @@ let arith env op ty lhs rhs =
   | Add | Sub | Mul | Div | Rem | Bit_and | Bit_xor | Bit_or ->
       expect (Integer ty) rhs
 
+(* Compares the types of the operands with each other and with the type that the
+   rvalue has in it. Of `a + 1`, computed as an `int`, both must be an `int`. *)
 let parts_of_rvalue env = function
   | Use value -> ignore (operand env value)
   | Address_of p -> address_of env p
@@ -415,7 +440,8 @@ let rvalue env e : ty =
 
 (* The values of variables *)
 
-(* Whether it leads to a part that is known before the program starts. *)
+(* Whether it leads to a part that is known before the program starts, as in
+   `int* p = &s.xs[1];`. *)
 let is_known = function
   | Member _ | Element (Index_constant _) -> true
   | Element (Index_local _) | Deref | Tag _ | Deref_element _ -> false
@@ -547,7 +573,31 @@ let call env result callee args =
     | Array _ | Slice _ ) as ty ->
       expect_kind "a pointer to a function" ty
 
-(* What is known after statements. *)
+(* What is known after statements.
+
+   A temporary must have a value on every path to where it is read. This is how
+   that is found for Core with a mistake, in a function with a parameter `a`:
+
+   {v
+                                       unset after it
+     int %9;                           %9: No_value
+     if (a) {
+       %9 = 1;                         nothing, on this side
+     } else {}                         %9: No_value, on this side
+                                       %9: Maybe_value, once they are joined
+     return %9;                        error: a temporary that may have no value
+   v}
+
+   A [Break] leaves the statements in the middle, so what is known there is kept
+   in [leaves] under its label, until the block with that label ends:
+
+   {v
+     l1: {
+       if (a) { break l1; }            leaves: l1 -> %9: No_value
+       %9 = 1;                         the end is reached with nothing unset
+     }                                 [labeled] joins the two: Maybe_value
+     return %9;                        the same error
+   v} *)
 type flow = {
   after : env;
   falls_through : bool;  (** whether the end is reached *)
@@ -558,6 +608,8 @@ type flow = {
 let goes_on after = { after; falls_through = true; leaves = Indices.empty }
 let stops after = { after; falls_through = false; leaves = Indices.empty }
 
+(* What can have no value where two paths meet. What is not in a map surely has
+   one, so [No_value] with nothing is [Maybe_value]. *)
 let join =
   Indices.merge (fun _ a b ->
       match (a, b) with
@@ -568,9 +620,12 @@ let join =
 
 let join_leaves = Indices.union (fun _ a b -> Some (join a b))
 
+(* Adds a path that jumps from here to the end of what [label] names. *)
 let leave (Label label) env leaves =
   join_leaves leaves (Indices.singleton label env.unset)
 
+(* After either of two ways to go on. One that does not get to its end, as after
+   a `return`, says nothing about what is known there. *)
 let either a b =
   let after =
     match (a.falls_through, b.falls_through) with
@@ -585,6 +640,8 @@ let either a b =
     leaves = join_leaves a.leaves b.leaves;
   }
 
+(* After a block, given the [flow] in it and the [env] in front of it. Its end
+   is reached from its last statement, and from each [Break] out of it. *)
 let labeled env (Label label) flow =
   let inside = { flow with leaves = Indices.remove label flow.leaves } in
   match Indices.find_opt label flow.leaves with
@@ -592,10 +649,13 @@ let labeled env (Label label) flow =
   | Some unset -> either inside (goes_on { env with unset })
 
 (* A temporary from outside of a loop gets no value in it, as that would happen
-   again on the next iteration. *)
+   again on the next iteration. With [Maybe_value], [set] rejects it. *)
 let in_loop env =
   { env with unset = Indices.map (fun _ -> Maybe_value) env.unset }
 
+(* A loop is only left with a [Break], so with no [Break] to its label nothing
+   after it is reached. No temporary from outside got a value in it, so what is
+   known after it is what was known in front of it. *)
 let after_loop env (Label label) { leaves; _ } =
   {
     after = env;
@@ -603,6 +663,8 @@ let after_loop env (Label label) { leaves; _ } =
     leaves = Indices.remove label leaves |> Indices.map (fun _ -> env.unset);
   }
 
+(* A `switch` only jumps, so it is one [Break] for each of its labels, and
+   nothing goes on after it. *)
 let switch env value cases default =
   let ty = operand env value in
   List.concat_map (fun (constants, _) -> constants) cases
@@ -616,6 +678,8 @@ let switch env value cases default =
 
 let within_stmt s f = within Core_text.pp_stmt s f
 
+(* [stmt env s] checks [s] and gives what is known after it. A local that it
+   declares is in scope only then, so `int %3 = %3;` is a mistake. *)
 let rec stmt env ({ kind; _ } as s) =
   match kind with
   | Declare (local, None) ->
@@ -671,11 +735,14 @@ and stmts env body =
       })
     body
 
-(* What is declared in the statements is not in scope after them. *)
+(* What is declared in the statements is not in scope after them. What is known
+   of a temporary from outside of them stays. *)
 and scope env body =
   let ({ after; _ } as flow) = stmts env body in
   { flow with after = { after with locals = env.locals } }
 
+(* The types of the function must be those that it is imported with, as every
+   other module calls it with those. *)
 let function_ env ({ symbol; params; result; body; _ } : fn) =
   let types = List.map parameter params in
   (match import_of env (Native symbol) with
@@ -690,6 +757,7 @@ let variable env ({ symbol; slot; value; _ } : variable) =
   expect_slot (variable_slot env (Native symbol)) slot;
   expect (Core_type.drop_outer_restrict slot.ty) (static env value)
 
+(* Puts the name of the function or variable in front of the error, as `f#0`. *)
 let definition symbol check =
   let located reason =
     raise (Found (Format.asprintf "%a: %s" Symbol.pp symbol reason))

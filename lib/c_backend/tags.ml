@@ -32,6 +32,8 @@ let numbered name number =
   | Some name, _ -> Format.asprintf "%d_%s" number name
   | None, _ -> string_of_int number
 
+(* The aggregates are in the order that C needs, which depends on where they are
+   used. So they are put in a map, and counted in the order of their ids. *)
 let of_aggregates aggregates =
   let add id kind (tags, counts) =
     let name = Body_id.name id |> Option.map C_name.part in
