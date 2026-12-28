@@ -112,19 +112,52 @@ A package is found through another one that it is in:
   one
   two
 
+A member needs no manifest, and has the name of its directory:
+
+  $ bare() { member $1 ${1##*/} && rm $1/clam.toml; }
+  $ bare plain && bare one/deep && workspace '"plain", "one", "one/deep"'
+  $ rm -rf target && clam build && ls target
+  deep
+  one
+  plain
+  $ clam run -p plain
+  plain with 0
+  $ (cd plain/src && clam run)
+  plain with 0
+  $ (cd one/deep/src && clam run)
+  deep with 0
+  $ (cd one/src && clam run)
+  one with 0
+  $ test ! -e plain/target
+  $ bare 2048 && workspace '"2048"' && clam build
+  clam: $TESTCASE_ROOT/all/clam.toml: the directory of the member `2048` is not a valid package name
+      = note: a name starts with a letter, and has only letters, digits, `-`, and `_`
+      = help: name the package in `2048/clam.toml`
+  [2]
+  $ printf '[package]\nname = "game"\n' > 2048/clam.toml && clam run
+  2048 with 0
+  $ mkdir empty && workspace '"empty"' && clam build
+  clam: $TESTCASE_ROOT/all/clam.toml: cannot find `empty/src/main.clm` of the member `empty`
+  [2]
+
+A directory that is not listed and has no manifest is part of the package around it:
+
+  $ workspace '"plain", "one"' && (cd one/deep && clam run)
+  one with 0
+
 Workspaces that are wrong:
 
   $ workspace '' && clam build
   clam: $TESTCASE_ROOT/all/clam.toml: the workspace has no members
   [2]
   $ workspace '"one", "missing"' && clam build
-  clam: $TESTCASE_ROOT/all/clam.toml: cannot find `missing/clam.toml` of the member `missing`
+  clam: $TESTCASE_ROOT/all/clam.toml: cannot find `missing/src/main.clm` of the member `missing`
   [2]
   $ (cd one && clam build)
-  clam: $TESTCASE_ROOT/all/clam.toml: cannot find `missing/clam.toml` of the member `missing`
+  clam: $TESTCASE_ROOT/all/clam.toml: cannot find `missing/src/main.clm` of the member `missing`
   [2]
   $ workspace '"some/*"' && clam build
-  clam: $TESTCASE_ROOT/all/clam.toml: cannot find `some/*/clam.toml` of the member `some/*`
+  clam: $TESTCASE_ROOT/all/clam.toml: cannot find `some/*/src/main.clm` of the member `some/*`
   [2]
   $ workspace '"../all"' && clam build
   clam: $TESTCASE_ROOT/all/clam.toml: invalid `workspace.members[0]`: `../all`
