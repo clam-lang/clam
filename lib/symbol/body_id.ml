@@ -5,10 +5,18 @@ type t = {
   origin : origin;
   start : int;
   name : string option;
+  instance : Instance_id.t option;
 }
 
-let make module_ origin ~start ~name = { module_; origin; start; name }
+let make module_ origin ~start ~name =
+  { module_; origin; start; name; instance = None }
+
+let instantiate t instance =
+  { t with module_ = Instance_id.module_ instance; instance = Some instance }
+
 let module_ t = t.module_
+let origin t = t.origin
+let instance t = t.instance
 let start t = t.start
 let name t = t.name
 let origin_rank = function Interface -> 0 | Implementation -> 1
@@ -17,7 +25,10 @@ let compare a b =
   match Module_id.compare a.module_ b.module_ with
   | 0 -> (
       match Int.compare (origin_rank a.origin) (origin_rank b.origin) with
-      | 0 -> Int.compare a.start b.start
+      | 0 -> (
+          match Int.compare a.start b.start with
+          | 0 -> Option.compare Instance_id.compare a.instance b.instance
+          | order -> order)
       | order -> order)
   | order -> order
 

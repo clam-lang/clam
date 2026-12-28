@@ -41,6 +41,8 @@ Two definitions of a name are an error, and so are two declarations of one varia
 A module type is a `Modules.t` too: what a module of it declares. It is read as an interface is, with a scope around it (`around`) for the names of the file, and is in the same second pass as modules, so its path sees only what is above it.
 
 - What it declares has symbols of the file, numbered after those above it. `written` has the module types of a file by their offset, as `Interface` goes through the syntax again to read the types in them.
+- `S<N = T>` is an instance of `S` (`instantiate`): every name in it has a symbol of its own, and `N` is complete. `Interface` gives each symbol its type, from that of the symbol in `S` that has the same name.
+- The body of a struct or an enum is a type of its own in each instance, so a `Body_id` has the `Instance_id` of the one that it is from. `has_body` tells whether a body is the module type's own.
 - An alias, `module type A = B;`, is the same `Modules.t`.
 
 ## Errors

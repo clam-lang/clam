@@ -91,25 +91,39 @@ let qualify ({ access; aliasing } : qualifiers) (slot : slot) =
 
 let qualifiers ({ ty; access } : slot) = { access; aliasing = aliasing ty }
 
-let rec define definition ({ ty; access } : slot) : slot =
+type substitution = {
+  abstract : Symbol.t -> slot;
+  body : Body_id.t -> Body_id.t;
+}
+
+let rec substitute ({ abstract; body } as substitution) ({ ty; access } : slot)
+    : slot =
   let held ty : slot = { ty; access } in
   match ty with
-  | Abstract symbol -> inside access (definition symbol)
-  | Array { element; length } -> array (define definition (held element)) length
+  | Abstract symbol -> inside access (abstract symbol)
+  | Struct id -> held (Struct (body id))
+  | Union id -> held (Union (body id))
+  | Enum_union id -> held (Enum_union (body id))
+  | Enum enum -> held (Enum { enum with id = body enum.id })
+  | Array { element; length } ->
+      array (substitute substitution (held element)) length
   | Pointer pointer ->
-      let defined = define definition (pointee pointer) in
-      held (pointer_to defined |> aliased pointer.aliasing)
-  | Slice slice -> held (slice_of (define definition (element slice)))
-  | Optional ty -> held (Optional (define definition (mutable_ ty)).ty)
+      let mapped = substitute substitution (pointee pointer) in
+      held (pointer_to mapped |> aliased pointer.aliasing)
+  | Slice slice -> held (slice_of (substitute substitution (element slice)))
+  | Optional ty -> held (Optional (substitute substitution (mutable_ ty)).ty)
   | Function signature ->
-      held (Function (define_signature definition signature))
-  | Integer _ | Floating _ | Bool | Void | Nullptr | Enum _ | Struct _ | Union _
-  | Enum_union _ | Error ->
-      held ty
+      held (Function (substitute_signature substitution signature))
+  | Integer _ | Floating _ | Bool | Void | Nullptr | Error -> held ty
 
-and define_signature definition { params; result; is_variadic } =
-  let passed ty = drop_outer_restrict (define definition (mutable_ ty)).ty in
+and substitute_signature substitution { params; result; is_variadic } =
+  let passed ty =
+    drop_outer_restrict (substitute substitution (mutable_ ty)).ty
+  in
   { params = List.map passed params; result = passed result; is_variadic }
+
+let definitions definition = { abstract = definition; body = Fun.id }
+let define definition = substitute (definitions definition)
 
 let rec is_error = function
   | Error -> true
@@ -262,18 +276,22 @@ let abstract = function
 let reconcile a b = if agrees a b then a else Error
 let reconcile_slots a b : slot = if slots_agree a b then a else mutable_ Error
 
-let map_members f = function
-  | Members members ->
-      Members { members with members = List.map f members.members }
-  | Alternatives members ->
-      Alternatives { members with members = List.map f members.members }
-  | Cases { tag; cases } -> Cases { tag; cases = List.map f cases }
-
 let members_of = function
   | Members { members; _ }
   | Alternatives { members; _ }
   | Cases { cases = members; _ } ->
       members
+
+let with_members members = function
+  | Members body -> Members { body with members }
+  | Alternatives body -> Alternatives { body with members }
+  | Cases { tag; cases = _ } -> Cases { tag; cases = members }
+
+let substitute_body substitution body =
+  let member (member : member) =
+    { member with slot = substitute substitution member.slot }
+  in
+  with_members (List.map member (members_of body)) body
 
 let all_members structs id =
   match Body_id.Map.find_opt id structs with

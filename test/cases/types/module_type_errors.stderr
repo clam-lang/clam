@@ -47,15 +47,46 @@ error: generic types are not implemented yet
     ┌─ module_type_errors.clm:14:12
  14 │      type V<A> = A;
     │             ^ 
+error: cannot find `Missing` in this scope
+    ┌─ module_type_errors.clm:18:27
+ 18 │  module type A = Ord<Key = Missing>;
+    │                            ^^^^^^^ not found in this scope
+error: cannot find type `Keys` in this module type
+    ┌─ module_type_errors.clm:19:21
+ 19 │  module type B = Ord<Keys = int>;
+    │                      ^^^^ not found in this module type
+error: the module type already says what `Fixed` is
+    ┌─ module_type_errors.clm:20:21
+ 20 │  module type C = Ord<Fixed = int>;
+    │                      ^^^^^ not an abstract type
+    = note: only a type that is declared as `type N;` can be given
+error: cannot find type `compare` in this module type
+    ┌─ module_type_errors.clm:21:21
+ 21 │  module type D = Ord<compare = int>;
+    │                      ^^^^^^^ not found in this module type
+error: the name `Key` is declared multiple times
+    ┌─ module_type_errors.clm:22:32
+ 22 │  module type E = Ord<Key = int, Key = bool>;
+    │                      ---        ^^^ `Key` redeclared here
+    │                      │
+    │                      previous declaration of `Key` here
+error: values of type `void` are not implemented yet
+    ┌─ module_type_errors.clm:23:27
+ 23 │  module type F = Ord<Key = void>;
+    │                            ^^^^ 
 error: cannot find `Key` in this scope
-    ┌─ module_type_errors.clm:17:1
- 17 │  Key key = 1;
+    ┌─ module_type_errors.clm:24:27
+ 24 │  module type G = Ord<Key = Key>;
+    │                            ^^^ not found in this scope
+error: cannot find `Key` in this scope
+    ┌─ module_type_errors.clm:26:1
+ 26 │  Key key = 1;
     │  ^^^ not found in this scope
 error: cannot find `Ord` in this scope
-    ┌─ module_type_errors.clm:18:1
- 18 │  Ord ord = 1;
+    ┌─ module_type_errors.clm:27:1
+ 27 │  Ord ord = 1;
     │  ^^^ not found in this scope
 error: cannot find module `Bodies` in this scope
-    ┌─ module_type_errors.clm:20:21
- 20 │  int main() { return Bodies::f(); }
+    ┌─ module_type_errors.clm:29:21
+ 29 │  int main() { return Bodies::f(); }
     │                      ^^^^^^ not found in this scope

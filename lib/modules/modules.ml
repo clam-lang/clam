@@ -5,6 +5,8 @@ module Diagnostic = Source.Diagnostic
 module Module_id = Symbol.Module_id
 module Names = String.Map
 module Offsets = Map.Make (Int)
+module Instance_id = Symbol.Instance_id
+module Body_id = Symbol.Body_id
 
 type 'a named = { entry : 'a entry; span : Source.Span.t }
 
@@ -18,9 +20,18 @@ type t = {
   unusable_macros : unusable_macro Names.t;
   used : used;  (** by its own file, and not seen by other modules *)
   next_index : int;
+  bodies : bodies;
   around : t option;  (** what a module type sees *)
-  written : t Offsets.t;  (** the module types in the file, by offset *)
+  written : written Offsets.t;  (** the module types in the file, by offset *)
 }
+
+(** Which bodies of structs and enums are its own. *)
+and bodies =
+  | Of_file
+  | Written_in of { origin : Body_id.origin; span : Source.Span.t }
+  | Instance of Instance_id.t
+
+and written = Body of t | Refined of { base : t; result : t }
 
 and used = {
   named_entities : entity named Names.t;
@@ -51,6 +62,7 @@ let empty id =
     unusable_macros = Names.empty;
     used = nothing_used;
     next_index = 0;
+    bodies = Of_file;
     around = None;
     written = Offsets.empty;
   }
@@ -63,6 +75,28 @@ let find_module_type name m = Names.find_opt name m.module_types
 let within ~around m = { m with around = Some around }
 let written_module_type ~start m = Offsets.find_opt start m.written
 let next_index m = m.next_index
+
+let entities m =
+  Names.bindings m.entities
+  |> List.filter_map (function
+    | _, Known entity -> Some entity
+    | _, (Unknown | Not_implemented _) -> None)
+
+let has_body m id =
+  Module_id.equal m.id (Body_id.module_ id)
+  &&
+  match (m.bodies, Body_id.instance id) with
+  | Of_file, _ -> true
+  | Written_in { origin; span }, None ->
+      let start = Body_id.start id in
+      Body_id.origin id = origin && span.start <= start && start < span.stop
+  | Instance instance, Some other -> Instance_id.equal instance other
+  | Written_in _, Some _ | Instance _, None -> false
+
+let instance_body m id =
+  match m.bodies with
+  | Instance instance -> Body_id.instantiate id instance
+  | Of_file | Written_in _ -> failwith "a module type that is not an instance"
 
 (** Where a name that the module declares itself was declared. *)
 type earlier = Declared_at of Source.Span.t | In_interface
@@ -98,6 +132,7 @@ let nothing_named =
 type state = {
   module_ : t;
   place : place;
+  origin : Body_id.origin;  (** of the file *)
   declared : declared Names.t;  (** by this file, so far *)
   declared_modules : Source.Span.t Names.t;
   declared_module_types : Source.Span.t Names.t;
@@ -278,6 +313,15 @@ let no_module_type_in name span ~module_name =
     ~label:(Format.asprintf "not found in `%s`" module_name)
     (Format.asprintf "cannot find module type `%s` in module `%s`" name
        module_name)
+
+let no_type_to_define name span =
+  Diagnostic.error span ~label:"not found in this module type"
+    (Format.asprintf "cannot find type `%s` in this module type" name)
+
+let not_abstract name span =
+  Diagnostic.error span ~label:"not an abstract type"
+    ~notes:[ Note "only a type that is declared as `type N;` can be given" ]
+    (Format.asprintf "the module type already says what `%s` is" name)
 
 let used_before_declared name span ~declared =
   Diagnostic.error span ~label:"used before its declaration"
@@ -1157,6 +1201,22 @@ let either_named inner outer =
 
 (* Module types *)
 
+(* The same declarations, each with a symbol of its own. *)
+let instantiate base st =
+  let { id; next_index = index; _ } = st.module_ in
+  let instantiate_entity name entry (entities, index) =
+    match entry with
+    | Known entity ->
+        let symbol = Symbol.make id ~index name in
+        (Names.add name (Known { entity with symbol }) entities, index + 1)
+    | Unknown | Not_implemented _ -> (Names.add name entry entities, index)
+  in
+  let entities, next_index =
+    Names.fold instantiate_entity base.entities (Names.empty, index + 1)
+  in
+  ( { base with id; entities; bodies = Instance (Instance_id.make id ~index) },
+    { st with module_ = { st.module_ with next_index } } )
+
 let write_down node written st =
   match span node with
   | None -> st
@@ -1165,6 +1225,34 @@ let write_down node written st =
       let written = Offsets.add start written module_.written in
       { st with module_ = { module_ with written } }
 
+type refined = {
+  result : t;
+  given : Source.Span.t Names.t;  (** the types that have been defined *)
+}
+
+let define_type binding ({ result; given }, st) =
+  match declared_name (Type_binding.name binding) with
+  | None -> ({ result; given }, st)
+  | Some (name, span) -> (
+      let rejected diagnostic = ({ result; given }, report diagnostic st) in
+      match (Names.find_opt name given, find name result) with
+      | Some earlier, _ -> rejected (declared_twice name span ~earlier)
+      | None, Some (Known ({ kind = Type; completeness; _ } as entity)) -> (
+          match completeness with
+          | Complete -> rejected (not_abstract name span)
+          | Needs_definition ->
+              let entry = Known { entity with completeness = Complete } in
+              let entities = Names.add name entry result.entities in
+              ( {
+                  result = { result with entities };
+                  given = Names.add name span given;
+                },
+                st ))
+      | None, Some (Unknown | Not_implemented _) -> ({ result; given }, st)
+      | None, (Some (Known { kind = Function | Variable | Constant; _ }) | None)
+        ->
+          rejected (no_type_to_define name span))
+
 let named_module_type path st =
   let segments = path |> Option.fold ~none:[] ~some:Path.segments in
   match module_type_of_path ~first_named:st.first_named segments st.module_ with
@@ -1172,13 +1260,27 @@ let named_module_type path st =
   | Ok None -> (Unknown, st)
   | Error diagnostic -> (Unknown, report diagnostic st)
 
+let refined node st =
+  match named_module_type (Mt_with.path node) st with
+  | Known base, st ->
+      let instance, st = instantiate base st in
+      let { result; _ }, st =
+        Mt_with.bindings node
+        |> List.fold
+             ~init:({ result = instance; given = Names.empty }, st)
+             (fun refined binding -> define_type binding refined)
+      in
+      (Known result, write_down node (Refined { base; result }) st)
+  | ((Unknown | Not_implemented _) as entry), st -> (entry, st)
+
 (* Modules, module types and [using]s are read in order, each with those above
    it. The rest has been read by then, as a [using] can clash with any of it. *)
-let rec declarations include_ ~place ~first_named module_ decls =
+let rec declarations include_ ~place ~origin ~first_named module_ decls =
   let st =
     {
       module_;
       place;
+      origin;
       declared = Names.empty;
       declared_modules = Names.empty;
       declared_module_types = Names.empty;
@@ -1205,18 +1307,26 @@ and module_type include_ node st =
   match node with
   | None | Some (Mt_error _) -> (Unknown, st)
   | Some (Mt_path node) -> named_module_type (Mt_path.path node) st
-  | Some (Mt_with node) ->
-      (Unknown, not_implemented_node node "refining a module type is" st)
-  | Some (Mt_body node) -> module_type_body include_ node st
+  | Some (Mt_with node) -> refined node st
+  | Some (Mt_body node) ->
+      span node
+      |> Option.fold ~none:(Unknown, st)
+           ~some:(module_type_body include_ node st)
 
 (* What is in it has symbols of the file, and none that another has. *)
-and module_type_body include_ node st =
+and module_type_body include_ node st span =
   let decls = Mt_body.decls node in
   let { id; next_index; written; _ } = st.module_ in
   let inner =
-    declarations include_ ~place:Module_type
+    declarations include_ ~place:Module_type ~origin:st.origin
       ~first_named:(either_named (first_named decls) st.first_named)
-      { (empty id) with next_index; written; around = Some st.module_ }
+      {
+        (empty id) with
+        next_index;
+        written;
+        bodies = Written_in { origin = st.origin; span };
+        around = Some st.module_;
+      }
       decls
   in
   let { next_index; written; _ } = inner.module_ in
@@ -1229,7 +1339,7 @@ and module_type_body include_ node st =
       module_ = { st.module_ with next_index; written };
       diagnostics = inner.diagnostics @ st.diagnostics;
     }
-    |> write_down node contents )
+    |> write_down node (Body contents) )
 
 (* C headers *)
 
@@ -1257,10 +1367,15 @@ let definitions_owed st =
       | Known { completeness = Complete; _ } | Unknown | Not_implemented _ -> st)
     st.module_.entities st
 
-let read id place ~interface ~include_ file =
+let read id origin ~interface ~include_ file =
   let module_ = Option.value interface ~default:(empty id) in
   let decls = File.decls file in
-  declarations include_ ~place ~first_named:(first_named decls)
+  let place =
+    match (origin : Body_id.origin) with
+    | Interface -> Interface
+    | Implementation -> Implementation
+  in
+  declarations include_ ~place ~origin ~first_named:(first_named decls)
     { module_ with used = nothing_used; written = Offsets.empty }
     decls
 

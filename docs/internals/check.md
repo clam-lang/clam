@@ -4,7 +4,10 @@
 
 `Interface.read` gives what the names at a module's top level are: the type and the linkage of each function and variable, what each `type` stands for, and the members of each struct. The driver passes `Check` one `Interface.t` with the module's own and those of the modules read so far.
 
-`Interface.read` takes the file apart first (`scopes`): one scope for the file and one for each module type in it. A type can be used before it is defined, also between a module type and the file, so the definitions of all of them are in one map and each is read when it is first needed (`type_of`). `Elaborate.in_scope` gives an elaborator that sees other names and shares what is known of the bodies.
+`Interface.read` takes the file apart first (`parts`): a scope for the file, one for each module type in it, and a refinement for each `S<N = T>`. A type can be used before it is defined, also between a module type and the file, so the definitions of all of them are in one map and each is read when it is first needed (`type_of`). `Elaborate.in_scope` gives an elaborator that sees other names and shares what is known of the bodies.
+
+- The types in a refinement are those of `S` with other symbols and bodies in them (`substitution`, which `Ty.substitute` applies to a type and `Ty.substitute_body` to the members of a struct), so `S` can be from another module, whose syntax is not looked at.
+- The members of a body in an instance are made when those of all the written ones are known (`Elaborate.instantiate`).
 
 `Interface.Elaborate` turns a written type into a `Ty.t` and reports the types that are not implemented. `Check` uses it too, for the types in function bodies.
 

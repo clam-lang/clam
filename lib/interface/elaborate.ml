@@ -21,6 +21,12 @@ type body_kind =
 
 type written_array = { whole : Ty.t; element : Ty.t; span : Source.Span.t }
 
+type instance = {
+  of_ : Body_id.t;
+  substitution : Ty.substitution;
+  used_at : Source.Span.t;
+}
+
 type t = {
   target : Target.t;
   module_ : Symbol.Module_id.t;
@@ -35,6 +41,7 @@ type t = {
 
 and store = {
   mutable waiting : waiting list;
+  mutable instances : instance Body_id.Map.t;  (** that are not made yet *)
   mutable arrays : written_array list;
       (** whose size is not checked yet, as an element can be waiting *)
   mutable structs : Ty.structs;
@@ -61,7 +68,14 @@ let create target module_ origin ~diagnostics ~structs ~enums ~constant ~name
     tag;
     constant;
     declare;
-    store = { waiting = []; arrays = []; structs; enums };
+    store =
+      {
+        waiting = [];
+        instances = Body_id.Map.empty;
+        arrays = [];
+        structs;
+        enums;
+      };
     diagnostics;
   }
 
@@ -886,14 +900,14 @@ let without_itself t id { member; span } : Ty.member =
     { member with slot = Ty.mutable_ Error })
   else member
 
-let define t { id; kind; _ } members =
-  let body : Ty.body =
-    match kind with
-    | Struct_body -> Members { members; packing = None }
-    | Union_body -> Alternatives { members; packing = None }
-    | Enum_union_body { tag } -> Cases { tag; cases = members }
-  in
+let set_body t id body =
   t.store.structs <- Body_id.Map.add id body t.store.structs
+
+let define t { id; kind; _ } members =
+  match kind with
+  | Struct_body -> set_body t id (Members { members; packing = None })
+  | Union_body -> set_body t id (Alternatives { members; packing = None })
+  | Enum_union_body { tag } -> set_body t id (Cases { tag; cases = members })
 
 (* The tag of a case is its place among them. *)
 let check_tags t kind members =
@@ -910,14 +924,46 @@ let elaborate_body t body =
   report_repeated t body.members;
   check_tags t body.kind members;
   define t body (List.map (fun { member; _ } -> member) members);
-  (body, members)
+  (body.id, members)
 
+(* Defines the body [id] as an instance of [of_]: with the same members, and
+   [substitution] applied to the type of each.
+
+   Say [Ord] has [type Pair = struct { Key* first; Key* second; };]. For
+   [Ord<Key = int>], [of_] is the [Pair] of [Ord] and [id] is a new one, which
+   gets the members [int* first] and [int* second]. *)
+let define_instance t id { of_; substitution; used_at } =
+  match Body_id.Map.find_opt of_ t.store.structs with
+  | None -> failwith "an instance of a body that is not known"
+  | Some body ->
+      let body = Ty.substitute_body substitution body in
+      set_body t id body;
+      let declared member = { member; span = used_at } in
+      (id, List.map declared (Ty.members_of body))
+
+(* The written bodies come first, as an instance takes its members from another
+   body. That one can be an instance too: with [module type A = Ord<Key = int>;]
+   and [module type B = A<Item = bool>;], the [Pair] of [B] is made from the one
+   of [A]. The map gives that of [A] first, as both have the same place in the
+   source and the instance [A] was made first. *)
 let rec elaborate_waiting t done_ =
-  match t.store.waiting with
-  | [] -> done_
-  | body :: rest ->
+  match (t.store.waiting, Body_id.Map.min_binding_opt t.store.instances) with
+  | body :: rest, _ ->
       t.store.waiting <- rest;
       elaborate_waiting t (elaborate_body t body :: done_)
+  | [], Some (id, instance) ->
+      t.store.instances <- Body_id.Map.remove id t.store.instances;
+      elaborate_waiting t (define_instance t id instance :: done_)
+  | [], None -> done_
+
+let instantiate t id ~of_ ~used_at substitution =
+  let { structs; enums; instances; _ } = t.store in
+  match Body_id.Map.find_opt of_ enums with
+  | Some enumerators -> t.store.enums <- Body_id.Map.add id enumerators enums
+  | None ->
+      if not (Body_id.Map.mem id structs) then
+        t.store.instances <-
+          Body_id.Map.add id { of_; substitution; used_at } instances
 
 (* What has a type that is too large in it is not reported again. *)
 let check_array_size t layout_of { whole; element; span } =
@@ -944,11 +990,10 @@ let check_body_size t layout_of (ty, members) =
       report t (member_too_large layout span)
   | Some _ | None -> ()
 
-let type_of_body { id; kind; _ } : Ty.t =
-  match kind with
-  | Struct_body -> Struct id
-  | Union_body -> Union id
-  | Enum_union_body _ -> Enum_union id
+let type_of_body id : Ty.body -> Ty.t = function
+  | Members _ -> Struct id
+  | Alternatives _ -> Union id
+  | Cases _ -> Enum_union id
 
 let check_sizes t bodies =
   let layout_of = Layout.of_type t.store.structs in
@@ -958,14 +1003,14 @@ let check_sizes t bodies =
 
 let finish t =
   elaborate_waiting t [] |> List.rev
-  |> List.map (fun (body, members) ->
-      let members =
-        members
-        |> List.map (fun declared ->
-            { declared with member = without_itself t body.id declared })
+  |> List.map (fun (id, declared) ->
+      let members = List.map (without_itself t id) declared in
+      let body =
+        Body_id.Map.find id t.store.structs |> Ty.with_members members
       in
-      define t body (List.map (fun { member; _ } -> member) members);
-      (type_of_body body, members))
+      set_body t id body;
+      let with_span member { span; _ } = { member; span } in
+      (type_of_body id body, List.map2 with_span members declared))
   |> check_sizes t
 
 let param_qualifiers ~named node =

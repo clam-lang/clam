@@ -93,6 +93,20 @@ val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
 (** What is said where a type with no size needs one: an abstract type, or one
     of C's whose body is not known. [None] if it has a size. *)
 
+val instantiate :
+  t ->
+  Symbol.Body_id.t ->
+  of_:Symbol.Body_id.t ->
+  used_at:Source.Span.t ->
+  Ty.substitution ->
+  unit
+(** [instantiate t id ~of_ ~used_at substitution] makes the struct, union, enum
+    or enum union [id] an instance of [of_]: it has the same members, with the
+    substitution applied to the type of each. For [Ord<Key = int>] it turns
+    [Key*] into [int*]. What is wrong with a member then, such as a type that is
+    too large, is reported at [used_at]. The substitution is not used before
+    [finish]. *)
+
 val finish : t -> unit
 (** Elaborate the members of every struct seen since the last time. *)
 

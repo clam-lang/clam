@@ -2,6 +2,7 @@
     for people. *)
 
 module Module_id = Module_id
+module Instance_id = Instance_id
 module Body_id = Body_id
 
 type t

@@ -50,6 +50,12 @@ module type S = sig
   (** A module as names see it: what it declares at its top level. It has no
       links to a syntax tree. *)
 
+  type written =
+    | Body of t  (** [{ ... }] *)
+    | Refined of { base : t; result : t }
+        (** [S<N = T>]. The result has its own symbol for each of what the base
+            declares. *)
+
   val empty : Symbol.Module_id.t -> t
   (** One that declares nothing. *)
 
@@ -59,6 +65,10 @@ module type S = sig
   (** The headers that a module of C's was made from, and none for any other. *)
 
   val find : string -> t -> entity entry option
+
+  val entities : t -> entity list
+  (** By name, without those that have been reported. *)
+
   val find_module : string -> t -> t entry option
 
   val find_module_type : string -> t -> t entry option
@@ -68,9 +78,16 @@ module type S = sig
   (** The names in a module type, and those around it, as its declarations see
       them. *)
 
-  val written_module_type : start:int -> t -> t option
+  val written_module_type : start:int -> t -> written option
   (** The module type written at this offset of the module's file, unless it is
       only a path or has been reported. *)
+
+  val has_body : t -> Symbol.Body_id.t -> bool
+  (** Whether the body is one of the module type's own. *)
+
+  val instance_body : t -> Symbol.Body_id.t -> Symbol.Body_id.t
+  (** What the body of the module type's [base] is in it. Only for the [result]
+      of a [Refined]. *)
 
   val lookup : Ast.path -> t -> (entity option, Source.Diagnostic.t) result
   (** What a path stands for at the top level of the module, with the names that
