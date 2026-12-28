@@ -389,6 +389,7 @@ module type DECL_VIEWS = sig
     (** [static], [extern], [constexpr], [auto] and the other C23 storage-class
         and function specifiers, as written. *)
 
+    val is_extern : var_decl -> bool
     val alignas : var_decl -> alignas list
 
     val qualifiers : var_decl -> Token.t list
@@ -409,6 +410,7 @@ module type DECL_VIEWS = sig
   module Fn_decl : sig
     val attributes : fn_decl -> attr_spec list
     val specifiers : fn_decl -> Token.t list
+    val is_extern : fn_decl -> bool
     val alignas : fn_decl -> alignas list
     val result : fn_decl -> type_ option
     val name : fn_decl -> Token.t option

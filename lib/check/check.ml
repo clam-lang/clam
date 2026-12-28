@@ -100,11 +100,8 @@ let variable st module_ v : Typed.variable option =
   | _, None, _ ->
       None
 
-let is_extern (token : Token.t) =
-  match token.kind with Extern -> true | _ -> false
-
 let variables st module_ decl =
-  if List.exists is_extern (Var_decl.specifiers decl) then []
+  if Var_decl.is_extern decl then []
   else List.filter_map (variable st module_) (Var_decl.variables decl)
 
 (* Other constants can be named when there is `constexpr`. *)

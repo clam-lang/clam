@@ -300,11 +300,7 @@ let add st (token : Token.t option) value =
   | Some token, Some ({ symbol; _ }, _) -> add_symbol st symbol token.span value
   | _ -> ()
 
-let linkage specifiers =
-  let is_extern (token : Token.t) =
-    match token.kind with Extern -> true | _ -> false
-  in
-  if List.exists is_extern specifiers then C_symbol else Native
+let linkage ~extern = if extern then C_symbol else Native
 
 (* C passes no array by value. *)
 let passed_to_c st node : Ty.t -> Ty.t = function
@@ -340,7 +336,7 @@ let check_shared st =
 let function_ st decl =
   report_all st (Annotation.attributes (Fn_decl.attributes decl));
   report_all st (Annotation.alignas (Fn_decl.alignas decl));
-  let linkage = linkage (Fn_decl.specifiers decl) in
+  let linkage = linkage ~extern:(Fn_decl.is_extern decl) in
   let passed node ty =
     share st linkage node ty;
     match (linkage, node) with
@@ -361,7 +357,7 @@ let function_ st decl =
 let variables st decl =
   report_all st (Annotation.attributes (Var_decl.attributes decl));
   report_all st (Annotation.alignas (Var_decl.alignas decl));
-  let linkage = linkage (Var_decl.specifiers decl) in
+  let linkage = linkage ~extern:(Var_decl.is_extern decl) in
   let variables = Var_decl.variables decl in
   let typed =
     match Var_decl.ty decl with

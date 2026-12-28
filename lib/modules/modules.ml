@@ -652,16 +652,15 @@ let enumerators ty st =
   |> List.fold ~init:st (fun st enumerator ->
       declare_token (Enumerator.name enumerator) ~kind:Constant ~role:Defines st)
 
-let is_extern (token : Token.t) =
-  match token.kind with Extern -> true | _ -> false
-
 let specifiers tokens st =
   tokens
-  |> List.filter (fun token -> not (is_extern token))
   |> List.fold ~init:st (fun st (token : Token.t) ->
-      not_implemented token.span
-        (Format.asprintf "`%a` at module level is" Token.pp_kind token.kind)
-        st)
+      match token.kind with
+      | Extern -> st
+      | kind ->
+          not_implemented token.span
+            (Format.asprintf "`%a` at module level is" Token.pp_kind kind)
+            st)
 
 (* A body that cannot be there is reported, and the function is then taken to be
    declared there. *)
@@ -688,7 +687,6 @@ let add_unknown token st =
   | None -> st
 
 let function_ decl st =
-  let written = Fn_decl.specifiers decl in
   let name = Fn_decl.name decl in
   match Fn_decl.type_params decl with
   | param :: _ ->
@@ -696,9 +694,10 @@ let function_ decl st =
       |> not_implemented_node param "generic functions are"
       |> add_unknown name
   | [] ->
-      let extern = List.exists is_extern written in
+      let extern = Fn_decl.is_extern decl in
       let role = function_role decl st.file_kind ~extern in
-      st |> specifiers written
+      st
+      |> specifiers (Fn_decl.specifiers decl)
       |> misplaced_body decl ~extern
       |> declare_token name ~kind:Function ~role
 
@@ -709,10 +708,13 @@ let variable_role st ~extern =
   | false, Implementation -> Defines
 
 let variables decl st =
-  let written = Var_decl.specifiers decl in
-  let extern = List.exists is_extern written in
+  let extern = Var_decl.is_extern decl in
   let role = variable_role st ~extern in
-  let st = st |> specifiers written |> enumerators (Var_decl.ty decl) in
+  let st =
+    st
+    |> specifiers (Var_decl.specifiers decl)
+    |> enumerators (Var_decl.ty decl)
+  in
   Var_decl.variables decl
   |> List.fold ~init:st (fun st variable ->
       st
