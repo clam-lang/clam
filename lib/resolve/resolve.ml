@@ -30,7 +30,16 @@ type scope = {
   other_cases : Span.t Names.t;
       (** those that an earlier case of a `switch` around declares *)
 }
-(** What a function's names stand for at one point of it. *)
+(** What a function's names stand for at one point of it. At the `return` in
+
+    {v int f(int a) { int x = a; { int x = x; return x; } } v}
+
+    [locals] has `a` and the inner `x`, which has taken the place of the outer
+    one, and [block] has only the inner `x`. [block] is for finding a name that
+    is declared twice in one block, and has where each is.
+
+    A scope does not change. A declaration gives a new one, and the old one is
+    still there for what comes after the block. *)
 
 let outside_functions =
   { locals = Names.empty; block = Names.empty; other_cases = Names.empty }
@@ -77,6 +86,7 @@ let record_use st (span : Span.t) symbol =
   let uses = Offsets.add span.start symbol st.resolved.uses in
   st.resolved <- { st.resolved with uses }
 
+(* The scope after a declaration of [name], which gets a new symbol. *)
 let bind_name st scope name span =
   Names.find_opt name scope.block
   |> Option.iter (fun earlier -> report st (declared_twice name span ~earlier));
@@ -277,7 +287,8 @@ let local_type st scope decl =
       type_ st scope ty;
       enumerators st scope ty
 
-(* A declaration that is not a variable or a type declares nothing that is known here. *)
+(* A declaration that is not a variable or a type declares nothing that is known
+   here. *)
 let local_declaration st scope = function
   | Decl_var decl -> local_variables st scope decl
   | Decl_type decl -> local_type st scope decl
@@ -371,8 +382,22 @@ and for_item st scope = function
 
 (* The scope of the clauses after this one. In C they see what this one
    declares, so a use of it there is reported: it must not mean something else.
-   What a label binds is in the same block as the body, but is not in C. Whether
-   it can be bound is for [Check] to say. *)
+
+     int x = 1;
+     switch (n) {
+         case 0:
+             int x = 2;
+             break;
+         default:
+             return x;      C has the inner `x` here, with no value yet
+     }
+
+   So the `x` of the first clause goes to [other_cases], and [path] reports a
+   use of such a name instead of looking further out. A clause that declares its
+   own `x` takes it off again.
+
+   What a label binds, as the `r` in `case .circle(r):`, is in the same block as
+   the body, but is not in C. Whether it can be bound is for [Check] to say. *)
 and case_clause st scope clause =
   let label inner node =
     match Case_label.label node with

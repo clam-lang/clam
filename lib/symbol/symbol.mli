@@ -1,5 +1,58 @@
-(** A definition: the file module that holds it and its index there. The name is
-    only for people. *)
+(** What a name stands for. A symbol is one definition: a function, a variable,
+    a type, a constant, a parameter or a local. Two uses of a name mean the same
+    thing if their symbols are equal, however they are spelled.
+
+    {1 Two functions with one name}
+
+    This is a program of two modules, each with a function `area`:
+
+    {v
+    shape.clmi    type Point = struct { int x; int y; };
+                  int area(Point corner);
+
+    main.clm      module shape = #include "shape";
+
+                  int area(int side) {
+                      return side * side;
+                  }
+
+                  int main() {
+                      shape::Point corner = { 3, 4 };
+                      return shape::area(corner) + area(2);
+                  }
+    v}
+
+    A symbol is the module that holds the definition and an index in it. [pp]
+    writes the index after the name:
+
+    {v
+    module    symbols
+    -------   ----------------------------------
+    shape     Point#0  area#1
+    main      area#0   main#1   side#2  corner#3
+              ------ top level  ------ locals
+    v}
+
+    In the last line, `shape::area` is [area#1] of `shape` and `area` is
+    [area#0] of `main`. The text `area` is in both only for messages. `side` and
+    the other locals are numbered after the top level, so no two definitions of
+    a module have one index.
+
+    {1 The other ids}
+
+    Four kinds of thing have an id here, and each answers another question:
+
+    {v
+    Module_id      which file module       main, shape
+    Symbol         which definition        the area of shape
+    Body_id        which struct or enum    the struct { int x; int y; } in shape
+    Instance_id    which use of a          the Ord<Key = int> that main made
+                   module type
+    v}
+
+    A type needs both a symbol and a body. After `type Pixel = Point;` there are
+    two symbols, [Pixel] and [Point], and one body, so they are the same type.
+*)
 
 module Module_id = Module_id
 module Instance_id = Instance_id
@@ -9,14 +62,25 @@ module Owner = Owner
 type t
 
 val make : ?owner:Owner.t -> Module_id.t -> index:int -> string -> t
+(** [make module_id ~index name] is the definition with this [index] in
+    [module_id]. No other definition of [module_id] can have the same index, as [name] is not
+    looked at when two symbols are compared. *)
+
 val module_id : t -> Module_id.t
+(** [module_id t] is the module that holds the definition, which is not always the
+    one that uses it. *)
+
 val owner : t -> Owner.t
+
 val name : t -> string
+(** [name t] is the name as it was written, for messages. *)
+
 val equal : t -> t -> bool
 val compare : t -> t -> int
 
 val pp : Format.formatter -> t -> unit
-(** The name and the index: [add#0]. *)
+(** [pp ppf t] writes the name and the index, as [add#0]. The module is left
+    out. *)
 
 module Map : Map.S with type key = t
 module Set : Set.S with type elt = t

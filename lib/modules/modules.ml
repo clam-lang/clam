@@ -25,11 +25,12 @@ type t = {
   written : written Offsets.t;  (** the module types in the file, by offset *)
 }
 
-(** Which bodies of structs and enums are its own. *)
+(** Which bodies of structs and enums are its own, which [has_body] asks. *)
 and bodies =
-  | Of_file
+  | Of_file  (** a file: all that have the id of the module *)
   | Written_in of { origin : Body_id.origin; span : Source.Span.t }
-  | Instance of Instance_id.t
+      (** a module type that is written: those that start in its span *)
+  | Instance of Instance_id.t  (** a `S<N = T>`: those of that instance *)
 
 and written = Body of t | Refined of { base : t; result : t }
 
@@ -113,9 +114,9 @@ type place = Interface | Implementation | Module_type
 
 (* What a declaration does for its name. *)
 type role =
-  | Declares
-  | Defines
-  | Declares_extern  (** the definition is a C symbol's *)
+  | Declares  (** `int f();`, or `type T;` and `int x;` in an interface *)
+  | Defines  (** [int f() { return 1; }], `type T = int;` *)
+  | Declares_extern  (** `extern int f();`: the definition is a C symbol's *)
 
 type declared = { role : role; kind : entity_kind; span : Source.Span.t }
 
@@ -139,6 +140,8 @@ type state = {
   first_named : first_named;
   diagnostics : Diagnostic.t list;  (** the last one first *)
 }
+(** What has been read so far. Each function below that takes a declaration
+    takes the state before it and gives the one after. *)
 
 let report diagnostic st =
   { st with diagnostics = diagnostic :: st.diagnostics }
@@ -408,7 +411,16 @@ let entry_or_missing token missing = function
   | Some entry -> entity_of token entry
   | None -> Error missing
 
-(* What the last name of a path is, in the module the rest of it names. *)
+(* What the last name of a path is, in the module the rest of it names. [member]
+   and [through] take turns, one name each. For `draw::shape::Point`, once
+   `draw` is found:
+
+     member draw   `shape`    there is more, so find_module "shape" in draw
+     through       `::`       that is a module, so go on in it
+     member shape  `Point`    the last name, so [last] says what it is
+
+   [last] is what differs between a path to an entity, to a tag, to a module and
+   to a module type. *)
 let rec member m ~module_name ~last (token : Token.t) rest =
   match (Token.name token, rest) with
   | None, _ -> Ok None
@@ -492,7 +504,19 @@ let missing m diagnostic =
   else Error diagnostic
 
 (* What the module declares hides what its `using`s bring in, and both hide what
-   is around it. *)
+   is around it. In
+
+     type Id = int;
+     module type Outer {
+         type Key;
+         module type Inner { type Item; void put(Item* item, Key* key, Id id); }
+     }
+
+   the names in `Inner` are looked up in `Inner`, then in `Outer`, which is
+   [around] it, and then in the file, which is [around] `Outer`.
+
+   [own] finds a name among what a module declares, and [in_used] among what its
+   `using`s bring in. They are for an entity, a module or a module type. *)
 let rec at_top ~own ~in_used m =
   match own m with
   | Some entry -> Some (Ok entry)
@@ -539,7 +563,8 @@ let entity m ~module_name (token : Token.t) name =
        (explained name token [ m ]
           ~otherwise:(not_in_module name token.span ~module_name))
 
-(* A path is [alone] when it has one name, and ends in [last] otherwise. *)
+(* What a path stands for. [alone] looks up a path of one name, as `area`, and
+   [last] the last name of a longer one, as `area` in `shape::area`. *)
 let along segments m ~alone ~last =
   match segments with
   | [] -> Ok None
@@ -608,8 +633,13 @@ let rec is_module_type_name name ({ module_types; used; around; _ } : t) =
   || Names.mem name used.named_module_types
   || Option.exists (is_module_type_name name) around
 
-(* A name that the file gives only further down. One of a module opened whole
-   does not count, as the name would then mean something else in the rest of the
+(* The error for a name that the file gives only further down:
+
+     module v = vec;                  error: `vec` is used before it is declared
+     module vec = #include "vec";
+
+   It is an error too if there is a `vec` in a module that is opened whole
+   above. `vec` would be that one here, and the one below in the rest of the
    file. *)
 let declared_below (token : Token.t) ~first_named ~is_known m =
   let below name =
@@ -660,6 +690,9 @@ let pp_segments ppf segments =
   let pp_segment ppf (token : Token.t) = Token.pp_spelling ppf token.kind in
   Format.pp_print_list ~pp_sep:pp_separator pp_segment ppf segments
 
+(* Adds what a `using` names to [names], those that the `using`s before it gave.
+   Naming the same thing twice is fine. A name that the file declares itself
+   ([taken]), or that an earlier `using` gave another thing, is an error. *)
 let add_named ~same ~taken name { entry; span } names =
   let twice earlier = Error (declared_twice name span ~earlier) in
   match (Names.find_opt name names, taken name, entry) with
@@ -706,6 +739,9 @@ let brought source ~module_name (token : Token.t) name =
             ] )
       | _ -> ({ as_entity; as_module; as_module_type }, []))
 
+(* Brings in one name of `using m::{a, b};`. A name can stand for a module, a
+   module type and a function or the like, all at once, and all are brought
+   in. *)
 let use_name ~(taken : taken) source ~module_name (used, diagnostics)
     (token : Token.t) =
   match Token.name token with
@@ -805,7 +841,16 @@ let not_the_interface's name span = function
   | Function | Variable -> extern_only_in_interface name span
   | Type | Constant -> supplied_by_interface name span
 
-(* The first declaration in the file of a name that the interface has. *)
+(* The first declaration in the `.clm` of a name that the interface has:
+
+     `.clmi`                `.clm`
+     int f();               int f() { return 1; }    f is complete now
+     int f();               int f();                 still owed
+     int f();               extern int f();          error, extern only here
+     extern int f();        extern int f();          fine
+     extern int f();        int f() { return 1; }    error, extern only there
+     type T = int;          type T = int;            error, defined twice
+     int f();               type f = int;            error, another kind *)
 let implement name { role; kind; span } (entity : entity) st =
   if entity.kind <> kind then
     st
@@ -820,6 +865,9 @@ let implement name { role; kind; span } (entity : entity) st =
     | Needs_definition, Defines -> complete name entity st
     | Needs_definition, Declares | Complete, Declares_extern -> st
 
+(* Whether two declarations in one file cannot both be there. A function can be
+   declared any number of times and defined once, with `extern` in all of its
+   declarations or in none. Anything else can be declared only once. *)
 let clashes earlier declared =
   earlier.kind <> declared.kind
   ||
@@ -846,6 +894,12 @@ let declare_again name ~earlier declared entity st =
   | (Declares | Declares_extern), (Declares | Declares_extern) ->
       record name declared st
 
+(* Takes a declaration of [name], which is one of four:
+
+     it clashes with one above        reported, and that one counts
+     the interface has it             [implement]
+     it is declared above, and fits   [declare_again]
+     it is new                        [add_new], which gives it a symbol *)
 let declare name declared st =
   match (Names.find_opt name st.declared, find name st.names) with
   | Some earlier, _ when clashes earlier declared ->
@@ -1199,7 +1253,17 @@ let either_named inner outer =
 
 (* Module types *)
 
-(* The same declarations, each with a symbol of its own. *)
+(* An instance of [base]: the same declarations, each with a symbol of its own.
+
+     module type Ord { type Key; int compare(Key a, Key b); }
+     module type Ints = Ord<Key = int>;
+
+     Ord    Key#0  compare#1
+     Ints   Key#3  compare#4      and 2 is the index of the instance
+
+   The instance takes an index of the symbols, so that no two instances of a
+   module are equal. `Key` is still abstract here, and [define_type] then
+   completes it. *)
 let instantiate base st =
   let { id; next_index = index; _ } = st.names in
   let instantiate_entity name entry (entities, index) =
@@ -1228,6 +1292,8 @@ type refined = {
   given : Source.Span.t Names.t;  (** the types that have been defined *)
 }
 
+(* Takes one `N = T` of `S<N = T>`. `N` must be an abstract type of `S` that has
+   not been given yet, and is complete from here on. `T` is for `Interface`. *)
 let define_type binding ({ result; given }, st) =
   match declared_name (Type_binding.name binding) with
   | None -> ({ result; given }, st)
@@ -1271,8 +1337,19 @@ let refined node st =
       (Known result, write_down node (Refined { base; result }) st)
   | ((Unknown | Not_implemented _) as entry), st -> (entry, st)
 
-(* Modules, module types and [using]s are read in order, each with those above
-   it. The rest has been read by then, as a [using] can clash with any of it. *)
+(* Goes through the declarations of a file or a module type twice:
+
+     type Point = shape::Point;              first        Point#0
+     module shape = #include "shape";        second       shape
+     using shape::area;                      second       area, from shape
+     int twice(Point p) {                    first        twice#1
+         return 2 * area(p);
+     }
+
+   The first time is for functions, variables and types, whose order does not
+   matter. The second is for modules, module types and [using]s, which are read
+   in order, each with those above it. The rest has been read by then, as a
+   [using] can clash with any of it. *)
 let rec declarations include_ ~place ~origin ~first_named names decls =
   let st =
     {
@@ -1311,7 +1388,13 @@ and module_type include_ node st =
       |> Option.fold ~none:(Unknown, st)
            ~some:(module_type_body include_ node st)
 
-(* What is in it has symbols of the file, and none that another has. *)
+(* Reads the declarations of a module type as those of a file, with the file
+   [around] it. What is in it has symbols of the file, and none that another
+   has: the numbering goes on from the file's, and the file's goes on from
+   there.
+
+   What the module type declares has no link to the file, so [around] is taken
+   away at the end. [Interface] puts it back with [within]. *)
 and module_type_body include_ node st span =
   let decls = Mt_body.decls node in
   let { id; next_index; written; _ } = st.names in

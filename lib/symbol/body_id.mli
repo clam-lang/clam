@@ -1,9 +1,43 @@
-(** Which struct or enum this is: the place of its body in the source, since
-    each body is a type of its own. One in a module type is a different type
-    each time the module type is used, which makes an instance of it. The name
-    is only for people. *)
+(** Which struct, union, enum or enum union this is. Each body that is written
+    is a type of its own, so a type is known by the place of its body:
 
-(** The file of the module that the body is in. *)
+    {v
+    type Point = struct { int x; int y; };
+                 ^ offset 13
+    type Size = struct { int x; int y; };
+                ^ offset 51
+    type Pixel = Point;
+    v}
+
+    `Point` and `Size` have the same members and are two types, as they have two
+    bodies. `Pixel` has no body. It is another name for the type at offset 13.
+
+    The name is only for messages, and can be missing, as for a `struct` that is
+    written in the declaration of a variable.
+
+    {1 Bodies in a module type}
+
+    A body in a module type is written once, but each instance of the module
+    type has another type for it (see {!Instance_id}):
+
+    {v
+    module type Ord {
+        type Key;
+        type Pair = struct { Key* first; Key* second; };
+    }
+    module type Ints = Ord<Key = int>;
+    module type Longs = Ord<Key = long>;
+    v}
+
+    {v
+                  offset of the body    instance
+    Pair of Ord        the same         None
+    Pair of Ints       the same         the one that Ints made
+    Pair of Longs      the same         the one that Longs made
+    v} *)
+
+(** The file of the module that the body is in. `shape.clmi` and `shape.clm` are
+    one module, and both can have a body at offset 13. *)
 type origin = Interface | Implementation
 
 type t
@@ -15,21 +49,35 @@ val make :
   start:int ->
   name:string option ->
   t
-(** [start] is the offset of the body, and [name] the one a [type] gives it. *)
+(** [make module_id origin ~start ~name] is the body whose first token, such as
+    `struct`, is at the offset [start] of that file of [module_id]. [name] is the
+    one that a `type` gives it. *)
 
 val instantiate : t -> Instance_id.t -> owner:Owner.t -> t
-(** The type that an instance of a module type has for this body of the module
-    type. *)
+(** [instantiate t instance] is the type that [instance] has for [t], a body in
+    the module type that it was made from. Its [module_id] is the one that made
+    the instance. The other parts stay those of [t], also where [t] is of an
+    instance itself. *)
 
 val module_id : t -> Module_id.t
+(** [module_id t] is the module that the type belongs to. For one of an instance,
+    it is the module that made the instance, and the body can be written in
+    another. *)
+
 val origin : t -> origin
 val owner : t -> Owner.t
+(** [origin t] is the file that the body is written in. *)
 
 val instance : t -> Instance_id.t option
-(** [None] for a body that is where it is written. *)
+(** [instance t] is the instance that the type is from, or [None] for the type
+    that the body is where it is written. *)
 
 val start : t -> int
+(** [start t] is the offset of the body in its file. *)
+
 val name : t -> string option
+(** [name t] is the name that a `type` gives the body, for messages. *)
+
 val equal : t -> t -> bool
 val compare : t -> t -> int
 

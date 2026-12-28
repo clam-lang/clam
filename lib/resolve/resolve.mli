@@ -1,35 +1,109 @@
+(** Finds which definition each name in a function body stands for.
+
+    `Modules` has the names of the top level. This adds the parameters, the
+    local variables and the local types, and looks up every use of a name:
+
+    {v
+    int x; int f(int a) { int x = a; { int x = x; } return x; }
+        |            |        |   |        |   |           |
+        4            17       26  30       39  43          55
+    v}
+
+    A name is known by the offset that it starts at, as the same text can stand
+    for several things. Each definition gets a symbol, and each use is given the
+    one that it finds. The three `x` that are declared are three symbols:
+
+    {v
+    offset
+    17   defines a#2         the parameter
+    26   defines x#3         the outer local
+    30   uses a#2
+    39   defines x#4         the inner local
+    43   uses x#4            itself: as in C, it is in scope in its initializer,
+                             and `Check` then finds that it has no value
+    55   uses x#3            the inner block is over
+    v}
+
+    The numbers go on after the top level, where the first `x` is [x#0] and `f`
+    is [f#1].
+
+    {1 Where a name is looked for}
+
+    From the innermost block out, then at the top level as [Modules.lookup]
+    does. A name that hides another is not an error, but two in one block are,
+    and the parameters are in the same block as the function's body:
+
+    {v
+    int f(int n) {
+        int n = 1;      error: the name `n` is declared multiple times
+        return n;
+    }
+    v}
+
+    Each case of a `switch` is a scope of its own. In C it is not, so where C
+    would find a name of an earlier case, this is an error:
+
+    {v
+    int f(int n) {
+        switch (n) {
+            case 0:
+                int x = 1;
+                return x;
+            default:
+                return x;       error: cannot use `x` from another case of the
+        }                       `switch`
+    }
+    v}
+
+    {1 What is left to others}
+
+    The `width` in `size.width` and the `.circle` in `case .circle(r):` can be
+    found only when the type of `size` is known, so `Check` looks them up. The
+    types that are written at the top level are looked up by `Interface`. *)
+
 type t
-(** What the names in a file stand for. *)
+(** What the names in the functions and initializers of a file stand for. *)
 
 val empty : t
-(** For a file with no names in it. *)
+(** [empty] is for a file with no names in it. *)
 
 val run : Modules.t -> Ast.file -> t * Source.Diagnostic.t list
-(** Resolve the bodies and initializers of a module's [.clm]. The module is its
-    own, as {!Modules.of_implementation} gives it. Members, methods and the
-    names of cases need types and are left to the checker. *)
+(** [run m file] looks up the names in the bodies and the initializers of
+    [file], the `.clm` of the module [m], and gives what there is to report. [m]
+    is as {!Modules.of_implementation} gives it for the same [file]. *)
 
 val in_expression : Symbol.t list -> Ast.expr -> t * Source.Diagnostic.t list
-(** Resolve an expression that is in no function, where only these symbols have
-    names. *)
+(** [in_expression symbols e] looks up the names in [e], an expression that is
+    in no function, as the `ZERO + 1` of an enumerator. Only [symbols] can be
+    found, and the names of the prelude. *)
 
 val definition : Token.t -> t -> Symbol.t option
-(** The symbol of a variable, parameter or enumerator declared in a function, by
-    the token that names it. *)
+(** [definition token t] is the symbol of the variable, parameter, type or
+    enumerator that is declared in a function with [token] as its name. It is
+    [None] for any other token, also for a name that is declared at the top
+    level, which is in the [Modules.t]. *)
 
 val use : Ast.path -> t -> Symbol.t option
-(** What a path in an expression stands for. [None] when that has been reported.
-*)
+(** [use path t] is what [path] in a function body or an initializer stands for.
+    It is [None] when what is wrong has been reported. *)
 
 val definition_start : Symbol.t -> t -> int option
-(** Where the name is that declares a symbol in a function. *)
+(** [definition_start symbol t] is the offset of the name that declares [symbol]
+    in a function, or [None] if it is not declared in one. It looks through all
+    the definitions, and is for the language server. *)
 
 val use_at : int -> t -> Symbol.t option
-(** What the path that starts at an offset stands for, as [use]. *)
+(** [use_at start t] is what the path that starts at the offset [start] stands
+    for, as [use] gives it. For `shape::area` it is the offset of `shape`. *)
 
 val next_index : t -> int
-(** The first index that no symbol of the module has, at its top level or in a
-    function. *)
+(** [next_index t] is the first index that no symbol of the module has, at its
+    top level or in a function. *)
 
 val pp : Format.formatter -> t -> unit
-(** Every definition and use, by position, for tests. *)
+(** [pp ppf t] writes every definition and use, by position, for tests:
+
+    {v
+    17 defines main:a#2
+    30 uses main:a#2
+    v} *)

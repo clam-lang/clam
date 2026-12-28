@@ -1,27 +1,40 @@
 module Types = struct
+  (** Which name the linker knows a function or a variable by. *)
   type linkage =
     | Native
-    | C_symbol  (** declared [extern]: the symbol is the name itself *)
+        (** `int area(Point p);` in Clam. The C backend makes a name with the
+            module in it. *)
+    | C_symbol  (** declared `extern`: the symbol is the name itself *)
     | C_header of C_include.entity
+        (** what a C header declares, or a macro in it *)
 
+  (** A name with a value that is known when the program is compiled. All but
+      [Enumerator] are only from macros of C headers. *)
   type constant =
     | Integer_constant of { ty : Integer.t; value : Z.t }
+        (** `#define LIMIT 3` *)
     | Floating_constant of { ty : Floating.t; value : Floating.value }
+        (** `#define SCALE 2.5` *)
     | Enumerator of { enum : Ty.enum; value : Z.t }
+        (** `B` in [type E = enum { A, B };], with the value 1 *)
     | C_string of { element : Integer.t; units : int list }
-        (** as [c"..."], with no zero at the end *)
-    | Null
+        (** `#define NAME "ab"`: a string as [c"..."], with no zero at the end
+            of [units] *)
+    | Null  (** a null pointer, as `NULL` *)
 
-  (** What evaluating a C expression gives. *)
+  (** What evaluating a C expression gives: a place that can be assigned to, as
+      `errno`, or only a value, as `(counter + 1)`. *)
   type gives = Place | Value
 
+  (** What a name that is not a type is. *)
   type kind =
     | Function of Ty.signature
     | Variable of Ty.slot
     | Constant of constant
     | Expression of { slot : Ty.slot; gives : gives }
-        (** of C's, evaluated at each use, as by a function that returns the
-            value or a pointer to the place *)
+        (** a macro of a C header that is not a constant, as `NEXT` after
+            `#define NEXT (counter + 1)`. It is evaluated at each use, as by a
+            function that returns the value or a pointer to the place. *)
 
   type value = { kind : kind; linkage : linkage }
 
@@ -41,10 +54,43 @@ module Types = struct
     enums : Ty.enums;
     realized : realized;
   }
-  (** What the names at a module's top level are, the members of the structs in
-      them and the enumerators of the enums. *)
+  (** What the names at a module's top level are, by symbol, with the members of
+      the structs in them and the enumerators of the enums. For
+
+      {v
+      type Point = struct { int x; int y; };
+      type Pixel = Point;
+      int area(Pixel corner);
+      v}
+
+      it has this:
+
+      {v
+      types      Point -> Struct id
+                 Pixel -> Struct id, the same one
+      values     area  -> Function int(Struct id), Native
+      structs    id    -> x: int, y: int
+      enums
+      v} *)
 end
 
+(** The types of what a module declares, which is all that another module can
+    know of it.
+
+    `Modules` finds which names there are and gives each a symbol. This finds
+    what each symbol is: the type of a function or a variable, what a `type`
+    stands for, and what is in a struct. `Check` then checks the function bodies
+    against it.
+
+    {v
+    shape.clmi          Modules           Interface
+    -----------------   ---------------   -------------------------------
+    type Point = ...    Point#0, a type   Point#0 is Struct id
+    int area(Point);    area#1, a         area#1 is int(Struct id)
+                        function
+    v}
+
+    A file is read by [read], with nothing of the other files but their [t]. *)
 module type S = sig
   include module type of struct
     include Types
@@ -54,18 +100,32 @@ module type S = sig
   module Annotation = Annotation
 
   val empty : t
+  (** Has nothing in it. *)
 
   val prelude : Target.t -> t
-  (** The types that every module has without an include. *)
+  (** [prelude target] has the types that every module has without an include,
+      such as `size_t`, as they are on [target]. *)
 
   val c_string : Integer.t -> Ty.t
-  (** The type of [c"..."], for this type of `char`. *)
+  (** [c_string element] is the type of [c"..."], `const char*`, where [element]
+      is the type of `char` on the target. *)
 
   val evaluating : Ty.slot -> gives -> Ty.signature
-  (** Of the function that an [Expression] is evaluated by. *)
+  (** [evaluating slot gives] is the type of the function that stands for an
+      [Expression]. It has no parameters, and returns the value, or for a
+      [Place] a pointer to it. With an `int` in [slot]:
+
+      {v
+      #define NEXT (counter + 1)     Value     int()
+      errno                          Place     int*()
+      v}
+
+      So `Check` and `Lower` treat a use of the macro as a call. *)
 
   val union : t -> t -> t
-  (** Of different modules, or of a module and its own interface. *)
+  (** [union a b] has what is in [a] and what is in [b]. They are of different
+      modules, or of a module and its own interface. Where both have a symbol,
+      that of [a] counts. *)
 
   val read :
     Target.t ->
@@ -76,12 +136,41 @@ module type S = sig
     constant:Elaborate.constant ->
     Ast.file ->
     t * Source.Diagnostic.t list
-  (** The types of what a file declares, and nothing of other modules.
-      [declared] is what the module's interface has given, which the file must
-      agree with; it is part of the result, with the types it leaves abstract
-      defined. [included] is that of the modules the file includes. [constant]
-      is as for [Elaborate.create]. *)
+  (** [read target names origin ~declared ~included ~constant file] is the types
+      of what [file] declares, and what there is to report. It has nothing of
+      other modules in it.
+
+      - [names] is the module as `Modules` read it from the same [file].
+      - [origin] says whether [file] is the `.clmi` or the `.clm`.
+      - [declared] is what the module's own interface gave, or [empty].
+      - [included] is what the modules that [file] includes gave.
+      - [constant] is as for [Elaborate.create].
+
+      [declared] is a part of the result, with the types that it leaves abstract
+      defined:
+
+      {v
+      stack.clmi    type Stack;                     types: Stack -> Abstract
+                    int depth(Stack* stack);        depth: int(Abstract* stack)
+
+      stack.clm     type Stack = struct {           types: Stack -> Struct id
+                        int depth;                  depth: int(Struct id* stack)
+                    };
+                    int depth(Stack* stack) {
+                        return stack.depth;
+                    }
+      v}
+
+      The file must agree with [declared]. If `depth` returned a `bool` in
+      `stack.clm`, this would report
+
+      {v error: `depth` redeclared with a different type v} *)
 
   val not_a_type : Source.Span.t -> Source.Diagnostic.t
+  (** [not_a_type span] is the error for a name that is not of a type, where a
+      type is written, as `area*` for a function `area`. *)
+
   val defined_as_itself : Source.Span.t -> Source.Diagnostic.t
+  (** [defined_as_itself span] is the error for `type T = T*;`, at the `T` on
+      the right. *)
 end

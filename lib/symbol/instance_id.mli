@@ -1,21 +1,31 @@
-(** Which instance of a module type this is. Each use of a module type that
-    needs types of its own makes one: after
+(** Which instance of a module type this is. Each `S<N = T>` that is written
+    makes one, with types of its own:
 
     {v
-    module type A = Ord<Key = int>;
-    module type B = Ord<Key = int>;
+    module type Ord {
+        type Key;
+        type Pair = struct { Key* first; Key* second; };
+    }
+    module type A = Ord<Key = int>;     // an instance
+    module type B = Ord<Key = int>;     // another one
+    module type C = B;                  // none: C is B
     v}
 
-    there are two, and a struct in [A] is not the one in [B]. *)
+    So the `Pair` of `A` is not the `Pair` of `B`, though both have two `int*`.
+*)
 
 type t
 
 val make : Module_id.t -> index:int -> t
-(** One that is made in this module. The index is one that no other instance or
-    symbol of the module has. *)
+(** [make module_ ~index] is an instance that is made in [module_id]. No other
+    instance or symbol of [module_id] can have this [index]. *)
 
 val module_id : t -> Module_id.t
+(** [module_id t] is the module that made the instance, by writing `S<N = T>`. The
+    module type `S` can be from another module. *)
+
 val equal : t -> t -> bool
 
 val compare : t -> t -> int
-(** In one module, those that are made first come first. *)
+(** [compare a b] orders instances by module. In one module, those that are made
+    first come first, which [Elaborate.finish] relies on. *)

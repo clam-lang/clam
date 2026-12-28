@@ -1,17 +1,69 @@
-(** Written types as types. It keeps what elaborating the types of one file
-    accumulates: the structs and enums whose bodies it has seen.
+(** Turns a type as it is written, a piece of the syntax tree, into a {!Ty.t}.
+    To elaborate a type is to do this. It reports the types that make no sense,
+    as `int?`, and keeps the bodies of the structs and enums that it has seen in
+    the file.
 
-    The members of a struct wait until [finish], so that a name can be bound to
-    a struct whose members use that name. *)
+    {1 A type goes from the inside out}
+
+    {v
+    const int*[4]         array of 4
+                              |
+                           pointer
+                              |
+                            const
+                              |
+                             int
+
+    int                   { ty = int;             access = none  }
+    const                 { ty = int;             access = Const }
+    pointer               { ty = const int*;      access = none  }
+    array of 4            { ty = const int*[4];   access = none  }
+    v}
+
+    Each step gives a [Ty.slot], and not only a [Ty.t], since the next step
+    needs the `const`: a pointer takes it into its own type.
+
+    {1 The members of a struct wait}
+
+    {v
+    type Node = struct {
+        int value;
+        Node*? next;
+    };
+    v}
+
+    The type of `next` is made from `Node`, which is what is being defined. If
+    the members were read at once, `Node` would have no type yet, and would be
+    reported as defined as itself. So it goes in two steps:
+
+    {v
+    definition    Node is Struct id           members: waiting
+                       |
+                       |  Node is bound to it
+                       v
+    finish        Node*? is found             members: value, next
+    v}
+
+    Between the two, a struct is known only by its id, which is all that a
+    pointer to it needs. The enumerators of an enum do not wait, as no type can
+    depend on itself through them.
+
+    {1 How it is used}
+
+    `Interface` makes one [t] for a file, elaborates every declaration, and
+    calls [finish] at the end. `Check` has one [t] for the types in function
+    bodies, and calls [finish] after each. *)
 
 type t
 
-(** What a constant expression in a type is for. *)
+(** What a constant expression in a type is for, which messages say. *)
 type use =
-  | Length
-  | Index  (** of a designator, where it gives an array its length *)
-  | Enumerator
-  | Width  (** of a bit-field *)
+  | Length  (** `4` in `int[4]` *)
+  | Index
+      (** `2` in [int[*] a = { [2] = 7, [0] = 5, 6 };], a designator that gives
+          the array its length *)
+  | Enumerator  (** `5` in [enum { B = 5 }] *)
+  | Width  (** `3` in `unsigned int kind : 3` *)
 
 type constant_value = { ty : Integer.t; value : Z.t }
 
@@ -22,11 +74,17 @@ type evaluated = {
 
 type constant =
   use -> names:constant_value String.Map.t -> Ast.expr -> evaluated
-(** The value of a constant expression, and what there is to report about it.
-    [names] are the enumerators it can have in it. *)
+(** A function that evaluates a constant expression. [constant use ~names e] is
+    the value of [e], and what there is to report about it. [names] are the
+    enumerators that [e] can have in it: those before it in the same body, as
+    `ZERO` for the second value of [enum { ZERO, ONE = ZERO + 1 }].
+
+    It is [Check.constant], which has to be handed in, as `Check` depends on
+    this library. *)
 
 type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
-(** An enumerator, which is a constant where the body of its enum is. *)
+(** An enumerator: the token that names it, its enum and its value. As in C it
+    is a constant in the scope that the enum is written in. *)
 
 val create :
   Target.t ->
@@ -40,10 +98,17 @@ val create :
   tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
   declare:(declared -> unit) ->
   t
-(** What is wrong is reported to [diagnostics]. [structs] and [enums] are the
-    ones known already. [name] gives the type that a path names, and reports one
-    that names no type. [tag] does the same for the path of a [struct m::name].
-    [declare] is given each enumerator when its enum is read. *)
+(** [create target module_id origin ~diagnostics ~structs ~enums ~constant ~name
+     ~tag ~declare] is for the types in the [origin] file of [module_id].
+
+    - What is wrong is reported to [diagnostics].
+    - [structs] and [enums] are the bodies that are known already, as those of
+      the modules that the file includes.
+    - [name t path] gives the type that a path such as `shape::Point` names. It
+      has to report a path that names no type, and give an [Error].
+    - [tag t node path] does the same for the path in `struct m::name`, a tag of
+      a C header.
+    - [declare] is called with each enumerator when its enum is read. *)
 
 val in_module_type :
   t ->
@@ -51,47 +116,101 @@ val in_module_type :
   tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
   declare:(declared -> unit) ->
   t
-(** For the types in a module type of the same file, which see other names. What
-    either has seen of the bodies in the file, the other knows. *)
+(** [in_module_type t ~name ~tag ~declare] is for the types in a module type of
+    the same file, which see other names. It shares the bodies with [t]: what
+    either has seen, the other knows, and [finish] of one is [finish] of both. *)
+
+(** {1 Types}
+
+    Each function reports what is wrong and gives an [Error] in its place. They
+    differ in which types they accept:
+
+    {v
+                               void    function    abstract    int[*]
+    result                     yes     no          yes         no
+    param                      no      no          yes         no
+    operand, either            no      no          no          no
+    variables                  no      no          no          yes
+    definition                 yes     yes         yes         no
+    definition_of_abstract     no      no          yes         no
+    v}
+
+    A function type is `int(bool)` here. A pointer to one is accepted by all. *)
 
 val result : t -> Ast.type_ -> Ty.t
-(** The type of what a function returns, which can be `void`. *)
+(** [result t written] is the type of what a function returns. A `restrict` on
+    the pointer itself is dropped, as the result is a copy. *)
 
 val param : t -> Ast.param -> Ty.t
-(** The type of a parameter, which can be an abstract type, as the result can.
-*)
+(** [param t written] is the type of a parameter. Its own `const` and `restrict`
+    are left out, as they mean nothing to a caller. See {!param_qualifiers}.
+
+    It can be an abstract type, as the result can, since an interface may
+    declare such a function. Only the module that knows the type can define or
+    call it. *)
 
 val operand : t -> Ast.type_ -> Ty.slot
-(** The type of a compound literal or of a conversion, which must have a size.
+(** [operand t written] is the type that is written in an expression: that of a
+    compound literal, as [(Point){ 1, 2 }], or of a cast. It must have a size.
 *)
 
 val inferred : t -> Ast.var_decl -> from:Ast.expr -> Ty.t -> Ty.slot
-(** What a variable holds whose type is that of its initializer, with the
-    qualifiers beside `auto`: `const auto x = 1;`. *)
+(** [inferred t decl ~from ty] is the place that a variable is whose type is
+    that of its initializer [from], which is [ty]. The qualifiers beside `auto`
+    are added: after `const auto x = 1;`, `x` is a `const int`. *)
 
 val param_qualifiers :
   named:(Ast.path -> Ty.qualifiers) -> Ast.type_ -> Ty.qualifiers
-(** Whether a parameter is `const` in the body of the function, which its type
-    is not. [named] gives the qualifiers of a type by its name. *)
+(** [param_qualifiers ~named written] is what the type of a parameter says about
+    the parameter itself, which only the body of the function has to respect:
+
+    {v
+    const int n           const
+    const int* p          nothing, as it is about what p points to
+    int* const p          const
+    const int[4] a        const
+    v}
+
+    [named path] gives the qualifiers that come with a type of that name, which
+    a typedef of a C header can have. *)
 
 val variables :
   t -> Ast.type_ -> Ast.variable list -> (Ast.variable * Ty.slot) list
-(** The type of each variable that a type is written for. Its initializer gives
-    `T[*]` its length. The type is elaborated once. *)
+(** [variables t written variables] is each of [variables] with its place. They
+    share the type [written], which is elaborated once, so that
+    [struct { int x; } a, b;] gives both one type.
+
+    The initializer gives `T[*]` its length, which is the largest index in it
+    and one. After [int[*] a = { [2] = 7, [0] = 5, 6 };], `a` is an `int[3]`. *)
 
 val either : t -> Ast.type_or_expr -> Ty.slot
-(** The type of a value, where the parser cannot tell it from an expression. *)
+(** [either t written] is the type that [written] is if it is read as one. It is
+    for a place where the parser cannot tell a type from an expression, as the
+    `T` in `(T)(x)`, which can be a cast or a call. It must have a size, as for
+    [operand]. *)
 
 val definition : t -> name:string -> Ast.type_ -> Ty.slot
-(** The type that a `type` gives a name. *)
+(** [definition t ~name written] is what [name] stands for, where a `type` gives
+    it to [written]. If [written] is itself the body of a struct or an enum, the
+    body gets this [name] for messages. *)
 
 val definition_of_abstract : t -> name:string -> Ast.type_ -> Ty.slot
-(** The same, for a name that the interface declares abstract. It must not be
-    `void`, as functions can take it by value. *)
+(** [definition_of_abstract t ~name written] is [definition], for a [name] that
+    was declared as `type name;` before: in the interface, or in the module type
+    that a `S<N = T>` refines. It must not be `void` or the type of a function,
+    as a function can take a value of the abstract type. *)
 
 val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
-(** What is said where a type with no size needs one: an abstract type, or one
-    of C's whose body is not known. [None] if it has a size. *)
+(** [incomplete t ty] is the error to give where [ty] needs a size and has none:
+    an abstract type of another module, or a struct that a C header only
+    declares. It is [None] if [ty] has a size.
+
+    {v error: the size of `Stack` is not known v}
+
+    A struct whose members are still waiting has a size, which only is not known
+    yet. *)
+
+(** {1 Bodies} *)
 
 val instantiate :
   t ->
@@ -102,13 +221,24 @@ val instantiate :
   unit
 (** [instantiate t id ~of_ ~used_at substitution] makes the struct, union, enum
     or enum union [id] an instance of [of_]: it has the same members, with the
-    substitution applied to the type of each. For [Ord<Key = int>] it turns
-    [Key*] into [int*]. What is wrong with a member then, such as a type that is
-    too large, is reported at [used_at]. The substitution is not used before
-    [finish]. *)
+    [substitution] applied to the type of each. For [Ord<Key = int>] it turns
+    [Key*] into [int*].
+
+    The [substitution] is not used before [finish], when the members of [of_]
+    are known. What is wrong with a member then, such as a type that is too
+    large, is reported at [used_at]. Asking twice for one [id] does no harm. *)
 
 val finish : t -> unit
-(** Elaborate the members of every struct seen since the last time. *)
+(** [finish t] elaborates the members of every body seen since the last time,
+    and makes the instances that were asked for.
+
+    It also reports what can be found only now: a struct with itself in it by
+    value, and an array or a body of 2^60 bytes or more. *)
 
 val structs : t -> Ty.structs
+(** [structs t] is every body that is known, with those given to [create]. The
+    ones seen since the last [finish] are not in it. *)
+
 val enums : t -> Ty.enums
+(** [enums t] is the enumerators of every enum that is known. They are there as
+    soon as the enum is read. *)
