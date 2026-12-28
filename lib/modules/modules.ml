@@ -860,6 +860,11 @@ let misplaced_body decl ~extern st =
   | Some span, false, Module_type -> report (body_in_module_type span) st
   | Some _, false, Implementation | None, _, _ -> st
 
+let is_constexpr decl =
+  List.exists
+    (fun (token : Token.t) -> token.kind = Constexpr)
+    (Var_decl.specifiers decl)
+
 let misplaced_initializer variable ~extern st =
   match
     (Option.bind (Variable.initializer_ variable) expr_span, extern, st.place)
@@ -908,7 +913,8 @@ let variables decl st =
   Var_decl.variables decl
   |> List.fold ~init:st (fun st variable ->
       st
-      |> misplaced_initializer variable ~extern
+      |> (if is_constexpr decl then Fun.id
+          else misplaced_initializer variable ~extern)
       |> declare_token (Variable.name variable) ~kind:Variable ~role)
 
 let abstract_type decl name st =
