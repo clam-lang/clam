@@ -910,6 +910,7 @@ In a module type:
 
 - The body is checked once, where the functor is declared. Inside it, `p` is a module of type `S`, and the body can use only what `S` declares.
 - A type that `S` declares abstract is complete inside the body, as `p::Key`: a value of it can be declared, copied, passed and returned.
+- Nothing that must be a constant expression can depend on a type that `S` declares abstract: `sizeof(p::Key)` is a value in the body, but not in the length of an array, the value of an enumerator, a `case` or a `static_assert`.
 - `f(a)` applies the functor. `a` is checked against `S`, and must provide a complete type for each type that `S` declares abstract. The result is a module, compiled separately for each distinct list of arguments.
 - Applying one functor to the same arguments always gives the same module, with the same types (section 2).
 - A functor may have a *module-ascription*, which is the module type of every application. The functor's parameters are in scope in it: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`.
