@@ -8,6 +8,7 @@ Only these are not in Clam:
 - `import int extern::putchar(int);`. `extern::` is a C symbol, `header::` is something from a C header.
 - `l1: { ... }`, a block that `break l1;` leaves.
 - `p->a`, which is exactly `(*p).a`.
+- `cu8"hi"`, `cu"hi"`, `cU"hi"` and `cL"hi"`, which are pointers to the text of `u8"hi"`, `u"hi"`, `U"hi"` and `L"hi"`, as `c"hi"` is to that of `"hi"`. Where `wchar_t` is `unsigned int`, as on Linux on arm64, `L"hi"` gives `cU"hi"` too. An escape is always one element, so a surrogate is `\U0000D800`.
 - `int %1 = read volatile x;` and `write volatile x = 1;`.
 
 After a change to `grammar.js` here or in `../tree-sitter-clam`, or to `lib/core_text`:

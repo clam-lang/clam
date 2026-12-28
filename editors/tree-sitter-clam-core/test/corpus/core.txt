@@ -220,6 +220,72 @@ void f() {
               (string_content))))))))
 
 ================================================================================
+Text of each type of character
+================================================================================
+
+const char* a = c"a";
+const unsigned char* b = cu8"\303\251";
+const unsigned short* c = cu"hi\351\U0000D800";
+const unsigned int* d = cU"";
+const int* e = cL"hi";
+
+--------------------------------------------------------------------------------
+
+(file
+  (var_decl
+    (type
+      (qualifier)
+      (ty_basic)
+      (pointer_suffix))
+    (variable
+      (identifier)
+      (e_lit
+        (string
+          (string_content)))))
+  (var_decl
+    (type
+      (qualifier)
+      (ty_basic)
+      (pointer_suffix))
+    (variable
+      (identifier)
+      (e_lit
+        (string
+          (escape_sequence)
+          (escape_sequence)))))
+  (var_decl
+    (type
+      (qualifier)
+      (ty_basic)
+      (pointer_suffix))
+    (variable
+      (identifier)
+      (e_lit
+        (string
+          (string_content)
+          (escape_sequence)
+          (escape_sequence)))))
+  (var_decl
+    (type
+      (qualifier)
+      (ty_basic)
+      (pointer_suffix))
+    (variable
+      (identifier)
+      (e_lit
+        (string))))
+  (var_decl
+    (type
+      (qualifier)
+      (ty_basic)
+      (pointer_suffix))
+    (variable
+      (identifier)
+      (e_lit
+        (string
+          (string_content))))))
+
+================================================================================
 Imports and C names
 ================================================================================
 

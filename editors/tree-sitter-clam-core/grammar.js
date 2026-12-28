@@ -45,6 +45,10 @@ module.exports = grammar(clam, {
     assign_stmt: ($, original) =>
       choice(original, seq('write volatile', original)),
 
+    // `cu"hi"` is to `u"hi"` what `c"hi"` is to `"hi"`: a pointer to the text.
+    string: (_, { members: [prefix, ...rest] }) =>
+      seq(choice(prefix, 'cu8"', 'cu"', 'cU"', 'cL"'), ...rest),
+
     // `p->a` is exactly `(*p).a`.
     e_member: ($, original) =>
       choice(original, seq($._postfix_operand, '->', field('member', $.identifier))),

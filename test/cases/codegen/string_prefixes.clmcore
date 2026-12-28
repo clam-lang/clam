@@ -1,0 +1,16 @@
+const unsigned short[] global = (const unsigned short[]){.ptr = cu"hi", .len = 2};
+
+const unsigned char[] utf8() {
+  const unsigned char[] %0 = (const unsigned char[]){.ptr = cu8"\303\251\000\377", .len = 4};
+  return %0;
+}
+
+const unsigned short[] utf16() {
+  const unsigned short[] %1 = (const unsigned short[]){.ptr = cu"hi\351\U0000D83D\U0000DE00\000\U0000D800", .len = 7};
+  return %1;
+}
+
+const unsigned int[] utf32() {
+  const unsigned int[] %2 = (const unsigned int[]){.ptr = cU"hi\351\U0001F600\000\U0000D800", .len = 6};
+  return %2;
+}
