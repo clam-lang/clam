@@ -23,7 +23,7 @@ Clam is a successor to C23 with an OCaml-style module system. The compiler is wr
 - Every module gets an `.mli`, except modules that only define datatypes, `_intf` modules, generated lexers, tests and executables.
 - Don't write a large type twice. Put the types in `foo_intf.ml` as `module Types = struct ... end` plus `module type S = sig include module type of struct include Types end ... end`; then `foo.mli` is `include Foo_intf.S` and `foo.ml` starts with `include Foo_intf.Types`. Types of a line or two can just be repeated in the `.mli`.
 - Each library under `lib/` is small and does one thing: `source`, `token`, `lexer`, `cst`, `parser`, `ast`, `resolve`, and so on.
-- **Hard constraint:** compiling a module reads only its own `.clm` and `.clmi` and the interfaces of the modules it includes. The two exceptions are the ones `DESIGN.md` names, generic functions and functors, whose bodies are read from source or a compiled form. Don't make a phase depend on another module's bodies or on the program's root.
+- **Strong preference:** compiling a module reads only its own `.clm` and `.clmi` and the interfaces of the modules it includes. Read another module's `.clm` only where the alternative is clearly worse, and record each such case in `DESIGN.md`, as for generic functions and functors. Checking a module never depends on what a `.clmi` hides. Don't make a phase depend on the program's root.
 - Phases are pure: they take values and return a result plus diagnostics, and never raise on bad user input. Only the driver does I/O.
 - The lexer and parser don't share state.
 - The parser builds a lossless CST. The AST is typed views over CST nodes, and accessors return options or lists so broken code never raises.
