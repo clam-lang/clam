@@ -840,7 +840,8 @@ module-type-path:
 ```
 
 - The forms of *module-declaration* declare a module, a functor, a functor without its body, a module bound to a *module-expression*, a module type, and a module type bound to a *module-type*.
-- `module a = b::c;` and `module type A = B;` are aliases. The new name denotes the same module or module type, and replacing it with the path never changes the meaning of a program.
+- `module a = b::c;` and `module type A = B;` are aliases. The new name denotes the same module or module type, and replacing it with the full path of that module or module type never changes the meaning of a program.
+- The *module-path* of `module a = b::c;` sees only what is above the declaration: the modules declared there and the names that a *using-declaration* there brings in. What the `.clmi` declares is above everything in the `.clm`. If the module declares the first name of the path only further down, the path is an error, even where a `using module` above brings in that name. This rule is provisional.
 - *module-switch* is given in section 10.
 - A functor application appears only as the *module-expression* of a module binding, and each argument is a *module-path*. Whether to allow an application inside a path or as an argument is to be decided during implementation.
 - Modules are in one name space and module types in another, both separate from ordinary identifiers. A module, a module type and a variable may have the same name. A module is named only before `::` or in a *module-expression*, and a module type only in a *module-ascription*, a *functor-parameter* or a `module type` declaration.
@@ -926,7 +927,7 @@ In a module type:
 - Declarations at module level can be used before they appear (section 3). In a block, a name is in scope from its declaration to the end of the block, as in C23.
 - A name is looked up in the innermost scope first: the block, then the function with its parameters and type parameters, then the module, then each module around it, then the prelude. A nested module sees the names of the modules around it, as in OCaml.
 - The prelude is a module whose names are in scope everywhere, as OCaml's `Stdlib` is.
-- A type may refer to itself only through a pointer, slice or function pointer, as in C23. A constant whose value depends on itself, and a module alias that leads back to itself, are errors.
+- A type may refer to itself only through a pointer, slice or function pointer, as in C23. A constant whose value depends on itself is an error.
 - The prelude contains only the predeclared types (section 2).
 
 ### `using`
@@ -941,7 +942,7 @@ using-declaration:
 - A *using-declaration* appears at module level only. In a block it is an error.
 - The first form brings the name into the scope of the module that the declaration is in, the second each name of the list, and the third every name of the module. The name denotes what the path denotes.
 - A name is brought in as everything it names in the module: an entity, a module and a module type. It must name at least one of them. A tag (section 9) is not brought in, and naming one is an error.
-- The names are in scope in the whole module, before the declaration too. The path of one *using-declaration* does not see what another brings in.
+- The names are in scope in the whole module, before the declaration too, except in the path of an alias or of another *using-declaration*. The path of a *using-declaration* sees only what is above it, as the path of an alias does.
 - The names are not members of the module, so `m::name` does not find them. Those of a `.clmi` are not in scope in the `.clm`.
 - A name brought in by the first two forms is declared in the module: declaring it there again, or bringing in another entity with that name in the same way, is an error.
 - A name brought in by `using module` is hidden by one that is declared in the module or brought in by the first two forms. It hides the names of the scopes around the module.
