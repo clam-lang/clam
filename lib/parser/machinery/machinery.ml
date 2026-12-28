@@ -268,7 +268,7 @@ let rec start st (m : mark) =
   else m
 
 (* The position of the first token read after a mark. *)
-let token_at st (m : mark) =
+let first_token_position st (m : mark) =
   let tokens = ref 0 in
   for i = start st m to Dynarray.length st.events - 1 do
     match Dynarray.get st.events i with
@@ -640,7 +640,7 @@ let skip_line st ~stop =
 (* Skip the current token in an error tree, with the rest of what it starts: a
    bracket's contents, or the tokens up to the end of the declaration or
    statement. *)
-let stray_at st m =
+let skip_unreported_into st m =
   (match nth st 0 with
   | Token.LBrace ->
       skip_group st;
@@ -655,13 +655,13 @@ let stray_at st m =
       ignore (eat st Token.Semi));
   finish st m C.ErrorTree
 
-let stray st = stray_at st (open_ st)
+let skip_unreported st = skip_unreported_into st (open_ st)
 
-let junk_at st m what =
+let skip_unexpected_into st m what =
   expected st what;
-  stray_at st m
+  skip_unreported_into st m
 
-let junk st what = junk_at st (open_ st) what
+let skip_unexpected st what = skip_unexpected_into st (open_ st) what
 let max_depth = 4096
 
 let nested_too_deeply st =

@@ -3,7 +3,7 @@ open Cast
 open Children
 
 module File = struct
-  let decls n = all_kids decl n
+  let decls n = child_views decl n
 end
 
 module Attr_spec = struct
@@ -11,8 +11,10 @@ module Attr_spec = struct
 end
 
 module Attr = struct
-  let words n = kid_tokens (fun k -> k <> Token.ColonColon) n
-  let prefixed n = Option.is_some (kid_token (fun k -> k = Token.ColonColon) n)
+  let words n = child_tokens (fun k -> k <> Token.ColonColon) n
+
+  let prefixed n =
+    Option.is_some (child_token (fun k -> k = Token.ColonColon) n)
 
   let prefix n =
     match (prefixed n, words n) with
@@ -41,7 +43,7 @@ module Attr_decl = struct
 end
 
 module Alignas = struct
-  let operand n = first_kid operand n
+  let operand n = first_child_view operand n
 end
 
 module Type_param = struct
@@ -55,7 +57,7 @@ module Type_def = struct
   let ty n = child Cst.Type n
 end
 
-let is_extern n = Option.is_some (kid_token (fun k -> k = Token.Extern) n)
+let is_extern n = Option.is_some (child_token (fun k -> k = Token.Extern) n)
 
 module Variable = struct
   let name = ident
@@ -64,10 +66,10 @@ end
 
 module Var_decl = struct
   let attributes = attributes
-  let specifiers n = kid_tokens is_specifier n
+  let storage_specifiers n = child_tokens is_storage_specifier n
   let is_extern = is_extern
   let alignas = children Cst.Alignas
-  let qualifiers n = kid_tokens is_qualifier n
+  let qualifiers n = child_tokens is_qualifier n
   let ty n = child Cst.Type n
   let variables = children Cst.Variable
 end
@@ -80,7 +82,7 @@ end
 
 module Fn_decl = struct
   let attributes = attributes
-  let specifiers n = kid_tokens is_specifier n
+  let storage_specifiers n = child_tokens is_storage_specifier n
   let is_extern = is_extern
   let alignas = children Cst.Alignas
   let result n = child Cst.Type n
@@ -92,8 +94,8 @@ module Fn_decl = struct
 end
 
 module Static_assert = struct
-  let condition n = first_kid expr n
-  let message n = kid_token (function Token.String _ -> true | _ -> false) n
+  let condition n = first_child_view expr n
+  let message n = child_token (function Token.String _ -> true | _ -> false) n
 end
 
 module Macro_decl = struct

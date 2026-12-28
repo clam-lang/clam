@@ -141,9 +141,8 @@ let text (t : Ty.t) units : Core.rvalue =
            ~length:(Core.Constant (Constant.size (List.length units))))
   | _ -> failwith "a string literal of another type"
 
-let check st kind (t : Ty.t) value ~limit ~at : Core.rvalue =
-  Check_position
-    { kind; ty = integer_type t; value; limit; at = position st at }
+let check_bound st kind (t : Ty.t) value ~limit ~at : Core.rvalue =
+  Check_bound { kind; ty = integer_type t; value; limit; at = position st at }
 
 (* Optional pointers are pointers here, so `T*` to `T*?` changes nothing. A null
    is of every pointer type, so it is made again with the new one. *)

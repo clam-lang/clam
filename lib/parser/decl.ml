@@ -124,7 +124,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
 
   (* `#include <stdio.h>`: C's header name, skipped to the end of its line or
      to a `;`. *)
-  let header_name st =
+  let reject_c_header_name st =
     let m = open_ st in
     c_header_name st;
     skip_line st ~stop:(fun k -> k = Token.Semi);
@@ -137,7 +137,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   let macro_decl st m =
     E.macro_invocation st;
     if at st Token.Lt then (
-      header_name st;
+      reject_c_header_name st;
       ignore (eat st Token.Semi))
     else macro_declaration_end st;
     finish st m C.MacroDecl
@@ -374,13 +374,13 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Token.Module, (Attributed | Bare) -> M.module_declaration st m ~level
     | Token.Using, (Attributed | Bare) -> M.using_declaration st m ~level
     | Token.Macro_name _, (Attributed | Bare) when Directive.at_removed st ->
-        Directive.line st m
+        Directive.skip_directive st m
     | Token.Macro_name _, (Attributed | Bare) -> macro_decl st m
     | _, (Attributed | Bare) ->
         ignore (typed_declaration st m ~level ~place:Item)
 
   let declaration st ~level =
-    nested st ~too_deep:(fun () -> stray st) @@ fun () ->
+    nested st ~too_deep:(fun () -> skip_unreported st) @@ fun () ->
     let m = open_ st in
     let attributes = Attrs.attributes st in
     declaration_after_attributes st m ~attributes ~level
@@ -411,8 +411,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | (After_declaration | After_stray), k
       when S.statement_only_first k || k = Token.LBrace ->
         statements st ~margin before
-    | After_declaration, _ -> junk st "a declaration"
-    | After_stray, _ -> stray st
+    | After_declaration, _ -> skip_unexpected st "a declaration"
+    | After_stray, _ -> skip_unreported st
 
   (* [margin] is the column where the first declaration starts, which shows
      whether a later line is inside something. *)
@@ -440,7 +440,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Token.Ident _ -> Lookahead.begins_declaration st (position st)
     | k -> keyword k || Attrs.at_attributes st
 
-  let declares st = begins_declaration st ~keyword:declaration_only_first
+  let at_declaration st = begins_declaration st ~keyword:declaration_only_first
   let typed_first k = type_only_first k || storage_first k || k = Token.Alignas
 
   let header_typed st =

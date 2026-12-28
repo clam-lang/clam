@@ -36,7 +36,7 @@ let numbered name number =
    used. So they are put in a map, and counted in the order of their ids. *)
 let of_aggregates aggregates =
   let add id kind (tags, counts) =
-    let name = Body_id.name id |> Option.map C_name.part in
+    let name = Body_id.name id |> Option.map C_name.replace_invalid_chars in
     let alike = (Body_id.module_id id, name) in
     let number = 1 + (Alike.find_opt alike counts |> Option.value ~default:0) in
     let tag = { kind; name = numbered name number } in

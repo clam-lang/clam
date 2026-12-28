@@ -134,9 +134,9 @@ let offset_in whole member =
   if Clang.is_anonymous_member member then
     first_name member
     |> Option.map (fun name ->
-        Clang.member_offset whole name
-        - Clang.member_offset (Clang.type_ member) name)
-  else Some (Clang.offset member)
+        Clang.member_bit_offset whole name
+        - Clang.member_bit_offset (Clang.type_ member) name)
+  else Some (Clang.field_bit_offset member)
 
 let alignment_in ~packing ty =
   let own = Clang.alignment ty in
@@ -484,7 +484,7 @@ let place_of cursor : C_include.place option =
   Option.map (fun file : C_include.place -> { file; offset }) file
 
 (* The first declaration counts, and a definition from any import. *)
-let locate import symbol cursor =
+let record_place import symbol cursor =
   let shared = import.shared in
   let defined = Clang.definition cursor |> Option.and_then place_of in
   let places =
@@ -529,7 +529,7 @@ let from_header import cursor name ~params kind =
   in
   let symbol = symbol import key name in
   add_value import symbol kind (C_header (declared import cursor name ~params));
-  locate import symbol cursor;
+  record_place import symbol cursor;
   symbol
 
 let function_ import cursor name =
@@ -565,7 +565,7 @@ let type_entry import cursor name ty : entry =
       let interface = import.shared.interface in
       let types = Symbol.Map.add symbol slot interface.types in
       import.shared.interface <- { interface with types };
-      locate import symbol cursor;
+      record_place import symbol cursor;
       known Type symbol
 
 let typedef import cursor name =
@@ -588,7 +588,7 @@ let constant_key name : Interface.constant -> Key.t = function
 let constant import cursor name constant =
   let symbol = symbol import (constant_key name constant) name in
   add_value import symbol (Constant constant) C_symbol;
-  locate import symbol cursor;
+  record_place import symbol cursor;
   known Constant symbol
 
 let enumerators import enum =
@@ -818,10 +818,10 @@ let macros_of unit_ declarations =
 
 (* The declaration that an initializer is only the name of: `ticks` for the
    macro `#define COUNTER ticks`, and [None] for `(ticks + 1)`. *)
-let rec names cursor =
+let rec name_it_stands_for cursor =
   match (Clang.kind cursor, Clang.children cursor) with
   | Reference, _ -> Some (Clang.name (Clang.referenced cursor))
-  | Wrapper, [ inner ] -> names inner
+  | Wrapper, [ inner ] -> name_it_stands_for inner
   | _ -> None
 
 (* The first variable that is declared in a function. *)
@@ -940,8 +940,9 @@ let is_function_or_variable cursor =
   match Clang.kind cursor with Function | Variable -> true | _ -> false
 
 (* The `static` functions and variables that an expression names, each with
-   where it is. For `(tick(), 3)` that is `tick`, if it is `static`. {!combine}
-   checks that they are still the same ones after other headers. *)
+   where it is. For `(tick(), 3)` that is `tick`, if it is `static`.
+   {!check_compatible} checks that they are still the same ones after other
+   headers. *)
 let rec internal_uses cursor =
   let used =
     match Clang.kind cursor with
@@ -974,7 +975,7 @@ let macro_expression import i cursor name probe =
                   params = [];
                   meaning = Expands_to { text; uses = internal_uses probe };
                 });
-        locate import symbol cursor;
+        record_place import symbol cursor;
         known Variable symbol
   in
   match (expansion import i, place_type import i) with
@@ -998,7 +999,8 @@ let macro import declared i (name, cursor) =
   |> Option.and_then variable_inside
   |> Option.map (fun probe ->
       let alias =
-        Clang.children probe |> List.find_map names
+        Clang.children probe
+        |> List.find_map name_it_stands_for
         |> Option.and_then (fun name -> String.Map.find_opt name declared)
       in
       match (alias, depends_on_place import i) with
@@ -1221,7 +1223,7 @@ let from_root ~root ({ place; _ } as error : Clang.error) : Clang.error =
   in
   { error with place = { place with file = Option.map shown place.file } }
 
-let combine configuration ~root entities =
+let check_compatible configuration ~root entities =
   match C_include.imports entities with
   | [] | [ _ ] -> Ok ()
   | imports -> (

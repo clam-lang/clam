@@ -242,22 +242,22 @@ let is_whole = function
 let to_integer integer value =
   if is_whole value then truncate integer value else None
 
-type range = { above : value; below : value }
+type range = { greater_than : value; less_than : value }
 
 (* One less than the smallest value of 64 bits is no `double`: the next one is
    further by a step of the type. A `double` keeps 53 bits, and the smallest
    `long` is a number of 64, so there the step is 2 ^ (64 - 53), or 2048. *)
 let truncatable integer ~from =
   let smallest = Integer.min integer in
-  let above =
+  let greater_than =
     if has from (Z.pred smallest) then Z.pred smallest
     else
       let step = Z.numbits smallest - (format from).precision in
       Z.sub smallest (Z.shift_left Z.one step)
   in
   {
-    above = exact_integer above;
-    below = exact_integer (Z.succ (Integer.max integer));
+    greater_than = exact_integer greater_than;
+    less_than = exact_integer (Z.succ (Integer.max integer));
   }
 
 (* Arithmetic *)

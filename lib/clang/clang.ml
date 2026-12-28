@@ -221,7 +221,7 @@ let linkage cursor =
   else External
 
 let is_thread_local cursor = F.thread_local cursor <> T.no_thread_local
-let offset cursor = Signed.LLong.to_int (F.offset cursor)
+let field_bit_offset cursor = Signed.LLong.to_int (F.offset cursor)
 let underlying = F.underlying
 let enum_type = F.enum_type
 let signed value = Z.of_int64 (Signed.LLong.to_int64 value)
@@ -325,7 +325,7 @@ let is_volatile ty = is_set (F.is_volatile (F.canonical ty))
 let is_restrict ty = is_set (F.is_restrict (F.canonical ty))
 let is_non_null ty = F.nullability ty = T.non_null
 let size ty = Signed.LLong.to_int (F.size ty)
-let member_offset ty name = Signed.LLong.to_int (F.member_offset ty name)
+let member_bit_offset ty name = Signed.LLong.to_int (F.member_offset ty name)
 let alignment ty = Signed.LLong.to_int (F.alignment (F.canonical ty))
 
 type signature = { result : ty; params : ty list; is_variadic : bool }

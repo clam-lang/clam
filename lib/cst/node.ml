@@ -34,7 +34,7 @@ let find_child_node f n =
   in
   go 0 n.green.children
 
-let tokens n =
+let child_tokens n =
   n.green.children
   |> List.filter_map (function
     | Green.Token token -> Some { token; owner = n }

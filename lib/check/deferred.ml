@@ -79,7 +79,7 @@ let report_found st ~written exits =
   |> distinct |> List.filter applies
   |> List.iter (fun diagnostic -> State.report st (with_exit diagnostic))
 
-let conclude st deferred =
+let report st deferred =
   let is_clean { found; _ } = List.is_empty found in
   match List.rev deferred.exits with
   | [] -> State.report_all st (found_where_written st deferred)

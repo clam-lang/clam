@@ -113,7 +113,7 @@ let of_rvalue = function
   | Address_of place -> pointer_to (of_place place)
   | Aggregate aggregate -> of_aggregate aggregate
   | Cast (ty, _) | Assert_present { ty; _ } -> ty
-  | Check_position _ -> Integer Integer.size
+  | Check_bound _ -> Integer Integer.size
   | In_range { ty; _ }
   | Floating_to_integer { into = ty; _ }
   | Arith { ty; _ }

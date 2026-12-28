@@ -365,7 +365,7 @@ let as_int_if_it_fits { ty; value } =
 
 let constant_after { ty; value } =
   let value = Z.succ value in
-  { ty = Integer.for_next ty value; value }
+  { ty = Integer.for_next_enumerator ty value; value }
 
 let constant_of_enumerator t ~names ~next node =
   match Enumerator.value node with
@@ -413,7 +413,7 @@ let check_fits t underlying { token; name; known = { value; _ } } =
 
 let type_for_values t node found =
   let found =
-    Integer.for_values (List.map (fun { known; _ } -> known.value) found)
+    Integer.for_enumerators (List.map (fun { known; _ } -> known.value) found)
   in
   if Option.is_none found then report_at t (span node) no_type_for_enumerators;
   found
@@ -761,7 +761,7 @@ let widest : Ty.t -> int = function
 let too_narrow_range t (ty : Ty.t) ~width =
   match ty with
   | Enum { id; in_bits; _ } ->
-      let range = Integer.range in_bits ~bits:width in
+      let range = Integer.bit_field_range in_bits ~bits:width in
       let is_held ({ value; _ } : Ty.enumerator) = Integer.is_in range value in
       if List.for_all is_held (enumerators_of t id) then None else Some range
   | _ -> None

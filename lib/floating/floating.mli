@@ -104,9 +104,8 @@ val to_integer : Integer.t -> value -> Z.t option
 (** [to_integer t value] is [value] if it is an integer that [t] has, and [None]
     otherwise: 2 for `2.0`, and [None] for `2.5`. *)
 
-type range = { above : value; below : value }
-(** The values that are greater than [above] and less than [below]. Neither of
-    the two is one of them. *)
+type range = { greater_than : value; less_than : value }
+(** The values between the two. Neither of the two is one of them. *)
 
 val truncatable : Integer.t -> from:t -> range
 (** [truncatable t ~from] is the values of the type [from] that [truncate t] has
@@ -116,14 +115,14 @@ val truncatable : Integer.t -> from:t -> range
     has, as `-2147483648.9` still gives an `int` when its fraction is dropped:
 
     {v
-     above                                               below
-    -2147483649                                       2147483648
-    -----o==================================================o-----
-           -2147483648.9    ...    0    ...    2147483647.9
+    greater_than                                       less_than
+     -2147483649                                       2147483648
+     -----o==================================================o-----
+            -2147483648.9    ...    0    ...    2147483647.9
     v}
 
     For a `long`, a `double` does not have the integer below the smallest one,
-    so [above] is the next value that it has, which is 2048 less. *)
+    so [greater_than] is the next value that it has, which is 2048 less. *)
 
 (** {1 Arithmetic} *)
 

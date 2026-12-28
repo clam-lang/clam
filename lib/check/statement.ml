@@ -1,7 +1,7 @@
 open Ast
 open State
 
-let assigned (st : State.t) = Option.iter (Flow.assign st.flow)
+let mark_assigned (st : State.t) = Option.iter (Flow.assign st.flow)
 
 (* [None] for a variable with no name, which has been reported. *)
 let typed_local v symbol slot initializer_ : Typed.local option =
@@ -16,7 +16,7 @@ let local st (v, ({ ty; _ } as slot : Ty.slot)) =
     Variable.initializer_ v
     |> Option.map (Expression.expr st ~expected:(Ty.drop_outer_restrict ty))
   in
-  if Option.is_some initializer_ then assigned st symbol;
+  if Option.is_some initializer_ then mark_assigned st symbol;
   typed_local v symbol slot initializer_
 
 (* `auto x = e;`. Unlike other variables, [x] is not in scope in [e]. *)
@@ -27,7 +27,9 @@ let inferred_local (st : State.t) decl v =
       ignore (bind st (Variable.name v) (Ty.mutable_ Error));
       None
   | Some from ->
-      let e = Expression.value st ~within:(expr_span from) (Some from) in
+      let e =
+        Expression.infer_non_void st ~within:(expr_span from) (Some from)
+      in
       let slot = Interface.Elaborate.inferred st.elaborate decl ~from e.ty in
       typed_local v (bind st (Variable.name v) slot) slot (Some e)
 
@@ -134,11 +136,11 @@ let assign st written (target : Typed.accessed) ty op ~at ~within value :
   match (op : assign_op) with
   | Assign ->
       let at = Option.fold ~none:at ~some:expr_span value in
-      let value = Expression.sub st ~within ~expected:ty value in
+      let value = Expression.expr_opt st ~within ~expected:ty value in
       let value = Expression.stored target.place value ~at in
       [ Assign { target; compound = None; value } ]
   | Op_assign op ->
-      let found = Expression.infer st ~within value in
+      let found = Expression.infer_opt st ~within value in
       value
       |> Option.fold ~none:[] ~some:(fun value ->
           compound_assignment st op ~at ~target
@@ -149,7 +151,7 @@ let assign st written (target : Typed.accessed) ty op ~at ~within value :
 let assign_target st op target =
   match (op : assign_op) with
   | Assign -> Expression.target st target
-  | Op_assign _ -> Expression.changed st target
+  | Op_assign _ -> Expression.target_to_update st target
 
 let assignment st s =
   let value = Assign_stmt.value s and within = node_span s in
@@ -160,13 +162,13 @@ let assignment st s =
         | Some (access, ty) ->
             assign st target access ty op ~at:(operator_span s) ~within value
         | None ->
-            ignore (Expression.sub st ~within ~expected:Error value);
+            ignore (Expression.expr_opt st ~within ~expected:Error value);
             []
       in
-      assigned st (Uses.named st.resolved target);
+      mark_assigned st (Uses.named st.resolved target);
       of_node s assignment
   | _ ->
-      ignore (Expression.sub st ~within ~expected:Error value);
+      ignore (Expression.expr_opt st ~within ~expected:Error value);
       []
 
 let returned st s ~(result : Ty.t) : Typed.expr option =
@@ -458,7 +460,7 @@ let then_body s : Errors.body =
 
 let for_item st : for_item -> Typed.stmt list = function
   | Item_expr e ->
-      [ { kind = Expr (Expression.infer_present st e); span = expr_span e } ]
+      [ { kind = Expr (Expression.infer st e); span = expr_span e } ]
   | Item_assign s -> assignment st s
 
 let rec stmt st context s : Typed.stmt list = named_stmt st context ~name:None s
@@ -474,7 +476,7 @@ and named_stmt st context ~name s : Typed.stmt list =
   | Stmt_return s -> return st context s
   | Stmt_expr s ->
       let e = Expr_stmt.expr s in
-      of_node s [ Typed.Expr (Expression.infer st ~within:(node_span s) e) ]
+      of_node s [ Typed.Expr (Expression.infer_opt st ~within:(node_span s) e) ]
   | Stmt_assign s -> assignment st s
   | Stmt_if s -> of_node s [ if_ st context s ]
   | Stmt_while s -> of_node s [ while_ st context ~name s ]
@@ -527,7 +529,7 @@ and defer st context ~ends s rest =
   let context = { context with deferred = deferred :: context.deferred } in
   let rest = stmts st context ~ends rest in
   let at_end = Deferred.run st ~at:ends [ deferred ] in
-  Deferred.conclude st deferred;
+  Deferred.report st deferred;
   rest @ at_end
 
 and if_ st context s : Typed.stmt_kind =

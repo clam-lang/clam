@@ -2,14 +2,14 @@
 
      clam run main.clm
          |
-         |  Driver.scan         the modules of the program
-         |  Build_plan.ninja    writes target/main/build.ninja
+         |  Driver.modules_of_program  the modules of the program
+         |  Build_plan.ninja           writes target/main/build.ninja
          v
-       ninja                    runs `clamc` and `cc` for what has changed
+       ninja                           runs `clamc` and `cc` for what changed
          |
-         |  print_warnings      those of every module
+         |  print_warnings             those of every module
          v
-       target/main/main         the program
+       target/main/main                the program
 
    `clam build` stops before the last step, and `clam check` runs only `clamc`.
    Without a file, {!Project} finds the package that is meant. *)
@@ -124,7 +124,7 @@ type settings = {
 }
 
 let scan path =
-  match Driver.scan path with
+  match Driver.modules_of_program path with
   | Ok (root :: others) -> (root, others)
   | Ok [] -> failwith "a program has no modules"
   | Error message -> raise (Failed message)
@@ -154,7 +154,7 @@ let build goal tools { options; build_dir; jobs; detail } ~output ~name file =
   Fs.write manifest (Build_plan.ninja plan);
   let targets =
     match goal with
-    | Check -> [ Path.to_string (Build_plan.checked plan) ]
+    | Check -> [ Path.to_string (Build_plan.check_target plan) ]
     | Executable -> []
   in
   let result = run_ninja tools.ninja ~manifest ~targets ~jobs ~detail in
@@ -322,10 +322,12 @@ let verify =
 
 let settings =
   let library_paths =
-    Flags.each "L" ~docv:"DIR" ~doc:"Look for libraries in $(docv)."
+    Flags.repeated_option "L" ~docv:"DIR" ~doc:"Look for libraries in $(docv)."
     |> Flags.paths
   in
-  let libraries = Flags.each "l" ~docv:"LIBRARY" ~doc:"Link with $(docv)." in
+  let libraries =
+    Flags.repeated_option "l" ~docv:"LIBRARY" ~doc:"Link with $(docv)."
+  in
   let build_dir =
     Arg.(
       value & opt some_path None

@@ -256,7 +256,7 @@ let%expect_test "attributes are skipped by their brackets" =
   [ "[[a]] x"; "[[a]] [[b(1, [2])]] x"; "x"; "[[a] x"; "[a] x" ]
   |> List.iter (fun src ->
       let st = state src in
-      match Lookahead.attributes st 0 with
+      match Lookahead.attributes_end st 0 with
       | Some stop ->
           Format.printf "%s -> %a@." src pp_described (kind_at st stop)
       | None -> Format.printf "%s -> not closed@." src);

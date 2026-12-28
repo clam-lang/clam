@@ -9,7 +9,7 @@ let text (t : Token.t) = Token.to_string t.kind
 (* The tokens directly in the node are the operator, then perhaps others: the
    `;` of an assignment, or the `:` of `a ? b : c`. *)
 let operator_span n =
-  match Node.tokens (syntax n) with
+  match Node.child_tokens (syntax n) with
   | { token; _ } :: _ -> Some token.span
   | [] -> None
 
@@ -260,7 +260,7 @@ let operand n =
   | Error_tree e -> Some (Operand_expr (Expr_error e))
   | Whole_type t -> Some (Operand_type t)
   | Expr e -> Some (Operand_expr e)
-  | Either e -> Some (Operand_either e)
+  | Either e -> Some (Operand_type_or_expr e)
   | Decl _ | Specifier _ | Suffix _ | Stmt _ | Module_type _ | Module_expr _
   | Part ->
       None

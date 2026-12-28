@@ -158,13 +158,13 @@ let link_rule { options = { library_paths; libraries; _ }; _ } =
 
 let modules t = t.root :: t.others
 let warnings t = List.map (fun m -> warnings_file t (base m)) (modules t)
-let checked t = Path.(t.build_dir / "modules.checked")
+let check_target t = Path.(t.build_dir / "modules.checked")
 
 (* The target for `clam check`: a name that stands for the C of all modules, and
    that no file has. *)
 let check t =
   let files = List.map (fun m -> c_file t (base m)) (modules t) in
-  Format.asprintf "build %s: phony %s\n" (path (checked t)) (paths files)
+  Format.asprintf "build %s: phony %s\n" (path (check_target t)) (paths files)
 
 (* The last step. Its output is what ninja makes if it is given no target. *)
 let link t =

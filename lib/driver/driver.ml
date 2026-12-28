@@ -96,7 +96,7 @@ let parse_file st path =
 
 (* A file is read twice if its module has two ids, as when its [.clmi] is a
    symbolic link. What the last reading finds counts. *)
-let finish st { path; text; parse_diagnostics; _ } diagnostics =
+let record_diagnostics st { path; text; parse_diagnostics; _ } diagnostics =
   let diagnostics =
     Source.Diagnostic.sort_by_position (parse_diagnostics @ diagnostics)
   in
@@ -250,7 +250,7 @@ and read_interface st ~including id path =
       ~included:(included_types st ~by:id) ~constant:(Check.constant target)
       parsed.file
   in
-  finish st parsed (name_diagnostics @ type_diagnostics);
+  record_diagnostics st parsed (name_diagnostics @ type_diagnostics);
   st.trees <- file_of parsed names :: st.trees;
   let interface = { names; types } in
   st.interfaces <- Ids.add id interface st.interfaces;
@@ -317,7 +317,7 @@ let check_module st path =
     Check.run target resolved.names ~resolved:resolved.uses
       ~interface:resolved.types resolved.parsed.file
   in
-  finish st resolved.parsed (resolved.diagnostics @ diagnostics);
+  record_diagnostics st resolved.parsed (resolved.diagnostics @ diagnostics);
   { resolved; typed }
 
 let has_errors st =
@@ -360,13 +360,13 @@ let start options f =
 
 let parse options path =
   start options @@ fun st ->
-  finish st (parse_file st path) [];
+  record_diagnostics st (parse_file st path) [];
   Some ()
 
 let resolve options path =
   start options @@ fun st ->
   let { parsed; diagnostics; _ } = resolve_module st path in
-  finish st parsed diagnostics;
+  record_diagnostics st parsed diagnostics;
   Some ()
 
 let diagnostics_of st path =
@@ -430,7 +430,7 @@ let add_diagnostics st ({ path; _ } : parsed) diagnostics =
   in
   st.read <- List.map add st.read
 
-let entry_error ?notes st parsed message =
+let file_error ?notes st parsed message =
   add_diagnostics st parsed [ Source.Diagnostic.file_error ?notes message ];
   None
 
@@ -440,12 +440,12 @@ let checked_headers st { resolved; _ } (core : Core.t) =
   | [] -> Some core
   | headers -> (
       match
-        C_headers.combine (header_configuration st)
+        C_headers.check_compatible (header_configuration st)
           ~root:(Fs.working_directory ()) headers
       with
       | Ok () -> Some core
       | Error reasons ->
-          entry_error st resolved.parsed
+          file_error st resolved.parsed
             ~notes:
               (List.map (fun reason -> Source.Diagnostic.Note reason) reasons)
             "the C headers that this module uses conflict")
@@ -513,11 +513,11 @@ let entry_point st { resolved = { names; types; parsed; _ }; _ } :
       match parameters with
       | Some parameters -> Some { main = symbol; parameters }
       | None ->
-          entry_error st parsed
+          file_error st parsed
             ~notes:[ Note "expected `int()` or `int(char*[] args)`" ]
             "`main` function has the wrong type")
   | Some (Unknown | Not_implemented _) | None ->
-      entry_error st parsed "`main` function not found"
+      file_error st parsed "`main` function not found"
 
 (* One module compiled *)
 
@@ -606,7 +606,7 @@ let scan_module st implementation =
   in
   ({ implementation; interfaces }, included)
 
-let scan path =
+let modules_of_program path =
   with_state
     {
       include_paths = [];

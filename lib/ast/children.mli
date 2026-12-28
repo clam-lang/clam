@@ -18,7 +18,7 @@
     it is what comes after the `..`. So the parts of a slice are:
 
     {[
-    let base n = kids n |> take_until Token.LBracket |> first expr
+    let base n = elements n |> take_until Token.LBracket |> first expr
 
     let low n =
       n |> after Token.LBracket |> take_until Token.DotDot |> first expr
@@ -39,17 +39,17 @@ open Ast_intf.Types
 
 (** {1 Children that are nodes} *)
 
-val kids : _ node -> Cst.Node.element list
-(** [kids n] is all children of [n], nodes and tokens, in order. *)
+val elements : _ node -> Cst.Node.element list
+(** [elements n] is all children of [n], nodes and tokens, in order. *)
 
-val all_kids : (Cst.Node.t -> 'a option) -> _ node -> 'a list
-(** [all_kids cast n] is what [cast] gives for each child node of [n], without
-    those for which it is [None]. [all_kids expr n] is the expressions directly
-    in [n]. *)
+val child_views : (Cst.Node.t -> 'a option) -> _ node -> 'a list
+(** [child_views cast n] is what [cast] gives for each child node of [n],
+    without those for which it is [None]. [child_views expr n] is the
+    expressions directly in [n]. *)
 
-val first_kid : (Cst.Node.t -> 'a option) -> _ node -> 'a option
-(** [first_kid cast n] is the first of [all_kids cast n], and [None] if there is
-    none. *)
+val first_child_view : (Cst.Node.t -> 'a option) -> _ node -> 'a option
+(** [first_child_view cast n] is the first of [child_views cast n], and [None]
+    if there is none. *)
 
 val first : (Cst.Node.t -> 'a option) -> Cst.Node.element list -> 'a option
 (** [first cast elements] is what [cast] gives for the first node in [elements]
@@ -90,13 +90,13 @@ val after : Token.kind -> _ node -> Cst.Node.element list
 
 (** {1 Children that are tokens} *)
 
-val kid_tokens : (Token.kind -> bool) -> _ node -> Token.t list
-(** [kid_tokens pred n] is the tokens directly in [n] whose kind [pred] accepts.
-*)
+val child_tokens : (Token.kind -> bool) -> _ node -> Token.t list
+(** [child_tokens pred n] is the tokens directly in [n] whose kind [pred]
+    accepts. *)
 
-val kid_token : (Token.kind -> bool) -> _ node -> Token.t option
-(** [kid_token pred n] is the first of [kid_tokens pred n], and [None] if there
-    is none. *)
+val child_token : (Token.kind -> bool) -> _ node -> Token.t option
+(** [child_token pred n] is the first of [child_tokens pred n], and [None] if
+    there is none. *)
 
 val token_as : (Token.kind -> 'a option) -> _ node -> 'a option
 (** [token_as f n] is what [f] gives for the first token directly in [n] for
@@ -113,9 +113,9 @@ val is_qualifier : Token.kind -> bool
 (** [is_qualifier kind] is whether [kind] is `const`, `volatile` or `restrict`.
 *)
 
-val is_specifier : Token.kind -> bool
-(** [is_specifier kind] is whether [kind] is one of `static`, `extern`, `auto`
-    and the other storage-class and function specifiers. *)
+val is_storage_specifier : Token.kind -> bool
+(** [is_storage_specifier kind] is whether [kind] is one of `static`, `extern`,
+    `auto` and the other storage-class and function specifiers. *)
 
 (** {1 Parts that several views have} *)
 

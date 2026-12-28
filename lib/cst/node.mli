@@ -33,8 +33,8 @@ val find_child_node : (t -> 'a option) -> t -> 'a option
 (** [find_child_node f node] is the first result that [f] gives for a node
     directly in [node], from the first to the last. *)
 
-val tokens : t -> token list
-(** [tokens node] is the tokens that are children of [node], not those further
+val child_tokens : t -> token list
+(** [child_tokens node] is the tokens directly in [node], not those further
     down. For the [Variable] of `int x = 1;` they are `x` and `=`, and the `1`
     is in the [ELit]. *)
 

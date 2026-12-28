@@ -4,11 +4,11 @@ open Cast
 open Children
 
 module Ty_basic = struct
-  let keywords n = kid_tokens (fun _ -> true) n
+  let keywords n = child_tokens (fun _ -> true) n
 end
 
 module Path = struct
-  let segments n = kid_tokens is_ident n
+  let segments n = child_tokens is_ident n
 end
 
 module Ty_name = struct
@@ -16,7 +16,7 @@ module Ty_name = struct
   let args n = within Cst.TypeArgs type_args n
 end
 
-let members n = within Cst.MemberList (all_kids member_item) n
+let members n = within Cst.MemberList (child_views member_item) n
 
 module Ty_struct = struct
   let kind n =
@@ -78,12 +78,14 @@ module Ty_typeof = struct
         | _ -> None)
       n
 
-  let operand n = first_kid operand n
+  let operand n = first_child_view operand n
 end
 
 module Array_suffix = struct
   let bracket n =
-    match (first_kid expr n, kid_token (fun k -> k = Token.Star) n) with
+    match
+      (first_child_view expr n, child_token (fun k -> k = Token.Star) n)
+    with
     | Some length, _ -> Fixed length
     | None, Some _ -> Inferred
     | None, None -> Slice
@@ -95,7 +97,7 @@ module Fn_suffix = struct
 end
 
 module Neutral_index = struct
-  let expr n = first_kid expr n
+  let expr n = first_child_view expr n
 end
 
 module Neutral_args = struct
@@ -111,7 +113,7 @@ module Type_or_expr = struct
     | None ->
         of_kind Cst.NeutralArgs c |> Option.map (fun args -> Group_args args)
 
-  let groups n = all_kids group n
+  let groups n = child_views group n
 
   (* A run of adjacent brackets, and the groups after it: `[2]` and `[3]`, then
      `(y)`, for the groups of `x[2][3](y)`. *)
@@ -186,7 +188,7 @@ module Type = struct
   (* An `ErrorTree` can stand beside the specifier, as the `??` of `int?? x;`,
      so a specifier that was read is preferred to it. *)
   let specifier n =
-    let specifiers = all_kids specifier n in
+    let specifiers = child_views specifier n in
     let written = function
       | Spec_error _ -> false
       | Spec_basic _ | Spec_name _ | Spec_struct _ | Spec_enum _
@@ -236,7 +238,7 @@ module Type = struct
           | Some suffix -> (base, { suffix; qualifiers = [] } :: levels)
           | None -> (base, levels))
     in
-    let base, levels = kids n |> List.fold ~init:([], []) step in
+    let base, levels = elements n |> List.fold ~init:([], []) step in
     (base, List.rev levels)
 
   let array (suffix : array_suffix) elem =

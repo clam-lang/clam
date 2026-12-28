@@ -58,10 +58,10 @@ val fits : t -> Z.t -> bool
 type range = { from : Z.t; to_ : Z.t }
 (** The values from [from] to [to_], with both of them. *)
 
-val range : t -> bits:int -> range
-(** [range t ~bits] is the values of a bit-field of type [t] with [bits] bits,
-    which must be at least 1. For `unsigned int mode : 3;` it is 0 to 7, and for
-    an `int` of 3 bits it is -4 to 3. *)
+val bit_field_range : t -> bits:int -> range
+(** [bit_field_range t ~bits] is the values of a bit-field of type [t] with
+    [bits] bits, which must be at least 1. For `unsigned int mode : 3;` it is 0
+    to 7, and for an `int` of 3 bits it is -4 to 3. *)
 
 val is_in : range -> Z.t -> bool
 (** [is_in range value] is whether [value] is in [range]. *)
@@ -93,12 +93,12 @@ val promoted : t -> t
     of an operator first. It is `int` for a `char` or a `short` of either sign,
     and [t] itself for any other type. *)
 
-val wider : t -> t -> t
-(** [wider a b] is the type that C converts both operands of `+` and the like
+val common : t -> t -> t
+(** [common a b] is the type that C converts both operands of `+` and the like
     to, and that the result has. [a] and [b] must have been [promoted].
 
     {v
-    a             b                 wider a b
+    a             b                 common a b
     int           long              long                 the higher rank
     int           unsigned int      unsigned int         one rank: the unsigned
     long          unsigned int      long                 it has every value of b
@@ -107,10 +107,10 @@ val wider : t -> t -> t
 
 (** {1 The types of enumerators} *)
 
-val for_values : Z.t list -> t option
-(** [for_values values] is the type of an enum whose enumerators have [values],
-    and for which no type is written. It is the first of `int`, `unsigned int`,
-    `long` and `unsigned long` that has them all:
+val for_enumerators : Z.t list -> t option
+(** [for_enumerators values] is the type of an enum whose enumerators have
+    [values], and for which no type is written. It is the first of `int`,
+    `unsigned int`, `long` and `unsigned long` that has them all:
 
     {v
     enum { LOW = 1, HIGH = 2 }                 int
@@ -121,23 +121,25 @@ val for_values : Z.t list -> t option
     It is [None] if none of the four does, as for -1 with the largest `unsigned
     long`. *)
 
-val for_next : t -> Z.t -> t
-(** [for_next t value] is the type of an enumerator with no value written, where
-    the one before it has the type [t] and [value] is one more than its value.
-    C23 gives each enumerator a type of its own until the end of the enum.
+val for_next_enumerator : t -> Z.t -> t
+(** [for_next_enumerator t value] is the type of an enumerator with no value
+    written, where the one before it has the type [t] and [value] is one more
+    than its value. C23 gives each enumerator a type of its own until the end of
+    the enum.
 
     It is [t] if that has [value], and otherwise a larger type of the same sign:
 
     {v
     enum {
         LAST = 2147483647,     int
-        NEXT                   for_next int 2147483648 is long
+        NEXT                   for_next_enumerator int 2147483648 is long
     }
     v}
 
-    If no type of that sign is large enough, it is the one that [for_values]
-    gives, as in Clang. After the largest `long` comes an `unsigned long`. If
-    that has no answer either, it is [t], which does not have the value. *)
+    If no type of that sign is large enough, it is the one that
+    [for_enumerators] gives, as in Clang. After the largest `long` comes an
+    `unsigned long`. If that has no answer either, it is [t], which does not
+    have the value. *)
 
 val pp : Format.formatter -> t -> unit
 (** Prints a type as C writes it: [unsigned long]. *)

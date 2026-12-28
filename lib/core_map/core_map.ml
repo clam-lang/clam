@@ -94,8 +94,8 @@ let rvalue mapper : rvalue -> rvalue =
   | Use value -> Use (operand value)
   | Address_of of_ -> Address_of (place mapper of_)
   | Aggregate made -> Aggregate (aggregate mapper operand made)
-  | Check_position check ->
-      Check_position
+  | Check_bound check ->
+      Check_bound
         { check with value = operand check.value; limit = operand check.limit }
   | Cast (into, value) -> Cast (ty mapper into, operand value)
   | In_range check -> In_range { check with value = operand check.value }

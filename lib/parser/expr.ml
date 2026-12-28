@@ -225,7 +225,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   (* `f<int>(x)`: no expression starts with a type keyword, so the `<` was
      meant to open type arguments. *)
   and misplaced_type_args st lhs =
-    let callee = { first = token_at st lhs; last = position st } in
+    let callee = { first = first_token_position st lhs; last = position st } in
     let m = open_before st lhs in
     type_arguments_without_colons st ~callee;
     T.type_args st;
@@ -348,7 +348,8 @@ module Make (T : Grammar_intf.TYPES) = struct
     | _ -> lhs
 
   and macro_primary st =
-    if Directive.at_removed st then Directive.in_expression st else macro st
+    if Directive.at_removed st then Directive.skip_directive_in_expression st
+    else macro st
 
   (* `#name`, `#name "string"`, `#name(a, T)`. A string or a `(` after the
      name always belongs to it. *)
@@ -392,11 +393,11 @@ module Make (T : Grammar_intf.TYPES) = struct
       let parens = mark st in
       let operand = bracketed st (whole_operand ~expression:ignore) in
       match (operand, nth st 0) with
-      | (Type_operand | Neutral_operand), Token.LBrace ->
+      | (Type_operand | Either_operand), Token.LBrace ->
           ignore (postfix st (compound_literal st (open_before st parens)))
       | Expr_operand, k when k = Token.LBrace || postfix_first k ->
           ignore (postfix st (close st (open_before st parens) C.EParen))
-      | (Type_operand | Neutral_operand | Expr_operand), _ -> ()
+      | (Type_operand | Either_operand | Expr_operand), _ -> ()
 
   (* `sizeof (x)[0]`: a postfix operator after parentheses that hold what
      could be a type or an expression makes it an expression. *)
@@ -415,7 +416,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     (match operand with
     | Expr_operand when at st Token.Comma -> ignore (comma st lhs)
     | Expr_operand -> expression { first; last = position st }
-    | Type_operand | Neutral_operand -> ());
+    | Type_operand | Either_operand -> ());
     operand
 
   and operand_in_parens st ~expression =
@@ -470,7 +471,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   and paren_neutral st =
     let first = position st in
     let m = open_ st in
-    bracketed st T.neutral;
+    bracketed st T.type_or_expr_node;
     after_paren_type st m ~first
 
   and after_paren_type st m ~first =
@@ -579,7 +580,7 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   (* The target is read as a conditional-expression, which stops before an
      assignment operator. *)
-  let item_then st ~after =
+  let expression_or_assignment_then st ~after =
     let target = whole st conditional_level in
     match infix st with
     | Some (Assignment { width }) ->
@@ -590,10 +591,12 @@ module Make (T : Grammar_intf.TYPES) = struct
         after target;
         Expression_read
 
-  let item st = item_then st ~after:ignore
+  let expression_or_assignment_item st =
+    expression_or_assignment_then st ~after:ignore
 
   let expression_or_assignment st =
-    item_then st ~after:(fun e -> if at st Token.Comma then ignore (comma st e))
+    expression_or_assignment_then st ~after:(fun e ->
+        if at st Token.Comma then ignore (comma st e))
 
   let parenthesised_operand st = operand_in_parens st ~expression:ignore
   let constant_expr st = ignore (whole st conditional_level)

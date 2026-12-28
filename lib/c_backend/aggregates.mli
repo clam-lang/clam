@@ -24,8 +24,9 @@
          + . . next, a pointer to a Path . . . . . . . . . . .   only a name
     v}
 
-    So {!used} gives `Point`, `Line`, `Line[2]`, `Point[]` and then `Path`.
-    There is always such an order, as no type can be inside itself by value. *)
+    So {!in_definition_order} gives `Point`, `Line`, `Line[2]`, `Point[]` and
+    then `Path`. There is always such an order, as no type can be inside itself
+    by value. *)
 
 (** One struct or union of the C. *)
 type t =
@@ -40,6 +41,6 @@ type t =
   | Slice of Core.slot
       (** a struct of a pointer to such a place and a length *)
 
-val used : Core.t -> t list
-(** [used core] is every such type in the module [core], once, each after the
-    ones it has in it by value. *)
+val in_definition_order : Core.t -> t list
+(** [in_definition_order core] is every such type in the module [core], once,
+    each after the ones it has in it by value. *)

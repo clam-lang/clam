@@ -237,8 +237,8 @@ type constant =
       (** a `size_t`, `alignof(int)`. An empty slice has it as the address that
           it points to, as that is aligned and not null. *)
 
-(** Which bound a [Check_position] checks. For `xs[1..n]`, the end `n` is
-    checked first, against the length, and then the start 1 against that end:
+(** Which bound a [Check_bound] checks. For `xs[1..n]`, the end `n` is checked
+    first, against the length, and then the start 1 against that end:
 
     {v
     unsigned long %24 = #check_slice_end(n, xs.len);
@@ -247,7 +247,7 @@ type constant =
 
     A position must not be greater than the limit, or for an [Index] not even
     equal to it. *)
-type position_kind =
+type bound_kind =
   | Index  (** `#check_index(i, a.len)` *)
   | Slice_end  (** against the length *)
   | Slice_start  (** against the end of the slice *)
@@ -365,8 +365,8 @@ type rvalue =
   | Use of operand  (** the operand itself, as the 1 in `n = 1;` *)
   | Address_of of place  (** `&p->next` *)
   | Aggregate of operand aggregate
-  | Check_position of {
-      kind : position_kind;
+  | Check_bound of {
+      kind : bound_kind;
       ty : Integer.t;
       value : operand;
       limit : operand;  (** a `size_t` *)

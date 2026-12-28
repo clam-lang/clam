@@ -218,8 +218,8 @@ val is_thread_local : cursor -> bool
 (** [is_thread_local variable] is whether each thread has its own, as with
     `_Thread_local int n;`. *)
 
-val offset : cursor -> int
-(** [offset field] is where [field] starts in its struct, in bits. *)
+val field_bit_offset : cursor -> int
+(** [field_bit_offset field] is where [field] starts in its struct, in bits. *)
 
 val underlying : cursor -> ty
 (** [underlying typedef] is the type that a typedef stands for. *)
@@ -285,11 +285,11 @@ val is_non_null : ty -> bool
 val size : ty -> int
 (** [size ty] is the size in bytes of a type that has one. *)
 
-val member_offset : ty -> string -> int
-(** [member_offset ty name] is where the member [name] of a struct or a union
-    starts, in bits. The member can also be in an anonymous one inside [ty], and
-    is then still counted from the start of [ty]. The result is negative if
-    there is no such member. *)
+val member_bit_offset : ty -> string -> int
+(** [member_bit_offset ty name] is where the member [name] of a struct or a
+    union starts, in bits. The member can also be in an anonymous one inside
+    [ty], and is then still counted from the start of [ty]. The result is
+    negative if there is no such member. *)
 
 val alignment : ty -> int
 (** [alignment ty] is the alignment in bytes. What a typedef on the way adds to

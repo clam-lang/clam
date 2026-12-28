@@ -126,7 +126,7 @@ val of_operand : Core.operand -> Core.ty
 
 val of_rvalue : Core.rvalue -> Core.ty
 (** [of_rvalue rvalue] is the type of what the step gives, and so that of a
-    temporary for it. A [Check_position] gives a `size_t`, and a [Compare] a
+    temporary for it. A [Check_bound] gives a `size_t`, and a [Compare] a
     `bool`. *)
 
 val is_assignable : Core.adt Symbol.Body_id.Map.t -> Core.slot -> bool

@@ -4,7 +4,7 @@ open Cast
 open Children
 
 module Expr_lit = struct
-  let tokens n = kid_tokens (fun _ -> true) n
+  let tokens n = child_tokens (fun _ -> true) n
 end
 
 module Expr_path = struct
@@ -13,9 +13,9 @@ module Expr_path = struct
 end
 
 module Expr_paren = struct
-  let inner n = first_kid expr n
+  let inner n = first_child_view expr n
 
-  let as_type n =
+  let as_type_or_expr n =
     let named p =
       match (Expr_path.path p, Expr_path.type_args p) with
       | Some path, None ->
@@ -27,7 +27,8 @@ module Expr_paren = struct
 end
 
 let operator n =
-  syntax n |> Node.tokens |> List.map (fun (t : Node.token) -> t.token.kind)
+  syntax n |> Node.child_tokens
+  |> List.map (fun (t : Node.token) -> t.token.kind)
 
 let binary_op : Token.kind list -> binary_op option = function
   | [ Token.Star ] -> Some (Arithmetic Mul)
@@ -70,12 +71,12 @@ let postfix_op : Token.kind list -> postfix_op option = function
 
 module Expr_prefix = struct
   let op n = prefix_op (operator n)
-  let operand n = first_kid expr n
+  let operand n = first_child_view expr n
 end
 
 module Expr_postfix = struct
   let op n = postfix_op (operator n)
-  let operand n = first_kid expr n
+  let operand n = first_child_view expr n
 end
 
 module Expr_binary = struct
@@ -91,8 +92,8 @@ module Expr_cond = struct
 end
 
 module Expr_call = struct
-  let callee n = first_kid expr n
-  let args n = within Cst.ArgList (all_kids expr) n
+  let callee n = first_child_view expr n
+  let args n = within Cst.ArgList (child_views expr) n
 end
 
 module Expr_index = struct
@@ -101,40 +102,41 @@ module Expr_index = struct
 end
 
 module Expr_member = struct
-  let base n = first_kid expr n
+  let base n = first_child_view expr n
   let name = ident
 end
 
 module Expr_slice = struct
-  let base n = kids n |> take_until Token.LBracket |> first expr
+  let base n = elements n |> take_until Token.LBracket |> first expr
   let low n = n |> after Token.LBracket |> take_until Token.DotDot |> first expr
   let high n = n |> after Token.DotDot |> first expr
 end
 
 module Expr_sizeof = struct
-  let operand n = first_kid operand n
+  let operand n = first_child_view operand n
 end
 
 module Expr_alignof = struct
-  let operand n = first_kid operand n
+  let operand n = first_child_view operand n
 end
 
 module Expr_compound = struct
-  let ty n = first_kid operand n
+  let ty n = first_child_view operand n
   let initializer_ n = child Cst.EBraced n
 end
 
 module Expr_cast = struct
-  let ty n = first_kid operand n
+  let ty n = first_child_view operand n
   let operand n = n |> after Token.RParen |> first expr
 end
 
 module Expr_macro = struct
-  let name n = kid_token (function Token.Macro_name _ -> true | _ -> false) n
+  let name n =
+    child_token (function Token.Macro_name _ -> true | _ -> false) n
 
   let arguments n =
     match (child Cst.MacroArgs n, child Cst.ELit n) with
-    | Some args, _ -> Arguments (all_kids operand args)
+    | Some args, _ -> Arguments (child_views operand args)
     | None, Some string -> String_argument string
     | None, None -> No_arguments
 end
@@ -145,7 +147,7 @@ end
 
 module Init_item = struct
   let designators = children Cst.Designator
-  let value n = first_kid expr n
+  let value n = first_child_view expr n
 end
 
 module Designator = struct

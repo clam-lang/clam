@@ -174,14 +174,14 @@ val in_range :
 (** [in_range st t range value ~at] is [value], of the integer type [t], checked
     to be in [range]. *)
 
-val check :
+val check_bound :
   State.t ->
-  Core.position_kind ->
+  Core.bound_kind ->
   Ty.t ->
   Core.operand ->
   limit:Core.operand ->
   at:Source.Span.t ->
   Core.rvalue
-(** [check st kind t value ~limit ~at] is the position [value], of the integer
-    type [t], as a [size_t], checked not to be negative or greater than [limit].
-    An [Index] must not be equal to [limit] either. *)
+(** [check_bound st kind t value ~limit ~at] is the position [value], of the
+    integer type [t], as a [size_t], checked not to be negative or greater than
+    [limit]. An [Index] must not be equal to [limit] either. *)

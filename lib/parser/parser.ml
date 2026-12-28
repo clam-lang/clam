@@ -16,7 +16,7 @@ let file st =
   let m = open_ st in
   while not (at_eof st) do
     De.declaration_list st;
-    if at st Token.RBrace then junk st "a declaration"
+    if at st Token.RBrace then skip_unexpected st "a declaration"
   done;
   finish st m Cst.File
 

@@ -14,7 +14,7 @@ and stmt_breaks label ({ kind; _ } : Core.stmt) =
   | Return _ ->
       false
 
-let labeled st label body =
+let labeled_if_left st label body =
   if breaks label body then [ made st (Labeled (label, body)) ] else body
 
 (* Whether something can point to it. *)
@@ -38,13 +38,13 @@ and stmt_declares ({ kind; _ } : Core.stmt) =
   | Block _ | Return _ ->
       false
 
-let scope body : Core.stmt list =
+let unwrap_last_block body : Core.stmt list =
   match List.rev body with
   | { Core.kind = Block last; _ } :: before -> List.rev_append before last
   | _ -> body
 
-let block st body =
-  let body = scope body in
+let block_if_declares st body =
+  let body = unwrap_last_block body in
   if declares body then [ made st (Block body) ] else body
 
 let leaving st label body : Core.stmt list =

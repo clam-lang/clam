@@ -1,19 +1,19 @@
 open Cmdliner
 
-let each letter ~docv ~doc =
+let repeated_option letter ~docv ~doc =
   Arg.(value & opt_all string [] & info [ letter ] ~docv ~doc)
 
 let path = Arg.conv ((fun text -> Ok (Path.of_string text)), Path.pp)
 let paths = Term.map (List.map Path.of_string)
 
 let include_paths =
-  each "I" ~docv:"DIR"
+  repeated_option "I" ~docv:"DIR"
     ~doc:
       "Look for C headers in $(docv), before the directories of the C compiler."
   |> paths
 
 let defines =
-  each "D" ~docv:"MACRO[=VALUE]"
+  repeated_option "D" ~docv:"MACRO[=VALUE]"
     ~doc:
       "Define $(docv) before every C header. The value is 1 if there is none."
 

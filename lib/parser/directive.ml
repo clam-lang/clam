@@ -70,12 +70,12 @@ let report st = Option.iter (removed_directive st) (removed st)
 
 (* A directive has no terminator, so what is skipped is the rest of the line
    it starts on. *)
-let line st m =
+let skip_directive st m =
   report st;
   skip_line st ~stop:(fun _ -> false);
   finish st m C.ErrorTree
 
-let in_expression st =
+let skip_directive_in_expression st =
   let m = open_ st in
   report st;
   skip_line st ~stop:(fun k -> k = Token.Semi);

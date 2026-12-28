@@ -15,7 +15,7 @@ let literal_text literal =
 
 let argument_text = function
   | Operand_expr (Expr_lit literal) -> literal_text literal
-  | Operand_expr _ | Operand_type _ | Operand_either _ -> None
+  | Operand_expr _ | Operand_type _ | Operand_type_or_expr _ -> None
 
 let argument_texts macro =
   match Expr_macro.arguments macro with

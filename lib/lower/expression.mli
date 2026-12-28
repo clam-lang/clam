@@ -32,7 +32,7 @@
     --------------  ----------------  -------------------
     rvalue          the step a + b    none
     operand         what is in %1     int %1 = a + b;
-    place_of        %1 itself         int %1 = a + b;
+    place_of_value  %1 itself         int %1 = a + b;
     effects         nothing           int %1 = a + b;
     v}
 
@@ -60,7 +60,7 @@ val place : State.t -> Typed.place -> Core.place Core_build.t
     assignment or an `&`. Its statements find it: they follow pointers that are
     computed, and check indexes. *)
 
-val place_of : State.t -> Typed.expr -> Core.place Core_build.t
-(** [place_of st e] is where the value of [e] is. That is a place of the program
-    if [e] reads one, and otherwise a temporary that it is put in, as for the
-    result of a call. *)
+val place_of_value : State.t -> Typed.expr -> Core.place Core_build.t
+(** [place_of_value st e] is where the value of [e] is. That is a place of the
+    program if [e] reads one, and otherwise a temporary that it is put in, as
+    for the result of a call. *)

@@ -264,7 +264,7 @@ let common a b =
   match (a, b) with
   | Floating a, Floating b -> Floating (Floating.wider a b)
   | (Floating _ as ty), _ | _, (Floating _ as ty) -> ty
-  | Integer a, Integer b -> Integer (Integer.wider a b)
+  | Integer a, Integer b -> Integer (Integer.common a b)
   | _ -> failwith "the common type of what is not a number"
 
 let rec forgets_null ~from ~into =

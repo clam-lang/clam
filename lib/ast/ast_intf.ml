@@ -197,7 +197,7 @@ module Types = struct
     | Expr_binary of expr_binary  (** [a + b], [a && b], [p ?? q] *)
     | Expr_cond of expr_cond  (** [a ? b : c] *)
     | Expr_call of expr_call
-        (** [f(a, b)], and [(T)(x)], see {!Expr_paren.as_type} *)
+        (** [f(a, b)], and [(T)(x)], see {!Expr_paren.as_type_or_expr} *)
     | Expr_index of expr_index  (** [xs[i]] *)
     | Expr_member of expr_member  (** [p.x] *)
     | Expr_slice of expr_slice  (** [xs[a..b]] *)
@@ -268,12 +268,12 @@ module Types = struct
       {v
       sizeof(int[4])    Operand_type
       sizeof(x + 1)     Operand_expr
-      sizeof(x)         Operand_either: x can be a type or a variable
+      sizeof(x)         Operand_type_or_expr: x can be a type or a variable
       v} *)
   type operand =
     | Operand_type of type_
     | Operand_expr of expr
-    | Operand_either of type_or_expr
+    | Operand_type_or_expr of type_or_expr
         (** a path, perhaps indexed or called with arguments of the same form:
             name resolution decides *)
 
@@ -594,7 +594,7 @@ module type DECL_VIEWS = sig
       [[a]] static alignas(16) const int* p = q, r;
       |     |      |           |          |
       |     |      alignas     ty         variables: p and r
-      |     specifiers
+      |     storage_specifiers
       attributes
       v}
 
@@ -605,17 +605,18 @@ module type DECL_VIEWS = sig
       |      |          |
       |      |          variables
       |      qualifiers
-      specifiers: static and auto
+      storage_specifiers: static and auto
       v} *)
   module Var_decl : sig
     val attributes : var_decl -> attr_spec list
 
-    val specifiers : var_decl -> Token.t list
-    (** [specifiers decl] is `static`, `extern`, `constexpr`, `auto` and the
-        other C23 storage-class and function specifiers, as written. *)
+    val storage_specifiers : var_decl -> Token.t list
+    (** [storage_specifiers decl] is `static`, `extern`, `constexpr`, `auto` and
+        the other C23 storage-class and function specifiers, as written. *)
 
     val is_extern : var_decl -> bool
-    (** [is_extern decl] is whether `extern` is one of the specifiers. *)
+    (** [is_extern decl] is whether `extern` is one of the
+        {!storage_specifiers}. *)
 
     val alignas : var_decl -> alignas list
 
@@ -658,15 +659,16 @@ module type DECL_VIEWS = sig
       |     |      |    |    type_params
       |     |      |    name
       |     |      result
-      |     specifiers
+      |     storage_specifiers
       attributes
       v} *)
   module Fn_decl : sig
     val attributes : fn_decl -> attr_spec list
-    val specifiers : fn_decl -> Token.t list
+    val storage_specifiers : fn_decl -> Token.t list
 
     val is_extern : fn_decl -> bool
-    (** [is_extern decl] is whether `extern` is one of the specifiers. *)
+    (** [is_extern decl] is whether `extern` is one of the
+        {!storage_specifiers}. *)
 
     val alignas : fn_decl -> alignas list
     val result : fn_decl -> type_ option
@@ -1392,8 +1394,8 @@ module type EXPR_VIEWS = sig
   module Expr_paren : sig
     val inner : expr_paren -> expr option
 
-    val as_type : expr_paren -> type_or_expr option
-    (** [as_type e] is what `(T)` is if `T` names a type, as in the cast
+    val as_type_or_expr : expr_paren -> type_or_expr option
+    (** [as_type_or_expr e] is what `(T)` is if `T` names a type, as in the cast
         `(T)(x)`, which has the tree of a call. It is [None] if there is more
         than a path in the parentheses. The result is a node of its own, outside
         the tree of the file. *)
@@ -1522,7 +1524,7 @@ module type EXPR_VIEWS = sig
   module Expr_sizeof : sig
     val operand : expr_sizeof -> operand option
     (** [operand e] is an expression for `sizeof e` and `sizeof (x)[0]`. For
-        `sizeof(x)` it is an [Operand_either]. *)
+        `sizeof(x)` it is an [Operand_type_or_expr]. *)
   end
 
   (** The alignment of a type: `alignof(int)`. *)
@@ -1539,9 +1541,9 @@ module type EXPR_VIEWS = sig
       v} *)
   module Expr_compound : sig
     val ty : expr_compound -> operand option
-    (** [ty e] is an [Operand_type], or an [Operand_either] for [(T){ 1 }] and
-        [(T[2]){ 1, 2 }]. Only a type is meaningful here. But the parser cannot
-        tell which a name is, so this returns the tree as it is, and name
+    (** [ty e] is an [Operand_type], or an [Operand_type_or_expr] for [(T){ 1 }]
+        and [(T[2]){ 1, 2 }]. Only a type is meaningful here. But the parser
+        cannot tell which a name is, so this returns the tree as it is, and name
         resolution rejects an operand that is not a type. *)
 
     val initializer_ : expr_compound -> expr_braced option
@@ -1556,12 +1558,12 @@ module type EXPR_VIEWS = sig
       v}
 
       `(T)(x)` is not one of these but a call, as the parser cannot tell the two
-      apart. See {!Expr_paren.as_type}. *)
+      apart. See {!Expr_paren.as_type_or_expr}. *)
   module Expr_cast : sig
     val ty : expr_cast -> operand option
-    (** [ty e] is an [Operand_type], or an [Operand_either] if the type can also
-        be read as an expression, as in `(T)x`. Name resolution rejects an
-        operand that is not a type. *)
+    (** [ty e] is an [Operand_type], or an [Operand_type_or_expr] if the type
+        can also be read as an expression, as in `(T)x`. Name resolution rejects
+        an operand that is not a type. *)
 
     val operand : expr_cast -> expr option
   end

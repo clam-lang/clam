@@ -224,7 +224,8 @@ and macro st scope e m =
 
 and operand st scope = function
   | Operand_type t -> type_ st scope t
-  | Operand_either e -> Option.iter (expr st scope) (Type_or_expr.as_expr e)
+  | Operand_type_or_expr e ->
+      Option.iter (expr st scope) (Type_or_expr.as_expr e)
   | Operand_expr e -> expr st scope e
 
 and expr_path st scope p =
@@ -265,7 +266,7 @@ let local_variables st scope decl =
   let is_auto (token : Token.t) =
     match token.kind with Auto -> true | _ -> false
   in
-  Var_decl.specifiers decl
+  Var_decl.storage_specifiers decl
   |> List.filter (fun token -> not (is_auto token))
   |> List.iter (local_specifier st);
   let variable =

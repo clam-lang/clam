@@ -264,9 +264,9 @@ val mark : state -> mark
 val leaf : state -> Cst.kind -> mark
 (** [leaf st kind] reads the current token into a node of its own, a [kind]. *)
 
-val token_at : state -> mark -> int
-(** [token_at st m] is the position of the first token read after [m]. For the
-    mark of a node that is the first token in it. *)
+val first_token_position : state -> mark -> int
+(** [first_token_position st m] is the position of the first token read after
+    [m]. For the mark of a node that is the first token in it. *)
 
 (** {1 Nesting}
 
@@ -473,12 +473,12 @@ val list_recovery : Token.kind -> bool
 
 (** {1 Skipping}
 
-    Skipped tokens stay in the tree. {!junk}, {!junk_at} and {!stray} put them
-    in an error tree. [skip_until] and [skip_line] put them in the node that is
-    open.
+    Skipped tokens stay in the tree. {!skip_unexpected}, {!skip_unexpected_into}
+    and {!skip_unreported} put them in an error tree. [skip_until] and
+    [skip_line] put them in the node that is open.
 
-    [skip_until], [junk] and [stray] go over brackets with what is in them. A
-    [(] that is not closed ends at a [recovery_keyword]. *)
+    All but [skip_line] go over brackets with what is in them. A [(] that is not
+    closed ends at a [recovery_keyword]. *)
 
 val skip_until : state -> stop:(Token.kind -> bool) -> unit
 (** [skip_until st ~stop] skips to a token that [stop] holds for and that is not
@@ -492,21 +492,21 @@ val skip_line : state -> stop:(Token.kind -> bool) -> unit
 (** [skip_line st ~stop] skips the current token and the tokens after it on its
     line, up to one that [stop] holds for. *)
 
-val junk : state -> string -> unit
-(** [junk st what] is [expected st what], and skips the current token in an
-    error tree, with the rest of what it starts: what is in its braces, or the
-    tokens up to the end of the declaration or statement.
+val skip_unexpected : state -> string -> unit
+(** [skip_unexpected st what] is [expected st what], and skips the current token
+    in an error tree, with the rest of what it starts: what is in its braces, or
+    the tokens up to the end of the declaration or statement.
 
     For `%%%% x;` at file level it reports the first `%` and skips through the
     `;`, as the ErrorTree ['%' '%' '%' '%' 'x' ';']. *)
 
-val junk_at : state -> mark -> string -> unit
-(** [junk_at st m what] is [junk st what], with the node already open at [m] as
-    the error tree. It closes the node. *)
+val skip_unexpected_into : state -> mark -> string -> unit
+(** [skip_unexpected_into st m what] is [skip_unexpected st what], with the node
+    already open at [m] as the error tree. It closes the node. *)
 
-val stray : state -> unit
-(** [stray st] is [junk] with nothing reported, for what follows a token that
-    [junk] reported. *)
+val skip_unreported : state -> unit
+(** [skip_unreported st] is [skip_unexpected] with nothing reported, for what
+    follows a token that [skip_unexpected] reported. *)
 
 (** {1 Layout}
 

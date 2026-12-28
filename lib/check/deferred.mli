@@ -73,7 +73,7 @@
     an exit           run, which checks s with what is known there
     an exit           run
       |
-    end of block      run, if control gets there, and then conclude,
+    end of block      run, if control gets there, and then report,
                       which reports what the runs found
     v} *)
 
@@ -93,9 +93,9 @@ val run : State.t -> at:Source.Span.t option -> t list -> Typed.stmt list
     [None] if there is nothing to show for it. What is wrong is not reported
     yet. *)
 
-val conclude : State.t -> t -> unit
-(** [conclude st deferred] is for after the last exit. It reports what is wrong
-    with the statement:
+val report : State.t -> t -> unit
+(** [report st deferred] reports what is wrong with the statement. It is for
+    after the last exit:
 
     - An error is reported once, also if several exits have it.
     - If it is wrong only because of how the block is left, the error shows the

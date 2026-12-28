@@ -82,7 +82,7 @@ let constant st span value =
   match Constant.eval value with
   | Ok constant -> Some constant
   | Error error ->
-      Errors.not_constant span error |> Option.iter (report st);
+      Errors.initializer_not_constant span error |> Option.iter (report st);
       None
 
 let variable st names v : Typed.variable option =
@@ -144,7 +144,7 @@ let not_a_constant (use : Interface.Elaborate.use) =
   | Width -> Errors.width_not_constant
 
 let integer_constant st use e : Interface.Elaborate.constant_value option =
-  let value = Expression.infer_present st e in
+  let value = Expression.infer st e in
   match (value.ty, Constant.eval value) with
   | Integer ty, Ok constant -> Some { ty; value = Constant.int_of constant }
   | Bool, Ok constant ->

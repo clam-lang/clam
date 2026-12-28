@@ -10,11 +10,11 @@
     void done() {}
 
     long scale(int n) {
-        long big = n;          expr:   a long is required
-        big = n * 2;           sub:    a long is required
-        auto twice = n * 2;    value:  any type but void
-        done();                infer:  any type
-        return big;            expr:   a long is required
+        long big = n;          expr:            a long is required
+        big = n * 2;           expr_opt:        a long is required
+        auto twice = n * 2;    infer_non_void:  any type but void
+        done();                infer:           any type
+        return big;            expr:            a long is required
     }
     v}
 
@@ -25,9 +25,9 @@
     {v
                                 Ast.expr         Ast.expr option
     ------------------------    -------------    -----------------
-    a type is required          expr             sub
-    the type is found           infer_present    infer
-    found, and not void                          value
+    a type is required          expr             expr_opt
+    the type is found           infer            infer_opt
+    found, and not void                          infer_non_void
     v}
 
     [expr] finds the type too, for most expressions, and then makes the value
@@ -96,26 +96,28 @@ val expr : State.t -> expected:Ty.t -> Ast.expr -> Typed.expr
     With an [expected] of [Error] every type is accepted. That is for checking
     what is in [e] where the type it needs is not known. *)
 
-val sub :
+val expr_opt :
   State.t ->
   within:Source.Span.t ->
   expected:Ty.t ->
   Ast.expr option ->
   Typed.expr
-(** [sub st ~within ~expected e] is as [expr], for a part that can be missing
-    from the tree. *)
+(** [expr_opt st ~within ~expected e] is as [expr], for a part that can be
+    missing from the tree. *)
 
-val infer : State.t -> within:Source.Span.t -> Ast.expr option -> Typed.expr
-(** [infer st ~within e] is [e] with the type that it has by itself, where
-    nothing around it requires one. The type can be `void`. A braced initializer
-    is an error here, as nothing says what type it is of. *)
+val infer : State.t -> Ast.expr -> Typed.expr
+(** [infer st e] is [e] with the type that it has by itself, where nothing
+    around it requires one. The type can be `void`. A braced initializer is an
+    error here, as nothing says what type it is of. *)
 
-val infer_present : State.t -> Ast.expr -> Typed.expr
-(** [infer_present st e] is as [infer], for an expression that is there. *)
+val infer_opt : State.t -> within:Source.Span.t -> Ast.expr option -> Typed.expr
+(** [infer_opt st ~within e] is as [infer], for a part that can be missing from
+    the tree. *)
 
-val value : State.t -> within:Source.Span.t -> Ast.expr option -> Typed.expr
-(** [value st ~within e] is as [infer], but reports a [e] of type `void`. It is
-    for `auto x = e;` and what else needs a value of any type. *)
+val infer_non_void :
+  State.t -> within:Source.Span.t -> Ast.expr option -> Typed.expr
+(** [infer_non_void st ~within e] is as [infer_opt], but reports an [e] of type
+    `void`. It is for `auto x = e;` and what else needs a value of any type. *)
 
 (** {1 Conditions} *)
 
@@ -170,9 +172,10 @@ val target : State.t -> Ast.expr -> (Typed.accessed * Ty.t) option
     yet. It is [None] when [e] was reported: it is in no place, or is `const`.
 *)
 
-val changed : State.t -> Ast.expr -> (Typed.accessed * Ty.t) option
-(** [changed st e] is as [target], for `e += 1` and `e++`, which read the place
-    before they assign to it. A variable that may have no value is reported. *)
+val target_to_update : State.t -> Ast.expr -> (Typed.accessed * Ty.t) option
+(** [target_to_update st e] is as [target], for `e += 1` and `e++`, which read
+    the place before they assign to it. A variable that may have no value is
+    reported. *)
 
 type side = { written : Ast.expr; value : Typed.expr }
 (** An operand of a binary operator: as it is written, for messages, and as it
