@@ -103,15 +103,172 @@ module array_stack : IntStack {
 }
 ```
 
-- Ascribing a signature hides everything not in it.
-- A struct body in a module type gives each module ascribed to it its own type, as in OCaml. Unlike OCaml the module does not write the body again.
-- So after `module s : Shape = shape;`, where `Shape` gives `Point` a struct body, `s::Point` and `shape::Point` are different types, as in OCaml. To keep them the same, `Shape` leaves `Point` abstract and the ascription says what it is: `module s : Shape<Point = shape::Point> = shape;`. Making them the same type by itself was considered. It would need an exception for a body that mentions a type that `Shape` makes abstract, as one type would have two definitions.
-- Matching a module against a signature, and scoping, follow OCaml: order does not matter, extra declarations are hidden, and a nested module sees the names of the modules around it.
-- A signature can give a type with its definition, `type Point = struct { int x; int y; };`, so that users see its members, as in an OCaml `.mli`.
-- What a signature defines in full is supplied only to a module whose body is written with the ascription. A module that already exists, as in `module m : S = a;` or the argument of a functor, must have the same definitions itself, as in OCaml.
-- A type left abstract in a signature is an incomplete type outside the module, as `struct Stack;` is in C: it can be used only behind a pointer. Its size is not in the interface, so a module compiles against the `.clmi` alone, and changing a private representation does not recompile the modules that use it. A type that users hold by value is given with its definition.
-- The exception is an abstract type of a functor parameter, such as `Key` in `sorted_set(elem : Ord)` below. It is complete inside the functor, because the functor is compiled for each application, where the type is known. The argument must supply a complete type for it, which is checked at the application.
-- The argument's type for it must also have nothing `const` in it by value, for now: `type Key = struct { const int id; };` is rejected at the application. The body can assign to a `Key`, and is checked without knowing what it is. What a pointer in it points to can be `const`.
+### Signatures
+
+#### What an ascription hides
+
+A structure that is given a signature has only what the signature lists.
+
+```c
+module type Counter {
+    int next();
+}
+
+module counter : Counter {
+    int count = 0;
+    int next() { count++; return count; }
+}
+
+int main() {
+    auto first = counter::next();   // 1
+    return counter::count;          // error: `count` is not in `Counter`
+}
+```
+
+`count` can so be renamed or removed without breaking a user, which is what the split into `.h` and `.c` is for in C.
+
+As in OCaml, the order of the declarations does not matter, and a structure can have more than the signature asks for: `next` could be written above `count`. A signature describes what users need, not how the module is laid out. A nested module sees the names of the modules around it.
+
+#### A type that a signature leaves abstract
+
+```c
+module type Stack {
+    type Stack;
+    Stack* new();
+    int size(Stack* s);
+}
+
+module array_stack : Stack {
+    type Stack = struct { int len; };
+    Stack empty = { 0 };
+    Stack* new() { return &empty; }
+    int size(Stack* s) { return s.len; }
+}
+
+int main() {
+    auto s = array_stack::new();       // fine: a pointer
+    array_stack::Stack copy;           // error: the size of `Stack` is not known
+    return array_stack::size(s) + s.len;   // error: what is in a `Stack` is not known
+}
+```
+
+Outside the module, `Stack` is an incomplete type, as `struct Stack;` is in C: it can be used only behind a pointer. If its size were in the interface, then adding a member to it would recompile every user, and a module could not be compiled from the `.clmi` files that it includes alone.
+
+#### A type that a signature defines
+
+A signature can give a type with its definition, so that users can hold it by value and see its members, as in an OCaml `.mli`.
+
+```c
+module type Shape {
+    type Point = struct { int x; int y; };
+    int sum(Point* p);
+}
+
+module shape : Shape {
+    int sum(Point* p) { return p.x + p.y; }
+}
+
+int main() {
+    shape::Point p = { 1, 2 };
+    return shape::sum(&p) - p.x - p.y;
+}
+```
+
+The body of `shape` uses `Point` and does not write it again. OCaml makes you write it twice, once in the `sig` and once in the `struct`. The two must be the same, so the second one says nothing new.
+
+#### Each module that is given a signature has its own types
+
+```c
+module type Shape {
+    type Point = struct { int x; int y; };
+    int sum(Point* p);
+}
+
+module shape {
+    type Point = struct { int x; int y; };
+    int sum(Point* p) { return p.x + p.y; }
+}
+
+module s : Shape = shape;
+
+int main() {
+    s::Point own = { 1, 2 };
+    auto a = s::sum(&own);        // fine
+    return shape::sum(&own);      // error: expected `shape::Point*`, found `s::Point*`
+}
+```
+
+`s::Point` and `shape::Point` have the same members and are two types, as in OCaml. The body of a struct makes a new type wherever it is written, and the one that `s` has is written in `Shape`, not in `shape`.
+
+To keep them one type, the signature leaves `Point` abstract and the ascription says what it is:
+
+```c
+module shape {
+    type Point = struct { int x; int y; };
+    int sum(Point* p) { return p.x + p.y; }
+}
+
+module type Shape {
+    type Point;
+    int sum(Point* p);
+}
+
+module s : Shape<Point = shape::Point> = shape;
+
+int main() {
+    s::Point own = { 1, 2 };
+    return shape::sum(&own) - 3;   // fine: `s::Point` is `shape::Point`
+}
+```
+
+Making them one type in the first program too was considered, and rejected because it cannot always be done. Here `List` hides what `Item` is, and `Node` mentions it:
+
+```c
+module type List {
+    type Item;
+    type Node = struct { Item* item; };
+}
+
+module ints {
+    type Item = int;
+    type Node = struct { Item* item; };
+}
+
+module l : List = ints;
+```
+
+If `l::Node` were `ints::Node`, then the member `item` of that one type would be an `int*` to who writes `ints::Node`, and an `l::Item*`, which nobody may know is an `int*`, to who writes `l::Node`. So a body with a hidden type in it would need another rule than a body without one.
+
+#### A module that already exists is not added to
+
+What a signature defines is supplied only where the body is written with the ascription. A module that already exists must have it itself.
+
+```c
+module type Buffer {
+    type Item = int;
+    constexpr int LIMIT = 64;
+    bool fits(int n);
+}
+
+module written : Buffer {                        // fine: `Item` and `LIMIT` are supplied
+    bool fits(int n) { return n < LIMIT; }
+}
+
+module plain {
+    bool fits(int n) { return n < 32; }
+}
+
+module full {
+    type Item = int;
+    constexpr int LIMIT = 64;
+    bool fits(int n) { return n < LIMIT; }
+}
+
+module a : Buffer = plain;    // error: `plain` has no `Item` and no `LIMIT`
+module b : Buffer = full;     // fine
+```
+
+If `LIMIT` were supplied to `plain`, then `a::LIMIT` would be 64 and `a::fits(40)` false: the module would say something of itself that its code knows nothing of. If `full` had `LIMIT = 32`, that would be an error for the same reason. OCaml has the same rule. The argument of a functor also exists already, so it is checked in this way too.
 
 ### Naming
 
@@ -143,19 +300,330 @@ int_set::Set s;
 int_set::insert(&s, 5);
 ```
 
-- There is no separate system of bounds. The parameter's signature is the bound: the functor body may use exactly what the signature declares, and is checked against it at the definition, not at instantiation.
-- No compile-time constant depends on a functor's parameter, for now. `sizeof(elem::Key)` is an ordinary value in the body, and cannot be in the length of an array, the value of an enumerator, a `case` or a `static_assert`. A signature cannot ask for a constant without giving its value, so a container with an inline array of `cfg::SIZE` elements cannot be written. With such constants, either two types would be compared by the expressions in them, or an error could appear only at an application. Allowing a constant of the parameter by its name alone, as Rust's const generics do, can be added later and breaks no program.
-- A functor can have a signature on its result, with the parameters in scope: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`. This is how a functor hides its representation.
-- `SetOf<Key = elem::Key>` is `SetOf` with its abstract type `Key` made equal to `elem::Key`. It does the job of OCaml's `with type`, in the syntax of Rust's `Iterator<Item = u32>`.
-- A module type can be written by name, refined as above, or in place as `{ ... }`, which is OCaml's `sig ... end`.
-- In a `.clmi` a functor is declared by its header and its module type, with no body: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The definition in the `.clm` need not repeat the module type.
-- In a module type, `module m : S;` declares a module by its module type alone, as OCaml's `module M : S` does. A `.clmi` can so give users an ascribed module or an application without saying what it is made from.
-- A function or variable of C's satisfies a declaration without `extern`, as OCaml's `external` satisfies a `val`: `int compare(Key a, Key b);` in a module type can be met by a C function. A declaration with `extern` needs one of C's. Only a `.clmi` and its own `.clm` must agree on `extern`, as modules that see the `.clmi` link against the name it gives.
-- A functor is for a parameter that comes with operations. Code that is generic over a bare type uses a type parameter instead (see Generics).
-- A functor cannot be applied in its own body, directly or through another functor, as in OCaml. It has to be said because the order of declarations does not matter, so the name is in scope there. It also means that there are finitely many applications to compile.
-- An application bound to a name is a concrete module. For now an application must be bound, and its arguments are module names; `sorted_set(int_ord)::Set` and `f(g(x))` are not accepted. Whether to relax this will be decided during implementation.
-- A module or module type can be given another name: `module tcp = net::tcp;`, `module type Stack = IntStack;`. Like `type`, this is only an alias.
-- A file is always a plain module, never a functor. A functor is declared inside one, as OCaml's `Set.Make` is: `coll::sorted_map(word_ord)`.
+#### The signature is the bound
+
+There is no separate system of bounds. The body can use what the parameter's signature declares and nothing else, and is checked where the functor is written.
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module search(elem : Ord) {
+    bool same(elem::Key a, elem::Key b) { return elem::compare(a, b) == 0; }   // fine
+    bool equal(elem::Key a, elem::Key b) { return a == b; }                    // error
+    int hash(elem::Key a) { return elem::hash(a); }                            // error: not in `Ord`
+}
+```
+
+`equal` would work if `Key` were `int`, and is an error all the same. A C++ template would accept it, and fail for whoever first uses it with a struct, with an error inside code that they did not write.
+
+#### An abstract type of the parameter is complete in the body
+
+Elsewhere an abstract type can be used only behind a pointer. In a functor, `elem::Key` can be held by value:
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module pick(elem : Ord) {
+    elem::Key larger(elem::Key a, elem::Key b) {
+        elem::Key best = a;
+        if (elem::compare(b, a) > 0) best = b;
+        return best;
+    }
+}
+```
+
+The functor is compiled once for each application, where the size of `Key` is known, so nothing about it has to be in an interface. The argument must then give a complete type, which is checked at the application.
+
+#### What the argument gives for it has nothing `const` by value
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module sort(elem : Ord) {
+    void swap(elem::Key* a, elem::Key* b) {
+        elem::Key old = *a;
+        *a = *b;
+        *b = old;
+    }
+}
+
+module id_ord {
+    type Key = struct { const int id; };
+    int compare(Key a, Key b) { return a.id - b.id; }
+}
+
+module text_ord {
+    type Key = const char*;
+    int compare(Key a, Key b) { return *a - *b; }
+}
+
+module ids = sort(id_ord);        // error: `Key` has a `const` member
+module texts = sort(text_ord);    // fine: the pointer can be assigned
+```
+
+`*a = *b` is checked once, without knowing what `Key` is. With `id_ord` it would write to a `const` member, which nothing in `sort` could have warned of. The other choices were to forbid assigning an `elem::Key`, so that no functor could sort, or to let a signature say whether its type can be assigned. The second can be added later, so for now such a type is rejected at the application.
+
+#### No constant depends on the parameter
+
+`sizeof(elem::Key)` is an ordinary value in the body, and not a constant.
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module store(elem : Ord) {
+    size_t bytes(size_t n) { return n * sizeof(elem::Key); }    // fine: a value
+    type Four = struct { elem::Key[4] items; };                 // fine: the length is 4
+
+    type Raw = struct { char[sizeof(elem::Key)] bytes; };       // error
+    type Size = enum { SIZE = sizeof(elem::Key) };              // error
+    static_assert(sizeof(elem::Key) <= 16);                     // error
+}
+```
+
+A `case sizeof(elem::Key):` is an error too. The body is checked once, when the number is not known. That leaves two ways to allow these, and both are bad:
+
+- **Compare the expressions.** Is `char[sizeof(elem::Key)]` the same type as `char[sizeof(elem::Key) * 1]`? Without the number, the checker could only compare how the two are written. It would need rules for which expressions count as equal.
+- **Wait for the application.** The `static_assert` above holds for an `int` and fails for a large struct. Its error would appear for whoever applies `store`, inside a body that was already accepted. This is what the signature as a bound is there to prevent.
+
+For the same reason, a signature cannot ask for a constant without saying what it is:
+
+```c
+module type Config {
+    constexpr int SIZE;                                // error: a constant needs a value
+}
+
+module ring(cfg : Config) {
+    type Ring = struct { int[cfg::SIZE] items; };      // cannot be written
+}
+```
+
+With a value, `constexpr int SIZE = 64;`, every argument would have the same one. What can be written is a size that is known when the program runs:
+
+```c
+module type Config {
+    int size;
+}
+
+module ring(cfg : Config) {
+    type Ring = struct { int[] items; };               // a slice, that the user supplies
+    bool fits(Ring* r) { return r.items.len >= cfg::size; }
+}
+```
+
+This costs an indirection that an inline array does not have. If that turns out to matter, a constant of the parameter could be allowed by its name alone, as in Rust, where `[T; N]` is accepted and `[T; N + 1]` is not. Two such types are the same when they have the same name in them, so nothing is computed. Only programs that are errors today would change, so it can be added later.
+
+#### A signature on the result
+
+A functor can have a signature on its result, with its parameters in scope. This is how it hides its representation:
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Cell_of {
+    type Key;
+    type Cell;
+    bool holds(Cell* c, Key k);
+}
+
+module cell(elem : Ord) : Cell_of<Key = elem::Key> {
+    type Cell = struct { elem::Key key; };
+    bool holds(Cell* c, elem::Key k) { return elem::compare(c.key, k) == 0; }
+}
+
+module int_ord {
+    type Key = int;
+    int compare(int a, int b) { return a - b; }
+}
+
+module int_cell = cell(int_ord);
+
+bool is_five(int_cell::Cell* c) {
+    return int_cell::holds(c, 5);      // fine: its `Key` is `int`
+}
+```
+
+`Cell_of<Key = elem::Key>` is `Cell_of` with its abstract type `Key` made equal to `elem::Key`. With `: Cell_of` alone, `int_cell::Key` would be a type that nobody outside knows, and `holds(c, 5)` an error. It does the job of OCaml's `with type`, in the syntax of Rust's `Iterator<Item = u32>`, because a reader of C has seen the angle brackets and not `with type`.
+
+A module type can also be written in place, which is OCaml's `sig ... end`: `module cell(elem : { type Key; int compare(Key a, Key b); })`. This saves a name that is used once.
+
+#### A functor in a `.clmi`
+
+A functor is declared by its header and its module type, with no body.
+
+```c
+// coll.clmi
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Max_of {
+    type Key;
+    Key max(Key a, Key b);
+}
+
+module max(elem : Ord) : Max_of<Key = elem::Key>;
+```
+```c
+// coll.clm
+module max(elem : Ord) {
+    elem::Key max(elem::Key a, elem::Key b) { return elem::compare(a, b) > 0 ? a : b; }
+}
+```
+
+The definition need not repeat the module type, as what an interface defines is never written again in the `.clm`. The module type is required in the `.clmi`: without it, users would know that there is a `max`, and not what is in it.
+
+#### A module that a `.clmi` declares by its module type
+
+In a module type, `module m : S;` declares a module by its module type alone, as OCaml's `module M : S` does.
+
+```c
+// lib.clmi
+module type Log {
+    void line(const char* text);
+}
+
+module log : Log;
+```
+```c
+// lib.clm
+module file_log = #include "file_log";
+module log : Log = file_log;
+```
+
+Users of `lib` write `lib::log::line(c"started")` and do not learn that it is `file_log`, so `lib` can change to another one. Writing `module log = #include "file_log";` in the `.clmi` instead would tell them, and give them everything in it.
+
+#### C functions and `extern`
+
+A function or variable of C's satisfies a declaration without `extern`, as OCaml's `external` satisfies a `val`. A declaration with `extern` needs one of C's.
+
+```c
+module type Output {
+    int puts(const char* text);
+}
+
+module type C_output {
+    extern int puts(const char* text);
+}
+
+module c {
+    extern int puts(const char* text);
+}
+
+module silent {
+    int puts(const char* text) { return 0; }
+}
+
+module a : Output = c;            // fine
+module b : Output = silent;       // fine
+module d : C_output = c;          // fine
+module e : C_output = silent;     // error: `puts` is not `extern` in `silent`
+```
+
+A caller of `a::puts` need not care which language it is written in, so `Output` takes both. `C_output` promises more: that this is the C function called `puts`. `silent` breaks that promise.
+
+A `.clmi` and its own `.clm` are stricter, and must both have `extern` or both not:
+
+```c
+// io.clmi
+int puts(const char* text);
+```
+```c
+// io.clm
+extern int puts(const char* text);     // error: the interface declares it without `extern`
+```
+
+A user of `io` is compiled from `io.clmi` alone. It would call a function of the module `io`, which has another name in the generated C than C's `puts`, and the program would not link.
+
+#### A functor or a type parameter
+
+A functor is for a parameter that comes with operations. Code that is generic over a bare type uses a type parameter (see Generics).
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module pick(elem : Ord) {
+    elem::Key min(elem::Key a, elem::Key b) { return elem::compare(a, b) < 0 ? a : b; }
+}
+
+void swap<T>(T* a, T* b) { T old = *a; *a = *b; *b = old; }
+```
+
+`min` needs to know how two keys are ordered, and every function of one set must agree on it, so the module fixes it once. `swap` needs nothing of `T`, so an argument like `int_ord` would only be more to write.
+
+#### A functor is not applied in its own body
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module nest(elem : Ord) {
+    module deeper {
+        type Key = elem::Key*;
+        int compare(Key a, Key b) { return elem::compare(*a, *b); }
+    }
+    module inner = nest(deeper);       // error: `nest` is applied in its own body
+}
+```
+
+Each application is compiled separately. Applying `nest` to a module whose `Key` is `int` would need one for `int*`, that one for `int**`, and so on without end. It is an error also if it goes through a second functor that applies `nest`. OCaml has no such rule because `nest` is not in scope in its own body there. In Clam the order of declarations does not matter, so it is in scope, and the rule has to be said.
+
+#### An application is given a name
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module pick(elem : Ord) {
+    type Pair = struct { elem::Key a; elem::Key b; };
+}
+
+module int_ord {
+    type Key = int;
+    int compare(int a, int b) { return a - b; }
+}
+
+module int_pick = pick(int_ord);
+int_pick::Pair pair;                   // fine
+```
+
+For now an application must be bound to a name, and its arguments are names of modules. `pick(int_ord)::Pair pair;` and `f(g(x))` are not accepted: in the first, what looks like a call would be the start of a type. Whether to relax this will be decided during implementation.
+
+#### Aliases and files
+
+A module or a module type can be given another name. Like `type`, this is only an alias: `tcp::connect` and `net::tcp::connect` are one function.
+
+```c
+module net = #include "net";
+module tcp = net::tcp;
+
+module type Int_stack { void push(int x); }
+module type Stack = Int_stack;
+```
+
+A file is always a plain module, never a functor. A functor is declared inside one, as OCaml's `Set.Make` is, and applied as `coll::sorted_map(word_ord)`. So `#include "coll"` always gives a module that can be used at once, and a file needs no header to say what its parameters are.
 
 ### Methods
 
@@ -207,11 +675,45 @@ using module std;      // every name in std, as OCaml's open
 
 - The syntax is C++'s and the braces are Rust's. `using` is a keyword.
 - It is allowed at module level only, for now. In a function it is an error.
-- Provisional: the path in a `using` or in an alias sees only the modules and `using`s above it. `using module std; module v = vec;` makes `v` a name for `std::vec`, and `module a = b; module b = a;` is an error at the first `b`. The path of a module type is read the same way, as in OCaml, so a module type cannot contain itself. So no path can lead back to itself, and these declarations are read once, from the top. A name that the module itself declares further down is an error there, and is not looked up in the `using`s above. Everything else still sees the whole module, in any order. OCaml's `open` goes in order too. In Rust the order means nothing and each `use` sees the others, which needs repeated passes and errors for cycles.
+- Provisional: the path in a `using` or in an alias sees only the modules and `using`s above it. The path of a module type is read the same way. See "The order of `using`s and aliases" below.
 - It only gives another way to write a name: `a` and `std::a` are the same entity. `using std::vec` brings in whatever `vec` names, which can be an entity, a module and a module type at once.
 - As with OCaml's `open`, the names are not members of the module that has the `using`, and one in a `.clmi` is not in effect in the `.clm`.
 - Tags are not brought in. `struct libc::stat` stays the only spelling.
 - Clashes follow Rust. A name in `using std::a` counts as declared there, so another `a` in the module is an error. The names of `using module` are weaker: whatever else the module declares hides them, and a name that two of them give is an error only where it is used. One entity that arrives twice is not a clash, which C headers rely on: `size_t` is in most of them. OCaml's rule, that the last `open` wins, was rejected because functions and types do not depend on the order of declarations, and because a library that adds a name could silently change what a program means.
+
+#### The order of `using`s and aliases
+
+Provisional. Functions, types and variables can be used above their declaration. The path in a `using`, an alias or a module type sees only what is above it. In these examples `std` has a module `vec` in it.
+
+```c
+module std = #include "std";
+using module std;
+module v = vec;                  // fine: `std::vec`, from the `using` above
+
+int f() { return w::count; }     // fine: a function sees the whole module
+module w = vec;
+```
+
+Reading these paths from the top means that no path can lead back to itself:
+
+```c
+module a = b;                    // error: `b` is used before it is declared
+module b = a;
+module type T { module type Inner = T; }     // error: there is no `T` until its `}`
+```
+
+In Rust the order means nothing and each `use` sees the others. The compiler then has to go through them again and again until nothing changes, and needs a separate error for cycles such as this one. OCaml's `open` goes in order, as here.
+
+A name that the module itself declares further down is an error, and is not looked up in the `using`s above:
+
+```c
+module std = #include "std";
+using module std;
+module v = vec;                  // error: `vec` is used before it is declared
+module vec = #include "vec";
+```
+
+Otherwise `vec` would be `std::vec` on the third line and the module's own `vec` everywhere else in the file, including in functions above that line.
 
 ## Generics
 
@@ -278,7 +780,7 @@ type Node = struct { int value; Node*? next; };   // recursive, no forward decla
 
 `type` is always an alias. It names whatever type the right-hand side denotes and never creates one. This is an axiom: replacing an alias with the type it names never changes what a program means. Whether two types are the same depends on the kind of type expression:
 
-- **Structural**: `T*`, `T*?`, `T[]`, `T[4]`, `R(A)*`. Two of these are the same type when their parts are the same. `const` is not a type of its own: it belongs to a place, or to what a pointer or a slice points to, where it is a part of that type, so `const int*` and `int*` differ.
+- **Structural**: `T*`, `T*?`, `T[]`, `T[4]`, `R(A)*`. Two of these are the same type when their parts are the same.
 - **Generative**: `struct { ... }`, `union { ... }`, `enum { ... }`, `enum union { ... }`. Each body written in the source is a new type, distinct from every other, whatever its members are.
 
 ```c
@@ -287,6 +789,23 @@ type B = struct { int x; };   // a different type from A
 type C = A;                   // the same type as A
 type P = A*;                  // the same type as C*
 ```
+
+`const` is not a type of its own. It belongs to a place, or to what a pointer or a slice points to, where it is a part of that type:
+
+```c
+int read(const int* p) { return *p; }
+
+int main() {
+    const int limit = 3;
+    auto copy = limit;           // an `int`: the value of a `const int` has no `const`
+    copy = 4;                    // fine: `copy` is another place
+    int* p = &copy;
+    int* q = &limit;             // error: `&limit` is a `const int*`, another type than `int*`
+    return read(p) + read(&limit);
+}
+```
+
+`const` says what can be done with a place. A value that is read from the place is only a value, so there is nothing for a type `const int` to say of it. Through a pointer it has to be in the type, as the pointer is all that `read` has.
 
 - Functors are applicative: applying the same functor to the same arguments gives the same types. Precisely, a generative type's identity is the position of its body in the source, plus the module arguments of any functors enclosing it and the type arguments of the definition it belongs to.
 - A body can be used without a name, `struct { int x; } p;`. Its type cannot be written anywhere else, so nothing else is assignable to it.
