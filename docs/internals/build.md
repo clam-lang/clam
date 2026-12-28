@@ -334,6 +334,7 @@ It becomes a string only for what takes one: a command, clang, or a message.
 
 1. `lib/build_plan/build_plan.mli`, which writes the ninja file.
 2. `Driver.modules_of_program` in `lib/driver/driver.mli`, which finds the modules.
-3. `bin/clam/main.ml`: `build` does all of the above in order, and `run_ninja` starts ninja and reads what it prints.
-4. `bin/clamc/main.ml`, for how a step writes its C, its depfile and its warnings.
-5. `bin/clam/project.mli` for packages, `lib/manifest/manifest.mli` for `clam.toml`, and `bin/clam/scaffold.mli` for `clam new` and `clam init`.
+3. `bin/clam/main.ml`: `build` does all of the above in order, and `run_ninja` runs ninja and prints what a user needs of its lines.
+4. `lib/process/process.mli`, which runs ninja, git and the program of `clam run`.
+5. `bin/clamc/main.ml`, for how a step writes its C, its depfile and its warnings.
+6. `bin/clam/project.mli` for packages, `lib/manifest/manifest.mli` for `clam.toml`, and `bin/clam/scaffold.mli` for `clam new` and `clam init`.

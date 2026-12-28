@@ -26,7 +26,7 @@ let failed = 2
 type tools = { compiler : Path.t; ninja : Path.t }
 
 let require name =
-  match Programs.find name with
+  match Process.find_on_path name with
   | Some path -> path
   | None -> raise (Failed (Format.asprintf "`%s` is not on the PATH" name))
 
@@ -67,17 +67,18 @@ let classify line =
 (* How much of what ninja says is shown. *)
 type detail = Only_errors | Each_step
 
-(* Prints what comes from ninja, each line as it comes, until there is no
-   more. *)
-let rec print_output detail channel =
-  match In_channel.input_line channel with
-  | None -> ()
-  | Some line ->
-      (match (detail, classify line) with
-      | Each_step, _ | Only_errors, Printed -> prerr_endline line
-      | Only_errors, Command_next -> ignore (In_channel.input_line channel)
-      | Only_errors, Of_ninja -> ());
-      print_output detail channel
+(* What the line before says about the next one. *)
+type next = Any | Command
+
+(* Prints a line from ninja, if it is to be shown. The result is what it says
+   about the line after it. *)
+let print_line detail next line =
+  match (detail, next, classify line) with
+  | Each_step, _, _ | Only_errors, Any, Printed ->
+      prerr_endline line;
+      Any
+  | Only_errors, Any, Command_next -> Command
+  | Only_errors, Any, Of_ninja | Only_errors, Command, _ -> Any
 
 (* Runs ninja on the file [manifest] and waits for it. `-k 0` has it go on after
    an error, so that the errors of every module are reported. *)
@@ -89,17 +90,9 @@ let run_ninja ninja ~manifest ~targets ~jobs ~detail =
   let args =
     [ "-k"; "0"; "-f"; Path.to_string manifest ] @ quiet @ jobs @ targets
   in
-  let read, write = Unix.pipe ~cloexec:true () in
-  let pid =
-    Programs.start ninja args ~stdin:Unix.stdin ~stdout:write ~stderr:write
-  in
-  Unix.close write;
-  let channel = Unix.in_channel_of_descr read in
-  print_output detail channel;
-  In_channel.close channel;
-  match Unix.waitpid [] pid with
-  | _, WEXITED 0 -> Ok ()
-  | _, (WEXITED _ | WSIGNALED _ | WSTOPPED _) -> Error ()
+  match Process.fold_lines (At ninja) args ~init:Any ~f:(print_line detail) with
+  | (Any | Command), Exited 0 -> Ok ()
+  | (Any | Command), (Exited _ | Killed_by _) -> Error ()
 
 (* Files *)
 
@@ -269,23 +262,16 @@ let build_command goal () settings output program =
       build_packages goal settings ~output project packages |> status_of)
 
 (* As a shell reports it. *)
-let exit_status : Unix.process_status -> int = function
-  | WEXITED status -> status
-  | WSIGNALED signal | WSTOPPED signal -> 128 + Sys.signal_to_int signal
-
-let execute program arguments =
-  let pid =
-    Programs.start program arguments ~stdin:Unix.stdin ~stdout:Unix.stdout
-      ~stderr:Unix.stderr
-  in
-  let _, status = Unix.waitpid [] pid in
-  exit_status status
+let exit_status : Process.outcome -> int = function
+  | Exited status -> status
+  | Killed_by signal -> 128 + Sys.signal_to_int signal
 
 let run_command arguments settings program =
   reporting @@ fun () ->
   build_program Executable settings ~output:None program
     ~one:(function
-      | Ok program -> execute program arguments | Error () -> failed)
+      | Ok program -> Process.run (At program) arguments |> exit_status
+      | Error () -> failed)
     ~several:(fun _ packages ->
       not_one_package "cannot tell which package to run" packages)
 

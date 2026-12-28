@@ -138,30 +138,23 @@ let directory_of path = Path.parent path |> Option.value ~default:Path.here
 let included_module ~from name =
   Path.(directory_of from / Format.asprintf "%s.clm" name)
 
-(* In English, whatever the user's language. *)
-let environment_of_cc () =
-  Unix.environment () |> Array.to_list
-  |> List.filter (fun variable ->
-      not (String.starts_with ~prefix:"LC_ALL=" variable))
-  |> List.cons "LC_ALL=C" |> Array.of_list
-
 (* What the C compiler says about itself when it reads an empty file. There is a
    list in it like this one:
 
      #include <...> search starts here:
       /usr/local/include
       /usr/include
-     End of search list. *)
+     End of search list.
+
+   It is in English, whatever the user's language. *)
 let verbose_output () =
-  let ((_, _, errors) as channels) =
-    Unix.open_process_args_full "cc"
-      [| "cc"; "-E"; "-v"; "-xc"; "/dev/null" |]
-      (environment_of_cc ())
-  in
-  let output = In_channel.input_all errors in
-  match Unix.close_process_full channels with
-  | WEXITED 0 -> output
-  | WEXITED _ | WSIGNALED _ | WSTOPPED _ ->
+  match
+    Process.read_errors (On_path "cc")
+      [ "-E"; "-v"; "-xc"; "/dev/null" ]
+      ~set:[ ("LC_ALL", "C") ]
+  with
+  | output, Exited 0 -> output
+  | output, (Exited _ | Killed_by _) ->
       raise
         (Failed (Format.asprintf {|`cc -E -v` failed:
 %s|} (String.trim output)))

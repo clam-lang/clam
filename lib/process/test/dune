@@ -1,0 +1,8 @@
+(library
+ (name process_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (preprocess
+  (pps ppx_expect))
+ (libraries stdx unix fs process))
