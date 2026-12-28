@@ -151,20 +151,20 @@ let rec rvalue st (e : Typed.expr) : Core.rvalue Build.t =
   | Void, (Call _ | Convert _ | Conditional _) ->
       let+ () = effects st e in
       constant_value Constant.nothing
-  | _ -> used st e
+  | _ -> non_void_rvalue st e
 
 and operand st (e : Typed.expr) =
   let st = within st e.span in
   let* value = rvalue st e in
   Build.operand st.supply value
 
-and place_of st e =
+and place_of_value st e =
   let* value = operand st e in
   Build.place st.supply value
 
 (* An expression whose type is not `void`. There is an arm for each kind, and
    what takes more than a line or two has a function of its own below. *)
-and used st (e : Typed.expr) =
+and non_void_rvalue st (e : Typed.expr) =
   match e.kind with
   | Int value -> pure (constant_value (Constant.integer e.ty value))
   | Floating value -> pure (constant_value (Constant.floating e.ty value))
@@ -180,7 +180,7 @@ and used st (e : Typed.expr) =
       let* place = place st p in
       address_of st place ~as_:(ty e.ty)
   | Member_of { value; member = m } ->
-      let+ outer = place_of st value in
+      let+ outer = place_of_value st value in
       use (Load (member_place st outer m))
   | Members { values; layout } -> make_members st values layout
   | Case_of { case; payload } -> make_case st e.ty case payload
@@ -248,7 +248,7 @@ and used st (e : Typed.expr) =
 and place st : Typed.place -> Core.place Build.t = function
   | Variable symbol -> pure (variable_place st symbol)
   | Deref pointer ->
-      let+ pointer = place_of st pointer in
+      let+ pointer = place_of_value st pointer in
       project pointer [ Deref ]
   | Member (outer, m) ->
       let+ outer = place st outer in
@@ -266,7 +266,7 @@ and element st base (index : Typed.expr) ~at =
     match sequence_length sequence with
     | None -> pure i
     | Some limit ->
-        Build.operand st.supply (check st Index index.ty i ~limit ~at)
+        Build.operand st.supply (check_bound st Index index.ty i ~limit ~at)
   in
   let+ i = Build.index st.supply i in
   element_place sequence i
@@ -276,10 +276,10 @@ and sequence st : Typed.sequence -> sequence Build.t = function
       let+ array = place st p in
       In_array { array; length }
   | In_slice slice ->
-      let+ slice = place_of st slice in
+      let+ slice = place_of_value st slice in
       In_slice slice
   | At_pointer pointer ->
-      let+ pointer = place_of st pointer in
+      let+ pointer = place_of_value st pointer in
       At_pointer pointer
 
 (* An element of an array that is not in a place, as in `three()[i]`. The array
@@ -289,12 +289,14 @@ and element_of st (array : Typed.expr) index ~at =
   let* local = declare st.supply value in
   let* i = operand st index in
   let limit : Core.operand = Constant (Constant.size (array_length array.ty)) in
-  let* i = Build.operand st.supply (check st Index index.ty i ~limit ~at) in
+  let* i =
+    Build.operand st.supply (check_bound st Index index.ty i ~limit ~at)
+  in
   let+ i = Build.index st.supply i in
   use (Load (project (place_of_local local) [ Element i ]))
 
 and part_of_slice st slice part =
-  let+ slice = place_of st slice in
+  let+ slice = place_of_value st slice in
   use (Load (part slice))
 
 (* A slice of a part of an array or a slice, `xs[a..b]`. Both bounds are
@@ -334,7 +336,7 @@ and part st t base low high ~at =
     match bound with
     | None -> pure default
     | Some (ty, value) ->
-        Build.operand supply (check st kind ty value ~limit ~at)
+        Build.operand supply (check_bound st kind ty value ~limit ~at)
   in
   let sequence = sequence st base in
   let low = bound low in

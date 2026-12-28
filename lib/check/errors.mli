@@ -606,9 +606,10 @@ val not_for_c : Source.Span.t -> Ty.t -> Diagnostic.t
     error: cannot pass `int[]` to a variadic function
     v} *)
 
-val text : Source.Span.t -> Text.error -> Diagnostic.t
-(** [text span error] is for what is wrong between the quotes of a string or a
-    character. [error] says what, and {!Text.error} has an example of each:
+val malformed_text : Source.Span.t -> Text.error -> Diagnostic.t
+(** [malformed_text span error] is for what is wrong between the quotes of a
+    string or a character. [error] says what, and {!Text.error} has an example
+    of each:
 
     {v
     '\q';
@@ -616,8 +617,8 @@ val text : Source.Span.t -> Text.error -> Diagnostic.t
     error: unknown escape sequence `\q`
     v} *)
 
-val too_large : Source.Span.t -> Diagnostic.t
-(** [too_large span] is for an integer literal that no integer type has:
+val integer_too_large : Source.Span.t -> Diagnostic.t
+(** [integer_too_large span] is for an integer literal that no integer type has:
 
     {v
     99999999999999999999;
@@ -1139,9 +1140,10 @@ val end_without_return : Source.Span.t -> Ty.t -> Diagnostic.t
     error: missing `return` in a function that returns `int`
     v} *)
 
-val not_constant : Source.Span.t -> Constant.error -> Diagnostic.t option
-(** [not_constant span error] is for a variable of a module whose initializer is
-    not known:
+val initializer_not_constant :
+  Source.Span.t -> Constant.error -> Diagnostic.t option
+(** [initializer_not_constant span error] is for a variable of a module whose
+    initializer is not known:
 
     {v
     int start = one();

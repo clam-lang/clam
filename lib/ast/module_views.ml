@@ -4,16 +4,16 @@ open Cast
 open Children
 
 module Module_body = struct
-  let decls n = all_kids decl n
+  let decls n = child_views decl n
 end
 
 module Functor_param = struct
   let name = ident
-  let module_type n = first_kid module_type n
+  let module_type n = first_child_view module_type n
 end
 
 module Module_ascription = struct
-  let module_type n = first_kid module_type n
+  let module_type n = first_child_view module_type n
 end
 
 module Module_decl = struct
@@ -39,15 +39,17 @@ end
 module Module_type_decl = struct
   let attributes = attributes
   let name = ident
-  let module_type n = first_kid module_type n
+  let module_type n = first_child_view module_type n
 end
 
 module Using_decl = struct
   let attributes = attributes
-  let names n = kid_tokens is_ident n
+  let names n = child_tokens is_ident n
 
   let form n =
-    let is_module = Option.is_some (kid_token (fun k -> k = Token.Module) n) in
+    let is_module =
+      Option.is_some (child_token (fun k -> k = Token.Module) n)
+    in
     match (child Cst.Path n, is_module, child Cst.UsingNames n) with
     | None, _, _ -> None
     | Some path, true, _ -> Some (Using_module path)
@@ -71,7 +73,7 @@ module Mt_with = struct
 end
 
 module Mt_body = struct
-  let decls n = all_kids decl n
+  let decls n = child_views decl n
 end
 
 module Me_path = struct
@@ -89,6 +91,6 @@ module Module_case = struct
 end
 
 module Me_switch = struct
-  let condition n = first_kid expr n
+  let condition n = first_child_view expr n
   let cases = children Cst.ModuleCase
 end

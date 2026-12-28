@@ -336,7 +336,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
 
   let macro st =
     E.macro_invocation st;
-    if at st Token.Lt then D.header_name st
+    if at st Token.Lt then D.reject_c_header_name st
 
   let rec module_expr st =
     nested st
@@ -363,7 +363,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
      no `;`. *)
   and bound_module st =
     if Directive.at_removed st then (
-      ignore (Directive.in_expression st);
+      ignore (Directive.skip_directive_in_expression st);
       ignore (eat st Token.Semi))
     else (
       module_expr st;

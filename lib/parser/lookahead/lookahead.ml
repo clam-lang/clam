@@ -19,11 +19,11 @@ let join a b =
 
 let only_a_type stop = { stop; shape = Type_only }
 
-let rec attributes st position =
+let rec attributes_end st position =
   match (kind_at st position, kind_at st (position + 1)) with
   | Token.LBracket, Token.LBracket ->
       closing st position
-      |> Option.and_then (fun close -> attributes st (close + 1))
+      |> Option.and_then (fun close -> attributes_end st (close + 1))
   | _ -> Some position
 
 (* The position after the brackets that open at a position, or the position
@@ -217,7 +217,7 @@ and params_from st ~depth position shape =
 (* A parameter that is a bare type keeps the type's shape, as it could be an
    argument of a call. *)
 and param st ~depth position =
-  match attributes st position with
+  match attributes_end st position with
   | None -> None
   | Some start ->
       type_at st ~depth:(depth + 1) start

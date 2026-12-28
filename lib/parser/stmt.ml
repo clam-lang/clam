@@ -133,7 +133,7 @@ module Make (E : EXPR) (D : DECL) = struct
   (* Attributes can come before a label or before a statement, so they are
      looked past. *)
   let at_case_label st =
-    match Lookahead.attributes st (position st) with
+    match Lookahead.attributes_end st (position st) with
     | Some after -> case_label_first (kind_at st after)
     | None -> false
 
@@ -165,7 +165,7 @@ module Make (E : EXPR) (D : DECL) = struct
   (* An assignment in a list is a node of its own, with no `;`. *)
   let for_item st =
     let start = mark st in
-    match E.item st with
+    match E.expression_or_assignment_item st with
     | Assignment_read -> finish st (open_before st start) C.AssignStmt
     | Expression_read -> ()
 
@@ -186,7 +186,7 @@ module Make (E : EXPR) (D : DECL) = struct
   let for_init st =
     let m = open_ st in
     if at st Token.Semi then empty st m
-    else if D.declares st then
+    else if D.at_declaration st then
       let attributes = Attrs.attributes st in
       D.declaration_after_attributes st m ~attributes ~level:Block_level
     else for_init_list st m
@@ -271,7 +271,7 @@ module Make (E : EXPR) (D : DECL) = struct
   and block_item st =
     nested st
       ~too_deep:(fun () ->
-        stray st;
+        skip_unreported st;
         Statement_item)
       (fun () -> item_with_attributes st)
 
@@ -329,9 +329,9 @@ module Make (E : EXPR) (D : DECL) = struct
     | Goto -> goto st m
     | Case | Default -> misplaced_label st m
     | Else -> stray_else st m
-    | Macro_name _ when Directive.at_removed st -> Directive.line st m
+    | Macro_name _ when Directive.at_removed st -> Directive.skip_directive st m
     | k when expr_first k -> expr_stmt st m
-    | _ -> junk_at st m "a statement"
+    | _ -> skip_unexpected_into st m "a statement"
 
   (* The body of `if`, a loop, `defer` or a label: as in C23, a statement and
      not a declaration. *)
@@ -385,7 +385,7 @@ module Make (E : EXPR) (D : DECL) = struct
       loop_without_braces st;
       if not (at_line_start st) then (
         let next = nth st 0 in
-        if not (stmt_end next || recovery_keyword next) then stray st;
+        if not (stmt_end next || recovery_keyword next) then skip_unreported st;
         ignore (eat st Token.Semi)));
     finish st m C.LoopStmt
 

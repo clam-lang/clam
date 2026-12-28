@@ -37,7 +37,7 @@ open Machinery
 (** What [type_or_expr] read. *)
 type operand =
   | Type_operand  (** a [Type]: the operand of `sizeof(int)` *)
-  | Neutral_operand
+  | Either_operand
       (** a [TypeOrExpr]: the operand of `sizeof(T)`, where `T` can be a type or
           a variable *)
   | Expr_operand  (** an expression: the operand of `sizeof(a + 1)` *)
@@ -90,10 +90,11 @@ module type EXPR = sig
       It is read into the node that the caller has open. A comma after it is
       reported, as there is no comma operator. *)
 
-  val item : state -> expressed
-  (** [item st] reads one of the list in the first or last clause of a [for], as
-      the `i++` of `i++, n += i`: an expression, or a target, an assignment
-      operator and a value. A comma after it is left to the caller. *)
+  val expression_or_assignment_item : state -> expressed
+  (** [expression_or_assignment_item st] reads one of the list in the first or
+      last clause of a [for], as the `i++` of `i++, n += i`: an expression, or a
+      target, an assignment operator and a value. A comma after it is left to
+      the caller. *)
 
   val expression : state -> unit
   (** [expression st] reads C23's expression, where a comma would be the comma
@@ -177,9 +178,9 @@ module type TYPES = sig
       Name resolution picks one of the two, when it finds what `T` is. (The tree
       is shortened: the `2` is in the [ELit].) *)
 
-  val neutral : state -> unit
-  (** [neutral st] reads a [TypeOrExpr], at a name where [Lookahead.type_] finds
-      a type that is [Name_like] or [Call_like]. *)
+  val type_or_expr_node : state -> unit
+  (** [type_or_expr_node st] reads a [TypeOrExpr], at a name where
+      [Lookahead.type_] finds a type that is [Name_like] or [Call_like]. *)
 
   val type_args : state -> unit
   (** [type_args st] reads [<T, auto>], at the [<]. *)
@@ -213,9 +214,9 @@ module type DECL = sig
       into the node open at [m], after its attributes were read into that node,
       and closes it. [attributes] is whether there were any. *)
 
-  val declares : state -> bool
-  (** [declares st] is whether a declaration begins here, where an expression or
-      an assignment could be too: the first clause of a [for]. *)
+  val at_declaration : state -> bool
+  (** [at_declaration st] is whether a declaration begins here, where an
+      expression or an assignment could be too: the first clause of a [for]. *)
 
   val header_declaration : state -> header
   (** [header_declaration st] is for after the [(] of [if], [switch] or [while].
@@ -231,10 +232,9 @@ module type DECL = sig
   (** [static_assert st m] reads `static_assert(e, "message");`, at the
       `static_assert`, into the node open at [m], and closes it. *)
 
-  val header_name : state -> unit
-  (** [header_name st] is for the [<] after a macro invocation: C's
-      [#include <stdio.h>]. It is reported and skipped to the end of its line or
-      a [;]. *)
+  val reject_c_header_name : state -> unit
+  (** [reject_c_header_name st] reports C's [#include <stdio.h>], at the [<]
+      after a macro invocation, and skips to the end of its line or a [;]. *)
 end
 
 module type MODULES = sig

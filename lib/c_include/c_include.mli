@@ -58,7 +58,7 @@ type entity = {
 (** What the name has to mean in the C file that uses it.
 
     Each import is read alone, and a C file can include several. So this is what
-    {!C_headers.combine} compares. *)
+    {!C_headers.check_compatible} compares. *)
 and meaning =
   | One_in_program
       (** a function or variable that is not `static`. The linker sees to it

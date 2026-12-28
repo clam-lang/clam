@@ -5,15 +5,15 @@ open Children
 
 module Block = struct
   let attributes = attributes
-  let stmts n = all_kids stmt n
+  let stmts n = child_views stmt n
 end
 
 module Return_stmt = struct
-  let value n = first_kid expr n
+  let value n = first_child_view expr n
 end
 
 module Expr_stmt = struct
-  let expr n = first_kid expr n
+  let expr n = first_child_view expr n
 end
 
 let assign_op : Token.kind list -> assign_op option = function
@@ -35,7 +35,7 @@ module Assign_stmt = struct
 
   (* The tokens directly in the node are the operator and the `;`. *)
   let op n =
-    syntax n |> Node.tokens
+    syntax n |> Node.child_tokens
     |> List.map (fun (t : Node.token) -> t.token.kind)
     |> List.filter (fun k -> k <> Token.Semi)
     |> assign_op
@@ -44,13 +44,13 @@ module Assign_stmt = struct
 end
 
 module Cond_header = struct
-  let declaration n = first_kid decl_written n
-  let condition n = first_kid expr n
+  let declaration n = first_child_view decl_written n
+  let condition n = first_child_view expr n
 end
 
 module If_stmt = struct
   let header n = child Cst.CondHeader n
-  let then_ n = kids n |> take_until Token.Else |> first stmt
+  let then_ n = elements n |> take_until Token.Else |> first stmt
   let else_ n = n |> after Token.Else |> first stmt
 end
 
@@ -71,7 +71,7 @@ module Case_pattern = struct
       | Node.Token t when is_ident t.token.kind -> Some t.token
       | Node.Token _ | Node.Node _ -> None)
 
-  let name n = kids n |> take_until Token.LParen |> ident_in
+  let name n = elements n |> take_until Token.LParen |> ident_in
 
   let binding n =
     let inside = after Token.LParen n in
@@ -83,7 +83,7 @@ end
 
 module Case_clause = struct
   let labels = children Cst.CaseLabel
-  let body n = all_kids stmt n
+  let body n = child_views stmt n
 end
 
 module Switch_stmt = struct
@@ -93,11 +93,11 @@ end
 
 module While_stmt = struct
   let header n = child Cst.CondHeader n
-  let body n = first_kid stmt n
+  let body n = first_child_view stmt n
 end
 
 module Do_stmt = struct
-  let body n = first_kid stmt n
+  let body n = first_child_view stmt n
   let header n = child Cst.CondHeader n
 end
 
@@ -126,7 +126,7 @@ module For_stmt = struct
     | None -> of_kind Cst.AssignStmt c |> Option.map (fun a -> Item_assign a)
 
   let list c =
-    of_kind Cst.ForList c |> Option.map (fun list -> all_kids item list)
+    of_kind Cst.ForList c |> Option.map (fun list -> child_views item list)
 
   let init_of c =
     match (list c, decl c, of_kind Cst.EmptyStmt c) with
@@ -148,7 +148,7 @@ module For_stmt = struct
         rest |> drop_through Token.Semi |> first list)
     |> Option.value ~default:[]
 
-  let body n = first_kid stmt n
+  let body n = first_child_view stmt n
 end
 
 module Loop_stmt = struct
@@ -164,10 +164,10 @@ module Continue_stmt = struct
 end
 
 module Defer_stmt = struct
-  let body n = first_kid stmt n
+  let body n = first_child_view stmt n
 end
 
 module Labeled_stmt = struct
   let label = ident
-  let body n = first_kid stmt n
+  let body n = first_child_view stmt n
 end

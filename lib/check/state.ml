@@ -131,7 +131,7 @@ let operator_span node =
   | None -> failwith "an operator with no token"
 
 let closing_brace body =
-  match List.rev (Cst.Node.tokens (Ast.syntax body)) with
+  match List.rev (Cst.Node.child_tokens (Ast.syntax body)) with
   | { token = { kind = RBrace; span; _ }; _ } :: _ -> Some span
   | _ -> None
 

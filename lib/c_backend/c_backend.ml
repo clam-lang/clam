@@ -38,7 +38,7 @@ open Core
 let pp_module ppf id =
   let hash = Symbol.Module_id.text id |> Digest.string |> Digest.to_hex in
   Format.fprintf ppf "%s_%s"
-    (C_name.part (Symbol.Module_id.name id))
+    (C_name.replace_invalid_chars (Symbol.Module_id.name id))
     (String.take 8 hash)
 
 let pp_symbol_name ppf symbol =
@@ -253,7 +253,7 @@ let right_operand (op : Operator.arith) rhs =
   | Shl | Shr -> cast (Integer (Ranked (Long_long, Unsigned))) rhs
   | Add | Sub | Mul | Div | Rem | Bit_and | Bit_xor | Bit_or -> rhs
 
-let position_helper = function
+let bound_helper = function
   | Index -> "clam_index"
   | Slice_end -> "clam_slice_end"
   | Slice_start -> "clam_slice_start"
@@ -301,10 +301,10 @@ let to_integer ~from into value ~at =
     | Float | Double -> (Floating.Double, "clam_to_integer")
     | Long_double _ -> (from, "clam_to_integer_long")
   in
-  let { Floating.above; below } = Floating.truncatable into ~from in
+  let { Floating.greater_than; less_than } = Floating.truncatable into ~from in
   let limit value : C_ast.expr = Floating_literal (from, value) in
   helper name (sign_suffix into)
-    ([ value; limit above; limit below ] @ position at)
+    ([ value; limit greater_than; limit less_than ] @ position at)
   |> cast (Integer into)
 
 (* C has no value to read or write through a `void*`. *)
@@ -360,7 +360,7 @@ let projection tags ty e : projection -> C_ast.expr = function
 
    The type is needed for the next step: a `void*` is cast before it is
    followed. *)
-type seen = { slot : slot; e : C_ast.expr }
+type typed_place = { slot : slot; e : C_ast.expr }
 
 let project tags { slot; e } next =
   {
@@ -431,8 +431,8 @@ let rvalue tags : rvalue -> C_ast.expr =
   | Use e -> operand e
   | Address_of at -> address (place tags at)
   | Aggregate parts -> aggregate tags operand parts
-  | Check_position { kind; ty; value; limit; at } ->
-      helper (position_helper kind) (sign_suffix ty)
+  | Check_bound { kind; ty; value; limit; at } ->
+      helper (bound_helper kind) (sign_suffix ty)
         ([ operand value; operand limit ] @ position at)
   | Cast (into, e) when is_implicit ~from:(Core_type.of_operand e) ~into ->
       operand e
@@ -510,7 +510,7 @@ let rec with_types params args =
      that [written] has: `struct point` of the header, and not the struct that is
      made from it here. Both have the same layout.
    - A number needs nothing. *)
-let argument tags (param, e) =
+let header_argument tags (param, e) =
   let e = operand tags e in
   match param with
   | None | Some ((Void | Integer _ | Floating _ | Bool), _) -> e
@@ -540,7 +540,8 @@ let called tags callee args : C_ast.expr =
            signature = { params; _ };
          }) ->
       let params = List.combine params param_types_in_c in
-      Call (global tags f, List.map (argument tags) (with_types params args))
+      Call
+        (global tags f, List.map (header_argument tags) (with_types params args))
   | Constant (Function { global = Header_macro _ as macro; _ }) ->
       global tags macro
   | Constant (Function { global = f; _ }) ->
@@ -562,7 +563,7 @@ let called tags callee args : C_ast.expr =
 (* The structs of a header have a type of their own here, as an array in one is
    a value, with the same layout. So a pointer is converted, and a struct is
    read as one of the other type. *)
-let from_header tags ty e =
+let convert_header_result tags ty e =
   match ty with
   | Void | Integer _ | Floating _ | Bool -> e
   | Pointer _ | Function_pointer _ -> cast (c_ty tags ty) e
@@ -620,7 +621,7 @@ let write_call tags w (result : local option) callee args =
         match callee with
         | Constant (Function { global = Header_function _ | Header_macro _; _ })
           ->
-            from_header tags ty value
+            convert_header_result tags ty value
         | Constant _ | Load _ -> value
       in
       Writer.line w "%a = %a;" (pp_declaration tags) local C_print.pp_expr value
@@ -811,7 +812,7 @@ type emitted = { text : string; source_map : Source_map.t }
 
 let emit ?module_lines ?entry_point ~root
     ({ file; imports; variables; functions; headers; adts = _ } as core) =
-  let types = Aggregates.used core in
+  let types = Aggregates.in_definition_order core in
   let tags = Tags.of_aggregates types in
   let w =
     Option.map

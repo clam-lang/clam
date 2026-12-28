@@ -32,7 +32,7 @@
           |
       Core_check                 only if asked for: a mistake in the compiler
           |
-      C_headers.combine          C headers that cannot be in one C file
+      C_headers.check_compatible C headers that cannot be in one C file
           |                                  ... [check] and [lower] end here
           |
       the `main` of a Root       that it is there and has the right type
@@ -232,10 +232,11 @@ type scanned = {
     `main.clm` above, the interfaces are `counter.clmi` alone, or `counter.clm`
     if there is no such file. *)
 
-val scan : Path.t -> (scanned list, failure) result
-(** [scan path] is the modules of the program whose root is the [.clm] at
-    [path], the root first and each one once. It follows each `#include` of a
-    module, in the [.clm] and in the [.clmi]. The files are only parsed.
+val modules_of_program : Path.t -> (scanned list, failure) result
+(** [modules_of_program path] is the modules of the program whose root is the
+    [.clm] at [path], the root first and each one once. It follows each
+    `#include` of a module, in the [.clm] and in the [.clmi]. The files are only
+    parsed.
 
     A module that cannot be found is left out, as compiling the one that
     includes it reports it. But one with a [.clmi] and no [.clm] is a failure:

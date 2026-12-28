@@ -1,10 +1,11 @@
 (** The options that `clamc` and `clam` both take, so that they mean the same
     and have the same help in both. *)
 
-val each : string -> docv:string -> doc:string -> string list Cmdliner.Term.t
-(** [each letter ~docv ~doc] is an option of one letter that can be given many
-    times: with [each "l"], `-l m -l z` is [["m"; "z"]]. [docv] is the name of
-    the value in the help, and [doc] the text there. *)
+val repeated_option :
+  string -> docv:string -> doc:string -> string list Cmdliner.Term.t
+(** [repeated_option letter ~docv ~doc] is an option of one letter that can be
+    given many times: with [repeated_option "l"], `-l m -l z` is [["m"; "z"]].
+    [docv] is the name of the value in the help, and [doc] the text there. *)
 
 val path : Path.t Cmdliner.Arg.conv
 (** Reads an argument as a path. [Cmdliner.Arg.path] gives a string. *)

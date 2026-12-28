@@ -458,7 +458,7 @@ let literal_too_large span ty =
   Diagnostic.error span ~label:"too large"
     (Format.asprintf "literal out of range for `%a`" Ty.pp ty)
 
-let text span (error : Text.error) =
+let malformed_text span (error : Text.error) =
   let label, message =
     match error with
     | Unknown_escape escape ->
@@ -481,7 +481,7 @@ let text span (error : Text.error) =
   in
   Diagnostic.error span ~label message
 
-let too_large span =
+let integer_too_large span =
   Diagnostic.error span ~label:"does not fit in any integer type"
     ~notes:[ Note "a decimal literal is signed unless it ends in `u`" ]
     "integer literal is too large"
@@ -707,7 +707,9 @@ let must_be_constant what span (error : Constant.error) =
            (Format.asprintf "evaluation of %s failed" what))
   | Already_reported -> None
 
-let not_constant = must_be_constant "the initializer of a module-level variable"
+let initializer_not_constant =
+  must_be_constant "the initializer of a module-level variable"
+
 let length_not_constant = must_be_constant "the length of an array"
 let case_not_constant = must_be_constant "a `case` label"
 let enumerator_not_constant = must_be_constant "an enumerator"

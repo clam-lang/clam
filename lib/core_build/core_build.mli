@@ -252,8 +252,8 @@ val index : supply -> Core.operand -> Core.index t
 
     Clam evaluates from left to right. These keep a value as it was when its
     turn came, although it is used later. {!hold} and {!hold_place} make the
-    copy. {!before}, {!both} and {!in_order} decide whether one is needed: only
-    if a statement that comes later can write.
+    copy. {!hold_if_writes}, {!both} and {!in_order} decide whether one is
+    needed: only if a statement that comes later can write.
 
     {v
     int f(int a, int b) { return a + b; }      a is not held: nothing writes
@@ -302,10 +302,10 @@ val hold_place : supply -> Core.place -> Core.place t
     after it that is a variable. A place that is reached through no pointer, as
     `a.x`, needs no copy. *)
 
-val before : later:'b t -> ('a -> 'a t) -> 'a t -> 'a t
-(** [before ~later hold value] is [value], passed to [hold] if [later] writes
-    anything. [later] is only looked at: its statements are not in the result,
-    and have to be put after it.
+val hold_if_writes : later:'b t -> ('a -> 'a t) -> 'a t -> 'a t
+(** [hold_if_writes ~later hold value] is [value], passed to [hold] if [later]
+    writes anything. [later] is only looked at: its statements are not in the
+    result, and have to be put after it.
 
     It is for when [value] is used in between, as in `x += y`: the place of `x`
     is held if `y` writes, and what is in it is read before `y`. *)

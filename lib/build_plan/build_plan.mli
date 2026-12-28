@@ -74,8 +74,8 @@
     {1 Only checking}
 
     `clam check` writes the same file and asks for the target `modules.checked`
-    ({!checked}), which needs the C of every module and nothing else. So `cc`
-    never runs, and a build after it has only the C left to compile. *)
+    ({!check_target}), which needs the C of every module and nothing else. So
+    `cc` never runs, and a build after it has only the C left to compile. *)
 
 type options = {
   include_paths : Path.t list;  (** `-I`: where C headers are looked for *)
@@ -98,10 +98,10 @@ type t = {
 }
 (** All that is needed to build one program. *)
 
-val checked : t -> Path.t
-(** [checked t] is the name to give ninja as a target, to compile every module
-    to C and go no further. With no target ninja makes the executable. There is
-    never a file with this name. *)
+val check_target : t -> Path.t
+(** [check_target t] is the name to give ninja as a target, to compile every
+    module to C and go no further. With no target ninja makes the executable.
+    There is never a file with this name. *)
 
 val warnings : t -> Path.t list
 (** [warnings t] is the file with the warnings of each module, the root's first.

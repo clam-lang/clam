@@ -147,14 +147,14 @@ val import :
     Headers that were read before, from the same directory and in the same
     order, are not read again: the result is the one from then. *)
 
-val combine :
+val check_compatible :
   configuration ->
   root:Path.t ->
   C_include.entity list ->
   (unit, string list) result
-(** [combine configuration ~root entities] checks that one C file can include
-    all the headers that [entities] need. A module of ours becomes one C file,
-    so its imports meet there, though each was read alone.
+(** [check_compatible configuration ~root entities] checks that one C file can
+    include all the headers that [entities] need. A module of ours becomes one C
+    file, so its imports meet there, though each was read alone.
 
     That can fail when each header is fine by itself. Say `units.h` has `#define
     UNIT 2`, and `tools.h` has an `#error` if `UNIT` is defined. A module that

@@ -20,7 +20,7 @@ let power n = Z.shift_left Z.one n
 
 type range = { from : Z.t; to_ : Z.t }
 
-let range ty ~bits =
+let bit_field_range ty ~bits =
   match sign ty with
   | Signed ->
       let limit = power (bits - 1) in
@@ -28,7 +28,7 @@ let range ty ~bits =
   | Unsigned -> { from = Z.zero; to_ = Z.pred (power bits) }
 
 let is_in { from; to_ } value = Z.leq from value && Z.leq value to_
-let values ty = range ty ~bits:(width ty)
+let values ty = bit_field_range ty ~bits:(width ty)
 let min ty = (values ty).from
 let max ty = (values ty).to_
 let fits ty value = is_in (values ty) value
@@ -59,7 +59,7 @@ let promoted ty =
 (* C's usual arithmetic conversions, C23 6.3.1.8. An unsigned type wins against
    a signed one, unless that has a higher rank and every value of the unsigned
    one. If it only has the higher rank, both become its unsigned type. *)
-let wider a b =
+let common a b =
   let higher, lower =
     if position (rank a) >= position (rank b) then (a, b) else (b, a)
   in
@@ -77,20 +77,20 @@ let pp_rank ppf rank =
     | Long -> "long"
     | Long_long -> "long long")
 
-let for_values values =
+let for_enumerators values =
   [
     int; Ranked (Int, Unsigned); Ranked (Long, Signed); Ranked (Long, Unsigned);
   ]
   |> List.find_opt (fun ty -> List.for_all (fits ty) values)
 
-let for_next ty value =
+let for_next_enumerator ty value =
   let larger = [ int; Ranked (Long, Signed) ] in
   let larger =
     match sign ty with Signed -> larger | Unsigned -> List.map unsigned larger
   in
   match List.find_opt (fun ty -> fits ty value) (ty :: larger) with
   | Some ty -> ty
-  | None -> for_values [ value ] |> Option.value ~default:ty
+  | None -> for_enumerators [ value ] |> Option.value ~default:ty
 
 let pp ppf = function
   | Plain_char _ -> pp_rank ppf Char

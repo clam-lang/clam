@@ -73,11 +73,11 @@ let locate_union st (e : Typed.expr) =
           let+ read_from = Build.place st.supply copy in
           { at; read_from })
   | _ ->
-      let+ at = Expression.place_of st e in
+      let+ at = Expression.place_of_value st e in
       { at; read_from = at }
 
 (* A `switch` is on the value itself, or on the tag of an enum union. *)
-let switched st ({ declared; condition = on } : Typed.header) =
+let switch_operand st ({ declared; condition = on } : Typed.header) =
   let* () = locals st declared in
   match on.ty with
   | Enum_union _ ->
@@ -123,7 +123,7 @@ let assign st
   | Some { op; at; target_ty; computed_in } ->
       let place = Expression.place st target in
       let right = Expression.operand st value in
-      let* place = before ~later:right hold_target place in
+      let* place = hold_if_writes ~later:right hold_target place in
       let old =
         let* old = read st place volatility in
         let* old = convert st ~from:target_ty ~into:computed_in (use old) ~at in
@@ -185,11 +185,12 @@ let rec stmt st exits ({ kind; span } : Typed.stmt) : Core.stmt list =
   | Return { value = None; deferred } ->
       stmts st exits deferred @ [ made st (Return (Constant Constant.nothing)) ]
   | Return { value = Some e; deferred } -> return_value st exits e deferred
-  | Block body -> Block.block st (stmts st exits body)
+  | Block body -> Block.block_if_declares st (stmts st exits body)
   | If { header; then_; else_ } ->
       let leave = label st.supply in
-      Block.block st
-        (Block.labeled st leave (chain st exits leave header then_ else_))
+      Block.block_if_declares st
+        (Block.labeled_if_left st leave
+           (chain st exits leave header then_ else_))
   | While { label; header = h; body } ->
       let before leave = leave_unless st leave (header st h) in
       loop st exits label ~before ~body ~after:(fun _ -> [])
@@ -204,7 +205,8 @@ let rec stmt st exits ({ kind; span } : Typed.stmt) : Core.stmt list =
         | Some c -> leave_unless st leave (Expression.condition st c)
       in
       let after _ = stmts st exits step in
-      Block.block st (init @ loop st exits label ~before ~body ~after)
+      Block.block_if_declares st
+        (init @ loop st exits label ~before ~body ~after)
   | Loop { label; body } ->
       let nothing _ = [] in
       loop st exits label ~before:nothing ~body ~after:nothing
@@ -245,7 +247,7 @@ and stmts st exits list = List.concat_map (stmt st exits) list
    deeper than a C compiler takes. *)
 and chain st exits leave h then_ else_ : Core.stmt list =
   let condition = header st h in
-  let then_ = Block.scope (stmts st exits then_) in
+  let then_ = Block.unwrap_last_block (stmts st exits then_) in
   let choose then_ else_ =
     Build.stmts
       (let* condition = condition in
@@ -255,7 +257,7 @@ and chain st exits leave h then_ else_ : Core.stmt list =
   | [ { Typed.kind = If { header; then_ = next; else_ }; span } ] ->
       let rest = chain (within st span) exits leave header next else_ in
       choose (Block.leaving st leave then_) [] @ rest
-  | _ -> choose then_ (Block.scope (stmts st exits else_))
+  | _ -> choose then_ (Block.unwrap_last_block (stmts st exits else_))
 
 (* The value is computed, then what is deferred runs, then the function returns.
    What is deferred can change what the value was read from, so the value is
@@ -315,12 +317,16 @@ and loop st exits around ~before ~body ~after : Core.stmt list =
   let continue = label st.supply in
   let before_declared, before = hoisted (before leave) in
   let exits = add around { leave; continue = Some continue } exits in
-  let body = Block.labeled st continue (stmts st exits body) in
+  let body = Block.labeled_if_left st continue (stmts st exits body) in
   let after_declared, after = hoisted (after leave) in
   before_declared @ after_declared
   @ [
       made st
-        (Loop { label = leave; body = Block.scope (before @ body @ after) });
+        (Loop
+           {
+             label = leave;
+             body = Block.unwrap_last_block (before @ body @ after);
+           });
     ]
 
 (* A [Core.Switch] has no bodies: it only picks a label to break to. The bodies
@@ -362,7 +368,7 @@ and loop st exits around ~before ~body ~after : Core.stmt list =
 and switch st exits around h clauses otherwise : Core.stmt =
   let leave = label st.supply in
   let exits = add around { leave; continue = None } exits in
-  let on = switched st h in
+  let on = switch_operand st h in
   let { selector; union } = value on in
   let first =
     Build.stmts
@@ -378,7 +384,12 @@ and switch st exits around h clauses otherwise : Core.stmt =
               Build.stmts (bind_payload st union bound))
         in
         let declared, body = hoisted (stmts st exits body) in
-        { entry; cases; declared; body = Block.block st (bound @ body) })
+        {
+          entry;
+          cases;
+          declared;
+          body = Block.block_if_declares st (bound @ body);
+        })
       clauses
   in
   let default, unmatched =
@@ -439,4 +450,4 @@ and constants st t cases =
         Some (Integer_value { ty = tag_of st t; value = Z.of_int index })
     | Default -> None)
 
-let body st body = Block.scope (stmts st Labels.empty body)
+let body st body = Block.unwrap_last_block (stmts st Labels.empty body)

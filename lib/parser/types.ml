@@ -453,8 +453,9 @@ module Make (E : EXPR) (D : DECL) = struct
     let first = position st in
     while not (members_end st ~first) do
       if member_first st then member st
-      else if Directive.at_removed st then Directive.line st (open_ st)
-      else junk st "a member"
+      else if Directive.at_removed st then
+        Directive.skip_directive st (open_ st)
+      else skip_unexpected st "a member"
     done
 
   (* A keyword that starts a declaration or a statement is taken to come
@@ -665,12 +666,12 @@ module Make (E : EXPR) (D : DECL) = struct
 
   (* A path, then `[e]` and `(a, b)` groups whose arguments are of the same
      form: one node that is a type or an expression. *)
-  and neutral st =
+  and type_or_expr_node st =
     nested st
       ~too_deep:(fun () -> ignore (skip_element st))
-      (fun () -> neutral_at st)
+      (fun () -> type_or_expr_node_at st)
 
-  and neutral_at st =
+  and type_or_expr_node_at st =
     let m = open_ st in
     path st;
     neutral_groups st;
@@ -693,7 +694,8 @@ module Make (E : EXPR) (D : DECL) = struct
 
   and neutral_args st =
     let m = open_ st in
-    delimited st ~close:Token.RParen ~first:is_ident ~what:"an argument" neutral;
+    delimited st ~close:Token.RParen ~first:is_ident ~what:"an argument"
+      type_or_expr_node;
     finish st m C.NeutralArgs
 
   and type_or_expr st ~stop =
@@ -713,8 +715,8 @@ module Make (E : EXPR) (D : DECL) = struct
         type_ st;
         Type_operand
     | Some { shape = Name_like | Call_like; stop = _ } ->
-        neutral st;
-        Neutral_operand
+        type_or_expr_node st;
+        Either_operand
     | None ->
         E.expr st;
         Expr_operand

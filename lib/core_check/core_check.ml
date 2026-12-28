@@ -411,7 +411,7 @@ let parts_of_rvalue env = function
   | Use value -> ignore (operand env value)
   | Address_of p -> address_of env p
   | Aggregate parts -> aggregate env (operand env) parts
-  | Check_position { ty; value; limit; _ } ->
+  | Check_bound { ty; value; limit; _ } ->
       expect (Integer ty) (operand env value);
       expect size (operand env limit)
   | Cast (into, value) -> cast ~from:(operand env value) ~into
@@ -442,13 +442,13 @@ let rvalue env e : ty =
 
 (* Whether it leads to a part that is known before the program starts, as in
    `int* p = &s.xs[1];`. *)
-let is_known = function
+let is_constant_step = function
   | Member _ | Element (Index_constant _) -> true
   | Element (Index_local _) | Deref | Tag _ | Deref_element _ -> false
 
 let rec is_address_of_variable : static -> bool = function
   | Address_of { root; projections } ->
-      is_variable root && List.for_all is_known projections
+      is_variable root && List.for_all is_constant_step projections
   | Cast (_, pointer) -> is_address_of_variable pointer
   | Constant _ | Aggregate _ -> false
 

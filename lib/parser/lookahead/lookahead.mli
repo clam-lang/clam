@@ -115,8 +115,8 @@ val infers_type : Machinery.state -> int -> bool
     It is true for `auto x = 1;` and `const static auto x = 1;`. It is false for
     `auto const int x = 1;`, which has a type, and for `auto* x = 1;`. *)
 
-val attributes : Machinery.state -> int -> int option
-(** [attributes st position] is where the attribute specifiers that start at
+val attributes_end : Machinery.state -> int -> int option
+(** [attributes_end st position] is where the attribute specifiers that start at
     [position] end, going by their brackets. For `[[a, b(c)]] int x;` at 0 it is
     10, the position of `int`.
 

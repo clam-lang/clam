@@ -959,7 +959,7 @@ let misplaced_body decl ~extern st =
 let is_constexpr decl =
   List.exists
     (fun (token : Token.t) -> token.kind = Constexpr)
-    (Var_decl.specifiers decl)
+    (Var_decl.storage_specifiers decl)
 
 let misplaced_initializer variable ~extern st =
   match
@@ -988,7 +988,7 @@ let function_ decl st =
       let extern = Fn_decl.is_extern decl in
       let role = function_role decl st.place ~extern in
       st
-      |> specifiers (Fn_decl.specifiers decl)
+      |> specifiers (Fn_decl.storage_specifiers decl)
       |> misplaced_body decl ~extern
       |> declare_token name ~kind:Function ~role
 
@@ -1003,7 +1003,7 @@ let variables decl st =
   let role = variable_role st ~extern in
   let st =
     st
-    |> specifiers (Var_decl.specifiers decl)
+    |> specifiers (Var_decl.storage_specifiers decl)
     |> enumerators (Var_decl.ty decl)
   in
   Var_decl.variables decl

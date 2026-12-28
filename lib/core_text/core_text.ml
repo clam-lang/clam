@@ -319,7 +319,7 @@ let pp_rvalue naming ppf =
   | Use operand -> pp_operand ppf operand
   | Address_of place -> Format.fprintf ppf "&%a" (pp_place naming) place
   | Aggregate aggregate -> pp_aggregate pp_operand naming ppf aggregate
-  | Check_position { kind; value; limit; _ } ->
+  | Check_bound { kind; value; limit; _ } ->
       Format.fprintf ppf "%s(%a)" (position_text kind) (pp_operands naming)
         [ value; limit ]
   | Assert_present { pointer; _ } ->

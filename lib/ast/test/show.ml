@@ -128,7 +128,7 @@ and type_arg_s = function Arg_type t -> type_s t | Arg_auto _ -> "auto"
 and operand_s = function
   | Operand_type t -> form "type" [ type_s t ]
   | Operand_expr e -> form "expr" [ expr_s e ]
-  | Operand_either e ->
+  | Operand_type_or_expr e ->
       form "either"
         [
           form "type" [ opt either_type_s (Type_or_expr.as_type e) ];
@@ -280,7 +280,7 @@ let rec decl_s = function
   | Decl_var v ->
       form "var"
         (attrs_s (Var_decl.attributes v)
-         :: words (Var_decl.specifiers v)
+         :: words (Var_decl.storage_specifiers v)
          :: words (Var_decl.qualifiers v)
          :: List.map alignas_s (Var_decl.alignas v)
         @ Option.fold ~none:"inferred" ~some:type_s (Var_decl.ty v)
@@ -289,7 +289,7 @@ let rec decl_s = function
       form "fn"
         [
           attrs_s (Fn_decl.attributes f);
-          words (Fn_decl.specifiers f);
+          words (Fn_decl.storage_specifiers f);
           tok (Fn_decl.name f);
           type_params_s (Fn_decl.type_params f);
           form "params"

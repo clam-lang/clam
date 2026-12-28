@@ -15,12 +15,13 @@ val at_removed : Machinery.state -> bool
     [#ifdef], [#ifndef], [#elif], [#elifdef], [#elifndef], [#else], [#endif],
     [#pragma], or [#line] followed by a number. `#line` alone is a macro. *)
 
-val line : Machinery.state -> Machinery.mark -> unit
-(** [line st m] is for a directive where a declaration, a statement or a member
-    starts. It reports it and skips the rest of its line, as an error tree in
-    place of the node open at [m], which it closes. *)
+val skip_directive : Machinery.state -> Machinery.mark -> unit
+(** [skip_directive st m] reports the directive at the current token, where a
+    declaration, a statement or a member starts, and skips the rest of its line.
+    What it skips is an error tree in place of the node open at [m], which it
+    closes. *)
 
-val in_expression : Machinery.state -> Machinery.mark
-(** [in_expression st] is for a directive where an expression is expected. It
-    reports it and skips the rest of its line up to a [;], which is left. The
+val skip_directive_in_expression : Machinery.state -> Machinery.mark
+(** [skip_directive_in_expression st] is as [skip_directive], for a directive
+    where an expression is expected. It stops before a [;] on the line. The
     result is the mark of the error tree. *)

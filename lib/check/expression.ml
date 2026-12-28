@@ -13,7 +13,7 @@
 
      expr            a type is required
        |
-     infer_present   the type is found: a function for each kind of syntax
+     infer           the type is found: a function for each kind of syntax
        |
      locate          for a name, a member, an element or what a pointer points
                      to: finds the place, which [load] then reads *)
@@ -60,7 +60,7 @@ let literal (st : State.t) l =
 let whole_value st e (whole : Literal.whole) =
   match Literal.integer_type whole with
   | Some ty -> typed (expr_span e) (Int whole.value) (Integer ty)
-  | None -> reject st e Errors.too_large
+  | None -> reject st e Errors.integer_too_large
 
 let real_value st e ({ digits; ty } : Literal.real) =
   let value = Floating.of_literal ty digits in
@@ -72,7 +72,7 @@ let number st e : Literal.t -> Typed.expr = function
   | Number (Whole whole) -> whole_value st e whole
   | Number (Real real) -> real_value st e real
   | Malformed -> invalid (expr_span e)
-  | Wrong error -> reject st e (fun span -> Errors.text span error)
+  | Wrong error -> reject st e (fun span -> Errors.malformed_text span error)
   | Not_implemented what ->
       reject st e (fun span -> Diagnostic.not_implemented span what)
 
@@ -95,7 +95,7 @@ let string_of_prefix st e prefix strings =
   in
   match units_of (Text.width_of element) strings with
   | Ok units -> typed (expr_span e) (Text units) ty
-  | Error error -> reject st e (fun span -> Errors.text span error)
+  | Error error -> reject st e (fun span -> Errors.malformed_text span error)
 
 let string st e strings =
   match strings with
@@ -158,7 +158,7 @@ let range_of ({ slot; bits; _ } : Ty.member) =
   match (bits, slot.ty) with
   | Some { width; laid_out_as = Integer laid_out_as }, Integer ty
     when width > 0 && width < Integer.width ty ->
-      Some (Integer.range laid_out_as ~bits:width)
+      Some (Integer.bit_field_range laid_out_as ~bits:width)
   | _ -> None
 
 let typed_member index ({ name; bits; is_unaligned; _ } as member : Ty.member) =
@@ -770,7 +770,8 @@ let type_in_parens st e =
   | Expr_paren parens -> (
       match named st e with
       | Some (_, Type_name) ->
-          Expr_paren.as_type parens |> Option.map (fun ty -> (parens, ty))
+          Expr_paren.as_type_or_expr parens
+          |> Option.map (fun ty -> (parens, ty))
       | Some
           ( _,
             ( Local_or_global _ | Function_name _ | Constant_name _
@@ -820,18 +821,18 @@ let rec expr st ~(expected : Ty.t) e =
   (* The branches of one that is a number convert to one type first. *)
   | Expr_cond c when not (Ty.is_arithmetic expected) ->
       let condition, then_, else_ =
-        each_branch st c ~check:(sub st ~within:(expr_span e) ~expected)
+        each_branch st c ~check:(expr_opt st ~within:(expr_span e) ~expected)
       in
       typed (expr_span e) (Conditional { condition; then_; else_ }) expected
-  | _ -> require st e ~expected (infer_present st e)
+  | _ -> require st e ~expected (infer st e)
 
 (* One that is missing has been reported, and has the span of what it is missing
    from. *)
-and sub st ~within ~expected e =
+and expr_opt st ~within ~expected e =
   Option.fold ~none:(invalid within) ~some:(expr st ~expected) e
 
 (* An expression with nothing around it that requires a type. *)
-and infer_present st e =
+and infer st e =
   match misread_cast st e with
   | Some (at, diagnostic) -> reject st at diagnostic
   | None -> infer_as_read st e
@@ -840,7 +841,7 @@ and infer_as_read st e =
   match e with
   | Expr_lit l -> typed_literal st e l
   | Expr_path _ | Expr_member _ | Expr_index _ -> load e (locate st e)
-  | Expr_paren p -> infer st ~within:(node_span p) (Expr_paren.inner p)
+  | Expr_paren p -> infer_opt st ~within:(node_span p) (Expr_paren.inner p)
   | Expr_prefix p -> prefix st e p
   | Expr_postfix p -> postfix st e p
   | Expr_binary b -> binary st e b
@@ -851,16 +852,16 @@ and infer_as_read st e =
       let into =
         Expr_cast.ty c |> Option.fold ~none:Ty.Error ~some:(converted_to st)
       in
-      infer st ~within:(node_span c) (Expr_cast.operand c)
+      infer_opt st ~within:(node_span c) (Expr_cast.operand c)
       |> cast st e into ~at:(operator_span c)
   | Expr_macro m -> macro st e m
   | Expr_braced _ -> reject st e Errors.braced_unknown
-  | Expr_slice s -> part st s
+  | Expr_slice s -> slice st s
   (* [Resolve] has reported these. *)
   | Expr_sizeof _ | Expr_alignof _ | Expr_error _ -> invalid (expr_span e)
 
-and infer st ~within e =
-  Option.fold ~none:(invalid within) ~some:(infer_present st) e
+and infer_opt st ~within e =
+  Option.fold ~none:(invalid within) ~some:(infer st) e
 
 and typed_literal st e l =
   match literal st l with
@@ -891,11 +892,13 @@ and locate_as_read st e =
       Expr_paren.inner p
       |> Option.fold ~none:(Value (invalid (node_span p))) ~some:(locate st)
   | Expr_prefix p when Expr_prefix.op p = Some Dereference ->
-      let pointer = infer st ~within:(node_span p) (Expr_prefix.operand p) in
+      let pointer =
+        infer_opt st ~within:(node_span p) (Expr_prefix.operand p)
+      in
       dereference st e pointer
   | Expr_member f -> locate_member st f
   | Expr_index i -> locate_element st i
-  | _ -> Value (infer_present st e)
+  | _ -> Value (infer st e)
 
 (* A name can be used in two ways that depend on what is known here:
 
@@ -1070,13 +1073,13 @@ and sequence st e ~otherwise =
 
 (* As in C, an index can have any integer type. *)
 and index st ~within e =
-  let value : Typed.expr = infer st ~within e in
+  let value : Typed.expr = infer_opt st ~within e in
   match (value.ty, e) with
   | (Integer _ | Error), _ | _, None -> value
   | Bool, Some e -> converted_at e value (Integer Integer.int)
   | ty, Some e -> reject st e (fun span -> Errors.not_an_integer span ty)
 
-and part st s =
+and slice st s =
   match Expr_slice.base s with
   | None -> invalid (node_span s)
   | Some written -> (
@@ -1185,7 +1188,7 @@ and compound st c =
 
 and written_type st : operand option -> Ty.t = function
   | Some (Operand_type written) -> value_type st written
-  | Some (Operand_either operand) -> value_type_either st operand
+  | Some (Operand_type_or_expr operand) -> value_type_either st operand
   | Some (Operand_expr e) -> (reject st e Interface.not_a_type).ty
   | None -> Error
 
@@ -1194,7 +1197,7 @@ and written_type st : operand option -> Ty.t = function
 (* A value is cast to `void` to be dropped. *)
 and converted_to st : operand -> Ty.t = function
   | Operand_type written -> result_type st written
-  | (Operand_either _ | Operand_expr _) as operand ->
+  | (Operand_type_or_expr _ | Operand_expr _) as operand ->
       written_type st (Some operand)
 
 and macro st e m =
@@ -1205,7 +1208,7 @@ and macro st e m =
       let ty = converted_to st ty in
       match value with
       | Operand_expr value -> convert st e m conversion ty value
-      | Operand_either value ->
+      | Operand_type_or_expr value ->
           Type_or_expr.as_expr value
           |> Option.fold
                ~none:(invalid (expr_span e))
@@ -1216,7 +1219,7 @@ and macro st e m =
           Errors.conversion_arguments span (Macro.text conversion))
 
 and convert st e m (conversion : Macro.conversion) (into : Ty.t) operand =
-  let value = infer_present st operand in
+  let value = infer st operand in
   match conversion with To_enum -> to_enum st e into value ~at:(macro_span m)
 
 (* Of a constant, what the check finds is known already. *)
@@ -1359,7 +1362,8 @@ and values_alone st items =
   List.iter
     (fun item ->
       ignore
-        (sub st ~within:(node_span item) ~expected:Error (Init_item.value item)))
+        (expr_opt st ~within:(node_span item) ~expected:Error
+           (Init_item.value item)))
     items
 
 (* One designated case, which the enum union then holds. *)
@@ -1413,7 +1417,7 @@ and case_of st item ty case (payload : Ty.t) ~span =
   | Void, Some e ->
       (match e with
       | Expr_braced inner -> values_alone st (Expr_braced.items inner)
-      | _ -> ignore (infer_present st e));
+      | _ -> ignore (infer st e));
       reject st e (Errors.payload_of_void case)
   | _, _ ->
       member_value st item payload
@@ -1434,7 +1438,8 @@ and initialized st ty item ({ given; values; count; rest; _ } as filled) ~shown
   in
   let rejected () =
     ignore
-      (sub st ~within:(node_span item) ~expected:Error (Init_item.value item));
+      (expr_opt st ~within:(node_span item) ~expected:Error
+         (Init_item.value item));
     None
   in
   match position with
@@ -1479,7 +1484,7 @@ and member_value st item (ty : Ty.t) =
   | _, Some e when can_be_braced e -> Some (expr st ~expected:ty e)
   | ( (Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _),
       Some e ) -> (
-      let found = infer_present st e in
+      let found = infer st e in
       match found.ty with
       | Struct _ | Union _ | Enum_union _ | Array _ | Slice _ | Error ->
           Some (require st e ~expected:ty found)
@@ -1593,7 +1598,7 @@ and condition st ~within e : Typed.expr * outcomes =
       (condition, simple_outcomes st condition)
 
 and simple_condition st ~within e =
-  let value : Typed.expr = truth_in (value st ~within e) in
+  let value : Typed.expr = truth_in (infer_non_void st ~within e) in
   match (value.ty, e) with
   | ( (( Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _
        | Slice _ ) as ty),
@@ -1633,8 +1638,8 @@ and selection st ~within = function
       | In_place (_, { access; _ }) as located -> (load e located, Some access)
       | (Function_at _ | Value _) as located -> (load e located, None))
 
-and value st ~within e =
-  let value : Typed.expr = infer st ~within e in
+and infer_non_void st ~within e =
+  let value : Typed.expr = infer_opt st ~within e in
   match (value.ty, e) with
   | Void, Some e -> reject st e Errors.not_a_value
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
@@ -1646,7 +1651,7 @@ and value st ~within e =
 and prefix_arithmetic st e p op =
   let at = operator_span p in
   let value =
-    promote (infer st ~within:(node_span p) (Expr_prefix.operand p)) ~at
+    promote (infer_opt st ~within:(node_span p) (Expr_prefix.operand p)) ~at
   in
   match op with
   | `Bit_not ->
@@ -1681,7 +1686,7 @@ and postfix st e p =
   | Some Post_decrement -> step Typed.Down Typed.Before
   | Some Assert_present ->
       let operand = Expr_postfix.operand p in
-      infer st ~within:(node_span p) operand
+      infer_opt st ~within:(node_span p) operand
       |> assert_present st e ~written:operand ~at:(operator_span p)
   | None -> invalid (node_span p)
 
@@ -1699,7 +1704,7 @@ and assert_present st e ~written ~at (value : Typed.expr) =
       reject st e (fun span -> Errors.not_optional span ~operator:"!" ty)
 
 (* The place of something read and then assigned to. *)
-and changed st e =
+and target_to_update st e =
   match (target st e, Uses.named st.resolved e) with
   | Some _, Some symbol when Flow.is_unset st.flow symbol ->
       ignore (locate st e);
@@ -1711,7 +1716,7 @@ and step st e operand ~at direction value =
   match operand with
   | None -> invalid span
   | Some operand -> (
-      match changed st operand with
+      match target_to_update st operand with
       | None -> invalid span
       | Some (target, ty) ->
           let kind = Typed.Step { target; direction; value; at } in
@@ -1724,7 +1729,7 @@ and binary st e b =
   | None -> invalid span
   | Some (Logical_and | Logical_or) -> truth_value st e |> int_of_truth e
   | Some Null_coalesce ->
-      null_coalesce st e (infer st ~within:span lhs) ~written:lhs rhs
+      null_coalesce st e (infer_opt st ~within:span lhs) ~written:lhs rhs
   | Some (Arithmetic op) ->
       binary_arithmetic st e op lhs rhs ~at:(operator_span b)
   | Some (Comparison op) ->
@@ -1732,8 +1737,8 @@ and binary st e b =
 
 and binary_arithmetic st e op lhs rhs ~at =
   let span = expr_span e in
-  let left = infer st ~within:span lhs in
-  let right = infer st ~within:span rhs in
+  let left = infer_opt st ~within:span lhs in
+  let right = infer_opt st ~within:span rhs in
   match (lhs, rhs) with
   | _ when is_pointer left.ty || is_pointer right.ty -> pointer_arithmetic st e
   | Some lhs, Some rhs ->
@@ -1753,7 +1758,7 @@ and binary_arithmetic st e op lhs rhs ~at =
 and null_coalesce st e (value : Typed.expr) ~written:lhs rhs =
   let span = expr_span e in
   let present = Flow.here st.flow in
-  let default = infer st ~within:span rhs in
+  let default = infer_opt st ~within:span rhs in
   Flow.go_on st.flow (Flow.either present (Flow.here st.flow));
   let gives ty written ~expected =
     let default = require st written ~expected default in
@@ -1782,8 +1787,8 @@ and null_coalesce st e (value : Typed.expr) ~written:lhs rhs =
 and comparison st e op lhs rhs ~at =
   let operator = Operator.compare_text op in
   let span = expr_span e in
-  let left = infer st ~within:span lhs in
-  let right = infer st ~within:span rhs in
+  let left = infer_opt st ~within:span lhs in
+  let right = infer_opt st ~within:span rhs in
   let left, right =
     match (op, left.ty, right.ty) with
     | (Eq | Ne), Pointer _, Nullptr -> (never_null st op lhs left, right)
@@ -1840,7 +1845,7 @@ and common_type st e ~operator (lhs : Typed.expr) (rhs : Typed.expr) ~at =
 and conditional st e c =
   let span = node_span c in
   let condition, then_, else_ =
-    each_branch st c ~check:(infer st ~within:span)
+    each_branch st c ~check:(infer_opt st ~within:span)
   in
   let then_, else_, ty =
     match (then_.ty, else_.ty) with
@@ -1858,13 +1863,13 @@ and call st c =
   match Expr_call.callee c |> Option.and_then (type_in_parens st) with
   | Some (parens, ty) ->
       cast_call st c
-        (converted_to st (Operand_either ty))
+        (converted_to st (Operand_type_or_expr ty))
         ~at:(operator_span parens)
   | None -> call_value st c
 
 and cast_call st c into ~at =
   match Expr_call.args c with
-  | [ operand ] -> infer_present st operand |> cast st (Expr_call c) into ~at
+  | [ operand ] -> infer st operand |> cast st (Expr_call c) into ~at
   | [] | _ :: _ :: _ ->
       arguments_alone st c;
       reject st (Expr_call c) Errors.cast_operands
@@ -1935,7 +1940,7 @@ and arguments st params args =
   | _ :: _, [] -> []
 
 and variable_argument st e =
-  let found = value st ~within:(expr_span e) (Some e) in
+  let found = infer_non_void st ~within:(expr_span e) (Some e) in
   match found.ty with
   | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Error ->

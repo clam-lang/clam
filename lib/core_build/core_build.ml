@@ -255,14 +255,14 @@ let hold_place supply ({ root; projections } as at) =
       let+ steps = all (List.map (hold_projection supply) from_pointer) in
       project pointer steps
 
-let before ~later hold value =
+let hold_if_writes ~later hold value =
   if later.writes then
     let* value = value in
     hold value
   else value
 
 let both ~hold first second =
-  let* first = before ~later:second hold first in
+  let* first = hold_if_writes ~later:second hold first in
   let+ second = second in
   (first, second)
 

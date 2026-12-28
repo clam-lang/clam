@@ -48,7 +48,7 @@ let of_rvalue = function
   | Floating_to_integer { value = e; _ } ->
       of_operand e
   | Cast (ty, e) | Assert_present { ty; pointer = e; _ } -> ty :: of_operand e
-  | Check_position { value = a; limit = b; _ }
+  | Check_bound { value = a; limit = b; _ }
   | Arith { lhs = a; rhs = b; _ }
   | Floating_arith { lhs = a; rhs = b; _ }
   | Compare (_, a, b) ->
@@ -137,7 +137,7 @@ end)
    one struct in C. *)
 type progress = { seen : unit Types.t; defined : t list  (** the last first *) }
 
-let used ({ adts; _ } as core) =
+let in_definition_order ({ adts; _ } as core) =
   let rec by_value progress held =
     let ty = Core_type.drop_outer_restrict held in
     match ty with
