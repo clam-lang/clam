@@ -46,11 +46,13 @@ let bind st symbol slot =
   st.shared.locals <- Symbols.add symbol local st.shared.locals;
   local
 
+(* What is in a module that was given a module type is not known before [Mono],
+   even if it is C's. *)
 let global_of symbol (value : Interface.value) : Core.global =
-  match value.linkage with
-  | Native -> Native symbol
-  | C_symbol -> C_symbol (Symbol.name symbol)
-  | C_header { name; params; _ } -> (
+  match (value.linkage, Symbol.owner symbol) with
+  | Native, _ | C_symbol, Module _ -> Native symbol
+  | C_symbol, (File | Module_type) -> C_symbol (Symbol.name symbol)
+  | C_header { name; params; _ }, _ -> (
       match value.kind with
       | Function _ -> Header_function { name; param_types_in_c = params }
       | Variable held | Expression { slot = held; gives = Place } ->

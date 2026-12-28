@@ -6,16 +6,23 @@ type t = {
   start : int;
   name : string option;
   instance : Instance_id.t option;
+  owner : Owner.t;
 }
 
-let make module_ origin ~start ~name =
-  { module_; origin; start; name; instance = None }
+let make ?(owner = Owner.File) module_ origin ~start ~name =
+  { module_; origin; start; name; instance = None; owner }
 
-let instantiate t instance =
-  { t with module_ = Instance_id.module_ instance; instance = Some instance }
+let instantiate t instance ~owner =
+  {
+    t with
+    module_ = Instance_id.module_ instance;
+    instance = Some instance;
+    owner;
+  }
 
 let module_ t = t.module_
 let origin t = t.origin
+let owner t = t.owner
 let instance t = t.instance
 let start t = t.start
 let name t = t.name

@@ -1,14 +1,16 @@
-(** A definition: the module that holds it and its index there. The name is only
-    for people. *)
+(** A definition: the file module that holds it and its index there. The name is
+    only for people. *)
 
 module Module_id = Module_id
 module Instance_id = Instance_id
 module Body_id = Body_id
+module Owner = Owner
 
 type t
 
-val make : Module_id.t -> index:int -> string -> t
+val make : ?owner:Owner.t -> Module_id.t -> index:int -> string -> t
 val module_ : t -> Module_id.t
+val owner : t -> Owner.t
 val name : t -> string
 val equal : t -> t -> bool
 val compare : t -> t -> int

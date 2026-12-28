@@ -25,11 +25,21 @@ module Types = struct
 
   type value = { kind : kind; linkage : linkage }
 
+  type realized = {
+    type_of : Ty.slot Symbol.Map.t;
+    symbol_of : Symbol.t Symbol.Map.t;  (** of functions and variables *)
+    body_of : Symbol.Body_id.t Symbol.Body_id.Map.t;
+  }
+  (** What the names and bodies of the modules that are given a module type, as
+      by [module m : S = a;], are in the modules that they are made from. Those
+      can be such modules too. *)
+
   type t = {
     values : value Symbol.Map.t;  (** the functions, variables and constants *)
     types : Ty.slot Symbol.Map.t;  (** what each named type stands for *)
     structs : Ty.structs;
     enums : Ty.enums;
+    realized : realized;
   }
   (** What the names at a module's top level are, the members of the structs in
       them and the enumerators of the enums. *)

@@ -404,7 +404,8 @@ type printers = {
 
 let pp_with pp_module =
   let pp_body ~unnamed ppf id =
-    Format.fprintf ppf "%a%s" pp_module (Body_id.module_ id)
+    Format.fprintf ppf "%a%s" pp_module
+      (Body_id.module_ id, Body_id.owner id)
       (Body_id.name id |> Option.value ~default:unnamed)
   in
   let rec pp ppf ty = pp_slot ppf (mutable_ ty)
@@ -421,7 +422,8 @@ let pp_with pp_module =
     | Enum_union id -> pp_body ~unnamed:"enum union { ... }" ppf id
     | Enum { id; _ } -> pp_body ~unnamed:"enum { ... }" ppf id
     | Abstract symbol ->
-        Format.fprintf ppf "%a%s" pp_module (Symbol.module_ symbol)
+        Format.fprintf ppf "%a%s" pp_module
+          (Symbol.module_ symbol, Symbol.owner symbol)
           (Symbol.name symbol)
     | (Array _ | Slice _) as ty -> pp_bracketed ppf (mutable_ ty)
     | Function signature -> pp_signature ppf signature
@@ -485,4 +487,6 @@ let rec member_without_zero structs enums id =
 let { pp; pp_slot; pp_signature } = pp_with (fun _ _ -> ())
 
 let { pp_slot = pp_qualified; _ } =
-  pp_with (fun ppf id -> Format.fprintf ppf "%s::" (Symbol.Module_id.name id))
+  pp_with (fun ppf (id, owner) ->
+      Symbol.Module_id.name id :: Symbol.Owner.path owner
+      |> List.iter (Format.fprintf ppf "%s::"))

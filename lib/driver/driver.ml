@@ -437,6 +437,8 @@ let generate st path =
       Lower.run ~interface:checked.module_.types ~file:path ~text checked.typed
     in
     if st.options.verify then check_core core;
+    let core = Mono.run (Lower.realized checked.module_.types) core in
+    if st.options.verify then check_core core;
     checked_headers st checked core |> Option.map (fun core -> (checked, core))
 
 let check options path =

@@ -8,15 +8,22 @@ type origin = Interface | Implementation
 
 type t
 
-val make : Module_id.t -> origin -> start:int -> name:string option -> t
+val make :
+  ?owner:Owner.t ->
+  Module_id.t ->
+  origin ->
+  start:int ->
+  name:string option ->
+  t
 (** [start] is the offset of the body, and [name] the one a [type] gives it. *)
 
-val instantiate : t -> Instance_id.t -> t
+val instantiate : t -> Instance_id.t -> owner:Owner.t -> t
 (** The type that an instance of a module type has for this body of the module
     type. *)
 
 val module_ : t -> Module_id.t
 val origin : t -> origin
+val owner : t -> Owner.t
 
 val instance : t -> Instance_id.t option
 (** [None] for a body that is where it is written. *)

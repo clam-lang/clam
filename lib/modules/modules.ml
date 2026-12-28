@@ -95,7 +95,7 @@ let has_body m id =
 
 let instance_body m id =
   match m.bodies with
-  | Instance instance -> Body_id.instantiate id instance
+  | Instance instance -> Body_id.instantiate id instance ~owner:Module_type
   | Of_file | Written_in _ -> failwith "a module type that is not an instance"
 
 (** Where a name that the module declares itself was declared. *)
@@ -791,7 +791,12 @@ let completeness_of = function
 
 let add_new name { role; kind; _ } st =
   let module_ = st.module_ in
-  let symbol = Symbol.make module_.id ~index:module_.next_index name in
+  let owner : Symbol.Owner.t =
+    match st.place with
+    | Interface | Implementation -> File
+    | Module_type -> Module_type
+  in
+  let symbol = Symbol.make ~owner module_.id ~index:module_.next_index name in
   { st with module_ = { module_ with next_index = module_.next_index + 1 } }
   |> add_entity name
        (Known { symbol; kind; completeness = completeness_of role })
@@ -1207,7 +1212,7 @@ let instantiate base st =
   let instantiate_entity name entry (entities, index) =
     match entry with
     | Known entity ->
-        let symbol = Symbol.make id ~index name in
+        let symbol = Symbol.make ~owner:Module_type id ~index name in
         (Names.add name (Known { entity with symbol }) entities, index + 1)
     | Unknown | Not_implemented _ -> (Names.add name entry entities, index)
   in

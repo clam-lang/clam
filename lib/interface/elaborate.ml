@@ -31,6 +31,7 @@ type t = {
   target : Target.t;
   module_ : Symbol.Module_id.t;
   origin : Body_id.origin;
+  owner : Symbol.Owner.t;
   name : t -> path -> Ty.slot;
   tag : t -> ty_tag -> path -> Ty.slot;
   constant : constant;
@@ -64,6 +65,7 @@ let create target module_ origin ~diagnostics ~structs ~enums ~constant ~name
     target;
     module_;
     origin;
+    owner = File;
     name;
     tag;
     constant;
@@ -79,7 +81,9 @@ let create target module_ origin ~diagnostics ~structs ~enums ~constant ~name
     diagnostics;
   }
 
-let in_scope t ~name ~tag ~declare = { t with name; tag; declare }
+let in_module_type t ~name ~tag ~declare =
+  { t with owner = Module_type; name; tag; declare }
+
 let structs t = t.store.structs
 let enums t = t.store.enums
 
@@ -254,17 +258,23 @@ let incomplete_in_c ty span =
       "its header does not say what is in it, or uses something that is not \
        implemented yet"
 
-let incomplete_in_module module_ name span =
-  size_not_known name span ~label:"abstract type"
-    ~note:
-      (Format.asprintf "only `%s.clm` knows its definition"
-         (Symbol.Module_id.name module_))
+let incomplete_in_module symbol span =
+  let note =
+    match Symbol.owner symbol with
+    | File ->
+        Format.asprintf "only `%s.clm` knows its definition"
+          (Symbol.Module_id.name (Symbol.module_ symbol))
+    | Module path ->
+        Format.asprintf "the module type of `%s` does not say what it is"
+          (String.concat "::" path)
+    | Module_type -> "the module type does not say what it is"
+  in
+  size_not_known (Symbol.name symbol) span ~label:"abstract type" ~note
 
 (* Every module's structs have a body, though it may be waiting. *)
 let incomplete t (ty : Ty.t) =
   match ty with
-  | Abstract symbol ->
-      Some (incomplete_in_module (Symbol.module_ symbol) (Symbol.name symbol))
+  | Abstract symbol -> Some (incomplete_in_module symbol)
   | (Struct id | Union id)
     when Symbol.Module_id.equal (Body_id.module_ id) Symbol.Module_id.c
          && not (Body_id.Map.mem id t.store.structs) ->
@@ -318,7 +328,7 @@ let basic t node =
 
 let struct_ t ~name node : Ty.t =
   let body kind start =
-    let id = Body_id.make t.module_ t.origin ~start ~name in
+    let id = Body_id.make ~owner:t.owner t.module_ t.origin ~start ~name in
     let members = Ty_struct.members node in
     t.store.waiting <- { id; kind; members; within = t } :: t.store.waiting;
     id
@@ -339,7 +349,7 @@ let enum_union t fixed_type ~name node : Ty.t =
   in
   match (tag, span node) with
   | Some tag, Some { start; _ } ->
-      let id = Body_id.make t.module_ t.origin ~start ~name in
+      let id = Body_id.make ~owner:t.owner t.module_ t.origin ~start ~name in
       let members = Ty_enum_union.members node in
       let body = { id; kind = Enum_union_body { tag }; members; within = t } in
       t.store.waiting <- body :: t.store.waiting;
@@ -432,7 +442,7 @@ let enum t fixed_type ~name node : Ty.t =
   in
   match (underlying, span node) with
   | Some underlying, Some { start; _ } ->
-      let id = Body_id.make t.module_ t.origin ~start ~name in
+      let id = Body_id.make ~owner:t.owner t.module_ t.origin ~start ~name in
       let in_bits = type_in_bits ~fixed underlying found in
       let enum : Ty.enum = { id; underlying; in_bits } in
       define_enum t enum found;
