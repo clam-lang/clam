@@ -17,6 +17,8 @@ type t = {
 
 (* Writing ninja *)
 
+(* [text] with a `$` before each character of [special], as ninja escapes
+   one. *)
 let escape ~special text =
   String.to_seq text
   |> Seq.map (fun c ->
@@ -34,8 +36,9 @@ let words list = List.map word list |> String.concat " "
 let flags letter values = List.map (Format.asprintf "-%s%s" letter) values
 let path_flags letter paths = List.map Path.to_string paths |> flags letter
 
-(* What the names of a module's files start with. Two modules of a program can
-   have the same name, so it has a digest of the path. *)
+(* What the names of a module's files start with: `main-3c4f3b90` for
+   `main.clm`. Two modules of a program can have the same name, as `a/list.clm`
+   and `b/list.clm`, so it has a part made from the path. *)
 let base ({ implementation; _ } : Driver.scanned) =
   let digest = Digest.to_hex (Digest.string (Path.to_string implementation)) in
   match Path.file_stem implementation with
@@ -48,16 +51,33 @@ let c_file t base = Path.(t.build_dir / (base ^ ".c"))
 let warnings_file t base = Path.(t.build_dir / (base ^ ".warnings"))
 let object_file t base = Path.(t.build_dir / (base ^ ".o"))
 
-(* The header has to be there for the first build. After that the depfile says
-   which files include it. *)
+(* The step from the C of a module to its object. After `||` is what has to be
+   there first and does not count as an input:
+
+     build main.o: cc main.c || clam.h
+
+   So `clam.h` is there for the first build. After that the depfile says which
+   files include it. *)
 let compile_c t base =
   Format.asprintf "build %s: cc %s || %s\n"
     (path (object_file t base))
     (path (c_file t base))
     (path (header t))
 
-(* What a module includes is an input too, and not only in the depfile, so that
-   an interface which is new is noticed. *)
+(* The two steps of a module. With shorter names, for `main.clm` that includes
+   `counter`:
+
+     build main.c | main.warnings: clamc main.clm | counter.clmi clamc
+       role = --root
+       warnings = 'main.warnings'
+     build main.o: cc main.c || clam.h
+
+   Before the colon is what the step makes, and after it what it reads. What is
+   after a `|` is not on the command line.
+
+   What a module includes is an input here, though the depfile has it too. The
+   depfile is from the last build, and does not know of a `counter.clmi` that is
+   new since then. *)
 let compile t ~role (scanned : Driver.scanned) =
   let base = base scanned in
   Format.asprintf
@@ -87,7 +107,9 @@ let compile_runtime t =
       compile_c t runtime;
     ]
 
-(* `restat` is for what clamc leaves as it was. *)
+(* How `clamc` is run. It leaves a file as it is if the text would be the same.
+   With `restat` ninja looks at the file again after the step, and skips the
+   steps after it if it has not changed. *)
 let clamc_rules { compiler; options = { include_paths; defines; verify; _ }; _ }
     =
   let compiler = word (Path.to_string compiler) in
@@ -110,9 +132,12 @@ rule runtime
        (path_flags "I" include_paths @ flags "D" defines @ flags "f" features))
     compiler
 
-(* The macros of `-D` are in the C. A build is a debug build, and `-O0` is given
-   as the `cc` of nix optimizes without it. A column would be that of the C, as
-   `#line` only gives a line. *)
+(* How the C compiler is run. The macros of `-D` are not given, as they are in
+   the C. This is a debug build:
+
+   - `-O0` is given as the `cc` of nix optimizes without it.
+   - `-gno-column-info` is given as a column would be that of the C. `#line`
+     only gives a line. *)
 let cc_rule { options = { include_paths; _ }; _ } =
   Format.asprintf
     {|rule cc
@@ -135,11 +160,13 @@ let modules t = t.root :: t.others
 let warnings t = List.map (fun m -> warnings_file t (base m)) (modules t)
 let checked t = Path.(t.build_dir / "modules.checked")
 
-(* No file has this name. The target stands for the C of the modules. *)
+(* The target for `clam check`: a name that stands for the C of all modules, and
+   that no file has. *)
 let check t =
   let files = List.map (fun m -> c_file t (base m)) (modules t) in
   Format.asprintf "build %s: phony %s\n" (path (checked t)) (paths files)
 
+(* The last step. Its output is what ninja makes if it is given no target. *)
 let link t =
   let bases = List.map base (modules t) @ [ runtime ] in
   let objects = List.map (object_file t) bases |> paths in

@@ -38,6 +38,8 @@ type analysis = {
 
 exception Failed of failure
 
+(* What one run of the driver has read so far. *)
+
 type interface = { names : Modules.t; types : Interface.t }
 (** A module as those that include it see it. *)
 
@@ -53,8 +55,10 @@ type state = {
 (* The only one so far. *)
 let target = Target.host
 
-(* The module itself can be among those read, for one that includes it. What it
-   declares is read again, so that its errors are found again. *)
+(* The types of all that was read so far, for the module [by].
+
+   [by] itself can be among those read, as it is when it has a `.clmi`. It is
+   left out, as what it declares is read again to find the errors in it. *)
 let included_types st ~by =
   Ids.fold
     (fun _ (interface : interface) types ->
@@ -62,6 +66,7 @@ let included_types st ~by =
     (Ids.remove by st.interfaces)
     (Interface.union (C_headers.types st.headers) (Interface.prelude target))
 
+(* The text that the editor has for a file, if it is open there. *)
 let open_text st path =
   if Path.Map.is_empty st.open_files then None
   else
@@ -100,7 +105,7 @@ let finish st { path; text; parse_diagnostics; _ } diagnostics =
   in
   st.read <- { path; text; diagnostics } :: others
 
-(* From the path of either file of a module. *)
+(* The `.clmi` of a module, from the path of either of its files. *)
 let interface_of = Path.with_extension "clmi"
 
 let origin_of path : Symbol.Body_id.origin =
@@ -115,8 +120,10 @@ let file_of ({ path; text; file; _ } : parsed) names =
 let id_of path =
   Module_id.of_path (Path.without_extension (Fs.canonicalize_file path))
 
-(* From the first time a module is in the path of includes that led here, back
-   to itself. *)
+(* The modules that include each other in a circle, for the error. Say `main`
+   includes `x`, that includes `y`, and that includes `x` again. Then
+   [including] is `y`, `x`, `main`, and the result is `x`, `y`, `x`: `main` is
+   no part of it. *)
 let cycle_to id including =
   let rec back = function
     | [] -> []
@@ -138,7 +145,13 @@ let environment_of_cc () =
       not (String.starts_with ~prefix:"LC_ALL=" variable))
   |> List.cons "LC_ALL=C" |> Array.of_list
 
-(* What the C compiler says about itself when it reads an empty file. *)
+(* What the C compiler says about itself when it reads an empty file. There is a
+   list in it like this one:
+
+     #include <...> search starts here:
+      /usr/local/include
+      /usr/include
+     End of search list. *)
 let verbose_output () =
   let ((_, _, errors) as channels) =
     Unix.open_process_args_full "cc"
@@ -153,8 +166,8 @@ let verbose_output () =
         (Failed (Format.asprintf {|`cc -E -v` failed:
 %s|} (String.trim output)))
 
-(* The lines after the one that starts the list, which have a space before the
-   path. [None] if there is no such line. *)
+(* The directories in that list: the lines after the one that starts it, which
+   have a space before the path. [None] if there is no such line. *)
 let listed_directories output =
   let rec from_start = function
     | [] -> None
@@ -193,7 +206,18 @@ let include_headers st ~from names =
 let interface_file st implementation =
   List.find_opt (exists st) [ interface_of implementation; implementation ]
 
-(* [including] is the modules being read, the innermost first. *)
+(* The module that an `#include` in the file [from] stands for. [including] is
+   the modules that are being read, the innermost first.
+
+   These three functions call each other for as long as there is something to
+   include:
+
+     include_ --> include_module --> read_interface
+        ^                                  |
+        +---- for each #include in it -----+
+
+   [st.interfaces] ends this for a module that was read before, and [including]
+   for one that is still being read, which is a cycle. *)
 let rec include_ st ~including ~from :
     Modules.file -> Modules.t Modules.included = function
   | Module name -> include_module st ~including ~from name
@@ -232,6 +256,7 @@ and read_interface st ~including id path =
   st.interfaces <- Ids.add id interface st.interfaces;
   interface
 
+(* The interface of the module that is compiled, if it has a `.clmi`. *)
 let own_interface st id path =
   let path = interface_of path in
   if exists st path then Some (read_interface st ~including:[] id path)
@@ -252,6 +277,8 @@ let require_implementation path =
   | Some _ | None ->
       raise (Failed (Format.asprintf "`%a` is not a `.clm` file" Path.pp path))
 
+(* Takes a `.clm` up to where each name in it stands for something. Its own
+   `.clmi` comes first, as the `.clm` must agree with it. *)
 let resolve_module st path =
   require_implementation path;
   let id = id_of path in
@@ -428,6 +455,7 @@ let check_core core =
   | Ok () -> ()
   | Error reason -> failwith (Format.asprintf "ill-typed Core: %s" reason)
 
+(* From a file to Core, or [None] if there is an error. *)
 let generate st path =
   let checked = check_module st path in
   if has_errors st then None
@@ -444,6 +472,8 @@ let generate st path =
 let check options path =
   start options @@ fun st -> generate st path |> Option.map ignore
 
+(* What a `main` with these parameters takes: nothing, for `int main()`, or the
+   command line, for `int main(char*[] args)`. [None] for any other. *)
 let main_parameters : Ty.t list -> C_backend.parameters option = function
   | [] -> Some No_parameters
   | [
@@ -463,7 +493,8 @@ let main_parameters : Ty.t list -> C_backend.parameters option = function
       Some Arguments
   | _ -> None
 
-(* The program's `main`. *)
+(* The program's `main`, or [None] with an error if it is missing or has the
+   wrong type. *)
 let entry_point st { resolved = { names; types; parsed; _ }; _ } :
     C_backend.entry_point option =
   match Modules.find "main" names with
@@ -560,7 +591,8 @@ let require_code implementation =
          (Format.asprintf "cannot find `%a` to compile for `%a`" Path.pp
             implementation Path.pp interface))
 
-(* An included module that is not there is an error for the compiler to report. *)
+(* A module, and the `.clm` of each one that it includes. One that is not there
+   is left out: it is an error for the compiler to report. *)
 let scan_module st implementation =
   let own_interface = List.filter Fs.exists [ interface_of implementation ] in
   let included =

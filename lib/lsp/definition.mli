@@ -1,12 +1,31 @@
+(** Going from a name to where it is declared or defined.
+
+    For `shape::sum(p)` in `main.clm`, with a `shape.clmi` and a `shape.clm`:
+
+    {v
+                      +-- Declaration --> shape.clmi:   int sum(Point* p);
+      shape::sum -----+
+                      +-- Definition ---> shape.clm:    int sum(Point* p) {
+    v}
+
+    To check `main.clm` only the `.clmi` is read. So the `.clm` is read and
+    checked when a definition in it is asked for. *)
+
 type goal =
   | Declaration  (** in the [.clmi] of a module that has one *)
-  | Definition  (** in the [.clm] if it is there, and otherwise as above *)
+  | Definition
+      (** in the [.clm] if it is there. What the [.clm] does not have, such as a
+          type with a body in the [.clmi], is defined in the [.clmi]. *)
 
 val at :
   goal ->
   Document.t ->
   Linol.Lsp.Types.Position.t ->
   Linol.Lsp.Types.Location.t list
-(** Where the name at a position is declared or defined. A module's name goes to
-    its file. What a C header declares goes to the header, and a module of C
-    headers to each of them. *)
+(** [at goal doc position] is where the name at [position] is declared or
+    defined, and empty if there is no name.
+
+    - The name of a module goes to the start of its file.
+    - What a C header declares goes to the header. A definition is the one that
+      the headers have, or else the declaration.
+    - A module of C headers goes to each header, which is why this is a list. *)

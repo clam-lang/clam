@@ -1,3 +1,18 @@
+(* The functions of libclang's header that {!Clang} calls, for [ctypes]. The top
+   of [type_description.ml] says how this is used.
+
+   Each function has the types that it takes, and after [returning] what it
+   gives. The C
+
+     CXType clang_getCursorType(CXCursor C);
+
+   is
+
+     foreign "clang_getCursorType" (Types.cursor @-> returning Types.ty)
+
+   Units, files, diagnostics and the results of an evaluation are pointers whose
+   target is not known, so each is a [ptr void]. *)
+
 open Ctypes
 module Types = Types_generated
 

@@ -6,6 +6,7 @@ type cursor = T.cursor structure
 type ty = T.ty structure
 type unit_ = unit ptr
 
+(* The text of a string of libclang's, which is freed. *)
 let taken string =
   let text = F.c_string string in
   F.dispose_string string;
@@ -21,7 +22,7 @@ let unsaved name contents =
   let file = make T.unsaved in
   setf file T.unsaved_name (CArray.start name);
   setf file T.unsaved_contents (CArray.start contents);
-  (* Without the zero at the end. *)
+  (* [CArray.of_string] adds a zero at the end, which does not count. *)
   setf file T.unsaved_length
     (Unsigned.ULong.of_int (CArray.length contents - 1));
   file
@@ -41,7 +42,8 @@ let parse ?(others = []) ~args ~path text =
       (Unsigned.UInt.of_int (CArray.length unsaved))
       (Unsigned.UInt.of_int (T.detailed_record lor T.attributed_types))
   in
-  (* C has only had the addresses of these. *)
+  (* C has only had the addresses of these. This use of them after the call
+     keeps the garbage collector from freeing them during it. *)
   ignore (Sys.opaque_identity (args, starts, names, contents, unsaved));
   if Ctypes.is_null unit_ then None else Some unit_
 
@@ -51,6 +53,8 @@ type warning = { message : string; flag : string; place : place }
 
 let path_of file = taken (F.file_name file) |> Path.of_string
 
+(* C has no way to return several values, so [F.place] writes them to addresses
+   that it is given. *)
 let place_of location =
   let file = allocate (ptr void) null in
   let line = allocate uint Unsigned.UInt.zero in
@@ -164,7 +168,8 @@ let name cursor = taken (F.spelling cursor)
 let place cursor = place_of (F.location cursor)
 let type_ = F.cursor_type
 
-(* A token has the backslash and the end of the line that it follows. *)
+(* A macro can go on after a backslash at the end of a line. The token after it
+   then has the two in its text, and this takes them out. *)
 let without_line_splices text =
   let after_backslash text =
     match String.index_opt text '\n' with
@@ -222,7 +227,9 @@ let enum_type = F.enum_type
 let signed value = Z.of_int64 (Signed.LLong.to_int64 value)
 let unsigned value = Z.of_string (Unsigned.ULLong.to_string value)
 
-(* What a cursor evaluates to, if [read] can use it. *)
+(* What clang works out as the value of a cursor. [read] takes it from the
+   result by its [kind], which is an integer or a floating number, among
+   others. *)
 let evaluated cursor read =
   let result = F.evaluate cursor in
   if Ctypes.is_null result then None
@@ -277,7 +284,9 @@ let integers =
      ]
       : (int * Integer.t) list)
 
-(* Without the canonical type, which has lost what a pointee is marked with. *)
+(* Goes through typedefs and the like one by one. Clang can also give the type
+   at the end of them, the canonical one, but that has lost the `_Nonnull` of a
+   pointer inside it. *)
 let rec shape ty =
   let kind = getf ty T.ty_kind in
   let is other = kind = other in

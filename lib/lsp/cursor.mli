@@ -1,8 +1,65 @@
+(** Finds what the cursor of an editor is on.
+
+    Take the cursor on `sum` in this file, where `shape` is a module with
+    [type Point = struct { int x; int y; };] and `int sum(Point* p);`:
+
+    {v
+    module shape = #include "shape";
+
+    int area(shape::Point* p) {
+        auto copy = *p;
+        return shape::sum(p) + copy.x;
+    }
+    v}
+
+    The editor sends a line and a column, from 0. This is how they become a
+    symbol, and then what the editor shows:
+
+    {v
+      line 4, character 18
+             |   Text_pos.offset
+             v
+      offset 100 of the text
+             |   Cst.Node.token_at_offset
+             v
+      the token `sum`
+             |   is it the name in a declaration?       no
+             |   is it in a path?                       yes: `shape::sum`
+             |       is it before the last name?        no, so not a module
+             |       what does `Resolve` say of it?     the function `sum`
+             v
+      Symbol `sum` of the module `shape`
+             |
+             +--> Hover:       int sum(Point* )
+             +--> Definition:  shape.clm, line 1
+    v}
+
+    Other places in the file give:
+
+    {v
+    the cursor on           the subject
+    ----------------------  ---------------------------------------------
+    copy, on either line    Symbol of the variable
+    shape, in shape::sum    Module shape
+    #include, or "shape"    Module shape: a whole declaration of a module
+                            stands for it
+    x, in copy.x            nothing: which `x` it is needs the type of
+                            `copy`
+    return                  nothing
+    v} *)
+
 (** What a name stands for. *)
 type subject = Symbol of Symbol.t | Module of Modules.t
 
-type t = { span : Source.Span.t; subject : subject }
+type t = {
+  span : Source.Span.t;  (** the word that the cursor is on *)
+  subject : subject;
+}
 
 val at : Driver.analysis -> int -> t option
-(** The name at an offset of the root, or the one that ends there. Members and
-    cases, whose names need types, are not found. *)
+(** [at analysis offset] is the name at [offset] in the root of [analysis], or
+    the one that ends there, as an editor has the cursor behind a word that was
+    just typed.
+
+    It is [None] where there is no name, or one that could not be resolved.
+    Members and cases are not found, as their names need types. *)

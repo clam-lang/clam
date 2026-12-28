@@ -1,7 +1,9 @@
-(** The other programs that this one runs. *)
+(** Finds and starts the other programs that `clam` needs: `clamc`, `ninja`,
+    `git` and the program that it has built. *)
 
 val find : string -> Path.t option
-(** The path of a program on the `PATH`. *)
+(** [find name] is the path of the program called [name], in the first directory
+    of the `PATH` that has one. *)
 
 val start :
   Path.t ->
@@ -10,5 +12,6 @@ val start :
   stdout:Unix.file_descr ->
   stderr:Unix.file_descr ->
   int
-(** Start the program at a path, with its arguments after its name. The result
-    is its process id. *)
+(** [start program args ~stdin ~stdout ~stderr] starts the program at the path
+    [program] and does not wait for it. [args] are its arguments, without its
+    name. The result is its process id. *)

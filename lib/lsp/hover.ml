@@ -5,6 +5,9 @@ let pp_params ppf ({ params; is_variadic; _ } : Ty.signature) =
   Format.pp_print_string ppf
     (String.concat ", " (params @ if is_variadic then [ "..." ] else []))
 
+(* Each of the functions here gives a line of Clam, as `int EXIT_FAILURE =
+   1`. *)
+
 let constant name : Interface.constant -> string = function
   | Integer_constant { ty; value } ->
       Format.asprintf "%a %s = %a" Integer.pp ty name Z.pp_print value
@@ -50,7 +53,8 @@ let type_ types name (slot : Ty.slot) =
   in
   Format.asprintf "type %s = %s;" name definition
 
-(* [None] for a local type or enumerator, whose meaning [Check] does not give. *)
+(* [None] for a local type or enumerator, whose meaning [Check] does not
+   give. *)
 let symbol (analysis : Driver.analysis) symbol =
   let name = Token.spell_name (Symbol.name symbol) in
   let { Interface.values; types; _ } = analysis.types in

@@ -8,7 +8,8 @@ type kind =
   | Self_assignment
   | Endless_recursion
 
-(* What clang is asked for. *)
+(* What clang is asked for: only what is about the program and not about the way
+   that we write C. *)
 let options =
   [
     "-Wno-everything";
@@ -33,13 +34,17 @@ let kind_of_flag flag =
 
 (* What clang says *)
 
+(* An error in C that we made is a mistake in the compiler. *)
 let wrong_c ({ place; message; _ } : Clang.error) =
   failwith
     (Format.asprintf "clang cannot read line %d of the generated C: %s"
        place.line message)
 
-(* The directory is only there for clang, so that no file of the program can be
-   taken for `clam.h`. *)
+(* The warnings about the C, without those about the headers that it includes.
+
+   Clang is given the C and `clam.h` as files that do not exist, in a directory
+   that does not exist either. So no file of the program can be taken for
+   `clam.h`. *)
 let read configuration ~root ~header c =
   let directory = Path.(root / "clam-generated") in
   let path = Path.(directory / "module.c") in
@@ -56,6 +61,7 @@ let read configuration ~root ~header c =
 
 type found = { span : Span.t; kind : kind; text : string }
 
+(* From a line of the C to a part of the module. *)
 let locate source_map ({ message; flag; place } : Clang.warning) =
   match (Source_map.find ~line:place.line source_map, kind_of_flag flag) with
   | Some span, Some kind -> { span; kind; text = message }
@@ -64,8 +70,9 @@ let locate source_map ({ message; flag; place } : Clang.warning) =
         (Format.asprintf "clang warns about line %d of the generated C: %s [%s]"
            place.line message flag)
 
-(* Only what it says of a format is worth more than what we do: the types, or
-   which part of the format is wrong. *)
+(* The warning for all that clang says about one part of the source. [texts] is
+   that in its own words. They are only shown for a format, where they say more
+   than we do: the types, or which part of the format is wrong. *)
 let diagnostic span kind texts =
   match kind with
   | Format ->
@@ -85,6 +92,8 @@ let diagnostic span kind texts =
       Diagnostic.warning span "function always calls itself"
         ~label:"never returns"
 
+(* What was found, by the part of the source and the kind. A deferred statement
+   is in the C once for each exit, and clang warns about each copy. *)
 module About = Map.Make (struct
   type t = Span.t * kind
 

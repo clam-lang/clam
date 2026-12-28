@@ -1,3 +1,19 @@
+(* `clam`: creates, checks, builds and runs programs.
+
+     clam run main.clm
+         |
+         |  Driver.scan         the modules of the program
+         |  Build_plan.ninja    writes target/main/build.ninja
+         v
+       ninja                    runs `clamc` and `cc` for what has changed
+         |
+         |  print_warnings      those of every module
+         v
+       target/main/main         the program
+
+   `clam build` stops before the last step, and `clam check` runs only `clamc`.
+   Without a file, {!Project} finds the package that is meant. *)
+
 open Cmdliner
 
 (* What went wrong that no diagnostic says. *)
@@ -32,8 +48,15 @@ let find_tools () =
 
 (* Running ninja *)
 
-(* What ninja says itself when a command fails: the output, the command and that
-   it stopped. The rest is what the commands print. *)
+(* The lines that ninja prints itself when a command fails, among those that the
+   commands print:
+
+     FAILED: [code=2] target/main/...  Command_next
+     clamc -g main.clm -o ...          the command, which is one line
+     error: mismatched types           Printed
+     ninja: build stopped: ...         Of_ninja
+
+   A user has no need of the first two and the last. *)
 type line = Command_next | Of_ninja | Printed
 
 let classify line =
@@ -44,7 +67,8 @@ let classify line =
 (* How much of what ninja says is shown. *)
 type detail = Only_errors | Each_step
 
-(* Each line as it comes. *)
+(* Prints what comes from ninja, each line as it comes, until there is no
+   more. *)
 let rec print_output detail channel =
   match In_channel.input_line channel with
   | None -> ()
@@ -55,6 +79,8 @@ let rec print_output detail channel =
       | Only_errors, Of_ninja -> ());
       print_output detail channel
 
+(* Runs ninja on the file [manifest] and waits for it. `-k 0` has it go on after
+   an error, so that the errors of every module are reported. *)
 let run_ninja ninja ~manifest ~targets ~jobs ~detail =
   let jobs = Option.to_list jobs |> List.map (Format.asprintf "-j%d") in
   let quiet =
@@ -111,8 +137,8 @@ let print_warnings plan =
 (* How far a program is built. *)
 type goal = Check | Executable
 
-(* The path of the executable, if there are no errors. It is only made if that
-   is the goal. *)
+(* Builds the program whose root is [file]. The result is the path of the
+   executable, if there are no errors. It is only made if that is the goal. *)
 let build goal tools { options; build_dir; jobs; detail } ~output ~name file =
   let build_dir =
     Option.value build_dir ~default:Path.(of_string "target" / name)
