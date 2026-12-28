@@ -76,7 +76,7 @@ let package_name ~name directory =
   Manifest.Name.of_string text |> Option.to_result ~none:(Invalid_name text)
 
 let write_main directory =
-  let path = Path.join directory Project.main_file in
+  let path = Project.main_file_in directory in
   if not (Fs.exists path) then (
     Option.iter Fs.make_directory (Path.parent path);
     Fs.write path hello)
@@ -91,7 +91,7 @@ let init ~name directory =
     write_main directory;
     let* () = make_repository directory in
     ignore_target directory;
-    Fs.write manifest (Manifest.print { package = { name } });
+    Fs.write manifest (Manifest.print { name });
     Ok name
 
 let create ~name directory =

@@ -2,4 +2,4 @@
  (name manifest)
  (flags
   (:standard -open Stdx))
- (libraries stdx otoml))
+ (libraries stdx fs otoml))

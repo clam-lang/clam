@@ -1,4 +1,4 @@
-(** `clam.toml`, which describes a package. *)
+(** `clam.toml`, which describes a package or a workspace. *)
 
 module Name : sig
   type t
@@ -10,12 +10,19 @@ module Name : sig
 
   val rule : string
   (** What a name may be, for people. *)
+
+  module Map : Map.S with type key = t
 end
 
 type package = { name : Name.t }
 
-type t = { package : package }
+type workspace = {
+  members : Path.t list;
+      (** the directories of its packages, each below that of the file *)
+}
+
 (** Each record is a table of the file, and each field is a key in it. *)
+type t = Package of package | Workspace of workspace
 
 type error
 
@@ -27,5 +34,5 @@ val file_name : string
 val parse : string -> (t, error) result
 (** Read the text of a manifest. *)
 
-val print : t -> string
-(** The text of a manifest that {!parse} reads as the same. *)
+val print : package -> string
+(** The text of a manifest that {!parse} reads as the same package. *)
