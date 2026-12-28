@@ -32,6 +32,14 @@ Clam is a successor to C23 with an OCaml-style module system. The compiler is wr
 - The grammar is context free (`DESIGN.md`, "Parsing"). The parser never asks whether a name is a type. Where the spec says name resolution decides, the tree carries both readings.
 - **Names are precise.** A name says exactly what the thing does or is, and is clear where it is used without its comment. Name a function for its effect, not for where it is used: `drop_outer_restrict`, not `value` or `read_type`. Short is fine where the module, the arguments or the type make it clear, as in `record output span` for a private helper. What is exported, or used far from where it is defined, needs more. A vague name is wrong at any length.
 - **Don't name something with a keyword and an underscore**, such as `module_`. Say what it holds: `module_id` for a `Module_id.t`, `names` for the `Modules.t` of a module. (`mod` is a keyword of OCaml too.) What stands for the construct of that name keeps it, such as `then_` of an `if`.
+- **A doc comment is for a reader who has only the `.mli`.** `lib/check/flow.mli` is an example.
+  - A module opens with what it is for. If it keeps state or its functions are used together, a small Clam program follows, with what the module does at each step.
+  - The doc of a function opens with the call and names every positional argument, `[close st m kind] closes the node opened at [m], as a [kind].`, and then uses those names. No `@param`.
+  - It is made of whole sentences that make sense alone. Not "The same, for a tag" or "Of such elements": repeat what is meant.
+  - What the function does comes first, then the edge cases: when it is `None`, when it raises, what it reports, and what must hold before the call.
+  - Where a label says it, use a label and not prose. Two positional arguments of one type that can be swapped by mistake get labels, as `~from` and `~into`.
+  - Leave the doc out only when the name and the type leave nothing to ask, as for `equal`, `to_string` and `at_eof`.
+  - Read the implementation before writing the doc, and change the doc in the commit that changes what the function does.
 - Don't identify things by strings. A definition is a symbol with an id, compared by id. Strings are for text shown to people.
 - Match on your own variants exhaustively, without a `_ ->` arm where you can, so a new constructor is a compile error wherever it needs a decision. FIRST and recovery sets over token kinds are the exception.
 - Use a `bool` only for something with exactly two states. Prefer a labelled argument or a two-constructor variant to a bare `true` at a call site.
