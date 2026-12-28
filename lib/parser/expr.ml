@@ -306,8 +306,10 @@ module Make (T : Grammar_intf.TYPES) = struct
   and right_operand st level =
     nested st ~too_deep:(fun () -> skip_element st) (fun () -> expr_at st level)
 
-  and unary st =
-    nested st ~too_deep:(fun () -> skip_element st) (fun () -> operand st)
+  and unary st = nested_operand st (fun () -> operand st)
+
+  and nested_operand st read =
+    nested st ~too_deep:(fun () -> skip_element st) read
 
   and operand st =
     match nth st 0 with
@@ -435,7 +437,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   (* `(e)`, or the type of a compound literal, `(T){ ... }`, or of a cast *)
   and paren st =
     match nth st 1 with
-    | Token.Ident _ -> paren_name st
+    | Token.Ident _ -> paren_name st ~shown:false
     | k when type_only_first k -> paren_type st
     | _ -> paren_expr st
 
@@ -460,19 +462,29 @@ module Make (T : Grammar_intf.TYPES) = struct
 
   (* What is in the parentheses starts with a name. A type there that is
      also an expression is a type only before `{`, and before what only a
-     cast would have after it. *)
-  and paren_name st =
+     cast would have after it. [shown] says that this is known to be there. *)
+  and paren_name st ~shown =
     match Lookahead.type_before st (position st + 1) ~stop:closes_paren with
     | Some { shape = Type_only; stop = _ } -> paren_type st
     | Some { shape = Name_like | Call_like; stop } ->
-        if shows_type st (stop + 1) then paren_neutral st else paren_expr st
+        if shown || shows_type st (stop + 1) then paren_neutral st ~stop
+        else paren_expr st
     | None -> paren_expr st
 
-  and paren_neutral st =
+  (* [shows_type] holds for what is after the `)` at [stop]. *)
+  and paren_neutral st ~stop =
     let first = position st in
     let m = open_ st in
     bracketed st T.type_or_expr_node;
-    after_paren_type st m ~first
+    if position st = stop + 1 && at st Token.LParen then (
+      ignore (shown_operand st);
+      close st m C.ECast)
+    else after_paren_type st m ~first
+
+  (* The `(U)x` of `(T)(U)x`. What showed that `(T)` is a cast shows the same
+     of `(U)`, so a chain of casts is looked at once and not from each cast. *)
+  and shown_operand st =
+    nested_operand st (fun () -> postfix st (paren_name st ~shown:true))
 
   and after_paren_type st m ~first =
     let parens = { first; last = position st } in
