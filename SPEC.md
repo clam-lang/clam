@@ -230,7 +230,7 @@ Enumerations are C23's, with or without a fixed underlying type, but are written
 
 `type` (section 3) gives a name to a type and never creates one. Replacing a name with the type it stands for never changes the meaning of a program. Whether two types are the same depends on how each is written.
 
-- Structural: `T*`, `T?`, `T[]`, `T[N]`, `R(P)*` and `const T`. Two of these are the same type when they have the same form and their parts are the same.
+- Structural: `T*`, `T?`, `T[]`, `T[N]` and `R(P)*`. Two of these are the same type when they have the same form and their parts are the same. The qualifiers of what a pointer or a slice points to are a part of its type: `const int*` and `int*` differ. Those of a variable or a member are not a part of the type of its value.
 - Generative: `struct { ... }`, `union { ... }`, `enum { ... }` and `enum union { ... }`. Each body in the source is a type different from every other, whatever its members.
 
 The identity of a generative type is the position of its body in the source, together with the module arguments of every functor that encloses it, the type arguments of the definition it belongs to, and, for a body in a module type, the module ascribed to it. Applying one functor to the same arguments twice therefore gives the same types.

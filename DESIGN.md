@@ -274,7 +274,7 @@ type Node = struct { int value; Node*? next; };   // recursive, no forward decla
 
 `type` is always an alias. It names whatever type the right-hand side denotes and never creates one. This is an axiom: replacing an alias with the type it names never changes what a program means. Whether two types are the same depends on the kind of type expression:
 
-- **Structural**: `T*`, `T*?`, `T[]`, `T[4]`, `R(A)*`, `const T`. Two of these are the same type when their parts are the same.
+- **Structural**: `T*`, `T*?`, `T[]`, `T[4]`, `R(A)*`. Two of these are the same type when their parts are the same. `const` is not a type of its own: it belongs to a place, or to what a pointer or a slice points to, where it is a part of that type, so `const int*` and `int*` differ.
 - **Generative**: `struct { ... }`, `union { ... }`, `enum { ... }`, `enum union { ... }`. Each body written in the source is a new type, distinct from every other, whatever its members are.
 
 ```c
