@@ -1,6 +1,6 @@
 # C backend and driver
 
-The backend takes the Core of one module and writes one file of C. The driver is what surrounds it, and all the other phases: it reads the files, runs the phases in order and collects what they report.
+The backend takes the Core of one module, as [Mono](mono.md) leaves it, and writes one file of C. The driver is what surrounds it, and all the other phases: it reads the files, runs the phases in order and collects what they report.
 
 ```
     Core.t                C_backend.emit                C23, as text
@@ -17,7 +17,7 @@ The C is for a debug build, in which a failed check stops the program. The two r
 
 ## A program on its way through
 
-[lower.md](lower.md) follows this function to its Core:
+[lower.md](lower.md) follows this function to its Core, and `Mono` has nothing to change in it:
 
 ```c
 int first_over(int[] xs, int limit) {
@@ -115,6 +115,7 @@ C reads a file from top to bottom, which gives the order:
 
 - The first lines say that the file is generated, and from what. They turn `clang-format` off.
 - C's `main` calls that of the module, with a slice of `argv` if it takes one.
+- A module that is made from another one, as by `module s : Shape = shape;`, has nothing in the C. `Mono` has put `shape::sum` where the Core had `s::sum`.
 
 ## Every name is made from the module's path
 
@@ -563,6 +564,7 @@ Every phase is a function from values to values. The driver does what is left: i
 - `Driver.compile` checks one module and gives its C. That of the program's root ends with C's `main`.
 - `Driver.runtime` is the C that a program needs once, and `Driver.header` is `clam.h`, which both include.
 - Nothing here runs the C compiler, except to ask where it looks for headers: `cc -E -v`, when a module has to do with C headers. [architecture.md](architecture.md) says why.
+- `-fverify-intermediate-code` runs `Core_check` two times, after `Lower` and after `Mono`. So it says which of the two made a mistake.
 
 ## Clang's warnings are shown in the module
 

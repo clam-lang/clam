@@ -120,6 +120,7 @@ error: cannot dereference a pointer that may be null
 - the type of each function and variable, and its linkage
 - what each `type` stands for
 - the members of each struct, and the enumerators of each enum
+- what a module that was given a module type is made from (`realized`). It is for [Mono](mono.md) and not for `Check`. It is empty for now, as an ascription is not implemented.
 
 `Interface.Elaborate` is the part that turns a written type into a `Ty.t`. It reports the types that are not implemented. `Check` uses it too, for the types in function bodies.
 
@@ -145,7 +146,7 @@ error: type is defined as itself
     │           ^ refers to the type being defined
 ```
 
-A module type and the file around it can need each other's types in the same way. So the file is first taken apart (`parts`): a scope for the file, one for each module type in it, and a refinement for each `S<N = T>`. The definitions of all of them are in the one map. `Elaborate.in_scope` gives an elaborator that sees other names and shares what is known of the bodies.
+A module type and the file around it can need each other's types in the same way. So the file is first taken apart (`parts`): a scope for the file, one for each module type in it, and a refinement for each `S<N = T>`. The definitions of all of them are in the one map. `Elaborate.in_module_type` gives an elaborator that sees other names and shares what is known of the bodies.
 
 ### A name for a type is not a type of its own
 
@@ -314,6 +315,24 @@ error: the size of `Stack` is not known
     = help: use it behind a pointer: `Stack*`
 ```
 
+An abstract type of a module type has no `.clm` that knows it, so the note is another one. `Symbol.owner` tells the two apart:
+
+```c
+module type Ord {
+    type Key;
+    type Pair = struct { Key first; };
+}
+```
+
+```
+error: the size of `Key` is not known
+    ┌─ main.clm:3:26
+  3 │      type Pair = struct { Key first; };
+    │                           ^^^ abstract type
+    = note: the module type does not say what it is
+    = help: use it behind a pointer: `Key*`
+```
+
 ### C passes no array by value
 
 Clam does, so what is shared with C needs a check. It comes in two steps:
@@ -357,6 +376,8 @@ module type Ints = Ord<Key = int>;
 - The members of a body in an instance are made when those of all the written ones are known (`Elaborate.instantiate`).
 
 Here `Key*` becomes `int*`, and the `Pair` of `Ints` is another struct, with two `int*` in it.
+
+No value has the type `Pair` of `Ord` or of `Ints`, only one of a module that has this module type. So the bodies of a module type have the owner `Module_type`, and `Lower` leaves them out of Core.
 
 ### What the machine and the prelude give
 

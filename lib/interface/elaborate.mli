@@ -118,7 +118,10 @@ val in_module_type :
   t
 (** [in_module_type t ~name ~tag ~declare] is for the types in a module type of
     the same file, which see other names. It shares the bodies with [t]: what
-    either has seen, the other knows, and [finish] of one is [finish] of both. *)
+    either has seen, the other knows, and [finish] of one is [finish] of both.
+
+    A struct or an enum that is written there gets the owner
+    [Symbol.Owner.Module_type], where one that [t] reads gets [File]. *)
 
 (** {1 Types}
 
@@ -204,10 +207,18 @@ val definition_of_abstract : t -> name:string -> Ast.type_ -> Ty.slot
 
 val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
 (** [incomplete t ty] is the error to give where [ty] needs a size and has none:
-    an abstract type of another module, or a struct that a C header only
-    declares. It is [None] if [ty] has a size.
+    an abstract type, or a struct that a C header only declares. It is [None] if
+    [ty] has a size.
 
     {v error: the size of `Stack` is not known v}
+
+    The note in it says who knows the size. That depends on the
+    {!Symbol.Owner.t} of the abstract type:
+
+    {v
+    type Stack;  in stack.clmi        only `stack.clm` knows its definition
+    type Key;    in a module type     the module type does not say what it is
+    v}
 
     It is also [None] for a struct whose members are still waiting. That has a
     size, though nobody knows it yet. *)

@@ -52,7 +52,11 @@
 
     A type needs both a symbol and a body. After `type Pixel = Point;` there are
     two symbols, [Pixel] and [Point], and one body, so they are the same type.
-*)
+
+    A symbol and a body also have an {!Owner}: whether they are from the top
+    level of the file, from a module type in it, or from a module that was given
+    a module type. It says where something is from and not what it is, so it is
+    not an id, and two symbols are compared without it. *)
 
 module Module_id = Module_id
 module Instance_id = Instance_id
@@ -62,15 +66,18 @@ module Owner = Owner
 type t
 
 val make : ?owner:Owner.t -> Module_id.t -> index:int -> string -> t
-(** [make module_id ~index name] is the definition with this [index] in
-    [module_id]. No other definition of [module_id] can have the same index, as [name] is not
-    looked at when two symbols are compared. *)
+(** [make ?owner module_id ~index name] is the definition with this [index] in
+    [module_id]. No other definition of [module_id] can have the same index,
+    also if it has another [owner], as neither [owner] nor [name] is looked at
+    when two symbols are compared. [owner] is [File] if it is left out. *)
 
 val module_id : t -> Module_id.t
-(** [module_id t] is the module that holds the definition, which is not always the
-    one that uses it. *)
+(** [module_id t] is the module that holds the definition, which is not always
+    the one that uses it. *)
 
 val owner : t -> Owner.t
+(** [owner t] is what the definition is in, inside its module. For the [Key] of
+    [module type Ord { type Key; }] it is [Module_type]. *)
 
 val name : t -> string
 (** [name t] is the name as it was written, for messages. *)

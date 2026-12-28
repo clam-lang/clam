@@ -43,16 +43,46 @@ module Types = struct
     symbol_of : Symbol.t Symbol.Map.t;  (** of functions and variables *)
     body_of : Symbol.Body_id.t Symbol.Body_id.Map.t;
   }
-  (** What the names and bodies of the modules that are given a module type, as
-      by [module m : S = a;], are in the modules that they are made from. Those
-      can be such modules too. *)
+  (** What the names and bodies of the modules that are given a module type are
+      in the modules that they are made from. For
+
+      {v
+      // ints.clmi
+      type Item = int;
+      type Pair = struct { int a; };
+      Item* first();
+
+      // main.clm
+      module ints = #include "ints";
+      module type List {
+          type Item;
+          type Pair = struct { int a; };
+          Item* first();
+      }
+      module m : List = ints;
+      v}
+
+      that of `main` has
+
+      {v
+      type_of      m::Item    ->   int
+      symbol_of    m::first   ->   ints::first
+      body_of      m::Pair    ->   ints::Pair      the structs, by their bodies
+      v}
+
+      `Check` does not look at it, as `m::Item` is not known to be an `int`. It
+      is for `Lower.realized`, and so for `Mono`. The module on the right can be
+      one like `m` too, and then it has entries of its own.
+
+      `module m : List = ints;` is still reported as not implemented. So all
+      three are always empty for now. *)
 
   type t = {
     values : value Symbol.Map.t;  (** the functions, variables and constants *)
     types : Ty.slot Symbol.Map.t;  (** what each named type stands for *)
     structs : Ty.structs;
     enums : Ty.enums;
-    realized : realized;
+    realized : realized;  (** for `Mono`, and empty for now *)
   }
   (** What the names at a module's top level are, by symbol, with the members of
       the structs in them and the enumerators of the enums. For

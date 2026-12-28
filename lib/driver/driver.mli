@@ -32,6 +32,10 @@
           |
       Core_check                 only if asked for: a mistake in the compiler
           |
+      Mono                       puts what a module is made from in its place
+          |
+      Core_check                 once more, only if asked for
+          |
       C_headers.check_compatible C headers that cannot be in one C file
           |                                  ... [check] and [lower] end here
           |
@@ -119,7 +123,8 @@ type options = {
   include_paths : Path.t list;  (** `-I`: where C headers are looked for *)
   defines : string list;  (** `-D`: macros defined before every C header *)
   verify : bool;
-      (** whether to run {!Core_check}, and raise if the types do not agree *)
+      (** whether to run {!Core_check} after `Lower` and after `Mono`, and raise
+          if the types do not agree *)
   line_directives : bool;
       (** `-g`: whether the C has `#line`, so that a debugger shows the module
       *)
@@ -197,7 +202,8 @@ type lowered = {
 
 val lower : options -> Path.t -> (lowered outcome, failure) result
 (** [lower options path] checks the module in the [.clm] at [path] and makes
-    Core of it, the small language that the compiler has between Clam and C. *)
+    Core of it, the small language that the compiler has between Clam and C. It
+    is as `Mono` leaves it, which is what [compile] makes C of. *)
 
 (** Whether a module is the one with the `main` that a program starts at. *)
 type role = Module | Root

@@ -276,7 +276,27 @@ It is read as an interface is, with a scope around it (`around`) for the names o
 - `written` has the module types of a file by their offset, as `Interface` goes through the syntax again to read the types in them.
 - `S<N = T>` is an instance of `S` (`instantiate`): every name in it has a symbol of its own, and `N` is complete. `Interface` gives each symbol its type, from that of the symbol in `S` that has the same name.
 - The body of a struct or an enum is a type of its own in each instance, so a `Body_id` has the `Instance_id` of the one that it is from. `has_body` tells whether a body is the module type's own.
+- The symbols and bodies of a module type have another owner than those of the file: `Module_type` and not `File` ([owner.mli](../../lib/symbol/owner.mli)). `Lower` and some messages need to know that. It is not a part of what makes two symbols equal.
 - An alias, `module type A = B;`, is the same `Modules.t`.
+
+### No module is given a module type yet
+
+An ascription is parsed, and reported here:
+
+```c
+module shape = #include "shape";
+module type Shape { int area(int side); }
+module s : Shape = shape;
+```
+
+```
+error: module types are not implemented yet
+    ┌─ main.clm:3:1
+  3 │  module s : Shape = shape;
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^ 
+```
+
+`s` is then `Unknown`, so its uses are not reported. The owner `Module` is for what such a module will have, and nothing has it so far. [mono.md](mono.md) shows what becomes of it in the end.
 
 ## A mistake is reported once
 
@@ -303,7 +323,7 @@ What is still to come ([architecture.md](architecture.md), "Order of work") is r
 
 ## Where to look
 
-1. `lib/symbol/symbol.mli`: what a symbol is.
+1. `lib/symbol/symbol.mli`: what a symbol is, with `body_id.mli`, `instance_id.mli` and `owner.mli` beside it.
 2. `lib/modules/modules_intf.ml`: the result, and how a path is looked up. `modules.mli` only includes it.
 3. `declarations` in `lib/modules/modules.ml`: the two passes.
 4. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes.

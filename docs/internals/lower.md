@@ -14,6 +14,8 @@
 
 It is given only modules with no errors, and raises on `Typed.Invalid`, which stands for something that was reported.
 
+The Core goes to [Mono](mono.md) next, and from there to the [backend](backend.md).
+
 ## A program on its way through
 
 This function gives by how much the first number over a limit is over it:
@@ -911,6 +913,44 @@ int f(int(stack::Stack)* unused) {
 
 The type is a `Core.Abstract`, with the symbol that it has in `stack`. A value can only be a pointer to one. But `unused` points to a function that takes one by value, and that is allowed, as nothing here calls it.
 
+## What a module type gives a module is left for `Mono`
+
+```c
+module type Output {
+    int puts(const char* text);
+}
+module out : Output = other;
+```
+
+Say `other` is a module that has a `puts`. This is not implemented yet: `Modules` rejects the last line. But `Lower` is ready for it.
+
+- `out::puts` can be C's or be written in Clam, and only the module `other` says which. So `Lower` uses every function and variable of such a module as one of Clam's, also if the module type says `extern` (`State.global_of`).
+- `Lower.realized` says what each of them really is, in the types and names of Core. [mono.md](mono.md) shows what `Mono` does with that.
+- `Lower.run` leaves out the structs that are written in a module type, as no value has one for its type.
+
+The last one can be seen today. This module has three structs, and its Core has one:
+
+```c
+module type Ord {
+    type Key;
+    type Pair = struct { Key* first; Key* second; };
+    int compare(Pair* pair);
+}
+module type Ints = Ord<Key = int>;
+type Own = struct { int n; };
+int read(Own own) {
+    return own.n;
+}
+```
+
+```
+type Own = struct { int; };
+
+int read(Own own) {
+  return own.n;
+}
+```
+
 ## The value of a module's variable is not computed
 
 There are no statements before the program starts. So the value is one `Core.static`, the only value in Core that can have others inside it. It is made from what `Check.Constant.eval` found (`Constant.static` in this library).
@@ -982,7 +1022,7 @@ A statement has as its span the innermost expression or statement of the program
 
 ## Where to look
 
-[lower.mli](../../lib/lower/lower.mli) is the only module that others see. It has the functions, the variables and the imports of a module. The others are listed so that each uses only the ones above it:
+[lower.mli](../../lib/lower/lower.mli) is the only module that others see. It has the functions, the variables and the imports of a module, and the table for `Mono`. The others are listed so that each uses only the ones above it:
 
 | Module | What it does |
 |---|---|

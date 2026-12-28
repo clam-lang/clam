@@ -130,7 +130,7 @@ val emit :
     that a debugger shows the module and not the C. With an [entry_point], C's
     `main` is at the end.
 
-    It raises if [core] is not what [Lower] makes. *)
+    It raises if [core] is not what [Lower] and [Mono] make. *)
 
 val compiler_flags : string list
 (** The options that the C compiler must have for this C. They have the version

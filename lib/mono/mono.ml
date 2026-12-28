@@ -12,6 +12,18 @@ and real_global =
   | Clam_symbol of Symbol.t
   | C_global of { global : Core.global; header : C_include.entity option }
 
+(* [body] and [resolved] follow the table to its end. With `t` made from `s` and
+   `s` from `shape`:
+
+     resolved t::sum
+       Clam_symbol s::sum         there is more
+       resolved s::sum
+         Clam_symbol shape::sum   there is more
+         resolved shape::sum
+           nothing in the table   Native shape::sum, with no header
+
+   If `shape` has `sum` from a C header, [s::sum] is a [C_global] in the table,
+   with the name in C and the header. The way ends there. *)
 let rec body t id =
   match Body_id.Map.find_opt id t.body_of with
   | Some other -> body t other
@@ -31,6 +43,10 @@ let global t = function
     global ->
       global
 
+(* [Core_map] does not go through what [abstract] gives it, so this does. Say
+   `t::Item` is an `s::Item*`, and `s::Item` is an `int`:
+
+     t::Item   ->   s::Item*   ->   int* *)
 let rec mapper t : Core_map.mapper =
   let abstract symbol =
     match Symbols.find_opt symbol t.type_of with
@@ -39,7 +55,8 @@ let rec mapper t : Core_map.mapper =
   in
   { abstract; body = body t; global = global t }
 
-(* What stands for another one is not there any more. *)
+(* What stands for another one is left out, as nothing names it any more. The
+   other one is there already: a module has every struct that it sees. *)
 let adts t adts =
   adts
   |> Body_id.Map.filter (fun id _ -> not (Body_id.Map.mem id t.body_of))
@@ -48,7 +65,16 @@ let adts t adts =
 let global_of_import = function
   | Import_function (global, _) | Import_variable (global, _) -> global
 
-(* Two modules can be made from one, and a header declares its own. *)
+(* The declarations that are still needed. Of `shape`, from which both `s` and
+   `t` are made, and a `puts` of a header:
+
+     import s::sum               shape::sum       kept
+     import t::sum               shape::sum       there already
+     import shape::sum           shape::sum       there already
+     import s::puts              header::puts     the header declares it
+
+   A [C_symbol] can be there twice, which C allows. Two modules that declare the
+   same `extern` function give that without [Mono] too. *)
 let imports t imports =
   let add (declared, imports) import =
     match global_of_import import with

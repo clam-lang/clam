@@ -19,8 +19,8 @@ val create :
   text:string ->
   next_index:int ->
   shared
-(** [create module_ ~interface ~structs ~text ~next_index] is for the module
-    [module_], before anything of it is lowered. [interface] has the
+(** [create module_id ~interface ~structs ~text ~next_index] is for the module
+    [module_id], before anything of it is lowered. [interface] has the
     declarations that it sees, and [structs] every struct, union and enum union
     that its types name. [text] is its source, and [next_index] the first index
     that none of its symbols has, for the ones that {!new_array} makes. *)
@@ -66,7 +66,12 @@ val bind : t -> Symbol.t -> Core.slot -> Core.local
 
 val global_of : Symbol.t -> Interface.value -> Core.global
 (** [global_of symbol value] is what Core calls [symbol], declared as [value],
-    which is not a local. It raises for a constant, which has no address. *)
+    which is not a local. It raises for a constant, which has no address.
+
+    A function or variable of a module that was given a module type is always a
+    [Native] one, also if the module type declares it `extern`. What it really
+    is comes from the module that it is made from, and {!Mono} puts that there.
+*)
 
 (** Each of the next four looks up a name that is not a local, and records that
     the module uses it, for {!used}. They raise if [symbol] has no declaration.

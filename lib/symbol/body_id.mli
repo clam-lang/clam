@@ -49,24 +49,29 @@ val make :
   start:int ->
   name:string option ->
   t
-(** [make module_id origin ~start ~name] is the body whose first token, such as
-    `struct`, is at the offset [start] of that file of [module_id]. [name] is the
-    one that a `type` gives it. *)
+(** [make ?owner module_id origin ~start ~name] is the body whose first token,
+    such as `struct`, is at the offset [start] of that file of [module_id].
+    [name] is the one that a `type` gives it. [owner] is [Module_type] for a
+    body in a module type, and [File] if it is left out. *)
 
 val instantiate : t -> Instance_id.t -> owner:Owner.t -> t
-(** [instantiate t instance] is the type that [instance] has for [t], a body in
-    the module type that it was made from. Its [module_id] is the one that made
-    the instance. The other parts stay those of [t], also where [t] is of an
-    instance itself. *)
+(** [instantiate t instance ~owner] is the type that [instance] has for [t], a
+    body in the module type that it was made from. Its [module_id] is the one
+    that made the instance, and its [owner] is [owner]. The other parts stay
+    those of [t], also where [t] is of an instance itself. *)
 
 val module_id : t -> Module_id.t
-(** [module_id t] is the module that the type belongs to. For one of an instance,
-    it is the module that made the instance, and the body can be written in
-    another. *)
+(** [module_id t] is the module that the type belongs to. For one of an
+    instance, it is the module that made the instance, and the body can be
+    written in another. *)
 
 val origin : t -> origin
-val owner : t -> Owner.t
 (** [origin t] is the file that the body is written in. *)
+
+val owner : t -> Owner.t
+(** [owner t] is what the type belongs to, inside its module. For `Pair` above
+    it is [Module_type], in `Ord` and in both instances. [Lower] leaves such a
+    type out of Core. *)
 
 val instance : t -> Instance_id.t option
 (** [instance t] is the instance that the type is from, or [None] if it is from
@@ -79,6 +84,9 @@ val name : t -> string option
 (** [name t] is the name that a `type` gives the body, for messages. *)
 
 val equal : t -> t -> bool
+(** [equal a b] is whether [a] and [b] are one type: whether their module, file,
+    offset and instance are the same. The name and the owner do not count. *)
+
 val compare : t -> t -> int
 
 module Map : Map.S with type key = t

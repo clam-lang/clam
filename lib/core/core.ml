@@ -1,5 +1,6 @@
 (** A small typed language between the typed tree and the C. `Lower` makes it,
-    {!Core_check} can check it, and `C_backend` writes it as C.
+    `Mono` puts what a module is made from in its place, {!Core_check} can check
+    it, and `C_backend` writes it as C.
 
     Core has no sugar and is flat: a statement does one thing, with values that
     are already there. So the order of the statements is the order in which
