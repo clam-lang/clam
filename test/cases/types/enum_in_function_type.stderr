@@ -1,0 +1,31 @@
+error: the name `B` is declared multiple times
+    ┌─ enum_in_function_type.clm:2:17
+  1 │  type F = enum { A, B }(int);
+    │                     - previous declaration of `B` here
+  2 │  type G = enum { B, C }(int);
+    │                  ^ `B` redeclared here
+error: an `enum` body in the type of a parameter, a result, or an operand is not implemented yet
+    ┌─ enum_in_function_type.clm:3:21
+  3 │  type Of_param = int(enum { D });
+    │                      ^^^^^^^^^^ 
+error: mismatched types
+    ┌─ enum_in_function_type.clm:4:9
+  4 │  int a = A;
+    │          ^ expected `int`, found `enum { ... }`
+    = help: write the conversion: `(int)(...)`
+error: an `enum` body in the type of a parameter, a result, or an operand is not implemented yet
+    ┌─ enum_in_function_type.clm:6:11
+  6 │  int param(enum { E }(int)* p) { return 0; }
+    │            ^^^^^^^^^^^^^^^^ 
+error: an `enum` body in the type of a parameter, a result, or an operand is not implemented yet
+    ┌─ enum_in_function_type.clm:7:1
+  7 │  enum { H }(int)*? result() { return nullptr; }
+    │  ^^^^^^^^^^^^^^^^^ 
+error: cannot find `D` in this scope
+    ┌─ enum_in_function_type.clm:10:14
+ 10 │      auto d = D;
+    │               ^ not found in this scope
+error: cannot find `I` in this scope
+    ┌─ enum_in_function_type.clm:12:14
+ 12 │      auto i = I;
+    │               ^ not found in this scope

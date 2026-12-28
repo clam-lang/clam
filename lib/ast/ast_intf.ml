@@ -931,8 +931,9 @@ module type TYPE_VIEWS = sig
         }
         v}
 
-        An `enum` body in a function type, a type argument or a `typeof` is not
-        among them. *)
+        The result of a function type is looked into, as in
+        [type F = enum { A, B }(int);]. An `enum` body in a parameter, a type
+        argument or a `typeof` is not among them. *)
   end
 
   (** A type made of keywords. `unsigned long long` has three. *)

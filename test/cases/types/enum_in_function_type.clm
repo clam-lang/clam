@@ -1,0 +1,14 @@
+type F = enum { A, B }(int);
+type G = enum { B, C }(int);
+type Of_param = int(enum { D });
+int a = A;
+
+int param(enum { E }(int)* p) { return 0; }
+enum { H }(int)*? result() { return nullptr; }
+
+int main() {
+    auto d = D;
+    { enum { I }(int)*? none = nullptr; }
+    auto i = I;
+    return 0;
+}

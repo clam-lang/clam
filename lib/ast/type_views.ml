@@ -303,8 +303,9 @@ module Type = struct
         enumerators_of (Ty_enum_union.members u)
     | Ty_specifier
         (Spec_basic _ | Spec_name _ | Spec_tag _ | Spec_typeof _ | Spec_error _)
-    | Ty_function _ ->
+      ->
         []
+    | Ty_function { result = inner; _ }
     | Ty_qualified { ty = inner; _ }
     | Ty_pointer { pointee = inner; _ }
     | Ty_optional { inner; _ }
