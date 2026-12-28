@@ -6,6 +6,14 @@ open State
 let use operand : Core.rvalue = Use operand
 let constant_value value : Core.rvalue = Use (Constant value)
 
+(* From the outside in. For a struct with an array in it, as in
+   `{ .side = a, .at = { b, 0 }, .kind = 1 }`, the parts become temporaries:
+
+   {v
+     int[2] %2 = (int[2]){b, 0};
+     struct@40 %3 = (struct@40){.side = a};     an anonymous union
+     Shape %4 = (Shape){1, %3, %2};
+   v} *)
 let rec laid_out st values : Typed.layout -> Core.rvalue Build.t = function
   | Value_at index -> pure (use values.(index))
   | Struct_of (id, parts) ->
@@ -63,7 +71,12 @@ let retyped st into value =
       Core.Aggregate (Build.slice ~element ~pointer ~length)
   | _ -> pure (Core.Cast (into, value))
 
-(* The type can have a `const` that is on a local, which Core leaves out. *)
+(* The type can have a `const` that is on a local, which Core leaves out:
+
+   {v
+     const int y = x;            int* %3 = &y;
+     auto p = &y;                p = (const int* )%3;
+   v} *)
 let address_of st place ~as_ =
   let address : Core.rvalue = Address_of place in
   if Core_type.of_rvalue address = as_ then pure address
@@ -109,6 +122,8 @@ let arith st (t : Ty.t) op lhs rhs ~at : Core.rvalue =
         { op = floating_operator op; ty = floating_type t; lhs; rhs }
   | _ -> Arith { op; ty = integer_type t; lhs; rhs; at = position st at }
 
+(* A floating number is not subtracted from zero, as that loses the sign of a
+   zero: `0.0 - 0.0` is `0.0` and not `-0.0`. *)
 let negate st (t : Ty.t) value ~at : Core.rvalue =
   match t with
   | Floating ty -> Floating_negate (ty, value)
@@ -130,7 +145,8 @@ let check st kind (t : Ty.t) value ~limit ~at : Core.rvalue =
   Check_position
     { kind; ty = integer_type t; value; limit; at = position st at }
 
-(* Optional pointers are pointers here, and a null is of every type. *)
+(* Optional pointers are pointers here, so `T*` to `T*?` changes nothing. A null
+   is of every pointer type, so it is made again with the new one. *)
 let coerce st ~from ~into (value : Core.rvalue) =
   match value with
   | Use (Constant (Null _)) -> pure (constant_value (Null (ty into)))

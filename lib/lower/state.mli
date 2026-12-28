@@ -1,7 +1,10 @@
-(** What lowering a module accumulates, and what it looks up. *)
+(** What is known while a module is lowered: what the names stand for, what the
+    structs have in them, and the part of the source that is being lowered. *)
 
 type shared
-(** What all of a module has in common. *)
+(** What all of a module has in common, and what lowering it collects: the
+    locals of each symbol, the names of other modules that are used, and the
+    arrays that become variables. *)
 
 type t = {
   shared : shared;
@@ -16,58 +19,110 @@ val create :
   text:string ->
   next_index:int ->
   shared
-(** [text] is the source, and [next_index] the first index that no symbol of the
-    module has. *)
+(** [create module_ ~interface ~structs ~text ~next_index] is for the module
+    [module_], before anything of it is lowered. [interface] has the
+    declarations that it sees, and [structs] every struct, union and enum union
+    that its types name. [text] is its source, and [next_index] the first index
+    that none of its symbols has, for the ones that {!new_array} makes. *)
 
 val start : shared -> Source.Span.t -> t
+(** [start shared span] is the state for the function or variable at [span]. *)
 
 val within : t -> Source.Span.t -> t
-(** For a smaller part of the source. *)
+(** [within st span] is [st] for the smaller part [span] of the source. What is
+    made with it has that part as its span. *)
 
 val position : t -> Source.Span.t -> Core.position
-val made : t -> Core.stmt_kind -> Core.stmt
+(** [position st span] is the line and column where [span] starts, for the
+    message of a failed check. *)
 
-(** {1 Names} *)
+val made : t -> Core.stmt_kind -> Core.stmt
+(** [made st kind] is a statement for the part of the source that is being
+    lowered. *)
+
+(** {1 Names}
+
+    A symbol of the checked module is a local, a function or variable of this
+    module, or one from outside. In Core each of those is written in its own
+    way:
+
+    {v
+    module c = #include "<errno.h>";
+    int count = 2;
+    int f(int n) {
+        return n + count + c::errno;
+    }
+
+    n          Local              bind has given it one
+    count      Native             a symbol of a Clam module
+    c::errno   Header_variable    what C calls errno
+    v} *)
 
 val bind : t -> Symbol.t -> Core.slot -> Core.local
-(** The local that the symbol of a parameter or a variable stands for. *)
+(** [bind st symbol slot] is a new local for the parameter or variable [symbol],
+    which {!variable_place} finds from then on. It replaces an earlier one: a
+    deferred statement is lowered once for each way out of its block, with new
+    locals each time. *)
 
 val global_of : Symbol.t -> Interface.value -> Core.global
+(** [global_of symbol value] is what Core calls [symbol], declared as [value],
+    which is not a local. It raises for a constant, which has no address. *)
+
+(** Each of the next four looks up a name that is not a local, and records that
+    the module uses it, for {!used}. They raise if [symbol] has no declaration.
+*)
 
 val use_global : t -> Symbol.t -> Interface.value
-(** What a name of the top level was declared as. It is then one of {!used}, as
-    it is with each of the functions below. *)
+(** [use_global st symbol] is what [symbol] was declared as. *)
 
 val global : t -> Symbol.t -> Core.global
+(** [global st symbol] is what Core calls [symbol]. *)
+
 val pointer_to_function : t -> Symbol.t -> Core.constant
+(** [pointer_to_function st symbol] is the address of the function [symbol]. It
+    raises if [symbol] is not a function. *)
 
 val global_variable : t -> Symbol.t -> Core.global * Core.slot
-(** A module's variable, and what it holds. *)
+(** [global_variable st symbol] is the module's variable [symbol], and what it
+    holds. It raises if [symbol] is not a variable. *)
 
 val variable_place : t -> Symbol.t -> Core.place
-(** Of a local or of a module's variable. *)
+(** [variable_place st symbol] is the whole of the variable [symbol]: the local
+    that {!bind} gave it, or else a variable outside of any function. *)
 
 val used : shared -> Interface.value Symbol.Map.t
-(** The names of the top level used so far. *)
+(** [used shared] is every name outside of a function that has been used so far,
+    with its declaration. They become the imports of the module. *)
 
 val new_array : t -> Core.slot -> Core.static -> Core.global
-(** A variable for an array that the program gives no name. *)
+(** [new_array st slot value] is a new variable of the module, for an array that
+    the program gives no name. It is what the slice `evens` points to in:
+
+    {v int[] evens = { 2, 4 }; v}
+
+    Its symbol has a number for a name, which no name in a program is. *)
 
 val arrays : shared -> Core.variable list
-(** Those that {!new_array} has made, in order. *)
+(** [arrays shared] is what {!new_array} has made so far, the first one first.
+*)
 
 (** {1 Members} *)
 
 val members : t -> Symbol.Body_id.t -> (int * Ty.member) list
-(** As {!Ty.members}. *)
+(** [members st id] is the members of the struct [id] that are not padding, each
+    with its place among all of them. It is [Ty.members]. *)
 
 val adt_member_slot : t -> Symbol.Body_id.t -> Typed.member -> Core.slot
-(** What a member holds, or the payload of a case. *)
+(** [adt_member_slot st id m] is what the member [m] of the struct or union [id]
+    holds, or the payload if [id] is an enum union and [m] a case. *)
 
 val member_projection : t -> Core.ty -> Typed.member -> Core.projection
-(** To the member of a value of the type. *)
+(** [member_projection st outer m] is the step from a value of the type [outer]
+    to its member [m]. It raises if [outer] has no members. *)
 
 val member_place : t -> Core.place -> Typed.member -> Core.place
+(** [member_place st place m] is the member [m] of what is in [place]. *)
 
 val tag_of : t -> Ty.t -> Integer.t
-(** The type of the tag of an enum union. *)
+(** [tag_of st t] is the type of the tag of [t], which says what case an enum
+    union holds. It raises if [t] is not an enum union. *)

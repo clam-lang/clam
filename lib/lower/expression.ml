@@ -4,13 +4,30 @@ open Lower_type
 open State
 open Operation
 
+(* What is indexed, once it has been found. How its length is known and how an
+   element is reached depend on which it is:
+
+   {v
+                               length        element
+     int[4] a      a[i]        4, fixed      a[%1]
+     int[] xs      xs[i]       xs.len        xs.ptr[%1]
+     int* p        p[i]        not known     p[i], not checked
+   v} *)
 type sequence =
   | In_array of { array : Core.place; length : int }
   | In_slice of Core.place
   | At_pointer of Core.place  (** which has no length *)
 
-(* A macro that stands for an expression is a function to [Check], which gives
-   its value, or a pointer to its place. *)
+(* The statement that calls the function [symbol].
+
+   A macro that stands for an expression is a function to [Check], which gives
+   its value, or a pointer to its place. The second is no call in Core. It is
+   the address of the place, as in `return c::errno;`:
+
+   {v
+     int* %0 = &header::errno;
+     return *%0;
+   v} *)
 let call_by_name st symbol args result : Core.stmt_kind =
   let value = use_global st symbol in
   match (value.kind, args) with
@@ -61,7 +78,16 @@ let element_place sequence index =
       project (Build.slice_pointer slice) [ Deref_element index ]
   | At_pointer pointer -> project pointer [ Deref_element index ]
 
-(* The same elements, whatever is written later. *)
+(* The same elements, whatever is written later. In `xs[next(&xs)]` the slice is
+   copied first, as the index can change it:
+
+   {v
+     int[] %12 = xs;
+     int[]* %10 = &xs;
+     int %11 = next(%10);
+     unsigned long %13 = #check_index(%11, %12.len);
+     return %12.ptr[%13];
+   v} *)
 let hold_sequence st sequence =
   let held place =
     let* value = hold st.supply (Load place) in
@@ -78,7 +104,31 @@ let hold_sequence st sequence =
       let+ pointer = held pointer in
       At_pointer pointer
 
-(* Only the selected side is evaluated. *)
+(* A value that comes from one of two sides, of which only one is evaluated.
+   This is `?:`, `&&`, `||` and `??`. Each side assigns to one temporary:
+
+   {v
+     bool in(int[] xs, size_t i) {
+         return i < xs.len && xs[i] > 0;
+     }
+
+                     bool %3 = i < xs.len;
+                     bool %4;
+                          |
+                       if (%3)
+                      /       \
+     unsigned long %2 =        %4 = false;
+       #check_index(i, xs.len);     |
+     %4 = xs.ptr[%2] > 0;           |
+                      \       /
+                     return %4;
+   v}
+
+   The index is checked only where the first operand holds, which is what the
+   program relies on.
+
+   The other three only differ in the sides. In `a || b` the first one is
+   `true`, and `p ?? q` tests whether `p` is null. *)
 let select st condition ~then_ ~else_ =
   let* condition = condition in
   let* condition = Build.operand st.supply condition in
@@ -92,6 +142,9 @@ let select st condition ~then_ ~else_ =
   let+ () = if_ st.supply condition ~then_:(side then_) ~else_:(side else_) in
   use (Load place)
 
+(* What has the type `void` has no value to compute, but something can still ask
+   for it. It is lowered to what it does, and the value is the only one that
+   `void` has. *)
 let rec rvalue st (e : Typed.expr) : Core.rvalue Build.t =
   let st = within st e.span in
   match (e.ty, e.kind) with
@@ -105,11 +158,12 @@ and operand st (e : Typed.expr) =
   let* value = rvalue st e in
   Build.operand st.supply value
 
-(* Where the value of an expression is, which can be a temporary. *)
 and place_of st e =
   let* value = operand st e in
   Build.place st.supply value
 
+(* An expression whose type is not `void`. There is an arm for each kind, and
+   what takes more than a line or two has a function of its own below. *)
 and used st (e : Typed.expr) =
   match e.kind with
   | Int value -> pure (constant_value (Constant.integer e.ty value))
@@ -201,6 +255,9 @@ and place st : Typed.place -> Core.place Build.t = function
       member_place st outer m
   | Element { base; index; at } -> element st base index ~at
 
+(* `xs[i]` as a place. The sequence is found, then the index is evaluated, and
+   only then is it checked, against the length that the sequence had at
+   first. *)
 and element st base (index : Typed.expr) ~at =
   let sequence = sequence st base in
   let i = operand st index in
@@ -225,7 +282,8 @@ and sequence st : Typed.sequence -> sequence Build.t = function
       let+ pointer = place_of st pointer in
       At_pointer pointer
 
-(* An element of an array that is not in a place, which is put in one. *)
+(* An element of an array that is not in a place, as in `three()[i]`. The array
+   is put in a temporary, whose element is then read. *)
 and element_of st (array : Typed.expr) index ~at =
   let* value = rvalue st array in
   let* local = declare st.supply value in
@@ -239,7 +297,25 @@ and part_of_slice st slice part =
   let+ slice = place_of st slice in
   use (Load (part slice))
 
-(* The end is checked against the length, then the start against the end. *)
+(* A slice of a part of an array or a slice, `xs[a..b]`. Both bounds are
+   evaluated first. Then the end is checked against the length, and the start
+   against the end, which it can be equal to:
+
+   {v
+     0            a                 b            xs.len
+     |------------|=================|------------|
+                  |                 |
+                  %25 <= %24        %24 <= xs.len
+
+     unsigned long %24 = #check_slice_end(b, xs.len);
+     unsigned long %25 = #check_slice_start(a, %24);
+     unsigned long %26 = %24 - %25;
+     int* %27 = &xs.ptr[%25];
+     int[] %28 = (int[]){.ptr = %27, .len = %26};
+   v}
+
+   A bound that is left out is the start or the length, which need no check, and
+   without a first bound there is nothing to subtract. *)
 and part st t base low high ~at =
   let supply = st.supply in
   let bound = function
@@ -296,6 +372,10 @@ and part st t base low high ~at =
 
 and operands st list = in_order st.supply (List.map (operand st) list)
 
+(* `#to_enum(Color, n)` is a search for `n` among the values of the enumerators.
+   {!Block.or_fail} shows what comes out. A value that the type of `n` does not
+   have cannot be found, so it is left out, and so is one that two enumerators
+   share. *)
 and to_enum st into (inner : Typed.expr) enumerators ~at =
   let from = integer_type inner.ty in
   let* value = operand st inner in
@@ -318,7 +398,24 @@ and to_enum st into (inner : Typed.expr) enumerators ~at =
   in
   Core.Cast (ty into, value)
 
-(* The array is declared apart from its value, so that [hoisted] finds it. *)
+(* A slice literal is an unnamed array, and a slice of all of it:
+
+   {v
+     int[] ys = { xs[0], 2 };
+
+     unsigned long %2 = #check_index(0, xs.len);      the values
+     int[2] %3;                                       the array
+     %3 = (int[2]){xs.ptr[%2], 2};
+     int* %4 = &%3[0];                                the slice
+     ys = (int[]){.ptr = %4, .len = 2};
+   v}
+
+   The array is a [Variable] and not a [Temporary], as the slice points to it.
+   It is declared apart from its value, so that {!Core_build.hoisted} finds the
+   declaration and a branch or a loop can move it in front of itself.
+
+   An empty literal has no array. Its pointer is the number `alignof(T)`, which
+   is an aligned address that is not null. *)
 and slice_literal st values elements ~element:held =
   let element = slot held in
   let length : Core.operand = Constant (Constant.size (List.length elements)) in
@@ -343,6 +440,8 @@ and slice_literal st values elements ~element:held =
       let+ pointer = pointer_to st first ~element in
       Core.Aggregate (Build.slice ~element ~pointer ~length)
 
+(* `{ .y = a, .x = b }`. The values are evaluated in the order written, and
+   [laid_out] then puts each where it belongs. *)
 and make_members st values layout =
   let* values = operands st values in
   laid_out st (Array.of_list values) layout
@@ -361,6 +460,7 @@ and make_case st t case payload =
   Core.Aggregate
     (Make_case { id; case = member case; tag = tag_of st t; payload })
 
+(* [f] of two operands, of which the first is held if the second writes. *)
 and binary st a b f =
   let a = operand st a in
   let b = operand st b in
@@ -377,7 +477,14 @@ and condition st (e : Typed.expr) =
   let* value = truth_of st e in
   Build.operand st.supply value
 
-(* What `++` or `--` stores, given what was there. *)
+(* What `++` or `--` stores, given what was there. It is computed as C does, in
+   a type that is no narrower than `int`, and converted back. For a `short x`:
+
+   {v
+     int %20 = (int)%19;                  %19 is what was there
+     int %21 = %20 + 1;
+     (short)%21
+   v} *)
 and stepped st t (target : Typed.place) direction old ~at =
   let op : Operator.arith =
     match direction with Typed.Up -> Add | Down -> Sub
@@ -390,8 +497,16 @@ and stepped st t (target : Typed.place) direction old ~at =
   in
   stored st target t ~computed_in result ~at
 
-(* Its value is what was there or what is stored, and the place is not read
-   again for either. *)
+(* The value of a `++` or `--` that is used. It is what was there or what is
+   stored, and the place is not read again for either:
+
+   {v
+     int y = x++;                 int y = ++x;
+
+     int %2 = x;                  int %5 = x + 1;
+     x = %2 + 1;                  x = %5;
+     y = %2;                      y = %5;
+   v} *)
 and step st t
     ({ place = target; slot = { access = { volatility; _ }; _ } } :
       Typed.accessed) direction value ~at =
@@ -409,8 +524,11 @@ and step st t
       let+ () = write st place (use changed) volatility in
       use changed
 
-(* The function is found before the arguments, and called after them. The call
-   is still to be given the local for its result. *)
+(* The function is found before the arguments, and called after them. A pointer
+   to a function is held if an argument writes.
+
+   What comes back still has to be given the local for its result. That is
+   [None] if the value is not used, or if there is none. *)
 and call st (callee : Typed.expr) args =
   match callee.kind with
   | Function symbol ->
@@ -422,7 +540,9 @@ and call st (callee : Typed.expr) args =
       let+ callee, args = both ~hold:(hold st.supply) callee args in
       fun result -> Core.Call { result; callee; args }
 
-(* An expression whose value is not used, which may have none. *)
+(* An expression whose value is not used. Only the kinds that have something
+   else to do than to compute it have an arm. A `x++;` needs no copy of the old
+   value, so it is `x = x + 1;`. *)
 and effects st (e : Typed.expr) : unit Build.t =
   let st = within st e.span in
   match (e.ty, e.kind) with
