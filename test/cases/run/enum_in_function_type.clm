@@ -1,0 +1,18 @@
+module stdio = #include "<stdio.h>";
+
+type F = enum { A, B }(int);
+type G = struct { enum { C, D } kind; }(int)*;
+type H = enum { E, I }(int)*(char);
+
+int name(F* f) {
+    switch (f(1)) {
+        case A: return 1;
+        case B: return 2;
+    }
+}
+
+int main() {
+    enum { J, K }(int)*? none = nullptr;
+    stdio::printf(c"%d %d %d %d\n", B, D, I, K);
+    return none == nullptr ? 0 : 1;
+}
