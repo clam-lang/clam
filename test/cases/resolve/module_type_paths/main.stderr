@@ -19,21 +19,21 @@ error: cannot find module type `Nope` in this scope
   5 │  module type Missing = Nope;
     │                        ^^^^ not found in this scope
 error: cannot find module type `Nope` in module `inner`
-    ┌─ main.clm:8:37
-  8 │  module type No_such = other::inner::Nope;
-    │                                      ^^^^ not found in `inner`
+    ┌─ main.clm:8:36
+  8 │  module type NoSuch = other::inner::Nope;
+    │                                     ^^^^ not found in `inner`
 error: cannot find module `nope` in module `other`
-    ┌─ main.clm:9:32
-  9 │  module type No_module = other::nope::Deep;
-    │                                 ^^^^ not found in `other`
+    ┌─ main.clm:9:31
+  9 │  module type NoModule = other::nope::Deep;
+    │                                ^^^^ not found in `other`
 error: cannot find module type `inner` in module `other`
-    ┌─ main.clm:10:31
- 10 │  module type A_module = other::inner;
-    │                                ^^^^^ not found in `other`
+    ┌─ main.clm:10:30
+ 10 │  module type AModule = other::inner;
+    │                               ^^^^^ not found in `other`
 error: cannot find module type `f` in module `inner`
-    ┌─ main.clm:11:40
- 11 │  module type A_function = other::inner::f;
-    │                                         ^ not found in `inner`
+    ┌─ main.clm:11:39
+ 11 │  module type AFunction = other::inner::f;
+    │                                        ^ not found in `inner`
 error: cannot find module `S` in module `other`
     ┌─ main.clm:12:23
  12 │  module alias = other::S;

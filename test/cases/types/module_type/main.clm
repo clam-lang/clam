@@ -8,9 +8,12 @@ module type Late = Ord<Key = Below>;
 module type Written = ord::Ord<Key = struct { int x; Below* below; }>;
 module type Ids = ord::Pair<Id = Below>;
 module type Again = Ids;
-module type In_place = {
+module type InPlace = {
     type Key = const char[];
-    module type Inner { type Key; Key* of(Below* below); }
+    module type Inner {
+        type Key;
+        Key* of(Below* below);
+    }
     module type Outer = Inner<Key = Key>;
     Key key;
     extern int puts(const char* text);

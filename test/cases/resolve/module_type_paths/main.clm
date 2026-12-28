@@ -5,10 +5,10 @@ module type Mine = Mine;
 module type Missing = Nope;
 module other = #include "other";
 module type Deep = other::inner::Deep;
-module type No_such = other::inner::Nope;
-module type No_module = other::nope::Deep;
-module type A_module = other::inner;
-module type A_function = other::inner::f;
+module type NoSuch = other::inner::Nope;
+module type NoModule = other::nope::Deep;
+module type AModule = other::inner;
+module type AFunction = other::inner::f;
 module alias = other::S;
 module type Nested {
     module type Early = Inner;
