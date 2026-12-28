@@ -1,0 +1,14 @@
+module type Shape {
+    type Item;
+    int count;
+    int f(Item* x);
+}
+module missing : Shape;
+module wrong : { int f(long x); };
+module lacks : { int g(); };
+module sealed : Shape;
+module twice : { int count; };
+module unknown : { int count; };
+module nope : Nope;
+module defined = #include "other";
+type Item = sealed::Item;

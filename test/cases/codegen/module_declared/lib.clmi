@@ -1,0 +1,6 @@
+module type Shape {
+    type Point;
+    int count;
+    int sum(Point* p);
+}
+module s : Shape;

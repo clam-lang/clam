@@ -94,54 +94,40 @@
     space in [* )]. It names a definition by its file, so `s::sum` is
     [main::sum#5] in the first one.
 
+    {1 A module that only its own file says}
+
+    A `.clmi` can have `module s : Shape;`, and then only the `.clm` beside it
+    says which module that is. This is the one phase that can look there. It
+    asks for that file when the Core uses a name of `s`, or when a module of the
+    file itself is made from `s`.
+
     Making code for each use of a functor or a generic function will be the work
     of this phase too. *)
 
-type realized = {
-  type_of : Core.ty Symbol.Map.t;
-      (** For an abstract type. If a module type has only `type Item;` and the
-          module has `type Item = int;`, it is [int] here. *)
-  body_of : Symbol.Body_id.t Symbol.Body_id.Map.t;
-      (** for a struct, a union or an enum union: that of `shape::Point` for
-          that of `s::Point` *)
-  global_of : real_global Symbol.Map.t;
-      (** for a function or a variable: `shape::sum` for `s::sum` *)
-}
-(** What each thing that a module type gives a module is in the module that it
-    is made from. What is not in it stands for itself.
+module Realized = Realized
 
-    Each of the three has only the next step, as in this program, where `shape`,
-    `Shape` and `main` are as above:
+type error = Lookup.error =
+  | Defined_as_itself of Symbol.Module_id.t * string list
+      (** The module at this path in the file is made from itself, as `a::s` is
+          when it is `b::t` and `b::t` is `a::s`. *)
+  | Not_available of Symbol.Module_id.t
+      (** The `.clm` of this module is needed, and has errors or is not there.
+      *)
 
-    {v
-    module s : Shape = shape;
-    module t : Shape = s;
-
-    t::sum   ---->   s::sum   ---->   shape::sum   ---->   not in global_of
-    t::Point ---->   s::Point ---->   shape::Point ---->   not in body_of
-    v}
-
-    {!run} follows a name to the end. So the table must not lead back to where
-    it started. *)
-
-(** What a function or a variable stands for. *)
-and real_global =
-  | Clam_symbol of Symbol.t
-      (** One that is written in Clam: for `s::sum` it is `shape::sum`. It can
-          be of a module like `s` too, and then stands for another one. *)
-  | C_global of { global : Core.global; header : C_include.entity option }
-      (** One of C's, where the way ends. Say `s` is made from a module of
-          `<stdio.h>`, and its module type has `puts`. Then `s::puts` is the
-          `puts` of C, and [header] is what the generated C has to include for
-          it. [header] is [None] for a function that Clam declares with
-          `extern`. *)
-
-val run : realized -> Core.t -> Core.t
-(** [run realized core] is the module [core] with what each thing in [realized]
-    stands for in its place, wherever one is used: in types, in calls and in
-    what variables start as.
+val run :
+  Realized.t ->
+  implementation:(Symbol.Module_id.t -> Realized.t option) ->
+  own:Symbol.Module_id.t ->
+  Core.t ->
+  (Core.t, error) result
+(** [run realized ~implementation ~own core] is the module [core], whose id is
+    [own], with what each thing in [realized] stands for in its place, wherever
+    one is used: in types, in calls and in what variables start as. [realized]
+    is from the module and the interfaces that it sees.
 
     - A struct that stands for another one is left out of the [adts].
+    - A struct that the module did not see before, and uses now, is added to
+      them.
     - An import becomes one of what is really used. It is there once, also if
       several modules are made from the same one.
     - A function of a C header has no import, so its header is added:
@@ -155,4 +141,9 @@ val run : realized -> Core.t -> Core.t
     }                                     }
     v}
 
-    Variables and functions that the module defines keep their names. *)
+    Variables and functions that the module defines keep their names.
+
+    [implementation] gives the same for the `.clm` of another module, or [None]
+    if there is no answer. It is called at most once for each module, and only
+    if a name leads there. Every name of [own] is followed, also one that [core]
+    does not use. *)

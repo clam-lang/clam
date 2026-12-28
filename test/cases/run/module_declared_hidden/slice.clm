@@ -1,0 +1,4 @@
+type Item = const char[];
+Item kept = "seven..";
+Item* item() { return &kept; }
+int value(Item* item) { return (int)item.len; }

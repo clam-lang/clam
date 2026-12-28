@@ -1,0 +1,2 @@
+module lib = #include "lib";
+module t : lib::Shape;

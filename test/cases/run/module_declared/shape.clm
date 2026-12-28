@@ -1,0 +1,12 @@
+type Point = struct { int x; int y; };
+type Secret = struct { Point at; int[3] more; };
+type Colour = enum { RED, GREEN = 5 };
+int count = 0;
+Secret secret = { { 3, 4 }, { 1, 2, 3 } };
+int sum(Point p) {
+    count++;
+    return p.x + p.y;
+}
+Secret* reveal() { return &secret; }
+int inside(const Secret* s) { return s.at.x * 10 + s.more[2]; }
+Colour next(Colour c) { return c == RED ? GREEN : RED; }

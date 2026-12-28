@@ -1,0 +1,4 @@
+type Item = union { int a; char b; };
+Item kept = { .a = 9 };
+Item* item() { return &kept; }
+int value(Item* item) { return item.a; }

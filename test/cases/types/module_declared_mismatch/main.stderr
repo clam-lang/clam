@@ -1,0 +1,17 @@
+error: `count` does not have the type that the module type gives it
+    ┌─ main.clm:2:19
+  2 │  module constant = shape;
+    │                    ^^^^^ expected `const int`, found `int`
+error: `limit` does not have the type that the module type gives it
+    ┌─ main.clm:3:19
+  3 │  module assigned = shape;
+    │                    ^^^^^ expected `int`, found `const int`
+error: `f` is `extern` in the module type
+    ┌─ main.clm:4:15
+  4 │  module of_c = shape;
+    │                ^^^^^ not `extern` in this module
+    = help: leave `extern` out of the module type, which allows a C function
+error: `puts` does not have the type that the module type gives it
+    ┌─ main.clm:5:17
+  5 │  module header = #include "<stdio.h>";
+    │                  ^^^^^^^^^^^^^^^^^^^^ expected `int(const char*)`, found `int(const char*?)`

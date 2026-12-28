@@ -158,6 +158,7 @@ module Types = struct
     | Functor_declared of functor_param list
         (** [module f(p : S) : T;], without its body *)
     | Module_bound of module_expr  (** [module m = e;] *)
+    | Module_declared  (** [module m : S;] *)
 
   (** The forms of a `using`. *)
   type using_form =

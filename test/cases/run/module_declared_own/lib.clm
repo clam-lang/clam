@@ -1,0 +1,5 @@
+module shape = #include "shape";
+module start = #include "main";
+
+module s = shape;
+module program = start;

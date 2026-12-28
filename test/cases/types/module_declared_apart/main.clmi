@@ -1,0 +1,4 @@
+module s : {
+    type Point = struct { int x; int y; };
+    int sum(Point p);
+};

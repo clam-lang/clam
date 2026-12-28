@@ -24,11 +24,6 @@ error: expected `::` in a module path, found `.`
   6 │  module a = b.c;
     │              ^ expected `::`
     = note: `.` accesses a member of a value
-error: module without a body
-    ┌─ mistakes_modules.clm:7:13
-  7 │  module n : S;
-    │              ^ expected `{ ... }` or `=`
-    = note: only a functor can be declared without its body: `module f(p : S) : T;`
 error: expected `case` or `default`, found `int`
     ┌─ mistakes_modules.clm:8:37
   8 │  module os = switch (x) { case 1: a; int y; default: b; };

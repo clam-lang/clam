@@ -270,12 +270,15 @@ let require_implementation path =
   | Some _ | None ->
       raise (Failed (Format.asprintf "`%a` is not a `.clm` file" Path.pp path))
 
-(* Takes a `.clm` up to where each name in it stands for something. Its own
-   `.clmi` comes first, as the `.clm` must agree with it. *)
-let resolve_module st path =
-  require_implementation path;
-  let id = id_of path in
-  let interface = own_interface st id path in
+(* What the file of a module declares, with what its interface does. *)
+type declared = {
+  parsed : parsed;
+  names : Modules.t;
+  types : Interface.t;  (** its own and those of the modules read so far *)
+  diagnostics : Source.Diagnostic.t list;
+}
+
+let read_implementation st id path ~(interface : interface option) : declared =
   let parsed = parse_file st path in
   let include_ = include_ st ~including:[ id ] ~from:path in
   let names, name_diagnostics =
@@ -293,14 +296,24 @@ let resolve_module st path =
     Interface.read target names Implementation ~declared ~included
       ~constant:(Check.constant target) parsed.file
   in
-  let uses, use_diagnostics = Resolve.run names parsed.file in
   {
     parsed;
     names;
-    uses;
     types = Interface.union types included;
-    diagnostics = name_diagnostics @ type_diagnostics @ use_diagnostics;
+    diagnostics = name_diagnostics @ type_diagnostics;
   }
+
+(* Takes a `.clm` up to where each name in it stands for something. Its own
+   `.clmi` comes first, as the `.clm` must agree with it. *)
+let resolve_module st path =
+  require_implementation path;
+  let id = id_of path in
+  let interface = own_interface st id path in
+  let { parsed; names; types; diagnostics } =
+    read_implementation st id path ~interface
+  in
+  let uses, use_diagnostics = Resolve.run names parsed.file in
+  { parsed; names; uses; types; diagnostics = diagnostics @ use_diagnostics }
 
 type checked = { module_ : resolved; typed : Typed.t }
 
@@ -358,7 +371,7 @@ let parse options path =
 
 let resolve options path =
   start options @@ fun st ->
-  let { parsed; diagnostics; _ } = resolve_module st path in
+  let ({ parsed; diagnostics; _ } : resolved) = resolve_module st path in
   record_diagnostics st parsed diagnostics;
   Some ()
 
@@ -448,6 +461,51 @@ let check_core core =
   | Ok () -> ()
   | Error reason -> failwith (Format.asprintf "ill-typed Core: %s" reason)
 
+(* The [.clm] of a module whose interface has been read. *)
+let implementation_path st id =
+  List.find_opt
+    (fun (file : file) -> Module_id.equal id (Modules.id file.names))
+    st.trees
+  |> Option.map (fun (file : file) -> Path.with_extension "clm" file.path)
+
+(* For [Mono] only: no other phase sees the implementation of another module.
+   The bodies of its functions are not read. *)
+let realized_by_implementation st id =
+  match implementation_path st id with
+  | Some path when exists st path ->
+      let interface = Ids.find_opt id st.interfaces in
+      let { parsed; types; diagnostics; _ } =
+        read_implementation st id path ~interface
+      in
+      record_diagnostics st parsed diagnostics;
+      if has_errors st then None else Some (Lower.realized types)
+  | Some _ | None -> None
+
+let not_monomorphised st parsed : Mono.error -> unit = function
+  | Defined_as_itself (id, path) ->
+      let name = String.concat "::" (Module_id.name id :: path) in
+      add_diagnostics st parsed
+        [
+          Source.Diagnostic.file_error
+            (Format.asprintf "module `%s` is defined as itself" name);
+        ]
+  | Not_available _ when has_errors st -> ()
+  | Not_available id ->
+      let name = Module_id.name id in
+      add_diagnostics st parsed
+        [
+          Source.Diagnostic.file_error
+            ~notes:
+              [
+                Note
+                  (Format.asprintf
+                     "`%s.clmi` declares a module by its module type, and only \
+                      `%s.clm` says which one it is"
+                     name name);
+              ]
+            (Format.asprintf "cannot find `%s.clm`" name);
+        ]
+
 (* From a file to the Core that the C is made of, or [None] if there is an error.
    The Core is checked after each phase that makes it, so that a mistake is found
    in the one that made it. *)
@@ -460,9 +518,20 @@ let generate st path =
       Lower.run ~interface:checked.module_.types ~file:path ~text checked.typed
     in
     if st.options.verify then check_core core;
-    let core = Mono.run (Lower.realized checked.module_.types) core in
-    if st.options.verify then check_core core;
-    checked_headers st checked core |> Option.map (fun core -> (checked, core))
+    match
+      Mono.run
+        (Lower.realized checked.module_.types)
+        ~implementation:(realized_by_implementation st)
+        ~own:(Modules.id checked.module_.names)
+        core
+    with
+    | Error error ->
+        not_monomorphised st checked.module_.parsed error;
+        None
+    | Ok core ->
+        if st.options.verify then check_core core;
+        checked_headers st checked core
+        |> Option.map (fun core -> (checked, core))
 
 let check options path =
   start options @@ fun st -> generate st path |> Option.map ignore

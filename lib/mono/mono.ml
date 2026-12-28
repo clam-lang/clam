@@ -1,66 +1,56 @@
 open Core
-module Symbols = Symbol.Map
+module Realized = Realized
 module Body_id = Symbol.Body_id
 
-type realized = {
-  type_of : Core.ty Symbols.t;
-  body_of : Body_id.t Body_id.Map.t;
-  global_of : real_global Symbols.t;
+type error = Lookup.error =
+  | Defined_as_itself of Symbol.Module_id.t * string list
+  | Not_available of Symbol.Module_id.t
+
+type t = {
+  lookup : Lookup.t;
+  mutable adts_used : Body_id.Set.t;
+      (** the structs that the types in the Core turned out to be *)
 }
 
-and real_global =
-  | Clam_symbol of Symbol.t
-  | C_global of { global : Core.global; header : C_include.entity option }
-
-(* [body] and [resolved] follow the table to its end. With `t` made from `s` and
-   `s` from `shape`:
-
-     resolved t::sum
-       Clam_symbol s::sum         there is more
-       resolved s::sum
-         Clam_symbol shape::sum   there is more
-         resolved shape::sum
-           nothing in the table   Native shape::sum, with no header
-
-   If `shape` has `sum` from a C header, [s::sum] is a [C_global] in the table,
-   with the name in C and the header. The way ends there. *)
-let rec body t id =
-  match Body_id.Map.find_opt id t.body_of with
-  | Some other -> body t other
-  | None -> id
-
-let rec resolved t symbol =
-  match Symbols.find_opt symbol t.global_of with
-  | Some (Clam_symbol other) -> resolved t other
-  | Some (C_global { global; header }) -> (global, header)
-  | None -> (Native symbol, None)
-
-let global t = function
-  | Native symbol ->
-      let global, _ = resolved t symbol in
-      global
-  | (C_symbol _ | Header_function _ | Header_variable _ | Header_macro _) as
-    global ->
-      global
-
-(* [Core_map] does not go through what [abstract] gives it, so this does. Say
-   `t::Item` is an `s::Item*`, and `s::Item` is an `int`:
-
-     t::Item   ->   s::Item*   ->   int* *)
-let rec mapper t : Core_map.mapper =
-  let abstract symbol =
-    match Symbols.find_opt symbol t.type_of with
-    | Some ty -> Core_map.ty (mapper t) ty
-    | None -> Abstract symbol
+(* That of [lookup], which also notes each struct that it puts somewhere. What
+   [abstract] finds has its structs in it already, so it is only gone through for
+   them. *)
+let mapper t : Core_map.mapper =
+  let real = Lookup.mapper t.lookup in
+  let body id =
+    let id = real.body id in
+    t.adts_used <- Body_id.Set.add id t.adts_used;
+    id
   in
-  { abstract; body = body t; global = global t }
+  let noted = { real with abstract = (fun symbol -> Abstract symbol); body } in
+  {
+    real with
+    abstract = (fun symbol -> Core_map.ty noted (real.abstract symbol));
+    body;
+  }
 
-(* What stands for another one is left out, as nothing names it any more. The
-   other one is there already: a module has every struct that it sees. *)
-let adts t adts =
+(* What stands for another one is left out, as nothing names it any more. *)
+let own_adts t adts =
   adts
-  |> Body_id.Map.filter (fun id _ -> not (Body_id.Map.mem id t.body_of))
+  |> Body_id.Map.filter (fun id _ -> not (Lookup.is_replaced t.lookup id))
   |> Body_id.Map.map (Core_map.adt (mapper t))
+
+(* Adds the structs that the module uses now and did not see before, and then
+   those that are in them. If `lib.clmi` has `module s : Shape;`, whoever uses
+   `s::Point` gets `shape::Point` here. *)
+let rec with_used_adts t adts =
+  let missing =
+    Body_id.Set.elements t.adts_used
+    |> List.filter_map (fun id ->
+        if Body_id.Map.mem id adts then None else Lookup.adt t.lookup id)
+  in
+  match missing with
+  | [] -> adts
+  | _ :: _ ->
+      missing
+      |> List.fold ~init:adts (fun adts (missing : adt) ->
+          Body_id.Map.add missing.id (Core_map.adt (mapper t) missing) adts)
+      |> with_used_adts t
 
 let global_of_import = function
   | Import_function (global, _) | Import_variable (global, _) -> global
@@ -93,7 +83,7 @@ let imports t imports =
 let header t import =
   match global_of_import import with
   | Native symbol ->
-      let _, header = resolved t symbol in
+      let _, header = Lookup.global t.lookup symbol in
       header
   | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ -> None
 
@@ -113,15 +103,31 @@ let header t import =
    - The import becomes one of [shape::sum]. If there is one already, only one
      is kept.
    - The struct [s::Point] is dropped, as nothing names it any more. That of
-     [shape::Point] is there already.
+     [shape::Point] is added if [main] did not have it.
    - If [shape::sum] was a function of a C header, there would be no import, and
      the header would be added. *)
-let run t (core : Core.t) =
+let core t (core : Core.t) =
+  let adts = own_adts t core.adts in
+  let imports = imports t core.imports in
+  let headers = core.headers @ List.filter_map (header t) core.imports in
+  let variables = List.map (Core_map.variable (mapper t)) core.variables in
+  let functions = List.map (Core_map.fn (mapper t)) core.functions in
   {
     core with
-    adts = adts t core.adts;
-    imports = imports t core.imports;
-    headers = core.headers @ List.filter_map (header t) core.imports;
-    variables = List.map (Core_map.variable (mapper t)) core.variables;
-    functions = List.map (Core_map.fn (mapper t)) core.functions;
+    adts = with_used_adts t adts;
+    imports;
+    headers;
+    variables;
+    functions;
   }
+
+(* The names of [own] are followed first, so that a module which is defined as
+   itself is an error also if nothing uses it. *)
+let run realized ~implementation ~own program =
+  let lookup = Lookup.create realized ~implementation ~own in
+  match
+    Lookup.follow_all_of lookup own;
+    core { lookup; adts_used = Body_id.Set.empty } program
+  with
+  | core -> Ok core
+  | exception Lookup.Failed error -> Error error

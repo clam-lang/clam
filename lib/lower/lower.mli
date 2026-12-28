@@ -44,7 +44,7 @@
     function of a Clam module. {!Mono} puts `shape::sum` in its place, and gets
     from {!realized} what to put where. *)
 
-val realized : Interface.t -> Mono.realized
+val realized : Interface.t -> Mono.Realized.t
 (** [realized interface] is what each thing that a module type gives a module
     stands for, for {!Mono.run}. It is the [realized] of [interface], with types
     and names of Core for those of the program:

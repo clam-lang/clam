@@ -1,0 +1,13 @@
+type Point = struct { int; int; };
+
+import int count;
+import int sum(Point*);
+
+int* where = &count;
+
+int twice(Point* p) {
+  int %1 = sum(p);
+  int %2 = sum(p);
+  int %3 = %1 + %2;
+  return %3;
+}

@@ -1,0 +1,17 @@
+module lib = #include "lib";
+module stdio = #include "<stdio.h>";
+
+type Two = struct { lib::number::Item* first; lib::array::Item*? second; };
+
+int main() {
+    Two two = { lib::number::item(), lib::array::item() };
+    stdio::printf(c"%d %d\n", lib::number::value(two.first), two.second == nullptr ? 1 : 0);
+    stdio::printf(c"%d\n", lib::pointer::value(lib::pointer::item()));
+    stdio::printf(c"%d\n", lib::optional::value(lib::optional::item()));
+    stdio::printf(c"%d\n", lib::array::value(lib::array::item()));
+    stdio::printf(c"%d\n", lib::function::value(lib::function::item()));
+    stdio::printf(c"%d\n", lib::constant::value(lib::constant::item()));
+    stdio::printf(c"%d\n", lib::slice::value(lib::slice::item()));
+    stdio::printf(c"%d\n", lib::either::value(lib::either::item()));
+    return 0;
+}

@@ -1,0 +1,4 @@
+type Item = int[3];
+Item kept = { 3, 4, 5 };
+Item* item() { return &kept; }
+int value(Item* item) { return (*item)[1]; }

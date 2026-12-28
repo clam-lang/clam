@@ -1,0 +1,2 @@
+error: module `main::first` is defined as itself
+    = in main.clm

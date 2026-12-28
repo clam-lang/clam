@@ -1,0 +1,17 @@
+module shape = #include "shape";
+module stdio = #include "<stdio.h>";
+module more = #include "more";
+module s = shape;
+module again : {
+    type Point = struct { int x; int y; };
+    type Secret;
+    type Colour = enum { RED, GREEN = 5 };
+    int count;
+    int sum(Point p);
+    Secret* reveal();
+    int inside(const Secret* s);
+    Colour next(Colour c);
+    int hidden_from_nobody();
+} = more;
+module io = stdio;
+int total(Holder* h) { return s::sum(h.p) + s::inside(h.secret); }

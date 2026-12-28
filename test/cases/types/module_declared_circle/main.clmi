@@ -1,0 +1,5 @@
+module type Shape { int count; }
+
+module first : Shape;
+module second : Shape;
+module third : Shape;

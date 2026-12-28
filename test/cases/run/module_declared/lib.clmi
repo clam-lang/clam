@@ -1,0 +1,20 @@
+module type Shape {
+    type Point = struct { int x; int y; };
+    type Secret;
+    type Colour = enum { RED, GREEN = 5 };
+    int count;
+    int sum(Point p);
+    Secret* reveal();
+    int inside(const Secret* s);
+    Colour next(Colour c);
+}
+module s : Shape;
+module again : Shape;
+module io : {
+    type FILE;
+    FILE*? stdout;
+    int fflush(FILE*? f);
+    extern int putchar(int c);
+};
+type Holder = struct { s::Point p; s::Secret* secret; };
+int total(Holder* h);

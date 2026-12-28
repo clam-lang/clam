@@ -62,6 +62,15 @@ let adt id (body : Ty.body) : Core.adt =
   in
   { id; body; packing }
 
+(* No value has a type of the module type itself, only of a module of it. *)
+let is_in_module_type id =
+  match Body_id.owner id with Module_type -> true | File | Module _ -> false
+
+let adts structs =
+  structs
+  |> Body_id.Map.filter (fun id _ -> not (is_in_module_type id))
+  |> Body_id.Map.mapi adt
+
 let declaration symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in
   match value.kind with
@@ -87,8 +96,9 @@ let header (value : Interface.value) =
 (* The types and globals of Core for those of [Interface]. [global] is asked for
    the function or variable that another one stands for, and its declaration
    says whether it is C's. *)
-let realized ({ realized; values; _ } : Interface.t) : Mono.realized =
-  let global symbol : Mono.real_global =
+let realized ({ realized; values; structs; _ } : Interface.t) : Mono.Realized.t
+    =
+  let global symbol : Mono.Realized.real_global =
     match Symbols.find_opt symbol values with
     | None -> failwith "a symbol with no declaration"
     | Some value -> (
@@ -102,11 +112,8 @@ let realized ({ realized; values; _ } : Interface.t) : Mono.realized =
     type_of = Symbols.map (fun (slot : Ty.slot) -> ty slot.ty) realized.type_of;
     body_of = realized.body_of;
     global_of = Symbols.map global realized.symbol_of;
+    adts = adts structs;
   }
-
-(* No value has a type of the module type itself, only of a module of it. *)
-let is_in_module_type id =
-  match Body_id.owner id with Module_type -> true | File | Module _ -> false
 
 (* The variables come before the functions, so that all the arrays of slices in
    them are there when the variables of the module are put together. What is
@@ -115,11 +122,6 @@ let run ~(interface : Interface.t) ~file ~text
     ({ module_id; next_index; functions; variables; structs } : Typed.t) :
     Core.t =
   let shared = State.create module_id ~interface ~structs ~text ~next_index in
-  let adts =
-    structs
-    |> Body_id.Map.filter (fun id _ -> not (is_in_module_type id))
-    |> Body_id.Map.mapi adt
-  in
   let variables =
     List.map
       (fun (v : Typed.variable) -> variable (start shared v.span) v)
@@ -136,4 +138,11 @@ let run ~(interface : Interface.t) ~file ~text
     |> List.append (List.map import_array arrays)
   in
   let headers = List.filter_map (fun (_, value) -> header value) used in
-  { file; adts; imports; headers; variables = arrays @ variables; functions }
+  {
+    file;
+    adts = adts structs;
+    imports;
+    headers;
+    variables = arrays @ variables;
+    functions;
+  }

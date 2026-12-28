@@ -1,0 +1,2 @@
+module b = #include "b";
+module s = b::t;

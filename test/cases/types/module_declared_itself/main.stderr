@@ -1,0 +1,2 @@
+error: module `main::own` is defined as itself
+    = in main.clm
