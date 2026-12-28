@@ -183,7 +183,7 @@ int main() {
 }
 ```
 
-The body of `shape` uses `Point` and does not write it again. OCaml makes you write it twice, once in the `sig` and once in the `struct`. The two must be the same, so the second one says nothing new.
+`Point` is in scope in the body of `shape`, which does not write it again. See "What a module inherits from its signature" below.
 
 #### Each module that is given a signature has its own types
 
@@ -310,19 +310,86 @@ The alternative was to infer it, as `:` does in Standard ML: `module hidden : Li
 
 It is the stricter of the two, so changing to the other later would break few programs.
 
-#### A module that already exists is not added to
+#### What a module inherits from its signature
 
-What a signature defines is supplied only where the body is written with the ascription. A module that already exists must have it itself.
+A module inherits what its signature defines, and defines what its signature leaves open. This is the same for a `module` with a body, the body of a functor, and a `.clm` with its `.clmi`.
+
+```c
+module type Buffer {
+    type Item;                               // open
+    type Stats = struct { int checks; };     // defined
+    constexpr int LIMIT = 64;                // defined
+    bool fits(int n, Stats* s);              // open
+}
+
+module buffer : Buffer {
+    type Item = int;
+    bool fits(int n, Stats* s) {             // `Stats` and `LIMIT` are inherited
+        s.checks++;
+        return n < LIMIT;
+    }
+}
+
+module lacking : Buffer {                    // error: `Item` is missing
+    bool fits(int n, Stats* s) { return n < LIMIT; }
+}
+
+module again : Buffer {
+    type Item = int;
+    type Stats = struct { int checks; };     // error: `Stats` is already defined by the signature
+    bool fits(int n, Stats* s) { return n < LIMIT; }
+}
+```
+
+OCaml inherits nothing: a `struct` has everything that its `sig` has, and an `.ml` everything that its `.mli` has. We differ because the second definition of a struct says nothing new, and a `.c` does not repeat its `.h` either.
+
+**A type that is given with `<N = T>` is not inherited.** `S<N = T>` says what `N` has to be, and the module defines it:
+
+```c
+module type Buffer {
+    type Item;
+    bool fits(Item n);
+}
+
+module ints : Buffer<Item = int> {
+    type Item = int;                         // an error if it is left out, or is not `int`
+    bool fits(Item n) { return n < 64; }
+}
+```
+
+If `Item` were inherited here, the body would use a type that neither it nor `Buffer` defines. It would come from the line with the ascription, which is easy to miss, above all in a functor, where it is `<Key = elem::Key>`. The same holds if `S` defines `N` itself, as in `Shape<Point = shape::Point>`: the body then has `type Point = shape::Point;`.
+
+This has one odd result. `A` and `B` say the same to the users of a module, and a body for `A` defines `Item` where one for `B` inherits it. If `A` is changed to the form of `B`, the line in the body becomes an error and has to be removed:
+
+```c
+module type Buffer {
+    type Item;
+    bool fits(Item n);
+}
+
+module type A = Buffer<Item = int>;
+module type B {
+    type Item = int;
+    bool fits(Item n);
+}
+```
+
+The alternatives were:
+
+- **Inherit nothing**, as OCaml. Every struct of a `.clmi` would be written twice.
+- **Inherit everything**, also what `<N = T>` gives. The body of a functor would then have a `Key` that comes from nowhere.
+- **Accept what is inherited if it is written again and agrees**, as OCaml requires it to be written. Going from `A` to `B` would then break no body. But the compiler would have to read the second definition, compare it with the first, and leave it out, only to accept something that says nothing new. It can be added later, and breaks no program.
+- **Inherit structs, unions and enums, and write every `type N = T;` again.** `A` and `B` would be the same, but `type Id = int;` and `module tcp = #include "net/tcp";` in a `.clmi` would be written twice.
+
+#### A module that already exists inherits nothing
+
+In `module m : S = a;`, `a` is there already, so it must have everything in `S` itself, also what `S` defines.
 
 ```c
 module type Buffer {
     type Item = int;
     constexpr int LIMIT = 64;
     bool fits(int n);
-}
-
-module written : Buffer {                        // fine: `Item` and `LIMIT` are supplied
-    bool fits(int n) { return n < LIMIT; }
 }
 
 module plain {
@@ -339,7 +406,7 @@ module a : Buffer = plain;    // error: `plain` has no `Item` and no `LIMIT`
 module b : Buffer = full;     // fine
 ```
 
-If `LIMIT` were supplied to `plain`, then `a::LIMIT` would be 64 and `a::fits(40)` false: the module would say something of itself that its code knows nothing of. If `full` had `LIMIT = 32`, that would be an error for the same reason. OCaml has the same rule. The argument of a functor also exists already, so it is checked in this way too.
+If `plain` inherited `LIMIT`, then `a::LIMIT` would be 64 and `a::fits(40)` false: the module would say something of itself that its code knows nothing of. If `full` had `LIMIT = 32`, that would be an error for the same reason. OCaml has the same rule. The argument of a functor also exists already, so it is checked in this way too.
 
 ### Nested modules
 
@@ -590,9 +657,10 @@ module type CellOf {
 }
 
 module cell(elem : Ord) : CellOf<Key = elem::Key> {
-    type Cell = struct { elem::Key key; };
+    type Key = elem::Key;
+    type Cell = struct { Key key; };
     int checks = 0;
-    bool holds(Cell* c, elem::Key k) { checks++; return elem::compare(c.key, k) == 0; }
+    bool holds(Cell* c, Key k) { checks++; return elem::compare(c.key, k) == 0; }
 }
 
 module int_ord {
@@ -622,15 +690,29 @@ module int_ord {
 }
 
 module int_cell : CellOf<Key = int> {
-    type Cell = struct { int key; };
+    type Key = int;
+    type Cell = struct { Key key; };
     int checks = 0;
-    bool holds(Cell* c, int k) { checks++; return int_ord::compare(c.key, k) == 0; }
+    bool holds(Cell* c, Key k) { checks++; return int_ord::compare(c.key, k) == 0; }
 }
 ```
 
 The module type can use the parameters, as `elem::Key` does above. `Key` has to be given there. With `: CellOf` alone, `int_cell::Key` would be hidden, and `holds(c, 5)` an error, as nobody outside would know that `5` is a `Key`. `Cell` is left out on purpose, so it stays hidden.
 
-It does the job of OCaml's `with type`, in the syntax of Rust's `Iterator<Item = u32>`, because a reader of C has seen the angle brackets and not `with type`.
+`type Key = elem::Key;` is in the body because `CellOf` leaves `Key` open, and `<Key = elem::Key>` only says what it has to be. In OCaml the functor is:
+
+```ocaml
+module type ORD = sig type key val compare : key -> key -> int end
+module type CELL_OF = sig type key type cell val holds : cell -> key -> bool end
+
+module Cell (Elem : ORD) : CELL_OF with type key = Elem.key = struct
+  type key = Elem.key
+  type cell = { key : key }
+  let holds c k = Elem.compare c.key k = 0
+end
+```
+
+`CellOf<Key = elem::Key>` does the job of `CELL_OF with type key = Elem.key`, in the syntax of Rust's `Iterator<Item = u32>`, because a reader of C has seen the angle brackets and not `with type`.
 
 A module type can also be written in place, which is OCaml's `sig ... end`: `module cell(elem : { type Key; int compare(Key a, Key b); })`. This saves a name that is used once.
 
@@ -655,7 +737,8 @@ module max(elem : Ord) : MaxOf<Key = elem::Key>;
 ```c
 // coll.clm
 module max(elem : Ord) {
-    elem::Key max(elem::Key a, elem::Key b) { return elem::compare(a, b) > 0 ? a : b; }
+    type Key = elem::Key;
+    Key max(Key a, Key b) { return elem::compare(a, b) > 0 ? a : b; }
 }
 ```
 
@@ -673,7 +756,7 @@ module int_max = coll::max(int_ord);
 int main() { return int_max::max(2, 3) - 3; }
 ```
 
-The definition need not repeat the module type, as what an interface defines is never written again in the `.clm`. The module type is required in the `.clmi`: without it, users would know that there is a `max`, and not what is in it.
+The definition need not repeat the module type, as the interface has said what it is. `MaxOf` leaves `Key` open, so the body defines it. The module type is required in the `.clmi`: without it, users would know that there is a `max`, and not what is in it.
 
 #### A module that a `.clmi` declares by its module type
 
@@ -858,6 +941,38 @@ A file `tcp.clm` is a module. Its contents are the module body, with no `module`
 Unlike an `.mli`, the interface is part of the module, so nothing is defined twice. A type defined in `tcp.clmi` is in scope in `tcp.clm` and is not repeated there. `tcp.clm` supplies what the interface leaves open: the definition of each abstract type and the body of each function, plus anything private. This gets what C gets from a `.c` including its own `.h`, but checked. The interface must stand alone: it cannot use names that only `tcp.clm` declares.
 
 An interface can also hold constants (`constexpr int MAX_CONN = 64;`), variables (`int verbosity;`, defined in the `.clm`) and module bindings (`module tcp = #include "net/tcp";`, which is how a module with an interface exposes `net::tcp`). The rule is the same throughout: what the interface defines in full is not repeated, and what it only declares is completed in the `.clm`.
+
+```c
+// shape.clmi
+type Point = struct { int x; int y; };
+type Cache;
+Cache* cache();
+int sum(Cache* c, Point* p);
+```
+```c
+// shape.clm
+type Cache = struct { int last; };         // the interface leaves it open
+Cache only = {};
+Cache* cache() { return &only; }
+
+int sum(Cache* c, Point* p) {              // `Point` is from `shape.clmi`
+    c.last = p.x + p.y;
+    return c.last;
+}
+```
+```c
+// main.clm
+module shape = #include "shape";
+
+int main() {
+    shape::Point p = { 1, 2 };
+    return shape::sum(shape::cache(), &p) - 3;
+}
+```
+
+Writing `type Point = struct { int x; int y; };` in `shape.clm` too is an error: `` `Point` is already defined by the module's interface ``.
+
+This is the rule for every signature (see "What a module inherits from its signature"): `shape.clm` inherits `Point`, which `shape.clmi` defines, and defines `Cache`, which it leaves open. In OCaml an `.ml` repeats the types of its `.mli`.
 
 A module in another file is brought in with `#include`, named without an extension:
 

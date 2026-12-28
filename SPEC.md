@@ -887,8 +887,8 @@ In a module type:
 - A variable declared with no initializer is a variable that users can read and assign. The module defines it.
 - A module binding, such as `module tcp = #include "net/tcp";`, makes that module a member that users can name.
 - `module m : S;` declares a member `m` with the module type `S`, and not which module it is. The module defines it in any way, and what it defines is checked against `S`. This form is an error outside a module type.
-- In a `.clmi`, what the interface defines in full (a type with its definition, a constant, a module binding) is not written again in the `.clm`. What it only declares (an abstract type, a function, a variable) is defined there.
-- The same holds for every module type: what it defines in full is supplied to each module whose body is ascribed to it, as in `module m : S { ... }`, and is not written again there.
+- A module inherits what its module type defines in full (a type with its definition, a constant, a module binding): it is in scope in the body, and must not be defined again there. What the module type only declares (an abstract type, a function, a variable) is defined in the body. This holds for a `.clmi` and its `.clm`, for `module m : S { ... }`, and for the body of a functor that has a *module-ascription*.
+- A type `N` that is given in `S<N = T>` is not inherited, also if `S` defines it. The body defines it, as the same type as `T`.
 - A struct, union, enum or enum union body in a module type gives each ascribed module its own type, different from that of every other module ascribed to the same module type, as in OCaml. In `module m : S = a;` it is also different from the type in `a` that it was matched with. `type N = T;` with any other `T` is `T` itself.
 
 ### Ascription
@@ -905,8 +905,7 @@ In a module type:
   - for a function or a variable, a definition with the same type. An `extern` one satisfies a declaration with or without `extern`, and any other only one without. For a `.clmi` and its `.clm`, `extern` must be on both or on neither;
   - for a functor, a functor with the same parameters whose result matches the declared module type;
   - for a nested module with a module type, a module that matches it.
-- In `module m : S { ... }`, a type with its definition, a constant and a module binding in `S` are supplied by `S` and are not checked.
-- In `module m : S = ...;`, and for the argument of a functor, the module already exists and must have them itself: the same type, a constant of the same type and value, and the same module. For a struct, union, enum or enum union body in `S`, it must have a type of the same kind whose members have the same names and types in the same order, or whose enumerators have the same names and values.
+- What a module inherits is not checked. In `module m : S = ...;`, and for the argument of a functor, the module already exists, inherits nothing, and must have what `S` defines in full itself: the same type, a constant of the same type and value, and the same module. For a struct, union, enum or enum union body in `S`, it must have a type of the same kind whose members have the same names and types in the same order, or whose enumerators have the same names and values.
 - The order of declarations does not matter, and `m` may declare more than `S` lists.
 
 ### Functors
