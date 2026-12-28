@@ -54,6 +54,7 @@ The reader knows C and a little OCaml, and has never seen this compiler. They sh
 - **Every example is true.** It is complete, it compiles or gives the error that the text says, and what is quoted is what you saw. If something is left out or shortened, say so. `clamc` shows most of what you need: `-fsyntax-only` for errors, `--emit-core` for Core, and no flag for the C. The expect tests print the tokens and the trees.
 - **Read the implementation before you write about it**, never only the name or the old text. When you change what the code does, change its documentation in the same commit. If the two disagree, find out which is wrong.
 - If a function is hard to describe, its name or its design is often the problem. Fix that first.
+- **A type says what a value is, not a comment.** If a doc has to say "the result is its process id" about an `int`, give it a type, or change the function so that nobody needs the value: `Process.run` gives an `outcome`, and no process id leaves the module.
 
 ### Doc comments
 
