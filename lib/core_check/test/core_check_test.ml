@@ -278,12 +278,15 @@ let%expect_test "a value of an abstract type" =
   with_body "void f() {}" (fun _ -> [ Declare (nine (Abstract stack), None) ]);
   [%expect
     {| f#0: expected a type whose size is known, found `stack::Stack#0` in `stack::Stack#0 %9;` |}];
-  let pointer = nine (pointer_to (unqualified (Abstract stack))) in
-  let after_pointer stmt _ = [ Declare (pointer, None); stmt ] in
+  let pointer =
+    { (nine (pointer_to (unqualified (Abstract stack)))) with index = 8 }
+  in
+  let null = Use (Constant (Null pointer.slot.ty)) in
+  let after_pointer stmt _ = [ Declare (pointer, Some null); stmt ] in
   let deref = local pointer ~projections:[ Deref ] in
   with_body "void f() {}" (after_pointer (Return (Load deref)));
   [%expect
-    {| f#0: expected a type whose size is known, found `stack::Stack#0` in `*%9` |}];
+    {| f#0: expected a type whose size is known, found `stack::Stack#0` in `*%8` |}];
   let address place =
     computed (pointer_to (unqualified (Abstract stack))) (Address_of place)
   in
@@ -292,7 +295,7 @@ let%expect_test "a value of an abstract type" =
     (after_pointer
        (address (local pointer ~projections:[ Deref_element index ])));
   [%expect
-    {| f#0: expected a type whose size is known, found `stack::Stack#0` in `%9[1]` |}];
+    {| f#0: expected a type whose size is known, found `stack::Stack#0` in `%8[1]` |}];
   with_body "void f() {}" (after_pointer (address deref));
   [%expect {| ok |}];
   let other =
@@ -307,7 +310,7 @@ let%expect_test "a value of an abstract type" =
             },
             Some (Use (Load (local pointer))) )));
   [%expect
-    {| f#0: expected `queue::Queue#0*`, found `stack::Stack#0*` in `queue::Queue#0* %10 = %9;` |}]
+    {| f#0: expected `queue::Queue#0*`, found `stack::Stack#0*` in `queue::Queue#0* %10 = %8;` |}]
 
 let%expect_test "a call through a pointer to a function" =
   let src = "int g(int a) { return a; } int(int)* f() { return g; }" in
@@ -468,3 +471,148 @@ let%expect_test "what is `volatile` has statements of its own" =
   let volatile_nine = nine (volatile (Integer int)) in
   with_body "void f() {}" (fun _ -> [ Declare (volatile_nine, Some (Use one)) ]);
   [%expect {| ok |}]
+
+(* In a function that gives an `int`, with a parameter that is a `bool`. *)
+let with_locals body =
+  with_body "int f(bool a) { return 1; }" (fun f ->
+      body ~condition:(Load (first f)))
+
+let one = Use (number int 1)
+let temporary = nine (unqualified (Integer int))
+let variable = { temporary with kind = Variable (Some "x") }
+let set ?projections at = Assign (local ?projections at, one)
+let return at = Return (Load (local at))
+let stmt kind : stmt = { kind; span = Source.Span.make 0 0 }
+let block body = Block (List.map stmt body)
+let loop label body = Loop { label; body = List.map stmt body }
+let labeled label body = Labeled (label, List.map stmt body)
+
+let if_ condition then_ else_ =
+  If { condition; then_ = List.map stmt then_; else_ = List.map stmt else_ }
+
+let%expect_test "a local that is not in scope" =
+  with_locals (fun ~condition:_ -> [ return variable ]);
+  [%expect {| f#0: a local that is not in scope in `x%9` |}];
+  with_locals (fun ~condition:_ -> [ set variable ]);
+  [%expect {| f#0: a local that is not in scope in `x%9` |}];
+  with_locals (fun ~condition:_ ->
+      [ block [ Declare (variable, Some one) ]; return variable ]);
+  [%expect {| f#0: a local that is not in scope in `x%9` |}];
+  let index =
+    Index_local { variable with slot = unqualified (Integer Integer.size) }
+  in
+  let array =
+    {
+      variable with
+      index = 8;
+      slot = unqualified (Array { element = Integer int; length = 1 });
+    }
+  in
+  with_locals (fun ~condition:_ ->
+      [
+        Declare (array, None);
+        Return (Load (local array ~projections:[ Element index ]));
+      ]);
+  [%expect {| f#0: a local that is not in scope in `x%8[x%9]` |}]
+
+let%expect_test "a local that is declared as something else" =
+  let long = nine (unqualified (Integer long)) in
+  with_locals (fun ~condition:_ -> [ Declare (long, None); set temporary ]);
+  [%expect {| f#0: expected `long`, found `int` in `%9` |}];
+  with_locals (fun ~condition:_ -> [ Declare (variable, None); set temporary ]);
+  [%expect {| f#0: a local that is declared differently in `%9` |}];
+  with_locals (fun ~condition:_ ->
+      [ Declare (variable, None); Declare (variable, None) ]);
+  [%expect {| f#0: a local that is declared twice in `int x%9;` |}]
+
+let%expect_test "a temporary that is read with no value" =
+  with_locals (fun ~condition:_ ->
+      [ Declare (temporary, None); return temporary ]);
+  [%expect {| f#0: a temporary that may have no value in `%9` |}];
+  with_locals (fun ~condition ->
+      [
+        Declare (temporary, None);
+        if_ condition [ set temporary ] [];
+        return temporary;
+      ]);
+  [%expect {| f#0: a temporary that may have no value in `%9` |}];
+  with_locals (fun ~condition ->
+      [
+        Declare (temporary, None);
+        if_ condition [ set temporary ] [ set temporary ];
+        return temporary;
+      ]);
+  [%expect {| ok |}];
+  with_locals (fun ~condition ->
+      [
+        Declare (temporary, None);
+        if_ condition [ set temporary ] [ Return (number int 2) ];
+        return temporary;
+      ]);
+  [%expect {| ok |}];
+  let label = Label 1 in
+  with_locals (fun ~condition ->
+      [
+        Declare (temporary, None);
+        labeled label [ if_ condition [ Break label ] []; set temporary ];
+        return temporary;
+      ]);
+  [%expect {| f#0: a temporary that may have no value in `%9` |}];
+  with_locals (fun ~condition ->
+      [
+        Declare (temporary, None);
+        labeled label [ set temporary; if_ condition [ Break label ] [] ];
+        return temporary;
+      ]);
+  [%expect {| ok |}];
+  with_locals (fun ~condition:_ ->
+      [ Declare (variable, None); return variable ]);
+  [%expect {| ok |}]
+
+let%expect_test "a temporary that gets a value twice" =
+  with_locals (fun ~condition:_ ->
+      [ Declare (temporary, Some one); set temporary ]);
+  [%expect {| f#0: a temporary that may already have a value in `%9` |}];
+  with_locals (fun ~condition ->
+      [
+        Declare (temporary, None);
+        if_ condition [ set temporary ] [];
+        set temporary;
+      ]);
+  [%expect {| f#0: a temporary that may already have a value in `%9` |}];
+  let label = Label 1 in
+  with_locals (fun ~condition:_ ->
+      [ Declare (temporary, None); loop label [ set temporary ] ]);
+  [%expect {| f#0: a temporary that may already have a value in `%9` |}];
+  with_locals (fun ~condition ->
+      [
+        loop label
+          [
+            Declare (temporary, None);
+            set temporary;
+            if_ condition [ Break label ] [];
+          ];
+        Return (number int 1);
+      ]);
+  [%expect {| ok |}];
+  with_locals (fun ~condition:_ ->
+      [ Declare (variable, Some one); set variable; return variable ]);
+  [%expect {| ok |}]
+
+let%expect_test "a pointer to a temporary, and a part of one" =
+  let array = Array { element = Integer int; length = 1 } in
+  let at = { (nine (unqualified array)) with index = 8 } in
+  let zero = Use (Constant (Zero array)) in
+  let projections =
+    [ Element (Index_constant { ty = Integer.size; value = Z.zero }) ]
+  in
+  let pointer = pointer_to (unqualified (Integer int)) in
+  with_locals (fun ~condition:_ ->
+      [
+        Declare (at, Some zero);
+        computed pointer (Address_of (local at ~projections));
+      ]);
+  [%expect {| f#0: a temporary has no address in `&%8[0]` |}];
+  with_locals (fun ~condition:_ ->
+      [ Declare (at, Some zero); set at ~projections ]);
+  [%expect {| f#0: an assignment to a part of a temporary in `%8[0] = 1;` |}]

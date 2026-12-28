@@ -19,7 +19,7 @@ A place is a root, which is a variable, and a flat list of projections from it: 
 
 `Core_build` makes the statements. A `'a Core_build.t` is a value with the statements that come before it, and `let*` puts them one after another. `operand` puts an `rvalue` in a temporary, unless it already is an operand.
 
-A `Load` reads its place where it is used, which is after the statements of the operands that follow it. If one of those can write (a call, or an assignment to anything but a temporary), the earlier value is held in a temporary first (`both`, `in_order`, `hold`), as in `a + a++`. A temporary is never held again, as it is written once, before it is read.
+A `Load` reads its place where it is used, which is after the statements of the operands that follow it. If one of those can write (a call, or an assignment to anything but a temporary), the earlier value is held in a temporary first (`both`, `in_order`, `hold`), as in `a + a++`. A temporary is never held again, as it is written once, before it is read, which `Core_check` checks.
 
 - `&&`, `||` and `?:` become an `If` with an assignment of the same temporary in each arm (`select`).
 - A `Block` only says how long the variables declared in it last. A `Temporary` does not count, as nothing points to one (`lasts`). One that declares nothing is left out (`block`), and so is one at the end of a function, a loop, an arm of an `if` or another block, as its variables last until the same place without it (`scope`).

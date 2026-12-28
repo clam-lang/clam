@@ -68,6 +68,10 @@ let of_constant : constant -> ty = function
 
 let of_root = function Local { slot; _ } | Global { slot; _ } -> slot
 
+let is_through_pointer : projection -> bool = function
+  | Deref | Deref_element _ -> true
+  | Member _ | Tag _ | Element _ -> false
+
 let of_projection (outer : slot) : projection -> slot = function
   | Deref | Deref_element _ -> pointee outer.ty
   | Member { slot; _ } ->

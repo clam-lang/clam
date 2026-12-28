@@ -19,10 +19,17 @@ let within pp part f =
    slot with it, and a function its signature in the constant that points to it. *)
 type imports = { native : import Symbol.Map.t; c : import String.Map.t }
 
+module Indices = Map.Make (Int)
+
+(* What is known of a temporary that does not surely have a value. *)
+type unset = No_value | Maybe_value
+
 type env = {
   adts : adt Body_id.Map.t;
   imports : imports;
   result : ty;  (** of the function *)
+  locals : local Indices.t;  (** those in scope *)
+  unset : unset Indices.t;  (** the temporaries that can have no value here *)
 }
 
 let expect expected found =
@@ -221,10 +228,47 @@ let function_signature env global =
   | Some (Import_variable _) | None ->
       disagrees "a function that is not imported"
 
+(* Locals *)
+
+let expect_declared env ({ index; slot; _ } as local : local) =
+  match Indices.find_opt index env.locals with
+  | None -> disagrees "a local that is not in scope"
+  | Some declared ->
+      expect_slot declared.slot slot;
+      if declared <> local then disagrees "a local that is declared differently"
+
+let expect_set env ({ index; _ } as local : local) =
+  expect_declared env local;
+  if Indices.mem index env.unset then
+    disagrees "a temporary that may have no value"
+
+let declare env ({ index; _ } as local : local) =
+  if Indices.mem index env.locals then
+    disagrees "a local that is declared twice";
+  { env with locals = Indices.add index local env.locals }
+
+let declare_unset env ({ index; kind; _ } as local : local) =
+  let env = declare env local in
+  match kind with
+  | Variable _ -> env
+  | Temporary -> { env with unset = Indices.add index No_value env.unset }
+
+(* Gives a whole local its value. *)
+let set env ({ index; kind; _ } as local : local) =
+  expect_declared env local;
+  match (kind, Indices.find_opt index env.unset) with
+  | Variable _, _ -> env
+  | Temporary, Some No_value ->
+      { env with unset = Indices.remove index env.unset }
+  | Temporary, (Some Maybe_value | None) ->
+      disagrees "a temporary that may already have a value"
+
 (* Places *)
 
-let expect_index expect_ty = function
-  | Index_local { slot; _ } -> expect_ty slot.ty
+let expect_index env expect_ty = function
+  | Index_local ({ slot; _ } as local) ->
+      expect_set env local;
+      expect_ty slot.ty
   | Index_constant { ty; _ } -> expect_ty (Integer ty)
 
 (* A step from a place that holds an [outer]. *)
@@ -233,13 +277,13 @@ let projection env outer = function
   | Deref_element index ->
       expect_pointee outer;
       expect_value (Core_type.pointee outer).ty;
-      expect_index expect_integer index
+      expect_index env expect_integer index
   | Member { member; slot } -> expect_member env outer member slot
   | Tag ty ->
       let tag, _ = cases env outer in
       expect (Integer tag) (Integer ty)
   | Element index -> (
-      expect_index (expect size) index;
+      expect_index env (expect size) index;
       match outer with
       | Array _ -> ()
       | ( Integer _ | Floating _ | Bool | Pointer _ | Void | Function_pointer _
@@ -247,7 +291,7 @@ let projection env outer = function
           expect_kind "an array" ty)
 
 let root env = function
-  | Local _ -> ()
+  | Local local -> expect_set env local
   | Global { global; slot } -> expect_slot (variable_slot env global) slot
 
 let projected env outer projections : slot =
@@ -265,8 +309,15 @@ let place env ({ root = from; projections } as p) : slot =
 let expect_address projections =
   if is_bit_field projections then disagrees "a bit-field has no address"
 
+let is_in_temporary { root; projections } =
+  match root with
+  | Local { kind = Temporary; _ } ->
+      not (List.exists Core_type.is_through_pointer projections)
+  | Local { kind = Variable _; _ } | Global _ -> false
+
 let address_of env ({ projections; _ } as p) =
   expect_address projections;
+  if is_in_temporary p then disagrees "a temporary has no address";
   ignore (place env p)
 
 (* Values *)
@@ -391,8 +442,8 @@ let rec static env (e : static) : ty =
       | Constant value -> constant env value
       | Address_of { root; projections } ->
           expect_address projections;
-          ignore (projected env (static_root env root) projections);
-          expect_address_of_variable e
+          expect_address_of_variable e;
+          ignore (projected env (static_root env root) projections)
       | Cast (into, value) ->
           let from = static env value in
           if not (is_pointer into) then disagrees "expected a cast to a pointer";
@@ -445,16 +496,24 @@ let is_mutable_local = function
       match constness with Mutable -> true | Const -> false)
   | { root = Local _ | Global _; _ } -> false
 
-(* What is assigned to: its type. *)
+(* What is assigned to: its type, and what is known after that. *)
 let assigned env target volatility =
-  let ({ ty; access } as slot) = place env target in
+  let env, ({ ty; access } as slot) =
+    match target with
+    | { root = Local local; projections = [] } ->
+        (within Core_text.pp_place target (fun () -> set env local), local.slot)
+    | target ->
+        if is_in_temporary target then
+          disagrees "an assignment to a part of a temporary";
+        (env, place env target)
+  in
   if not (is_mutable_local target || Core_type.is_assignable env.adts slot) then
     disagrees "assignment to what is `const`: `%a`" Core_text.pp_slot slot;
   (match (access.volatility, (volatility : Qualifier.volatility)) with
   | Stable, Stable | Volatile, Volatile -> ()
   | Volatile, Stable -> disagrees "a plain assignment to what is `volatile`"
   | Stable, Volatile -> disagrees "expected a `volatile` place");
-  Core_type.drop_outer_restrict ty
+  (env, Core_type.drop_outer_restrict ty)
 
 let read_volatile env source =
   let { ty; access } = place env source in
@@ -490,40 +549,134 @@ let call env result callee args =
     | Array _ | Slice _ ) as ty ->
       expect_kind "a pointer to a function" ty
 
+(* What is known after statements. *)
+type flow = {
+  after : env;
+  falls_through : bool;  (** whether the end is reached *)
+  leaves : unset Indices.t Indices.t;
+      (** what can have no value at a [Break], for each label *)
+}
+
+let goes_on after = { after; falls_through = true; leaves = Indices.empty }
+let stops after = { after; falls_through = false; leaves = Indices.empty }
+
+let join =
+  Indices.merge (fun _ a b ->
+      match (a, b) with
+      | None, None -> None
+      | Some No_value, Some No_value -> Some No_value
+      | Some (No_value | Maybe_value), _ | _, Some (No_value | Maybe_value) ->
+          Some Maybe_value)
+
+let join_leaves = Indices.union (fun _ a b -> Some (join a b))
+
+let leave (Label label) env leaves =
+  join_leaves leaves (Indices.singleton label env.unset)
+
+let either a b =
+  let after =
+    match (a.falls_through, b.falls_through) with
+    | true, false -> a.after
+    | false, true -> b.after
+    | true, true | false, false ->
+        { a.after with unset = join a.after.unset b.after.unset }
+  in
+  {
+    after;
+    falls_through = a.falls_through || b.falls_through;
+    leaves = join_leaves a.leaves b.leaves;
+  }
+
+let labeled env (Label label) flow =
+  let inside = { flow with leaves = Indices.remove label flow.leaves } in
+  match Indices.find_opt label flow.leaves with
+  | None -> inside
+  | Some unset -> either inside (goes_on { env with unset })
+
+(* A temporary from outside of a loop gets no value in it, as that would happen
+   again on the next iteration. *)
+let in_loop env =
+  { env with unset = Indices.map (fun _ -> Maybe_value) env.unset }
+
+let after_loop env (Label label) { leaves; _ } =
+  {
+    after = env;
+    falls_through = Indices.mem label leaves;
+    leaves = Indices.remove label leaves |> Indices.map (fun _ -> env.unset);
+  }
+
+let switch env value cases default =
+  let ty = operand env value in
+  List.concat_map (fun (constants, _) -> constants) cases
+  |> List.iter (fun constant -> expect ty (operand env (Constant constant)));
+  let leaves =
+    List.fold ~init:Indices.empty
+      (fun leaves label -> leave label env leaves)
+      (default :: List.map (fun (_, label) -> label) cases)
+  in
+  { (stops env) with leaves }
+
+let within_stmt s f = within Core_text.pp_stmt s f
+
 let rec stmt env ({ kind; _ } as s) =
   match kind with
-  | Declare (local, value) ->
+  | Declare (local, None) ->
       within_stmt s (fun () ->
-          let ty = declared local in
-          Option.iter (fun value -> expect ty (rvalue env value)) value)
+          ignore (declared local);
+          goes_on (declare_unset env local))
+  | Declare (local, Some value) ->
+      within_stmt s (fun () ->
+          expect (declared local) (rvalue env value);
+          goes_on (declare env local))
   | Read_volatile (local, source) ->
       within_stmt s (fun () ->
-          expect (declared local) (read_volatile env source))
+          expect (declared local) (read_volatile env source);
+          goes_on (declare env local))
   | Assign (target, value) ->
       within_stmt s (fun () ->
-          expect (assigned env target Stable) (rvalue env value))
+          let after, ty = assigned env target Stable in
+          expect ty (rvalue env value);
+          goes_on after)
   | Write_volatile (target, value) ->
       within_stmt s (fun () ->
-          expect (assigned env target Volatile) (operand env value))
+          let after, ty = assigned env target Volatile in
+          expect ty (operand env value);
+          goes_on after)
   | Call { result; callee; args } ->
-      within_stmt s (fun () -> call env result callee args)
+      within_stmt s (fun () ->
+          call env result callee args;
+          Option.fold ~none:env ~some:(declare env) result |> goes_on)
   | If { condition; then_; else_ } ->
       within Core_text.pp_operand condition (fun () ->
           expect Bool (operand env condition));
-      List.iter (stmt env) (then_ @ else_)
-  | Loop { body; _ } | Labeled (_, body) | Block body ->
-      List.iter (stmt env) body
-  | Switch { value; cases; _ } -> switch env value cases
+      either (scope env then_) (scope env else_)
+  | Loop { label; body } -> scope (in_loop env) body |> after_loop env label
+  | Labeled (label, body) -> scope env body |> labeled env label
+  | Block body -> scope env body
+  | Switch { value; cases; default } -> switch env value cases default
   | Return value ->
-      within_stmt s (fun () -> expect env.result (operand env value))
-  | Break _ | Fail _ -> ()
+      within_stmt s (fun () -> expect env.result (operand env value));
+      stops env
+  | Break label -> { (stops env) with leaves = leave label env Indices.empty }
+  | Fail _ -> stops env
 
-and within_stmt s f = within Core_text.pp_stmt s f
+(* What is never reached is checked too, but nothing leaves from there. *)
+and stmts env body =
+  List.fold ~init:(goes_on env)
+    (fun { after; falls_through; leaves } s ->
+      let next = stmt after s in
+      {
+        after = next.after;
+        falls_through = falls_through && next.falls_through;
+        leaves =
+          (if falls_through then join_leaves leaves next.leaves else leaves);
+      })
+    body
 
-and switch env value cases =
-  let ty = operand env value in
-  List.concat_map (fun (constants, _) -> constants) cases
-  |> List.iter (fun constant -> expect ty (operand env (Constant constant)))
+(* What is declared in the statements is not in scope after them. *)
+and scope env body =
+  let ({ after; _ } as flow) = stmts env body in
+  { flow with after = { after with locals = env.locals } }
 
 let function_ env ({ symbol; params; result; body; _ } : fn) =
   let types = List.map parameter params in
@@ -532,7 +685,8 @@ let function_ env ({ symbol; params; result; body; _ } : fn) =
       arguments signature.params types ~extra:Not_allowed;
       expect signature.result result
   | Some (Import_variable _) | None -> ());
-  List.iter (stmt { env with result }) body
+  let env = List.fold ~init:{ env with result } declare params in
+  ignore (stmts env body)
 
 let variable env ({ symbol; slot; value; _ } : variable) =
   expect_slot (variable_slot env (Native symbol)) slot;
@@ -547,7 +701,15 @@ let definition symbol check =
   | exception (Disagrees reason | Found reason) -> located reason
 
 let run ({ adts; imports; variables; functions; _ } : t) =
-  let env = { adts; imports = by_global imports; result = Void } in
+  let env =
+    {
+      adts;
+      imports = by_global imports;
+      result = Void;
+      locals = Indices.empty;
+      unset = Indices.empty;
+    }
+  in
   match
     List.iter
       (fun (v : variable) -> definition v.symbol (fun () -> variable env v))

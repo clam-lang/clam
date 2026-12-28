@@ -24,5 +24,5 @@ let verify = "verify-intermediate-code"
 
 let verify_doc =
   "`-fverify-intermediate-code` checks that the types in Core, which the \
-   compiler makes of a module before it writes C, agree. It is for finding \
-   mistakes in the compiler."
+   compiler makes of a module before it writes C, agree, and that its locals \
+   are used correctly. It is for finding mistakes in the compiler."
