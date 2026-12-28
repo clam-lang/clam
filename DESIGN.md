@@ -207,7 +207,34 @@ int main() {
 }
 ```
 
-`s::Point` and `shape::Point` have the same members and are two types, as in OCaml. The body of a struct makes a new type wherever it is written, and the one that `s` has is written in `Shape`, not in `shape`.
+`s::Point` and `shape::Point` have the same members and are two types, as in OCaml. The reason is what `Shape` leaves out. After the ascription, all that is known of `s` is what `Shape` says, and `Shape` says that there is a struct `Point` with these members. It does not say that this is `shape::Point`. A struct is known by its name, here `s::Point`, and not by its members, so without such an equation it is a type of its own. It is the same reason for which an abstract type is a new type, except that here the members are known too.
+
+So two modules that are given one signature do not share the type either:
+
+```c
+// shape.clm
+type Point = struct { int x; int y; };
+int sum(Point* p) { return p.x + p.y; }
+```
+```c
+// main.clm
+module shape = #include "shape";
+
+module type Shape {
+    type Point = struct { int x; int y; };
+    int sum(Point* p);
+}
+
+module s : Shape = shape;
+module t : Shape = shape;
+
+int main() {
+    s::Point own = { 1, 2 };
+    return t::sum(&own);          // error: expected `t::Point*`, found `s::Point*`
+}
+```
+
+A type that is not a struct has nothing to be known by but what it is. With `type Id = int;` in both `shape` and `Shape`, `s::Id` and `shape::Id` are both `int`. Neither does an alias make new types: after `module s = shape;`, `s::Point` is `shape::Point`.
 
 To keep them one type, the signature leaves `Point` abstract and the ascription says what it is:
 
