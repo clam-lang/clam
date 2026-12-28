@@ -2,6 +2,16 @@
 
 `Lower.run` turns a checked module into Core. It is given only modules with no errors, and raises on `Typed.Invalid`.
 
+`Lower` itself has the functions, the variables and the imports of a module. The rest is in modules that only it can see, each of which uses only the ones before it:
+
+- `Lower_type`: types.
+- `State`: the names, the structs and the arrays of the module, and the part of the source that is being lowered.
+- `Block`: when statements need a block, and how it is left.
+- `Constant`: constants, and the values of variables.
+- `Operation`: conversions, arithmetic, reads and writes, on values that are already there.
+- `Expression`: expressions and places.
+- `Statement`: statements.
+
 Core is flat. An `operand` is a value that is already there: a constant, or what is in a place. An `rvalue` is one step that makes a new value from operands, and only it can fail a check. A statement has at most one `rvalue`, so an expression becomes a list of statements, each of which puts the result of a step in a temporary for the next one:
 
 ```
