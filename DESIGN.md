@@ -203,11 +203,12 @@ using module std;      // every name in std, as OCaml's open
 ```
 
 - The syntax is C++'s and the braces are Rust's. `using` is a keyword.
-- It is allowed at module level only, for now. In a function it is an error. As the order does not matter there, a `using` does not see what another brings in: `using m::sub; using module sub;` is written `using module m::sub;`.
+- It is allowed at module level only, for now. In a function it is an error.
+- Provisional: the path in a `using` or in an alias sees only the modules and `using`s above it. `using module std; module v = vec;` makes `v` a name for `std::vec`, and `module a = b; module b = a;` is an error at the first `b`. So no path can lead back to itself, and these declarations are read once, from the top. A name that the module itself declares further down is an error there, and is not looked up in the `using`s above. Everything else still sees the whole module, in any order. OCaml's `open` goes in order too. In Rust the order means nothing and each `use` sees the others, which needs repeated passes and errors for cycles.
 - It only gives another way to write a name: `a` and `std::a` are the same entity. `using std::vec` brings in whatever `vec` names, which can be an entity, a module and a module type at once.
 - As with OCaml's `open`, the names are not members of the module that has the `using`, and one in a `.clmi` is not in effect in the `.clm`.
 - Tags are not brought in. `struct libc::stat` stays the only spelling.
-- Clashes follow Rust. A name in `using std::a` counts as declared there, so another `a` in the module is an error. The names of `using module` are weaker: whatever else the module declares hides them, and a name that two of them give is an error only where it is used. One entity that arrives twice is not a clash, which C headers rely on: `size_t` is in most of them. OCaml's rule, that the last `open` wins, was rejected because the order means nothing at module level, and because a library that adds a name could silently change what a program means.
+- Clashes follow Rust. A name in `using std::a` counts as declared there, so another `a` in the module is an error. The names of `using module` are weaker: whatever else the module declares hides them, and a name that two of them give is an error only where it is used. One entity that arrives twice is not a clash, which C headers rely on: `size_t` is in most of them. OCaml's rule, that the last `open` wins, was rejected because functions and types do not depend on the order of declarations, and because a library that adds a name could silently change what a program means.
 
 ## Generics
 
