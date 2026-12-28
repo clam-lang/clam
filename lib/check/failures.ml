@@ -55,14 +55,14 @@ let rec expr (e : expr) =
           | [] ->
               with_one_known e.ty op ~lhs:(constant lhs) ~rhs:(constant rhs) ~at
           | found -> found)
-  | And (a, b) -> expr a @ if known a = Some false then [] else expr b
-  | Or (a, b) -> expr a @ if known a = Some true then [] else expr b
+  | Logical_and (a, b) -> expr a @ if known a = Some false then [] else expr b
+  | Logical_or (a, b) -> expr a @ if known a = Some true then [] else expr b
   | Conditional { condition; then_; else_ } ->
       expr condition
       @ selected condition
           ~then_:(fun () -> expr then_)
           ~else_:(fun () -> expr else_)
-  | Default { value; default } ->
+  | Null_coalesce { value; default } ->
       expr value @ if known value = Some true then [] else expr default
   | Element_of { array; index; at } ->
       let own () =

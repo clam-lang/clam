@@ -75,19 +75,21 @@ and expr_kind =
       (** [callee] is a pointer to a function. *)
   | Negate of { operand : expr; at : Span.t }
   | Bit_not of expr
-  | Not of expr  (** of a condition, as the operands of [And] and [Or] are *)
+  | Not of expr
+      (** of a condition, as the operands of [Logical_and] and [Logical_or] are
+      *)
   | Arith of { op : Operator.arith; lhs : expr; rhs : expr; at : Span.t }
       (** The operands have the type of the whole, except that the count of a
           shift has an integer type of its own. *)
   | Compare of { op : Operator.compare; lhs : expr; rhs : expr }
-      (** This, [Not], [And] and [Or] are of type [Bool], and are converted to
-          C's `int` where they are not conditions. *)
-  | And of expr * expr
-  | Or of expr * expr
+      (** This, [Not], [Logical_and] and [Logical_or] are of type [Bool], and
+          are converted to C's `int` where they are not conditions. *)
+  | Logical_and of expr * expr
+  | Logical_or of expr * expr
   | Conditional of { condition : expr; then_ : expr; else_ : expr }
   | Assert_present of { pointer : expr; at : Span.t }
       (** [p!], of an optional *)
-  | Default of { value : expr; default : expr }
+  | Null_coalesce of { value : expr; default : expr }
       (** [p ?? q]: [value] is an optional, and [default] has the type of the
           whole *)
   | Step of {

@@ -9,11 +9,11 @@ module Make (T : Grammar_intf.TYPES) = struct
         (** [width] tokens make the operator; a higher [level] binds tighter *)
     | Assignment of { width : int }
     | Conditional
-    | Default
+    | Null_coalesce
 
   let assignment_level = 1
   let conditional_level = 2
-  let default_level = 3
+  let null_coalesce_level = 3
   let binary level = Some (Binary { width = 1; level })
 
   (* `>` is always one token. `>>`, `>=` and `>>=` are `>` and `=` tokens with
@@ -38,7 +38,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Bar -> binary 6
     | AmpAmp -> binary 5
     | BarBar -> binary 4
-    | QuestionQuestion -> Some Default
+    | QuestionQuestion -> Some Null_coalesce
     | Question -> Some Conditional
     | Eq | StarEq | SlashEq | PercentEq | PlusEq | MinusEq | ShlEq | AmpEq
     | CaretEq | BarEq ->
@@ -226,13 +226,13 @@ module Make (T : Grammar_intf.TYPES) = struct
     match infix st with
     | Some (Binary b) when b.level >= level ->
         infix_loop st (binary_expr st lhs ~width:b.width ~level:b.level) level
-    | Some Default when default_level >= level ->
-        infix_loop st (default_expr st lhs) level
+    | Some Null_coalesce when null_coalesce_level >= level ->
+        infix_loop st (null_coalesce_expr st lhs) level
     | Some Conditional when conditional_level >= level ->
         infix_loop st (conditional st lhs) level
     | Some (Assignment _) when assignment_level >= level ->
         infix_loop st (misplaced_assignment st lhs) level
-    | Some (Binary _ | Default | Conditional | Assignment _) | None -> lhs
+    | Some (Binary _ | Null_coalesce | Conditional | Assignment _) | None -> lhs
 
   (* C23's expression. A comma after it would be the comma operator. *)
   and expression_at st =
@@ -254,10 +254,10 @@ module Make (T : Grammar_intf.TYPES) = struct
     ignore (expr_at st (level + 1));
     close st m C.EBinary
 
-  and default_expr st lhs =
+  and null_coalesce_expr st lhs =
     let m = open_before st lhs in
     advance st;
-    ignore (right_operand st default_level);
+    ignore (right_operand st null_coalesce_level);
     close st m C.EBinary
 
   and conditional st lhs =
@@ -287,7 +287,7 @@ module Make (T : Grammar_intf.TYPES) = struct
         advance_n st width;
         ignore (right_operand st conditional_level);
         assignments st
-    | Some (Binary _ | Default | Conditional) | None -> ()
+    | Some (Binary _ | Null_coalesce | Conditional) | None -> ()
 
   (* The operand that makes `a ? b : c ? d : e` and `a ?? b ?? c` nest to the
      right. *)
@@ -569,7 +569,7 @@ module Make (T : Grammar_intf.TYPES) = struct
         advance_n st width;
         after (whole st assignment_level);
         Assignment_read
-    | Some (Binary _ | Default | Conditional) | None ->
+    | Some (Binary _ | Null_coalesce | Conditional) | None ->
         after target;
         Expression_read
 

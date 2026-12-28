@@ -159,11 +159,11 @@ and used st (e : Typed.expr) =
   | Arith { op; lhs; rhs; at } -> binary st lhs rhs (arith st e.ty op ~at)
   | Compare { op; lhs; rhs } ->
       binary st lhs rhs (fun a b -> Core.Compare (op, a, b))
-  | And (a, b) ->
+  | Logical_and (a, b) ->
       let a = truth_of st a in
       let b = truth_of st b in
       select st a ~then_:b ~else_:(pure (constant_value (Bool_value false)))
-  | Or (a, b) ->
+  | Logical_or (a, b) ->
       let a = truth_of st a in
       let b = truth_of st b in
       select st a ~then_:(pure (constant_value (Bool_value true))) ~else_:b
@@ -176,7 +176,7 @@ and used st (e : Typed.expr) =
       let+ value = operand st pointer in
       Core.Assert_present
         { ty = ty pointer.ty; pointer = value; at = position st at }
-  | Default { value; default } ->
+  | Null_coalesce { value; default } ->
       let* value = operand st value in
       select st
         (pure (is_not_zero value))
