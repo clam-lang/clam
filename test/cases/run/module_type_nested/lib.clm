@@ -1,0 +1,4 @@
+module deep = #include "deep";
+module box = #include "box";
+module d = deep;
+module visible = box;

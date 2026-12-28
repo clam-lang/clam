@@ -111,8 +111,7 @@ let defined_as_itself span =
 type role = New | Completes_abstract
 
 type instance = {
-  base : Modules.t;
-  result : Modules.t;
+  pairs : Modules.paired list;  (** of the base with the result *)
   used_at : Source.Span.t;
   within : Elaborate.t;
 }
@@ -162,13 +161,8 @@ let set types symbol progress =
 let stays_abstract symbol (slot : Ty.slot) =
   Option.exists (Symbol.equal symbol) (Ty.abstract slot.ty)
 
-let symbol_in names symbol =
-  match Modules.find (Symbol.name symbol) names with
-  | Some (Known (entity : Modules.entity)) -> Some entity.symbol
-  | Some (Unknown | Not_implemented _) | None -> None
-
 let declares names symbol =
-  symbol_in names symbol |> Option.exists (Symbol.equal symbol)
+  Modules.symbol_in names symbol |> Option.exists (Symbol.equal symbol)
 
 (* The type that [symbol] stands for, whose definition is read now if it is
    [Waiting]. See {!progress}. [cyclic] is called if it is [Being_defined].
@@ -221,21 +215,25 @@ and define types ~cyclic symbol = function
    - anything that is not from [Ord] stays the same.
 
    [cyclic] is for a type that turns out to be defined as itself. *)
-and substitution types ~cyclic ({ base; result; used_at; within } as instance) :
+and substitution types ~cyclic ({ pairs; used_at; within } as instance) :
     Ty.substitution =
   let abstract symbol =
-    match symbol_in result symbol with
-    | Some instantiated when declares base symbol ->
-        type_of types ~cyclic instantiated
-    | Some _ | None -> Ty.mutable_ (Abstract symbol)
+    match Modules.counterpart pairs symbol with
+    | Some instantiated -> type_of types ~cyclic instantiated
+    | None -> Ty.mutable_ (Abstract symbol)
   in
   let body id =
-    if Modules.has_body base id then (
-      let instantiated = Modules.instance_body result id in
-      Elaborate.instantiate within instantiated ~of_:id ~used_at
-        (substitution types ~cyclic instance);
-      instantiated)
-    else id
+    match
+      List.find_opt
+        (fun ({ declared; _ } : Modules.paired) -> Modules.has_body declared id)
+        pairs
+    with
+    | Some { other; _ } ->
+        let instantiated = Modules.instance_body other id in
+        Elaborate.instantiate within instantiated ~of_:id ~used_at
+          (substitution types ~cyclic instance);
+        instantiated
+    | None -> id
   in
   { abstract; body }
 
@@ -541,6 +539,9 @@ let written (types : types) node =
       Modules.written ~start types.module_
       |> Option.map (fun written -> (written, span)))
 
+let instance_of base result ~used_at within =
+  { pairs = Modules.pair_with base result; used_at; within }
+
 (* The parts of a file, in the order they are written, but each before what it
    has inside:
 
@@ -590,7 +591,7 @@ and parts_of_module_type types names elaborate = function
   | Mt_with node -> (
       match written types node with
       | Some (Refined { base; result }, used_at) ->
-          let instance = { base; result; used_at; within = elaborate } in
+          let instance = instance_of base result ~used_at elaborate in
           let bindings = Mt_with.bindings node in
           [ Instantiated { instance; bindings } ]
       | Some ((Body _ | Ascribed _ | Declared _ | Defined _), _) | None -> [])
@@ -599,13 +600,13 @@ and parts_of_module_type types names elaborate = function
 and ascribed types elaborate decl =
   match written types decl with
   | Some (Ascribed { base; result; implementation; at }, _) ->
-      let instance = { base; result; used_at = at; within = elaborate } in
+      let instance = instance_of base result ~used_at:at elaborate in
       [
         Instantiated { instance; bindings = [] };
         Matched { result; implementation; at };
       ]
   | Some (Declared { base; result }, used_at) ->
-      let instance = { base; result; used_at; within = elaborate } in
+      let instance = instance_of base result ~used_at elaborate in
       [ Instantiated { instance; bindings = [] } ]
   | Some ((Body _ | Refined _ | Defined _), _) | None -> []
 
@@ -647,24 +648,27 @@ let given_types bindings =
      Pair    is defined in Ord                      Instantiated from that Pair
 
    An abstract type that is not given is [Instantiated] too, and stays
-   abstract. *)
+   abstract. What is given is for the names of the module type itself, and not
+   for those of a module in it. *)
 let add_instance (types : types) { instance; bindings } =
   let given = given_types bindings in
-  let definition ({ completeness; symbol; _ } : Modules.entity) =
+  let definition ~path ({ completeness; symbol; _ } : Modules.entity) =
     let name = Symbol.name symbol in
-    match (completeness, String.Map.find_opt name given) with
-    | Needs_definition, Some written ->
+    match (path, completeness, String.Map.find_opt name given) with
+    | [], Needs_definition, Some written ->
         let role = Completes_abstract in
         Written { name; written; role; within = instance.within }
-    | Needs_definition, None | Complete, _ ->
+    | [], Needs_definition, None | [], Complete, _ | _ :: _, _, _ ->
         Instantiated { instance; from = symbol }
   in
-  Modules.entities instance.base
-  |> List.iter (fun ({ kind; symbol; _ } as entity : Modules.entity) ->
-      match (kind, symbol_in instance.result symbol) with
-      | Type, Some instantiated ->
-          set types instantiated (Waiting (definition entity))
-      | Type, None | (Function | Variable | Constant), _ -> ())
+  instance.pairs
+  |> List.iter (fun ({ path; declared; other } : Modules.paired) ->
+      Modules.entities declared
+      |> List.iter (fun ({ kind; symbol; _ } as entity : Modules.entity) ->
+          match (kind, Modules.symbol_in other symbol) with
+          | Type, Some instantiated ->
+              set types instantiated (Waiting (definition ~path entity))
+          | Type, None | (Function | Variable | Constant), _ -> ()))
 
 let value_of values ~(included : t) symbol =
   match Symbol.Map.find_opt symbol !values with
@@ -676,16 +680,19 @@ let value_of values ~(included : t) symbol =
    in it. That one can be of another module, and is then in [included]. *)
 let add_instance_values (types : types) values ~included { instance; _ } =
   let substitution = substitution types ~cyclic:not_cyclic instance in
-  let value = value_of values ~included in
-  Modules.entities instance.base
-  |> List.iter (fun ({ symbol; _ } : Modules.entity) ->
-      match (value symbol, symbol_in instance.result symbol) with
-      | Some value, Some instantiated ->
-          values :=
-            Symbol.Map.add instantiated
-              (substitute_value substitution value)
-              !values
-      | _ -> ())
+  let add symbol instantiated =
+    value_of values ~included symbol
+    |> Option.iter (fun value ->
+        values :=
+          Symbol.Map.add instantiated
+            (substitute_value substitution value)
+            !values)
+  in
+  instance.pairs
+  |> List.iter (fun ({ declared; other; _ } : Modules.paired) ->
+      Modules.entities declared
+      |> List.iter (fun ({ symbol; _ } : Modules.entity) ->
+          Option.iter (add symbol) (Modules.symbol_in other symbol)))
 
 let define_realized definition realized =
   {

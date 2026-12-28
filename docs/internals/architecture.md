@@ -313,7 +313,7 @@ A thin slice goes through every phase to a running program first. Features are t
 | 9 | Function pointers | done |
 | 10 | Enums and enum unions | done |
 | 11 | Module aliases | done |
-| 12 | Module types and ascription | done, except for `module m : S;` in a module type |
+| 12 | Module types and ascription | done |
 | 13 | Functors, with `mono`. Until step 15 an argument is a module in a file of its own, or an application. | |
 | 14 | Generics | |
 | 15 | Modules written inside a file, such as `module m { int x = 1; }` | |

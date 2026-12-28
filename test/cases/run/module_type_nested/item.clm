@@ -1,0 +1,11 @@
+type T = struct { int value; };
+type Pair = struct { T a; T b; };
+int made = 0;
+T one = { 1 };
+T* make(int value) {
+    made++;
+    one.value = value;
+    return &one;
+}
+int get(const T* t) { return t.value; }
+int both(Pair p) { return p.a.value + p.b.value; }

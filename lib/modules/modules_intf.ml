@@ -177,12 +177,18 @@ module type S = sig
             and [result] is `m`. `a` has each name that `S` declares, and it is
             for `Interface` to say whether the types agree. *)
     | Declared of { base : t; result : t }
-        (** `module m : S;` in a `.clmi`, where [base] is `S` and [result] is
-            `m`. Which module it is made from is only in the `.clm`. *)
+        (** `module m : S;` in a `.clmi` or a module type, where [base] is `S`
+            and [result] is `m`. For a `.clmi`, only the `.clm` says which
+            module it is made from. *)
     | Defined of { declared : t; implementation : t; at : Source.Span.t }
         (** `module m = a;` in the `.clm`, for an `m` that the `.clmi` declares
             by its type. [declared] is the `m` of the `.clmi`, [implementation]
             is `a`, and [at] is where `a` is written. *)
+
+  type paired = { path : string list; declared : t; other : t }
+  (** A module type and a module that has it, or two such modules, one inside
+      the other. [path] is where they are: [[]] for the outermost two, and
+      [[ "inner" ]] for the `inner` in each. See {!pair_with}. *)
 
   val empty : Symbol.Module_id.t -> t
   (** [empty id] is the module [id], with nothing declared in it. *)
@@ -247,6 +253,32 @@ module type S = sig
       [m]: a module type, or a `module m : S = a;`, whose offset is that of the
       declaration. It is [None] for a module type that is only a path, as in
       `module type A = B;`, and for one that has been reported. *)
+
+  val pair_with : t -> t -> paired list
+  (** [pair_with declared other] is the module type [declared] with [other], a
+      module that has it or an instance of it. After them come the modules that
+      [declared] has by their type, each with the one of its name in [other]:
+
+      {v
+      module type Outer {
+          int count;
+          module inner : Inner;
+      }
+      module x : Outer = a;
+
+      []            Outer          a
+      [inner]       Outer::inner   a::inner
+      v}
+
+      It leaves out a module that [other] does not have. *)
+
+  val symbol_in : t -> Symbol.t -> Symbol.t option
+  (** [symbol_in m symbol] is what [m] declares with the name of [symbol]. *)
+
+  val counterpart : paired list -> Symbol.t -> Symbol.t option
+  (** [counterpart pairs symbol] is what [symbol], which one of the [declared]
+      modules has, is in the module that it is paired with: `a::count` for the
+      `count` of `Outer`. *)
 
   val has_body : t -> Symbol.Body_id.t -> bool
   (** [has_body m id] is whether the struct or enum [id] is written in the

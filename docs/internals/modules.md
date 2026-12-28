@@ -333,6 +333,50 @@ error: missing definition of `s`, a module that the module's interface declares
     = in lib.clm
 ```
 
+## A module in a module type is another one in each instance
+
+```c
+// main.clm
+module a = #include "a";
+module type Inner {
+    type T;
+    int f();
+}
+module type Outer { module inner : Inner; }
+module x : Outer = a;
+module y : Outer = a;
+```
+
+```c
+// a.clm
+module inner = #include "inner";
+```
+
+```c
+// inner.clm
+type T = int;
+int f() { return 1; }
+```
+
+`x` and `y` are two instances of `Outer`. So `x::inner` and `y::inner` are two instances of `Inner` (`instantiate_from`), and `x::inner::T` and `y::inner::T` are two types.
+
+- In `Outer`, `inner` is one of the `undefined_modules`, as in a `.clmi`. If `Outer` had `module inner = #include "inner";`, that would be the same module in every instance.
+- To compare `x` with `a`, `inner` in `x` has to be compared with `inner` in `a`. `pair_with` gives a list of these pairs, however deep they are, so that nothing after it has to go into a module:
+
+| Path | In `Outer` | In `a` |
+|---|---|---|
+| | `Outer` | `a` |
+| `inner` | the `inner` that has the type `Inner` | `inner.clm` |
+
+The names, the types and the instances all go through this list. With an `f` that returns a `long` in `Inner`, the error names the place in `Outer`:
+
+```
+error: `inner::f` does not have the type that the module type gives it
+    ┌─ main.clm:7:20
+  7 │  module x : Outer = a;
+    │                     ^ expected `long()`, found `int()`
+```
+
 ## A mistake is reported once
 
 A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error.

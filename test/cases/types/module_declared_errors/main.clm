@@ -11,6 +11,5 @@ module twice = other;
 module unknown = absent;
 module defined = other;
 module here : Shape;
-module type Inner { module m : Shape; }
 
 int f(sealed::Item* item) { return *item + wrong::f(1) + here::count; }

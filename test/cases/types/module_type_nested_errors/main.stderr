@@ -1,0 +1,58 @@
+error: module does not have everything that its module type declares
+    ┌─ main.clm:9:42
+  9 │  module m1 : { module absent : Inner; } = a;
+    │                                           ^ missing `absent`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:10:41
+ 10 │  module m2 : { module plain : Inner; } = a;
+    │                                          ^ missing `plain::T`, `plain::make`
+error: `inner::f` does not have the type that the module type gives it
+    ┌─ main.clm:16:5
+ 16 │  } = a;
+    │      ^ expected `long()`, found `int()`
+error: `inner::T` does not have the type that the module type gives it
+    ┌─ main.clm:17:54
+ 17 │  module m4 : { module inner : { type T = long; }; } = a;
+    │                                                       ^ expected `long`, found `int`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:18:47
+ 18 │  module m5 : { module inner_count : Inner; } = a;
+    │                                                ^ missing `inner_count`
+error: cannot find module type `Nope` in this scope
+    ┌─ main.clm:19:30
+ 19 │  module m6 : { module inner : Nope; } = a;
+    │                               ^^^^ not found in this scope
+error: the name `inner` is declared multiple times
+    ┌─ main.clm:22:12
+ 21 │      module inner : Inner;
+    │             ----- previous declaration of `inner` here
+ 22 │      module inner : Inner;
+    │             ^^^^^ `inner` redeclared here
+error: cannot find type `T` in this module type
+    ┌─ main.clm:24:19
+ 24 │  module m8 : Outer<T = int> = a;
+    │                    ^ not found in this module type
+error: mismatched types
+    ┌─ main.clm:30:22
+ 30 │      y::inner::T* q = p;
+    │                       ^ expected `main::y::inner::T*`, found `main::x::inner::T*`
+error: the size of `T` is not known
+    ┌─ main.clm:31:5
+ 31 │      x::inner::T value = *p;
+    │      ^^^^^^^^^^^ abstract type
+    = note: the module type of `x::inner` does not say what it is
+    = help: use it behind a pointer: `T*`
+error: the size of `T` is not known
+    ┌─ main.clm:31:25
+ 31 │      x::inner::T value = *p;
+    │                          ^^ abstract type
+    = note: the module type of `x::inner` does not say what it is
+    = help: use it behind a pointer: `T*`
+error: cannot find `missing` in module `inner`
+    ┌─ main.clm:32:15
+ 32 │      x::inner::missing();
+    │                ^^^^^^^ not found in `inner`
+error: cannot find `one` in module `inner`
+    ┌─ main.clm:33:15
+ 33 │      x::inner::one = 2;
+    │                ^^^ not found in `inner`

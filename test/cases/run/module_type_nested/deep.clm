@@ -1,0 +1,2 @@
+module box = #include "box";
+int level(box::item::T* t) { return box::item::get(t) + 1000; }

@@ -53,6 +53,8 @@ and used = {
 and opened = { path : string; contents : t option }
 (** [contents] is [None] when the module has been reported. *)
 
+type paired = { path : string list; declared : t; other : t }
+
 let nothing_used =
   {
     named_entities = Names.empty;
@@ -100,6 +102,30 @@ let entities m =
   |> List.filter_map (function
     | _, Known entity -> Some entity
     | _, (Unknown | Not_implemented _) -> None)
+
+let rec pairs path declared other =
+  let nested name =
+    match (find_module name declared, find_module name other) with
+    | Some (Known declared), Some (Known other) ->
+        pairs (path @ [ name ]) declared other
+    | _ -> []
+  in
+  { path; declared; other }
+  :: List.concat_map nested (String.Set.elements declared.undefined_modules)
+
+let pair_with declared other = pairs [] declared other
+
+let symbol_in m symbol =
+  match find (Symbol.name symbol) m with
+  | Some (Known (entity : entity)) -> Some entity.symbol
+  | Some (Unknown | Not_implemented _) | None -> None
+
+let counterpart pairs symbol =
+  pairs
+  |> List.find_map (fun { declared; other; _ } ->
+      match symbol_in declared symbol with
+      | Some own when Symbol.equal own symbol -> symbol_in other symbol
+      | Some _ | None -> None)
 
 let has_body m id =
   Module_id.equal m.id (Body_id.module_id id)
@@ -878,13 +904,13 @@ let completeness_of = function
   | Declares -> Needs_definition
   | Defines | Declares_extern -> Complete
 
+let owner_of_place : place -> Symbol.Owner.t = function
+  | Interface | Implementation -> File
+  | Module_type -> Module_type
+
 let add_new name { role; kind; _ } st =
   let module_ = st.module_ in
-  let owner : Symbol.Owner.t =
-    match st.place with
-    | Interface | Implementation -> File
-    | Module_type -> Module_type
-  in
+  let owner = owner_of_place st.place in
   let symbol = Symbol.make ~owner module_.id ~index:module_.next_index name in
   { st with module_ = { module_ with next_index = module_.next_index + 1 } }
   |> add_entity name
@@ -1318,6 +1344,12 @@ let either_named inner outer =
 
 (* Module types *)
 
+let owner_inside (owner : Symbol.Owner.t) name : Symbol.Owner.t =
+  match owner with
+  | File -> Module [ name ]
+  | Module path -> Module (path @ [ name ])
+  | Module_type -> Module_type
+
 (* An instance of [base]: the same declarations, each with a symbol of its own.
 
      module type Ord { type Key; int compare(Key a, Key b); }
@@ -1328,9 +1360,12 @@ let either_named inner outer =
 
    The instance takes an index of the symbols, so that no two instances of a
    module are equal. `Key` is still abstract here, and [define_type] then
-   completes it. *)
-let instantiate base ~owner st =
-  let { id; next_index = index; _ } = st.module_ in
+   completes it.
+
+   A module in [base] that is only declared, as `module inner : T;`, has an
+   instance of its own in each instance of [base]. One that is bound with `=` is
+   the same module in all of them. *)
+let rec instantiate_from index base ~id ~owner =
   let instantiate_entity name entry (entities, index) =
     match entry with
     | Known entity ->
@@ -1338,16 +1373,35 @@ let instantiate base ~owner st =
         (Names.add name (Known { entity with symbol }) entities, index + 1)
     | Unknown | Not_implemented _ -> (Names.add name entry entities, index)
   in
+  let instantiate_module name (modules, index) =
+    match Names.find_opt name modules with
+    | Some (Known nested) ->
+        let instance, index =
+          instantiate_from index nested ~id ~owner:(owner_inside owner name)
+        in
+        (Names.add name (Known instance) modules, index)
+    | Some (Unknown | Not_implemented _) | None -> (modules, index)
+  in
   let entities, next_index =
     Names.fold instantiate_entity base.entities (Names.empty, index + 1)
+  in
+  let modules, next_index =
+    String.Set.fold instantiate_module base.undefined_modules
+      (base.modules, next_index)
   in
   ( {
       base with
       id;
       entities;
+      modules;
       bodies = Instance { instance = Instance_id.make id ~index; owner };
     },
-    { st with module_ = { st.module_ with next_index } } )
+    next_index )
+
+let instantiate base ~owner st =
+  let { id; next_index; _ } = st.module_ in
+  let instance, next_index = instantiate_from next_index base ~id ~owner in
+  (instance, { st with module_ = { st.module_ with next_index } })
 
 let write_down_at ({ start; _ } : Source.Span.t) written st =
   let module_ = st.module_ in
@@ -1410,8 +1464,12 @@ let refined node st =
 
 type unmatched = { missing : string list; differing : Diagnostic.t list }
 
-let match_entity span implementation unmatched name entry =
-  match (entry, find name implementation) with
+let written_path path name = String.concat "::" (path @ [ name ])
+
+let match_entity span ~path implementation unmatched name entry =
+  let found = find name implementation in
+  let name = written_path path name in
+  match (entry, found) with
   | (Unknown | Not_implemented _), _ | _, Some Unknown -> unmatched
   | Known (wanted : entity), Some (Known found) when wanted.kind = found.kind ->
       unmatched
@@ -1425,31 +1483,43 @@ let match_entity span implementation unmatched name entry =
       { unmatched with differing = diagnostic :: unmatched.differing }
   | Known _, None -> { unmatched with missing = name :: unmatched.missing }
 
-let match_nested find ~same ~what span implementation unmatched name entry =
-  match find name implementation with
+let match_nested find ~same ~what span ~path implementation unmatched name entry
+    =
+  let found = find name implementation in
+  let name = written_path path name in
+  match found with
   | None -> { unmatched with missing = name :: unmatched.missing }
   | Some found when same entry found -> unmatched
   | Some _ ->
       let diagnostic = not_the_same ~what name span in
       { unmatched with differing = diagnostic :: unmatched.differing }
 
-let unmatched span base implementation =
+let match_names span { path; declared; other } unmatched =
   let each match_ names unmatched =
     Names.fold
-      (fun name entry unmatched ->
-        match_ span implementation unmatched name entry)
+      (fun name entry unmatched -> match_ span ~path other unmatched name entry)
       names unmatched
   in
+  (* Those that are declared by their module type are paired. *)
+  let by_type, by_binding =
+    Names.partition
+      (fun name _ -> String.Set.mem name declared.undefined_modules)
+      declared.modules
+  in
+  let any _ _ = true in
+  unmatched
+  |> each match_entity declared.entities
+  |> each (match_nested find_module ~same:any ~what:"module") by_type
+  |> each (match_nested find_module ~same:same_module ~what:"module") by_binding
+  |> each
+       (match_nested find_module_type ~same:same_module_type ~what:"module type")
+       declared.module_types
+
+let unmatched span base implementation =
   let { missing; differing } =
-    { missing = []; differing = [] }
-    |> each match_entity base.entities
-    |> each
-         (match_nested find_module ~same:same_module ~what:"module")
-         base.modules
-    |> each
-         (match_nested find_module_type ~same:same_module_type
-            ~what:"module type")
-         base.module_types
+    pair_with base implementation
+    |> List.fold ~init:{ missing = []; differing = [] } (fun unmatched pair ->
+        match_names span pair unmatched)
   in
   match List.rev missing with
   | [] -> differing
@@ -1469,12 +1539,8 @@ let ascribe decl ~name ~at base implementation st =
 let declare_module decl ~name ~span base st =
   match st.place with
   | Implementation -> (Unknown, report (module_declared_here name span) st)
-  | Module_type ->
-      ( Unknown,
-        not_implemented span "modules that a module type declares by type are"
-          st )
-  | Interface ->
-      let owner : Symbol.Owner.t = Module [ name ] in
+  | Interface | Module_type ->
+      let owner = owner_inside (owner_of_place st.place) name in
       let result, st = instantiate base ~owner st in
       let module_ = st.module_ in
       let undefined_modules = String.Set.add name module_.undefined_modules in

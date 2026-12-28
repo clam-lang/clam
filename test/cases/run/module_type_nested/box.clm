@@ -1,0 +1,8 @@
+module item = #include "item";
+type Key = long;
+type Holder = struct { item::T* held; Key* key; };
+Key three = 3;
+Holder only = { &item::one, &three };
+Holder* holder() { return &only; }
+item::T* open(Holder* h) { return h.held; }
+Key key(Holder* h) { return *h.key; }
