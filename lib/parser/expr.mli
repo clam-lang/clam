@@ -44,8 +44,8 @@
     {v
     (a + b)       EParen
     (int)x        ECast        only a type starts with `int`
-    (T)x          ECast        a name cannot follow an expression
-    (T){ 1 }      ECompound    neither can a brace
+    (T)x          ECast        no expression has a name after it
+    (T){ 1 }      ECompound    nor a brace
     (a) - b       EBinary      as C reads it when `a` is a variable
     (T)(x)        ECall        as C reads it when `T` is a function
     v}

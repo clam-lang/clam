@@ -176,7 +176,7 @@ let declares names symbol =
    What the interface has given can have an abstract type in it that this file
    defines, so a [Defined] type is looked through once more:
 
-     stack.clmi    type Stack;  type Ref = Stack*;     Ref is a Abstract*
+     stack.clmi    type Stack;  type Ref = Stack*;     Ref is an Abstract*
      stack.clm     type Stack = struct { int n; };     Ref is a Struct* now *)
 let rec type_of types ~cyclic symbol =
   match Symbol.Map.find_opt symbol types.progress with
@@ -345,7 +345,14 @@ let passes_to_c structs symbol value =
   in
   List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty)) passed
 
-(* The interface could not tell that the type is an array. *)
+(* Reports an abstract type of the interface that [decl] defines as an array, if
+   the interface has a C function that takes or returns it by value:
+
+     buffer.clmi    type Buffer;
+                    extern void fill(Buffer buffer);
+     buffer.clm     type Buffer = int[4];                 error: C passes none
+
+   The interface alone does not show that `Buffer` is an array. *)
 let check_passed_to_c types declared decl =
   match
     (declared_symbol types.names (Type_def.name decl), Type_def.ty decl)

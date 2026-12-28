@@ -18,16 +18,16 @@
     {v
     position   0   1   2   3   4    5
                T   [   4   ]   buf  ;
-               +---- type ---+  ^   ^
-                               name, and then `;`: a declaration
+               +-- type ---+   |    |
+                               a name, and then `;`: a declaration
 
-               xs  [   4   ]   =    1   ;
-               +---- type ---+  ^
+               xs  [   4   ]   =    1
+               +-- type ---+   |
                                no name: an expression
     v}
 
-    The parser then reads the statement once, as what it is. A scan here adds no
-    event to the tree, reports nothing and burns no fuel.
+    The parser then reads the statement once, as what it is. A scan here only
+    looks: it reads no token, adds nothing to the tree and reports nothing.
 
     {1 The rule}
 

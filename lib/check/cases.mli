@@ -51,7 +51,7 @@ type t = {
 
 val read : State.t -> operand -> Ast.case_label -> t option
 (** [read st operand label] is [label] in a `switch` on [operand]. It is [None]
-    when it has been reported: the value is not a constant or of another type,
+    when it has been reported: the value is not a constant or has another type,
     or the enum union has no such case. *)
 
 val report_repeated : State.t -> t list -> unit

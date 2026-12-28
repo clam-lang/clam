@@ -18,7 +18,8 @@
 type t =
   | Module of string  (** a module of Clam, relative to the including file *)
   | System_module  (** a module in brackets, which is not implemented *)
-  | C_headers of string list  (** with any brackets *)
+  | C_headers of string list
+      (** as they are written, with the brackets if there are any *)
   | Source_extension of string
       (** A name ending in `.clm` or `.clmi`, which has to be left out. This is
           the extension. *)

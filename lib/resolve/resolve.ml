@@ -398,7 +398,9 @@ and for_item st scope = function
    own `x` takes it off again.
 
    What a label binds, as the `r` in `case .circle(r):`, is in the same block as
-   the body, but is not in C. Whether it can be bound is for [Check] to say. *)
+   the body. It does not go to [other_cases]: C has no such labels, so there is
+   nothing that it would mean there. Whether it can be bound is for [Check] to
+   say. *)
 and case_clause st scope clause =
   let label inner node =
     match Case_label.label node with

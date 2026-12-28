@@ -69,8 +69,8 @@ val owner : t -> Owner.t
 (** [origin t] is the file that the body is written in. *)
 
 val instance : t -> Instance_id.t option
-(** [instance t] is the instance that the type is from, or [None] for the type
-    that the body is where it is written. *)
+(** [instance t] is the instance that the type is from, or [None] if it is from
+    none, as every type that [make] gives. *)
 
 val start : t -> int
 (** [start t] is the offset of the body in its file. *)

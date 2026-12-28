@@ -28,8 +28,9 @@
     }                                       }
     v}
 
-    `l3` is where a `break` of the program would lead. `l4` is around the body
-    alone, so a `continue` leaves the body and the step `i++` still runs. *)
+    A `break` of the program would be `break l3`, which leaves the loop. `l4` is
+    around the body alone, so a `continue` leaves the body and the step `i++`
+    still runs. *)
 
 val body : State.t -> Typed.stmt list -> Core.stmt list
 (** [body st stmts] is [stmts], all the statements of a function, in Core. The

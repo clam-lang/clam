@@ -1,5 +1,6 @@
-(** What the machine a program is compiled for decides about C's types. The C
-    that is generated checks, when it is compiled, that these are right.
+(** The parts of C's types that differ between machines, for the one that a
+    program is compiled for. The generated C checks, when it is compiled, that
+    these are right.
 
     {v
     target          char        int64_t      wchar_t         long double
@@ -13,9 +14,9 @@
     and the 64 of a `long`: [Integer] has those. *)
 
 type t = {
-  char : Integer.sign;  (** of `char` *)
-  int64 : Integer.rank;  (** of the type `int64_t` is *)
-  wchar : Integer.t;  (** the type `wchar_t` is *)
+  char : Integer.sign;  (** whether `char` is signed *)
+  int64 : Integer.rank;  (** that of `int64_t` *)
+  wchar : Integer.t;  (** the type that `wchar_t` is another name for *)
   long_double : Floating.extended;
 }
 

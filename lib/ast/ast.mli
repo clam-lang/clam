@@ -101,7 +101,8 @@
 
     [None] is also what a part gives that is allowed to be left out, such as the
     value of `return;`. A phase that gets [None] for a part that must be there,
-    or an [_error], says nothing: the parser has reported it.
+    or an [Expr_error], a [Decl_error] or the like, says nothing: the parser has
+    reported it.
 
     {1 Types}
 

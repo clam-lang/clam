@@ -842,9 +842,8 @@ let text_inside cursor =
       List.find_map string_inside (Clang.children variable))
 
 (* The bytes of a string literal as clang writes it, with its quotes. Each
-   escape there is a letter or three octal digits: ["\"a\\n\\001\""] gives 97,
-   10 and
-   1. *)
+   escape there is a letter or three octal digits: ["\"a\\n\\001\""] gives
+   97, 10 and 1. *)
 let units_written text =
   let digit c = Char.code c - Char.code '0' in
   let rec units = function

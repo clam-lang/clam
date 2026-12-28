@@ -299,9 +299,9 @@ and return_value st exits e deferred =
      |       before     ------- c fails: break leave ----+
      |       continue: {                                 |
      |         body     ------- break leave -------------+
-     |           |      ---+                             |
-     |       }             | break continue              |
-     |       after      <--+                             |
+     |                  --+                              |
+     |       }            | break continue               |
+     |       after     <--+                              |
      +---- }                                             |
            what comes next  <----------------------------+
    v}

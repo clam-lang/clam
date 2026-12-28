@@ -13,8 +13,8 @@
     an emoji          4                  2
     v}
 
-    So in a line with an emoji in it, what comes after it has a character that
-    is larger by 4 with [Utf8], and by 2 with [Utf16]. *)
+    So if a line starts with an emoji, what comes right after it is at character
+    4 with [Utf8], and at character 2 with [Utf16]. *)
 
 (** What an editor counts as one character: a byte, or a UTF-16 code unit. *)
 type encoding = Utf8 | Utf16

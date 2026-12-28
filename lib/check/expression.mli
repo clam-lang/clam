@@ -155,7 +155,8 @@ val condition :
 val simple_outcomes : State.t -> Typed.expr -> outcomes
 (** [simple_outcomes st condition] is what is known on each side of [condition],
     which has no `&&`, `||` or `!` at its top. It learns something from three
-    forms, where `p` is an optional variable whose address is never taken:
+    forms. `p` is a local variable or a parameter that is an optional, is not
+    `volatile` and never has its address taken:
 
     {v
     condition          where it holds       where it fails
