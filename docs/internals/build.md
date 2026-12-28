@@ -1,35 +1,339 @@
 # Building a program
 
-`clam build main.clm` writes `target/main/build.ninja` and runs ninja on it. `clam run` then runs the program, and exits as it does, or with 128 and the signal's number if a signal stops it: 134 for a failed check. What follows `--` is given to the program, and is taken off the command line before cmdliner reads the rest, as cmdliner would take it for FILE. ninja and `cc` must be on the `PATH`. `clamc` is the one beside `clam`, or else the one on the `PATH`.
+`clamc` compiles one module to one C file. `clam` builds a whole program: it finds the modules, writes down the steps of the build in a file, and has ninja run them. Ninja is a build tool like `make`, and runs only the steps whose inputs have changed.
 
-- `Driver.scan` finds the modules: it parses the root and follows each `#include` of a Clam module, in the `.clm` and in the `.clmi`. It checks nothing. This and writing the file happen on every build, so the file always has the modules that the sources name.
-- Each module is two steps: `clamc` writes its C and `cc` compiles that. The last step links the objects. The root is compiled with `--root`, which adds C's `main`, and `clamc --runtime` writes the C that is needed once.
-- `clamc --runtime-header` writes `clam.h`, which all of the C includes, in the build directory beside it. It and `runtime.c` are files in `lib/c_backend`, which dune puts in `clamc` as strings (`Prelude`), so the two always agree and there is nothing to install. Each `cc` waits for it (`|| clam.h`). After the first build it is in the depfiles, and is written only if the text is new, so another `clamc` with the same text compiles nothing again.
-- `cc` is run for a debug build: `-g` for a debugger, `-gno-column-info` as `#line` gives it only the lines of the module, and `-O0`, as some compilers optimize if nothing is said (that of nix does).
-- `clamc` does not touch a C file that is already right, and its step has `restat`, so `cc` is then not run.
-- `clamc` reads what a module includes from source, so no module waits for another to be compiled.
-- `clamc --depfile` lists every file that was read, C headers too, and a change to one compiles the module again. `cc` lists the headers that the C includes, since a change in the body of a function there does not change the C. The interfaces it includes itself are also inputs in the ninja file, so that a `.clmi` which is new is noticed. If it is older than the object, as after a `mv`, it is not.
-- A change to a body compiles only its module if it has a `.clmi`. Without one the `.clm` is the interface, so whatever includes it is checked again.
-- `clam check` writes the same ninja file and asks for the target `modules.checked`, which stands for the C of every module. So it runs `clamc` on what changed and never `cc`, and a build after it only has the C left to compile. It finds what `clamc -fsyntax-only` does and also what clang says about the C (`C_warnings`), and a `main` that is missing or has the wrong type.
-- ninja goes on after an error (`-k 0`), so every module's errors are reported. An included module is a step of its own, so `--own-errors` has each step report only its own module's.
-- Warnings are printed by every build, also those of a module that is not compiled again. `clamc --warnings` writes a module's to a file beside its C, which is an output of the step, and `clam` prints the files of all the modules when ninja is done. A module with an error has no such file: its step prints its warnings with the errors.
-- ninja's own lines about a step that failed are left out, except with `-v`.
-- A lock on the build directory keeps two builds from running in it at once.
+```
+clam build main.clm
 
-A path here is a `Path.t` (`lib/fs`) from the command line on, and never a string: it is made with `Path.of_string` where it comes in, and `Fs` reaches the filesystem. The compiler does the same, down to the headers that clang names. A path is a string only for what takes one: a command, clang, or a message.
+  main.clm, counter.clm, counter.clmi
+        |
+        |  find the modules, by following each #include
+        v
+  target/main/build.ninja             written again by every build
+        |
+        |  ninja runs clamc and cc, for what has changed
+        v
+  target/main/main                    the program
+```
+
+| Command | What it does |
+|---|---|
+| `clam check` | reports the errors, and makes no executable |
+| `clam build` | makes the executable |
+| `clam run` | makes it and runs it |
+
+`ninja` and `cc` have to be on the `PATH`. `clamc` is the one in the directory of `clam`, or else the one on the `PATH`.
+
+## A program of two modules
+
+`main.clm` includes `counter`, which has an interface of its own:
+
+```c
+// main.clm
+module counter = #include "counter";
+
+int main() {
+    return counter::next(-1);
+}
+```
+
+```c
+// counter.clmi
+int next(int n);
+```
+
+```c
+// counter.clm
+int next(int n) {
+    return n + 1;
+}
+```
+
+### 1. Find the modules
+
+`clam` parses `main.clm`, finds the `#include`, and does the same for `counter.clmi` and `counter.clm`. It checks nothing here. The result is each module with the interfaces that it reads:
+
+```
+module     its code       interfaces that it reads
+---------  -------------  ------------------------
+main       main.clm       counter.clmi
+counter    counter.clm    counter.clmi
+```
+
+This happens on every build, and the ninja file is written every time. So it always has the modules that the sources name now.
+
+### 2. Write the steps
+
+Each module is two steps: `clamc` makes C of it, and `cc` makes an object of the C. The last step links the objects.
+
+```
+main.clm ------+
+               +--> clamc --> main.c ------> cc --> main.o ------+
+counter.clmi --+    --root                                       |
+               |                                                 |
+               +--> clamc --> counter.c ---> cc --> counter.o ---+--> cc
+counter.clm ---+                                                 |     |
+                                                                 |     v
+                    clamc --> runtime.c ---> cc --> runtime.o ---+    main
+                    --runtime
+
+                    clamc --> clam.h         each cc waits for this
+                    --runtime-header
+```
+
+- The root module is compiled with `--root`, which adds C's `main`.
+- `runtime.c` is the C that every program needs once.
+- `clam.h` is the header that all of this C includes.
+
+The real names are longer than in the picture, as in `main-3c4f3b90.c`. The number is made from the path of the `.clm`, since `a/list.clm` and `b/list.clm` can be in one program.
+
+In the ninja file, with shorter names, the two steps of `main` are:
+
+```
+build main.c | main.warnings: clamc main.clm | counter.clmi clamc
+  role = --root
+  warnings = 'main.warnings'
+build main.o: cc main.c || clam.h
+```
+
+Before the colon is what a step makes, and after it what it reads. `clamc` itself is an input, so a new compiler compiles everything again.
+
+### 3. Run them
+
+`clam build -v main.clm` shows each step. The first time, all of them run:
+
+```
+[1/8] clamc --runtime-header
+[2/8] clamc --runtime
+[3/8] clamc main.clm
+[4/8] clamc counter.clm
+[5/8] cc target/main/main-3c4f3b90.c
+[6/8] cc target/main/counter-d5b62907.c
+[7/8] cc target/main/runtime.c
+[8/8] link target/main/main
+```
+
+After `return n + 1` is changed to `return n + 2` in `counter.clm`, three are left. `main` only depends on `counter.clmi`:
+
+```
+[1/3] clamc counter.clm
+[2/3] cc target/main/counter-d5b62907.c
+[3/3] link target/main/main
+```
+
+## What a change builds again
+
+For the program above, this is what `-v` shows after each change:
+
+| Change | `clamc` | `cc` | link |
+|---|---|---|---|
+| nothing | | | |
+| the body of `next` | `counter` | `counter` | yes |
+| a comment in `counter.clmi` | `counter`, `main` | | |
+| a new function in `counter.clmi` and `counter.clm` | `counter`, `main` | `counter` | yes |
+| the body of `next`, in a program with no `counter.clmi` | `counter`, `main` | `counter` | yes |
+| a new `clamc` that makes the same C | all | | |
+
+The sections below explain the rows.
+
+### No module waits for another
+
+To compile `main.clm`, `clamc` reads `counter.clmi` from source. It needs nothing that compiling `counter` makes, so ninja can run both at once.
+
+### Without a `.clmi`, the `.clm` is the interface
+
+A change to a body compiles only its own module if the module has a `.clmi`. If it has none, whatever includes it is checked again, as in the fifth row.
+
+### C that comes out the same is not compiled again
+
+`clamc` does not touch a C file that already has the right text. Its step has `restat`, which makes ninja look at the file again after the step. If the file has not changed, `cc` is not run.
+
+This is why a comment in `counter.clmi` runs `clamc` twice and `cc` never.
+
+### The files that were read are listed by the compilers
+
+A module can read more than the ninja file says: C headers, and the interfaces that its interfaces include. So each step writes the files that it read to a "depfile". Ninja keeps the list for the next build.
+
+- `clamc --depfile` lists every file that it read, C headers too. A change to one compiles the module again.
+- `cc` lists the headers that the C includes. This is needed as well. If the body of a `static inline` function in a header changes, `clamc` makes the same C, but `cc` still has to run.
+
+### A new `.clmi` is noticed, unless it is old
+
+The interfaces that a module includes itself are also inputs in the ninja file, though the depfile has them too. The depfile is from the last build. It cannot know of a `counter.clmi` that did not exist then.
+
+Ninja goes by the time of a file. **Trap:** a new `.clmi` that is older than the last build is not noticed, as after a `mv` of an old file.
+
+### `clam.h` comes from the compiler
+
+`clam.h` and `runtime.c` are files in `lib/c_backend`. Dune puts their texts in `clamc` as strings, so they always agree with the compiler, and there is nothing to install. The build writes them beside the C of the modules.
+
+Each `cc` waits for `clam.h`, which is what `|| clam.h` says. That only gives the order for the first build. After it, `clam.h` is in the depfile of each `cc`.
+
+It is written only if the text is new, so another `clamc` with the same text causes no `cc`.
+
+### `cc` makes a debug build
+
+| Flag | Why |
+|---|---|
+| `-g` | for a debugger |
+| `-gno-column-info` | `#line` in the C gives the lines of the module, but no columns, so a column would be that of the C |
+| `-O0` | some compilers optimize if nothing is said, as that of nix does |
+
+## Errors and warnings
+
+### Every module's errors are reported, once
+
+Ninja is run with `-k 0`, so it goes on after an error. Say both modules have one:
+
+```c
+// main.clm
+module counter = #include "counter";
+
+int main() {
+    return counter::next("one");
+}
+```
+
+```c
+// counter.clm
+int next(int n) {
+    return "one";
+}
+```
+
+One build reports both:
+
+```
+error: mismatched types
+    ┌─ counter.clm:3:12
+  3 │      return "one";
+    │             ^^^^^ expected `int`, found `const char[]`
+error: mismatched types
+    ┌─ main.clm:5:26
+  5 │      return counter::next("one");
+    │                           ^^^^^ expected `int`, found `const char[]`
+```
+
+An included module is a step of its own. With `--own-errors`, each step reports only the errors of its own module, so none is printed twice.
+
+Ninja prints lines of its own about a step that failed, such as the whole command. `clam` leaves them out, except with `-v`.
+
+### Every build prints all the warnings
+
+A module that is not compiled again would say nothing, and its warnings would be forgotten. So they are kept in a file:
+
+1. `clamc --warnings` writes a module's warnings to a file beside its C. The file is an output of the step.
+2. When ninja is done, `clam` prints the files of all the modules.
+
+A module with an error has no such file. Its step prints the warnings with the errors.
+
+### `clam check` runs only `clamc`
+
+It writes the same ninja file and asks for the target `modules.checked`, a name that stands for the C of every module. So `cc` never compiles anything, and a build after it has only the C left to compile.
+
+It finds what `clamc -fsyntax-only` finds, and two things more:
+
+- what clang says about the C (`lib/c_warnings`)
+- a `main` that is missing or has the wrong type
+
+### Two builds do not mix
+
+A lock on the build directory keeps two builds from running in it at once. The second one waits.
+
+## Running the program
+
+`clam run` exits as the program does. If a signal stops the program, the status is 128 and the signal's number: 134 for a check that failed.
+
+```c
+// main.clm
+int main() {
+    int[2] a = { 1, 2 };
+    int i = 2;
+    return a[i];
+}
+```
+
+```
+main.clm:5:13: check failed: index out of bounds
+```
+
+What follows `--` on the command line is given to the program. `clam` takes it off before cmdliner, the library that reads the options, sees the rest. Cmdliner would take the first of it for the FILE.
 
 ## Packages
 
-Without a file, `clam check`, `clam build` and `clam run` take a package, or those of a workspace.
+Without a file, `clam check`, `clam build` and `clam run` take a package. A package is a directory with its root module in `src/main.clm`. A `clam.toml` there gives it a name. A workspace is several packages that are kept together, and its `clam.toml` lists them:
 
-- `Project.find` looks for a `clam.toml` in the working directory and then in each one above it. If it is a package's, it looks further up for the first workspace, and takes that if the package is one of its `members`. The `Project.t` has the root, which is the directory of the workspace or of a package on its own, the packages in it and the one that the command was given in. `Project.select` chooses from them, with the name that `-p` gives.
-- All the members' manifests are read, also to build one of them, as two with one name would share a directory in `target`. A member without a manifest has the name of its directory, and must have a `src/main.clm`, so that a misspelt member is an error. The working directory is in the innermost member that contains it.
-- `Manifest` (`lib/manifest`) reads a `clam.toml` into records that have the shape of the file. `Decode` makes the reader of a table from its keys, over what `otoml` parses, so a new key is a field and a line there, and any key without one is an error. otoml keeps no positions, so only an error in the syntax has a line.
-- The build runs in the root, whichever one the command was given in, so the paths in the ninja file and in errors are always the same. The paths in the command's options are made absolute first, as they are from where it was given. The program then runs in that directory too.
-- The build's files are in `target/NAME`, as for a file of that name. Several packages are built one after another, each with its own ninja file, and an error in one does not stop the next.
+```
+ws/
+  clam.toml              [workspace]
+                         members = ["geometry", "tools/plot"]
+  geometry/
+    clam.toml            [package]
+                         name = "geometry"
+    src/main.clm
+  tools/plot/
+    src/main.clm         no clam.toml: its name is that of its directory
+```
 
-`clam new` and `clam init` are `Scaffold`. Both write what is missing of `src/main.clm`, a git repository, `target/` in `.gitignore` and `clam.toml`. There is no new repository inside another one, or without git. `clam.toml` is written last, so that `clam init` can be run again after a failure. `new` only differs in that the directory must not exist.
+### The nearest `clam.toml` decides, unless a workspace has it as a member
 
-## C headers
+`clam` looks for a `clam.toml` in the working directory, and then in each one above it. From `ws/geometry/src`:
 
-A step reads the C headers that its module, and the interfaces it includes, name. Several modules that include the same headers each read them, and so does `cc` for each, as in C.
+```
+ws/geometry/src     no clam.toml
+ws/geometry         a package. Is it in a workspace? Look further up.
+ws                  a workspace, and `geometry` is one of its members
+```
+
+So the project is `ws`, and `geometry` is the package that is built. In `ws` itself, all of them are. `-p` chooses one by its name.
+
+- A package that the first workspace above it does not list is a project of its own.
+- If one member is inside another, the working directory is in the innermost one that contains it.
+
+### A mistake in one member is an error for all
+
+The manifests of all members are read, also to build only one. Two members with the same name would share a directory in `target`, and that is found only by reading them all.
+
+A member without a `clam.toml` must have a `src/main.clm`. So a member that is misspelt is an error.
+
+### A package is built in the root of its project
+
+The root is the directory of the workspace, or of a package that is in none. The build runs there, whichever directory the command was given in, so the paths in the ninja file and in errors are always the same.
+
+- The build's files are in `target/NAME`, as for a file of that name.
+- The paths in the command's options, such as `-I`, are from where the command was given. They are made absolute first.
+- The program also runs in the directory where the command was given, not in the root.
+
+Several packages are built one after another, each with its own ninja file. An error in one does not stop the next.
+
+### A key in `clam.toml` that is not known is an error
+
+`Manifest` reads the file into records that have its shape, with `Decode`, which makes the reader of a table from its keys. A new key is a field of a record and a line in its reader.
+
+The TOML itself is parsed by `otoml`. It keeps no positions, so only an error in the syntax has a line.
+
+### `clam new` and `clam init` make what is missing
+
+Both write what is missing of `src/main.clm`, a git repository, `target/` in `.gitignore`, and `clam.toml`. For `clam new` the directory must not exist. That is the only difference.
+
+- If there is a `clam.toml` already, `clam init` is an error.
+- There is no new repository inside another one, or if git is not installed.
+- `clam.toml` is written last, so that `clam init` can be run again after a failure.
+
+## C headers are read once for each module
+
+A step reads the C headers that its module names, and those that the interfaces it includes name. If several modules include the same headers, each reads them, and so does `cc` for each. It is the same in C.
+
+## A path is not a string
+
+A path is a `Path.t` (`lib/fs`) from the command line on. It is made with `Path.of_string` where it comes in, and `Fs` reaches the filesystem. The compiler does the same, down to the headers that clang names.
+
+It becomes a string only for what takes one: a command, clang, or a message.
+
+## Where to look
+
+1. `lib/build_plan/build_plan.mli`, which writes the ninja file.
+2. `Driver.modules_of_program` in `lib/driver/driver.mli`, which finds the modules.
+3. `bin/clam/main.ml`: `build` does all of the above in order, and `run_ninja` starts ninja and reads what it prints.
+4. `bin/clamc/main.ml`, for how a step writes its C, its depfile and its warnings.
+5. `bin/clam/project.mli` for packages, `lib/manifest/manifest.mli` for `clam.toml`, and `bin/clam/scaffold.mli` for `clam new` and `clam init`.

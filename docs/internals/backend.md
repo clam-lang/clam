@@ -1,42 +1,631 @@
 # C backend and driver
 
-## C backend
+The backend takes the Core of one module and writes one file of C. The driver is what surrounds it, and all the other phases: it reads the files, runs the phases in order and collects what they report.
 
-`C_backend.emit` writes a module as C23 for a debug build. The other two modes are not implemented. `test/cases/codegen/` has a small module for each feature, with the Core and the C that it becomes beside it.
+```
+    Core.t                C_backend.emit                C23, as text
+    a statement for  ----------------------------->     a line for each
+    each step                    |                      statement
+                                 v
+                          Source_map: which part of the module
+                          each line of the C was made from
+```
 
-- Types and expressions become a tree of C, `C_ast`, which `C_print` writes. An operator or a cast is always in parentheses there, so an expression means the same wherever it is put, and nothing that makes a tree has to think of precedence. What can be in braces is an `init` and not an `expr`, as in C. C that is copied from a header is only in `Header_name`, `Header_text` and `Typeof_header`. Statements and declarations have no tree: `C_backend` writes them line by line with a `Writer`, which indents them, and each brace has a line of its own.
-- Each line of a function or a variable is traced to the part of the module that it was made from. `Writer.within` gives a writer for a part, as `write_stmt` does for each statement, and `Writer.line` adds the number of the line to a `Source_map`, which `emit` returns with the text. A brace belongs to the statement that it is a part of, and that at the end of a function to the one there (`closing_brace`).
-- For a debugger, `clamc -g` also has `Writer` say those lines in the C, with a `#line` wherever the C compiler would count to another line by itself. `clam build` gives `-g` to both. C's `main` is at the line of the program's, so that a breakpoint on `main` stops there. The helpers of `clam.h` have no debug information with clang (`CLAM_HELPER`), so a step goes over them. `#line` does not change what libclang gives as the line of a warning, which is that of the C and is what the `Source_map` is looked up by. A local still has its name in the C, as `clam_0_count`.
-- The first lines say that the file is generated and from what, and turn `clang-format` off.
-- A name in a module becomes `clam_<module>_<hash>_<name>`, where the hash is of the absolute path of the module's file. The C therefore differs between checkouts. What the program declares `extern` is `clam_extern_<name>`, linked to the symbol by an `__asm__` label, as a header in the same file can declare it too. A struct's tag ends in its own name, `clam_<module>_<hash>_Pair` (`Tags`). Another struct of that name in the module, as a function can declare one, has its number before the name, `2_Pair`, and one with no name has only a number. The structs are counted in the order of their bodies, those of the interface first, and a module has all of the structs of an interface it includes, so every module gives a struct the same tag. The offset of a body is not in its tag, as a comment would then change the C of other modules. A member is known by its index.
-- Arithmetic that is checked calls a function such as `clam_add_int`, one for each operator and integer type, defined in `clam.h` (`Prelude.header`), which every file includes. It calls `clam_fail` when the check fails, which is in a file of its own (`Prelude.runtime`). Each call of a checking function has the line and column of the operator, and `clam_file`, which `clam.h` declares and each file gives a value, names the source.
-- Arithmetic on every integer type goes through these functions, except `&`, `|` and `^`. `Check` has promoted the operands, so there are none for a type narrower than `int`. Unsigned ones wrap. The count of a shift can have another type, and is passed as an `unsigned long long`.
-- `const` and `volatile` are written wherever Core has them (`c_slot`), except the `const` of a member, so the C compiler checks them too. A `Cast` that only adds qualifiers, or is to `void*`, is left for C to convert (`is_implicit`), as a cast would hide a `const` that is lost. What a pointer to a function points to is not checked by C, as they are all a `clam_function`.
-- C gives what is `const` its value only where it is declared, and cannot assign to a struct with a `const` member. The result of a conditional, a variable in a `switch` and the array of a slice literal are declared before they get a value, so a member is `const` only in Core and not in the C (`pp_member_slot`).
-- `restrict` is written only on a parameter that is a pointer. It is a promise about the block that a variable is in, and a block in the C can have more in it than in the source (`Lower.scope`), so elsewhere it could promise too much. Leaving it out is always allowed. An array that differs from another only in the `restrict` of its elements is the same struct in C.
-- C makes any access to a `volatile` place a volatile one, so a `Read_volatile` and a `Write_volatile` are a plain read and assignment there.
-- A read of a bit-field is cast to the member's own type (`read`), as C may read it as an `int`.
-- Floating arithmetic is C's own operators. A floating constant is written in hexadecimal, which is exact, and an infinity or a NaN as a call of a compiler's builtin.
-- A floating number becomes an integer after a check that it is between two `double`s, or two `long double`s if it is one, the nearest on each side that do not fit (`Floating.truncatable`), since the largest `long` is not a `double`.
-- The headers of what a module uses are included after `clam.h`, and what they declare is called by its name. A struct from a header has a type of its own here, with the same layout, because an array in it is a value. A pointer to one is cast where it is passed or returned, and a struct is read through a pointer to the other type. A variable is seen as the type it has here, `(*((T*)(&(name))))`.
-- `Prelude.runtime` is preceded by `static_assert`s that C's types are those of `Target`, so that a mismatch stops the C compiler.
-- An array is a C struct with a C array as its one member, so that it can be assigned, passed and returned. A slice is a struct of a pointer and an `unsigned long`. Their tags are made from the type of the elements (`clam_array3_int`, `clam_slice_int`).
-- A `Labeled` block is its statements and then its label, with no braces, so a `switch` with thousands of cases does not nest. Clang takes no more than 2048 brackets inside one another. A chain of `else if` is flat in Core already.
-- Every pointer to a function has the C type `clam_function`, and a call converts it back to the type of the function, unless what is called is a `Function` constant, which is called by its name (`called`). The C types of the parameters are then needed only where it is called, so a pointer can be to a function that takes an abstract type. The tag of an array or a slice of them has the whole type in it, as `clam_array2_function2_int_int_int`, as Core has a type for each.
-- A struct and a union are what they are in C, and an enum union is a struct of its tag and an unnamed union of the payloads. `Tags` has the kind of each beside its name, and an array or a slice of one has the kind in its own, as `clam_slice_enum_union_<module>_<hash>_Shape`. A union that a header only declares is a `struct` here, as Core does not say which it is.
-- `void` is C's as a result and behind a pointer. A stored one, as the payload of a case, is the empty struct `clam_void`, which has size 0 in clang and GCC. What a `void*` points to is read and written as one too.
-- An abstract type is an incomplete struct named after it, `struct clam_<module>_<hash>_Stack`, whatever it is in its own module. C lets a function that takes or returns one be declared and pointed to.
-- What a module's variable starts as is written without the types in front of its braces (`without_types`), as `(struct P){1, 2}` is not a constant in C.
-- `Aggregates.used` finds every struct, array and slice type a module uses, and puts each after those it has in it by value, as C needs. What comes from a C header is not among the imports, so its types are found where it is used.
-- An index calls `clam_index_signed` or `clam_index_unsigned`, and a bound of a slice `clam_slice_end_` or `clam_slice_start_`.
-- A string literal is C's, with a cast to a pointer to its elements. One with elements of 16 or 32 bits is `u"\x..."` or `U"\x..."`, with a literal for each unit, as a hexadecimal escape has no end.
-- C gives every type its size and alignment. Core has only the `packing` of a struct, which becomes a `#pragma pack`, and `Align_of`, which becomes an `alignof`.
-- The program's C `main` is generated and calls the root module's, with a slice of `argv` if it takes one.
+The C is for a debug build, in which a failed check stops the program. The two release modes of [DESIGN.md](../../DESIGN.md) are not implemented.
 
-## Driver
+# C backend
 
-`Driver.compile` checks one module and gives its C, which for the program's root ends with C's `main`. `Driver.runtime` is the C that a program needs once, and `Driver.header` is `clam.h`, which both include. Nothing here runs the C compiler, except to ask where it looks for headers.
+## A program on its way through
 
-`C_warnings` finds what is suspicious in the program from its C. libclang parses the C of a module in memory, with the headers looked up as for an import and `clam.h` beside it, and gives the line, the flag and the text of each warning. The `Source_map` says which part of the module the line was made from, and the warning about that part is in our words, with clang's as a note where they say more. The copies of a deferred statement have one span, so it is shown once. An error in the C, a warning about a line that no part of the module asked for, or a flag that is not known raises, as each is a bug in the compiler. The C is parsed again by `cc`, as libclang cannot generate code: that costs a few milliseconds for each module that is compiled, and only `clamc` without `-fsyntax-only` does it.
+[lower.md](lower.md) follows this function to its Core:
 
-The C must be compiled with `C_backend.compiler_flags`: C23, with `_DEFAULT_SOURCE` defined, there and where headers are read (`C_include.dialect`), so that glibc declares what it does for a plain `cc` and not only ISO C. Strict aliasing is off, as the language has no such rule, and so is the contraction of floating expressions. Warnings are strict, and errors, as one is a bug in the backend (`warnings`). Those that are about the program are off there, as `C_warnings` has shown the ones that matter. The program's own C headers are included as system headers (`write_includes`), so that a warning in one does not stop the build.
+```c
+int first_over(int[] xs, int limit) {
+    for (size_t i = 0; i < xs.len; i++) {
+        if (xs[i] > limit) {
+            return xs[i] - limit;
+        }
+    }
+    return 0;
+}
+```
+
+```
+int first_over(int[] xs, int limit) {
+  {
+    unsigned long i;
+    i = 0;
+    l3: loop {
+      bool %5 = i < xs.len;
+      if (%5) {} else { break l3; }
+      unsigned long %7 = #check_index(i, xs.len);
+      bool %8 = xs.ptr[%7] > limit;
+      if (%8) {
+        unsigned long %9 = #check_index(i, xs.len);
+        int %10 = xs.ptr[%9] - limit;
+        return %10;
+      }
+      i = i + 1;
+    }
+  }
+  return 0;
+}
+```
+
+Below is its C, as `clamc` prints it. The start of the file and what is declared before the function are left out.
+
+```c
+int clam_first_71ae7913_first_over(struct clam_slice_int clam_0_xs, int clam_1_limit)
+{
+    {
+        unsigned long clam_2_i;
+        clam_2_i = 0UL;
+        while (true)
+        {
+            bool clam_5_tmp = (clam_2_i < clam_0_xs.clam_1);
+            if (clam_5_tmp)
+            {
+            }
+            else
+            {
+                goto clam_end_3;
+            }
+            unsigned long clam_7_tmp = clam_index_unsigned(clam_2_i, clam_0_xs.clam_1, 3, 15);
+            bool clam_8_tmp = (clam_0_xs.clam_0[clam_7_tmp] > clam_1_limit);
+            if (clam_8_tmp)
+            {
+                unsigned long clam_9_tmp = clam_index_unsigned(clam_2_i, clam_0_xs.clam_1, 4, 22);
+                int clam_10_tmp = clam_sub_int(clam_0_xs.clam_0[clam_9_tmp], clam_1_limit, 4, 26);
+                return clam_10_tmp;
+            }
+            clam_2_i = clam_add_ulong(clam_2_i, 1UL, 2, 37);
+        }
+        clam_end_3:;
+    }
+    return 0;
+}
+```
+
+Go through the two side by side. Nearly every statement of Core is one line:
+
+| Core | C | Why |
+|---|---|---|
+| `i`, `%7` | `clam_2_i`, `clam_7_tmp` | a local has its number and its name |
+| `xs.ptr`, `xs.len` | `clam_0_xs.clam_0`, `clam_0_xs.clam_1` | a member is known by its index |
+| `#check_index(i, xs.len)` | a call of `clam_index_unsigned` | a check is a function, which gets the line and the column too: 3 and 15 |
+| `- limit` | a call of `clam_sub_int` | an `int` can overflow, so this is checked too, at 4 and 26 |
+| `l3: loop` | `while (true)` and `clam_end_3:` | a `break` becomes a `goto` to a label after what it leaves |
+
+## The parts of a file
+
+C reads a file from top to bottom, which gives the order:
+
+```
+    1  the start         generated, from what, #include "clam.h"
+    2  C headers         the program's own, if there are any
+    3  types, declared   struct clam_m_Path;
+    4  types, defined    the same, with their members
+    5  names, declared   extern int clam_m_limit;
+    6  variables
+    7  functions
+    8  C's main          only for the module that the program starts at
+```
+
+[c_backend.mli](../../lib/c_backend/c_backend.mli) shows each part for a small module.
+
+- The first lines say that the file is generated, and from what. They turn `clang-format` off.
+- C's `main` calls that of the module, with a slice of `argv` if it takes one.
+
+## Every name is made from the module's path
+
+```c
+extern int abs(int n);
+type Pair = struct { int a; int b; };
+int limit = 3;
+int[2] f(Pair p, const char[] name) {
+    int count = abs(p.a);
+    return { count, limit };
+}
+```
+
+in `names.clm` gives these names:
+
+| Clam | C |
+|---|---|
+| `limit`, of the module | `clam_names_adf0c988_limit` |
+| `abs`, declared `extern` | `clam_extern_abs` |
+| `Pair` | `struct clam_names_adf0c988_Pair` |
+| `a`, the first member of `Pair` | `clam_0` |
+| `int[2]` | `struct clam_array2_int` |
+| `const char[]` | `struct clam_slice_const_char` |
+| `count` | `clam_2_count` |
+
+- `adf0c988` is a hash of the absolute path of the module's file. It tells apart two modules whose files have one name. The C therefore differs between checkouts.
+- What the program declares `extern` is linked to its symbol by an `__asm__` label: `extern int clam_extern_abs(int) CLAM_SYMBOL("abs");`. It can't have the name `abs` in the C, as a header in the same file can declare that too.
+
+### Two structs with one name have a number
+
+A function can declare a struct, so a module can have several with one name:
+
+```c
+int first() {
+    type Pair = struct { int a; int b; };
+    Pair p = { 1, 2 };
+    return p.a;
+}
+long second() {
+    type Pair = struct { long a; long b; };
+    Pair[2] p = { { 1, 2 }, { 3, 4 } };
+    return p[1].a;
+}
+```
+
+The first is `clam_tagnames_c2777e87_Pair` and the second `clam_tagnames_c2777e87_2_Pair`. One with no name has only a number.
+
+- They are counted in the order of their bodies, those of the interface first. A module has all the structs of an interface that it includes. So every module gives a struct the same tag.
+- The offset of a body is not in its tag. A comment in an interface would then change the C of other modules.
+- `Tags` keeps for each struct what kind it is, beside its name.
+
+## An array is a struct, and so is a slice
+
+C can't assign, pass or return an array. In a struct it can, so each array type gets one. A slice is a struct of a pointer and a length.
+
+```c
+type Point = struct { int x; int y; };
+type Path = struct { Point[2] ends; Path*? next; const Point[] marks; };
+type Shape = enum union { int side; Point corner; void none; };
+Point first(Path p, Shape s) {
+    return p.ends[0];
+}
+```
+
+The types of this module are, with the hash left out of each name:
+
+```c
+struct clam_types_Point { int clam_0; int clam_1; };
+struct clam_array2_struct_types_Point { struct clam_types_Point clam_0[2]; };
+struct clam_slice_const_struct_types_Point {
+    const struct clam_types_Point* clam_0; unsigned long clam_1; };
+struct clam_types_Path {
+    struct clam_array2_struct_types_Point clam_0;
+    struct clam_types_Path* clam_1;
+    struct clam_slice_const_struct_types_Point clam_2; };
+struct clam_types_Shape {
+    int clam_tag;
+    union { int clam_0; struct clam_types_Point clam_1; struct clam_void clam_2; }; };
+```
+
+- The tag of an array or a slice is made from the type of its elements. For a struct, a union or an enum union, the kind is in it too, as in `array2_struct_types_Point`.
+- An array that differs from another only in the `restrict` of its elements is the same struct in C.
+- A struct and a union are what they are in C. An enum union is a struct of its tag and an unnamed union of the payloads.
+
+### A type comes after what it has in it by value
+
+C has to know the size of a part before it can lay out the whole. So `Point` is first, then `Point[2]`, then `Path`. A pointer or a slice needs only the name of what it points to, which is why all types are declared before any is defined.
+
+`Aggregates.in_definition_order` finds every struct, array and slice type that the module uses, and puts them in that order. What comes from a C header is not among the imports, so its types are found where they are used.
+
+### C decides the size and the alignment
+
+Core has neither. It has only two things to say about layout:
+
+- The `packing` of a struct from a C header. It becomes a `#pragma pack`, or `__attribute__((packed))` if it is 1.
+- `Align_of`, which becomes an `alignof`.
+
+## A checked operation is a function in `clam.h`
+
+What C leaves undefined for some values is not left to it. There is one function for each operator and integer type, such as `clam_add_int`:
+
+```
+    the module's C      clam_index_unsigned(clam_2_i, len, 3, 15)
+                                    |
+    clam.h                is the index less than the length?
+                                    | no
+    runtime.c           clam_fail(clam_file, 3, 15, "index out of bounds")
+                                    |
+    the user sees       first.clm:3:15: check failed: index out of bounds
+```
+
+- `clam.h` (`Prelude.header`) is included by every file. `clam_fail` is in a file of its own, `runtime.c` (`Prelude.runtime`).
+- `clam_file` is the name of the source. `clam.h` declares it, and each file gives it a value.
+- An index calls `clam_index_signed` or `clam_index_unsigned`. A bound of a slice calls one of `clam_slice_end_signed`, `clam_slice_start_signed` and the two for unsigned.
+
+### Which operators are functions
+
+```c
+unsigned f(unsigned a, unsigned b) {
+    return (a + b) ^ (a >> 3);
+}
+```
+
+```c
+unsigned int clam_wrap_f37be8fc_f(unsigned int clam_0_a, unsigned int clam_1_b)
+{
+    unsigned int clam_2_tmp = clam_add_uint(clam_0_a, clam_1_b, 2, 15);
+    unsigned int clam_3_tmp = clam_shr_uint(clam_0_a, ((unsigned long long)3), 2, 25);
+    unsigned int clam_4_tmp = (clam_2_tmp ^ clam_3_tmp);
+    return clam_4_tmp;
+}
+```
+
+- All arithmetic on integers is, except `&`, `|` and `^`, which C always defines.
+- An unsigned operation wraps, so `clam_add_uint` checks nothing.
+- `Check` has promoted the operands, so there is no function for a type narrower than `int`.
+- The count of a shift can have a type of its own, and is passed as an `unsigned long long`.
+- Arithmetic on floating types is C's own operators.
+
+### A floating number is checked before it becomes an integer
+
+```c
+long f(double x, float y) {
+    return (long)x + (int)y;
+}
+```
+
+In the C, `(int)y` is
+
+```c
+    int clam_3_tmp = ((int)clam_to_integer_signed(clam_1_y, (-0x1.00000002p+31), (0x1p+31), 2, 22));
+```
+
+The value must be between the two numbers. They are the nearest ones on each side that do not fit: -2147483649 and 2147483648. The largest `long` is not a `double`, so a comparison with what still fits would not work. For a `long double` the two are `long double`s. `Floating.truncatable` gives them.
+
+## An expression of C is a tree
+
+Types and expressions become a `C_ast`, which `C_print` writes.
+
+- An operator or a cast is always in parentheses: `bool clam_5_tmp = (clam_2_i < clam_0_xs.clam_1);`. So an expression means the same wherever it is put, and nothing that makes one has to think of precedence.
+- What can be in braces is an `init` and not an `expr`, as in C.
+- C that is copied from a header is only in `Header_name` and `Typeof_header`.
+
+Statements and declarations have no tree. `C_backend` writes them line by line with a `Writer`, which indents them. Each brace of a statement has a line of its own.
+
+## Control flow is flat
+
+A `break` of Core names what it leaves, and C can only leave the innermost loop. So it becomes a `goto` to a label after the block. This is the `switch` that [lower.md](lower.md) shows as Core with three blocks inside one another:
+
+```c
+int weight(int n) {
+    int total = 0;
+    switch (n) {
+        case 0:
+            total = 1;
+            [[fallthrough]];
+        case 1:
+            total += 2;
+            break;
+        default:
+            total = 9;
+    }
+    return total;
+}
+```
+
+```c
+int clam_sw_1a650207_weight(int clam_0_n)
+{
+    int clam_1_total;
+    clam_1_total = 0;
+    switch (clam_0_n)
+    {
+        case 0: goto clam_end_3;
+        case 1: goto clam_end_4;
+        default: goto clam_end_5;
+    }
+    clam_end_3:;
+    clam_1_total = 1;
+    clam_end_4:;
+    clam_1_total = clam_add_int(clam_1_total, 2, 8, 19);
+    goto clam_end_2;
+    clam_end_5:;
+    clam_1_total = 9;
+    clam_end_2:;
+    return clam_1_total;
+}
+```
+
+A named block has no braces in the C: it is its statements and then its label. With braces, each case would be nested in the one after it, and clang takes no more than 2048 brackets inside one another. So a `switch` can have thousands of cases. A chain of `else if` is flat in Core already.
+
+## Every pointer to a function has one type
+
+```c
+extern int putchar(int c);
+int twice(int(int)* f, int n) {
+    return f(f(n));
+}
+int g(int n) {
+    return twice(&putchar, n);
+}
+```
+
+```c
+int clam_call_18d97e6a_twice(clam_function clam_0_f, int clam_1_n)
+{
+    clam_function clam_3_tmp = clam_0_f;
+    int clam_2_tmp = ((int (*)(int))clam_0_f)(clam_1_n);
+    int clam_4_tmp = ((int (*)(int))clam_3_tmp)(clam_2_tmp);
+    return clam_4_tmp;
+}
+```
+
+- `clam_function` is the C type of all of them. A call converts the pointer back to the type of the function. One that is called by its name needs no pointer (`called`).
+- So the C types of the parameters are needed only where a function is called. A pointer can then be to a function that takes an abstract type.
+- The tag of an array or a slice of them has the whole type in it, as `clam_array2_function1_int_int`, as Core has a type for each.
+
+## `void` can be stored
+
+As the result of a function and behind a pointer, `void` is C's own. One that is stored, such as the payload of a case, is `struct clam_void`. It is empty, and has the size 0 in clang and GCC. What a `void*` points to is read and written as one too.
+
+## An abstract type is a struct that is never defined
+
+For `type Stack;` in `stack.clmi`, the modules that include it have only
+
+```c
+struct clam_stack_73979911_Stack;
+```
+
+It is a `struct` there whatever the type is in its own module. C lets a function that takes or returns one by value be declared and pointed to.
+
+A union that a C header only declares is a `struct` here too, as Core does not say which it is.
+
+## The C compiler checks qualifiers too
+
+`const` and `volatile` are written wherever Core has them, so a mistake in the compiler shows up as an error in the C.
+
+```c
+type Point = struct { int x; int y; };
+int read(const Point* p, int* restrict q) {
+    const int* x = &p.x;
+    int* r = q;
+    return *x + *r;
+}
+```
+
+```c
+int clam_quals_04b457c4_read(const struct clam_quals_04b457c4_Point* clam_0_p, int* restrict clam_1_q)
+{
+    const int* clam_2_x;
+    clam_2_x = (&(*clam_0_p).clam_0);
+    int* clam_3_r;
+    clam_3_r = clam_1_q;
+    int clam_4_tmp = clam_add_int((*clam_2_x), (*clam_3_r), 5, 15);
+    return clam_4_tmp;
+}
+```
+
+### A cast that C makes by itself is not written
+
+Core has a cast from `int*` to `const int*` or to `void*`. In the C it is left out (`is_implicit`). A cast in the C would hide a `const` that is lost by mistake.
+
+What a pointer to a function points to is not checked by C, as they are all a `clam_function`.
+
+### A member is not `const` in the C
+
+```c
+type Named = struct { const int id; int uses; };
+Named pick(bool b, Named x, Named y) {
+    return b ? x : y;
+}
+```
+
+The result of `?:` is declared before it gets a value:
+
+```c
+    struct clam_fixed_973c7228_Named clam_3_tmp;
+    if (clam_0_b)
+    {
+        clam_3_tmp = clam_1_x;
+    }
+```
+
+C gives what is `const` its value only where it is declared, and can't assign to a struct with a `const` member. A variable in a `switch` and the array of a slice literal are declared first too. So the `const` of a member is only in Core: the struct is `{ int clam_0; int clam_1; }` (`pp_member_slot`).
+
+### `restrict` is only on a parameter
+
+It is a promise about the block that a variable is in. A block in the C can have more in it than in the source, so elsewhere it could promise too much. To leave it out is always allowed.
+
+### `volatile` needs nothing special
+
+C makes any access to a `volatile` place a volatile one. So Core's `read volatile` and `write volatile` are a plain read and assignment. Only their order matters, and that is the order of the statements.
+
+### A bit-field is read as its own type
+
+C may read a bit-field as an `int`. So a read has a cast to the type of the member: `((unsigned int)(*clam_0_f).clam_0)`.
+
+## Constants
+
+```c
+const float half = 1.5f;
+const double big = 1.0 / 0.0;
+const char[] name = "hi";
+const char32_t[] wide = U"hi";
+int one(int n) {
+    return n;
+}
+int(int)*[2] table = { &one, &one };
+long least = -9223372036854775807L - 1;
+```
+
+```c
+const float clam_consts_f59f6e98_half = (0x1.8p+0f);
+const double clam_consts_f59f6e98_big = (__builtin_inf());
+struct clam_slice_const_char clam_consts_f59f6e98_name = {((const char*)"hi"), 2UL};
+struct clam_slice_const_uint clam_consts_f59f6e98_wide = {((const unsigned int*)U"" U"\x68" U"\x69"), 2UL};
+struct clam_array2_function1_int_int clam_consts_f59f6e98_table = {{((clam_function)clam_consts_f59f6e98_one), ((clam_function)clam_consts_f59f6e98_one)}};
+long clam_consts_f59f6e98_least = (-9223372036854775807L - 1);
+```
+
+- A floating number is written in hexadecimal, which is exact. An infinity or a NaN is a call of a builtin of the compiler.
+- A string is C's, with a cast to a pointer to its elements. If they have 16 or 32 bits, it has the prefix `u` or `U` and a literal for each one, as a hexadecimal escape has no end of its own.
+- What a module's variable starts as has no type in front of its braces (`without_types`), as `(struct P){1, 2}` is not a constant in C.
+
+## C headers
+
+```c
+module c = #include "<errno.h>";
+int f() {
+    c::errno = 3;
+    return c::errno;
+}
+```
+
+```c
+# 1 "clam-headers" 1 3
+#include <errno.h>
+# 9 "" 2
+```
+
+- The headers of what a module uses are included after `clam.h`. What they declare is called by its name, in parentheses, so that a macro with parameters and the same name is not used.
+- The two lines that start with `# ` make the C compiler take what is between them for system headers (`write_includes`). A warning in one does not stop the build then, as only the C that is made here is ours to fix.
+
+### A struct of a header has a second type
+
+An array in a struct is a value here, and in the header it is not. So a struct from a header gets a type of its own in the C, with the same layout. For `point.h` with
+
+```c
+struct point { int x; int y; };
+typedef struct point point;
+extern point origin;
+void move(point* p, point by);
+```
+
+and
+
+```c
+module c = #include "point.h";
+int f(c::point* p, c::point q) {
+    c::move(p, q);
+    return c::origin.x;
+}
+```
+
+the function is
+
+```c
+int clam_hstruct_89163b88_f(struct clam__C__cb2b7ee4_struct_point* clam_0_p, struct clam__C__cb2b7ee4_struct_point clam_1_q)
+{
+    (move)(((void*)clam_0_p), (*((typeof(point)*)(struct clam__C__cb2b7ee4_struct_point[1]){clam_1_q})));
+    return (*((struct clam__C__cb2b7ee4_struct_point*)(&(origin)))).clam_0;
+}
+```
+
+| What | In the C |
+|---|---|
+| a pointer that is passed or returned | is cast |
+| a struct that is passed or returned | is read through a pointer to the other type |
+| a variable | is seen as the type that it has here: `(*((T*)(&(name))))` |
+
+## Each line knows where it is from
+
+This is needed twice: for a warning that clang has about the C, and for a debugger.
+
+`Writer.within` gives a writer for a part of the module, as `write_stmt` does for each statement. `Writer.line` then notes the number of the line and that part in a [Source_map](../../lib/source_map/source_map.mli), which `emit` returns with the text. A brace belongs to the statement that it is a part of. The one at the end of a function belongs to the one there (`closing_brace`).
+
+### `-g` tells the debugger with `#line`
+
+With `clamc -g`, the same lines are said in the C. This is the end of the C for a function `add` whose second line is `return a[i] + 1;`:
+
+```c
+#line 1 "dbg.clm"
+int clam_dbg_0289762d_add(struct clam_slice_int clam_0_a, int clam_1_i)
+#line 1
+{
+    unsigned long clam_2_tmp = clam_index_signed(clam_1_i, clam_0_a.clam_1, 2, 13);
+#line 2
+    int clam_3_tmp = clam_add_int(clam_0_a.clam_0[clam_2_tmp], 1, 2, 17);
+#line 2
+    return clam_3_tmp;
+}
+```
+
+The C compiler counts on from a `#line` by itself, so there is one only where it would count to another line. `clam_2_tmp` needs none: after line 1 comes line 2.
+
+- `clam build` gives `-g` to both `clamc` and `cc`.
+- C's `main` is at the line of the program's, so that a breakpoint on `main` stops there.
+- The functions of `clam.h` have no debug information with clang (`CLAM_HELPER`), so a step goes over them.
+- A local still has its name in the C, as `clam_0_count`.
+- `#line` does not change the line that libclang gives for a warning. That is the line of the C, and is what the `Source_map` is looked up by.
+
+## C's types must be those that the program was checked with
+
+`C_backend.runtime` puts `static_assert`s in front of `runtime.c`, one of which is
+
+```c
+static_assert(sizeof(int) == 4 && sizeof(long) == 8);
+```
+
+They compare C's types with those of `Target`, so that a mismatch stops the C compiler.
+
+# Driver
+
+Every phase is a function from values to values. The driver does what is left: it reads files, gives each phase what it needs, and collects what they report. [driver.mli](../../lib/driver/driver.mli) has a picture of the way of a module.
+
+- `Driver.compile` checks one module and gives its C. That of the program's root ends with C's `main`.
+- `Driver.runtime` is the C that a program needs once, and `Driver.header` is `clam.h`, which both include.
+- Nothing here runs the C compiler, except to ask where it looks for headers: `cc -E -v`, when a module has to do with C headers. [architecture.md](architecture.md) says why.
+
+## Clang's warnings are shown in the module
+
+```c
+module c = #include "<stdio.h>";
+int main() {
+    long count = 1;
+    defer count = count;
+    if (count > 3) {
+        return 1;
+    }
+    c::printf(c"%d\n", count);
+    return 0;
+}
+```
+
+Clang knows that `%d` is not for a `long`, and we don't look for that. `C_warnings` asks it, and shows what it says at the right place:
+
+```
+warning: assignment of a variable to itself
+    ┌─ warn.clm:4:11
+  4 │      defer count = count;
+    │            ^^^^^^^^^^^^^^ has no effect
+warning: suspicious format string
+    ┌─ warn.clm:8:5
+  8 │      c::printf(c"%d\n", count);
+    │      ^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    = note: clang says: format specifies type 'int' but the argument has type 'long'
+```
+
+```
+    the C  -->  libclang  -->  line, flag, text
+                                 |
+                       Source_map: line --> part of the module
+                                 |
+                       one warning for each part and flag, in our words
+```
+
+- libclang parses the C in memory. Headers are looked up as for an import, and `clam.h` is given beside it.
+- The text is ours. Clang's is a note where it says more, as for a format.
+- The deferred statement is in the C twice, once for each way out. Both copies have one span, so the warning is shown once.
+- An error in the C, a warning about a line that no part of the module asked for, or a flag that is not known raises. Each is a bug in the compiler.
+
+`cc` parses the C again, as libclang can't generate code. That costs a few milliseconds for each module, and only a run of `clamc` that makes C does it: not `-fsyntax-only` or `--emit-core`.
+
+## The C has to be compiled with our flags
+
+They are `C_backend.compiler_flags`:
+
+| Flag | Why |
+|---|---|
+| `-std=c23 -D_DEFAULT_SOURCE` | glibc then declares what it does for a plain `cc`, and not only ISO C. The headers are read with the same two (`C_include.dialect`). |
+| `-fno-strict-aliasing` | the language has no such rule |
+| `-ffp-contract=off` | two floating steps are not made into one |
+| `-Werror` and strict warnings | a warning in the C is a bug in the backend |
+| `-Wno-format` and others | these are about the program, and `C_warnings` has shown the ones that matter |
+
+# Where to look
+
+1. [c_backend.mli](../../lib/c_backend/c_backend.mli), for the parts of a file, and then `emit` in `c_backend.ml`, which writes them in order.
+2. `write_stmt` in `c_backend.ml`, with an arm for each statement of Core, and `rvalue`, with one for each step.
+3. [clam.h](../../lib/c_backend/clam.h), for the checks.
+4. [aggregates.mli](../../lib/c_backend/aggregates.mli) and [tags.mli](../../lib/c_backend/tags.mli), for the types and their names.
+5. [writer.mli](../../lib/c_backend/writer.mli) and [c_warnings.mli](../../lib/c_warnings/c_warnings.mli), for the way back to the source.
+
+`test/cases/codegen/` has a small module for each feature, with the Core and the C that it becomes beside it.

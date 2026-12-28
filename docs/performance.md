@@ -14,7 +14,7 @@ The cost for one item must not grow with the number of items. Avoid it while wri
 | Making a list or a scope again for each item | Add the item to the one there is |
 | Scanning a whole table for each item | Go through the table once and collect a `Set` |
 | Going through the whole file for each diagnostic | Find the line starts once (`Source.Lines`) |
-| Combining two large sets that are mostly the same one | Compare with `==` first (`Flow.join`) |
+| Combining two large sets that are mostly the same one | Compare with `==` first (`join` in `lib/check/flow.ml`) |
 | Doing the same slow work for each module that asks | Remember the result by its inputs (`C_headers.import`) |
 
 To check, generate a program with 2000, 4000 and 8000 of the thing and time `clamc -o /dev/null` on each. The time should double.
