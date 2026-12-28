@@ -57,6 +57,7 @@ Be careful not to write accidentally quadratic code: the cost for one item must 
 ## Structure
 
 - **Avoid special cases.** Don't make one type, function or name behave differently by checking for it. A special case usually hides a missing general rule. If there isn't one, stop and ask; the answer is a language decision.
+- **Keep the core logic clear with helper modules.** The code of a phase should read as the decisions that it makes. What it takes to carry them out, such as walking a tree, rebuilding a record or following a chain, goes into a small module of its own with a simple interface, also if only one phase uses it. `Mono` says what each type, struct and function really is, and `Core_map` puts that in its place everywhere in Core. Write a new helper module without asking.
 - One level of abstraction per function. A function that dispatches on a variant keeps each arm to a line or two; anything longer calls a helper named after the construct.
 - The second time some logic is written, factor it out. Each diagnostic message is built in one named helper, so the same mistake reads the same everywhere.
 - Mutable state changes only inside a scoped helper, never by setting and resetting by hand. Scopes are immutable values.
