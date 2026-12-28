@@ -78,6 +78,7 @@ Be careful not to write accidentally quadratic code: the cost for one item must 
 - Do each change in its own git worktree on its own branch, under `.claude/worktrees/<name>`. Such a worktree sits inside the main checkout, so pass `--root .` to every dune command there.
 - Commit as you go, one change per commit. Don't sweep unrelated files into a commit.
 - Never push or open a pull request unless the user asks.
+- Always watch CI after a push to a pull request (`gh pr checks --watch`), and fix what fails. A pull request is ready for review only when CI has passed on its last commit.
 - After a pull request is merged, always clean up: remove its worktree and delete its branch, locally and on the remote. Check first that the worktree has no uncommitted changes and that the branch's tip is the pull request's last commit (`headRefOid` in `gh pr view`). A rebase merge changes the commits, so `git branch -d` and `git cherry` can say that a merged branch is not.
 - A pull request's description is built around one example, not prose. Open with a short piece of Clam that shows the problem, what it should do in plain words, and what the compiler did with it before and does now, from real output.
 - For a bug, give the exact error or crash, and then show the bug itself: the file, the function and the faulty lines, and what is wrong with them.
