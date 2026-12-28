@@ -102,8 +102,19 @@ module Do_stmt = struct
 end
 
 module For_stmt = struct
-  (* The first clause is always a node, so the condition is what comes after
-     it and before the header's own `;`. *)
+  (* The first clause is always a node, and holds its own `;`. So the condition
+     is what comes after that node and before the `;` that is directly in the
+     header, and the step is what comes after that `;`:
+
+       for (int i = 0; i < n; i++)
+
+       '('   VarDecl      EBinary   ';'   ForList   ')'
+             int i = 0;   i < n           i++
+
+       for (;; i++)
+
+       '('   EmptyStmt              ';'   ForList   ')'
+             ;                            i++          *)
   let clauses n =
     match child Cst.ForHeader n |> Option.map (after Token.LParen) with
     | Some (Node.Node init :: rest) -> Some (init, rest)

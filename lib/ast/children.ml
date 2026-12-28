@@ -2,8 +2,7 @@ module Node = Cst.Node
 open Ast_intf.Types
 open Cast
 
-(* Children. Slots are found by kind, and by the tokens around them, so a
-   missing piece gives [None] instead of shifting its neighbours. *)
+(* The interface shows how a part is found by the tokens around it. *)
 
 let is_tok kind = function
   | Node.Token t -> t.token.kind = kind
