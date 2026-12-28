@@ -298,6 +298,8 @@ int main() {
 }
 ```
 
+`List<Item = int>` is what OCaml writes as `LIST with type item = int`, so `shown` is its `module Shown : LIST with type item = int = Ints`.
+
 Hiding is for the reader and not for the compiler. The code that is generated is the same for both, as `mono` knows that `Item` is `int`. What it gives is that users of `hidden` cannot come to depend on that, so `ints` can change it.
 
 The alternative was to infer it, as `:` does in Standard ML: `module hidden : List = ints;` would give the type `List<Item = int>`, and only a `.clmi` would hide a type. The case for it is that whoever writes `main.clm` can see `ints` anyway, and that there would be less to write. It was not taken, for now:
