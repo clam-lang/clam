@@ -32,7 +32,7 @@ The C of `main` has to name the function and the variable that `lib::s::sum` and
 
 Only `mono` can look at the implementation of another module, as it has to for generic functions and functors. So it is `mono` that finds out what `s` is:
 
-1. `main` is checked against `lib.clmi`. `s::Point` is abstract, and nothing in `lib.clm` can make `main` valid or invalid.
+1. `main` is checked against `lib.clmi`. `s::Point` is abstract, and nothing in `lib.clm` changes how `main` is checked.
 2. In Core, `main` uses `lib::s::sum`, `lib::s::count` and `lib::s::Point`.
 3. `mono` looks up the binding of `s` in `lib.clm`: it is `shape`.
 4. It puts `shape`'s in their place, as it does for `module s : Shape = shape;` in the module itself.
@@ -46,7 +46,7 @@ clam_shape_sum(p)
 So there is one `count` and one `sum`, each with one address, and a call costs what it did.
 
 - Only the binding is read, with the interfaces that its path goes through. That `shape` matches `Shape` is checked when `lib` is compiled, and an error there is reported there.
-- If `s` is bound to a module that another `.clmi` declares by its type, that binding is looked up in turn. If this leads back to where it began, it is an error: `a::s` is `b::t` and `b::t` is `a::s`.
+- If `s` is bound to a module that another `.clmi` declares by its type, that binding is looked up in turn. If this leads back to where it began, as when `a::s` is `b::t` and `b::t` is `a::s`, it is an error. It is the only one that `mono` reports here.
 - If `s` is bound to a functor application, `main` uses that application.
 - If `s` has a body in `lib.clm`, its functions and variables are `lib`'s own, with names made from `lib` and the path, `s::sum`.
 
