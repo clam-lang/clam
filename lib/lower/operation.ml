@@ -111,7 +111,7 @@ let arith st (t : Ty.t) op lhs rhs ~at : Core.rvalue =
 
 let negate st (t : Ty.t) value ~at : Core.rvalue =
   match t with
-  | Floating _ -> Floating_negate value
+  | Floating ty -> Floating_negate (ty, value)
   | _ -> arith st t Sub (Constant (Constant.integer t Z.zero)) value ~at
 
 let text (t : Ty.t) units : Core.rvalue =

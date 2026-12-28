@@ -65,6 +65,18 @@ let%expect_test "operands of two types" =
           { op = Add; ty = int; lhs = number int 1; rhs = number long 1; at }));
   [%expect {| f#0: expected `int`, found `long` in `1 + 1` |}]
 
+let%expect_test "the negative of another type" =
+  let negated value _ =
+    [ computed (Floating Double) (Floating_negate (Double, value)) ]
+  in
+  let zero ty = Constant (Floating_value { ty; value = Floating.zero }) in
+  with_body "void f() {}" (negated (zero Double));
+  [%expect {| ok |}];
+  with_body "void f() {}" (negated (zero Float));
+  [%expect {| f#0: expected `double`, found `float` in `-0x0p+0` |}];
+  with_body "void f() {}" (negated (number int 1));
+  [%expect {| f#0: expected `double`, found `int` in `-1` |}]
+
 let%expect_test "operands that cannot be compared" =
   with_body "type S = struct { int a; }; bool f(S s) { return true; }" (fun f ->
       let s = Load (first f) in

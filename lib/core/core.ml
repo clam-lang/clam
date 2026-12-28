@@ -159,7 +159,9 @@ type operand =
       (** the value there. That of a bit-field has the member's own type,
           whatever it is laid out as. *)
 
-(** One step of computing a new value. *)
+(** One step of computing a new value. Many have the type of an operand too.
+    That is on purpose: `Lower` takes it from the typed tree, so {!Core_check}
+    finds an operand that was lowered as another type. *)
 type rvalue =
   | Use of operand
   | Address_of of place
@@ -214,7 +216,8 @@ type rvalue =
     }
       (** as IEEE 754 has it, which leaves nothing undefined: both operands and
           the result have the type, to which the result is rounded *)
-  | Floating_negate of operand  (** of a zero too, which has a sign *)
+  | Floating_negate of Floating.t * operand
+      (** of a zero too, which has a sign *)
   | Compare of Operator.compare * operand * operand
   | Not of operand  (** of a [Bool] *)
 
