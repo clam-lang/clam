@@ -176,6 +176,13 @@ module type S = sig
         (** `module m : S = a;`, where [base] is `S`, [implementation] is `a`
             and [result] is `m`. `a` has each name that `S` declares, and it is
             for `Interface` to say whether the types agree. *)
+    | Declared of { base : t; result : t }
+        (** `module m : S;` in a `.clmi`, where [base] is `S` and [result] is
+            `m`. Which module it is made from is only in the `.clm`. *)
+    | Defined of { declared : t; implementation : t; at : Source.Span.t }
+        (** `module m = a;` in the `.clm`, for an `m` that the `.clmi` declares
+            by its type. [declared] is the `m` of the `.clmi`, [implementation]
+            is `a`, and [at] is where `a` is written. *)
 
   val empty : Symbol.Module_id.t -> t
   (** [empty id] is the module [id], with nothing declared in it. *)

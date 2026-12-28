@@ -1,0 +1,15 @@
+module type Shape { int count; }
+
+module body : Shape;
+module again : Shape;
+module applied : Shape;
+module chosen : Shape;
+module variable : Shape;
+module type_ : Shape;
+module inner : Shape;
+module nowhere : Shape;
+module unknown : other::Shape;
+module unknown_file = #include "missing";
+module missing_type : Missing;
+module twice : Shape;
+module twice : Shape;

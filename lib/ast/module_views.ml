@@ -28,12 +28,13 @@ module Module_decl = struct
   let bound n = n |> after Token.Eq |> first module_expr
 
   let form n =
-    match (params n, body n, bound n) with
-    | None, Some body, _ -> Some (Module_with_body body)
-    | Some params, Some body, _ -> Some (Functor_with_body { params; body })
-    | (Some _ | None), None, Some e -> Some (Module_bound e)
-    | Some params, None, None -> Some (Functor_declared params)
-    | None, None, None -> None
+    match (params n, body n, bound n, ascription n) with
+    | None, Some body, _, _ -> Some (Module_with_body body)
+    | Some params, Some body, _, _ -> Some (Functor_with_body { params; body })
+    | (Some _ | None), None, Some e, _ -> Some (Module_bound e)
+    | Some params, None, None, _ -> Some (Functor_declared params)
+    | None, None, None, Some _ -> Some Module_declared
+    | None, None, None, None -> None
 end
 
 module Module_type_decl = struct

@@ -165,7 +165,7 @@ So the phases before this one see only what the module type says. The table goes
 | `body_of` | a struct, a union or an enum union, `s::Point` | another one, `shape::Point` |
 | `global_of` | a function or a variable, `s::sum` | `shape::sum`, or something of C's |
 
-The table must not lead back to where it started, or `Mono` would not end. The path of a module sees only what is above it ([modules.md](modules.md)), so no module can be made from itself.
+The table can lead back to where it started only if a `.clmi` declares a module by its type, and that is an error (see below).
 
 ## Two modules made from one share its struct and its function
 
@@ -209,20 +209,84 @@ int main() {
 }
 ```
 
-## Deciding and replacing are two modules
+## Only here is the `.clm` of another module read
 
-`Mono` says what each type, struct and function really is, and looks at no statement. `Core_map` goes through the Core and rebuilds it with other types, structs and globals in it. The two meet in a `mapper`, which is three functions:
+```c
+// lib.clmi
+module type Shape {
+    type Point = struct { int x; int y; };
+    int sum(Point* p);
+}
+module s : Shape;
+```
+
+```c
+// lib.clm
+module shape = #include "shape";
+module s = shape;
+```
+
+```c
+// main.clm
+module lib = #include "lib";
+
+int main() {
+    lib::s::Point own = { 3, 4 };
+    return lib::s::sum(&own) - 7;
+}
+```
+
+`main` sees only `lib.clmi`, which does not say what `s` is. So `lib::s::sum` is not in the table, though its owner is a module. That makes `Lookup` ask for what `lib.clm` says, and add it to the table:
+
+```
+ lib::s::sum     not known, so lib.clm is read     shape::sum
+ lib::s::Point   known now                         shape::Point
+```
+
+```
+type Point = struct { int; int; };
+
+import int sum(Point*);
+
+int main() {
+  Point own;
+  own = (Point){3, 4};
+  Point* %1 = &own;
+  int %2 = sum(%1);
+  int %3 = %2 - 7;
+  return %3;
+}
+```
+
+- It is the driver that reads the file (`realized_by_implementation`), and only the declarations in it, not the bodies of the functions. It does so once for each module, and not at all if no name leads there. The file is then one that `main` depends on ([build.md](build.md)).
+- `main` had no `shape::Point` in its Core, as it does not see `shape`. The table has the members of every struct that was read (`adts`), and `Mono` adds those that are used now.
+- An error in the declarations of `lib.clm` is reported for `main` too, as `main` cannot be compiled without them.
+
+### A module can be made from itself
+
+A path in one file sees only what is above it. But two files can each name a module of the other. Say `a.clm` has `module s = b::t;`, and `b.clm` has `module t = a::s;`. Neither file is wrong alone, and only `Lookup` sees both. It keeps the names that led to where it is, and stops when it comes to one of them again:
+
+```
+error: module `b::t` is defined as itself
+    = in a.clm
+```
+
+The modules of the file that is compiled are all followed first. So this is an error also if nothing uses them.
+
+## Finding, deciding and replacing are three modules
+
+`Lookup` follows a name through the table to what it really is. `Mono` decides what is left in the Core: which structs, imports and headers. Neither looks at a statement. `Core_map` goes through the Core and rebuilds it with other types, structs and globals in it. The two meet in a `mapper`, which is three functions:
 
 ```
               what is s::Point?      body
               what is s::Item?       abstract
- Core_map  ------------------------------------>  Mono, with the table
+ Core_map  ------------------------------------>  Lookup, with the table
            <------------------------------------
               shape::Point, int
 ```
 
 - A local has its type with it in every place that uses it, and all of these are replaced alike.
-- What `abstract` returns is not gone through again. So `Mono` does it itself, for an `Item` that is a pointer to another `Item`.
+- What `abstract` returns is not gone through again. So `Lookup` does it itself, for an `Item` that is a pointer to another `Item`.
 - What a module defines keeps its own name. Only what is in it changes.
 
 ## `Core_check` runs before it and after it
@@ -233,8 +297,8 @@ With `-fverify-intermediate-code`, the types in the Core are compared twice. If 
 
 ## Where to look
 
-1. [mono.mli](../../lib/mono/mono.mli), for the table and what comes out.
-2. `run` in `lib/mono/mono.ml`, and `resolved` there, which follows a name.
+1. [mono.mli](../../lib/mono/mono.mli), for what goes in and what comes out, and `lib/mono/realized.ml` for the table.
+2. `core` in `lib/mono/mono.ml`, and [lookup.mli](../../lib/mono/lookup.mli), which follows a name.
 3. [core_map.mli](../../lib/core_map/core_map.mli), for what is asked about each part of Core.
 4. `realized` in `lib/interface/interface_intf.ml`, and `Lower.realized` in `lib/lower/lower.ml`, for where the table comes from.
 5. `generate` in `lib/driver/driver.ml`, which runs `Lower`, `Mono` and the checks.

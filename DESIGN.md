@@ -794,6 +794,8 @@ int main() {
 
 Users of `lib` write `lib::log::line(c"started")` and do not learn that it is `file_log`, so `lib` can change to another one. Writing `module log = #include "file_log";` in the `.clmi` instead would tell them, and give them everything in it.
 
+The compiler looks up which module it is in `lib.clm`, only to generate code. So `lib::log::line` is a direct call of the function in `file_log`, and users are still checked against `lib.clmi` alone.
+
 #### C functions and `extern`
 
 A function or variable of C's satisfies a declaration without `extern`, as OCaml's `external` satisfies a `val`. A declaration with `extern` needs one of C's.

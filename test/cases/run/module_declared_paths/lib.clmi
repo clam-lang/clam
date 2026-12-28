@@ -1,0 +1,15 @@
+module type Counter {
+    int count;
+    int next();
+}
+
+module above : Counter;
+module below : Counter;
+module direct : Counter;
+module hidden : Counter;
+module there_and_back : Counter;
+module start : Counter;
+module renamed = below;
+module less : { int count; } = above;
+
+int twice();

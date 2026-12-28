@@ -1,0 +1,18 @@
+module above = below;
+
+using module start;
+
+int twice() {
+    int first = below::next();
+    return first + next();
+}
+
+module shape = #include "shape";
+module other = #include "other";
+module sealed : Counter = shape;
+
+module below = shape;
+module direct = #include "shape";
+module hidden = sealed;
+module start = shape;
+module there_and_back = other::back;

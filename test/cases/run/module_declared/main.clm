@@ -1,0 +1,25 @@
+module lib = #include "lib";
+module middle = #include "middle";
+module shape = #include "shape";
+module stdio = #include "<stdio.h>";
+
+int* where = &lib::s::count;
+int* through = &middle::t::count;
+int(lib::s::Point)* adder = lib::s::sum;
+
+int main() {
+    lib::s::Point p = { 1, 2 };
+    lib::again::Point q = { 5, 6 };
+    stdio::printf(c"%d %d %d\n", lib::s::sum(p), adder(p), lib::again::sum(q));
+    stdio::printf(c"%d %d %d\n", lib::s::inside(lib::s::reveal()), lib::again::inside(lib::again::reveal()), lib::again::count);
+    lib::Holder holder = { p, lib::s::reveal() };
+    stdio::printf(c"%d\n", lib::total(&holder));
+    stdio::printf(c"%d %d %d\n", *where, shape::count, where == through ? 1 : 0);
+    stdio::printf(c"%d\n", middle::t::next(middle::t::RED) == middle::t::GREEN ? 1 : 0);
+    middle::t::Point r = { 7, 8 };
+    stdio::printf(c"%d\n", middle::t::sum(r));
+    lib::io::putchar('c');
+    lib::io::putchar('\n');
+    lib::io::fflush(lib::io::stdout);
+    return 0;
+}

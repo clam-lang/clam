@@ -1,0 +1,2 @@
+module type Shape { int count; }
+module own : Shape;

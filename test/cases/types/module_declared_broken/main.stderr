@@ -1,0 +1,4 @@
+error: cannot find module `nothing` in this scope
+    ┌─ lib.clm:1:12
+  1 │  module s = nothing;
+    │             ^^^^^^^ not found in this scope

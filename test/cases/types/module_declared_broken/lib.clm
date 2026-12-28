@@ -1,0 +1,2 @@
+module s = nothing;
+int unseen() { return "a mistake in a body"; }

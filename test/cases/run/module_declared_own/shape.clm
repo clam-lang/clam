@@ -1,0 +1,16 @@
+module lib = #include "lib";
+
+int count = 0;
+int* where = &lib::s::count;
+
+int sum(Point p) {
+    count++;
+    return p.x + p.y;
+}
+
+int twice(Point p) {
+    lib::s::Point other = { p.x, p.y };
+    return lib::s::sum(other) + sum(p);
+}
+
+bool same() { return where == &count; }

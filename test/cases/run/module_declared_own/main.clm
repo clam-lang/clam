@@ -1,0 +1,11 @@
+module lib = #include "lib";
+module shape = #include "shape";
+module stdio = #include "<stdio.h>";
+
+int answer() { return 42; }
+
+int main() {
+    stdio::printf(c"%d %d\n", shape::twice({ 1, 2 }), lib::s::count);
+    stdio::printf(c"%d %d\n", shape::same() ? 1 : 0, lib::program::answer());
+    return 0;
+}

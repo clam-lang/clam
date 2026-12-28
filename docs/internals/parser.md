@@ -461,6 +461,7 @@ A label is attributes, then `case e:`, `default:`, or `case` with a `CasePattern
 |---|---|---|
 | `module m { int x; }` | `ModuleDecl` | a `ModuleBody` |
 | `module m : S { int x; }` | `ModuleDecl` | a `ModuleAscription`, then the body |
+| `module m : S;` | `ModuleDecl` | a `ModuleAscription` and no more |
 | `module m = a::b;` | `ModuleDecl` | `=` and a module expression |
 | `module f(p : S) { int x; }` | `ModuleDecl` | `FunctorParams`, as it is a functor |
 | `module f(p : S) : T;` | `ModuleDecl` | a functor without its body, which must have the `: T` |
@@ -520,7 +521,7 @@ Each has a named helper that builds its message:
 
 | Written | Why |
 |---|---|
-| `module m;`, `module m : S;` | the grammar has no such form: only a functor can be without its body |
+| `module m;` | a module without its body needs a module type, `module m : S;`. `Modules` rejects that one where it is not allowed |
 | `module f(p : S);` | a functor without its body needs a module type, as the grammar says |
 | `module f(p : S) = g;` | a functor cannot be bound with `=` |
 | `module m = { };` | a body has no `=` before it |

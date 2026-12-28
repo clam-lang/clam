@@ -307,6 +307,32 @@ error: module does not have everything that its module type declares
 
 `written` keeps the instance together with `shape` (`Ascribed`), for `Interface` to compare the types ([check.md](check.md)). [mono.md](mono.md) shows what becomes of `s` in the end.
 
+## A `.clmi` can keep to itself which module it has
+
+```c
+// lib.clmi
+module type Shape { int area(int side); }
+module s : Shape;
+```
+
+```c
+// lib.clm
+module shape = #include "shape";
+module s = shape;
+```
+
+Whoever includes `lib` can use `lib::s`, and is not told that it is `shape`.
+
+- In the `.clmi`, `s` is an instance of `Shape`, as for `module s : Shape = shape;`. It is `Declared` in `written`, and one of the `undefined_modules`.
+- In the `.clm`, `module s = shape;` is what defines it. `s` is no alias there: it stays the instance, so that `s::area` is one symbol in both files. `written` has the two together (`Defined`), and `Interface` compares them.
+- Any other `module s` in the `.clm` counts as the definition too, such as `module s { ... }`, which is not implemented yet. That is then the only error, and nobody hears that `s` has no definition or two.
+- What is still in `undefined_modules` at the end of the `.clm` has no definition:
+
+```
+error: missing definition of `s`, a module that the module's interface declares
+    = in lib.clm
+```
+
 ## A mistake is reported once
 
 A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error.

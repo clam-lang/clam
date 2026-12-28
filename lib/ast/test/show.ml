@@ -349,6 +349,7 @@ and module_form_s = function
   | Functor_declared params ->
       form "functor-declared" (List.map functor_param_s params)
   | Module_bound e -> form "=" [ module_expr_s e ]
+  | Module_declared -> form "declared" []
 
 and body_s decls = form "body" (List.map decl_s decls)
 

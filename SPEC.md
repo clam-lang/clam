@@ -886,7 +886,7 @@ In a module type:
 - A `constexpr` declaration with its value defines a constant that users of the module can see.
 - A variable declared with no initializer is a variable that users can read and assign. The module defines it.
 - A module binding, such as `module tcp = #include "net/tcp";`, makes that module a member that users can name.
-- `module m : S;` declares a member `m` with the module type `S`, and not which module it is. The module defines it in any way, and what it defines is checked against `S`. This form is an error outside a module type.
+- `module m : S;` declares a member `m` with the module type `S`, and not which module it is. The module defines it in any way, and what it defines is checked against `S`. This form is an error outside a module type. In the `.clm` too, `m` has the types of `S` and not those of the module that defines it.
 - A module inherits what its module type defines in full (a type with its definition, a constant, a module binding): it is in scope in the body, and must not be defined again there. What the module type only declares (an abstract type, a function, a variable) is defined in the body. This holds for a `.clmi` and its `.clm`, for `module m : S { ... }`, and for the body of a functor that has a *module-ascription*.
 - A type `N` that is given in `S<N = T>` is not inherited, also if `S` defines it. The body defines it, as the same type as `T`.
 - A struct, union, enum or enum union body in a module type gives each ascribed module its own type, different from that of every other module ascribed to the same module type, as in OCaml. In `module m : S = a;` it is also different from the type in `a` that it was matched with. `type N = T;` with any other `T` is `T` itself.
@@ -953,7 +953,7 @@ using-declaration:
 
 ### Separate compilation
 
-A module is compiled using only the interfaces of the modules it includes. The two exceptions are generic functions and functors, whose bodies must be available where they are used.
+A module is compiled using only the interfaces of the modules it includes. This decides whether a program is valid, with one exception: a module that a `.clmi` declares as `module m : S;` must not be defined as itself through other such modules. The bodies of generic functions and functors, and the definition of a module that is declared as `module m : S;`, must also be available where they are used.
 
 ## 7. Generics
 

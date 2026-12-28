@@ -1,0 +1,6 @@
+type Point = struct { int x; int y; };
+int count = 0;
+int sum(Point* p) {
+    count++;
+    return p.x + p.y;
+}

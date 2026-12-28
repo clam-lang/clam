@@ -1,0 +1,5 @@
+type Point = struct { int x; int y; };
+int count;
+int sum(Point p);
+int twice(Point p);
+bool same();

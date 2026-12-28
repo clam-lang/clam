@@ -142,7 +142,7 @@ To compile `main.clm`, `clamc` reads `counter.clmi` from source. It needs nothin
 
 ### Without a `.clmi`, the `.clm` is the interface
 
-A change to a body compiles only its own module if the module has a `.clmi`. If it has none, whatever includes it is checked again, as in the fifth row.
+A change to a body compiles only its own module if the module has a `.clmi`. If the `.clmi` declares a module by its type, `module m : S;`, then what uses that module is compiled again too ([mono.md](mono.md)). If it has none, whatever includes it is checked again, as in the fifth row.
 
 ### C that comes out the same is not compiled again
 

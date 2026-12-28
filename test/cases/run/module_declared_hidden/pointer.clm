@@ -1,0 +1,5 @@
+type Item = int*;
+int three = 3;
+Item kept = &three;
+Item* item() { return &kept; }
+int value(Item* item) { return **item; }

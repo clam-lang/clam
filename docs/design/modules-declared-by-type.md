@@ -1,6 +1,6 @@
 # Modules declared by their type in a `.clmi`
 
-Status: proposed, not implemented.
+Status: implemented, except for a module that is a functor application or has a body in the `.clm`.
 
 A `.clmi` can declare a module by its module type alone, as OCaml's `module M : S` does in an `.mli`. The `.clm` says which module it is:
 
@@ -45,7 +45,7 @@ clam_shape_sum(p)
 
 So there is one `count` and one `sum`, each with one address, and a call costs what it did.
 
-- Only the binding is read, with the interfaces that its path goes through. That `shape` matches `Shape` is checked when `lib` is compiled, and an error there is reported there.
+- The declarations of `lib.clm` are read and checked, with the interfaces that they need, but not the bodies of its functions. An error in these declarations, such as a `shape` that does not match `Shape`, is reported for `main` too, as `mono` then can't know what `s` is.
 - If `s` is bound to a module that another `.clmi` declares by its type, that binding is looked up in turn. If this leads back to where it began, as when `a::s` is `b::t` and `b::t` is `a::s`, it is an error. It is the only one that `mono` reports here.
 - If `s` is bound to a functor application, `main` uses that application.
 - If `s` has a body in `lib.clm`, its functions and variables are `lib`'s own, with names made from `lib` and the path, `s::sum`.

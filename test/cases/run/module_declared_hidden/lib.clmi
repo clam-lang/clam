@@ -1,0 +1,14 @@
+module type Box {
+    type Item;
+    Item* item();
+    int value(Item* item);
+}
+
+module number : Box;
+module pointer : Box;
+module optional : Box;
+module array : Box;
+module function : Box;
+module constant : Box;
+module slice : Box;
+module either : Box;

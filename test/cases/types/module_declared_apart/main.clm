@@ -1,0 +1,10 @@
+module left = #include "left";
+module shape = #include "shape";
+module s = shape;
+
+int main() {
+    shape::Point real = { 1, 2 };
+    left::s::Point theirs = { 1, 2 };
+    s::Point own = { 1, 2 };
+    return s::sum(real) + s::sum(theirs) + shape::sum(own);
+}

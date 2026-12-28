@@ -1,0 +1,17 @@
+module outer = #include "outer";
+module shape = #include "shape";
+module stdio = #include "<stdio.h>";
+module lib = outer::lib;
+
+using lib::direct::next;
+
+int main() {
+    lib::above::next();
+    lib::below::next();
+    next();
+    lib::hidden::next();
+    outer::lib::there_and_back::next();
+    lib::renamed::next();
+    stdio::printf(c"%d %d %d\n", shape::count, lib::less::count, lib::twice());
+    return 0;
+}

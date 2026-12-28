@@ -1,0 +1,16 @@
+module other = #include "other";
+module wrong = other;
+module lacks = other;
+module sealed : {
+    type Item;
+    int count;
+    int f(int x);
+} = other;
+module twice = other;
+module twice = other;
+module unknown = absent;
+module defined = other;
+module here : Shape;
+module type Inner { module m : Shape; }
+
+int f(sealed::Item* item) { return *item + wrong::f(1) + here::count; }

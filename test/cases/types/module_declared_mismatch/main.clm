@@ -1,0 +1,7 @@
+module shape = #include "shape";
+module constant = shape;
+module assigned = shape;
+module of_c = shape;
+module header = #include "<stdio.h>";
+
+int main() { return 0; }

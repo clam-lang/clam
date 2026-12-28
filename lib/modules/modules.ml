@@ -15,6 +15,8 @@ type t = {
   header_files : File_path.t list;
   entities : entity entry Names.t;
   modules : t entry Names.t;
+  undefined_modules : String.Set.t;
+      (** those that the interface declares by their module type *)
   module_types : t entry Names.t;
   tags : tag Names.t;
   unusable_macros : unusable_macro Names.t;
@@ -38,6 +40,8 @@ and written =
   | Body of t
   | Refined of { base : t; result : t }
   | Ascribed of { base : t; result : t; implementation : t; at : Source.Span.t }
+  | Declared of { base : t; result : t }
+  | Defined of { declared : t; implementation : t; at : Source.Span.t }
 
 and used = {
   named_entities : entity named Names.t;
@@ -63,6 +67,7 @@ let empty id =
     header_files = [];
     entities = Names.empty;
     modules = Names.empty;
+    undefined_modules = String.Set.empty;
     module_types = Names.empty;
     tags = Names.empty;
     unusable_macros = Names.empty;
@@ -216,6 +221,23 @@ let interface_not_satisfied name kind =
     (Format.asprintf
        "missing definition of `%s`, %a that the module's interface declares"
        name pp_kind kind)
+
+let module_not_defined name =
+  Diagnostic.file_error
+    (Format.asprintf
+       "missing definition of `%s`, a module that the module's interface \
+        declares"
+       name)
+
+let module_declared_here name span =
+  Diagnostic.error span ~label:"missing a definition"
+    ~notes:
+      [
+        Help
+          (Format.asprintf "say which module it is: `module %s : S = a;`" name);
+        Note "only an interface can declare a module by its module type alone";
+      ]
+    (Format.asprintf "module `%s` is declared but not defined" name)
 
 let initializer_in ~place span =
   Diagnostic.error span ~label:"not allowed here"
@@ -1077,10 +1099,13 @@ let can_declare name span ~declared ~bound ~used =
     (Names.find_opt name declared, Names.find_opt name bound, used name)
   with
   | Some earlier, _, _
-  | None, None, Some { entry = Known _ | Not_implemented _; span = earlier } ->
+  | ( None,
+      (Some Unknown | None),
+      Some { entry = Known _ | Not_implemented _; span = earlier } ) ->
       Error (declared_twice name span ~earlier)
-  | None, Some _, _ -> Error (supplied_by_interface name span)
-  | None, None, (Some { entry = Unknown; _ } | None) -> Ok ()
+  | None, Some (Known _ | Not_implemented _), _ ->
+      Error (supplied_by_interface name span)
+  | None, (Some Unknown | None), (Some { entry = Unknown; _ } | None) -> Ok ()
 
 let declaring token st ~can_declare ~add =
   match declared_name token with
@@ -1173,7 +1198,9 @@ let rec included_modules = function
       match Module_decl.form decl with
       | Some (Module_bound expr) ->
           by_module_type @ Option.to_list (included_name expr)
-      | Some (Module_with_body _ | Functor_with_body _ | Functor_declared _)
+      | Some
+          ( Module_with_body _ | Functor_with_body _ | Functor_declared _
+          | Module_declared )
       | None ->
           by_module_type)
   | Decl_module_type decl ->
@@ -1322,13 +1349,13 @@ let instantiate base ~owner st =
     },
     { st with module_ = { st.module_ with next_index } } )
 
+let write_down_at ({ start; _ } : Source.Span.t) written st =
+  let module_ = st.module_ in
+  let written = Offsets.add start written module_.written in
+  { st with module_ = { module_ with written } }
+
 let write_down node written st =
-  match span node with
-  | None -> st
-  | Some { start; _ } ->
-      let module_ = st.module_ in
-      let written = Offsets.add start written module_.written in
-      { st with module_ = { module_ with written } }
+  match span node with None -> st | Some span -> write_down_at span written st
 
 type refined = {
   result : t;
@@ -1438,6 +1465,59 @@ let ascribe decl ~name ~at base implementation st =
       ( Known result,
         write_down decl (Ascribed { base; result; implementation; at }) st )
 
+(* A module that is only declared, by its module type. *)
+let declare_module decl ~name ~span base st =
+  match st.place with
+  | Implementation -> (Unknown, report (module_declared_here name span) st)
+  | Module_type ->
+      ( Unknown,
+        not_implemented span "modules that a module type declares by type are"
+          st )
+  | Interface ->
+      let owner : Symbol.Owner.t = Module [ name ] in
+      let result, st = instantiate base ~owner st in
+      let module_ = st.module_ in
+      let undefined_modules = String.Set.add name module_.undefined_modules in
+      ( Known result,
+        { st with module_ = { module_ with undefined_modules } }
+        |> write_down decl (Declared { base; result }) )
+
+(* The module stays the one that the interface declares, for the module itself
+   too. *)
+let define_module ~name ~(span : Source.Span.t) ~at entry st =
+  let module_ = st.module_ in
+  let undefined_modules = String.Set.remove name module_.undefined_modules in
+  let st =
+    {
+      st with
+      module_ = { module_ with undefined_modules };
+      declared_modules = Names.add name span st.declared_modules;
+    }
+  in
+  match (find_module name module_, entry, at) with
+  | Some (Known declared), Known implementation, Some at -> (
+      match unmatched at declared implementation with
+      | [] -> write_down_at span (Defined { declared; implementation; at }) st
+      | unmatched -> List.fold ~init:st (Fun.flip report) unmatched)
+  | _ -> st
+
+let bound_span decl =
+  match Module_decl.form decl with
+  | Some (Module_bound expr) -> module_expr_span expr
+  | Some
+      ( Module_with_body _ | Module_declared | Functor_with_body _
+      | Functor_declared _ )
+  | None ->
+      None
+
+let add_or_define_module decl entry st =
+  match declared_name (Module_decl.name decl) with
+  | Some (name, span)
+    when st.place = Implementation
+         && String.Set.mem name st.module_.undefined_modules ->
+      define_module ~name ~span ~at:(bound_span decl) entry st
+  | _ -> add_module (Module_decl.name decl) entry st
+
 (* Goes through the declarations of a file or a module type twice:
 
      type Point = shape::Point;              first        Point#0
@@ -1470,7 +1550,7 @@ let rec declarations include_ ~place ~origin ~first_named module_ decls =
 and in_order include_ st = function
   | Decl_module decl ->
       let entry, st = module_ include_ decl st in
-      add_module (Module_decl.name decl) entry st
+      add_or_define_module decl entry st
   | Decl_module_type decl ->
       let entry, st =
         module_type include_ (Module_type_decl.module_type decl) st
@@ -1494,7 +1574,14 @@ and module_ include_ decl st =
       let implementation, st = bound include_ decl expr st in
       ascribed decl expr base implementation st
   | None, Some (Module_bound expr) -> bound include_ decl expr st
-  | _, None -> (Unknown, st)
+  | Some ascription, Some Module_declared -> (
+      let base, st =
+        module_type include_ (Module_ascription.module_type ascription) st
+      in
+      match (base, declared_name (Module_decl.name decl)) with
+      | Known base, Some (name, span) -> declare_module decl ~name ~span base st
+      | _ -> (Unknown, st))
+  | None, Some Module_declared | _, None -> (Unknown, st)
 
 and ascribed decl expr base implementation st =
   match
@@ -1567,6 +1654,11 @@ let of_headers ~files ~tags ~unusable_macros entries =
 (* A function declared without a body is completed by its definition in
    whichever order the two come. *)
 let definitions_owed st =
+  let st =
+    String.Set.fold
+      (fun name -> report (module_not_defined name))
+      st.module_.undefined_modules st
+  in
   Names.fold
     (fun name (entry : entity entry) st ->
       match entry with

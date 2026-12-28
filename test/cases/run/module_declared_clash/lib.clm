@@ -1,0 +1,5 @@
+module shape = #include "shape";
+module errno_h = #include "<errno.h>";
+
+module s = shape;
+module e = errno_h;

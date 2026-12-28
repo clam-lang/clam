@@ -91,8 +91,8 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
       ~notes:
         [
           Note
-            "only a functor can be declared without its body: `module f(p : S) \
-             : T;`";
+            "an interface can declare a module by its module type: `module m : \
+             S;`";
         ]
       "module without a body"
 
@@ -473,9 +473,9 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
 
   let without_body st ~parameters ~ascribed =
     (match (parameters, ascribed) with
-    | Functor, Ascribed -> ()
+    | (Functor | Not_functor), Ascribed -> ()
     | Functor, Unascribed -> functor_without_module_type st
-    | Not_functor, (Ascribed | Unascribed) -> module_without_body st);
+    | Not_functor, Unascribed -> module_without_body st);
     advance st
 
   (* What follows the name, the parameters and the module type of a module:

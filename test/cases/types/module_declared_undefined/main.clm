@@ -1,0 +1,2 @@
+module lib = #include "lib";
+int main() { return lib::s::f(); }

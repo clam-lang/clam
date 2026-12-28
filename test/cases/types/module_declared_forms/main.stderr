@@ -1,0 +1,48 @@
+error: cannot find module `other` in this scope
+    ┌─ main.clmi:11:18
+ 11 │  module unknown : other::Shape;
+    │                   ^^^^^ not found in this scope
+error: cannot find `missing.clmi` or `missing.clm`
+    ┌─ main.clmi:12:23
+ 12 │  module unknown_file = #include "missing";
+    │                        ^^^^^^^^^^^^^^^^^^ module not found
+error: cannot find module type `Missing` in this scope
+    ┌─ main.clmi:13:23
+ 13 │  module missing_type : Missing;
+    │                        ^^^^^^^ not found in this scope
+error: the name `twice` is declared multiple times
+    ┌─ main.clmi:15:8
+ 14 │  module twice : Shape;
+    │         ----- previous declaration of `twice` here
+ 15 │  module twice : Shape;
+    │         ^^^^^ `twice` redeclared here
+error: missing definition of `type_`, a module that the module's interface declares
+    = in main.clm
+error: missing definition of `variable`, a module that the module's interface declares
+    = in main.clm
+error: nested modules are not implemented yet
+    ┌─ main.clm:3:1
+  3 │  module body { int count = 0; }
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: module `again` is declared but not defined
+    ┌─ main.clm:4:8
+  4 │  module again : Shape;
+    │         ^^^^^ missing a definition
+    = help: say which module it is: `module again : S = a;`
+    = note: only an interface can declare a module by its module type alone
+error: functor applications are not implemented yet
+    ┌─ main.clm:5:1
+  5 │  module applied = f(shape);
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: module switches are not implemented yet
+    ┌─ main.clm:6:1
+  6 │  module chosen = switch (1) { default: shape; };
+    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+error: cannot find module `Point` in module `shape`
+    ┌─ main.clm:9:23
+  9 │  module inner = shape::Point;
+    │                        ^^^^^ not found in `shape`
+error: cannot find `nowhere.clmi` or `nowhere.clm`
+    ┌─ main.clm:10:18
+ 10 │  module nowhere = #include "nowhere";
+    │                   ^^^^^^^^^^^^^^^^^^ module not found

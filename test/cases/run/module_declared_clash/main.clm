@@ -1,0 +1,18 @@
+module lib = #include "lib";
+module stdio = #include "<stdio.h>";
+
+type Point = struct { char c; };
+int count = 50;
+int errno = 7;
+int sum(Point p) { return p.c; }
+
+int main() {
+    lib::s::Point theirs = { 1, 2 };
+    Point own = { 9 };
+    lib::e::errno = 3;
+    stdio::printf(c"%d %d\n", lib::s::sum(theirs), sum(own));
+    stdio::printf(c"%d %d\n", lib::s::count, count);
+    int from_c = lib::e::errno;
+    stdio::printf(c"%d\n", errno);
+    return from_c - 3;
+}

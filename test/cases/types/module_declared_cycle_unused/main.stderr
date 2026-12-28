@@ -1,0 +1,2 @@
+error: module `b::t` is defined as itself
+    = in main.clm

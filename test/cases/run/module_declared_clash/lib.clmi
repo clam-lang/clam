@@ -1,0 +1,8 @@
+module type Shape {
+    type Point = struct { int x; int y; };
+    int count;
+    int sum(Point p);
+}
+
+module s : Shape;
+module e : { int errno; };
