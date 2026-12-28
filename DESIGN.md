@@ -98,8 +98,17 @@ module type IntStack {
 }
 
 module array_stack : IntStack {
-    type Stack = struct { int[] items; size_t len; };
-    ...
+    type Stack = struct { int[64] items; int len; };
+    Stack only = {};
+
+    Stack* new() { only.len = 0; return &only; }
+    void push(Stack* s, int x) { s.items[s.len] = x; s.len++; }
+    bool pop(Stack* s, int* out) {
+        if (s.len == 0) return false;
+        s.len--;
+        *out = s.items[s.len];
+        return true;
+    }
 }
 ```
 
@@ -285,19 +294,31 @@ module type Ord {
 }
 
 module sorted_set(elem : Ord) {
-    type Set = struct { elem::Key[] items; };
-    void insert(Set* set, elem::Key x) { ... elem::compare(x, set.items[i]) ... }
+    type Set = struct { elem::Key[64] items; int len; };
+
+    void insert(Set* set, elem::Key x) {
+        int i = set.len;
+        while (i > 0 && elem::compare(x, set.items[i - 1]) < 0) {
+            set.items[i] = set.items[i - 1];
+            i--;
+        }
+        set.items[i] = x;
+        set.len++;
+    }
 }
 
 module int_ord {
     type Key = int;
-    int compare(int a, int b) { ... }
+    int compare(int a, int b) { return a - b; }
 }
 
 module int_set = sorted_set(int_ord);
 
-int_set::Set s;
-int_set::insert(&s, 5);
+int main() {
+    int_set::Set s = {};
+    int_set::insert(&s, 5);
+    return s.len - 1;
+}
 ```
 
 #### The signature is the bound
@@ -486,6 +507,20 @@ module max(elem : Ord) {
 }
 ```
 
+```c
+// main.clm
+module coll = #include "coll";
+
+module int_ord {
+    type Key = int;
+    int compare(int a, int b) { return a - b; }
+}
+
+module int_max = coll::max(int_ord);
+
+int main() { return int_max::max(2, 3) - 3; }
+```
+
 The definition need not repeat the module type, as what an interface defines is never written again in the `.clm`. The module type is required in the `.clmi`: without it, users would know that there is a `max`, and not what is in it.
 
 #### A module that a `.clmi` declares by its module type
@@ -501,9 +536,25 @@ module type Log {
 module log : Log;
 ```
 ```c
+// file_log.clm
+module stdio = #include "<stdio.h>";
+
+void line(const char* text) { stdio::puts(text); }
+```
+```c
 // lib.clm
 module file_log = #include "file_log";
 module log : Log = file_log;
+```
+
+```c
+// main.clm
+module lib = #include "lib";
+
+int main() {
+    lib::log::line(c"started");
+    return 0;
+}
 ```
 
 Users of `lib` write `lib::log::line(c"started")` and do not learn that it is `file_log`, so `lib` can change to another one. Writing `module log = #include "file_log";` in the `.clmi` instead would tell them, and give them everything in it.
@@ -613,17 +664,28 @@ For now an application must be bound to a name, and its arguments are names of m
 
 #### Aliases and files
 
-A module or a module type can be given another name. Like `type`, this is only an alias: `tcp::connect` and `net::tcp::connect` are one function.
+A module or a module type can be given another name. Like `type`, this is only an alias.
 
 ```c
+// net/tcp.clm
+int connect(int port) { return port; }
+```
+```c
+// net.clm
+module tcp = #include "net/tcp";
+```
+```c
+// main.clm
 module net = #include "net";
-module tcp = net::tcp;
+module tcp = net::tcp;           // `tcp::connect` and `net::tcp::connect` are one function
 
 module type Int_stack { void push(int x); }
-module type Stack = Int_stack;
+module type Stack = Int_stack;   // `Stack` and `Int_stack` are one module type
+
+int main() { return tcp::connect(80) - net::tcp::connect(80); }
 ```
 
-A file is always a plain module, never a functor. A functor is declared inside one, as OCaml's `Set.Make` is, and applied as `coll::sorted_map(word_ord)`. So `#include "coll"` always gives a module that can be used at once, and a file needs no header to say what its parameters are.
+A file is always a plain module, never a functor. A functor is declared inside one, as OCaml's `Set.Make` is, and applied by its path, as `coll::max(int_ord)` is above. So `#include "coll"` always gives a module that can be used at once, and a file needs no header to say what its parameters are.
 
 ### Methods
 
@@ -648,10 +710,14 @@ An interface can also hold constants (`constexpr int MAX_CONN = 64;`), variables
 A module in another file is brought in with `#include`, named without an extension:
 
 ```c
+// tcp.clm
+int connect(int port) { return port; }
+```
+```c
+// main.clm
 module tcp = #include "tcp";
-module io  = #include "<std/io>";
 
-tcp::connect(addr);
+int main() { return tcp::connect(80) - 80; }
 ```
 
 - The name resolves to `tcp.clmi` if it exists, otherwise `tcp.clm`. Writing either extension is an error. A name with an extension, such as `"<stdio.h>"`, is a C header.
@@ -683,7 +749,20 @@ using module std;      // every name in std, as OCaml's open
 
 #### The order of `using`s and aliases
 
-Provisional. Functions, types and variables can be used above their declaration. The path in a `using`, an alias or a module type sees only what is above it. In these examples `std` has a module `vec` in it.
+Provisional. Functions, types and variables can be used above their declaration. The path in a `using`, an alias or a module type sees only what is above it. The examples use these three files:
+
+```c
+// std/vec.clm
+int count = 0;
+```
+```c
+// std.clm
+module vec = #include "std/vec";
+```
+```c
+// vec.clm
+int count = 1;
+```
 
 ```c
 module std = #include "std";
