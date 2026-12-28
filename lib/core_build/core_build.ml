@@ -88,10 +88,6 @@ let slice_length slice =
 let slice ~element ~pointer ~length =
   Make_struct (Core_type.slice_of element, [ pointer; length ])
 
-let is_through_pointer = function
-  | Deref | Deref_element _ -> true
-  | Member _ | Tag _ | Element _ -> false
-
 let is_fixed_index = function
   | Index_constant _ | Index_local { kind = Temporary; _ } -> true
   | Index_local { kind = Variable _; _ } -> false
@@ -209,7 +205,8 @@ let split_at_pointer projections =
     | next :: rest as from_here -> (
         match split (next :: before) rest with
         | Some _ as later -> later
-        | None when is_through_pointer next -> Some (List.rev before, from_here)
+        | None when Core_type.is_through_pointer next ->
+            Some (List.rev before, from_here)
         | None -> None)
   in
   split [] projections

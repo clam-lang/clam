@@ -34,6 +34,9 @@ val signature : Core.ty -> Core.signature
 
 val of_root : Core.root -> Core.slot
 
+val is_through_pointer : Core.projection -> bool
+(** Whether it leads out of what the outer place is in. *)
+
 val of_projection : Core.slot -> Core.projection -> Core.slot
 (** Where the projection leads from such a place. As in C, a part of what is
     `const` or `volatile` is so too. *)
