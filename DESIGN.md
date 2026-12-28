@@ -257,23 +257,46 @@ int main() {
 }
 ```
 
-Making them one type in the first program too was considered, and rejected because it cannot always be done. Here `List` hides what `Item` is, and `Node` mentions it:
+The ascription says it only for a type that the signature leaves abstract. If `Shape` gives `Point` its body, `Shape<Point = shape::Point>` is an error. OCaml accepts that if the two bodies agree. It can be allowed later, and breaks no program.
+
+#### What a signature leaves out is hidden
+
+A type that the signature leaves abstract is hidden, also where the module behind it can be seen, as in OCaml. To show it, the ascription says what it is:
 
 ```c
+// ints.clm
+type Item = int;
+Item five = 5;
+Item* first() { return &five; }
+```
+```c
+// main.clm
+module ints = #include "ints";
+
 module type List {
     type Item;
-    type Node = struct { Item* item; };
+    Item* first();
 }
 
-module ints {
-    type Item = int;
-    type Node = struct { Item* item; };
-}
+module hidden : List = ints;
+module shown : List<Item = int> = ints;
 
-module l : List = ints;
+int main() {
+    auto a = *shown::first();     // fine: an `int`
+    auto b = *hidden::first();    // error: the size of `Item` is not known
+    return a - 5;
+}
 ```
 
-If `l::Node` were `ints::Node`, then the member `item` of that one type would be an `int*` to who writes `ints::Node`, and an `l::Item*`, which nobody may know is an `int*`, to who writes `l::Node`. So a body with a hidden type in it would need another rule than a body without one.
+Hiding is for the reader and not for the compiler. The code that is generated is the same for both, as `mono` knows that `Item` is `int`. What it gives is that users of `hidden` cannot come to depend on that, so `ints` can change it.
+
+The alternative was to infer it, as `:` does in Standard ML: `module hidden : List = ints;` would give the type `List<Item = int>`, and only a `.clmi` would hide a type. The case for it is that whoever writes `main.clm` can see `ints` anyway, and that there would be less to write. It was not taken, for now:
+
+- A module could not hide a type from others in its file, or from users of a file that has no `.clmi`.
+- A change of `Item` in `ints` could break the users of `hidden`, though `List` stays the same.
+- A type that is not shown by mistake is an error where it is used. One that is not hidden by mistake is not noticed.
+
+It is the stricter of the two, so changing to the other later would break few programs.
 
 #### A module that already exists is not added to
 
