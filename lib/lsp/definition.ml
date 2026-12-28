@@ -30,8 +30,8 @@ let symbol_in symbol file =
       if Symbol.equal declared symbol then Some (in_source file token.span)
       else None)
 
-let module_in names (file : Driver.file) =
-  if Symbol.Module_id.equal (Modules.id file.names) (Modules.id names) then
+let module_in module_ (file : Driver.file) =
+  if Symbol.Module_id.equal (Modules.id file.names) (Modules.id module_) then
     [ in_source file (Source.Span.make 0 0) ]
   else []
 
@@ -87,9 +87,9 @@ let of_symbol goal doc (analysis : Driver.analysis) symbol =
       | Some places -> in_header (header_place goal places)
       | None -> in_files goal doc analysis (symbol_in symbol))
 
-let of_module goal doc analysis names =
-  match Modules.header_files names with
-  | [] -> in_files goal doc analysis (module_in names) |> Option.to_list
+let of_module goal doc analysis module_ =
+  match Modules.header_files module_ with
+  | [] -> in_files goal doc analysis (module_in module_) |> Option.to_list
   | files -> List.filter_map (fun file -> in_header { file; offset = 0 }) files
 
 let location (doc : Document.t) { path; text; span } =
@@ -105,6 +105,6 @@ let at goal (doc : Document.t) position =
           match subject with
           | Symbol symbol ->
               of_symbol goal doc analysis symbol |> Option.to_list
-          | Module names -> of_module goal doc analysis names))
+          | Module module_ -> of_module goal doc analysis module_))
   |> Option.value ~default:[]
   |> List.map (location doc)

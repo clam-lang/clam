@@ -87,7 +87,7 @@ end
 
 module Module_case = struct
   let case = case
-  let module_expr n = n |> after Token.Colon |> first module_expr
+  let module_ n = n |> after Token.Colon |> first module_expr
 end
 
 module Me_switch = struct

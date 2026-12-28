@@ -1,8 +1,8 @@
 open Core
 
 let%expect_test "functions of two modules with one name" =
-  let symbol module_name name =
-    Symbol.make (Symbol.Module_id.built_in module_name) ~index:0 name
+  let symbol module_ name =
+    Symbol.make (Symbol.Module_id.built_in module_) ~index:0 name
   in
   let signature = { params = []; result = Void; is_variadic = false } in
   let main = symbol "main" "f" in

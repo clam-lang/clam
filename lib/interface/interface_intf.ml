@@ -166,11 +166,11 @@ module type S = sig
     constant:Elaborate.constant ->
     Ast.file ->
     t * Source.Diagnostic.t list
-  (** [read target names origin ~declared ~included ~constant file] is the types
-      of what [file] declares, and what there is to report. It has nothing of
-      other modules in it.
+  (** [read target module_ origin ~declared ~included ~constant file] is the
+      types of what [file] declares, and what there is to report. It has nothing
+      of other modules in it.
 
-      - [names] is the module as `Modules` read it from the same [file].
+      - [module_] is the module as `Modules` read it from the same [file].
       - [origin] says whether [file] is the `.clmi` or the `.clm`.
       - [declared] is what the module's own interface gave, or [empty].
       - [included] is what the modules that [file] includes gave.

@@ -67,7 +67,7 @@ let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
   match
     Modules.modules_along path analysis.root.names |> List.find_opt is_at_cursor
   with
-  | Some (_, names) -> Some (Module names)
+  | Some (_, module_) -> Some (Module module_)
   | None ->
       whole_path analysis at.owner |> Option.map (fun symbol -> Symbol symbol)
 
@@ -77,7 +77,7 @@ let in_module_declaration (analysis : Driver.analysis) at =
   | Some (Decl_module decl) ->
       Module_decl.name decl
       |> Option.and_then (fun name -> find_module name analysis.root.names)
-      |> Option.map (fun names -> Module names)
+      |> Option.map (fun module_ -> Module module_)
   | Some
       ( Decl_type _ | Decl_var _ | Decl_fn _ | Decl_static_assert _
       | Decl_macro _ | Decl_attr _ | Decl_module_type _ | Decl_using _
