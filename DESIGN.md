@@ -562,10 +562,11 @@ A workspace is a directory whose `clam.toml` lists packages below it, after carg
 members = ["examples/calc", "examples/life"]
 ```
 
+- A member needs no `clam.toml`: without one it is named after its directory. It has the same layout, with `src/main.clm`, so that one can be added later and nothing moves. A package that is in no workspace needs one, as it marks where the package starts.
 - Every member is built in the workspace's directory, with its files in `target/NAME` there, from wherever the command is given. So two members cannot have the same name.
 - In a member, a command takes that package. Elsewhere in the workspace, `clam check` and `clam build` take every member, and `clam run` is an error if there is more than one. `-p NAME` chooses one, anywhere in the workspace.
 - `members` has only paths, and no patterns such as `examples/*`, so that one that is misspelt is an error.
-- A package below a workspace that does not list it is on its own, with its own `target`. In cargo it is an error. This way one that does not compile yet can be left out without a key for that.
+- A package with a `clam.toml` below a workspace that does not list it is on its own, with its own `target`. In cargo it is an error.
 - A manifest is of a package or of a workspace, and not of both.
 
 `clam run` gives the program what follows `--`, as in cargo.

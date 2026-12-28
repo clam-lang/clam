@@ -8,6 +8,7 @@ type error =
   | Invalid_manifest of { path : Path.t; reason : Manifest.error }
   | No_members of { workspace : Path.t }
   | Member_not_found of { workspace : Path.t; member : Path.t }
+  | Invalid_member_name of { workspace : Path.t; member : Path.t }
   | Member_is_a_workspace of { workspace : Path.t; member : Path.t }
   | Same_name of {
       workspace : Path.t;
@@ -33,16 +34,26 @@ let read_manifest directory =
 
 (* Workspaces *)
 
+let name_of_directory root member =
+  Path.file_name member
+  |> Option.and_then Manifest.Name.of_string
+  |> Option.to_result
+       ~none:(Invalid_member_name { workspace = manifest_in root; member })
+
+(* One with no manifest has its root module, so that a member that is misspelt is
+   an error. *)
 let read_member root member =
   let workspace = manifest_in root in
   let directory = Path.join root member in
-  if not (Fs.exists (manifest_in directory)) then
-    Error (Member_not_found { workspace; member })
-  else
+  if Fs.exists (manifest_in directory) then
     let* manifest = read_manifest directory in
     match manifest with
     | Package { name } -> Ok { directory = member; name }
     | Workspace _ -> Error (Member_is_a_workspace { workspace; member })
+  else if Fs.exists (main_file_in directory) then
+    let* name = name_of_directory root member in
+    Ok { directory = member; name }
+  else Error (Member_not_found { workspace; member })
 
 let add_member root packages member =
   let* package = read_member root member in
@@ -78,45 +89,61 @@ let rec workspace_above directory =
       | Workspace workspace -> Ok (Some { root; workspace })
       | Package _ -> workspace_above root)
 
-(* The path from the workspace of a package that is a member of it. *)
-let member_at directory { root; workspace } =
-  Path.strip_prefix ~prefix:root directory
-  |> Option.and_then (fun path ->
-      List.find_opt (Path.equal path) workspace.members)
+let is_in directory path =
+  Option.is_some (Path.strip_prefix ~prefix:directory path)
 
-let project_of_package directory ({ name } : Manifest.package) =
-  let* above = workspace_above directory in
-  let membership =
-    Option.bind above (fun containing ->
-        member_at directory containing
-        |> Option.map (fun member -> (containing, member)))
+(* The members that a path is in are each in the one before. *)
+let innermost_member path { root; workspace } =
+  workspace.members
+  |> List.filter (fun member -> is_in (Path.join root member) path)
+  |> List.fold ~init:None (fun innermost member ->
+      match innermost with
+      | Some other when not (is_in other member) -> innermost
+      | Some _ | None -> Some member)
+
+let all_packages packages =
+  Names.bindings packages |> List.map (fun (_, package) -> package)
+
+let project_of_workspace { root; workspace } ~current =
+  let* packages = read_members root workspace in
+  let is_current { directory; _ } =
+    Option.equal Path.equal (Some directory) current
   in
-  match membership with
-  | Some ({ root; workspace }, member) ->
-      let* packages = read_members root workspace in
-      Ok { root; packages; current = Some { directory = member; name } }
-  | None ->
-      let package = { directory = Path.here; name } in
-      Ok
-        {
-          root = directory;
-          packages = Names.singleton name package;
-          current = Some package;
-        }
+  Ok
+    {
+      root;
+      packages;
+      current = List.find_opt is_current (all_packages packages);
+    }
 
+let project_of_package root ({ name } : Manifest.package) =
+  let package = { directory = Path.here; name } in
+  { root; packages = Names.singleton name package; current = Some package }
+
+(* A package belongs to the workspace above it if it is a member, or if [from] is
+   in a member that is inside the package. *)
 let find ~from =
   match nearest_manifest from with
   | None -> Error (Not_in_a_package from)
   | Some directory -> (
       let* manifest = read_manifest directory in
       match manifest with
-      | Package package -> project_of_package directory package
       | Workspace workspace ->
-          let* packages = read_members directory workspace in
-          Ok { root = directory; packages; current = None })
-
-let all_packages packages =
-  Names.bindings packages |> List.map (fun (_, package) -> package)
+          let containing = { root = directory; workspace } in
+          project_of_workspace containing
+            ~current:(innermost_member from containing)
+      | Package package -> (
+          let* above = workspace_above directory in
+          let membership =
+            Option.bind above (fun containing ->
+                innermost_member from containing
+                |> Option.map (fun member -> (containing, member)))
+          in
+          match membership with
+          | Some (containing, member)
+            when is_in directory (Path.join containing.root member) ->
+              project_of_workspace containing ~current:(Some member)
+          | Some _ | None -> Ok (project_of_package directory package)))
 
 let select name ({ packages; current; _ } as project) =
   match (name, current) with
@@ -156,7 +183,14 @@ let pp_error ppf = function
       Format.fprintf ppf "%a: the workspace has no members" Path.pp workspace
   | Member_not_found { workspace; member } ->
       Format.fprintf ppf "%a: cannot find `%a` of the member `%a`" Path.pp
-        workspace Path.pp (manifest_in member) Path.pp member
+        workspace Path.pp (main_file_in member) Path.pp member
+  | Invalid_member_name { workspace; member } ->
+      Format.fprintf ppf
+        {|%a: the directory of the member `%a` is not a valid package name
+    = note: %s
+    = help: name the package in `%a`|}
+        Path.pp workspace Path.pp member Manifest.Name.rule Path.pp
+        (manifest_in member)
   | Member_is_a_workspace { workspace; member } ->
       Format.fprintf ppf "%a: the member `%a` is a workspace, not a package"
         Path.pp workspace Path.pp member
