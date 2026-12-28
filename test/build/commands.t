@@ -94,6 +94,36 @@ The builder:
   $ clam run five.clm
   [5]
 
+What follows `--` is given to the program:
+
+  $ cat > echo.clm <<EOF
+  > module stdio = #include "<stdio.h>";
+  > int main(char*[] args) {
+  >     for (size_t i = 1; i < args.len; i++) stdio::puts(args[i]);
+  >     return 0;
+  > }
+  > EOF
+  $ clam run echo.clm -- 'one word' -v --help -- last
+  one word
+  -v
+  --help
+  --
+  last
+  $ clam run echo.clm --
+  $ clam run echo.clm one
+  Usage: clam run [--help] [OPTION]… [FILE]
+  clam: too many arguments, don't know what to do with one
+  [124]
+  $ clam build echo.clm -- one
+  Usage: clam build [--help] [OPTION]… [FILE]
+  clam: only `clam run` takes arguments after `--`
+  [124]
+  $ clam new made -- one
+  Usage: clam new [--help] [--name=NAME] [OPTION]… PATH
+  clam: only `clam run` takes arguments after `--`
+  [124]
+  $ test ! -e made
+
 With `-v` each line of ninja's is printed as it comes. This ninja waits for its
 first line to be read:
 

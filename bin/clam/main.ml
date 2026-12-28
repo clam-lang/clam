@@ -193,7 +193,7 @@ let reporting f =
   | exception Unix.Unix_error (error, _, file) ->
       fail (Format.asprintf "%s: %s" file (Unix.error_message error))
 
-let build_command goal settings output file =
+let build_command goal () settings output file =
   reporting @@ fun () ->
   match build_program goal settings ~output file with
   | Ok _ -> 0
@@ -204,25 +204,44 @@ let exit_status : Unix.process_status -> int = function
   | WEXITED status -> status
   | WSIGNALED signal | WSTOPPED signal -> 128 + Sys.signal_to_int signal
 
-let execute program =
+let execute program arguments =
   let pid =
-    Programs.start program [] ~stdin:Unix.stdin ~stdout:Unix.stdout
+    Programs.start program arguments ~stdin:Unix.stdin ~stdout:Unix.stdout
       ~stderr:Unix.stderr
   in
   let _, status = Unix.waitpid [] pid in
   exit_status status
 
-let run_command settings file =
+let run_command arguments settings file =
   reporting @@ fun () ->
   match build_program Executable settings ~output:None file with
-  | Ok program -> execute program
+  | Ok program -> execute program arguments
   | Error () -> failed
 
-let create_command create name directory =
+let create_command create () name directory =
   reporting @@ fun () ->
   let name = create ~name directory |> or_fail Scaffold.pp_error in
   Format.eprintf "created package `%s`@." (Manifest.Name.to_string name);
   0
+
+(* What is before the first `--`, and what is after it. Cmdliner would take the
+   second for more positional arguments, such as FILE. *)
+let rec split_arguments = function
+  | [] -> ([], [])
+  | "--" :: program's -> ([], program's)
+  | argument :: rest ->
+      let own, program's = split_arguments rest in
+      (argument :: own, program's)
+
+let own_arguments, program_arguments = split_arguments Sys.args
+
+(* For a command that runs no program. *)
+let no_program_arguments =
+  let check = function
+    | [] -> `Ok ()
+    | _ :: _ -> `Error (true, "only `clam run` takes arguments after `--`")
+  in
+  Term.(ret (const check $ const program_arguments))
 
 let some_path = Arg.some Flags.path
 
@@ -283,7 +302,9 @@ let output =
 let build_cmd =
   Cmd.v
     (Cmd.info "build" ~doc:"Build a package, or the program whose root is FILE.")
-    Term.(const (build_command Executable) $ settings $ output $ file)
+    Term.(
+      const (build_command Executable)
+      $ no_program_arguments $ settings $ output $ file)
 
 let check_cmd =
   Cmd.v
@@ -291,7 +312,9 @@ let check_cmd =
        ~doc:
          "Report the errors in a package, or in the program whose root is \
           FILE, without making an executable.")
-    Term.(const (build_command Check) $ settings $ const None $ file)
+    Term.(
+      const (build_command Check)
+      $ no_program_arguments $ settings $ const None $ file)
 
 let run_cmd =
   Cmd.v
@@ -299,8 +322,8 @@ let run_cmd =
        ~doc:
          "Build a package, or the program whose root is FILE, run it and exit \
           as it does. If a signal stops it, the exit status is 128 and the \
-          signal's number.")
-    Term.(const run_command $ settings $ file)
+          signal's number. What follows `--` is given to the program.")
+    Term.(const run_command $ const program_arguments $ settings $ file)
 
 let name =
   Arg.(
@@ -315,7 +338,9 @@ let new_cmd =
   in
   Cmd.v
     (Cmd.info "new" ~doc:"Create a package in a new directory, PATH.")
-    Term.(const (create_command Scaffold.create) $ name $ directory)
+    Term.(
+      const (create_command Scaffold.create)
+      $ no_program_arguments $ name $ directory)
 
 let init_cmd =
   let directory =
@@ -326,10 +351,13 @@ let init_cmd =
   Cmd.v
     (Cmd.info "init"
        ~doc:"Create a package in a directory that exists, keeping its files.")
-    Term.(const (create_command Scaffold.init) $ name $ directory)
+    Term.(
+      const (create_command Scaffold.init)
+      $ no_program_arguments $ name $ directory)
 
 let () =
   Cmd.group
     (Cmd.info "clam" ~doc:"Create, build and run Clam programs.")
     [ new_cmd; init_cmd; check_cmd; build_cmd; run_cmd ]
-  |> Cmd.eval' |> exit
+  |> Cmd.eval' ~argv:(Array.of_list (Sys.executable_name :: own_arguments))
+  |> exit
