@@ -6,7 +6,7 @@ Clam is a successor to C23 with an OCaml-style module system. The compiler is wr
 
 - Language decisions belong to the user. Ask, with options and a recommendation, one question at a time, and record the answer in `DESIGN.md` and then `SPEC.md`.
 - Every decision in `DESIGN.md` comes with examples and its rationale: what is accepted, what is rejected and with which error, why, and which alternative was not taken.
-- Every code example is in context, in documents, reviews and pull requests: it declares each name that it uses, or the text beside it says where the name is from. Check the examples with the compiler as far as it can.
+- Every code example has its full context, in documents, reviews and pull requests. It shows the declaration of each name that it uses, and each file that it includes under the file's name, so that a reader can copy it and compile it. No `...` in the place of code. If two examples need the same declarations, repeat them. Compile the examples, as far as the compiler can.
 - A point marked **Unspecified** in `SPEC.md` is undecided. Never fill one in by guessing. In the compiler, reject the construct with a diagnostic that says it is not decided.
 - C text keeps its C meaning or is rejected. It never silently means something else.
 - Code that is legitimate but pointless is a warning, not an error (`DESIGN.md`, "Errors and warnings"). A new check on such code follows this without asking.
