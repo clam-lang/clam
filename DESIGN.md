@@ -241,7 +241,7 @@ swap(&x, &y);
 - **Exact matching to start.** Inference does not look through coercions: an `int[4]` does not match a `T[]` parameter, so it is `fill(arr[..], 0)` or `fill::<int>(arr, 0)`. Whether a literal is an exception is open, now that `1` is always an `int`: `v.push(1)` with a `Vec<uint8_t>`. This is the simplest rule and will be loosened if it turns out to be a nuisance.
 - **Operations are passed in.** A function that needs to compare or hash takes the operation as an argument, `void sort<T>(T[] xs, bool(T* a, T* b)* less);`, or is written as a functor.
 - **Compiled per use.** Each distinct set of type arguments is compiled separately. `Vec<int>` is the same type wherever it is written.
-- **Declared in the interface, defined in the implementation.** A `.clmi` contains only the declaration, `void swap<T>(T* a, T* b);`, never code. The compiler must be able to see the body wherever the function is used, from the source or from a compiled form of the module. This and functors are the two exceptions to compiling against interfaces alone.
+- **Declared in the interface, defined in the implementation.** A `.clmi` contains only the declaration, `void swap<T>(T* a, T* b);`, never code. The compiler must be able to see the body wherever the function is used, from the source or from a compiled form of the module. This and functors are exceptions to compiling against interfaces alone, which is a strong preference and not a rule.
 
 ### Built-in type constructors
 
