@@ -1,6 +1,7 @@
 module Build = Core_build
 module Symbols = Symbol.Map
 open Build
+open Lower_type
 
 type values = Interface.value Symbols.t
 
@@ -22,31 +23,6 @@ type sequence =
   | In_array of { array : Core.place; length : int }
   | In_slice of Core.place
   | At_pointer of Core.place  (** which has no length *)
-
-let rec ty : Ty.t -> Core.ty = function
-  | Integer ty | Enum { underlying = ty; _ } -> Integer ty
-  | Floating ty -> Floating ty
-  | Bool -> Bool
-  | Nullptr -> Core_type.pointer_to (Core_type.unqualified Void)
-  | Pointer { pointee = Function called; _ } ->
-      Function_pointer (signature called)
-  | Pointer { pointee; access; aliasing } ->
-      Pointer { pointee = ty pointee; access; aliasing }
-  | Optional (Pointer _ as pointer) -> ty pointer
-  | Optional _ -> failwith "an optional that is not a pointer"
-  | Struct id | Union id | Enum_union id -> Adt id
-  | Array { element; length } -> Array { element = ty element; length }
-  | Slice { element; access } -> Slice { element = ty element; access }
-  | Function _ -> failwith "a value of a function type"
-  | Void -> Void
-  | Abstract symbol -> Abstract symbol
-  | Error -> failwith "a type that was reported reached Lower"
-
-and slot ({ ty = t; access } : Ty.slot) : Core.slot = { ty = ty t; access }
-
-and signature ({ params; result; is_variadic } : Ty.signature) : Core.signature
-    =
-  { params = List.map ty params; result = ty result; is_variadic }
 
 let position st (span : Source.Span.t) =
   Source.Lines.position st.lines span.start
@@ -127,11 +103,6 @@ let variable_place st symbol : Core.place =
       let global, slot = global_variable st symbol in
       { root = Global { global; slot }; projections = [] }
 
-let member
-    ({ index; name; is_bit_field; range = _; is_unaligned = _ } : Typed.member)
-    : Core.member =
-  { index; name; is_bit_field }
-
 (* What a member holds, or the payload of a case. *)
 let adt_member_slot st id ({ index; _ } : Typed.member) =
   let member : Ty.member = List.nth (Ty.all_members st.structs id) index in
@@ -179,8 +150,6 @@ let rec laid_out st values : Typed.layout -> Core.rvalue Build.t = function
 and laid_out_part st values part =
   let* value = laid_out st values part in
   Build.operand st.supply value
-
-(* Expressions *)
 
 let constant_size length : Core.constant =
   Integer_value { ty = Integer.size; value = Z.of_int length }
@@ -237,21 +206,7 @@ let truth st value =
       let+ value = Build.operand st.supply value in
       is_not_zero value
 
-let integer_type : Ty.t -> Integer.t = function
-  | Integer ty | Enum { underlying = ty; _ } -> ty
-  | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
-  | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _ | Error
-    ->
-      failwith "an integer of another type"
-
 let integer (t : Ty.t) value = Core.Integer_value { ty = integer_type t; value }
-
-let floating_type : Ty.t -> Floating.t = function
-  | Floating ty -> ty
-  | Integer _ | Bool | Void | Pointer _ | Optional _ | Nullptr | Function _
-  | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _ | Slice _
-  | Error ->
-      failwith "a floating number of another type"
 
 let floating (t : Ty.t) value =
   Core.Floating_value { ty = floating_type t; value }
@@ -339,8 +294,6 @@ let text (t : Ty.t) units : Core.rvalue =
            ~pointer:(Core.Constant (Text { element; units }))
            ~length:(Core.Constant (constant_size (List.length units))))
   | _ -> failwith "a string literal of another type"
-
-(* The values of variables *)
 
 let new_symbol st name =
   let index = !(st.next_index) in
@@ -466,8 +419,6 @@ let case_value : Typed.constant -> Core.constant = function
 let check st kind (t : Ty.t) value ~limit ~at : Core.rvalue =
   Check_position
     { kind; ty = integer_type t; value; limit; at = position st at }
-
-(* Elements *)
 
 let sequence_length : sequence -> Core.operand option = function
   | In_array { length; _ } -> Some (Constant (constant_size length))
@@ -882,8 +833,6 @@ and effects st (e : Typed.expr) : unit Build.t =
       let+ _ = operand st e in
       ()
 
-(* Statements *)
-
 (* A variable is in scope in its own initializer, so it is declared before an
    initializer that has it. It is not `const` in Core, as it is then assigned
    its first value: `Check` has seen to it that nothing else is. *)
@@ -1228,8 +1177,6 @@ and constants st t cases =
     | Case { index; _ } ->
         Some (Integer_value { ty = tag_of st t; value = Z.of_int index })
     | Default -> None)
-
-(* Declarations *)
 
 let param st ({ symbol; slot = held } : Typed.param) =
   let slot = slot held in
