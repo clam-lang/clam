@@ -2,10 +2,16 @@ module ord = #include "ord";
 
 module type Empty { }
 module type Ord = ord::Ord;
-module type Again = Ord;
+module type Ints = Ord<Key = int>;
+module type Points = Ord<Key = ord::Point>;
+module type Late = Ord<Key = Below>;
+module type Written = ord::Ord<Key = struct { int x; Below* below; }>;
+module type Ids = ord::Pair<Id = Below>;
+module type Again = Ids;
 module type In_place = {
     type Key = const char[];
     module type Inner { type Key; Key* of(Below* below); }
+    module type Outer = Inner<Key = Key>;
     Key key;
     extern int puts(const char* text);
 };
@@ -14,5 +20,6 @@ type Below = struct { int[3] values; };
 
 using ord::Pair;
 using module ord;
+module type Two = Pair<Id = Point>;
 
 int main() { return 0; }

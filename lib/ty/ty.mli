@@ -94,6 +94,12 @@ type enumerator = { name : string; value : Z.t }
 type enums = enumerator list Body_id.Map.t
 (** The enumerators of enums, in order. *)
 
+val members_of : body -> member list
+(** The members of a struct or a union, or the cases of an enum union. *)
+
+val with_members : member list -> body -> body
+(** The body with these in the place of its [members_of]. *)
+
 val all_members : structs -> Body_id.t -> member list
 (** The members or the cases. Raises if the body is not known, as that of a C
     struct that is only declared. *)
@@ -104,7 +110,6 @@ val members : structs -> Body_id.t -> (int * member) list
 val has_any_alignment : t -> bool
 (** Whether a value of the type can be at every address. *)
 
-val map_members : (member -> member) -> body -> body
 val mutable_ : t -> slot
 
 val drop_outer_restrict : t -> t
@@ -134,10 +139,31 @@ val inside : access -> slot -> slot
 val array : slot -> int -> slot
 (** Of elements that are held as this. *)
 
-val define : (Symbol.t -> slot) -> slot -> slot
-(** With what each abstract type stands for in its place. *)
+type substitution = {
+  abstract : Symbol.t -> slot;  (** what to put for an abstract type *)
+  body : Body_id.t -> Body_id.t;
+      (** which struct, union, enum or enum union to put for one *)
+}
+(** What to put in the place of the abstract types and the bodies in a type. For
+    one that stays as it is, the function returns the same one. *)
 
-val define_signature : (Symbol.t -> slot) -> signature -> signature
+val substitute : substitution -> slot -> slot
+(** Goes through the whole type. If [abstract] gives [int] for [Key], then
+    [Key*[4]] becomes [int*[4]]. The members of a struct are not a part of its
+    type, so they are not looked at. *)
+
+val substitute_signature : substitution -> signature -> signature
+(** The same for each parameter and the result. *)
+
+val substitute_body : substitution -> body -> body
+(** The same for each member. *)
+
+val definitions : (Symbol.t -> slot) -> substitution
+(** Puts what each abstract type is defined as in its place. *)
+
+val define : (Symbol.t -> slot) -> slot -> slot
+(** [substitute] with [definitions]. *)
+
 val agrees : t -> t -> bool
 val slots_agree : slot -> slot -> bool
 

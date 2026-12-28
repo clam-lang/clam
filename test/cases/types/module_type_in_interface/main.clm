@@ -1,5 +1,6 @@
 type Own = struct { int x; };
-module type More = Stack;
+module type More = Ints;
+module type Again = Stack<Item = Own>;
 module type Stack { }
 
 int main() { return 0; }

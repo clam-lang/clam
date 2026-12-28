@@ -1,2 +1,4 @@
 module type Stack { type Item; type Items = struct { Item*[4] items; Own* own; }; void push(Items* items, Item* item); }
+module type Ints = Stack<Item = int>;
 type Own;
+module type Owns = Stack<Item = Own>;

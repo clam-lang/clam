@@ -1,0 +1,16 @@
+module type Table {
+    type Key;
+    type Item;
+    type Extra;
+    type Late = struct { Item* item; Inner inner; Outer* outer; };
+    type Inner = struct { Key* key; struct { Key* deep; Extra* extra; } hole; };
+    type Outer = struct { Inner one; Item* item; Outer* next; Late* late; };
+    int count(Outer* outer, Late* late);
+}
+module type A = Table<Key = int>;
+module type B = A<Item = bool>;
+module type C = B<Extra = long>;
+module type D = Table<Extra = char, Item = int>;
+module type E = D<Key = long>;
+
+int main() { return 0; }
