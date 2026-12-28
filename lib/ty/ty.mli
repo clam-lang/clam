@@ -327,6 +327,10 @@ val array : slot -> int -> slot
              Key* second; }                             int* second; }
     v} *)
 
+val body_id : t -> Body_id.t option
+(** [body_id ty] is which struct, union, enum or enum union [ty] is, or [None]
+    for any other type. *)
+
 type substitution = {
   abstract : Symbol.t -> slot;  (** what to put for an abstract type *)
   body : Body_id.t -> Body_id.t;

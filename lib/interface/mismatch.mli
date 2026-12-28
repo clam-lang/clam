@@ -16,7 +16,8 @@
     v} *)
 
 (** How the bodies of two structs, unions, enums or enum unions differ. In each,
-    [wanted] is from the module type and [found] from the module. *)
+    [wanted] is from the module type and [found] from what it is compared with.
+*)
 type body =
   | Enumerators
       (** [enum { RED, GREEN = 4 }] for `Colour`: a name or a value is another
@@ -47,9 +48,20 @@ type t =
   | Body of body
   | Not_extern  (** `extern int f(int x);`, where `f` is written in Clam *)
 
-val diagnostic : name:string -> at:Source.Span.t -> t -> Source.Diagnostic.t
-(** [diagnostic ~name ~at mismatch] is the error for what the module type calls
-    [name], at the span [at] of the module that is given for it:
+(** What the module type was compared with. The errors say "in the module" for
+    the first and "in the type given for it" for the other. *)
+type compared_with =
+  | Implementation  (** the `a` of `module m : S = a;` *)
+  | Given_type  (** the `T` of `S<N = T>`, for an `N` that `S` defines *)
+
+val diagnostic :
+  name:string ->
+  compared_with:compared_with ->
+  at:Source.Span.t ->
+  t ->
+  Source.Diagnostic.t
+(** [diagnostic ~name ~compared_with ~at mismatch] is the error for what the
+    module type calls [name], at the span [at] of what is given for it:
 
     {v
     error: `Point` is not defined as in the module type

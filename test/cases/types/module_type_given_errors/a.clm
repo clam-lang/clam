@@ -1,0 +1,7 @@
+type Point = struct { int x; long y; };
+type Named = struct { int a; int b; };
+type Order = struct { int y; int x; };
+type Colour = enum { RED = 1 };
+type Item = int;
+type Node = struct { Item* item; };
+type Hidden = struct { int x; int y; };

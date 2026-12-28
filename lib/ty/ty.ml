@@ -144,6 +144,12 @@ and substitute_signature substitution { params; result; is_variadic } =
 let definitions definition = { abstract = definition; body = Fun.id }
 let define definition = substitute (definitions definition)
 
+let body_id = function
+  | Struct id | Union id | Enum_union id | Enum { id; _ } -> Some id
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Abstract _ | Array _ | Slice _ | Function _ | Error ->
+      None
+
 let rec is_error = function
   | Error -> true
   | Array { element; _ } -> is_error element

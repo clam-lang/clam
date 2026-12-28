@@ -1,0 +1,13 @@
+type Point = struct { int x; int y; Point*? next; };
+type Colour = enum { RED, GREEN = 5 };
+type Value = union { int i; float f; };
+type Kind = struct {
+    enum { ROUND = 3, SQUARE } corner;
+    struct { int a; } inner;
+};
+type Id = int;
+Point zero = { 1, 2, nullptr };
+int sum(Point* p) { return p.x + p.y; }
+Point* origin() { return &zero; }
+int number(Colour colour) { return (int)colour; }
+int corner(Kind* kind) { return (int)kind.corner + kind.inner.a; }

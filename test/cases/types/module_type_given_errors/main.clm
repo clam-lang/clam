@@ -1,0 +1,23 @@
+module a = #include "a";
+module type Shape {
+    type Item;
+    type Point = struct { int x; int y; };
+    type Colour = enum { RED };
+    type Node = struct { Item* item; };
+    type Id = int;
+    int sum(Point* p);
+}
+
+module type Member = Shape<Point = a::Point>;
+module type Name = Shape<Point = a::Named>;
+module type Order = Shape<Point = a::Order>;
+module type NotAStruct = Shape<Point = int>;
+module type Enumerator = Shape<Colour = a::Colour>;
+module type Alias = Shape<Id = long>;
+module type HiddenItem = Shape<Node = a::Node>;
+module type ItemToo = Shape<Item = int, Node = a::Node>;
+module type Written = Shape<Point = struct { int x; int y; }>;
+module type Unknown = Shape<Point = Missing>;
+module type Two = Shape<Point = a::Point, Id = bool>;
+
+int main() { return 0; }

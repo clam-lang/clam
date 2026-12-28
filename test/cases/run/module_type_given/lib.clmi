@@ -1,0 +1,7 @@
+module shape = #include "shape";
+module types = #include "types";
+module type Small {
+    type Point = struct { int x; int y; Point*? next; };
+    Point* origin();
+}
+module small : Small<Point = shape::Point>;

@@ -397,11 +397,6 @@ let not_all_declared names span =
     ~label:(Format.asprintf "missing %s" (String.concat ", " names))
     "module does not have everything that its module type declares"
 
-let not_abstract name span =
-  Diagnostic.error span ~label:"not an abstract type"
-    ~notes:[ Note "only a type that is declared as `type N;` can be given" ]
-    (Format.asprintf "the module type already says what `%s` is" name)
-
 let used_before_declared name span ~declared =
   Diagnostic.error span ~label:"used before its declaration"
     ~related:[ (declared, Format.asprintf "`%s` declared here" name) ]
@@ -1413,7 +1408,7 @@ let write_down node written st =
 
 type refined = {
   result : t;
-  given : Source.Span.t Names.t;  (** the types that have been defined *)
+  given : Source.Span.t Names.t;  (** the types that have been given *)
 }
 
 (* Takes one `N = T` of `S<N = T>`. `N` must be an abstract type of `S` that has
@@ -1425,17 +1420,14 @@ let define_type binding ({ result; given }, st) =
       let rejected diagnostic = ({ result; given }, report diagnostic st) in
       match (Names.find_opt name given, find name result) with
       | Some earlier, _ -> rejected (declared_twice name span ~earlier)
-      | None, Some (Known ({ kind = Type; completeness; _ } as entity)) -> (
-          match completeness with
-          | Complete -> rejected (not_abstract name span)
-          | Needs_definition ->
-              let entry = Known { entity with completeness = Complete } in
-              let entities = Names.add name entry result.entities in
-              ( {
-                  result = { result with entities };
-                  given = Names.add name span given;
-                },
-                st ))
+      | None, Some (Known ({ kind = Type; _ } as entity)) ->
+          let entry = Known { entity with completeness = Complete } in
+          let entities = Names.add name entry result.entities in
+          ( {
+              result = { result with entities };
+              given = Names.add name span given;
+            },
+            st )
       | None, Some (Unknown | Not_implemented _) -> ({ result; given }, st)
       | None, (Some (Known { kind = Function | Variable | Constant; _ }) | None)
         ->

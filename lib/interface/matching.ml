@@ -93,12 +93,6 @@ and member_difference st (wanted : Ty.member) (found : Ty.member) :
   then None
   else Some (Member_bits wanted)
 
-let body_of : Ty.t -> Body_id.t option = function
-  | Struct id | Union id | Enum_union id | Enum { id; _ } -> Some id
-  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-  | Abstract _ | Array _ | Slice _ | Function _ | Error ->
-      None
-
 let different_values (wanted : Ty.t) (found : Ty.t) : Mismatch.body option =
   match (wanted, found) with
   | Enum { underlying = wanted; _ }, Enum { underlying = found; _ }
@@ -107,7 +101,7 @@ let different_values (wanted : Ty.t) (found : Ty.t) : Mismatch.body option =
   | _ -> None
 
 let own_body st ty =
-  body_of ty
+  Ty.body_id ty
   |> Option.and_then (fun id -> if is_of_result st id then Some id else None)
 
 (* A type with a body stands for the one of its name, whatever is compared
@@ -115,7 +109,7 @@ let own_body st ty =
 let pair_named st (wanted : Symbol.t) found =
   match
     ( own_body st (st.known.type_of wanted).ty,
-      body_of (st.known.type_of found).ty )
+      Ty.body_id (st.known.type_of found).ty )
   with
   | Some wanted, Some found ->
       st.bodies <- Body_id.Map.add wanted found st.bodies
@@ -127,7 +121,7 @@ let match_type st (wanted : Symbol.t) found : Mismatch.t option =
   let is_abstract =
     Ty.abstract slot.ty |> Option.exists (Symbol.equal wanted)
   in
-  match (own_body st slot.ty, body_of found.ty) with
+  match (own_body st slot.ty, Ty.body_id found.ty) with
   | _ when is_abstract -> None
   | Some wanted_body, Some found_body when slot.access = found.access ->
       let body =
@@ -180,14 +174,9 @@ let written_name symbol =
   in
   String.concat "::" (inside @ [ Symbol.name symbol ])
 
-let run known ~at ~result ~implementation =
-  let st =
-    {
-      known;
-      pairs = Modules.pair_with result implementation;
-      bodies = Body_id.Map.empty;
-    }
-  in
+(* Compares the two modules of each pair. It gives what was compared, and an error
+   for each that differs. *)
+let match_pairs st ~at ~(compared_with : Mismatch.compared_with) =
   let types, values =
     st.pairs
     |> List.concat_map (fun ({ declared; _ } : Modules.paired) ->
@@ -203,11 +192,17 @@ let run known ~at ~result ~implementation =
   let mismatches match_ =
     List.filter_map (fun (wanted, found) ->
         match_ st wanted found
-        |> Option.map (Mismatch.diagnostic ~name:(written_name wanted) ~at))
+        |> Option.map
+             (Mismatch.diagnostic ~name:(written_name wanted) ~compared_with ~at))
   in
   List.iter (fun (wanted, found) -> pair_named st wanted found) types;
-  let diagnostics =
-    mismatches match_type types @ mismatches match_value values
+  (types, values, mismatches match_type types @ mismatches match_value values)
+
+let run known ~at ~result ~implementation =
+  let pairs = Modules.pair_with result implementation in
+  let st = { known; pairs; bodies = Body_id.Map.empty } in
+  let types, values, diagnostics =
+    match_pairs st ~at ~compared_with:Implementation
   in
   let types =
     List.map (fun (symbol, found) -> (symbol, known.type_of found)) types
@@ -218,3 +213,8 @@ let run known ~at ~result ~implementation =
       body_of = st.bodies;
     },
     diagnostics )
+
+let given_types known ~at pairs =
+  let st = { known; pairs; bodies = Body_id.Map.empty } in
+  let _, _, diagnostics = match_pairs st ~at ~compared_with:Given_type in
+  (st.bodies, diagnostics)

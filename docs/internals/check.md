@@ -419,6 +419,37 @@ error: `first` does not have the type that the module type gives it
 
 `Matching` finds the first difference as a value, a `Mismatch.t`, and `Mismatch` makes the message from it.
 
+### A type that the module type defines can be given too
+
+```c
+// shape.clm
+type Point = struct { int x; int y; };
+```
+
+```c
+// main.clm
+module shape = #include "shape";
+module type Shape {
+    type Point = struct { int x; int y; };
+    int sum(Point* p);
+}
+module type Same = Shape<Point = shape::Point>;
+```
+
+Without the `<...>`, an instance of `Shape` has a `Point` of its own. Here it has that of `shape`: `sum` in `Same` takes a `shape::Point*` (`given_body`).
+
+The two must have the same definition. That can't be checked when the instance is made, as the members may not be known yet. So `Matching.given_types` does it later, in the way of `module m : S = a;`. If `shape` had `long y;`:
+
+```
+error: `Point` is not defined as in the module type
+    ┌─ main.clm:6:20
+  6 │  module type Same = Shape<Point = shape::Point>;
+    │                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^ has another definition
+    = note: `y` is `int` in the module type, and `long` in the type given for it
+```
+
+It also finds the structs and enums inside the two. An enum in a member has enumerators, and in `Same` they are those of `shape`.
+
 ### What the machine and the prelude give
 
 - `Target` has what the machine decides: the sign of `char`, which types `int64_t` and `wchar_t` are, and the format of a `long double`. The only target is the machine that the compiler was built for.

@@ -1,0 +1,20 @@
+module shape = #include "shape";
+module type S {
+    type Kind = struct {
+        enum { ROUND = 3, SQUARE } corner;
+        struct { int a; } inner;
+    };
+    type Colour = enum { RED, GREEN = 5 };
+    int corner(Kind* kind);
+    int number(Colour c);
+}
+module s : S<Kind = shape::Kind, Colour = shape::Colour> = shape;
+module t : S<Colour = shape::Colour> = shape;
+int total() {
+    s::Kind k = { s::ROUND, { 4 } };
+    shape::Kind j = { s::SQUARE, { 0 } };
+    k.corner = shape::SQUARE;
+    shape::Colour c = s::GREEN;
+    t::Kind own = { t::ROUND, { 0 } };
+    return shape::corner(&k) + s::corner(&j) + t::corner(&own) + s::number(c);
+}

@@ -112,10 +112,16 @@ type role = New | Completes_abstract
 
 type instance = {
   pairs : Modules.paired list;  (** of the base with the result *)
+  given : Symbol.t list;
+      (** the types of the base that it defines, and that are given all the same
+      *)
+  same_bodies : Symbol.Body_id.t Symbol.Body_id.Map.t;
+      (** what bodies of the base are found to be in the result *)
   used_at : Source.Span.t;
   within : Elaborate.t;
 }
-(** What a module type declares, with symbols and bodies of its own. *)
+(** What a module type declares, with symbols and bodies of its own, but for
+    those of the types that are given. *)
 
 type definition =
   | Written of {
@@ -210,19 +216,20 @@ and define types ~cyclic symbol = function
    - an abstract type of [Ord]: by its type in the instance, so [Key] by [int].
      One that is not given is abstract in the instance too, but another type;
    - a struct, union, enum or enum union of [Ord]: the one of the instance, so a
-     [Pair] of its own. The instance's one has no members at first, so this also
-     asks [Elaborate] to make them, with this same substitution;
+     [Pair] of its own. If a type is given for it, that one is put instead. The
+     instance's one has no members at first, so this also asks [Elaborate] to
+     make them, with this same substitution;
    - anything that is not from [Ord] stays the same.
 
    [cyclic] is for a type that turns out to be defined as itself. *)
-and substitution types ~cyclic ({ pairs; used_at; within } as instance) :
-    Ty.substitution =
+and substitution types ~cyclic
+    ({ pairs; same_bodies; used_at; within; _ } as instance) : Ty.substitution =
   let abstract symbol =
     match Modules.counterpart pairs symbol with
     | Some instantiated -> type_of types ~cyclic instantiated
     | None -> Ty.mutable_ (Abstract symbol)
   in
-  let body id =
+  let own_instance id =
     match
       List.find_opt
         (fun ({ declared; _ } : Modules.paired) -> Modules.has_body declared id)
@@ -235,7 +242,29 @@ and substitution types ~cyclic ({ pairs; used_at; within } as instance) :
         instantiated
     | None -> id
   in
+  let body id =
+    match Symbol.Body_id.Map.find_opt id same_bodies with
+    | Some same -> same
+    | None ->
+        given_body types ~cyclic instance id
+        |> Option.fold ~none:(own_instance id) ~some:Fun.id
+  in
   { abstract; body }
+
+(* The struct that is given for the struct [id], if [id] is of a type that the
+   module type defines and something is given for all the same:
+
+     module type Shape { type Point = struct { int x; int y; }; ... }
+     module type Same = Shape<Point = shape::Point>;
+
+     Point of Shape   ->   shape::Point *)
+and given_body types ~cyclic { pairs; given; _ } id =
+  let body_of symbol = Ty.body_id (type_of types ~cyclic symbol).ty in
+  given
+  |> List.find_opt (fun symbol ->
+      Option.exists (Symbol.Body_id.equal id) (body_of symbol))
+  |> Option.and_then (Modules.counterpart pairs)
+  |> Option.and_then body_of
 
 (* The type that [path] names, where [found] is what [Modules] says of it. It
    reports a name that is not of a type, and a type that is defined as itself,
@@ -539,8 +568,23 @@ let written (types : types) node =
       Modules.written ~start types.module_
       |> Option.map (fun written -> (written, span)))
 
-let instance_of base result ~used_at within =
-  { pairs = Modules.pair_with base result; used_at; within }
+let instance_of ?(given = []) base result ~used_at within =
+  {
+    pairs = Modules.pair_with base result;
+    given;
+    same_bodies = Symbol.Body_id.Map.empty;
+    used_at;
+    within;
+  }
+
+(* The types that [bindings] gives though [base] defines them. *)
+let given_and_defined base bindings =
+  bindings
+  |> List.filter_map (fun binding ->
+      match declared_symbol base (Type_binding.name binding) with
+      | Some ({ kind = Type; completeness = Complete; symbol }, _) ->
+          Some symbol
+      | Some _ | None -> None)
 
 (* The parts of a file, in the order they are written, but each before what it
    has inside:
@@ -591,8 +635,9 @@ and parts_of_module_type types names elaborate = function
   | Mt_with node -> (
       match written types node with
       | Some (Refined { base; result }, used_at) ->
-          let instance = instance_of base result ~used_at elaborate in
           let bindings = Mt_with.bindings node in
+          let given = given_and_defined base bindings in
+          let instance = instance_of ~given base result ~used_at elaborate in
           [ Instantiated { instance; bindings } ]
       | Some ((Body _ | Ascribed _ | Declared _ | Defined _), _) | None -> [])
   | Mt_path _ | Mt_error _ -> []
@@ -658,7 +703,9 @@ let add_instance (types : types) { instance; bindings } =
     | [], Needs_definition, Some written ->
         let role = Completes_abstract in
         Written { name; written; role; within = instance.within }
-    | [], Needs_definition, None | [], Complete, _ | _ :: _, _, _ ->
+    | [], Complete, Some written ->
+        Written { name; written; role = New; within = instance.within }
+    | [], (Needs_definition | Complete), None | _ :: _, _, _ ->
         Instantiated { instance; from = symbol }
   in
   instance.pairs
@@ -693,6 +740,18 @@ let add_instance_values (types : types) values ~included { instance; _ } =
       Modules.entities declared
       |> List.iter (fun ({ symbol; _ } : Modules.entity) ->
           Option.iter (add symbol) (Modules.symbol_in other symbol)))
+
+(* That each type which is given for one that the module type defines has the same
+   definition. *)
+let match_given (types : types) known ({ instance; _ } as instantiated) =
+  match instance.given with
+  | [] -> instantiated
+  | _ :: _ ->
+      let same_bodies, diagnostics =
+        Matching.given_types known ~at:instance.used_at instance.pairs
+      in
+      Diagnostics.report_all types.diagnostics diagnostics;
+      { instantiated with instance = { instance with same_bodies } }
 
 let define_realized definition realized =
   {
@@ -802,18 +861,20 @@ let read target module_ origin ~declared ~included ~constant file =
       scopes
   in
   Elaborate.finish elaborate;
-  List.iter (add_instance_values types values ~included) instantiated;
+  let known () : Matching.known =
+    {
+      type_of = definition;
+      value = value_of values ~included;
+      structs = Elaborate.structs elaborate;
+      enums = Elaborate.enums elaborate;
+    }
+  in
+  List.map (match_given types (known ())) instantiated
+  |> List.iter (add_instance_values types values ~included);
   Elaborate.finish elaborate;
   List.iter check_shared states;
   let realized =
-    match_all types
-      {
-        type_of = definition;
-        value = value_of values ~included;
-        structs = Elaborate.structs elaborate;
-        enums = Elaborate.enums elaborate;
-      }
-      matched
+    match_all types (known ()) matched
     |> union_realized (define_realized definition declared.realized)
   in
   let is_own = Symbol.Module_id.equal (Modules.id module_) in

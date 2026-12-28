@@ -1,0 +1,28 @@
+module stdio = #include "<stdio.h>";
+module shape = #include "shape";
+module types = #include "types";
+module lib = #include "lib";
+module kinds = #include "kinds";
+
+module type Same = types::Shape<
+    Point = shape::Point,
+    Colour = shape::Colour,
+    Value = shape::Value,
+    Kind = shape::Kind,
+    Id = int>;
+module type Again = Same<Point = shape::Point>;
+module type InPlace = {
+    type Point = struct { int x; int y; Point*? next; };
+    int sum(Point* p);
+};
+
+module s : InPlace<Point = shape::Point> = shape;
+
+int use(shape::Point* p) { return s::sum(p) + shape::sum(p); }
+
+int main() {
+    s::Point own = { 3, 4, &shape::zero };
+    stdio::printf(c"%d %d\n", use(&own), use(lib::small::origin()));
+    stdio::printf(c"%d\n", kinds::total());
+    return 0;
+}
