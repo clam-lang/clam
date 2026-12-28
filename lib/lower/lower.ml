@@ -640,8 +640,7 @@ and place st : Typed.place -> Core.place Build.t = function
 and element st base (index : Typed.expr) ~at =
   let sequence = sequence st base in
   let i = operand st index in
-  let* sequence = before ~later:i (hold_sequence st) sequence in
-  let* i = i in
+  let* sequence, i = both ~hold:(hold_sequence st) sequence i in
   let* i =
     match sequence_length sequence with
     | None -> pure i
@@ -700,13 +699,8 @@ and part st t base low high ~at =
   let sequence = sequence st base in
   let low = bound low in
   let high = bound high in
-  let bounds =
-    let* low = before ~later:high hold_bound low in
-    let+ high = high in
-    (low, high)
-  in
-  let* sequence = before ~later:bounds (hold_sequence st) sequence in
-  let* low, high = bounds in
+  let bounds = both ~hold:hold_bound low high in
+  let* sequence, (low, high) = both ~hold:(hold_sequence st) sequence bounds in
   let length =
     match sequence_length sequence with
     | Some length -> length
@@ -804,8 +798,7 @@ and make_case st t case payload =
 and binary st a b f =
   let a = operand st a in
   let b = operand st b in
-  let* a = before ~later:b (hold st.supply) a in
-  let+ b = b in
+  let+ a, b = both ~hold:(hold st.supply) a b in
   f a b
 
 and truth_of st (e : Typed.expr) =
@@ -855,12 +848,11 @@ and call st (callee : Typed.expr) args =
   | Function symbol ->
       let+ args = operands st args in
       call_by_name st symbol args
-  | _ -> (
-      let+ values = operands st (callee :: args) in
-      match values with
-      | pointer :: args ->
-          fun result -> Core.Call { result; callee = pointer; args }
-      | [] -> failwith "a call of nothing")
+  | _ ->
+      let callee = operand st callee in
+      let args = operands st args in
+      let+ callee, args = both ~hold:(hold st.supply) callee args in
+      fun result -> Core.Call { result; callee; args }
 
 (* An expression whose value is not used, which may have none. *)
 and effects st (e : Typed.expr) : unit Build.t =
@@ -965,8 +957,7 @@ let assign st
   | None ->
       let place = place st target in
       let right = rvalue st value in
-      let* place = before ~later:right hold_target place in
-      let* right = right in
+      let* place, right = both ~hold:hold_target place right in
       write st place right volatility
   | Some { op; at; target_ty; computed_in } ->
       let place = place st target in
@@ -977,8 +968,7 @@ let assign st
         let* old = convert st target_ty computed_in (use old) ~at in
         Build.operand st.supply old
       in
-      let* old = before ~later:right (hold st.supply) old in
-      let* right = right in
+      let* old, right = both ~hold:(hold st.supply) old right in
       let result = arith st computed_in op old right ~at in
       let* changed = stored st target target_ty ~computed_in result ~at in
       write st place changed volatility
@@ -1143,8 +1133,7 @@ and return_value st exits e deferred =
   let returned =
     let value = operand st e in
     let deferred = of_stmts (stmts st exits deferred) in
-    let* value = before ~later:deferred (hold st.supply) value in
-    let* () = deferred in
+    let* value, () = both ~hold:(hold st.supply) value deferred in
     emit st.supply (Return value)
   in
   Build.stmts returned
