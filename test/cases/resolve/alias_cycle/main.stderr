@@ -1,0 +1,12 @@
+error: `b` is used before it is declared
+    ┌─ main.clm:1:12
+  1 │  module a = b;
+    │             ^ used before its declaration
+  2 │  module b = a;
+    │         - `b` declared here
+    = note: the path in a `using` or an alias sees only what is above it
+    = help: move the declaration of `b` above this
+error: cannot find module `c` in this scope
+    ┌─ main.clm:3:12
+  3 │  module c = c;
+    │             ^ not found in this scope

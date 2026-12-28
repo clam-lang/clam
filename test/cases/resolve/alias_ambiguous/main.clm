@@ -1,0 +1,7 @@
+module std = #include "std";
+module other = #include "other";
+
+using module std;
+module ok = vec;
+using module other;
+module v = vec;

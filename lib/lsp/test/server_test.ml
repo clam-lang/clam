@@ -245,6 +245,46 @@ int g() { return inner::f() + lib::inner::f(); }
     f() -> inner.clmi:1:5-1:6
     |}]
 
+let%expect_test "an alias of a module" =
+  let files =
+    [
+      ("inner.clmi", "int f();\n");
+      ("lib.clmi", {|module inner = #include "inner";
+|});
+      ( "main.clm",
+        {|module lib = #include "lib";
+module again = lib::inner;
+
+int g() { return again::f(); }
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "again =";
+      place "main.clm" "lib::inner";
+      place "main.clm" "inner;";
+      place "main.clm" "again::f";
+      place "main.clm" "f()";
+    ]
+  in
+  hover files places;
+  declaration files places;
+  [%expect
+    {|
+    again = -> module inner
+    lib::inner -> module lib
+    inner; -> module inner
+    again::f -> module inner
+    f() -> int f()
+    again = -> inner.clmi:1:1-1:1
+    lib::inner -> lib.clmi:1:1-1:1
+    inner; -> inner.clmi:1:1-1:1
+    again::f -> inner.clmi:1:1-1:1
+    f() -> inner.clmi:1:5-1:6
+    |}]
+
 let%expect_test "in a file with errors" =
   let files =
     [ ("main.clm", {|int f(int n) {

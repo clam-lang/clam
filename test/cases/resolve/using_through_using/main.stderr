@@ -1,4 +1,0 @@
-error: cannot find module `b` in this scope
-    ┌─ main.clm:4:14
-  4 │  using module b;
-    │               ^ not found in this scope

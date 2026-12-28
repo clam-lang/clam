@@ -85,8 +85,8 @@ let subject analysis (at : Cst.Node.token) =
   match declared analysis at.token with
   | Some symbol -> Some (Symbol symbol)
   | None -> (
-      match Ast.path at.owner with
-      | Some path -> in_path analysis at path
+      match Ast.path at.owner |> Option.and_then (in_path analysis at) with
+      | Some subject -> Some subject
       | None -> in_module_declaration analysis at)
 
 let covering (analysis : Driver.analysis) offset =

@@ -1,0 +1,20 @@
+error: cannot find module `vec` in this scope
+    ┌─ main.clm:3:12
+  3 │  module a = vec;
+    │             ^^^ not found in this scope
+error: cannot find module `nope` in module `std`
+    ┌─ main.clm:4:17
+  4 │  module b = std::nope;
+    │                  ^^^^ not found in `std`
+error: cannot find module `f` in module `vec`
+    ┌─ main.clm:5:22
+  5 │  module c = std::vec::f;
+    │                       ^ not found in `vec`
+error: cannot find module `nope` in module `std`
+    ┌─ main.clm:6:17
+  6 │  module d = std::nope::vec;
+    │                  ^^^^ not found in `std`
+error: cannot find `b` in this scope
+    ┌─ main.clm:9:18
+  9 │  int h() { return b; }
+    │                   ^ not found in this scope

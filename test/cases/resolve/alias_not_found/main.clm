@@ -1,0 +1,9 @@
+module std = #include "std";
+
+module a = vec;
+module b = std::nope;
+module c = std::vec::f;
+module d = std::nope::vec;
+
+int g() { return a::f() + b::f() + c::f() + d::f(); }
+int h() { return b; }

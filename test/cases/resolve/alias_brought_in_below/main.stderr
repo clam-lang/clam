@@ -1,0 +1,8 @@
+error: `vec` is used before it is declared
+    ┌─ main.clm:3:12
+  3 │  module v = vec;
+    │             ^^^ used before its declaration
+  4 │  using std::{vec};
+    │              --- `vec` declared here
+    = note: the path in a `using` or an alias sees only what is above it
+    = help: move the declaration of `vec` above this
