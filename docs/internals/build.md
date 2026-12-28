@@ -1,6 +1,6 @@
 # Building a program
 
-`clam build main.clm` writes `target/main/build.ninja` and runs ninja on it. `clam run` then runs the program, and exits as it does, or with 128 and the signal's number if a signal stops it: 134 for a failed check. ninja and `cc` must be on the `PATH`. `clamc` is the one beside `clam`, or else the one on the `PATH`.
+`clam build main.clm` writes `target/main/build.ninja` and runs ninja on it. `clam run` then runs the program, and exits as it does, or with 128 and the signal's number if a signal stops it: 134 for a failed check. What follows `--` is given to the program, and is taken off the command line before cmdliner reads the rest, as cmdliner would take it for FILE. ninja and `cc` must be on the `PATH`. `clamc` is the one beside `clam`, or else the one on the `PATH`.
 
 - `Driver.scan` finds the modules: it parses the root and follows each `#include` of a Clam module, in the `.clm` and in the `.clmi`. It checks nothing. This and writing the file happen on every build, so the file always has the modules that the sources name.
 - Each module is two steps: `clamc` writes its C and `cc` compiles that. The last step links the objects. The root is compiled with `--root`, which adds C's `main`, and `clamc --runtime` writes the C that is needed once.
