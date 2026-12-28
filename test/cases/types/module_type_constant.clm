@@ -1,0 +1,3 @@
+module type Config { constexpr int LIMIT = 64; }
+
+int main() { return 0; }
