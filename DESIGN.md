@@ -110,6 +110,7 @@ module array_stack : IntStack {
 - What a signature defines in full is supplied only to a module whose body is written with the ascription. A module that already exists, as in `module m : S = a;` or the argument of a functor, must have the same definitions itself, as in OCaml.
 - A type left abstract in a signature is an incomplete type outside the module, as `struct Stack;` is in C: it can be used only behind a pointer. Its size is not in the interface, so a module compiles against the `.clmi` alone, and changing a private representation does not recompile the modules that use it. A type that users hold by value is given with its definition.
 - The exception is an abstract type of a functor parameter, such as `Key` in `sorted_set(elem : Ord)` below. It is complete inside the functor, because the functor is compiled for each application, where the type is known. The argument must supply a complete type for it, which is checked at the application.
+- The argument's type for it must also have nothing `const` in it by value, for now: `type Key = struct { const int id; };` is rejected at the application. The body can assign to a `Key`, and is checked without knowing what it is. What a pointer in it points to can be `const`.
 
 ### Naming
 
