@@ -891,7 +891,7 @@ module type MODULE_VIEWS = sig
       v} *)
   module Module_case : sig
     val case : module_case -> case option
-    val module_expr : module_case -> module_expr option
+    val module_ : module_case -> module_expr option
   end
 end
 

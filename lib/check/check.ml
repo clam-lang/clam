@@ -2,20 +2,20 @@ open Ast
 open State
 
 (* [Resolve] does not look up the types in a function's header. *)
-let qualifiers_named (st : State.t) names path =
-  match Modules.lookup path names with
+let qualifiers_named (st : State.t) module_ path =
+  match Modules.lookup path module_ with
   | Ok (Some { symbol; _ }) ->
       Symbols.find_opt symbol st.interface.types
       |> Option.fold ~none:Ty.unqualified ~some:(fun (slot : Ty.slot) ->
           Ty.qualifiers slot)
   | Ok None | Error _ -> Ty.unqualified
 
-let param (st : State.t) names p ty : Typed.param =
+let param (st : State.t) module_ p ty : Typed.param =
   let qualifiers =
     match Param.ty p with
     | Some written when not (Ty.is_error ty) ->
         Interface.Elaborate.param_qualifiers written
-          ~named:(qualifiers_named st names)
+          ~named:(qualifiers_named st module_)
     | Some _ | None -> Ty.unqualified
   in
   let slot = Ty.qualify qualifiers (Ty.mutable_ ty) in
@@ -23,11 +23,11 @@ let param (st : State.t) names p ty : Typed.param =
 
 (* The symbol and type [Interface] gave a function at the module's top level.
    [None] when its declaration has been reported. *)
-let top_level (st : State.t) names (token : Token.t option) =
+let top_level (st : State.t) module_ (token : Token.t option) =
   match Option.bind token Token.name with
   | None -> None
   | Some name -> (
-      match Modules.find name names with
+      match Modules.find name module_ with
       | Some (Known { symbol; _ }) ->
           Symbols.find_opt symbol st.interface.values
           |> Option.map (fun (value : Interface.value) -> (symbol, value.kind))
@@ -57,12 +57,12 @@ let sized st node ty =
       Ty.Error
   | None -> ty
 
-let function_ st names decl : Typed.fn option =
+let function_ st module_ decl : Typed.fn option =
   let name = Fn_decl.name decl in
-  match (Fn_decl.body decl, name, top_level st names name) with
+  match (Fn_decl.body decl, name, top_level st module_ name) with
   | Some block, Some { span; _ }, Some (symbol, Function { params; result; _ })
     when List.compare_lengths params (Fn_decl.params decl) = 0 ->
-      let sized_param p ty = sized st (Param.ty p) ty |> param st names p in
+      let sized_param p ty = sized st (Param.ty p) ty |> param st module_ p in
       let params = List.map2 sized_param (Fn_decl.params decl) params in
       let result = sized st (Fn_decl.result decl) result in
       let { Source.Span.stop; _ } = node_span block in
@@ -85,9 +85,9 @@ let constant st span value =
       Errors.initializer_not_constant span error |> Option.iter (report st);
       None
 
-let variable st names v : Typed.variable option =
+let variable st module_ v : Typed.variable option =
   let name = Variable.name v in
-  match (name, top_level st names name, Variable.initializer_ v) with
+  match (name, top_level st module_ name, Variable.initializer_ v) with
   | _, Some (_, Variable _), None ->
       report_at st (span v) Errors.no_initializer;
       None
@@ -100,9 +100,9 @@ let variable st names v : Typed.variable option =
   | _, None, _ ->
       None
 
-let variables st names decl =
+let variables st module_ decl =
   if Var_decl.is_extern decl then []
-  else List.filter_map (variable st names) (Var_decl.variables decl)
+  else List.filter_map (variable st module_) (Var_decl.variables decl)
 
 (* Other constants can be named when there is `constexpr`. *)
 let names_other_than names e =
@@ -217,9 +217,9 @@ let rec constant target use ~names e : Interface.Elaborate.evaluated =
       let found = integer_constant st use e in
       { found; diagnostics = diagnostics @ Diagnostics.to_list st.diagnostics }
 
-let run target names ~resolved ~interface file =
+let run target module_ ~resolved ~interface file =
   let st =
-    create target (Modules.id names) ~resolved ~interface
+    create target (Modules.id module_) ~resolved ~interface
       ~constant:(constant target)
       ~addressed:(Uses.addressed resolved (syntax file))
   in
@@ -227,13 +227,13 @@ let run target names ~resolved ~interface file =
   let variables =
     decls
     |> List.concat_map (function
-      | Decl_var decl -> variables st names decl
+      | Decl_var decl -> variables st module_ decl
       | _ -> [])
   in
   let functions =
     decls
     |> List.filter_map (function
-      | Decl_fn decl -> function_ st names decl
+      | Decl_fn decl -> function_ st module_ decl
       | _ -> None)
   in
   functions
@@ -242,7 +242,7 @@ let run target names ~resolved ~interface file =
       report st (Errors.always_fails at undefined));
   let typed : Typed.t =
     {
-      module_id = Modules.id names;
+      module_id = Modules.id module_;
       next_index = Resolve.next_index resolved;
       functions;
       variables;

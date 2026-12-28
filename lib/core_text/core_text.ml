@@ -486,14 +486,13 @@ let pp_variable naming ppf ({ symbol; slot; value; _ } : variable) =
 
 (* A global is in the list of names once, however many globals have the name. So
    a local `x` gets a number if there is a global `x`. *)
-let pp_function module_names globals ppf
-    ({ symbol; params; result; body; _ } : fn) =
+let pp_function module_ globals ppf ({ symbol; params; result; body; _ } : fn) =
   let locals = params @ declared body in
   let names = List.filter_map local_name locals in
   let naming =
     Repeated
       {
-        module_names with
+        module_ with
         locals = repeated (names @ List.sort_uniq String.compare globals);
       }
   in
@@ -533,10 +532,10 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     Symbol.Body_id.Map.bindings adts |> List.map (fun (_, adt) -> adt)
   in
   let types = List.map (fun ({ id; _ } : adt) -> adt_name id) adts in
-  let module_names =
+  let module_ =
     { types = repeated types; globals = repeated globals; locals = Names.empty }
   in
-  let naming = Repeated module_names in
+  let naming = Repeated module_ in
   let defined =
     List.map (fun ({ symbol; _ } : variable) -> symbol) variables
     @ List.map (fun ({ symbol; _ } : fn) -> symbol) functions
@@ -557,7 +556,7 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     lines (pp_adt_definition naming) adts
     @ lines (pp_import naming) imports
     @ lines (pp_variable naming) variables
-    @ List.map (fun f ppf -> pp_function module_names globals ppf f) functions
+    @ List.map (fun f ppf -> pp_function module_ globals ppf f) functions
   in
   let pp_sep ppf () = Format.fprintf ppf "@,@," in
   Format.fprintf ppf "@[<v>%a@]"
