@@ -1,4 +1,7 @@
-// Evaluates an expression: main "2 * (3 + 4) - 10 / 5" prints 12.
+// Evaluates an expression, and prints 12 for this one:
+//
+//     clam run -p calc -- '2 * (3 + 4) - 10 / 5'
+//
 // Overflow and division by zero stop the program.
 
 module stdio = #include "<stdio.h>";

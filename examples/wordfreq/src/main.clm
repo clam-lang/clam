@@ -1,6 +1,6 @@
 // Counts the words of its input, and prints the most frequent first:
 //
-//     main < FILE
+//     clam run -p wordfreq < FILE
 
 module stdio = #include "<stdio.h>";
 module ctype = #include "<ctype.h>";
