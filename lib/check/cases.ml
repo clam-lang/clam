@@ -85,7 +85,11 @@ let report_repeated st cases =
 module Values = Set.Make (Z)
 module Indexes = Set.Make (Int)
 
-(* The enumerators that no case is for, by the first name of each value. *)
+(* The enumerators that no case is for, by the first name of each value. In
+
+     type Color = enum { Red, Crimson = 0, Green };
+
+   a `case Crimson:` is also for `Red`, and only `Green` is left. *)
 let missing_enumerators st enum cases =
   let values =
     cases

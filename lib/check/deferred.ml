@@ -22,6 +22,8 @@ let run_one (st : State.t) ~at deferred =
 
 let run st ~at deferred = List.concat_map (run_one st ~at) deferred
 
+(* What is wrong with the statement by itself, if it ran where the `defer` is.
+   The typed statements are dropped, and [st.flow] is left as it was. *)
 let found_where_written (st : State.t) { check; reached; _ } =
   let here = Flow.here st.flow in
   Flow.go_on st.flow reached;
@@ -44,6 +46,15 @@ let left_at at (diagnostic : Diagnostic.t) =
     related = diagnostic.related @ [ (at, "the deferred statement runs here") ];
   }
 
+(* [written] is what is wrong with the statement by itself. A mistake that is
+   there, and at every exit, has nothing to do with how the block is left:
+
+     found at              reported
+     ------------------    ----------------------------------------
+     written, all exits    as it is
+     some exits            an error, with the first of them shown
+                           a warning is not reported
+     all exits only        with the first of them shown *)
 let report_found st ~written exits =
   let is_in found diagnostic = List.exists (is_same diagnostic) found in
   let is_at_every_exit diagnostic =

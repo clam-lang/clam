@@ -57,6 +57,8 @@ let declare_enumerator st ({ token; enum; value } : Elaborate.declared) =
       let constant = Interface.Enumerator { enum; value } in
       st.constants <- Symbols.add symbol constant st.constants)
 
+(* The state has an [Elaborate.t], which calls back to look up a name, and that
+   needs the state. So the state is lazy, and is forced once it is there. *)
 let create target module_id ~resolved ~interface ~constant ~addressed =
   let diagnostics = Diagnostics.create () in
   let rec st =

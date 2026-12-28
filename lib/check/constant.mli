@@ -1,24 +1,68 @@
-(** Constant expressions, as the initializer of a module's variable must be. *)
+(** The values of constant expressions, which the compiler knows without running
+    the program. The initializer of a module's variable must be one, and so must
+    the label of a `case` and the length of an array.
 
-(** What C23 leaves undefined for the operators on integers, and what else is
-    checked. *)
+    {1 An example}
+
+    {v
+    int[4] table = { 1, 2, 3, 4 };
+    int* third = &table[1 + 1];
+    v}
+
+    [eval] goes from the leaves of the typed tree to its root, and each node
+    takes the values of those under it:
+
+    {v
+    Address_of                        Address { table, [ To_element 2 ] }
+      Element                         { table, [ To_element 2 ] }
+        base: Variable table          { table, [] }
+        index: Arith Add : int        Int_value 2, which is at most 3
+                 Int 1                Int_value 1
+                 Int 1                Int_value 1
+    v}
+
+    The address is not a number: only the linker knows that. It is the variable,
+    and the path to the part of it that is pointed to.
+
+    {1 What has no value}
+
+    {v
+    int* past = &table[4];       Undefined Out_of_bounds
+    int big = 2147483647 + 1;    Undefined Overflow
+    int first = table[0];        Not_constant
+    v}
+
+    The last one is as in C: what is in a variable is not a constant, even if
+    its initializer is. *)
+
+(** Why an operation has no value: what C23 leaves undefined for the operators
+    on integers, and what else Clam checks. When the program runs, each of these
+    is a check that stops it. *)
 type undefined =
-  | Overflow
-  | Division_by_zero
-  | Shift_count  (** negative, or not less than the width *)
-  | Shift_of_negative  (** to the left *)
-  | Does_not_fit  (** in the integer type a floating number is converted to *)
-  | No_enumerator  (** has the operand of a [#to_enum] as its value *)
-  | Out_of_bounds  (** of an array *)
-  | Outside of Integer.range  (** the values of a bit-field *)
-  | Null_pointer  (** is the operand of [p!] *)
+  | Overflow  (** `2147483647 + 1` *)
+  | Division_by_zero  (** `1 / 0` and `1 % 0` *)
+  | Shift_count
+      (** `1 << 32`: negative, or not less than the width of the type *)
+  | Shift_of_negative  (** `-1 << 2`, to the left only *)
+  | Does_not_fit
+      (** `(int)(1e30)`: a floating number with no value in the integer type it
+          is converted to *)
+  | No_enumerator
+      (** `#to_enum(Color, 7)`, where no enumerator of `Color` is 7 *)
+  | Out_of_bounds  (** `table[4]` of an `int[4]` *)
+  | Outside of Integer.range
+      (** 9 for a bit-field `unsigned mode : 3`, which has these values *)
+  | Null_pointer  (** `p!`, where `p` is null *)
 
 type error =
-  | Not_constant
+  | Not_constant  (** It depends on what the program does. *)
   | Undefined of undefined
-  | Already_reported  (** the expression has an error of its own *)
+  | Already_reported
+      (** It has a [Typed.Invalid] in it, so there is nothing more to say. *)
 
 val eval : Typed.expr -> (Typed.constant, error) result
+(** [eval e] is the value of [e]. A part that is not evaluated when the program
+    runs is not looked at, so `true || 1 / 0 > 0` is true. *)
 
 val undefined_with :
   Ty.t ->
@@ -26,27 +70,61 @@ val undefined_with :
   lhs:Typed.constant option ->
   rhs:Typed.constant option ->
   undefined option
-(** What is undefined with one known operand, whatever the other is. *)
+(** [undefined_with ty op ~lhs ~rhs] is what is undefined about [lhs op rhs] in
+    the type [ty] when only one operand is known, whatever the other is:
 
+    {v
+    x / 0       Some Division_by_zero
+    x << 40     Some Shift_count, for an int
+    -1 << x     Some Shift_of_negative
+    x + 1       None: it overflows for one x only
+    v}
+
+    It is [None] if both are known, which is for [eval], or neither. *)
+
+(** What becomes of a constant in another type of numbers. *)
 type conversion =
   | Fits
-  | Becomes of Typed.constant  (** another number, which a cast gives *)
-  | Has_no_value  (** in that type, so that a cast fails too *)
+  | Becomes of Typed.constant
+      (** another number, which a cast gives: `300` is 44 as an `unsigned char`
+      *)
+  | Has_no_value
+      (** in that type, so that a cast fails too: `1e30` as an `int` *)
 
 val conversion : Typed.constant -> into:Ty.t -> conversion
-(** What a number is in another type of numbers. One that is only rounded fits,
-    as does one that is made a `bool`. A negative integer fits an unsigned type
-    if the signed one of that width has it, as in `unsigned all = -1;`. *)
+(** [conversion value ~into] is what the number [value] is in the type [into]:
+
+    {v
+    unsigned all = -1;         Fits
+    unsigned char a = -129;    Becomes 127
+    int i = 2.5;               Becomes 2
+    float r = 0.1;             Fits: it is only rounded
+    bool b = 2;                Fits
+    v}
+
+    A negative integer fits an unsigned type if the signed type of that width
+    has it. So `-1` is a way to write a number with every bit set, and `-129` is
+    a mistake for an `unsigned char`. *)
 
 val position : Typed.expr -> at_most:int -> (int, error) result
-(** An index, or a bound of a slice. *)
+(** [position e ~at_most] is the value of [e], which is an index or a bound of a
+    slice. It is [Undefined Out_of_bounds] if that is negative or more than
+    [at_most]: 3 for an index of an `int[4]`, and 4 for a bound of a slice of
+    it. *)
 
 val int_of : Typed.constant -> Z.t
-(** Of an integer or a `bool`. *)
+(** [int_of value] is the number that an integer is, or 0 or 1 for a `bool`. It
+    raises for any other [value]. *)
 
 val truth : Typed.constant -> bool
-(** As a condition. *)
+(** [truth value] is whether [value] holds as a condition: whether a number is
+    not zero, or a pointer is not null. It raises for a struct, an array or a
+    slice, which cannot be conditions. *)
 
 val is_true : Typed.expr -> bool
-(** Whether a condition is a constant that is true. One that was reported is
-    taken to be, so that the end of a loop on it is not reported too. *)
+(** [is_true condition] is whether [condition] is a constant that is true, so
+    that the end of a loop on it is only reached by a `break`.
+
+    A condition that was reported is taken to be true. Otherwise the loop could
+    end there, and the reader would get a second error, for a missing `return`
+    after it. *)

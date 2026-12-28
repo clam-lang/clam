@@ -1,3 +1,23 @@
+(* The interface explains what each way of checking an expression is for. This is
+   the order of the file:
+
+   Literals, Names, Members       what a token or a name stands for
+   Expressions, Arithmetic        helpers that work on typed expressions:
+                                  conversions, and what a condition says
+   Braced initializers            the data structures for them
+   let rec expr ... call          one function for each kind of syntax. They
+                                  are in one group, as each can contain any
+                                  other.
+
+   Three of the group are the entries to the rest:
+
+     expr            a type is required
+       |
+     infer_present   the type is found: a function for each kind of syntax
+       |
+     locate          for a name, a member, an element or what a pointer points
+                     to: finds the place, which [load] then reads *)
+
 open Ast
 open State
 
@@ -131,7 +151,9 @@ let named (st : State.t) e =
 
 (* Members *)
 
-(* A C enum's bits have another sign than its type. *)
+(* The values that a bit-field has, if they are not all of its type's: 0 to 7 for
+   `unsigned mode : 3`. They are those of [laid_out_as], the type that C is
+   given, as a C enum's bits have another sign than its type. *)
 let range_of ({ slot; bits; _ } : Ty.member) =
   match (bits, slot.ty) with
   | Some { width; laid_out_as = Integer laid_out_as }, Integer ty
@@ -143,7 +165,9 @@ let typed_member index ({ name; bits; is_unaligned; _ } as member : Ty.member) =
   let is_bit_field = Option.is_some bits in
   { Typed.index; name; is_bit_field; range = range_of member; is_unaligned }
 
-(* A value that a member is given. *)
+(* A value that a member is given. One for a bit-field is checked:
+
+     flags.mode = n;       In_range { value = n; range = 0 to 7 } *)
 let fitted (member : Typed.member) (value : Typed.expr) ~at =
   match (member.range, value.ty) with
   | Some range, Integer _ ->
@@ -210,7 +234,12 @@ let is_unaligned place (ty : Ty.t) =
   in
   (not (Ty.has_any_alignment ty)) && inside place
 
-(* A slice points to the elements, so they must be somewhere. *)
+(* The array [array] as a slice of all of it, as in `int[] all = xs;`. A slice
+   points to the elements, so they must be in a place. The [Load] of the array is
+   taken off again, as it is pointed to and not read.
+
+   If `xs` is an `int[3]` and a `const int[]` is needed, the slice is made first
+   and then coerced: Coerce (Part (In_array xs)). *)
 let whole_array st e (array : Typed.expr) ~into =
   match array.kind with
   | Load { place; _ } when is_unaligned place array.ty ->
@@ -238,7 +267,14 @@ let coerce st e (value : Typed.expr) ~into =
 
 (* Arithmetic *)
 
-(* The value of what is done to a literal, which is then one itself. *)
+(* [e], which does something to [operand]. If that is a literal, so is the
+   result:
+
+     -1                    Int -1, and not Negate (Int 1)
+     double d = 1;         Floating 1.0, and not Convert (Int 1)
+
+   `1 + 1` is not folded: only a conversion and an operator with one operand
+   are. *)
 let folded (operand : Typed.expr) (e : Typed.expr) =
   match operand.kind with
   | Int _ | Floating _ | Bool _ -> (
@@ -249,13 +285,18 @@ let folded (operand : Typed.expr) (e : Typed.expr) =
       | Ok _ | Error _ -> e)
   | _ -> e
 
-(* The `bool` that a number was made from, which is as true as the number. *)
+(* The `bool` that a number was made from, which is as true as the number.
+
+   As in C, `a < b` is an `int`, so it is checked to be Convert (Compare a b). In
+   `if (a < b)` the conversion has no use. It would also hide the comparison from
+   [simple_outcomes], which looks for `p != nullptr`. *)
 let truth_in (value : Typed.expr) =
   match value.kind with
   | Convert { value = { ty = Bool; _ } as truth; _ } -> truth
   | _ -> value
 
-(* [span] is that of the conversion, if it is written. *)
+(* The number [value] in the type [into], as itself if it has that type. [span]
+   is that of the conversion, if it is written. *)
 let converted ?span (value : Typed.expr) (into : Ty.t) ~at =
   match (into, truth_in value) with
   | _ when Ty.agrees value.ty into -> value
@@ -278,7 +319,8 @@ let member_read (value : Typed.expr) =
   | _ -> None
 
 (* As C compilers have it, a bit-field is promoted by its width, whatever its
-   type. *)
+   type. For `unsigned mode : 3`, `flags.mode - 5` is computed as an `int`, which
+   has 0 to 7, and can be negative. *)
 let promoted_type (value : Typed.expr) : Ty.t =
   let unsigned = Integer.unsigned Integer.int in
   match member_read value with
@@ -367,7 +409,13 @@ let require st e ~expected (found : Typed.expr) =
 type outcomes = { holds : Flow.facts; fails : Flow.facts }
 
 (* The variable an optional is loaded from, if something can be known of it
-   until it is assigned to. *)
+   until it is assigned to. There is none for these:
+
+     s.next            a member, which another pointer to `s` can change
+     *place            in the same way
+     p, after &p       anywhere in the module
+     a volatile p      each read can differ
+     p of the module   any function can assign to it *)
 let rec narrowable (st : State.t) (e : Typed.expr) =
   match (e.kind, e.ty) with
   | Coerce e, _ -> narrowable st e
@@ -402,7 +450,22 @@ let simple_outcomes (st : State.t) (condition : Typed.expr) =
       { holds = here; fails = found (compared_to_null st lhs rhs) }
   | _ -> { holds = found (narrowable st condition); fails = here }
 
-(* What an expression is before it is used. *)
+(* What an expression is before it is used. The same `local.x` can be read,
+   assigned to or pointed to, so [locate] finds where it is, and the caller says
+   what is done there:
+
+                       locate
+              /          |          \
+         In_place      Value      Function_at
+     x, local.x, *p    make()     make
+     p.x, xs[1]        make().x
+
+     [load]            the place is read     itself        the pointer
+     [address_of]      Address_of place      an error      the pointer
+     [target]          the place             an error      an error
+
+   `make()` returns a struct by value, so `make().x` is a part of a value that is
+   in no place: it can be read, and nothing else. *)
 type located =
   | Function_at of Typed.expr  (** a function, by a pointer to it *)
   | In_place of Typed.place * Ty.slot
@@ -412,6 +475,41 @@ type sequence =
   | Sequence of Typed.sequence * Ty.slot  (** and what each element is *)
   | Array_alone of Typed.expr * Ty.t  (** in no place of its own *)
 
+(* The next types are for braced initializers. This is what happens to `b`:
+
+     type Point = struct { int x; int y; };
+     type Line = struct { Point from; Point to; };
+     int one() { return 1; }
+     int two() { return 2; }
+     Line f(Line a) {
+         Line b = { .to.x = one(), two(), .from = a.to };
+         return b;
+     }
+
+   [filled] goes through the items. Each one is for a [position]. A designator
+   says which, and without one it is the first of [rest], which is what comes
+   after the last position. The value gets the next number, and [add] puts that
+   number in the tree [given]:
+
+     item             position    given after it                   rest
+     .to.x = one()    to.x        to { x: 0 }                      to.y
+     two()            to.y        to { x: 0, y: 1 }                none
+     .from = a.to     from        from: 2, to { x: 0, y: 1 }       to
+
+   Then [missing_in] looks for what has no value, and [layout] turns [given] into
+   the shape of the whole. The result is
+
+     Members { values = [ one(); two(); a.to ]; layout }
+
+                  layout: Struct_of Line
+                        /              \
+                   Value_at 2       Struct_of Point
+                                     /          \
+                                Value_at 0   Value_at 1
+
+   The values stay in the order written, as that is the order in which they are
+   evaluated. *)
+
 (* A part of a struct, a union or an array, and its type. *)
 type part = { which : which; ty : Ty.t }
 and which = Named of Typed.member | Numbered of int
@@ -420,7 +518,9 @@ and which = Named of Typed.member | Numbered of int
    member of an anonymous member, which the path goes through. *)
 type position = { path : part list; ty : Ty.t }
 
-(* What a value with no designator can be for, the next one first. *)
+(* What a value with no designator can be for, the next one first. It is a lazy
+   sequence, as an array can have a million elements and most initializers name
+   none. It is [Unknown] after an item that was reported. *)
 type rest = Known of position Seq.t | Unknown
 
 module Indices = Map.Make (Int)
@@ -505,7 +605,16 @@ let parts_after st (ty : Ty.t) part =
 
 let alone (part : part) = { path = [ part ]; ty = part.ty }
 
-(* As in C, first those left in the part that the path goes through. *)
+(* The positions after a path in a [ty], in order. As in C, first those left in
+   the part that the path goes through. In
+
+     type Path = struct { Point[2] ends; int width; };
+
+   after .ends[0].x come:
+
+     .ends[0].y      left in ends[0]
+     .ends[1]        left in ends
+     .width          left in the whole *)
 let rec positions_after st (ty : Ty.t) = function
   | [] -> Seq.empty
   | (part : part) :: inner ->
@@ -517,7 +626,9 @@ let rec positions_after st (ty : Ty.t) = function
 
 let same_part a b = index_of a = index_of b
 
-(* Most often the value is for the next one, and what is after it is known. *)
+(* What is left after the value for [path]. Most often the value is for the next
+   one, and what is after it is known. Only a designator that goes elsewhere has
+   to start again from its path. *)
 let left_after st ty path ~rest =
   let next =
     match rest with Known rest -> Seq.uncons rest | Unknown -> None
@@ -528,7 +639,12 @@ let left_after st ty path ~rest =
 
 type clash = Same_part | Same_union of Ty.t
 
-(* Add the value at [index] for a path. *)
+(* Add the value at [index] for a path into a [ty], where [given] has the values
+   so far. Two values cannot be for one place:
+
+     { .to = p, .to.x = 1 }              Same_part: to is a whole already
+     { .to.x = 1, .to = p }              Same_part: a part of to has a value
+     { .whole = 1, .real = 2.0f }        Same_union: two members of a union *)
 let rec add (ty : Ty.t) path index given =
   match (path, given) with
   | [], None -> Ok (Whole index)
@@ -556,7 +672,13 @@ let step_to { which; _ } : Errors.step list =
   | Named { name = None; _ } -> []
   | Numbered index -> [ Element index ]
 
-(* [within] is the path to what is of type [ty]. *)
+(* What has no value, named as the reader would write it. [within] is the path to
+   what is of type [ty].
+
+     Line a = { .from.y = 1 };       from.x, to
+
+   For `from`, which has a part, only the other part is missing. `to` has none,
+   so it is missing as a whole. *)
 let rec missing_in st (ty : Ty.t) given ~within : Errors.missing list =
   match (ty, given) with
   | _, Whole _ -> []
@@ -584,6 +706,8 @@ and missing_members st ty given ~within =
       | None, (Named { name = None; _ } | Numbered _) ->
           missing_in_part st part (Parts Indices.empty) ~within)
 
+(* The gaps between the elements that have a value, as ranges. For an `int[5]`
+   with a [0] and a [4] it is one, from 1 to 3. *)
 and missing_elements st given ~length ~within =
   let gap first next =
     if first < next then [ Errors.Elements { within; first; last = next - 1 } ]
@@ -596,6 +720,8 @@ and missing_elements st given ~length ~within =
   let next, missing = Indices.fold add given (0, []) in
   gap next length :: missing |> List.rev |> List.concat
 
+(* The shape of the whole, when nothing is missing from [given]. See the drawing
+   above. *)
 let rec layout st (ty : Ty.t) given : Typed.layout =
   match (ty, given) with
   | _, Whole index -> Value_at index
@@ -681,7 +807,12 @@ let misread_cast st e =
       Some (base, Errors.cast_before_postfix)
   | None, _ -> None
 
-(* An expression where a type is required. *)
+(* An expression where a type is required. The required type is passed down only
+   where it can matter:
+
+     Point p = b ? { 1, 2 } : q;    to each branch, as braces need it
+     double d = b ? 1 : 2.5;        not to the branches of a number, which first
+                                    convert to one type *)
 let rec expr st ~(expected : Ty.t) e =
   match e with
   | Expr_braced b -> braced st b ~expected
@@ -766,6 +897,12 @@ and locate_as_read st e =
   | Expr_index i -> locate_element st i
   | _ -> Value (infer_present st e)
 
+(* A name can be used in two ways that depend on what is known here:
+
+   - A variable that may have no value is reported. It is then taken to have
+     one, so that it is reported once and not at each use.
+   - An optional that was found not to be null is a place that holds a `T*`, so
+     `*p` is allowed after `if (p != nullptr)`. *)
 and locate_name st e =
   let constant kind ty = Value (typed (expr_span e) kind ty) in
   match named st e with
@@ -795,6 +932,9 @@ and locate_name st e =
       evaluated e symbol slot gives
   | Some (_, Type_name) -> Value (reject st e Errors.type_as_value)
 
+(* A macro of a C header that is an expression. It is a call of a function that
+   gives the value, as for `#define NEXT (counter + 1)`, or a pointer to the
+   place, as for `errno`. *)
 and evaluated e symbol slot gives =
   let signature = Interface.evaluating slot gives in
   let typed = typed (expr_span e) in
@@ -822,7 +962,10 @@ and dereference st e (pointer : Typed.expr) =
       rejected (fun span -> Errors.not_a_pointer span ty)
   | Error -> Value (invalid (expr_span e))
 
-(* `.` looks through any number of pointers. *)
+(* `.` looks through any number of pointers. For a `Point** pp`, `pp.y` is the
+   member `y` of `**pp`:
+
+     Member (Deref (Load (Deref (Load (Variable pp)))), y) *)
 and through_pointers st e located =
   match located with
   | In_place (_, { ty = Pointer _; _ }) | Value { ty = Pointer _; _ } ->
@@ -888,7 +1031,12 @@ and locate_element st i =
           Value (typed (node_span i) (Element_of { array; index; at }) element)
       | None -> Value (invalid (node_span i)))
 
-(* What is indexed or sliced. *)
+(* What is indexed or sliced:
+
+     int[3] xs in a place      Sequence, In_array: the length is known
+     int[3] in no place        Array_alone, as in make().xs[0]
+     int[] ys                  Sequence, In_slice: has its length with it
+     int* p                    Sequence, At_pointer: no length, no check *)
 and sequence st e ~otherwise =
   let rejected diagnostic =
     report_expr st e diagnostic;
@@ -1144,7 +1292,10 @@ and braced_whole st b span ty =
         ty
   | missing -> without_all st b span ty filled missing
 
-(* Its length is known once the items are. *)
+(* A slice of an array that the braces make. It is checked as an array with no
+   limit. Its length is known once the items are: the largest index and one.
+
+     int[] xs = { [2] = 30, [0] = 10, 20 };      length 3: 10, 20, 30 *)
 and braced_slice st b span ty element =
   let ({ given; values; _ } as filled) =
     filled st b ~shown:ty (Array { element; length = max_int })
@@ -1313,8 +1464,15 @@ and given_to path value item =
   | { which = Named member; _ } :: _, Some at -> fitted member value ~at
   | _ -> value
 
-(* C lets the braces of a member or an element that is a struct or an array be
-   left out. *)
+(* The value of an item for a member or an element of type [ty]. C lets the
+   braces of one that is a struct or an array be left out:
+
+     Line a = { { 1, 2 }, { 3, 4 } };
+     Line b = { 1, 2, 3, 4 };              the same in C, not implemented here
+
+   In `b` the first item is an `int` for `from`, a `Point`. So the type of the
+   item is found first, and a number or a pointer there means that braces were left
+   out. *)
 and member_value st item (ty : Ty.t) =
   match (ty, Init_item.value item) with
   | _, None -> Some (invalid (node_span item))
@@ -1447,7 +1605,8 @@ and simple_condition st ~within e =
       _ ) ->
       value
 
-(* A condition whose value is what is wanted. *)
+(* A condition whose value is what is wanted, as in `bool b = p && q;`. Control
+   goes on from both outcomes, so nothing is learned from it. *)
 and truth_value st e =
   let value, outcomes = condition st ~within:(expr_span e) (Some e) in
   Flow.go_on st.flow (Flow.either outcomes.holds outcomes.fails);
@@ -1586,7 +1745,11 @@ and binary_arithmetic st e op lhs rhs ~at =
              typed span (Arith { op; lhs; rhs; at }) computed_in)
   | None, _ | _, None -> invalid span
 
-(* [rhs] is evaluated only when [value] is null. *)
+(* `value ?? rhs`, where [rhs] is evaluated only when [value] is null. For an
+   `int*? p`:
+
+     p ?? q       int*  if q is an int*: the result is never null
+     p ?? r       int*? if r is an int*? *)
 and null_coalesce st e (value : Typed.expr) ~written:lhs rhs =
   let span = expr_span e in
   let present = Flow.here st.flow in
@@ -1655,8 +1818,9 @@ and never_null st op written (value : Typed.expr) =
   |> Option.fold ~none:value ~some:(fun e ->
       coerce st e value ~into:(Optional value.ty))
 
-(* Numbers convert as for arithmetic. Of others, one operand coerces to the type
-   of the other, as C has it for pointers. *)
+(* Both operands in one type. Numbers convert as for arithmetic. Of others, one
+   operand coerces to the type of the other, as C has it for pointers: in
+   `maybe == p`, for an `int*?` and an `int*`, `p` becomes an `int*?`. *)
 and common_type st e ~operator (lhs : Typed.expr) (rhs : Typed.expr) ~at =
   match (lhs.ty, rhs.ty) with
   | Error, _ | _, Error -> (lhs, rhs, Ty.Error)
