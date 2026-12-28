@@ -59,8 +59,9 @@ let fresh { counter; _ } =
   counter.next <- index + 1;
   index
 
-let local supply name slot : local = { index = fresh supply; name; slot }
-let temporary supply ty = local supply None (Core_type.unqualified ty)
+let local supply kind slot : local = { index = fresh supply; kind; slot }
+let variable supply name slot = local supply (Variable name) slot
+let temporary supply ty = local supply Temporary (Core_type.unqualified ty)
 let label supply = Label (fresh supply)
 
 (* Places *)
@@ -92,8 +93,8 @@ let is_through_pointer = function
   | Member _ | Tag _ | Element _ -> false
 
 let is_fixed_index = function
-  | Index_constant _ | Index_local { name = None; _ } -> true
-  | Index_local { name = Some _; _ } -> false
+  | Index_constant _ | Index_local { kind = Temporary; _ } -> true
+  | Index_local { kind = Variable _; _ } -> false
 
 let is_fixed_projection = function
   | Deref | Deref_element _ -> false
@@ -103,8 +104,9 @@ let is_fixed_projection = function
 (* Whether it is in a temporary, which nothing else writes to. *)
 let is_fixed { root; projections } =
   match root with
-  | Local { name = None; _ } -> List.for_all is_fixed_projection projections
-  | Local { name = Some _; _ } | Global _ -> false
+  | Local { kind = Temporary; _ } ->
+      List.for_all is_fixed_projection projections
+  | Local { kind = Variable _; _ } | Global _ -> false
 
 (* Statements *)
 
@@ -132,7 +134,9 @@ let of_stmts stmts =
 let hoisted stmts =
   List.partition
     (fun ({ kind; _ } : stmt) ->
-      match kind with Declare (_, None) -> true | _ -> false)
+      match kind with
+      | Declare ({ kind = Variable _; _ }, None) -> true
+      | _ -> false)
     stmts
 
 let if_ supply condition ~then_ ~else_ =

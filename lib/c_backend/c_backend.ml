@@ -27,8 +27,13 @@ let kind_text tags id =
   | Union -> "union"
   | Enum_union -> "enum_union"
 
-let pp_local ppf ({ index; name; _ } : local) =
-  Format.fprintf ppf "clam_%d_%s" index (Option.value name ~default:"tmp")
+let pp_local ppf ({ index; kind; _ } : local) =
+  let name =
+    match kind with
+    | Variable (Some name) -> name
+    | Variable None | Temporary -> "tmp"
+  in
+  Format.fprintf ppf "clam_%d_%s" index name
 
 let pp_label ppf (Label index) = Format.fprintf ppf "clam_end_%d" index
 let pp_member ppf ({ index; _ } : member) = Format.fprintf ppf "clam_%d" index

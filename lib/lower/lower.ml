@@ -54,7 +54,7 @@ let position st (span : Source.Span.t) =
 let within st span = { st with supply = Build.within st.supply span }
 
 let bind st symbol slot =
-  let local = Build.local st.supply (Some (Symbol.name symbol)) slot in
+  let local = Build.variable st.supply (Some (Symbol.name symbol)) slot in
   st.locals := Symbols.add symbol local !(st.locals);
   local
 
@@ -769,7 +769,8 @@ and slice_literal st values elements ~element:held =
         make_members st values
           (Array_of (Ty.drop_outer_restrict held.ty, elements))
       in
-      let local = temporary st.supply (Core_type.of_rvalue array) in
+      let slot = Core_type.unqualified (Core_type.of_rvalue array) in
+      let local = Build.variable st.supply None slot in
       let place = place_of_local local in
       let* () = emit st.supply (Declare (local, None)) in
       let* () = emit st.supply (Assign (place, array)) in
@@ -1009,15 +1010,9 @@ and stmt_breaks label ({ kind; _ } : Core.stmt) =
 let labeled st label body =
   if breaks label body then [ made st (Labeled (label, body)) ] else body
 
-(* A temporary is not counted, as nothing points to one, except for the array of
-   a slice literal. *)
-let lasts ({ name; slot; _ } : Core.local) =
-  match (name, slot.ty) with
-  | Some _, _ | None, Array _ -> true
-  | ( None,
-      ( Integer _ | Floating _ | Bool | Void | Pointer _ | Function_pointer _
-      | Adt _ | Abstract _ | Slice _ ) ) ->
-      false
+(* Whether something can point to it. *)
+let lasts ({ kind; _ } : Core.local) =
+  match kind with Variable _ -> true | Temporary -> false
 
 let rec declares body = List.exists stmt_declares body
 
@@ -1240,7 +1235,7 @@ let param st ({ symbol; slot = held } : Typed.param) =
   let slot = slot held in
   match symbol with
   | Some symbol -> bind st symbol slot
-  | None -> Build.local st.supply None slot
+  | None -> Build.variable st.supply None slot
 
 let function_ st
     ({ symbol; params; result; body; span; closing_brace } : Typed.fn) : Core.fn
