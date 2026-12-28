@@ -1,0 +1,104 @@
+error: expected `]`, found `;`
+    ┌─ c_array_declarator_unclosed.clm:2:10
+  2 │  int top[4;
+    │         - ^ expected `]`
+    │         │
+    │         unclosed `[`
+error: expected `]`, found `=`
+    ┌─ c_array_declarator_unclosed.clm:3:28
+  3 │  int top_with_initializer[4 = { 1 };
+    │                          -  ^ expected `]`
+    │                          │
+    │                          unclosed `[`
+error: expected `]`, found `=`
+    ┌─ c_array_declarator_unclosed.clm:4:14
+  4 │  type Named[4 = int;
+    │            -  ^ expected `]`
+    │            │
+    │            unclosed `[`
+error: expected `]`, found `;`
+    ┌─ c_array_declarator_unclosed.clm:6:17
+  6 │      int member[4;
+    │                - ^ expected `]`
+    │                │
+    │                unclosed `[`
+error: expected `]`, found `,`
+    ┌─ c_array_declarator_unclosed.clm:9:24
+  9 │  void parameters(int a[4, int b);
+    │                       - ^ expected `]`
+    │                       │
+    │                       unclosed `[`
+error: expected `]`, found `)`
+    ┌─ c_array_declarator_unclosed.clm:10:28
+ 10 │  void last_parameter(int a[4);
+    │                           - ^ expected `]`
+    │                           │
+    │                           unclosed `[`
+error: expected `]`, found `;`
+    ┌─ c_array_declarator_unclosed.clm:12:16
+ 12 │      int local[4;
+    │               - ^ expected `]`
+    │               │
+    │               unclosed `[`
+error: expected `]`, found `=`
+    ┌─ c_array_declarator_unclosed.clm:13:23
+ 13 │      int initialized[4 = { 1 };
+    │                     -  ^ expected `]`
+    │                     │
+    │                     unclosed `[`
+error: expected `]`, found `;`
+    ┌─ c_array_declarator_unclosed.clm:14:25
+ 14 │      int second_pair[2][3;
+    │                        - ^ expected `]`
+    │                        │
+    │                        unclosed `[`
+error: expected `]`, found `;`
+    ┌─ c_array_declarator_unclosed.clm:15:24
+ 15 │      int first_pair[2[3];
+    │                    -    ^ expected `]`
+    │                    │
+    │                    unclosed `[`
+error: expected `]`, found `;`
+    ┌─ c_array_declarator_unclosed.clm:16:23
+ 16 │      int both_pairs[2[3;
+    │                      - ^ expected `]`
+    │                      │
+    │                      unclosed `[`
+error: expected `]`, found `,`
+    ┌─ c_array_declarator_unclosed.clm:17:15
+ 17 │      int list[4, b;
+    │              - ^ expected `]`
+    │              │
+    │              unclosed `[`
+error: expected an expression, found `;`
+    ┌─ c_array_declarator_unclosed.clm:18:19
+ 18 │      int no_length[;
+    │                    ^ expected an expression
+error: expected `]`, found `)`
+    ┌─ c_array_declarator_unclosed.clm:19:23
+ 19 │      int wrong_closer[4);
+    │                      - ^ expected `]`
+    │                      │
+    │                      unclosed `[`
+error: expected `]`, found `int`
+    ┌─ c_array_declarator_unclosed.clm:21:5
+ 20 │      int no_semicolon[4
+    │                      - unclosed `[`
+ 21 │      int[4 clam_order;
+    │      ^^^ expected `]`
+error: expected `]`, found `clam_order`
+    ┌─ c_array_declarator_unclosed.clm:21:11
+ 21 │      int[4 clam_order;
+    │         -  ^^^^^^^^^^ expected `]`
+    │         │
+    │         unclosed `[`
+error: expected an expression, found `;`
+    ┌─ c_array_declarator_unclosed.clm:22:9
+ 22 │      x = ;
+    │          ^ expected an expression
+error: expected `]`, found `;`
+    ┌─ c_array_declarator_unclosed.clm:24:26
+ 24 │  void one_line() { int a[4; }
+    │                         - ^ expected `]`
+    │                         │
+    │                         unclosed `[`

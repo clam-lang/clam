@@ -863,6 +863,13 @@ x = (1 2;                    EParen with no `)`, as none is further on.
     -  !                     the `2` is then in the way of the `;`
 ```
 
+**C's brackets after a name that are not closed** have the missing `]` as their one error. Only the length is read, and the C declarator is not reported, as there is no way yet to say what to write instead (`Types.array_declarator_brackets`):
+
+```
+int a[4;                     ErrorTree with '[' and 4, and then the `;`
+     - !
+```
+
 **A condition or a `for` header that lost its `(`** is reported and then read, with its `)` if there is one (`unopened_condition`, `Stmt.for_header`). A `{` there is the body and not an expression:
 
 ```
