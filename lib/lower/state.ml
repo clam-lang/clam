@@ -10,9 +10,10 @@ type shared = {
   structs : Ty.structs;
   lines : Source.Lines.t;
   counter : Build.counter;
-  mutable next_index : int;  (** of a symbol *)
+  mutable next_index : int;  (** of the next symbol that [new_array] makes *)
   mutable locals : Core.local Symbols.t;
-  mutable used : values;
+      (** of every function lowered so far, as no two locals share a symbol *)
+  mutable used : values;  (** as {!used} gives it *)
   mutable arrays : Core.variable list;  (** the last first *)
 }
 
@@ -90,6 +91,7 @@ let variable_place st symbol : Core.place =
       let global, slot = global_variable st symbol in
       { root = Global { global; slot }; projections = [] }
 
+(* A symbol that is not in the source. *)
 let new_symbol shared name =
   let index = shared.next_index in
   shared.next_index <- index + 1;

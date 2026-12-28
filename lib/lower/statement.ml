@@ -4,9 +4,17 @@ open Lower_type
 open State
 open Operation
 
-(* A variable is in scope in its own initializer, so it is declared before an
-   initializer that has it. It is not `const` in Core, as it is then assigned
-   its first value: `Check` has seen to it that nothing else is. *)
+(* A local with an initializer becomes two statements, as it is in scope in its
+   own initializer:
+
+   {v
+     const int y = x;            int y;
+                                 y = x;
+   v}
+
+   It is not `const` in Core, as the second statement would then not be allowed.
+   `Check` has already seen to it that the program assigns nothing else to
+   it. *)
 let local st ({ symbol; slot = held; initializer_; span } : Typed.local) =
   let st = within st span in
   let { ty; access } : Core.slot = slot held in
@@ -24,7 +32,8 @@ let locals st list =
   let+ _ = all (List.map (local st) list) in
   ()
 
-(* The condition of a header, after what the header declares. *)
+(* The condition of a header, after what the header declares, as in
+   `if (int n = a; n > 0)`. *)
 let header st ({ declared; condition = c } : Typed.header) =
   let* () = locals st declared in
   Expression.condition st c
@@ -41,7 +50,17 @@ type switched_on = {
   union : union option;  (** what it is on, if that is an enum union *)
 }
 
-(* An enum union that is in no place is put in one. *)
+(* Where the enum union is that a `switch` is on. Its tag and its payload are
+   read one after the other, so both must be read from one place.
+
+   {v
+     switch (s)          s itself
+     switch ( *p)        the place that p points to, with p held
+     switch (make(n))    a temporary with the result
+   v}
+
+   What is `volatile` is copied first, as two reads of it could be of different
+   cases. A case that binds a pointer still points into the original. *)
 let locate_union st (e : Typed.expr) =
   match e.kind with
   | Load { place = p; slot = { access = { volatility; _ }; _ } } -> (
@@ -69,7 +88,28 @@ let switched st ({ declared; condition = on } : Typed.header) =
       let+ selector = Expression.operand st on in
       { selector; union = None }
 
-(* The place is found before the right side is evaluated. *)
+(* The place on the left is found first, then the right side is evaluated, then
+   it is stored. A compound assignment also reads the place before the right
+   side is evaluated:
+
+   {v
+     int next(int* n) {
+         *n += 1;
+         return *n;
+     }
+     int f(int x) {
+         x += next(&x);
+         return x;
+     }
+
+     int %4 = x;             the old value, held as the right side writes
+     int* %2 = &x;           the right side
+     int %3 = next(%2);
+     x = %4 + %3;
+   v}
+
+   If nothing on the right writes, there is nothing to hold, and `x += y` is
+   just `x = x + y;`. *)
 let assign st
     ({ place = target; slot = { access = { volatility; _ }; _ } } :
       Typed.accessed) compound (value : Typed.expr) =
@@ -94,7 +134,9 @@ let assign st
       let* changed = stored st target target_ty ~computed_in result ~at in
       write st place changed volatility
 
-(* Where `break` and `continue` lead. *)
+(* Where `break` and `continue` lead. [Check] gives each loop and `switch` a
+   label, and a `Typed.Break` or `Typed.Continue` says which one it is for. A
+   map from those labels to the ones of Core is passed inwards. *)
 
 module Labels = Map.Make (Int)
 
@@ -113,6 +155,7 @@ let continue label exits =
   | Some label -> label
   | None -> failwith "a `continue` of a `switch`"
 
+(* The test of a loop, `if (%5) {} else { break l3; }`. *)
 let leave_unless st label condition =
   stmts
     (let* condition = condition in
@@ -174,7 +217,31 @@ let rec stmt st exits ({ kind; span } : Typed.stmt) : Core.stmt list =
 and stmts st exits list = List.concat_map (stmt st exits) list
 
 (* An `if` and each `else if` after it come one after another in a block, which
-   an arm leaves at its end. Inside one another, a long chain would be nested
+   an arm leaves at its end:
+
+   {v
+     int sign(int n) {               int sign(int n) {
+         int s;                        int s;
+                                       l2: {
+                                         bool %3 = n > 0;
+         if (n > 0) {                    if (%3) {
+             s = 1;                        s = 1;
+                                           break l2;
+                                         }
+                                         bool %4 = n < 0;
+         } else if (n < 0) {             if (%4) {
+             s = -1;                       s = -1;
+         } else {                        } else {
+             s = 0;                        s = 0;
+         }                               }
+                                       }
+         return s;                     return s;
+     }                               }
+   v}
+
+   The condition of the `else if` needs a statement of its own, %4, which must
+   only run if the first condition fails. The other way to do that is to nest
+   the second [If] in the `else` of the first. A long chain would then be nested
    deeper than a C compiler takes. *)
 and chain st exits leave h then_ else_ : Core.stmt list =
   let condition = header st h in
@@ -190,7 +257,23 @@ and chain st exits leave h then_ else_ : Core.stmt list =
       choose (Block.leaving st leave then_) [] @ rest
   | _ -> choose then_ (Block.scope (stmts st exits else_))
 
-(* What is deferred can change what the value was computed from. *)
+(* The value is computed, then what is deferred runs, then the function returns.
+   What is deferred can change what the value was read from, so the value is
+   held:
+
+   {v
+     int f() {                       int f() {
+         int n = 1;                    int n;
+                                       n = 1;
+         defer n = 0;                  int %1 = n;
+         return n;                     n = 0;
+     }                                 return %1;
+                                     }
+   v}
+
+   [Check] has found out what is deferred where. The rest of its work on `defer`
+   is done by then: at a `break`, a `continue` and the end of a block, the
+   deferred statements are already there. *)
 and return_value st exits e deferred =
   let returned =
     let value = Expression.operand st e in
@@ -200,10 +283,33 @@ and return_value st exits e deferred =
   in
   Build.stmts returned
 
-(* [before] and [after] are what each iteration does around the body, given the
-   label that leaves the loop. A `continue` leaves the body alone. What they
-   declare without a value is declared before the loop, so that an unnamed array
-   lasts into the next iteration, as in C. *)
+(* Every loop has this shape. [before] and [after] are what an iteration does
+   around the body, given the label that leaves the loop:
+
+   {v
+                             before          after
+     while (c) body          test c          -
+     do body while (c);      -               test c
+     for (i; c; s) body      test c          s
+     loop body               -               -
+
+     +---> leave: loop {
+     |       before     ------- c fails: break leave ----+
+     |       continue: {                                 |
+     |         body     ------- break leave -------------+
+     |           |      ---+                             |
+     |       }             | break continue              |
+     |       after      <--+                             |
+     +---- }                                             |
+           what comes next  <----------------------------+
+   v}
+
+   A `continue` of the program breaks out of the block around the body, so that
+   [after] still runs. The block is left out if there is no `continue`.
+
+   What [before] and [after] declare without a value is declared in front of the
+   loop. The array of a slice literal in the step of a `for` then lasts into the
+   next iteration, as in C. *)
 and loop st exits around ~before ~body ~after : Core.stmt list =
   let leave = label st.supply in
   let continue = label st.supply in
@@ -217,13 +323,42 @@ and loop st exits around ~before ~body ~after : Core.stmt list =
         (Loop { label = leave; body = Block.scope (before @ body @ after) });
     ]
 
-(* Each clause has a block around the ones before it and the [Switch], and its
-   body comes after that block:
+(* A [Core.Switch] has no bodies: it only picks a label to break to. The bodies
+   come after it, each behind the end of the block that leads to it. Without the
+   statements for `r` around it:
+
    {v
-     leave: { second: { first: { switch ... } body of first } body of second }
+     int f(int n) {                    l2: {                     leave
+         int r = 0;                      l5: {                   third
+         switch (n) {                      l4: {                 second
+             case 0:                         l3: {               first
+                 r = 1;                        switch (n) {
+                 [[fallthrough]];                case 0: break l3;
+             case 1:                             case 1: break l4;
+                 r += 2;                         default: break l5;
+                 break;                        }
+             default:                        }
+                 r = 9;                      r = 1;
+         }                                 }
+         return r;                         r = r + 2;
+     }                                     break l2;
+                                         }
+                                         r = 9;
+                                       }
    v}
-   What a body declares without a value is declared before them all, as it lasts
-   until the end of the `switch` in C. *)
+
+   A `break l3` goes to just after the block l3, which is where the first body
+   starts. That body ends at the end of l4, where the second one starts, so
+   falling through needs nothing. A `break` of the program is a `break l2`.
+
+   If no clause is the default, what matches nothing breaks to [leave]. For an
+   enum whose enumerators all have a case it must not happen, so there is one
+   more block, inside the others, with a check that fails after it (see
+   {!Block.or_fail}).
+
+   What a body declares without a value is declared at the start of [leave], as
+   in C it lasts until the end of the `switch`. A pointer to it is still good in
+   the next body. *)
 and switch st exits around h clauses otherwise : Core.stmt =
   let leave = label st.supply in
   let exits = add around { leave; continue = None } exits in
@@ -278,7 +413,12 @@ and switch st exits around h clauses otherwise : Core.stmt =
   made st
     (Labeled (leave, first @ declared @ List.fold ~init:dispatched enter clauses))
 
-(* The variable for what the case holds, which its body starts with. *)
+(* The variable for what the case holds, which its body starts with:
+
+   {v
+     case .side(n):       int n = s.side;           a copy
+     case .side( *n):     int* n = &%8->side;       a pointer into the original
+   v} *)
 and bind_payload st union ({ symbol; case; ty = t; by } : Typed.bound) =
   let payload_of place = member_place st place case in
   let ty = ty t in

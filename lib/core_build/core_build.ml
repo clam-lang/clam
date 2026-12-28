@@ -1,6 +1,8 @@
 open Core
 
-(* Appending takes the same time however much there is. *)
+(* The statements, in order, as a tree. Joining two makes one node, so it takes
+   the same time however many there are, and [stmts] makes the list once, at the
+   end. *)
 type code = Nothing | One of stmt | Both of code * code
 
 type 'a t = {
@@ -46,6 +48,7 @@ let stmts { code; _ } =
 
 (* Names *)
 
+(* The one thing here that changes: each index is given once. *)
 type counter = { mutable next : int }
 type supply = { counter : counter; span : Source.Span.t }
 
@@ -88,6 +91,21 @@ let slice_length slice =
 let slice ~element ~pointer ~length =
   Make_struct (Core_type.slice_of element, [ pointer; length ])
 
+(* What a later statement cannot change.
+
+   A place is fixed if it is in a temporary and gets there without following a
+   pointer or using an index that is a variable. Reading it later gives the same
+   value, so it is never held:
+
+   {v
+     %4            fixed
+     %4.x          fixed: a member of a temporary
+     %4[%5]        fixed: both are temporaries
+     %4[i]         not: i can change
+     %4->x         not: what a pointer points to can change
+     a             not: a is a variable
+   v} *)
+
 let is_fixed_index = function
   | Index_constant _ | Index_local { kind = Temporary; _ } -> true
   | Index_local { kind = Variable _; _ } -> false
@@ -97,7 +115,6 @@ let is_fixed_projection = function
   | Element index -> is_fixed_index index
   | Member _ | Tag _ -> true
 
-(* Whether it is in a temporary, which nothing else writes to. *)
 let is_fixed { root; projections } =
   match root with
   | Local { kind = Temporary; _ } ->
@@ -106,8 +123,12 @@ let is_fixed { root; projections } =
 
 (* Statements *)
 
-(* What is inside another statement is not looked at. A variable of a header can
-   be a macro, which can have an effect where its place is found. *)
+(* Whether an earlier [Load] could give another value after the statement.
+
+   This errs on the side of yes: a loop or a block counts without a look inside,
+   and so does an [If], for which [if_] knows better. An unneeded copy is
+   harmless. A variable of a C header can be a macro, such as `errno`, which can
+   call a function to find its place, so taking its address counts too. *)
 let can_write ({ kind; _ } : stmt) =
   match kind with
   | Assign (place, _) -> not (is_fixed place)
@@ -140,6 +161,7 @@ let if_ supply condition ~then_ ~else_ =
   let else_declared, else_stmts = hoisted (stmts else_) in
   let* () = of_stmts (then_declared @ else_declared) in
   let kind = If { condition; then_ = then_stmts; else_ = else_stmts } in
+  (* Not [emit], which would say that every [If] writes. *)
   {
     code = One (stmt supply kind);
     writes = then_.writes || else_.writes;
@@ -198,7 +220,15 @@ let hold_projection supply = function
       Deref_element index
   | (Deref | Member _ | Tag _) as projection -> pure projection
 
-(* The steps to the last pointer that is followed, and those from there. *)
+(* The steps that lead to the last pointer that is followed, and those from
+   there on. It is [None] if no pointer is followed.
+
+   {v
+     p.next.counts[%4]
+
+     Deref   Member next   |   Deref   Member counts   Element %4
+     to the pointer p->next    from it
+   v} *)
 let split_at_pointer projections =
   let rec split before = function
     | [] -> None
@@ -211,6 +241,9 @@ let split_at_pointer projections =
   in
   split [] projections
 
+(* Only the last pointer has to be held: once it is copied, it does not matter
+   what happens to those that led to it. In the example above that gives
+   `%8->counts[%4]`, with `Node* %8 = p->next` before it. *)
 let hold_place supply ({ root; projections } as at) =
   match split_at_pointer projections with
   | None ->
@@ -233,6 +266,8 @@ let both ~hold first second =
   let+ second = second in
   (first, second)
 
+(* From the last to the first, so that [later] is all that comes after an
+   operand. *)
 let in_order supply operands =
   let add operand later =
     let+ operand, later = both ~hold:(hold supply) operand later in

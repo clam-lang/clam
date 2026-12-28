@@ -1,5 +1,6 @@
 open State
 
+(* Whether anything in [body], however deep, goes to [label]. *)
 let rec breaks label body = List.exists (stmt_breaks label) body
 
 and stmt_breaks label ({ kind; _ } : Core.stmt) =
@@ -20,6 +21,9 @@ let labeled st label body =
 let lasts ({ kind; _ } : Core.local) =
   match kind with Variable _ -> true | Temporary -> false
 
+(* Whether a variable is declared in [body] itself. A [Labeled] is looked into,
+   as it does not end the variables in it: the C that is written for one has no
+   braces. An `if`, a loop and a [Block] do end theirs. *)
 let rec declares body = List.exists stmt_declares body
 
 and stmt_declares ({ kind; _ } : Core.stmt) =

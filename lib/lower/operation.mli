@@ -1,13 +1,28 @@
 (** The steps that make a value from others that are already there, as Core has
     them.
 
-    For [x += y], where [x] is a [short] and [y] an [int], they are, in order:
-    [read] gives what is in [x], [convert] makes it an [int], [arith] adds [y],
-    [stored] makes the result a [short] again, and [write] puts it in [x].
+    {v
+    short f(short x, int y) {
+        x += y;
+        return x;
+    }
+    v}
 
-    An operand is there already, and an rvalue is one step that has not been
-    taken. What gives a [Core_build.t] may need statements before its result.
-    [~at] is the part of the source that a check which fails points at. *)
+    Here `x += y` is lowered with five of these functions, in this order:
+
+    {v
+    read      what is in x                    x
+    convert   as an int                       int %2 = (int)x;
+    arith     with y added                    int %3 = %2 + y;
+    stored    as a short again                (short)%3
+    write     into x                          x = (short)%3;
+    v}
+
+    An operand, such as `%2`, is there already. An rvalue, such as `%2 + y`, is
+    one step that has not been taken: it becomes a temporary only if another
+    step needs it. What gives a [Core_build.t] may need statements before its
+    result. [~at] is the part of the source that a check which fails points at.
+*)
 
 val use : Core.operand -> Core.rvalue
 (** [use operand] is the value of [operand], unchanged. *)
@@ -24,7 +39,20 @@ val laid_out :
   State.t -> Core.operand array -> Typed.layout -> Core.rvalue Core_build.t
 (** [laid_out st values layout] is the struct, union or array that [layout]
     describes. A [Value_at i] in it stands for [values.(i)], so the values can
-    be in the order they were written and not that of the members. *)
+    be in the order they were written and not that of the members:
+
+    {v
+    type Point = struct { int x; int y; };
+    Point turned(int a, int b) {
+        return { .y = a, .x = b };
+    }
+
+    values    [| a; b |]
+    layout    Struct_of (Point, [ Value_at 1; Value_at 0 ])
+    result    (Point){b, a}
+    v}
+
+    A struct inside another one is made first, in a temporary. *)
 
 (** {1 Places} *)
 
@@ -73,7 +101,20 @@ val coerce :
   State.t -> from:Ty.t -> into:Ty.t -> Core.rvalue -> Core.rvalue Core_build.t
 (** [coerce st ~from ~into value] is the same [value], seen as an [into], as
     when an `int*` is passed for a `const int*`. Nothing is done if Core has one
-    type for both, as for `T*` and `T*?`. *)
+    type for both, as for `T*` and `T*?`.
+
+    A slice of another type is another struct in Core, so it is made again from
+    the pointer and the length:
+
+    {v
+    const int[] seen(int[] xs) {
+        return xs;
+    }
+
+    const int* %1 = (const int* )xs.ptr;
+    const int[] %2 = (const int[]){.ptr = %1, .len = xs.len};
+    return %2;
+    v} *)
 
 val stored :
   State.t ->
@@ -86,7 +127,23 @@ val stored :
 (** [stored st target t ~computed_in result ~at] is what `+=`, `++` or `--` puts
     in [target], which holds a [t]: [result], converted from the type
     [computed_in] to [t]. If [target] is a bit-field that does not have every
-    value of [t], it is checked to fit. *)
+    value of [t], it is checked to fit:
+
+    {v
+    type Flags = struct {
+        unsigned level : 3;
+        unsigned rest : 5;
+    };
+    void raise(Flags* f, unsigned by) {
+        f.level += by;
+    }
+
+    unsigned int %2 = f->level + by;
+    f->level = #in_range(%2, 0, 7);
+    v}
+
+    The conversion comes first. With `unsigned char` as the type of `level`, the
+    low 8 bits of the sum are checked to be at most 7. *)
 
 (** {1 Arithmetic and checks} *)
 

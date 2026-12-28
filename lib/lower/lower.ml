@@ -3,6 +3,7 @@ module Symbols = Symbol.Map
 open Lower_type
 open State
 
+(* A parameter without a name gets a local too, as the C needs a name for it. *)
 let param st ({ symbol; slot = held } : Typed.param) =
   let slot = slot held in
   match symbol with
@@ -28,6 +29,15 @@ let variable st ({ symbol; value; span } : Typed.variable) : Core.variable =
 
 module Body_id = Symbol.Body_id
 
+(* The declaration of a struct, a union or an enum union:
+
+   {v
+     type Flags = struct {
+         unsigned level : 3;       Bits, of an `unsigned`
+         unsigned : 0;             Padding: it is no member
+         int count;                Whole
+     };
+   v} *)
 let adt id (body : Ty.body) : Core.adt =
   let member_decl ({ name; slot = held; bits; is_unaligned = _ } : Ty.member) :
       Core.member_decl =
@@ -59,6 +69,8 @@ let declaration symbol (value : Interface.value) : Core.import =
   | Function called -> Import_function (global, signature called)
   | Constant _ | Expression _ -> failwith "a value that is linked against"
 
+(* What the C of the module has to declare before it is used. What a C header
+   declares is not declared again: the header is included. *)
 let import symbol (value : Interface.value) =
   match value.linkage with
   | C_header _ -> None
@@ -94,6 +106,9 @@ let realized ({ realized; values; _ } : Interface.t) : Mono.realized =
 let is_in_module_type id =
   match Body_id.owner id with Module_type -> true | File | Module _ -> false
 
+(* The variables come before the functions, so that all the arrays of slices in
+   them are there when the variables of the module are put together. What is
+   imported is only known at the end, when everything has been lowered. *)
 let run ~(interface : Interface.t) ~file ~text
     ({ module_id; next_index; functions; variables; structs } : Typed.t) :
     Core.t =

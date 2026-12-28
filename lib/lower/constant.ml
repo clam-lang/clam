@@ -28,7 +28,14 @@ let one (t : Ty.t) =
 let address_of_variable global slot : Core.static =
   Address_of { root = Variable { global; slot }; projections = [] }
 
-(* The address of what the projection leads to from what is at this one. *)
+(* The address of what the projection leads to from what is at this one. The
+   address of a variable gets one more projection. From a cast the path starts
+   anew, at what the pointer of the new type points to:
+
+   {v
+     &a          , member y   ->   &a.y
+     (B* )&a     , member y   ->   &((B* )&a)->y
+   v} *)
 let part_of (address : Core.static) projection : Core.static =
   match address with
   | Address_of { root; projections } ->
@@ -37,6 +44,8 @@ let part_of (address : Core.static) projection : Core.static =
       Address_of { root = Variable_at address; projections = [ projection ] }
   | Constant _ | Aggregate _ -> failwith "a part of what is not an address"
 
+(* `&((B* )&a).y` is the variable `a` with the path [As B; To_member y]. Each
+   step is applied to the address so far. *)
 let address st ({ variable; path } : Typed.address) : Core.static =
   let step (address : Core.static) : Typed.step -> Core.static = function
     | To_member m ->
@@ -49,6 +58,9 @@ let address st ({ variable; path } : Typed.address) : Core.static =
   let whole = address_of_variable global slot in
   List.fold ~init:whole step path
 
+(* A cast in the program, which [Check] has recorded in the type of the value.
+   It is only for that. To add one because a constant does not fit its variable
+   would hide a wrong address from [Core_check]. *)
 let converted into value : Core.static =
   if Core_type.of_static value = into then value else Cast (into, value)
 
@@ -105,7 +117,14 @@ and constant_array st element values : Core.static =
   Aggregate
     (Make_array { element; values = List.map (static st element) values })
 
-(* What a slice points to. *)
+(* The pointer to the first element of a slice:
+
+   {v
+     { 4, 5 }     &%0[0], of an array that becomes a variable of its own
+     {}           (int* )alignof(int), as there is nothing to point to
+     xs[1..]      &xs[1]
+     "hi"         the text, which lasts as long as the program
+   v} *)
 and first_of st (element : Core.slot) : Typed.elements -> Core.static = function
   | Unnamed [] ->
       Cast (Core_type.pointer_to element, Constant (Align_of element.ty))
