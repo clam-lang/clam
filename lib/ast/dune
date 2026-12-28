@@ -2,4 +2,4 @@
  (name ast)
  (flags
   (:standard -open Stdx))
- (libraries stdx source token cst))
+ (libraries stdx source token cst operator))

@@ -120,11 +120,6 @@ let header_opt st h ~within =
       let condition, outcomes = Expression.condition st ~within None in
       ({ declared = []; condition }, outcomes)
 
-let compound_operator op =
-  match Expression.arithmetic_operator op with
-  | Some op -> op
-  | None -> failwith "a compound assignment that is not arithmetic"
-
 let compound_assignment st op ~at ~target (lhs : Expression.side) rhs :
     Typed.stmt_kind list =
   Expression.operation st op lhs rhs ~at
@@ -142,11 +137,11 @@ let assign st written (target : Typed.accessed) ty op ~at ~within value :
       let value = Expression.sub st ~within ~expected:ty value in
       let value = Expression.stored target.place value ~at in
       [ Assign { target; compound = None; value } ]
-  | Compound op ->
+  | Op_assign op ->
       let found = Expression.infer st ~within value in
       value
       |> Option.fold ~none:[] ~some:(fun value ->
-          compound_assignment st (compound_operator op) ~at ~target
+          compound_assignment st op ~at ~target
             { written; value = typed (expr_span written) (Load target) ty }
             { written = value; value = found })
 
@@ -154,7 +149,7 @@ let assign st written (target : Typed.accessed) ty op ~at ~within value :
 let assign_target st op target =
   match (op : assign_op) with
   | Assign -> Expression.target st target
-  | Compound _ -> Expression.changed st target
+  | Op_assign _ -> Expression.changed st target
 
 let assignment st s =
   let value = Assign_stmt.value s and within = node_span s in

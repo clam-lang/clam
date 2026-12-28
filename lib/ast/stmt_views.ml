@@ -18,16 +18,16 @@ end
 
 let assign_op : Token.kind list -> assign_op option = function
   | [ Token.Eq ] -> Some Assign
-  | [ StarEq ] -> Some (Compound Mul)
-  | [ SlashEq ] -> Some (Compound Div)
-  | [ PercentEq ] -> Some (Compound Rem)
-  | [ PlusEq ] -> Some (Compound Add)
-  | [ MinusEq ] -> Some (Compound Sub)
-  | [ ShlEq ] -> Some (Compound Shl)
-  | [ Gt; Gt; Eq ] -> Some (Compound Shr)
-  | [ AmpEq ] -> Some (Compound Bit_and)
-  | [ CaretEq ] -> Some (Compound Bit_xor)
-  | [ BarEq ] -> Some (Compound Bit_or)
+  | [ StarEq ] -> Some (Op_assign Mul)
+  | [ SlashEq ] -> Some (Op_assign Div)
+  | [ PercentEq ] -> Some (Op_assign Rem)
+  | [ PlusEq ] -> Some (Op_assign Add)
+  | [ MinusEq ] -> Some (Op_assign Sub)
+  | [ ShlEq ] -> Some (Op_assign Shl)
+  | [ Gt; Gt; Eq ] -> Some (Op_assign Shr)
+  | [ AmpEq ] -> Some (Op_assign Bit_and)
+  | [ CaretEq ] -> Some (Op_assign Bit_xor)
+  | [ BarEq ] -> Some (Op_assign Bit_or)
   | _ -> None
 
 module Assign_stmt = struct

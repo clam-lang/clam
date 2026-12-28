@@ -30,25 +30,25 @@ let operator n =
   syntax n |> Node.tokens |> List.map (fun (t : Node.token) -> t.token.kind)
 
 let binary_op : Token.kind list -> binary_op option = function
-  | [ Token.Star ] -> Some Mul
-  | [ Slash ] -> Some Div
-  | [ Percent ] -> Some Rem
-  | [ Plus ] -> Some Add
-  | [ Minus ] -> Some Sub
-  | [ Shl ] -> Some Shl
-  | [ Gt; Gt ] -> Some Shr
-  | [ Lt ] -> Some Lt
-  | [ Gt ] -> Some Gt
-  | [ Le ] -> Some Le
-  | [ Gt; Eq ] -> Some Ge
-  | [ EqEq ] -> Some Eq
-  | [ Ne ] -> Some Ne
-  | [ Amp ] -> Some Bit_and
-  | [ Caret ] -> Some Bit_xor
-  | [ Bar ] -> Some Bit_or
-  | [ AmpAmp ] -> Some And
-  | [ BarBar ] -> Some Or
-  | [ QuestionQuestion ] -> Some Default_to
+  | [ Token.Star ] -> Some (Arithmetic Mul)
+  | [ Slash ] -> Some (Arithmetic Div)
+  | [ Percent ] -> Some (Arithmetic Rem)
+  | [ Plus ] -> Some (Arithmetic Add)
+  | [ Minus ] -> Some (Arithmetic Sub)
+  | [ Shl ] -> Some (Arithmetic Shl)
+  | [ Gt; Gt ] -> Some (Arithmetic Shr)
+  | [ Lt ] -> Some (Comparison Lt)
+  | [ Gt ] -> Some (Comparison Gt)
+  | [ Le ] -> Some (Comparison Le)
+  | [ Gt; Eq ] -> Some (Comparison Ge)
+  | [ EqEq ] -> Some (Comparison Eq)
+  | [ Ne ] -> Some (Comparison Ne)
+  | [ Amp ] -> Some (Arithmetic Bit_and)
+  | [ Caret ] -> Some (Arithmetic Bit_xor)
+  | [ Bar ] -> Some (Arithmetic Bit_or)
+  | [ AmpAmp ] -> Some Logical_and
+  | [ BarBar ] -> Some Logical_or
+  | [ QuestionQuestion ] -> Some Null_coalesce
   | _ -> None
 
 let prefix_op : Token.kind list -> prefix_op option = function
