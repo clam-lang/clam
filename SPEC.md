@@ -877,7 +877,7 @@ A module type lists declarations that a module must provide. It is written in on
 
 - A path names a declared module type.
 - `{ ... }` is a module type written in place.
-- `S<N = T>` is the module type `S` with its abstract type `N` defined as `T`. `N` must be declared abstract in `S`. Several types are given as `S<N1 = T1, N2 = T2>`. `T` is looked up where it is written, and does not see the names that `S` declares.
+- `S<N = T>` is the module type `S` with its type `N` defined as `T`. If `S` declares `N` abstract, `T` can be any type. If `S` defines `N`, `T` must have the same definition, as an existing module that is ascribed to `S` must (see Ascription), and `N` is then `T` and not a new type. Several types are given as `S<N1 = T1, N2 = T2>`. `T` is looked up where it is written, and does not see the names that `S` declares.
 
 In a module type:
 
