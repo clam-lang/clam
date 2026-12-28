@@ -30,12 +30,12 @@ The C of `main` has to name the function and the variable that `lib::s::sum` and
 
 ## The design
 
-The compiler reads the binding in `lib.clm` when it compiles `main`, but only to generate code:
+Only `mono` can look at the implementation of another module, as it has to for generic functions and functors. So it is `mono` that finds out what `s` is:
 
 1. `main` is checked against `lib.clmi`. `s::Point` is abstract, and nothing in `lib.clm` can make `main` valid or invalid.
 2. In Core, `main` uses `lib::s::sum`, `lib::s::count` and `lib::s::Point`.
-3. The binding of `s` is looked up in `lib.clm`: it is `shape`.
-4. `mono` puts `shape`'s in their place, as it does for `module s : Shape = shape;` in the module itself.
+3. `mono` looks up the binding of `s` in `lib.clm`: it is `shape`.
+4. It puts `shape`'s in their place, as it does for `module s : Shape = shape;` in the module itself.
 
 ```c
 // main's C, with names simplified
