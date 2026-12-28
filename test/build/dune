@@ -4,4 +4,5 @@
 (cram
  (applies_to examples)
  (deps
+  ../../clam.toml
   (source_tree ../../examples)))

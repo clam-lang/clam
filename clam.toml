@@ -1,0 +1,7 @@
+[workspace]
+members = [
+    "examples/calc",
+    "examples/hello",
+    "examples/life",
+    "examples/wordfreq",
+]
