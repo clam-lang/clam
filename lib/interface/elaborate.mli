@@ -155,9 +155,10 @@ val operand : t -> Ast.type_ -> Ty.slot
 *)
 
 val inferred : t -> Ast.var_decl -> from:Ast.expr -> Ty.t -> Ty.slot
-(** [inferred t decl ~from ty] is the place that a variable is whose type is
-    that of its initializer [from], which is [ty]. The qualifiers beside `auto`
-    are added: after `const auto x = 1;`, `x` is a `const int`. *)
+(** [inferred t decl ~from ty] is the place of a variable that [decl] declares
+    with `auto`. [ty] is the type of its initializer [from], and the qualifiers
+    beside the `auto` are added to it: after `const auto x = 1;`, `x` is a
+    `const int`. *)
 
 val param_qualifiers :
   named:(Ast.path -> Ty.qualifiers) -> Ast.type_ -> Ty.qualifiers
@@ -180,8 +181,9 @@ val variables :
     share the type [written], which is elaborated once, so that
     [struct { int x; } a, b;] gives both one type.
 
-    The initializer gives `T[*]` its length, which is the largest index in it
-    and one. After [int[*] a = { [2] = 7, [0] = 5, 6 };], `a` is an `int[3]`. *)
+    The initializer gives `T[*]` its length, which is one more than the largest
+    index in it. After [int[*] a = { [2] = 7, [0] = 5, 6 };], `a` is an
+    `int[3]`. *)
 
 val either : t -> Ast.type_or_expr -> Ty.slot
 (** [either t written] is the type that [written] is if it is read as one. It is
@@ -207,8 +209,8 @@ val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
 
     {v error: the size of `Stack` is not known v}
 
-    A struct whose members are still waiting has a size, which only is not known
-    yet. *)
+    It is also [None] for a struct whose members are still waiting. That has a
+    size, though nobody knows it yet. *)
 
 (** {1 Bodies} *)
 

@@ -58,9 +58,9 @@ val of_aggregates : Aggregates.t list -> t
     C's struct point                      struct_point
     v}
 
-    They are counted in the order of their bodies in each module. Those of an
-    interface come first, so its module and every other give them the same tags.
-*)
+    They are counted in the order of their bodies in each module. Those in the
+    module's interface come first, so the module itself and every module that
+    includes it give them the same tags. *)
 
 val find : Symbol.Body_id.t -> t -> tag
 (** [find id tags] is the tag of the struct [id]. It raises [Not_found] if it

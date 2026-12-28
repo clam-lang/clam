@@ -62,7 +62,7 @@
     int %1 = a;                   int %1 = a;
     a = %1 + 1;                   a = %1 + 1;
     int %3 = a + %1;              int %3 = %2 + %1;
-              ^ already changed
+             ^ already changed
     v}
 
     To hold a value is to copy it into a temporary before the later statements,

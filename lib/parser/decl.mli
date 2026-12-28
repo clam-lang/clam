@@ -13,7 +13,7 @@
     module ..., using ...          left to [Modules]
 
     static int  f  ( int a ) { }
-    ----------- |  |
+    ----------  |  |
     specifiers  |  +-- `(` or `<` after the name:  FnDecl
     and a type  name
                    anything else:                  VarDecl

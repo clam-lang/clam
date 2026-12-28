@@ -111,8 +111,8 @@ val is_error : t -> bool
 
 val sort_by_position : t list -> t list
 (** [sort_by_position diagnostics] puts them in the order of where their
-    [location] starts, with those about the whole file first. Diagnostics that
-    start at the same place keep their order. *)
+    [location] starts. One about the whole file counts as at the start of it.
+    Diagnostics that start at the same place keep their order. *)
 
 val pp_note : Format.formatter -> note -> unit
 (** Prints ["note: ..."] or ["help: ..."]. *)

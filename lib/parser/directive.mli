@@ -18,10 +18,11 @@ val at_removed : Machinery.state -> bool
 val skip_directive : Machinery.state -> Machinery.mark -> unit
 (** [skip_directive st m] reports the directive at the current token, where a
     declaration, a statement or a member starts, and skips the rest of its line.
-    What it skips is an error tree in place of the node open at [m], which it
-    closes. *)
+    The node open at [m] becomes the error tree that holds what was skipped, and
+    is closed. *)
 
 val skip_directive_in_expression : Machinery.state -> Machinery.mark
-(** [skip_directive_in_expression st] is as [skip_directive], for a directive
-    where an expression is expected. It stops before a [;] on the line. The
-    result is the mark of the error tree. *)
+(** [skip_directive_in_expression st] reports the directive at the current
+    token, where an expression is expected, and skips the rest of its line in an
+    error tree. It stops before a [;] on the line, which ends the declaration or
+    statement. The result is the mark of the error tree. *)

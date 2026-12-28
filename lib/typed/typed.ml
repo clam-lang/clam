@@ -90,6 +90,8 @@ and expr_kind =
           to an integer type    from an integer: the low bits
                                 from a floating type: without the fraction,
                                 checked to fit
+                                from a pointer: its address
+          to an optional        from an integer: the pointer with that address
           to a floating type    the nearest value
           to bool               whether it is not zero or null
           to void               nothing: the value is dropped

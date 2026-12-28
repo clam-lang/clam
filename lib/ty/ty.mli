@@ -154,10 +154,13 @@ and enum = {
 *)
 
 type bits = {
-  width : int;  (** none only for padding: what is after it is in a new unit *)
+  width : int;
+      (** 0 only for padding, after which the next bit-field starts a new unit
+      *)
   laid_out_as : t;
-      (** the type that C is given, of numbers or `bool`. Its sign can be
-          another than that of the member's type. *)
+      (** the type that it is declared with in C: an integer type or `bool`. For
+          an enum it is the [in_bits], which can be unsigned where the enum is
+          an `int`. *)
 }
 (** What a member that is a bit-field has besides its type. For `unsigned int a
     : 3` the width is 3. *)
@@ -166,7 +169,9 @@ type member = {
   name : string option;
   slot : slot;
   bits : bits option;
-  is_unaligned : bool;  (** may be where its type must not be, in a packed one *)
+  is_unaligned : bool;
+      (** whether it can be at an address that its type does not allow, as in a
+          packed struct *)
 }
 (** A member of a struct or a union, or a case of an enum union. One with no
     name is an anonymous struct or union, or a bit-field that is only padding.
@@ -295,7 +300,7 @@ val inside : access -> slot -> slot
 
 val array : slot -> int -> slot
 (** [array slot length] is a place that holds [length] elements like [slot]. The
-    access goes from the element to the array: an array of `const int` is a
+    access goes from the element to the array: an array of 4 `const int` is a
     [Const] place that holds an [int[4]]. *)
 
 (** {1 Putting types in the place of others}
@@ -361,7 +366,8 @@ val definitions : (Symbol.t -> slot) -> substitution
 
 val define : (Symbol.t -> slot) -> slot -> slot
 (** [define definition slot] is [slot] with each abstract type in it replaced by
-    what [definition] gives for it. A module sees its own abstract types so:
+    what [definition] gives for it. This is how a module sees its own abstract
+    types:
 
     {v
     stack.clmi    type Stack;

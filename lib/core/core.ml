@@ -53,11 +53,10 @@
     v}
 
     - An {!operand} is a value that is already there. To use one cannot fail.
-    - An {!rvalue} makes a new value from operands, in one step. Only an rvalue
-      can fail a check.
-    - A {!stmt} has at most one rvalue.
-
-    A [Fail] is a check that has failed already.
+    - An {!rvalue} makes a new value from operands, in one step. It can fail a
+      check, which stops the program.
+    - A {!stmt} has at most one rvalue. The statement [Fail] has none: it stops
+      the program where a check has failed already.
 
     An rvalue has no other rvalue inside it, so `a[i] + 1` has to become two
     statements.
@@ -255,9 +254,9 @@ type bound_kind =
 (** Why a [Fail] is reached. *)
 type failure =
   | No_enumerator
-      (** has the operand of a `#to_enum` as its value. `#to_enum(Color, n)`
-          stops the program if no enumerator of `Color` is `n`. *)
-  | No_case  (** is for the value of a `switch` on an enum or an enum union *)
+      (** `#to_enum(Color, n)`, where no enumerator of `Color` is `n` *)
+  | No_case
+      (** a `switch` on an enum or an enum union, whose value has no `case` *)
 
 (** Where a place starts.
 

@@ -237,8 +237,9 @@ and block_comment st opener = parse
   | eof { unterminated_block_comment st opener }
 
 (* One token. Of the cases that match, ocamllex takes the one with the longest
-   text, and the first of those. So [<<=] is one token, and [1e] is no number
-   but a wrong one: the case for a number with letters after it is longer. *)
+   text, and the first of those. So [<<=] is one token, and [1e] is one wrong
+   number and not a [1] and a name: the case for a number with letters after it
+   is longer. *)
 and token st = parse
   | integer as s { Tok (Token.Int_const s) }
   | floating as s

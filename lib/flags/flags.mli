@@ -18,7 +18,8 @@ val include_paths : Path.t list Cmdliner.Term.t
     compiler. *)
 
 val defines : string list Cmdliner.Term.t
-(** `-D MACRO=VALUE`: what to define before every C header, as it is written. *)
+(** `-D MACRO` or `-D MACRO=VALUE`: what to define before every C header, as it
+    is written. *)
 
 val features :
   (string * 'a) list -> docv:string -> doc:string -> 'a list Cmdliner.Term.t

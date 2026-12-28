@@ -27,9 +27,9 @@ val c : t
     set of names in C, so `size_t` from two of them is one type. *)
 
 val text : t -> string
-(** [text t] is what no other module has: its path, or the name of one with no
-    file. The C backend makes the names of functions from it, as two modules in
-    different directories can both be called `shape`. *)
+(** [text t] is a text that no other module has: its path, or the name of one
+    with no file. The C backend makes the names of functions from it, as two
+    modules in different directories can both be called `shape`. *)
 
 val name : t -> string
 (** [name t] is the last part of the path, as `shape`, or the name of one with

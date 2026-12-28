@@ -287,9 +287,10 @@ val nested : state -> too_deep:(unit -> 'a) -> (unit -> 'a) -> 'a
     The report is made once, until the level above the deepest is left: in `(((
     a + b )))` with `a` too deep, `b` is as deep, and that is one mistake.
 
-    Leaving a level refills the fuel, if no token was read since a level this
-    far out was left. After `((((` and then the end of the file, each level
-    looks at the end of the file on its way out, and that is no loop. *)
+    Leaving a level refills the fuel, if it is the first time since a token was
+    read that the parser is this far out. After `((((` and then the end of the
+    file, each level looks at the end of the file on its way out, and that is no
+    loop. *)
 
 val skip_element : state -> mark
 (** [skip_element st] skips an operand or an element of a list in an error tree:

@@ -1422,8 +1422,6 @@ and module_type_body include_ node st span =
 
 (* C headers *)
 
-(* A file *)
-
 let of_headers ~files ~tags ~unusable_macros entries =
   {
     (empty Module_id.c) with
@@ -1432,6 +1430,8 @@ let of_headers ~files ~tags ~unusable_macros entries =
     tags = Names.of_seq (List.to_seq tags);
     unusable_macros = Names.of_seq (List.to_seq unusable_macros);
   }
+
+(* A file *)
 
 (* A function declared without a body is completed by its definition in
    whichever order the two come. *)

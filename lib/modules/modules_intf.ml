@@ -48,7 +48,8 @@ module Types = struct
   (** What an [#include] names. *)
   type file =
     | Module of string
-    | Headers of string list  (** of C, each with any brackets *)
+    | Headers of string list
+        (** of C, each as it is written, with its brackets if it has them *)
 
   (** What the driver finds for an `#include`. *)
   type 'a included =
@@ -206,6 +207,8 @@ module type S = sig
       module type Ints = Ord<Key = int>;     Refined, with the base Ord and the
                                              result: Key#4  Pair#5  compare#6
       v}
+
+      The index 3 is taken by the instance itself, see [Symbol.Instance_id].
 
       The result has a [Key] that is complete, a [Pair] that is another type,
       and a [compare] that takes it. Which types these are is for `Interface` to
