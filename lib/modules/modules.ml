@@ -83,7 +83,7 @@ let entities m =
     | _, (Unknown | Not_implemented _) -> None)
 
 let has_body m id =
-  Module_id.equal m.id (Body_id.module_ id)
+  Module_id.equal m.id (Body_id.module_id id)
   &&
   match (m.bodies, Body_id.instance id) with
   | Of_file, _ -> true
@@ -102,9 +102,9 @@ let instance_body m id =
 type earlier = Declared_at of Source.Span.t | In_interface
 
 type taken = {
-  entity : string -> earlier option;
-  module_ : string -> earlier option;
-  module_type : string -> earlier option;
+  entity_named : string -> earlier option;
+  module_named : string -> earlier option;
+  module_type_named : string -> earlier option;
 }
 (** What the module declares itself, which a [using] cannot name again. *)
 
@@ -130,7 +130,7 @@ let nothing_named =
   { for_modules = Names.empty; for_module_types = Names.empty }
 
 type state = {
-  module_ : t;
+  names : t;
   place : place;
   origin : Body_id.origin;  (** of the file *)
   declared : declared Names.t;  (** by this file, so far *)
@@ -409,17 +409,17 @@ let entry_or_missing token missing = function
   | None -> Error missing
 
 (* What the last name of a path is, in the module the rest of it names. *)
-let rec member module_ ~module_name ~last (token : Token.t) rest =
+let rec member m ~module_name ~last (token : Token.t) rest =
   match (Token.name token, rest) with
   | None, _ -> Ok None
-  | Some name, [] -> last module_ ~module_name token name
+  | Some name, [] -> last m ~module_name token name
   | Some name, next :: rest ->
-      find_module name module_
+      find_module name m
       |> through name ~last next rest
            ~missing:(no_module_in name token.span ~module_name)
 
 and through module_name ~last next rest ~missing = function
-  | Some (Known module_) -> member module_ ~module_name ~last next rest
+  | Some (Known m) -> member m ~module_name ~last next rest
   | Some (Unknown | Not_implemented _) -> Ok None
   | None -> Error missing
 
@@ -432,7 +432,7 @@ let same_entity a b =
   | Known a, Known b -> Symbol.equal a.symbol b.symbol
   | Known { symbol; _ }, Not_implemented _
   | Not_implemented _, Known { symbol; _ } ->
-      Module_id.equal (Symbol.module_ symbol) Module_id.c
+      Module_id.equal (Symbol.module_id symbol) Module_id.c
   | Not_implemented _, Not_implemented _ | Unknown, _ | _, Unknown -> true
 
 (* Every list of headers is a module with the one id. *)
@@ -486,84 +486,78 @@ let rec opened { used; around; _ } =
   used.opened @ Option.fold ~none:[] ~some:opened around
 
 (* A module that was not found could have had any name. *)
-let missing module_ diagnostic =
-  if
-    List.exists
-      (fun { contents; _ } -> Option.is_none contents)
-      (opened module_)
+let missing m diagnostic =
+  if List.exists (fun { contents; _ } -> Option.is_none contents) (opened m)
   then Ok None
   else Error diagnostic
 
 (* What the module declares hides what its `using`s bring in, and both hide what
    is around it. *)
-let rec at_top ~own ~in_used module_ =
-  match own module_ with
+let rec at_top ~own ~in_used m =
+  match own m with
   | Some entry -> Some (Ok entry)
   | None -> (
-      match in_used module_.used with
+      match in_used m.used with
       | Some found -> Some found
-      | None -> Option.and_then (at_top ~own ~in_used) module_.around)
+      | None -> Option.and_then (at_top ~own ~in_used) m.around)
 
-let known_at_top module_ ~otherwise = function
+let known_at_top m ~otherwise = function
   | Some (Ok (Known found)) -> Ok (Some found)
   | Some (Ok (Unknown | Not_implemented _)) -> Ok None
   | Some (Error diagnostic) -> Error diagnostic
-  | None -> missing module_ otherwise
+  | None -> missing m otherwise
 
-let module_at_top module_ (token : Token.t) name =
-  at_top module_ ~own:(find_module name) ~in_used:(used_module token name)
-  |> known_at_top module_ ~otherwise:(no_module name token.span)
+let module_at_top m (token : Token.t) name =
+  at_top m ~own:(find_module name) ~in_used:(used_module token name)
+  |> known_at_top m ~otherwise:(no_module name token.span)
 
-let module_type_at_top module_ (token : Token.t) name =
-  at_top module_ ~own:(find_module_type name)
-    ~in_used:(used_module_type token name)
-  |> known_at_top module_ ~otherwise:(no_module_type name token.span)
+let module_type_at_top m (token : Token.t) name =
+  at_top m ~own:(find_module_type name) ~in_used:(used_module_type token name)
+  |> known_at_top m ~otherwise:(no_module_type name token.span)
 
-let entity_at_top module_ (token : Token.t) name =
-  let found =
-    at_top module_ ~own:(find name) ~in_used:(used_entity token name)
-  in
+let entity_at_top m (token : Token.t) name =
+  let found = at_top m ~own:(find name) ~in_used:(used_entity token name) in
   match (found, Prelude.find name) with
   | Some (Ok entry), _ -> entity_of token entry
   | Some (Error diagnostic), _ -> Error diagnostic
   | None, Some symbol ->
       Ok (Some { symbol; kind = Type; completeness = Complete })
   | None, None ->
-      List.filter_map (fun { contents; _ } -> contents) (opened module_)
+      List.filter_map (fun { contents; _ } -> contents) (opened m)
       |> explained name token ~otherwise:(not_declared name token.span)
-      |> missing module_
+      |> missing m
 
-let from_top module_ (first : Token.t) name ~last next rest =
-  match module_at_top module_ first name with
+let from_top m (first : Token.t) name ~last next rest =
+  match module_at_top m first name with
   | Ok (Some m) -> member m ~module_name:name ~last next rest
   | Ok None -> Ok None
   | Error diagnostic -> Error diagnostic
 
-let entity module_ ~module_name (token : Token.t) name =
-  find name module_
+let entity m ~module_name (token : Token.t) name =
+  find name m
   |> entry_or_missing token
-       (explained name token [ module_ ]
+       (explained name token [ m ]
           ~otherwise:(not_in_module name token.span ~module_name))
 
 (* A path is [alone] when it has one name, and ends in [last] otherwise. *)
-let along segments module_ ~alone ~last =
+let along segments m ~alone ~last =
   match segments with
   | [] -> Ok None
   | first :: rest -> (
       match (Token.name first, rest) with
       | None, _ -> Ok None
-      | Some name, [] -> alone module_ first name
-      | Some name, next :: rest -> from_top module_ first name ~last next rest)
+      | Some name, [] -> alone m first name
+      | Some name, next :: rest -> from_top m first name ~last next rest)
 
-let lookup path module_ =
-  along (Path.segments path) module_ ~alone:entity_at_top ~last:entity
+let lookup path m =
+  along (Path.segments path) m ~alone:entity_at_top ~last:entity
 
-let modules_along path module_ =
+let modules_along path m =
   let at_top token name =
-    module_at_top module_ token name |> Result.to_option |> Option.join
+    module_at_top m token name |> Result.to_option |> Option.join
   in
-  let inside module_ _ name =
-    match find_module name module_ with
+  let inside m _ name =
+    match find_module name m with
     | Some (Known m) -> Some m
     | Some (Unknown | Not_implemented _) | None -> None
   in
@@ -576,27 +570,27 @@ let modules_along path module_ =
   in
   from at_top (Path.segments path)
 
-let tag written module_ ~module_name (token : Token.t) name =
-  match Names.find_opt name module_.tags with
+let tag written m ~module_name (token : Token.t) name =
+  match Names.find_opt name m.tags with
   | Some { kind; entry } when kind = written -> entity_of token entry
   | Some { kind = declared; _ } ->
       Error (tag_kind_differs name token.span ~written ~declared)
   | None ->
-      let is_name = Option.is_some (find name module_) in
+      let is_name = Option.is_some (find name m) in
       Error (no_tag written name token.span ~module_name ~is_name)
 
 (* The parser reports one with no module. *)
-let lookup_tag node module_ =
+let lookup_tag node m =
   let segments = Ty_tag.path node |> Option.fold ~none:[] ~some:Path.segments in
   let alone _ _ _ = Ok None in
   match Ty_tag.kind node with
-  | Some written -> along segments module_ ~alone ~last:(tag written)
+  | Some written -> along segments m ~alone ~last:(tag written)
   | None -> Ok None
 
 (* The paths in [using]s, aliases and module types *)
 
-let nested find ~missing module_ ~module_name (token : Token.t) name =
-  match find name module_ with
+let nested find ~missing m ~module_name (token : Token.t) name =
+  match find name m with
   | Some (Known found) -> Ok (Some found)
   | Some (Unknown | Not_implemented _) -> Ok None
   | None -> Error (missing name token.span ~module_name)
@@ -617,47 +611,47 @@ let rec is_module_type_name name ({ module_types; used; around; _ } : t) =
 (* A name that the file gives only further down. One of a module opened whole
    does not count, as the name would then mean something else in the rest of the
    file. *)
-let declared_below (token : Token.t) ~first_named ~is_known module_ =
+let declared_below (token : Token.t) ~first_named ~is_known m =
   let below name =
     Names.find_opt name first_named
     |> Option.map (fun declared -> (name, declared))
   in
   match Token.name token |> Option.and_then below with
   | Some (name, (declared : Source.Span.t))
-    when declared.start > token.span.start && not (is_known name module_) ->
+    when declared.start > token.span.start && not (is_known name m) ->
       Some (used_before_declared name token.span ~declared)
   | Some _ | None -> None
 
-let module_below token ~(first_named : first_named) module_ =
+let module_below token ~(first_named : first_named) m =
   declared_below token ~first_named:first_named.for_modules
-    ~is_known:is_module_name module_
+    ~is_known:is_module_name m
 
-let module_type_below token ~(first_named : first_named) module_ =
+let module_type_below token ~(first_named : first_named) m =
   declared_below token ~first_named:first_named.for_module_types
-    ~is_known:is_module_type_name module_
+    ~is_known:is_module_type_name m
 
 let unless_below below lookup =
   match below with Some diagnostic -> Error diagnostic | None -> lookup ()
 
 (* The module a path stands for, with what has been read of the file so far. *)
-let module_of_path ~first_named segments module_ =
+let module_of_path ~first_named segments m =
   let below =
     match segments with
     | [] -> None
-    | first :: _ -> module_below first ~first_named module_
+    | first :: _ -> module_below first ~first_named m
   in
   unless_below below @@ fun () ->
-  along segments module_ ~alone:module_at_top ~last:nested_module
+  along segments m ~alone:module_at_top ~last:nested_module
 
-let module_type_of_path ~first_named segments module_ =
+let module_type_of_path ~first_named segments m =
   let below =
     match segments with
     | [] -> None
-    | [ only ] -> module_type_below only ~first_named module_
-    | first :: _ :: _ -> module_below first ~first_named module_
+    | [ only ] -> module_type_below only ~first_named m
+    | first :: _ :: _ -> module_below first ~first_named m
   in
   unless_below below @@ fun () ->
-  along segments module_ ~alone:module_type_at_top ~last:nested_module_type
+  along segments m ~alone:module_type_at_top ~last:nested_module_type
 
 (* [using] *)
 
@@ -731,13 +725,15 @@ let use_name ~(taken : taken) source ~module_name (used, diagnostics)
             | Error diagnostic -> (names, [ diagnostic ]))
       in
       let named_entities, entity_clash =
-        add ~same:same_entity ~taken:taken.entity as_entity used.named_entities
+        add ~same:same_entity ~taken:taken.entity_named as_entity
+          used.named_entities
       in
       let named_modules, module_clash =
-        add ~same:same_module ~taken:taken.module_ as_module used.named_modules
+        add ~same:same_module ~taken:taken.module_named as_module
+          used.named_modules
       in
       let named_module_types, module_type_clash =
-        add ~same:same_module_type ~taken:taken.module_type as_module_type
+        add ~same:same_module_type ~taken:taken.module_type_named as_module_type
           used.named_module_types
       in
       ( { used with named_entities; named_modules; named_module_types },
@@ -748,10 +744,10 @@ let rec all_but_last = function
   | [] | [ _ ] -> []
   | first :: rest -> first :: all_but_last rest
 
-let using ~taken ~first_named decl module_ =
-  let used = module_.used in
+let using ~taken ~first_named decl m =
+  let used = m.used in
   let source segments =
-    match module_of_path ~first_named segments module_ with
+    match module_of_path ~first_named segments m with
     | Ok source -> (source, [])
     | Error diagnostic -> (None, [ diagnostic ])
   in
@@ -779,25 +775,22 @@ let using ~taken ~first_named decl module_ =
 (* Functions, variables and types *)
 
 let add_entity name entry st =
-  let module_ = st.module_ in
-  {
-    st with
-    module_ = { module_ with entities = Names.add name entry module_.entities };
-  }
+  let m = st.names in
+  { st with names = { m with entities = Names.add name entry m.entities } }
 
 let completeness_of = function
   | Declares -> Needs_definition
   | Defines | Declares_extern -> Complete
 
 let add_new name { role; kind; _ } st =
-  let module_ = st.module_ in
+  let m = st.names in
   let owner : Symbol.Owner.t =
     match st.place with
     | Interface | Implementation -> File
     | Module_type -> Module_type
   in
-  let symbol = Symbol.make ~owner module_.id ~index:module_.next_index name in
-  { st with module_ = { module_ with next_index = module_.next_index + 1 } }
+  let symbol = Symbol.make ~owner m.id ~index:m.next_index name in
+  { st with names = { m with next_index = m.next_index + 1 } }
   |> add_entity name
        (Known { symbol; kind; completeness = completeness_of role })
 
@@ -854,7 +847,7 @@ let declare_again name ~earlier declared entity st =
       record name declared st
 
 let declare name declared st =
-  match (Names.find_opt name st.declared, find name st.module_) with
+  match (Names.find_opt name st.declared, find name st.names) with
   | Some earlier, _ when clashes earlier declared ->
       report (declared_twice name declared.span ~earlier:earlier.span) st
   | _, Some (Unknown | Not_implemented _) -> st
@@ -1006,7 +999,7 @@ let declaring token st ~can_declare ~add =
       | Error diagnostic -> report diagnostic st)
 
 let add_module token entry st =
-  let ({ modules; used; _ } as module_) = st.module_ in
+  let ({ modules; used; _ } as m) = st.names in
   declaring token st
     ~can_declare:
       (can_declare ~declared:st.declared_modules ~bound:modules
@@ -1014,12 +1007,12 @@ let add_module token entry st =
     ~add:(fun name span ->
       {
         st with
-        module_ = { module_ with modules = Names.add name entry modules };
+        names = { m with modules = Names.add name entry modules };
         declared_modules = Names.add name span st.declared_modules;
       })
 
 let add_module_type token entry st =
-  let ({ module_types; used; _ } as module_) = st.module_ in
+  let ({ module_types; used; _ } as m) = st.names in
   declaring token st
     ~can_declare:
       (can_declare ~declared:st.declared_module_types ~bound:module_types
@@ -1028,7 +1021,7 @@ let add_module_type token entry st =
       let module_types = Names.add name entry module_types in
       {
         st with
-        module_ = { module_ with module_types };
+        names = { m with module_types };
         declared_module_types = Names.add name span st.declared_module_types;
       })
 
@@ -1087,7 +1080,7 @@ let alias name path st =
   let segments =
     Me_path.path path |> Option.fold ~none:[] ~some:Path.segments
   in
-  match module_of_path ~first_named:st.first_named segments st.module_ with
+  match module_of_path ~first_named:st.first_named segments st.names with
   | Ok (Some m) -> add_module name (Known m) st
   | Ok None -> add_module name Unknown st
   | Error diagnostic -> st |> report diagnostic |> add_module name Unknown
@@ -1107,7 +1100,7 @@ let module_expr include_ decl expr st =
   | Me_switch _ -> module_not_implemented decl "module switches are" st
   | Me_error _ -> add_module (Module_decl.name decl) Unknown st
 
-let module_ include_ decl st =
+let module_declaration include_ decl st =
   match (Module_decl.ascription decl, Module_decl.form decl) with
   | _, Some (Module_with_body _) ->
       module_not_implemented decl "nested modules are" st
@@ -1131,23 +1124,23 @@ let declaration st = function
 
 let taken_by_file st =
   let earlier name declared_at bound =
-    match (declared_at, bound name st.module_) with
+    match (declared_at, bound name st.names) with
     | Some span, _ -> Some (Declared_at span)
     | None, Some (Known _ | Not_implemented _) -> Some In_interface
     | None, (Some Unknown | None) -> None
   in
   {
-    entity =
+    entity_named =
       (fun name ->
         let declared_at =
           Names.find_opt name st.declared
           |> Option.map (fun (declared : declared) -> declared.span)
         in
         earlier name declared_at find);
-    module_ =
+    module_named =
       (fun name ->
         earlier name (Names.find_opt name st.declared_modules) find_module);
-    module_type =
+    module_type_named =
       (fun name ->
         earlier name
           (Names.find_opt name st.declared_module_types)
@@ -1156,9 +1149,9 @@ let taken_by_file st =
 
 let use decl st =
   let used, diagnostics =
-    using ~taken:(taken_by_file st) ~first_named:st.first_named decl st.module_
+    using ~taken:(taken_by_file st) ~first_named:st.first_named decl st.names
   in
-  { st with module_ = { st.module_ with used } }
+  { st with names = { st.names with used } }
   |> List.fold_right report diagnostics
 
 let names_of_using decl =
@@ -1208,7 +1201,7 @@ let either_named inner outer =
 
 (* The same declarations, each with a symbol of its own. *)
 let instantiate base st =
-  let { id; next_index = index; _ } = st.module_ in
+  let { id; next_index = index; _ } = st.names in
   let instantiate_entity name entry (entities, index) =
     match entry with
     | Known entity ->
@@ -1220,15 +1213,15 @@ let instantiate base st =
     Names.fold instantiate_entity base.entities (Names.empty, index + 1)
   in
   ( { base with id; entities; bodies = Instance (Instance_id.make id ~index) },
-    { st with module_ = { st.module_ with next_index } } )
+    { st with names = { st.names with next_index } } )
 
 let write_down node written st =
   match span node with
   | None -> st
   | Some { start; _ } ->
-      let module_ = st.module_ in
-      let written = Offsets.add start written module_.written in
-      { st with module_ = { module_ with written } }
+      let m = st.names in
+      let written = Offsets.add start written m.written in
+      { st with names = { m with written } }
 
 type refined = {
   result : t;
@@ -1260,7 +1253,7 @@ let define_type binding ({ result; given }, st) =
 
 let named_module_type path st =
   let segments = path |> Option.fold ~none:[] ~some:Path.segments in
-  match module_type_of_path ~first_named:st.first_named segments st.module_ with
+  match module_type_of_path ~first_named:st.first_named segments st.names with
   | Ok (Some found) -> (Known found, st)
   | Ok None -> (Unknown, st)
   | Error diagnostic -> (Unknown, report diagnostic st)
@@ -1280,10 +1273,10 @@ let refined node st =
 
 (* Modules, module types and [using]s are read in order, each with those above
    it. The rest has been read by then, as a [using] can clash with any of it. *)
-let rec declarations include_ ~place ~origin ~first_named module_ decls =
+let rec declarations include_ ~place ~origin ~first_named names decls =
   let st =
     {
-      module_;
+      names;
       place;
       origin;
       declared = Names.empty;
@@ -1297,7 +1290,7 @@ let rec declarations include_ ~place ~origin ~first_named module_ decls =
   List.fold ~init:st (in_order include_) decls
 
 and in_order include_ st = function
-  | Decl_module decl -> module_ include_ decl st
+  | Decl_module decl -> module_declaration include_ decl st
   | Decl_module_type decl ->
       let entry, st =
         module_type include_ (Module_type_decl.module_type decl) st
@@ -1321,7 +1314,7 @@ and module_type include_ node st =
 (* What is in it has symbols of the file, and none that another has. *)
 and module_type_body include_ node st span =
   let decls = Mt_body.decls node in
-  let { id; next_index; written; _ } = st.module_ in
+  let { id; next_index; written; _ } = st.names in
   let inner =
     declarations include_ ~place:Module_type ~origin:st.origin
       ~first_named:(either_named (first_named decls) st.first_named)
@@ -1330,18 +1323,16 @@ and module_type_body include_ node st span =
         next_index;
         written;
         bodies = Written_in { origin = st.origin; span };
-        around = Some st.module_;
+        around = Some st.names;
       }
       decls
   in
-  let { next_index; written; _ } = inner.module_ in
-  let contents =
-    { inner.module_ with around = None; written = Offsets.empty }
-  in
+  let { next_index; written; _ } = inner.names in
+  let contents = { inner.names with around = None; written = Offsets.empty } in
   ( Known contents,
     {
       st with
-      module_ = { st.module_ with next_index; written };
+      names = { st.names with next_index; written };
       diagnostics = inner.diagnostics @ st.diagnostics;
     }
     |> write_down node (Body contents) )
@@ -1370,10 +1361,10 @@ let definitions_owed st =
           | None -> report (interface_not_satisfied name kind) st
           | Some { span; _ } -> report (never_defined name span) st)
       | Known { completeness = Complete; _ } | Unknown | Not_implemented _ -> st)
-    st.module_.entities st
+    st.names.entities st
 
 let read id origin ~interface ~include_ file =
-  let module_ = Option.value interface ~default:(empty id) in
+  let m = Option.value interface ~default:(empty id) in
   let decls = File.decls file in
   let place =
     match (origin : Body_id.origin) with
@@ -1381,10 +1372,10 @@ let read id origin ~interface ~include_ file =
     | Implementation -> Implementation
   in
   declarations include_ ~place ~origin ~first_named:(first_named decls)
-    { module_ with used = nothing_used; written = Offsets.empty }
+    { m with used = nothing_used; written = Offsets.empty }
     decls
 
-let result st = (st.module_, List.rev st.diagnostics)
+let result st = (st.names, List.rev st.diagnostics)
 
 let of_interface id ~include_ file =
   read id Interface ~interface:None ~include_ file |> result

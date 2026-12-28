@@ -95,9 +95,9 @@ let is_in_module_type id =
   match Body_id.owner id with Module_type -> true | File | Module _ -> false
 
 let run ~(interface : Interface.t) ~file ~text
-    ({ module_; next_index; functions; variables; structs } : Typed.t) : Core.t
-    =
-  let shared = State.create module_ ~interface ~structs ~text ~next_index in
+    ({ module_id; next_index; functions; variables; structs } : Typed.t) :
+    Core.t =
+  let shared = State.create module_id ~interface ~structs ~text ~next_index in
   let adts =
     structs
     |> Body_id.Map.filter (fun id _ -> not (is_in_module_type id))

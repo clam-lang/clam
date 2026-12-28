@@ -5,7 +5,7 @@ open Lower_type
 type values = Interface.value Symbols.t
 
 type shared = {
-  module_ : Symbol.Module_id.t;
+  module_id : Symbol.Module_id.t;
   values : values;
   structs : Ty.structs;
   lines : Source.Lines.t;
@@ -18,9 +18,9 @@ type shared = {
 
 type t = { shared : shared; supply : Build.supply }
 
-let create module_ ~(interface : Interface.t) ~structs ~text ~next_index =
+let create module_id ~(interface : Interface.t) ~structs ~text ~next_index =
   {
-    module_;
+    module_id;
     values = interface.values;
     structs;
     lines = Source.Lines.of_text text;
@@ -93,7 +93,7 @@ let variable_place st symbol : Core.place =
 let new_symbol shared name =
   let index = shared.next_index in
   shared.next_index <- index + 1;
-  Symbol.make shared.module_ ~index name
+  Symbol.make shared.module_id ~index name
 
 let new_array { shared; supply } slot value : Core.global =
   let name = string_of_int (Build.fresh supply) in

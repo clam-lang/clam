@@ -3,17 +3,22 @@ module Instance_id = Instance_id
 module Body_id = Body_id
 module Owner = Owner
 
-type t = { module_ : Module_id.t; owner : Owner.t; index : int; name : string }
+type t = {
+  module_id : Module_id.t;
+  owner : Owner.t;
+  index : int;
+  name : string;
+}
 
-let make ?(owner = Owner.File) module_ ~index name =
-  { module_; owner; index; name }
+let make ?(owner = Owner.File) module_id ~index name =
+  { module_id; owner; index; name }
 
-let module_ s = s.module_
+let module_id s = s.module_id
 let owner s = s.owner
 let name s = s.name
 
 let compare a b =
-  match Module_id.compare a.module_ b.module_ with
+  match Module_id.compare a.module_id b.module_id with
   | 0 -> Int.compare a.index b.index
   | order -> order
 

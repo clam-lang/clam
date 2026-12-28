@@ -390,7 +390,7 @@ and module_case_s c =
     | Some (Case e) -> form "case" [ expr_s e ]
     | Some Default -> "default"
     | None -> "?")
-    [ opt module_expr_s (Module_case.module_ c) ]
+    [ opt module_expr_s (Module_case.module_expr c) ]
 
 and block_s b =
   form "block" (attrs_s (Block.attributes b) :: List.map stmt_s (Block.stmts b))

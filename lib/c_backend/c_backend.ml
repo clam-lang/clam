@@ -11,14 +11,14 @@ let pp_module ppf id =
     (String.take 8 hash)
 
 let pp_symbol_name ppf symbol =
-  Format.fprintf ppf "%a_%s" pp_module (Symbol.module_ symbol)
+  Format.fprintf ppf "%a_%s" pp_module (Symbol.module_id symbol)
     (Symbol.name symbol)
 
 let pp_native ppf symbol = Format.fprintf ppf "clam_%a" pp_symbol_name symbol
 
 let pp_adt_name tags ppf id =
   let { Tags.name; _ } = Tags.find id tags in
-  Format.fprintf ppf "%a_%s" pp_module (Symbol.Body_id.module_ id) name
+  Format.fprintf ppf "%a_%s" pp_module (Symbol.Body_id.module_id id) name
 
 let kind_text tags id =
   let { Tags.kind; _ } = Tags.find id tags in

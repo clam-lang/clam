@@ -249,7 +249,7 @@ type fn = {
 type variable = { symbol : Symbol.t; value : constant; span : Span.t }
 
 type t = {
-  module_ : Symbol.Module_id.t;
+  module_id : Symbol.Module_id.t;
   next_index : int;  (** the first that no symbol of the module has *)
   functions : fn list;
   variables : variable list;

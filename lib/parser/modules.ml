@@ -485,7 +485,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
         expected_body_or_binding st;
         expect_semi st
 
-  let module_ st m =
+  let rest_of_module_declaration st m =
     declared_name st "a module name";
     if at st Token.Lt then rejected_parameters st type_parameters_on_module;
     let parameters =
@@ -557,5 +557,6 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
   let module_declaration st m ~level =
     (match level with Block_level -> module_in_function st | File_level -> ());
     advance st;
-    if eat st Token.Type then module_type_declaration st m else module_ st m
+    if eat st Token.Type then module_type_declaration st m
+    else rest_of_module_declaration st m
 end
