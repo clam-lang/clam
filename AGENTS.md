@@ -2,8 +2,6 @@
 
 Clam is a successor to C23 with an OCaml-style module system. The compiler is written in OCaml. `DESIGN.md` holds the decisions and their rationale and is the source of truth. `SPEC.md` is the language as a delta against C23; where the two disagree, `SPEC.md` has a bug. Where both are silent, the default is C23 for the core language and OCaml for the module system. `examples/` holds sample programs, which can lag behind the documents.
 
-Most of what follows is taken from `~/dream`, an earlier compiler by the same author. Look there for a worked example of the layout, the CST and the test setup.
-
 ## Language decisions
 
 - Language decisions belong to the user. Ask, with options and a recommendation, one question at a time, and record the answer in `DESIGN.md` and then `SPEC.md`.
