@@ -1,0 +1,8 @@
+(library
+ (name report_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs source report)
+ (preprocess
+  (pps ppx_expect)))
