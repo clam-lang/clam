@@ -86,7 +86,7 @@ let assign st
       let* place = before ~later:right hold_target place in
       let old =
         let* old = read st place volatility in
-        let* old = convert st target_ty computed_in (use old) ~at in
+        let* old = convert st ~from:target_ty ~into:computed_in (use old) ~at in
         Build.operand st.supply old
       in
       let* old, right = both ~hold:(hold st.supply) old right in
