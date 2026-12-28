@@ -136,7 +136,7 @@ int main() {
 
 `count` can so be renamed or removed without breaking a user, which is what the split into `.h` and `.c` is for in C.
 
-As in OCaml, the order of the declarations does not matter, and a structure can have more than the signature asks for: `next` could be written above `count`. A signature describes what users need, not how the module is laid out. A nested module sees the names of the modules around it.
+As in OCaml, the order of the declarations does not matter, and a structure can have more than the signature asks for: `next` could be written above `count`. A signature describes what users need, not how the module is laid out.
 
 #### A type that a signature leaves abstract
 
@@ -278,6 +278,46 @@ module b : Buffer = full;     // fine
 ```
 
 If `LIMIT` were supplied to `plain`, then `a::LIMIT` would be 64 and `a::fits(40)` false: the module would say something of itself that its code knows nothing of. If `full` had `LIMIT = 32`, that would be an error for the same reason. OCaml has the same rule. The argument of a functor also exists already, so it is checked in this way too.
+
+### Nested modules
+
+A module written inside another one sees the names of the module around it, without a path:
+
+```c
+int limit = 3;
+
+module counter {
+    int count = 0;
+    bool full() { return count >= limit; }     // the `limit` of the file
+}
+
+module strict {
+    int limit = 1;
+    bool full(int n) { return n >= limit; }    // its own `limit`, which hides the other
+}
+
+int seen() { return counter::count; }          // from the outside, a path is needed
+int wrong() { return count; }                  // error: cannot find `count` in this scope
+```
+
+This is how a block works in C: it sees what is around it, an inner name hides an outer one, and nothing comes out of it by itself. OCaml has the same rule. In Rust a nested module sees nothing of the one around it, and would write `super::limit`. That was not taken, as a nested module is a part of the file that it is in.
+
+A file that is included is not nested, and sees nothing of the module that includes it:
+
+```c
+// counter.clm
+int count = 0;
+bool full() { return count >= limit; }         // error: cannot find `limit` in this scope
+```
+```c
+// main.clm
+int limit = 3;
+module counter = #include "counter";
+
+int main() { return counter::count; }
+```
+
+`counter.clm` is compiled once, by itself, however many modules include it, and each of them could have another `limit`. In C a header does see what is above its `#include`, so what it means depends on who includes it.
 
 ### Naming
 
