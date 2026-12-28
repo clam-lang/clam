@@ -1,5 +1,28 @@
+(** Attributes, C23's `[[nodiscard]]`. Any can be written here, as `[[a, b(c)]]`
+    with any tokens in the parentheses. Which exist is checked later. *)
+
 val at_attributes : Machinery.state -> bool
-(** At [[[]. *)
+(** [at_attributes st] is whether two opening square brackets come next. No type
+    or expression starts so. *)
 
 val attributes : Machinery.state -> Grammar_intf.attributes
-(** An attribute-specifier-sequence, which can be empty. *)
+(** [attributes st] reads any number of attribute specifiers, as `[[a]] [[b]]`,
+    and is [Bare] if there is none. Each is an [AttrSpec] in the node that is
+    open:
+
+    {v
+    [[a, b(c)]];
+
+    AttrDecl
+      AttrSpec
+        '['
+        '['
+        Attr 'a'
+        ','
+        Attr
+          'b'
+          AttrArgs '(' 'c' ')'
+        ']'
+        ']'
+      ';'
+    v} *)

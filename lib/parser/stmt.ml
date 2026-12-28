@@ -3,7 +3,10 @@ open Grammar_intf
 module C = Cst
 
 module Make (E : EXPR) (D : DECL) = struct
+  (* What a block item was. The body of an `if` can't be a declaration. *)
   type item = Declaration_item | Statement_item
+
+  (* Whether the parentheses may declare a variable. Those of a `do` may not. *)
   type declares = May_declare | Must_not_declare
 
   let statement_only_first : Token.kind -> bool = function
@@ -213,8 +216,9 @@ module Make (E : EXPR) (D : DECL) = struct
         declaration_in_do_while st (span_of st declaration)
     | Must_not_declare, None | May_declare, (Some _ | None) -> ()
 
-  (* What is in the parentheses of `if`, `switch`, `while` and the `while` of
-     a `do`: C2y's selection-header. The tokens of the declaration, when there is one. *)
+  (* What is in the parentheses of `if`, `switch`, `while` and the `while` of a
+     `do`: C2y's selection-header. The tokens of the declaration, when there is
+     one. *)
   let condition st =
     let first = position st in
     match D.header_declaration st with
@@ -246,6 +250,9 @@ module Make (E : EXPR) (D : DECL) = struct
       ignore (block_item st)
     done
 
+  (* [Grammar_intf] shows a function that lost its header. The items are its
+     body while they are indented past [margin], or go on in the same line. A
+     `}` that starts a line at the margin or past it is the end of that body. *)
   and lost_statements st ~margin =
     let indented () = (not (at_line_start st)) || (current st).col > margin in
     ignore (block_item st);
@@ -369,8 +376,8 @@ module Make (E : EXPR) (D : DECL) = struct
     statement st;
     finish st m C.ForStmt
 
-  (* In C, `loop (n);` is a call and `loop;` an expression, so the body needs its
-     braces. *)
+  (* In C, `loop (n);` is a call and `loop;` an expression, so the body needs
+     its braces. *)
   and loop st m =
     advance st;
     if at st Token.LBrace then block_at st (open_ st)
@@ -420,7 +427,12 @@ module Make (E : EXPR) (D : DECL) = struct
     done
 
   (* A label that is not directly in a `switch`, read with the clauses after
-     it, so that a `switch` that lost its head is reported once. *)
+     it, so that a `switch` that lost its head is reported once:
+
+       void f(int n) {
+           case 1: g();      reported
+           case 2: h();      read in the same error tree
+       } *)
   and misplaced_label st m =
     label_outside_switch st;
     label_after_attributes st;
@@ -443,6 +455,7 @@ module Make (E : EXPR) (D : DECL) = struct
       ignore (block_item st)
     done
 
+  (* `switch (n) { return; }`: what is before the first label. *)
   and unlabeled_items st =
     let m = open_ st in
     statement_before_label st;

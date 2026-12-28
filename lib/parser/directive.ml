@@ -1,6 +1,7 @@
 open Machinery
 module C = Cst
 
+(* What Clam has in place of a directive, which the message says. *)
 type replacement =
   | Constants_and_functions
   | Scopes
@@ -8,6 +9,8 @@ type replacement =
   | Attributes
   | Line_macro
 
+(* What replaces the directive at the current token, if it is one. `#line` is a
+   macro too, so only C's `#line 12` counts. *)
 let removed st =
   match (nth st 0, nth st 1) with
   | Token.Macro_name (Name "define"), _ -> Some Constants_and_functions

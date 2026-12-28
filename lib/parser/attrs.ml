@@ -19,6 +19,8 @@ let attribute st =
     finish st args C.AttrArgs);
   finish st m C.Attr
 
+(* What is between `[[` and `]]`. C23 allows an entry to be empty, as in
+   `[[a,]]`, so this is not a [delimited] list. *)
 let attribute_list st =
   let rec go () =
     if at st Token.RBracket || at_eof st then ()

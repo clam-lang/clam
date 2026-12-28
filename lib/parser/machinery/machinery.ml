@@ -3,18 +3,25 @@ module C = Cst
 
 exception Stuck of string
 
+(** What the grammar did, in order. [build] replays them into a tree. *)
 type event =
   | Open of C.kind option  (** [None] until the node is closed *)
   | Wrap of { kind : C.kind option; wraps : int }
       (** an [Open] that takes effect earlier, before the event at [wraps] or
           before that event's wrappers *)
-  | Close
-  | Advance
+  | Close  (** of the last node opened that is not closed *)
+  | Advance  (** the next token *)
 
 type mark = int
 
 (* An error and the token or tokens it is about, which is not always where it
-   is shown. *)
+   is shown. In
+
+     int b = a
+     return b;
+
+   the missing `;` is shown after the `a` and is about the `return`, where it
+   was noticed. [report] compares what errors are about. *)
 type reported = { about : Span.t; diagnostic : Diagnostic.t }
 
 type state = {
@@ -170,7 +177,14 @@ let rec outermost st i =
   match wrapper st i with Some w -> outermost st w | None -> i
 
 (* No event moves: the new node's [Wrap] is appended, and the event it goes on
-   is told where. *)
+   is told where. For `a - b - c`, without the insides of `b` and `c`:
+
+     0 Open a   1 Advance   2 Close
+     3 Wrap, wraps 0          the inner `-`: event 0 has the wrapper 3
+     4 Advance  ... 8 Close
+     9 Wrap, wraps 3          the outer `-`: event 3 has the wrapper 9
+
+   So [build] finds a chain at event 0, and opens 9, then 3, then 0. *)
 let open_before st (m : mark) : mark =
   let n = Dynarray.length st.events in
   if m = n then open_ st
@@ -430,9 +444,13 @@ let closer : Token.kind -> Token.kind option = function
 
 (* Skipping keeps the closing brackets it is waiting for, innermost first. *)
 
-(* What is left open after a closing bracket. One that closes none of the
-   open brackets is [None]. A bracket left open inside the one it closes is
-   given up. *)
+(* What is left open after the closing bracket [k]. After `( { [` the closing
+   brackets to wait for are `] } )`:
+
+     `}`  gives  `)`            the `[` inside it is given up
+     `)`  gives  nothing        both inside it are given up
+
+   After `( {` alone, a `]` closes neither and gives [None]. *)
 let rec close_bracket k = function
   | [] -> None
   | expected :: outer ->
@@ -580,7 +598,14 @@ let enclosing_brace st =
   go (st.pos - 1) 0
 
 (* A [}] in the middle of a line, when the brace it would close was opened on
-   an earlier line: more likely a slip than the end of the block. Only used
+   an earlier line: more likely a slip than the end of the block. In
+
+     int f(int a) {
+         a = 1 };
+         return a;
+     }
+
+   the first `}` is one, and the last is not, as it starts its line. Only used
    once an error has been reported. *)
 let at_stray_brace st =
   at st Token.RBrace
@@ -727,7 +752,15 @@ let expect_semi ?rule st =
     if not line_start then ignore (eat st Token.Semi))
 
 (* Whether a token that [found] holds for is further on in the line, outside
-   any brackets opened before it. *)
+   any brackets opened before it. For a `,`, from the `1`:
+
+     g(a 1, b);        yes
+     g(a 1 (b, c));    no: that comma is in brackets of its own
+     g(a 1; return b, c);
+                       no: the `return` begins something else
+
+   It only looks. The caller skips, once it is known that there is something to
+   skip to. *)
 let further_on_line st ~found =
   let line = (current st).line in
   let rec go i open_ =
@@ -843,7 +876,8 @@ let skip_rest_of_line st =
    bracket there is reported, as the comma before it is a trailing one. *)
 let element_after_comma st ~close ~what = if at st close then expected st what
 
-(* A keyword where an element should be, with the list going on after it. *)
+(* A keyword where an element should be, with the list going on after it, as in
+   `g(if, 1)`: it is skipped, though a keyword otherwise ends a list. *)
 let keyword_element st close_tok =
   is_keyword (nth st 0) && (nth st 1 = Token.Comma || nth st 1 = close_tok)
 
@@ -856,6 +890,8 @@ let delimited_after_open ?(skip = skip_expected) ?(missing_comma = Next_element)
     | Trailing_rejected -> element_after_comma st ~close:close_tok ~what
     | Trailing_allowed -> ()
   in
+  (* At the place of an element: the end of the list, an element, something that
+     ends the list by force, or junk. *)
   let rec go () =
     if at st close_tok || at_eof st then ()
     else if first (nth st 0) then (

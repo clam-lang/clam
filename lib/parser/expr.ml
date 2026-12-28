@@ -17,7 +17,8 @@ module Make (T : Grammar_intf.TYPES) = struct
   let binary level = Some (Binary { width = 1; level })
 
   (* `>` is always one token. `>>`, `>=` and `>>=` are `>` and `=` tokens with
-     nothing between them. *)
+     nothing between them. The width is how many tokens the operator is: 2 for
+     the `>>` of `a >> 1`, and 1 for each `>` of `a > > 1`. *)
   let gt_operator st =
     match (joined st 1 Token.Gt, joined st 1 Token.Eq) with
     | true, _ when joined st 2 Token.Eq -> Assignment { width = 3 }
@@ -58,6 +59,9 @@ module Make (T : Grammar_intf.TYPES) = struct
     | Token.Semi | RParen | RBracket | RBrace | Comma -> true
     | _ -> false
 
+  (* An operand that is not there, as after the `+` of `a + ;`. The error tree
+     is empty, so that the `+` still has two sides. In `x = default;` the
+     keyword was meant as a name, and goes into the tree. *)
   let missing st =
     let m = open_ st in
     if is_keyword (nth st 0) && expr_follower (nth st 1) then (
@@ -192,6 +196,8 @@ module Make (T : Grammar_intf.TYPES) = struct
       T.type_args st);
     close st m C.EPath
 
+  (* An operand, then the operators after it whose level is [level] or higher.
+     The interface goes through `a + b * c`. *)
   let rec expr_at st level = infix_loop st (unary st) level
 
   (* An expression that is not an operand of another: `..` after it belongs
@@ -208,6 +214,9 @@ module Make (T : Grammar_intf.TYPES) = struct
     let e = close st m C.ErrorTree in
     if at st Token.DotDot then stray_range st e else e
 
+  (* [lhs] is the expression so far. An operator after it makes it the left side
+     of a new node, which is then the expression so far: in `a - b - c` it is
+     `a`, then `a - b`, then `a - b - c`. *)
   and infix_loop st lhs level =
     if at st Token.Lt && type_only_first (nth st 1) then
       infix_loop st (postfix st (misplaced_type_args st lhs)) level
@@ -248,6 +257,8 @@ module Make (T : Grammar_intf.TYPES) = struct
     done;
     close st m C.ErrorTree
 
+  (* The right side takes only what binds tighter, so `a - b - c` nests to the
+     left. *)
   and binary_expr st lhs ~width ~level =
     let m = open_before st lhs in
     advance_n st width;
@@ -268,6 +279,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     ignore (right_operand st conditional_level);
     close st m C.ECond
 
+  (* What is between `?` and `:` is as if in parentheses. *)
   and middle_operand st =
     nested st ~too_deep:(fun () -> skip_element st) (fun () -> expression_at st)
 
@@ -320,6 +332,8 @@ module Make (T : Grammar_intf.TYPES) = struct
     | k when literal_first k -> literal st
     | _ -> invalid_arg "Expr.primary: not at the start of an expression"
 
+  (* What follows an operand and belongs to it, one after another: `f(x).y[0]`
+     is the call, then the member of it, then the element of that. *)
   and postfix st lhs =
     match nth st 0 with
     | Token.LParen -> postfix st (after_call st (call st lhs))
@@ -491,6 +505,8 @@ module Make (T : Grammar_intf.TYPES) = struct
       close st m C.ErrorTree)
     else call
 
+  (* `xs[a]` or `xs[a..b]`. Which it is shows after `a`, so the kind comes from
+     what was read. *)
   and index st lhs =
     let m = open_before st lhs in
     let kind = bracketed st index_or_slice in
@@ -541,6 +557,7 @@ module Make (T : Grammar_intf.TYPES) = struct
     ignore (whole st assignment_level);
     finish st m C.InitItem
 
+  (* `.x[2]` before the `=` of an initializer. *)
   and designators st =
     match nth st 0 with
     | Token.Dot ->

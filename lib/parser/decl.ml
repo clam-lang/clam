@@ -6,12 +6,18 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
   (* Where a declaration is: one in the parentheses of `if` or `switch` can
      end at the `)` instead of a `;`. *)
   type place = Item | In_header
+
+  (* How a declaration ended: `int x;`, `int f() { }`, or the `int n = f()` of
+     `if (int n = f())`, before the `)`. *)
   type ended = With_semi | With_body | At_paren
   type initialized = Initialized | Uninitialized
 
   (* Whether a typedef is a type and then a name, with nothing around the
      name. *)
   type c_form = Plain_form | Declarator_form
+
+  (* What was before something that is no declaration. After a stray token that
+     was reported, more of them are the same mistake. *)
   type before = After_declaration | After_stray
 
   let declaration_only_first : Token.kind -> bool = function
@@ -141,6 +147,9 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | Token.Ident _ | ColonColon | Star | Const | Volatile | Restrict -> true
     | k -> basic_type_keyword k
 
+  (* Up to the `;`. The form is [Plain_form] if there were only
+     [plain_type_token]s on the way: for `typedef unsigned long word;`, and not
+     for `typedef int f(int);`. *)
   let rec skip_typedef st form =
     match nth st 0 with
     | Token.Semi | RBrace | Eof -> form
@@ -199,6 +208,7 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     expect_semi st;
     finish st m C.TypeDef
 
+  (* `static`, `alignas(8)` and the like, in any order. *)
   let rec specifiers st =
     match nth st 0 with
     | Token.Alignas ->
@@ -215,6 +225,9 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
       Initialized)
     else Uninitialized
 
+  (* One name of `int a = 1, b;`, with its initializer. C's `int *a, *b` has a
+     `*` on each name, which is reported at the second: the first is in the
+     type. *)
   let variable st ~ty ~kind =
     let m = open_ st in
     if at st Token.Star then (
@@ -330,6 +343,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     specifiers st;
     if Option.is_some (T.qualifiers st) then auto_type st
 
+  (* A declaration that has a type, or `auto` for it: variables or a function.
+     It is `static int` and then what [after_type] reads. *)
   let typed_declaration st m ~level ~place =
     let infers_type = Lookahead.infers_type st (position st) in
     specifiers st;
@@ -389,6 +404,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
         S.lost_statements st ~margin;
         finish st m C.ErrorTree
 
+  (* What is read in place of a declaration: a statement as the rest of a
+     function, and anything else as junk. *)
   let not_a_declaration st ~margin before =
     match (before, nth st 0) with
     | (After_declaration | After_stray), k
@@ -397,6 +414,8 @@ module Make (T : TYPES) (E : EXPR) (S : STMT) (M : MODULES) = struct
     | After_declaration, _ -> junk st "a declaration"
     | After_stray, _ -> stray st
 
+  (* [margin] is the column where the first declaration starts, which shows
+     whether a later line is inside something. *)
   let declaration_list st =
     let margin = (current st).col in
     let rec go before =
