@@ -236,28 +236,38 @@ int main() {
 
 A type that is not a struct has nothing to be known by but what it is. With `type Id = int;` in both `shape` and `Shape`, `s::Id` and `shape::Id` are both `int`. Neither does an alias make new types: after `module s = shape;`, `s::Point` is `shape::Point`.
 
-To keep them one type, the signature leaves `Point` abstract and the ascription says what it is:
+To keep them one type, the ascription says so:
 
 ```c
-module shape {
-    type Point = struct { int x; int y; };
-    int sum(Point* p) { return p.x + p.y; }
-}
+// shape.clm
+type Point = struct { int x; int y; };
+int sum(Point* p) { return p.x + p.y; }
+```
+```c
+// other.clm
+type Point = struct { int x; long y; };
+```
+```c
+// main.clm
+module shape = #include "shape";
+module other = #include "other";
 
 module type Shape {
-    type Point;
+    type Point = struct { int x; int y; };
     int sum(Point* p);
 }
 
 module s : Shape<Point = shape::Point> = shape;
 
+module type Wrong = Shape<Point = other::Point>;     // error: `Point` is not defined as in the module type
+
 int main() {
     s::Point own = { 1, 2 };
-    return shape::sum(&own) - 3;   // fine: `s::Point` is `shape::Point`
+    return shape::sum(&own) - 3;                     // fine: `s::Point` is `shape::Point`
 }
 ```
 
-The ascription says it only for a type that the signature leaves abstract. If `Shape` gives `Point` its body, `Shape<Point = shape::Point>` is an error. OCaml accepts that if the two bodies agree. It can be allowed later, and breaks no program.
+If the signature leaves a type abstract, any type can be given for it. If it defines the type, as here, only one with the same definition can, as in OCaml. Users of `Shape` count on a `Point` with an `int x` and an `int y`, and that has to stay true for `Shape<Point = T>`.
 
 #### What a signature leaves out is hidden
 
@@ -371,7 +381,7 @@ int main() { return counter::count; }
 
 ### Naming
 
-By convention, modules are lower case, including functors and their parameters. Types and module types are capitalised. Functions and variables are lower case. Built-in types and names imported from C keep their own spelling.
+By convention, modules are lower case, including functors and their parameters. Types are capitalised, and module types are in PascalCase, as `CellOf`. Functions and variables are lower case. Built-in types and names imported from C keep their own spelling.
 
 ### Functors
 
@@ -535,9 +545,11 @@ module ring(cfg : Config) {
 
 This costs an indirection that an inline array does not have. If that turns out to matter, a constant of the parameter could be allowed by its name alone, as in Rust, where `[T; N]` is accepted and `[T; N + 1]` is not. Two such types are the same when they have the same name in them, so nothing is computed. Only programs that are errors today would change, so it can be added later.
 
-#### A signature on the result
+#### A module type for what a functor makes
 
-A functor can have a signature on its result, with its parameters in scope. This is how it hides its representation:
+A functor is not a module. Applying it makes one, and that module can be given a module type, like any other. It is written after the parameters of the functor, so that every application gets it.
+
+Without one, users of the application see everything in the body:
 
 ```c
 module type Ord {
@@ -545,15 +557,10 @@ module type Ord {
     int compare(Key a, Key b);
 }
 
-module type Cell_of {
-    type Key;
-    type Cell;
-    bool holds(Cell* c, Key k);
-}
-
-module cell(elem : Ord) : Cell_of<Key = elem::Key> {
+module cell(elem : Ord) {
     type Cell = struct { elem::Key key; };
-    bool holds(Cell* c, elem::Key k) { return elem::compare(c.key, k) == 0; }
+    int checks = 0;
+    bool holds(Cell* c, elem::Key k) { checks++; return elem::compare(c.key, k) == 0; }
 }
 
 module int_ord {
@@ -563,12 +570,65 @@ module int_ord {
 
 module int_cell = cell(int_ord);
 
-bool is_five(int_cell::Cell* c) {
-    return int_cell::holds(c, 5);      // fine: its `Key` is `int`
+int peek(int_cell::Cell* c) { return c.key + int_cell::checks; }    // fine
+```
+
+With `: CellOf<Key = elem::Key>` after the parameters, they see only what `CellOf` lists:
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    bool holds(Cell* c, Key k);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key> {
+    type Cell = struct { elem::Key key; };
+    int checks = 0;
+    bool holds(Cell* c, elem::Key k) { checks++; return elem::compare(c.key, k) == 0; }
+}
+
+module int_ord {
+    type Key = int;
+    int compare(int a, int b) { return a - b; }
+}
+
+module int_cell = cell(int_ord);
+
+bool is_five(int_cell::Cell* c) { return int_cell::holds(c, 5); }   // fine
+int peek(int_cell::Cell* c) { return c.key; }                       // error: what is in a `Cell` is not known
+int count() { return int_cell::checks; }                            // error: `checks` is not in `CellOf`
+```
+
+So `int_cell` is what it would be if `cell` were written out for `int_ord` by hand:
+
+```c
+module type CellOf {
+    type Key;
+    type Cell;
+    bool holds(Cell* c, Key k);
+}
+
+module int_ord {
+    type Key = int;
+    int compare(int a, int b) { return a - b; }
+}
+
+module int_cell : CellOf<Key = int> {
+    type Cell = struct { int key; };
+    int checks = 0;
+    bool holds(Cell* c, int k) { checks++; return int_ord::compare(c.key, k) == 0; }
 }
 ```
 
-`Cell_of<Key = elem::Key>` is `Cell_of` with its abstract type `Key` made equal to `elem::Key`. With `: Cell_of` alone, `int_cell::Key` would be a type that nobody outside knows, and `holds(c, 5)` an error. It does the job of OCaml's `with type`, in the syntax of Rust's `Iterator<Item = u32>`, because a reader of C has seen the angle brackets and not `with type`.
+The module type can use the parameters, as `elem::Key` does above. `Key` has to be given there. With `: CellOf` alone, `int_cell::Key` would be hidden, and `holds(c, 5)` an error, as nobody outside would know that `5` is a `Key`. `Cell` is left out on purpose, so it stays hidden.
+
+It does the job of OCaml's `with type`, in the syntax of Rust's `Iterator<Item = u32>`, because a reader of C has seen the angle brackets and not `with type`.
 
 A module type can also be written in place, which is OCaml's `sig ... end`: `module cell(elem : { type Key; int compare(Key a, Key b); })`. This saves a name that is used once.
 
@@ -583,12 +643,12 @@ module type Ord {
     int compare(Key a, Key b);
 }
 
-module type Max_of {
+module type MaxOf {
     type Key;
     Key max(Key a, Key b);
 }
 
-module max(elem : Ord) : Max_of<Key = elem::Key>;
+module max(elem : Ord) : MaxOf<Key = elem::Key>;
 ```
 ```c
 // coll.clm
@@ -658,7 +718,7 @@ module type Output {
     int puts(const char* text);
 }
 
-module type C_output {
+module type COutput {
     extern int puts(const char* text);
 }
 
@@ -672,11 +732,11 @@ module silent {
 
 module a : Output = c;            // fine
 module b : Output = silent;       // fine
-module d : C_output = c;          // fine
-module e : C_output = silent;     // error: `puts` is not `extern` in `silent`
+module d : COutput = c;          // fine
+module e : COutput = silent;     // error: `puts` is not `extern` in `silent`
 ```
 
-A caller of `a::puts` need not care which language it is written in, so `Output` takes both. `C_output` promises more: that this is the C function called `puts`. `silent` breaks that promise.
+A caller of `a::puts` need not care which language it is written in, so `Output` takes both. `COutput` promises more: that this is the C function called `puts`. `silent` breaks that promise.
 
 A `.clmi` and its own `.clm` are stricter, and must both have `extern` or both not:
 
@@ -769,8 +829,8 @@ module tcp = #include "net/tcp";
 module net = #include "net";
 module tcp = net::tcp;           // `tcp::connect` and `net::tcp::connect` are one function
 
-module type Int_stack { void push(int x); }
-module type Stack = Int_stack;   // `Stack` and `Int_stack` are one module type
+module type IntStack { void push(int x); }
+module type Stack = IntStack;   // `Stack` and `IntStack` are one module type
 
 int main() { return tcp::connect(80) - net::tcp::connect(80); }
 ```
