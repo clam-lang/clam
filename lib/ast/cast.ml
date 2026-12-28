@@ -6,7 +6,8 @@ let syntax n = (n : _ View.t :> Node.t)
 let span n = Node.span (syntax n)
 let text (t : Token.t) = Token.to_string t.kind
 
-(* The tokens directly in the node are the operator, then perhaps a `;`. *)
+(* The tokens directly in the node are the operator, then perhaps others: the
+   `;` of an assignment, or the `:` of `a ? b : c`. *)
 let operator_span n =
   match Node.tokens (syntax n) with
   | { token; _ } :: _ -> Some token.span
@@ -72,9 +73,22 @@ let stmt_syntax = function
   | Stmt_labeled n -> syntax n
   | Stmt_error n -> syntax n
 
-(* Casts. Every CST kind is classified once, so a new kind is a compile error
-   here rather than a silent [None] in some cast. *)
+(* Casts.
 
+   Each goes through [category], which gives a view of a node for what the node
+   is, whatever the caller is looking for:
+
+     node                                stmt node
+     VarDecl  --category-->  Decl d ---> Some (Stmt_decl d)
+     IfStmt   --category-->  Stmt s ---> Some s
+     EBinary  --category-->  Expr _ ---> None
+
+   Every kind is classified there once, so a new kind is a compile error and not
+   a silent [None] in some cast. The casts then name every category, so a new
+   category is a compile error too. *)
+
+(* What a node is. A [Part] belongs to one kind of node, such as a [ParamList]
+   to a function, and is found by its kind with [of_kind]. *)
 type category =
   | Error_tree of error
   | Decl of decl
