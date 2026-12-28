@@ -1,16 +1,139 @@
 # Language server
 
-`clam-lsp` (`lib/lsp`, `bin/clam-lsp`) serves one editor over standard input and output, with `linol`. It has diagnostics, hover, and going to a declaration, a definition or an implementation, which is the same as the definition. Messages are handled one at a time.
+`clam-lsp` is the program that an editor starts to understand Clam. It shows the errors of the open files, shows the type of a name under the mouse (hover), and goes from a name to its declaration or its definition.
 
-- On every change each open file is checked again with `Driver.analyse`, as any of them can include the one that changed. Nothing is kept from the check before, so C headers are read again too.
-- They are also checked again when a `.clm`, `.clmi` or `.h` changes on disk, unless it is open. A client that can watch files is asked to (`Server.watch_files`), and with any other a change on disk is seen at the next change in the editor. The client decides which directories it watches, which is usually the workspace.
-- `Driver.analyse` checks one `.clm` or `.clmi`, and gives what it found even when the file has errors. The driver reads a file that is open in the editor from there and any other from disk, so a file need not be saved.
-- Only a file's own diagnostics are published for it. A failure outside the language is one at the start of the file. So is an exception, which is a mistake in the compiler: it is logged, and the other files are still checked.
-- `Cursor` finds what the name at an offset stands for: a name declared in a function (`Resolve.definition`), one declared at the top level (`Declarations`), or a path. `Resolve` has the paths in functions and initializers, and `Modules.lookup` finds the types in declarations at the top level. `Modules.modules_along` gives the modules that a path goes through. Anywhere in `module m = #include "m";` stands for the module, and so does the last name in `module m = a::b;`.
-- `Declarations` finds the names at a file's top level by symbol, since a `Modules.t` has no positions.
-- A declaration is looked for in the interfaces first, and a definition in the code. A check reads only the interfaces of other modules, so `Document.implementation` analyses the `.clm` of one when a definition in it is asked for. A module's symbols are numbered the same each time it is read, so the symbol is found there by its id. What the `.clm` does not have, as a type with a body in the `.clmi`, is defined in the `.clmi`.
-- What a C header declares is found in `header_places` of the analysis, and a module of C headers goes to each header it names (`Modules.header_files`). A place there is an offset, so `Definition` reads the header to find the line. It gives the start of the name only, as a macro can declare a name that is not written there.
-- A place is given by the URI that the client has for its file, if that is open, and otherwise by the URI of the canonical path (`Document.uri_of`).
-- `Text_pos` converts positions, which count bytes if the client offers UTF-8 and otherwise UTF-16 code units.
+It serves one editor over standard input and output, in the Language Server Protocol (LSP). `linol` is the library that reads and writes the messages. They are handled one at a time.
 
-Not there yet: noticing a change on disk to a C header with an extension other than `.h`, members and cases, hover for a type or an enumerator declared in a function, the place of a C name that is not implemented, and options such as `-I` and `-D`.
+```
+editor                         clam-lsp
+-----------------------------  ------------------------------------------
+a file is opened or changed -> check every open file: Driver.analyse
+                                    |
+                            <- the diagnostics of each
+                                    |
+                               keep what each check found
+                                    |
+hover, or go to, at a place -> what is the name there?    Cursor
+                                    |
+                            <- its type, or its place     Hover, Definition
+```
+
+## A session
+
+These are three files. Only `main.clm` is open in the editor:
+
+```c
+// shape.clmi
+type Point = struct { int x; int y; };
+int sum(Point* p);
+```
+
+```c
+// shape.clm
+int sum(Point* p) {
+    return p.x + p.y;
+}
+```
+
+```c
+// main.clm
+module shape = #include "shape";
+
+int area(shape::Point* p) {
+    auto copy = *p;
+    return shape::sum(p) + copy.x;
+}
+```
+
+1. The editor opens `main.clm` and sends its text. The server checks it, which also reads `shape.clmi`, and sends back an empty list of diagnostics.
+2. The mouse is over `sum`, on the line with `return`. The editor sends that place, as a line and a character in it, both from 0: line 5, character 19.
+3. The server turns this into an offset in the text, finds the word there, and then what it stands for: the function `sum` of the module `shape`. It answers with `int sum(Point*)`.
+4. The user asks for the declaration of `sum`. The answer is its name in `shape.clmi`.
+5. The user asks for the definition. Now the server reads and checks `shape.clm`, which it did not need before, and the answer is the name there.
+6. The user changes `copy.x` to `copy.z`. The editor sends the change, and the server checks `main.clm` again. It sends one diagnostic, with the place of the `z`:
+
+   ```
+   no member `z` on type `Point`
+   unknown member
+   ```
+
+Asking for an implementation gives the same as asking for the definition.
+
+## Checking
+
+### A change checks every open file again
+
+Any open file can include the one that changed. Nothing is kept from the check before, so C headers are read again too.
+
+### A change on disk counts too, if the editor says so
+
+The files are also checked again when a `.clm`, `.clmi` or `.h` changes on disk, unless it is open. The server asks the editor to watch for these (`watch_files` in `server.ml`).
+
+- The editor decides which directories it watches. That is usually the workspace.
+- An editor that cannot watch files says nothing. Then a change on disk is seen at the next change in the editor.
+
+### A file need not be saved
+
+`Driver.analyse` checks one `.clm` or `.clmi`. It reads a file that is open in the editor from there, and any other from disk. It gives what it found even when the file has errors, as a file that is being written nearly always has some.
+
+### Each file gets only its own diagnostics
+
+An error in an included file is not shown in the one that includes it.
+
+Something can also go wrong outside the language, such as a file that cannot be read. That becomes a diagnostic at the start of the file. So does an exception, which is a mistake in the compiler. It is logged, and the other files are still checked.
+
+## What the name at a place stands for
+
+`Cursor` answers this from what the check found. Where it looks depends on the kind of name:
+
+| The cursor is on | Example | Found in |
+|---|---|---|
+| a name that a function declares | `copy` in `auto copy` | `Resolve.definition` |
+| a name that is declared at the top level | `area` | `Declarations` |
+| a path in a function or an initializer | `shape::sum` | `Resolve.use_at` |
+| a type in a declaration at the top level | `shape::Point` | `Modules.lookup`, or `Modules.lookup_tag` for a tag of C |
+| a module in a path | `shape` in `shape::sum` | `Modules.modules_along` |
+
+In `module shape = #include "shape";` every word stands for the module. In `module m = a::b;` the last name does.
+
+`Declarations` exists because a `Modules.t` has no positions. It goes through the syntax of a file and finds where the name of each symbol is.
+
+## Going to a declaration or a definition
+
+### A declaration is in the interface, a definition in the code
+
+A declaration is looked for in the interfaces first, and a definition in the `.clm` files first.
+
+To check `main.clm`, only the interfaces of other modules are read. So the `.clm` of one is read and checked when a definition in it is asked for (`Document.implementation`). The symbols of a module get the same numbers each time it is read, so `sum` is found there by its id.
+
+The `.clm` does not have everything. `Point` above has its body in `shape.clmi`, so that is where it is defined.
+
+### A C name goes to its header
+
+The check gives the places of what the C headers declare (`header_places`). A module of C headers goes to each header that it names (`Modules.header_files`).
+
+Such a place is an offset, so `Definition` reads the header to find the line. It gives only the start of the name and not its end, as a macro can declare a name that is not written there.
+
+### An open file keeps the editor's name
+
+A place is sent with the URI of its file. If the file is open, this is the URI that the editor has for it. Otherwise it is made from the canonical path, with links followed (`Document.uri_of`).
+
+## Counting characters
+
+The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherwise UTF-16 code units, so the two differ after a character that is not ASCII. `Text_pos` converts between them.
+
+## What is missing
+
+- Noticing a change on disk to a C header with an extension other than `.h`.
+- Members and cases: `x` in `copy.x` stands for nothing.
+- Hover for a type or an enumerator that is declared in a function.
+- The place of a C name that is not implemented.
+- Options such as `-I` and `-D`.
+
+## Where to look
+
+1. `lib/lsp/server.mli` has a session as messages. In `server.ml`, `recheck` is what each change runs.
+2. `lib/lsp/document.mli`: an open file with what its check found.
+3. `lib/lsp/cursor.mli` takes `shape::sum` from a line and a column to its symbol.
+4. `lib/lsp/definition.mli` and `lib/lsp/hover.mli` make the answers.
+5. `analyse` in `lib/driver/driver.mli` does the check.

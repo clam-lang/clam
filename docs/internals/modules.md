@@ -1,54 +1,311 @@
 # Modules
 
-`Modules` turns the declarations of a file into a `Modules.t`: the functions, variables, types and modules its top level names, each with its symbol. It is pure. The driver passes it a function from the name in an `#include` to the module, and that function says when there is no such file or when the include would close a cycle.
+`Modules` is the first phase after parsing. It finds which names the top level of a file declares: functions, variables, types, constants, modules and module types. Each gets a symbol, which says which definition it is, whatever name it is used by. The result is a `Modules.t`.
 
-- `of_interface` reads a `.clmi`. `of_implementation` reads a `.clm`, starting from the module its interface gave, if it has one.
-- Function bodies are not read. The driver uses `of_implementation` for an included module with no `.clmi`, and no error in its bodies is reported there.
-- A `Modules.t` has no links to a syntax tree.
+```
+ syntax of a .clmi or .clm        what the driver finds
+ (Ast.file)                       for each #include
+              \                      /
+               \                    /
+             of_interface, for a .clmi
+             of_implementation, for a .clm
+                  /             \
+          Modules.t              diagnostics
+          /        \
+     Resolve      Interface
+```
 
-## Symbols
+Function bodies are not read. A `Modules.t` has no links to a syntax tree.
 
-A `Symbol.t` is a module and an index in it. The module is identified by the path of its file with links followed and no extension. Indexes are given in the order names are declared, the interface first. A function the interface declares keeps that symbol when the `.clm` defines it, so the module and those that include it agree without the second reading the `.clm`. `Resolve` numbers a module's locals after its top level.
+## Two modules, step by step
 
-## Definitions owed
+```c
+// shape.clmi
+type Point = struct { int x; int y; };
+int area(Point corner);
+```
 
-An entity is `Complete` or `Needs_definition`. A function declared without a body needs one, and so does everything a `.clmi` declares, except with `extern`. What is still owed at the end of the `.clm` is an error.
+```c
+// shape.clm
+int area(Point corner) {
+    return corner.x * corner.y;
+}
+int hidden() {
+    return 1;
+}
+```
 
-A name is `extern` in every declaration of it or in none, and in both the `.clmi` and the `.clm`. A module that sees only the `.clmi` would otherwise link against the wrong symbol. One with a body or an initializer is reported here too, and still counts as only a declaration.
+```c
+// main.clm
+module shape = #include "shape";
+module s = shape;
+using shape::Point;
 
-Two definitions of a name are an error, and so are two declarations of one variable. C23 allows `int x; int x;` at file scope as tentative definitions. Two declarations of one type are an error too, as in OCaml. `type N;` declares an abstract type and is only for a `.clmi`.
+int area(int side) {
+    return side * side;
+}
 
-## `using`
+int main() {
+    Point corner = { 3, 4 };
+    return s::area(corner) + area(2);
+}
+```
 
-`used` is what the `using`s of a file bring in: the names given one by one, and the modules opened whole, which are searched only when a name is looked up.
-- They are read together with the modules (see below), once the functions, variables and types of the file are known, as a name given by a `using` clashes with any of them.
-- They are kept in the `Modules.t` for its own file. `find` does not see them, so neither does a path from another module.
-- `lookup` looks in what the module declares, then the names given one by one, then the modules opened whole, then the prelude.
-- The macros of a C header that cannot be used are kept apart, in `unusable_macros`. They are looked at only when a name was not found, for an error that says why (`explained`).
-- All headers are modules with one id, so two of them are compared as values and what they declare by symbol.
-- When a module opened whole was not found, a name that is not in scope is not reported, as it could have been in that module.
+**1. The functions, variables and types of `main.clm`.** They get symbols in the order they are declared: `area#0` and `main#1`. A symbol is a module and an index in it, so this `area` is `area#0` of `main`.
 
-## Modules and aliases
+**2. The `#include`.** The driver reads `shape.clmi` for it, with this same phase. That gives a module with `Point#0` and `area#1`. The name `shape` in `main` is bound to it.
 
-`read` goes through the declarations twice: first for functions, variables and types, whose order does not matter, and then for modules and `using`s, in order (`module_or_using`). The path of a `using` or of an alias (`module_of_path`) is looked up with what the second pass has reached, so it sees only what is above it and cannot lead back to itself.
+**3. The alias.** `module s = shape;` binds `s` to the same module.
 
-- An alias binds its name to the `Modules.t` that the path leads to. Nothing after this phase knows that there was an alias: what is named through it has the symbols of the module itself.
-- `module_names` has where the file first gives each name that a module can have, by a module declaration or by `using m::name`. A path that starts with one of these before it is declared is an error (`declared_below`), also where a module opened whole has the name, which would otherwise mean one module in the path and another in the rest of the file. The names of `using m::name` count even if they turn out not to be modules.
-- `lookup`, for everything else, uses the finished `Modules.t`, so a function can use an alias that is declared below it.
+**4. The `using`.** `Point` is noted as a name that this file can use alone. It stands for `Point#0` of `shape`.
+
+What `main.clm` gives is then:
+
+```
+ declares    area   -> area#0 of main
+             main   -> main#1 of main
+ modules     shape  -> the module shape { Point#0, area#1 }
+             s      -> the same one
+ used        Point  -> Point#0 of shape          only for this file
+```
+
+**5. The bodies**, which are for the next phase. `Resolve` finds `area#1` of `shape` for `s::area`, and `area#0` of `main` for `area`. The generated Core has both (from `clamc --emit-core`, where only the start is shown):
+
+```
+type Point = struct { int; int; };
+
+import int shape::area#1(Point);
+
+int main::area#0(int side) {
+  int %1 = side * side;
+  return %1;
+}
+```
+
+`main` was compiled without looking at `shape.clm`. So `hidden` does not exist for it:
+
+```c
+module shape = #include "shape";
+int main() {
+    return shape::hidden();
+}
+```
+
+```
+error: cannot find `hidden` in module `shape`
+    ┌─ main.clm:3:19
+  3 │      return shape::hidden();
+    │                    ^^^^^^ not found in `shape`
+```
+
+## The driver reads the files
+
+This phase is pure. The driver passes it a function from the name in an `#include` to the module. That function also says when there is no such file, or when the include would close a cycle.
+
+A module with no `.clmi` shows what is in its `.clm`. The driver uses `of_implementation` for one that is included, and no error in its bodies is reported there.
+
+## The definition keeps the symbol of the declaration
+
+`of_implementation` starts from the module that the interface gave, if there is one:
+
+```
+ shape.clmi    Point#0   area#1
+                 |         |
+ shape.clm     Point#0   area#1   hidden#2
+                         now with a definition
+```
+
+So `shape.clm` and the modules that include it agree on what `area` is, though the others never read the `.clm`.
+
+- The module in a symbol is identified by the path of its file, with links followed and no extension. Two paths to one file are one module.
+- Indexes are given in the order that names are declared, the interface first. `Resolve` numbers the locals of a module after its top level.
+
+## What is declared must be defined
+
+Each name is `Complete` or `Needs_definition`. What still needs a definition at the end of the `.clm` is an error.
+
+| Declaration | In a `.clmi` | In a `.clm` |
+|---|---|---|
+| `int area(int side);` | needs a definition | needs a definition |
+| `int count;` | needs a definition | complete, but `Check` rejects it without an initializer |
+| `type Canvas;`, an abstract type | needs a definition | an error |
+| `type Id = int;` | complete | complete |
+| `extern int putchar(int c);` | complete, as C has it | complete |
+
+With `int blank(int n);` in `main.clmi`, and no `blank` in `main.clm`:
+
+```
+error: missing definition of `blank`, a function that the module's interface declares
+    = in main.clm
+```
+
+## A name is `extern` everywhere or nowhere
+
+This holds for all of its declarations, and for the `.clmi` and the `.clm` together. A module that sees only the `.clmi` would otherwise link against the wrong symbol: an `extern` name is the linker's name itself, and any other has the module in it.
+
+An `extern` with a body or an initializer is reported here too. It still counts as only a declaration.
+
+## What can be declared twice
+
+| Declared twice in a file | |
+|---|---|
+| a function, with one body or none | allowed |
+| a function with two bodies | an error |
+| a variable | an error. C23 allows `int x; int x;` at file scope, as tentative definitions |
+| a type | an error, as in OCaml |
+
+The interface and the `.clm` can both declare a function or a variable, as one declares it and the other defines it. A type that the interface already defines cannot be defined again.
+
+## Modules and `using`s are read in order, and the rest is not
+
+The declarations of a file are gone through twice:
+
+```
+ type Point = shape::Point;           first
+ module shape = #include "shape";     second
+ using shape::area;                   second
+ int twice(Point p) {                 first
+     return 2 * area(p);
+ }
+```
+
+The first time is for functions, variables and types, whose order does not matter. The second is for modules, module types and `using`s, one after another. It comes second because a name given by a `using` can clash with any function, variable or type of the file.
+
+The path in a `using` or an alias is looked up with what the second pass has reached. So it sees only what is above it, and cannot lead back to itself:
+
+```c
+module s = shape;
+module shape = #include "shape";
+```
+
+```
+error: `shape` is used before it is declared
+    ┌─ main.clm:1:12
+  1 │  module s = shape;
+    │             ^^^^^ used before its declaration
+  2 │  module shape = #include "shape";
+    │         ----- `shape` declared here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the declaration of `shape` above this
+```
+
+To say this, the phase first collects where the file gives each name that a module can have (`first_named`): by a module declaration, or by `using m::name`.
+
+- The error is there also if a module that is opened whole has a `shape`. The name would otherwise mean one module in this path and another in the rest of the file.
+- The names of `using m::name` count even if they turn out not to be modules.
+
+Everything else is looked up in the finished `Modules.t`, by `lookup`. So a function can use an alias that is declared below it.
+
+## An alias is the module itself
+
+An alias binds its name to the `Modules.t` that the path leads to. Nothing after this phase knows that there was an alias: what is named through it has the symbols of the module itself.
+
+## A `using` is only for its own file
+
+It is kept in the `Modules.t` (`used`), in two forms: the names that were given one by one, and the modules that were opened whole. `find`, which looks at what a module declares, does not see either. So a path from another module does not see them.
+
+`lookup` goes through these places, and the first that has the name counts:
+
+1. what the module declares
+2. the names given one by one
+3. the modules opened whole, which are searched only when a name is looked up
+4. inside a module type, 1 to 3 again for what is around it
+5. the prelude, which has names such as `size_t`
+
+Two opened modules can both have a name. That is an error only where the name is used. With an `other.clmi` that also declares an `area`:
+
+```c
+module shape = #include "shape";
+module other = #include "other";
+using module shape;
+using module other;
+int f(Point p) { return area(p); }
+```
+
+```
+error: `area` is ambiguous
+    ┌─ main.clm:5:25
+  5 │  int f(Point p) { return area(p); }
+    │                          ^^^^ ambiguous name
+    = note: it is in both `shape` and `other`
+    = help: write its path, or choose one with `using shape::area;`
+```
+
+## All C headers are one module
+
+C has one set of names for all headers, so every module made from headers has the same id. Two such modules can still have different names in them, so they are compared as values, and what they declare is compared by symbol.
+
+Some macros of a header cannot be used. They are kept apart (`unusable_macros`) and looked at only when a name was not found, for an error that says why. With `#define TWICE(x) ((x) * 2)` in `geo.h`:
+
+```c
+module geo = #include "geo.h";
+int f() { return geo::TWICE(3); }
+```
+
+```
+error: cannot use `TWICE`, a macro with parameters
+    ┌─ main.clm:2:23
+  2 │  int f() { return geo::TWICE(3); }
+    │                        ^^^^^ macro with parameters
+    = note: its parameters have no types, so it cannot be imported as a function
+```
 
 ## Module types
 
-A module type is a `Modules.t` too: what a module of it declares. It is read as an interface is, with a scope around it (`around`) for the names of the file, and is in the same second pass as modules, so its path sees only what is above it.
+A module type is a `Modules.t` too: what a module of it declares.
 
-- What it declares has symbols of the file, numbered after those above it. `written` has the module types of a file by their offset, as `Interface` goes through the syntax again to read the types in them.
+```c
+module type Ord {
+    type Key;
+    type Pair = struct { Key* first; Key* second; };
+    int compare(Pair* pair);
+}
+module type Ints = Ord<Key = int>;
+module type Same = Ints;
+```
+
+```
+ Ord     Key#0   Pair#1   compare#2
+ Ints    Key#4   Pair#5   compare#6       3 is the index of the instance
+ Same    is Ints
+```
+
+It is read as an interface is, with a scope around it (`around`) for the names of the file. It is in the same second pass as modules, so its path sees only what is above it.
+
+- What it declares has symbols of the file, numbered after those above it.
+- `written` has the module types of a file by their offset, as `Interface` goes through the syntax again to read the types in them.
 - `S<N = T>` is an instance of `S` (`instantiate`): every name in it has a symbol of its own, and `N` is complete. `Interface` gives each symbol its type, from that of the symbol in `S` that has the same name.
 - The body of a struct or an enum is a type of its own in each instance, so a `Body_id` has the `Instance_id` of the one that it is from. `has_body` tells whether a body is the module type's own.
 - An alias, `module type A = B;`, is the same `Modules.t`.
 
-## Errors
+## A mistake is reported once
 
 A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error.
 
+When a module that is opened whole was not found, a name that is not in scope is not reported, as it could have been in that module. This program has one error, for `gone`:
+
+```c
+module gone = #include "gone";
+using module gone;
+int f() { return anything(gone::x); }
+```
+
+```
+error: cannot find `gone.clmi` or `gone.clm`
+    ┌─ main.clm:1:15
+  1 │  module gone = #include "gone";
+    │                ^^^^^^^^^^^^^^^ module not found
+```
+
 ## Not implemented
 
-What is still to come (`architecture.md`, "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.
+What is still to come ([architecture.md](architecture.md), "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.
+
+## Where to look
+
+1. `lib/symbol/symbol.mli`: what a symbol is.
+2. `lib/modules/modules_intf.ml`: the result, and how a path is looked up. `modules.mli` only includes it.
+3. `declarations` in `lib/modules/modules.ml`: the two passes.
+4. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes.
+5. `module_of_path` and `declared_below`: the paths that see only what is above them.
+6. `include_` in `lib/driver/driver.ml`: how the files are found.

@@ -1,41 +1,233 @@
 # C headers
 
-`C_headers.import` gives the module of an `#include` of C headers. libclang does the reading. `Clang` is the binding to it and the only library that knows of it, written with `ctypes`.
+A Clam module can include C headers and use what they declare. `C_headers.import` makes a module of them, with a Clam symbol and a Clam type for each declaration.
 
-- The driver asks `cc` for the directories it looks in, so that the headers are the ones the C compiler would use.
-- `-I` directories come before those. The macros of `-D` are `#define` lines before the first header, in what is read and in the C of a module.
-- The headers are read as one file that does not exist, in the directory of the including file. Those of an import with the same names and directory as an earlier one are not read again: `C_headers.t` keeps the module of each. So a module that includes many others, each with the same headers, reads them once.
-- Every declaration is in the module `Module_id.c`, whichever import it came from. `C_headers.t` keeps the index of each: a function, a variable or a tag by its name, a typedef by its name and its type, a struct with no tag by the place of its body, or by what it is inside of and which of the types there it is. A macro can declare several in one place. The place has the path of the file with links followed, as a header can be included by several paths.
-- What two imports declare differently is an error in the second.
-- `C_headers.places` has where each symbol is first declared, and where it is defined if the headers have that, for the language server (`locate`). A macro that is only another name goes to what it names, so `stdout` goes to `__stdoutp` on macOS.
+Clang reads the headers, through its library libclang. The bodies of functions and the macros are not translated: the C that we generate includes the same headers and uses their names.
+
+```
+point.h
+   |
+   |  Clang: reads C
+   v
+clang's tree of declarations, and what clang says about each macro
+   |
+   |  C_headers.import
+   v
+the module `geo`: symbols, types and the values of constants
+   |
+   |  check, lower, C_backend
+   v
+C that includes point.h and calls distance(...)
+```
+
+## A small header
+
+This is `point.h`. It has a struct, a function, a macro, and a function with a type that Clam does not have yet:
+
+```c
+struct point { int x; int y; };
+int distance(struct point from, struct point to);
+#define LIMIT (3 + 4)
+double _Complex rotate(double _Complex z);
+```
+
+This program uses it:
+
+```c
+// main.clm
+module geo = #include "point.h";
+
+int main() {
+    struct geo::point origin = { 0, 0 };
+    struct geo::point p = { 3, 4 };
+    return geo::distance(origin, p) + geo::LIMIT;
+}
+```
+
+### 1. Find the headers
+
+The driver asks `cc` for the directories that it looks in. So the headers are the ones that the C compiler would use. The directories of `-I` come before those.
+
+### 2. Read the declarations
+
+Clang reads a file that does not exist, with only this in it:
+
+```c
+#include "point.h"
+```
+
+It is read as if it were in the directory of `main.clm`, so that clang finds `point.h` there. If an import has several headers, they are all in this one file. The result has the declarations, and the names of the macros.
+
+### 3. Ask about the macros
+
+`LIMIT` is only a word that is replaced by a text, and has no type. So clang reads the header a second time, with some lines after it that use the macro. This is the first of them:
+
+```c
+void clam_value_0(void) { __auto_type value = (LIMIT); }
+```
+
+Clang gives `value` the type `int` and works out that it is 7. "How a macro gets a type", below, has the other lines.
+
+### 4. Make the module
+
+| In the header | In the module `geo` |
+|---|---|
+| `struct point` | a tag, for a struct with the members `int x` and `int y` |
+| `distance` | a function: `int(struct point, struct point)` |
+| `LIMIT` | a constant: the `int` 7 |
+| `rotate` | `Not_implemented` |
+
+`rotate` is no error as long as nothing uses it. Otherwise hardly any header of the system could be included. This program uses it:
+
+```c
+// bad.clm
+module geo = #include "point.h";
+
+int main() {
+    geo::rotate(1.0);
+    return 0;
+}
+```
+
+```
+error: `rotate`, which uses the C type `_Complex double`, is not implemented yet
+    ┌─ bad.clm:5:10
+  5 │      geo::rotate(1.0);
+    │           ^^^^^^
+```
+
+### 5. Use it
+
+These are the last lines of `main` in Core. `LIMIT` is its value, and `distance` is a function of a header:
+
+```
+int %2 = header::distance(origin, p);
+int %3 = %2 + 7;
+return %3;
+```
+
+The C includes `point.h` and calls `distance`. "The C that we generate", below, has the details.
+
+## What imports share
+
+### All headers declare one set of names
+
+In a C program, `printf` is one function, however many files include `<stdio.h>`. So every declaration is in one module, `Module_id.c`, whichever import it came from.
+
+A `C_headers.t` has what the imports of one compiled module share. It gives each declaration a number, by what makes it the same one in two imports:
+
+| Declaration | It is the same one if it has the same |
+|---|---|
+| a function, a variable | name |
+| a struct or a union with a tag | tag |
+| a typedef, an enum with a tag | name and type |
+| a constant | name, type and value |
+| a struct with no tag | place of its body, and name that a typedef gives it |
+| a struct with no tag, inside another | struct around it, and position there |
+| a `static` function or variable, or a macro that is evaluated | name and list of headers |
+
+- The place of a body has the path of the file with links followed, as a header can be included by several paths.
+- The place alone is not enough, as a macro can declare several structs in one place.
+- A function, a variable or a struct with a tag that two imports declare differently is an error in the second.
+- A typedef, an enum or a constant that differs is no error. Each import has its own, so with `typedef int num;` in one header and `typedef long num;` in another, `a::num` is an `int` and `b::num` a `long`.
+
+### The same headers are not read twice
+
+A `C_headers.t` keeps the module of each import. One with the same names and the same directory as an earlier one gets that module. So a module that includes many others, each with the same headers, reads them once.
+
+### One import can complete the struct of another
+
+All imports share the bodies of structs. Say one header has only `struct point;`, and another has its members. The type is then complete for every module that is read after the second header.
+
+### Every import has the same `-D` macros
+
+They are `#define` lines before the first header, both in what clang reads and in the C of a module.
 
 ## Types
 
-- A pointer is `T*?` unless it is marked `_Nonnull`.
-- `const`, `volatile` and `restrict` are kept as the header has them (`qualifiers`). Those of a parameter itself are not in the type of its function, so `char *restrict` in `strcpy` takes any `char*?`.
-- libclang gives a parameter the type it is written with, so `parameter` has an array or a function be a pointer.
-- A struct is a `Ty.Struct` and a union a `Ty.Union`. Either has a body when each member can be used and is where C puts it with some `#pragma pack`, or none (`packing_of`). `has_layout` works out where that is, bit-fields too, and compares it with what clang says, so any other attribute that moves a member leaves the type with no body. One with no body can still be pointed to (`Elaborate.incomplete`). An anonymous member is a `Ty.member` with no name.
-- All imports share the bodies, so a struct that one header only declares is complete for every module read after another header has given its members.
-- A pointer to a function takes and returns structs that need not be complete, so a struct can have a pointer to a function that takes the struct itself.
-- `Modules.t` keeps tags apart from other names, for `struct m::name`. As in C, one declared inside a struct is in the same scope as the struct, as are the enumerators there. An enum is the integer type that clang gives it (`integer_of_enum`), which is unsigned for one with no negative enumerator and no written type. Its enumerators can have another (`integer_of_enumerator`): those of `enum { A, B }` are `int`, as in C.
-- A name whose type is not implemented is in the module as `Not_implemented`, and only a use of it is an error.
+### A pointer can be null unless the header says otherwise
 
-## Macros
+A `T*` of C is a `T*?`. It is a `T*` only if it is marked `_Nonnull`.
 
-`#define LIMIT (3 + 4)` says only that a word is replaced by some text. To use `own::LIMIT`, the checker needs its type, and its value if it is a constant. Finding them means parsing the text as C and checking its types, and clang does that, not us.
+### Qualifiers are kept, except those of a parameter itself
 
-libclang has no call for the type or the value of a macro. The preprocessor has replaced every macro before clang builds a tree, and a definition is listed with only its name and its tokens. So we write C that uses the macro, have clang read it, and ask about that. Such a piece of C is a **probe**. No probe is ever compiled or run.
+`const`, `volatile` and `restrict` are as the header has them. Those of a parameter itself are not in the type of its function. So `char *restrict` in `strcpy` takes any `char*?`.
 
-### The two readings
+Libclang gives a parameter the type that it is written with. C has an array or a function there be a pointer, so `parameter` in `c_headers.ml` makes one of it.
 
-1. `import` reads the headers alone. Their declarations come from this one, and the names of the macros without parameters (`macros_of`). A macro whose brackets do not match, as `#define BEGIN {`, has no probes, and neither has one that uses such a macro (`unbalanced`), as they would take in every line after them.
-2. `second_reading` reads the headers again with the probes after them (`probes_of`), one set for each macro. Each probe is a function on a line of its own.
+### A struct has a body only if we can write one with its layout
 
-A probe answers in one of two ways. Some have a tree to look at, for a type or a value. For most, all that matters is whether the line has an error. `valid_functions` keeps the probes that have none, as `import.valid`.
+The generated C has a struct of its own for `struct point`, with the same members. The two must have the same layout. So a struct or a union gets a body only if
 
-### An example
+- each of its members can be used, and
+- each member is where C puts it with some `#pragma pack`, or with none.
+
+`has_layout` works out where each member goes, bit-fields too, and compares that with what clang says. In bits:
+
+```
+struct { char c; int n; }
+
+no packing     | c |  padding   |       n       |       size 64
+               0   8            32              64
+
+pack(1)        | c |       n       |                    size 40
+               0   8               40
+```
+
+Any other attribute that moves a member leaves the type with no body. It can still be pointed to. Where a size is needed, `Elaborate.incomplete` gives the error.
+
+A struct is a `Ty.Struct` and a union a `Ty.Union`. An anonymous member is a `Ty.member` with no name.
+
+### A pointer to a function can take a struct that is not complete
+
+So a struct can have a pointer to a function that takes the struct itself:
 
 ```c
+struct node { int (*visit)(struct node); };
+```
+
+### Tags are apart from other names
+
+`struct geo::point` looks among the tags and `geo::point` does not, as in C. `Modules.t` keeps the two apart.
+
+A tag that is declared inside a struct is in the same scope as the struct, and so are the enumerators there. That is also as in C.
+
+### An enum is an integer
+
+It is the integer type that clang gives it (`integer_of_enum`). That is unsigned for one with no negative enumerator and no written type.
+
+The enumerators can have another type (`integer_of_enumerator`): those of `enum { A, B }` are `int`, as in C.
+
+## How a macro gets a type
+
+`#define LIMIT (3 + 4)` says only that a word is replaced by some text. To use `geo::LIMIT`, the checker needs its type, and its value if it is a constant. Finding them means parsing the text as C and checking its types, and clang does that, not us.
+
+Libclang has no call for the type or the value of a macro. The preprocessor has replaced every macro before clang builds a tree, and a definition is listed with only its name and its tokens.
+
+So we write C that uses the macro, have clang read it, and ask about that. Such a piece of C is a **probe**. No probe is ever compiled or run.
+
+### The headers are read twice
+
+```
+headers ----------- first reading ---> declarations, and names of macros
+                                                         |
+                                             probes for each macro
+                                                         |
+headers + probes -- second reading --> which probes have no error,
+                                       and their types and values
+```
+
+1. The first reading is of the headers alone. The declarations come from this one, and the names of the macros without parameters (`macros_of`).
+2. The second is of the headers with the probes after them, one set for each macro (`second_reading`, `probes_of`). Each probe is a function on a line of its own, so the line of an error says which probe it is in.
+
+Some probes have a tree to look at, for a type or a value. For most, all that matters is whether the line has an error. `valid_functions` keeps the probes that have none, as `import.valid`.
+
+A macro whose brackets do not match, as `#define BEGIN {`, does not get these probes, as they would take in every line after them. Neither does one that uses such a macro (`unbalanced`).
+
+### An example with an effect
+
+```c
+static int ticks;
 static int tick(void) { return ++ticks; }
 #define SUM (1 + 2)
 #define TICK (tick(), 3)
@@ -47,7 +239,7 @@ The first probe declares a variable whose type is that of its initializer:
 void clam_value_0(void) { __auto_type value = (TICK); }
 ```
 
-Clang gives this tree:
+This is clang's tree for it. The statements around `value`, the conversions, the second pair of parentheses and the name below `CallExpr` are left out:
 
 ```
 FunctionDecl 'clam_value_0'
@@ -60,13 +252,19 @@ FunctionDecl 'clam_value_0'
 
 `variable_inside` finds the `VarDecl`. Its type is the type of the macro, and `clang_Cursor_Evaluate` gives its value, 3. If the line has an error, as for `#define T int`, the macro is no expression and is left out.
 
-The value is not enough. Clang folds what it can, and to fold `a, b` it needs only `b`, so `TICK` and `SUM` both give 3 and nothing says that a call was skipped. The second probe asks whether C takes the macro for a constant, which the initializer of a `static` variable must be:
+The value is not enough. Clang folds what it can, and to fold `a, b` it needs only `b`. So `TICK` and `SUM` both give 3, and nothing says that a call was skipped.
+
+The second probe asks whether C takes the macro for a constant, which the initializer of a `static` variable must be:
 
 ```c
 void clam_constant_0(void) { static __auto_type value = (TICK); }
 ```
 
-This is an error for `TICK` and not for `SUM`. So `SUM` is the constant 3, and `TICK` is an expression that is evaluated at each use.
+```
+error: initializer element is not a compile-time constant
+```
+
+There is no such error for `SUM`. So `SUM` is the constant 3, and `TICK` is an expression that is evaluated at each use.
 
 ### The probes
 
@@ -82,21 +280,40 @@ This is an error for `TICK` and not for `SUM`. So `SUM` is the constant 3, and `
 | `void clam_outside_0(typeof((M))* value);` | an error: it means something only inside a function |
 | `void clam_defined_M(void);` between `#ifdef M` and `#endif` | there: the headers do not `#undef` it. This is the only one for a macro with parameters or with brackets that do not match. |
 
-`clam_elsewhere` and `clam_outside` are for `__LINE__` and `__func__`, which would give the line and the name of a probe. `__LINE__`, `__FILE__` and `__COUNTER__` are gone from an expansion, so two expansions in different places are compared. `__func__` is no macro and is still in the text, but `-Werror=predefined-identifier-outside-function` makes it an error outside of a function. `__BASE_FILE__` is not found, as `#line` does not change it.
+`clam_constant_0` alone would nearly do in place of `clam_value_0`: in the headers of the system, the result is the same without the latter. But then a macro with `__func__` in a call is not told from one that is no expression, and its error would not say why.
 
-`clam_constant_0` alone would nearly do in place of `clam_value_0`: in the headers of the system, the result is the same without the second. But then a macro with `__func__` in a call is not told from one that is no expression, and its error would not say why.
+### A macro that depends on its place is found by comparing
+
+`__LINE__` and `__func__` in a macro would give the line and the name of a probe. Two probes find such macros (`depends_on_place`):
+
+- `clam_elsewhere` is for `__LINE__`, `__FILE__` and `__COUNTER__`. These are gone from an expansion, so two expansions in different places are compared.
+- `clam_outside` is for `__func__`. It is no macro and is still in the text, but `-Werror=predefined-identifier-outside-function` makes it an error outside of a function.
+
+**Trap:** `__BASE_FILE__` is not found, as `#line` does not change it.
 
 ### What a macro becomes
 
-`macro` decides, in this order:
+`macro` takes the first row that fits:
 
-1. `clam_value` is not valid: it is left out.
-2. The initializer is only the name of a function or a variable, as for `stdout` on macOS: it is another name for that.
-3. It depends on where it is used (`depends_on_place`): `Not_implemented`.
-4. It has a value (`macro_constant`): a constant. For a number, `clam_constant` must be valid too.
-5. Otherwise it is an `Interface.Expression` (`macro_expression`): a place if `clam_place` is valid, a value if `clam_result` is, and `Not_implemented` if neither is.
+| | Example | What it becomes |
+|---|---|---|
+| 1. `clam_value` is not valid | `#define T int` | left out |
+| 2. it is only the name of a function or a variable | `#define COUNTER ticks` | another name for that |
+| 3. it depends on where it is used | `#define HERE __LINE__` | `Not_implemented` |
+| 4. it has a value (`macro_constant`) | `#define SUM (1 + 2)` | a constant |
+| 5. `clam_place` is valid | `#define PLACE (*where())` | an `Interface.Expression` that is a place |
+| 6. `clam_result` is valid | `#define TICK (tick(), 3)` | an `Interface.Expression` that is a value |
+| 7. neither is | | `Not_implemented` |
 
-A macro that is left out, or that has parameters, is one of the `unusable_macros` of the module, with the reason. `Modules` looks there only when nothing has the name, so that the error can say more than that it was not found. Such a macro never hides a function of the same name, or makes a name ambiguous.
+- `stdout` on macOS is an example of row 2.
+- For a number, row 4 needs a valid `clam_constant` too.
+- A `long double` is never a constant, as libclang gives its value as a `double`, which may not have it.
+
+### A macro that is left out does not hide a function
+
+Such a macro, and one that has parameters, is one of the `unusable_macros` of the module, with the reason. `Modules` looks there only when nothing has the name, so that the error can say more than that it was not found.
+
+So it never hides a function of the same name, or makes a name ambiguous. A macro that can be used does hide the function, as in C.
 
 ### The calls of libclang
 
@@ -113,19 +330,11 @@ A macro that is left out, or that has parameters, is one of the `unusable_macros
 | get what a name stands for | `referenced` | `clang_getCursorReferenced` |
 | get the value of a variable's initializer | `integer_value`, `floating_value` | `clang_Cursor_Evaluate`, which is null if clang cannot fold it. Then `clang_EvalResult_getKind`, and by the kind `clang_EvalResult_isUnsignedInt` with `clang_EvalResult_getAsUnsigned` or `clang_EvalResult_getAsLongLong`, or `clang_EvalResult_getAsDouble`. |
 
-## Use
+## The C that we generate
 
-The C of a module includes the headers of what it uses (`Core.t` has a `C_include.entity` for each) and names it directly. It declares nothing from a header itself, as that could conflict.
+The C of a module includes the headers of what it uses, and names it directly. Core has the list of it: a `C_include.entity` for each. The C declares nothing from a header itself, as that could conflict.
 
-- An `Expression` is written as the macro's name. Its expansion, and where the `static` functions and variables in it are defined, are only kept to compare (`C_include.meaning`).
-- The checker has an `Expression` be a call, or what the pointer from a call points to, so that it is evaluated once for each use. `Lower` makes a value a `Call` of a `Header_macro`, and takes the address of a place, a `Header_variable`, once. As that can have an effect, `Core_build.can_write` counts it as one.
-- A `_Thread_local` variable is an `Expression` too, since its address is not a constant.
-- What a header defines as `static` is a symbol for each list of headers.
-- When a module uses more than one import, `C_headers.combine` reads their headers together. An error there is the module's, and so is a `static` function or variable that is then defined in another place, or a macro that then has another expansion, or one that uses such a `static` (`changed`).
-
-### The C that we generate
-
-The bodies of functions and the macros of a header are not translated. The generated C includes the header, and only constants and the layouts of structs are copied out of it. With this header:
+Only constants and the layouts of structs are copied out of a header. With this `own.h`:
 
 ```c
 static int ticks;
@@ -140,7 +349,26 @@ void move(struct point* p);
 #define COUNTER ticks
 ```
 
-each use becomes, with shorter names than the real ones:
+and this module:
+
+```c
+// use.clm
+module own = #include "own.h";
+
+int use() {
+    own::tick();
+    int sum = own::SUM;
+    int three = own::TICK;
+    own::PLACE = 5;
+    own::COUNTER = 1;
+    struct own::point p;
+    p = own::origin();
+    own::move(&p);
+    return sum + three;
+}
+```
+
+each use becomes, with shorter names than the real ones and fewer parentheses:
 
 | Clam | C | Why |
 |---|---|---|
@@ -150,22 +378,62 @@ each use becomes, with shorter names than the real ones:
 | `own::PLACE = 5;` | `int* tmp = &(*(int*)&(PLACE)); (*tmp) = 5;` | A place is used through its address, also taken once. |
 | `own::COUNTER` | `(*(int*)&(ticks))` | It is another name for the variable. |
 | `struct own::point p;` | `struct clam_point p;` | A struct of our own with the same layout, as an array in it is a value in Clam. |
-| `own::move(&p);` | `(move)((void*)(&p));` | The two structs are different types in C, so a pointer is cast. |
+| `own::move(&p);` | `struct clam_point* tmp = &p; (move)((void*)tmp);` | The two structs are different types in C, so a pointer is cast. |
 | `p = own::origin();` | `p = *(struct clam_point*)(typeof((origin)())[1]){(origin)()};` | A struct passed or returned by value is read through a pointer to the other type. |
 
-The header is included after `clam.h`. One in quotes is included by its full path if that exists, and one in angle brackets as it was written:
+### The headers come after `clam.h`
+
+A header in quotes is included by its full path if that exists, and one in angle brackets as it was written:
 
 ```c
 #include "clam.h"
+static const char* clam_file = "use.clm";
+# 1 "clam-headers" 1 3
 #if __has_include("/home/me/project/own.h")
 #include "/home/me/project/own.h"
 #else
 #include "own.h"
 #endif
+# 13 "" 2
 ```
+
+The lines that start with `# 1` and `# 13` have the C compiler take what is between them for a header of the system. It reports no warnings there: only the C made here is ours to fix.
 
 A module that uses only constants and types of a header does not include it, as nothing in its C names the header.
 
-## The binding
+### An expression is evaluated once for each use
 
-`ctypes` generates C, so the C compiler checks each function against clang's header. It does not check the callback of `clang_visitChildren`, which is given structs by value: every field of `CXCursor` must be described, even if it is not read.
+The checker has an `Expression` be a call, or for a place what the pointer from a call points to.
+
+- `Lower` makes a value a `Call` of a `Header_macro`.
+- It takes the address of a place, a `Header_variable`, once. That can have an effect, as `where()` can above, so `can_write` in `core_build.ml` counts it as one.
+- A `_Thread_local` variable is an `Expression` too, since its address is not a constant.
+
+In the C, an `Expression` is written as the macro's name. Its expansion is kept only to compare it, and so is where the `static` functions and variables in it are defined (`C_include.meaning`).
+
+### Headers that are fine alone can conflict
+
+Each import is read alone, but a module becomes one C file, where all of them meet. When a module uses more than one import, `C_headers.check_compatible` reads their headers together. These are errors of the module:
+
+- an error that clang finds there
+- a `static` function or variable that is then defined in another place
+- a macro that then has another expansion, or that uses such a `static`
+
+What a header defines as `static` is a symbol for each list of headers, as its meaning can differ from one list to the next.
+
+## For the language server
+
+`C_headers.places` has where each symbol is first declared, and where it is defined if the headers have that (`record_place`). A macro that is only another name goes to what it names, so `stdout` goes to `__stdoutp` on macOS.
+
+## The binding to libclang
+
+`Clang` (`lib/clang`) is the only library that knows of libclang. It is written with `ctypes`, which generates C, so the C compiler checks each function against clang's header.
+
+**Trap:** it does not check the callback of `clang_visitChildren`, which is given structs by value. Every field of `CXCursor` must be described, even if it is not read.
+
+## Where to look
+
+1. `lib/c_headers/c_headers.mli`: what an import gives, and the errors.
+2. `lib/clang/clang.mli`: the tree that clang gives.
+3. `lib/c_headers/c_headers.ml`: `read` does one import from start to end, `probes_of` writes the probes, and `macro` decides what a macro becomes.
+4. `lib/c_include/c_include.mli`: how the C includes the headers.

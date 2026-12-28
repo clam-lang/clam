@@ -1,62 +1,345 @@
 # Architecture
 
-The plan for the whole compiler. Every phase exists, those from `modules` on for the steps that are done only (see "Order of work"). The backend still writes one C file for each module and compiles them together.
+The compiler takes a file of Clam through a row of phases, each of which makes something simpler out of what the one before it made. The last one writes C. This is where to start reading: first one program on its way through all the phases, then what holds for all of them.
+
+```
+              add.clm
+                 |
+   Lexer         v   tokens
+   Parser        v   tree                       is it Clam at all?
+   Modules       v   names of the top level     what does the file declare?
+   Interface     v   their types
+   Resolve       v   names in functions         what does each name stand for?
+   Check         v   typed tree                 do the types fit?
+   Lower         v   Core                       what happens, step by step?
+   C_backend     v   C
+              add.c
+```
+
+## One program through every phase
+
+This is `add.clm`:
+
+```c
+long add(long total, int[] xs, int i) {
+    return total + xs[i];
+}
+```
+
+`int[]` is a slice: a pointer to the first element and a length. Three things happen here that the program does not write out. The index is checked against the length, the `int` is converted to a `long`, and the addition is checked for an overflow. Watch where each of them appears.
+
+### Tokens
+
+The text is cut into words and signs. Each token knows its line, its column and whether a space comes before it. These are the ones of the second line:
+
+```
+2:4  return     2:11 total     2:17 +      2:19 xs
+2:21 [          2:22 i         2:23 ]      2:24 ;
+```
+
+Lines are counted from 1 and columns from 0. Document: [lexer.md](lexer.md). Code: [lib/lexer](../../lib/lexer/lexer.mli).
+
+### Tree
+
+The parser finds the structure. This is the part of the tree for the `return`:
+
+```
+ReturnStmt
+  'return'
+  EBinary
+    EPath
+      Path 'total'
+    '+'
+    EIndex
+      EPath
+        Path 'xs'
+      '['
+      EPath
+        Path 'i'
+      ']'
+  ';'
+```
+
+Every token is still in it, also the brackets and the semicolon. The parser knows nothing about `total` but its spelling. Document: [parser.md](parser.md). Code: [lib/parser](../../lib/parser/parser.mli), with the tree in `lib/cst` and typed views of it in `lib/ast`.
+
+### Names
+
+Each thing that is declared gets a symbol, which is a module and a number. From here on it is known by that and not by its text. `Modules` gives the first number to what the top level declares, here the function `add`. `Resolve` goes on with the parameters and locals, and finds what each use of a name stands for. The numbers on the left are offsets in the file:
+
+```
+14 defines add:total#1
+27 defines add:xs#2
+35 defines add:i#3
+51 uses add:total#1
+59 uses add:xs#2
+62 uses add:i#3
+```
+
+Between the two, `Interface` reads the types of the top level: `add` takes a `long`, an `int[]` and an `int`, and gives a `long`.
+
+| Phase | Document | Code |
+|---|---|---|
+| `Modules` | [modules.md](modules.md) | [lib/modules](../../lib/modules/modules.mli) |
+| `Interface` | [check.md](check.md) | [lib/interface](../../lib/interface/interface.mli) |
+| `Resolve` | [resolve.md](resolve.md) | [lib/resolve](../../lib/resolve/resolve.mli) |
+
+### Typed tree
+
+The check gives every expression a type, and puts in what the program leaves out:
+
+```
+Return
+  Arith Add : long
+    |-- lhs   Load (Variable total) : long
+    +-- rhs   Convert : long                not in the program
+                Load : int
+                  Element
+                    |-- base    In_slice
+                    |             Load (Variable xs) : int[]
+                    +-- index   Load (Variable i) : int
+```
+
+The `Convert` is the conversion from `int` to `long`. `In_slice` says that what is indexed has a length, so the index has to be checked. Document: [check.md](check.md). Code: [lib/check](../../lib/check/check.mli), with the tree in [lib/typed](../../lib/typed/typed.ml).
+
+### Core
+
+The tree becomes a list of steps, in the order in which they happen. This is what `clamc --emit-core add.clm` prints:
+
+```
+long add(long total, int[] xs, int i) {
+  unsigned long %3 = #check_index(i, xs.len);
+  long %4 = (long)xs.ptr[%3];
+  long %5 = total + %4;
+  return %5;
+}
+```
+
+The check of the index is now a step of its own. A name with a `%` is a temporary, which holds the result of one step. Document: [lower.md](lower.md). Code: [lib/lower](../../lib/lower/lower.mli), with Core in [lib/core](../../lib/core/core.ml).
+
+### C
+
+Each step becomes a line of C. This is what `clamc add.clm` prints, without the start of the file, and with the longest lines broken:
+
+```c
+long clam_add_7432e550_add(long clam_0_total, struct clam_slice_int clam_1_xs,
+                           int clam_2_i)
+{
+    unsigned long clam_3_tmp =
+        clam_index_signed(clam_2_i, clam_1_xs.clam_1, 2, 22);
+    long clam_4_tmp = ((long)clam_1_xs.clam_0[clam_3_tmp]);
+    long clam_5_tmp = clam_add_long(clam_0_total, clam_4_tmp, 2, 18);
+    return clam_5_tmp;
+}
+```
+
+A check is a call of a small function in `clam.h`. `2, 22` is the line and the column that it names if it fails. The `7432e550` is made from the path of the file, so it is another one on your machine. Document: [backend.md](backend.md). Code: [lib/c_backend](../../lib/c_backend/c_backend.mli).
+
+### Around the phases
+
+| What | Document | Code |
+|---|---|---|
+| The driver, which reads the files and runs the phases | [backend.md](backend.md) | [lib/driver](../../lib/driver/driver.mli) |
+| C headers that a module includes | [c_headers.md](c_headers.md) | [lib/c_headers](../../lib/c_headers/c_headers.mli) |
+| `clam`, which builds whole programs | [build.md](build.md) | `bin/clam`, [lib/build_plan](../../lib/build_plan/build_plan.mli) |
+| The language server | [lsp.md](lsp.md) | `lib/lsp` |
+
+## The whole plan
+
+One phase does not exist yet, `mono`. These are all of them:
 
 ```
 source -> lex -> parse -> CST/AST
-  -> modules    module-level names, aliases, signatures, functor headers, module switches
+  -> modules    module-level names, aliases, signatures, functor headers,
+                module switches
+  -> interface  the types of what is declared at the top level, which is what
+                other modules may depend on
   -> resolve    names in bodies bound to symbols
-  -> interface  what other modules may depend on
-  -> check      types, coercions, narrowing, inference, members and method calls
+  -> check      types, coercions, narrowing, inference, members, method calls
   -> lower      to Core, a small typed IR, still generic
-  -> mono       ascribed modules replaced by what they are made from, generics and functors instantiated
-  -> backend    one C file per module
-  -> link
+  -> mono       generics and functors instantiated             (not there yet)
+  -> backend    one C file for each module
+  -> link       cc compiles each C file, and links them
 ```
 
-- `modules` comes before `resolve` because resolving `counts::Map` needs the contents of `coll::sorted_map(word_ord)`, and a module switch needs `target::os` evaluated.
-- Backends are pluggable and take monomorphised Core. The first emits C; LLVM is the eventual one. Core does not depend on C: it states what an operation does and does not inherit C's undefined behaviour.
+- `modules` comes before `resolve` because resolving `counts::Map` will need the contents of `coll::sorted_map(word_ord)`, and a module switch needs `target::os` evaluated.
+- Functor headers and module switches are parsed, and `modules` reports them as not implemented.
+
+## Backends can be exchanged
+
+A backend takes Core in which nothing is generic any more. The first one writes C, and LLVM is the eventual one.
+
+So Core does not depend on C. It says itself what each operation does, and does not inherit what C leaves undefined. An addition of two `int`s in Core is one that is checked, whatever the language that it is written in later.
 
 ## Core
 
-Core is structured: blocks, `if`, `loop`, `switch` and `break` to a named block, with mutable locals whose address can be taken. Clam has no `goto`, so this expresses every function. The LLVM backend will emit locals as stack slots and leave SSA to `mem2reg`.
+[lower.md](lower.md) shows how each construct of Clam becomes Core. This is what Core is and why.
 
-- `lower` removes sugar: `for`, `while` and `do` become `loop`, method calls become calls, and coercions and bounds checks are explicit.
-- `defer` bodies are copied to each exit from their scope, innermost first, after a return value is computed. `check` makes the copies, as what is known differs at each exit. Which ones run at an exit is known from the source. If the copies get too big, exits can share one copy and switch on a saved destination.
-- A type is stored in a value or a place only where its parts do not give one: on a null, a global variable, a member and a cast, for example. `Core_type` works out the others, from the value or the place alone. So a backend never has to look a type up, and a stored type can seldom disagree with what it is stored on.
-- `Core_check` checks that these types agree: both sides of a comparison or an assignment, arguments with their parameters, and what is stored on a node with the structs and the imports. It is for mistakes in the compiler, so it runs only with `-fverify-intermediate-code`, a flag of `clamc` and `clam` that clang has for LLVM's code. The test cases are always run with it. It also checks that a local is in scope and is used as it was declared, and that a `Temporary` gets its value once, before it is read, on every path (`flow`), and that nothing points to it. That a `Variable` has a value where it is read is not checked, and neither is that a label is in scope.
-- `Core_text` prints Core for `clamc --emit-core`, the tests of `lower` and the errors of `Core_check`, in Clam's syntax where Clam has the same thing. It prints every block that is in the tree. `%4` is a local that `lower` made, or a variable for the array of a slice, `x%1` is one of several things called `x`, `main::S@38` is one of several types called `S`, `stack::Stack` is an abstract type, and `l2` is a label. `p->a` is exactly `(*p).a`. A value is built with Clam's compound literal: `(int[2]){1, 2}`, and `(int[]){.ptr = p, .len = n}` for a slice. What Clam has no syntax for is written like a macro, as `#check_index(i, 3)` and `#tag(s)`, which no function can be called. `editors/tree-sitter-clam-core` is the grammar of this text. What a module defines is not listed among its imports.
-- There is no control-flow graph. If something needs one (our own optimiser, a native backend, coroutines, lifetime analysis), it is built from Core after `mono`.
+### Control flow is structured
+
+Core has blocks, `if`, `loop`, `switch` and `break` out of a named block. This is a loop that is left early:
+
+```c
+int first_free(int n) {
+    while (n < 100) {
+        if (n % 7 == 0) {
+            break;
+        }
+        n++;
+    }
+    return n;
+}
+```
+
+becomes
+
+```
+int first_free(int n) {
+  l1: loop {
+    bool %3 = n < 100;
+    if (%3) {} else { break l1; }
+    int %5 = n % 7;
+    bool %6 = %5 == 0;
+    if (%6) { break l1; }
+    n = n + 1;
+  }
+  return n;
+}
+```
+
+- Clam has no `goto`, so this is enough for every function.
+- Locals are mutable, and their address can be taken. The LLVM backend will put each in a stack slot, and leave it to LLVM's `mem2reg` to find SSA form.
+- There is no control-flow graph. If something needs one, it is built from Core after `mono`. That could be an optimiser of our own, a native backend, coroutines or an analysis of lifetimes.
+
+### Sugar is gone
+
+`lower` removes what is only a shorter way to write something. `for`, `while` and `do` all become `loop`, and conversions and checks of bounds are steps that can be seen. A method call will become a call, when there are methods.
+
+### A `defer` is copied to each way out
+
+```c
+void done(int n) {
+}
+int f(int n) {
+    defer done(n);
+    if (n > 3) {
+        return 1;
+    }
+    return n;
+}
+```
+
+has two ways out, so the Core of `f` has two calls of `done`:
+
+```
+int f(int n) {
+  bool %3 = n > 3;
+  if (%3) {
+    done(n);
+    return 1;
+  }
+  int %4 = n;
+  done(n);
+  return %4;
+}
+```
+
+- What is deferred runs innermost first, and after the value of the `return` is computed: `%4` is there before the call.
+- Which ones run at an exit is known from the source. `check` makes the copies and not `lower`, as what is known, such as which pointers are not null, differs at each exit.
+- If the copies ever get too big, the exits can share one copy, and switch on a saved destination after it.
+
+### A type is stored only where nothing else gives it
+
+A null, a global variable, a member and a cast say their type. The type of `total + %4` follows from its parts, and [Core_type](../../lib/core_type/core_type.mli) works it out from the value or the place alone.
+
+So a backend never has to look a type up in a table. And a type that is stored can seldom disagree with what it is stored on.
+
+### `Core_check` finds mistakes of the compiler
+
+[Core_check](../../lib/core_check/core_check.mli) goes through finished Core and compares the types: both sides of a comparison or an assignment, arguments with their parameters, and what is stored on a node with the structs and the imports.
+
+No program can cause an error there, so it runs only with `-fverify-intermediate-code`, a flag of `clamc` and `clam`. Clang has a flag of that name for LLVM's code. The test cases are always run with it.
+
+It checks locals too:
+
+| Checked | Not checked |
+|---|---|
+| a local is in scope, and is used as it was declared | a variable of the program has a value where it is read |
+| a temporary gets its value once, before it is read, on every path | the label of a `break` is in scope |
+| nothing points to a temporary | |
+
+### Core has a text
+
+[Core_text](../../lib/core_text/core_text.mli) writes it for `clamc --emit-core`, for the tests of `lower` and for the errors of `Core_check`. Where Clam has the same thing, the text is Clam's. Every block that is in the tree is printed.
+
+| Text | What it is |
+|---|---|
+| `%4` | a local that `lower` made: a temporary, or the array that a slice points to |
+| `x%1` | one of several locals called `x` |
+| `main::S@38` | one of several types called `S`, by the offset of its body |
+| `stack::Stack` | an abstract type |
+| `l2` | a label |
+| `p->a` | exactly `(*p).a` |
+| `(int[2]){1, 2}` | a value made of others, as Clam's compound literal |
+| `(int[]){.ptr = p, .len = n}` | a slice |
+| `#check_index(i, 3)`, `#tag(s)` | what Clam has no syntax for. It is written like a macro, as no function can have such a name. |
+
+What a module defines itself is not listed among its imports. `editors/tree-sitter-clam-core` is the grammar of this text.
 
 ## Order of work
 
 A thin slice goes through every phase to a running program first. Features are then added one at a time, each through every phase and with end-to-end cases.
 
-1. The slice: functions, `int` and `bool`, locals, statements, calls, `extern`, two files joined by `#include` with a `.clmi` for one of them, and the C backend.
-2. Structs and pointers.
-3. Every integer type, with casts.
-4. Arrays and slices.
-5. `const` and string literals.
-6. Abstract types of a `.clmi`. Those of a module type come with functors.
-7. C headers.
-8. Floating types.
-9. Function pointers.
-10. Enums and enum unions.
-11. Module aliases.
-12. Module types and ascription.
-13. Functors, with `mono`. Until step 15 an argument is a module in a file of its own, or an application.
-14. Generics.
-15. Modules written inside a file, `module m { ... }`.
+| Step | What | |
+|---|---|---|
+| 1 | The slice: functions, `int` and `bool`, locals, statements, calls, `extern`, two files joined by `#include` with a `.clmi` for one of them, and the C backend | done |
+| 2 | Structs and pointers | done |
+| 3 | Every integer type, with casts | done |
+| 4 | Arrays and slices | done |
+| 5 | `const` and string literals | done |
+| 6 | Abstract types of a `.clmi`. Those of a module type come with functors. | done |
+| 7 | C headers | done |
+| 8 | Floating types | done |
+| 9 | Function pointers | done |
+| 10 | Enums and enum unions | done |
+| 11 | Module aliases | done |
+| 12 | Module types and ascription | module types are read, and `module m : S = n;` is not implemented |
+| 13 | Functors, with `mono`. Until step 15 an argument is a module in a file of its own, or an application. | |
+| 14 | Generics | |
+| 15 | Modules written inside a file, such as `module m { int x = 1; }` | |
 
 A construct that parses but is not implemented yet is an error that says so. What is missing from the steps that are done, and known bugs, are GitHub issues.
 
-## Command line
+## The programs
 
-There are two programs. `clamc` turns one module into one C file and starts no other program. `clam` finds the modules of a program and has ninja run `clamc` and `cc` on each, and creates packages (see [build.md](build.md)). `clamc` has clang's `-o`, `-fsyntax-only`, `-I` and `-D`, the last two for C headers only. Other flags take clang's name if it has one. The optimisation options, such as `-O2`, are not decided.
+| Program | What it does | What it starts |
+|---|---|---|
+| `clamc` | turns one module into one C file | `cc -E -v`, and only for a module that has to do with C headers |
+| `clam` | finds the modules of a program, and has ninja run `clamc` and `cc` on each. It creates packages too. See [build.md](build.md). | ninja, git, and the program for `clam run` |
+| `clam-lsp` | answers an editor's questions. See [lsp.md](lsp.md). | the same as `clamc` |
 
-## Interfaces
+### `clamc` runs `cc` to find the C headers
 
-The compiler writes no interface files. Compiling a module parses and elaborates the interfaces it includes, directly or indirectly, from source, and reads the bodies of the generic functions and functors it uses.
+`clamc` never has `cc` compile anything. But a module with
 
-- An interface is a plain value with no links to a syntax tree, so that it can be cached in a file later if builds are measurably slow.
-- A module with no `.clmi` has its `.clm` as its interface. A dependent parses the whole file and uses its declarations, without checking its function bodies.
+```c
+module c = #include "<stdlib.h>";
+int f(int n) {
+    return c::abs(n);
+}
+```
+
+needs `stdlib.h`, and only the C compiler knows which directories it looks in. So the driver runs `cc -E -v` on an empty file, reads the list of directories from what it prints, and gives that to libclang, which is a library in `clamc` and reads the header.
+
+This happens at most once in a run. It happens with `-fsyntax-only` too, and also if only an interface that the module includes has C headers. For any other module `cc` is not started, as asking it takes longer than the rest of the compiler does.
+
+### Flags have clang's names
+
+`clamc` has clang's `-o`, `-fsyntax-only`, `-g`, `-I` and `-D`, the last two for C headers only. A new flag takes the name that clang has for the same thing, if it has one. The options for optimisation, such as `-O2`, are not decided.
+
+## The compiler writes no interface files
+
+Say `main.clm` includes `counter`. To compile it, the compiler parses `counter.clmi` from source and reads the types in it, and does the same for each interface that this one includes.
+
+- With no `counter.clmi`, the interface is `counter.clm`. The whole file is parsed and its declarations are used, but the bodies of its functions are not checked.
+- An interface is a plain value with no links to a syntax tree. So it can be kept in a file later, if builds turn out to be slow.
+- When there are generic functions and functors, a module that uses one will read its body too.

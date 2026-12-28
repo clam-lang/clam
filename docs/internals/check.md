@@ -1,72 +1,965 @@
 # Interface and check
 
+These two phases give everything a type. `Interface` reads the declarations at the top level of a file, which is all that another module can know of it. `Check` then goes through the function bodies.
+
+```
+ syntax    names (Modules.t)      types of the modules that are included
+      \        |                  /
+       \       |                 /
+          Interface.read
+               |
+               |  Interface.t: the type of each name at the top level
+               |
+               |      syntax, and the names in bodies (Resolve.t)
+               |     /
+          Check.run
+          /        \
+   Typed.t          diagnostics
+      |
+    Lower
+```
+
+The driver passes `Check` one `Interface.t`, with the module's own types and those of the modules read so far.
+
+A `Typed.t` is still a tree with the shape of the program, but there is no syntax in it. It has symbols instead of names, a type on every expression and a value for every literal.
+
+## One program, from its text to its typed tree
+
+```c
+type Node = struct {
+    int value;
+    Node*? next;
+};
+
+long value_or(Node*? node, int otherwise) {
+    if (node == nullptr) {
+        return otherwise;
+    }
+    return node.value;
+}
+```
+
+A `T*` is never null and a `T*?` can be. So the last line is right only because of the `if` above it.
+
+**1. The names** are found by the phases before. `Node` is a type and `value_or` a function. Each `node` and each `otherwise` in the body is a parameter.
+
+**2. The type `Node`.** `Interface` finds a struct and gives it an id: the place where the `struct` is written. The members are not read yet, as `next` needs `Node`, which has no type before this step is over.
+
+**3. The function.** Its type is `long(Node*?, int)`.
+
+**4. The members of the struct.** By now `Node` stands for a struct, so `Node*?` can be read. The `Interface.t` is then complete:
+
+```
+ types      Node      ->  Struct, at offset 12 of main.clm
+ values     value_or  ->  Function long(Node*?, int)
+ structs    offset 12 ->  value: int,  next: Node*?
+```
+
+**5. The condition.** `Check` starts with the body. The operands of `node == nullptr` have different types, so `nullptr` is converted to a `Node*?`.
+
+**6. The two sides of the `if`.** The condition says that `node` is null where it holds, and that it is not null where it fails. The first side ends in a `return`. So after the `if`, `node` is known not to be null.
+
+**7. The returns.** `otherwise` is an `int` and a `long` is needed, so a conversion is added. `node` is read as a `Node*` now, and `node.value` follows it:
+
+```
+ If
+   condition    Compare Eq : bool
+                  |-- Load (Variable node) : Node*?
+                  +-- Coerce : Node*?               not in the program
+                        Null
+   then         Return
+                  Convert : long                    not in the program
+                    Load (Variable otherwise) : int
+ Return
+   Convert : long                                   not in the program
+     Load : int
+       Member value
+         Deref                                      not in the program
+           Load (Variable node) : Node*             it was a Node*? above
+```
+
+`Lower` makes Core from this without knowing the rules for conversions or for null (`clamc --emit-core`, where the struct is left out here):
+
+```
+long value_or(Node* node, int otherwise) {
+  bool %3 = node == nullptr;
+  if (%3) {
+    long %4 = (long)otherwise;
+    return %4;
+  }
+  long %5 = (long)node->value;
+  return %5;
+}
+```
+
+Without the `if`, step 7 finds a `Node*?`:
+
+```c
+type Node = struct {
+    int value;
+    Node*? next;
+};
+
+long value_of(Node*? node) {
+    return node.value;
+}
+```
+
+```
+error: cannot dereference a pointer that may be null
+    ┌─ main.clm:7:12
+  7 │      return node.value;
+    │             ^^^^ `Node*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+```
+
 ## Interface
 
-`Interface.read` gives what the names at a module's top level are: the type and the linkage of each function and variable, what each `type` stands for, and the members of each struct. The driver passes `Check` one `Interface.t` with the module's own and those of the modules read so far.
+`Interface.read` gives what the names at a module's top level are:
 
-`Interface.read` takes the file apart first (`parts`): a scope for the file, one for each module type in it, and a refinement for each `S<N = T>`. A type can be used before it is defined, also between a module type and the file, so the definitions of all of them are in one map and each is read when it is first needed (`type_of`). `Elaborate.in_module_type` gives an elaborator that sees other names and shares what is known of the bodies.
+- the type of each function and variable, and its linkage
+- what each `type` stands for
+- the members of each struct, and the enumerators of each enum
 
-- The types in a refinement are those of `S` with other symbols and bodies in them (`substitution`, which `Ty.substitute` applies to a type and `Ty.substitute_body` to the members of a struct), so `S` can be from another module, whose syntax is not looked at.
-- The members of a body in an instance are made when those of all the written ones are known (`Elaborate.instantiate`).
+`Interface.Elaborate` is the part that turns a written type into a `Ty.t`. It reports the types that are not implemented. `Check` uses it too, for the types in function bodies.
 
-`Interface.Elaborate` turns a written type into a `Ty.t` and reports the types that are not implemented. `Check` uses it too, for the types in function bodies.
+### A type can be used before it is defined
 
-- `Target` has what the machine decides: the sign of `char`, and which types `int64_t` and `wchar_t` are. The only target is the machine the compiler was built for.
-- `Prelude` has the names that every module has without an include, such as `size_t`. `Modules.lookup` finds them where the module has no such name, and `Interface.prelude` has their types.
-- A named type is only another name for its type, so `Ty.t` has no constructor for one. A type is defined when it is first used, which finds a type defined as itself.
-- A struct is known by the place of its body (`Symbol.Body_id`): the module, whether it is in the `.clm` or the `.clmi`, and the offset. Its members are in a separate map, and are elaborated after the names are bound (`Elaborate.finish`), so that a struct can have a pointer to itself. A member that has its own struct in it by value is reported and becomes `Ty.Error`, so that later phases can walk a struct's members without a check for cycles.
-- `const` and `volatile` say what can be done with a place (`Ty.access`). They are in two positions. A pointer or a slice has the access to what it points to, through it, which is a part of its type: `const int*`. A variable, a member or an element is a `Ty.slot`, a type and the access to the place itself: `int* const p`. The two meet at `&`: the address of a place is a pointer with the access to that place (`Ty.pointer_to`). As in C, an array and its elements have the same access, so it is only on the slot that holds the array: an element in it, or a slice of it, takes it from there.
-- `restrict` is about a pointer, so it is a part of the type of one (`aliasing`), also of one that a variable or an array holds. As in C, a copy of a `restrict` pointer is not `restrict`: `Ty.drop_outer_restrict` is the type of what is read from a place, and every `Typed.expr` has such a type. What is behind another pointer keeps it, as in `int* restrict*`.
-- A signature has only the types of its parameters, since a `const` parameter is `const` only in the body (`Elaborate.param_qualifiers`).
-- An enum is known by the place of its body too, and `Ty.enum` has its underlying type. Its enumerators are in a map beside that of the structs. `Elaborate` gives each to the `declare` of the scope that the enum is written in, and `Interface` and `Check` keep it as a constant (`Interface.Enumerator`) under the symbols that `Modules` and `Resolve` gave the names.
-- The length of an array and the value of an enumerator are evaluated by `Check.constant`, which `Interface.read` is given as an argument, since `Check` depends on `Interface`. It gives the value apart from what there is to report, as an expression with a warning still has a value. The only names such an expression can have in it, until there is `constexpr`, are the enumerators before it in the same body, which it is given with the types that C23 has for them until the body ends.
-- `Elaborate.finish` also checks that each body, and each array that was written, is smaller than 2^60 bytes, which is what clang accepts. That waits until the bodies are known, as an array can be of a struct that comes later. `Layout` works out the size and the alignment that C gives a type. Only the innermost type that is too large is reported. In a function, `State.elaborated` calls `finish` after each type that is read.
+```c
+type Row = Cell*;
+type Cell = int;
+```
 
-Every declaration of a name must have the same type. The parts that differ become `Ty.Error`, which agrees with every type, so that the difference is reported once.
+So definitions are not read in order. Each waits in a map until it is first needed, and then goes from waiting to being defined to defined (`type_of`). While `Row` is being defined, `Cell` is asked for, and is read then.
 
-### Abstract types
+A type that is asked for while it is being defined is defined as itself, which is an error:
+
+```c
+type T = T*;
+```
+
+```
+error: type is defined as itself
+    ┌─ main.clm:1:10
+  1 │  type T = T*;
+    │           ^ refers to the type being defined
+```
+
+A module type and the file around it can need each other's types in the same way. So the file is first taken apart (`parts`): a scope for the file, one for each module type in it, and a refinement for each `S<N = T>`. The definitions of all of them are in the one map. `Elaborate.in_scope` gives an elaborator that sees other names and shares what is known of the bodies.
+
+### A name for a type is not a type of its own
+
+After `type Pixel = Point;`, `Pixel` is only another name for what `Point` is. `Ty.t` has no constructor for a named type.
+
+A struct is known by the place of its body (`Symbol.Body_id`): the module, whether it is in the `.clm` or the `.clmi`, and the offset. An enum is known by the place of its body too. Two bodies are two types, also if they have the same members.
+
+### The members of a struct wait until every name is known
+
+A struct can have a pointer to itself, so its members are not a part of the `Ty.t`. They are in a separate map, and are read after the names are bound (`Elaborate.finish`).
+
+A member that has its own struct in it by value is reported:
+
+```c
+type A = struct { B b; };
+type B = struct { A a; };
+```
+
+```
+error: recursive type has infinite size
+    ┌─ main.clm:2:21
+  2 │  type B = struct { A a; };
+    │                      ^ recursive without indirection
+    = help: use a pointer, `T*` or `T*?`, to break the cycle
+```
+
+The type of that member becomes `Ty.Error`. So later phases can walk the members of a struct without a check for cycles.
+
+### `const` is about a place, or about what a pointer points to
+
+```
+ const int* const p
+     |        |
+     |        +---- the place p:         p = q;   is an error
+     +------------- what p points to:    *p = 1;  is an error
+```
+
+`const` and `volatile` say what can be done with a place (`Ty.access`). They are in two positions:
+
+| | Where it is kept | Example |
+|---|---|---|
+| what a pointer or a slice points to, through it | in the type | `const int*` |
+| a variable, a member or an element | in a `Ty.slot`, which is a type and the access to the place itself | `int* const p` |
+
+The two meet at `&`. The address of a place is a pointer with the access to that place (`Ty.pointer_to`), so the `const` of a member goes into the type of a pointer to it:
+
+```c
+type Size = struct {
+    const int width;
+    int height;
+};
+
+void f(Size* size) {
+    int* h = &size.height;
+    int* w = &size.width;
+}
+```
+
+```
+error: mismatched types
+    ┌─ main.clm:8:14
+  8 │      int* w = &size.width;
+    │               ^^^^^^^^^^^ expected `int*`, found `const int*`
+    = note: a conversion cannot remove `const`
+```
+
+As in C, an array and its elements have the same access. So it is only on the slot that holds the array: an element in it, or a slice of it, takes it from there.
+
+A `const` parameter is `const` only in the body, so a signature has only the types of its parameters. `Check` finds the qualifiers with `Elaborate.param_qualifiers`.
+
+### `restrict` is a part of the type of a pointer
+
+It is about a pointer, so it is in the type of one (`aliasing`), also of one that a variable or an array holds.
+
+As in C, a copy of a `restrict` pointer is not `restrict`. `Ty.drop_outer_restrict` is the type of what is read from a place, and every `Typed.expr` has such a type. What is behind another pointer keeps it, as in `int* restrict*`.
+
+### Enumerators are constants beside the enum
+
+`Ty.enum` has the underlying type of the enum. The enumerators are in a map beside that of the structs.
+
+As in C, an enumerator is also a name in the scope that the enum is written in. `Elaborate` gives each to the `declare` of that scope. `Interface` and `Check` keep it as a constant (`Interface.Enumerator`), under the symbols that `Modules` and `Resolve` gave the names.
+
+### A constant in a type is evaluated by `Check`
+
+The length of an array and the value of an enumerator are expressions, and evaluating those is the work of `Check.constant`. `Check` depends on `Interface`, so `Interface.read` is given that function as an argument.
+
+- It gives the value apart from what there is to report, as an expression with a warning still has a value.
+- Until there is `constexpr`, the only names that such an expression can have in it are the enumerators before it in the same body. It is given these, with the types that C23 has for them until the body ends.
+
+```c
+type Size = enum { Small = 1, Large = Small * 4 };
+int[Large] xs = {};
+```
+
+```
+error: a name in the length of an array is not implemented yet
+    ┌─ main.clm:2:5
+  2 │  int[Large] xs = {};
+    │      ^^^^^ 
+```
+
+### A type must be smaller than 2^60 bytes
+
+Some C compilers accept nothing larger: clang 21 rejects a struct of 2^60 bytes, and an array of 2^61. `Elaborate.finish` checks each body, and each array that was written. That waits until the bodies are known, as an array can be of a struct that comes later. `Layout` works out the size and the alignment that C gives a type.
+
+Only the innermost type that is too large is reported, and not what it is in. In a function, `State.elaborated` calls `finish` after each type that is read.
+
+### Every declaration of a name must have the same type
+
+```c
+int f(int a, bool b);
+int f(int a, long b) {
+    return a;
+}
+```
+
+```
+error: `f` redeclared with a different type
+    ┌─ main.clm:2:5
+  2 │  int f(int a, long b) {
+    │      ^ previously declared as `int(int, bool)`
+```
+
+The parts that differ become `Ty.Error`, which agrees with every type. Here that is the second parameter, so the difference is reported once, and not again in the body or in a call.
+
+### An abstract type is only known to its own module
 
 `Ty.Abstract` is a type seen from outside the module that defines it, and has that type's symbol. It equals only itself.
 
-- While a `.clm` is read, each type its interface declares abstract gets its definition, and `Ty.define` puts the definition in the types the interface gave. Nothing after `Interface.read` meets one of the module's own abstract types.
-- One that the `.clm` does not define has been reported by `Modules`, and becomes `Error`.
-- `Elaborate` rejects an abstract type where a size is needed. A parameter or a result can have one, so `Check` rejects defining and calling such a function.
-- C passes no array by value. `Interface` rejects one that an `extern` function takes or returns, and then, when the members of every struct are known, one in any function type that `Ty.passed_in` finds in the type of an `extern` declaration.
+```c
+// stack.clmi
+type Stack;
+int depth(Stack* stack);
+```
+
+```c
+// stack.clm
+type Stack = struct { int depth; };
+int depth(Stack* stack) {
+    return stack.depth;
+}
+```
+
+| The parameter of `depth` | is a pointer to |
+|---|---|
+| in a module that includes `stack` | an `Abstract` |
+| in `stack.clm` | the `Struct` |
+
+While a `.clm` is read, each type that its interface declares abstract gets its definition. `Ty.define` puts the definition in the types that the interface gave. Nothing after `Interface.read` meets one of the module's own abstract types.
+
+One that the `.clm` does not define has been reported by `Modules`, and becomes `Error`.
+
+`Elaborate` rejects an abstract type where a size is needed. A parameter or a result can have one, since an interface may declare such a function. So `Check` rejects defining and calling such a function in another module:
+
+```c
+module stack = #include "stack";
+type Holder = struct { stack::Stack s; };
+```
+
+```
+error: the size of `Stack` is not known
+    ┌─ main.clm:2:24
+  2 │  type Holder = struct { stack::Stack s; };
+    │                         ^^^^^^^^^^^^ abstract type
+    = note: only `stack.clm` knows its definition
+    = help: use it behind a pointer: `Stack*`
+```
+
+### C passes no array by value
+
+Clam does, so what is shared with C needs a check. It comes in two steps:
+
+1. An array that an `extern` function takes or returns is rejected when the function is read.
+2. When the members of every struct are known, so is one in any function type that `Ty.passed_in` finds in the type of an `extern` declaration.
+
+```c
+extern int first(int[4] xs);
+type Handler = struct { void(int[4])* call; };
+extern void install(Handler* handler);
+```
+
+```
+error: a C function cannot take or return an array by value
+    ┌─ main.clm:1:18
+  1 │  extern int first(int[4] xs);
+    │                   ^^^^^^ has type `int[4]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`
+error: a function type shared with C cannot take or return an array by value
+    ┌─ main.clm:3:21
+  3 │  extern void install(Handler* handler);
+    │                      ^^^^^^^^ a function type in this takes or returns `int[4]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`
+```
+
+### The types of an instance are made from those of the module type
+
+```c
+module type Ord {
+    type Key;
+    type Pair = struct { Key* first; Key* second; };
+    int compare(Pair* pair);
+}
+module type Ints = Ord<Key = int>;
+```
+
+- The types in a refinement are those of `S` with other symbols and bodies in them (`substitution`, which `Ty.substitute` applies to a type and `Ty.substitute_body` to the members of a struct). So `S` can be from another module, whose syntax is not looked at.
+- The members of a body in an instance are made when those of all the written ones are known (`Elaborate.instantiate`).
+
+Here `Key*` becomes `int*`, and the `Pair` of `Ints` is another struct, with two `int*` in it.
+
+### What the machine and the prelude give
+
+- `Target` has what the machine decides: the sign of `char`, which types `int64_t` and `wchar_t` are, and the format of a `long double`. The only target is the machine that the compiler was built for.
+- `Prelude` has the names that every module has without an include, such as `size_t`. `Modules.lookup` finds them where the module has no such name, and `Interface.prelude` has their types.
 
 ## Check
 
-`Check.run` turns a `.clm` into a `Typed.t`: symbols instead of names, a type on every expression and a value for every literal, with no syntax. What was reported becomes `Typed.Invalid` or `Invalid_stmt`, and nothing is reported about those again.
+### A mistake is reported once
 
-- An expression is checked against a type (`expr`) or its type is found (`infer`). `expr` inserts a `Coerce` where the types differ and `Ty.coerces` allows it. `==`, `!=` and `?:` do the same to one operand.
-- `locate` says whether an expression is in a place, as a variable, a member or element of one or what a pointer points to is, or only a value. Reading, assigning to and taking the address of an expression all go through it. What is assigned to must have nothing `const` in it (`Ty.is_assignable`).
-- A place that is read or assigned to is a `Typed.accessed`, which has the slot. `volatile` is for `Lower`. The rest is for an array that converts to a slice, which points to that place and must not lose a `const`, or the `restrict` of its elements (`Expression.source`). A place that is only pointed to has no such mark. Nothing is found out about such an optional, as each read can differ.
-- `Integer.t` is every integer type of C, with its width, its sign and the values it has. Two are one type only if C says so. Values are arbitrary-precision (`Z.t`), in literals and in constants, and are checked or wrapped to the type after each operation.
-- `Floating.t` is `float`, `double` or `long double`, and the last says which format the target has it in. A `Floating.value` is exact, as an OCaml `float` could not hold one of 80 or 128 bits, and each operation rounds its result once to the type.
-- Arithmetic is C's. `Expression.promote` makes the integer promotions, and `usual_conversions` brings two operands to the type `Ty.common` gives. A shift only promotes each. Every conversion is a `Convert`, also those that an assignment or an argument makes (`require`), so nothing after `Check` has to know the rules. The conversion of a literal is folded into it. `require` rejects a constant that does not fit (`Constant.conversion`), wherever it is in the function, and offers a cast only if it has a value in the type. Operands and casts do not go through it.
-- A comparison, `!`, `&&` and `||` are of type `Bool` in the `Typed.t`, with a `Convert` to `int` around them. A condition takes that off again (`truth_in`), so that what it says of an optional is still found.
-- `+=` and the like have the type that they are computed in beside the type of the target. `++` and `--` promote the target.
-- A cast becomes a `Convert` between numbers, or a `Coerce` between pointers. `(T)(x)` is an `Expr_call` in the tree, and `call` makes it a cast when `type_in_parens` finds that `T` names a type. `misread_cast` reports the casts that the tree has as something else, `(T)-x` and `(T)(x).y`, wherever an expression is checked or located.
-- `#to_enum` becomes a `To_enum`. `Macro.conversion` says whether a macro is one. An argument such as `f(x)`, which the parser cannot tell from a type, is read as an expression with `Type_or_expr.as_expr`.
-- A bit-field is a `Ty.member` with `bits`, and one with no name is padding, which has an index but is left out of `Ty.members`. `bits` has the type that C is given, whose sign can be another than the member's: C compilers have an enum with no fixed type and no negative value be unsigned there (`Ty.enum.in_bits`).
-- A member that its packing leaves unaligned has `is_unaligned`, and nothing in it can be pointed to, unless its type can be anywhere (`Expression.is_unaligned`).
-- `find_member` gives a member with the anonymous members it is in, and `.` goes through each.
-- A braced initializer of a struct, a union or an array becomes `Members`: the values in the order written, and a `layout` that says where each goes. `filled` goes through the items. A value is for a path, as `.a[1] = x` goes through several parts and a member can be in an anonymous one, and `add` puts it in a tree of what has a value so far (`given`), where a second value for a part or a second member of a union is found. A value with no designator is for the first of `rest`, a lazy sequence of what comes after the last path (`positions_after`). At the end, what is not in the tree is reported (`missing_in`), with the elements of an array as ranges. Where an item was reported, which part comes next is not known, and nothing is said to be missing. A slice becomes a `Slice_literal`, which is checked as an array with no limit whose length is then the largest index and one. The length of a `T[*]` is found before that, by `Elaborate.count`, so a designator there can have no names in it, as in the length of an array. It has no types of members, so a value with no designator after a nested one is not counted. `{}` for an array, a struct or a union that has a zero (`Ty.has_zero`) becomes `Zeroes`.
-- A function is located as `Function_at`, with a pointer to it, which is its value. `Typed.Call` has a pointer to call, which is a constant for a function's name.
-- `Typed.sequence` is what can be indexed: an array in a place, a slice or a pointer. An array that is converted to a slice becomes a `Part` with no bounds, the same as `xs[..]`.
-- The type that is required of a `?:` is required of each branch, so that a branch can be a braced initializer. That holds inside other braces too: `member_value` requires the type of a member or an element of a value that is or can be braces (`can_be_braced`). Any other value for a struct or an array has its type inferred first, to find where inner braces were left out. If it is a type of numbers, the branches first convert to one type, as in C.
-- A string literal becomes a `Text` of its units, which `Text.units` decodes. Its type says whether it is a slice of them or, for `c"..."`, a pointer to them.
-- A literal has the type that C gives it (`Literal.integer_type`). A character constant is one unit of the string with its prefix (`Text.single_unit`), and has the type of that unit, or `int` without a prefix.
-- `Constant.eval` evaluates the initializer of a module's variable, which can be a struct, an array, a slice, or the address of a module's variable or of a part of one. It rejects what a check would stop at run time. A pointer that is cast keeps its new type: an address has a path, in which `As` is the same place seen as another type, so what comes after it is looked for in that type. A string and a function have the type of the pointer beside them.
-- `Failures.in_function` finds the checks that are certain to fail, in the `Typed.t` of a whole function. It reports the innermost operation that fails, and asks `Constant.undefined_with` where only one operand is constant.
-- What is stored in a bit-field becomes an `In_range` (`Expression.stored`), unless the bit-field has every value of its type. For `+=`, `++` and the like, `Lower` checks the result by the `range` of the member.
-- `Statement` gives each loop and `switch` a `Typed.label`, and finds the one that each `break` and `continue` means. The end of a clause's body leads to the next clause, so `Typed` has nothing for `[[fallthrough]];`. `Flow` remembers whether every path to a point has met one (`mark_fallthrough`), and the warning is for the end of a body that can be reached and is not marked. `next` in the context says whether a case comes right after a statement: anywhere else `[[fallthrough]];` is an error.
-- A `defer` is rewritten here. `Statement.defer` makes a `Deferred.t`, which is in the context for the rest of its block. Each exit (`break`, `continue`, `return` and the end of the block) checks the deferred statements it runs again, from the syntax, with what `Flow` knows there, and puts the result before the jump. For a `return` they are in the `Return`, as they run after its value is known. Nothing is copied to an exit that control cannot reach.
-- What is found wrong at each exit is collected (`Diagnostics.collecting`), and `Deferred.conclude` reports it at the end of the block, each error once. An error that is not at every exit, or would not be there if the statement ran where the `defer` is, also points at the exit. A warning is reported only if it is at every exit, as code that is unnecessary at one can be needed at another. A statement that never runs is checked once at the `defer`.
+What was reported becomes `Typed.Invalid` or `Invalid_stmt`, and nothing is reported about those again. The type of an `Invalid` is `Error`, which agrees with every type.
+
+### A type is required, or it is found
+
+An expression is checked against a type (`Expression.expr`), or its type is found (`Expression.infer`).
+
+```c
+long scale(int n) {
+    long big = n;
+    auto twice = n * 2;
+    return big;
+}
+```
+
+A `long` is required of the first `n` and of the last `big`. For `n * 2` the type is found. Where the types differ, there are two ways to go from one to the other:
+
+| Node | What it does | When it is added |
+|---|---|---|
+| `Convert` | makes another number | between any two types of numbers, and for some casts |
+| `Coerce` | sees the same value as another type | where `Ty.coerces` allows it, as from `int*` to `const int*` |
+
+`==`, `!=` and `?:` do the same to one operand.
+
+## Check: types and places
+
+### An expression is in a place, or is only a value
+
+`locate` finds which. Reading, assigning to and taking the address of an expression all go through it.
+
+| | in a place | only a value |
+|---|---|---|
+| examples | a variable, a member or element of one, what a pointer points to | `make()`, `make().x` |
+| read it | a `Load` of the place | the value itself |
+| assign to it | the place, with nothing `const` in it | an error |
+| take its address | `Address_of` the place | an error |
+
+What is assigned to must have nothing `const` in it, also not in a member (`Ty.is_assignable`):
+
+```c
+type Size = struct {
+    const int width;
+    int height;
+};
+
+void g(Size a, Size b) {
+    a = b;
+}
+```
+
+```
+error: cannot assign to a `const` value
+    ┌─ main.clm:7:5
+  7 │      a = b;
+    │      ^ `Size` has a `const` member
+```
+
+A place that is read or assigned to is a `Typed.accessed`, which has the slot too. There are two reasons:
+
+- `volatile` is for `Lower`.
+- An array that converts to a slice is pointed to where it is. The slice must not lose a `const`, or the `restrict` of the elements (`source` in `expression.ml`).
+
+A place that is only pointed to has no such mark.
+
+### A function is a pointer to it when it is used as a value
+
+A function is located as `Function_at`, with a pointer to it, which is its value. `Typed.Call` has a pointer to call, and for a function's name that is a constant.
+
+### What can be indexed
+
+`Typed.sequence` has three kinds:
+
+| | | Length |
+|---|---|---|
+| `In_array` | an array in a place | known when compiling |
+| `In_slice` | a slice | kept in the slice |
+| `At_pointer` | a pointer | not known, so the index is not checked |
+
+An array that is converted to a slice becomes a `Part` with no bounds, the same as `xs[..]`.
+
+### A member can be in an anonymous one
+
+```c
+type Value = struct {
+    int kind;
+    union { int whole; float real; };
+};
+float f(Value v) {
+    return v.real;
+}
+```
+
+`find_member` gives a member with the anonymous members that it is in, and `.` goes through each. In Core this is `v._1.real`, where `_1` is the union.
+
+A bit-field is a `Ty.member` with `bits`:
+
+- One with no name is padding. It has an index, but is left out of `Ty.members`.
+- `bits` has the type that C is given, whose sign can be another than the member's. C compilers have an enum with no fixed type and no negative value be unsigned there (`in_bits` of `Ty.enum`).
+
+A member that its packing leaves unaligned has `is_unaligned`. Nothing in it can be pointed to, unless its type can be at any address (`is_unaligned` in `expression.ml`).
+
+## Check: numbers and conversions
+
+### Arithmetic is C's, and is written out
+
+```c
+double area(int w, float h) {
+    return w * h;
+}
+```
+
+```
+ Convert : double                       for the return
+   Arith Mul : float
+     |-- Convert : float                the usual arithmetic conversions
+     |     Load (Variable w) : int
+     +-- Load (Variable h) : float
+```
+
+- `Expression.promote` makes the integer promotions.
+- `usual_conversions` brings two operands to the type that `Ty.common` gives. A shift only promotes each operand.
+- Every conversion is a `Convert`, also those that an assignment or an argument makes (`Expression.require`). So nothing after `Check` has to know the rules.
+- The conversion of a literal is folded into it: `double d = 1;` has a literal 1.0.
+- `+=` and the like have the type that they are computed in beside the type of the target. For a `char a`, `a += 1` is computed in `int`. `++` and `--` promote the target.
+
+`Integer.t` is every integer type of C, with its width, its sign and the values it has. Two are one type only if C says so, so `long` and `long long` are two. Values are arbitrary-precision (`Z.t`), in literals and in constants. They are checked or wrapped to the type after each operation.
+
+`Floating.t` is `float`, `double` or `long double`, and the last says which format the target has it in. A `Floating.value` is exact, as an OCaml `float` could not hold one of 80 or 128 bits. Each operation rounds its result once to the type.
+
+### A constant that does not fit is rejected
+
+```c
+void f() {
+    unsigned char c = 300;
+    int big = 1e30;
+}
+```
+
+```
+error: constant does not fit in `unsigned char`
+    ┌─ main.clm:2:23
+  2 │      unsigned char c = 300;
+    │                        ^^^ would become `44`
+    = help: use `(unsigned char)(...)` to convert it anyway
+error: constant does not fit in `int`
+    ┌─ main.clm:3:15
+  3 │      int big = 1e30;
+    │                ^^^^ cannot be converted to `int`
+```
+
+`require` does this (`Constant.conversion`), wherever the constant is in the function. It offers a cast only if the constant has a value in the type. Operands and casts do not go through it.
+
+### A comparison is a `Bool` inside
+
+In C, `a < b` is an `int`. In the `Typed.t`, a comparison, `!`, `&&` and `||` are of type `Bool`, with a `Convert` to `int` around them. A condition takes that off again (`truth_in`), so that what it says of an optional is still found.
+
+### A cast can look like something else
+
+A cast becomes a `Convert` between numbers, or a `Coerce` between pointers. It is a `Convert` too between a pointer and an integer, and to `bool` or `void`.
+
+The parser does not know which names are types, so some casts come as another tree:
+
+| Written, where `T` is a type | The tree has | What `Check` does |
+|---|---|---|
+| `(T)(x)` | a call | makes it a cast, when `type_in_parens` finds that `T` names a type |
+| `(T)-x` | a subtraction | reports it |
+| `(T)(x).y` | a member of a call | reports it |
+
+`misread_cast` finds the last two, wherever an expression is checked or located:
+
+```c
+type T = int;
+int f(int x) {
+    return (T)-x;
+}
+```
+
+```
+error: expected a value, found a type
+    ┌─ main.clm:3:12
+  3 │      return (T)-x;
+    │             ^^^ not a value
+    = help: put the operand of a cast in parentheses, as in `(T)(-x)`
+```
+
+`#to_enum` becomes a `To_enum`. `Macro.conversion` says whether a macro is one. An argument such as `f(x)`, which the parser cannot tell from a type, is read as an expression with `Type_or_expr.as_expr`.
+
+## Check: literals and constants
+
+### The type of a literal
+
+| Literal | Type | Found by |
+|---|---|---|
+| a number | the one that C gives it | `Literal.integer_type`, for an integer |
+| a character | that of one unit of the string with its prefix, or `int` without a prefix | `Text.single_unit` |
+| `"hi"` | a slice of its units | `Text.units` decodes them |
+| `c"hi"` | a pointer to its units | `Text.units` |
+
+A string becomes a `Text` of its units, and its type says which of the last two it is.
+
+### The initializer of a module's variable is evaluated
+
+```c
+int[4] table = { 1, 2, 3, 4 };
+int* third = &table[1 + 1];
+int[] some = table[1..];
+int* past = &table[4];
+```
+
+```
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ main.clm:4:13
+  4 │  int* past = &table[4];
+    │              ^^^^^^^^^ this is out of bounds
+```
+
+`Constant.eval` gives the value. It can be a struct, an array, a slice, or the address of a module's variable or of a part of one. What a check would stop at run time is rejected.
+
+A pointer that is cast keeps its new type. An address has a path, in which `As` is the same place seen as another type, so what comes after it is looked for in that type:
+
+```c
+type A = struct { char a; char b; int c; };
+type B = struct { int x; int y; };
+A a = { 1, 2, 3 };
+int* member = &((B*)(&a)).y;
+```
+
+```
+ variable a,  path [As B; To_member y]
+```
+
+A string and a function have the type of the pointer beside them.
+
+### A check that is certain to fail is an error
+
+```c
+int f(int x) {
+    int c = (1 / 0) + 1;
+    x /= 0;
+    return x + c;
+}
+```
+
+```
+error: this operation will fail at run time
+    ┌─ main.clm:2:16
+  2 │      int c = (1 / 0) + 1;
+    │                 ^ this divides by zero
+error: this operation will fail at run time
+    ┌─ main.clm:3:7
+  3 │      x /= 0;
+    │        ^^ this divides by zero
+```
+
+`Failures.in_function` looks for these in the `Typed.t` of a whole function. It reports the innermost operation that fails, so not the `+`. It asks `Constant.undefined_with` where only one operand is constant, as in `x /= 0`.
+
+### What is stored in a bit-field is checked
+
+```c
+type Flags = struct { unsigned int level : 3; int whole : 32; };
+void f(Flags* flags, int n) {
+    flags.level = n;
+    flags.whole = n;
+}
+```
+
+The value for `level` becomes an `In_range` of 0 to 7 (`Expression.stored`). The one for `whole` does not, as that bit-field has every value of its type. For `+=`, `++` and the like, `Lower` checks the result by the `range` of the member.
+
+## Check: initializers
+
+### Braces keep the order in which they are written
+
+```c
+type Point = struct { int x; int y; };
+type Line = struct { Point from; Point to; };
+int one() { return 1; }
+int two() { return 2; }
+Line f(Line a) {
+    Line b = { .to.x = one(), two(), .from = a.to };
+    return b;
+}
+```
+
+The initializer becomes a `Members`: the values in the order written, and a `layout` that says where each goes.
+
+```
+ values    0: one()    1: two()    2: a.to
+
+ layout    Line
+             |-- from    value 2
+             +-- to
+                  |-- x  value 0
+                  +-- y  value 1
+```
+
+They are kept apart since the order written is the order in which they are evaluated.
+
+`filled` goes through the items. Each value is for a path, as `.a[1] = x` goes through several parts, and a member can be in an anonymous one:
+
+| Item | Is for | Has a value then | What comes next |
+|---|---|---|---|
+| `.to.x = one()` | `to.x` | `to.x` | `to.y` |
+| `two()` | `to.y` | `to` | nothing |
+| `.from = a.to` | `from` | `from`, `to` | `to` |
+
+- `add` puts a value in a tree of what has a value so far (`given`). There a second value for a part is found, or a second member of a union.
+- A value with no designator is for the first of `rest`, a lazy sequence of what comes after the last path (`positions_after`).
+- At the end, what is not in the tree is reported (`missing_in`), with the elements of an array as ranges.
+- Where an item was reported, which part comes next is not known, and nothing is said to be missing.
+
+```c
+int[10] d = { [0] = 1, [4] = 2 };
+```
+
+```
+error: missing elements in initializer of `int[10]`
+    ┌─ main.clm:1:13
+  1 │  int[10] d = { [0] = 1, [4] = 2 };
+    │              ^^^^^^^^^^^^^^^^^^^^ missing `[1]` to `[3]` and `[5]` to `[9]`
+    = help: use `{}` to make every element zero
+```
+
+`{}` for an array, a struct or a union that has a zero (`Ty.has_zero`) becomes `Zeroes`.
+
+### Braces for a slice make an array
+
+```c
+int first(int n) {
+    int[] xs = { [2] = 30, [0] = n, 20 };
+    return xs[0];
+}
+```
+
+This becomes a `Slice_literal`. It is checked as an array with no limit, whose length is then the largest index and one. Here that is 3.
+
+The length of a `T[*]` is found in the same way, but earlier, when the type is read (`count` in `elaborate.ml`). So a designator there can have no names in it, as in the length of an array. Counting has no types of members, so a value with no designator after a nested one, such as `[0].x = 1`, is not counted. That is reported as not implemented.
+
+### Braces take their type from what is around them
+
+The type that is required of a `?:` is required of each branch, so that a branch can be a braced initializer. If it is a type of numbers, the branches first convert to one type, as in C.
+
+```c
+type Point = struct { int x; int y; };
+Point f(bool b, Point q) {
+    Point p = b ? { 1, 2 } : q;
+    double d = b ? 1 : 2.5;
+    return p;
+}
+```
+
+That holds inside other braces too. `member_value` requires the type of a member or an element of a value that is or can be braces (`can_be_braced`).
+
+Any other value for a struct or an array has its type inferred first, to find where inner braces were left out. C allows `Line r = { 1, 2, 3, 4 };`, and here it is not implemented.
+
+### An enum union gives one case
+
+An enum union is a `Ty.body` beside those of the structs, with its cases as members, where `Void` is a case with no payload. A value of one is a `Case_of`.
+
+## Check: control flow
+
+### Which facts hold at each point
+
+`Flow` holds what is known at the point that the check has reached:
+
+- whether control can get there
+- which variables may have no value yet
+- which optionals were found not to be null
+
+`Statement` moves it along the paths of the function. Where paths meet, only what holds on all of them is still known:
+
+```c
+int pick(bool b) {
+    int x;
+    if (b) {
+        x = 1;
+    }
+    return x;
+}
+```
+
+```
+           int x;              x may have no value
+             |
+           if (b)              branch
+           /    \
+      x = 1;     |             x has a value on the left only
+           \    /
+         return x;             x may have no value: an error
+```
+
+`goto` and `arrive` join what is known where jumps meet, as after a `break`. `branch` does it for the two sides of an `if` or a `?:`. `Expression.condition` gives what is known where a condition holds and where it fails.
+
+`Check.check_end` reports a body whose end can be reached in a function that must return a value, `main` included.
+
+### An optional that is not null is read as a `T*`
+
+This is what makes `node.value` right in the program at the start. It is only for a local variable or a parameter. Nothing is found out about these:
+
+| | Why |
+|---|---|
+| a variable whose address is taken anywhere in the module (`addressed` of `State.t`) | it can change where no assignment to it is written |
+| a member, or what a pointer points to | the same |
+| a variable of the module | any function can assign to it |
+| one that is `volatile` | each read can differ |
+
+At the start of a loop, everything that the loop assigns to anywhere is forgotten (`Uses.assigned`). So one pass over the body is enough:
+
+```c
+int take(int n) { return n; }
+int h(int*? p, int*? q) {
+    if (p == nullptr) {
+        return 0;
+    }
+    loop {
+        take(*p);
+        p = q;
+    }
+}
+```
+
+```
+error: cannot dereference a pointer that may be null
+    ┌─ main.clm:7:14
+  7 │          take(*p);
+    │               ^^ `int*?` may be null
+    = help: check it first, as in `if (p)`, or use `p!` if it is never null
+```
+
+### Every jump says what it leaves
+
+`Statement` gives each loop and `switch` a `Typed.label`, and finds the one that each `break` and `continue` means. No later phase has to look for it.
+
+## Check: `switch`
+
+### Every case of an enum is covered
+
+`Cases` checks the labels. A `switch` on an enum or an enum union has a case for each enumerator or case, or a `default`:
+
+```c
+type Color = enum { Red, Crimson = 0, Green };
+void f(Color c) {
+    switch (c) {
+        case Crimson:
+            break;
+    }
+}
+```
+
+```
+error: non-exhaustive `switch`: `Green` not covered
+    ┌─ main.clm:3:12
+  3 │      switch (c) {
+    │             ^^^ `Green` not covered
+    = note: the operand has type `Color`
+    = help: add the missing cases, or a `default` for all of the others
+```
+
+With no `default` its `otherwise` is `Impossible`: control does not go past the `switch` for want of a case, and `Lower` makes such a value a failed check.
+
+### A label of an enum union can bind a variable
+
+```c
+type Shape = enum union { float circle; float square; void none; };
+float area(Shape s) {
+    switch (s) {
+        case .circle(r):
+            return 3.0f * r * r;
+        case .square( *side ):
+            *side += 1.0f;
+            return *side * *side;
+        case .none:
+            return 0.0f;
+    }
+}
+```
+
+A label becomes a `Case`, and what it binds the `bound` of its clause: a variable that `Lower` declares at the start of the body. Here `r` is a copy, and `side` is a pointer into `s`.
+
+### Falling through has to be meant
+
+The end of a clause's body leads to the next clause, so `Typed` has nothing for `[[fallthrough]];`. It only turns a warning off:
+
+```c
+void f(int n) {
+    switch (n) {
+        case 0:
+            n = 1;
+        case 1:
+            n = 2;
+            [[fallthrough]];
+        default:
+            n = 3;
+    }
+}
+```
+
+```
+warning: implicit fallthrough into a `switch` case
+    ┌─ main.clm:5:9
+  5 │          case 1:
+    │          ^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+```
+
+- `Flow` remembers whether every path to a point has met one (`mark_fallthrough`). The warning is for the end of a body that can be reached and is not marked.
+- `next` in the context says whether a case comes right after a statement. Anywhere else `[[fallthrough]];` is an error.
+
+## Check: `defer`
+
+### A deferred statement is put at each exit
+
+The rest of the compiler does not know `defer`:
+
+```c
+void close_it(int file) {}
+
+int work(int file, int n) {
+    defer close_it(file);
+    while (n > 0) {
+        defer n -= 1;
+        if (n == 5) {
+            return n;
+        }
+    }
+    return 0;
+}
+```
+
+```
+ exit                             what runs there
+ return n;                        n -= 1;  then close_it(file);
+ the end of the loop's body       n -= 1;
+ return 0;                        close_it(file);
+```
+
+`Statement.defer` makes a `Deferred.t`, which is in the context for the rest of its block. The exits are `break`, `continue`, `return` and the end of the block. Each checks the deferred statements that it runs again, from the syntax, with what `Flow` knows there, and puts the result before the jump.
+
+- For a `return` they are in the `Return`, as they run after its value is known. So `return n;` gives 5 above.
+- Nothing is copied to an exit that control cannot reach.
 - A statement is checked as many times as its block has exits, and one in a nested `defer` as many times as the product of them. Real code has few of both.
-- Inside a deferred statement, the context has only the loops and what is deferred inside it. `within` keeps the loops outside, to tell a jump out of the statement from one that has nothing to leave.
-- An enum union is a `Ty.body` beside those of the structs, with its cases as members, where `Void` is a case with no payload. A value of one is a `Case_of`.
-- `Cases` checks the labels of a `switch`. On an enum union a label becomes a `Case`, and what it binds the `bound` of its clause: a variable that `Lower` declares at the start of the body.
-- A `switch` on an enum or an enum union has a case for each enumerator or case, or a `default`. With no `default` its `otherwise` is `Impossible`: control does not go past it for want of a case, and `Lower` makes such a value a failed check.
-- `Flow` holds what is known at the point the check has reached: whether control can get there, which variables may have no value yet, and which optionals were found not to be null. `Statement` moves it along the paths of the function: `goto` and `arrive` join what is known where paths meet, as after a `break`. `branch` does this for the two sides of an `if` or a `?:`. `Expression.condition` gives what is known where a condition holds and where it fails.
-- An optional variable found not to be null is loaded as a `T*`. This is only for a variable whose address is taken nowhere in the module (`State.addressed`). At the start of a loop, everything the loop assigns to anywhere is forgotten (`Uses.assigned`), so one pass is enough.
-- `Check.check_end` reports a body whose end can be reached in a function that must return a value, `main` included.
+
+Inside a deferred statement, the context has only the loops and what is deferred inside it. `within` keeps the loops outside, to tell a jump out of the statement from one that has nothing to leave.
+
+### What is wrong at several exits is reported once
+
+What is known differs from exit to exit, so a statement can be right at one and wrong at another:
+
+```c
+int f(bool early) {
+    int x;
+    defer x += 1;
+    if (early) {
+        return 0;
+    }
+    x = 1;
+    return x;
+}
+```
+
+```
+error: used variable `x` is possibly uninitialized
+    ┌─ main.clm:3:11
+  3 │      defer x += 1;
+    │            ^ `x` used here but it is possibly uninitialized
+  4 │      if (early) {
+  5 │          return 0;
+    │          --------- the deferred statement runs here
+```
+
+What is found at each exit is collected (`Diagnostics.collecting`), and `Deferred.report` reports it at the end of the block:
+
+| Found | Reported |
+|---|---|
+| an error at every exit, and also if the statement ran where the `defer` is | once, as it is |
+| any other error | once, and it also points at the exit |
+| a warning at every exit | once |
+| a warning at some exits | not at all, as code that is unnecessary at one can be needed at another |
+
+A statement that never runs is checked once, at the `defer`.
+
+## Where to look
+
+For `Interface`:
+
+1. `lib/ty/ty.mli`: the types, and where a `const` is kept.
+2. `lib/interface/interface_intf.ml`: what the phase gives. `interface.mli` only includes it.
+3. `lib/interface/elaborate.mli`: from a written type to a `Ty.t`.
+4. `read` in `lib/interface/interface.ml`: the order of the steps, with the reason for it.
+
+For `Check`:
+
+1. `lib/typed/typed.ml`: the tree that comes out.
+2. `lib/check/check.mli`: the parts of the phase.
+3. `lib/check/expression.mli`: conversions, places and conditions.
+4. `lib/check/flow.mli`: what is known at each point, with drawings.
+5. `lib/check/deferred.mli`, `cases.mli`, `constant.mli` and `failures.mli`, each with a program.
+6. `lib/check/errors.mli`: every message, with a program that gives it.
