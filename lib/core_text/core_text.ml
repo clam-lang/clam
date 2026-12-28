@@ -172,8 +172,21 @@ let pp_unit ppf unit =
   | _ -> Format.fprintf ppf {|\%03o|} unit
   | exception Invalid_argument _ -> Format.fprintf ppf {|\U%08X|} unit
 
-let pp_units ppf units =
-  Format.fprintf ppf {|c"%a"|} (fun ppf -> List.iter (pp_unit ppf)) units
+(* `c"hi"` is a pointer to the text of Clam's `"hi"`, and so `cu"hi"` is one to
+   that of `u"hi"`. *)
+let text_prefix : Integer.t -> string = function
+  | Plain_char _ -> "c"
+  | Ranked (Char, Unsigned) -> "cu8"
+  | Ranked (Short, Unsigned) -> "cu"
+  | Ranked (Int, Unsigned) -> "cU"
+  | Ranked (Int, Signed) -> "cL"
+  | Ranked ((Char | Short), Signed) | Ranked ((Long | Long_long), _) ->
+      failwith "text of what is not a character"
+
+let pp_text ppf element units =
+  Format.fprintf ppf {|%s"%a"|} (text_prefix element)
+    (fun ppf -> List.iter (pp_unit ppf))
+    units
 
 let pp_constant naming ppf = function
   | Integer_value { value; _ } -> Z.pp_print ppf value
@@ -181,7 +194,7 @@ let pp_constant naming ppf = function
   | Bool_value b -> Format.pp_print_bool ppf b
   | Null _ -> Format.pp_print_string ppf "nullptr"
   | Function { global; _ } -> Format.fprintf ppf "&%a" (pp_global naming) global
-  | Text { units; _ } -> pp_units ppf units
+  | Text { element; units } -> pp_text ppf element units
   | Zero ty -> Format.fprintf ppf "(%a){}" (pp_ty naming) ty
   | Align_of ty -> Format.fprintf ppf "alignof(%a)" (pp_ty naming) ty
 

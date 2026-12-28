@@ -360,28 +360,49 @@
           "type": "CHOICE",
           "members": [
             {
-              "type": "STRING",
-              "value": "\""
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "\""
+                },
+                {
+                  "type": "STRING",
+                  "value": "c\""
+                },
+                {
+                  "type": "STRING",
+                  "value": "u8\""
+                },
+                {
+                  "type": "STRING",
+                  "value": "u\""
+                },
+                {
+                  "type": "STRING",
+                  "value": "U\""
+                },
+                {
+                  "type": "STRING",
+                  "value": "L\""
+                }
+              ]
             },
             {
               "type": "STRING",
-              "value": "c\""
+              "value": "cu8\""
             },
             {
               "type": "STRING",
-              "value": "u8\""
+              "value": "cu\""
             },
             {
               "type": "STRING",
-              "value": "u\""
+              "value": "cU\""
             },
             {
               "type": "STRING",
-              "value": "U\""
-            },
-            {
-              "type": "STRING",
-              "value": "L\""
+              "value": "cL\""
             }
           ]
         },

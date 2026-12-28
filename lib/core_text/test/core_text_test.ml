@@ -1,5 +1,30 @@
 open Core
 
+let%expect_test "text of each type of character" =
+  let print element units =
+    Format.printf "%a@." Core_text.pp_operand
+      (Constant (Text { element; units }))
+  in
+  let ascii = [ 0x68; 0x69; 0 ] in
+  let wide = [ 0xe9; 0xd800; 0xdc00; 0xffff ] in
+  print (Plain_char Signed) (ascii @ [ 0xff ]);
+  print (Plain_char Unsigned) (ascii @ [ 0xff ]);
+  print (Ranked (Char, Unsigned)) (ascii @ [ 0xff ]);
+  print (Ranked (Short, Unsigned)) (ascii @ wide);
+  print (Ranked (Int, Unsigned)) (ascii @ wide @ [ 0x7fffffff ]);
+  print (Ranked (Int, Signed)) (ascii @ wide @ [ 0x7fffffff ]);
+  print (Ranked (Short, Unsigned)) [];
+  [%expect
+    {|
+    c"hi\000\377"
+    c"hi\000\377"
+    cu8"hi\000\377"
+    cu"hi\000\351\U0000D800\U0000DC00\U0000FFFF"
+    cU"hi\000\351\U0000D800\U0000DC00\U0000FFFF\U7FFFFFFF"
+    cL"hi\000\351\U0000D800\U0000DC00\U0000FFFF\U7FFFFFFF"
+    cu""
+    |}]
+
 let%expect_test "functions of two modules with one name" =
   let symbol module_name name =
     Symbol.make (Symbol.Module_id.built_in module_name) ~index:0 name

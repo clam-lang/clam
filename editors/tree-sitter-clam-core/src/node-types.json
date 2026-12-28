@@ -3335,6 +3335,14 @@
     "named": false
   },
   {
+    "type": "cL\"",
+    "named": false
+  },
+  {
+    "type": "cU\"",
+    "named": false
+  },
+  {
     "type": "case",
     "named": false
   },
@@ -3361,6 +3369,14 @@
   },
   {
     "type": "continue",
+    "named": false
+  },
+  {
+    "type": "cu\"",
+    "named": false
+  },
+  {
+    "type": "cu8\"",
     "named": false
   },
   {

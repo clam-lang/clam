@@ -1,0 +1,4 @@
+const char8_t[] utf8() { return u8"é\0\xff"; }
+const char16_t[] utf16() { return u"hié😀\0\xd800"; }
+const char32_t[] utf32() { return U"hié😀\0\xd800"; }
+const char16_t[] global = u"hi";
