@@ -1,0 +1,5 @@
+type Own = struct { int x; };
+module type More = Stack;
+module type Stack { }
+
+int main() { return 0; }

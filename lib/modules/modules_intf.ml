@@ -61,6 +61,17 @@ module type S = sig
   val find : string -> t -> entity entry option
   val find_module : string -> t -> t entry option
 
+  val find_module_type : string -> t -> t entry option
+  (** A module type is what a module of it declares. *)
+
+  val within : around:t -> t -> t
+  (** The names in a module type, and those around it, as its declarations see
+      them. *)
+
+  val written_module_type : start:int -> t -> t option
+  (** The module type written at this offset of the module's file, unless it is
+      only a path or has been reported. *)
+
   val lookup : Ast.path -> t -> (entity option, Source.Diagnostic.t) result
   (** What a path stands for at the top level of the module, with the names that
       its file's [using]s bring in, every name but the last being a module.
@@ -80,8 +91,9 @@ module type S = sig
   val next_index : t -> int
   (** The first index that no symbol of the module's top level has. *)
 
-  val included_module : Ast.decl -> string option
-  (** The name in [module m = #include "name";] when it is of a Clam module. *)
+  val included_modules : Ast.decl -> string list
+  (** The name in each [module m = #include "name";] in a declaration, when it
+      is of a Clam module. *)
 
   val of_headers :
     files:Path.t list ->

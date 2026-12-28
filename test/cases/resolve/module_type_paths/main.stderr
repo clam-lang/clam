@@ -1,0 +1,66 @@
+error: `Later` is used before it is declared
+    ┌─ main.clm:1:21
+  1 │  module type Below = Later;
+    │                      ^^^^^ used before its declaration
+  2 │  module type Later { }
+    │              ----- `Later` declared here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the declaration of `Later` above this
+error: cannot find module type `Itself` in this scope
+    ┌─ main.clm:3:42
+  3 │  module type Itself { module type Again = Itself; }
+    │                                           ^^^^^^ not found in this scope
+error: cannot find module type `Mine` in this scope
+    ┌─ main.clm:4:20
+  4 │  module type Mine = Mine;
+    │                     ^^^^ not found in this scope
+error: cannot find module type `Nope` in this scope
+    ┌─ main.clm:5:23
+  5 │  module type Missing = Nope;
+    │                        ^^^^ not found in this scope
+error: cannot find module type `Nope` in module `inner`
+    ┌─ main.clm:8:37
+  8 │  module type No_such = other::inner::Nope;
+    │                                      ^^^^ not found in `inner`
+error: cannot find module `nope` in module `other`
+    ┌─ main.clm:9:32
+  9 │  module type No_module = other::nope::Deep;
+    │                                 ^^^^ not found in `other`
+error: cannot find module type `inner` in module `other`
+    ┌─ main.clm:10:31
+ 10 │  module type A_module = other::inner;
+    │                                ^^^^^ not found in `other`
+error: cannot find module type `f` in module `inner`
+    ┌─ main.clm:11:40
+ 11 │  module type A_function = other::inner::f;
+    │                                         ^ not found in `inner`
+error: cannot find module `S` in module `other`
+    ┌─ main.clm:12:23
+ 12 │  module alias = other::S;
+    │                        ^ not found in `other`
+error: `Inner` is used before it is declared
+    ┌─ main.clm:14:25
+ 14 │      module type Early = Inner;
+    │                          ^^^^^ used before its declaration
+ 15 │      module type Inner { }
+    │                  ----- `Inner` declared here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the declaration of `Inner` above this
+error: `Last` is used before it is declared
+    ┌─ main.clm:17:27
+ 17 │      module type Outside = Last;
+    │                            ^^^^ used before its declaration
+    ·  
+ 21 │  module type Last { }
+    │              ---- `Last` declared here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the declaration of `Last` above this
+error: `last` is used before it is declared
+    ┌─ main.clm:18:19
+ 18 │      module late = last;
+    │                    ^^^^ used before its declaration
+ 19 │  }
+ 20 │  module last = other;
+    │         ---- `last` declared here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the declaration of `last` above this

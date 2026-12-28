@@ -19,9 +19,6 @@ type body_kind =
   | Union_body
   | Enum_union_body of { tag : Integer.t }
 
-type waiting = { id : Body_id.t; kind : body_kind; members : member_item list }
-(** A body whose members have not been read. *)
-
 type written_array = { whole : Ty.t; element : Ty.t; span : Source.Span.t }
 
 type t = {
@@ -31,14 +28,28 @@ type t = {
   name : t -> path -> Ty.slot;
   tag : t -> ty_tag -> path -> Ty.slot;
   constant : constant;
+  mutable declared : declared list;  (** since the last [take_declared] *)
+  store : store;
+  diagnostics : Diagnostics.t;
+}
+
+and store = {
   mutable waiting : waiting list;
   mutable arrays : written_array list;
       (** whose size is not checked yet, as an element can be waiting *)
   mutable structs : Ty.structs;
   mutable enums : Ty.enums;
-  mutable declared : declared list;  (** since the last [finish] *)
-  diagnostics : Diagnostics.t;
 }
+(** What is known of the bodies in a file, whatever names are in scope where
+    they are written. *)
+
+and waiting = {
+  id : Body_id.t;
+  kind : body_kind;
+  members : member_item list;
+  within : t;
+}
+(** A body whose members have not been read. *)
 
 let create target module_ origin ~diagnostics ~structs ~enums ~constant ~name
     ~tag =
@@ -49,19 +60,17 @@ let create target module_ origin ~diagnostics ~structs ~enums ~constant ~name
     name;
     tag;
     constant;
-    waiting = [];
-    arrays = [];
-    structs;
-    enums;
     declared = [];
+    store = { waiting = []; arrays = []; structs; enums };
     diagnostics;
   }
 
-let structs t = t.structs
-let enums t = t.enums
+let in_scope t ~name ~tag = { t with name; tag; declared = [] }
+let structs t = t.store.structs
+let enums t = t.store.enums
 
 let enumerators_of t id =
-  Body_id.Map.find_opt id t.enums |> Option.value ~default:[]
+  Body_id.Map.find_opt id t.store.enums |> Option.value ~default:[]
 
 let report t = Diagnostics.report t.diagnostics
 let report_all t = Diagnostics.report_all t.diagnostics
@@ -244,7 +253,7 @@ let incomplete t (ty : Ty.t) =
       Some (incomplete_in_module (Symbol.module_ symbol) (Symbol.name symbol))
   | (Struct id | Union id)
     when Symbol.Module_id.equal (Body_id.module_ id) Symbol.Module_id.c
-         && not (Body_id.Map.mem id t.structs) ->
+         && not (Body_id.Map.mem id t.store.structs) ->
       Some (incomplete_in_c ty)
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
   | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Array _ | Slice _
@@ -297,7 +306,7 @@ let struct_ t ~name node : Ty.t =
   let body kind start =
     let id = Body_id.make t.module_ t.origin ~start ~name in
     let members = Ty_struct.members node in
-    t.waiting <- { id; kind; members } :: t.waiting;
+    t.store.waiting <- { id; kind; members; within = t } :: t.store.waiting;
     id
   in
   match (Ty_struct.kind node, span node) with
@@ -318,7 +327,8 @@ let enum_union t fixed_type ~name node : Ty.t =
   | Some tag, Some { start; _ } ->
       let id = Body_id.make t.module_ t.origin ~start ~name in
       let members = Ty_enum_union.members node in
-      t.waiting <- { id; kind = Enum_union_body { tag }; members } :: t.waiting;
+      let body = { id; kind = Enum_union_body { tag }; members; within = t } in
+      t.store.waiting <- body :: t.store.waiting;
       Enum_union id
   | None, _ | _, None -> Error
 
@@ -381,7 +391,7 @@ let define_enum t (enum : Ty.enum) found =
   let named { name; known; _ } : Ty.enumerator =
     { name; value = known.value }
   in
-  t.enums <- Body_id.Map.add enum.id (List.map named found) t.enums;
+  t.store.enums <- Body_id.Map.add enum.id (List.map named found) t.store.enums;
   t.declared <-
     List.rev_map
       (fun { token; known; _ } -> { token; enum; value = known.value })
@@ -533,7 +543,8 @@ let array_of t ~at length (element : Ty.slot) =
     let slot = Ty.array element (Z.to_int length) in
     Option.iter
       (fun span ->
-        t.arrays <- { whole = slot.ty; element = element.ty; span } :: t.arrays)
+        t.store.arrays <-
+          { whole = slot.ty; element = element.ty; span } :: t.store.arrays)
       at;
     slot
 
@@ -872,7 +883,7 @@ let report_repeated t members =
 (* The type of a member that has the struct in it becomes [Error], so that
    nothing after this meets a value with no end. *)
 let without_itself t id { member; span } : Ty.member =
-  if Ty.holds_by_value t.structs id member.slot.ty then (
+  if Ty.holds_by_value t.store.structs id member.slot.ty then (
     report t (contains_itself span);
     { member with slot = Ty.mutable_ Error })
   else member
@@ -884,7 +895,7 @@ let define t { id; kind; _ } members =
     | Union_body -> Alternatives { members; packing = None }
     | Enum_union_body { tag } -> Cases { tag; cases = members }
   in
-  t.structs <- Body_id.Map.add id body t.structs
+  t.store.structs <- Body_id.Map.add id body t.store.structs
 
 (* The tag of a case is its place among them. *)
 let check_tags t kind members =
@@ -896,16 +907,19 @@ let check_tags t kind members =
           if Z.equal (Z.of_int index) (Z.succ (Integer.max tag)) then
             report t (too_many_cases span tag))
 
+let elaborate_body t body =
+  let members = List.concat_map (members body.within body.kind) body.members in
+  report_repeated t body.members;
+  check_tags t body.kind members;
+  define t body (List.map (fun { member; _ } -> member) members);
+  (body, members)
+
 let rec elaborate_waiting t done_ =
-  match t.waiting with
+  match t.store.waiting with
   | [] -> done_
   | body :: rest ->
-      t.waiting <- rest;
-      let members = List.concat_map (members t body.kind) body.members in
-      report_repeated t body.members;
-      check_tags t body.kind members;
-      define t body (List.map (fun { member; _ } -> member) members);
-      elaborate_waiting t ((body, members) :: done_)
+      t.store.waiting <- rest;
+      elaborate_waiting t (elaborate_body t body :: done_)
 
 (* What has a type that is too large in it is not reported again. *)
 let check_array_size t layout_of { whole; element; span } =
@@ -939,10 +953,10 @@ let type_of_body { id; kind; _ } : Ty.t =
   | Enum_union_body _ -> Enum_union id
 
 let check_sizes t bodies =
-  let layout_of = Layout.of_type t.structs in
+  let layout_of = Layout.of_type t.store.structs in
   List.iter (check_body_size t layout_of) bodies;
-  List.rev t.arrays |> List.iter (check_array_size t layout_of);
-  t.arrays <- []
+  List.rev t.store.arrays |> List.iter (check_array_size t layout_of);
+  t.store.arrays <- []
 
 let finish t =
   elaborate_waiting t [] |> List.rev
@@ -954,7 +968,9 @@ let finish t =
       in
       define t body (List.map (fun { member; _ } -> member) members);
       (type_of_body body, members))
-  |> check_sizes t;
+  |> check_sizes t
+
+let take_declared t =
   let declared = List.rev t.declared in
   t.declared <- [];
   declared

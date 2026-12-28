@@ -1,0 +1,8 @@
+module other = #include "other";
+module type T { }
+module type T { }
+module T = other;
+using other::S;
+module type S { }
+
+int g() { return S() + S::x; }

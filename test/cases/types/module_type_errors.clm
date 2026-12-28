@@ -1,0 +1,20 @@
+module type Bodies {
+    int f() { return 1; }
+    int x = 1;
+    int y;
+    int y;
+    type T;
+    type T = int;
+    type U = Missing;
+    void takes(Missing* m);
+    type Holds = struct { T t; Abstract a; };
+    type Abstract;
+    type Loop = struct { Loop again; };
+    static_assert(1);
+    type V<A> = A;
+}
+
+Key key = 1;
+Ord ord = 1;
+
+int main() { return Bodies::f(); }
