@@ -38,16 +38,18 @@ val create :
   constant:constant ->
   name:(t -> Ast.path -> Ty.slot) ->
   tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
+  declare:(declared -> unit) ->
   t
 (** What is wrong is reported to [diagnostics]. [structs] and [enums] are the
     ones known already. [name] gives the type that a path names, and reports one
     that names no type. [tag] does the same for the path of a [struct m::name].
-*)
+    [declare] is given each enumerator when its enum is read. *)
 
 val in_scope :
   t ->
   name:(t -> Ast.path -> Ty.slot) ->
   tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
+  declare:(declared -> unit) ->
   t
 (** For types of the same file that see other names, as those in a module type.
     What either has seen of the bodies in the file, the other knows. *)
@@ -93,9 +95,6 @@ val incomplete : t -> Ty.t -> (Source.Span.t -> Source.Diagnostic.t) option
 
 val finish : t -> unit
 (** Elaborate the members of every struct seen since the last time. *)
-
-val take_declared : t -> declared list
-(** The enumerators seen since the last time, not those of another scope. *)
 
 val structs : t -> Ty.structs
 val enums : t -> Ty.enums

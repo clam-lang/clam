@@ -107,6 +107,7 @@ type types = {
   module_ : Modules.t;
   diagnostics : Diagnostics.t;
   mutable progress : progress Symbol.Map.t;
+  values : value Symbol.Map.t ref;  (** of the whole file *)
 }
 
 let set types symbol progress =
@@ -294,6 +295,9 @@ let add_symbol st symbol span value =
   let set value = st.values := Symbol.Map.add symbol value !(st.values) in
   match Symbol.Map.find_opt symbol !(st.values) with
   | None -> set value
+  (* An enumerator with the name has been reported. The function counts, so that
+     its body is checked. *)
+  | Some { kind = Constant _; _ } -> set value
   | Some earlier when agree earlier.kind value.kind -> ()
   | Some earlier ->
       report st (type_differs (Symbol.name symbol) span ~earlier:earlier.kind);
@@ -376,9 +380,16 @@ let variables st decl =
   | ty :: _ -> share st linkage (Var_decl.ty decl) ty
   | [] -> ()
 
-let enumerator st ({ token; enum; value } : Elaborate.declared) =
-  add st (Some token)
-    { kind = Constant (Enumerator { enum; value }); linkage = Native }
+(* One that is declared twice has been reported, and the first counts. *)
+let enumerator (types : types) names
+    ({ token; enum; value } : Elaborate.declared) =
+  match declared_symbol names (Some token) with
+  | Some ({ symbol; kind = Constant; _ }, _)
+    when not (Symbol.Map.mem symbol !(types.values)) ->
+      let kind = Constant (Enumerator { enum; value }) in
+      types.values :=
+        Symbol.Map.add symbol { kind; linkage = Native } !(types.values)
+  | _ -> ()
 
 (* [Modules] has reported the declarations it does not handle. *)
 let declaration st = function
@@ -425,7 +436,7 @@ and scopes_of_module_type (types : types) names elaborate = function
           let names = Modules.within ~around:names contents in
           let elaborate =
             Elaborate.in_scope elaborate ~name:(named types names)
-              ~tag:(tagged types names)
+              ~tag:(tagged types names) ~declare:(enumerator types names)
           in
           scopes types names elaborate (Mt_body.decls body)
       | None -> [])
@@ -443,17 +454,20 @@ let add_definitions (types : types) { names; elaborate; decls } =
 let read target module_ origin ~declared ~included ~constant file =
   let known = union declared included in
   let diagnostics = Diagnostics.create () in
+  let values = ref Symbol.Map.empty in
   let types : types =
     {
       module_;
       diagnostics;
       progress = Symbol.Map.map (fun ty -> Defined ty) known.types;
+      values;
     }
   in
   let elaborate =
     Elaborate.create target (Modules.id module_) origin ~diagnostics
       ~structs:known.structs ~enums:known.enums ~constant
       ~name:(named types module_) ~tag:(tagged types module_)
+      ~declare:(enumerator types module_)
   in
   let decls = File.decls file in
   let scopes = scopes types module_ elaborate decls in
@@ -467,7 +481,8 @@ let read target module_ origin ~declared ~included ~constant file =
     | Decl_type decl -> check_passed_to_c types declared decl
     | _ -> ());
   let definition = settled types in
-  let values = ref (Symbol.Map.map (define_value definition) declared.values) in
+  let inherited = Symbol.Map.map (define_value definition) declared.values in
+  values := Symbol.Map.union (fun _ value _ -> Some value) inherited !values;
   let states =
     List.map
       (fun { names; elaborate; decls } ->
@@ -479,9 +494,6 @@ let read target module_ origin ~declared ~included ~constant file =
       scopes
   in
   Elaborate.finish elaborate;
-  List.iter
-    (fun st -> List.iter (enumerator st) (Elaborate.take_declared st.elaborate))
-    states;
   List.iter check_shared states;
   let is_own = Symbol.Module_id.equal (Modules.id module_) in
   let types =

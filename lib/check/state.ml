@@ -51,6 +51,12 @@ let named st path =
       | Some Being_defined, _ -> reported Interface.defined_as_itself
       | None, None -> reported Interface.not_a_type)
 
+let declare_enumerator st ({ token; enum; value } : Elaborate.declared) =
+  Resolve.definition token st.resolved
+  |> Option.iter (fun symbol ->
+      let constant = Interface.Enumerator { enum; value } in
+      st.constants <- Symbols.add symbol constant st.constants)
+
 let create target module_ ~resolved ~interface ~constant ~addressed =
   let diagnostics = Diagnostics.create () in
   let rec st =
@@ -64,7 +70,9 @@ let create target module_ ~resolved ~interface ~constant ~addressed =
           Elaborate.create target module_ Implementation ~diagnostics
             ~structs:interface.structs ~enums:interface.enums ~constant
             ~name:(fun _ path -> named (Lazy.force st) path)
-            ~tag:(fun _ _ path -> named (Lazy.force st) path);
+            ~tag:(fun _ _ path -> named (Lazy.force st) path)
+            ~declare:(fun enumerator ->
+              declare_enumerator (Lazy.force st) enumerator);
         locals = Symbols.empty;
         local_types = Symbols.empty;
         constants = Symbols.empty;
@@ -75,19 +83,9 @@ let create target module_ ~resolved ~interface ~constant ~addressed =
   in
   Lazy.force st
 
-(* Read the members and declare the enumerators of the types seen. *)
-let finish st =
-  Elaborate.finish st.elaborate;
-  Elaborate.take_declared st.elaborate
-  |> List.iter (fun ({ token; enum; value } : Elaborate.declared) ->
-      Resolve.definition token st.resolved
-      |> Option.iter (fun symbol ->
-          let constant = Interface.Enumerator { enum; value } in
-          st.constants <- Symbols.add symbol constant st.constants))
-
 let elaborated st f =
   let result = f st.elaborate in
-  finish st;
+  Elaborate.finish st.elaborate;
   result
 
 let value_type st written =

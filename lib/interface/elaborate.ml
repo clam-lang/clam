@@ -28,7 +28,7 @@ type t = {
   name : t -> path -> Ty.slot;
   tag : t -> ty_tag -> path -> Ty.slot;
   constant : constant;
-  mutable declared : declared list;  (** since the last [take_declared] *)
+  declare : declared -> unit;
   store : store;
   diagnostics : Diagnostics.t;
 }
@@ -52,7 +52,7 @@ and waiting = {
 (** A body whose members have not been read. *)
 
 let create target module_ origin ~diagnostics ~structs ~enums ~constant ~name
-    ~tag =
+    ~tag ~declare =
   {
     target;
     module_;
@@ -60,12 +60,12 @@ let create target module_ origin ~diagnostics ~structs ~enums ~constant ~name
     name;
     tag;
     constant;
-    declared = [];
+    declare;
     store = { waiting = []; arrays = []; structs; enums };
     diagnostics;
   }
 
-let in_scope t ~name ~tag = { t with name; tag; declared = [] }
+let in_scope t ~name ~tag ~declare = { t with name; tag; declare }
 let structs t = t.store.structs
 let enums t = t.store.enums
 
@@ -392,11 +392,9 @@ let define_enum t (enum : Ty.enum) found =
     { name; value = known.value }
   in
   t.store.enums <- Body_id.Map.add enum.id (List.map named found) t.store.enums;
-  t.declared <-
-    List.rev_map
-      (fun { token; known; _ } -> { token; enum; value = known.value })
-      found
-    @ t.declared
+  found
+  |> List.iter (fun { token; known; _ } ->
+      t.declare { token; enum; value = known.value })
 
 (* As in C compilers, an enum with no fixed type and no negative value is laid
    out as unsigned, so that no bit is lost to a sign. *)
@@ -969,11 +967,6 @@ let finish t =
       define t body (List.map (fun { member; _ } -> member) members);
       (type_of_body body, members))
   |> check_sizes t
-
-let take_declared t =
-  let declared = List.rev t.declared in
-  t.declared <- [];
-  declared
 
 let param_qualifiers ~named node =
   let rec written : ty -> Ty.qualifiers = function
