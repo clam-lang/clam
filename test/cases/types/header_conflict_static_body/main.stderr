@@ -1,0 +1,11 @@
+error: the C headers that this module uses conflict
+    = in main.clm
+    = note: `area` is defined differently after the other headers
+    = note: `room` is defined differently after the other headers
+    = note: `by_function` is defined differently after the other headers
+    = note: `by_enumerator` is defined differently after the other headers
+    = note: `by_variable` is defined differently after the other headers
+    = note: `by_struct` is defined differently after the other headers
+    = note: `by_unnamed_struct` is defined differently after the other headers
+    = note: `by_typedef` is defined differently after the other headers
+    = note: `BY_MACRO` is defined differently after the other headers

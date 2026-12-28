@@ -124,6 +124,7 @@ type kind =
   | Field
   | Macro
   | Reference
+  | Type_reference
   | Wrapper
   | Asm_label
   | String_literal
@@ -144,6 +145,7 @@ let kinds =
       (T.field_decl, Field);
       (T.macro_definition, Macro);
       (T.reference, Reference);
+      (T.type_reference, Type_reference);
       (T.unexposed_expr, Wrapper);
       (T.paren_expr, Wrapper);
       (T.string_literal, String_literal);
@@ -193,6 +195,14 @@ let tokens unit_ cursor =
   in
   F.dispose_tokens unit_ !@start !@count;
   spellings
+
+(* A type with no tag is not shown with the path of its file. *)
+let source cursor =
+  let policy = F.printing_policy cursor in
+  F.set_printing_property policy T.anonymous_tag_locations Unsigned.UInt.zero;
+  let text = taken (F.pretty_printed cursor policy) in
+  F.dispose_printing_policy policy;
+  text
 
 let definition cursor =
   let found = F.definition cursor in

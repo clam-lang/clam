@@ -105,6 +105,19 @@ module Functions (F : Ctypes.FOREIGN) = struct
     foreign "clang_equalCursors"
       (Types.cursor @-> Types.cursor @-> returning uint)
 
+  let printing_policy = of_cursor "clang_getCursorPrintingPolicy" (ptr void)
+
+  let dispose_printing_policy =
+    foreign "clang_PrintingPolicy_dispose" (ptr void @-> returning void)
+
+  let set_printing_property =
+    foreign "clang_PrintingPolicy_setProperty"
+      (ptr void @-> int @-> uint @-> returning void)
+
+  let pretty_printed =
+    foreign "clang_getCursorPrettyPrinted"
+      (Types.cursor @-> ptr void @-> returning Types.cx_string)
+
   let is_null = of_cursor "clang_Cursor_isNull" int
   let is_function_like = of_cursor "clang_Cursor_isMacroFunctionLike" uint
   let is_anonymous = of_cursor "clang_Cursor_isAnonymous" uint
