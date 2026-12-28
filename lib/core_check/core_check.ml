@@ -401,9 +401,7 @@ let parts_of_rvalue env = function
   | Floating_arith { ty; lhs; rhs; _ } ->
       expect (Floating ty) (operand env lhs);
       expect (Floating ty) (operand env rhs)
-  | Floating_negate value ->
-      let ty = operand env value in
-      if not (is_floating ty) then expect_kind "a floating number" ty
+  | Floating_negate (ty, value) -> expect (Floating ty) (operand env value)
   | Compare (_, a, b) ->
       let a = operand env a in
       expect_comparable a;

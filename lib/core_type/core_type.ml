@@ -104,7 +104,7 @@ let of_operand = function
   | Load place -> drop_outer_restrict (of_place place).ty
 
 let of_rvalue = function
-  | Use operand | Floating_negate operand -> of_operand operand
+  | Use operand -> of_operand operand
   | Address_of place -> pointer_to (of_place place)
   | Aggregate aggregate -> of_aggregate aggregate
   | Cast (ty, _) | Assert_present { ty; _ } -> ty
@@ -114,7 +114,7 @@ let of_rvalue = function
   | Arith { ty; _ }
   | Bit_not (ty, _) ->
       Integer ty
-  | Floating_arith { ty; _ } -> Floating ty
+  | Floating_arith { ty; _ } | Floating_negate (ty, _) -> Floating ty
   | Compare _ | Not _ -> Bool
 
 let slots_of = function

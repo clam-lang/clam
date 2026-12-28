@@ -384,7 +384,7 @@ let rvalue tags : rvalue -> C_ast.expr =
   | Bit_not (ty, e) -> cast (Integer ty) (Unary (Bit_not, operand e))
   | Floating_arith { op; lhs; rhs; _ } ->
       Binary (operand lhs, Floating_arith op, operand rhs)
-  | Floating_negate e -> Unary (Negate, operand e)
+  | Floating_negate (_, e) -> Unary (Negate, operand e)
   | Compare (op, a, b) -> Binary (operand a, Compare op, operand b)
   | Not e -> Unary (Not, operand e)
 

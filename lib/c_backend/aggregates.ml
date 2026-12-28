@@ -43,7 +43,7 @@ let of_rvalue = function
   | Use e
   | Bit_not (_, e)
   | Not e
-  | Floating_negate e
+  | Floating_negate (_, e)
   | In_range { value = e; _ }
   | Floating_to_integer { value = e; _ } ->
       of_operand e

@@ -322,7 +322,7 @@ let pp_rvalue naming ppf =
   | Bit_not (_, operand) -> Format.fprintf ppf "~%a" pp_operand operand
   | Floating_arith { op; lhs; rhs; _ } ->
       pp_infix (Floating.operator_text op) lhs rhs
-  | Floating_negate operand ->
+  | Floating_negate (_, operand) ->
       Format.fprintf ppf "-%a" (pp_postfix_operand naming) operand
   | Compare (op, a, b) -> pp_infix (Operator.compare_text op) a b
   | Not operand -> Format.fprintf ppf "!%a" pp_operand operand
