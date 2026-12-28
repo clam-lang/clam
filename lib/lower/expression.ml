@@ -139,7 +139,7 @@ and used st (e : Typed.expr) =
   | Pointer_of slice -> part_of_slice st slice Build.slice_pointer
   | Coerce inner ->
       let* value = rvalue st inner in
-      coerce st inner.ty e.ty value
+      coerce st ~from:inner.ty ~into:e.ty value
   | Negate { operand = inner; at } ->
       let+ value = operand st inner in
       negate st e.ty value ~at
@@ -148,7 +148,7 @@ and used st (e : Typed.expr) =
       Core.Bit_not (integer_type e.ty, value)
   | Convert { value; at } ->
       let* converted = rvalue st value in
-      convert st value.ty e.ty converted ~at
+      convert st ~from:value.ty ~into:e.ty converted ~at
   | In_range { value; range; at } ->
       let+ value = operand st value in
       in_range st e.ty range value ~at
@@ -383,7 +383,7 @@ and stepped st t (target : Typed.place) direction old ~at =
     match direction with Typed.Up -> Add | Down -> Sub
   in
   let computed_in = Ty.promoted t in
-  let* old = convert st t computed_in (use old) ~at in
+  let* old = convert st ~from:t ~into:computed_in (use old) ~at in
   let* old = Build.operand st.supply old in
   let result =
     arith st computed_in op old (Constant (Constant.one computed_in)) ~at

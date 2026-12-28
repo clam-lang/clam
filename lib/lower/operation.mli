@@ -1,47 +1,79 @@
-(** The steps that make a value from others that are already there. *)
+(** The steps that make a value from others that are already there, as Core has
+    them.
+
+    For [x += y], where [x] is a [short] and [y] an [int], they are, in order:
+    [read] gives what is in [x], [convert] makes it an [int], [arith] adds [y],
+    [stored] makes the result a [short] again, and [write] puts it in [x].
+
+    An operand is there already, and an rvalue is one step that has not been
+    taken. What gives a [Core_build.t] may need statements before its result.
+    [~at] is the part of the source that a check which fails points at. *)
 
 val use : Core.operand -> Core.rvalue
+(** [use operand] is the value of [operand], unchanged. *)
+
 val constant_value : Core.constant -> Core.rvalue
+(** [constant_value constant] is the value of [constant]. *)
+
 val text : Ty.t -> int list -> Core.rvalue
+(** [text t units] is a string literal of type [t] with these code units: a
+    pointer to them if [t] is a pointer, as for [c"..."], and otherwise a slice
+    of them. It raises for any other type. *)
 
 val laid_out :
   State.t -> Core.operand array -> Typed.layout -> Core.rvalue Core_build.t
-(** A value whose parts are values that are inside others. *)
+(** [laid_out st values layout] is the struct, union or array that [layout]
+    describes. A [Value_at i] in it stands for [values.(i)], so the values can
+    be in the order they were written and not that of the members. *)
 
 (** {1 Places} *)
 
 val read : State.t -> Core.place -> Ty.volatility -> Core.operand Core_build.t
-(** A `volatile` read is an effect, which happens once and in order. *)
+(** [read st place volatility] is what is in [place]. A [Stable] place is read
+    where the result is used. A [Volatile] one is read here, once, into a
+    temporary, as the read is an effect that must stay in order. *)
 
 val write :
   State.t -> Core.place -> Core.rvalue -> Ty.volatility -> unit Core_build.t
+(** [write st place value volatility] puts [value] in [place]. *)
 
 val address_of :
   State.t -> Core.place -> as_:Core.ty -> Core.rvalue Core_build.t
-(** Of the type [as_], which can have a `const` that is on a local and that Core
-    leaves out. *)
+(** [address_of st place ~as_] is a pointer to [place], of type [as_]. It is
+    cast if Core gives the address another type: for `const int x`, `&x` is a
+    `const int*`, but Core leaves out the `const` of a local. *)
 
 val pointer_to :
   State.t -> Core.place -> element:Core.slot -> Core.operand Core_build.t
+(** [pointer_to st place ~element] is the address of [place], as a pointer to an
+    [element]. *)
 
 (** {1 Conversions} *)
 
 val is_not_zero : Core.operand -> Core.rvalue
+(** [is_not_zero value] is a [bool]: whether [value], a number or a pointer, is
+    not zero or null. *)
 
 val truth : State.t -> Core.rvalue -> Core.rvalue Core_build.t
-(** As a `bool`. *)
+(** [truth st value] is [value] as a condition has it: itself if it is a [bool],
+    and otherwise whether it is not zero or null. *)
 
 val convert :
   State.t ->
-  Ty.t ->
-  Ty.t ->
+  from:Ty.t ->
+  into:Ty.t ->
   Core.rvalue ->
   at:Source.Span.t ->
   Core.rvalue Core_build.t
-(** C's cast from the first type to the second. *)
+(** [convert st ~from ~into value ~at] is C's cast of [value] from the type
+    [from] to [into], which can change it: `(int)2.5` is `2`, and `(bool)2` is
+    `true`. From a floating type to an integer or an enum it is checked. *)
 
-val coerce : State.t -> Ty.t -> Ty.t -> Core.rvalue -> Core.rvalue Core_build.t
-(** From the first type to the second, where they differ in Core. *)
+val coerce :
+  State.t -> from:Ty.t -> into:Ty.t -> Core.rvalue -> Core.rvalue Core_build.t
+(** [coerce st ~from ~into value] is the same [value], seen as an [into], as
+    when an `int*` is passed for a `const int*`. Nothing is done if Core has one
+    type for both, as for `T*` and `T*?`. *)
 
 val stored :
   State.t ->
@@ -51,7 +83,10 @@ val stored :
   Core.rvalue ->
   at:Source.Span.t ->
   Core.rvalue Core_build.t
-(** A result that is stored where it was read, as the type that is there. *)
+(** [stored st target t ~computed_in result ~at] is what `+=`, `++` or `--` puts
+    in [target], which holds a [t]: [result], converted from the type
+    [computed_in] to [t]. If [target] is a bit-field that does not have every
+    value of [t], it is checked to fit. *)
 
 (** {1 Arithmetic and checks} *)
 
@@ -63,8 +98,14 @@ val arith :
   Core.operand ->
   at:Source.Span.t ->
   Core.rvalue
+(** [arith st t op lhs rhs ~at] is [lhs op rhs], computed in the type [t]. On
+    integers, what C leaves undefined is a failed check, such as an overflow of
+    an [int]; an unsigned type wraps. It raises for an [op] that a floating [t]
+    does not have. *)
 
 val negate : State.t -> Ty.t -> Core.operand -> at:Source.Span.t -> Core.rvalue
+(** [negate st t value ~at] is [-value], computed in the type [t]. For an
+    integer it is [0 - value], checked as [arith] is. *)
 
 val in_range :
   State.t ->
@@ -73,6 +114,8 @@ val in_range :
   Core.operand ->
   at:Source.Span.t ->
   Core.rvalue
+(** [in_range st t range value ~at] is [value], of the integer type [t], checked
+    to be in [range]. *)
 
 val check :
   State.t ->
@@ -82,4 +125,6 @@ val check :
   limit:Core.operand ->
   at:Source.Span.t ->
   Core.rvalue
-(** That a position is not past the limit. *)
+(** [check st kind t value ~limit ~at] is the position [value], of the integer
+    type [t], as a [size_t], checked not to be negative or greater than [limit].
+    An [Index] must not be equal to [limit] either. *)

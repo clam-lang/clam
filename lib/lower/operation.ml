@@ -73,7 +73,7 @@ let pointer_to st place ~element =
   let* address = address_of st place ~as_:(Core_type.pointer_to element) in
   Build.operand st.supply address
 
-let convert st (from : Ty.t) (into : Ty.t) value ~at =
+let convert st ~(from : Ty.t) ~(into : Ty.t) value ~at =
   if ty from = ty into then pure value
   else
     match (from, into) with
@@ -89,7 +89,7 @@ let in_range st (t : Ty.t) range value ~at =
   Core.In_range { ty = integer_type t; value; range; at = position st at }
 
 let stored st (target : Typed.place) t ~computed_in result ~at =
-  let* value = convert st computed_in t result ~at in
+  let* value = convert st ~from:computed_in ~into:t result ~at in
   match target with
   | Member (_, { range = Some range; _ }) ->
       let+ value = Build.operand st.supply value in
@@ -131,7 +131,7 @@ let check st kind (t : Ty.t) value ~limit ~at : Core.rvalue =
     { kind; ty = integer_type t; value; limit; at = position st at }
 
 (* Optional pointers are pointers here, and a null is of every type. *)
-let coerce st from into (value : Core.rvalue) =
+let coerce st ~from ~into (value : Core.rvalue) =
   match value with
   | Use (Constant (Null _)) -> pure (constant_value (Null (ty into)))
   | _ when ty from = ty into -> pure value
