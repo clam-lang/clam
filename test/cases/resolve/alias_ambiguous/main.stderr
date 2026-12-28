@@ -1,0 +1,6 @@
+error: `vec` is ambiguous
+    ┌─ main.clm:7:12
+  7 │  module v = vec;
+    │             ^^^ ambiguous name
+    = note: it is in both `std` and `other`
+    = help: write its path, or choose one with `using std::vec;`

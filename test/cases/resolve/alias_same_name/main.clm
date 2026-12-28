@@ -1,0 +1,6 @@
+module std = #include "std";
+
+using module std;
+module vec = vec;
+
+int g() { return vec::f(); }

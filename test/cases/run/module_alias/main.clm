@@ -1,0 +1,20 @@
+module stdio = #include "<stdio.h>";
+module io = stdio;
+module tcp = net::tcp;
+module again = tcp;
+
+using module net;
+module sock = socket;
+using module again;
+using io::printf;
+
+int last() { return late::closed; }
+
+int main() {
+    tcp::Port port = sock::open(80);
+    again::close(port);
+    printf(c"%d %d\n", last(), closed);
+    return 0;
+}
+
+module late = net::socket;

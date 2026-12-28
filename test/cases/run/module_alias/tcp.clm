@@ -1,0 +1,5 @@
+type Port = struct { int number; };
+int closed = 0;
+
+Port open(int number) { return (Port){ number }; }
+void close(Port port) { closed = port.number; }

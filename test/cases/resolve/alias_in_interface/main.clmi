@@ -1,0 +1,3 @@
+module std = #include "std";
+using module std;
+module vec = vec;

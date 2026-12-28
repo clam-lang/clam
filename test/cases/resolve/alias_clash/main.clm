@@ -1,0 +1,6 @@
+module std = #include "std";
+
+using std::vec;
+module vec = std::vec;
+module v = vec;
+module v = std;

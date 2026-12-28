@@ -1,0 +1,17 @@
+error: `std` is used before it is declared
+    ┌─ main.clm:1:14
+  1 │  using module std;
+    │               ^^^ used before its declaration
+  2 │  using std::vec;
+  3 │  module std = #include "std";
+    │         --- `std` declared here
+    = note: the path in a `using` or an alias sees only what is above it
+    = help: move the declaration of `std` above this
+error: `std` is used before it is declared
+    ┌─ main.clm:2:7
+  2 │  using std::vec;
+    │        ^^^ used before its declaration
+  3 │  module std = #include "std";
+    │         --- `std` declared here
+    = note: the path in a `using` or an alias sees only what is above it
+    = help: move the declaration of `std` above this

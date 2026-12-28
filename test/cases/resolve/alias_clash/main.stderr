@@ -1,0 +1,12 @@
+error: the name `vec` is declared multiple times
+    ┌─ main.clm:4:8
+  3 │  using std::vec;
+    │             --- previous declaration of `vec` here
+  4 │  module vec = std::vec;
+    │         ^^^ `vec` redeclared here
+error: the name `v` is declared multiple times
+    ┌─ main.clm:6:8
+  5 │  module v = vec;
+    │         - previous declaration of `v` here
+  6 │  module v = std;
+    │         ^ `v` redeclared here

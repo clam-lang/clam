@@ -21,12 +21,20 @@ Two definitions of a name are an error, and so are two declarations of one varia
 ## `using`
 
 `used` is what the `using`s of a file bring in: the names given one by one, and the modules opened whole, which are searched only when a name is looked up.
-- They are read after every declaration, each without the others, so their order does not matter.
+- They are read together with the modules (see below), once the functions, variables and types of the file are known, as a name given by a `using` clashes with any of them.
 - They are kept in the `Modules.t` for its own file. `find` does not see them, so neither does a path from another module.
 - `lookup` looks in what the module declares, then the names given one by one, then the modules opened whole, then the prelude.
 - The macros of a C header that cannot be used are kept apart, in `unusable_macros`. They are looked at only when a name was not found, for an error that says why (`explained`).
 - All headers are modules with one id, so two of them are compared as values and what they declare by symbol.
 - When a module opened whole was not found, a name that is not in scope is not reported, as it could have been in that module.
+
+## Modules and aliases
+
+`read` goes through the declarations twice: first for functions, variables and types, whose order does not matter, and then for modules and `using`s, in order (`module_or_using`). The path of a `using` or of an alias (`module_of_path`) is looked up with what the second pass has reached, so it sees only what is above it and cannot lead back to itself.
+
+- An alias binds its name to the `Modules.t` that the path leads to. Nothing after this phase knows that there was an alias: what is named through it has the symbols of the module itself.
+- `module_names` has where the file first gives each name that a module can have, by a module declaration or by `using m::name`. A path that starts with one of these before it is declared is an error (`declared_below`), also where a module opened whole has the name, which would otherwise mean one module in the path and another in the rest of the file. The names of `using m::name` count even if they turn out not to be modules.
+- `lookup`, for everything else, uses the finished `Modules.t`, so a function can use an alias that is declared below it.
 
 ## Errors
 

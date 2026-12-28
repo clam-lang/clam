@@ -1,0 +1,4 @@
+module vec = std::vec;
+module v = vec;
+
+int g() { return v::f(); }
