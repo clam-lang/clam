@@ -889,7 +889,7 @@ In a module type:
 - `module m : S;` declares a member `m` with the module type `S`, and not which module it is. The module defines it in any way, and what it defines is checked against `S`. This form is an error outside a module type.
 - In a `.clmi`, what the interface defines in full (a type with its definition, a constant, a module binding) is not written again in the `.clm`. What it only declares (an abstract type, a function, a variable) is defined there.
 - The same holds for every module type: what it defines in full is supplied to each module whose body is ascribed to it, as in `module m : S { ... }`, and is not written again there.
-- A struct, union, enum or enum union body in a module type gives each ascribed module its own type, different from that of every other module ascribed to the same module type, as in OCaml.
+- A struct, union, enum or enum union body in a module type gives each ascribed module its own type, different from that of every other module ascribed to the same module type, as in OCaml. In `module m : S = a;` it is also different from the type in `a` that it was matched with. `type N = T;` with any other `T` is `T` itself.
 
 ### Ascription
 

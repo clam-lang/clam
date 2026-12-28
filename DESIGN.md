@@ -105,6 +105,7 @@ module array_stack : IntStack {
 
 - Ascribing a signature hides everything not in it.
 - A struct body in a module type gives each module ascribed to it its own type, as in OCaml. Unlike OCaml the module does not write the body again.
+- So after `module s : Shape = shape;`, where `Shape` gives `Point` a struct body, `s::Point` and `shape::Point` are different types, as in OCaml. To keep them the same, `Shape` leaves `Point` abstract and the ascription says what it is: `module s : Shape<Point = shape::Point> = shape;`. Making them the same type by itself was considered. It would need an exception for a body that mentions a type that `Shape` makes abstract, as one type would have two definitions.
 - Matching a module against a signature, and scoping, follow OCaml: order does not matter, extra declarations are hidden, and a nested module sees the names of the modules around it.
 - A signature can give a type with its definition, `type Point = struct { int x; int y; };`, so that users see its members, as in an OCaml `.mli`.
 - What a signature defines in full is supplied only to a module whose body is written with the ascription. A module that already exists, as in `module m : S = a;` or the argument of a functor, must have the same definitions itself, as in OCaml.
