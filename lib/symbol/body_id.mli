@@ -21,7 +21,7 @@ val instantiate : t -> Instance_id.t -> owner:Owner.t -> t
 (** The type that an instance of a module type has for this body of the module
     type. *)
 
-val module_ : t -> Module_id.t
+val module_id : t -> Module_id.t
 val origin : t -> origin
 val owner : t -> Owner.t
 

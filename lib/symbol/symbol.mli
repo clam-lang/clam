@@ -9,7 +9,7 @@ module Owner = Owner
 type t
 
 val make : ?owner:Owner.t -> Module_id.t -> index:int -> string -> t
-val module_ : t -> Module_id.t
+val module_id : t -> Module_id.t
 val owner : t -> Owner.t
 val name : t -> string
 val equal : t -> t -> bool

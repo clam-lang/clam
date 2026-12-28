@@ -17,13 +17,13 @@ type reported =
   | Every_file
   | Own_files  (** the module's and its interface's *)
 
-let is_reported reported ~module_ (source : Driver.source) =
+let is_reported reported ~path (source : Driver.source) =
   match reported with
   | Every_file -> true
   | Own_files ->
       Path.equal
         (Path.without_extension source.path)
-        (Path.without_extension module_)
+        (Path.without_extension path)
 
 let read path =
   match Fs.read path with text -> Some text | exception Sys_error _ -> None
@@ -47,7 +47,7 @@ let finish ?warnings reported path ~f result =
       without_result ()
   | Ok ({ sources; output } : _ Driver.outcome) -> (
       let found =
-        List.filter (is_reported reported ~module_:path) sources
+        List.filter (is_reported reported ~path) sources
         |> List.map render |> String.concat ""
       in
       match output with

@@ -38,7 +38,7 @@ let pp_adt naming ppf id =
   | Numbered -> pp_numbered_adt ppf id
   | Repeated { types; _ } when Names.mem name types ->
       Format.fprintf ppf "%s::%a"
-        (Symbol.Module_id.name (Symbol.Body_id.module_ id))
+        (Symbol.Module_id.name (Symbol.Body_id.module_id id))
         pp_numbered_adt id
   | Repeated _ -> Format.pp_print_string ppf name
 
@@ -50,7 +50,7 @@ let pp_abstract naming ppf symbol =
     | Repeated _ -> Format.pp_print_string ppf (Symbol.name symbol)
   in
   Format.fprintf ppf "%s::%t"
-    (Symbol.Module_id.name (Symbol.module_ symbol))
+    (Symbol.Module_id.name (Symbol.module_id symbol))
     pp_name
 
 type bracket = Fixed of int | Unknown_length
@@ -123,7 +123,7 @@ let pp_symbol naming ppf symbol =
   | Numbered -> Symbol.pp ppf symbol
   | Repeated { globals; _ } when Names.mem name globals ->
       Format.fprintf ppf "%s::%a"
-        (Symbol.Module_id.name (Symbol.module_ symbol))
+        (Symbol.Module_id.name (Symbol.module_id symbol))
         Symbol.pp symbol
   | Repeated _ -> Format.pp_print_string ppf name
 
@@ -468,13 +468,14 @@ let pp_variable naming ppf ({ symbol; slot; value; _ } : variable) =
   Format.fprintf ppf "%a %a = %a;" (pp_slot naming) slot (pp_symbol naming)
     symbol (pp_static naming) value
 
-let pp_function module_ globals ppf ({ symbol; params; result; body; _ } : fn) =
+let pp_function module_names globals ppf
+    ({ symbol; params; result; body; _ } : fn) =
   let locals = params @ declared body in
   let names = List.filter_map local_name locals in
   let naming =
     Repeated
       {
-        module_ with
+        module_names with
         locals = repeated (names @ List.sort_uniq String.compare globals);
       }
   in
@@ -513,10 +514,10 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     Symbol.Body_id.Map.bindings adts |> List.map (fun (_, adt) -> adt)
   in
   let types = List.map (fun ({ id; _ } : adt) -> adt_name id) adts in
-  let module_ =
+  let module_names =
     { types = repeated types; globals = repeated globals; locals = Names.empty }
   in
-  let naming = Repeated module_ in
+  let naming = Repeated module_names in
   let defined =
     List.map (fun ({ symbol; _ } : variable) -> symbol) variables
     @ List.map (fun ({ symbol; _ } : fn) -> symbol) functions
@@ -537,7 +538,7 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     lines (pp_adt_definition naming) adts
     @ lines (pp_import naming) imports
     @ lines (pp_variable naming) variables
-    @ List.map (fun f ppf -> pp_function module_ globals ppf f) functions
+    @ List.map (fun f ppf -> pp_function module_names globals ppf f) functions
   in
   let pp_sep ppf () = Format.fprintf ppf "@,@," in
   Format.fprintf ppf "@[<v>%a@]"

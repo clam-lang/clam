@@ -35,7 +35,7 @@ let numbered name number =
 let of_aggregates aggregates =
   let add id kind (tags, counts) =
     let name = Body_id.name id |> Option.map C_name.part in
-    let alike = (Body_id.module_ id, name) in
+    let alike = (Body_id.module_id id, name) in
     let number = 1 + (Alike.find_opt alike counts |> Option.value ~default:0) in
     let tag = { kind; name = numbered name number } in
     (Body_id.Map.add id tag tags, Alike.add alike number counts)

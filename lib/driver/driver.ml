@@ -185,7 +185,7 @@ let include_headers st ~from names =
     C_headers.import st.headers (header_configuration st)
       ~directory:(directory_of from) names
   with
-  | Ok module_ -> Modules.Included module_
+  | Ok names -> Modules.Included names
   | Error errors -> Modules.Headers_failed errors
 
 (* What those that include a module read, if it is there: its [.clmi], or its
@@ -282,16 +282,16 @@ let resolve_module st path =
     diagnostics = name_diagnostics @ type_diagnostics @ use_diagnostics;
   }
 
-type checked = { module_ : resolved; typed : Typed.t }
+type checked = { resolved : resolved; typed : Typed.t }
 
 let check_module st path =
-  let module_ = resolve_module st path in
+  let resolved = resolve_module st path in
   let typed, diagnostics =
-    Check.run target module_.names ~resolved:module_.uses
-      ~interface:module_.types module_.parsed.file
+    Check.run target resolved.names ~resolved:resolved.uses
+      ~interface:resolved.types resolved.parsed.file
   in
-  finish st module_.parsed (module_.diagnostics @ diagnostics);
-  { module_; typed }
+  finish st resolved.parsed (resolved.diagnostics @ diagnostics);
+  { resolved; typed }
 
 let has_errors st =
   st.read
@@ -348,7 +348,7 @@ let diagnostics_of st path =
   |> Option.fold ~none:[] ~some:(fun (s : source) -> s.diagnostics)
 
 let analyse_implementation st path =
-  let { module_ = { parsed; names; uses; types; _ }; typed } =
+  let { resolved = { parsed; names; uses; types; _ }; typed } =
     check_module st path
   in
   let root = file_of parsed names in
@@ -408,7 +408,7 @@ let entry_error ?notes st parsed message =
   None
 
 (* A module becomes one C file, which includes all the headers that it uses. *)
-let checked_headers st { module_; _ } (core : Core.t) =
+let checked_headers st { resolved; _ } (core : Core.t) =
   match core.headers with
   | [] -> Some core
   | headers -> (
@@ -418,7 +418,7 @@ let checked_headers st { module_; _ } (core : Core.t) =
       with
       | Ok () -> Some core
       | Error reasons ->
-          entry_error st module_.parsed
+          entry_error st resolved.parsed
             ~notes:
               (List.map (fun reason -> Source.Diagnostic.Note reason) reasons)
             "the C headers that this module uses conflict")
@@ -432,12 +432,12 @@ let generate st path =
   let checked = check_module st path in
   if has_errors st then None
   else
-    let { path; text; _ } = checked.module_.parsed in
+    let { path; text; _ } = checked.resolved.parsed in
     let core =
-      Lower.run ~interface:checked.module_.types ~file:path ~text checked.typed
+      Lower.run ~interface:checked.resolved.types ~file:path ~text checked.typed
     in
     if st.options.verify then check_core core;
-    let core = Mono.run (Lower.realized checked.module_.types) core in
+    let core = Mono.run (Lower.realized checked.resolved.types) core in
     if st.options.verify then check_core core;
     checked_headers st checked core |> Option.map (fun core -> (checked, core))
 
@@ -464,7 +464,7 @@ let main_parameters : Ty.t list -> C_backend.parameters option = function
   | _ -> None
 
 (* The program's `main`. *)
-let entry_point st { module_ = { names; types; parsed; _ }; _ } :
+let entry_point st { resolved = { names; types; parsed; _ }; _ } :
     C_backend.entry_point option =
   match Modules.find "main" names with
   | Some (Known { symbol; _ }) -> (
@@ -515,7 +515,7 @@ let configuration_for st (core : Core.t) : C_headers.configuration =
   | _ :: _ -> header_configuration st
 
 (* The C is made here, so what clang finds in it is about the program. *)
-let emit st { module_ = { parsed; _ }; _ } core ~entry_point =
+let emit st { resolved = { parsed; _ }; _ } core ~entry_point =
   let root = Fs.working_directory () in
   let module_lines =
     if st.options.line_directives then Some (Source.Lines.of_text parsed.text)
@@ -590,8 +590,8 @@ let scan path =
     let id = id_of implementation in
     if Ids.mem id seen then (seen, modules)
     else
-      let module_, included = scan_module st implementation in
-      List.fold ~init:(Ids.add id () seen, module_ :: modules) visit included
+      let scanned, included = scan_module st implementation in
+      List.fold ~init:(Ids.add id () seen, scanned :: modules) visit included
   in
   let _, modules = visit (Ids.empty, []) path in
   List.rev modules

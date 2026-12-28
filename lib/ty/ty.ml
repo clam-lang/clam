@@ -347,8 +347,8 @@ let passed_in structs ty =
     | (Struct id | Union id | Enum_union id)
       when not
              (Body_id.Set.mem id seen
-             || Symbol.Module_id.equal (Body_id.module_ id) Symbol.Module_id.c)
-      ->
+             || Symbol.Module_id.equal (Body_id.module_id id) Symbol.Module_id.c
+             ) ->
         all_members structs id
         |> List.map (fun { slot; _ } -> slot.ty)
         |> List.fold ~init:(Body_id.Set.add id seen, passed) add
@@ -405,7 +405,7 @@ type printers = {
 let pp_with pp_module =
   let pp_body ~unnamed ppf id =
     Format.fprintf ppf "%a%s" pp_module
-      (Body_id.module_ id, Body_id.owner id)
+      (Body_id.module_id id, Body_id.owner id)
       (Body_id.name id |> Option.value ~default:unnamed)
   in
   let rec pp ppf ty = pp_slot ppf (mutable_ ty)
@@ -423,7 +423,7 @@ let pp_with pp_module =
     | Enum { id; _ } -> pp_body ~unnamed:"enum { ... }" ppf id
     | Abstract symbol ->
         Format.fprintf ppf "%a%s" pp_module
-          (Symbol.module_ symbol, Symbol.owner symbol)
+          (Symbol.module_id symbol, Symbol.owner symbol)
           (Symbol.name symbol)
     | (Array _ | Slice _) as ty -> pp_bracketed ppf (mutable_ ty)
     | Function signature -> pp_signature ppf signature

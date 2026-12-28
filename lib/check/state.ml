@@ -57,7 +57,7 @@ let declare_enumerator st ({ token; enum; value } : Elaborate.declared) =
       let constant = Interface.Enumerator { enum; value } in
       st.constants <- Symbols.add symbol constant st.constants)
 
-let create target module_ ~resolved ~interface ~constant ~addressed =
+let create target module_id ~resolved ~interface ~constant ~addressed =
   let diagnostics = Diagnostics.create () in
   let rec st =
     lazy
@@ -67,7 +67,7 @@ let create target module_ ~resolved ~interface ~constant ~addressed =
         interface;
         diagnostics;
         elaborate =
-          Elaborate.create target module_ Implementation ~diagnostics
+          Elaborate.create target module_id Implementation ~diagnostics
             ~structs:interface.structs ~enums:interface.enums ~constant
             ~name:(fun _ path -> named (Lazy.force st) path)
             ~tag:(fun _ _ path -> named (Lazy.force st) path)

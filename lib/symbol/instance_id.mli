@@ -14,7 +14,7 @@ val make : Module_id.t -> index:int -> t
 (** One that is made in this module. The index is one that no other instance or
     symbol of the module has. *)
 
-val module_ : t -> Module_id.t
+val module_id : t -> Module_id.t
 val equal : t -> t -> bool
 
 val compare : t -> t -> int

@@ -1,7 +1,7 @@
 type origin = Interface | Implementation
 
 type t = {
-  module_ : Module_id.t;
+  module_id : Module_id.t;
   origin : origin;
   start : int;
   name : string option;
@@ -9,18 +9,18 @@ type t = {
   owner : Owner.t;
 }
 
-let make ?(owner = Owner.File) module_ origin ~start ~name =
-  { module_; origin; start; name; instance = None; owner }
+let make ?(owner = Owner.File) module_id origin ~start ~name =
+  { module_id; origin; start; name; instance = None; owner }
 
 let instantiate t instance ~owner =
   {
     t with
-    module_ = Instance_id.module_ instance;
+    module_id = Instance_id.module_id instance;
     instance = Some instance;
     owner;
   }
 
-let module_ t = t.module_
+let module_id t = t.module_id
 let origin t = t.origin
 let owner t = t.owner
 let instance t = t.instance
@@ -29,7 +29,7 @@ let name t = t.name
 let origin_rank = function Interface -> 0 | Implementation -> 1
 
 let compare a b =
-  match Module_id.compare a.module_ b.module_ with
+  match Module_id.compare a.module_id b.module_id with
   | 0 -> (
       match Int.compare (origin_rank a.origin) (origin_rank b.origin) with
       | 0 -> (

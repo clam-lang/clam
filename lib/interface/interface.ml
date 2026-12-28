@@ -131,7 +131,7 @@ type definition =
 type progress = Waiting of definition | Being_defined | Defined of Ty.slot
 
 type types = {
-  module_ : Modules.t;
+  names : Modules.t;
   diagnostics : Diagnostics.t;
   mutable progress : progress Symbol.Map.t;
   values : value Symbol.Map.t ref;  (** of the whole file *)
@@ -240,11 +240,11 @@ let tagged types names (_ : Elaborate.t) node path =
 
 (* The module's symbol for a name that a file declares. [None] when the
    declaration has been reported. *)
-let declared_symbol module_ (token : Token.t option) =
+let declared_symbol names (token : Token.t option) =
   match Option.bind token Token.name with
   | None -> None
   | Some name -> (
-      match Modules.find name module_ with
+      match Modules.find name names with
       | Some (Known entity) -> Some (entity, name)
       | Some (Unknown | Not_implemented _) | None -> None)
 
@@ -271,7 +271,7 @@ let give_up_undefined types =
     types.progress
     |> Symbol.Map.mapi (fun symbol -> function
       | Defined slot
-        when stays_abstract symbol slot && declares types.module_ symbol ->
+        when stays_abstract symbol slot && declares types.names symbol ->
           Defined (Ty.mutable_ Error)
       | (Defined _ | Waiting _ | Being_defined) as progress -> progress)
 
@@ -320,7 +320,7 @@ let passes_to_c structs symbol value =
 (* The interface could not tell that the type is an array. *)
 let check_passed_to_c types declared decl =
   match
-    (declared_symbol types.module_ (Type_def.name decl), Type_def.ty decl)
+    (declared_symbol types.names (Type_def.name decl), Type_def.ty decl)
   with
   | Some ({ symbol; kind = Type; _ }, _), Some written
     when Symbol.Map.exists
@@ -335,7 +335,7 @@ let check_passed_to_c types declared decl =
 (* Functions and variables *)
 
 type state = {
-  module_ : Modules.t;
+  names : Modules.t;
   diagnostics : Diagnostics.t;
   elaborate : Elaborate.t;
   values : value Symbol.Map.t ref;  (** of the whole file *)
@@ -377,7 +377,7 @@ let add_symbol st symbol span value =
       set { earlier with kind = reconcile earlier.kind value.kind }
 
 let add st (token : Token.t option) value =
-  match (token, declared_symbol st.module_ token) with
+  match (token, declared_symbol st.names token) with
   | Some token, Some ({ symbol; _ }, _) -> add_symbol st symbol token.span value
   | _ -> ()
 
@@ -505,7 +505,7 @@ and parts_of_module_type (types : types) names elaborate node =
   let written node =
     span node
     |> Option.and_then (fun ({ start; _ } as span : Source.Span.t) ->
-        Modules.written_module_type ~start types.module_
+        Modules.written_module_type ~start types.names
         |> Option.map (fun written -> (written, span)))
   in
   match node with
@@ -583,27 +583,27 @@ let add_instance_values (types : types) values ~(included : t) { instance; _ } =
               !values
       | _ -> ())
 
-let read target module_ origin ~declared ~included ~constant file =
+let read target names origin ~declared ~included ~constant file =
   let known = union declared included in
   let diagnostics = Diagnostics.create () in
   let values = ref Symbol.Map.empty in
   let types : types =
     {
-      module_;
+      names;
       diagnostics;
       progress = Symbol.Map.map (fun ty -> Defined ty) known.types;
       values;
     }
   in
   let elaborate =
-    Elaborate.create target (Modules.id module_) origin ~diagnostics
+    Elaborate.create target (Modules.id names) origin ~diagnostics
       ~structs:known.structs ~enums:known.enums ~constant
-      ~name:(named types module_) ~tag:(tagged types module_)
-      ~declare:(enumerator types module_)
+      ~name:(named types names) ~tag:(tagged types names)
+      ~declare:(enumerator types names)
   in
   let decls = File.decls file in
   let scopes, refinements =
-    parts types module_ elaborate decls
+    parts types names elaborate decls
     |> List.partition_map (function
       | Scope scope -> Left scope
       | Refinement refinement -> Right refinement)
@@ -628,9 +628,7 @@ let read target module_ origin ~declared ~included ~constant file =
   let states =
     List.map
       (fun { names; elaborate; decls } ->
-        let st =
-          { module_ = names; diagnostics; elaborate; values; shared = [] }
-        in
+        let st = { names; diagnostics; elaborate; values; shared = [] } in
         List.iter (declaration st) decls;
         st)
       scopes
@@ -639,22 +637,22 @@ let read target module_ origin ~declared ~included ~constant file =
   List.iter (add_instance_values types values ~included) refinements;
   Elaborate.finish elaborate;
   List.iter check_shared states;
-  let is_own = Symbol.Module_id.equal (Modules.id module_) in
+  let is_own = Symbol.Module_id.equal (Modules.id names) in
   let types =
     types.progress
-    |> Symbol.Map.filter (fun symbol _ -> is_own (Symbol.module_ symbol))
+    |> Symbol.Map.filter (fun symbol _ -> is_own (Symbol.module_id symbol))
     |> Symbol.Map.mapi (fun symbol _ -> definition symbol)
   in
   let structs =
     Elaborate.structs elaborate
     |> Symbol.Body_id.Map.filter (fun id _ ->
-        is_own (Symbol.Body_id.module_ id))
+        is_own (Symbol.Body_id.module_id id))
     |> Symbol.Body_id.Map.map (Ty.substitute_body (Ty.definitions definition))
   in
   let enums =
     Elaborate.enums elaborate
     |> Symbol.Body_id.Map.filter (fun id _ ->
-        is_own (Symbol.Body_id.module_ id))
+        is_own (Symbol.Body_id.module_id id))
   in
   ( { values = !values; types; structs; enums; realized = declared.realized },
     Diagnostics.to_list diagnostics )

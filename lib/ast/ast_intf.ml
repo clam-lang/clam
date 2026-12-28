@@ -504,7 +504,7 @@ module type MODULE_VIEWS = sig
 
   module Module_case : sig
     val case : module_case -> case option
-    val module_ : module_case -> module_expr option
+    val module_expr : module_case -> module_expr option
   end
 end
 

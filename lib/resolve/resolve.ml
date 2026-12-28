@@ -19,7 +19,7 @@ let empty =
 let next_index t = t.next_index
 
 type state = {
-  module_ : Modules.t;
+  names : Modules.t;
   mutable resolved : t;
   diagnostics : Diagnostics.t;
 }
@@ -67,7 +67,7 @@ let declared_in_another_case name span ~earlier =
 let next_symbol st name =
   let index = st.resolved.next_index in
   st.resolved <- { st.resolved with next_index = index + 1 };
-  Symbol.make (Modules.id st.module_) ~index name
+  Symbol.make (Modules.id st.names) ~index name
 
 let define st (span : Span.t) symbol =
   let definitions = Offsets.add span.start symbol st.resolved.definitions in
@@ -105,12 +105,12 @@ let record_found st p found =
   | Ok _, _ -> ()
   | Error diagnostic, _ -> report st diagnostic
 
-let in_module st p = Modules.lookup p st.module_ |> record_found st p
+let in_module st p = Modules.lookup p st.names |> record_found st p
 
 let tag st node =
   Ty_tag.path node
   |> Option.iter (fun p ->
-      Modules.lookup_tag node st.module_ |> record_found st p)
+      Modules.lookup_tag node st.names |> record_found st p)
 
 (* A path of one name can be a local's. *)
 let path st scope p =
@@ -402,8 +402,8 @@ and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 (* One expression, outside any module *)
 
 let in_expression symbols e =
-  let module_ = Modules.empty (Symbol.Module_id.built_in "<constant>") in
-  let st = { module_; resolved = empty; diagnostics = Diagnostics.create () } in
+  let names = Modules.empty (Symbol.Module_id.built_in "<constant>") in
+  let st = { names; resolved = empty; diagnostics = Diagnostics.create () } in
   let locals =
     symbols
     |> List.map (fun symbol -> (Symbol.name symbol, symbol))
@@ -439,11 +439,11 @@ let declaration st = function
   | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
       ()
 
-let run module_ file =
+let run names file =
   let st =
     {
-      module_;
-      resolved = { empty with next_index = Modules.next_index module_ };
+      names;
+      resolved = { empty with next_index = Modules.next_index names };
       diagnostics = Diagnostics.create ();
     }
   in
@@ -470,5 +470,5 @@ let pp ppf t =
   |> List.sort (fun (a, _, _) (b, _, _) -> Int.compare a b)
   |> List.iter (fun (offset, what, symbol) ->
       Format.fprintf ppf "%d %s %s:%a@." offset what
-        (Symbol.Module_id.name (Symbol.module_ symbol))
+        (Symbol.Module_id.name (Symbol.module_id symbol))
         Symbol.pp symbol)
