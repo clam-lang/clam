@@ -1,5 +1,65 @@
-(** What clang finds in the C of a module that is about the program, as warnings
-    about the module. *)
+(** Shows what clang finds suspicious in the C of a module as warnings about the
+    module itself.
+
+    Clang knows much that we don't check, such as whether a format string of
+    `printf` fits its arguments. It says so about lines of the C, which the user
+    never sees. This library finds the place in the `.clm` that such a line was
+    made from.
+
+    {1 A walkthrough}
+
+    This is `defer.clm`, whose second line does nothing:
+
+    {v
+    1  int shrink(int n) {
+    2      defer n = n;
+    3      if (n > 3) {
+    4          return 1;
+    5      }
+    6      return 0;
+    7  }
+    v}
+
+    What is deferred runs at each `return`, so the C has the assignment twice:
+
+    {v
+    12      if (clam_2_tmp)
+    13      {
+    14          clam_0_n = clam_0_n;     <-- [-Wself-assign]
+    15          return 1;
+    16      }
+    17      clam_0_n = clam_0_n;         <-- [-Wself-assign]
+    18      return 0;
+    v}
+
+    - Clang reads this C and gives two warnings, for the lines 14 and 17.
+    - The {!Source_map.t}, which was made with the C, says that both lines come
+      from `n = n` on line 2 of `defer.clm`.
+    - Both have the same place and the same kind, so they become one warning.
+    - It gets a text of our own. That of clang is about `clam_0_n`, which means
+      nothing to the user.
+
+    {v
+      line 14 --- source map ---+
+                                +---> n = n, Self_assignment ---> one warning
+      line 17 --- source map ---+
+    v}
+
+    {v
+    warning: assignment of a variable to itself
+        +-- defer.clm:2:11
+      2 |      defer n = n;
+        |            ^^^^^^ has no effect
+    v}
+
+    Only for a format is clang's own text kept, as a note: it has the types, or
+    says which part of the format is wrong.
+
+    {v
+    warning: suspicious format string
+      = note: clang says: format specifies type 'char *' but the argument has
+              type 'int'
+    v} *)
 
 val diagnostics :
   C_headers.configuration ->
@@ -8,8 +68,13 @@ val diagnostics :
   Source_map.t ->
   string ->
   Source.Diagnostic.t list
-(** For the C, which has the headers it includes looked up from [root], and
-    [header] as its [clam.h]. What clang says several times about one part of
-    the source, as about each copy of a deferred statement, is given once. This
-    raises if clang finds an error, or something about no part of the source:
-    either is a mistake in the compiler. *)
+(** [diagnostics configuration ~root ~header source_map c] is the warnings about
+    the module that [c] was generated from, sorted by position. [source_map] is
+    the one that came with [c].
+
+    [header] is the text of `clam.h`, which [c] includes. No file with that name
+    is read. [root] is the directory that the C headers which [c] includes are
+    looked up from, and [configuration] says where else to look.
+
+    This raises if clang finds an error in [c], or warns about a line that comes
+    from no part of the module. Either is a mistake in the compiler. *)

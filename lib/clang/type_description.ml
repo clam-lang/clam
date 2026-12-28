@@ -1,3 +1,22 @@
+(* The structs and constants of libclang's header, for [ctypes].
+
+   There is no C of ours that calls libclang. We describe the parts that we need
+   in OCaml, and [ctypes] writes the C at build time:
+
+     type_description.ml       the structs and constants
+     function_description.ml   the functions
+            |
+            |  dune runs [ctypes] with <clang-c/Index.h>
+            v
+     module C, with [C.Types] and [C.Functions]
+            |
+            v
+     clang.ml                  the only user of [C]
+
+   The C compiler sees both our description and the header, so a wrong type of a
+   function does not compile. Only the functions that libclang calls back are
+   not checked. *)
+
 module Types (F : Ctypes.TYPE) = struct
   open F
 

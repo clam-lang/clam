@@ -23,6 +23,7 @@ let main_file_in directory = Path.(directory / "src/main.clm")
 let main_file { directory; _ } = main_file_in directory
 let manifest_in directory = Path.(directory / Manifest.file_name)
 
+(* The first of a directory and those above it that has a `clam.toml`. *)
 let rec nearest_manifest directory =
   if Fs.exists (manifest_in directory) then Some directory
   else Path.parent directory |> Option.and_then nearest_manifest
@@ -92,7 +93,8 @@ let rec workspace_above directory =
 let is_in directory path =
   Option.is_some (Path.strip_prefix ~prefix:directory path)
 
-(* The members that a path is in are each in the one before. *)
+(* The member of a workspace that a path is in. With the members `a` and `a/b`,
+   `a/b/src` is in both, and the innermost one is `a/b`. *)
 let innermost_member path { root; workspace } =
   workspace.members
   |> List.filter (fun member -> is_in (Path.join root member) path)
@@ -120,8 +122,16 @@ let project_of_package root ({ name } : Manifest.package) =
   let package = { directory = Path.here; name } in
   { root; packages = Names.singleton name package; current = Some package }
 
-(* A package belongs to the workspace above it if it is a member, or if [from] is
-   in a member that is inside the package. *)
+(* A package that is found first can still belong to a workspace above it:
+
+     ws/clam.toml          members = ["app", "app/tool"]
+     ws/app/clam.toml      a package
+     ws/app/tool/src/main.clm
+
+   From `ws/app`, the package `app` is a member. From `ws/app/tool`, which has
+   no manifest of its own, `app` is found first as well, but [from] is in the
+   member `app/tool`. In both cases the project is `ws`. If neither holds, the
+   package is a project of its own. *)
 let find ~from =
   match nearest_manifest from with
   | None -> Error (Not_in_a_package from)

@@ -1,17 +1,114 @@
-(** C headers as modules. *)
+(** Turns an `#include` of C headers into a module that Clam code can use.
+
+    Clang reads the headers ({!Clang}), and this library makes a Clam symbol and
+    a Clam type of each declaration. The bodies of functions and the texts of
+    macros are not translated: the C that we generate includes the header and
+    uses its names.
+
+    {1 A walkthrough}
+
+    This is `point.h`:
+
+    {v
+    struct point { int x; int y; };
+    int distance(struct point from, struct point to);
+    int* clock_now(void);
+    double _Complex rotate(double _Complex z);
+    #define LIMIT (3 + 4)
+    #define NOW clock_now()[0]
+    #define SQUARE(x) ((x) * (x))
+    v}
+
+    and this program uses it:
+
+    {v
+    module geo = #include "point.h";
+
+    int main() {
+        struct geo::point origin = { 0, 0 };
+        struct geo::point p = { 3, 4 };
+        geo::NOW = 5;
+        return geo::distance(origin, p) + geo::LIMIT;
+    }
+    v}
+
+    {!import} gives the module `geo`. Each line of the header becomes something
+    else in it:
+
+    {v
+    in the header     in the module geo
+    ----------------  ------------------------------------------------------
+    struct point      a tag, for a struct with the members int x and int y
+    distance          a function: int(struct point, struct point)
+    clock_now         a function: int*?(), as any C pointer can be null
+    rotate            not implemented: a use of it is an error
+    LIMIT             a constant: the int 7
+    NOW               an expression that is a place, evaluated at each use
+    SQUARE            nothing, but the module knows why
+    v}
+
+    So the `return` adds a plain 7, and the C for the assignment has the macro
+    `NOW` in it.
+
+    {1 What cannot be used}
+
+    A header can have declarations that Clam has no type for yet. That is no
+    error until one is used, or else hardly any header of the system could be
+    included:
+
+    {v
+    module geo = #include "point.h";
+
+    int main() {
+        return geo::SQUARE(2) + geo::rotate(1);
+    }
+    v}
+
+    {v
+    error: cannot use `SQUARE`, a macro with parameters
+    error: `rotate`, which uses the C type `_Complex double`, is not
+           implemented yet
+    v}
+
+    {1 How a macro gets a type}
+
+    C does not say what a macro is: it is a text that replaces a name. So the
+    headers are read twice. The second time, lines that use the macro come after
+    them, and what clang says about those lines answers the question:
+
+    {v
+      point.h --- first reading ---> declarations, and the names of macros
+                                                         |
+                                     a few lines of C for each: "probes"
+                                                         |
+      point.h + probes --- second reading ---> is each line valid?
+                                               what are its type and value?
+    v}
+
+    For `LIMIT`, the first of these lines is
+
+    {v void clam_value_0(void) { __auto_type value = (LIMIT); } v}
+
+    where the variable gets the type `int` and the value 7. The other lines, and
+    what each tells, are in `docs/internals/c_headers.md`. *)
 
 type t
-(** What the headers read so far declare. All imports share one set of names: a
-    function, a variable or a tag is the same thing whichever import it was
-    reached through. *)
+(** What the headers read so far declare.
+
+    All imports share one set of names, as all C files of a program do: if two
+    modules include `<stdio.h>`, `printf` is one function and `FILE` one type.
+    There is one [t] for each module that is compiled, and [import] adds to it.
+*)
 
 val create : unit -> t
+(** [create ()] has read no headers. *)
 
 type configuration = {
   include_paths : Path.t list;  (** as `-I` gives them, looked in first *)
   system_paths : Path.t list;  (** where the C compiler looks by itself *)
   defines : string list;  (** as in {!C_include.t} *)
 }
+(** Where headers are found, and the macros that are defined before them. *)
 
 val parse :
   ?others:(Path.t * string) list ->
@@ -20,8 +117,12 @@ val parse :
   path:Path.t ->
   string ->
   Clang.unit_ option
-(** {!Clang.parse} for C that can include the headers. [warnings] is the options
-    for those. *)
+(** [parse ?others configuration ~warnings ~path text] is {!Clang.parse} with
+    the options that let [text] include the headers. [warnings] are more
+    options, which say what clang warns about, such as [-Wformat].
+
+    The [defines] of [configuration] are not used: [text] has to have them as
+    `#define` lines, as {!C_include.include_lines} writes them. *)
 
 val import :
   t ->
@@ -29,30 +130,66 @@ val import :
   directory:Path.t ->
   string list ->
   (Modules.t, string list) result
-(** The module of some headers, read together in the order given. [directory] is
-    where one with no brackets is looked up first. The strings of an [Error] say
-    what is wrong with the headers. The same headers from the same directory are
-    read once. *)
+(** [import t configuration ~directory names] is the module of the headers
+    [names], read together in that order. `"point.h"` is named [point.h], and
+    `"<stdio.h>"` is named [<stdio.h>], with its brackets. One with no brackets
+    is looked up in [directory] first.
+
+    The result is an [Error] if clang cannot read a header, or if one declares a
+    name in another way than the headers of an earlier import. Its strings say
+    what is wrong, each as one note of a diagnostic:
+
+    {v
+    error: failed to read C headers
+      = note: `struct pair` is declared differently by the headers before it
+    v}
+
+    Headers that were read before, from the same directory and in the same
+    order, are not read again: the result is the one from then. *)
 
 val combine :
   configuration ->
   root:Path.t ->
   C_include.entity list ->
   (unit, string list) result
-(** Whether one C file can include all that these need and have each mean what
-    it does by itself. [root] is as for {!C_include.include_all}. *)
+(** [combine configuration ~root entities] checks that one C file can include
+    all the headers that [entities] need. A module of ours becomes one C file,
+    so its imports meet there, though each was read alone.
+
+    That can fail when each header is fine by itself. Say `units.h` has `#define
+    UNIT 2`, and `tools.h` has an `#error` if `UNIT` is defined. A module that
+    uses a function of each gives
+
+    {v
+    error: the C headers that this module uses conflict
+      = note: tools.h:2: "UNIT is already defined"
+    v}
+
+    It is also an [Error] when one of [entities] would mean something else
+    there: a `static` function that is then defined in another place, or a macro
+    that then has another expansion.
+
+    [root] is the directory that the paths of the headers are from, as for
+    {!C_include.include_all}. With fewer than two imports there is nothing to
+    check, and the headers are not read. *)
 
 val files : t -> Path.t list
-(** Every header read so far, with those that other headers include. *)
+(** [files t] is every header read so far, with those that other headers
+    include. A build compiles the module again when one of them changes. *)
 
 type places = {
   declared : C_include.place;  (** the first time *)
   defined : C_include.place option;  (** if the headers have its definition *)
 }
+(** Where a name of a header is. For `struct point;` on line 1 and
+    [struct point { int x; };] on line 5, [declared] is on line 1 and [defined]
+    on line 5. *)
 
 val places : t -> places Symbol.Map.t
-(** Where each name in the modules given so far is. What a macro declares is
-    where the macro is used. *)
+(** [places t] is where each name in the modules given so far is, for an editor
+    to go to. If a macro of the header writes the declaration, that is where the
+    macro is used. *)
 
 val types : t -> Interface.t
-(** Of everything in the modules given so far. *)
+(** [types t] is the types of everything in the modules given so far, and the
+    values of the constants. A {!Modules.t} only has the names. *)

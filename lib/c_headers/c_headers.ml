@@ -1,9 +1,15 @@
 module Body_id = Symbol.Body_id
 module Structs = Body_id.Map
 
-(* What makes a declaration the same one in two imports. A typedef, a constant
-   and an enumerator are no more than what they stand for, so two that differ
-   are two. *)
+(* What makes a declaration the same one in two imports. Each key has one index,
+   so equal keys are one symbol.
+
+   `int puts(const char* s);` is [Linked "puts"] in every import, as the linker
+   has one `puts`. If two headers declare it differently, that is a conflict.
+
+   A typedef, a constant and an enumerator are no more than what they stand for.
+   So `typedef int Id;` in one header and `typedef long Id;` in another have two
+   keys and are two types, and no conflict. *)
 module Key = struct
   type t =
     | Linked of string  (** a function or a variable *)
@@ -13,10 +19,12 @@ module Key = struct
     | Constant of { name : string; ty : string; value : string }
     | Tag of string
     | Untagged of { file : Path.t option; offset : int; name : string option }
-        (** The name is what a typedef gives it. A macro can declare several in
-            one place. *)
+        (** a struct with no tag, by where it is written. The name is what a
+            typedef gives it, as `Size` in [typedef struct { int w; } Size;]. It
+            is a part of the key as a macro can declare several in one place. *)
     | Inside of { parent : t; index : int }
-        (** of the types with no tag that a struct or a union declares *)
+        (** a struct with no tag that is written inside [parent], by which of
+            the nodes there it is *)
 
   let compare = Stdlib.compare
 end
@@ -32,12 +40,13 @@ end)
 type places = { declared : C_include.place; defined : C_include.place option }
 
 type t = {
-  mutable indexes : int Keys.t;
+  mutable indexes : int Keys.t;  (** of the symbol with each key *)
   mutable next_index : int;
   mutable interface : Interface.t;
   mutable files : Path.t list;
   mutable places : places Symbol.Map.t;
   mutable imported : (Modules.t, string list) result Includes.t;
+      (** the result for each list of headers that was read *)
   mutable canonical : Path.t Path.Map.t;
       (** the canonical path of each file that a type with no tag is in *)
 }
@@ -95,8 +104,9 @@ let conflict import name =
 
 (* Types *)
 
-(* Where a type is. A struct is needed in full only for its value, and not for
-   what a pointer to a function takes. *)
+(* Where a type is. A struct is needed in full only for its value: `struct s
+   make(void)` cannot be used if we don't know what is in `struct s`, but
+   `struct s*` can, and so can a pointer to a function that takes one. *)
 type position = Value | Pointee | Result
 
 let round_up n ~multiple = (n + multiple - 1) / multiple * multiple
@@ -114,7 +124,12 @@ let rec first_name member =
   | "" -> None
   | name -> Some name
 
-(* C has no offset of an anonymous member, but it has those of its members. *)
+(* C has no offset of an anonymous member, but it has those of its members. In
+
+     struct whole { char c; struct { int a; int b; }; };
+
+   `b` is at 64 bits in `struct whole` and at 32 in the inner struct, so the
+   inner one is at 32. Any member will do, and this takes the first. *)
 let offset_in whole member =
   if Clang.is_anonymous_member member then
     first_name member
@@ -127,8 +142,26 @@ let alignment_in ~packing ty =
   let own = Clang.alignment ty in
   Option.fold ~none:own ~some:(Int.min own) packing
 
-(* Whether C puts the members where it would with nothing said about it, by an
-   attribute, a pragma or a member that is not one of [members]. *)
+(* Whether each member is where our own rules put it, with this `#pragma pack`.
+
+   We write a struct of our own with the same members into the C, so the two
+   must have one layout. This works out where each member goes, one after the
+   other, and compares that with where clang says it is. In bits:
+
+     struct { char c; int n; }
+
+     no packing     | c |  padding   |       n       |       size 64
+                    0   8            32              64
+
+     pack(1)        | c |       n       |                    size 40
+                    0   8               40
+
+   With an attribute that aligns `n` to 16 bytes it is at 128, which no packing
+   gives. We cannot write such a struct, so it is only usable behind a pointer.
+
+   [place] adds one member. [stop] is where the members so far end, [alignment]
+   is the largest of theirs, and [agrees] is whether clang has agreed so far. A
+   member of a union starts at 0. *)
 let has_layout cursor members ~packing =
   let whole = Clang.type_ cursor in
   let is_union = Clang.kind cursor = Union in
@@ -191,7 +224,9 @@ type members = { members : Clang.cursor list; packing : int option }
 let is_record cursor =
   match Clang.kind cursor with Struct | Union -> true | _ -> false
 
-(* What of a type is not implemented, as C writes it. *)
+(* What of a type is not implemented, as C writes it, or [None] if all of it is.
+   For `_Complex double*` this is the `_Complex double` in it, which the error
+   then names. *)
 let rec unsupported position ty =
   let this = Some (Clang.text ty) in
   match (Clang.shape ty, position) with
@@ -217,7 +252,8 @@ and unsupported_in_signature ~result:position ~parameter ty =
   | Some _ as text -> text
   | None -> List.find_map (unsupported_parameter parameter) params
 
-(* An array or a function there is a pointer to it. *)
+(* C has an array or a function there be a pointer to it: `int f(int numbers[])`
+   takes an `int*`. *)
 and unsupported_parameter position ty =
   match Clang.shape ty with
   | Array { element; _ } | Unsized_array element -> unsupported Pointee element
@@ -262,6 +298,13 @@ let same_for_every_path { shared; _ } file =
       shared.canonical <- Path.Map.add file canonical shared.canonical;
       canonical
 
+(* For the structs of
+
+     struct shape { struct { int x; } corner; };
+     typedef struct { int w; } Size;
+
+   `struct shape` is [Tag "shape"], the one of `corner` is [Inside] that, and
+   `Size` is [Untagged], by its place in the file. *)
 let rec record_key import cursor : Key.t =
   let parent = Clang.parent cursor in
   match Clang.kind parent with
@@ -356,8 +399,9 @@ and parameter import ty : Ty.t =
   | Invalid | Unknown_shape ->
       Ty.drop_outer_restrict (slot import ty).ty
 
-(* One that cannot be used in full has no body, unless another import gives it
-   one. *)
+(* The struct or union at [cursor], with its body added to what is known if this
+   is the first time that this import meets it. One that cannot be used in full
+   has no body, unless another import gives it one. *)
 and record import cursor : Ty.t =
   let definition = Clang.definition cursor |> Option.value ~default:cursor in
   let start = index import (record_key import definition) in
@@ -370,7 +414,8 @@ and record import cursor : Ty.t =
         define import id (Clang.kind definition) members);
   match Clang.kind definition with Union -> Union id | _ -> Struct id
 
-(* The type is known before its members are, which can point to it. *)
+(* Adds the body of a struct. Its [id] is known before its members are read, as
+   they can point to it: `struct node { struct node* next; };`. *)
 and define import id kind { members; packing } =
   let member cursor : Ty.member =
     let ty = Clang.type_ cursor in
@@ -455,7 +500,8 @@ let locate import symbol cursor =
 
 (* Functions and variables. The C that uses one includes its headers. *)
 
-(* One that a header defines can differ for each list of headers. *)
+(* Whether each C file has its own. A `static` function can use a macro, so its
+   meaning can differ for each list of headers that it is read after. *)
 let is_internal cursor = Clang.linkage cursor = Internal
 
 let static_place cursor =
@@ -496,7 +542,8 @@ let function_ import cursor name =
       |> from_header import cursor name ~params
       |> known Function
 
-(* The address of a variable of a thread is not a constant. *)
+(* A `_Thread_local` variable is an expression that is evaluated at each use, as
+   its address is not a constant. *)
 let variable import cursor name =
   let ty = Clang.type_ cursor in
   match unsupported Value ty with
@@ -592,7 +639,34 @@ let rec tags import cursor =
   | Wrapper | Asm_label | String_literal | Other ->
       []
 
-(* Macros *)
+(* Macros
+
+   C does not say what type a macro has, or whether it is an expression at all.
+   So we ask clang: we write a few lines of C that use the macro, have clang
+   read them after the headers, and look at what became of each. Such a line is
+   called a probe. No probe is ever compiled or run.
+
+   For `#define TICK (tick(), 3)`, the first probe and the tree that clang makes
+   of it are
+
+     void clam_value_0(void) { __auto_type value = (TICK); }
+
+     FunctionDecl  clam_value_0
+       VarDecl     value    : int          its type is that of the macro,
+         ParenExpr                         and clang works out its value: 3
+           BinaryOperator  ,
+             CallExpr      tick
+             IntegerLiteral
+
+   But `TICK` is no constant: `tick()` has to be called. The second probe shows
+   that, as clang rejects it:
+
+     void clam_constant_0(void) { static __auto_type value = (TICK); }
+
+     error: initializer element is not a compile-time constant
+
+   So most probes answer a question by being valid or not. [macro] puts the
+   answers together. The number is that of the macro in the list of all. *)
 
 let value_probe = Format.asprintf "clam_value_%d"
 let constant_probe = Format.asprintf "clam_constant_%d"
@@ -603,7 +677,9 @@ let text_probe = Format.asprintf "clam_text_%d"
 let outside_probe = Format.asprintf "clam_outside_%d"
 let elsewhere_probe = Format.asprintf "clam_elsewhere_%d"
 
-(* The arguments of the first are expanded before the second makes them text. *)
+(* `CLAM_TEXT_OF(M)` is the expansion of `M` as a string literal. The arguments
+   of the first are expanded before the second makes them text: with only the
+   second, it would be the text "M". *)
 let text_macros =
   {|#define CLAM_TEXT_OF(...) CLAM_TEXT(__VA_ARGS__)
 #define CLAM_TEXT(...) #__VA_ARGS__
@@ -612,15 +688,21 @@ let text_macros =
 let probe_text =
   Format.asprintf "void %s(void) { __auto_type text = CLAM_TEXT_OF(%s); }\n"
 
-(* C finds what a macro stands for, as the initializer of a variable, each on a
-   line of its own. One that is no expression is an error there. The variable is
-   in a function, where its initializer need not be constant. That of the second
-   must be, so what has an effect is an error there. The third is one unless the
-   macro is a null pointer constant or an `int*`: no other pointer makes a
-   conditional an `int*`. The fourth is one if it is not a place, and the fifth
-   if a function cannot return it: after a comma, what is an array or a function
-   in C is a pointer. The next has its expansion as text. The last is outside of
-   any function, where `__func__` is an error. *)
+(* The probes of a macro that can be an expression. Each is one line, so that
+   the line of an error says which probe it is in. In order, they ask:
+
+   - value: Is it an expression? And if so, of what type and value? The variable
+     is in a function, where its initializer need not be constant.
+   - constant: Is it a constant? The initializer of a `static` has to be one, so
+     what has an effect is an error.
+   - null: Is it a null pointer constant? A conditional with it and an `int*` is
+     an `int*` only then, or if the macro is an `int*` itself.
+   - place: Does it have an address, as a variable does?
+   - result: Can a function return it? The comma before it makes a pointer of an
+     array or a function, as C does nearly everywhere.
+   - text: What does it expand to?
+   - outside: Does it mean something outside of a function? With `__func__` in
+     it this is an error. *)
 let probes_of i name =
   [
     Format.asprintf "void %s(void) { __auto_type value = (%s); }\n"
@@ -637,7 +719,8 @@ let probes_of i name =
     Format.asprintf "void %s(typeof((%s))* value);\n" (outside_probe i) name;
   ]
 
-(* The expansions again, on other lines and as if in another file. *)
+(* The expansions again, on other lines and as if in another file. A macro with
+   `__LINE__` in it expands to another number here than in its text probe. *)
 let probes_elsewhere names =
   "#line 1 \"clam-elsewhere.c\"\n"
   :: List.mapi (fun i name -> probe_text (elsewhere_probe i) name) names
@@ -666,7 +749,9 @@ let closed_bracket = function
   | "%>" -> Some "}"
   | _ -> None
 
-(* [expected] is what closes each bracket that is open. *)
+(* Whether each bracket in some tokens is closed by one of its kind. [expected]
+   is what closes each bracket that is open, the innermost first. `<:` and the
+   like are other ways to write brackets in C. *)
 let rec are_balanced ?(expected = []) = function
   | [] -> List.is_empty expected
   | token :: rest -> (
@@ -677,7 +762,13 @@ let rec are_balanced ?(expected = []) = function
           are_balanced ~expected rest
       | None, Some _, _ -> false)
 
-(* The macros whose brackets do not match, and those that use one. *)
+(* The macros whose brackets do not match, and those that use one:
+
+     #define BEGIN {            does not match
+     #define START BEGIN        uses one that does not
+
+   [macros] has the tokens of each. [with_users] adds the macros that use one of
+   [found] until there are no more. *)
 let unbalanced macros =
   let rec with_users found =
     let uses_one tokens =
@@ -703,8 +794,8 @@ type macros = {
   unreadable : (string * Modules.unusable_macro) list;
 }
 
-(* The last definition of each, by name. One with a bracket that is left open is
-   not readable, as its probes would take in all the probes after them. *)
+(* The last definition of each, by name. `#define BEGIN {` is not readable: the
+   bracket that it opens in a probe would take in all the probes after it. *)
 let macros_of unit_ declarations =
   let macros =
     declarations
@@ -725,7 +816,8 @@ let macros_of unit_ declarations =
   in
   { readable; unreadable }
 
-(* The declaration that an initializer is only the name of. *)
+(* The declaration that an initializer is only the name of: `ticks` for the
+   macro `#define COUNTER ticks`, and [None] for `(ticks + 1)`. *)
 let rec names cursor =
   match (Clang.kind cursor, Clang.children cursor) with
   | Reference, _ -> Some (Clang.name (Clang.referenced cursor))
@@ -749,8 +841,10 @@ let text_inside cursor =
   |> Option.and_then (fun variable ->
       List.find_map string_inside (Clang.children variable))
 
-(* The units of a string literal as clang writes it, where each escape is a
-   letter or three octal digits. *)
+(* The bytes of a string literal as clang writes it, with its quotes. Each
+   escape there is a letter or three octal digits: ["\"a\\n\\001\""] gives 97,
+   10 and
+   1. *)
 let units_written text =
   let digit c = Char.code c - Char.code '0' in
   let rec units = function
@@ -785,7 +879,11 @@ let c_string cursor : Interface.constant option =
       | _ -> None)
   | _ -> None
 
-(* Clang can give the value of what has an effect too, as `(f(), 3)`. *)
+(* The constant that the macro with number [i] is, or [None] if it has to be
+   evaluated at each use. [probe] is the variable of its value probe.
+
+   A number needs a valid constant probe as well as a value, as clang also gives
+   a value for what has an effect: 3 for `(tick(), 3)`. *)
 let macro_constant import i probe : Interface.constant option =
   let is_valid probe = String.Map.mem (probe i) import.valid in
   let is_null () = is_valid null_probe in
@@ -806,7 +904,9 @@ let macro_constant import i probe : Interface.constant option =
       |> List.find_map string_inside
       |> Option.and_then c_string
 
-(* What the macro is the place of, if a value of it can be used. *)
+(* The type of the place that the macro is, as `int` for `#define COUNT ticks`.
+   The place probe returns its address, so it is what that points to. [None] if
+   the macro is no place, or is a function. *)
 let place_type import i =
   String.Map.find_opt (place_probe i) import.valid
   |> Option.and_then (fun cursor ->
@@ -839,7 +939,9 @@ let depends_on_place import i =
 let is_function_or_variable cursor =
   match Clang.kind cursor with Function | Variable -> true | _ -> false
 
-(* What is in an expression that can differ for each list of headers. *)
+(* The `static` functions and variables that an expression names, each with
+   where it is. For `(tick(), 3)` that is `tick`, if it is `static`. {!combine}
+   checks that they are still the same ones after other headers. *)
 let rec internal_uses cursor =
   let used =
     match Clang.kind cursor with
@@ -853,6 +955,8 @@ let rec internal_uses cursor =
   in
   Option.to_list used @ List.concat_map internal_uses (Clang.children cursor)
 
+(* The entry of a macro that is evaluated at each use: a place if it has an
+   address, and otherwise a value, if a function could return it. *)
 let macro_expression import i cursor name probe =
   let expression text ty gives =
     match unsupported Value ty with
@@ -880,7 +984,15 @@ let macro_expression import i cursor name probe =
   | _, None | None, Some _ ->
       not_implemented name "whose value a function cannot return"
 
-(* [declared] is what the headers declare that is not a macro. *)
+(* What the macro with number [i] becomes, by the first of these that fits:
+
+     its value probe is not valid      nothing: it is no expression
+     #define COUNTER ticks             another name for the variable `ticks`
+     #define HERE __LINE__             not implemented: it depends on its place
+     #define LIMIT (3 + 4)             a constant: 7
+     #define TICK (tick(), 3)          an expression, evaluated at each use
+
+   [declared] is what the headers declare that is not a macro, by name. *)
 let macro import declared i (name, cursor) =
   String.Map.find_opt (value_probe i) import.valid
   |> Option.and_then variable_inside
@@ -899,6 +1011,9 @@ let macro import declared i (name, cursor) =
 
 (* Files *)
 
+(* An error for people, as `tools.h:2: "UNIT is already defined"`. One in the
+   file at [path], which we made up, has no place that means something to
+   them. *)
 let describe path ({ message; place } : Clang.error) =
   match place.file with
   | Some file when not (Path.equal file path) ->
@@ -918,7 +1033,8 @@ let parse ?others { include_paths; system_paths; defines = _ } ~warnings ~path
   in
   Clang.parse ?others ~args ~path text
 
-(* The functions with no error in them. *)
+(* The functions of the file at [path] with no error in them, by name. These are
+   the probes that are valid, as each is a function on a line of its own. *)
 module Lines = Set.Make (Int)
 
 let valid_functions ~path unit_ =
@@ -936,9 +1052,12 @@ let valid_functions ~path unit_ =
   |> List.map (fun cursor -> (Clang.name cursor, cursor))
   |> List.to_seq |> String.Map.of_seq
 
-(* The headers are read again with the probes after them. A probe must not
-   return a pointer to a variable of its own, as to a compound literal, which is
-   only a warning in C. *)
+(* The headers are read again with the probes after them. The result is the
+   valid probes.
+
+   Two warnings are errors here, as each means that a macro cannot be used in
+   the way that a probe asks about: returning a pointer to a variable of the
+   function, as to a compound literal, and `__func__` outside of one. *)
 let second_reading configuration ~path headers { readable; unreadable } =
   let names = List.map (fun (name, _) -> name) readable in
   let unreadable = List.map (fun (name, _) -> name) unreadable in
@@ -968,6 +1087,9 @@ let unusable_macros import { readable; unreadable } =
   no_expressions @ unreadable
   |> List.filter (fun (name, _) -> is_valid (defined_probe name))
 
+(* Every entry of the module. A macro comes after what has its name otherwise,
+   and the last of a name counts. So a macro that can be used hides a function
+   of the same name, as it does in C, and one that cannot be used does not. *)
 let declare import declarations macros =
   let declared = List.concat_map (declaration import) declarations in
   let by_name = String.Map.of_list declared in
@@ -981,6 +1103,9 @@ let declare import declarations macros =
   in
   declared @ List.filter replaces macros
 
+(* Reads the headers as one file that does not exist, with only the `#include`
+   lines in it. It is in the directory of the file with the import, so that
+   clang finds a header there. *)
 let read shared configuration (headers : C_include.t) =
   let path = Path.(headers.directory / "clam-headers.c") in
   match
@@ -1046,8 +1171,24 @@ let probe_expansions entities =
     entities
   |> String.concat ""
 
-(* The names of what a header defines that is not the same after the headers of
-   another import. *)
+(* What is not the same any more when the headers of all imports are in one
+   file. [unit_] is that file. Say two headers have the same guard by mistake:
+
+     // one.h                            // two.h
+     #ifndef AREA                        #ifndef AREA
+     #define AREA                        #define AREA
+     static int area(void) {             static int area(void) {
+         return 1;                           return 2;
+     }                                   }
+     #endif                              #endif
+
+   A module that includes both and calls the one of `two.h` would get the one of
+   `one.h`. So a `static` function has to be defined at the same place as when
+   its import was read alone. Only the place is compared, and not what the
+   macros in its body expand to.
+
+   A macro must have the same expansion, and each `static` function or variable
+   in that has to be at the same place too. *)
 let changed ~root ~path unit_ (entities : C_include.entity list) =
   let declarations = Clang.declarations unit_ in
   let valid = valid_functions ~path unit_ in
@@ -1073,7 +1214,7 @@ let changed ~root ~path unit_ (entities : C_include.entity list) =
   |> List.map (fun ({ name; _ } : C_include.entity) ->
       Format.asprintf "`%s` is defined differently after the other headers" name)
 
-(* With its file from the root, if it is in it. *)
+(* The error with the path of its file from [root], if it is below that. *)
 let from_root ~root ({ place; _ } as error : Clang.error) : Clang.error =
   let shown file =
     Path.strip_prefix ~prefix:root file |> Option.value ~default:file

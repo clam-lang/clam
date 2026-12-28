@@ -8,10 +8,13 @@ type error =
 
 type step = Key of string | Index of int
 
-(* What leads to a value, the last one first. *)
+(* What leads to a value, the last one first: `workspace.members[1]` is
+   [[ Index 1; Key "members"; Key "workspace" ]]. *)
 type path = step list
 type 'a t = path -> Otoml.t -> ('a, error) result
 
+(* [keys] is every key that [read] looks for, so that {!table} can tell which
+   ones are unknown. *)
 type 'a fields = {
   keys : string list;
   read : path -> (string * Otoml.t) list -> ('a, error) result;
@@ -26,6 +29,8 @@ let rec show = function
       Format.asprintf "%s.%s" (show above) (Otoml.string_of_path [ key ])
   | Index index :: above -> Format.asprintf "%s[%d]" (show above) index
 
+(* The value as [get] reads it, or an error that something else is
+   [expected]. *)
 let typed ~expected get path value =
   Otoml.get_opt get value
   |> Option.to_result ~none:(Wrong_type { key = show path; expected })

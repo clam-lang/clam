@@ -1,5 +1,19 @@
+(* `clamc`: compiles one module to C, and starts no other program to do so but
+   the C compiler, to ask where the headers of C are.
+
+     clamc main.clm                  prints the C
+     clamc -fsyntax-only main.clm    only reports the errors
+     clamc --emit-core main.clm      prints Core
+     clamc --runtime                 prints the C that a program needs once
+
+   The options that `clam` gives it in a build are at the top of {!Build_plan}.
+
+   It exits with 0 if there is no error in the module, and with 2 if there
+   is. *)
+
 open Cmdliner
 
+(* The diagnostics of a file, as they are shown to people. *)
 let render ({ path; text; diagnostics } : Driver.source) =
   let file = Report.file ~name:path text in
   diagnostics
@@ -33,9 +47,17 @@ let read path =
 let write path text = if read path <> Some text then Fs.write path text
 let remove path = if Fs.exists path then Fs.remove path
 
-(* Print what the driver found, and do something with the result if there is
-   one. If there is, all that was found is warnings, which go to the file
-   [warnings] instead. A file from an earlier time is wrong if there is not. *)
+(* Prints what the driver found, and calls [f] with the output if there is one.
+   The result is the exit status:
+
+     the driver gives      printed        the file [warnings]      status
+     --------------------  -------------  -----------------------  ------
+     a failure             the message    is removed               2
+     errors                all of them    is removed               2
+     an output             nothing        gets the warnings        0
+
+   With no file [warnings], they are printed also when there is an output. The
+   file is removed as one from an earlier time would be wrong. *)
 let finish ?warnings reported path ~f result =
   let without_result () =
     Option.iter remove warnings;
@@ -61,7 +83,7 @@ let finish ?warnings reported path ~f result =
           f output;
           0)
 
-(* A path in a makefile, as a C compiler writes one. *)
+(* A path in a makefile, as a C compiler writes one: `my\ file.clm`. *)
 let escape path =
   Path.to_string path |> String.to_seq
   |> Seq.map (function
@@ -70,6 +92,12 @@ let escape path =
     | c -> String.make 1 c)
   |> List.of_seq |> String.concat ""
 
+(* The files that [output] was made from, as a rule of a makefile. Ninja reads
+   it to know when to make [output] again:
+
+     main.c: \
+       main.clm \
+       counter.clmi *)
 let write_depfile ~output files path =
   (escape output ^ ":") :: List.map escape files
   |> String.concat " \\\n  " |> Format.asprintf "%s\n" |> Fs.write path

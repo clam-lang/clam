@@ -1,31 +1,114 @@
-(** The ninja file that builds a program. *)
+(** Says how to build a program, as a file for ninja.
+
+    Ninja runs commands. It is given a file with the steps of a build, each with
+    the files that it reads and the one that it makes, and runs the steps whose
+    inputs have changed. This library writes that file. `clam` writes it again
+    for every build and then starts ninja.
+
+    {1 A walkthrough}
+
+    A program of two modules has three files: `main.clm`, which includes
+    `counter`, and `counter.clm` with its interface `counter.clmi`.
+
+    {v
+    // main.clm
+    module counter = #include "counter";
+
+    int main() {
+        return counter::next(-1);
+    }
+
+    // counter.clmi
+    int next(int n);
+
+    // counter.clm
+    int next(int n) {
+        return n + 1;
+    }
+    v}
+
+    Each module is compiled twice: `clamc` makes C of it, and `cc` makes an
+    object of the C. The objects are then linked:
+
+    {v
+    main.clm ------+
+                   +--> clamc --> main.c ------> cc --> main.o ------+
+    counter.clmi --+                                                 |
+                   +--> clamc --> counter.c ---> cc --> counter.o ---+--> link
+    counter.clm ---+                                                 |      |
+                                                                     |      v
+                        clamc --> runtime.c ---> cc --> runtime.o ---+    main
+                        --runtime
+
+                        clamc --> clam.h         each cc waits for this
+                        --runtime-header
+    v}
+
+    `main.c` needs `counter.clmi` and not `counter.c`, so no module waits for
+    another, and ninja can compile all of them at once. The files are in
+    `target/main`, and have longer names than here: `main-3c4f3b90.c`, with a
+    part made from the path of the `.clm`, as two modules can have one name.
+
+    {1 What is built again}
+
+    This is what runs for some changes to the program:
+
+    {v
+    change                              clamc          cc         link
+    ----------------------------------  -------------  ---------  ----
+    nothing
+    the body of next                    counter        counter    yes
+    a new function in both files        counter, main  counter    yes
+      of counter
+    v}
+
+    In the last row `main` is checked again, as its interface has changed, but
+    its C comes out the same. `clamc` then leaves the file as it is, and ninja
+    sees that there is nothing to do for `cc` ([restat] in the file).
+
+    What else a module reads, such as C headers and the interfaces that its
+    interfaces include, is not known before it is compiled. So `clamc` and `cc`
+    write the files that they read to a "depfile", which ninja keeps for the
+    next build.
+
+    {1 Only checking}
+
+    `clam check` writes the same file and asks for the target `modules.checked`
+    ({!checked}), which needs the C of every module and nothing else. So `cc`
+    never runs, and a build after it has only the C left to compile. *)
 
 type options = {
-  include_paths : Path.t list;
-  defines : string list;
+  include_paths : Path.t list;  (** `-I`: where C headers are looked for *)
+  defines : string list;  (** `-D`: macros defined before every C header *)
   verify : bool;  (** whether `clamc` gets `-fverify-intermediate-code` *)
-  library_paths : Path.t list;
-  libraries : string list;
+  library_paths : Path.t list;  (** `-L`: where libraries are looked for *)
+  libraries : string list;  (** `-l`: what to link with, such as `m` *)
 }
-(** The others are as the C compiler has them. *)
+(** What the user gave to `clam` that a step is given too. *)
 
 type t = {
-  compiler : Path.t;  (** the path of `clamc` *)
-  build_dir : Path.t;
+  compiler : Path.t;
+      (** the path of `clamc`. It is an input of each step that runs it, so a
+          new compiler compiles everything again. *)
+  build_dir : Path.t;  (** where every file that is made goes *)
   options : options;
-  root : Driver.scanned;
-  others : Driver.scanned list;
+  root : Driver.scanned;  (** the module with `main` *)
+  others : Driver.scanned list;  (** all other modules of the program *)
   output : Path.t;  (** the executable *)
 }
+(** All that is needed to build one program. *)
 
 val checked : t -> Path.t
-(** The target that compiles every module to C and goes no further. The default
-    one makes the executable. *)
+(** [checked t] is the name to give ninja as a target, to compile every module
+    to C and go no further. With no target ninja makes the executable. There is
+    never a file with this name. *)
 
 val warnings : t -> Path.t list
-(** For each module, the file with its warnings, the root's first. A module with
-    an error has none. *)
+(** [warnings t] is the file with the warnings of each module, the root's first.
+    Each is written when its module is compiled, and kept, so that a build can
+    show the warnings of a module that did not have to be compiled again. A
+    module with an error has no such file. *)
 
 val ninja : t -> string
-(** The text of the file. The paths in it are from the directory that ninja is
-    run in. *)
+(** [ninja t] is the text of the file for ninja. The paths in it are from the
+    directory that ninja is run in. *)

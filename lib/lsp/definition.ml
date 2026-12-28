@@ -5,13 +5,15 @@ type target = { path : Path.t; text : string; span : Source.Span.t }
 
 let in_source ({ path; text; _ } : Driver.file) span = { path; text; span }
 
-(* The start only, as a macro can declare a name that is not written there.
-   [None] if the header has gone since it was read. *)
+(* A place in a C header. It is the start of the name only, as a macro can
+   declare a name that is not written there. [None] if the header has gone since
+   it was read. *)
 let in_header ({ file; offset } : C_include.place) =
   match Fs.read file with
   | text -> Some { path = file; text; span = Source.Span.make offset offset }
   | exception Sys_error _ -> None
 
+(* A name that is declared in a function: a variable or a parameter. *)
 let in_function (analysis : Driver.analysis) symbol =
   Resolve.definition_start symbol analysis.uses
   |> Option.and_then (fun start ->
@@ -33,20 +35,27 @@ let module_in names (file : Driver.file) =
     [ in_source file (Source.Span.make 0 0) ]
   else []
 
-(* [find] gives the places of something in a file, in order. *)
+(* The functions below look for a symbol or a module through several files.
+   [find] gives the places of it in one file, in order. *)
 
 let split files =
   List.partition
     (fun (file : Driver.file) -> file.origin = Symbol.Body_id.Interface)
     files
 
+(* The first place, with the interfaces before the code. *)
 let declaration files find =
   let interfaces, implementations = split files in
   List.find_map (fun file -> first (find file)) (interfaces @ implementations)
 
-(* The last place in a file, as that is where a function that is declared first
-   has its body. What only the interface has, as a type can be, is defined
-   there. *)
+(* Where something is defined, by the first of these that has it:
+
+   - a `.clm` that was read, as the root is
+   - the `.clm` beside a `.clmi` that declares it, which is read now
+   - that `.clmi`, as for a type that only the interface has
+
+   In a file it is the last place, as a function that is also declared has its
+   body there. *)
 let definition doc files find =
   let interfaces, implementations = split files in
   let from_interface interface =

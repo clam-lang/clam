@@ -15,6 +15,8 @@ let units encoding byte =
   | Utf16, code when code land 0xC0 = 0x80 -> 0
   | Utf16, code -> if code >= 0xF0 then 2 else 1
 
+(* How many characters the editor counts from the start of a line to
+   [offset]. *)
 let character t ~line_start offset =
   String.slice ~start:line_start ~stop:offset t.text
   |> String.fold_left (fun count byte -> count + units t.encoding byte) 0
@@ -26,11 +28,15 @@ let position t offset =
   Types.Position.create ~line:(line - 1)
     ~character:(character t ~line_start offset)
 
+(* Where a line ends, before the end-of-line itself. *)
 let line_stop t line =
   match Lines.start t.lines (line + 1) with
   | Some next -> next - 1
   | None -> String.length t.text
 
+(* Goes over the bytes of the line and counts down from the character. [left] is
+   how many characters are still to go. At 0 it also skips bytes that continue a
+   code point, so that the result is never inside of one. *)
 let offset t (position : Types.Position.t) =
   let line = position.line + 1 in
   match Lines.start t.lines line with

@@ -1,16 +1,119 @@
-(** Reads files, and runs the phases over them. *)
+(** Takes a file through the phases of the compiler.
+
+    Every phase is a function from values to values. The driver is the part that
+    reads files: it finds the ones that a module includes, gives each phase what
+    it needs, and collects what they report.
+
+    {1 The way of a module}
+
+    This is `clamc main.clm`. On the right is what a phase reports or can find
+    wrong:
+
+    {v
+      main.clm
+          |
+      Lexer, Parser              what is not Clam at all
+          |                                             ... [parse] ends here
+          |
+      Modules  <-------------+-- the interface of each module it includes
+          |                  +-- the C headers it includes
+          |                      names declared twice, files not found
+          |
+      Interface.read             types of what is declared at the top level
+          |
+      Resolve                    names in functions that stand for nothing
+          |                                           ... [resolve] ends here
+          |
+      Check                      wrong types
+          |
+          +-- an error so far, in any file? --> stop: there is no output
+          |
+      Lower                      makes Core
+          |
+      Core_check                 only if asked for: a mistake in the compiler
+          |
+      C_headers.combine          C headers that cannot be in one C file
+          |                                  ... [check] and [lower] end here
+          |
+      the `main` of a Root       that it is there and has the right type
+          |
+      C_backend                  makes the C
+          |
+      C_warnings                 what clang finds suspicious in the C
+          |                                           ... [compile] ends here
+          v
+      the text of main.c
+    v}
+
+    An error does not stop the phases down to the check: each goes on with what
+    it can use, so that one run reports the mistakes of all of them. This file
+    has one for the parser, one for `Resolve` and one for `Check`, and all three
+    are reported:
+
+    {v
+    int f() {
+        int x = ;
+        return "a" + missing;
+    }
+
+    int* g() { return 3; }
+    v}
+
+    {v
+    error: expected an expression, found `;`
+    error: cannot find `missing` in this scope
+    error: mismatched types
+    v}
+
+    {1 What a module needs of another}
+
+    Only its interface: the `.clmi`, or the `.clm` of a module that has none.
+    Say `main.clm` includes `counter`:
+
+    {v
+      module counter = #include "counter";
+                 |
+                 v
+      is there a counter.clmi? -- yes --> read it. counter.clm is not opened.
+                 |
+                 no
+                 v
+      is there a counter.clm?  -- yes --> read it, but not the bodies of its
+                 |                        functions
+                 no
+                 v
+      error: cannot find `counter.clmi` or `counter.clm`
+    v}
+
+    The interface goes only as far as `Interface.read`, and what it includes is
+    read in the same way. Each module is read once, however many include it. One
+    that is met again while it is still being read is an error. This is said
+    when `x` and `y` include each other:
+
+    {v
+    error: cycle detected when including a module
+      = note: x includes y includes x
+    v}
+
+    So a mistake in a function of `counter.clm` is not found by compiling
+    `main.clm`. It is found when `counter.clm` is compiled, which a build does
+    as a step of its own. *)
 
 type source = {
   path : Path.t;  (** as it was reached, for people *)
   text : string;
-  diagnostics : Source.Diagnostic.t list;
+  diagnostics : Source.Diagnostic.t list;  (** sorted by position *)
 }
+(** A file that was read, with what is wrong in it. *)
 
 type 'a outcome = {
   sources : source list;
-      (** every file read, a module's own files after those it includes *)
+      (** every file of Clam that was read, each after the ones that it includes
+      *)
   output : 'a option;  (** [None] when a source has an error *)
 }
+(** What a run gives: the diagnostics of each file and, if none is an error, the
+    result. *)
 
 type options = {
   include_paths : Path.t list;  (** `-I`: where C headers are looked for *)
@@ -23,47 +126,69 @@ type options = {
 }
 
 type failure = string
-(** What went wrong outside the language: a file that cannot be read. *)
+(** What went wrong outside the language, as a message: a file that cannot be
+    read, or a C compiler that does not run. It is about no place in a file, so
+    it is no diagnostic. *)
+
+(** {1 For an editor} *)
 
 type file = {
   path : Path.t;  (** as it was reached *)
   text : string;
   tree : Ast.file;
-  origin : Symbol.Body_id.origin;
+  origin : Symbol.Body_id.origin;  (** whether it is a [.clmi] or a [.clm] *)
   names : Modules.t;  (** what it declares, with its interface if it has one *)
 }
+(** A file that was read, with what is known of it after `Modules`. *)
 
 type analysis = {
-  root : file;
+  root : file;  (** the file that was asked for *)
   files : file list;
       (** the root, and each file read for what it declares: the root's own
           interface and those of the modules it includes *)
   diagnostics : Source.Diagnostic.t list;  (** of the root only *)
-  uses : Resolve.t;  (** of the root, and empty for a [.clmi] *)
+  uses : Resolve.t;
+      (** what the names in its functions stand for, and empty for a [.clmi] *)
   types : Interface.t;  (** of the root and of the modules it includes *)
-  functions : Typed.fn list;  (** of the root *)
+  functions : Typed.fn list;  (** those of the root, checked *)
   header_places : C_headers.places Symbol.Map.t;
       (** where the names of the C headers it includes are *)
 }
-(** What an editor asks about a file. It is there when the file has errors. *)
+(** What an editor asks about a file: where a name is declared, and what type it
+    has. It is there also when the file has errors, as a file that is being
+    written nearly always has some. *)
 
 val analyse :
   options ->
   open_files:(Path.t * string) list ->
   Path.t ->
   (analysis, failure) result
-(** Check a [.clm] or a [.clmi]. A file in [open_files], which gives paths and
-    texts, is read from there and need not exist. *)
+(** [analyse options ~open_files path] takes the [.clm] or [.clmi] at [path]
+    through the phases down to the check, and gives all that they found.
+
+    [open_files] has the path and the text of each file that is open in the
+    editor. Such a file is read from there, so it need not be saved, or exist.
+    That goes for [path] and for the modules it includes. *)
+
+(** {1 Compiling one module}
+
+    Each of these takes the path of a file, and goes as far through the phases
+    as the picture at the top says. *)
 
 val parse : options -> Path.t -> (unit outcome, failure) result
-(** Only parse a [.clm] or a [.clmi]. *)
+(** [parse options path] only parses the [.clm] or [.clmi] at [path]. What it
+    includes is not read. *)
 
 val resolve : options -> Path.t -> (unit outcome, failure) result
-(** Resolve the names of the module in a [.clm] file, against the interfaces of
-    the modules it includes. *)
+(** [resolve options path] finds what each name in the [.clm] at [path] stands
+    for, against the interfaces of the modules it includes. The types of what is
+    declared at the top level are read too, but the functions are not checked.
+*)
 
 val check : options -> Path.t -> (unit outcome, failure) result
-(** The same, and type check it. *)
+(** [check options path] reports the errors of the module in the [.clm] at
+    [path]. That is all that [compile] reports, except for a `main` that is
+    missing or has the wrong type, and for what clang says about the C. *)
 
 type lowered = {
   core : Core.t;
@@ -71,32 +196,48 @@ type lowered = {
 }
 
 val lower : options -> Path.t -> (lowered outcome, failure) result
-(** Check a module and lower it to Core, against the interfaces of the modules
-    it includes. *)
+(** [lower options path] checks the module in the [.clm] at [path] and makes
+    Core of it, the small language that the compiler has between Clam and C. *)
 
 (** Whether a module is the one with the `main` that a program starts at. *)
 type role = Module | Root
 
-type compiled = { c : string; files : Path.t list  (** as in {!lowered} *) }
+type compiled = {
+  c : string;  (** the text of the C file *)
+  files : Path.t list;  (** as in {!lowered} *)
+}
 
 val compile : options -> role -> Path.t -> (compiled outcome, failure) result
-(** Check a module and compile it to C, against the interfaces of the modules it
-    includes. That of a [Root] ends with C's `main`. *)
+(** [compile options role path] checks the module in the [.clm] at [path] and
+    makes C of it. That of a [Root] ends with C's `main`, which calls the
+    module's. A [Root] with no `main`, or one that has the wrong type, is an
+    error. *)
 
 val runtime : string
-(** The C that every program needs once, whatever its modules. *)
+(** The C that every program needs once, whatever its modules. It is a file of
+    its own, `runtime.c`. *)
 
 val header : string
-(** `clam.h`, which the C of every module and {!runtime} include. *)
+(** The text of `clam.h`, which the C of every module and {!runtime} include. *)
+
+(** {1 The modules of a program} *)
 
 type scanned = {
-  implementation : Path.t;
+  implementation : Path.t;  (** the [.clm] *)
   interfaces : Path.t list;
       (** the files that compiling it reads for the module's own interface and
           for each module it includes itself *)
 }
+(** A module of a program, with what a build has to know to compile it. For
+    `main.clm` above, the interfaces are `counter.clmi` alone, or `counter.clm`
+    if there is no such file. *)
 
 val scan : Path.t -> (scanned list, failure) result
-(** The modules of the program whose root is a [.clm] file, the root first. The
-    files are only parsed. A module that cannot be found is left out, as
-    compiling the one that includes it reports it. *)
+(** [scan path] is the modules of the program whose root is the [.clm] at
+    [path], the root first and each one once. It follows each `#include` of a
+    module, in the [.clm] and in the [.clmi]. The files are only parsed.
+
+    A module that cannot be found is left out, as compiling the one that
+    includes it reports it. But one with a [.clmi] and no [.clm] is a failure:
+    other modules can be checked against it, and there is nothing to compile for
+    it. *)

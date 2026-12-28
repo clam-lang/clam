@@ -1,6 +1,8 @@
 module Types = Linol.Lsp.Types
 
-(* Messages are handled one at a time, with nothing concurrent. *)
+(* [linol] can work with several libraries for concurrency, and is given one as
+   a module. This one has none: messages are handled one at a time, so a value
+   that is still to come is just the value. *)
 module Blocking = struct
   type 'a t = 'a
 

@@ -16,6 +16,7 @@ let declared_at_top (analysis : Driver.analysis) (token : Token.t) =
   |> List.find_map (fun (symbol, (declared : Token.t)) ->
       if Source.Span.equal declared.span token.span then Some symbol else None)
 
+(* The symbol that the token declares, if it is the name in a declaration. *)
 let declared analysis token =
   match Resolve.definition token analysis.Driver.uses with
   | Some symbol -> Some symbol
@@ -41,6 +42,9 @@ let is_block node =
   | Some (Stmt_block _) -> true
   | Some _ | None -> false
 
+(* What a whole path stands for, as `sum` in `shape::sum` does. [Resolve] has
+   the paths in functions and initializers, by where they start. A path that it
+   does not have can be a type in a declaration at the top level. *)
 let whole_path (analysis : Driver.analysis) (path : Cst.Node.t) =
   let used =
     Cst.Node.span path
@@ -89,6 +93,7 @@ let subject analysis (at : Cst.Node.token) =
       | Some subject -> Some subject
       | None -> in_module_declaration analysis at)
 
+(* What the token that has the byte at [offset] in it stands for. *)
 let covering (analysis : Driver.analysis) offset =
   Cst.Node.token_at_offset offset (Ast.syntax analysis.root.tree)
   |> Option.and_then (fun (at : Cst.Node.token) ->
