@@ -1,0 +1,63 @@
+(** How a module differs from the module type that it is given, and the error
+    for it. {!Matching} finds these, and this module puts them into words.
+
+    The examples are of this module, which is given a module type by
+    [module m : { ... } = a;]:
+
+    {v
+    // a.clm
+    type Point = struct { int x; long y; };
+    type Fewer = struct { int x; };
+    type Colour = enum { RED, GREEN = 3 };
+    type Small = enum : char { TINY };
+    type Untagged = union { int i; float f; };
+    int count;
+    int f(int x) { return x; }
+    v} *)
+
+(** How the bodies of two structs, unions, enums or enum unions differ. In each,
+    [wanted] is from the module type and [found] from the module. *)
+type body =
+  | Enumerators
+      (** [enum { RED, GREEN = 4 }] for `Colour`: a name or a value is another
+      *)
+  | Only_one_is_an_enum
+      (** a member is an enum in one of them, and a struct in the other *)
+  | Underlying of { wanted : Integer.t; found : Integer.t }
+      (** [enum { TINY }] for `Small`, whose values are `int` and not `char` *)
+  | Tags  (** two enum unions, whose tags have different types *)
+  | Kinds  (** [struct { int i; float f; }] for `Untagged`, which is a union *)
+  | Packing  (** one of them is after a `#pragma pack` in a C header *)
+  | Not_in_header
+      (** the module has a struct of C that its header only declares *)
+  | Member_names of { wanted : Ty.member list; found : Ty.member list }
+      (** [struct { int x; int y; }] for `Fewer`. Their order counts too. *)
+  | Member_type of { member : Ty.member; found : Ty.slot }
+      (** [struct { int x; int y; }] for `Point`, where [member] is the `y` of
+          the module type and [found] is `long` *)
+  | Member_bits of Ty.member
+      (** a bit-field with another width, or a member that is aligned in another
+          way *)
+
+type t =
+  | Type of { wanted : Ty.slot; found : Ty.slot }
+      (** `long count;`, where `count` is an `int`. For a `type` too. *)
+  | Signature of { wanted : Ty.signature; found : Ty.signature }
+      (** `int f(long x);`, where `f` takes an `int` *)
+  | Body of body
+  | Not_extern  (** `extern int f(int x);`, where `f` is written in Clam *)
+
+val diagnostic : name:string -> at:Source.Span.t -> t -> Source.Diagnostic.t
+(** [diagnostic ~name ~at mismatch] is the error for what the module type calls
+    [name], at the span [at] of the module that is given for it:
+
+    {v
+    error: `Point` is not defined as in the module type
+        +- main.clm:6:58
+      6 |  module m3 : { type Point = struct { int x; int y; }; } = a;
+        |                                                           ^ has another definition
+        = note: `y` is `int` in the module type, and `long` in the module
+    v}
+
+    Two types that read the same are written with the modules that they are of,
+    as `shape::Point` and `draw::Point`. *)

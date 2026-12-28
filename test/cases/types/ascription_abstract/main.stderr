@@ -1,0 +1,54 @@
+error: the size of `Item` is not known
+    ┌─ main.clm:7:5
+  7 │      s::Item local = *s::make();
+    │      ^^^^^^^ abstract type
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Item*`
+error: the size of `Item` is not known
+    ┌─ main.clm:7:21
+  7 │      s::Item local = *s::make();
+    │                      ^^^^^^^^^^ abstract type
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Item*`
+error: mismatched types
+    ┌─ main.clm:8:14
+  8 │      int* p = s::make();
+    │               ^^^^^^^^^ expected `int*`, found `Item*`
+error: mismatched types
+    ┌─ main.clm:9:18
+  9 │      s::Item* q = stack::make();
+    │                   ^^^^^^^^^^^^^ expected `Item*`, found `int*`
+error: mismatched types
+    ┌─ main.clm:10:18
+ 10 │      s::Item* r = t::make();
+    │                   ^^^^^^^^^ expected `main::s::Item*`, found `main::t::Item*`
+error: mismatched types
+    ┌─ main.clm:12:26
+ 12 │      stack::Items other = items;
+    │                           ^^^^^ expected `stack::Items`, found `main::s::Items`
+error: mismatched types
+    ┌─ main.clm:13:22
+ 13 │      t::Items third = items;
+    │                       ^^^^^ expected `main::t::Items`, found `main::s::Items`
+error: the size of `Item` is not known
+    ┌─ main.clm:14:5
+ 14 │      s::push(&items, 1);
+    │      ^^^^^^^ abstract type
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Item*`
+error: cannot find `hidden` in module `s`
+    ┌─ main.clm:15:8
+ 15 │      s::hidden();
+    │         ^^^^^^ not found in `s`
+error: mismatched types
+    ┌─ main.clm:19:35
+ 19 │      s::Item*[] all = { s::make(), t::make() };
+    │                                    ^^^^^^^^^ expected `main::s::Item*`, found `main::t::Item*`
+error: mismatched types
+    ┌─ main.clm:20:16
+ 20 │      mine.top = items.top;
+    │                 ^^^^^^^^^ expected `int*`, found `Item*`
+error: mismatched types
+    ┌─ main.clm:21:32
+ 21 │      int(s::Items*)* callback = s::push;
+    │                                 ^^^^^^^ expected `int(Items*)*`, found `void(Items*, Item)*`

@@ -1,0 +1,7 @@
+module stdio = #include "<stdio.h>";
+module errno_h = #include "<errno.h>";
+module a : { int EOF; int BUFSIZ; } = stdio;
+module b : { long errno; } = errno_h;
+module c : { int printf(const char*? f); } = stdio;
+module d : { int EOF(); } = stdio;
+int main() { return a::EOF; }

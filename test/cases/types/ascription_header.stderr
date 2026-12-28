@@ -1,0 +1,20 @@
+error: `EOF` is a variable in the module type
+    ┌─ ascription_header.clm:3:39
+  3 │  module a : { int EOF; int BUFSIZ; } = stdio;
+    │                                        ^^^^^ `EOF` is a constant here
+error: `BUFSIZ` is a variable in the module type
+    ┌─ ascription_header.clm:3:39
+  3 │  module a : { int EOF; int BUFSIZ; } = stdio;
+    │                                        ^^^^^ `BUFSIZ` is a constant here
+error: `errno` does not have the type that the module type gives it
+    ┌─ ascription_header.clm:4:30
+  4 │  module b : { long errno; } = errno_h;
+    │                               ^^^^^^^ expected `long`, found `int`
+error: `printf` does not have the type that the module type gives it
+    ┌─ ascription_header.clm:5:46
+  5 │  module c : { int printf(const char*? f); } = stdio;
+    │                                               ^^^^^ expected `int(const char*?)`, found `int(const char*?, ...)`
+error: `EOF` is a function in the module type
+    ┌─ ascription_header.clm:6:29
+  6 │  module d : { int EOF(); } = stdio;
+    │                              ^^^^^ `EOF` is a constant here

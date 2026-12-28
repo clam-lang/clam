@@ -1,5 +1,5 @@
-(** Which instance of a module type this is. Each `S<N = T>` that is written
-    makes one, with types of its own:
+(** Which instance of a module type this is. Each `S<N = T>` and each `module m
+    : S = a;` that is written makes one, with types of its own:
 
     {v
     module type Ord {
@@ -21,8 +21,8 @@ val make : Module_id.t -> index:int -> t
     instance or symbol of [module_id] can have this [index]. *)
 
 val module_id : t -> Module_id.t
-(** [module_id t] is the module that made the instance, by writing `S<N = T>`.
-    The module type `S` can be from another module. *)
+(** [module_id t] is the module that made the instance, by writing `S<N = T>` or
+    `module m : S = a;`. The module type `S` can be from another module. *)
 
 val equal : t -> t -> bool
 

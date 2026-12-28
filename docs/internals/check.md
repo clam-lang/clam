@@ -120,7 +120,7 @@ error: cannot dereference a pointer that may be null
 - the type of each function and variable, and its linkage
 - what each `type` stands for
 - the members of each struct, and the enumerators of each enum
-- what a module that was given a module type is made from (`realized`). It is for [Mono](mono.md) and not for `Check`. It is empty for now, as an ascription is not implemented.
+- what a module that was given a module type is made from (`realized`). It is for [Mono](mono.md) and not for `Check`.
 
 `Interface.Elaborate` is the part that turns a written type into a `Ty.t`. It reports the types that are not implemented. `Check` uses it too, for the types in function bodies.
 
@@ -146,7 +146,7 @@ error: type is defined as itself
     │           ^ refers to the type being defined
 ```
 
-A module type and the file around it can need each other's types in the same way. So the file is first taken apart (`parts`): a scope for the file, one for each module type in it, and a refinement for each `S<N = T>`. The definitions of all of them are in the one map. `Elaborate.in_module_type` gives an elaborator that sees other names and shares what is known of the bodies.
+A module type and the file around it can need each other's types in the same way. So the file is first taken apart (`parts`): a scope for the file, one for each module type in it, and an instance for each `S<N = T>` and each `module m : S = a;`. The definitions of all of them are in the one map. `Elaborate.in_module_type` gives an elaborator that sees other names and shares what is known of the bodies.
 
 ### A name for a type is not a type of its own
 
@@ -378,6 +378,46 @@ module type Ints = Ord<Key = int>;
 Here `Key*` becomes `int*`, and the `Pair` of `Ints` is another struct, with two `int*` in it.
 
 No value has the type `Pair` of `Ord` or of `Ints`, only one of a module that has this module type. So the bodies of a module type have the owner `Module_type`, and `Lower` leaves them out of Core.
+
+### A module is compared with its module type when every type is known
+
+```c
+// ints.clm
+type Item = int;
+Item one = 1;
+Item* first() {
+    return &one;
+}
+```
+
+```c
+// main.clm
+module ints = #include "ints";
+module type List {
+    type Item;
+    long* first();
+}
+module m : List = ints;
+```
+
+`Modules` has found that `ints` has an `Item` and a `first`. Whether their types are those that `List` asks for is for `Matching.run`:
+
+1. `m` is an instance of `List`, so `m::Item` is an abstract type of its own, and `m::first` returns a `long*`.
+2. `m::Item` is abstract, so any type will do. It stands for `int` from here on.
+3. `m::first` must have the type of `ints::first`, with `int` for `Item`. It does not:
+
+```
+error: `first` does not have the type that the module type gives it
+    ┌─ main.clm:6:19
+  6 │  module m : List = ints;
+    │                    ^^^^ expected `long*()`, found `int*()`
+```
+
+- A struct or an enum of `m` stands for the one of `ints` with its name. The two must have the same members, or enumerators with the same values.
+- The types must agree exactly. Where an `int` is asked for, a `char` will not do, as nothing converts it when the program runs.
+- What each thing of `m` stands for is kept (`realized`), as a module that uses `m` needs it too. `Check` never looks at it. So to it `m::Item` is not an `int`, and `int* p = m::first();` is an error.
+
+`Matching` finds the first difference as a value, a `Mismatch.t`, and `Mismatch` makes the message from it.
 
 ### What the machine and the prelude give
 
@@ -977,6 +1017,7 @@ For `Interface`:
 2. `lib/interface/interface_intf.ml`: what the phase gives. `interface.mli` only includes it.
 3. `lib/interface/elaborate.mli`: from a written type to a `Ty.t`.
 4. `read` in `lib/interface/interface.ml`: the order of the steps, with the reason for it.
+5. `lib/interface/matching.ml`: whether a module is what its module type says, with `mismatch.mli` for the errors.
 
 For `Check`:
 

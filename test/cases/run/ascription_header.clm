@@ -1,0 +1,5 @@
+module stdio = #include "<stdio.h>";
+module errno_h = #include "<errno.h>";
+module io : { type FILE; FILE*? stdout; int fflush(FILE*? f); int getc(FILE*? f); } = stdio;
+module e : { int errno; } = errno_h;
+int main() { e::errno = 0; io::fflush(io::stdout); stdio::printf(c"%d\n", e::errno); return 0; }

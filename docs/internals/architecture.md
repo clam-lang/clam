@@ -121,7 +121,7 @@ The check of the index is now a step of its own. A name with a `%` is a temporar
 
 A module can be given a module type, as `module s : Shape = shape;`. `Mono` puts `shape::sum` wherever the Core has `s::sum`. There is nothing of the kind in `add.clm`, so its Core stays as it is. What `--emit-core` prints is the Core after this phase.
 
-An ascription is not implemented yet, so this is so for every program today. Document: [mono.md](mono.md). Code: [lib/mono](../../lib/mono/mono.mli).
+Document: [mono.md](mono.md). Code: [lib/mono](../../lib/mono/mono.mli).
 
 ### C
 
@@ -171,8 +171,8 @@ source -> lex -> parse -> CST/AST
 ```
 
 - `modules` comes before `resolve` because resolving `counts::Map` will need the contents of `coll::sorted_map(word_ord)`, and a module switch needs `target::os` evaluated.
-- Functor headers and module switches are parsed, and `modules` reports them as not implemented. The same goes for ascriptions, `module m : S = n;`.
-- `mono` can replace ascribed modules, but nothing gives it one yet. It does nothing for generics and functors so far.
+- Functor headers and module switches are parsed, and `modules` reports them as not implemented.
+- `mono` replaces ascribed modules. It does nothing for generics and functors so far.
 - The backend writes one C file for each module, and the files are compiled together.
 
 ## Backends can be exchanged
@@ -313,7 +313,7 @@ A thin slice goes through every phase to a running program first. Features are t
 | 9 | Function pointers | done |
 | 10 | Enums and enum unions | done |
 | 11 | Module aliases | done |
-| 12 | Module types and ascription | module types are read, also `S<N = T>`, and `mono` is there. `module m : S = n;` is not implemented |
+| 12 | Module types and ascription | done, except for `module m : S;` in an interface or a module type |
 | 13 | Functors, with `mono`. Until step 15 an argument is a module in a file of its own, or an application. | |
 | 14 | Generics | |
 | 15 | Modules written inside a file, such as `module m { int x = 1; }` | |

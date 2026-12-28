@@ -1,0 +1,37 @@
+module seen = #include "seen";
+module user = #include "user";
+module shape = #include "shape";
+module stdio = #include "<stdio.h>";
+module s = seen::s;
+module io : { type FILE; int puts(const char*? text); extern int putchar(int c); } = stdio;
+module same : shape::Shapes<Point = shape::Point> = shape;
+module type With_module { module inner = #include "shape"; int made; }
+
+using s::Colour;
+using s::RED;
+using s::GREEN;
+
+s::Point start = { 1, 2 };
+int(s::Point)* adder = s::sum;
+int* where = &s::made;
+
+int main() {
+    s::Line line = { { start, { 4, 6 } }, nullptr, { .colour = GREEN } };
+    stdio::printf(c"%d %d\n", s::length(&line), s::apply(adder, start));
+    stdio::printf(c"%d %d\n", s::area({ .line = &line }), s::area({ .none = {} }));
+    s::Point* origin = s::origin();
+    origin.x = 5;
+    stdio::printf(c"%d %d %d\n", shape::zero.x, s::made, *where);
+    s::made = 40;
+    stdio::printf(c"%d\n", user::through(s::count()));
+    stdio::printf(c"%d %d\n", shape::secret, (int)line.style.colour);
+    shape::Point p = { 3, 4 };
+    stdio::printf(c"%d\n", same::sum(p));
+    io::puts(c"put");
+    io::putchar('c');
+    io::putchar('\n');
+    s::Point[2] both = { start, *origin };
+    s::Point[] slice = both;
+    stdio::printf(c"%d %d\n", slice[1].x, (int)slice.len);
+    return 0;
+}

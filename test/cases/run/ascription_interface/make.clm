@@ -1,0 +1,4 @@
+type Item = struct { int value; };
+Item only = { 20 };
+Item* make() { return &only; }
+int take(Item* item) { return ++item.value; }

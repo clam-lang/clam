@@ -44,19 +44,19 @@
     with. {!run} gets
 
     {v
-    type s::Point@13 = struct { int; int; };
+    type main::Point@70 = struct { int; int; };
     type shape::Point@13 = struct { int; int; };
 
-    import int s::sum#1(s::Point@13* );
+    import int main::sum#5(main::Point@70* );
     import int shape::sum#1(shape::Point@13* );
 
     int main() {
-      s::Point@13 own;
-      own = (s::Point@13){3, 4};
+      main::Point@70 own;
+      own = (main::Point@70){3, 4};
       shape::Point@13 other;
       other = (shape::Point@13){5, 6};
-      s::Point@13* %2 = &own;
-      int %3 = s::sum#1(%2);
+      main::Point@70* %2 = &own;
+      int %3 = main::sum#5(%2);
       shape::Point@13* %4 = &other;
       int %5 = shape::sum#1(%4);
       int %6 = %3 - %5;
@@ -90,14 +90,9 @@
     The numbers after the names are gone because each name now stands for only
     one thing.
 
-    {1 What is there so far}
-
-    `module s : Shape = shape;` is still reported as not implemented. So
-    {!realized} is empty for every program, and {!run} changes nothing yet. The
-    Core above was made by giving {!run} a table that was written by hand, for a
-    program in which `s` is a file with the contents of `Shape`. It is as
-    [Core_text] prints it, except that a comment in OCaml needs the space in
-    [* )].
+    This is as [Core_text] prints it, except that a comment in OCaml needs the
+    space in [* )]. It names a definition by its file, so `s::sum` is
+    [main::sum#5] in the first one.
 
     Making code for each use of a functor or a generic function will be the work
     of this phase too. *)

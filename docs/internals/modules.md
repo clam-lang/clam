@@ -279,9 +279,7 @@ It is read as an interface is, with a scope around it (`around`) for the names o
 - The symbols and bodies of a module type have another owner than those of the file: `Module_type` and not `File` ([owner.mli](../../lib/symbol/owner.mli)). `Lower` and some messages need to know that. It is not a part of what makes two symbols equal.
 - An alias, `module type A = B;`, is the same `Modules.t`.
 
-### No module is given a module type yet
-
-An ascription is parsed, and reported here:
+## A module with a module type has names of its own
 
 ```c
 module shape = #include "shape";
@@ -289,14 +287,25 @@ module type Shape { int area(int side); }
 module s : Shape = shape;
 ```
 
-```
-error: module types are not implemented yet
-    ┌─ main.clm:3:1
-  3 │  module s : Shape = shape;
-    │  ^^^^^^^^^^^^^^^^^^^^^^^^^ 
+`s` is an instance of `Shape`, made as for `S<N = T>`. So `s::area` has another symbol than `shape::area`, and a struct in `Shape` is another type in `s`. An alias, `module s = shape;`, would be `shape` itself.
+
+- What is in `s` has the owner `Module ["s"]`. Errors write `main::s::Point` with it, and `Lower` tells what is in a module from what is only in a module type.
+- `unmatched` checks that `shape` has every name in `Shape`, for the same kind of thing. If it does not, `s` is `Unknown`:
+
+```c
+module shape = #include "shape";
+module type Shape { int area(int side); int volume(int side); }
+module s : Shape = shape;
 ```
 
-`s` is then `Unknown`, so its uses are not reported. The owner `Module` is for what such a module will have, and nothing has it so far. [mono.md](mono.md) shows what becomes of it in the end.
+```
+error: module does not have everything that its module type declares
+    ┌─ main.clm:3:20
+  3 │  module s : Shape = shape;
+    │                     ^^^^^ missing `volume`
+```
+
+`written` keeps the instance together with `shape` (`Ascribed`), for `Interface` to compare the types ([check.md](check.md)). [mono.md](mono.md) shows what becomes of `s` in the end.
 
 ## A mistake is reported once
 

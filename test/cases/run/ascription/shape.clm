@@ -1,0 +1,29 @@
+module type Shapes {
+    type Point;
+    int sum(Point p);
+}
+
+type Point = struct { int x; int y; };
+type Colour = enum { RED, GREEN = 5 };
+type Figure = enum union { Point dot; Line* line; void none; };
+type Line = struct { Point[2] ends; Line*? next; struct { Colour colour; } style; };
+type Count = int;
+
+int made = 0;
+Count secret = 7;
+
+int sum(Point p) { return p.x + p.y; }
+int length(const Line* line) { return sum(line.ends[1]) - sum(line.ends[0]); }
+Point* origin() { made++; return &zero; }
+Point zero = { 0, 1 };
+int hidden() { return 1; }
+Count* count() { return &secret; }
+void add(Count* count, int more) { *count += more; }
+int apply(int(Point)* f, Point p) { return f(p); }
+int area(Figure figure) {
+    switch (figure) {
+        case .dot: return 0;
+        case .line(line): return length(line);
+        case .none: return -1;
+    }
+}

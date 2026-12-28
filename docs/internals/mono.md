@@ -19,9 +19,7 @@ A module can be given a module type, as in `module s : Shape = shape;`. This is 
                           C_backend
 ```
 
-## Nothing gives it anything to do yet
-
-The phase is there, and the driver runs it on every module. But an ascription is not implemented:
+## An ascription leaves nothing in the program
 
 ```c
 // shape.clm
@@ -47,15 +45,21 @@ int main() {
 ```
 
 ```
-error: module types are not implemented yet
-    ┌─ main.clm:6:1
-  6 │  module s : Shape = shape;
-    │  ^^^^^^^^^^^^^^^^^^^^^^^^^ 
+type Point = struct { int; int; };
+
+import int sum(Point*);
+
+int main() {
+  Point own;
+  own = (Point){3, 4};
+  Point* %1 = &own;
+  int %2 = sum(%1);
+  int %3 = %2 - 7;
+  return %3;
+}
 ```
 
-So the table is empty for every program, and `Mono` gives back the Core that it got. What is missing is in `Modules`, which has to make the module `s`, and in `Interface`, which has to match `s` with `shape` and note what each thing in it is.
-
-The Core below is what `Mono.run` really gives, for a table that was made by hand. In the program for it, `s` and `t` are files with the contents of `Shape`, and not ascriptions.
+This is the Core of `main.clm` after `Mono`. The `Point` and the `sum` in it are those of `shape`, and it is the same Core as if `main` had used `shape` itself.
 
 Code for functors and generic functions will be made in this phase too. It is the only one that may look at the implementation of another module, as it needs the body of a generic function.
 
@@ -83,32 +87,34 @@ int main() {
 **1. The Core from `Lower`.** There are three structs and three functions, as for any three modules:
 
 ```
-type s::Point@13 = struct { int; int; };
+type main::Point@70 = struct { int; int; };
+type main::Point@70 = struct { int; int; };
 type shape::Point@13 = struct { int; int; };
-type t::Point@13 = struct { int; int; };
 
-import int s::sum#1(s::Point@13*);
+import int main::sum#5(main::Point@70*);
+import int main::sum#8(main::Point@70*);
 import int shape::sum#1(shape::Point@13*);
-import int t::sum#1(t::Point@13*);
 
 int main() {
   shape::Point@13 p;
   p = (shape::Point@13){1, 2};
-  s::Point@13 q;
-  q = (s::Point@13){3, 4};
-  t::Point@13 r;
-  r = (t::Point@13){5, 6};
+  main::Point@70 q;
+  q = (main::Point@70){3, 4};
+  main::Point@70 r;
+  r = (main::Point@70){5, 6};
   shape::Point@13* %3 = &p;
   int %4 = shape::sum#1(%3);
-  s::Point@13* %5 = &q;
-  int %6 = s::sum#1(%5);
+  main::Point@70* %5 = &q;
+  int %6 = main::sum#5(%5);
   int %7 = %4 + %6;
-  t::Point@13* %8 = &r;
-  int %9 = t::sum#1(%8);
+  main::Point@70* %8 = &r;
+  int %9 = main::sum#8(%8);
   int %10 = %7 + %9;
   return %10;
 }
 ```
+
+The names in this text come from the file, and `s` and `t` are both in `main.clm`. So it does not show which is which: `sum#5` is `s::sum` and `sum#8` is `t::sum`. The `main::Point@70` of `q` is `s::Point`, and that of `r` is `t::Point`.
 
 **2. The table.** It has one step for each thing that a module type gave a module:
 
@@ -170,7 +176,7 @@ Two types become one, so there is less in the Core after `Mono` than before:
 
 ## What a name stands for can be C's
 
-A module type has `int puts(const char* text);`, and the module that `s` is made from can have it from `<stdio.h>`, from an `extern` declaration, or written in Clam. `Lower` can't tell which. So it uses every function and variable of an ascribed module as one of Clam's (`State.global_of`), also if the module type says `extern`.
+A module type has `int puts(const char*? text);`, and the module that `s` is made from can have it from `<stdio.h>`, from an `extern` declaration, or written in Clam. `Lower` can't tell which. So it uses every function and variable of an ascribed module as one of Clam's (`State.global_of`), also if the module type says `extern`.
 
 `Mono` finds out from the table. This is what it makes of
 
@@ -192,7 +198,7 @@ int main() {
 }
 ```
 
-There is no import any more, as the header declares it. The header is added to those that the C has to include. If `s::puts` is an `extern` one, the import stays, with C's name:
+The structs that the header declares are left out here. There is no import any more, as the header declares it. The header is added to those that the C has to include. If `s::puts` is an `extern` one, the import stays, with C's name:
 
 ```
 import int extern::puts(const char*);

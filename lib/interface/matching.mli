@@ -1,0 +1,47 @@
+(** Whether a module has what the module type that it is given asks for. That it
+    has the names, each for the right kind of thing, is known from {!Modules}.
+    This compares the types, which needs every type of the file.
+
+    {v
+    // main.clm                                     // ints.clm
+    module ints = #include "ints";                  type Item = int;
+    module type List {                              type Pair = struct { int a; };
+        type Item;                                  Item* first() { ... }
+        type Pair = struct { int a; };
+        Item* first();
+    }
+    module m : List = ints;
+    v}
+
+    {v
+    m::Item     is abstract                          so it stands for int
+    m::Pair     has the members of ints::Pair        so it stands for that
+    m::first    returns m::Item*, which is int*      as ints::first does
+    v}
+
+    A type must be exactly the one that is asked for, once each type of [m] is
+    replaced by what it stands for. {!Mismatch} has the ways in which it can
+    differ. *)
+
+type known = {
+  type_of : Symbol.t -> Ty.slot;  (** what a `type` stands for *)
+  value : Symbol.t -> Interface_intf.Types.value option;
+      (** a function, a variable or a constant *)
+  structs : Ty.structs;
+  enums : Ty.enums;
+}
+(** What is known of every name and body, also of those in other modules. *)
+
+val run :
+  known ->
+  at:Source.Span.t ->
+  result:Modules.t ->
+  implementation:Modules.t ->
+  Interface_intf.Types.realized * Source.Diagnostic.t list
+(** [run known ~at ~result ~implementation] compares [result], the `m` above,
+    with [implementation], which is `ints`. It gives what each type, function,
+    variable, struct and enum of [result] stands for, and an error at [at] for
+    each name whose type is not the one asked for.
+
+    [result] must be an instance of the module type, with symbols and bodies of
+    its own. *)

@@ -524,10 +524,19 @@ type scope = { names : Modules.t; elaborate : Elaborate.t; decls : decl list }
 (** Declarations that see the same names: those of the file, or of a module type
     in it. *)
 
-type refinement = { instance : instance; bindings : type_binding list }
-(** A `S<N = T>`, with the types that it gives. *)
+type instantiated = {
+  instance : instance;
+  bindings : type_binding list;
+  implementation : Modules.t option;  (** of a module that is ascribed *)
+}
 
-type part = Scope of scope | Refinement of refinement
+type part = Scope of scope | Instantiated of instantiated
+
+let written (types : types) node =
+  span node
+  |> Option.and_then (fun ({ start; _ } as span : Source.Span.t) ->
+      Modules.written ~start types.module_
+      |> Option.map (fun written -> (written, span)))
 
 (* The parts of a file, in the order they are written, but each before what it
    has inside:
@@ -537,32 +546,33 @@ type part = Scope of scope | Refinement of refinement
          type Key;                               them those of the file
          int compare(Key a, Key b);
      }
-     module type Ints = Ord<Key = Id>;    Refinement: Ord, with Key = Id
+     module type Ints = Ord<Key = Id>;    Instantiated: Ord, with Key = Id
+     module ids : Ord = other;            Instantiated: Ord, compared with other
 
    A type in one scope can need one of another, so all the definitions are in
    the one map of [types]. Which names a scope sees is in its [elaborate]. *)
 let rec parts (types : types) names elaborate decls =
+  let of_module_type =
+    Option.fold ~none:[] ~some:(parts_of_module_type types names elaborate)
+  in
   let inside = function
     | Decl_module_type decl ->
-        Module_type_decl.module_type decl
-        |> Option.fold ~none:[]
-             ~some:(parts_of_module_type types names elaborate)
-    | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_module _ | Decl_using _
-    | Decl_static_assert _ | Decl_macro _ | Decl_attr _ | Decl_error _ ->
+        of_module_type (Module_type_decl.module_type decl)
+    | Decl_module decl ->
+        let module_type =
+          Module_decl.ascription decl
+          |> Option.and_then Module_ascription.module_type
+        in
+        of_module_type module_type @ ascribed types elaborate decl
+    | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _ | Decl_static_assert _
+    | Decl_macro _ | Decl_attr _ | Decl_error _ ->
         []
   in
   Scope { names; elaborate; decls } :: List.concat_map inside decls
 
-and parts_of_module_type (types : types) names elaborate node =
-  let written node =
-    span node
-    |> Option.and_then (fun ({ start; _ } as span : Source.Span.t) ->
-        Modules.written_module_type ~start types.module_
-        |> Option.map (fun written -> (written, span)))
-  in
-  match node with
+and parts_of_module_type types names elaborate = function
   | Mt_body body -> (
-      match written body with
+      match written types body with
       | Some (Body contents, _) ->
           let names = Modules.within ~around:names contents in
           let elaborate =
@@ -570,14 +580,25 @@ and parts_of_module_type (types : types) names elaborate node =
               ~tag:(tagged types names) ~declare:(enumerator types names)
           in
           parts types names elaborate (Mt_body.decls body)
-      | Some (Refined _, _) | None -> [])
+      | Some ((Refined _ | Ascribed _), _) | None -> [])
   | Mt_with node -> (
-      match written node with
+      match written types node with
       | Some (Refined { base; result }, used_at) ->
           let instance = { base; result; used_at; within = elaborate } in
-          [ Refinement { instance; bindings = Mt_with.bindings node } ]
-      | Some (Body _, _) | None -> [])
+          let bindings = Mt_with.bindings node in
+          [ Instantiated { instance; bindings; implementation = None } ]
+      | Some ((Body _ | Ascribed _), _) | None -> [])
   | Mt_path _ | Mt_error _ -> []
+
+and ascribed types elaborate decl =
+  match written types decl with
+  | Some (Ascribed { base; result; implementation; at }, _) ->
+      let instance = { base; result; used_at = at; within = elaborate } in
+      [
+        Instantiated
+          { instance; bindings = []; implementation = Some implementation };
+      ]
+  | Some ((Body _ | Refined _), _) | None -> []
 
 let add_definitions (types : types) { names; elaborate; decls } =
   decls
@@ -608,7 +629,7 @@ let given_types bindings =
 
    An abstract type that is not given is [Instantiated] too, and stays
    abstract. *)
-let add_instance (types : types) { instance; bindings } =
+let add_instance (types : types) { instance; bindings; _ } =
   let given = given_types bindings in
   let definition ({ completeness; symbol; _ } : Modules.entity) =
     let name = Symbol.name symbol in
@@ -626,16 +647,17 @@ let add_instance (types : types) { instance; bindings } =
           set types instantiated (Waiting (definition entity))
       | Type, None | (Function | Variable | Constant), _ -> ())
 
+let value_of values ~(included : t) symbol =
+  match Symbol.Map.find_opt symbol !values with
+  | Some value -> Some value
+  | None -> Symbol.Map.find_opt symbol included.values
+
 (* Gives each function, variable and enumerator of an instance the type of the
    one in the module type that it is made from, with the types of the instance
    in it. That one can be of another module, and is then in [included]. *)
-let add_instance_values (types : types) values ~(included : t) { instance; _ } =
+let add_instance_values (types : types) values ~included { instance; _ } =
   let substitution = substitution types ~cyclic:not_cyclic instance in
-  let value symbol =
-    match Symbol.Map.find_opt symbol !values with
-    | Some value -> Some value
-    | None -> Symbol.Map.find_opt symbol included.values
-  in
+  let value = value_of values ~included in
   Modules.entities instance.base
   |> List.iter (fun ({ symbol; _ } : Modules.entity) ->
       match (value symbol, symbol_in instance.result symbol) with
@@ -645,6 +667,27 @@ let add_instance_values (types : types) values ~(included : t) { instance; _ } =
               (substitute_value substitution value)
               !values
       | _ -> ())
+
+let define_realized definition realized =
+  {
+    realized with
+    type_of = Symbol.Map.map (Ty.define definition) realized.type_of;
+  }
+
+(* That each module is what its module type says, and what of it is which. *)
+let match_all (types : types) known instantiated =
+  instantiated
+  |> List.fold ~init:nothing_realized
+       (fun realized { instance; implementation; _ } ->
+         match implementation with
+         | None -> realized
+         | Some implementation ->
+             let found, diagnostics =
+               Matching.run known ~at:instance.used_at ~result:instance.result
+                 ~implementation
+             in
+             Diagnostics.report_all types.diagnostics diagnostics;
+             union_realized found realized)
 
 (* A file is read in this order, as each step needs the ones before it:
 
@@ -664,7 +707,8 @@ let add_instance_values (types : types) values ~(included : t) { instance; _ } =
      finish                    the members of the structs that these need
        |
      check_shared              arrays in what is shared with C, which can be in
-                               a member
+       |                       a member
+     match_all                 each `module m : S = a;` is compared with `a`
 
    What the interface has given is there from the start, as if it had been read
    by this. At the end only what belongs to the module is kept, and an abstract
@@ -688,14 +732,14 @@ let read target module_ origin ~declared ~included ~constant file =
       ~declare:(enumerator types module_)
   in
   let decls = File.decls file in
-  let scopes, refinements =
+  let scopes, instantiated =
     parts types module_ elaborate decls
     |> List.partition_map (function
       | Scope scope -> Left scope
-      | Refinement refinement -> Right refinement)
+      | Instantiated instantiated -> Right instantiated)
   in
   List.iter (add_definitions types) scopes;
-  List.iter (add_instance types) refinements;
+  List.iter (add_instance types) instantiated;
   (match (origin : Symbol.Body_id.origin) with
   | Implementation -> give_up_undefined types
   | Interface -> ());
@@ -722,9 +766,20 @@ let read target module_ origin ~declared ~included ~constant file =
       scopes
   in
   Elaborate.finish elaborate;
-  List.iter (add_instance_values types values ~included) refinements;
+  List.iter (add_instance_values types values ~included) instantiated;
   Elaborate.finish elaborate;
   List.iter check_shared states;
+  let realized =
+    match_all types
+      {
+        type_of = definition;
+        value = value_of values ~included;
+        structs = Elaborate.structs elaborate;
+        enums = Elaborate.enums elaborate;
+      }
+      instantiated
+    |> union_realized (define_realized definition declared.realized)
+  in
   let is_own = Symbol.Module_id.equal (Modules.id module_) in
   let types =
     types.progress
@@ -742,5 +797,5 @@ let read target module_ origin ~declared ~included ~constant file =
     |> Symbol.Body_id.Map.filter (fun id _ ->
         is_own (Symbol.Body_id.module_id id))
   in
-  ( { values = !values; types; structs; enums; realized = declared.realized },
+  ( { values = !values; types; structs; enums; realized },
     Diagnostics.to_list diagnostics )

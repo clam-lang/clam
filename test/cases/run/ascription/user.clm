@@ -1,0 +1,7 @@
+module main = #include "seen";
+
+int through(main::s::Count* count) {
+    main::s::add(count, 3);
+    main::s::Point p = { 20, 1 };
+    return main::s::sum(p) + main::again::made;
+}
