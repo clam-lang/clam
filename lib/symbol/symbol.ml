@@ -1,11 +1,15 @@
 module Module_id = Module_id
 module Instance_id = Instance_id
 module Body_id = Body_id
+module Owner = Owner
 
-type t = { module_ : Module_id.t; index : int; name : string }
+type t = { module_ : Module_id.t; owner : Owner.t; index : int; name : string }
 
-let make module_ ~index name = { module_; index; name }
+let make ?(owner = Owner.File) module_ ~index name =
+  { module_; owner; index; name }
+
 let module_ s = s.module_
+let owner s = s.owner
 let name s = s.name
 
 let compare a b =

@@ -72,11 +72,37 @@ let header (value : Interface.value) =
   | C_header entity -> Some entity
   | Native | C_symbol -> None
 
+(* The types and globals of Core for those of [Interface]. *)
+let realized ({ realized; values; _ } : Interface.t) : Mono.realized =
+  let global symbol : Mono.real_global =
+    match Symbols.find_opt symbol values with
+    | None -> failwith "a symbol with no declaration"
+    | Some value -> (
+        match global_of symbol value with
+        | Native symbol -> Clam_symbol symbol
+        | (C_symbol _ | Header_function _ | Header_variable _ | Header_macro _)
+          as global ->
+            C_global { global; header = header value })
+  in
+  {
+    type_of = Symbols.map (fun (slot : Ty.slot) -> ty slot.ty) realized.type_of;
+    body_of = realized.body_of;
+    global_of = Symbols.map global realized.symbol_of;
+  }
+
+(* No value has a type of the module type itself, only of a module of it. *)
+let is_in_module_type id =
+  match Body_id.owner id with Module_type -> true | File | Module _ -> false
+
 let run ~(interface : Interface.t) ~file ~text
     ({ module_; next_index; functions; variables; structs } : Typed.t) : Core.t
     =
   let shared = State.create module_ ~interface ~structs ~text ~next_index in
-  let adts = Body_id.Map.mapi adt structs in
+  let adts =
+    structs
+    |> Body_id.Map.filter (fun id _ -> not (is_in_module_type id))
+    |> Body_id.Map.mapi adt
+  in
   let variables =
     List.map
       (fun (v : Typed.variable) -> variable (start shared v.span) v)

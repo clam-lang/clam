@@ -32,7 +32,7 @@ error: the size of `Abstract` is not known
     ┌─ module_type_errors.clm:10:32
  10 │      type Holds = struct { T t; Abstract a; };
     │                                 ^^^^^^^^ abstract type
-    = note: only `module_type_errors.clm` knows its definition
+    = note: the module type does not say what it is
     = help: use it behind a pointer: `Abstract*`
 error: recursive type has infinite size
     ┌─ module_type_errors.clm:12:31

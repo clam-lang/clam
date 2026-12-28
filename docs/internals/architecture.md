@@ -1,6 +1,6 @@
 # Architecture
 
-The plan for the whole compiler. Every phase but `mono` exists, those from `modules` on for the first two steps only (see "Order of work"). The backend still writes one C file for each module and compiles them together.
+The plan for the whole compiler. Every phase exists, those from `modules` on for the steps that are done only (see "Order of work"). The backend still writes one C file for each module and compiles them together.
 
 ```
 source -> lex -> parse -> CST/AST
@@ -9,7 +9,7 @@ source -> lex -> parse -> CST/AST
   -> interface  what other modules may depend on
   -> check      types, coercions, narrowing, inference, members and method calls
   -> lower      to Core, a small typed IR, still generic
-  -> mono       generics and functors instantiated
+  -> mono       ascribed modules replaced by what they are made from, generics and functors instantiated
   -> backend    one C file per module
   -> link
 ```

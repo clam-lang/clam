@@ -1,0 +1,183 @@
+open Core
+
+type mapper = {
+  abstract : Symbol.t -> ty;
+  body : Symbol.Body_id.t -> Symbol.Body_id.t;
+  global : global -> global;
+}
+
+(* Types *)
+
+let rec ty mapper = function
+  | Abstract symbol -> mapper.abstract symbol
+  | Adt id -> Adt (mapper.body id)
+  | Pointer pointer ->
+      Pointer { pointer with pointee = ty mapper pointer.pointee }
+  | Function_pointer called -> Function_pointer (signature mapper called)
+  | Array { element; length } -> Array { element = ty mapper element; length }
+  | Slice { element; access } -> Slice { element = ty mapper element; access }
+  | (Integer _ | Floating _ | Bool | Void) as ty -> ty
+
+and signature mapper { params; result; is_variadic } =
+  {
+    params = List.map (ty mapper) params;
+    result = ty mapper result;
+    is_variadic;
+  }
+
+let slot mapper ({ ty = held; access } : slot) = { ty = ty mapper held; access }
+let local mapper (local : local) = { local with slot = slot mapper local.slot }
+
+(* Values *)
+
+let constant mapper : constant -> constant = function
+  | Null held -> Null (ty mapper held)
+  | Function { global = called; signature = its } ->
+      Function
+        { global = mapper.global called; signature = signature mapper its }
+  | Zero held -> Zero (ty mapper held)
+  | Align_of held -> Align_of (ty mapper held)
+  | (Integer_value _ | Floating_value _ | Bool_value _ | Text _) as constant ->
+      constant
+
+let index mapper = function
+  | Index_local l -> Index_local (local mapper l)
+  | Index_constant _ as index -> index
+
+let projection mapper = function
+  | Member { member; slot = held } -> Member { member; slot = slot mapper held }
+  | Element at -> Element (index mapper at)
+  | Deref_element at -> Deref_element (index mapper at)
+  | (Deref | Tag _) as projection -> projection
+
+let projections mapper = List.map (projection mapper)
+
+let place mapper { root; projections = steps } =
+  let root =
+    match root with
+    | Local l -> Local (local mapper l)
+    | Global { global = g; slot = held } ->
+        Global { global = mapper.global g; slot = slot mapper held }
+  in
+  { root; projections = projections mapper steps }
+
+let aggregate mapper part = function
+  | Make_struct (made, parts) ->
+      Make_struct (ty mapper made, List.map part parts)
+  | Make_union { id; member; value } ->
+      Make_union { id = mapper.body id; member; value = part value }
+  | Make_case { id; case; tag; payload } ->
+      Make_case { id = mapper.body id; case; tag; payload = part payload }
+  | Make_array { element; values } ->
+      Make_array { element = ty mapper element; values = List.map part values }
+
+let rec static mapper : static -> static = function
+  | Constant c -> Constant (constant mapper c)
+  | Address_of { root; projections = steps } ->
+      let root =
+        match root with
+        | Variable { global = g; slot = held } ->
+            Variable { global = mapper.global g; slot = slot mapper held }
+        | Variable_at at -> Variable_at (static mapper at)
+      in
+      Address_of { root; projections = projections mapper steps }
+  | Cast (into, value) -> Cast (ty mapper into, static mapper value)
+  | Aggregate made -> Aggregate (aggregate mapper (static mapper) made)
+
+let operand mapper : operand -> operand = function
+  | Constant c -> Constant (constant mapper c)
+  | Load from -> Load (place mapper from)
+
+let rvalue mapper : rvalue -> rvalue =
+  let operand = operand mapper in
+  function
+  | Use value -> Use (operand value)
+  | Address_of of_ -> Address_of (place mapper of_)
+  | Aggregate made -> Aggregate (aggregate mapper operand made)
+  | Check_position check ->
+      Check_position
+        { check with value = operand check.value; limit = operand check.limit }
+  | Cast (into, value) -> Cast (ty mapper into, operand value)
+  | In_range check -> In_range { check with value = operand check.value }
+  | Floating_to_integer from ->
+      Floating_to_integer { from with value = operand from.value }
+  | Assert_present { ty = held; pointer; at } ->
+      Assert_present { ty = ty mapper held; pointer = operand pointer; at }
+  | Arith arith ->
+      Arith { arith with lhs = operand arith.lhs; rhs = operand arith.rhs }
+  | Bit_not (integer, value) -> Bit_not (integer, operand value)
+  | Floating_arith arith ->
+      Floating_arith
+        { arith with lhs = operand arith.lhs; rhs = operand arith.rhs }
+  | Floating_negate (floating, value) ->
+      Floating_negate (floating, operand value)
+  | Compare (op, lhs, rhs) -> Compare (op, operand lhs, operand rhs)
+  | Not value -> Not (operand value)
+
+(* Statements *)
+
+let rec stmt mapper { kind; span } = { kind = stmt_kind mapper kind; span }
+and stmts mapper = List.map (stmt mapper)
+
+and stmt_kind mapper = function
+  | Declare (l, value) ->
+      Declare (local mapper l, Option.map (rvalue mapper) value)
+  | Assign (into, value) -> Assign (place mapper into, rvalue mapper value)
+  | Read_volatile (l, from) -> Read_volatile (local mapper l, place mapper from)
+  | Write_volatile (into, value) ->
+      Write_volatile (place mapper into, operand mapper value)
+  | Call { result; callee; args } ->
+      Call
+        {
+          result = Option.map (local mapper) result;
+          callee = operand mapper callee;
+          args = List.map (operand mapper) args;
+        }
+  | If { condition; then_; else_ } ->
+      If
+        {
+          condition = operand mapper condition;
+          then_ = stmts mapper then_;
+          else_ = stmts mapper else_;
+        }
+  | Loop { label; body } -> Loop { label; body = stmts mapper body }
+  | Labeled (label, body) -> Labeled (label, stmts mapper body)
+  | Switch { value; cases; default } ->
+      Switch { value = operand mapper value; cases; default }
+  | Block body -> Block (stmts mapper body)
+  | Return value -> Return (operand mapper value)
+  | (Break _ | Fail _) as kind -> kind
+
+(* A module *)
+
+let fn mapper (f : fn) =
+  {
+    f with
+    params = List.map (local mapper) f.params;
+    result = ty mapper f.result;
+    body = stmts mapper f.body;
+  }
+
+let variable mapper (v : variable) =
+  { v with slot = slot mapper v.slot; value = static mapper v.value }
+
+let member_decl mapper = function
+  | Whole held -> Whole (slot mapper held)
+  | Bits { slot = held; width } -> Bits { slot = slot mapper held; width }
+  | Padding { ty = held; width } -> Padding { ty = ty mapper held; width }
+
+let adt mapper { id; body; packing } =
+  let body =
+    match body with
+    | Struct members -> Struct (List.map (member_decl mapper) members)
+    | Union members -> Union (List.map (member_decl mapper) members)
+    | Enum_union { tag; payloads } ->
+        Enum_union { tag; payloads = List.map (slot mapper) payloads }
+  in
+  { id; body; packing }
+
+let import mapper = function
+  | Import_function (g, its) ->
+      Import_function (mapper.global g, signature mapper its)
+  | Import_variable (g, held) ->
+      Import_variable (mapper.global g, slot mapper held)

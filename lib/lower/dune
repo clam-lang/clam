@@ -18,4 +18,5 @@
   typed
   core
   core_build
-  core_type))
+  core_type
+  mono))

@@ -5,12 +5,20 @@ module Annotation = Annotation
 module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
 
+let nothing_realized =
+  {
+    type_of = Symbol.Map.empty;
+    symbol_of = Symbol.Map.empty;
+    body_of = Symbol.Body_id.Map.empty;
+  }
+
 let empty =
   {
     values = Symbol.Map.empty;
     types = Symbol.Map.empty;
     structs = Symbol.Body_id.Map.empty;
     enums = Symbol.Body_id.Map.empty;
+    realized = nothing_realized;
   }
 
 let prelude target =
@@ -29,13 +37,22 @@ let evaluating (slot : Ty.slot) gives : Ty.signature =
   in
   { params = []; result; is_variadic = false }
 
+let first _ a _ = Some a
+
+let union_realized a b =
+  {
+    type_of = Symbol.Map.union first a.type_of b.type_of;
+    symbol_of = Symbol.Map.union first a.symbol_of b.symbol_of;
+    body_of = Symbol.Body_id.Map.union first a.body_of b.body_of;
+  }
+
 let union a b =
-  let first _ a _ = Some a in
   {
     values = Symbol.Map.union first a.values b.values;
     types = Symbol.Map.union first a.types b.types;
     structs = Symbol.Body_id.Map.union first a.structs b.structs;
     enums = Symbol.Body_id.Map.union first a.enums b.enums;
+    realized = union_realized a.realized b.realized;
   }
 
 (* Diagnostics *)
@@ -497,7 +514,7 @@ and parts_of_module_type (types : types) names elaborate node =
       | Some (Body contents, _) ->
           let names = Modules.within ~around:names contents in
           let elaborate =
-            Elaborate.in_scope elaborate ~name:(named types names)
+            Elaborate.in_module_type elaborate ~name:(named types names)
               ~tag:(tagged types names) ~declare:(enumerator types names)
           in
           parts types names elaborate (Mt_body.decls body)
@@ -639,4 +656,5 @@ let read target module_ origin ~declared ~included ~constant file =
     |> Symbol.Body_id.Map.filter (fun id _ ->
         is_own (Symbol.Body_id.module_ id))
   in
-  ({ values = !values; types; structs; enums }, Diagnostics.to_list diagnostics)
+  ( { values = !values; types; structs; enums; realized = declared.realized },
+    Diagnostics.to_list diagnostics )

@@ -45,14 +45,14 @@ val create :
     that names no type. [tag] does the same for the path of a [struct m::name].
     [declare] is given each enumerator when its enum is read. *)
 
-val in_scope :
+val in_module_type :
   t ->
   name:(t -> Ast.path -> Ty.slot) ->
   tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
   declare:(declared -> unit) ->
   t
-(** For types of the same file that see other names, as those in a module type.
-    What either has seen of the bodies in the file, the other knows. *)
+(** For the types in a module type of the same file, which see other names. What
+    either has seen of the bodies in the file, the other knows. *)
 
 val result : t -> Ast.type_ -> Ty.t
 (** The type of what a function returns, which can be `void`. *)
