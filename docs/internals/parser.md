@@ -223,7 +223,7 @@ The parser does not know the built-in macros. `Directive` is the one place a mac
 
 ## Joining `>`
 
-The lexer gives `>` as single tokens with `spacing`. In a type, each `>` closes one argument list, so `Vec<Vec<int>>` needs nothing special. In an expression `Expr.gt_operator` looks at the tokens after a `>`: a joined `>` makes `>>`, a joined `=` makes `>=`, and both make `>>=`. The operator's tokens stay separate children of the `EBinary` or `EAssign` node. `Ast.Expr_binary.op` reads them back as `Shr` or `Ge`. `x > = 1` is an error.
+The lexer gives `>` as single tokens with `spacing`. In a type, each `>` closes one argument list, so `Vec<Vec<int>>` needs nothing special. In an expression `Expr.gt_operator` looks at the tokens after a `>`: a joined `>` makes `>>`, a joined `=` makes `>=`, and both make `>>=`. The operator's tokens stay separate children of the `EBinary` or `EAssign` node. `Ast.Expr_binary.op` reads them back as `Arithmetic Shr` or `Comparison Ge`. `x > = 1` is an error.
 
 `<` opens type arguments only where a type is expected, and after `::` in an expression (`f::<int, auto>(x)`).
 

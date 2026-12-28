@@ -285,27 +285,15 @@ module Types = struct
     | Assert_present  (** [p!] *)
 
   type binary_op =
-    | Mul
-    | Div
-    | Rem
-    | Add
-    | Sub
-    | Shl
-    | Shr
-    | Lt
-    | Gt
-    | Le
-    | Ge
-    | Eq
-    | Ne
-    | Bit_and
-    | Bit_xor
-    | Bit_or
-    | And
-    | Or
-    | Default_to  (** [p ?? q] *)
+    | Arithmetic of Operator.arith
+    | Comparison of Operator.compare
+    | Logical_and
+    | Logical_or
+    | Null_coalesce  (** [p ?? q] *)
 
-  type assign_op = Assign  (** [=] *) | Compound of binary_op  (** [+=] *)
+  type assign_op =
+    | Assign  (** [=] *)
+    | Op_assign of Operator.arith  (** [+=] *)
 end
 
 open Types

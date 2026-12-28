@@ -3,6 +3,6 @@
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx source token lexer cst parser ast)
+ (libraries stdx source token lexer cst parser ast operator)
  (preprocess
   (pps ppx_expect)))

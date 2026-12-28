@@ -63,8 +63,6 @@ val promote : Typed.expr -> at:Source.Span.t -> Typed.expr
 val require : State.t -> Ast.expr -> expected:Ty.t -> Typed.expr -> Typed.expr
 (** What was found, as a value of the type required. *)
 
-val arithmetic_operator : Ast.binary_op -> Operator.arith option
-
 val selection :
   State.t ->
   within:Source.Span.t ->

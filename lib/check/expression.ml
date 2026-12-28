@@ -1,41 +1,6 @@
 open Ast
 open State
 
-(* Operators *)
-
-type binary =
-  | Arithmetic of Operator.arith
-  | Comparison of Operator.compare
-  | Logical_and
-  | Logical_or
-  | Default
-
-let classify : binary_op -> binary = function
-  | Mul -> Arithmetic Mul
-  | Div -> Arithmetic Div
-  | Rem -> Arithmetic Rem
-  | Add -> Arithmetic Add
-  | Sub -> Arithmetic Sub
-  | Shl -> Arithmetic Shl
-  | Shr -> Arithmetic Shr
-  | Bit_and -> Arithmetic Bit_and
-  | Bit_xor -> Arithmetic Bit_xor
-  | Bit_or -> Arithmetic Bit_or
-  | Lt -> Comparison Lt
-  | Gt -> Comparison Gt
-  | Le -> Comparison Le
-  | Ge -> Comparison Ge
-  | Eq -> Comparison Eq
-  | Ne -> Comparison Ne
-  | And -> Logical_and
-  | Or -> Logical_or
-  | Default_to -> Default
-
-let arithmetic_operator op =
-  match classify op with
-  | Arithmetic op -> Some op
-  | Comparison _ | Logical_and | Logical_or | Default -> None
-
 (* Literals *)
 
 type literal =
@@ -1451,14 +1416,14 @@ and condition st ~within e : Typed.expr * outcomes =
         condition st ~within:span (Expr_prefix.operand p)
       in
       (typed span (Not operand) Bool, { holds = fails; fails = holds })
-  | Some (Expr_binary b) when Expr_binary.op b = Some And ->
+  | Some (Expr_binary b) when Expr_binary.op b = Some Logical_and ->
       let span = node_span b in
       let lhs, first = condition st ~within:span (Expr_binary.lhs b) in
       Flow.go_on st.flow first.holds;
       let rhs, second = condition st ~within:span (Expr_binary.rhs b) in
       let fails = Flow.either first.fails second.fails in
       (typed span (And (lhs, rhs)) Bool, { second with fails })
-  | Some (Expr_binary b) when Expr_binary.op b = Some Or ->
+  | Some (Expr_binary b) when Expr_binary.op b = Some Logical_or ->
       let span = node_span b in
       let lhs, first = condition st ~within:span (Expr_binary.lhs b) in
       Flow.go_on st.flow first.fails;
@@ -1596,10 +1561,11 @@ and step st e operand ~at direction value =
 and binary st e b =
   let lhs = Expr_binary.lhs b and rhs = Expr_binary.rhs b in
   let span = node_span b in
-  match Option.map classify (Expr_binary.op b) with
+  match Expr_binary.op b with
   | None -> invalid span
   | Some (Logical_and | Logical_or) -> truth_value st e |> int_of_truth e
-  | Some Default -> default st e (infer st ~within:span lhs) ~written:lhs rhs
+  | Some Null_coalesce ->
+      default st e (infer st ~within:span lhs) ~written:lhs rhs
   | Some (Arithmetic op) ->
       binary_arithmetic st e op lhs rhs ~at:(operator_span b)
   | Some (Comparison op) ->

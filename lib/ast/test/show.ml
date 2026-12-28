@@ -19,29 +19,15 @@ let form head parts =
 let path_s p = Path.segments p |> List.map text |> String.concat "::"
 
 let binary_op_s = function
-  | Mul -> "*"
-  | Div -> "/"
-  | Rem -> "%"
-  | Add -> "+"
-  | Sub -> "-"
-  | Shl -> "<<"
-  | Shr -> ">>"
-  | Lt -> "<"
-  | Gt -> ">"
-  | Le -> "<="
-  | Ge -> ">="
-  | Eq -> "=="
-  | Ne -> "!="
-  | Bit_and -> "&"
-  | Bit_xor -> "^"
-  | Bit_or -> "|"
-  | Default_to -> "??"
-  | And -> "&&"
-  | Or -> "||"
+  | Arithmetic op -> Operator.arith_text op
+  | Comparison op -> Operator.compare_text op
+  | Logical_and -> "&&"
+  | Logical_or -> "||"
+  | Null_coalesce -> "??"
 
 let assign_op_s = function
   | Assign -> "="
-  | Compound op -> Format.asprintf "%s=" (binary_op_s op)
+  | Op_assign op -> Format.asprintf "%s=" (Operator.arith_text op)
 
 let prefix_op_s = function
   | Pre_increment -> "pre++"

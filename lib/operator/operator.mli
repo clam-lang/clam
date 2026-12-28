@@ -1,4 +1,4 @@
-(** The binary operators that the typed tree and Core share. *)
+(** The binary operators that the AST, the typed tree and Core share. *)
 
 type arith =
   | Add
