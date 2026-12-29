@@ -60,7 +60,29 @@ The Core of `main` calls `a::holds`, and nothing defines that yet. `Mono` may lo
 | `Cell` | `a::Cell` |
 | `checks`, `holds` | `a::checks`, `a::holds` |
 
-`Core_map` does such a replacement already, for ascribed modules. `a::checks` and `a::holds` are then defined in the C of `main`, the file with the application. If another module uses `main`'s `a`, it calls these.
+`Core_map` does such a replacement already, for ascribed modules. If another module uses `main`'s `a`, it calls the `holds` that was made for `main`.
+
+## The code of the instances has a C file of its own
+
+`clamc` makes two C files for `main`:
+
+| File | What is in it |
+|---|---|
+| `main.c` | what is written in `main.clm`: `main` |
+| `main.functors.c` | what is made for all the applications in `main.clm`: `a::checks` and `a::holds` |
+
+They are apart because of what has to be compiled again. The C has the lines of the source in it, for failed checks and for `#line`:
+
+```c
+// main.functors.c, a sketch
+#line 9 "coll.clm"
+bool main_a_holds(...)       // a comment at the top of coll.clm makes this line 10
+```
+
+So a new comment in `coll.clm` changes the C of `holds`. In `main.c`, it would have `cc` compile all of `main` again, and every other module that applies `cell`. Now `cc` compiles only `main.functors.c`. `clamc` runs again for `main` in any case, as it reads the body of `cell`, but it writes the same `main.c`, and the build stops there.
+
+- There is one such file for a module, and not one for each application. `clam` lists all files for ninja before anything is compiled, when it has only looked at the includes. It can list `main.functors.c` then, but it does not know the applications.
+- `coll.c` has nothing for `cell`. Two modules that apply `cell` to `int_ord` each have their own code, as each application has its own variables and functions.
 
 ## Types and functions need different ids
 
@@ -76,12 +98,15 @@ The id of an instance (`Instance_id`) is now a file and a number, which counts w
 
 ## A failed check has to name the file of the functor
 
-`checks++` stops the program if it overflows, and says where. The C has one name of a file for this (`clam_file`), and that would be `main.clm` for code from `coll.clm`. The same goes for `#line`, which a debugger and the warnings of the C compiler use. So a position in Core needs its file.
+`checks++` stops the program if it overflows, and says where. The C has one name of a file for this (`clam_file`). `main.functors.c` can have code from several: `coll.clm`, and that of any other functor that `main` applies. The same goes for `#line`, which a debugger and the warnings of the C compiler use.
+
+All the code of a function is from one file. So each function in Core gets its file, and a position in it stays a line and a column.
 
 ## What it costs
 
 - The body is compiled again for each application, also for two with the same argument.
-- A change to the body of `cell` compiles `main` again, also if `coll` has a `.clmi`.
+- A change to the body of `cell` has `clamc` run again for `main`, also if `coll` has a `.clmi`. `cc` compiles `main.functors.c` again, and not `main.c`.
+- A module that applies a functor has one more C file to compile.
 - A library with a functor has to ship its source.
 
 ## The steps
@@ -89,10 +114,9 @@ The id of an instance (`Instance_id`) is now a file and a number, which counts w
 Each is a review that works on its own.
 
 1. **Check the body.** A functor can be declared, and mistakes in its body are reported. An application is still "not implemented".
-2. **Give a position in Core its file.** Nothing changes for a user.
-3. **Apply a functor**, in the same file or another, with the ids above.
-4. **A module type for what it makes**, `module cell(elem : Ord) : CellOf<Key = elem::Key> { ... }`, and a functor that a `.clmi` declares.
-5. **Functors inside others.** A body can apply another functor, but not its own, also not through another one. A module type can ask for a functor.
+2. **Apply a functor**, in the same file or another, with the ids above and the second C file.
+3. **A module type for what it makes**, `module cell(elem : Ord) : CellOf<Key = elem::Key> { ... }`, and a functor that a `.clmi` declares.
+4. **Functors inside others.** A body can apply another functor, but not its own, also not through another one. A module type can ask for a functor.
 
 An argument is a module from a file or an application, until modules can be written inside a file.
 
@@ -100,4 +124,7 @@ An argument is a module from a file or an application, until modules can be writ
 
 - **Checking the body for each application, as a C++ template.** A mistake in the body would be reported to whoever applies it first.
 - **One compiled body for all applications**, with the operations passed as pointers. An `elem::Key` could then not be held by value, and each `compare` would be a call through a pointer.
+- **The instances in `main.c`.** It needs no second file, but each line that moves in `coll.clm` compiles all of `main` again.
+- **A table in `coll.c` with the line of each check**, where `main.c` only has the number of the check. The lines of `#line` would still be in `main.c`. Without them a debugger can't show the body of a functor, and every build of `clam` is one for a debugger.
+- **A C file for each application.** A change would compile less, but the build would have to read every module, and the bodies of the functors, to know its own files.
 - **Code in `coll`, for each application in the program.** `coll` would have to be compiled again whenever someone applies `cell` to something new, and could not be compiled on its own.
