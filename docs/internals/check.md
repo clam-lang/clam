@@ -184,7 +184,7 @@ A module type and the file around it can need each other's types in the same way
 
 After `type Pixel = Point;`, `Pixel` is only another name for what `Point` is. `Ty.t` has no constructor for a named type.
 
-A struct is known by the place of its body (`Symbol.Body_id`): the module, whether it is in the `.clm` or the `.clmi`, and the offset. An enum is known by the place of its body too. Two bodies are two types, also if they have the same members.
+A struct is known by the place of its body (`Symbol.Body_id`): the module, whether it is in the `.clmi`, at the top level of the `.clm` or in a function, and the offset. An enum is known by the place of its body too. Two bodies are two types, also if they have the same members.
 
 ### The members of a struct wait until every name is known
 
