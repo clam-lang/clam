@@ -517,7 +517,7 @@ let analyse options ~open_files path =
   | Implementation -> analyse_implementation st path
 
 (* For a file that is finished, whose other diagnostics stay. *)
-let add_diagnostics st ({ path; _ } : parsed) diagnostics =
+let add_diagnostics_at st path diagnostics =
   let add (s : source) =
     if Path.equal s.path path then
       {
@@ -528,6 +528,31 @@ let add_diagnostics st ({ path; _ } : parsed) diagnostics =
     else s
   in
   st.read <- List.map add st.read
+
+let add_diagnostics st ({ path; _ } : parsed) diagnostics =
+  add_diagnostics_at st path diagnostics
+
+(* There is no code yet for what a functor makes. *)
+let report_applications st path names =
+  Modules.applications names
+  |> List.map (fun ({ at; _ } : Modules.application) ->
+      Source.Diagnostic.not_implemented at
+        "generating code for a functor application is")
+  |> add_diagnostics_at st path
+
+(* The files that were read since [before], which was [st.trees] then. *)
+let read_since before st =
+  let rec added files =
+    match files with
+    | file :: rest when files != before -> file :: added rest
+    | _ :: _ | [] -> []
+  in
+  added st.trees
+
+let report_applications_since before st =
+  read_since before st
+  |> List.iter (fun ({ path; names; _ } : file) ->
+      report_applications st path names)
 
 let file_error ?notes st parsed message =
   add_diagnostics st parsed [ Source.Diagnostic.file_error ?notes message ];
@@ -554,12 +579,16 @@ let check_core core =
   | Ok () -> ()
   | Error reason -> failwith (Format.asprintf "ill-typed Core: %s" reason)
 
-(* The [.clm] of a module whose interface has been read. *)
+(* The [.clm] of a module whose [.clmi] has been read. A module with no [.clmi]
+   has been read in full, so nothing is left to ask of it. *)
 let implementation_path st id =
   List.find_opt
     (fun (file : file) -> Module_id.equal id (Modules.id file.names))
     st.trees
-  |> Option.map (fun (file : file) -> Path.with_extension "clm" file.path)
+  |> Option.map (fun ({ path; origin; _ } : file) ->
+      match origin with
+      | Interface -> Path.with_extension "clm" path
+      | Implementation -> failwith "a module that has been read in full")
 
 (* For [Mono] only: no other phase sees the implementation of another module.
    The bodies of its functions are not read. *)
@@ -567,10 +596,13 @@ let realized_by_implementation st id =
   match implementation_path st id with
   | Some path when exists st path ->
       let interface = Ids.find_opt id st.interfaces in
-      let { parsed; types; diagnostics; _ } =
+      let read_before = st.trees in
+      let { parsed; names; types; diagnostics; _ } =
         read_implementation st id path ~interface
       in
       record_diagnostics st parsed diagnostics;
+      report_applications st path names;
+      report_applications_since read_before st;
       if has_errors st then None else Some (Lower.realized types)
   | Some _ | None -> None
 
@@ -610,6 +642,9 @@ let not_monomorphised st parsed : Mono.error -> unit =
    in the one that made it. *)
 let generate st path =
   let checked = check_module st path in
+  if not (has_errors st) then (
+    report_applications st path checked.module_.names;
+    report_applications_since [] st);
   if has_errors st then None
   else
     let { path; text; _ } = checked.module_.parsed in

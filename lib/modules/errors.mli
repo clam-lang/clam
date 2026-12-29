@@ -554,3 +554,39 @@ val module_type_not_the_same :
 
     error: module type `Sized` is not the one in the module type
     v} *)
+
+(** {1 Applying a functor} *)
+
+val applied_to_module : string -> Source.Span.t -> Diagnostic.t
+(** [applied_to_module name span] is for the path of a module where a functor is
+    applied.
+
+    {v
+    module shape = #include "shape";
+    module a = shape(int_ord);
+
+    error: expected a functor, found the module `shape`
+    v} *)
+
+val wrong_number_of_arguments :
+  string -> Source.Span.t -> wanted:int -> found:int -> Diagnostic.t
+(** [wrong_number_of_arguments name span ~wanted ~found] is for an application
+    of the functor [name] to [found] arguments.
+
+    {v
+    module cell(elem : Ord) { }
+    module a = cell(int_ord, int_ord);
+
+    error: functor `cell` takes 1 argument but 2 arguments were supplied
+    v} *)
+
+val applied_in_own_body : string -> Source.Span.t -> Diagnostic.t
+(** [applied_in_own_body name span] is for the functor [name] in its own body.
+
+    {v
+    module nest(elem : Ord) {
+        module inner = nest(elem);
+    }
+
+    error: functor `nest` is applied in its own body
+    v} *)

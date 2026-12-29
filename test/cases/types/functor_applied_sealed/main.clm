@@ -1,0 +1,11 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module sealed : coll::Ord<Key = int> = int_ord;
+module a = coll::cell(int_ord);
+module d = coll::cell(sealed);
+
+bool five(a::Cell* x) { return d::holds(x, 5); }
+
+int g(a::Cell* x) { return x.key + d::checks; }
+
+int main() { return 0; }

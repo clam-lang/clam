@@ -28,6 +28,10 @@
     total             int(lib.s.Point* )         int(shape.Point* )
     v}
 
+    A type that a functor makes for `s` is the one that it makes for `shape` in
+    the same way. If another file has `module a = cell(lib::s);`, then in
+    `lib.clm` the `Cell` of [cell(lib::s)] is that of [cell(shape)].
+
     {!Interface} makes the right column from the left with this module. Other
     modules see the left one, for which `Mono` has what {!Matching} finds. *)
 
@@ -43,11 +47,27 @@ val symbol : t -> Symbol.t -> Symbol.t option
     `shape::Point` for `s::Point`. It is [None] for what is not of a declared
     module. *)
 
+val applied_symbol : t -> Symbol.t -> Symbol.t
+(** [applied_symbol t symbol] is [symbol] with the modules that define the
+    arguments of its application in their place. It is [symbol] if that has no
+    application, or none of its arguments is a declared module. *)
+
+val applied_body : t -> Symbol.Body_id.t -> Symbol.Body_id.t
+(** [applied_body t id] does for a struct or an enum what {!applied_symbol} does
+    for a symbol. *)
+
+val paired_bodies :
+  Ty.slot -> Ty.slot -> (Symbol.Body_id.t * Symbol.Body_id.t) list
+(** [paired_bodies a b] is each struct and enum in [a] with the one that is in
+    its place in [b], as `Point` with `Size` for a `Point*` and a `Size*`. It
+    goes as far as the two types have the same form. *)
+
 val body :
   t -> type_of:(Symbol.t -> Ty.slot) -> Symbol.Body_id.t -> Symbol.Body_id.t
 (** [body t ~type_of id] is the struct, union, enum or enum union that [id]
-    really is. One that is not of a declared module stays as it is. [type_of] is
-    asked for the type of a symbol that {!symbol} gave.
+    really is. One that is neither of a declared module nor made by applying a
+    functor to one stays as it is. [type_of] is asked for the type of a symbol
+    that {!symbol} gave.
 
     A body with no name is found by the type that it is written in: after
     [type Ref = struct { int x; }*;] on both sides, it is the one that the other

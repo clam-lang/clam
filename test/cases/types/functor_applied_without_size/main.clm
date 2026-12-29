@@ -1,0 +1,42 @@
+// Each argument is reported once, and not what `store` makes of it.
+module takes_int = #include "takes_int";
+module nothing = #include "nothing";
+module opaque = #include "opaque.h";
+module hidden = #include "hidden";
+
+module type Any { type Key; }
+
+module store(elem : Any) {
+    type Held = struct { elem::Key key; };
+    type Nested = struct { Held held; Held[2] two; };
+    type Either = union { elem::Key key; int other; };
+    type Case = enum union {
+        elem::Key key;
+        void none;
+    };
+    type Row = elem::Key[4];
+    type Rows = struct { Row[3] rows; elem::Key[2][2] keys; };
+    type Alias = elem::Key;
+    type Pointer = Alias*;
+    module own : Any<Key = elem::Key> = elem;
+
+    int size(Held held, Alias key) {
+        type Local = struct { elem::Key[8] keys; own::Key key; };
+        return 0;
+    }
+}
+
+module of_function = store(takes_int);
+module of_void = store(nothing);
+module of_opaque = store(opaque);
+module of_hidden = store(hidden);
+
+module type Shape { type Point = struct { int x; }; }
+
+module draw(shape : Shape) {
+    type Line = struct { shape::Point from; shape::Point to; };
+}
+
+module of_opaque_point = draw(opaque);
+
+int main() { return 0; }

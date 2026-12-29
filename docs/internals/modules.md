@@ -448,6 +448,46 @@ The body of `cell` is read as a file is, with two things around it:
 
 `written` keeps the parameters and the body (`Functor_body`), and `written_functor` puts the scopes together for the phases that come after.
 
+## What a functor makes is an instance of its body
+
+```c
+// main.clm
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+    int checks = 0;
+    module own : Ord = elem;
+    module order = elem;
+}
+
+module a = cell(int_ord);
+module b = cell(int_ord);
+```
+
+`a` is made from what `cell` declares, much as `module s : Ord = int_ord;` is made from `Ord` (`Instance.apply`). The arguments take the place of the parameters:
+
+| In `cell` | In `a` |
+|---|---|
+| `Cell` | the symbol of `Cell`, with the application `cell(int_ord)` |
+| `checks` | a new symbol of `main` |
+| `own` | a new instance of `Ord`, whose `Key` has the application too |
+| `order` | `int_ord` itself, as it is another name for `elem` |
+
+- Types are shared, and variables are not (`DESIGN.md`, "Each application has its own variables, and shares its types"). So `b::Cell` is equal to `a::Cell`, and `b::checks` is not equal to `a::checks`.
+- An application (`Symbol.Application`) is a functor and its arguments. It does not say which file has it, so another file that applies `cell` to `int_ord` gets the same `Cell`.
+- An argument is known by the module that it is, never by its name (`Argument`). `a::own` and `b::own` are two modules, so `cell(a::own)` and `cell(b::own)` make two types.
+- A body keeps the instance inside the functor that it is from. With a second `module own2 : Ord = elem;`, `a::own2::Key` is not `a::own::Key`.
+
+That the argument has the names that the module type asks for is checked here. The types are compared in `Interface`, for which `written_application` keeps the parameters with their arguments.
+
+An argument that the `.clmi` declares, and that the `.clm` defines further down, is not known to be the module that defines it yet. The two would make different types, so this is not implemented. If its definition is wrong or missing, only that is reported.
+
 ## A functor has a name among the modules, and is no module
 
 A name for a module is `Plain` or a `Functor`. It can get another name with `module pick = cell;`, and be brought in by a `using`. A path cannot go through it, as each application will have a `checks` of its own:
@@ -492,6 +532,8 @@ error: cannot find `gone.clmi` or `gone.clm`
 
 What is still to come ([architecture.md](architecture.md), "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.
 
+An application in a functor, in a module type or in a `.clmi` is reported here. All others are checked. If there is no other error, `Driver` reports that there is no code for them: for the files that were read to check the module, and for those that only `Mono` needs, such as the `.clm` of an included module and what that includes.
+
 ## Where to look
 
 1. `lib/symbol/symbol.mli`: what a symbol is, with `body_id.mli`, `instance_id.mli` and `owner.mli` beside it.
@@ -502,4 +544,5 @@ What is still to come ([architecture.md](architecture.md), "Order of work") is r
 6. `path_lookup.mli`: what a path stands for, with `first_named.mli` for the paths that see only what is above them, and `using_names.mli` for what a `using` brings in.
 7. `instance.mli` and `name_matching.mli`: how a module gets a module type.
 8. `functor_` in `modules.ml`: the scopes of a functor.
-9. `include_` in `lib/driver/driver.ml`: how the files are found.
+9. `apply_functor` there, and `apply` in `instance.mli`: what an application makes.
+10. `include_` in `lib/driver/driver.ml`: how the files are found.

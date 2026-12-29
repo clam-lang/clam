@@ -1,0 +1,5 @@
+// Only the file that applies the functor is reported, and only once.
+module counter = #include "counter";
+module other = #include "other";
+
+int main() { return counter::next() + other::next() - 3; }

@@ -1,0 +1,25 @@
+error: `Key` in this argument is not a type of values
+    ┌─ main.clm:29:28
+ 29 │  module of_function = store(takes_int);
+    │                             ^^^^^^^^^ its `Key` is `int(int)`, which has no values
+    = note: the body of the functor can hold a `Key` by value
+error: `Key` in this argument is not a type of values
+    ┌─ main.clm:30:24
+ 30 │  module of_void = store(nothing);
+    │                         ^^^^^^^ its `Key` is `void`, which has no values
+    = note: the body of the functor can hold a `Key` by value
+error: the size of `Key` in this argument is not known
+    ┌─ main.clm:31:26
+ 31 │  module of_opaque = store(opaque);
+    │                           ^^^^^^ its `Key` is `<C>::struct opaque`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value
+error: the size of `Key` in this argument is not known
+    ┌─ main.clm:32:26
+ 32 │  module of_hidden = store(hidden);
+    │                           ^^^^^^ its `Key` is `hidden::Key`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value
+error: `Point` is not defined as in the module type
+    ┌─ main.clm:40:31
+ 40 │  module of_opaque_point = draw(opaque);
+    │                                ^^^^^^ has another definition
+    = note: its header does not say what is in it

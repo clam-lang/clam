@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ main.clm:32:47
+ 32 │  from_a::Cell* wrong(from_b::Cell* c) { return c; }
+    │                                                ^ expected `main::cell(main::a::own)::Cell*`, found `main::cell(main::b::own)::Cell*`
+error: mismatched types
+    ┌─ main.clm:34:54
+ 34 │  from_file::Cell* wrong_too(from_a::Cell* c) { return c; }
+    │                                                       ^ expected `main::cell(int_ord)::Cell*`, found `main::cell(main::a::own)::Cell*`

@@ -1,0 +1,14 @@
+module lib = #include "lib";
+module p = #include "p";
+module b = lib::opt(p);
+module x = #include "x";
+module c : lib::a::Out<T = int> = x;
+module d : b::Out<T = int> = x;
+module e : lib::M<T = long> = x;
+int main() {
+    lib::a::Opt o = b::make(3);
+    b::Opt q = lib::a::make(p::one());
+    b::Bits bits = { 1, 2 };
+    lib::a::Bits bb = bits;
+    return lib::read(o) + b::table[0] + b::LIMIT;
+}

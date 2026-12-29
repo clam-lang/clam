@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ main.clm:14:33
+ 14 │  b::Cell* g(a::Cell* c) { return c; }
+    │                                  ^ expected `main::b::Cell*`, found `coll::cell(int_ord)::Cell*`

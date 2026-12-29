@@ -56,12 +56,17 @@
     A symbol and a body also have an {!Owner}: whether they are from the top
     level of the file, from a module type in it, or from a module that was given
     a module type. It says where something is from and not what it is, so it is
-    not an id, and two symbols are compared without it. *)
+    not an id, and two symbols are compared without it.
+
+    There is one exception. A type in the body of a functor is written once, and
+    is another type for other arguments. So its symbol and its body also have
+    the {!Application} that they are from, which is compared. *)
 
 module Module_id = Module_id
 module Instance_id = Instance_id
 module Body_id = Body_id
 module Owner = Owner
+module Application = Application
 
 type t
 
@@ -70,6 +75,15 @@ val make : ?owner:Owner.t -> Module_id.t -> index:int -> string -> t
     [module_id]. No other definition of [module_id] can have the same index,
     also if it has another [owner], as neither [owner] nor [name] is looked at
     when two symbols are compared. [owner] is [File] if it is left out. *)
+
+val apply : t -> Application.t -> t
+(** [apply t application] is what [t], a type or an enumerator in the body of a
+    functor, is in a module that [application] makes. It has the module and the
+    index of [t], and is equal to the one of the same application in any other
+    file. If [t] is of an application already, that is replaced. *)
+
+val application : t -> Application.t option
+(** [application t] is the application that [t] is from, if {!apply} made it. *)
 
 val module_id : t -> Module_id.t
 (** [module_id t] is the module that holds the definition, which is not always

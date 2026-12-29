@@ -1,0 +1,17 @@
+module stdlib = #include "<stdlib.h>";
+module math = #include("<stdio.h>", "<stdlib.h>");
+module type Abs { int abs(int x); }
+module twice(p : Abs) {
+    type T = struct { int x; };
+    int f(int x) { return p::abs(p::abs(x)); }
+}
+module a = twice(stdlib);
+module b = twice(stdlib);
+module c = twice(math);
+
+int main() {
+    a::T t = { 1 };
+    b::T u = t;
+    c::T v = t;
+    return a::f(1);
+}

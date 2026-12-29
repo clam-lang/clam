@@ -31,7 +31,7 @@
       size, though it is not known yet which.
 
     It does not say which definition something is: {!Symbol.equal} and
-    {!Body_id.equal} do not look at it. *)
+    {!Body_id.equal} do not look at it, but for an [Application]. *)
 
 type t =
   | File  (** the top level of the file, or a function in it *)
@@ -47,13 +47,27 @@ type t =
   | Functor of { name : string; path : string list }
       (** the body of the functor [name]. [path] is as for a [Module], and is
           [[]] for what is in no module of the body. *)
+  | Application of { application : Application.t; path : string list }
+      (** what a type or an enumerator in the body of a functor is once that is
+          applied, as the `Cell` of `module a = cell(int_ord);`. It belongs to
+          the module that has the functor. [path] is as for a [Functor]. *)
 
 val path : t -> string list
 (** [path t] is the path from the file to [t], or [[]] for the file and for a
     module type. In a message that has to tell two types with one name apart, it
-    comes after the name of the file: `main::s::Point`. *)
+    comes after the name of the file: `main::s::Point`. For an application it is
+    the application itself, as in `coll::cell(int_ord)::Cell`. *)
 
 val inside : t -> string -> t
 (** [inside t name] is the owner of what is in the module [name], where [t] is
     the owner of that module: [Module [ "s"; "inner" ]] for `inner` in
     [Module [ "s" ]]. In a module type it is [Module_type]. *)
+
+val application : t -> Application.t option
+(** [application t] is the application of an [Application], and [None] for any
+    other. *)
+
+val apply : t -> Application.t -> t
+(** [apply t application] is the owner of what [t], a [Functor], has in it, once
+    that is applied. For an [Application] it replaces the arguments. It raises
+    for any other. *)

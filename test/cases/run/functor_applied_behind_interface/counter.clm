@@ -1,0 +1,16 @@
+module type Step { int step(); }
+
+module one = #include "one";
+
+module counter(by : Step) {
+    int count = 0;
+
+    int next() {
+        count += by::step();
+        return count;
+    }
+}
+
+module ones = counter(one);
+
+int next() { return ones::next(); }

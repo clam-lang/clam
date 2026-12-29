@@ -21,6 +21,8 @@ let instantiate t instance ~owner =
     owner;
   }
 
+let apply t application = { t with owner = Owner.apply t.owner application }
+let application t = Owner.application t.owner
 let module_id t = t.module_id
 let place t = t.place
 let owner t = t.owner
@@ -39,7 +41,14 @@ let compare a b =
       match Int.compare (place_rank a.place) (place_rank b.place) with
       | 0 -> (
           match Int.compare a.start b.start with
-          | 0 -> Option.compare Instance_id.compare a.instance b.instance
+          | 0 -> (
+              match
+                Option.compare Instance_id.compare a.instance b.instance
+              with
+              | 0 ->
+                  Option.compare Application.compare (application a)
+                    (application b)
+              | order -> order)
           | order -> order)
       | order -> order)
   | order -> order

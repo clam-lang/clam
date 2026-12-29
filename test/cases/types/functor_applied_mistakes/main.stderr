@@ -1,0 +1,65 @@
+error: functor `nest` is applied in its own body
+    ┌─ main.clm:29:20
+ 29 │      module inner = nest(elem);
+    │                     ^^^^ this is the body of `nest`
+    = note: each application is compiled separately, and these would never come to an end
+error: functor applications in a functor are not implemented yet
+    ┌─ main.clm:33:20
+ 33 │      module inner = cell(elem);
+    │                     ^^^^^^^^^^ 
+error: functor `cell` takes 1 argument but 2 arguments were supplied
+    ┌─ main.clm:36:13
+ 36 │  module a1 = cell(int_ord, int_ord);
+    │              ^^^^^^^^^^^^^^^^^^^^^^ expected 1 argument, found 2
+error: functor `two` takes 2 arguments but 1 argument was supplied
+    ┌─ main.clm:37:13
+ 37 │  module a2 = two(int_ord);
+    │              ^^^^^^^^^^^^ expected 2 arguments, found 1
+error: expected a module, found the functor `cell`
+    ┌─ main.clm:38:18
+ 38 │  module a3 = cell(cell);
+    │                   ^^^^ functor, not a module
+    = note: `cell` makes a module when it is applied to its arguments
+error: expected a functor, found the module `int_ord`
+    ┌─ main.clm:39:13
+ 39 │  module a4 = int_ord(int_ord);
+    │              ^^^^^^^ not a functor
+error: module does not have everything that its module type declares
+    ┌─ main.clm:40:18
+ 40 │  module a5 = cell(empty);
+    │                   ^^^^^ missing `Key`, `compare`
+error: `compare` does not have the type that the module type gives it
+    ┌─ main.clm:41:18
+ 41 │  module a6 = cell(long_ord);
+    │                   ^^^^^^^^ expected `int(Key, Key)`, found `long(long, long)`
+error: the size of `Key` in this argument is not known
+    ┌─ main.clm:42:18
+ 42 │  module a7 = cell(hidden);
+    │                   ^^^^^^ its `Key` is `hidden::Key`, whose size is not known
+    = note: the body of the functor can hold a `Key` by value
+error: `Key` in this argument cannot be assigned
+    ┌─ main.clm:43:18
+ 43 │  module a8 = cell(id_ord);
+    │                   ^^^^^^ its `Key` is `id_ord::Key`, which has something `const` in it
+    = note: the body of the functor can assign to a `Key`
+error: `Key` in this argument is not a type of values
+    ┌─ main.clm:45:18
+ 45 │  module b1 = hold(void_ord);
+    │                   ^^^^^^^^ its `Key` is `void`, which has no values
+    = note: the body of the functor can hold a `Key` by value
+error: `Key` does not have the type that the module type gives it
+    ┌─ main.clm:46:26
+ 46 │  module b2 = two(int_ord, text_ord);
+    │                           ^^^^^^^^ expected `int`, found `const char*`
+error: `compare` does not have the type that the module type gives it
+    ┌─ main.clm:46:26
+ 46 │  module b2 = two(int_ord, text_ord);
+    │                           ^^^^^^^^ expected `int(int, int)`, found `int(const char*, const char*)`
+error: cannot find module `missing` in this scope
+    ┌─ main.clm:48:13
+ 48 │  module b4 = missing(int_ord);
+    │              ^^^^^^^ not found in this scope
+error: cannot find module `missing` in this scope
+    ┌─ main.clm:49:18
+ 49 │  module b5 = cell(missing);
+    │                   ^^^^^^^ not found in this scope

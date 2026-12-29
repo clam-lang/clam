@@ -1,0 +1,8 @@
+error: generating code for a functor application is not implemented yet
+    ┌─ main.clm:4:12
+  4 │  module a = coll::cell(int_ord);
+    │             ^^^^^^^^^^^^^^^^^^^ 
+error: generating code for a functor application is not implemented yet
+    ┌─ main.clm:5:12
+  5 │  module b = coll::cell(int_ord);
+    │             ^^^^^^^^^^^^^^^^^^^ 

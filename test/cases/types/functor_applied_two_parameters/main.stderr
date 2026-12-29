@@ -1,0 +1,13 @@
+error: `Point` is not defined as in the module type
+    ┌─ main.clm:17:17
+ 17 │  module a = draw(p);
+    │                  ^ has another definition
+    = note: `y` is `int` in the module type, and `long` in the module
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:19:22
+ 19 │  module bad = pair(p, hq);
+    │                       ^^ has another one
+error: module does not have everything that its module type declares
+    ┌─ main.clm:20:23
+ 20 │  module bad2 = pair(q, q);
+    │                        ^ missing `inner`

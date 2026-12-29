@@ -1,0 +1,6 @@
+module lib = #include "lib";
+module p = #include "p";
+module z = lib::opt(p);
+int* get(z::Opt o) { return &n; }
+int n = 0;
+type T = int;

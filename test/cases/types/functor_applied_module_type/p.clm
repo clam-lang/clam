@@ -1,0 +1,2 @@
+type K = int;
+K one() { return 1; }

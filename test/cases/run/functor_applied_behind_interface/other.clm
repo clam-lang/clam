@@ -1,0 +1,3 @@
+module counter = #include "counter";
+
+int next() { return counter::next(); }

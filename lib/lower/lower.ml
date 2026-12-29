@@ -67,7 +67,7 @@ let adt ~number id (body : Ty.body) : Core.adt =
 let has_no_values id =
   match Body_id.owner id with
   | Module_type | Parameter _ | Functor _ -> true
-  | File | Module _ -> false
+  | File | Module _ | Application _ -> false
 
 let adts structs =
   let structs =

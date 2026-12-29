@@ -65,7 +65,7 @@ let written_body node m =
   | Some (Body contents, _) -> Some contents
   | Some
       ( ( Refined _ | Ascribed _ | Declared _ | Defined _ | Parameter _
-        | Functor_body _ ),
+        | Functor_body _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -75,7 +75,7 @@ let written_refinement node m =
   | Some (Refined { base; result }, at) -> Some { base; result; at }
   | Some
       ( ( Body _ | Ascribed _ | Declared _ | Defined _ | Parameter _
-        | Functor_body _ ),
+        | Functor_body _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -85,7 +85,10 @@ let written_module_with_type decl m : module_with_type option =
   | Some (Ascribed { base; result; implementation; at }, _) ->
       Some (Ascribed { base; result; implementation; at })
   | Some (Declared { base; result }, at) -> Some (Declared { base; result; at })
-  | Some ((Body _ | Refined _ | Defined _ | Parameter _ | Functor_body _), _)
+  | Some
+      ( ( Body _ | Refined _ | Defined _ | Parameter _ | Functor_body _
+        | Applied_functor _ ),
+        _ )
   | None ->
       None
 
@@ -99,7 +102,7 @@ let written_definition decl m =
       Some { declared; implementation; at }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Declared _ | Parameter _
-        | Functor_body _ ),
+        | Functor_body _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -115,7 +118,7 @@ let parameter m syntax =
         }
   | Some
       ( ( Body _ | Refined _ | Ascribed _ | Declared _ | Defined _
-        | Functor_body _ ),
+        | Functor_body _ | Applied_functor _ ),
         _ )
   | None ->
       None
@@ -169,6 +172,44 @@ let pair_module_types pairs =
       Names.bindings pair.declared.module_types
       |> List.filter_map (fun (name, wanted) -> module_type_of pair name wanted))
 
+(* The modules that have a module type in the body of a functor, each with the one
+   that an application has for it. An alias of one gives the same two. *)
+let pairs_of_application contents result =
+  let is_made_from bodies made =
+    match made.bodies with
+    | Instance { applied = Some { of_; _ }; _ } -> of_ = bodies
+    | Instance { applied = None; _ } | Of_file | Written_in _ -> false
+  in
+  let nested (name, entry) =
+    match (entry, find_module name result) with
+    | Known (Plain declared), Some (Known (Plain other))
+      when is_made_from declared.bodies other ->
+        nested_pairs [ name ] declared other
+    | _ -> []
+  in
+  pair_with contents result
+  @ List.concat_map nested (Names.bindings contents.modules)
+
+let applied_functor : written -> application option = function
+  | Applied_functor { arguments; contents; result; at } -> (
+      match result.bodies with
+      | Instance { applied = Some { application = application_id; _ }; _ } ->
+          let pairs = pairs_of_application contents result in
+          Some { application_id; arguments; result; pairs; at }
+      | Instance { applied = None; _ } | Of_file | Written_in _ ->
+          failwith "an application whose result is of none")
+  | Body _ | Refined _ | Ascribed _ | Declared _ | Defined _ | Parameter _
+  | Functor_body _ ->
+      None
+
+let written_application node m =
+  written_at (span node) m
+  |> Option.and_then (fun (written, _) -> applied_functor written)
+
+let applications m =
+  Offsets.bindings m.written
+  |> List.filter_map (fun (_, written) -> applied_functor written)
+
 let symbol_in m symbol =
   match find (Symbol.name symbol) m with
   | Some (Known (entity : entity)) -> Some entity.symbol
@@ -181,10 +222,13 @@ let counterpart pairs symbol =
       | Some own when Symbol.equal own symbol -> symbol_in other symbol
       | Some _ | None -> None)
 
-let has_body m id =
-  Module_id.equal m.id (Body_id.module_id id)
-  &&
-  match (m.bodies, Body_id.instance id) with
+let rec bodies_have ~module_id bodies id =
+  match (bodies, Body_id.instance id) with
+  | Instance { applied = Some { application; of_ }; _ }, _ ->
+      Body_id.application id
+      |> Option.exists (Symbol.Application.equal application)
+      && bodies_have ~module_id:application.functor_.module_id of_ id
+  | _, _ when not (Module_id.equal module_id (Body_id.module_id id)) -> false
   | Of_file, _ -> true
   | Written_in { origin; span }, None ->
       let start = Body_id.start id in
@@ -193,9 +237,14 @@ let has_body m id =
   | Instance { instance; _ }, Some other -> Instance_id.equal instance other
   | Written_in _, Some _ | Instance _, None -> false
 
+let has_body m id = bodies_have ~module_id:m.id m.bodies id
+
 let instance_body m id =
   match m.bodies with
-  | Instance { instance; owner } -> Body_id.instantiate id instance ~owner
+  | Instance { applied = Some { application; _ }; _ } ->
+      Body_id.apply id application
+  | Instance { instance; owner; applied = None } ->
+      Body_id.instantiate id instance ~owner
   | Of_file | Written_in _ -> failwith "a module type that is not an instance"
 
 (* Headers share one set of names, so what is not implemented is the same as
@@ -216,8 +265,9 @@ let same_module a b =
       Known (Plain ({ bodies = Of_file; _ } as b)) ) ->
       a == b
       || (Module_id.equal a.id b.id && not (Module_id.equal a.id Module_id.c))
-  | Known (Plain a), Known (Plain b) | Known (Functor a), Known (Functor b) ->
-      a == b
+  | Known (Plain a), Known (Plain b) -> a == b
+  | Known (Functor a), Known (Functor b) ->
+      Symbol.Application.equal_functors a.functor_ b.functor_
   | Known (Plain _), Known (Functor _) | Known (Functor _), Known (Plain _) ->
       false
   | (Known _ | Unknown | Not_implemented _), _ -> true

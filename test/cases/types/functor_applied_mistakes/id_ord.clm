@@ -1,0 +1,3 @@
+type Key = struct { const int id; };
+
+int compare(Key a, Key b) { return a.id - b.id; }

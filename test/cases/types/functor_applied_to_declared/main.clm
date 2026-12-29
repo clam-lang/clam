@@ -1,0 +1,16 @@
+module int_ord = #include "int_ord";
+module user = #include "user";
+module s = int_ord;
+module a = coll::cell(s);
+module b : coll::CellOf = coll::cell(int_ord);
+module h = user::seal(int_ord);
+
+int f(a::Cell* c) {
+    a::Cell* from_user = user::cell();
+    h::M hidden = user::hidden();
+    return c.key + a::holds(from_user, user::key());
+}
+
+b::Cell* g(a::Cell* c) { return c; }
+
+int main() { return 0; }

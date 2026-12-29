@@ -1,0 +1,9 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module wrap(elem : Ord) {
+    type Key = struct { elem::Key key; };
+    int compare(Key a, Key b) { return elem::compare(a.key, b.key); }
+}

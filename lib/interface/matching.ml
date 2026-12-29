@@ -287,6 +287,59 @@ let run known ~at ~result ~implementation =
     },
     diagnostics @ match_module_types st ~at ~compared_with:Implementation )
 
+type argued = {
+  before : Modules.paired list;
+  bodies_before : Body_id.t Body_id.Map.t;
+  found_wrong : Source.Diagnostic.t list;
+}
+
+(* The types that a module type asks for, with the arguments that are known in
+   the place of their parameters: for `HashOf<Key = ord::Key>` it is an `int` once
+   `ord` is `int_ord`, also in a message. *)
+let with_arguments before bodies_before (known : known) =
+  let abstract symbol =
+    match Modules.counterpart before symbol with
+    | Some given -> known.found.type_of given
+    | None -> Ty.mutable_ (Abstract symbol)
+  in
+  let body id =
+    Body_id.Map.find_opt id bodies_before |> Option.value ~default:id
+  in
+  let given : Ty.substitution = { abstract; body } in
+  let type_of symbol = Ty.substitute given (known.wanted.type_of symbol) in
+  let value symbol =
+    known.wanted.value symbol |> Option.map (Value.substitute given)
+  in
+  { known with wanted = { type_of; value } }
+
+let arguments known arguments =
+  let match_one { before; bodies_before; found_wrong }
+      ({ parameter; given; at } : Modules.argument) =
+    let compared = Modules.pair_with parameter given in
+    let pairs = compared @ before in
+    let st =
+      {
+        (start (with_arguments before bodies_before known) compared) with
+        pairs;
+        bodies = bodies_before;
+      }
+    in
+    let _, _, diagnostics = match_pairs st ~at ~compared_with:Implementation in
+    {
+      before = pairs;
+      bodies_before = st.bodies;
+      found_wrong =
+        found_wrong @ diagnostics
+        @ match_module_types st ~at ~compared_with:Implementation;
+    }
+  in
+  let { found_wrong; _ } =
+    List.fold
+      ~init:{ before = []; bodies_before = Body_id.Map.empty; found_wrong = [] }
+      match_one arguments
+  in
+  found_wrong
+
 let given_types known ~at pairs =
   let st = start known pairs in
   let _, _, diagnostics = match_pairs st ~at ~compared_with:Given_type in

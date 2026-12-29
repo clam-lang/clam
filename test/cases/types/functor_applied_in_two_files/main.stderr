@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ main.clm:18:28
+ 18 │      int other = user::read(&l);
+    │                             ^^ expected `coll::sorted(int_ord)::List*`, found `coll::sorted(main::down)::List*`
+error: mismatched types
+    ┌─ main.clm:19:35
+ 19 │      ints::own2::Key*? other_key = user::key();
+    │                                    ^^^^^^^^^^^ expected `coll::sorted(int_ord)::own2::Key*?`, found `coll::sorted(int_ord)::own::Key*?`

@@ -1,7 +1,12 @@
 module Body_id = Symbol.Body_id
 
 type containing = { real : Symbol.t; declared : Ty.slot }
-type t = { symbols : Symbol.t Symbol.Map.t; bodies : containing Body_id.Map.t }
+
+type t = {
+  symbols : Symbol.t Symbol.Map.t;
+  bodies : containing Body_id.Map.t;
+  arguments : Symbol.Application.argument Symbol.Instance_id.Map.t;
+}
 
 (* The structs and enums that are in the same place of two types. The members are
    not a part of a type. *)
@@ -35,19 +40,47 @@ let add_bodies types bodies { module_; symbol; real } =
 
 let create modules ~types =
   let pairs = List.concat_map pairs_of modules in
+  let as_argument ({ declared; other; _ } : Modules.paired) =
+    Modules.instance_id declared
+    |> Option.map (fun instance -> (instance, Modules.as_argument other))
+  in
   {
     symbols =
       List.map (fun { symbol; real; _ } -> (symbol, real)) pairs
       |> Symbol.Map.of_list;
     bodies = List.fold ~init:Body_id.Map.empty (add_bodies types) pairs;
+    arguments =
+      List.filter_map as_argument modules
+      |> List.to_seq |> Symbol.Instance_id.Map.of_seq;
   }
 
 let symbol t declared = Symbol.Map.find_opt declared t.symbols
 
+let rec argument t (written : Symbol.Application.argument) =
+  match written.identity with
+  | File _ | C_headers _ -> written
+  | Module instance ->
+      Symbol.Instance_id.Map.find_opt instance t.arguments
+      |> Option.fold ~none:written ~some:(argument t)
+
+let application t ({ functor_; arguments } : Symbol.Application.t) :
+    Symbol.Application.t =
+  { functor_; arguments = List.map (argument t) arguments }
+
+let applied_symbol t symbol =
+  Symbol.application symbol
+  |> Option.fold ~none:symbol ~some:(fun written ->
+      Symbol.apply symbol (application t written))
+
+let applied_body t id =
+  Body_id.application id
+  |> Option.fold ~none:id ~some:(fun written ->
+      Body_id.apply id (application t written))
+
 let body t ~type_of id =
   match Body_id.Map.find_opt id t.bodies with
-  | None -> id
+  | None -> applied_body t id
   | Some { real; declared } ->
       paired_bodies declared (type_of real)
       |> List.find_opt (fun (declared, _) -> Body_id.equal declared id)
-      |> Option.fold ~none:id ~some:(fun (_, real) -> real)
+      |> Option.fold ~none:id ~some:(fun (_, real) -> applied_body t real)

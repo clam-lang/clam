@@ -1,0 +1,12 @@
+module b = #include "b";
+module int_ord = #include "int_ord";
+module a = coll::cell(b::lib::s);
+module s = int_ord;
+module c = coll::cell(b::lib::s);
+module d = coll::cell(int_ord);
+
+int main() {
+    c::Cell c = { 1 };
+    d::Cell d = c;
+    return 0;
+}

@@ -1,0 +1,52 @@
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module empty = #include "empty";
+module hidden = #include "hidden";
+module id_ord = #include "id_ord";
+module text_ord = #include "text_ord";
+module void_ord = #include "void_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Any { type Key; }
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+}
+
+module two(a : Ord, b : Ord<Key = a::Key>) {
+    int f(a::Key k) { return b::compare(k, k); }
+}
+
+module hold(elem : Any) {
+    type Held = elem::Key*;
+}
+
+module nest(elem : Ord) {
+    module inner = nest(elem);
+}
+
+module other(elem : Ord) {
+    module inner = cell(elem);
+}
+
+module a1 = cell(int_ord, int_ord);
+module a2 = two(int_ord);
+module a3 = cell(cell);
+module a4 = int_ord(int_ord);
+module a5 = cell(empty);
+module a6 = cell(long_ord);
+module a7 = cell(hidden);
+module a8 = cell(id_ord);
+module a9 = cell(text_ord);
+module b1 = hold(void_ord);
+module b2 = two(int_ord, text_ord);
+module b3 = two(int_ord, int_ord);
+module b4 = missing(int_ord);
+module b5 = cell(missing);
+module b6 = cell(a1);
+
+int main() { return 0; }

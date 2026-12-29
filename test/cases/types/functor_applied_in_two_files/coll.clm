@@ -1,0 +1,23 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+    int compare(Key a, Key b) { return elem::compare(b, a); }
+}
+
+module sorted(elem : Ord) {
+    module order = elem;
+    module own : Ord = elem;
+    module own2 : Ord = elem;
+    module same = own;
+    type List = struct { elem::Key[4] items; };
+    type Up = own::Key*;
+    type Up2 = own2::Key*;
+    type Kind = enum { FIRST, SECOND };
+    int cmp(elem::Key k) { return order::compare(k, k); }
+}

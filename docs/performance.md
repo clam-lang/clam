@@ -29,3 +29,4 @@ Some steps are quadratic and are left so for this reason:
 - evaluating the operands of a long chain of operators in `Failures`
 - a diagnostic with a related span far away, as Grace reads all the lines between
 - a C struct with many structs with no tag in it
+- a long chain of structs, where each has the one before it in it by value: the check for a type with no end, and `Ty.is_assignable`, go through all that is inside, for each struct and for each argument of a functor

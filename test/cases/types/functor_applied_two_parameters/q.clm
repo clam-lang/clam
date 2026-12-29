@@ -1,0 +1,2 @@
+type Point = struct { int x; int y; };
+int norm(Point p) { return p.x; }

@@ -1,0 +1,23 @@
+module p = #include "p";
+module q = #include "q";
+module hq = #include "hq";
+module type S {
+    type Point = struct { int x; int y; };
+    int norm(Point p);
+}
+module type Bound { module inner = q; }
+module draw(shape : S) {
+    type L = shape::Point*;
+    shape::Point origin = {};
+}
+module pair(a : S, b : { module inner = a; }) {
+    module x = b::inner;
+    type P = b::inner::Point;
+}
+module a = draw(p);
+module ok = pair(q, hq);
+module bad = pair(p, hq);
+module bad2 = pair(q, q);
+int f(a::L l) { return l.x + a::origin.x; }
+int g(ok::P p) { return ok::x::norm(p) + q::norm(p); }
+int main() { return 0; }

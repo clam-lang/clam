@@ -1,0 +1,8 @@
+error: generating code for a functor application is not implemented yet
+    ┌─ main.clm:4:12
+  4 │  module a = d(square);
+    │             ^^^^^^^^^ 
+error: generating code for a functor application is not implemented yet
+    ┌─ main.clm:8:5
+  8 │  } = d(square);
+    │      ^^^^^^^^^ 

@@ -34,6 +34,25 @@
     Pair of Ord        the same         None
     Pair of Ints       the same         the one that Ints made
     Pair of Longs      the same         the one that Longs made
+    v}
+
+    {1 Bodies in a functor}
+
+    A body in a functor is another type for other arguments, so it also has the
+    {!Application}. It keeps its instance, as the body of a functor can have
+    several modules with one module type:
+
+    {v
+    module cell(elem : Ord) {
+        module first : Ord = elem;
+        module second : Ord = elem;
+    }
+    module a = cell(ids);
+
+                          instance        application
+    Pair of cell::first   first           None
+    Pair of a::first      first           cell(ids)
+    Pair of a::second     second          cell(ids)
     v} *)
 
 (** The file of the module that the body is in. `shape.clmi` and `shape.clm` are
@@ -58,6 +77,15 @@ val instantiate : t -> Instance_id.t -> owner:Owner.t -> t
     body in the module type that it was made from. Its [module_id] is the one
     that made the instance, and its [owner] is [owner]. The other parts stay
     those of [t], also where [t] is of an instance itself. *)
+
+val apply : t -> Application.t -> t
+(** [apply t application] is the type that a module which [application] makes
+    has for [t], a body in the functor. It belongs to the module of the functor.
+    If [t] is of an application already, that is replaced. *)
+
+val application : t -> Application.t option
+(** [application t] is the application that the type is from, if {!apply} made
+    it. *)
 
 val module_id : t -> Module_id.t
 (** [module_id t] is the module that the type belongs to. For one of an
@@ -85,8 +113,8 @@ val name : t -> string option
 
 val equal : t -> t -> bool
 (** [equal a b] is whether [a] and [b] are one type: whether their module,
-    place, offset and instance are the same. The name and the owner do not
-    count. *)
+    place, offset, instance and application are the same. The name and the rest
+    of the owner do not count. *)
 
 val compare : t -> t -> int
 (** [compare a b] orders the types of one module by their place, as the

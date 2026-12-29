@@ -58,6 +58,24 @@ val run :
     [result] must be an instance of the module type, with symbols and bodies of
     its own. *)
 
+val arguments : known -> Modules.argument list -> Source.Diagnostic.t list
+(** [arguments known arguments] compares each argument of a functor with the
+    module type of its parameter, and is the errors for those that differ. A
+    module type can use the parameters before it:
+
+    {v
+    module type Any {
+        type Key;
+    }
+    module two(a : Any, b : Any<Key = a::Key>) {}
+    module t = two(int_ord, text_ord);
+    v}
+
+    The `Key` of [text_ord] has to be that of [int_ord], which is an `int`. If
+    it is not, the error is at [text_ord]:
+
+    {v error: `Key` does not have the type that the module type gives it v} *)
+
 val given_types :
   known ->
   at:Source.Span.t ->
