@@ -408,6 +408,70 @@ module b : Buffer = full;     // fine
 
 If `plain` inherited `LIMIT`, then `a::LIMIT` would be 64 and `a::fits(40)` false: the module would say something of itself that its code knows nothing of. If `full` had `LIMIT = 32`, that would be an error for the same reason. OCaml has the same rule. The argument of a functor also exists already, so it is checked in this way too.
 
+#### A module type in a module type
+
+A module type can be declared inside another one, and can use the types around it. Each module of the outer one then has its own version of the inner one:
+
+```c
+module type Store {
+    type Item;
+    Item* first();
+    int size(Item* item);
+    module type Source {
+        Item* next();
+    }
+}
+
+module filled(store : Store, source : store::Source) {
+    int one() {
+        return store::size(source::next());
+    }
+}
+
+int main() {
+    return 0;
+}
+```
+
+`store::Source` asks for a `next` that returns a `store::Item*`. That is why `one` can give its result to `store::size`.
+
+A module that is given `Store` must have a `Source` too, and it has to be the same: the same names with the same types, no fewer and no more.
+
+```c
+// numbers.clm
+type Item = int;
+Item kept = 3;
+Item* first() { return &kept; }
+int size(Item* item) { return *item; }
+
+module type Source {
+    Item* next();
+    bool done();
+}
+```
+```c
+// main.clm
+module numbers = #include "numbers";
+
+module type Store {
+    type Item;
+    Item* first();
+    int size(Item* item);
+    module type Source {
+        Item* next();
+    }
+}
+module store : Store = numbers;    // error: module type `Source` is not the one in the module type
+
+int main() {
+    return 0;
+}
+```
+
+A module may have more than its signature lists, and a module type may not. Something that is only a `Source` of `Store` has no `done`, so it is no `Source` of `numbers`. OCaml has the same rule.
+
+Without the `done` it is accepted. The two need not be one declaration, as two files can each write their own.
+
 ### Nested modules
 
 A module written inside another one sees the names of the module around it, without a path:

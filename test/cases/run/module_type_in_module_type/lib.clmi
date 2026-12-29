@@ -1,0 +1,13 @@
+module type Keyed {
+    type K;
+    K* get();
+}
+module type Outer {
+    type T;
+    T* get();
+    int read(T* t);
+    module type In { T* get(); }
+    module type Is = Keyed<K = T>;
+}
+module m : Outer;
+module k : m::In;

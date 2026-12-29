@@ -1,0 +1,50 @@
+module a = #include "a";
+module top = #include "top";
+module one = #include "one";
+
+module type One { int f(); }
+module type Fine {
+    type T;
+    module type Same {
+        type P = struct { int x; };
+        type Q = P;
+        T* get(P* p, Q q);
+    }
+    module type Ord = top::Ord;
+    module type Again = top::Ord;
+    module type Deep {
+        type U;
+        module type In { T* f(U* u); }
+        module j = one;
+    }
+}
+module fine : Fine = a;
+
+module missing : { module type Missing { int f(); } } = a;
+module bound : { module type Bound { module i : One; } } = a;
+module more : { module type More { int f(); } } = a;
+module less : { module type Less { int f(); } } = a;
+module kind : { module type Kind { int f(); } } = a;
+module abstract : { module type Abstract { type K; } } = a;
+module defined : { module type Defined { type K = int; } } = a;
+module inside_more : {
+    module type InsideMore { module type In { int f(); } }
+} = a;
+
+module types : {
+    type T;
+    module type Result { T* get(); }
+    module type Extern { int f(); }
+    module type Native { extern int f(); }
+    module type Members { type P = struct { int x; }; }
+    module type Apart {
+        type P = struct { int x; };
+        type Q = P;
+    }
+    module type Inside {
+        type U;
+        module type In { T* f(U* u); }
+    }
+} = a;
+
+int main() { return 0; }

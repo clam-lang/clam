@@ -1,0 +1,4 @@
+module type Ord {
+    type K;
+    int cmp(K* a, K* b);
+}

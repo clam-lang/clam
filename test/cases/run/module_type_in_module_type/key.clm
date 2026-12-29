@@ -1,0 +1,3 @@
+type K = int;
+K kept = 4;
+K* get() { return &kept; }

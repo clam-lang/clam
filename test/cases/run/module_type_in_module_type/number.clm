@@ -1,0 +1,10 @@
+type T = int;
+T kept = 3;
+T* get() { return &kept; }
+int read(T* t) { return *t; }
+module type In { int* get(); }
+module type Keyed {
+    type K;
+    K* get();
+}
+module type Is = Keyed<K = int>;

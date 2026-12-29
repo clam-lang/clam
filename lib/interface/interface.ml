@@ -120,6 +120,8 @@ type role = New | Completes_abstract
 
 type instance = {
   pairs : Modules.paired list;  (** of the base with the result *)
+  around : Modules.paired list;
+      (** for a module type inside the base: the pairs of what it is in *)
   given : Symbol.t list;
       (** the types of the base that it defines, and that are given all the same
       *)
@@ -242,7 +244,9 @@ and define types ~cyclic symbol = function
 
    [cyclic] is for a type that turns out to be defined as itself. *)
 and substitution types ~cyclic
-    ({ pairs; same_bodies; used_at; within; _ } as instance) : Ty.substitution =
+    ({ pairs; around; same_bodies; used_at; within; _ } as instance) :
+    Ty.substitution =
+  let pairs = pairs @ around in
   let abstract symbol =
     match Modules.counterpart pairs symbol with
     | Some instantiated -> type_of types ~cyclic instantiated
@@ -277,12 +281,12 @@ and substitution types ~cyclic
      module type Same = Shape<Point = shape::Point>;
 
      Point of Shape   ->   shape::Point *)
-and given_body types ~cyclic { pairs; given; _ } id =
+and given_body types ~cyclic { pairs; around; given; _ } id =
   let body_of symbol = Ty.body_id (type_of types ~cyclic symbol).ty in
   given
   |> List.find_opt (fun symbol ->
       Option.exists (Symbol.Body_id.equal id) (body_of symbol))
-  |> Option.and_then (Modules.counterpart pairs)
+  |> Option.and_then (Modules.counterpart (pairs @ around))
   |> Option.and_then body_of
 
 (* The type that [path] names, where [found] is what [Modules] says of it. It
@@ -624,6 +628,7 @@ let written (types : types) node =
 let instance_of ?(given = []) base result ~used_at within =
   {
     pairs = Modules.pair_with base result;
+    around = [];
     given;
     same_bodies = Symbol.Body_id.Map.empty;
     used_at;
@@ -771,6 +776,17 @@ let given_types bindings =
           String.Map.add name written given
       | _ -> given)
 
+(* The instances of the module types in the base, which can use its types:
+
+     module type Outer { type T; module type In { T* get(); } }
+     module x : Outer = a;
+
+   `x::In` is an instance of the `In` of `Outer`, with the `T` of `x`. *)
+let module_types_of ({ pairs; around; _ } as instance) =
+  let around = pairs @ around in
+  Modules.pair_module_types pairs
+  |> List.map (fun pairs -> { instance with pairs; around })
+
 (* Has a definition wait for each type of an instance. For `Ord<Key = Id>`,
    where [Ord] has the types [Key] and [Pair]:
 
@@ -780,7 +796,7 @@ let given_types bindings =
    An abstract type that is not given is [Instantiated] too, and stays
    abstract. What is given is for the names of the module type itself, and not
    for those of a module in it. *)
-let add_instance (types : types) { instance; bindings } =
+let rec add_instance (types : types) { instance; bindings } =
   let given = given_types bindings in
   let definition ~path ({ completeness; symbol; _ } : Modules.entity) =
     let name = Symbol.name symbol in
@@ -800,7 +816,9 @@ let add_instance (types : types) { instance; bindings } =
           match (kind, Modules.symbol_in other symbol) with
           | Type, Some instantiated ->
               set types instantiated (Waiting (definition ~path entity))
-          | Type, None | (Function | Variable | Constant), _ -> ()))
+          | Type, None | (Function | Variable | Constant), _ -> ()));
+  module_types_of instance
+  |> List.iter (fun instance -> add_instance types { instance; bindings = [] })
 
 let value_of values ~(included : t) symbol =
   match Symbol.Map.find_opt symbol !values with
@@ -810,7 +828,7 @@ let value_of values ~(included : t) symbol =
 (* Gives each function, variable and enumerator of an instance the type of the
    one in the module type that it is made from, with the types of the instance
    in it. That one can be of another module, and is then in [included]. *)
-let add_instance_values (types : types) values ~included { instance; _ } =
+let rec add_instance_values (types : types) values ~included instance =
   let substitution = substitution types ~cyclic:not_cyclic instance in
   let add symbol instantiated =
     value_of values ~included symbol
@@ -824,19 +842,21 @@ let add_instance_values (types : types) values ~included { instance; _ } =
   |> List.iter (fun ({ declared; other; _ } : Modules.paired) ->
       Modules.entities declared
       |> List.iter (fun ({ symbol; _ } : Modules.entity) ->
-          Option.iter (add symbol) (Modules.symbol_in other symbol)))
+          Option.iter (add symbol) (Modules.symbol_in other symbol)));
+  module_types_of instance
+  |> List.iter (add_instance_values types values ~included)
 
 (* That each type which is given for one that the module type defines has the same
    definition. *)
-let match_given (types : types) known ({ instance; _ } as instantiated) =
+let match_given (types : types) known { instance; _ } =
   match instance.given with
-  | [] -> instantiated
+  | [] -> instance
   | _ :: _ ->
       let same_bodies, diagnostics =
         Matching.given_types known ~at:instance.used_at instance.pairs
       in
       Diagnostics.report_all types.diagnostics diagnostics;
-      { instantiated with instance = { instance with same_bodies } }
+      { instance with same_bodies }
 
 let substitute_realized (substitution : Ty.substitution) realized =
   {
