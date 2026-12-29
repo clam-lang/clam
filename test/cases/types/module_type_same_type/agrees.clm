@@ -1,0 +1,5 @@
+type Point = struct { int x; };
+type Place = Point;
+type Colour = enum { RED };
+type Shade = Colour;
+type Other = Place;

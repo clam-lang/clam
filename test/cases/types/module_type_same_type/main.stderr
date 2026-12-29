@@ -1,0 +1,12 @@
+error: `Other` does not have the type that the module type gives it
+    ┌─ main.clm:17:21
+ 17 │  module a : Shapes = impl;
+    │                      ^^^^ expected `Point`, found `Place`
+error: `Place` does not have the type that the module type gives it
+    ┌─ main.clm:17:21
+ 17 │  module a : Shapes = impl;
+    │                      ^^^^ expected `Point`, found `Place`
+error: mismatched types
+    ┌─ main.clm:26:18
+ 26 │      d::Place s = r;
+    │                   ^ expected `Place`, found `Point`

@@ -1,0 +1,28 @@
+module impl = #include "impl";
+module agrees = #include "agrees";
+
+module type Shapes {
+    type Other = Place;
+    type Place = Point;
+    type Point = struct { int x; };
+    type Shade = Colour;
+    type Colour = enum { RED };
+}
+
+module type Apart {
+    type Point = struct { int x; };
+    type Place = struct { int x; };
+}
+
+module a : Shapes = impl;
+module b : Shapes = agrees;
+module c : Apart = impl;
+module d : Apart = agrees;
+
+int main() {
+    b::Point p = { 1 };
+    b::Other q = p;
+    d::Point r = { 1 };
+    d::Place s = r;
+    return q.x + s.x;
+}
