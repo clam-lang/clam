@@ -1394,6 +1394,19 @@ outer: for (size_t i = 0; i < n; i++) {
 - There is no `goto`. `defer` covers cleanup, and named `break` and `continue` cover nested loops. A label can only name a loop or a `switch`.
 - Untagged unions stay in the language, for interop. They are C's: any member can be read, whichever was stored, and nothing checks it. A braced initializer gives exactly one member, and one that gives two is an error, where in C the last one wins.
 - Bit-fields, `volatile`, `restrict` and `alignas` are kept as in C23, except that a value stored in a bit-field must fit. C drops the high bits silently. `x & 7` drops them on purpose.
+- An integer that is stored in a bit-field is checked before it converts to the declared type:
+
+```c
+type Flags = struct { unsigned char level : 3; };
+
+void put(Flags* f, int n) {
+    f.level = n;                    // n = 256: check failed: the value does not fit in the bit-field
+    f.level = n & 7;                // n = 256: stores 0
+    f.level = (unsigned char)n;     // n = 256: stores 0, and n = 9 fails
+}
+```
+
+  The same holds for an initializer, `+=`, `++` and `--`. The alternative was to convert first, in the order of C's steps, and to check the result. Then 9 stops the program and 256 is stored as 0, so whether a value that is too large is found depends on its low bits. A cast says that the low bits are meant.
 - `const` is unchanged: everything is mutable unless declared `const`. It is placed as in C: `const char*` or `char const*` is a pointer to `const char`, and `char* const` is a `const` pointer.
 - A `type` cannot name what is itself `const` or `volatile`: `type T = const int;` is an error, and `type T = const char*;` is not. These belong to the declaration of a variable, a parameter or a member, or to what a pointer or a slice points to, and a name would hide them from whoever reads `T x`.
 - `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.clmi` leaves it out.

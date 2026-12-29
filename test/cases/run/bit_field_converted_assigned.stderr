@@ -1,0 +1,2 @@
+bit_field_converted_assigned.clm:3:39: check failed: the value does not fit in the bit-field
+exit status 134

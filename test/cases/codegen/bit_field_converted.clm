@@ -1,0 +1,10 @@
+type Flags = struct { unsigned char level : 3; int depth : 4; };
+
+void put(Flags* f, int n) {
+    f.level = n;
+    f.level = (unsigned char)n;
+    f.level += n;
+    f.depth = f.level;
+}
+
+Flags make(long n) { return { n, 1 }; }

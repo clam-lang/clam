@@ -246,11 +246,31 @@ type found = {
 }
 (** A member that was looked up by its name. *)
 
-val stored : Typed.place -> Typed.expr -> at:Source.Span.t -> Typed.expr
-(** [stored place value ~at] is [value] as it is assigned to [place]. If that is
-    a bit-field without every value of its type, this adds an [In_range], which
-    checks that the value is one that it has. [at] is what a failed check points
-    to. *)
+val assigned :
+  State.t ->
+  within:Source.Span.t ->
+  Typed.place ->
+  expected:Ty.t ->
+  at:Source.Span.t ->
+  Ast.expr option ->
+  Typed.expr
+(** [assigned st ~within place ~expected ~at e] is [e] as {!expr_opt} has it,
+    for `place = e;`. If [place] is a bit-field without every value of its type,
+    this adds an [In_range], which checks that the value is one that it has.
+    [at] is what a failed check points to.
+
+    An integer is checked before it is converted to the type of the bit-field:
+
+    {v
+    type Flags = struct { unsigned char level : 3; };
+    void put(Flags* f, int n) {
+        f.level = n;                      Convert (In_range n)
+        f.level = (unsigned char)n;       In_range (Convert n)
+    }
+    v}
+
+    If `n` is 256, the first fails. The second stores 0, as the cast says that
+    only the low 8 bits are meant. *)
 
 val find_member : State.t -> Ty.Body_id.t -> string -> found option
 (** [find_member st id name] is the member [name] of the struct or union [id],

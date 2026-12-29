@@ -1,0 +1,25 @@
+type Flags = struct { unsigned char level : 3; int depth : 4; };
+
+// What says that only some bits are meant, and what fits.
+int main() {
+    Flags f = {};
+    int n = 256;
+    f.level = (unsigned char)n;
+    if (f.level != 0) return 1;
+    n = 0x1ff;
+    f.level = n & 7;
+    if (f.level != 7) return 2;
+    long depth = -8;
+    f.depth = depth;
+    if (f.depth != -8) return 3;
+    unsigned char small = 5;
+    f.depth = small;
+    f.depth -= 13;
+    if (f.depth != -8) return 4;
+    double half = 0.5;
+    f.level = half;
+    f.level += 1.75;
+    if (f.level != 1) return 5;
+    f.level = true;
+    return f.level == 1 ? 0 : 6;
+}

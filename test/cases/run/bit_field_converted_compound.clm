@@ -1,0 +1,8 @@
+type Flags = struct { unsigned char level : 3; int depth : 4; };
+
+int main() {
+    Flags f = { 1, 0 };
+    int by = 255;
+    f.level += by;
+    return 0;
+}

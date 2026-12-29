@@ -102,13 +102,20 @@ let in_range st (t : Ty.t) range value ~at =
   Core.In_range { ty = integer_type t; value; range; at = position st at }
 
 let stored st (target : Typed.place) t ~computed_in result ~at =
-  let* value = convert st ~from:computed_in ~into:t result ~at in
-  match target with
-  | Member (_, { range = Some range; _ }) ->
-      let+ value = Build.operand st.supply value in
-      in_range st t range value ~at
-  | Member (_, { range = None; _ }) | Variable _ | Deref _ | Element _ ->
-      pure value
+  let checked t range value =
+    let+ value = Build.operand st.supply value in
+    in_range st t range value ~at
+  in
+  let converted = convert st ~from:computed_in ~into:t ~at in
+  match (target, computed_in) with
+  | Member (_, { range = Some range; _ }), Integer _ ->
+      let* value = checked computed_in range result in
+      converted value
+  | Member (_, { range = Some range; _ }), _ ->
+      let* value = converted result in
+      checked t range value
+  | (Member (_, { range = None; _ }) | Variable _ | Deref _ | Element _), _ ->
+      converted result
 
 let floating_operator op =
   match Floating.operator op with

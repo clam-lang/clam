@@ -136,8 +136,9 @@ let assign st written (target : Typed.accessed) ty op ~at ~within value :
   match (op : assign_op) with
   | Assign ->
       let at = Option.fold ~none:at ~some:expr_span value in
-      let value = Expression.expr_opt st ~within ~expected:ty value in
-      let value = Expression.stored target.place value ~at in
+      let value =
+        Expression.assigned st ~within target.place ~expected:ty ~at value
+      in
       [ Assign { target; compound = None; value } ]
   | Op_assign op ->
       let found = Expression.infer_opt st ~within value in

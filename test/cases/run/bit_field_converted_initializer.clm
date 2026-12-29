@@ -1,0 +1,9 @@
+type Flags = struct { unsigned char level : 3; int depth : 4; };
+
+Flags make(long depth) { return { .level = 0, .depth = depth }; }
+
+int main() {
+    make(-8);
+    make(0x100000000);
+    return 0;
+}

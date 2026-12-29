@@ -653,7 +653,9 @@ void f(Flags* flags, int n) {
 }
 ```
 
-The value for `level` becomes an `In_range` of 0 to 7 (`Expression.stored`). The one for `whole` does not, as that bit-field has every value of its type. For `+=`, `++` and the like, `Lower` checks the result by the `range` of the member.
+The value for `level` becomes an `In_range` of 0 to 7 (`Expression.expr_for_member`). The one for `whole` does not, as that bit-field has every value of its type. For `+=`, `++` and the like, `Lower` checks the result by the `range` of the member.
+
+The `In_range` is inside the conversion that is not written, `Convert (In_range n)`. So an integer is checked as it is, and not what is left of it as the type of the member (`require_in_range`). A cast is part of the value, and comes before the check.
 
 ## Check: initializers
 

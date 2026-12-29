@@ -546,25 +546,27 @@ bool f(short x, double d, int* p) {
 ## What goes into a bit-field is checked
 
 ```c
-type Flags = struct {
-    unsigned level : 3;
-    unsigned rest : 5;
-};
-void raise(Flags* f, unsigned by) {
+type Flags = struct { unsigned char level : 3; };
+void raise(Flags* f, int by) {
     f.level += by;
     f.level = by;
 }
 ```
 
 ```
-type Flags = struct { unsigned int : 3; unsigned int : 5; };
+type Flags = struct { unsigned char : 3; };
 
-void raise(Flags* f, unsigned int by) {
-  unsigned int %2 = f->level + by;
-  f->level = #in_range(%2, 0, 7);
-  f->level = #in_range(by, 0, 7);
+void raise(Flags* f, int by) {
+  int %2 = (int)f->level;
+  int %3 = %2 + by;
+  int %4 = #in_range(%3, 0, 7);
+  f->level = (unsigned char)%4;
+  int %5 = #in_range(by, 0, 7);
+  f->level = (unsigned char)%5;
 }
 ```
+
+An integer is checked before it is converted. The other way round, a sum of 256 would be a 0 that fits.
 
 The check for `+=`, `++` and `--` is put in here, by `stored`, as the result is only known here. For `=` and an initializer, `Check` has put it in the typed tree already.
 
