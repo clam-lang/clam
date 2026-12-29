@@ -722,3 +722,25 @@ let%expect_test "what a loop is made of" =
     f#0(i%1);  <-  f(i)
     i%1 = i%1 + 1;  <-  i++
     |}]
+
+let%expect_test "no struct of a functor is in Core, before it is applied" =
+  show
+    {|module type Ord {
+    type Key;
+}
+
+module pair(elem : Ord) {
+    type Named = struct { elem::Key key; };
+    int count(elem::Key key) {
+        struct { elem::Key key; int count; } local = { key, 1 };
+        return local.count;
+    }
+}
+
+int f() { return 0; }
+|};
+  [%expect {|
+    int f() {
+      return 0;
+    }
+    |}]

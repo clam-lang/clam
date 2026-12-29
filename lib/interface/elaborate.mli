@@ -125,6 +125,11 @@ val inside :
     A struct or an enum that is written there gets the [owner], where one that
     [t] reads gets [File]. *)
 
+val owned_by : t -> Symbol.Owner.t -> t
+(** [owned_by t owner] is [t] for the types in the functions of a functor, which
+    see the names that [t] sees. A struct or an enum that is written there gets
+    the [owner]. It shares the bodies with [t], as [inside] does. *)
+
 (** {1 Types}
 
     Each function reports what is wrong and gives an [Error] in its place. They

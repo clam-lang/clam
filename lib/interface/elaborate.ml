@@ -81,7 +81,11 @@ let create target module_id place ~diagnostics ~structs ~enums ~constant ~name
     diagnostics;
   }
 
-let inside t owner ~name ~tag ~declare = { t with owner; name; tag; declare }
+let owned_by t owner = { t with owner }
+
+let inside t owner ~name ~tag ~declare =
+  { (owned_by t owner) with name; tag; declare }
+
 let structs t = t.store.structs
 let enums t = t.store.enums
 
