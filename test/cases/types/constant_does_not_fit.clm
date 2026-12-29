@@ -23,7 +23,10 @@ void f(int n, bool b) {
     n = (long)1 << 40;
     a = true ? 300 : 1;
     takes(300, 1e39);
-    s: switch (n) { case 5000000000: break; default: break; }
+    s: switch (n) {
+        case 5000000000: break;
+        default: break;
+    }
 }
 
 unsigned all = -1;

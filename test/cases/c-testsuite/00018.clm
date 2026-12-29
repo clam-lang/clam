@@ -2,16 +2,13 @@
 // Origin: git://git.simple-cc.org/scc tests/scc/execute/0018-structptr.c
 // Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
 
-int
-main()
-{
+int main() {
+    type S = struct { int x; int y; };
+    S s;
+    S* p;
 
-	type S = struct { int x; int y; };
-	S s;
-	S* p;
-
-	p = &s;	
-	s.x = 1;
-	p.y = 2;
-	return p.y + p.x - 3; 
+    p = &s;
+    s.x = 1;
+    p.y = 2;
+    return p.y + p.x - 3;
 }

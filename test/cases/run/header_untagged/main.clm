@@ -10,6 +10,12 @@ int main() {
     own::five_t five = { 5 };
     own::six_t six = { 0x600000000 };
     c::printf(c"%d %ld %g\n", m.one_s.one, m.two_s.two, m.two_s.z);
-    c::printf(c"%d %d %d %lx\n", m.three_o.in.three, m.four_o.in.four, five.five, six.six);
+    c::printf(
+        c"%d %d %d %lx\n",
+        m.three_o.in.three,
+        m.four_o.in.four,
+        five.five,
+        six.six
+    );
     return 0;
 }

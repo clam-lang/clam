@@ -49,4 +49,4 @@ int main() {
     return 0;
 }
 
-void void_result() { }
+void void_result() {}

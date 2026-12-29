@@ -1,7 +1,10 @@
 type P = struct { int x; int y; };
 type W = struct { P p; };
 type N = struct { int n; };
-type Shape = enum union { P corner; int side; };
+type Shape = enum union {
+    P corner;
+    int side;
+};
 
 void f(bool c, P a, P b, N n) {
     W accepted = { c ? a : { 1, 2 } };

@@ -1,4 +1,8 @@
-type Shape = enum union { int side; long area; void none; };
+type Shape = enum union {
+    int side;
+    long area;
+    void none;
+};
 
 long copied(volatile Shape* s) {
     switch (*s) {
@@ -9,7 +13,9 @@ long copied(volatile Shape* s) {
 }
 void pointed(volatile Shape* s) {
     switch (*s) {
-        case .side(*n): *n = 1; break;
+        case .side(*n):
+            *n = 1;
+            break;
         default:
     }
 }

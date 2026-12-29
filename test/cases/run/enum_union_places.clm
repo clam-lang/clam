@@ -1,7 +1,14 @@
 module stdio = #include "<stdio.h>";
 
-type In = enum union { int a; void b; };
-type U = enum union { In inner; int[3] xs; int* p; };
+type In = enum union {
+    int a;
+    void b;
+};
+type U = enum union {
+    In inner;
+    int[3] xs;
+    int* p;
+};
 type H = struct { U[2] us; };
 
 int calls = 0;
@@ -40,7 +47,9 @@ int main() {
     stdio::printf(c"%d %d %d %d\n", a, b, c, n);
 
     switch (make()) {
-        case .xs(x): stdio::printf(c"%d %d\n", x[2], calls); break;
+        case .xs(x):
+            stdio::printf(c"%d %d\n", x[2], calls);
+            break;
         default:
     }
 

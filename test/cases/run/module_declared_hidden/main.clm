@@ -5,7 +5,11 @@ type Two = struct { lib::number::Item* first; lib::array::Item*? second; };
 
 int main() {
     Two two = { lib::number::item(), lib::array::item() };
-    stdio::printf(c"%d %d\n", lib::number::value(two.first), two.second == nullptr ? 1 : 0);
+    stdio::printf(
+        c"%d %d\n",
+        lib::number::value(two.first),
+        two.second == nullptr ? 1 : 0
+    );
     stdio::printf(c"%d\n", lib::pointer::value(lib::pointer::item()));
     stdio::printf(c"%d\n", lib::optional::value(lib::optional::item()));
     stdio::printf(c"%d\n", lib::array::value(lib::array::item()));

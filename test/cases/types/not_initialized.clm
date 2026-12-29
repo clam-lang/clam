@@ -1,5 +1,5 @@
 type P = struct { int x; bool y; int*? z; };
-type E = struct { };
+type E = struct {};
 
 int a;
 P b;

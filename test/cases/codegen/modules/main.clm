@@ -1,3 +1,5 @@
 module counter = #include "counter";
 
-int twice(counter::Pair p) { return counter::next(p.first) + counter::next(counter::start); }
+int twice(counter::Pair p) {
+    return counter::next(p.first) + counter::next(counter::start);
+}

@@ -38,6 +38,10 @@ int main() {
     c::printf(c"%d %d\n", offset, sign(offset));
 
     int[3] counts = { 4, 5, 6 };
-    c::printf(c"%d %d\n", counts[own::GREEN], counts[own::color_after(own::GREEN)]);
+    c::printf(
+        c"%d %d\n",
+        counts[own::GREEN],
+        counts[own::color_after(own::GREEN)]
+    );
     return 0;
 }

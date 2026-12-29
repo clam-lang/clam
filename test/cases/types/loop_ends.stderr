@@ -1,32 +1,32 @@
 error: missing `return` in a function that returns `int`
-    ┌─ loop_ends.clm:8:38
-  8 │  int left_for() { for (;;) { break; } }
-    │                                       ^ the end of the function can be reached
+    ┌─ loop_ends.clm:41:1
+ 41 │  }
+    │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `int`
-    ┌─ loop_ends.clm:9:57
-  9 │  int left_do(int n) { do { if (n) break; } while (true); }
-    │                                                          ^ the end of the function can be reached
+    ┌─ loop_ends.clm:46:1
+ 46 │  }
+    │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `int`
-    ┌─ loop_ends.clm:10:66
- 10 │  int left_by_name(int n) { a: while (true) { while (n) break a; } }
-    │                                                                   ^ the end of the function can be reached
+    ┌─ loop_ends.clm:51:1
+ 51 │  }
+    │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `int`
-    ┌─ loop_ends.clm:11:83
- 11 │  int left_from_switch(int n) { a: while (true) { switch (n) { case 1: break a; } } }
-    │                                                                                    ^ the end of the function can be reached
+    ┌─ loop_ends.clm:58:1
+ 58 │  }
+    │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `int`
-    ┌─ loop_ends.clm:12:46
- 12 │  int condition(int n) { for (; n; ) return 1; }
-    │                                               ^ the end of the function can be reached
+    ┌─ loop_ends.clm:61:1
+ 61 │  }
+    │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `int`
-    ┌─ loop_ends.clm:13:58
- 13 │  int no_default(int n) { switch (n) { case 1: return 1; } }
-    │                                                           ^ the end of the function can be reached
+    ┌─ loop_ends.clm:66:1
+ 66 │  }
+    │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `int`
-    ┌─ loop_ends.clm:14:73
- 14 │  int last_ends(int n) { switch (n) { case 1: return 1; default: n = 2; } }
-    │                                                                          ^ the end of the function can be reached
+    ┌─ loop_ends.clm:72:1
+ 72 │  }
+    │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `int`
-    ┌─ loop_ends.clm:15:91
- 15 │  int one_breaks(int n) { switch (n) { case 1: if (n) break; return 1; default: return 2; } }
-    │                                                                                            ^ the end of the function can be reached
+    ┌─ loop_ends.clm:80:1
+ 80 │  }
+    │  ^ the end of the function can be reached

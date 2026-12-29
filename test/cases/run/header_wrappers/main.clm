@@ -1,5 +1,12 @@
 module own = #include "own.h";
-module c = #include("<stdio.h>", "<errno.h>", "<math.h>", "<signal.h>", "<ctype.h>", "<fcntl.h>");
+module c = #include(
+    "<stdio.h>",
+    "<errno.h>",
+    "<math.h>",
+    "<signal.h>",
+    "<ctype.h>",
+    "<fcntl.h>"
+);
 module other = #include "other";
 
 int twice(int n) { return n * 2; }
@@ -10,7 +17,11 @@ int main() {
     c::printf(c"%c\n", *name);
 
     int*? none = own::NOTHING;
-    c::printf(c"%d %d\n", (int)(none == own::NOTHING), (int)(own::FAILED == nullptr));
+    c::printf(
+        c"%d %d\n",
+        (int)(none == own::NOTHING),
+        (int)(own::FAILED == nullptr)
+    );
 
     own::add(3);
     own::COUNTER += 4;

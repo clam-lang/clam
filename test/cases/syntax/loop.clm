@@ -1,8 +1,25 @@
 void f(bool b) {
     loop {}
-    loop { if (b) break; }
-    outer: loop { loop { continue outer; } }
-    [[maybe_unused]] loop { break; }
-    if (b) loop { break; } else loop { break; }
-    defer loop { break; }
+    loop {
+        if (b) break;
+    }
+    outer: loop {
+        loop {
+            continue outer;
+        }
+    }
+    [[maybe_unused]] loop {
+        break;
+    }
+    if (b)
+        loop {
+            break;
+        }
+    else
+        loop {
+            break;
+        }
+    defer loop {
+        break;
+    }
 }

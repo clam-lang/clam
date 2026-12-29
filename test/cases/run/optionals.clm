@@ -31,7 +31,10 @@ Node* fallback(Node* n) {
 }
 
 extern int putchar(int c);
-void digit(int n) { putchar('0' + n); putchar('\n'); }
+void digit(int n) {
+    putchar('0' + n);
+    putchar('\n');
+}
 
 Node*? none() { return nullptr; }
 

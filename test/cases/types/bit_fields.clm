@@ -13,7 +13,9 @@ type J = struct { Color c : 1; };
 type K = struct { Below b : 1; };
 type L = struct { int a : 3; int a; };
 type M = struct { missing a : 3; };
-type N = enum union { int a : 3; };
+type N = enum union {
+    int a : 3;
+};
 type O = struct { const int a : 3; int b : 3; };
 type P = struct { int : 3; int a : 3; };
 type Q = struct { char : 9; };

@@ -1,4 +1,4 @@
-void use(int* p) { }
+void use(int* p) {}
 
 // No warning: `p` can be null at some exit.
 
@@ -15,7 +15,9 @@ void null_at_another(int*? p, int*? next, int* q) {
 }
 
 void nested(int*? p, int* q) {
-    defer { defer use(p ?? q); }
+    defer {
+        defer use(p ?? q);
+    }
     if (p) return;
 }
 
@@ -41,18 +43,21 @@ void known_before(int*? p, int* q) {
 
 void known_after(int*? p, int* q) {
     defer use(p ?? q);
-    if (!p) for (;;) { }
+    if (!p)
+        for (;;) {}
     if (*q == 1) return;
 }
 
 void nested_too(int* p, int* q) {
-    defer { defer use(p ?? q); }
+    defer {
+        defer use(p ?? q);
+    }
     if (*q == 1) return;
 }
 
 void never_runs(int* p, int* q) {
     defer use(p ?? q);
-    for (;;) { }
+    for (;;) {}
 }
 
 // An error is still reported if only one exit has it.
@@ -65,7 +70,9 @@ void error_at_one(int*? p, int*? q) {
 // The same for the other checks of null.
 
 void null_at_the_end(int*? p) {
-    defer { if (p != nullptr) use(p); }
+    defer {
+        if (p != nullptr) use(p);
+    }
     if (p) return;
 }
 
@@ -75,6 +82,8 @@ void asserted(int*? p) {
 }
 
 void null_at_no_exit(int* p) {
-    defer { if (p != nullptr) use(p!); }
+    defer {
+        if (p != nullptr) use(p!);
+    }
     if (*p == 1) return;
 }

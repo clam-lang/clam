@@ -2,15 +2,9 @@
 // Origin: git://git.simple-cc.org/scc tests/scc/execute/0083-voidret.c
 // Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
 
-void
-voidfn()
-{
-    return;
-}
+void voidfn() { return; }
 
-int
-main()
-{
+int main() {
     voidfn();
     return 0;
 }

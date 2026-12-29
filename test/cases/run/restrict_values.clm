@@ -2,7 +2,11 @@ module c = #include "<stdio.h>";
 
 type Pair = int*[2];
 type Holder = struct { int* restrict[2] both; int*? restrict maybe; };
-type Either = enum union { int* restrict one; int* restrict[2] two; void none; };
+type Either = enum union {
+    int* restrict one;
+    int* restrict[2] two;
+    void none;
+};
 type Raw = union { int* restrict p; size_t n; };
 
 int x = 1;
@@ -24,9 +28,9 @@ int sum(int* restrict[] ps) {
 }
 int of(Either e) {
     switch (e) {
-    case .one(p): return *p;
-    case .two(*ps): return *(*ps)[0] + *(*ps)[1];
-    case .none: return 0;
+        case .one(p): return *p;
+        case .two(*ps): return *(*ps)[0] + *(*ps)[1];
+        case .none: return 0;
     }
 }
 
@@ -57,9 +61,22 @@ int main() {
     Either e = { .one = &y };
     int*[2]* whole = to_copy;
     **to_element = 5;
-    c::printf(c"%d %d %d %d %d\n", sum(many), sum(lit), sum(again), sum(none), sum(pair[0..1]));
+    c::printf(
+        c"%d %d %d %d %d\n",
+        sum(many),
+        sum(lit),
+        sum(again),
+        sum(none),
+        sum(pair[0..1])
+    );
     c::printf(c"%d %d %d\n", of(e), of(start), *same(*at));
-    c::printf(c"%d %d %d %d\n", *last(pair), *(*whole)[0], *(*to_compound)[1], **to_cast + **to_back);
+    c::printf(
+        c"%d %d %d %d\n",
+        *last(pair),
+        *(*whole)[0],
+        *(*to_compound)[1],
+        **to_cast + **to_back
+    );
     c::printf(c"%d %d %d\n", *(*to_maybe)!, *held.both[0], *raw.p);
     return 0;
 }

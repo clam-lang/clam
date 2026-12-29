@@ -11,6 +11,6 @@ error: cannot find `i` in this scope
   9 │      i = 1;
     │      ^ not found in this scope
 error: cannot find `inner` in this scope
-    ┌─ loops.clm:10:34
- 10 │      do { int inner = 1; } while (inner);
-    │                                   ^^^^^ not found in this scope
+    ┌─ loops.clm:12:14
+ 12 │      } while (inner);
+    │               ^^^^^ not found in this scope

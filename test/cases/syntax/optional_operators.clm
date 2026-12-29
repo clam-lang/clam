@@ -10,6 +10,6 @@ void f(Node*? p, Node*? q, Node* r) {
     auto h = a.value || b ?? c;
     p!.next = nullptr;
     p!.value++;
-    if (p!=q) { }
-    if (!p!.next) { }
+    if (p != q) {}
+    if (!p!.next) {}
 }

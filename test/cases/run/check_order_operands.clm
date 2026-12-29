@@ -1,8 +1,5 @@
 // Both indexes are out of bounds, and the first one stops the program.
-int sum(int[] a, size_t i, int[] b, size_t j) {
-    return a[i]
-        + b[j];
-}
+int sum(int[] a, size_t i, int[] b, size_t j) { return a[i] + b[j]; }
 
 int main() {
     int[2] a = { 1, 2 };

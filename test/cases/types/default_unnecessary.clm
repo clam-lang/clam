@@ -1,4 +1,4 @@
-void use(int* p) { }
+void use(int* p) {}
 int* get() { return get(); }
 int zero(int n) { return 0; }
 

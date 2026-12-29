@@ -9,6 +9,6 @@ type Item = int;
 type Items = struct { Item* top; };
 Item one = 1;
 Item* make() { return &one; }
-void push(Items* items, Item item) { }
+void push(Items* items, Item item) {}
 int hidden_not() { return 1; }
 int hidden() { return 1; }

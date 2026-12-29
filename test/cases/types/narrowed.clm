@@ -12,8 +12,14 @@ void conditions(Node*? p, Node*? q, bool b) {
 }
 
 void both(Node*? p, Node*? q) {
-    if (p && q) { need(p); need(q); }
-    if (!(p == nullptr || nullptr == q)) { need(p); need(q); }
+    if (p && q) {
+        need(p);
+        need(q);
+    }
+    if (!(p == nullptr || nullptr == q)) {
+        need(p);
+        need(q);
+    }
     bool c = p && p.value == 1;
     int n = p ? p.value : 0;
     Node* r = p ? p : need(q ?? need(q!));
@@ -38,11 +44,10 @@ void left_when_null(Node*? p) {
 
 void switched(Node*? p, int n) {
     switch (n) {
-    case 1:
-        if (!p) return;
-        break;
-    default:
-        return;
+        case 1:
+            if (!p) return;
+            break;
+        default: return;
     }
     need(p);
 }

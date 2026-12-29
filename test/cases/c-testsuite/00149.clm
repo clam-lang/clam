@@ -3,14 +3,10 @@
 // Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
 
 type S = struct { int a; int b; };
-S* s = &(S) { 1, 2 };
+S* s = &(S){ 1, 2 };
 
-int
-main()
-{
-	if(s.a != 1)
-		return 1;
-	if(s.b != 2)
-		return 2;
-	return 0;
+int main() {
+    if (s.a != 1) return 1;
+    if (s.b != 2) return 2;
+    return 0;
 }

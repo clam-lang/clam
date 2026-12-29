@@ -2,12 +2,10 @@
 // Origin: git://git.simple-cc.org/scc tests/scc/execute/0114-shortassig.c
 // Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
 
-int
-main()
-{
-	short s = 1;
-	long l = 1;
+int main() {
+    short s = 1;
+    long l = 1;
 
-	s -= l;
-	return s;
+    s -= l;
+    return s;
 }

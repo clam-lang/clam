@@ -1,6 +1,6 @@
 module ord = #include "ord";
 
-module type Empty { }
+module type Empty {}
 module type Ord = ord::Ord;
 module type Ints = Ord<Key = int>;
 module type Points = Ord<Key = ord::Point>;

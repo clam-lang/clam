@@ -19,80 +19,80 @@ error: mismatched types
     │                   ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.clm:13:10
- 13 │      need(p);
+    ┌─ not_narrowed.clm:15:10
+ 15 │      need(p);
     │           ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.clm:19:10
- 19 │      need(p);
+    ┌─ not_narrowed.clm:21:10
+ 21 │      need(p);
     │           ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.clm:25:14
- 25 │          need(p);
+    ┌─ not_narrowed.clm:27:14
+ 27 │          need(p);
     │               ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.clm:32:45
- 32 │      for (int i = 0; i < n; p = global) need(p);
+    ┌─ not_narrowed.clm:34:45
+ 34 │      for (int i = 0; i < n; p = global) need(p);
     │                                              ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.clm:37:10
- 37 │      need(p);
+    ┌─ not_narrowed.clm:42:10
+ 42 │      need(p);
     │           ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.clm:41:31
- 41 │      if (p) { change(&p); need(p); }
-    │                                ^ expected `Node*`, found `Node*?`
+    ┌─ not_narrowed.clm:48:14
+ 48 │          need(p);
+    │               ^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.clm:45:22
- 45 │      if (global) need(global);
+    ┌─ not_narrowed.clm:53:22
+ 53 │      if (global) need(global);
     │                       ^^^^^^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ not_narrowed.clm:46:22
- 46 │      if (p.next) need(p.next);
+    ┌─ not_narrowed.clm:54:22
+ 54 │      if (p.next) need(p.next);
     │                       ^^^^^^ expected `Node*`, found `Node*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 warning: unnecessary `!`
-    ┌─ not_narrowed.clm:50:5
- 50 │      p!;
+    ┌─ not_narrowed.clm:58:5
+ 58 │      p!;
     │      ^ cannot be null here
     = help: remove the `!`
 warning: unnecessary `??`
-    ┌─ not_narrowed.clm:51:5
- 51 │      p ?? p;
+    ┌─ not_narrowed.clm:59:5
+ 59 │      p ?? p;
     │      ^ cannot be null here
     = help: remove the `??` and what follows it
 warning: unnecessary `!`
-    ┌─ not_narrowed.clm:52:14
- 52 │      if (q) { q!; q ?? p; if (q == nullptr) n = 1; }
-    │               ^ cannot be null here
+    ┌─ not_narrowed.clm:61:9
+ 61 │          q!;
+    │          ^ cannot be null here
     = help: remove the `!`
 warning: unnecessary `??`
-    ┌─ not_narrowed.clm:52:18
- 52 │      if (q) { q!; q ?? p; if (q == nullptr) n = 1; }
-    │                   ^ cannot be null here
+    ┌─ not_narrowed.clm:62:9
+ 62 │          q ?? p;
+    │          ^ cannot be null here
     = help: remove the `??` and what follows it
 warning: comparison is always false
-    ┌─ not_narrowed.clm:52:30
- 52 │      if (q) { q!; q ?? p; if (q == nullptr) n = 1; }
-    │                               ^ cannot be null here
+    ┌─ not_narrowed.clm:63:13
+ 63 │          if (q == nullptr) n = 1;
+    │              ^ cannot be null here
 error: cannot apply `!` to `int`
-    ┌─ not_narrowed.clm:53:5
- 53 │      n!;
+    ┌─ not_narrowed.clm:65:5
+ 65 │      n!;
     │      ^^ expected a pointer that may be null
 error: mismatched types
-    ┌─ not_narrowed.clm:54:18
- 54 │      int m = q ?? 0;
+    ┌─ not_narrowed.clm:66:18
+ 66 │      int m = q ?? 0;
     │                   ^ expected `Node*?`, found `int`
     = help: write the null pointer as `nullptr`
 error: cannot dereference a pointer that may be null
-    ┌─ not_narrowed.clm:55:5
- 55 │      q!.next.value;
+    ┌─ not_narrowed.clm:67:5
+ 67 │      q!.next.value;
     │      ^^^^^^^ `Node*?` may be null
     = help: check it first, as in `if (p)`, or use `p!` if it is never null

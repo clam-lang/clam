@@ -1,4 +1,4 @@
-void use(int n) { }
+void use(int n) {}
 
 void never() {
     int n;
@@ -25,7 +25,10 @@ int at_several(int k) {
 void at_the_end(bool b) {
     int n;
     defer use(n);
-    if (b) { n = 1; return; }
+    if (b) {
+        n = 1;
+        return;
+    }
 }
 
 void in_loop(bool b) {
@@ -40,7 +43,9 @@ void in_loop(bool b) {
 
 int only_on_one_path(bool b) {
     int n;
-    { defer if (b) n = 1; }
+    {
+        defer if (b) n = 1;
+    }
     return n;
 }
 
@@ -53,5 +58,8 @@ void wrong_order() {
 
 void inner(bool b) {
     int n;
-    defer { defer use(n); if (b) n = 1; }
+    defer {
+        defer use(n);
+        if (b) n = 1;
+    }
 }

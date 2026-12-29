@@ -2,14 +2,12 @@
 // Origin: git://git.simple-cc.org/scc tests/scc/execute/0008-dowhilestmt.c
 // Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
 
-int
-main()
-{
-	int x;
+int main() {
+    int x;
 
-	x = 50;
-	do 
-		x = x - 1;
-	while(x);
-	return x;
+    x = 50;
+    do
+        x = x - 1;
+    while (x);
+    return x;
 }

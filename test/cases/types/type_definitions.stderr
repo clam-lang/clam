@@ -52,45 +52,45 @@ error: expected a type
  17 │  f wrong = 1;
     │  ^ not a type
 error: type is defined as itself
-    ┌─ type_definitions.clm:21:14
- 21 │      type A = A*;
+    ┌─ type_definitions.clm:24:14
+ 24 │      type A = A*;
     │               ^ refers to the type being defined
 error: recursive type has infinite size
-    ┌─ type_definitions.clm:22:25
- 22 │      type B = struct { B b; };
+    ┌─ type_definitions.clm:25:25
+ 25 │      type B = struct { B b; };
     │                          ^ recursive without indirection
     = help: use a pointer, `T*` or `T*?`, to break the cycle
 error: the name `C` is declared multiple times
-    ┌─ type_definitions.clm:24:10
- 23 │      type C = struct { C* next; };
+    ┌─ type_definitions.clm:27:10
+ 26 │      type C = struct { C* next; };
     │           - previous declaration of `C` here
- 24 │      type C = int;
+ 27 │      type C = int;
     │           ^ `C` redeclared here
 error: generic types are not implemented yet
-    ┌─ type_definitions.clm:25:12
- 25 │      type D<T> = T;
+    ┌─ type_definitions.clm:28:12
+ 28 │      type D<T> = T;
     │             ^ 
 error: expected a type
-    ┌─ type_definitions.clm:26:5
- 26 │      n x;
+    ┌─ type_definitions.clm:29:5
+ 29 │      n x;
     │      ^ not a type
 error: the name `n` is declared multiple times
-    ┌─ type_definitions.clm:27:10
- 20 │  void g(int n) {
+    ┌─ type_definitions.clm:30:10
+ 23 │  void g(int n) {
     │             - previous declaration of `n` here
     ·  
- 27 │      type n = int;
+ 30 │      type n = int;
     │           ^ `n` redeclared here
 error: expected a type
-    ┌─ type_definitions.clm:28:5
- 28 │      g y;
+    ┌─ type_definitions.clm:31:5
+ 31 │      g y;
     │      ^ not a type
 error: cannot find `P` in this scope
-    ┌─ type_definitions.clm:30:5
- 30 │      P z;
+    ┌─ type_definitions.clm:35:5
+ 35 │      P z;
     │      ^ not found in this scope
 error: mismatched types
-    ┌─ type_definitions.clm:32:32
- 32 │      struct { int a; } second = first;
+    ┌─ type_definitions.clm:37:32
+ 37 │      struct { int a; } second = first;
     │                                 ^^^^^ expected `type_definitions::struct { ... }`, found `type_definitions::struct { ... }`
     = note: each `struct { ... }` is a distinct type

@@ -1,4 +1,4 @@
-void use(int* p) { }
+void use(int* p) {}
 
 int never_checked(int*? p) {
     defer use(p);
@@ -21,7 +21,10 @@ int assigned_later(int*? p, int*? q) {
 int assigned_on_one_path(int*? p, int*? q, bool b) {
     if (!p) return 1;
     defer use(p);
-    if (b) { p = q; return 2; }
+    if (b) {
+        p = q;
+        return 2;
+    }
     return 0;
 }
 
@@ -36,7 +39,9 @@ void in_loop(int*? p, int*? q) {
 
 void cleared_by_defer(int*? p) {
     if (!p) return;
-    { defer p = nullptr; }
+    {
+        defer p = nullptr;
+    }
     use(p);
 }
 

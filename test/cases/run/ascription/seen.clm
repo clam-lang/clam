@@ -8,7 +8,11 @@ module type Shape {
         Line*? next;
         struct { Colour colour; } style;
     };
-    type Figure = enum union { Point dot; Line* line; void none; };
+    type Figure = enum union {
+        Point dot;
+        Line* line;
+        void none;
+    };
     int made;
     int sum(Point p);
     int length(const Line* line);

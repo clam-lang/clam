@@ -94,7 +94,7 @@ error: constant does not fit in `float`
     │                 ^^^^ too large
     = help: use `(float)(...)` to convert it anyway
 error: constant does not fit in `int`
-    ┌─ constant_does_not_fit.clm:26:26
- 26 │      s: switch (n) { case 5000000000: break; default: break; }
-    │                           ^^^^^^^^^^ would become `705032704`
+    ┌─ constant_does_not_fit.clm:27:14
+ 27 │          case 5000000000: break;
+    │               ^^^^^^^^^^ would become `705032704`
     = help: use `(int)(...)` to convert it anyway

@@ -10,7 +10,10 @@ module type Pair {
         Both*? next;
     };
     type Colour = enum { RED, GREEN };
-    type Shape = enum union { Id* round; void empty; };
+    type Shape = enum union {
+        Id* round;
+        void empty;
+    };
     void set(Both both, Colour colour, Shape* shape);
     int count;
 }

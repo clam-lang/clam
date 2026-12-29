@@ -3,13 +3,21 @@ module room = #include "room.h";
 
 int main() {
     struct room::room r = {};
-    int n = size::unit() + room::fill(&r) + room::visit(nullptr)
-        + room::next() + room::half(6) + room::count(1);
+    int n = size::unit()
+        + room::fill(&r)
+        + room::visit(nullptr)
+        + room::next()
+        + room::half(6)
+        + room::count(1);
     auto text = room::text();
     auto first = room::first;
     auto again = room::FIRST;
-    n += room::is_high(room::LOW) + (int)room::how_large()
-        + room::flags(nullptr) + room::either(nullptr) + room::packed(nullptr)
-        + room::both(nullptr) + room::unnamed(nullptr);
+    n += room::is_high(room::LOW)
+        + (int)room::how_large()
+        + room::flags(nullptr)
+        + room::either(nullptr)
+        + room::packed(nullptr)
+        + room::both(nullptr)
+        + room::unnamed(nullptr);
     return n;
 }

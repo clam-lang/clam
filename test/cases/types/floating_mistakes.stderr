@@ -103,33 +103,33 @@ error: mismatched types
     │        ^^^ expected an integer, found `double`
 error: cannot `switch` on a value of type `double`
     ┌─ floating_mistakes.clm:61:12
- 61 │      switch (d) { }
+ 61 │      switch (d) {}
     │             ^^^ expected an integer, a `bool`, an enum, or an enum union
 error: mismatched types
-    ┌─ floating_mistakes.clm:62:23
- 62 │      switch (n) { case 1.0: }
-    │                        ^^^ expected an integer, found `double`
+    ┌─ floating_mistakes.clm:63:14
+ 63 │          case 1.0:
+    │               ^^^ expected an integer, found `double`
 error: cannot assign to a `const` value
-    ┌─ floating_mistakes.clm:65:5
- 65 │      fixed = 2;
+    ┌─ floating_mistakes.clm:67:5
+ 67 │      fixed = 2;
     │      ^^^^^ has type `const double`
 error: cannot assign to a `const` value
-    ┌─ floating_mistakes.clm:66:5
- 66 │      fixed++;
+    ┌─ floating_mistakes.clm:68:5
+ 68 │      fixed++;
     │      ^^^^^ has type `const double`
 error: cannot apply `??` to `double`
-    ┌─ floating_mistakes.clm:67:5
- 67 │      d ?? 1.0;
+    ┌─ floating_mistakes.clm:69:5
+ 69 │      d ?? 1.0;
     │      ^^^^^^^^ expected a pointer that may be null
 error: cannot apply `!` to `double`
-    ┌─ floating_mistakes.clm:68:5
- 68 │      d!;
+    ┌─ floating_mistakes.clm:70:5
+ 70 │      d!;
     │      ^^ expected a pointer that may be null
 error: a braced initializer for `double` is not implemented yet
-    ┌─ floating_mistakes.clm:69:9
- 69 │      d = { 1 };
+    ┌─ floating_mistakes.clm:71:9
+ 71 │      d = { 1 };
     │          ^^^^^ 
 error: missing `return` in a function that returns `double`
-    ┌─ floating_mistakes.clm:73:20
- 73 │  double missing() { }
-    │                     ^ the end of the function can be reached
+    ┌─ floating_mistakes.clm:75:19
+ 75 │  double missing() {}
+    │                    ^ the end of the function can be reached

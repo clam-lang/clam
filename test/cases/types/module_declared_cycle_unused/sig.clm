@@ -1,3 +1,1 @@
-module type S {
-    type Point = struct { int x; };
-}
+module type S { type Point = struct { int x; }; }

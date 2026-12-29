@@ -1,7 +1,11 @@
 module c = #include "<stdio.h>";
 
 type Color = enum { RED, GREEN, BLUE };
-type Shape = enum union { int side; double radius; void none; };
+type Shape = enum union {
+    int side;
+    double radius;
+    void none;
+};
 type Registers = struct {
     unsigned int ready : 1;
     int level : 4;
@@ -21,7 +25,10 @@ int sum(volatile int[] xs) {
     for (size_t i = 0; i < xs.len; i++) total += xs[i];
     return total;
 }
-int parameter(volatile int n) { n += 1; return n; }
+int parameter(volatile int n) {
+    n += 1;
+    return n;
+}
 
 int main() {
     volatile int x = 5;
@@ -61,16 +68,22 @@ int main() {
 
     volatile Color color = GREEN;
     switch (color) {
-        case GREEN: color = BLUE; break;
+        case GREEN:
+            color = BLUE;
+            break;
         default: color = RED;
     }
     volatile Shape shape = { .side = 3 };
     switch (shape) {
-        case .side(*side): *side = 9; break;
+        case .side(*side):
+            *side = 9;
+            break;
         default:
     }
     switch (shape) {
-        case .side(side): c::printf(c"%d %d\n", side, (int)(color == BLUE)); break;
+        case .side(side):
+            c::printf(c"%d %d\n", side, (int)(color == BLUE));
+            break;
         default:
     }
     volatile bool on = x > 0 && ticks != 0;

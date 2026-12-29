@@ -14,7 +14,9 @@ void print(int n) {
 
 int main() {
     int n = 0;
-    do print(n); while (n++ < 2);
+    do
+        print(n);
+    while (n++ < 2);
     do {
         n++;
         if (n % 2 == 0) continue;
@@ -22,6 +24,9 @@ int main() {
         print(n);
     } while (n < 20);
     print(n);
-    do { int once = 50; print(once); } while (false);
+    do {
+        int once = 50;
+        print(once);
+    } while (false);
     return 0;
 }

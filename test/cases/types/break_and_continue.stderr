@@ -7,26 +7,26 @@ error: `continue` outside of a loop
   3 │      continue;
     │      ^^^^^^^^^ no loop to `continue`
 error: `break` outside of a loop or a `switch`
-    ┌─ break_and_continue.clm:4:14
-  4 │      if (n) { break; }
-    │               ^^^^^^ nothing to `break` out of
+    ┌─ break_and_continue.clm:5:9
+  5 │          break;
+    │          ^^^^^^ nothing to `break` out of
 error: `continue` outside of a loop
-    ┌─ break_and_continue.clm:5:26
-  5 │      switch (n) { case 1: continue; }
-    │                           ^^^^^^^^^ no loop to `continue`
+    ┌─ break_and_continue.clm:8:17
+  8 │          case 1: continue;
+    │                  ^^^^^^^^^ no loop to `continue`
 error: cannot find an enclosing label `missing`
-    ┌─ break_and_continue.clm:6:23
-  6 │      while (n) { break missing; continue missing; }
-    │                        ^^^^^^^ no loop or `switch` around this has this label
+    ┌─ break_and_continue.clm:11:15
+ 11 │          break missing;
+    │                ^^^^^^^ no loop or `switch` around this has this label
 error: cannot find an enclosing label `missing`
-    ┌─ break_and_continue.clm:6:41
-  6 │      while (n) { break missing; continue missing; }
-    │                                          ^^^^^^^ no loop or `switch` around this has this label
+    ┌─ break_and_continue.clm:12:18
+ 12 │          continue missing;
+    │                   ^^^^^^^ no loop or `switch` around this has this label
 error: cannot find an enclosing label `first`
-    ┌─ break_and_continue.clm:8:23
-  8 │      while (n) { break first; }
-    │                        ^^^^^ no loop or `switch` around this has this label
+    ┌─ break_and_continue.clm:16:15
+ 16 │          break first;
+    │                ^^^^^ no loop or `switch` around this has this label
 error: `continue` to a labeled `switch`
-    ┌─ break_and_continue.clm:10:38
- 10 │          case 1: while (n) { continue chosen; } break;
-    │                                       ^^^^^^ `chosen` labels a `switch`, not a loop
+    ┌─ break_and_continue.clm:21:26
+ 21 │                  continue chosen;
+    │                           ^^^^^^ `chosen` labels a `switch`, not a loop

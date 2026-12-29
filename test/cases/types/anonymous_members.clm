@@ -2,8 +2,14 @@ type Event = struct { int kind; union { int key; double at; }; int last; };
 type Vec2 = union { struct { float x; float y; }; float[2] at; };
 type Twice = struct { int a; struct { int a; }; };
 type TwiceInside = struct { union { int a; float a; }; int b; };
-type TwiceAcross = struct { struct { int a; }; union { int b; struct { int a; }; }; };
-type Case = enum union { struct { int x; }; int y; };
+type TwiceAcross = struct {
+    struct { int a; };
+    union { int b; struct { int a; }; };
+};
+type Case = enum union {
+    struct { int x; };
+    int y;
+};
 type Itself = struct { struct { Itself i; }; };
 type NoZero = struct { int n; struct { int* p; }; };
 type Fixed = struct { struct { const int f; }; };

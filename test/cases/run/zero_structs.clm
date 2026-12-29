@@ -2,8 +2,14 @@ module c = #include("<stdio.h>", "<sys/stat.h>");
 
 type Color = enum { RED, GREEN };
 type Inner = struct { int a; bool b; double[2] c; };
-type All = struct { Inner inner; int*? p; Color color; int(int)*? f; Inner[2] many; };
-type Empty = struct { };
+type All = struct {
+    Inner inner;
+    int*? p;
+    Color color;
+    int(int)*? f;
+    Inner[2] many;
+};
+type Empty = struct {};
 
 All global = {};
 Inner[2] globals = {};
@@ -13,8 +19,19 @@ All made() { return {}; }
 
 int main() {
     All x = {};
-    c::printf(c"%d %d %g %d\n", x.inner.a, (int)x.inner.b, x.inner.c[1], x.many[1].a);
-    c::printf(c"%d %d %d\n", (int)(x.p == nullptr), (int)(x.color == RED), (int)(x.f == nullptr));
+    c::printf(
+        c"%d %d %g %d\n",
+        x.inner.a,
+        (int)x.inner.b,
+        x.inner.c[1],
+        x.many[1].a
+    );
+    c::printf(
+        c"%d %d %d\n",
+        (int)(x.p == nullptr),
+        (int)(x.color == RED),
+        (int)(x.f == nullptr)
+    );
     x.many[1].a = 7;
     x = {};
     c::printf(c"%d %d %d\n", x.many[1].a, global.many[0].a, globals[1].a);

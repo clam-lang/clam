@@ -1,168 +1,170 @@
 error: missing elements in initializer of `int[3]`
-    ┌─ designated_elements.clm:16:20
- 16 │  int[3] only_last = { [2] = 1 };
+    ┌─ designated_elements.clm:19:20
+ 19 │  int[3] only_last = { [2] = 1 };
     │                     ^^^^^^^^^^^ missing `[0]` to `[1]`
     = help: use `{}` to make every element zero
 error: missing elements in initializer of `int[3]`
-    ┌─ designated_elements.clm:17:23
- 17 │  int[3] none_between = { [0] = 1, [2] = 1 };
+    ┌─ designated_elements.clm:20:23
+ 20 │  int[3] none_between = { [0] = 1, [2] = 1 };
     │                        ^^^^^^^^^^^^^^^^^^^^ missing `[1]`
     = help: use `{}` to make every element zero
 error: missing elements in initializer of `int[3]`
-    ┌─ designated_elements.clm:18:21
- 18 │  int[3] none_after = { [1] = 1 };
+    ┌─ designated_elements.clm:21:21
+ 21 │  int[3] none_after = { [1] = 1 };
     │                      ^^^^^^^^^^^ missing `[0]` and `[2]`
     = help: use `{}` to make every element zero
 error: missing elements in initializer of `int[100000]`
-    ┌─ designated_elements.clm:19:23
- 19 │  int[100000] distant = { [5] = 1, [50000] = 1 };
+    ┌─ designated_elements.clm:22:23
+ 22 │  int[100000] distant = { [5] = 1, [50000] = 1 };
     │                        ^^^^^^^^^^^^^^^^^^^^^^^^ missing `[0]` to `[4]`, `[6]` to `[49999]`, and `[50001]` to `[99999]`
     = help: use `{}` to make every element zero
 error: missing elements in initializer of `int[12]`
-    ┌─ designated_elements.clm:20:24
- 19 │    int[100000] distant = { [5] = 1, [50000] = 1 };
- 20 │    int[12] every_second = {
+    ┌─ designated_elements.clm:23:24
+ 22 │    int[100000] distant = { [5] = 1, [50000] = 1 };
+ 23 │    int[12] every_second = {
     │ ╭─────────────────────────^
- 21 │ │      [1] = 1, [3] = 1, [5] = 1, [7] = 1, [9] = 1, [11] = 1,
- 22 │ │  };
+ 24 │ │      [1] = 1,
+    · │  
+ 29 │ │      [11] = 1,
+ 30 │ │  };
     │ ╰──^ missing `[0]`, `[2]`, `[4]`, `[6]`, `[8]`, and others
- 23 │    int*[2] no_zero = { [1] = nullptr };
+ 31 │    int*[2] no_zero = { [1] = nullptr };
     = help: use `{}` to make every element zero
 error: missing elements in initializer of `int*[2]`
-    ┌─ designated_elements.clm:23:19
- 23 │  int*[2] no_zero = { [1] = nullptr };
+    ┌─ designated_elements.clm:31:19
+ 31 │  int*[2] no_zero = { [1] = nullptr };
     │                    ^^^^^^^^^^^^^^^^^ missing `[0]`
 error: mismatched types
-    ┌─ designated_elements.clm:23:27
- 23 │  int*[2] no_zero = { [1] = nullptr };
+    ┌─ designated_elements.clm:31:27
+ 31 │  int*[2] no_zero = { [1] = nullptr };
     │                            ^^^^^^^ expected `int*`, found `nullptr_t`
     = note: only a `T*?` can be null
 error: missing elements in initializer of `int[3]`
-    ┌─ designated_elements.clm:24:26
- 24 │  int[*] counted_missing = { [2] = 1 };
+    ┌─ designated_elements.clm:32:26
+ 32 │  int[*] counted_missing = { [2] = 1 };
     │                           ^^^^^^^^^^^ missing `[0]` to `[1]`
     = help: use `{}` to make every element zero
 error: missing elements in initializer of `int[]`
-    ┌─ designated_elements.clm:25:23
- 25 │  int[] slice_missing = { [2] = 1, [0] = 1 };
+    ┌─ designated_elements.clm:33:23
+ 33 │  int[] slice_missing = { [2] = 1, [0] = 1 };
     │                        ^^^^^^^^^^^^^^^^^^^^ missing `[1]`
 error: missing elements in initializer of `int[3]`
-    ┌─ designated_elements.clm:26:20
- 26 │  A inside = { .xs = { [1] = 1 }, .p = nullptr };
+    ┌─ designated_elements.clm:34:20
+ 34 │  A inside = { .xs = { [1] = 1 }, .p = nullptr };
     │                     ^^^^^^^^^^^ missing `[0]` and `[2]`
     = help: use `{}` to make every element zero
 error: mismatched types
-    ┌─ designated_elements.clm:26:38
- 26 │  A inside = { .xs = { [1] = 1 }, .p = nullptr };
+    ┌─ designated_elements.clm:34:38
+ 34 │  A inside = { .xs = { [1] = 1 }, .p = nullptr };
     │                                       ^^^^^^^ expected `int*`, found `nullptr_t`
     = note: only a `T*?` can be null
 error: giving an element a second value is not implemented yet
-    ┌─ designated_elements.clm:28:27
- 28 │  int[2] twice = { [0] = 1, [0] = 2, 3 };
+    ┌─ designated_elements.clm:36:27
+ 36 │  int[2] twice = { [0] = 1, [0] = 2, 3 };
     │                            ^^^^^^^ 
 error: giving an element a second value is not implemented yet
-    ┌─ designated_elements.clm:29:45
- 29 │  int[2] twice_going_on = { [1] = 1, [0] = 2, 3 };
+    ┌─ designated_elements.clm:37:45
+ 37 │  int[2] twice_going_on = { [1] = 1, [0] = 2, 3 };
     │                                              ^ 
 error: index out of bounds of `int[2]`
-    ┌─ designated_elements.clm:30:24
- 30 │  int[2] past = { 1, 2, [2] = 3 };
+    ┌─ designated_elements.clm:38:24
+ 38 │  int[2] past = { 1, 2, [2] = 3 };
     │                         ^ no such element
 error: index out of bounds of `int[2]`
-    ┌─ designated_elements.clm:31:22
- 31 │  int[2] negative = { [-1] = 1, 2 };
+    ┌─ designated_elements.clm:39:22
+ 39 │  int[2] negative = { [-1] = 1, 2 };
     │                       ^^ no such element
 error: too many values for `int[2]`
-    ┌─ designated_elements.clm:32:35
- 32 │  int[2] after_last = { 1, [1] = 2, 3 };
+    ┌─ designated_elements.clm:40:35
+ 40 │  int[2] after_last = { 1, [1] = 2, 3 };
     │                                    ^ no element left for this value
 error: index out of bounds of `int[1]`
-    ┌─ designated_elements.clm:33:30
- 33 │  int[*] counted_negative = { [-1] = 1 };
+    ┌─ designated_elements.clm:41:30
+ 41 │  int[*] counted_negative = { [-1] = 1 };
     │                               ^^ no such element
 error: a name in a designator of a `T[*]` is not implemented yet
-    ┌─ designated_elements.clm:34:26
- 34 │  int[*] counted_name = { [green] = 1 };
+    ┌─ designated_elements.clm:42:26
+ 42 │  int[*] counted_name = { [green] = 1 };
     │                           ^^^^^ 
 error: type is too large
-    ┌─ designated_elements.clm:35:19
- 35 │  int[*] too_long = { [1L << 62] = 1 };
+    ┌─ designated_elements.clm:43:19
+ 43 │  int[*] too_long = { [1L << 62] = 1 };
     │                    ^^^^^^^^^^^^^^^^^^ too many elements
     = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger
 error: index out of bounds of `int[]`
-    ┌─ designated_elements.clm:36:27
- 36 │  int[] slice_negative = { [-1] = 1 };
+    ┌─ designated_elements.clm:44:27
+ 44 │  int[] slice_negative = { [-1] = 1 };
     │                            ^^ no such element
 error: giving an element a second value is not implemented yet
-    ┌─ designated_elements.clm:37:26
- 37 │  int[] slice_twice = { 1, [0] = 2 };
+    ┌─ designated_elements.clm:45:26
+ 45 │  int[] slice_twice = { 1, [0] = 2 };
     │                           ^^^^^^^ 
 error: attempt to use a non-constant value in the index of a designator
-    ┌─ designated_elements.clm:39:26
- 39 │  int[2] not_constant = { [count] = 1, [0] = 1 };
+    ┌─ designated_elements.clm:47:26
+ 47 │  int[2] not_constant = { [count] = 1, [0] = 1 };
     │                           ^^^^^ non-constant value
 error: evaluation of the index of a designator failed
-    ┌─ designated_elements.clm:40:19
- 40 │  int[2] fails = { [1 / 0] = 1, 2 };
+    ┌─ designated_elements.clm:48:19
+ 48 │  int[2] fails = { [1 / 0] = 1, 2 };
     │                    ^^^^^ this divides by zero
 error: mismatched types
-    ┌─ designated_elements.clm:41:22
- 41 │  int[2] floating = { [1.0] = 1, 2 };
+    ┌─ designated_elements.clm:49:22
+ 49 │  int[2] floating = { [1.0] = 1, 2 };
     │                       ^^^ expected an integer, found `double`
 error: cannot find `missing` in this scope
-    ┌─ designated_elements.clm:42:21
- 42 │  int[2] unknown = { [missing] = 1, 2 };
+    ┌─ designated_elements.clm:50:21
+ 50 │  int[2] unknown = { [missing] = 1, 2 };
     │                      ^^^^^^^ not found in this scope
 error: mismatched types
-    ┌─ designated_elements.clm:43:30
- 43 │  int[2] wrong_value = { [1] = nullptr, [0] = also_missing };
+    ┌─ designated_elements.clm:51:30
+ 51 │  int[2] wrong_value = { [1] = nullptr, [0] = also_missing };
     │                               ^^^^^^^ expected `int`, found `nullptr_t`
 error: cannot find `also_missing` in this scope
-    ┌─ designated_elements.clm:43:45
- 43 │  int[2] wrong_value = { [1] = nullptr, [0] = also_missing };
+    ┌─ designated_elements.clm:51:45
+ 51 │  int[2] wrong_value = { [1] = nullptr, [0] = also_missing };
     │                                              ^^^^^^^^^^^^ not found in this scope
 error: mismatched types
-    ┌─ designated_elements.clm:44:24
- 44 │  int[2] enumerator = { [red] = 1, 2 };
+    ┌─ designated_elements.clm:52:24
+ 52 │  int[2] enumerator = { [red] = 1, 2 };
     │                         ^^^ expected an integer, found `Color`
 error: leaving out inner braces is not implemented yet
-    ┌─ designated_elements.clm:46:23
- 46 │  S[1] inner_braces = { [0] = 1 };
+    ┌─ designated_elements.clm:54:23
+ 54 │  S[1] inner_braces = { [0] = 1 };
     │                        ^^^^^^^ 
 error: designator of an element in initializer of `P`
-    ┌─ designated_elements.clm:48:23
- 48 │  P index_of_struct = { [0] = 1, 2 };
+    ┌─ designated_elements.clm:56:23
+ 56 │  P index_of_struct = { [0] = 1, 2 };
     │                        ^^^ not an array
 error: designator of a member in initializer of `P[1]`
-    ┌─ designated_elements.clm:49:26
- 49 │  P[1] member_of_array = { .x = 1 };
+    ┌─ designated_elements.clm:57:26
+ 57 │  P[1] member_of_array = { .x = 1 };
     │                           ^^ not a struct or a union
 error: designator of a member in initializer of `int[1]`
-    ┌─ designated_elements.clm:50:27
- 50 │  int[*] member_counted = { .x = 1 };
+    ┌─ designated_elements.clm:58:27
+ 58 │  int[*] member_counted = { .x = 1 };
     │                            ^^ not a struct or a union
 error: designator of a member in initializer of `int[]`
-    ┌─ designated_elements.clm:51:27
- 51 │  int[] member_of_slice = { .len = 1 };
+    ┌─ designated_elements.clm:59:27
+ 59 │  int[] member_of_slice = { .len = 1 };
     │                            ^^^^ not a struct or a union
 error: designator of an element in initializer of `S`
-    ┌─ designated_elements.clm:52:21
- 52 │  S case_by_index = { [0] = 1 };
+    ┌─ designated_elements.clm:60:21
+ 60 │  S case_by_index = { [0] = 1 };
     │                      ^^^ not an array
 error: attempt to use a non-constant value in the index of a designator
-    ┌─ designated_elements.clm:55:19
- 55 │      int[2] a = { [n] = 1, 2 };
+    ┌─ designated_elements.clm:63:19
+ 63 │      int[2] a = { [n] = 1, 2 };
     │                    ^ non-constant value
 error: a name in a designator of a `T[*]` is not implemented yet
-    ┌─ designated_elements.clm:57:19
- 57 │      int[*] c = { [n] = 1 };
+    ┌─ designated_elements.clm:65:19
+ 65 │      int[*] c = { [n] = 1 };
     │                    ^ 
 error: missing elements in initializer of `int[2]`
-    ┌─ designated_elements.clm:58:9
- 58 │      a = { [1] = 1 };
+    ┌─ designated_elements.clm:66:9
+ 66 │      a = { [1] = 1 };
     │          ^^^^^^^^^^^ missing `[0]`
     = help: use `{}` to make every element zero
 error: mismatched types
-    ┌─ designated_elements.clm:59:30
- 59 │      (int[2]){ [1] = 1, [0] = nullptr };
+    ┌─ designated_elements.clm:67:30
+ 67 │      (int[2]){ [1] = 1, [0] = nullptr };
     │                               ^^^^^^^ expected `int`, found `nullptr_t`

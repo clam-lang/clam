@@ -1,6 +1,10 @@
 module c = #include("<stdio.h>", "<string.h>", "<stdlib.h>");
 
-type Buffer = struct { int* restrict data; int*? restrict next; void* restrict any; };
+type Buffer = struct {
+    int* restrict data;
+    int*? restrict next;
+    void* restrict any;
+};
 type Pointer = int*;
 type Add = void(size_t, int* restrict, const int* restrict);
 

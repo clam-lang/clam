@@ -4,9 +4,7 @@
 
 module stdio = #include "<stdio.h>";
 
-int
-main()
-{
-	stdio::printf(c"hello world\n");
-	return 0;
+int main() {
+    stdio::printf(c"hello world\n");
+    return 0;
 }

@@ -103,10 +103,10 @@ error: `return;` in a function that returns `P`
  37 │  P no_value() { return; }
     │                 ^^^^^^^ missing a value
 error: cannot assign to this expression
-    ┌─ structs.clm:38:16
- 38 │  int member() { get().x = 1; return get().x; }
-    │                 ^^^^^^^ not assignable
+    ┌─ structs.clm:39:5
+ 39 │      get().x = 1;
+    │      ^^^^^^^ not assignable
 error: cannot take the address of this expression
-    ┌─ structs.clm:39:24
- 39 │  P* address() { return &get(); }
+    ┌─ structs.clm:42:24
+ 42 │  P* address() { return &get(); }
     │                         ^^^^^ has no address

@@ -30,14 +30,14 @@ error: the name `TWICE` is declared multiple times
     │                    │
     │                    previous declaration of `TWICE` here
 error: cannot find `INNER` in this scope
-    ┌─ enum_names.clm:9:9
-  9 │      x = INNER;
+    ┌─ enum_names.clm:11:9
+ 11 │      x = INNER;
     │          ^^^^^ not found in this scope
 error: cannot find module `Color` in this scope
-    ┌─ enum_names.clm:11:9
- 11 │      x = Color::RED;
+    ┌─ enum_names.clm:13:9
+ 13 │      x = Color::RED;
     │          ^^^^^ not found in this scope
 error: expected a type
-    ┌─ enum_names.clm:12:5
- 12 │      RED r;
+    ┌─ enum_names.clm:14:5
+ 14 │      RED r;
     │      ^^^ not a type

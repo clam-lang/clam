@@ -58,8 +58,10 @@ void f(int n, long l, float x, double d, bool b, int* p) {
     d[0];
     p[d];
     p[1.0];
-    switch (d) { }
-    switch (n) { case 1.0: }
+    switch (d) {}
+    switch (n) {
+        case 1.0:
+    }
     f(1.0, 1, 1, 1, true, p);
     const double fixed = 1;
     fixed = 2;
@@ -70,4 +72,4 @@ void f(int n, long l, float x, double d, bool b, int* p) {
 }
 
 int result() { return 0.0; }
-double missing() { }
+double missing() {}

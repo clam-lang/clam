@@ -23,7 +23,10 @@ void* untyped = &both;
 
 void add(int* n, int by) { *n += by; }
 Pair* pick(Pair* a, Pair* b, bool first) { return first ? a : b; }
-int is_null(void*? p) { if (p) return 0; return 1; }
+int is_null(void*? p) {
+    if (p) return 0;
+    return 1;
+}
 
 int main() {
     int n = 1;
@@ -71,7 +74,10 @@ int main() {
     Node*? none = nullptr;
     none = &first;
     if (none != &first) print(205);
-    while (none) { none = nullptr; print(206); }
+    while (none) {
+        none = nullptr;
+        print(206);
+    }
     void* raw = &n;
     if (raw == p) print(207);
     auto null = nullptr;

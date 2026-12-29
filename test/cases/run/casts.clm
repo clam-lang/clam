@@ -3,7 +3,10 @@ module c = #include "<stdio.h>";
 type Pair = struct { int first; int second; };
 
 int calls = 0;
-int called() { calls++; return calls; }
+int called() {
+    calls++;
+    return calls;
+}
 
 int main() {
     Pair pair = { 1, 2 };

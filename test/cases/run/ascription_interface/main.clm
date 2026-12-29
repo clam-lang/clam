@@ -4,6 +4,10 @@ module stdio = #include "<stdio.h>";
 int main() {
     lib::owns::Item* item = lib::owns::make();
     lib::Own* own = item;
-    stdio::printf(c"%d %d\n", lib::value(own), lib::hides::take(lib::hides::make()));
+    stdio::printf(
+        c"%d %d\n",
+        lib::value(own),
+        lib::hides::take(lib::hides::make())
+    );
     return 0;
 }

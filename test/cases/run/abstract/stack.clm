@@ -6,8 +6,14 @@ Code number = 42;
 View view = { &only, 2 };
 
 Ref shared() { return &only; }
-void push(Stack* s, int value) { s.items[s.count] = value; s.count++; }
-int pop(Ref s) { s.count--; return s.items[s.count]; }
+void push(Stack* s, int value) {
+    s.items[s.count] = value;
+    s.count++;
+}
+int pop(Ref s) {
+    s.count--;
+    return s.items[s.count];
+}
 int sum(const Stack* s) {
     int total = 0;
     for (int i = 0; i < s.count; i++) total += s.items[i];
@@ -17,6 +23,9 @@ int peek(const Stack* s) {
     Stack copy = *s;
     return copy.items[copy.count - 1];
 }
-Code* code() { number = same(number) + 1; return &number; }
+Code* code() {
+    number = same(number) + 1;
+    return &number;
+}
 const int* raw(Code* c) { return c; }
 Code same(Code c) { return c; }

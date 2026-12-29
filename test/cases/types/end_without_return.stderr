@@ -7,30 +7,30 @@ error: missing `return` in a function that returns `int`
   5 │  }
     │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `int`
-    ┌─ end_without_return.clm:9:1
-  9 │  }
+    ┌─ end_without_return.clm:12:1
+ 12 │  }
     │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `int`
-    ┌─ end_without_return.clm:13:1
- 13 │  }
+    ┌─ end_without_return.clm:16:1
+ 16 │  }
     │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `int`
-    ┌─ end_without_return.clm:18:1
- 18 │  }
+    ┌─ end_without_return.clm:21:1
+ 21 │  }
     │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `int`
-    ┌─ end_without_return.clm:22:1
- 22 │  }
+    ┌─ end_without_return.clm:25:1
+ 25 │  }
     │  ^ the end of the function can be reached
 error: missing `return` in a function that returns `bool`
-    ┌─ end_without_return.clm:26:1
- 26 │  }
+    ┌─ end_without_return.clm:29:1
+ 29 │  }
     │  ^ the end of the function can be reached
 error: this operation will fail at run time
-    ┌─ end_without_return.clm:29:14
- 29 │      while (1 / 0) {}
+    ┌─ end_without_return.clm:32:14
+ 32 │      while (1 / 0) {}
     │               ^ this divides by zero
 error: missing `return` in a function that returns `int`
-    ┌─ end_without_return.clm:30:1
- 30 │  }
+    ┌─ end_without_return.clm:33:1
+ 33 │  }
     │  ^ the end of the function can be reached

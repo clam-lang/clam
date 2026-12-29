@@ -5,7 +5,10 @@ int one_branch(int n) {
 }
 
 int neither(int n) {
-    if (n) n = 1; else return 2;
+    if (n)
+        n = 1;
+    else
+        return 2;
 }
 
 int looped(int n) {

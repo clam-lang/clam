@@ -6,12 +6,29 @@ type Pair = struct { int a; int b; };
 
 int global = 1;
 
-int local() { int n = 1; defer n = 5; return n; }
-int computed() { int n = 1; defer n = 5; return n * 2 + 1; }
-int from_global() { defer global++; return global; }
-int constant() { defer global++; return 9; }
+int local() {
+    int n = 1;
+    defer n = 5;
+    return n;
+}
+int computed() {
+    int n = 1;
+    defer n = 5;
+    return n * 2 + 1;
+}
+int from_global() {
+    defer global++;
+    return global;
+}
+int constant() {
+    defer global++;
+    return 9;
+}
 int next() { return ++global; }
-int called() { defer global = 0; return next(); }
+int called() {
+    defer global = 0;
+    return next();
+}
 
 Pair whole() {
     Pair p = { 1, 2 };
@@ -19,9 +36,19 @@ Pair whole() {
     return p;
 }
 
-int through(int* p) { defer *p = 0; return *p; }
-double converted() { int n = 3; defer n = 0; return n; }
-bool condition(int* p) { defer p[0] = 0; return p[0] > 0 && p[0] < 10; }
+int through(int* p) {
+    defer *p = 0;
+    return *p;
+}
+double converted() {
+    int n = 3;
+    defer n = 0;
+    return n;
+}
+bool condition(int* p) {
+    defer p[0] = 0;
+    return p[0] > 0 && p[0] < 10;
+}
 
 int* pointer(int* p) {
     int* q = p;
@@ -35,7 +62,10 @@ int[] slice(int[] xs) {
     return ys;
 }
 
-void nothing() { defer say(c"void\n"); return; }
+void nothing() {
+    defer say(c"void\n");
+    return;
+}
 
 int several(int n) {
     int sum = 0;

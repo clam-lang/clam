@@ -9,8 +9,13 @@ void take(int* p) {}
 void take_all(int[] xs) {}
 void take_any(void* p) {}
 
-void f(volatile int* p, const volatile int* cp, volatile int[] xs, int** pp,
-       int*? volatile maybe) {
+void f(
+    volatile int* p,
+    const volatile int* cp,
+    volatile int[] xs,
+    int** pp,
+    int*? volatile maybe
+) {
     int x = 1;
     int* a = p;
     a = &shared.x;
@@ -30,7 +35,9 @@ void f(volatile int* p, const volatile int* cp, volatile int[] xs, int** pp,
 
     if (maybe != nullptr) x = *maybe;
     if (maybe) x = *maybe;
-    while (volatile int*? q = p) { x = *q; }
+    while (volatile int*? q = p) {
+        x = *q;
+    }
 
     volatile int unset;
     x = unset;

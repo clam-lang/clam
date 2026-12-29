@@ -3,7 +3,10 @@ module c = #include "<stdio.h>";
 type Shape = struct { int size; int[4] sides; };
 
 Shape only = { 0, {} };
-Shape* make(int size) { only.size = size; return &only; }
+Shape* make(int size) {
+    only.size = size;
+    return &only;
+}
 int scale(Shape* s, int by) { return s.size * by; }
 void show(Shape s) { c::printf(c"shape %d\n", s.size); }
 void(Shape)* shower() { return show; }

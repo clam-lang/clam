@@ -1,5 +1,5 @@
 module other = #include "other";
-module type Inner { }
+module type Inner {}
 type Id = int;
 type Point = struct { int x; long y; };
 type Fewer = struct { int x; };

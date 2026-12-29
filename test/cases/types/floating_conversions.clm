@@ -4,7 +4,16 @@ unsigned negative = (unsigned)-1.0;
 long infinite = (long)(1 / 0.0);
 long nothing = (long)(0.0 / 0.0);
 
-void f(int n, unsigned u, long l, int16_t s, float x, double d, bool b, int* p) {
+void f(
+    int n,
+    unsigned u,
+    long l,
+    int16_t s,
+    float x,
+    double d,
+    bool b,
+    int* p
+) {
     (double)n;
     (double)u;
     (double)x;

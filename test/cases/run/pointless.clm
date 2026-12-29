@@ -8,7 +8,12 @@ bool always(unsigned char x) { return x <= 255 && x >= 0; }
 bool same(int x) { return x == x; }
 bool inexact(float x) { return x == 0.1; }
 bool complement(unsigned char x) { return ~x == 255; }
-int choose(int x) { switch (x > 0) { case 1: return 1; default: return 2; } }
+int choose(int x) {
+    switch (x > 0) {
+        case 1: return 1;
+        default: return 2;
+    }
+}
 
 int main() {
     putchar(never(1) || inexact(0.1f) || complement(0) ? 'n' : 'y');

@@ -24,7 +24,13 @@ int main() {
     int[] slice = three;
     stdio::printf(c"%d %d %d\n", named == utf32, (int)slice.len, pair[1]);
     stdio::printf(c"%d %d %d\n", (int)ACUTE, (int)AFTER_ACUTE, (int)FACE);
-    stdio::printf(c"%d %d %d %d\n", kind(U'a'), kind(utf16), kind(utf32), kind(u'b'));
+    stdio::printf(
+        c"%d %d %d %d\n",
+        kind(U'a'),
+        kind(utf16),
+        kind(utf32),
+        kind(u'b')
+    );
     auto local = u'a';
     local += 65536 - u'a';
     stdio::printf(c"%d\n", local);

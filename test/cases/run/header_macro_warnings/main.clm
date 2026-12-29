@@ -8,7 +8,13 @@ int main() {
     auto zero = own::MISSING_BRACES;
     auto twice = own::SET_TWICE;
     own::PLACE.z += 4;
-    io::printf(c"%u %d %d %d %d\n", four, zero.y, twice.inner.x, twice.y,
-        own::PLACE.z);
+    io::printf(
+        c"%u %d %d %d %d\n",
+        four,
+        zero.y,
+        twice.inner.x,
+        twice.y,
+        own::PLACE.z
+    );
     return 0;
 }

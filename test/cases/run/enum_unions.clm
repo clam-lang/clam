@@ -1,13 +1,23 @@
 module stdio = #include "<stdio.h>";
 
 type Size = struct { int w; int h; };
-type Shape = enum union { float circle; Size rect; void empty; };
-type Small = enum union : unsigned char { int a, b; char[3] text; };
+type Shape = enum union {
+    float circle;
+    Size rect;
+    void empty;
+};
+type Small = enum union : unsigned char {
+    int a, b;
+    char[3] text;
+};
 type Tree = enum union {
     int leaf;
     struct { Tree* left; Tree* right; } node;
 };
-type Flag = enum union { void on; void off; };
+type Flag = enum union {
+    void on;
+    void off;
+};
 
 Shape global = { .rect = { 4, 5 } };
 Shape none = { .empty = {} };
@@ -41,7 +51,9 @@ int main() {
 
     s = { .rect = { 2, 3 } };
     switch (s) {
-        case .rect(*r): r.w = 10; break;
+        case .rect(*r):
+            r.w = 10;
+            break;
         case .circle:
         case .empty:
     }
@@ -64,14 +76,20 @@ int main() {
     int i = 0;
     while (i < 2) {
         switch (table[i++]) {
-            case .a(x): stdio::printf(c"a %d %d\n", x, i); break;
-            case .b(x): stdio::printf(c"b %d %d\n", x, i); break;
+            case .a(x):
+                stdio::printf(c"a %d %d\n", x, i);
+                break;
+            case .b(x):
+                stdio::printf(c"b %d %d\n", x, i);
+                break;
             case .text(x): stdio::printf(c"%c %d\n", x[2], i);
         }
     }
 
     switch ((Shape){ .circle = 1.5 }) {
-        case .circle(r): stdio::printf(c"%g\n", r); break;
+        case .circle(r):
+            stdio::printf(c"%g\n", r);
+            break;
         default:
     }
     switch (Shape made = global) {
@@ -84,11 +102,15 @@ int main() {
 
     int empty = 1;
     switch (none) {
-        case .empty: stdio::printf(c"%d\n", empty); break;
+        case .empty:
+            stdio::printf(c"%d\n", empty);
+            break;
         default:
     }
     switch (flip(flip({ .on = {} }))) {
-        case .on: stdio::puts(c"on"); break;
+        case .on:
+            stdio::puts(c"on");
+            break;
         case .off: stdio::puts(c"off");
     }
     return 0;

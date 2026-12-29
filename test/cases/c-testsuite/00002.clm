@@ -2,8 +2,4 @@
 // Origin: git://git.simple-cc.org/scc tests/scc/execute/0002-expr.c
 // Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
 
-int
-main()
-{
-	return 3-3;
-}
+int main() { return 3 - 3; }

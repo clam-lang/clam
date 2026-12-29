@@ -305,18 +305,18 @@ error: casting `void*` to `int(int)*` is invalid
     │      ^^^^^ invalid cast
 error: cannot `switch` on a value of type `int(int)*`
     ┌─ function_pointers.clm:73:12
- 73 │      switch (p) { case 1: }
+ 73 │      switch (p) {
     │             ^^^ expected an integer, a `bool`, an enum, or an enum union
 error: mismatched types
-    ┌─ function_pointers.clm:75:9
- 75 │      a = f;
+    ┌─ function_pointers.clm:77:9
+ 77 │      a = f;
     │          ^ expected `void()*`, found `int(int)*`
 error: cannot use a function type by value
-    ┌─ function_pointers.clm:76:5
- 76 │      F local;
+    ┌─ function_pointers.clm:78:5
+ 78 │      F local;
     │      ^ not a pointer
     = help: use a pointer to the function: `int(int)*`
 error: used variable `unset` is possibly uninitialized
-    ┌─ function_pointers.clm:78:5
- 78 │      unset(1);
+    ┌─ function_pointers.clm:80:5
+ 80 │      unset(1);
     │      ^^^^^ `unset` used here but it is possibly uninitialized

@@ -1,2 +1,2 @@
-module type Deep { }
+module type Deep {}
 int f() { return 1; }

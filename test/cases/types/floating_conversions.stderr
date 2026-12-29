@@ -15,18 +15,18 @@ error: evaluation of the initializer of a module-level variable failed
   5 │  long nothing = (long)(0.0 / 0.0);
     │                 ^^^^^^^^^^^^^^^^^ this does not fit in the type it is converted to
 error: casting `int*` to `double` is invalid
-    ┌─ floating_conversions.clm:26:5
- 26 │      (double)p;
+    ┌─ floating_conversions.clm:35:5
+ 35 │      (double)p;
     │      ^^^^^^^^^ invalid cast
 error: casting `double` to `int*` is invalid
-    ┌─ floating_conversions.clm:27:5
- 27 │      (int*)d;
+    ┌─ floating_conversions.clm:36:5
+ 36 │      (int*)d;
     │      ^^^^^^^ invalid cast
 error: this operation will fail at run time
-    ┌─ floating_conversions.clm:29:5
- 29 │      (int)1e10;
+    ┌─ floating_conversions.clm:38:5
+ 38 │      (int)1e10;
     │      ^ this does not fit in the type it is converted to
 error: this operation will fail at run time
-    ┌─ floating_conversions.clm:30:5
- 30 │      (unsigned)-1.0;
+    ┌─ floating_conversions.clm:39:5
+ 39 │      (unsigned)-1.0;
     │      ^ this does not fit in the type it is converted to

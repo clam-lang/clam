@@ -1,6 +1,13 @@
-void rejected(int*?* p, int*?*? maybe, int*?** deep, int*?[4]* array,
-              int*?[]* slices, void*?* untyped, const int*?* fixed,
-              void(int)*?* handlers) {
+void rejected(
+    int*?* p,
+    int*?*? maybe,
+    int*?** deep,
+    int*?[4]* array,
+    int*?[]* slices,
+    void*?* untyped,
+    const int*?* fixed,
+    void(int)*?* handlers
+) {
     (int**)p;
     (int**?)p;
     (char**)p;
@@ -13,8 +20,14 @@ void rejected(int*?* p, int*?*? maybe, int*?** deep, int*?[4]* array,
     (void(int)**)handlers;
 }
 
-void accepted(int*?* p, int** never, int*?*? maybe, const int*?* fixed,
-              int(int*?)* takes, int*?(int)* gives) {
+void accepted(
+    int*?* p,
+    int** never,
+    int*?*? maybe,
+    const int*?* fixed,
+    int(int*?)* takes,
+    int*?(int)* gives
+) {
     (char*?*)p;
     (int*?*?)p;
     (int*?*)fixed;

@@ -33,9 +33,15 @@ int main() {
     int i = 0;
     while (i++ < 3) {
         int j = 0;
-        while (j < i) { print(i * 10 + j); ++j; }
+        while (j < i) {
+            print(i * 10 + j);
+            ++j;
+        }
     }
     print(first_square_above(50));
-    if (int n = first_square_above(3); n == 4) print(n); else print(-n);
+    if (int n = first_square_above(3); n == 4)
+        print(n);
+    else
+        print(-n);
     return 0;
 }
