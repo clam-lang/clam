@@ -1,0 +1,4 @@
+module type Shape { type Q; }
+
+module s : Shape;
+extern int fill(s::Q q);

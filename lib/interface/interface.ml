@@ -400,27 +400,36 @@ let passes_to_c structs symbol value =
   in
   List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty)) passed
 
-(* Reports an abstract type of the interface that [decl] defines as an array, if
-   a C function takes or returns it by value, of the interface or of a module that
-   is included:
+(* Reports an abstract type of the interface that this file defines at [span] as an
+   array, if a C function takes or returns it by value, of the interface or of a
+   module that is included:
 
      buffer.clmi    type Buffer;
                     extern void fill(Buffer buffer);
      buffer.clm     type Buffer = int[4];                 error: C passes none
 
    The interface alone does not show that `Buffer` is an array. *)
-let check_passed_to_c types known decl =
-  match
-    (declared_symbol types.module_ (Type_def.name decl), Type_def.ty decl)
-  with
-  | Some ({ symbol; kind = Type; _ }, _), Some written -> (
-      let is_passed _ = passes_to_c known.structs symbol in
-      match (settled types symbol, span written) with
-      | { ty = Array _ as ty; _ }, Some span
-        when Symbol.Map.exists is_passed known.values ->
-          Diagnostics.report types.diagnostics (array_in_c span ty)
-      | _ -> ())
+let check_passed_to_c types known (symbol, span) =
+  let is_passed _ = passes_to_c known.structs symbol in
+  match (settled types symbol).ty with
+  | Array _ as ty when Symbol.Map.exists is_passed known.values ->
+      Diagnostics.report types.diagnostics (array_in_c span ty)
   | _ -> ()
+
+(* The types that the declarations of this file define, each with its place. *)
+let defined_types types =
+  List.filter_map (function
+    | Decl_type decl -> (
+        match
+          (declared_symbol types.module_ (Type_def.name decl), Type_def.ty decl)
+        with
+        | Some ({ symbol; kind = Type; _ }, _), Some written ->
+            span written |> Option.map (fun span -> (symbol, span))
+        | _ -> None)
+    | Decl_fn _ | Decl_var _ | Decl_using _ | Decl_static_assert _
+    | Decl_macro _ | Decl_attr _ | Decl_module _ | Decl_module_type _
+    | Decl_error _ ->
+        None)
 
 (* Functions and variables *)
 
@@ -1040,10 +1049,15 @@ let read target module_ origin ~declared ~included ~constant file =
   | Interface -> ());
   List.iter (check_real_types types) defined;
   define_waiting types;
-  decls
-  |> List.iter (function
-    | Decl_type decl -> check_passed_to_c types known decl
-    | _ -> ());
+  let of_modules =
+    List.concat_map
+      (fun ({ at; _ } as matched) ->
+        types_in matched |> List.map (fun (symbol, _) -> (symbol, at)))
+      defined
+  in
+  List.iter
+    (check_passed_to_c types known)
+    (defined_types types decls @ of_modules);
   let real = real types ~cyclic:not_cyclic in
   let included = substitute_all real included in
   let inherited = Symbol.Map.map (substitute_value real) declared.values in
