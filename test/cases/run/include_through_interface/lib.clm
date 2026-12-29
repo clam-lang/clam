@@ -1,0 +1,34 @@
+module a = #include "a";
+module shape = #include "shape";
+module cells = #include "cells";
+
+module s = shape;
+type T = int;
+T kept = 5;
+
+T* make() { return &kept; }
+
+module matched : {
+    int use(Point p, int* t);
+    int y_of(shape::Q q);
+} = a;
+module x : a::Cells = cells;
+
+module reader(c : a::Cells) {
+    int twice() { return *c::start * 2; }
+}
+
+int total(Point p, int* t) {
+    shape::Q q = { 3 };
+    a::Held h = { t, q };
+    int* back = h.t;
+    shape::Q again = h.q;
+    a::lib::T* same = t;
+    if (*back != 5 || *same != 5 || again.y != 3) return 1;
+    if (a::use(p, t) != 1 || a::held(&h) != 3 || a::y_of(q) != 3) return 2;
+    if (matched::use(p, t) != 1 || matched::y_of(again) != 3) return 3;
+    if (a::flip(shape::A) != shape::B) return 4;
+    if (a::lib::s::sum(q) != 3 || *a::lib::make() != 5) return 5;
+    x::Cell cell = { x::start };
+    return x::read(&cell) - 7;
+}

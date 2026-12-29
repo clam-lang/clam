@@ -1,0 +1,19 @@
+error: cycle detected when including a module
+    ┌─ main.clm:1:13
+  1 │  module me = #include "main";
+    │              ^^^^^^^^^^^^^^^ part of the cycle
+    = note: main includes main
+error: type is defined as itself
+    ┌─ main.clm:5:15
+  5 │  type Itself = a::Ref;
+    │                ^^^^^^ refers to the type being defined
+error: a C function cannot take or return an array by value
+    ┌─ main.clm:6:14
+  6 │  type Block = int[4];
+    │               ^^^^^^ has type `int[4]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`
+error: mismatched types
+    ┌─ main.clm:10:20
+ 10 │      return a::read(&flag);
+    │                     ^^^^^ expected `int*`, found `bool*`

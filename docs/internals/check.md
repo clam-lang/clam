@@ -299,6 +299,16 @@ While a `.clm` is read, each type that its interface declares abstract gets its 
 
 One that the `.clm` does not define has been reported by `Modules`, and becomes `Error`.
 
+A module that `stack.clm` includes can have an `Abstract` of `stack` in it too, as its `.clmi` can include `stack`:
+
+```c
+// log.clmi
+module stack = #include "stack";
+void print(stack::Stack* stack);
+```
+
+So `substitute_all` does the same to everything that was included, and `Interface.read` returns it beside the file's own types. In `stack.clm`, `log::print` takes a pointer to the `Struct`.
+
 ### So is a module that the interface only declares
 
 ```c

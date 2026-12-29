@@ -396,23 +396,23 @@ let passes_to_c structs symbol value =
   List.exists (fun ty -> stays_abstract symbol (Ty.mutable_ ty)) passed
 
 (* Reports an abstract type of the interface that [decl] defines as an array, if
-   the interface has a C function that takes or returns it by value:
+   a C function takes or returns it by value, of the interface or of a module that
+   is included:
 
      buffer.clmi    type Buffer;
                     extern void fill(Buffer buffer);
      buffer.clm     type Buffer = int[4];                 error: C passes none
 
    The interface alone does not show that `Buffer` is an array. *)
-let check_passed_to_c types declared decl =
+let check_passed_to_c types known decl =
   match
     (declared_symbol types.module_ (Type_def.name decl), Type_def.ty decl)
   with
-  | Some ({ symbol; kind = Type; _ }, _), Some written
-    when Symbol.Map.exists
-           (fun _ -> passes_to_c declared.structs symbol)
-           declared.values -> (
+  | Some ({ symbol; kind = Type; _ }, _), Some written -> (
+      let is_passed _ = passes_to_c known.structs symbol in
       match (settled types symbol, span written) with
-      | { ty = Array _ as ty; _ }, Some span ->
+      | { ty = Array _ as ty; _ }, Some span
+        when Symbol.Map.exists is_passed known.values ->
           Diagnostics.report types.diagnostics (array_in_c span ty)
       | _ -> ())
   | _ -> ()
@@ -865,6 +865,17 @@ let substitute_realized (substitution : Ty.substitution) realized =
     body_of = Symbol.Body_id.Map.map substitution.body realized.body_of;
   }
 
+(* What the included modules declare, as the file knows it. One of them can use
+   the interface of this file, and an abstract type of that is defined here. *)
+let substitute_all (substitution : Ty.substitution) (t : t) : t =
+  {
+    values = Symbol.Map.map (substitute_value substitution) t.values;
+    types = Symbol.Map.map (Ty.substitute substitution) t.types;
+    structs = Symbol.Body_id.Map.map (Ty.substitute_body substitution) t.structs;
+    enums = t.enums;
+    realized = substitute_realized substitution t.realized;
+  }
+
 (* That each module is what its module type says, and what of it is which. *)
 let match_all (types : types) known matched =
   matched
@@ -971,9 +982,10 @@ let read target module_ origin ~declared ~included ~constant file =
   define_waiting types;
   decls
   |> List.iter (function
-    | Decl_type decl -> check_passed_to_c types declared decl
+    | Decl_type decl -> check_passed_to_c types known decl
     | _ -> ());
   let real = real types ~cyclic:not_cyclic in
+  let included = substitute_all real included in
   let inherited = Symbol.Map.map (substitute_value real) declared.values in
   values := Symbol.Map.union (fun _ value _ -> Some value) inherited !values;
   let states =
@@ -996,7 +1008,9 @@ let read target module_ origin ~declared ~included ~constant file =
       wanted = as_declared types declared found;
       found;
       body = real.body;
-      structs = Elaborate.structs elaborate;
+      structs =
+        Symbol.Body_id.Map.union first included.structs
+          (Elaborate.structs elaborate);
       enums = Elaborate.enums elaborate;
     }
   in
@@ -1025,5 +1039,5 @@ let read target module_ origin ~declared ~included ~constant file =
     |> Symbol.Body_id.Map.filter (fun id _ ->
         is_own (Symbol.Body_id.module_id id))
   in
-  ( { values = !values; types; structs; enums; realized },
-    Diagnostics.to_list diagnostics )
+  let own = { values = !values; types; structs; enums; realized } in
+  ({ own; included }, Diagnostics.to_list diagnostics)

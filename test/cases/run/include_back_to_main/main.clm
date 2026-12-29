@@ -1,0 +1,9 @@
+module lib = #include "lib";
+
+int is_null() {
+    int n = lib::numbers::one();
+    int* t = &n;
+    return t == nullptr ? 1 : 0;
+}
+
+int main() { return lib::check(); }

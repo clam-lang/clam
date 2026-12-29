@@ -21,7 +21,7 @@ let check src =
       file
     |> printed
   in
-  let interface =
+  let { Interface.own = interface; _ } =
     Interface.read Target.host names Implementation ~declared:Interface.empty
       ~included:(Interface.prelude Target.host)
       ~constant:(Check.constant Target.host)

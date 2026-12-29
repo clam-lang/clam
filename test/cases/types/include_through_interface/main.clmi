@@ -1,0 +1,4 @@
+type T;
+type Itself;
+type Block;
+int main();

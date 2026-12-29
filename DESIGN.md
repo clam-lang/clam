@@ -1166,8 +1166,50 @@ int main() { return tcp::connect(80) - 80; }
 - There is no global module tree and no other way to refer to a module in another file. Directories do not nest by themselves: `net.clm` containing `module tcp = #include "net/tcp";` is what makes `net::tcp` exist.
 - Module paths are written with `::`. `.` is only for members and method calls, so a local variable never hides a module. Module names are lower case.
 - Modules and module types each have their own name space, as in OCaml, so a module `string` and a variable `string` can coexist. Types still share a name space with functions and variables. There is no real choice: C does the same for typedef names, so imported headers rely on it, and it is what makes `sizeof(x)`, `typeof(x)` and a macro argument unambiguous when the operand can be either a type or an expression.
-- Includes cannot form a cycle.
+- Includes cannot form a cycle, where a module with a `.clmi` is only its `.clmi`. See "Which includes are a cycle".
 - A functor's body must be available wherever it is applied, so a library that exports a functor ships its source or a compiled form of it, not only a `.clmi`.
+
+#### Which includes are a cycle
+
+An include reads the `.clmi` of a module, or its `.clm` if it has none. Only what is read this way can form a cycle. So a `.clm` can use a module whose interface uses its own:
+
+```c
+// lib.clmi
+type Point = struct { int x; };
+type Log;
+int total(Point p, Log* log);
+```
+```c
+// a.clmi
+module lib = #include "lib";
+int use(lib::Point p, lib::Log* log);
+```
+```c
+// lib.clm
+module a = #include "a";
+type Log = struct { int lines; };
+
+int total(Point p, Log* log) {
+    return a::use(p, log);
+}
+```
+
+`a.clmi` needs `lib.clmi`, which needs nothing. In `lib.clm`, `lib::Log` is the `Log` that it defines, also in what `a` declares.
+
+If `lib.clmi` included `a` as well, neither could be read first, and that is an error. So it is if `lib` has no `.clmi`, as then `lib.clm` is what `a.clmi` includes. Without the `lib.clmi` above, the first error is:
+
+```
+error: cycle detected when including a module
+  1 │  module a = #include "a";
+    │             ^^^^^^^^^^^^ part of the cycle
+    = note: lib includes a includes lib
+```
+
+Interfaces that must not depend on each other in a circle are OCaml's rule, and in C two files can include each other's headers. OCaml does not accept the call above, though: when it compiles `lib.ml`, a type that `lib.ml` declares is not the one of `lib.mli`. Here they are one type, as they are everywhere else. OCaml also does not let the modules of one program need each other in a circle, as each one runs code when it starts. A module of Clam does not, so there is no order to find.
+
+A module cannot include itself, as in OCaml. It has all of its names already.
+
+The alternative was that every circle of includes is an error. Then `Point` would have to move to a third file.
 
 ### `using`
 

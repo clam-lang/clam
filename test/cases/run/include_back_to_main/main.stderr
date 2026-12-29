@@ -1,0 +1,4 @@
+warning: comparison is always false
+    ┌─ main.clm:6:12
+  6 │      return t == nullptr ? 1 : 0;
+    │             ^ cannot be null here

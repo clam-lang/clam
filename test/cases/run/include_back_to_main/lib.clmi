@@ -1,0 +1,3 @@
+module type Numbers { int one(); }
+module numbers : Numbers;
+int check();

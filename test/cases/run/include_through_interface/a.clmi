@@ -1,0 +1,14 @@
+module lib = #include "lib";
+
+type Held = struct { lib::T* t; lib::s::Q q; };
+
+module type Cells {
+    type Cell = struct { lib::T* t; };
+    int read(Cell* cell);
+    lib::T* start;
+}
+
+int use(lib::Point p, lib::T* t);
+int held(Held* h);
+int y_of(lib::s::Q q);
+lib::s::E flip(lib::s::E e);

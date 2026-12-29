@@ -1,0 +1,4 @@
+type Q = struct { int y; };
+type E = enum { A, B };
+
+int sum(Q q) { return q.y; }
