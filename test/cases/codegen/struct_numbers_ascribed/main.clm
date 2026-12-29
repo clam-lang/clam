@@ -1,0 +1,8 @@
+module types = #include "types";
+module impl = #include "impl";
+module s : types::S = impl;
+
+Pair make() {
+    s::Pair p = { 1 };
+    return { s::get(&p) };
+}

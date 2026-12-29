@@ -1,0 +1,5 @@
+module c = #include "names.h";
+
+long f(struct c::point* tagged, c::struct_point* named) {
+    return tagged.x + named.y;
+}

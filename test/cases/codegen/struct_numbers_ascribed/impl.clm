@@ -1,0 +1,3 @@
+type Pair = struct { int a; };
+
+int get(Pair* p) { return p.a; }

@@ -1,0 +1,4 @@
+// This comment puts `Pair` further down than the one in `types.clmi`, which would then be counted
+// first.
+type Pair = struct { long first; };
+Pair make();

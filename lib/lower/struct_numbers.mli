@@ -30,7 +30,12 @@
     A module that includes `shape` has to come to the same numbers as `shape`,
     as both declare `pair` and `other` in C. So every struct that a module knows
     is counted, and not only those that it uses. What only `shape` knows is
-    counted last. *)
+    counted last.
+
+    The structs of a module inside the file are counted by themselves. After
+    `module s : Shape = other;` in `shape.clm`, the `Pair` of `s` is 1 too, and
+    the others keep their numbers. The two never meet in the C: `Mono` puts the
+    `Pair` of `other` in the place of that of `s`. *)
 
 type t
 
