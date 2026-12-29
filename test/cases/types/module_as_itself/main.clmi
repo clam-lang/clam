@@ -1,0 +1,6 @@
+module type Shape { type Q = struct { int y; }; }
+
+module s : Shape;
+module first : Shape;
+module second : Shape;
+module fine : Shape;

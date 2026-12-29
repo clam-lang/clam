@@ -1,0 +1,8 @@
+error: type is defined as itself
+    ┌─ main.clm:3:18
+  3 │  module pointer = through_pointer;
+    │                   ^^^^^^^^^^^^^^^ its `Q` leads back to itself
+error: type is defined as itself
+    ┌─ main.clm:4:18
+  4 │  module struct_ = through_struct;
+    │                   ^^^^^^^^^^^^^^ its `Q` leads back to itself

@@ -1,0 +1,3 @@
+module lib = #include "lib";
+
+int main() { return lib::t::inner::f(); }

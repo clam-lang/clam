@@ -1,0 +1,5 @@
+module type Pointer { type Q; }
+module type Struct { type Q = struct { int y; }; }
+
+module pointer : Pointer;
+module struct_ : Struct;

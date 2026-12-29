@@ -109,9 +109,10 @@ let parameter_in_c span ty =
 let not_a_type span =
   Diagnostic.error span ~label:"not a type" "expected a type"
 
-let defined_as_itself span =
-  Diagnostic.error span ~label:"refers to the type being defined"
-    "type is defined as itself"
+let type_as_itself ~label span =
+  Diagnostic.error span ~label "type is defined as itself"
+
+let defined_as_itself = type_as_itself ~label:"refers to the type being defined"
 
 (* Types *)
 
@@ -141,6 +142,17 @@ type definition =
       within : Elaborate.t;
     }
   | Instantiated of { instance : instance; from : Symbol.t }
+  | Stands_for of Symbol.t
+      (** `s::Point` in the `.clm` that has `module s = shape;`, for an `s` of
+          the `.clmi`: it is `shape::Point` *)
+  | Given of Ty.slot
+      (** by the interface or by a module that is included. It can have an
+          abstract type in it that this file defines:
+
+          {v
+          stack.clmi    type Stack;  type Ref = Stack*;     Ref is an Abstract*
+          stack.clm     type Stack = struct { int n; };     Ref is a Struct* now
+          v} *)
 
 (** How far the definition of a type is:
 
@@ -182,28 +194,17 @@ let declares names symbol =
   Modules.symbol_in names symbol |> Option.exists (Symbol.equal symbol)
 
 (* The type that [symbol] stands for, whose definition is read now if it is
-   [Waiting]. See {!progress}. [cyclic] is called if it is [Being_defined].
-
-   What the interface has given can have an abstract type in it that this file
-   defines, so a [Defined] type is looked through once more:
-
-     stack.clmi    type Stack;  type Ref = Stack*;     Ref is an Abstract*
-     stack.clm     type Stack = struct { int n; };     Ref is a Struct* now *)
+   [Waiting]. See {!progress}. [cyclic] is called if it is [Being_defined]. *)
 let rec type_of types ~cyclic symbol =
-  match
-    ( Defined_modules.symbol types.defined symbol,
-      Symbol.Map.find_opt symbol types.progress )
-  with
-  | Some real, _ -> type_of types ~cyclic real
-  | None, Some (Defined slot) when stays_abstract symbol slot -> slot
-  | None, Some (Defined slot) -> Ty.substitute (real types ~cyclic) slot
-  | None, Some (Waiting definition) ->
+  match Symbol.Map.find_opt symbol types.progress with
+  | Some (Defined slot) -> slot
+  | Some (Waiting definition) ->
       set types symbol Being_defined;
       let slot = define types ~cyclic symbol definition in
       set types symbol (Defined slot);
       slot
-  | None, Some Being_defined -> cyclic ()
-  | None, None -> failwith "a type with no definition"
+  | Some Being_defined -> cyclic ()
+  | None -> failwith "a type with no definition"
 
 (* Puts what this file defines in the types that its interface gave: an abstract
    type, and the types of a module. *)
@@ -212,6 +213,9 @@ and real types ~cyclic : Ty.substitution =
   { abstract = type_of; body = Defined_modules.body types.defined ~type_of }
 
 and define types ~cyclic symbol = function
+  | Stands_for real -> type_of types ~cyclic real
+  | Given slot when stays_abstract symbol slot -> slot
+  | Given slot -> Ty.substitute (real types ~cyclic) slot
   | Written { name; written; role = New; within } ->
       Elaborate.definition within ~name written
   | Written { name; written; role = Completes_abstract; within } ->
@@ -334,7 +338,8 @@ let add_definition types names within decl =
       in
       match Symbol.Map.find_opt symbol types.progress with
       | None -> wait New
-      | Some (Defined slot) when stays_abstract symbol slot ->
+      | Some (Defined slot | Waiting (Given slot))
+        when stays_abstract symbol slot ->
           wait Completes_abstract
       | Some (Defined _ | Waiting _ | Being_defined) -> ())
   | Some ({ symbol; kind = Type; _ }, _), None ->
@@ -347,7 +352,7 @@ let give_up_undefined types =
   types.progress <-
     types.progress
     |> Symbol.Map.mapi (fun symbol -> function
-      | Defined slot
+      | (Defined slot | Waiting (Given slot))
         when stays_abstract symbol slot && declares types.module_ symbol ->
           Defined (Ty.mutable_ Error)
       | (Defined _ | Waiting _ | Being_defined) as progress -> progress)
@@ -631,6 +636,43 @@ let defined_modules module_ decls =
     | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _ | Decl_static_assert _
     | Decl_macro _ | Decl_attr _ | Decl_module_type _ | Decl_error _ ->
         None)
+
+let types_in ({ result; implementation; _ } : matched) =
+  Modules.pair_with result implementation
+  |> List.concat_map (fun ({ declared; other; _ } : Modules.paired) ->
+      Modules.entities declared
+      |> List.filter_map (fun ({ kind; symbol; _ } : Modules.entity) ->
+          match kind with
+          | Type ->
+              Modules.symbol_in other symbol
+              |> Option.map (fun real -> (symbol, real))
+          | Function | Variable | Constant -> None))
+
+let define_as_real types matched =
+  types_in matched
+  |> List.iter (fun (symbol, real) ->
+      set types symbol (Waiting (Stands_for real)))
+
+(* A type of a module that this file defines can lead back to itself through
+   another file, which no definition in this one shows:
+
+     lib.clmi     module s : { type Q; };
+     shape.clm    module lib = #include "lib";
+                  type Q = lib::s::Q*;
+     lib.clm      module shape = #include "shape";
+                  module s = shape;                 `s::Q` is an `s::Q*` *)
+let check_real_types (types : types) ({ at; _ } as matched) =
+  let check symbol =
+    let cyclic () =
+      let label =
+        Format.asprintf "its `%s` leads back to itself" (Symbol.name symbol)
+      in
+      Diagnostics.report types.diagnostics (type_as_itself ~label at);
+      Ty.mutable_ Error
+    in
+    ignore (type_of types ~cyclic symbol)
+  in
+  types_in matched |> List.iter (fun (symbol, _) -> check symbol)
 
 let written (types : types) node =
   span node
@@ -921,9 +963,12 @@ let as_declared (types : types) declared (names : Matching.names) :
 
      parts                     which declarations see which names
        |
-     add_definitions,          every `type` waits
+     define_as_real,           every `type` waits, and so does each type of a
+     add_definitions,          module that the interface only declares
      add_instance
        |
+     check_real_types          the types of those modules, so that one that is
+       |                       defined as itself is reported at the module
      define_waiting            every `type` has a type, but the members of the
        |                       structs are not read
      declaration               every function and variable has a type
@@ -957,7 +1002,7 @@ let read target module_ origin ~declared ~included ~constant file =
                Modules.pair_with result implementation)
              defined);
       diagnostics;
-      progress = Symbol.Map.map (fun ty -> Defined ty) known.types;
+      progress = Symbol.Map.map (fun ty -> Waiting (Given ty)) known.types;
       values;
     }
   in
@@ -987,11 +1032,13 @@ let read target module_ origin ~declared ~included ~constant file =
         | Matched matched -> Some matched | Scope _ | Instantiated _ -> None)
       parts
   in
+  List.iter (define_as_real types) defined;
   List.iter (add_definitions types) scopes;
   List.iter (add_instance types) instantiated;
   (match (origin : Symbol.Body_id.origin) with
   | Implementation -> give_up_undefined types
   | Interface -> ());
+  List.iter (check_real_types types) defined;
   define_waiting types;
   decls
   |> List.iter (function
