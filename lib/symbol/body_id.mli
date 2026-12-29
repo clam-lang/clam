@@ -81,7 +81,8 @@ val start : t -> int
 (** [start t] is the offset of the body in its file. *)
 
 val name : t -> string option
-(** [name t] is the name that a `type` gives the body, for messages. *)
+(** [name t] is the name that a `type` gives the body. It is for messages, and
+    for `Matching`, which compares the types of two modules by name. *)
 
 val equal : t -> t -> bool
 (** [equal a b] is whether [a] and [b] are one type: whether their module, file,

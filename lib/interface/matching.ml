@@ -104,16 +104,29 @@ let own_body st ty =
   Ty.body_id ty
   |> Option.and_then (fun id -> if is_of_result st id then Some id else None)
 
+let is_named_by id symbol =
+  Body_id.name id |> Option.exists (String.equal (Symbol.name symbol))
+
 (* A type with a body stands for the one of its name, whatever is compared
-   first. *)
+   first. With another name for it,
+
+     type Point = struct { int x; };
+     type Place = Point;
+
+   `Point` decides, and `Place` then has to be the same type. *)
 let pair_named st (wanted : Symbol.t) found =
   match
     ( own_body st (st.known.type_of wanted).ty,
       Ty.body_id (st.known.type_of found).ty )
   with
-  | Some wanted, Some found ->
-      st.bodies <- Body_id.Map.add wanted found st.bodies
+  | Some body, Some found
+    when is_named_by body wanted || not (Body_id.Map.mem body st.bodies) ->
+      st.bodies <- Body_id.Map.add body found st.bodies
   | _ -> ()
+
+let stands_for_another st wanted found =
+  Body_id.Map.find_opt wanted st.bodies
+  |> Option.exists (fun body -> not (Body_id.equal body found))
 
 let match_type st (wanted : Symbol.t) found : Mismatch.t option =
   let slot = st.known.type_of wanted in
@@ -123,6 +136,8 @@ let match_type st (wanted : Symbol.t) found : Mismatch.t option =
   in
   match (own_body st slot.ty, Ty.body_id found.ty) with
   | _ when is_abstract -> None
+  | Some wanted, Some found_body when stands_for_another st wanted found_body ->
+      Some (Type { wanted = slot; found })
   | Some wanted_body, Some found_body when slot.access = found.access ->
       let body =
         match different_values slot.ty found.ty with
