@@ -130,20 +130,20 @@ val stored :
     value of [t], it is checked to fit:
 
     {v
-    type Flags = struct {
-        unsigned level : 3;
-        unsigned rest : 5;
-    };
-    void raise(Flags* f, unsigned by) {
+    type Flags = struct { unsigned char level : 3; };
+    void raise(Flags* f, int by) {
         f.level += by;
     }
 
-    unsigned int %2 = f->level + by;
-    f->level = #in_range(%2, 0, 7);
+    int %2 = (int)f->level;
+    int %3 = %2 + by;
+    int %4 = #in_range(%3, 0, 7);
+    f->level = (unsigned char)%4;
     v}
 
-    The conversion comes first. With `unsigned char` as the type of `level`, the
-    low 8 bits of the sum are checked to be at most 7. *)
+    The check of an integer comes first, so a sum of 256 fails, and is not the 0
+    that is in its low 8 bits. A floating number is converted first, which has a
+    check of its own. *)
 
 (** {1 Arithmetic and checks} *)
 

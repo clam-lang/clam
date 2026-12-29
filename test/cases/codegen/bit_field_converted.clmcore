@@ -1,0 +1,22 @@
+type Flags = struct { unsigned char : 3; int : 4; };
+
+void put(Flags* f, int n) {
+  int %2 = #in_range(n, 0, 7);
+  f->level = (unsigned char)%2;
+  unsigned char %3 = (unsigned char)n;
+  f->level = #in_range(%3, 0, 7);
+  int %4 = (int)f->level;
+  int %5 = %4 + n;
+  int %6 = #in_range(%5, 0, 7);
+  f->level = (unsigned char)%6;
+  unsigned char %7 = #in_range(f->level, -8, 7);
+  f->depth = (int)%7;
+}
+
+Flags make(long n) {
+  long %9 = #in_range(n, 0, 7);
+  unsigned char %10 = (unsigned char)%9;
+  int %11 = #in_range(1, -8, 7);
+  Flags %12 = (Flags){%10, %11};
+  return %12;
+}

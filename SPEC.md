@@ -196,7 +196,7 @@ parameter-type:
 
 - A struct or union type is written `struct { ... }` or `union { ... }`, with no tag. Each member is declared as a type followed by a name.
 - A member that is a `struct { ... }` or `union { ... }` with no name is C23's anonymous member: its members are named as if they were members of what it is in. In a braced initializer they are given by name, or together as the value of the anonymous member: `{ .key = 1 }` or `{ { .key = 1 } }`.
-- A bit-field is C23's: `unsigned int ready : 1;`. Its type is an integer type, `bool` or an enumerated type. That a value stored in it is one it can represent is checked (see Checks), where C23 keeps the low bits: `f.mode = x & 7` keeps them. A read has the declared type. It has no address. One with no name is padding, and `: 0` starts a new unit.
+- A bit-field is C23's: `unsigned int ready : 1;`. Its type is an integer type, `bool` or an enumerated type. That a value stored in it is one it can represent is checked (see Checks), where C23 keeps the low bits: `f.mode = x & 7` keeps them. An integer is checked before it converts to the declared type, so 256 fails for an `unsigned char mode : 3`, though its low 8 bits are 0. With a cast, `f.mode = (unsigned char)x`, the result of the cast is what is checked. A floating value converts first, which has a check of its own. A read has the declared type. It has no address. One with no name is padding, and `: 0` starts a new unit.
 - A bit-field of an enumerated type must have room for every enumerator. As in C compilers, it is laid out as unsigned if the type has no fixed underlying type and no negative enumerator, and otherwise as its underlying type: one bit is enough for `enum { OFF, ON }`, but not for `enum : int { OFF, ON }`, where it holds only -1 and 0.
 - `struct {}` is valid. It has size 0 and exactly one value, written `{}`.
 - `void` denotes one empty struct type, as if every module contained `type void = struct {};`. It is a complete object type of size 0, but `sizeof(void)` is an error, as is `sizeof` of an expression of that type. A variable, member or parameter may have type `void`.
@@ -540,7 +540,7 @@ A program is built in one of three modes: Debug, ReleaseSafe or ReleaseFast. In 
 - an index or slice bound that is out of range (see Indexing and slicing);
 - a null operand of a postfix `!`;
 - a floating value converted to an integer type that does not have the result;
-- a value stored in a bit-field that cannot represent it, by an initializer, an assignment, `++` or `--`;
+- a value stored in a bit-field that cannot represent it, by an initializer, an assignment, `++` or `--`. An integer is checked before it converts to the type of the bit-field;
 - a value that no enumerator has, as the operand of a `#to_enum`, or of a `switch` on an enum that has no `default`. The second can only come from C.
 
 A checked operation whose constant operands make it certain to fail is an error at compile time, in every mode: `1 / 0`, `x / 0`, `x << 32` for an `int`, `xs[3]` on an `int[3]`, or 8 stored in an `unsigned int` bit-field of 3 bits. It is not an error in an operand, a branch or a loop body that a constant condition leaves out, as in `false ? x / 0 : 1`.

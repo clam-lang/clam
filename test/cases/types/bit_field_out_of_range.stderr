@@ -1,0 +1,26 @@
+error: evaluation of the initializer of a module-level variable failed
+    ┌─ bit_field_out_of_range.clm:3:16
+  3 │  Flags at_top = { 8, 0 };
+    │                 ^^^^^^^^ this is not in the bit-field's range, 0 to 7
+error: constant does not fit in `unsigned char`
+    ┌─ bit_field_out_of_range.clm:6:15
+  6 │      f.level = 256;
+    │                ^^^ would become `0`
+    = help: use `(unsigned char)(...)` to convert it anyway
+error: this operation will fail at run time
+    ┌─ bit_field_out_of_range.clm:7:15
+  7 │      f.level = -1;
+    │                ^^ this is not in the bit-field's range, 0 to 7
+error: this operation will fail at run time
+    ┌─ bit_field_out_of_range.clm:8:15
+  8 │      f.level = 8;
+    │                ^ this is not in the bit-field's range, 0 to 7
+error: constant does not fit in `unsigned char`
+    ┌─ bit_field_out_of_range.clm:9:15
+  9 │      f.level = 300L;
+    │                ^^^^ would become `44`
+    = help: use `(unsigned char)(...)` to convert it anyway
+error: this operation will fail at run time
+    ┌─ bit_field_out_of_range.clm:10:15
+ 10 │      f.depth = 8U;
+    │                ^^ this is not in the bit-field's range, -8 to 7

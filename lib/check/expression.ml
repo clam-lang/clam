@@ -165,19 +165,10 @@ let typed_member index ({ name; bits; is_unaligned; _ } as member : Ty.member) =
   let is_bit_field = Option.is_some bits in
   { Typed.index; name; is_bit_field; range = range_of member; is_unaligned }
 
-(* A value that a member is given. One for a bit-field is checked:
-
-     flags.mode = n;       In_range { value = n; range = 0 to 7 } *)
-let fitted (member : Typed.member) (value : Typed.expr) ~at =
-  match (member.range, value.ty) with
-  | Some range, Integer _ ->
-      typed value.span (In_range { value; range; at }) value.ty
+let in_range range (value : Typed.expr) ~at =
+  match value.ty with
+  | Integer _ -> typed value.span (In_range { value; range; at }) value.ty
   | _ -> value
-
-let stored (place : Typed.place) value ~at =
-  match place with
-  | Member (_, member) -> fitted member value ~at
-  | Variable _ | Deref _ | Element _ -> value
 
 type found = {
   through : (Typed.member * Ty.slot) list;
@@ -404,6 +395,19 @@ let require st e ~expected (found : Typed.expr) =
   else
     reject st e (fun span ->
         Errors.mismatch span ~expected ~found:(source found))
+
+(* As [require], for a bit-field that has the values in [range]. An integer is
+   checked as it is, and then converted. For `unsigned char level : 3`:
+
+     f.level = n;                      Convert (In_range n)
+     f.level = (unsigned char)n;       In_range (Convert n)
+
+   So an `n` of 256 fails in the first, and is 0 in the second. *)
+let require_in_range st e ~expected range (found : Typed.expr) ~at =
+  let value = require st e ~expected found in
+  match (found.ty, value.ty) with
+  | Integer _, Integer _ -> converted_at e (in_range range found ~at) expected
+  | _ -> in_range range value ~at
 
 (* What is known after a condition that holds, and after one that does not. *)
 type outcomes = { holds : Flow.facts; fails : Flow.facts }
@@ -830,6 +834,19 @@ let rec expr st ~(expected : Ty.t) e =
    from. *)
 and expr_opt st ~within ~expected e =
   Option.fold ~none:(invalid within) ~some:(expr st ~expected) e
+
+(* The value of a member, which must fit if that is a bit-field. *)
+and expr_for_member st (member : Typed.member) ~expected ~at e =
+  match member.range with
+  | None -> expr st ~expected e
+  | Some range when can_be_braced e -> in_range range (expr st ~expected e) ~at
+  | Some range -> require_in_range st e ~expected range (infer st e) ~at
+
+and assigned st ~within (place : Typed.place) ~expected ~at e =
+  match (place, e) with
+  | Member (_, member), Some e -> expr_for_member st member ~expected ~at e
+  | (Variable _ | Deref _ | Element _), _ | _, None ->
+      expr_opt st ~within ~expected e
 
 (* An expression with nothing around it that requires a type. *)
 and infer st e =
@@ -1447,12 +1464,12 @@ and initialized st ty item ({ given; values; count; rest; _ } as filled) ~shown
   | Some position -> (
       match add ty position.path count (Some given) with
       | Ok given ->
-          member_value st item position.ty
+          part_value st item position
           |> Option.map (fun value ->
               {
                 filled with
                 given;
-                values = given_to position.path value item :: values;
+                values = value :: values;
                 count = count + 1;
                 rest = Known (left_after st ty position.path ~rest);
               })
@@ -1464,10 +1481,12 @@ and initialized st ty item ({ given; values; count; rest; _ } as filled) ~shown
               Errors.several_members span union);
           rejected ())
 
-and given_to path value item =
-  match (List.rev path, span item) with
-  | { which = Named member; _ } :: _, Some at -> fitted member value ~at
-  | _ -> value
+and part_value st item { path; ty } =
+  match (List.rev path, Init_item.value item, span item) with
+  | { which = Named ({ range = Some _; _ } as member); _ } :: _, Some e, Some at
+    ->
+      Some (expr_for_member st member ~expected:ty ~at e)
+  | _ -> member_value st item ty
 
 (* The value of an item for a member or an element of type [ty]. C lets the
    braces of one that is a struct or an array be left out:

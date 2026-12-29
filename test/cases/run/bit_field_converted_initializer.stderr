@@ -1,0 +1,2 @@
+bit_field_converted_initializer.clm:3:47: check failed: the value does not fit in the bit-field
+exit status 134

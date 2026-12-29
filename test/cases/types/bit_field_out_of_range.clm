@@ -1,0 +1,11 @@
+type Flags = struct { unsigned char level : 3; int depth : 4; };
+
+Flags at_top = { 8, 0 };
+
+void f(Flags* f) {
+    f.level = 256;
+    f.level = -1;
+    f.level = 8;
+    f.level = 300L;
+    f.depth = 8U;
+}
