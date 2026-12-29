@@ -8,11 +8,14 @@ val is_internal : Clang.cursor -> bool
 (** [is_internal cursor] is whether each C file has its own, as of a `static`
     function. *)
 
-val static_place : Clang.cursor -> C_include.place option
-(** [static_place cursor] is {!place_of} for what {!is_internal}, and [None] for
-    anything else. *)
+val members_of : Clang.cursor -> Clang.cursor list
+(** [members_of cursor] is the members of a struct or a union with a name, and
+    the anonymous ones. *)
 
 val is_function_or_variable : Clang.cursor -> bool
+
+val enumerators_of : Clang.cursor -> Clang.cursor list
+(** [enumerators_of cursor] is the enumerators of an enum. *)
 
 val references : Clang.cursor -> Clang.cursor list
 (** [references cursor] is the declaration of each name in an expression, a body

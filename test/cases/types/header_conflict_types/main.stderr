@@ -1,0 +1,16 @@
+error: the C headers that this module uses conflict
+    = in main.clm
+    = note: `fill`, or something that it uses, is defined differently after the other headers
+    = note: `visit`, or something that it uses, is defined differently after the other headers
+    = note: `next`, or something that it uses, is defined differently after the other headers
+    = note: `text`, or something that it uses, is defined differently after the other headers
+    = note: `first`, or something that it uses, is defined differently after the other headers
+    = note: `half`, or something that it uses, is defined differently after the other headers
+    = note: `is_high`, or something that it uses, is defined differently after the other headers
+    = note: `how_large`, or something that it uses, is defined differently after the other headers
+    = note: `flags`, or something that it uses, is defined differently after the other headers
+    = note: `either`, or something that it uses, is defined differently after the other headers
+    = note: `packed`, or something that it uses, is defined differently after the other headers
+    = note: `both`, or something that it uses, is defined differently after the other headers
+    = note: `unnamed`, or something that it uses, is defined differently after the other headers
+    = note: `FIRST`, or something that it uses, is defined differently after the other headers

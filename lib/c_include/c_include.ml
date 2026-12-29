@@ -23,19 +23,8 @@ let define_line define =
 let include_lines { names; defines; directory = _ } =
   List.map define_line defines @ List.map include_line names |> String.concat ""
 
-type entity = {
-  headers : t;
-  name : string;
-  params : string list;
-  meaning : meaning;
-}
-
-and meaning =
-  | One_in_program
-  | Static_at of place
-  | Expands_to of { text : string; uses : (string * place) list }
-
-and place = { file : Path.t; offset : int }
+type entity = { headers : t; name : string; params : string list }
+type place = { file : Path.t; offset : int }
 
 (* The file is not in the directory that the names are relative to. *)
 let include_from ~root directory name =

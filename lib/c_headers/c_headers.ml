@@ -108,16 +108,10 @@ type position = Value | Pointee | Result
 
 let round_up n ~multiple = (n + multiple - 1) / multiple * multiple
 
-(* Its members with a name and the anonymous ones. *)
-let members_of cursor =
-  Clang.children cursor
-  |> List.filter (fun child ->
-      Clang.kind child = Clang.Field || Clang.is_anonymous_member child)
-
 let rec first_name member =
   match Clang.name member with
   | _ when Clang.is_anonymous_member member ->
-      List.find_map first_name (members_of member)
+      List.find_map first_name (Declaration.members_of member)
   | "" -> None
   | name -> Some name
 
@@ -199,15 +193,13 @@ let packing_of cursor members =
   [ None; Some 1; Some 2; Some 4; Some 8 ]
   |> List.find_opt (fun packing -> has_layout cursor members ~packing)
 
-let enumerators_of enum =
-  Clang.children enum
-  |> List.filter (fun child -> Clang.kind child = Clang.Enumerator)
-
 (* An enum of C's is the integer that the C compiler has it be: unsigned if it
    has no negative enumerator and no type is written. *)
 let integer_of_enum cursor =
   let enum = Clang.definition cursor |> Option.value ~default:cursor in
-  match (Clang.shape (Clang.enum_type enum), enumerators_of enum) with
+  match
+    (Clang.shape (Clang.enum_type enum), Declaration.enumerators_of enum)
+  with
   | Integer ty, _ :: _ -> Some ty
   | _ -> None
 
@@ -270,7 +262,7 @@ and complete cursor =
         || not (String.equal (Clang.name member) ""))
         && Option.is_none (unsupported Value (Clang.type_ member))
       in
-      match members_of cursor with
+      match Declaration.members_of cursor with
       | _ :: _ as members when List.for_all is_plain members ->
           packing_of cursor members
           |> Option.map (fun packing -> { members; packing })
@@ -496,17 +488,6 @@ let record_place import symbol cursor =
 
 (* Functions and variables. The C that uses one includes its headers. *)
 
-let declared import cursor name ~params : C_include.entity =
-  {
-    headers = import.headers;
-    name;
-    params;
-    meaning =
-      (match Declaration.static_place cursor with
-      | Some place -> Static_at place
-      | None -> One_in_program);
-  }
-
 let from_header import cursor name ~params kind =
   let key : Key.t =
     if Declaration.is_internal cursor then
@@ -514,7 +495,8 @@ let from_header import cursor name ~params kind =
     else Linked name
   in
   let symbol = symbol import key name in
-  add_value import symbol kind (C_header (declared import cursor name ~params));
+  add_value import symbol kind
+    (C_header { headers = import.headers; name; params });
   record_place import symbol cursor;
   symbol
 
@@ -588,7 +570,7 @@ let enumerators import enum =
         (name, constant import child name (Integer_constant { ty; value }))
     | None -> (name, uses_type name (Clang.text (Clang.type_ enum)))
   in
-  enumerators_of enum |> List.map entry
+  Declaration.enumerators_of enum |> List.map entry
 
 (* C gives what is declared inside a struct the scope that the struct has. *)
 let rec declaration import cursor =
@@ -635,10 +617,10 @@ let rec tags import cursor =
    For `#define TICK (tick(), 3)`, the first probe and the tree that clang makes
    of it are
 
-     void clam_value_0(void) { __auto_type value = (TICK); }
+     void clam_value_0(void) { __auto_type clam_value = (TICK); }
 
      FunctionDecl  clam_value_0
-       VarDecl     value    : int          its type is that of the macro,
+       VarDecl     clam_value : int          its type is that of the macro,
          ParenExpr                         and clang works out its value: 3
            BinaryOperator  ,
              CallExpr      tick
@@ -647,14 +629,13 @@ let rec tags import cursor =
    But `TICK` is no constant: `tick()` has to be called. The second probe shows
    that, as clang rejects it:
 
-     void clam_constant_0(void) { static __auto_type value = (TICK); }
+     void clam_constant_0(void) { static __auto_type clam_value = (TICK); }
 
      error: initializer element is not a compile-time constant
 
    So most probes answer a question by being valid or not. [macro] puts the
    answers together. The number is that of the macro in the list of all. *)
 
-let value_probe = Format.asprintf "clam_value_%d"
 let constant_probe = Format.asprintf "clam_constant_%d"
 let null_probe = Format.asprintf "clam_null_%d"
 let place_probe = Format.asprintf "clam_place_%d"
@@ -679,9 +660,8 @@ let elsewhere_probe = Format.asprintf "clam_elsewhere_%d"
      it this is an error. *)
 let probes_of i name =
   [
-    Format.asprintf "void %s(void) { __auto_type value = (%s); }\n"
-      (value_probe i) name;
-    Format.asprintf "void %s(void) { static __auto_type value = (%s); }\n"
+    Probe.value_probe i name;
+    Format.asprintf "void %s(void) { static __auto_type clam_value = (%s); }\n"
       (constant_probe i) name;
     Format.asprintf "void %s(void) { _Generic(1 ? (%s) : (int*)0, int*: 0); }\n"
       (null_probe i) name;
@@ -861,21 +841,10 @@ let depends_on_place import i =
   then Some "whose value depends on where it is used"
   else None
 
-(* The `static` functions and variables that an expression names, each with
-   where it is. For `(tick(), 3)` that is `tick`, if it is `static`.
-   {!check_compatible} checks that they are still the same ones after other
-   headers. *)
-let internal_uses cursor =
-  Declaration.references cursor
-  |> List.filter Declaration.is_function_or_variable
-  |> List.filter_map (fun referenced ->
-      Declaration.static_place referenced
-      |> Option.map (fun place -> (Clang.name referenced, place)))
-
 (* The entry of a macro that is evaluated at each use: a place if it has an
    address, and otherwise a value, if a function could return it. *)
 let macro_expression import i cursor name probe =
-  let expression text ty gives =
+  let expression ty gives =
     match unsupported Value ty with
     | Some text -> uses_type name text
     | None ->
@@ -884,22 +853,15 @@ let macro_expression import i cursor name probe =
         in
         Expression { slot = slot import ty; gives }
         |> Fun.flip (add_value import symbol)
-             (C_header
-                {
-                  headers = import.headers;
-                  name;
-                  params = [];
-                  meaning = Expands_to { text; uses = internal_uses probe };
-                });
+             (C_header { headers = import.headers; name; params = [] });
         record_place import symbol cursor;
         known Variable symbol
   in
-  match (expansion import i, place_type import i) with
-  | Some text, Some ty -> expression text ty Place
-  | Some text, None when String.Map.mem (result_probe i) import.valid ->
-      expression text (Clang.type_ probe) Value
-  | _, None | None, Some _ ->
-      not_implemented name "whose value a function cannot return"
+  match place_type import i with
+  | Some ty -> expression ty Place
+  | None when String.Map.mem (result_probe i) import.valid ->
+      expression (Clang.type_ probe) Value
+  | None -> not_implemented name "whose value a function cannot return"
 
 (* What the macro with number [i] becomes, by the first of these that fits:
 
@@ -911,7 +873,7 @@ let macro_expression import i cursor name probe =
 
    [declared] is what the headers declare that is not a macro, by name. *)
 let macro import declared i (name, cursor) =
-  String.Map.find_opt (value_probe i) import.valid
+  String.Map.find_opt (Probe.value_name i) import.valid
   |> Option.and_then Probe.variable_inside
   |> Option.map (fun probe ->
       let alias =
@@ -958,7 +920,7 @@ let unusable_macros import { readable; unreadable } =
   let no_expressions =
     readable
     |> List.mapi (fun i (name, _) -> (i, name))
-    |> List.filter (fun (i, _) -> not (is_valid (value_probe i)))
+    |> List.filter (fun (i, _) -> not (is_valid (Probe.value_name i)))
     |> List.map (fun (_, name) -> (name, Modules.No_usable_expression))
   in
   no_expressions @ unreadable

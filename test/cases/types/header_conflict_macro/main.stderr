@@ -1,3 +1,3 @@
 error: the C headers that this module uses conflict
     = in main.clm
-    = note: `VALUE` is defined differently after the other headers
+    = note: `VALUE`, or something that it uses, is defined differently after the other headers

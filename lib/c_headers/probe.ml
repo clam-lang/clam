@@ -6,6 +6,14 @@ let text_macros =
 #define CLAM_TEXT(...) #__VA_ARGS__
 |}
 
+let value_name = Format.asprintf "clam_value_%d"
+
+(* The variable has a name that no header has: in `int value = (value);` the
+   second one is the first. *)
+let value_probe i name =
+  Format.asprintf "void %s(void) { __auto_type clam_value = (%s); }\n"
+    (value_name i) name
+
 let expansion_name = Format.asprintf "clam_text_%d"
 
 let expansion_probe =

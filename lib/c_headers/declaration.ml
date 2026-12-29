@@ -6,15 +6,17 @@ let place_of cursor : C_include.place option =
    meaning can differ for each list of headers that it is read after. *)
 let is_internal cursor = Clang.linkage cursor = Internal
 
-let static_place cursor =
-  if is_internal cursor then
-    match place_of cursor with
-    | Some _ as place -> place
-    | None -> failwith "a static definition that is in no file"
-  else None
+let members_of cursor =
+  Clang.children cursor
+  |> List.filter (fun child ->
+      Clang.kind child = Clang.Field || Clang.is_anonymous_member child)
 
 let is_function_or_variable cursor =
   match Clang.kind cursor with Function | Variable -> true | _ -> false
+
+let enumerators_of cursor =
+  Clang.children cursor
+  |> List.filter (fun child -> Clang.kind child = Clang.Enumerator)
 
 (* The declaration of each name in an expression, a body or a type. *)
 let rec references cursor =

@@ -1,0 +1,5 @@
+// The compiler asks clang about a name in lines of C with a variable in them.
+module a = #include "a.h";
+module b = #include "b.h";
+
+int main() { return b::value() + b::THREE + a::unit() - 7; }
