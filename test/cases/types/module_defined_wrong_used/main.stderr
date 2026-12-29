@@ -1,0 +1,4 @@
+error: module does not have everything that its module type declares
+    ┌─ lib.clm:3:12
+  3 │  module s = empty;
+    │             ^^^^^ missing `area`
