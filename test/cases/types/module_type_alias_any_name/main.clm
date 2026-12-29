@@ -1,0 +1,17 @@
+// `w::Zin` is the `Zin` of `o`, also where `Wrap` comes before `Zin` in the alphabet.
+module type Outer {
+    type T;
+
+    module type Zin { T* get(); }
+
+    module type Wrap { module type Zin = Zin; }
+}
+
+module user(o : Outer, w : o::Wrap) {
+    using module o;
+    using module w;
+
+    module type Q = Zin;
+}
+
+int main() { return 0; }
