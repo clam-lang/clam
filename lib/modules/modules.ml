@@ -232,6 +232,16 @@ let misplaced_initializer variable ~extern st =
       report (initializer_in ~place:"a module type" span) st
   | Some _, false, Implementation | None, _, _ -> st
 
+(* A C symbol is one thing, and each application of a functor has functions and
+   variables of its own. *)
+let extern_in_functor decl ~extern st =
+  match (extern, st.owner, span decl) with
+  | true, Functor _, Some span -> report (extern_in_functor span) st
+  | true, Functor _, None
+  | true, (File | Module _ | Module_type | Parameter _), _
+  | false, _, _ ->
+      st
+
 let add_unknown token st =
   match declared_name token with
   | Some (name, _) -> add_entity name Unknown st
@@ -250,6 +260,7 @@ let function_ decl st =
       st
       |> specifiers (Fn_decl.storage_specifiers decl)
       |> misplaced_body decl ~extern
+      |> extern_in_functor decl ~extern
       |> declare_token name ~kind:Function ~role
 
 let variable_role st ~extern =
@@ -264,6 +275,7 @@ let variables decl st =
   let st =
     st
     |> specifiers (Var_decl.storage_specifiers decl)
+    |> extern_in_functor decl ~extern
     |> enumerators (Var_decl.ty decl)
   in
   Var_decl.variables decl

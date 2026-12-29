@@ -16,9 +16,4 @@ module type Ord {
     extern bool same(Key* a, Key* b);
 }
 
-module sorted(elem : Ord) {
-    extern unsigned abs(unsigned n);
-    extern int same(elem::Key* key);
-}
-
 int main() { return 0; }

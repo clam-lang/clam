@@ -110,6 +110,19 @@ val extern_with_body : Source.Span.t -> Diagnostic.t
     error: `extern` function with a body
     v} *)
 
+val extern_in_functor : Source.Span.t -> Diagnostic.t
+(** [extern_in_functor span] is for the `extern` declaration at [span], in the
+    body of a functor.
+
+    {v
+    module type Ord { type Key; }
+    module cell(elem : Ord) {
+        extern int puts(const char* text);
+    }
+
+    error: `extern` declaration in a functor
+    v} *)
+
 val extern_with_initializer : Source.Span.t -> Diagnostic.t
 (** [extern_with_initializer span] is for the initializer at [span] of a
     variable that C defines.

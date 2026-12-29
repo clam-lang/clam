@@ -103,6 +103,17 @@ let extern_with ~what name_of span =
 let extern_with_body = extern_with ~what:"a body" "function"
 let extern_with_initializer = extern_with ~what:"an initializer" "variable"
 
+let extern_in_functor span =
+  Diagnostic.error span ~label:"declared in the body of a functor"
+    ~notes:
+      [
+        Note
+          "each application of a functor has functions and variables of its \
+           own, and C has only one of this name";
+        Help "declare it outside of the functor";
+      ]
+    "`extern` declaration in a functor"
+
 let module_not_found name span =
   Diagnostic.error span ~label:"module not found"
     (Format.asprintf "cannot find `%s.clmi` or `%s.clm`" name name)

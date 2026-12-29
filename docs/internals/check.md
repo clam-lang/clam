@@ -570,7 +570,7 @@ error: cannot apply `==` to `Key`
 
 - `module hidden : Ord = elem;` in the body makes another type, `hidden::Key`, which is only behind a pointer.
 - The check that a type is not too large counts nothing for an `elem::Key`, so it finds only what is too large for every argument.
-- An `extern` function cannot take one by value. The type could turn out to be an array, which C does not pass.
+- The body cannot declare anything `extern` (`Modules` reports it), so no function of C takes one. An `extern` function in a module type of the body cannot take one by value: the type could turn out to be an array, which C does not pass.
 
 ### What the machine and the prelude give
 

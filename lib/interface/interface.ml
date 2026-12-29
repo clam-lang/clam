@@ -497,7 +497,12 @@ let add st (token : Token.t option) value =
       add_extern st symbol token.span value
   | _ -> ()
 
-let linkage ~extern = if extern then C_symbol else Native
+(* [Modules] has reported an `extern` in the body of a functor. It is then as
+   any other declaration there, so that nothing more is said of it. *)
+let linkage st ~extern =
+  match (extern, Elaborate.owner st.elaborate) with
+  | true, (File | Module _ | Module_type | Parameter _) -> C_symbol
+  | true, Functor _ | false, _ -> Native
 
 let is_of_parameter symbol =
   match Symbol.owner symbol with
@@ -545,7 +550,7 @@ let check_shared st =
 let function_ st decl =
   report_all st (Annotation.attributes (Fn_decl.attributes decl));
   report_all st (Annotation.alignas (Fn_decl.alignas decl));
-  let linkage = linkage ~extern:(Fn_decl.is_extern decl) in
+  let linkage = linkage st ~extern:(Fn_decl.is_extern decl) in
   let passed node ty =
     share st linkage node ty;
     match (linkage, node) with
@@ -566,7 +571,7 @@ let function_ st decl =
 let variables st decl =
   report_all st (Annotation.attributes (Var_decl.attributes decl));
   report_all st (Annotation.alignas (Var_decl.alignas decl));
-  let linkage = linkage ~extern:(Var_decl.is_extern decl) in
+  let linkage = linkage st ~extern:(Var_decl.is_extern decl) in
   let variables = Var_decl.variables decl in
   let typed =
     match Var_decl.ty decl with
