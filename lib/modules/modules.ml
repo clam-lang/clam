@@ -30,7 +30,6 @@ type awaited = {
 
 type state = {
   module_ : t;
-  first_index : int;  (** of what is made in it *)
   place : place;
   origin : Body_id.origin;  (** of the file *)
   declared : declared Names.t;  (** by this file, so far *)
@@ -324,35 +323,17 @@ let add_module token entry ~completeness st =
         declared_modules = Names.add name span st.declared_modules;
       })
 
-(* Whether a module type was made since the start of the one that is read. Each
-   takes numbers for what it declares, and one that takes none can use nothing.
-
-     module type Outer {
-         type T;
-         module type In { T* get(); }        made in `Outer`
-         module type Again = In;             the same one
-         module type Other = Ord;            not, it is from outside
-     } *)
-let is_made_in { module_; first_index; _ } = function
-  | Known (made : t) ->
-      Module_id.equal made.id module_.id && made.next_index > first_index
-  | Unknown | Not_implemented _ -> false
-
 let add_module_type token entry st =
-  let ({ module_types; own_module_types; used; _ } as module_) = st.module_ in
+  let ({ module_types; used; _ } as module_) = st.module_ in
   declaring token st
     ~can_declare:
       (can_declare ~declared:st.declared_module_types ~bound:module_types
          ~used:(fun name -> Names.find_opt name used.named_module_types))
     ~add:(fun name span ->
       let module_types = Names.add name entry module_types in
-      let own_module_types =
-        if is_made_in st entry then String.Set.add name own_module_types
-        else own_module_types
-      in
       {
         st with
-        module_ = { module_ with module_types; own_module_types };
+        module_ = { module_ with module_types };
         declared_module_types = Names.add name span st.declared_module_types;
       })
 
@@ -682,7 +663,6 @@ let add_or_define_module decl entry st =
 let start ~place ~owner ~origin ~first_named module_ =
   {
     module_;
-    first_index = module_.next_index;
     place;
     owner;
     origin;
@@ -710,6 +690,7 @@ let inside span st =
   let { id; next_index; written; _ } = st.module_ in
   {
     (empty id) with
+    first_index = next_index;
     next_index;
     written;
     bodies = Written_in { origin = st.origin; span };

@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ main.clm:18:31
+ 18 │      int go() { return b::read(d::get()); }
+    │                                ^^^^^^^^ expected `main::b::T*`, found `main::a::T*`
+error: `Wrap::Alias::get` does not have the type that the module type gives it
+    ┌─ main.clm:22:20
+ 22 │  module y : Outer = differs;
+    │                     ^^^^^^^ expected `T*()`, found `long*()`
