@@ -38,6 +38,16 @@ val write : Path.t -> string -> unit
 (** [write path text] makes a file at [path] that holds [text], or replaces what
     the one there holds. *)
 
+val replace : Path.t -> string -> unit
+(** [replace path text] makes the file at [path] hold [text], as {!write} does,
+    but never leaves it with a part of [text]. If the disk is full, it raises
+    and the file is as it was. For a file that a person wrote.
+
+    It writes another file in the same directory and renames that, so the
+    directory has to allow it. The file keeps its permissions, and a symbolic
+    link still leads to it. A hard link does not: it keeps the old text. It
+    raises if there is no file at [path], or one that cannot be written. *)
+
 val remove : Path.t -> unit
 (** [remove path] deletes the file at [path], which cannot be a directory. *)
 
