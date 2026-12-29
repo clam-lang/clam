@@ -922,9 +922,8 @@ and module_type_body include_ node st span =
 and declarations_inside include_ ~place ~(owner : Symbol.Owner.t) span decls st
     =
   let first_named =
-    First_named.hide
-      ~inner:(First_named.of_declarations decls)
-      ~outer:st.first_named
+    First_named.within ~around:st.first_named
+      (First_named.of_declarations decls)
   in
   declarations include_ ~place ~owner ~origin:st.origin ~first_named
     ~definitions:st.definitions (inside span st) decls
@@ -942,7 +941,9 @@ and functor_ include_ decl ~name ~params ~body st =
       let parameters =
         inside whole st
         |> start ~place:Implementation ~owner:(Parameter []) ~origin:st.origin
-             ~first_named:st.first_named ~definitions:st.definitions
+             ~first_named:
+               (First_named.within ~around:st.first_named First_named.empty)
+             ~definitions:st.definitions
       in
       let parameters = List.fold ~init:parameters (parameter include_) params in
       let owner : Symbol.Owner.t = Functor { name; path = [] } in

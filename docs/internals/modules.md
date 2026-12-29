@@ -197,6 +197,7 @@ To say this, the phase first collects where the file gives each name that a modu
 
 - The error is there also if a module that is opened whole has a `shape`. The name would otherwise mean one module in this path and another in the rest of the file.
 - The names of `using m::name` count even if they turn out not to be modules.
+- A module type and a functor have names of their own, with those of the file around them. A name that the file gives further down is no error in one that opens a module with that name: the name is looked for from the inside out, and the opened module is found first.
 
 Everything else is looked up in the finished `Modules.t`, by `lookup`. So a function can use an alias that is declared below it.
 

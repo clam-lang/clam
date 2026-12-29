@@ -1,0 +1,3 @@
+module inner = #include "int_ord";
+
+module type Inner { type T; }

@@ -1,0 +1,8 @@
+error: `inner` is used before it is declared
+    ┌─ main.clm:23:16
+ 23 │      module y = inner;
+    │                 ^^^^^ used before its declaration
+ 24 │      module inner = #include "other";
+    │             ----- `inner` declared here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the declaration of `inner` above this
