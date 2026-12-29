@@ -327,6 +327,80 @@ module pick(elem : Ord) {
     pick( -> nothing
     |}]
 
+let%expect_test "a name in a functor hides one of the file" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module elem = #include "int_ord";
+type Cell = int;
+int checks = 7;
+
+module cell(elem : Ord, same : Ord<Key = elem::Key>) {
+    type Cell = struct { elem::Key key; };
+    int checks = 0;
+    module copy = elem;
+    bool holds(Cell* c, copy::Key k) {
+        checks++;
+        return elem::compare(c.key, k) == 0;
+    }
+}
+
+int after(Cell c) { return c + checks + elem::compare(1, 2); }
+|}
+      );
+      ( "int_ord.clm",
+        {|type Key = int;
+int compare(int a, int b) { return a - b; }
+|} );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "elem::Key>";
+      place "main.clm" "elem::Key key";
+      place "main.clm" "Cell* c";
+      place "main.clm" "copy::Key k";
+      place "main.clm" "Key k)";
+      place "main.clm" "copy = elem";
+      place "main.clm" "checks++";
+      place "main.clm" "elem::compare(c";
+      place "main.clm" "Cell c";
+      place "main.clm" "elem::compare(1";
+    ]
+  in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    elem::Key> -> module elem
+    elem::Key key -> module elem
+    Cell* c -> type Cell = struct {
+        Key key;
+    };
+    copy::Key k -> module elem
+    Key k) -> type Key = Key;
+    copy = elem -> module elem
+    checks++ -> int checks
+    elem::compare(c -> module elem
+    Cell c -> type Cell = int;
+    elem::compare(1 -> module int_ord
+    elem::Key> -> main.clm:1:1-1:1
+    elem::Key key -> main.clm:1:1-1:1
+    Cell* c -> main.clm:11:10-11:14
+    copy::Key k -> main.clm:1:1-1:1
+    Key k) -> nothing
+    copy = elem -> main.clm:1:1-1:1
+    checks++ -> main.clm:12:9-12:15
+    elem::compare(c -> main.clm:1:1-1:1
+    Cell c -> main.clm:7:6-7:10
+    elem::compare(1 -> int_ord.clm:1:1-1:1
+    |}]
+
 let%expect_test "in a file with errors" =
   let files =
     [ ("main.clm", {|int f(int n) {

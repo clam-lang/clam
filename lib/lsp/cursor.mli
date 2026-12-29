@@ -46,7 +46,12 @@
     x, in copy.x            nothing: which `x` it is needs the type of
                             `copy`
     return                  nothing
-    v} *)
+    v}
+
+    A name in a functor is looked up in its body, and then in its parameters,
+    before the file. So in [module cell(elem : Ord) { type Cell = elem::Key*; }]
+    the cursor on `elem` gives the parameter, also if the file has a module
+    `elem`. *)
 
 (** What a name stands for. *)
 type subject = Symbol of Symbol.t | Module of Modules.t

@@ -22,7 +22,25 @@ let symbol names token : Symbol.t option =
   | Some (Known { symbol; _ }) -> Some symbol
   | Some (Unknown | Not_implemented _) | None -> None
 
+(* What [decls] declare, in a file or in the body of a functor, whose names are
+   [seen]. The functors are those of the file, so they are found in [file]. *)
+let rec declared file seen decls =
+  let own =
+    List.concat_map names decls
+    |> List.filter_map (fun token ->
+        symbol seen token |> Option.map (fun symbol -> (symbol, token)))
+  in
+  let in_functor = function
+    | Decl_module decl ->
+        Modules.in_functor decl file
+        |> Option.fold ~none:[]
+             ~some:(fun ({ names; decls; _ } : Modules.functor_body) ->
+               declared file names decls)
+    | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
+    | Decl_attr _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
+        []
+  in
+  own @ List.concat_map in_functor decls
+
 let in_file (file : Driver.file) =
-  File.decls file.tree |> List.concat_map names
-  |> List.filter_map (fun token ->
-      symbol file.names token |> Option.map (fun symbol -> (symbol, token)))
+  declared file.names file.names (File.decls file.tree)
