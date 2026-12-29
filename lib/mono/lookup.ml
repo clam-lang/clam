@@ -111,13 +111,6 @@ let rec mapper_from t ~seen : Core_map.mapper =
   { abstract; body = body t; global = mapped_global t }
 
 let mapper t = mapper_from t ~seen:Symbol.Set.empty
-
-let is_replaced t id =
-  match Body_id.owner id with
-  | Module _ | Functor { path = _ :: _; _ } -> true
-  | File | Module_type | Parameter _ | Functor { path = []; _ } ->
-      Body_id.Map.mem id t.known.body_of
-
 let adt t id = Body_id.Map.find_opt id t.known.adts
 
 let follow_all_of t module_id =

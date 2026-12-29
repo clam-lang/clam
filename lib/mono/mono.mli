@@ -125,9 +125,9 @@ val run :
     one is used: in types, in calls and in what variables start as. [realized]
     is from the module and the interfaces that it sees.
 
-    - A struct that stands for another one is left out of the [adts].
-    - A struct that the module did not see before, and uses now, is added to
-      them.
+    - The [adts] are the structs that the module uses, and those inside them.
+      One that stands for another is not among them, and neither is one that
+      nothing uses. One that the module did not see before can be.
     - An import becomes one of what is really used. It is there once, also if
       several modules are made from the same one.
     - A function of a C header has no import, so its header is added:

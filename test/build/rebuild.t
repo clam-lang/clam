@@ -80,6 +80,13 @@ An interface:
   [3/4] cc target/main/shape-f514f34f.c
   [4/4] link target/main/main
 
+A struct in an interface that nothing uses, which changes no C:
+
+  $ echo 'type Unused = struct { int width; };' >> shape.clmi
+  $ build
+  [1/5] clamc main.clm
+  [2/4] clamc shape.clm
+
 A C header: a macro, and then a function's body, which is not in the C of ours
 that includes it:
 

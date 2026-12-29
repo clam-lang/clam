@@ -131,6 +131,7 @@ For the program above, this is what `-v` shows after each change:
 | the body of `next` | `counter` | `counter` | yes |
 | a comment in `counter.clmi` | `counter`, `main` | | |
 | a new function in `counter.clmi` and `counter.clm` | `counter`, `main` | `counter` | yes |
+| a new struct in `counter.clmi` that `main` does not use | `counter`, `main` | | |
 | the body of `next`, in a program with no `counter.clmi` | `counter`, `main` | `counter` | yes |
 | a new `clamc` that makes the same C | all | | |
 
@@ -142,7 +143,7 @@ To compile `main.clm`, `clamc` reads `counter.clmi` from source. It needs nothin
 
 ### Without a `.clmi`, the `.clm` is the interface
 
-A change to a body compiles only its own module if the module has a `.clmi`. If the `.clmi` declares a module by its type, `module m : S;`, then what uses that module is compiled again too ([mono.md](mono.md)). If it has none, whatever includes it is checked again, as in the fifth row.
+A change to a body compiles only its own module if the module has a `.clmi`. If the `.clmi` declares a module by its type, `module m : S;`, then what uses that module is compiled again too ([mono.md](mono.md)). If it has none, whatever includes it is checked again, as in the sixth row.
 
 ### C that comes out the same is not compiled again
 

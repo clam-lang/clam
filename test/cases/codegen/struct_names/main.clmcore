@@ -3,8 +3,6 @@ type main::Pair@121 = struct { shape::Pair@12; };
 type main::Pair@214 = struct { int[2]; };
 type shape::Pair@12 = struct { int; struct@32; };
 type struct@32 = struct { int; };
-type Other = struct { struct@87; };
-type struct@87 = struct { bool; };
 
 import shape::Pair@12 pair();
 
