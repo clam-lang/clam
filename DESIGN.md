@@ -970,7 +970,7 @@ module nest(elem : Ord) {
 }
 ```
 
-Each application is compiled separately. Applying `nest` to a module whose `Key` is `int` would need one for `int*`, that one for `int**`, and so on without end. It is an error also if it goes through a second functor that applies `nest`. OCaml has no such rule because `nest` is not in scope in its own body there. In Clam the order of declarations does not matter, so it is in scope, and the rule has to be said.
+Each application is compiled separately. Applying `nest` to a module whose `Key` is `int` would need one for `int*`, that one for `int**`, and so on without end. It is an error also if it goes through a second functor that applies `nest`. OCaml needs no such rule, as `nest` is not in scope in its own body there, and `nest(deeper)` is an unknown name. A module in Clam sees only the modules above it too, but the compiler says what is really wrong.
 
 #### Each application has its own variables, and shares its types
 
