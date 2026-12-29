@@ -94,7 +94,7 @@ module type S = sig
   end
 
   include Module_contents_intf.Reading
-  include Path_lookup_intf.Public with type t := t
+  include Path_lookup_intf.Public with type t := t and type module_ := module_
 
   (** {1 For the phases that come next} *)
 

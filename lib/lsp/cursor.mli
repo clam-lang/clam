@@ -43,6 +43,8 @@
     shape, in shape::sum    Module shape
     #include, or "shape"    Module shape: a whole declaration of a module
                             stands for it
+    int_ord, in             Module int_ord, and not what the declaration
+      cell(int_ord)         makes
     x, in copy.x            nothing: which `x` it is needs the type of
                             `copy`
     return                  nothing
@@ -54,7 +56,12 @@
     `elem`. *)
 
 (** What a name stands for. *)
-type subject = Symbol of Symbol.t | Module of Modules.t
+type subject =
+  | Symbol of Symbol.t
+  | Module of Modules.t
+  | Functor of Symbol.Application.functor_
+      (** where it is applied, or gets another name: the `cell` of `module b =
+          coll::cell(int_ord);` *)
 
 type t = {
   span : Source.Span.t;  (** the word that the cursor is on *)

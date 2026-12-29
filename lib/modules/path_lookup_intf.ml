@@ -3,6 +3,7 @@ open Module_contents_intf.Types
 (** What other phases look up. *)
 module type Public = sig
   type t
+  type module_
 
   val lookup : Ast.path -> t -> (entity option, Source.Diagnostic.t) result
   (** [lookup path m] is what [path] stands for at the top level of [m], with
@@ -14,12 +15,13 @@ module type Public = sig
       It is [Ok None] when what is wrong has been reported, as where the module
       in the path was not found. *)
 
-  val modules_along : Ast.path -> t -> (Token.t * t) list
+  val modules_along : Ast.path -> t -> (Token.t * module_) list
   (** [modules_along path m] is each name in [path] that stands for a module,
       with that module, looked up as [lookup] does. For `draw::shape::Point` it
-      is `draw` and `shape`. It stops at a name that is not found, and the last
-      name is never among them. The language server uses it for a name in the
-      middle of a path. *)
+      is `draw` and `shape`, and also `Point` if `shape` has a module with that
+      name. Only the caller knows whether the last name is one of a module, as
+      it is in `cell(draw::shape)`. It stops at a name that is not found, and at
+      a functor. The language server uses it for the name at the cursor. *)
 
   val lookup_tag :
     Ast.ty_tag -> t -> (entity option, Source.Diagnostic.t) result
@@ -30,7 +32,7 @@ end
 
 module type S = sig
   open Module_contents
-  include Public with type t := t
+  include Public with type t := t and type module_ := module_
 
   (** {1 The paths of modules}
 

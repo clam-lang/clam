@@ -168,23 +168,20 @@ let lookup path module_ =
   along (Path.segments path) module_ ~alone:entity_at_top ~last:entity
 
 let modules_along path module_ =
-  let plain = function
-    | Some (Plain m) -> Some m
-    | Some (Functor _) | None -> None
-  in
   let at_top token name =
-    module_at_top module_ token name |> Result.to_option |> Option.join |> plain
+    module_at_top module_ token name |> Result.to_option |> Option.join
   in
   let inside module_ _ name =
     match find_module name module_ with
-    | Some (Known m) -> plain (Some m)
+    | Some (Known m) -> Some m
     | Some (Unknown | Not_implemented _) | None -> None
   in
   let rec from find = function
-    | [] | [ _ ] -> []
+    | [] -> []
     | token :: rest -> (
         match Token.name token |> Option.and_then (find token) with
-        | Some m -> (token, m) :: from (inside m) rest
+        | Some (Plain m as found) -> (token, found) :: from (inside m) rest
+        | Some (Functor _ as found) -> [ (token, found) ]
         | None -> [])
   in
   from at_top (Path.segments path)

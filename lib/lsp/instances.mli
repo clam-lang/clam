@@ -1,5 +1,5 @@
-(** Finds the instances of module types in a file: the modules that are given a
-    module type, and the parameters of functors. Their names and types have
+(** Finds the instances in a file: the modules that are given a module type, the
+    parameters of functors, and what functors make. Their names and types have
     symbols of their own, which no declaration has, so the language server goes
     back from them to what is written:
 
@@ -15,16 +15,18 @@
     2. *)
 
 type t = {
+  file : Driver.file;  (** where it is written *)
   name : Token.t option;
       (** of the module or the parameter, and [None] for `S<N = T>`, which makes
-          a module type *)
+          a module type, and for a module inside what a functor makes *)
   made : Modules.instantiated;
 }
 
-val in_file : Driver.file -> t list
-(** [in_file file] is each instance that [file] makes, in the order written:
-    `module s : S = a;`, `module s : S;`, `S<N = T>` and `elem : S` of a
-    functor, also inside a module type or a functor. *)
+val in_files : Driver.file list -> t list
+(** [in_files files] is each instance that [files] make, in the order written:
+    `module s : S = a;`, `module s : S;`, `S<N = T>`, `elem : S` of a functor
+    and `module a = cell(s);`, also inside a module type or a functor. What a
+    functor of another file makes is found only if that file is there too. *)
 
 val declared_as : t list -> Symbol.t -> Symbol.t
 (** [declared_as instances symbol] is what a module type declares, of which
@@ -33,6 +35,16 @@ val declared_as : t list -> Symbol.t -> Symbol.t
     int> = a;`. It is [symbol] itself if that is no such copy, or is one of a
     module inside an instance. *)
 
-val name_of : t list -> Modules.t -> Token.t option
-(** [name_of instances m] is the name that [m] is declared with, if [m] is one
-    of [instances] and has one. *)
+val place_of : t list -> Modules.t -> (Driver.file * Token.t) option
+(** [place_of instances m] is where the name of [m] is declared, if [m] is one
+    of [instances]. For a module inside what a functor makes, it is in the body
+    of the functor:
+
+    {v
+    // coll.clm
+    module cell(elem : Ord) {
+        module own : Ord = elem;           `own`, for `b::own`
+    }
+    // main.clm
+    module b = coll::cell(int_ord);        `b`
+    v} *)

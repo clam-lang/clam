@@ -1,49 +1,78 @@
 open Ast
 
-type t = { name : Token.t option; made : Modules.instantiated }
+type t = {
+  file : Driver.file;
+  name : Token.t option;
+  made : Modules.instantiated;
+}
 
-let rec of_decl file = function
+(* What a functor makes, and each module in that which has a module type. *)
+let of_application (file : Driver.file) name node =
+  match Modules.written_application node file.names with
+  | None -> []
+  | Some { pairs; at; _ } ->
+      List.map
+        (fun ({ path; declared = base; other = result } : Modules.paired) ->
+          let name = if List.is_empty path then name else None in
+          { file; name; made = { base; result; at } })
+        pairs
+
+let rec of_decl (file : Driver.file) = function
   | Decl_module decl ->
       let name = Module_decl.name decl in
       let with_type =
-        match Modules.written_module_with_type decl file with
+        match Modules.written_module_with_type decl file.names with
         | Some (Ascribed { base; result; at; implementation = _ }) ->
-            [ { name; made = { base; result; at } } ]
-        | Some (Declared made) -> [ { name; made } ]
+            [ { file; name; made = { base; result; at } } ]
+        | Some (Declared made) -> [ { file; name; made } ]
         | None -> []
+      in
+      let applied =
+        match Module_decl.form decl with
+        | Some (Module_bound (Me_apply node)) -> of_application file name node
+        | Some
+            ( Module_bound (Me_path _ | Me_macro _ | Me_switch _ | Me_error _)
+            | Module_with_body _ | Functor_with_body _ | Functor_declared _
+            | Module_declared )
+        | None ->
+            []
       in
       let ascription =
         Module_decl.ascription decl
         |> Option.and_then Module_ascription.module_type
       in
-      of_module_type file ascription @ with_type @ of_functor file decl
+      of_module_type file ascription
+      @ applied @ with_type @ of_functor file decl
   | Decl_module_type decl ->
       of_module_type file (Module_type_decl.module_type decl)
   | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
   | Decl_attr _ | Decl_using _ | Decl_error _ ->
       []
 
-and of_module_type file = function
+and of_module_type (file : Driver.file) = function
   | Some (Mt_with node) ->
-      Modules.written_refinement node file
-      |> Option.map (fun made -> { name = None; made })
+      Modules.written_refinement node file.names
+      |> Option.map (fun made -> { file; name = None; made })
       |> Option.to_list
   | Some (Mt_body body) -> List.concat_map (of_decl file) (Mt_body.decls body)
   | Some (Mt_path _ | Mt_error _) | None -> []
 
-and of_functor file decl =
+and of_functor (file : Driver.file) decl =
   let of_parameter ({ syntax; module_type; seen = _ } : Modules.parameter) =
     of_module_type file (Functor_param.module_type syntax)
-    @ [ { name = Functor_param.name syntax; made = module_type } ]
+    @ [ { file; name = Functor_param.name syntax; made = module_type } ]
   in
-  match Modules.written_functor decl file with
+  match Modules.written_functor decl file.names with
   | Some { parameters; decls; names = _; owner = _ } ->
       List.concat_map of_parameter parameters
       @ List.concat_map (of_decl file) decls
   | None -> []
 
-let in_file (file : Driver.file) =
-  List.concat_map (of_decl file.names) (File.decls file.tree)
+let in_files files =
+  List.concat_map
+    (fun (file : Driver.file) ->
+      List.concat_map (of_decl file) (File.decls file.tree))
+    files
 
 let rec declared_as instances symbol =
   let in_base { made = { base; result; at = _ }; _ } =
@@ -54,11 +83,17 @@ let rec declared_as instances symbol =
       declared_as instances declared
   | Some _ | None -> symbol
 
-let name_of instances module_ =
-  let is_made id { name; made } =
-    match Modules.instance_id made.result with
-    | Some other when Symbol.Instance_id.equal id other -> name
-    | Some _ | None -> None
+let rec place_of instances module_ =
+  let is_made id { made; _ } =
+    Modules.instance_id made.result
+    |> Option.exists (Symbol.Instance_id.equal id)
   in
-  Modules.instance_id module_
-  |> Option.and_then (fun id -> List.find_map (is_made id) instances)
+  let made =
+    Modules.instance_id module_
+    |> Option.and_then (fun id -> List.find_opt (is_made id) instances)
+  in
+  match made with
+  | Some { file; name = Some name; made = _ } -> Some (file, name)
+  | Some { name = None; made = { base; _ }; file = _ } ->
+      place_of instances base
+  | None -> None
