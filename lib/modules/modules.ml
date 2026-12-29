@@ -1438,8 +1438,53 @@ let either_named inner outer =
 
    A module in [base] that is only declared, as `module inner : T;`, has an
    instance of its own in each instance of [base]. One that is bound with `=` is
-   the same module in all of them. *)
-let rec instantiate_from index base ~id ~owner =
+   the same module in all of them, unless it is another name for one that is
+   declared:
+
+     module type Outer {              an instance x of Outer
+         module inner : Inner;        x::inner   a new instance of Inner
+         module shape = shape;        x::shape   shape
+         module again = inner;        x::again   x::inner
+     }
+
+   An alias sees only what is above it. So the declared modules are made in the
+   order in which they are written, and each alias finds its own in [made]. *)
+type made = {
+  next_index : int;
+  instances : t Instance_id.Map.t;
+      (** by the instance in [base] that each stands for *)
+}
+
+let declared_in_order m =
+  let instance_of name =
+    match Names.find_opt name m.modules with
+    | Some (Known (Plain ({ bodies = Instance { instance; _ }; _ } as nested)))
+      ->
+        Some (instance, (name, nested))
+    | Some (Known (Plain { bodies = Of_file | Written_in _; _ })) ->
+        failwith "a declared module that is not an instance"
+    | Some (Known (Functor _)) -> failwith "a functor that has no body"
+    | Some (Unknown | Not_implemented _) | None -> None
+  in
+  String.Set.elements m.undefined_modules
+  |> List.filter_map instance_of
+  |> List.sort (fun (a, _) (b, _) -> Instance_id.compare a b)
+  |> List.map snd
+
+let follow_alias instances = function
+  | Known (Plain { bodies = Instance { instance; _ }; _ }) as entry ->
+      Instance_id.Map.find_opt instance instances
+      |> Option.fold ~none:entry ~some:(fun made -> Known (Plain made))
+  | (Known (Plain _ | Functor _) | Unknown | Not_implemented _) as entry ->
+      entry
+
+let add_made ~from ~into instances =
+  match from.bodies with
+  | Instance { instance; _ } -> Instance_id.Map.add instance into instances
+  | Of_file | Written_in _ -> instances
+
+let rec instantiate_from made base ~id ~owner =
+  let index = made.next_index in
   let instantiate_entity name entry (entities, index) =
     match entry with
     | Known entity ->
@@ -1447,36 +1492,40 @@ let rec instantiate_from index base ~id ~owner =
         (Names.add name (Known { entity with symbol }) entities, index + 1)
     | Unknown | Not_implemented _ -> (Names.add name entry entities, index)
   in
-  let instantiate_module name (modules, index) =
-    match Names.find_opt name modules with
-    | Some (Known (Plain nested)) ->
-        let instance, index =
-          instantiate_from index nested ~id
-            ~owner:(Symbol.Owner.inside owner name)
-        in
-        (Names.add name (Known (Plain instance)) modules, index)
-    | Some (Known (Functor _)) -> failwith "a functor that has no body"
-    | Some (Unknown | Not_implemented _) | None -> (modules, index)
+  let instantiate_module (modules, made) (name, nested) =
+    let instance, made =
+      instantiate_from made nested ~id ~owner:(Symbol.Owner.inside owner name)
+    in
+    (Names.add name (Known (Plain instance)) modules, made)
   in
   let entities, next_index =
     Names.fold instantiate_entity base.entities (Names.empty, index + 1)
   in
-  let modules, next_index =
-    String.Set.fold instantiate_module base.undefined_modules
-      (base.modules, next_index)
+  let modules, made =
+    declared_in_order base
+    |> List.fold
+         ~init:(base.modules, { made with next_index })
+         instantiate_module
   in
-  ( {
+  let result =
+    {
       base with
       id;
       entities;
-      modules;
+      modules = Names.map (follow_alias made.instances) modules;
       bodies = Instance { instance = Instance_id.make id ~index; owner };
-    },
-    next_index )
+    }
+  in
+  let instances = add_made ~from:base ~into:result made.instances in
+  (result, { made with instances })
 
 let instantiate base ~owner st =
   let { id; next_index; _ } = st.module_ in
-  let instance, next_index = instantiate_from next_index base ~id ~owner in
+  let instance, { next_index; _ } =
+    instantiate_from
+      { next_index; instances = Instance_id.Map.empty }
+      base ~id ~owner
+  in
   (instance, { st with module_ = { st.module_ with next_index } })
 
 let write_down_at ({ start; _ } : Source.Span.t) written st =
@@ -1579,7 +1628,34 @@ let match_nested find ~same ~what span ~path implementation unmatched name entry
       let diagnostic = not_the_same ~what name span in
       { unmatched with differing = diagnostic :: unmatched.differing }
 
-let match_names span { path; declared; other } unmatched =
+(* What a module type binds with `=` has to be that same module, and an alias of
+   one that it declares has to be what that one is matched with:
+
+     module type Outer {                  // a.clm
+         module inner : Inner;            module inner = #include "shape";
+         module again = inner;            module again = inner;
+     }
+
+   `again` in `a` is `shape`, which is right as `inner` is `shape` too. If `a`
+   has no `inner`, then that is the error, and not `again`. *)
+let same_binding base pairs wanted found =
+  let matched_with wanted =
+    pairs
+    |> List.find_map (fun { declared; other; _ } ->
+        if declared == wanted then Some other else None)
+  in
+  let is_declared wanted =
+    pair_with base base
+    |> List.exists (fun ({ declared; _ } : paired) -> declared == wanted)
+  in
+  match wanted with
+  | Known (Plain wanted_module) -> (
+      match matched_with wanted_module with
+      | Some other -> same_module (Known (Plain other)) found
+      | None -> is_declared wanted_module || same_module wanted found)
+  | Known (Functor _) | Unknown | Not_implemented _ -> same_module wanted found
+
+let match_names span ~same_binding { path; declared; other } unmatched =
   let each match_ names unmatched =
     Names.fold
       (fun name entry unmatched -> match_ span ~path other unmatched name entry)
@@ -1594,16 +1670,20 @@ let match_names span { path; declared; other } unmatched =
   unmatched
   |> each match_entity declared.entities
   |> each match_module by_type
-  |> each (match_nested find_module ~same:same_module ~what:"module") by_binding
+  |> each
+       (match_nested find_module ~same:same_binding ~what:"module")
+       by_binding
   |> each
        (match_nested find_module_type ~same:same_module_type ~what:"module type")
        declared.module_types
 
 let unmatched span base implementation =
   let { missing; differing } =
-    pair_with base implementation
+    let pairs = pair_with base implementation in
+    let same_binding = same_binding base pairs in
+    pairs
     |> List.fold ~init:{ missing = []; differing = [] } (fun unmatched pair ->
-        match_names span pair unmatched)
+        match_names span ~same_binding pair unmatched)
   in
   match List.rev missing with
   | [] -> differing

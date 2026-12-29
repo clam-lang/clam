@@ -1,0 +1,2 @@
+module up = #include "shape";
+int first(up::Point p) { return p.x; }

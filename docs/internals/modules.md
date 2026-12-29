@@ -361,6 +361,8 @@ int f() { return 1; }
 `x` and `y` are two instances of `Outer`. So `x::inner` and `y::inner` are two instances of `Inner` (`instantiate_from`), and `x::inner::T` and `y::inner::T` are two types.
 
 - In `Outer`, `inner` is one of the `undefined_modules`, as in a `.clmi`. If `Outer` had `module inner = #include "inner";`, that would be the same module in every instance.
+- An alias in a module type of a module that it declares goes along. With `module again = inner;` in `Outer`, `x::again` is `x::inner`, and not the `inner` of `Outer`, which no module has. `instantiate_from` makes the declared modules in the order in which they are written, and looks up in `made` what each alias stands for now.
+- In `a`, `again` has to be the module that `inner` is matched with (`same_binding`).
 - To compare `x` with `a`, `inner` in `x` has to be compared with `inner` in `a`. `pair_with` gives a list of these pairs, however deep they are, so that nothing after it has to go into a module:
 
 | Path | In `Outer` | In `a` |

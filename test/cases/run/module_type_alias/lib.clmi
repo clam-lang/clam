@@ -1,0 +1,17 @@
+module type Inner {
+    type Point = struct { int x; int y; };
+    int count;
+    int sum(Point p);
+}
+
+module type Outer {
+    module inner : Inner;
+    module again = inner;
+    module deep : {
+        module up = again;
+        int first(up::Point p);
+    };
+}
+
+module s : Outer;
+module t : Outer;

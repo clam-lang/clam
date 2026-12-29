@@ -885,7 +885,7 @@ In a module type:
 - A module type contains declarations only, never function bodies.
 - A `constexpr` declaration with its value defines a constant that users of the module can see.
 - A variable declared with no initializer is a variable that users can read and assign. The module defines it.
-- A module binding, such as `module tcp = #include "net/tcp";`, makes that module a member that users can name.
+- A module binding, such as `module tcp = #include "net/tcp";`, makes that module a member that users can name. An alias of a module that the module type declares, as `module again = inner;` below `module inner : S;`, is the `inner` of each module that is ascribed to the module type.
 - `module m : S;` declares a member `m` with the module type `S`, and not which module it is. The module defines it in any way, and what it defines is checked against `S`. This form is an error outside a module type. In the `.clm` too, `m` has the types of `S` and not those of the module that defines it.
 - A module inherits what its module type defines in full (a type with its definition, a constant, a module binding): it is in scope in the body, and must not be defined again there. What the module type only declares (an abstract type, a function, a variable) is defined in the body. This holds for a `.clmi` and its `.clm`, for `module m : S { ... }`, and for the body of a functor that has a *module-ascription*.
 - A type `N` that is given in `S<N = T>` is not inherited, also if `S` defines it. The body defines it, as the same type as `T`.

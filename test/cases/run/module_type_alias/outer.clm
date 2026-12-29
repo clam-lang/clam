@@ -1,0 +1,3 @@
+module inner = #include "shape";
+module again = inner;
+module deep = #include "deep";

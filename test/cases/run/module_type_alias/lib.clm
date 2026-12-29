@@ -1,0 +1,5 @@
+module outer = #include "outer";
+module hidden : Outer = outer;
+
+module s = outer;
+module t = hidden;
