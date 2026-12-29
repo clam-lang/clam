@@ -590,7 +590,7 @@ postfix-expression: in addition to C23
 - For `T[]` and `T*`, `m` is a library module for that type constructor: `xs.reverse()` is `slice::reverse(xs)`.
 - Nothing else is searched. There is no dynamic dispatch and no separate name space for methods.
 - A member is found first. If `x` has a member `f`, `x.f(a)` calls that member as in C23, and is an error if the member cannot be called. The function `m::f` is then reached only by its path.
-- `m` depends on the type and never on the name used for it. For a struct, union, enum or enum union it is the module that contains the body, or the applied module when the body is inside a functor. For an abstract type it is the module that was sealed. An arithmetic type has no `m`, so it has no method calls.
+- `m` depends on the type and never on the name used for it. For a struct, union, enum or enum union it is the module that contains the body. **Unspecified**: which application `m` is when the body is inside a functor, as several can share the type. For an abstract type it is the module that was sealed. An arithmetic type has no `m`, so it has no method calls.
 
 ## 5. Statements
 
@@ -915,9 +915,9 @@ In a module type:
 - The body is checked once, where the functor is declared. Inside it, `p` is a module of type `S`, and the body can use only what `S` declares.
 - A type that `S` declares abstract is complete inside the body, as `p::Key`: a value of it can be declared, assigned, copied, passed and returned.
 - Nothing that must be a constant expression can depend on a type that `S` declares abstract: `sizeof(p::Key)` is a value in the body, but not in the length of an array, the value of an enumerator, a `case` or a `static_assert`.
-- `f(a)` applies the functor. `a` is checked against `S`, and must provide a complete type for each type that `S` declares abstract. That type must have nothing `const` in it by value, such as a `const` member of a struct, as the body can assign to it. The result is a module, compiled separately for each distinct list of arguments.
+- `f(a)` applies the functor. `a` is checked against `S`, and must provide a complete type for each type that `S` declares abstract. That type must have nothing `const` in it by value, such as a `const` member of a struct, as the body can assign to it. The result is a module of its own for each application, with its own functions and variables.
 - A functor must not be applied in its own body, directly or through the bodies of other functors.
-- Applying one functor to the same arguments always gives the same module, with the same types (section 2).
+- Applying one functor to the same arguments gives the same types (section 2). Two arguments are the same if they are the same module, which an alias also names. A module with a module type, `module m : S = a;`, is another module than `a`, and each application is another module than any other.
 - A functor may have a *module-ascription*, which is the module type of every application. The functor's parameters are in scope in it: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`.
 - In a module type, and so in a `.clmi`, a functor is declared without its body and must have a *module-ascription*: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The module defines it. The definition may leave the ascription out, in which case it is the one declared; if it is written, it must be the same module type.
 - The body of a functor must be available wherever it is applied, as source or in a compiled form.
@@ -1170,6 +1170,7 @@ Types:
 Modules:
 
 - Whether a functor application may be used without binding it, or as an argument (to be decided during implementation).
+- Which application a method call uses, when the type of the value is from a functor.
 
 Generics:
 
