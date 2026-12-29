@@ -1,21 +1,59 @@
 module a = #include "a";
 module type Inner { }
 
-module m1 : { int missing(); type Gone; int count; } = a;
-module m2 : { type kind; int Id; type f; } = a;
-module m3 : { type Point = struct { int x; int y; }; } = a;
-module m4 : { type Fewer = struct { int x; int y; }; } = a;
-module m5 : { type Point = struct { int x; long y; }; type Same = struct { Point p; int[3] n; }; } = a;
+module m1 : {
+    int missing();
+    type Gone;
+    int count;
+} = a;
+module m2 : {
+    type kind;
+    int Id;
+    type f;
+} = a;
+module m3 : {
+    type Point = struct { int x; int y; };
+} = a;
+module m4 : {
+    type Fewer = struct { int x; int y; };
+} = a;
+module m5 : {
+    type Point = struct { int x; long y; };
+    type Same = struct { Point p; int[3] n; };
+} = a;
 module m6 : { type Colour = enum { RED, GREEN = 4 }; } = a;
 module m7 : { type Small = enum { TINY }; } = a;
-module m8 : { type Untagged = struct { int i; float f; }; } = a;
+module m8 : {
+    type Untagged = struct { int i; float f; };
+} = a;
 module m9 : { type Number = long; } = a;
-module n1 : { long count; int fixed; } = a;
-module n2 : { int f(long x); int g(int p); void twice(int x); } = a;
-module n3 : { extern int twice(int x); extern int puts(const char* text); } = a;
-module n4 : { type Id; int f(Id x); int twice(Id* x); } = a;
-module n5 : { type Point = struct { int x; long y; }; int g(Point p); int f(Point p); } = a;
-module n6 : { module other = #include "third"; module type Inner { } } = a;
+module n1 : {
+    long count;
+    int fixed;
+} = a;
+module n2 : {
+    int f(long x);
+    int g(int p);
+    void twice(int x);
+} = a;
+module n3 : {
+    extern int twice(int x);
+    extern int puts(const char* text);
+} = a;
+module n4 : {
+    type Id;
+    int f(Id x);
+    int twice(Id* x);
+} = a;
+module n5 : {
+    type Point = struct { int x; long y; };
+    int g(Point p);
+    int f(Point p);
+} = a;
+module n6 : {
+    module other = #include "third";
+    module type Inner { }
+} = a;
 module n7 : Nope = a;
 module n8 : { int count; } = nope;
 module n9 : { int count; } = a::Point;

@@ -1,6 +1,10 @@
 module make = #include "make";
 type Own = make::Item;
-module type Makes { type Item; Item* make(); int take(Item* item); }
+module type Makes {
+    type Item;
+    Item* make();
+    int take(Item* item);
+}
 module owns : Makes<Item = Number> = make;
 type Number = make::Item;
 module hides : Makes = make;
