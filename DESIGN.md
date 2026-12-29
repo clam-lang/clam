@@ -1023,7 +1023,40 @@ module int_pick = pick(int_ord);
 int_pick::Pair pair;                   // fine
 ```
 
-For now an application must be bound to a name, and its arguments are names of modules. `pick(int_ord)::Pair pair;` and `f(g(x))` are not accepted: in the first, what looks like a call would be the start of a type. Whether to relax this will be decided during implementation.
+An application must be bound to a name, and its arguments are names of modules. So one can't be an argument or a part of a path:
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module int_ord {
+    type Key = int;
+    int compare(int a, int b) { return a - b; }
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+    int compare(Key a, Key b) { return elem::compare(b, a); }
+}
+
+module sorted(elem : Ord) {
+    type List = struct { elem::Key[] items; };
+}
+
+module down = reversed(int_ord);
+module list = sorted(down);                     // fine
+
+module other = sorted(reversed(int_ord));       // error: a functor application cannot be used as an argument
+reversed(int_ord)::Key key;                     // error: a functor application cannot be used in a path
+```
+
+- Each application has variables and functions of its own. The name shows where they are, and how many there are. It is also what a debugger and the C can call them by.
+- In `reversed(int_ord)::Key key;`, what looks like a call would be the start of a type.
+- Every program can still be written, with one more line for each application.
+
+The alternative was OCaml's, which allows `Sorted(Reversed(Int_ord))`. Then an application with no name would need one that the compiler makes up, and would have variables that nothing else can use. It can be allowed later, as no program that is valid now would change.
 
 #### Aliases and files
 

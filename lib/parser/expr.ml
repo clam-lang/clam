@@ -476,7 +476,7 @@ module Make (T : Grammar_intf.TYPES) = struct
   and after_call st call =
     if at st Token.ColonColon then (
       let m = open_before st call in
-      Undecided.application_in_path st;
+      Unnamed_application.in_path st;
       close st m C.ErrorTree)
     else call
 

@@ -2,5 +2,4 @@ error: a functor application cannot be used as an argument
     ┌─ functor_argument_application.clm:1:14
   1 │  module m = f(g(x));
     │               ^^^^ not allowed here
-    = note: the language has not decided this yet
     = help: bind the application first: `module m = f(a);`
