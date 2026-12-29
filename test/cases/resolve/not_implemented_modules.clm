@@ -1,5 +1,10 @@
 module nested { int f(); }
-module functor(p : S) { }
+module type S {
+    int f();
+    module g(p : S) : S;
+}
+module functor(p : S) { module inner(q : S) { } }
+module typed(p : S) : S { int f() { return 1; } }
 module applied = functor(nested);
 module chosen = switch (1) { default: nested; };
 module failed = #error "no";

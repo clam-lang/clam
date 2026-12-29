@@ -1,0 +1,28 @@
+error: the size of `Key` is not known
+    ┌─ functor_ascribed.clm:14:50
+ 14 │      void unknown(hidden::Key* a, elem::Key* b) { *a = *a; }
+    │                                                   ^^ abstract type
+    = note: the module type of `hidden` does not say what it is
+    = help: use it behind a pointer: `Key*`
+error: the size of `Key` is not known
+    ┌─ functor_ascribed.clm:14:55
+ 14 │      void unknown(hidden::Key* a, elem::Key* b) { *a = *a; }
+    │                                                        ^^ abstract type
+    = note: the module type of `hidden` does not say what it is
+    = help: use it behind a pointer: `Key*`
+error: mismatched types
+    ┌─ functor_ascribed.clm:15:45
+ 15 │      hidden::Key* mix(elem::Key* k) { return k; }
+    │                                              ^ expected `functor_ascribed::cell::hidden::Key*`, found `functor_ascribed::elem::Key*`
+error: `compare` does not have the type that the module type gives it
+    ┌─ functor_ascribed.clm:23:28
+ 23 │      module sized : Sized = elem;
+    │                             ^^^^ expected `long(Key, Key)`, found `int(Key, Key)`
+error: `Key` does not have the type that the module type gives it
+    ┌─ functor_ascribed.clm:24:36
+ 24 │      module ints : Ord<Key = int> = elem;
+    │                                     ^^^^ expected `int`, found `Key`
+error: `compare` does not have the type that the module type gives it
+    ┌─ functor_ascribed.clm:24:36
+ 24 │      module ints : Ord<Key = int> = elem;
+    │                                     ^^^^ expected `int(int, int)`, found `int(Key, Key)`

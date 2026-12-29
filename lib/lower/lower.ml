@@ -62,13 +62,16 @@ let adt id (body : Ty.body) : Core.adt =
   in
   { id; body; packing }
 
-(* No value has a type of the module type itself, only of a module of it. *)
-let is_in_module_type id =
-  match Body_id.owner id with Module_type -> true | File | Module _ -> false
+(* No value has a type of a module type itself, only of a module of it. In the
+   same way, none has a type of a functor before that is applied. *)
+let has_no_values id =
+  match Body_id.owner id with
+  | Module_type | Parameter _ | Functor _ -> true
+  | File | Module _ -> false
 
 let adts structs =
   structs
-  |> Body_id.Map.filter (fun id _ -> not (is_in_module_type id))
+  |> Body_id.Map.filter (fun id _ -> not (has_no_values id))
   |> Body_id.Map.mapi adt
 
 let declaration symbol (value : Interface.value) : Core.import =
@@ -119,8 +122,8 @@ let realized ({ realized; values; structs; _ } : Interface.t) : Mono.Realized.t
    them are there when the variables of the module are put together. What is
    imported is only known at the end, when everything has been lowered. *)
 let run ~(interface : Interface.t) ~file ~text
-    ({ module_id; next_index; functions; variables; structs } : Typed.t) :
-    Core.t =
+    ({ module_id; next_index; functions; variables; in_functors = _; structs } :
+      Typed.t) : Core.t =
   let shared = State.create module_id ~interface ~structs ~text ~next_index in
   let variables =
     List.map

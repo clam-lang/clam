@@ -11,10 +11,10 @@ error: cannot find module type `Missing` in this scope
  13 │  module missing_type : Missing;
     │                        ^^^^^^^ not found in this scope
 error: the name `twice` is declared multiple times
-    ┌─ main.clmi:15:8
- 14 │  module twice : Shape;
-    │         ----- previous declaration of `twice` here
+    ┌─ main.clmi:16:8
  15 │  module twice : Shape;
+    │         ----- previous declaration of `twice` here
+ 16 │  module twice : Shape;
     │         ^^^^^ `twice` redeclared here
 error: missing definition of `type_`, a module that the module's interface declares
     = in main.clm
@@ -46,3 +46,8 @@ error: cannot find `nowhere.clmi` or `nowhere.clm`
     ┌─ main.clm:10:18
  10 │  module nowhere = #include "nowhere";
     │                   ^^^^^^^^^^^^^^^^^^ module not found
+error: expected a module, found the functor `functor_`
+    ┌─ main.clm:14:8
+ 14 │  module functor_(p : Shape) { int count = 0; }
+    │         ^^^^^^^^ functor, not a module
+    = note: `functor_` makes a module when it is applied to its arguments

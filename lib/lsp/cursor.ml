@@ -10,6 +10,9 @@ let known : _ Modules.entry option -> _ = function
 let find_module (token : Token.t) names =
   Token.name token
   |> Option.and_then (fun name -> Modules.find_module name names |> known)
+  |> Option.and_then (function
+    | Modules.Plain module_ -> Some module_
+    | Functor _ -> None)
 
 let declared_at_top (analysis : Driver.analysis) (token : Token.t) =
   Declarations.in_file analysis.root

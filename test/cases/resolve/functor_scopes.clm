@@ -1,0 +1,44 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+int limit = 3;
+int outside() { return 1; }
+
+module scopes(elem : Ord) {
+    using elem::Key;
+    using module elem;
+    int limit = 4;
+    type Kind = enum { Red, Black };
+    module type Local {
+        type T;
+        Key* key(T* t);
+    }
+    module copy = elem;
+    int f(Key* k, copy::Key* c) {
+        return limit + outside() + g() + (compare(*k, *c) > 0 ? 1 : 0) + (int)Red;
+    }
+    int g();
+    int g() { return 1; }
+}
+
+module shadows(limit : Ord) {
+    module limit = limit;
+    int f(limit::Key* k) { return outside(); }
+}
+
+module mistakes(elem : Ord) {
+    type T;
+    int owed();
+    int twice() { return 1; }
+    int twice() { return 2; }
+    int unknown() { return nothing; }
+    module declared : Ord;
+    module gone = #include "gone";
+    using elem::absent;
+    using elem::Key;
+    type Key = int;
+}
+
+int inner() { return Red; }

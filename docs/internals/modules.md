@@ -209,7 +209,7 @@ It is kept in the `Modules.t` (`used`), in two forms: the names that were given 
 1. what the module declares
 2. the names given one by one
 3. the modules opened whole, which are searched only when a name is looked up
-4. inside a module type, 1 to 3 again for what is around it
+4. inside a module type or a functor, 1 to 3 again for what is around it
 5. the prelude, which has names such as `size_t`
 
 Two opened modules can both have a name. That is an error only where the name is used. With an `other.clmi` that also declares an `area`:
@@ -377,6 +377,60 @@ error: `inner::f` does not have the type that the module type gives it
     │                     ^ expected `long()`, found `int()`
 ```
 
+## A functor is a scope of its own in the file
+
+```c
+// main.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module cell(elem : Ord) {
+    int checks = 0;
+    bool holds(elem::Key a, elem::Key b) {
+        checks++;
+        return elem::compare(a, b) == 0;
+    }
+}
+```
+
+The body of `cell` is read as a file is, with two things around it:
+
+```
+ the file          Ord, cell
+   parameters      elem, an instance of Ord
+     the body      checks, holds
+```
+
+- A name is looked for from the inside out, as in a module type. So the body sees the names of the file, also those below it.
+- The parameters are not among what the functor declares. OCaml has them apart too: a module in the body can have the name of a parameter, and hides it.
+- `elem` is an instance of `Ord`, made as for `module s : Ord = a;`, but there is no `a` to compare it with. What is in it has the owner `Parameter ["elem"]`, and what is in the body has `Functor`.
+- The module type of a parameter sees the parameters before it, as in `module map(elem : Ord, table : Table<Key = elem::Key>)`. Two parameters cannot have one name.
+- What the body declares without a body or a value has to be defined in it, as in a `.clm`.
+
+`written` keeps the parameters and the body (`Functor_body`), and `in_functor` puts the scopes together for the phases that come after.
+
+## A functor has a name among the modules, and is no module
+
+A name for a module is `Plain` or a `Functor`. It can get another name with `module pick = cell;`, and be brought in by a `using`. A path cannot go through it, as each application will have a `checks` of its own:
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module cell(elem : Ord) { int checks = 0; }
+int f() { return cell::checks; }
+```
+
+```
+error: expected a module, found the functor `cell`
+    ┌─ main.clm:6:18
+  6 │  int f() { return cell::checks; }
+    │                   ^^^^ functor, not a module
+    = note: `cell` makes a module when it is applied to its arguments
+```
+
 ## A mistake is reported once
 
 A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error.
@@ -407,4 +461,5 @@ What is still to come ([architecture.md](architecture.md), "Order of work") is r
 3. `declarations` in `lib/modules/modules.ml`: the two passes.
 4. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes.
 5. `module_of_path` and `declared_below`: the paths that see only what is above them.
-6. `include_` in `lib/driver/driver.ml`: how the files are found.
+6. `functor_`: the scopes of a functor.
+7. `include_` in `lib/driver/driver.ml`: how the files are found.

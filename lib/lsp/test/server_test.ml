@@ -285,6 +285,48 @@ int g() { return again::f(); }
     f() -> inner.clmi:1:5-1:6
     |}]
 
+let%expect_test "in the body of a functor" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module pick(elem : Ord) {
+    elem::Key larger(elem::Key a, elem::Key b) {
+        elem::Key best = a;
+        if (elem::compare(b, a) > 0) best = b;
+        return best;
+    }
+}
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "best;";
+      place "main.clm" "a;";
+      place "main.clm" "compare(b";
+      place "main.clm" "pick(";
+    ]
+  in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    best; -> Key best
+    a; -> Key a
+    compare(b -> int compare(Key, Key)
+    pick( -> nothing
+    best; -> main.clm:8:19-8:23
+    a; -> main.clm:7:32-7:33
+    compare(b -> nothing
+    pick( -> nothing
+    |}]
+
 let%expect_test "in a file with errors" =
   let files =
     [ ("main.clm", {|int f(int n) {

@@ -169,8 +169,13 @@ let match_value st wanted found : Mismatch.t option =
 let written_name symbol =
   let inside =
     match Symbol.owner symbol with
-    | Module (_ :: inside) -> inside
-    | Module [] | File | Module_type -> []
+    | Module (_ :: inside)
+    | Parameter (_ :: inside)
+    | Functor { path = _ :: inside; _ } ->
+        inside
+    | Module [] | Parameter [] | Functor { path = []; _ } | File | Module_type
+      ->
+        []
   in
   String.concat "::" (inside @ [ Symbol.name symbol ])
 

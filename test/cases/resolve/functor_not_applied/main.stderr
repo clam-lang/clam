@@ -1,0 +1,71 @@
+error: cannot find module `cell` in this scope
+    ┌─ main.clm:8:21
+  8 │      module inside = cell;
+    │                      ^^^^ not found in this scope
+error: expected a module, found the functor `cell`
+    ┌─ main.clm:9:24
+  9 │      int own() { return cell::count; }
+    │                         ^^^^ functor, not a module
+    = note: `cell` makes a module when it is applied to its arguments
+error: expected a module, found the functor `cell`
+    ┌─ main.clm:12:18
+ 12 │  module s : Ord = cell;
+    │                   ^^^^ functor, not a module
+    = note: `cell` makes a module when it is applied to its arguments
+error: expected a module, found the functor `cell`
+    ┌─ main.clm:13:14
+ 13 │  using module cell;
+    │               ^^^^ functor, not a module
+    = note: `cell` makes a module when it is applied to its arguments
+error: expected a module, found the functor `cell`
+    ┌─ main.clm:14:7
+ 14 │  using cell::count;
+    │        ^^^^ functor, not a module
+    = note: `cell` makes a module when it is applied to its arguments
+error: expected a module, found the functor `alias`
+    ┌─ main.clm:15:7
+ 15 │  using alias::{count};
+    │        ^^^^^ functor, not a module
+    = note: `alias` makes a module when it is applied to its arguments
+error: expected a module, found the functor `cell`
+    ┌─ main.clm:16:18
+ 16 │  int f() { return cell::count + alias::count; }
+    │                   ^^^^ functor, not a module
+    = note: `cell` makes a module when it is applied to its arguments
+error: expected a module, found the functor `alias`
+    ┌─ main.clm:16:32
+ 16 │  int f() { return cell::count + alias::count; }
+    │                                 ^^^^^ functor, not a module
+    = note: `alias` makes a module when it is applied to its arguments
+error: expected a module, found the functor `cell`
+    ┌─ main.clm:17:7
+ 17 │  int g(cell::T* p) { return 0; }
+    │        ^^^^ functor, not a module
+    = note: `cell` makes a module when it is applied to its arguments
+error: the name `cell` is declared multiple times
+    ┌─ main.clm:18:8
+  6 │  module cell(elem : Ord) {
+    │         ---- previous declaration of `cell` here
+    ·  
+ 18 │  module cell = alias;
+    │         ^^^^ `cell` redeclared here
+error: expected a module, found the functor `pick`
+    ┌─ main.clm:23:23
+ 23 │  int h() { return lib::pick::count + pick::count + chosen::count; }
+    │                        ^^^^ functor, not a module
+    = note: `pick` makes a module when it is applied to its arguments
+error: expected a module, found the functor `pick`
+    ┌─ main.clm:23:37
+ 23 │  int h() { return lib::pick::count + pick::count + chosen::count; }
+    │                                      ^^^^ functor, not a module
+    = note: `pick` makes a module when it is applied to its arguments
+error: expected a module, found the functor `chosen`
+    ┌─ main.clm:23:51
+ 23 │  int h() { return lib::pick::count + pick::count + chosen::count; }
+    │                                                    ^^^^^^ functor, not a module
+    = note: `chosen` makes a module when it is applied to its arguments
+error: expected a module, found the functor `pick`
+    ┌─ main.clm:25:20
+ 25 │  module has : Has = lib;
+    │                     ^^^ functor, not a module
+    = note: `pick` makes a module when it is applied to its arguments

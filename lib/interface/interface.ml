@@ -98,6 +98,14 @@ let array_in_callback span ty =
     ~notes:(by_value_notes ty)
     "a function type shared with C cannot take or return an array by value"
 
+(* It could turn out to be an array. *)
+let parameter_in_c span ty =
+  Diagnostic.not_decided span
+    (Format.asprintf
+       "C functions that take or return `%a`, a type of a functor's parameter, \
+        by value are"
+       Ty.pp ty)
+
 let not_a_type span =
   Diagnostic.error span ~label:"not a type" "expected a type"
 
@@ -449,11 +457,20 @@ let add st (token : Token.t option) value =
 
 let linkage ~extern = if extern then C_symbol else Native
 
+let is_of_parameter symbol =
+  match Symbol.owner symbol with
+  | Parameter _ -> true
+  | File | Module _ | Module_type | Functor _ -> false
+
 (* C passes no array by value. *)
 let passed_to_c st node : Ty.t -> Ty.t = function
   | Array _ as ty ->
       Diagnostics.report_at st.diagnostics (span node) (fun span ->
           array_in_c span ty);
+      Error
+  | Abstract symbol as ty when is_of_parameter symbol ->
+      Diagnostics.report_at st.diagnostics (span node) (fun span ->
+          parameter_in_c span ty);
       Error
   | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
     | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
@@ -467,16 +484,19 @@ let share st linkage node ty =
 
 let check_shared st =
   let structs = Elaborate.structs st.elaborate in
-  let is_array : Ty.t -> bool = function
-    | Array _ -> true
+  let rejected span : Ty.t -> Diagnostic.t option = function
+    | Array _ as ty -> Some (array_in_callback span ty)
+    | Abstract symbol as ty when is_of_parameter symbol ->
+        Some (parameter_in_c span ty)
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
     | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
     | Slice _ | Error ->
-        false
+        None
   in
   let check (span, ty) =
-    Ty.passed_in structs ty |> List.find_opt is_array
-    |> Option.iter (fun array -> report st (array_in_callback span array))
+    Ty.passed_in structs ty
+    |> List.find_map (rejected span)
+    |> Option.iter (report st)
   in
   List.rev st.shared |> List.iter check
 
@@ -586,6 +606,11 @@ let given_and_defined base bindings =
           Some symbol
       | Some _ | None -> None)
 
+(* For the types in a module type or a functor, which see [names]. *)
+let elaborate_inside types names elaborate owner =
+  Elaborate.inside elaborate owner ~name:(named types names)
+    ~tag:(tagged types names) ~declare:(enumerator types names)
+
 (* The parts of a file, in the order they are written, but each before what it
    has inside:
 
@@ -596,6 +621,9 @@ let given_and_defined base bindings =
      }
      module type Ints = Ord<Key = Id>;    Instantiated: Ord, with Key = Id
      module ids : Ord = other;            Instantiated: Ord, compared with other
+     module cell(elem : Ord) {            Instantiated: Ord, for elem
+         type Cell = elem::Key*;          Scope: Cell, around it elem, and
+     }                                         around that those of the file
 
    A type in one scope can need one of another, so all the definitions are in
    the one map of [types]. Which names a scope sees is in its [elaborate]. *)
@@ -614,6 +642,7 @@ let rec parts (types : types) names elaborate decls =
         of_module_type module_type
         @ ascribed types elaborate decl
         @ defined types decl
+        @ in_functor types names elaborate decl
     | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _ | Decl_static_assert _
     | Decl_macro _ | Decl_attr _ | Decl_error _ ->
         []
@@ -625,13 +654,14 @@ and parts_of_module_type types names elaborate = function
       match written types body with
       | Some (Body contents, _) ->
           let names = Modules.within ~around:names contents in
-          let elaborate =
-            Elaborate.in_module_type elaborate ~name:(named types names)
-              ~tag:(tagged types names) ~declare:(enumerator types names)
-          in
+          let elaborate = elaborate_inside types names elaborate Module_type in
           parts types names elaborate (Mt_body.decls body)
-      | Some ((Refined _ | Ascribed _ | Declared _ | Defined _), _) | None -> []
-      )
+      | Some
+          ( ( Refined _ | Ascribed _ | Declared _ | Defined _ | Parameter _
+            | Functor_body _ ),
+            _ )
+      | None ->
+          [])
   | Mt_with node -> (
       match written types node with
       | Some (Refined { base; result }, used_at) ->
@@ -639,7 +669,12 @@ and parts_of_module_type types names elaborate = function
           let given = given_and_defined base bindings in
           let instance = instance_of ~given base result ~used_at elaborate in
           [ Instantiated { instance; bindings } ]
-      | Some ((Body _ | Ascribed _ | Declared _ | Defined _), _) | None -> [])
+      | Some
+          ( ( Body _ | Ascribed _ | Declared _ | Defined _ | Parameter _
+            | Functor_body _ ),
+            _ )
+      | None ->
+          [])
   | Mt_path _ | Mt_error _ -> []
 
 and ascribed types elaborate decl =
@@ -653,7 +688,9 @@ and ascribed types elaborate decl =
   | Some (Declared { base; result }, used_at) ->
       let instance = instance_of base result ~used_at elaborate in
       [ Instantiated { instance; bindings = [] } ]
-  | Some ((Body _ | Refined _ | Defined _), _) | None -> []
+  | Some ((Body _ | Refined _ | Defined _ | Parameter _ | Functor_body _), _)
+  | None ->
+      []
 
 (* A module that the interface declares, where this file defines it. *)
 and defined (types : types) decl =
@@ -663,7 +700,37 @@ and defined (types : types) decl =
   match Module_decl.name decl |> Option.and_then written with
   | Some (Defined { declared; implementation; at }) ->
       [ Matched { result = declared; implementation; at } ]
-  | Some (Body _ | Refined _ | Ascribed _ | Declared _) | None -> []
+  | Some
+      ( Body _ | Refined _ | Ascribed _ | Declared _ | Parameter _
+      | Functor_body _ )
+  | None ->
+      []
+
+and in_functor types names elaborate decl =
+  match Modules.in_functor decl names with
+  | None -> []
+  | Some { owner; names = seen; decls } ->
+      let parameters = Option.value (Module_decl.params decl) ~default:[] in
+      List.concat_map (parameter types names elaborate) parameters
+      @ parts types seen (elaborate_inside types seen elaborate owner) decls
+
+(* The module type of a parameter sees the parameters before it. *)
+and parameter types names elaborate param =
+  match written types param with
+  | Some (Parameter { before; base; result }, used_at) ->
+      let names = Modules.within ~around:names before in
+      let elaborate = elaborate_inside types names elaborate (Parameter []) in
+      let instance = instance_of base result ~used_at elaborate in
+      Option.fold ~none:[]
+        ~some:(parts_of_module_type types names elaborate)
+        (Functor_param.module_type param)
+      @ [ Instantiated { instance; bindings = [] } ]
+  | Some
+      ( ( Body _ | Refined _ | Ascribed _ | Declared _ | Defined _
+        | Functor_body _ ),
+        _ )
+  | None ->
+      []
 
 let add_definitions (types : types) { names; elaborate; decls } =
   decls

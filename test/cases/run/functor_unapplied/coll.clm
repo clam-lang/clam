@@ -1,0 +1,11 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+    bool holds(Cell* c, elem::Key k) { return elem::compare(c.key, k) == 0; }
+}
+
+int answer() { return 42; }

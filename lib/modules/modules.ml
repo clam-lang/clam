@@ -14,7 +14,7 @@ type t = {
   id : Module_id.t;
   header_files : File_path.t list;
   entities : entity entry Names.t;
-  modules : t entry Names.t;
+  modules : module_ entry Names.t;
   undefined_modules : String.Set.t;
       (** those that the interface declares by their module type *)
   module_types : t entry Names.t;
@@ -31,10 +31,13 @@ type t = {
 and bodies =
   | Of_file  (** a file: all that have the id of the module *)
   | Written_in of { origin : Body_id.origin; span : Source.Span.t }
-      (** a module type that is written: those that start in its span *)
+      (** a module type that is written, or the body of a functor: those that
+          start in its span *)
   | Instance of { instance : Instance_id.t; owner : Symbol.Owner.t }
       (** a `S<N = T>`, or the `m` of a `module m : S = a;`: those of that
           instance, which belong to [owner] *)
+
+and module_ = Plain of t | Functor of t
 
 and written =
   | Body of t
@@ -42,10 +45,12 @@ and written =
   | Ascribed of { base : t; result : t; implementation : t; at : Source.Span.t }
   | Declared of { base : t; result : t }
   | Defined of { declared : t; implementation : t; at : Source.Span.t }
+  | Parameter of { before : t; base : t; result : t }
+  | Functor_body of { owner : Symbol.Owner.t; parameters : t; contents : t }
 
 and used = {
   named_entities : entity named Names.t;
-  named_modules : t named Names.t;
+  named_modules : module_ named Names.t;
   named_module_types : t named Names.t;
   opened : opened list;  (** in the order they are written *)
 }
@@ -84,7 +89,8 @@ let id m = m.id
 
 let pp_name ppf m =
   match m.bodies with
-  | Instance { owner = Module path; _ } ->
+  | Instance { owner = Module path | Parameter path | Functor { path; _ }; _ }
+    ->
       Format.pp_print_string ppf (String.concat "::" path)
   | Instance _ | Of_file | Written_in _ ->
       Format.pp_print_string ppf (Module_id.name m.id)
@@ -97,6 +103,32 @@ let within ~around m = { m with around = Some around }
 let written ~start m = Offsets.find_opt start m.written
 let next_index m = m.next_index
 
+type functor_body = { owner : Symbol.Owner.t; names : t; decls : decl list }
+
+let in_functor decl m =
+  match (Module_decl.form decl, span decl) with
+  | Some (Functor_with_body { body; _ }), Some { start; _ } -> (
+      match written ~start m with
+      | Some (Functor_body { owner; parameters; contents }) ->
+          let around = within ~around:m parameters in
+          Some
+            {
+              owner;
+              names = within ~around contents;
+              decls = Module_body.decls body;
+            }
+      | Some
+          ( Body _ | Refined _ | Ascribed _ | Declared _ | Defined _
+          | Parameter _ )
+      | None ->
+          None)
+  | ( Some
+        ( Functor_with_body _ | Functor_declared _ | Module_with_body _
+        | Module_bound _ | Module_declared ),
+      _ )
+  | None, _ ->
+      None
+
 let entities m =
   Names.bindings m.entities
   |> List.filter_map (function
@@ -106,7 +138,7 @@ let entities m =
 let rec pairs path declared other =
   let nested name =
     match (find_module name declared, find_module name other) with
-    | Some (Known declared), Some (Known other) ->
+    | Some (Known (Plain declared)), Some (Known (Plain other)) ->
         pairs (path @ [ name ]) declared other
     | _ -> []
   in
@@ -181,6 +213,7 @@ type state = {
   declared : declared Names.t;  (** by this file, so far *)
   declared_modules : Source.Span.t Names.t;
   declared_module_types : Source.Span.t Names.t;
+  owner : Symbol.Owner.t;  (** of what is declared *)
   first_named : first_named;
   diagnostics : Diagnostic.t list;  (** the last one first *)
 }
@@ -391,6 +424,16 @@ let not_the_same ~what name span =
   Diagnostic.error span ~label:"has another one"
     (Format.asprintf "%s `%s` is not the one in the module type" what name)
 
+let functor_not_applied name span =
+  Diagnostic.error span ~label:"functor, not a module"
+    ~notes:
+      [
+        Note
+          (Format.asprintf
+             "`%s` makes a module when it is applied to its arguments" name);
+      ]
+    (Format.asprintf "expected a module, found the functor `%s`" name)
+
 let not_all_declared names span =
   let names = List.map (Format.asprintf "`%s`") names in
   Diagnostic.error span
@@ -498,11 +541,12 @@ let rec member module_ ~module_name ~last (token : Token.t) rest =
   | Some name, [] -> last module_ ~module_name token name
   | Some name, next :: rest ->
       find_module name module_
-      |> through name ~last next rest
+      |> through name token.span ~last next rest
            ~missing:(no_module_in name token.span ~module_name)
 
-and through module_name ~last next rest ~missing = function
-  | Some (Known module_) -> member module_ ~module_name ~last next rest
+and through module_name span ~last next rest ~missing = function
+  | Some (Known (Plain module_)) -> member module_ ~module_name ~last next rest
+  | Some (Known (Functor _)) -> Error (functor_not_applied module_name span)
   | Some (Unknown | Not_implemented _) -> Ok None
   | None -> Error missing
 
@@ -522,11 +566,14 @@ let same_entity a b =
    module type has that of its file. *)
 let same_module a b =
   match (a, b) with
-  | Known ({ bodies = Of_file; _ } as a), Known ({ bodies = Of_file; _ } as b)
-    ->
+  | ( Known (Plain ({ bodies = Of_file; _ } as a)),
+      Known (Plain ({ bodies = Of_file; _ } as b)) ) ->
       a == b
       || (Module_id.equal a.id b.id && not (Module_id.equal a.id Module_id.c))
-  | Known a, Known b -> a == b
+  | Known (Plain a), Known (Plain b) | Known (Functor a), Known (Functor b) ->
+      a == b
+  | Known (Plain _), Known (Functor _) | Known (Functor _), Known (Plain _) ->
+      false
   | (Known _ | Unknown | Not_implemented _), _ -> true
 
 (* Each is made where it is declared, and shared by all who name it. *)
@@ -633,7 +680,8 @@ let entity_at_top module_ (token : Token.t) name =
 
 let from_top module_ (first : Token.t) name ~last next rest =
   match module_at_top module_ first name with
-  | Ok (Some m) -> member m ~module_name:name ~last next rest
+  | Ok (Some (Functor _)) -> Error (functor_not_applied name first.span)
+  | Ok (Some (Plain m)) -> member m ~module_name:name ~last next rest
   | Ok None -> Ok None
   | Error diagnostic -> Error diagnostic
 
@@ -658,12 +706,16 @@ let lookup path module_ =
   along (Path.segments path) module_ ~alone:entity_at_top ~last:entity
 
 let modules_along path module_ =
+  let plain = function
+    | Some (Plain m) -> Some m
+    | Some (Functor _) | None -> None
+  in
   let at_top token name =
-    module_at_top module_ token name |> Result.to_option |> Option.join
+    module_at_top module_ token name |> Result.to_option |> Option.join |> plain
   in
   let inside module_ _ name =
     match find_module name module_ with
-    | Some (Known m) -> Some m
+    | Some (Known m) -> plain (Some m)
     | Some (Unknown | Not_implemented _) | None -> None
   in
   let rec from find = function
@@ -743,7 +795,8 @@ let module_type_below token ~(first_named : first_named) module_ =
 let unless_below below lookup =
   match below with Some diagnostic -> Error diagnostic | None -> lookup ()
 
-(* The module a path stands for, with what has been read of the file so far. *)
+(* The module or functor a path stands for, with what has been read of the file so
+   far. *)
 let module_of_path ~first_named segments module_ =
   let below =
     match segments with
@@ -752,6 +805,15 @@ let module_of_path ~first_named segments module_ =
   in
   unless_below below @@ fun () ->
   along segments module_ ~alone:module_at_top ~last:nested_module
+
+(* [last] is the last name of the path to [found]. *)
+let plain_module (last : Token.t) found =
+  match (found, Token.name last) with
+  | Ok (Some (Plain module_)), _ -> Ok (Some module_)
+  | Ok (Some (Functor _)), Some name ->
+      Error (functor_not_applied name last.span)
+  | Ok (Some (Functor _)), None | Ok None, _ -> Ok None
+  | Error diagnostic, _ -> Error diagnostic
 
 let module_type_of_path ~first_named segments module_ =
   let below =
@@ -787,7 +849,7 @@ let add_named ~same ~taken name { entry; span } names =
 
 type brought = {
   as_entity : entity entry option;
-  as_module : t entry option;
+  as_module : module_ entry option;
   as_module_type : t entry option;
 }
 (** What a name is in the module a [using] takes it from. *)
@@ -861,9 +923,14 @@ let rec all_but_last = function
 let using ~taken ~first_named decl module_ =
   let used = module_.used in
   let source segments =
-    match module_of_path ~first_named segments module_ with
-    | Ok source -> (source, [])
-    | Error diagnostic -> (None, [ diagnostic ])
+    match List.rev segments with
+    | [] -> (None, [])
+    | last :: _ -> (
+        match
+          module_of_path ~first_named segments module_ |> plain_module last
+        with
+        | Ok source -> (source, [])
+        | Error diagnostic -> (None, [ diagnostic ]))
   in
   let names segments tokens =
     let module_name = Format.asprintf "%a" pp_segments segments in
@@ -899,14 +966,11 @@ let completeness_of = function
   | Declares -> Needs_definition
   | Defines | Declares_extern -> Complete
 
-let owner_of_place : place -> Symbol.Owner.t = function
-  | Interface | Implementation -> File
-  | Module_type -> Module_type
-
 let add_new name { role; kind; _ } st =
   let module_ = st.module_ in
-  let owner = owner_of_place st.place in
-  let symbol = Symbol.make ~owner module_.id ~index:module_.next_index name in
+  let symbol =
+    Symbol.make ~owner:st.owner module_.id ~index:module_.next_index name
+  in
   { st with module_ = { module_ with next_index = module_.next_index + 1 } }
   |> add_entity name
        (Known { symbol; kind; completeness = completeness_of role })
@@ -1186,12 +1250,13 @@ let known_or_report st = function
   | Ok None -> (Unknown, st)
   | Error diagnostic -> (Unknown, report diagnostic st)
 
+let plain (included : t) = Some (Plain included)
+
 let included_entry include_ macro st =
   match span macro with
   | None -> (Unknown, st)
   | Some span ->
-      included include_ macro span
-      |> Result.map Option.some |> known_or_report st
+      included include_ macro span |> Result.map plain |> known_or_report st
 
 let module_expr_span = function
   | Me_path node -> span node
@@ -1219,10 +1284,14 @@ let rec included_modules = function
       match Module_decl.form decl with
       | Some (Module_bound expr) ->
           by_module_type @ Option.to_list (included_name expr)
-      | Some
-          ( Module_with_body _ | Functor_with_body _ | Functor_declared _
-          | Module_declared )
-      | None ->
+      | Some (Functor_with_body { params; body }) ->
+          List.concat_map
+            (fun param ->
+              included_by_module_type (Functor_param.module_type param))
+            params
+          @ List.concat_map included_modules (Module_body.decls body)
+      | Some (Module_with_body _ | Functor_declared _ | Module_declared) | None
+        ->
           by_module_type)
   | Decl_module_type decl ->
       included_by_module_type (Module_type_decl.module_type decl)
@@ -1238,6 +1307,22 @@ let named_module path st =
   let segments = path |> Option.fold ~none:[] ~some:Path.segments in
   module_of_path ~first_named:st.first_named segments st.module_
   |> known_or_report st
+
+(* What [expr] stands for where only a module can be. *)
+let without_functor expr (entry, st) =
+  match (entry, expr) with
+  | Known (Plain module_), _ -> (Known module_, st)
+  | Known (Functor _ as functor_), Me_path path -> (
+      let segments =
+        Me_path.path path |> Option.fold ~none:[] ~some:Path.segments
+      in
+      match List.rev segments with
+      | [] -> failwith "a functor with no name"
+      | last :: _ ->
+          Ok (Some functor_) |> plain_module last |> known_or_report st)
+  | Known (Functor _), (Me_macro _ | Me_apply _ | Me_switch _ | Me_error _) ->
+      failwith "a functor that no path names"
+  | ((Unknown | Not_implemented _) as entry), _ -> (entry, st)
 
 (* What the declaration binds its name to. *)
 let bound include_ decl expr st =
@@ -1339,12 +1424,6 @@ let either_named inner outer =
 
 (* Module types *)
 
-let owner_inside (owner : Symbol.Owner.t) name : Symbol.Owner.t =
-  match owner with
-  | File -> Module [ name ]
-  | Module path -> Module (path @ [ name ])
-  | Module_type -> Module_type
-
 (* An instance of [base]: the same declarations, each with a symbol of its own.
 
      module type Ord { type Key; int compare(Key a, Key b); }
@@ -1370,11 +1449,13 @@ let rec instantiate_from index base ~id ~owner =
   in
   let instantiate_module name (modules, index) =
     match Names.find_opt name modules with
-    | Some (Known nested) ->
+    | Some (Known (Plain nested)) ->
         let instance, index =
-          instantiate_from index nested ~id ~owner:(owner_inside owner name)
+          instantiate_from index nested ~id
+            ~owner:(Symbol.Owner.inside owner name)
         in
-        (Names.add name (Known instance) modules, index)
+        (Names.add name (Known (Plain instance)) modules, index)
+    | Some (Known (Functor _)) -> failwith "a functor that has no body"
     | Some (Unknown | Not_implemented _) | None -> (modules, index)
   in
   let entities, next_index =
@@ -1475,6 +1556,18 @@ let match_entity span ~path implementation unmatched name entry =
       { unmatched with differing = diagnostic :: unmatched.differing }
   | Known _, None -> { unmatched with missing = name :: unmatched.missing }
 
+(* A module that is declared by its module type has it already, so only a functor
+   cannot be there. *)
+let match_module span ~path implementation unmatched name _ =
+  match find_module name implementation with
+  | None ->
+      let name = written_path path name in
+      { unmatched with missing = name :: unmatched.missing }
+  | Some (Known (Functor _)) ->
+      let diagnostic = functor_not_applied (written_path path name) span in
+      { unmatched with differing = diagnostic :: unmatched.differing }
+  | Some (Known (Plain _) | Unknown | Not_implemented _) -> unmatched
+
 let match_nested find ~same ~what span ~path implementation unmatched name entry
     =
   let found = find name implementation in
@@ -1498,10 +1591,9 @@ let match_names span { path; declared; other } unmatched =
       (fun name _ -> String.Set.mem name declared.undefined_modules)
       declared.modules
   in
-  let any _ _ = true in
   unmatched
   |> each match_entity declared.entities
-  |> each (match_nested find_module ~same:any ~what:"module") by_type
+  |> each match_module by_type
   |> each (match_nested find_module ~same:same_module ~what:"module") by_binding
   |> each
        (match_nested find_module_type ~same:same_module_type ~what:"module type")
@@ -1522,9 +1614,9 @@ let ascribe decl ~name ~at base implementation st =
   | _ :: _ as unmatched ->
       (Unknown, List.fold ~init:st (Fun.flip report) unmatched)
   | [] ->
-      let owner : Symbol.Owner.t = Module [ name ] in
+      let owner = Symbol.Owner.inside st.owner name in
       let result, st = instantiate base ~owner st in
-      ( Known result,
+      ( Known (Plain result),
         write_down decl (Ascribed { base; result; implementation; at }) st )
 
 (* A module that is only declared, by its module type. *)
@@ -1532,11 +1624,11 @@ let declare_module decl ~name ~span base st =
   match st.place with
   | Implementation -> (Unknown, report (module_declared_here name span) st)
   | Interface | Module_type ->
-      let owner = owner_inside (owner_of_place st.place) name in
+      let owner = Symbol.Owner.inside st.owner name in
       let result, st = instantiate base ~owner st in
       let module_ = st.module_ in
       let undefined_modules = String.Set.add name module_.undefined_modules in
-      ( Known result,
+      ( Known (Plain result),
         { st with module_ = { module_ with undefined_modules } }
         |> write_down decl (Declared { base; result }) )
 
@@ -1553,30 +1645,94 @@ let define_module ~name ~(span : Source.Span.t) ~at entry st =
     }
   in
   match (find_module name module_, entry, at) with
-  | Some (Known declared), Known implementation, Some at -> (
+  | Some (Known (Plain declared)), Known implementation, Some at -> (
       match unmatched at declared implementation with
       | [] -> write_down_at span (Defined { declared; implementation; at }) st
       | unmatched -> List.fold ~init:st (Fun.flip report) unmatched)
   | _ -> st
 
-let bound_span decl =
-  match Module_decl.form decl with
-  | Some (Module_bound expr) -> module_expr_span expr
-  | Some
-      ( Module_with_body _ | Module_declared | Functor_with_body _
-      | Functor_declared _ )
-  | None ->
-      None
-
 let add_or_define_module decl entry st =
   match declared_name (Module_decl.name decl) with
   | Some (name, span)
     when st.place = Implementation
-         && String.Set.mem name st.module_.undefined_modules ->
-      define_module ~name ~span ~at:(bound_span decl) entry st
+         && String.Set.mem name st.module_.undefined_modules -> (
+      let define = define_module ~name ~span in
+      match (entry, Module_decl.form decl) with
+      | _, Some (Module_bound expr) ->
+          let entry, st = without_functor expr (entry, st) in
+          define ~at:(module_expr_span expr) entry st
+      | Known (Functor _), _ ->
+          st
+          |> report (functor_not_applied name span)
+          |> define ~at:None Unknown
+      | Known (Plain _), _ -> failwith "a module that is bound to nothing"
+      | (Unknown | Not_implemented _), _ -> define ~at:None Unknown st)
   | _ -> add_module (Module_decl.name decl) entry st
 
-(* Goes through the declarations of a file or a module type twice:
+let start ~place ~owner ~origin ~first_named module_ =
+  {
+    module_;
+    place;
+    owner;
+    origin;
+    declared = Names.empty;
+    declared_modules = Names.empty;
+    declared_module_types = Names.empty;
+    first_named;
+    diagnostics = [];
+  }
+
+(* A module type, the parameters of a functor and the body of one are read as a
+   file is, with what is [around] them. What is in them has symbols of the file,
+   and none that another has: the numbering goes on from the file's, and the
+   file's goes on from there.
+
+     [inside]       a new module, with the file around it
+     [after]        the file again, once [inner] has been read
+     [contents]     what was read, without a link to the file. [Interface] puts
+                    it back with [within] *)
+
+let inside span st =
+  let { id; next_index; written; _ } = st.module_ in
+  {
+    (empty id) with
+    next_index;
+    written;
+    bodies = Written_in { origin = st.origin; span };
+    around = Some st.module_;
+  }
+
+let after inner st =
+  let { next_index; written; _ } = inner.module_ in
+  {
+    st with
+    module_ = { st.module_ with next_index; written };
+    diagnostics = inner.diagnostics @ st.diagnostics;
+  }
+
+let contents inner =
+  { inner.module_ with around = None; written = Offsets.empty }
+
+(* A function declared without a body is completed by its definition in
+   whichever order the two come. *)
+let definitions_owed st =
+  let st =
+    String.Set.fold
+      (fun name -> report (module_not_defined name))
+      st.module_.undefined_modules st
+  in
+  Names.fold
+    (fun name (entry : entity entry) st ->
+      match entry with
+      | Known { kind; completeness = Needs_definition; _ } -> (
+          match Names.find_opt name st.declared with
+          | None -> report (interface_not_satisfied name kind) st
+          | Some { span; _ } -> report (never_defined name span) st)
+      | Known { completeness = Complete; _ } | Unknown | Not_implemented _ -> st)
+    st.module_.entities st
+
+(* Goes through the declarations of a file, a module type or the body of a functor
+   twice:
 
      type Point = shape::Point;              first        Point#0
      module shape = #include "shape";        second       shape
@@ -1589,19 +1745,9 @@ let add_or_define_module decl entry st =
    matter. The second is for modules, module types and [using]s, which are read
    in order, each with those above it. The rest has been read by then, as a
    [using] can clash with any of it. *)
-let rec declarations include_ ~place ~origin ~first_named module_ decls =
-  let st =
-    {
-      module_;
-      place;
-      origin;
-      declared = Names.empty;
-      declared_modules = Names.empty;
-      declared_module_types = Names.empty;
-      first_named;
-      diagnostics = [];
-    }
-  in
+let rec declarations include_ ~place ~(owner : Symbol.Owner.t) ~origin
+    ~first_named module_ decls =
+  let st = start ~place ~owner ~origin ~first_named module_ in
   let st = List.fold ~init:st declaration decls in
   List.fold ~init:st (in_order include_) decls
 
@@ -1623,13 +1769,26 @@ and module_ include_ decl st =
   let not_implemented what = (Unknown, not_implemented_node decl what st) in
   match (Module_decl.ascription decl, Module_decl.form decl) with
   | _, Some (Module_with_body _) -> not_implemented "nested modules are"
-  | _, Some (Functor_with_body _ | Functor_declared _) ->
-      not_implemented "functors are"
+  | _, Some (Functor_declared _) ->
+      not_implemented "functors without a body are"
+  | Some _, Some (Functor_with_body _) ->
+      not_implemented "a module type for what a functor makes is"
+  | None, Some (Functor_with_body { params; body }) -> (
+      match (st.place, st.owner, declared_name (Module_decl.name decl)) with
+      | (Interface | Module_type), _, _ ->
+          not_implemented "functors in an interface or a module type are"
+      | Implementation, (Functor _ | Parameter _ | Module _ | Module_type), _ ->
+          not_implemented "functors in a functor are"
+      | Implementation, File, Some (name, _) ->
+          functor_ include_ decl ~name ~params ~body st
+      | Implementation, File, None -> (Unknown, st))
   | Some ascription, Some (Module_bound expr) ->
       let base, st =
         module_type include_ (Module_ascription.module_type ascription) st
       in
-      let implementation, st = bound include_ decl expr st in
+      let implementation, st =
+        bound include_ decl expr st |> without_functor expr
+      in
       ascribed decl expr base implementation st
   | None, Some (Module_bound expr) -> bound include_ decl expr st
   | Some ascription, Some Module_declared -> (
@@ -1662,39 +1821,63 @@ and module_type include_ node st =
       |> Option.fold ~none:(Unknown, st)
            ~some:(module_type_body include_ node st)
 
-(* Reads the declarations of a module type as those of a file, with the file
-   [around] it. What is in it has symbols of the file, and none that another
-   has: the numbering goes on from the file's, and the file's goes on from
-   there.
-
-   What the module type declares has no link to the file, so [around] is taken
-   away at the end. [Interface] puts it back with [within]. *)
 and module_type_body include_ node st span =
-  let decls = Mt_body.decls node in
-  let { id; next_index; written; _ } = st.module_ in
   let inner =
-    declarations include_ ~place:Module_type ~origin:st.origin
-      ~first_named:(either_named (first_named decls) st.first_named)
-      {
-        (empty id) with
-        next_index;
-        written;
-        bodies = Written_in { origin = st.origin; span };
-        around = Some st.module_;
-      }
-      decls
+    declarations_inside include_ ~place:Module_type ~owner:Module_type span
+      (Mt_body.decls node) st
   in
-  let { next_index; written; _ } = inner.module_ in
-  let contents =
-    { inner.module_ with around = None; written = Offsets.empty }
-  in
-  ( Known contents,
-    {
-      st with
-      module_ = { st.module_ with next_index; written };
-      diagnostics = inner.diagnostics @ st.diagnostics;
-    }
-    |> write_down node (Body contents) )
+  let contents = contents inner in
+  (Known contents, after inner st |> write_down node (Body contents))
+
+and declarations_inside include_ ~place ~(owner : Symbol.Owner.t) span decls st
+    =
+  let first_named = either_named (first_named decls) st.first_named in
+  declarations include_ ~place ~owner ~origin:st.origin ~first_named
+    (inside span st) decls
+
+(* The parameters are a module of their own, between the file and the body:
+
+     module cell(elem : Ord) {        file         Ord
+         type Cell = elem::Key*;        parameters   elem, an instance of Ord
+     }                                    body         Cell
+
+   So the body can use `elem`, and it is not among what `cell` declares. *)
+and functor_ include_ decl ~name ~params ~body st =
+  match (span decl, span body) with
+  | Some whole, Some span ->
+      let parameters =
+        inside whole st
+        |> start ~place:Implementation ~owner:(Parameter []) ~origin:st.origin
+             ~first_named:st.first_named
+      in
+      let parameters = List.fold ~init:parameters (parameter include_) params in
+      let owner : Symbol.Owner.t = Functor { name; path = [] } in
+      let inner =
+        declarations_inside include_ ~place:Implementation ~owner span
+          (Module_body.decls body) parameters
+        |> definitions_owed
+      in
+      let result = contents inner in
+      let written =
+        Functor_body
+          { owner; parameters = contents parameters; contents = result }
+      in
+      ( Known (Functor result),
+        after (after inner parameters) st |> write_down decl written )
+  | _ -> (Unknown, st)
+
+(* Each parameter is seen by the module types of those after it. *)
+and parameter include_ st param =
+  let base, st = module_type include_ (Functor_param.module_type param) st in
+  let token = Functor_param.name param in
+  match (base, declared_name token) with
+  | Known base, Some (name, _) ->
+      let before = contents st in
+      let owner = Symbol.Owner.inside st.owner name in
+      let result, st = instantiate base ~owner st in
+      write_down param (Parameter { before; base; result }) st
+      |> add_module token (Known (Plain result))
+  | _ -> add_module token Unknown st
 
 (* C headers *)
 
@@ -1709,24 +1892,6 @@ let of_headers ~files ~tags ~unusable_macros entries =
 
 (* A file *)
 
-(* A function declared without a body is completed by its definition in
-   whichever order the two come. *)
-let definitions_owed st =
-  let st =
-    String.Set.fold
-      (fun name -> report (module_not_defined name))
-      st.module_.undefined_modules st
-  in
-  Names.fold
-    (fun name (entry : entity entry) st ->
-      match entry with
-      | Known { kind; completeness = Needs_definition; _ } -> (
-          match Names.find_opt name st.declared with
-          | None -> report (interface_not_satisfied name kind) st
-          | Some { span; _ } -> report (never_defined name span) st)
-      | Known { completeness = Complete; _ } | Unknown | Not_implemented _ -> st)
-    st.module_.entities st
-
 let read id origin ~interface ~include_ file =
   let module_ = Option.value interface ~default:(empty id) in
   let decls = File.decls file in
@@ -1735,7 +1900,8 @@ let read id origin ~interface ~include_ file =
     | Interface -> Interface
     | Implementation -> Implementation
   in
-  declarations include_ ~place ~origin ~first_named:(first_named decls)
+  declarations include_ ~place ~owner:File ~origin
+    ~first_named:(first_named decls)
     { module_ with used = nothing_used; written = Offsets.empty }
     decls
 

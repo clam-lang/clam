@@ -81,9 +81,7 @@ let create target module_id origin ~diagnostics ~structs ~enums ~constant ~name
     diagnostics;
   }
 
-let in_module_type t ~name ~tag ~declare =
-  { t with owner = Module_type; name; tag; declare }
-
+let inside t owner ~name ~tag ~declare = { t with owner; name; tag; declare }
 let structs t = t.store.structs
 let enums t = t.store.enums
 
@@ -258,23 +256,34 @@ let incomplete_in_c ty span =
       "its header does not say what is in it, or uses something that is not \
        implemented yet"
 
-let incomplete_in_module symbol span =
-  let note =
-    match Symbol.owner symbol with
-    | File ->
+let abstract_type symbol ~note span =
+  size_not_known (Symbol.name symbol) span ~label:"abstract type" ~note
+
+(* The code of a functor is made when it is applied, and then the types of its
+   parameters are known. *)
+let incomplete_in_module symbol =
+  match Symbol.owner symbol with
+  | Parameter _ -> None
+  | File ->
+      let note =
         Format.asprintf "only `%s.clm` knows its definition"
           (Symbol.Module_id.name (Symbol.module_id symbol))
-    | Module path ->
+      in
+      Some (abstract_type symbol ~note)
+  | Module path | Functor { path; _ } ->
+      let note =
         Format.asprintf "the module type of `%s` does not say what it is"
           (String.concat "::" path)
-    | Module_type -> "the module type does not say what it is"
-  in
-  size_not_known (Symbol.name symbol) span ~label:"abstract type" ~note
+      in
+      Some (abstract_type symbol ~note)
+  | Module_type ->
+      let note = "the module type does not say what it is" in
+      Some (abstract_type symbol ~note)
 
 (* Every module's structs have a body, though it may be waiting. *)
 let incomplete t (ty : Ty.t) =
   match ty with
-  | Abstract symbol -> Some (incomplete_in_module symbol)
+  | Abstract symbol -> incomplete_in_module symbol
   | (Struct id | Union id)
     when Symbol.Module_id.equal (Body_id.module_id id) Symbol.Module_id.c
          && not (Body_id.Map.mem id t.store.structs) ->

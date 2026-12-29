@@ -81,5 +81,9 @@ val of_type : Ty.structs -> Ty.t -> t
     Apply it to [structs] once and use the result for many types: each struct is
     then laid out once for all of them.
 
-    It raises [Invalid_argument] for a function or an abstract type, which have
-    no size. Neither can be the type of a member or an element. *)
+    An abstract type takes no room either. It can be a member only in the body
+    of a functor, as `elem::Key`, and its size is not known there. The layout is
+    then the least that it can be.
+
+    It raises [Invalid_argument] for a function, which has no size and cannot be
+    the type of a member or an element. *)

@@ -1,0 +1,5 @@
+error: type is too large
+    ┌─ functor_too_large.clm:8:49
+  8 │      type Numbers = struct { elem::Key key; long[600000000000000000] numbers; };
+    │                                                  ^^^^^^^^^^^^^^^^^^ too many elements
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

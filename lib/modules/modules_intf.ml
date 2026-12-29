@@ -104,6 +104,8 @@ end
     module s = shape;                    an alias: s is the same module
     using shape::Point;                  Point alone is shape::Point
     using module shape;                  every name of shape can be used alone
+    module cell(elem : Ord) { }          a functor, cell. It is no module, but has
+                                         a name among them
     module type Ord { type Key; };       a module type: names that a module of
                                          it declares
     module type Ints = Ord<Key = int>;   an instance of it, with a symbol of its
@@ -161,7 +163,18 @@ module type S = sig
 
       A module type is a [t] too: what a module of it declares. *)
 
-  (** A module type as it is written. See {!section-module_types}. *)
+  (** What the name of a module stands for. A functor has its name among those
+      of modules, so that a file can't have a module and a functor of one name.
+  *)
+  type module_ =
+    | Plain of t  (** `module shape = #include "shape";` *)
+    | Functor of t
+        (** [module cell(elem : Ord) { type Cell = elem::Key*; }], with what its
+            body declares. A path cannot go through it: `cell::Cell` is an
+            error, as each application has a `Cell`. *)
+
+  (** A module type as it is written, or what has one. See
+      {!section-module_types}. *)
   type written =
     | Body of t  (** a list of declarations in braces *)
     | Refined of { base : t; result : t }
@@ -184,6 +197,14 @@ module type S = sig
         (** `module m = a;` in the `.clm`, for an `m` that the `.clmi` declares
             by its type. [declared] is the `m` of the `.clmi`, [implementation]
             is `a`, and [at] is where `a` is written. *)
+    | Parameter of { before : t; base : t; result : t }
+        (** `elem : Ord` of a functor, where [base] is `Ord` and [result] is
+            `elem`. [before] has the parameters before this one, which its
+            module type can use. *)
+    | Functor_body of { owner : Symbol.Owner.t; parameters : t; contents : t }
+        (** the functor itself: [owner] is that of what it declares,
+            [parameters] has a module for each, and [contents] is what the body
+            declares *)
 
   type paired = { path : string list; declared : t; other : t }
   (** A module type and a module that has it, or two such modules, one inside
@@ -216,9 +237,10 @@ module type S = sig
   (** [entities m] is the functions, variables, types and constants of [m], in
       the order of their names, without those that have been reported. *)
 
-  val find_module : string -> t -> t entry option
-  (** [find_module name m] is the module [name] in [m], as `shape` after `module
-      shape = #include "shape";`. For an alias it is the module itself. *)
+  val find_module : string -> t -> module_ entry option
+  (** [find_module name m] is the module or functor [name] in [m], as `shape`
+      after `module shape = #include "shape";`. For an alias it is the module
+      itself. *)
 
   val find_module_type : string -> t -> t entry option
   (** [find_module_type name m] is what the module type [name] in [m] declares.
@@ -246,13 +268,31 @@ module type S = sig
   val within : around:t -> t -> t
   (** [within ~around m] is the names in the module type [m] and those [around]
       it, as the declarations in it see them. A name in [m] hides the one
-      around. *)
+      around. [m] can also be the parameters of a functor. *)
+
+  type functor_body = {
+    owner : Symbol.Owner.t;  (** of what the body declares *)
+    names : t;  (** that the body sees *)
+    decls : Ast.decl list;
+  }
+
+  val in_functor : Ast.module_decl -> t -> functor_body option
+  (** [in_functor decl m] is the body of [decl], a functor in the file of [m].
+
+      {v
+      module cell(elem : Ord) {     the names of the body: Cell
+          type Cell = elem::Key*;     around it, the parameters: elem
+      }                                 around them, the file: Ord and cell
+      v}
+
+      It is [None] if [decl] is not a functor with a body, or was reported. *)
 
   val written : start:int -> t -> written option
   (** [written ~start m] is what is written at the offset [start] of the file of
-      [m]: a module type, or a `module m : S = a;`, whose offset is that of the
-      declaration. It is [None] for a module type that is only a path, as in
-      `module type A = B;`, and for one that has been reported. *)
+      [m]: a module type, or a `module m : S = a;`, a functor or a parameter of
+      one, whose offset is that of the declaration. It is [None] for a module
+      type that is only a path, as in `module type A = B;`, and for one that has
+      been reported. *)
 
   val pair_with : t -> t -> paired list
   (** [pair_with declared other] is the module type [declared] with [other], a

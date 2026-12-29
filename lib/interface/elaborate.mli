@@ -110,18 +110,20 @@ val create :
       a C header.
     - [declare] is called with each enumerator when its enum is read. *)
 
-val in_module_type :
+val inside :
   t ->
+  Symbol.Owner.t ->
   name:(t -> Ast.path -> Ty.slot) ->
   tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
   declare:(declared -> unit) ->
   t
-(** [in_module_type t ~name ~tag ~declare] is for the types in a module type of
-    the same file, which see other names. It shares the bodies with [t]: what
-    either has seen, the other knows, and [finish] of one is [finish] of both.
+(** [inside t owner ~name ~tag ~declare] is for the types in a module type or a
+    functor of the same file, which see other names. It shares the bodies with
+    [t]: what either has seen, the other knows, and [finish] of one is [finish]
+    of both.
 
-    A struct or an enum that is written there gets the owner
-    [Symbol.Owner.Module_type], where one that [t] reads gets [File]. *)
+    A struct or an enum that is written there gets the [owner], where one that
+    [t] reads gets [File]. *)
 
 (** {1 Types}
 

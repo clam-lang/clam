@@ -1,0 +1,72 @@
+error: cannot apply `==` to `Key`
+    ┌─ functor_body_mistakes.clm:8:51
+  8 │      bool equal(elem::Key a, elem::Key b) { return a == b; }
+    │                                                    ^^^^^^ expected numbers, `bool`s, or pointers
+error: cannot find `hash` in module `elem`
+    ┌─ functor_body_mistakes.clm:9:42
+  9 │      int hash(elem::Key a) { return elem::hash(a); }
+    │                                           ^^^^ not found in `elem`
+error: casting `Key` to `int` is invalid
+    ┌─ functor_body_mistakes.clm:13:38
+ 13 │      int to_int(elem::Key k) { return (int)k; }
+    │                                       ^^^^^^ invalid cast
+error: mismatched types
+    ┌─ functor_body_mistakes.clm:14:40
+ 14 │      int from_key(elem::Key k) { return k; }
+    │                                         ^ expected `int`, found `Key`
+error: mismatched types
+    ┌─ functor_body_mistakes.clm:15:40
+ 15 │      elem::Key from_int(int n) { return n; }
+    │                                         ^ expected `Key`, found `int`
+error: cannot do arithmetic on `Key`
+    ┌─ functor_body_mistakes.clm:16:35
+ 16 │      int add(elem::Key k) { return k + 1; }
+    │                                    ^ expected a number
+error: type `Key` has no members
+    ┌─ functor_body_mistakes.clm:17:38
+ 17 │      int member(elem::Key k) { return k.size; }
+    │                                       ^ not a struct, a union, or a slice
+error: mismatched types
+    ┌─ functor_body_mistakes.clm:19:13
+ 19 │          if (k) return 1;
+    │              ^ expected a number, a `bool`, or a pointer, found `Key`
+error: mismatched types
+    ┌─ functor_body_mistakes.clm:22:44
+ 22 │      elem::Key* mix(other::Key* k) { return k; }
+    │                                             ^ expected `functor_body_mistakes::elem::Key*`, found `functor_body_mistakes::other::Key*`
+error: type `Key` cannot be optional
+    ┌─ functor_body_mistakes.clm:23:14
+ 23 │      elem::Key? optional(elem::Key* k) { return k; }
+    │               ^ expected a pointer before this `?`
+error: cannot assign to a `const` value
+    ┌─ functor_body_mistakes.clm:24:56
+ 24 │      void assign(const elem::Key* k, elem::Key other) { *k = other; }
+    │                                                         ^^ has type `const Key`
+error: cannot `switch` on a value of type `Key`
+    ┌─ functor_body_mistakes.clm:25:38
+ 25 │      int choose(elem::Key k) { switch (k) { default: return 0; } }
+    │                                       ^^^ expected an integer, a `bool`, an enum, or an enum union
+error: a bit-field cannot have type `Key`
+    ┌─ functor_body_mistakes.clm:26:42
+ 26 │      type Bits = struct { elem::Key low : 3; };
+    │                                           ^ expected an integer type, `bool`, or an enum
+error: invalid underlying type for an enum
+    ┌─ functor_body_mistakes.clm:27:25
+ 27 │      type Small = enum : elem::Key { A };
+    │                          ^^^^^^^^^ expected an integer type, found `Key`
+error: missing `return` in a function that returns `int`
+    ┌─ functor_body_mistakes.clm:28:23
+ 28 │      int no_return() { }
+    │                        ^ the end of the function can be reached
+error: this operation will fail at run time
+    ┌─ functor_body_mistakes.clm:31:18
+ 31 │          return xs[3];
+    │                   ^ this is out of bounds
+error: module-level variable without an initializer
+    ┌─ functor_body_mistakes.clm:33:9
+ 33 │      int no_value;
+    │          ^^^^^^^^ missing an initializer
+error: attempt to use a non-constant value in the initializer of a module-level variable
+    ┌─ functor_body_mistakes.clm:35:18
+ 35 │      int second = first;
+    │                   ^^^^^ non-constant value

@@ -391,7 +391,7 @@ let analyse_implementation st path =
     diagnostics = diagnostics_of st path;
     uses;
     types;
-    functions = typed.functions;
+    functions = typed.functions @ typed.in_functors;
     header_places = C_headers.places st.headers;
   }
 

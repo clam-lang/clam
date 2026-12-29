@@ -11,6 +11,7 @@ module nowhere = #include "nowhere";
 module unknown = shape;
 module unknown_file = shape;
 module missing_type = shape;
+module functor_(p : Shape) { int count = 0; }
 module twice = shape;
 
 int main() { return 0; }

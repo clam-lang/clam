@@ -20,7 +20,7 @@ let next_index t = t.next_index
 
 type state = {
   module_ : Modules.t;
-  mutable resolved : t;
+  resolved : t ref;  (** of the whole file *)
   diagnostics : Diagnostics.t;
 }
 
@@ -74,17 +74,17 @@ let declared_in_another_case name span ~earlier =
 (* Definitions and uses *)
 
 let next_symbol st name =
-  let index = st.resolved.next_index in
-  st.resolved <- { st.resolved with next_index = index + 1 };
+  let index = !(st.resolved).next_index in
+  st.resolved := { !(st.resolved) with next_index = index + 1 };
   Symbol.make (Modules.id st.module_) ~index name
 
 let define st (span : Span.t) symbol =
-  let definitions = Offsets.add span.start symbol st.resolved.definitions in
-  st.resolved <- { st.resolved with definitions }
+  let definitions = Offsets.add span.start symbol !(st.resolved).definitions in
+  st.resolved := { !(st.resolved) with definitions }
 
 let record_use st (span : Span.t) symbol =
-  let uses = Offsets.add span.start symbol st.resolved.uses in
-  st.resolved <- { st.resolved with uses }
+  let uses = Offsets.add span.start symbol !(st.resolved).uses in
+  st.resolved := { !(st.resolved) with uses }
 
 (* The scope after a declaration of [name], which gets a new symbol. *)
 let bind_name st scope name span =
@@ -431,14 +431,16 @@ and stmts st scope list = ignore (List.fold ~init:scope (stmt st) list)
 
 let in_expression symbols e =
   let module_ = Modules.empty (Symbol.Module_id.built_in "<constant>") in
-  let st = { module_; resolved = empty; diagnostics = Diagnostics.create () } in
+  let st =
+    { module_; resolved = ref empty; diagnostics = Diagnostics.create () }
+  in
   let locals =
     symbols
     |> List.map (fun symbol -> (Symbol.name symbol, symbol))
     |> List.to_seq |> Names.of_seq
   in
   expr st { outside_functions with locals } e;
-  (st.resolved, Diagnostics.to_list st.diagnostics)
+  (!(st.resolved), Diagnostics.to_list st.diagnostics)
 
 (* Declarations *)
 
@@ -459,24 +461,28 @@ let module_variables st decl =
       expr_opt st outside_functions (Variable.initializer_ v))
 
 (* [Modules] has reported what it does not handle. *)
-let declaration st = function
+let rec declaration st = function
   | Decl_fn decl when List.is_empty (Fn_decl.type_params decl) ->
       function_ st decl
   | Decl_var decl -> module_variables st decl
+  | Decl_module decl ->
+      Modules.in_functor decl st.module_
+      |> Option.iter (fun ({ names; decls; _ } : Modules.functor_body) ->
+          List.iter (declaration { st with module_ = names }) decls)
   | Decl_fn _ | Decl_type _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
-  | Decl_module _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
+  | Decl_module_type _ | Decl_using _ | Decl_error _ ->
       ()
 
 let run module_ file =
   let st =
     {
       module_;
-      resolved = { empty with next_index = Modules.next_index module_ };
+      resolved = ref { empty with next_index = Modules.next_index module_ };
       diagnostics = Diagnostics.create ();
     }
   in
   List.iter (declaration st) (File.decls file);
-  (st.resolved, Diagnostics.to_list st.diagnostics)
+  (!(st.resolved), Diagnostics.to_list st.diagnostics)
 
 let definition (token : Token.t) t =
   Offsets.find_opt token.span.start t.definitions

@@ -1,0 +1,52 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module sorted_set(elem : Ord) {
+    type Set = struct { elem::Key[64] items; int len; };
+
+    void insert(Set* set, elem::Key x) {
+        int i = set.len;
+        while (i > 0 && elem::compare(x, set.items[i - 1]) < 0) {
+            set.items[i] = set.items[i - 1];
+            i--;
+        }
+        set.items[i] = x;
+        set.len++;
+    }
+}
+
+module pick(elem : Ord) {
+    elem::Key larger(elem::Key a, elem::Key b) {
+        elem::Key best = a;
+        if (elem::compare(b, a) > 0) best = b;
+        return best;
+    }
+}
+
+module sort(elem : Ord) {
+    void swap(elem::Key* a, elem::Key* b) {
+        elem::Key old = *a;
+        *a = *b;
+        *b = old;
+    }
+}
+
+module value(elem : Ord) {
+    type Pair = struct { elem::Key key; int count; };
+    type Either = union { elem::Key key; int count; };
+    type Maybe = enum union { elem::Key some; void none; };
+    int made = 0;
+    Pair pair(elem::Key key) {
+        made++;
+        return { key, 1 };
+    }
+    elem::Key[2] both(elem::Key a, elem::Key b) { return { a, b }; }
+    elem::Key first(elem::Key[] keys, elem::Key otherwise) {
+        return keys.len > 0 ? keys[0] : otherwise;
+    }
+    Maybe some(elem::Key key) { return { .some = key }; }
+    int count() { return made + total(); }
+    int total() { return 2; }
+}

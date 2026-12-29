@@ -1,0 +1,9 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module large(elem : Ord) {
+    type Fine = struct { elem::Key[1000] keys; };
+    type Numbers = struct { elem::Key key; long[600000000000000000] numbers; };
+}

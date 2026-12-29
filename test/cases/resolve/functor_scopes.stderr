@@ -1,0 +1,44 @@
+error: abstract type outside of an interface or a module type
+    ┌─ functor_scopes.clm:32:5
+ 32 │      type T;
+    │      ^^^^^^^ missing a definition
+    = help: define it with `type N = T;`
+error: `owed` is declared but not defined
+    ┌─ functor_scopes.clm:33:9
+ 33 │      int owed();
+    │          ^^^^ missing a definition
+    = help: declare a function that is defined in C with `extern`
+error: the name `twice` is declared multiple times
+    ┌─ functor_scopes.clm:35:9
+ 34 │      int twice() { return 1; }
+    │          ----- previous declaration of `twice` here
+ 35 │      int twice() { return 2; }
+    │          ^^^^^ `twice` redeclared here
+error: cannot find `nothing` in this scope
+    ┌─ functor_scopes.clm:36:28
+ 36 │      int unknown() { return nothing; }
+    │                             ^^^^^^^ not found in this scope
+error: module `declared` is declared but not defined
+    ┌─ functor_scopes.clm:37:12
+ 37 │      module declared : Ord;
+    │             ^^^^^^^^ missing a definition
+    = help: say which module it is: `module declared : S = a;`
+    = note: only an interface can declare a module by its module type alone
+error: cannot find `gone.clmi` or `gone.clm`
+    ┌─ functor_scopes.clm:38:19
+ 38 │      module gone = #include "gone";
+    │                    ^^^^^^^^^^^^^^^ module not found
+error: cannot find `absent` in module `elem`
+    ┌─ functor_scopes.clm:39:17
+ 39 │      using elem::absent;
+    │                  ^^^^^^ not found in `elem`
+error: the name `Key` is declared multiple times
+    ┌─ functor_scopes.clm:40:17
+ 40 │      using elem::Key;
+    │                  ^^^ `Key` redeclared here
+ 41 │      type Key = int;
+    │           --- previous declaration of `Key` here
+error: cannot find `Red` in this scope
+    ┌─ functor_scopes.clm:44:22
+ 44 │  int inner() { return Red; }
+    │                       ^^^ not found in this scope
