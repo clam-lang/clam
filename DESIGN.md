@@ -594,6 +594,37 @@ module pick(elem : Ord) {
 
 The functor is compiled once for each application, where the size of `Key` is known, so nothing about it has to be in an interface. The argument must then give a complete type, which is checked at the application.
 
+#### The body declares nothing `extern`
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module c(elem : Ord) {
+    type Pair = struct { int count; elem::Key key; };
+    extern int puts(const char* text);
+    extern void take(Pair pair);
+    extern elem::Key shared;
+}
+```
+
+```
+error: `extern` declaration in a functor
+    ┌─ main.clm:8:5
+  8 │      extern int puts(const char* text);
+    │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ declared in the body of a functor
+    = note: each application of a functor has functions and variables of its own, and C has only one of this name
+    = help: declare it outside of the functor
+```
+
+The same error is given for `take` and `shared`.
+
+- Each application of `c` is a module with its own functions and variables. An `extern` names one symbol of C, so every application would have the same one, and `take` and `shared` would have another type in each.
+- The body can use an `extern` of the file, which is declared once: move `puts` above `c`.
+- Not taken: allowing those whose type does not depend on a parameter. The rule would then need a reason for each declaration, and such a declaration loses nothing by being outside.
+
 #### What the argument gives for it has nothing `const` by value
 
 ```c

@@ -125,6 +125,10 @@ val inside :
     A struct or an enum that is written there gets the [owner], where one that
     [t] reads gets [File]. *)
 
+val owner : t -> Symbol.Owner.t
+(** [owner t] is what a struct or an enum that [t] reads belongs to: the file,
+    or the module type or the functor that [t] is for. *)
+
 val owned_by : t -> Symbol.Owner.t -> t
 (** [owned_by t owner] is [t] for the types in the functions of a functor, which
     see the names that [t] sees. A struct or an enum that is written there gets

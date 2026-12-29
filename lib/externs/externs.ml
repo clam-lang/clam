@@ -55,41 +55,29 @@ let kind_texts a b =
     (text Ty.pp_qualified a, text Ty.pp_qualified b)
   else (text Ty.pp_slot a, text Ty.pp_slot b)
 
-type found = { symbol : Symbol.t; at : Source.Span.t option }
-
-let declares { symbol; _ } ty =
+let declares symbol ty =
   Format.asprintf "`%s` declares it as `%s`"
     (Symbol.Module_id.name (Symbol.module_id symbol))
     ty
 
-let are_of_one_module a b =
-  Symbol.Module_id.equal (Symbol.module_id a.symbol) (Symbol.module_id b.symbol)
-
-let different_types known ~earlier found =
+let different_types known ~earlier ~at symbol =
   let message =
     Format.asprintf "`%s` is declared `extern` with different types"
-      (Symbol.name found.symbol)
+      (Symbol.name symbol)
   in
-  match (kind known earlier.symbol, kind known found.symbol) with
+  match (kind known earlier, kind known symbol) with
   | Some first, Some second -> (
       let first, second = kind_texts first second in
-      let note = Diagnostic.Note (declares earlier first) in
-      match (earlier.at, found.at) with
-      | Some first_at, Some at when are_of_one_module earlier found ->
-          let here = Format.asprintf "declared as `%s` here" in
-          Diagnostic.error at ~label:(here second)
-            ~related:[ (first_at, here first) ]
-            message
-      | _, Some at ->
-          Diagnostic.error at ~label:(declares found second) ~notes:[ note ]
-            message
-      | _, None ->
-          Diagnostic.file_error
-            ~notes:[ note; Note (declares found second) ]
-            message)
+      let earlier = Diagnostic.Note (declares earlier first) in
+      let label = declares symbol second in
+      match at with
+      | Some at -> Diagnostic.error at ~label ~notes:[ earlier ] message
+      | None -> Diagnostic.file_error ~notes:[ earlier; Note label ] message)
   | None, _ | _, None -> failwith "an `extern` declaration with no type"
 
 (* The check *)
+
+type found = { symbol : Symbol.t; at : Source.Span.t option }
 
 (* Those that are the same in C, in the order in which they are found: first in
    the interface, then in each include, and at last in the file itself. *)
@@ -114,12 +102,9 @@ let by_name { interface; own; included } =
       included
   in
   let _, names =
-    List.sort
-      (fun (_, (a : Source.Span.t)) (_, (b : Source.Span.t)) ->
-        Int.compare a.start b.start)
+    List.fold ~init:found
+      (fun found (symbol, at) -> add (Some at) found symbol)
       own
-    |> List.fold ~init:found (fun found (symbol, at) ->
-        add (Some at) found symbol)
   in
   String.Map.map List.rev names
 
@@ -131,11 +116,12 @@ let check ~known ~known_by_others ({ interface; included; _ } as sources) =
          (fun seen -> Symbol.Set.mem a seen && Symbol.Set.mem b seen)
          others
   in
-  let conflict ({ symbol; _ } as found) earlier =
+  let conflict { symbol; at } earlier =
     earlier
     |> List.find_opt (fun { symbol = earlier; _ } ->
         differ known earlier symbol && not (is_reported earlier symbol))
-    |> Option.map (fun earlier -> different_types known ~earlier found)
+    |> Option.map (fun { symbol = earlier; _ } ->
+        different_types known ~earlier ~at symbol)
   in
   (* Many modules can declare one symbol, and only a few in different ways. So one
      of each type is kept. *)

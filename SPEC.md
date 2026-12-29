@@ -358,7 +358,7 @@ Types, functions, variables, enumeration constants and type parameters share the
 
 A module must not declare a name with `extern` and also declare or define it without. A name that a module's `.clmi` declares must be `extern` in both files or in neither.
 
-Two `extern` declarations of one name that a module sees must have the same type, whether they are used or not. A module sees those in its own files, also in the body of a functor, and those that a module it includes shows, which are what that one sees. One in a module type declares nothing by itself and does not count. An abstract type, a type of a functor's parameter, or a struct, union or enum of a module that is given a module type is the same as any other here, unless the module knows its definition. The error is reported in the first module that sees both.
+Two `extern` declarations of one name that a module sees must have the same type, whether they are used or not. A module sees those in its own files, and those that a module it includes shows, which are what that one sees. One in a module type declares nothing by itself and does not count. An abstract type, or a struct, union or enum of a module that is given a module type, is the same as any other here, unless the module knows its definition. The error is reported in the first module that sees both.
 
 ### Redeclaration
 
@@ -917,7 +917,8 @@ In a module type:
 
 - The body is checked once, where the functor is declared. Inside it, `p` is a module of type `S`, and the body can use only what `S` declares.
 - A type that `S` declares abstract is complete inside the body, as `p::Key`: a value of it can be declared, assigned, copied, passed and returned.
-- Nothing else is known of such a type. It has no operators, and `{}` cannot initialize it, as it may have no zero. **Unspecified**: whether an `extern` function in the body can take or return it by value, as it can turn out to be an array.
+- Nothing else is known of such a type. It has no operators, and `{}` cannot initialize it, as it may have no zero.
+- The body must not declare a function or a variable `extern`: each application has its own functions and variables, and a C symbol is only one. **Unspecified**: whether an `extern` function in a module type that the body declares can take or return a type of a parameter by value, as it can turn out to be an array.
 - A parameter is in scope in the body, and in the module types of the parameters after it. Two parameters must not have the same name. What the body declares hides a parameter.
 - A functor is not a module. It must not be named before `::`, in a `using module`, or where a module is given a module type. `module g = f;` gives it another name.
 - Nothing that must be a constant expression can depend on a type that `S` declares abstract: `sizeof(p::Key)` is a value in the body, but not in the length of an array, the value of an enumerator, a `case` or a `static_assert`.
@@ -1176,7 +1177,7 @@ Types:
 Modules:
 
 - Which application a method call uses, when the type of the value is from a functor.
-- Whether an `extern` function in a functor can take or return a type of a parameter by value.
+- Whether an `extern` function in a module type that a functor declares can take or return a type of a parameter by value.
 
 Generics:
 

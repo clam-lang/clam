@@ -28,13 +28,3 @@ error: `labs` is declared `extern` with different types
   9 │  extern int labs(int n);
     │             ^^^^ `main` declares it as `int(int)`
     = note: `a` declares it as `long(long)`
-error: `abs` is declared `extern` with different types
-    ┌─ main.clm:20:21
- 20 │      extern unsigned abs(unsigned n);
-    │                      ^^^ `main` declares it as `unsigned int(unsigned int)`
-    = note: `a` declares it as `int(int)`
-error: `same` is declared `extern` with different types
-    ┌─ main.clm:21:16
- 21 │      extern int same(elem::Key* key);
-    │                 ^^^^ `main` declares it as `int(Key*)`
-    = note: `a` declares it as `int`

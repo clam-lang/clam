@@ -81,6 +81,7 @@ let create target module_id place ~diagnostics ~structs ~enums ~constant ~name
     diagnostics;
   }
 
+let owner t = t.owner
 let owned_by t owner = { t with owner }
 
 let inside t owner ~name ~tag ~declare =

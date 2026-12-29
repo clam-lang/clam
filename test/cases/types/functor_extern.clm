@@ -1,0 +1,15 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module c(elem : Ord) {
+    type Pair = struct { int count; elem::Key key; };
+    extern void clear(elem::Key* key);
+    extern int hash(elem::Key key);
+    extern void take(Pair pair);
+    extern elem::Key shared;
+    extern int puts(const char* text);
+    module type Local { extern int local(elem::Key key); }
+    int use() { return puts(c"x"); }
+}
