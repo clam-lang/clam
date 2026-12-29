@@ -1,0 +1,9 @@
+module impl = #include "impl";
+
+module type Shapes {
+    type Point = struct { int x; };
+    type Place = Point;
+    module inner : { type Point = Place; };
+}
+
+module a : Shapes = impl;

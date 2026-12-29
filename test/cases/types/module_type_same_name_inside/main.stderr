@@ -1,0 +1,4 @@
+error: `inner::Point` does not have the type that the module type gives it
+    ┌─ main.clm:9:21
+  9 │  module a : Shapes = impl;
+    │                      ^^^^ expected `main::a::Point`, found `point::Point`
