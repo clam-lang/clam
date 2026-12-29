@@ -1200,16 +1200,22 @@ let declaring token st ~can_declare ~add =
       | Ok () -> add name span
       | Error diagnostic -> report diagnostic st)
 
-let add_module token entry st =
-  let ({ modules; used; _ } as module_) = st.module_ in
+let add_module token entry ~completeness st =
+  let ({ modules; undefined_modules; used; _ } as module_) = st.module_ in
   declaring token st
     ~can_declare:
       (can_declare ~declared:st.declared_modules ~bound:modules
          ~used:(fun name -> Names.find_opt name used.named_modules))
     ~add:(fun name span ->
+      let modules = Names.add name entry modules in
+      let undefined_modules =
+        match completeness with
+        | Needs_definition -> String.Set.add name undefined_modules
+        | Complete -> undefined_modules
+      in
       {
         st with
-        module_ = { module_ with modules = Names.add name entry modules };
+        module_ = { module_ with modules; undefined_modules };
         declared_modules = Names.add name span st.declared_modules;
       })
 
@@ -1706,11 +1712,7 @@ let declare_module decl ~name ~span base st =
   | Interface | Module_type ->
       let owner = Symbol.Owner.inside st.owner name in
       let result, st = instantiate base ~owner st in
-      let module_ = st.module_ in
-      let undefined_modules = String.Set.add name module_.undefined_modules in
-      ( Known (Plain result),
-        { st with module_ = { module_ with undefined_modules } }
-        |> write_down decl (Declared { base; result }) )
+      (Known (Plain result), write_down decl (Declared { base; result }) st)
 
 (* The module stays the one that the interface declares, for the module itself
    too. *)
@@ -1731,6 +1733,11 @@ let define_module ~name ~(span : Source.Span.t) ~at entry st =
       | unmatched -> List.fold ~init:st (Fun.flip report) unmatched)
   | _ -> st
 
+let completeness_of entry decl =
+  match (entry, Module_decl.form decl) with
+  | Known (Plain _), Some Module_declared -> Needs_definition
+  | (Known (Plain _ | Functor _) | Unknown | Not_implemented _), _ -> Complete
+
 let add_or_define_module decl entry st =
   match declared_name (Module_decl.name decl) with
   | Some (name, span)
@@ -1747,7 +1754,9 @@ let add_or_define_module decl entry st =
           |> define ~at:None Unknown
       | Known (Plain _), _ -> failwith "a module that is bound to nothing"
       | (Unknown | Not_implemented _), _ -> define ~at:None Unknown st)
-  | _ -> add_module (Module_decl.name decl) entry st
+  | _ ->
+      let completeness = completeness_of entry decl in
+      add_module (Module_decl.name decl) entry ~completeness st
 
 let start ~place ~owner ~origin ~first_named module_ =
   {
@@ -1956,8 +1965,8 @@ and parameter include_ st param =
       let owner = Symbol.Owner.inside st.owner name in
       let result, st = instantiate base ~owner st in
       write_down param (Parameter { before; base; result }) st
-      |> add_module token (Known (Plain result))
-  | _ -> add_module token Unknown st
+      |> add_module token (Known (Plain result)) ~completeness:Complete
+  | _ -> add_module token Unknown ~completeness:Complete st
 
 (* C headers *)
 

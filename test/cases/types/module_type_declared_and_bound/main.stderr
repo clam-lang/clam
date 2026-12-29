@@ -1,0 +1,12 @@
+error: the name `inner` is declared multiple times
+    ┌─ main.clm:7:12
+  6 │      module inner = #include "shape";
+    │             ----- previous declaration of `inner` here
+  7 │      module inner : Inner;
+    │             ^^^^^ `inner` redeclared here
+error: the name `inner` is declared multiple times
+    ┌─ main.clm:12:12
+ 11 │      module inner : Inner;
+    │             ----- previous declaration of `inner` here
+ 12 │      module inner = #include "shape";
+    │             ^^^^^ `inner` redeclared here
