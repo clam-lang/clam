@@ -243,9 +243,9 @@ let definitions st module_ decls =
 let in_functors st module_ decls =
   decls
   |> List.filter_map (function
-    | Decl_module decl -> Modules.in_functor decl module_
+    | Decl_module decl -> Modules.written_functor decl module_
     | _ -> None)
-  |> List.concat_map (fun ({ owner; names; decls } : Modules.functor_body) ->
+  |> List.concat_map (fun ({ owner; names; decls; _ } : Modules.functor_) ->
       let _, functions =
         owned_by st owner @@ fun () -> definitions st names decls
       in

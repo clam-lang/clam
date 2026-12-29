@@ -278,7 +278,7 @@ module type Same = Ints;
 It is read as an interface is, with a scope around it (`around`) for the names of the file. It is in the same second pass as modules, so its path sees only what is above it.
 
 - What it declares has symbols of the file, numbered after those above it.
-- `written` has the module types of a file by their offset, as `Interface` goes through the syntax again to read the types in them.
+- `written` has the module types of a file by their offset, as `Interface` goes through the syntax again to read the types in them. It asks for what a node made with a function for each kind of node, such as `written_body` and `written_refinement`.
 - `S<N = T>` is an instance of `S` (`instantiate`): every name in it has a symbol of its own, and `N` is complete. `S` can define `N` already, and then `Interface` compares the two ([check.md](check.md)). `Interface` gives each symbol its type, from that of the symbol in `S` that has the same name.
 - The body of a struct or an enum is a type of its own in each instance, so a `Body_id` has the `Instance_id` of the one that it is from. `has_body` tells whether a body is the module type's own.
 - The symbols and bodies of a module type have another owner than those of the file: `Module_type` and not `File` ([owner.mli](../../lib/symbol/owner.mli)). `Lower` and some messages need to know that. It is not a part of what makes two symbols equal.
@@ -446,7 +446,7 @@ The body of `cell` is read as a file is, with two things around it:
 - The module type of a parameter sees the parameters before it, as in `module map(elem : Ord, table : Table<Key = elem::Key>)`. Two parameters cannot have one name.
 - What the body declares without a body or a value has to be defined in it, as in a `.clm`.
 
-`written` keeps the parameters and the body (`Functor_body`), and `in_functor` puts the scopes together for the phases that come after.
+`written` keeps the parameters and the body (`Functor_body`), and `written_functor` puts the scopes together for the phases that come after.
 
 ## A functor has a name among the modules, and is no module
 

@@ -466,8 +466,8 @@ let rec declaration st = function
       function_ st decl
   | Decl_var decl -> module_variables st decl
   | Decl_module decl ->
-      Modules.in_functor decl st.module_
-      |> Option.iter (fun ({ names; decls; _ } : Modules.functor_body) ->
+      Modules.written_functor decl st.module_
+      |> Option.iter (fun ({ names; decls; _ } : Modules.functor_) ->
           List.iter (declaration { st with module_ = names }) decls)
   | Decl_fn _ | Decl_type _ | Decl_static_assert _ | Decl_macro _ | Decl_attr _
   | Decl_module_type _ | Decl_using _ | Decl_error _ ->

@@ -96,7 +96,8 @@ module Representation = struct
     next_index : int;
     bodies : bodies;
     around : t option;  (** what a module type sees *)
-    written : written Offsets.t;  (** the module types in the file, by offset *)
+    written : written Offsets.t;
+        (** what was made of a declaration of the file, by its offset *)
   }
 
   (** Which bodies of structs and enums are its own, which [has_body] asks. *)
@@ -111,8 +112,9 @@ module Representation = struct
 
   and module_ = Plain of t | Functor of t
 
+  (** What was made of a declaration, for the phases that read it again. *)
   and written =
-    | Body of t
+    | Body of t  (** a module type in braces, and what it declares *)
     | Refined of { base : t; result : t }
     | Ascribed of {
         base : t;
@@ -123,7 +125,10 @@ module Representation = struct
     | Declared of { base : t; result : t }
     | Defined of { declared : t; implementation : t; at : Source.Span.t }
     | Parameter of { before : t; base : t; result : t }
+        (** `elem : Ord` of a functor. [before] has the parameters before it. *)
     | Functor_body of { owner : Symbol.Owner.t; parameters : t; contents : t }
+        (** a functor: [parameters] has a module for each, and [contents] is
+            what the body declares *)
 
   and used = {
     named_entities : entity named Names.t;
@@ -136,6 +141,31 @@ module Representation = struct
   (** [contents] is [None] when the module has been reported. *)
 
   type paired = { path : string list; declared : t; other : t }
+  type instantiated = { base : t; result : t; at : Source.Span.t }
+
+  type module_with_type =
+    | Ascribed of {
+        base : t;
+        result : t;
+        implementation : t;
+        at : Source.Span.t;
+      }
+    | Declared of instantiated
+
+  type defined_module = { declared : t; implementation : t; at : Source.Span.t }
+
+  type parameter = {
+    syntax : Ast.functor_param;
+    module_type : instantiated;
+    seen : t;
+  }
+
+  type functor_ = {
+    owner : Symbol.Owner.t;
+    parameters : parameter list;
+    names : t;
+    decls : Ast.decl list;
+  }
 end
 
 open Types
@@ -158,39 +188,57 @@ module type Reading = sig
             body declares. A path cannot go through it: `cell::Cell` is an
             error, as each application has a `Cell`. *)
 
-  (** A module type as it is written, or what has one. See
+  type instantiated = { base : t; result : t; at : Source.Span.t }
+  (** An instance of the module type [base], which what is written [at] makes.
+      The [result] has its own symbol for each of what [base] declares. See
       {!section-module_types}. *)
-  type written =
-    | Body of t  (** a list of declarations in braces *)
-    | Refined of { base : t; result : t }
-        (** `S<N = T>`, where [base] is `S`. The [result] has its own symbol for
-            each of what [base] declares. *)
+
+  (** A module that is declared with its module type. In both, [base] is `S` and
+      [result] is `m`. *)
+  type module_with_type =
     | Ascribed of {
         base : t;
         result : t;
         implementation : t;
         at : Source.Span.t;  (** where the implementation is named *)
       }
-        (** `module m : S = a;`, where [base] is `S`, [implementation] is `a`
-            and [result] is `m`. `a` has each name that `S` declares, and it is
-            for `Interface` to say whether the types agree. *)
-    | Declared of { base : t; result : t }
-        (** `module m : S;` in a `.clmi` or a module type, where [base] is `S`
-            and [result] is `m`. For a `.clmi`, only the `.clm` says which
-            module it is made from. *)
-    | Defined of { declared : t; implementation : t; at : Source.Span.t }
-        (** `module m = a;` in the `.clm`, for an `m` that the `.clmi` declares
-            by its type. [declared] is the `m` of the `.clmi`, [implementation]
-            is `a`, and [at] is where `a` is written. In the `.clm`, the name
-            `m` finds [implementation]. *)
-    | Parameter of { before : t; base : t; result : t }
-        (** `elem : Ord` of a functor, where [base] is `Ord` and [result] is
-            `elem`. [before] has the parameters before this one, which its
-            module type can use. *)
-    | Functor_body of { owner : Symbol.Owner.t; parameters : t; contents : t }
-        (** the functor itself: [owner] is that of what it declares,
-            [parameters] has a module for each, and [contents] is what the body
-            declares *)
+        (** `module m : S = a;`, where [implementation] is `a`. `a` has each
+            name that `S` declares, and it is for `Interface` to say whether the
+            types agree. *)
+    | Declared of instantiated
+        (** `module m : S;` in a `.clmi` or a module type. For a `.clmi`, only
+            the `.clm` says which module it is made from. *)
+
+  type defined_module = { declared : t; implementation : t; at : Source.Span.t }
+  (** `module m = a;` in the `.clm`, for an `m` that the `.clmi` declares by its
+      type. [declared] is the `m` of the `.clmi`, [implementation] is `a`, and
+      [at] is where `a` is written. In the `.clm`, the name `m` finds
+      [implementation]. *)
+
+  type parameter = {
+    syntax : Ast.functor_param;
+    module_type : instantiated;
+        (** for `elem : Ord`, the [base] is `Ord`, the [result] is `elem`, and
+            it is made at the whole parameter *)
+    seen : t;
+        (** the names that its module type sees: the parameters before it, and
+            around them the file *)
+  }
+  (** A parameter of a functor. *)
+
+  type functor_ = {
+    owner : Symbol.Owner.t;  (** of what the body declares *)
+    parameters : parameter list;  (** without those that were reported *)
+    names : t;  (** that the body sees *)
+    decls : Ast.decl list;  (** of the body *)
+  }
+  (** A functor as it is written:
+
+      {v
+      module cell(elem : Ord) {     the names of the body: Cell
+          type Cell = elem::Key*;     around it, the parameters: elem
+      }                                 around them, the file: Ord and cell
+      v} *)
 
   type paired = { path : string list; declared : t; other : t }
   (** A module type and a module that has it, or two such modules, one inside
@@ -245,36 +293,39 @@ module type Reading = sig
       The result has a [Key] that is complete, a [Pair] that is another type,
       and a [compare] that takes it. Which types these are is for `Interface` to
       say. It goes through the syntax again, and finds each of the two by its
-      offset with [written]. *)
+      offset, with the functions under {!section-written}. *)
 
   val within : around:t -> t -> t
   (** [within ~around m] is the names in the module type [m] and those [around]
       it, as the declarations in it see them. A name in [m] hides the one
       around. [m] can also be the parameters of a functor. *)
 
-  type functor_body = {
-    owner : Symbol.Owner.t;  (** of what the body declares *)
-    names : t;  (** that the body sees *)
-    decls : Ast.decl list;
-  }
+  (** {1:written What a declaration made}
 
-  val in_functor : Ast.module_decl -> t -> functor_body option
-  (** [in_functor decl m] is the body of [decl], a functor in the file of [m].
+      `Interface`, `Resolve` and `Check` go through the syntax again. With these
+      they find what this phase made of a node. Each takes the module of the
+      file that the node is in, and is [None] for a node that made nothing, as
+      one that was reported. *)
 
-      {v
-      module cell(elem : Ord) {     the names of the body: Cell
-          type Cell = elem::Key*;     around it, the parameters: elem
-      }                                 around them, the file: Ord and cell
-      v}
+  val written_body : Ast.mt_body -> t -> t option
+  (** [written_body node m] is what a module type that is written in braces
+      declares. *)
 
-      It is [None] if [decl] is not a functor with a body, or was reported. *)
+  val written_refinement : Ast.mt_with -> t -> instantiated option
+  (** [written_refinement node m] is the instance that `S<N = T>` makes, where
+      [base] is `S`. *)
 
-  val written : start:int -> t -> written option
-  (** [written ~start m] is what is written at the offset [start] of the file of
-      [m]: a module type, or a `module m : S = a;`, a functor or a parameter of
-      one, whose offset is that of the declaration. It is [None] for a module
-      type that is only a path, as in `module type A = B;`, and for one that has
-      been reported. *)
+  val written_module_with_type : Ast.module_decl -> t -> module_with_type option
+  (** [written_module_with_type decl m] is the instance that `module m : S = a;`
+      or `module m : S;` makes. *)
+
+  val written_definition : Ast.module_decl -> t -> defined_module option
+  (** [written_definition decl m] is for `module m = a;` in a `.clm` whose
+      `.clmi` declares `m` by its module type. *)
+
+  val written_functor : Ast.module_decl -> t -> functor_ option
+  (** [written_functor decl m] is the functor that [decl] declares with its
+      body. *)
 
   val pair_with : t -> t -> paired list
   (** [pair_with declared other] is the module type [declared] with [other], a
@@ -347,7 +398,11 @@ module type S = sig
     Reading
       with type t := t
        and type module_ := module_
-       and type written := written
+       and type instantiated := instantiated
+       and type module_with_type := module_with_type
+       and type defined_module := defined_module
+       and type parameter := parameter
+       and type functor_ := functor_
        and type paired := paired
 
   val nothing_used : used
