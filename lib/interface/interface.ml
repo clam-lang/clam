@@ -98,14 +98,6 @@ let array_in_callback span ty =
     ~notes:(by_value_notes ty)
     "a function type shared with C cannot take or return an array by value"
 
-(* It could turn out to be an array. *)
-let parameter_in_c span ty =
-  Diagnostic.not_decided span
-    (Format.asprintf
-       "C functions that take or return `%a`, a type of a functor's parameter, \
-        by value are"
-       Ty.pp ty)
-
 let not_a_type span =
   Diagnostic.error span ~label:"not a type" "expected a type"
 
@@ -504,20 +496,11 @@ let linkage st ~extern =
   | true, (File | Module _ | Module_type | Parameter _) -> C_symbol
   | true, Functor _ | false, _ -> Native
 
-let is_of_parameter symbol =
-  match Symbol.owner symbol with
-  | Parameter _ -> true
-  | File | Module _ | Module_type | Functor _ -> false
-
 (* C passes no array by value. *)
 let passed_to_c st node : Ty.t -> Ty.t = function
   | Array _ as ty ->
       Diagnostics.report_at st.diagnostics (span node) (fun span ->
           array_in_c span ty);
-      Error
-  | Abstract symbol as ty when is_of_parameter symbol ->
-      Diagnostics.report_at st.diagnostics (span node) (fun span ->
-          parameter_in_c span ty);
       Error
   | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
     | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
@@ -533,8 +516,6 @@ let check_shared st =
   let structs = Elaborate.structs st.elaborate in
   let rejected span : Ty.t -> Diagnostic.t option = function
     | Array _ as ty -> Some (array_in_callback span ty)
-    | Abstract symbol as ty when is_of_parameter symbol ->
-        Some (parameter_in_c span ty)
     | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
     | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
     | Slice _ | Error ->

@@ -1,35 +1,30 @@
 error: `extern` declaration in a functor
-    ┌─ functor_extern.clm:8:5
-  8 │      extern void clear(elem::Key* key);
+    ┌─ functor_extern.clm:19:5
+ 19 │      extern void clear(elem::Key* key);
     │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ declared in the body of a functor
     = note: each application of a functor has functions and variables of its own, and C has only one of this name
     = help: declare it outside of the functor
 error: `extern` declaration in a functor
-    ┌─ functor_extern.clm:9:5
-  9 │      extern int hash(elem::Key key);
+    ┌─ functor_extern.clm:20:5
+ 20 │      extern int hash(elem::Key key);
     │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ declared in the body of a functor
     = note: each application of a functor has functions and variables of its own, and C has only one of this name
     = help: declare it outside of the functor
 error: `extern` declaration in a functor
-    ┌─ functor_extern.clm:10:5
- 10 │      extern void take(Pair pair);
+    ┌─ functor_extern.clm:21:5
+ 21 │      extern void take(Pair pair);
     │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ declared in the body of a functor
     = note: each application of a functor has functions and variables of its own, and C has only one of this name
     = help: declare it outside of the functor
 error: `extern` declaration in a functor
-    ┌─ functor_extern.clm:11:5
- 11 │      extern elem::Key shared;
+    ┌─ functor_extern.clm:22:5
+ 22 │      extern elem::Key shared;
     │      ^^^^^^^^^^^^^^^^^^^^^^^^ declared in the body of a functor
     = note: each application of a functor has functions and variables of its own, and C has only one of this name
     = help: declare it outside of the functor
 error: `extern` declaration in a functor
-    ┌─ functor_extern.clm:12:5
- 12 │      extern int puts(const char* text);
+    ┌─ functor_extern.clm:23:5
+ 23 │      extern int puts(const char* text);
     │      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ declared in the body of a functor
     = note: each application of a functor has functions and variables of its own, and C has only one of this name
     = help: declare it outside of the functor
-error: C functions that take or return `Key`, a type of a functor's parameter, by value are not supported
-    ┌─ functor_extern.clm:13:42
- 13 │      module type Local { extern int local(elem::Key key); }
-    │                                           ^^^^^^^^^ 
-    = note: the language has not decided this yet

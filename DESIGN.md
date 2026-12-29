@@ -623,6 +623,7 @@ The same error is given for `take` and `shared`.
 
 - Each application of `c` is a module with its own functions and variables. An `extern` names one symbol of C, so every application would have the same one, and `take` and `shared` would have another type in each.
 - The body can use an `extern` of the file, which is declared once: move `puts` above `c`.
+- A module type can still declare a function `extern`, in the body or for a parameter, also one that takes a type of a parameter by value: `module type Sink { type Key; extern void put(Key key); }` and `module drain(sink : Sink) { void one(sink::Key key) { sink::put(key); } }`. The C function is that of the module that is given for `sink`. That module declares it `extern` itself, with the type that `Key` really is, and an array is rejected there.
 - Not taken: allowing those whose type does not depend on a parameter. The rule would then need a reason for each declaration, and such a declaration loses nothing by being outside.
 
 #### What the argument gives for it has nothing `const` by value

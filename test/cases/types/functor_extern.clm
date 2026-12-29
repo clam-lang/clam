@@ -3,6 +3,17 @@ module type Ord {
     int compare(Key a, Key b);
 }
 
+module type Sink {
+    type Key;
+    extern void put(Key key);
+}
+
+module drain(sink : Sink) {
+    void all(sink::Key[] keys) {
+        for (size_t i = 0; i < keys.len; i++) sink::put(keys[i]);
+    }
+}
+
 module c(elem : Ord) {
     type Pair = struct { int count; elem::Key key; };
     extern void clear(elem::Key* key);
