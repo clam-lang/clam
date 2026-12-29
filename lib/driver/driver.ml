@@ -118,9 +118,13 @@ let origin_of path : Symbol.Body_id.origin =
 let file_of ({ path; text; file; _ } : parsed) names =
   { path; text; tree = file; origin = origin_of path; names }
 
-(* The module of a file, by the path without the extension. *)
+(* The module of a file, by the path without the extension. It is from the
+   directory that this runs in, which is the project's root in a build, so that
+   the C is the same wherever the project is. *)
 let id_of path =
-  Module_id.of_path (Path.without_extension (Fs.canonicalize_file path))
+  Fs.canonicalize_file path
+  |> Path.relative_to ~directory:(Fs.working_directory ())
+  |> Path.without_extension |> Module_id.of_path
 
 (* The modules that include each other in a circle, for the error. Say `main`
    includes `x`, that includes `y`, and that includes `x` again. Then

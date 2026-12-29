@@ -55,7 +55,7 @@ int first_over(int[] xs, int limit) {
 Below is its C, as `clamc` prints it. The start of the file and what is declared before the function are left out.
 
 ```c
-int clam_first_71ae7913_first_over(struct clam_slice_int clam_0_xs, int clam_1_limit)
+int clam_first_8b04d5e3_first_over(struct clam_slice_int clam_0_xs, int clam_1_limit)
 {
     {
         unsigned long clam_2_i;
@@ -133,15 +133,15 @@ in `names.clm` gives these names:
 
 | Clam | C |
 |---|---|
-| `limit`, of the module | `clam_names_adf0c988_limit` |
+| `limit`, of the module | `clam_names_a8998c31_limit` |
 | `abs`, declared `extern` | `clam_extern_abs` |
-| `Pair` | `struct clam_names_adf0c988_Pair` |
+| `Pair` | `struct clam_names_a8998c31_Pair` |
 | `a`, the first member of `Pair` | `clam_0` |
 | `int[2]` | `struct clam_array2_int` |
 | `const char[]` | `struct clam_slice_const_char` |
 | `count` | `clam_2_count` |
 
-- `adf0c988` is a hash of the absolute path of the module's file. It tells apart two modules whose files have one name. The C therefore differs between checkouts.
+- `a8998c31` is a hash of the path of the module's file, without its extension. It tells apart two modules whose files have one name. The path is from the directory that `clamc` runs in, which is the root of the project when `clam` runs it. So the C is the same in every checkout. All modules of a program have to be compiled from one directory, or the names of one are not those that another uses.
 - What the program declares `extern` is linked to its symbol by an `__asm__` label: `extern int clam_extern_abs(int) CLAM_SYMBOL("abs");`. It can't have the name `abs` in the C, as a header in the same file can declare that too.
 
 ### Two structs with one name have a number
@@ -161,7 +161,7 @@ long second() {
 }
 ```
 
-The first is `clam_tagnames_c2777e87_Pair` and the second `clam_tagnames_c2777e87_2_Pair`. One with no name has only a number.
+The first is `clam_tagnames_f73ef7e2_Pair` and the second `clam_tagnames_f73ef7e2_2_Pair`. One with no name has only a number.
 
 - They are counted in the order of their bodies, those of the interface first. A module has all the structs of an interface that it includes. So every module gives a struct the same tag.
 - The offset of a body is not in its tag. A comment in an interface would then change the C of other modules.
@@ -240,7 +240,7 @@ unsigned f(unsigned a, unsigned b) {
 ```
 
 ```c
-unsigned int clam_wrap_f37be8fc_f(unsigned int clam_0_a, unsigned int clam_1_b)
+unsigned int clam_wrap_ccfc59a5_f(unsigned int clam_0_a, unsigned int clam_1_b)
 {
     unsigned int clam_2_tmp = clam_add_uint(clam_0_a, clam_1_b, 2, 15);
     unsigned int clam_3_tmp = clam_shr_uint(clam_0_a, ((unsigned long long)3), 2, 25);
@@ -303,7 +303,7 @@ int weight(int n) {
 ```
 
 ```c
-int clam_sw_1a650207_weight(int clam_0_n)
+int clam_sw_43b36d42_weight(int clam_0_n)
 {
     int clam_1_total;
     clam_1_total = 0;
@@ -340,7 +340,7 @@ int g(int n) {
 ```
 
 ```c
-int clam_call_18d97e6a_twice(clam_function clam_0_f, int clam_1_n)
+int clam_call_53b9e967_twice(clam_function clam_0_f, int clam_1_n)
 {
     clam_function clam_3_tmp = clam_0_f;
     int clam_2_tmp = ((int (*)(int))clam_0_f)(clam_1_n);
@@ -362,7 +362,7 @@ As the result of a function and behind a pointer, `void` is C's own. One that is
 For `type Stack;` in `stack.clmi`, the modules that include it have only
 
 ```c
-struct clam_stack_73979911_Stack;
+struct clam_stack_fac2a47a_Stack;
 ```
 
 It is a `struct` there whatever the type is in its own module. C lets a function that takes or returns one by value be declared and pointed to.
@@ -383,7 +383,7 @@ int read(const Point* p, int* restrict q) {
 ```
 
 ```c
-int clam_quals_04b457c4_read(const struct clam_quals_04b457c4_Point* clam_0_p, int* restrict clam_1_q)
+int clam_quals_6d727f10_read(const struct clam_quals_6d727f10_Point* clam_0_p, int* restrict clam_1_q)
 {
     const int* clam_2_x;
     clam_2_x = (&(*clam_0_p).clam_0);
@@ -412,7 +412,7 @@ Named pick(bool b, Named x, Named y) {
 The result of `?:` is declared before it gets a value:
 
 ```c
-    struct clam_fixed_973c7228_Named clam_3_tmp;
+    struct clam_fixed_cec315e3_Named clam_3_tmp;
     if (clam_0_b)
     {
         clam_3_tmp = clam_1_x;
@@ -448,12 +448,12 @@ long least = -9223372036854775807L - 1;
 ```
 
 ```c
-const float clam_consts_f59f6e98_half = (0x1.8p+0f);
-const double clam_consts_f59f6e98_big = (__builtin_inf());
-struct clam_slice_const_char clam_consts_f59f6e98_name = {((const char*)"hi"), 2UL};
-struct clam_slice_const_uint clam_consts_f59f6e98_wide = {((const unsigned int*)U"" U"\x68" U"\x69"), 2UL};
-struct clam_array2_function1_int_int clam_consts_f59f6e98_table = {{((clam_function)clam_consts_f59f6e98_one), ((clam_function)clam_consts_f59f6e98_one)}};
-long clam_consts_f59f6e98_least = (-9223372036854775807L - 1);
+const float clam_consts_70164462_half = (0x1.8p+0f);
+const double clam_consts_70164462_big = (__builtin_inf());
+struct clam_slice_const_char clam_consts_70164462_name = {((const char*)"hi"), 2UL};
+struct clam_slice_const_uint clam_consts_70164462_wide = {((const unsigned int*)U"" U"\x68" U"\x69"), 2UL};
+struct clam_array2_function1_int_int clam_consts_70164462_table = {{((clam_function)clam_consts_70164462_one), ((clam_function)clam_consts_70164462_one)}};
+long clam_consts_70164462_least = (-9223372036854775807L - 1);
 ```
 
 - A floating number is written in hexadecimal, which is exact. An infinity or a NaN is a call of a builtin of the compiler.
@@ -512,7 +512,7 @@ int f(c::point* p, c::point q) {
 the function is
 
 ```c
-int clam_hstruct_89163b88_f(struct clam__C__cb2b7ee4_struct_point* clam_0_p, struct clam__C__cb2b7ee4_struct_point clam_1_q)
+int clam_hstruct_32b25726_f(struct clam__C__cb2b7ee4_struct_point* clam_0_p, struct clam__C__cb2b7ee4_struct_point clam_1_q)
 {
     (move)(((void*)clam_0_p), (*((typeof(point)*)(struct clam__C__cb2b7ee4_struct_point[1]){clam_1_q})));
     return (*((struct clam__C__cb2b7ee4_struct_point*)(&(origin)))).clam_0;
@@ -537,7 +537,7 @@ With `clamc -g`, the same lines are said in the C. This is the end of the C for 
 
 ```c
 #line 1 "dbg.clm"
-int clam_dbg_0289762d_add(struct clam_slice_int clam_0_a, int clam_1_i)
+int clam_dbg_b1da4861_add(struct clam_slice_int clam_0_a, int clam_1_i)
 #line 1
 {
     unsigned long clam_2_tmp = clam_index_signed(clam_1_i, clam_0_a.clam_1, 2, 13);

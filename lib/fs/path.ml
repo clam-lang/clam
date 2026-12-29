@@ -29,6 +29,21 @@ let join directory path =
     of_components ~absolute:(is_absolute directory)
       (components directory @ components path)
 
+let relative_to ~directory path =
+  let rec from directory path =
+    match (directory, path) with
+    | outer :: directory, inner :: path when String.equal outer inner ->
+        from directory path
+    | above, rest -> List.map (Fun.const "..") above @ rest
+  in
+  let parts path =
+    let parts = components path in
+    if is_absolute path && not (List.exists (String.equal "..") parts) then
+      parts
+    else invalid_arg "Path.relative_to"
+  in
+  of_components ~absolute:false (from (parts directory) (parts path))
+
 let ( / ) directory text = join directory (of_string text)
 
 let parent path =

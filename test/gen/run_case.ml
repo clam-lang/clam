@@ -44,9 +44,10 @@ let is_hex = function '0' .. '9' | 'a' .. 'f' -> true | _ -> false
 (* A part of a name, between two `_`. *)
 let is_hash part = String.length part = 8 && String.for_all is_hex part
 
-(* The C is made the same in every checkout: without the hash of a module's path
-   that each name has, as in `clam_main_f`, and with the paths of headers
-   relative to the module's directory. *)
+(* The C as it is compared: without the hash of a module's path that each name
+   has, which says nothing to a reader, as in `clam_main_f`, and with the paths
+   of headers relative to the module's directory, so that it is the same in every
+   checkout. *)
 let portable ~directory c =
   String.replace_all ~sub:(directory ^ "/") ~by:"" c
   |> String.split_on_char '_'

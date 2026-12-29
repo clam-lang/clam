@@ -130,3 +130,25 @@ let%expect_test "a prefix is whole components" =
     none
     none
     |}]
+
+let%expect_test "a path as it is written from a directory" =
+  let show directory path =
+    Format.printf "%a@." Path.pp
+      (Path.relative_to ~directory:(Path.of_string directory)
+         (Path.of_string path))
+  in
+  show "/src/app" "/src/app/lib/a";
+  show "/src/app" "/src/std/io";
+  show "/src/app" "/src/application/a";
+  show "/src/app" "/src/app";
+  show "/src/app" "/";
+  show "/" "/src/a";
+  [%expect
+    {|
+    lib/a
+    ../std/io
+    ../application/a
+    .
+    ../..
+    src/a
+    |}]

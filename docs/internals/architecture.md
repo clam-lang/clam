@@ -128,7 +128,7 @@ Document: [mono.md](mono.md). Code: [lib/mono](../../lib/mono/mono.mli).
 Each step becomes a line of C. This is what `clamc add.clm` prints, without the start of the file, and with the longest lines broken:
 
 ```c
-long clam_add_7432e550_add(long clam_0_total, struct clam_slice_int clam_1_xs,
+long clam_add_34ec78fc_add(long clam_0_total, struct clam_slice_int clam_1_xs,
                            int clam_2_i)
 {
     unsigned long clam_3_tmp =

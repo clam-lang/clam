@@ -14,7 +14,7 @@
     words, and the part of `add.clm` that each was made from:
 
     {v
-    11  int clam_add_93a5d71b_add(...)        add
+    11  int clam_add_34ec78fc_add(...)        add
     12  {                                     add
     13      unsigned long clam_2_tmp = ...    a[i]
     14      int clam_3_tmp = ...              a[i] + 1
@@ -44,7 +44,7 @@
 
     {v
     #line 1 "add.clm"
-    int clam_add_93a5d71b_add(...)            is line 1, so the next would be 2
+    int clam_add_34ec78fc_add(...)            is line 1, so the next would be 2
     #line 1
     {                                         is line 1, so the next would be 2
         unsigned long clam_2_tmp = ...        is line 2, as it should be
