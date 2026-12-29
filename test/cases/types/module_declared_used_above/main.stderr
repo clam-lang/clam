@@ -1,0 +1,8 @@
+error: module `inner` is not the one in the module type
+    ┌─ lib.clm:10:26
+ 10 │      module bad : Bound = wrong;
+    │                           ^^^^^ has another one
+error: module `inner` is not the one in the module type
+    ┌─ lib.clm:14:22
+ 14 │  module bad : Bound = wrong;
+    │                       ^^^^^ has another one

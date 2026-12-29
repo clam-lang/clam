@@ -331,6 +331,7 @@ Whoever includes `lib` can use `lib::s`, and is not told that it is `shape`.
 - In the `.clm`, `module s = shape;` is what defines it. From there on `s` is an alias of `shape`, as any other: `s::area` is the symbol of `shape::area`. `written` has the instance and `shape` together (`Defined`), and `Interface` compares them.
 - Above its definition, `s` is not among the names of the `.clm`. It is one of the `awaited_modules`. So `module s = s;` is an error, and no module can be defined as itself inside one file.
 - The `.clmi` can have an alias too, `module again = s;`. It waits with `s`, and is `shape` with it (`define_module`).
+- `written` gets the two at the end of the file. A `module b = user;` above can have to have `s` as its `inner`, and `user` has `shape`. That is right only because of `module s = shape;` further down. So `define_module` compares what it can already tell, and `compare_with_definitions` does it again once all is defined. The same goes for `module m : S = a;`.
 - Any other `module s` in the `.clm` counts as the definition too, such as `module s { ... }`, which is not implemented yet. That is then the only error, and nobody hears that `s` has no definition or two.
 - What is still in `awaited_modules` at the end of the `.clm` has no definition:
 
@@ -367,7 +368,7 @@ int f() { return 1; }
 `x` and `y` are two instances of `Outer`. So `x::inner` and `y::inner` are two instances of `Inner` (`Instance`), and `x::inner::T` and `y::inner::T` are two types.
 
 - In `Outer`, `inner` is one of the `undefined_modules`, as in a `.clmi`. If `Outer` had `module inner = #include "inner";`, that would be the same module in every instance.
-- An alias in a module type of a module that it declares goes along. With `module again = inner;` in `Outer`, `x::again` is `x::inner`, and not the `inner` of `Outer`, which no module has. `instantiate_from` makes the declared modules in the order in which they are written, and looks up in `made` what each alias stands for now.
+- An alias in a module type of a module that it declares goes along. With `module again = inner;` in `Outer`, `x::again` is `x::inner`, and not the `inner` of `Outer`, which no module has. `instantiate_from` makes what is in a module type in the order in which it is written, and looks up what each alias stands for now.
 - In `a`, `again` has to be the module that `inner` is matched with (`same_binding`).
 - To compare `x` with `a`, `inner` in `x` has to be compared with `inner` in `a`. `pair_with` gives a list of these pairs, however deep they are, so that nothing after it has to go into a module:
 

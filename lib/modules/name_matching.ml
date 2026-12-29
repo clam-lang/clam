@@ -1,5 +1,38 @@
 open Module_contents
 open Errors
+module Instance_id = Symbol.Instance_id
+
+type definitions = {
+  defined_as : Instance.becomes;
+  awaited : Instance_id.Set.t;
+}
+
+let nothing_declared =
+  { defined_as = Instance_id.Map.empty; awaited = Instance_id.Set.empty }
+
+let await declared definitions =
+  pair_with declared declared
+  |> List.fold ~init:definitions (fun definitions ({ declared; _ } : paired) ->
+      match declared.bodies with
+      | Instance { instance; _ } ->
+          let awaited = Instance_id.Set.add instance definitions.awaited in
+          { definitions with awaited }
+      | Of_file | Written_in _ -> definitions)
+
+let define ~declared ~implementation definitions =
+  pair_with declared implementation
+  |> List.fold ~init:definitions
+       (fun { defined_as; awaited } ({ declared; other; _ } : paired) ->
+         let awaited =
+           match declared.bodies with
+           | Instance { instance; _ } -> Instance_id.Set.remove instance awaited
+           | Of_file | Written_in _ -> awaited
+         in
+         {
+           defined_as =
+             Instance.add_becomes ~from:declared ~into:other defined_as;
+           awaited;
+         })
 
 type unmatched = { missing : string list; differing : Diagnostic.t list }
 
@@ -7,7 +40,7 @@ type compared = {
   pairs : paired list;
   of_module_type : paired list;
       (** what the module type declares, each with itself *)
-  defined_as : Instance.becomes;
+  definitions : definitions;
 }
 (** The modules that a name can stand for on the two sides. *)
 
@@ -51,12 +84,20 @@ let match_module span ~path implementation unmatched name _ =
      }
 
    `again` in `a` is `shape`, which is right as `inner` is `shape` too. If `a`
-   has no `inner`, then that is the error, and not `again`. *)
-let same_binding { pairs; of_module_type; defined_as } wanted found =
+   has no `inner`, then that is the error, and not `again`. One that this file has
+   still to define can be any module. *)
+let same_binding
+    { pairs; of_module_type; definitions = { defined_as; awaited } } wanted
+    found =
+  let is_awaited = function
+    | Known (Plain { bodies = Instance { instance; _ }; _ }) ->
+        Instance_id.Set.mem instance awaited
+    | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> false
+  in
   let same_module a b =
-    same_module
-      (Instance.follow_alias defined_as a)
-      (Instance.follow_alias defined_as b)
+    let a = Instance.follow_alias defined_as a in
+    let b = Instance.follow_alias defined_as b in
+    is_awaited a || is_awaited b || same_module a b
   in
   let matched_with wanted =
     pairs
@@ -194,11 +235,11 @@ let match_names span compared { path; declared; other } unmatched =
   |> each (match_binding compared) by_binding
   |> each (match_module_type compared) declared.module_types
 
-let mismatches ~at:span ~defined_as ~module_type ~implementation =
+let mismatches ~at:span ~definitions ~module_type ~implementation =
   let { missing; differing } =
     let pairs = pair_with module_type implementation in
     let compared =
-      { pairs; of_module_type = pair_with module_type module_type; defined_as }
+      { pairs; of_module_type = pair_with module_type module_type; definitions }
     in
     pairs
     |> List.fold ~init:{ missing = []; differing = [] } (fun unmatched pair ->

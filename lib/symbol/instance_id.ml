@@ -13,4 +13,5 @@ let make module_id ~index = { module_id; index }
 let module_id t = t.module_id
 let equal a b = compare a b = 0
 
+module Set = Set.Make (Ordered)
 module Map = Map.Make (Ordered)
