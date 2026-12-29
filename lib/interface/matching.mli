@@ -23,14 +23,26 @@
     replaced by what it stands for. {!Mismatch} has the ways in which it can
     differ. *)
 
-type known = {
+type names = {
   type_of : Symbol.t -> Ty.slot;  (** what a `type` stands for *)
   value : Symbol.t -> Interface_intf.Types.value option;
       (** a function, a variable or a constant *)
+}
+
+type known = {
+  wanted : names;  (** of the module type *)
+  found : names;  (** of everything, also of what is in other modules *)
+  body : Symbol.Body_id.t -> Symbol.Body_id.t;
+      (** which struct or enum one really is, see {!Defined_modules} *)
   structs : Ty.structs;
   enums : Ty.enums;
 }
-(** What is known of every name and body, also of those in other modules. *)
+(** What is known of every name and body.
+
+    [wanted] and [found] differ for a module that the `.clmi` declares, as
+    `module s : Shape;`. In the `.clm`, `s::Point` is found to be the type of
+    the module that `s` is defined as. What is wanted of that module is still
+    what the `.clmi` says. *)
 
 val run :
   known ->

@@ -1,7 +1,3 @@
-module above = below;
-
-using module start;
-
 int twice() {
     int first = below::next();
     return first + next();
@@ -12,7 +8,11 @@ module other = #include "other";
 module sealed : Counter = shape;
 
 module below = shape;
+module above = below;
 module direct = #include "shape";
 module hidden = sealed;
 module start = shape;
+
+using module start;
+
 module there_and_back = other::back;

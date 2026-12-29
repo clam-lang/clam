@@ -1,0 +1,12 @@
+module early = s;
+using again::sum;
+module shape = #include "shape";
+module s = shape;
+module again = shape;
+module sealed : Shape = shape;
+module loops = alias;
+
+int fine(shape::Point p) { return s::sum(p) + again::sum(p) + again::extra(); }
+int apart(shape::Point p) { return sealed::sum(p); }
+int hidden() { return sealed::extra(); }
+int main() { return 0; }

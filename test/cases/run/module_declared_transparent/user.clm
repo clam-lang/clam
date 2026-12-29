@@ -1,0 +1,5 @@
+module shape = #include "shape";
+module inner = shape;
+type Held = struct { shape::Point p; };
+type P = shape::Point;
+int use(shape::Point* p) { return shape::sum(*p); }

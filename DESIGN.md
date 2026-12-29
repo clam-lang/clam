@@ -1038,6 +1038,51 @@ Writing `type Point = struct { int x; int y; };` in `shape.clm` too is an error:
 
 This is the rule for every signature (see "What a module inherits from its signature"): `shape.clm` inherits `Point`, which `shape.clmi` defines, and defines `Cache`, which it leaves open. In OCaml an `.ml` repeats the types of its `.mli`.
 
+An interface can also say only which signature a module has, and leave open which module it is. The `.clm` then defines it, and there it is just what it is defined as:
+
+```c
+// shape.clm
+type Point = struct { int x; int y; };
+int sum(Point p) { return p.x + p.y; }
+int largest(Point p) { return p.x > p.y ? p.x : p.y; }
+```
+```c
+// lib.clmi
+module type Shape {
+    type Point = struct { int x; int y; };
+    int sum(Point p);
+}
+module s : Shape;
+int total(s::Point* p);
+```
+```c
+// lib.clm
+module shape = #include "shape";
+module s = shape;
+
+int total(shape::Point* p) {               // the `s::Point*` of `lib.clmi`
+    return s::sum(*p) + s::largest(*p);    // `Shape` has no `largest`, and `shape` has
+}
+```
+```c
+// main.clm
+module lib = #include "lib";
+module shape = #include "shape";
+
+int main() {
+    lib::s::Point p = { 1, 2 };
+    shape::Point q = { 1, 2 };
+    lib::total(&q);                        // error: expected `lib::s::Point*`, found `shape::Point*`
+    return lib::total(&p) - 5;
+}
+```
+
+`module s = shape;` is an alias, as it is anywhere else. What `lib.clmi` hides, it hides from the users of `lib`, and `lib.clm` is not one: it knows which module `s` is, just as it knows what an abstract type of its interface is. OCaml does the same, as an `.ml` does not see its `.mli`.
+
+- To have `s` closed in `lib.clm` as well, write `module s : Shape = shape;` there.
+- `s` cannot be used above its definition in another alias, a module type or a `using`, as is the rule for every module. So `module s = s;` is an error: `s` is not there yet.
+- The alternative was that `s` has the types of `Shape` in `lib.clm` too. `lib.clm` could then not give a `shape::Point` to a function that takes an `s::Point`, though it says itself that they are the same.
+
 A module in another file is brought in with `#include`, named without an extension:
 
 ```c

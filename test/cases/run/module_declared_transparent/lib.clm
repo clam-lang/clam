@@ -1,0 +1,43 @@
+module shape = #include "shape";
+module number_file = #include "number";
+module user = #include "user";
+
+module s = shape;
+module t = s;
+module number = number_file;
+module o = user;
+module u = user;
+module v = user;
+module bound : Bound = user;
+
+using inside::extra;
+
+int total(shape::Point* p, shape::Point q, s::Point r) {
+    q = r;
+    *p = q;
+    return shape::sum(*p)
+        + t::sum(q)
+        + again::sum(r)
+        + s::extra()
+        + again::extra();
+}
+
+int pair(Pair* p, int(shape::Point)* f) {
+    shape::Point first = p.first;
+    p.rest[1] = first;
+    bool green = p.colour == shape::GREEN && p.colour == s::GREEN;
+    return f(p.rest[1]) + (green ? 10 : 0);
+}
+
+int corner(shape::Corner c) { return s::first(c) + shape::first(c); }
+int inner(s::Point p) { return inside::sum(p) + o::inner::sum(p) + extra(); }
+
+int numbers(int* n) {
+    *n = *n + 1;
+    int* made = number::make();
+    return *made + number::get(n);
+}
+
+int users(shape::Point* p) { return u::use(p) + v::use(p); }
+shape::Colour colour() { return s::GREEN; }
+shape::Point origin = { 5, 6 };

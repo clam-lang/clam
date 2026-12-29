@@ -1,0 +1,34 @@
+error: `s` is used before it is declared
+    ┌─ main.clm:1:16
+  1 │  module early = s;
+    │                 ^ used before its declaration
+    ·  
+  4 │  module s = shape;
+    │         - `s` declared here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the declaration of `s` above this
+error: `again` is used before it is declared
+    ┌─ main.clm:2:7
+  2 │  using again::sum;
+    │        ^^^^^ used before its declaration
+    ·  
+  5 │  module again = shape;
+    │         ----- `again` declared here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the declaration of `again` above this
+error: `again` is already defined by the module's interface
+    ┌─ main.clm:5:8
+  5 │  module again = shape;
+    │         ^^^^^ defined again here
+error: cannot find module `alias` in this scope
+    ┌─ main.clm:7:16
+  7 │  module loops = alias;
+    │                 ^^^^^ not found in this scope
+error: mismatched types
+    ┌─ main.clm:10:48
+ 10 │  int apart(shape::Point p) { return sealed::sum(p); }
+    │                                                 ^ expected `main::sealed::Point`, found `shape::Point`
+error: cannot find `extra` in module `sealed`
+    ┌─ main.clm:11:31
+ 11 │  int hidden() { return sealed::extra(); }
+    │                                ^^^^^ not found in `sealed`

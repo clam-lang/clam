@@ -324,9 +324,11 @@ module s = shape;
 Whoever includes `lib` can use `lib::s`, and is not told that it is `shape`.
 
 - In the `.clmi`, `s` is an instance of `Shape`, as for `module s : Shape = shape;`. It is `Declared` in `written`, and one of the `undefined_modules`.
-- In the `.clm`, `module s = shape;` is what defines it. `s` is no alias there: it stays the instance, so that `s::area` is one symbol in both files. `written` has the two together (`Defined`), and `Interface` compares them.
+- In the `.clm`, `module s = shape;` is what defines it. From there on `s` is an alias of `shape`, as any other: `s::area` is the symbol of `shape::area`. `written` has the instance and `shape` together (`Defined`), and `Interface` compares them.
+- Above its definition, `s` is not among the names of the `.clm`. It is one of the `awaited_modules`. So `module s = s;` is an error, and no module can be defined as itself inside one file.
+- The `.clmi` can have an alias too, `module again = s;`. It waits with `s`, and is `shape` with it (`define_module`).
 - Any other `module s` in the `.clm` counts as the definition too, such as `module s { ... }`, which is not implemented yet. That is then the only error, and nobody hears that `s` has no definition or two.
-- What is still in `undefined_modules` at the end of the `.clm` has no definition:
+- What is still in `awaited_modules` at the end of the `.clm` has no definition:
 
 ```
 error: missing definition of `s`, a module that the module's interface declares

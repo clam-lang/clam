@@ -1,12 +1,4 @@
 error: mismatched types
-    ┌─ main.clm:9:19
-  9 │      return s::sum(real) + s::sum(theirs) + shape::sum(own);
-    │                    ^^^^ expected `main::s::Point`, found `shape::Point`
-error: mismatched types
     ┌─ main.clm:9:34
   9 │      return s::sum(real) + s::sum(theirs) + shape::sum(own);
-    │                                   ^^^^^^ expected `main::s::Point`, found `left::s::Point`
-error: mismatched types
-    ┌─ main.clm:9:55
-  9 │      return s::sum(real) + s::sum(theirs) + shape::sum(own);
-    │                                                        ^^^ expected `shape::Point`, found `main::s::Point`
+    │                                   ^^^^^^ expected `shape::Point`, found `left::s::Point`

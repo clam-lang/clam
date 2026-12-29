@@ -1,0 +1,9 @@
+module type Shape {
+    type Point = struct { int x; int y; };
+    int sum(Point p);
+}
+module s : Shape;
+module again = s;
+module sealed : Shape;
+module loops : Shape;
+module alias = loops;
