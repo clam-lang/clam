@@ -655,6 +655,38 @@ let define_module ({ name; span; awaited } as definition) ~at entry st =
             (Fun.flip report) unmatched)
   | _ -> bind_awaited name awaited st
 
+(* Whether [implementation] leads back to [declared], as each does in
+
+     lib.clmi    module s : Shape;
+                 module t : Shape;
+     lib.clm     module s = a::lib::t;       where `a` includes `lib`
+                 module t = a::lib::s; *)
+let leads_back_to ({ defined_as; _ } : Name_matching.definitions) ~declared
+    ~implementation =
+  let rec follow ~seen m =
+    match m.bodies with
+    | Of_file | Written_in _ -> false
+    | Instance { instance; _ } -> (
+        match declared.bodies with
+        | Instance { instance = first; _ } when Instance_id.equal instance first
+          ->
+            true
+        | _ when Instance_id.Set.mem instance seen -> false
+        | _ ->
+            Instance_id.Map.find_opt instance defined_as
+            |> Option.exists (follow ~seen:(Instance_id.Set.add instance seen)))
+  in
+  follow ~seen:Instance_id.Set.empty implementation
+
+(* What is defined as itself where the file defines [name] as [implementation]:
+   `t`, or a module that is declared in it, such as `t::inner`. *)
+let find_defined_as_itself definitions name ~declared ~implementation =
+  pair_with declared implementation
+  |> List.find_opt (fun ({ declared; other; _ } : paired) ->
+      leads_back_to definitions ~declared ~implementation:other)
+  |> Option.map (fun ({ path; _ } : paired) ->
+      String.concat "::" (name :: path))
+
 (* Makes each comparison again, now that the file has defined all that it will:
 
      lib.clmi    module s : Shape;
@@ -663,9 +695,18 @@ let define_module ({ name; span; awaited } as definition) ~at entry st =
                  module s = shape; *)
 let compare_with_definitions st =
   let compare_one st { module_type; implementation; at; defines } =
+    let itself =
+      defines
+      |> Option.and_then (fun ({ name; _ } : definition) ->
+          find_defined_as_itself st.definitions name ~declared:module_type
+            ~implementation)
+    in
     let unmatched =
-      Name_matching.mismatches ~at ~definitions:st.definitions ~module_type
-        ~implementation
+      match itself with
+      | Some name -> [ defined_as_itself name at ]
+      | None ->
+          Name_matching.mismatches ~at ~definitions:st.definitions ~module_type
+            ~implementation
     in
     match (unmatched, defines) with
     | [], None -> st

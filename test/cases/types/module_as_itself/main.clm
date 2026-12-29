@@ -1,0 +1,6 @@
+module a = #include "a";
+module shape = #include "shape";
+module s = a::main::s;
+module first = a::main::second;
+module second = a::main::first;
+module fine = shape;

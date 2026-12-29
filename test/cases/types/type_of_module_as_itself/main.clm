@@ -1,0 +1,4 @@
+module through_pointer = #include "through_pointer";
+module through_struct = #include "through_struct";
+module pointer = through_pointer;
+module struct_ = through_struct;

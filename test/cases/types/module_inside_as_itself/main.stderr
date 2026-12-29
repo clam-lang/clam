@@ -1,0 +1,4 @@
+error: module `t::inner` is defined as itself
+    ┌─ lib.clm:2:12
+  2 │  module t = shape;
+    │             ^^^^^ leads back to the module being defined

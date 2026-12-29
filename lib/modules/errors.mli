@@ -396,12 +396,29 @@ val ambiguous : string -> Source.Span.t -> string -> string -> Diagnostic.t
     error: `Point` is ambiguous
     v} *)
 
+val defined_as_itself : string -> Source.Span.t -> Diagnostic.t
+(** [defined_as_itself name span] is for the module [name], which the `.clmi`
+    declares and the `.clm` defines at [span] as what it is itself. For one that
+    is declared inside another, [name] is its path, `t::inner`. With `module lib
+    = #include "lib";` in `a.clm`:
+
+    {v
+    // lib.clmi
+    module s : { int f(); };
+
+    // lib.clm
+    module a = #include "a";
+    module s = a::lib::s;
+
+    error: module `s` is defined as itself
+    v} *)
+
 val functor_not_applied : string -> Source.Span.t -> Diagnostic.t
 (** [functor_not_applied name span] is for the functor [name] at [span], where a
     module is needed.
 
     {v
-    module twice(m : shape::Sized) { int two; }
+    module twice(m : shape::Sized) { int two = 2; }
     int n = twice::two;
 
     error: expected a module, found the functor `twice`
@@ -461,7 +478,10 @@ val not_all_declared : string list -> Source.Span.t -> Diagnostic.t
     module type asks for. The label lists them.
 
     {v
-    module type S { int area(shape::Point p); int width(); }
+    module type S {
+        int area(shape::Point p);
+        int width();
+    }
     module s : S = shape;
 
     error: module does not have everything that its module type declares
