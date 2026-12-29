@@ -1,0 +1,29 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module lib = #include "lib";
+
+module opens(elem : Ord) {
+    using module lib;
+    module y = inner;
+    module z : Inner = inner;
+    int g(y::Key k) { return k; }
+}
+
+module type Opens {
+    using module lib;
+    module y = inner;
+    int g(y::Key k);
+}
+
+module declares(elem : Ord) {
+    using module lib;
+    module y = inner;
+    module inner = #include "other";
+}
+
+module inner = #include "other";
+
+module type Inner { type U; }

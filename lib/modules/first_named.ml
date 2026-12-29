@@ -4,9 +4,11 @@ module Names = String.Map
 type t = {
   for_modules : Source.Span.t Names.t;
   for_module_types : Source.Span.t Names.t;
+  around : t option;
 }
 
-let empty = { for_modules = Names.empty; for_module_types = Names.empty }
+let empty =
+  { for_modules = Names.empty; for_module_types = Names.empty; around = None }
 
 let names_of_using decl =
   match Using_decl.form decl with
@@ -37,16 +39,14 @@ let of_declarations decls =
   in
   decls |> List.map names_given
   |> List.fold ~init:empty
-       (fun { for_modules; for_module_types } (modules, module_types) ->
+       (fun
+         ({ for_modules; for_module_types; _ } as first_named)
+         (modules, module_types)
+       ->
          {
+           first_named with
            for_modules = List.fold ~init:for_modules add modules;
            for_module_types = List.fold ~init:for_module_types add module_types;
          })
 
-let hide ~inner ~outer =
-  let first _ inner _ = Some inner in
-  {
-    for_modules = Names.union first inner.for_modules outer.for_modules;
-    for_module_types =
-      Names.union first inner.for_module_types outer.for_module_types;
-  }
+let within ~around t = { t with around = Some around }

@@ -217,15 +217,39 @@ let nested find ~missing module_ ~module_name (token : Token.t) name =
 let nested_module = nested find_module ~missing:no_module_in
 let nested_module_type = nested find_module_type ~missing:no_module_type_in
 
-let rec is_module_name name ({ modules; used; around; _ } : t) =
-  Names.mem name modules
-  || Names.mem name used.named_modules
-  || Option.exists (is_module_name name) around
+(* What a name can be found as: a module, or a module type. *)
+type namespace = {
+  first_named : First_named.t -> Source.Span.t Names.t;
+  declared : string -> t -> bool;  (** by the module itself *)
+  named : string -> used -> bool;  (** by a `using` of the name *)
+}
 
-let rec is_module_type_name name ({ module_types; used; around; _ } : t) =
-  Names.mem name module_types
-  || Names.mem name used.named_module_types
-  || Option.exists (is_module_type_name name) around
+let modules =
+  {
+    first_named = (fun first_named -> first_named.for_modules);
+    declared = (fun name m -> Names.mem name m.modules);
+    named = (fun name used -> Names.mem name used.named_modules);
+  }
+
+let module_types =
+  {
+    first_named = (fun first_named -> first_named.for_module_types);
+    declared = (fun name m -> Names.mem name m.module_types);
+    named = (fun name used -> Names.mem name used.named_module_types);
+  }
+
+let has_name namespace name m =
+  namespace.declared name m || namespace.named name m.used
+
+let rec is_name namespace name m =
+  has_name namespace name m || Option.exists (is_name namespace name) m.around
+
+(* A module that was reported could have had any name. *)
+let opens_name namespace name m =
+  List.exists
+    (fun { contents; _ } ->
+      Option.fold ~none:true ~some:(namespace.declared name) contents)
+    m.used.opened
 
 (* The error for a name that the file gives only further down:
 
@@ -234,25 +258,40 @@ let rec is_module_type_name name ({ module_types; used; around; _ } : t) =
 
    It is an error too if there is a `vec` in a module that is opened whole
    above. `vec` would be that one here, and the one below in the rest of the
-   file. *)
-let declared_below (token : Token.t) ~first_named ~is_known module_ =
-  let below name =
-    Names.find_opt name first_named
-    |> Option.map (fun declared -> (name, declared))
-  in
-  match Token.name token |> Option.and_then below with
-  | Some (name, (declared : Source.Span.t))
-    when declared.start > token.span.start && not (is_known name module_) ->
-      Some (used_before_declared name token.span ~declared)
-  | Some _ | None -> None
+   file.
 
-let module_below token ~(first_named : First_named.t) module_ =
-  declared_below token ~first_named:first_named.for_modules
-    ~is_known:is_module_name module_
+   The name is looked for as [at_top] does it, from the inside out. So a name
+   that the file gives further down is no error where a module type or a functor
+   has it from a module that it opens:
 
-let module_type_below token ~(first_named : First_named.t) module_ =
-  declared_below token ~first_named:first_named.for_module_types
-    ~is_known:is_module_type_name module_
+     module pick(elem : Ord) {
+         using module lib;
+         module y = inner;                `lib::inner`
+     }
+     module inner = #include "other"; *)
+let rec declared_below namespace (token : Token.t) name
+    ~(first_named : First_named.t) m =
+  match Names.find_opt name (namespace.first_named first_named) with
+  | Some (declared : Source.Span.t) ->
+      if declared.start > token.span.start && not (is_name namespace name m)
+      then Some (used_before_declared name token.span ~declared)
+      else None
+  | None when has_name namespace name m || opens_name namespace name m -> None
+  | None -> (
+      match (first_named.around, m.around) with
+      | Some first_named, Some around ->
+          declared_below namespace token name ~first_named around
+      | None, None -> None
+      | Some _, None | None, Some _ ->
+          failwith "a module and its names are not in as many scopes")
+
+let below namespace (token : Token.t) ~first_named m =
+  Token.name token
+  |> Option.and_then (fun name ->
+      declared_below namespace token name ~first_named m)
+
+let module_below = below modules
+let module_type_below = below module_types
 
 let unless_below below lookup =
   match below with Some diagnostic -> Error diagnostic | None -> lookup ()
