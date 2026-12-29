@@ -64,7 +64,8 @@ val check :
 
     The error is at the module's own declaration if there is one, and otherwise
     at the `#include` that brings the second one. It is about the file as a
-    whole if the `.clmi` brings both.
+    whole if the `.clmi` brings both. Of two in the file itself, which only a
+    functor makes possible, it is at the lower one, and shows both.
 
     An abstract type can turn out to be any type, so a difference in one is no
     mistake as long as this module does not know its definition:

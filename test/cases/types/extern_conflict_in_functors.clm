@@ -1,0 +1,11 @@
+module type Ord { type Key; }
+
+module sorted(elem : Ord) {
+    extern int abs(int n);
+}
+
+module other(elem : Ord) {
+    extern long abs(long n);
+}
+
+extern short abs(short n);
