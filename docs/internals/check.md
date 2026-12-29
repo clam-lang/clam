@@ -583,6 +583,8 @@ error: cannot apply `==` to `Key`
 
 `Check` goes through the functions of a functor as through those of the file, with the names that the body sees (`Modules.in_functor`). So a mistake is reported once, for whoever wrote the functor, and also if nothing applies it.
 
+A struct or an enum that is written in a function of the body belongs to the functor, as those at the top of the body do (`State.owned_by`). It can have a member of a type of a parameter, whose size is not known yet.
+
 The functions are kept apart in the result (`Typed.in_functors`). The language server uses them. `Lower` leaves them out, as there is no code for a functor by itself.
 
 ### A mistake is reported once

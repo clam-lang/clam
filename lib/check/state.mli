@@ -26,8 +26,9 @@ type t = {
   interface : Interface.t;
       (** the types of the module's own names and of those it includes *)
   diagnostics : Diagnostics.t;
-  elaborate : Interface.Elaborate.t;
-      (** turns the types that are written in functions into a [Ty.t] *)
+  mutable elaborate : Interface.Elaborate.t;
+      (** turns the types that are written in functions into a [Ty.t]. Only
+          {!owned_by} changes it. *)
   mutable locals : Ty.slot Symbols.t;
       (** the parameters and variables of every function checked so far *)
   mutable local_types : local_type Symbols.t;
@@ -53,6 +54,23 @@ val create :
     state before any function of [module_id] is checked. [constant] evaluates
     the length of an array and the value of an enumerator, as for
     [Interface.Elaborate.create]. *)
+
+val owned_by : t -> Symbol.Owner.t -> (unit -> 'a) -> 'a
+(** [owned_by st owner f] is [f ()], for checking the body of a functor. A
+    struct or an enum that is written in a function while [f] runs belongs to
+    [owner], and not to the file:
+
+    {v
+    module pair(elem : Ord) {
+        int count(elem::Key key) {
+            struct { elem::Key key; int count; } local = { key, 1 };
+            return local.count;
+        }
+    }
+    v}
+
+    The struct of `local` has a member whose size is not known before `pair` is
+    applied, so [Lower] must leave it out, as it does all of [owner]. *)
 
 val new_label : t -> Typed.label
 (** [new_label st] is a label for a loop or a `switch` that no other has. *)

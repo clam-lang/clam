@@ -245,8 +245,10 @@ let in_functors st module_ decls =
   |> List.filter_map (function
     | Decl_module decl -> Modules.in_functor decl module_
     | _ -> None)
-  |> List.concat_map (fun ({ names; decls; _ } : Modules.functor_body) ->
-      let _, functions = definitions st names decls in
+  |> List.concat_map (fun ({ owner; names; decls } : Modules.functor_body) ->
+      let _, functions =
+        owned_by st owner @@ fun () -> definitions st names decls
+      in
       functions)
 
 let run target module_ ~resolved ~interface file =
@@ -257,13 +259,14 @@ let run target module_ ~resolved ~interface file =
   in
   let decls = File.decls file in
   let variables, functions = definitions st module_ decls in
+  let in_functors = in_functors st module_ decls in
   let typed : Typed.t =
     {
       module_id = Modules.id module_;
       next_index = Resolve.next_index resolved;
       functions;
       variables;
-      in_functors = in_functors st module_ decls;
+      in_functors;
       structs = structs st;
     }
   in

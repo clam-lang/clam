@@ -10,7 +10,7 @@ type t = {
   resolved : Resolve.t;
   interface : Interface.t;
   diagnostics : Diagnostics.t;
-  elaborate : Elaborate.t;
+  mutable elaborate : Elaborate.t;
   mutable locals : Ty.slot Symbols.t;
   mutable local_types : local_type Symbols.t;
   mutable constants : Interface.constant Symbols.t;
@@ -84,6 +84,11 @@ let create target module_id ~resolved ~interface ~constant ~addressed =
       }
   in
   Lazy.force st
+
+let owned_by st owner f =
+  let outside = st.elaborate in
+  st.elaborate <- Elaborate.owned_by outside owner;
+  Fun.protect f ~finally:(fun () -> st.elaborate <- outside)
 
 let elaborated st f =
   let result = f st.elaborate in
