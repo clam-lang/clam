@@ -159,3 +159,8 @@ let invalid span = typed span Invalid Error
 let reject st e diagnostic =
   report_expr st e diagnostic;
   invalid (expr_span e)
+
+type found = { structs : Ty.structs; diagnostics : Source.Diagnostic.t list }
+
+let finish st =
+  { structs = structs st; diagnostics = Diagnostics.to_list st.diagnostics }
