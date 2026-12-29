@@ -271,6 +271,18 @@ let wrong_number_of_arguments name span ~wanted ~found =
     (Format.asprintf "functor `%s` takes %s but %s %s supplied" name
        (count wanted) (count found) supplied)
 
+let applied_in ~place ~name span =
+  Diagnostic.error span ~label:"makes a module with code of its own"
+    ~notes:
+      [
+        Help
+          (Format.asprintf
+             "declare the module by its module type, `module %s : S;`, and \
+              apply the functor where it is defined"
+             name);
+      ]
+    (Format.asprintf "functor application in %s" place)
+
 let applied_in_own_body name span =
   Diagnostic.error span
     ~label:(Format.asprintf "this is the body of `%s`" name)

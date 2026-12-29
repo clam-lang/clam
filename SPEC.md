@@ -847,7 +847,7 @@ module-type-path:
 - The *module-path* of `module a = b::c;` sees only what is above the declaration: the modules declared there and the names that a *using-declaration* there brings in. What the `.clmi` declares is above everything in the `.clm`. If the module declares the first name of the path only further down, the path is an error, even where a `using module` above brings in that name. This holds in a module type and in the body of a functor too, also when a parameter or the file around them has a module of that name. This rule is provisional.
 - The same holds for a path that names a module type, wherever it is written, so a module type cannot contain itself. The types that a module type mentions can be declared below it, as any type can.
 - *module-switch* is given in section 10.
-- A functor application appears only as the *module-expression* of a module binding, and each argument is a *module-path*. So an application cannot be used inside a path or as an argument: it must be bound to a name first.
+- A functor application appears only as the *module-expression* of a module binding, and each argument is a *module-path*. So an application cannot be used inside a path or as an argument: it must be bound to a name first. It must not be in a module type or a `.clmi`, which declare the module by its module type: `module a : S;`.
 - Modules are in one name space and module types in another, both separate from ordinary identifiers. A module, a module type and a variable may have the same name. A module is named only before `::` or in a *module-expression*, and a module type only in a *module-ascription*, a *functor-parameter* or a `module type` declaration.
 
 ### Files

@@ -1,8 +1,10 @@
-error: functor applications in an interface or a module type are not implemented yet
+error: functor application in an interface
     ┌─ main.clmi:3:12
   3 │  module a = coll::cell(int_ord);
-    │             ^^^^^^^^^^^^^^^^^^^ 
-error: functor applications in an interface or a module type are not implemented yet
+    │             ^^^^^^^^^^^^^^^^^^^ makes a module with code of its own
+    = help: declare the module by its module type, `module a : S;`, and apply the functor where it is defined
+error: functor application in a module type
     ┌─ main.clmi:5:28
   5 │  module type S { module b = coll::cell(int_ord); }
-    │                             ^^^^^^^^^^^^^^^^^^^ 
+    │                             ^^^^^^^^^^^^^^^^^^^ makes a module with code of its own
+    = help: declare the module by its module type, `module b : S;`, and apply the functor where it is defined
