@@ -10,7 +10,13 @@ type t = {
 }
 
 let options : Driver.options =
-  { include_paths = []; defines = []; verify = false; line_directives = false }
+  {
+    project_root = Path.here;
+    include_paths = [];
+    defines = [];
+    verify = false;
+    line_directives = false;
+  }
 
 let path_of uri = Path.of_string (Types.DocumentUri.to_path uri)
 

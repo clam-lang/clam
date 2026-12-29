@@ -169,3 +169,12 @@ A module that is no longer included is not compiled:
   [1/3] clamc main.clm
   [2/3] cc target/main/main-3c4f3b90.c
   [3/3] link target/main/main
+
+A build of a file can go on from another directory:
+
+  $ mkdir -p project/lib one two/deep && echo 'int f() { return 1; }' > project/lib/m.clm
+  $ echo 'module m = #include "lib/m"; int main() { return m::f() - 1; }' > project/main.clm
+  $ project=$PWD/project
+  $ (cd one && clam run "$project/main.clm" --build-dir "$project/out")
+  $ echo 'module m = #include "lib/m"; int main() { return 1 - m::f(); }' > project/main.clm
+  $ (cd two/deep && clam run "$project/main.clm" --build-dir "$project/out")

@@ -3,7 +3,10 @@ type t = File of Path.t | Built_in of string
 let of_path path = File path
 let built_in name = Built_in name
 let c = built_in "<C>"
-let text = function File path -> Path.to_string path | Built_in name -> name
+
+let text = function
+  | File path -> Path.to_string path
+  | Built_in name -> "/" ^ name
 
 let name = function
   | File path -> Path.file_name path |> Option.value ~default:""

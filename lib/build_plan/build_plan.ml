@@ -9,6 +9,7 @@ type options = {
 type t = {
   compiler : Path.t;
   build_dir : Path.t;
+  project_root : Path.t;
   options : options;
   root : Driver.scanned;
   others : Driver.scanned list;
@@ -110,13 +111,18 @@ let compile_runtime t =
 (* How `clamc` is run. It leaves a file as it is if the text would be the same.
    With `restat` ninja looks at the file again after the step, and skips the
    steps after it if it has not changed. *)
-let clamc_rules { compiler; options = { include_paths; defines; verify; _ }; _ }
-    =
+let clamc_rules
+    {
+      compiler;
+      project_root;
+      options = { include_paths; defines; verify; _ };
+      _;
+    } =
   let compiler = word (Path.to_string compiler) in
   let features = if verify then [ "verify-intermediate-code" ] else [] in
   Format.asprintf
     {|rule clamc
-  command = %s -g $in -o $out --depfile $out.d --warnings $warnings --own-errors $role %s
+  command = %s -g --project-root %s $in -o $out --depfile $out.d --warnings $warnings --own-errors $role %s
   depfile = $out.d
   deps = gcc
   restat = 1
@@ -128,6 +134,7 @@ rule runtime
   description = clamc $option
 |}
     compiler
+    (word (Path.to_string project_root))
     (words
        (path_flags "I" include_paths @ flags "D" defines @ flags "f" features))
     compiler

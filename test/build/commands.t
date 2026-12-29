@@ -52,6 +52,16 @@ The names in the C do not depend on where the project is:
   $ (cd one && clamc g.clm) > one.c && (cd two/deep && clamc g.clm) > two.c && cmp one.c two.c
   $ rm -r one two one.c two.c
 
+A module can have the name of one that has no file, as that of the C headers:
+
+  $ echo 'typedef struct point { int x; } point; int get(point *p);' > p.h
+  $ cat > '<C>.clm' <<EOF
+  > module c = #include "p.h";
+  > type struct_point = struct { long a; };
+  > int f(c::point* p, struct_point q) { return c::get(p) + (int)q.a; }
+  > EOF
+  $ clamc '<C>.clm' -o both.c && rm '<C>.clm' p.h both.c
+
 What it writes compiles with `clam.h` beside it:
 
   $ mkdir by_hand && clamc f.clm -o by_hand/f.c

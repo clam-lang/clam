@@ -141,7 +141,8 @@ in `names.clm` gives these names:
 | `const char[]` | `struct clam_slice_const_char` |
 | `count` | `clam_2_count` |
 
-- `a8998c31` is a hash of the path of the module's file, without its extension. It tells apart two modules whose files have one name. The path is from the directory that `clamc` runs in, which is the root of the project when `clam` runs it. So the C is the same in every checkout. All modules of a program have to be compiled from one directory, or the names of one are not those that another uses.
+- `a8998c31` is a hash of the path of the module's file, without its extension. It tells apart two modules whose files have one name. The path is from the root of the project, which `clam` gives to each `clamc` with `--project-root`. So a name is the same in every checkout, whichever directory the build is started in. All modules of a program have to be compiled with one root, or the names of one are not those that another uses.
+- The rest of the C is the same in every checkout too, but for the `#include` of a C header that is given by a relative path. It has the absolute path, as the C is in another directory than the module.
 - What the program declares `extern` is linked to its symbol by an `__asm__` label: `extern int clam_extern_abs(int) CLAM_SYMBOL("abs");`. It can't have the name `abs` in the C, as a header in the same file can declare that too.
 
 ### A C symbol with two types has two names
@@ -525,10 +526,10 @@ int f(c::point* p, c::point q) {
 the function is
 
 ```c
-int clam_hstruct_32b25726_f(struct clam__C__cb2b7ee4_struct_point* clam_0_p, struct clam__C__cb2b7ee4_struct_point clam_1_q)
+int clam_hstruct_32b25726_f(struct clam__C__b9566085_struct_point* clam_0_p, struct clam__C__b9566085_struct_point clam_1_q)
 {
-    (move)(((void*)clam_0_p), (*((typeof(point)*)(struct clam__C__cb2b7ee4_struct_point[1]){clam_1_q})));
-    return (*((struct clam__C__cb2b7ee4_struct_point*)(&(origin)))).clam_0;
+    (move)(((void*)clam_0_p), (*((typeof(point)*)(struct clam__C__b9566085_struct_point[1]){clam_1_q})));
+    return (*((struct clam__C__b9566085_struct_point*)(&(origin)))).clam_0;
 }
 ```
 

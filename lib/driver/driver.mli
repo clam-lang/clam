@@ -120,6 +120,10 @@ type 'a outcome = {
     result. *)
 
 type options = {
+  project_root : Path.t;
+      (** The names in the C are made from the path of each module from here.
+          All modules of a program need the same one, or one would use another
+          name than the other defines. *)
   include_paths : Path.t list;  (** `-I`: where C headers are looked for *)
   defines : string list;  (** `-D`: macros defined before every C header *)
   verify : bool;
