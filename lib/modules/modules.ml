@@ -28,16 +28,17 @@ type awaited = {
 }
 (** A module that the interface only declares, until the file defines it. *)
 
-type defined = {
-  name : string;
-  span : Source.Span.t;
-  awaited : awaited;
-  declared : t;
+type definition = { name : string; span : Source.Span.t; awaited : awaited }
+
+type comparison = {
+  module_type : t;
   implementation : t;
   at : Source.Span.t;  (** where the implementation is named *)
+  defines : definition option;  (** `None` for `module m : S = a;` *)
 }
-(** One that the file has defined as [implementation]. Whether it has all that
-    [declared] asks for can depend on a definition below it. *)
+(** That [implementation] has what [module_type] asks for, as far as the file
+    could tell when it came to it. A definition below can show that it has not.
+*)
 
 type state = {
   module_ : t;
@@ -50,10 +51,8 @@ type state = {
   awaited_modules : awaited Names.t;
       (** those that the interface declares by their module type, and that this
           file has not defined so far. No path finds them. *)
-  definitions : Instance.becomes;
-      (** what this file defines each module of the interface as, and each
-          module that is declared inside one *)
-  defined : defined list;  (** the last one first *)
+  definitions : Name_matching.definitions;
+  comparisons : comparison list;  (** the last one first *)
   owner : Symbol.Owner.t;  (** of what is declared *)
   first_named : First_named.t;
   diagnostics : Diagnostic.t list;  (** the last one first *)
@@ -571,9 +570,12 @@ let refined node st =
       (Known result, write_down node (Refined { base; result }) st)
   | ((Unknown | Not_implemented _) as entry), st -> (entry, st)
 
+let compare_again comparison st =
+  { st with comparisons = comparison :: st.comparisons }
+
 let ascribe decl ~name ~at base implementation st =
   match
-    Name_matching.mismatches ~at ~defined_as:st.definitions ~module_type:base
+    Name_matching.mismatches ~at ~definitions:st.definitions ~module_type:base
       ~implementation
   with
   | _ :: _ as unmatched ->
@@ -582,7 +584,10 @@ let ascribe decl ~name ~at base implementation st =
       let owner = Symbol.Owner.inside st.owner name in
       let result, st = instantiate base ~owner st in
       ( Known (Plain result),
-        write_down decl (Ascribed { base; result; implementation; at }) st )
+        st
+        |> compare_again
+             { module_type = base; implementation; at; defines = None }
+        |> write_down decl (Ascribed { base; result; implementation; at }) )
 
 (* A module that is only declared, by its module type. *)
 let declare_module decl ~name ~span base st =
@@ -607,8 +612,11 @@ let bind_awaited name { declared_as; aliases } =
 
      lib.clmi    module s : Shape;
                  module again = s;
-     lib.clm     module s = shape;       `s` and `again` are `shape` *)
-let define_module ~name ~(span : Source.Span.t) ~at ~awaited entry st =
+     lib.clm     module s = shape;       `s` and `again` are `shape`
+
+   After a mistake they stay what the interface declares, so that their uses are
+   not reported too. *)
+let define_module ({ name; span; awaited } as definition) ~at entry st =
   let st =
     {
       st with
@@ -617,47 +625,61 @@ let define_module ~name ~(span : Source.Span.t) ~at ~awaited entry st =
     }
   in
   match (awaited.declared_as, entry, at) with
-  | Known (Plain declared), Known implementation, Some at ->
+  | Known (Plain declared), Known implementation, Some at -> (
       let definitions =
-        pair_with declared implementation
-        |> List.fold ~init:st.definitions
-             (fun definitions ({ declared; other; _ } : paired) ->
-               Instance.add_becomes ~from:declared ~into:other definitions)
+        Name_matching.define ~declared ~implementation st.definitions
       in
-      let aliases =
-        Names.map (Instance.follow_alias definitions) awaited.aliases
-      in
-      let defined =
-        { name; span; awaited; declared; implementation; at } :: st.defined
-      in
-      { st with definitions; defined }
-      |> bind_awaited name
-           { declared_as = Known (Plain implementation); aliases }
+      match
+        Name_matching.mismatches ~at ~definitions ~module_type:declared
+          ~implementation
+      with
+      | [] ->
+          let aliases =
+            Names.map
+              (Instance.follow_alias definitions.defined_as)
+              awaited.aliases
+          in
+          { st with definitions }
+          |> bind_awaited name
+               { declared_as = Known (Plain implementation); aliases }
+          |> compare_again
+               {
+                 module_type = declared;
+                 implementation;
+                 at;
+                 defines = Some definition;
+               }
+      | unmatched ->
+          List.fold
+            ~init:(bind_awaited name awaited st)
+            (Fun.flip report) unmatched)
   | _ -> bind_awaited name awaited st
 
-(* Whether each module that the file defines has what the interface asks for.
-   All of them have to be known for that:
+(* Makes each comparison again, now that the file has defined all that it will:
 
      lib.clmi    module s : Shape;
                  module b : { module inner = s; };
-     lib.clm     module b = user;        has to have `shape` as its `inner`
-                 module s = shape;
-
-   After a mistake the name is what the interface declares, so that its uses are
-   not reported too. *)
-let match_defined st =
-  let match_one st { name; span; awaited; declared; implementation; at } =
-    match
-      Name_matching.mismatches ~at ~defined_as:st.definitions
-        ~module_type:declared ~implementation
-    with
-    | [] -> write_down_at span (Defined { declared; implementation; at }) st
-    | unmatched ->
+     lib.clm     module b = user;        its `inner` has to be `shape`
+                 module s = shape; *)
+let compare_with_definitions st =
+  let compare_one st { module_type; implementation; at; defines } =
+    let unmatched =
+      Name_matching.mismatches ~at ~definitions:st.definitions ~module_type
+        ~implementation
+    in
+    match (unmatched, defines) with
+    | [], None -> st
+    | [], Some { span; _ } ->
+        write_down_at span
+          (Defined { declared = module_type; implementation; at })
+          st
+    | _ :: _, None -> List.fold ~init:st (Fun.flip report) unmatched
+    | _ :: _, Some { name; awaited; _ } ->
         List.fold
           ~init:(bind_awaited name awaited st)
           (Fun.flip report) unmatched
   in
-  List.fold ~init:st match_one (List.rev st.defined)
+  List.fold ~init:st compare_one (List.rev st.comparisons)
 
 let completeness_of_module entry decl =
   match (entry, Module_decl.form decl) with
@@ -667,11 +689,11 @@ let completeness_of_module entry decl =
 let add_or_define_module decl entry st =
   let awaited (name, span) =
     Names.find_opt name st.awaited_modules
-    |> Option.map (fun awaited -> (name, span, awaited))
+    |> Option.map (fun awaited -> { name; span; awaited })
   in
   match declared_name (Module_decl.name decl) |> Option.and_then awaited with
-  | Some (name, span, awaited) -> (
-      let define = define_module ~name ~span ~awaited in
+  | Some ({ name; span; _ } as definition) -> (
+      let define = define_module definition in
       match (entry, Module_decl.form decl) with
       | _, Some (Module_bound expr) ->
           let entry, st = without_functor expr (entry, st) in
@@ -698,7 +720,7 @@ let start ~place ~owner ~origin ~first_named ~definitions module_ =
     interface_modules = Names.empty;
     awaited_modules = Names.empty;
     definitions;
-    defined = [];
+    comparisons = [];
     first_named;
     diagnostics = [];
   }
@@ -729,6 +751,7 @@ let after inner st =
   {
     st with
     module_ = { st.module_ with next_index; written };
+    comparisons = inner.comparisons @ st.comparisons;
     diagnostics = inner.diagnostics @ st.diagnostics;
   }
 
@@ -928,7 +951,7 @@ let of_interface id ~include_ file =
   let decls = File.decls file in
   declarations include_ ~place:Interface ~owner:File ~origin:Interface
     ~first_named:(First_named.of_declarations decls)
-    ~definitions:Instance_id.Map.empty (empty id) decls
+    ~definitions:Name_matching.nothing_declared (empty id) decls
   |> result
 
 (* The modules that [interface] only declares, each with its aliases. *)
@@ -984,6 +1007,14 @@ let of_implementation id ~interface ~include_ file =
         |> String.Set.add name)
       awaited_modules String.Set.empty
   in
+  let definitions =
+    Names.fold
+      (fun _ { declared_as; _ } definitions ->
+        match declared_as with
+        | Known (Plain declared) -> Name_matching.await declared definitions
+        | Known (Functor _) | Unknown | Not_implemented _ -> definitions)
+      awaited_modules Name_matching.nothing_declared
+  in
   let module_ =
     {
       interface with
@@ -999,9 +1030,10 @@ let of_implementation id ~interface ~include_ file =
   {
     (start ~place:Implementation ~owner:File ~origin:Implementation
        ~first_named:(First_named.of_declarations decls)
-       ~definitions:Instance_id.Map.empty module_)
+       ~definitions module_)
     with
     interface_modules = interface.modules;
     awaited_modules;
   }
-  |> read include_ decls |> match_defined |> definitions_owed |> result
+  |> read include_ decls |> compare_with_definitions |> definitions_owed
+  |> result

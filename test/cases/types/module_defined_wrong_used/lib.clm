@@ -1,0 +1,6 @@
+// Only the definition of `s` is wrong, and not what uses it.
+module empty = #include "empty";
+module s = empty;
+module again : Shape = s;
+
+int f() { return s::area(1); }

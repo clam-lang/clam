@@ -30,4 +30,5 @@ val compare : t -> t -> int
 (** [compare a b] orders instances by module. In one module, those that are made
     first come first, which [Elaborate.finish] relies on. *)
 
+module Set : Set.S with type elt = t
 module Map : Map.S with type key = t

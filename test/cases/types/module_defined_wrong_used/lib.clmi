@@ -1,0 +1,3 @@
+module type Shape { int area(int a); }
+
+module s : Shape;

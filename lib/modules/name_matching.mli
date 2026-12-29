@@ -18,15 +18,39 @@
     it has to declare the same as the one in the module type, with nothing more
     on either side. *)
 
+type definitions = {
+  defined_as : Instance.becomes;
+      (** what this file defines each module as that its interface only
+          declares: both names are for one module *)
+  awaited : Symbol.Instance_id.Set.t;
+      (** those that it has not defined so far. Nothing is known of them, so a
+          name that has to be one of them is never wrong. *)
+}
+(** What a file knows so far of the modules that its interface declares. *)
+
+val nothing_declared : definitions
+(** For a file whose interface declares no module, or that has none. *)
+
+val await : Module_contents.t -> definitions -> definitions
+(** [await declared definitions] says that the interface declares [declared] by
+    its module type, and that the file has not defined it so far. That goes for
+    each module that is declared in it too. *)
+
+val define :
+  declared:Module_contents.t ->
+  implementation:Module_contents.t ->
+  definitions ->
+  definitions
+(** [define ~declared ~implementation definitions] says that [declared], with
+    each module that is declared in it, is what [implementation] has. *)
+
 val mismatches :
   at:Source.Span.t ->
-  defined_as:Instance.becomes ->
+  definitions:definitions ->
   module_type:Module_contents.t ->
   implementation:Module_contents.t ->
   Source.Diagnostic.t list
-(** [mismatches ~at ~defined_as ~module_type ~implementation] is what is wrong
+(** [mismatches ~at ~definitions ~module_type ~implementation] is what is wrong
     with giving [module_type] to [implementation], which is written at [at]. It
-    is empty if nothing is. All that is missing is in one error.
-
-    [defined_as] is what this file defines each module as that its interface
-    only declares, as both names are for one module. *)
+    is empty if nothing is, so far as [definitions] can say. All that is missing
+    is in one error. *)

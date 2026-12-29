@@ -1,0 +1,16 @@
+// `s` is defined last. What has to have it as its `inner` is compared once it is known.
+module shape = #include "shape";
+module user = #include "user";
+module wrong = #include "wrong";
+
+module type Key { type T; }
+
+module cell(elem : Key) {
+    module mine : Bound = user;
+    module bad : Bound = wrong;
+}
+
+module mine : Bound = user;
+module bad : Bound = wrong;
+module b = user;
+module s = shape;
