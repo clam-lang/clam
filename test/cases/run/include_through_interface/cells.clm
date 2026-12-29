@@ -1,0 +1,6 @@
+type Cell = struct { int* t; };
+
+int first = 7;
+int* start = &first;
+
+int read(Cell* cell) { return *cell.t; }

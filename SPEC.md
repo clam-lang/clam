@@ -868,7 +868,7 @@ module-type-path:
 - The module is seen through `name.clmi` if that file exists, and otherwise through `name.clm`.
 - A name ending in `.clm` or `.clmi` is an error. A name with any other extension is a C header (section 9).
 - A module is identified by the file it resolves to. Every include of that file denotes the same module, with the same types, and the module is compiled once.
-- Includes must not form a cycle.
+- Includes must not form a cycle, where only what an include reads counts: `name.clmi` if that file exists. So a `.clm` file with a `.clmi` can include a module whose `.clmi` includes it. A module cannot include itself, even through its `.clmi`.
 - This is the only way to refer to a module in another file. A directory is not a module: `net::tcp` exists only if `net.clm` contains `module tcp = #include "net/tcp";`.
 
 ### Module types

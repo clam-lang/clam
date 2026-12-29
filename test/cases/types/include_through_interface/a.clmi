@@ -1,0 +1,4 @@
+module main = #include "main";
+type Ref = main::Itself*;
+int read(main::T* t);
+extern int fill(main::Block block);

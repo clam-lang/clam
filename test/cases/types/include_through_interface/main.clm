@@ -1,0 +1,11 @@
+module me = #include "main";
+module a = #include "a";
+
+type T = int;
+type Itself = a::Ref;
+type Block = int[4];
+
+int main() {
+    bool flag = true;
+    return a::read(&flag);
+}

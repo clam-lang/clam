@@ -1,0 +1,12 @@
+type Point = struct { int x; };
+type T;
+
+module type Shape {
+    type Q = struct { int y; };
+    type E = enum { A, B };
+    int sum(Q q);
+}
+module s : Shape;
+
+int total(Point p, T* t);
+T* make();

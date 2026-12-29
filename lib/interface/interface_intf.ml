@@ -99,6 +99,14 @@ module Types = struct
       structs    id    -> x: int, y: int
       enums
       v} *)
+
+  type file = {
+    own : t;  (** what the file declares, and nothing of other modules *)
+    included : t;
+        (** what the modules that it includes declare, with the file's own
+            definitions in it *)
+  }
+  (** What {!S.read} finds. *)
 end
 
 (** The types of what a module declares, which is all that another module can
@@ -162,10 +170,9 @@ module type S = sig
     included:t ->
     constant:Elaborate.constant ->
     Ast.file ->
-    t * Source.Diagnostic.t list
+    file * Source.Diagnostic.t list
   (** [read target module_ origin ~declared ~included ~constant file] is the
-      types of what [file] declares, and what there is to report. It has nothing
-      of other modules in it.
+      types of what [file] declares and includes, and what there is to report.
 
       - [module_] is the module as `Modules` read it from the same [file].
       - [origin] says whether [file] is the `.clmi` or the `.clm`.
@@ -191,7 +198,18 @@ module type S = sig
       The file must agree with [declared]. If `depth` returned a `bool` in
       `stack.clm`, this would report
 
-      {v error: `depth` redeclared with a different type v} *)
+      {v error: `depth` redeclared with a different type v}
+
+      A module that [file] includes can include the interface of [file]. What it
+      has of an abstract type is then replaced too:
+
+      {v
+      log.clmi      module stack = #include "stack";
+                    void print(stack::Stack* stack);     void(Abstract* stack)
+
+      stack.clm     module log = #include "log";
+                    log::print(stack);                   void(Struct id* stack)
+      v} *)
 
   val not_a_type : Source.Span.t -> Source.Diagnostic.t
   (** [not_a_type span] is the error for a name that is not of a type, where a

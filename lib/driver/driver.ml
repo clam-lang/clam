@@ -134,7 +134,8 @@ let cycle_to id including =
   in
   List.rev (id :: back including)
 
-(* [id] is one of [including], whose last is the root. *)
+(* [id] is one of [including], whose last is the module that is compiled, or one
+   that it includes if it has a `.clmi`. *)
 let cycle st id including : Modules.t Modules.included =
   let ids = cycle_to id including in
   match List.rev including with
@@ -252,6 +253,7 @@ and include_module st ~including ~from name =
   | Some path -> (
       let id = id_of path in
       match Ids.find_opt id st.interfaces with
+      | _ when Module_id.equal id (id_of from) -> Modules.Cycle [ id; id ]
       | _ when List.exists (Module_id.equal id) including ->
           cycle st id including
       | Some interface -> Modules.Included interface.names
@@ -271,7 +273,7 @@ and read_interface st ~including id path =
     | Implementation ->
         Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
-  let types, type_diagnostics =
+  let { Interface.own = types; _ }, type_diagnostics =
     Interface.read target names (origin_of path) ~declared:Interface.empty
       ~included:(included_types st ~by:id) ~constant:(Check.constant target)
       parsed.file
@@ -313,7 +315,10 @@ type declared = {
 
 let read_implementation st id path ~(interface : interface option) : declared =
   let parsed = parse_file st path in
-  let include_ = include_ st ~including:[ id ] ~from:path in
+  (* What it includes can include its interface, which was read before. If it has
+     none, that would be this file, and a cycle. *)
+  let including = if Option.is_some interface then [] else [ id ] in
+  let include_ = include_ st ~including ~from:path in
   let names, name_diagnostics =
     Modules.of_implementation id
       ~interface:(Option.map (fun (i : interface) -> i.names) interface)
@@ -324,15 +329,15 @@ let read_implementation st id path ~(interface : interface option) : declared =
       ~some:(fun (i : interface) -> i.types)
       interface
   in
-  let included = included_types st ~by:id in
-  let types, type_diagnostics =
-    Interface.read target names Implementation ~declared ~included
-      ~constant:(Check.constant target) parsed.file
+  let { Interface.own; included }, type_diagnostics =
+    Interface.read target names Implementation ~declared
+      ~included:(included_types st ~by:id) ~constant:(Check.constant target)
+      parsed.file
   in
   {
     parsed;
     names;
-    types = Interface.union types included;
+    types = Interface.union own included;
     diagnostics = name_diagnostics @ type_diagnostics;
   }
 
@@ -346,6 +351,10 @@ let resolve_module st path =
     read_implementation st id path ~interface
   in
   let uses, use_diagnostics = Resolve.run names parsed.file in
+  (* Kept so that this file is not read again for a module that includes it, as
+     what is found in its functions would be lost. *)
+  if Option.is_none interface then
+    st.interfaces <- Ids.add id { names; types } st.interfaces;
   { parsed; names; uses; types; diagnostics = diagnostics @ use_diagnostics }
 
 type checked = { module_ : resolved; typed : Typed.t }
