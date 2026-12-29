@@ -1,0 +1,10 @@
+// Only `s` is wrong. Whether `b` is right can't be said, and its uses still fit those of `s`.
+module shape = #include "shape";
+module wrong = #include "wrong";
+module empty = #include "empty";
+
+module b = wrong;
+module mine : Bound = wrong;
+module s = empty;
+
+int f() { return b::inner::read(s::make()); }

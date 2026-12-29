@@ -15,8 +15,10 @@ let await declared definitions =
   |> List.fold ~init:definitions (fun definitions ({ declared; _ } : paired) ->
       match declared.bodies with
       | Instance { instance; _ } ->
-          let awaited = Instance_id.Set.add instance definitions.awaited in
-          { definitions with awaited }
+          {
+            defined_as = Instance_id.Map.remove instance definitions.defined_as;
+            awaited = Instance_id.Set.add instance definitions.awaited;
+          }
       | Of_file | Written_in _ -> definitions)
 
 let define ~declared ~implementation definitions =
@@ -248,3 +250,8 @@ let mismatches ~at:span ~definitions ~module_type ~implementation =
   match List.rev missing with
   | [] -> differing
   | missing -> not_all_declared missing span :: differing
+
+let depends_on_awaited ~at ~definitions ~module_type ~implementation =
+  let definitions = { definitions with awaited = Instance_id.Set.empty } in
+  mismatches ~at ~definitions ~module_type ~implementation
+  |> List.is_empty |> not

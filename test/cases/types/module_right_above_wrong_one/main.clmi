@@ -1,0 +1,15 @@
+module type Shape {
+    type T;
+    T* make();
+    int read(T* t);
+}
+
+module t : Shape;
+
+module type Mid { module inner = t; }
+
+module s : Mid;
+
+module type Bound { module mid = s; }
+
+module b : Bound;

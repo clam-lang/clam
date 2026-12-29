@@ -1,0 +1,8 @@
+// `t` is wrong, so nobody can say whether `s` is right, nor `b`, which depends on `s`.
+module users = #include "users";
+module userb = #include "userb";
+module b = userb;
+module s = users;
+module t = users;
+
+int f() { return b::mid::inner::read(s::inner::make()); }

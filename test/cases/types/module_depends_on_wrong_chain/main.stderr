@@ -1,0 +1,4 @@
+error: module does not have everything that its module type declares
+    ┌─ main.clm:6:12
+  6 │  module t = users;
+    │             ^^^^^ missing `T`, `make`, `read`

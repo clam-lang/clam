@@ -1,0 +1,4 @@
+error: module `inner` is not the one in the module type
+    ┌─ main.clm:6:12
+  6 │  module s = users;
+    │             ^^^^^ has another one

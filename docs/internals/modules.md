@@ -333,7 +333,7 @@ Whoever includes `lib` can use `lib::s`, and is not told that it is `shape`.
 - Above its definition, `s` is not among the names of the `.clm`. It is one of the `awaited_modules`. So `module s = s;` is an error.
 - A file can include one that includes its interface: `module s = a::lib::s;` in `lib.clm`, where `a` includes `lib`. That names the `s` of `lib.clmi`, so `s` would be defined as itself, which is an error (`leads_back_to`).
 - The `.clmi` can have an alias too, `module again = s;`. It waits with `s`, and is `shape` with it (`define_module`).
-- `written` gets the two at the end of the file. A `module b = user;` above can have to have `s` as its `inner`, and `user` has `shape`. That is right only because of `module s = shape;` further down. So `define_module` compares what it can already tell, and `compare_with_definitions` does it again once all is defined. The same goes for `module m : S = a;`.
+- `written` gets the two at the end of the file. A `module b = user;` above can have to have `s` as its `inner`, and `user` has `shape`. That is right only because of `module s = shape;` further down. So `define_module` compares what it can already tell, and `compare_with_definitions` does it again once all is defined. If `s` has no valid definition by then, `b` stays what the interface declares, and so does each module that depends on `b` in turn. The same goes for `module m : S = a;`.
 - Any other `module s` in the `.clm` counts as the definition too, such as `module s { ... }`, which is not implemented yet. That is then the only error, and nobody hears that `s` has no definition or two.
 - What is still in `awaited_modules` at the end of the `.clm` has no definition:
 

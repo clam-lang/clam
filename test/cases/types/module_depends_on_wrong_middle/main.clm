@@ -1,0 +1,9 @@
+// `s` is wrong only because of `t` below it. `b` was found to be right before, but depends on `s`.
+module shape = #include "shape";
+module users = #include "users";
+module userb = #include "userb";
+module b = userb;
+module s = users;
+module t = shape;
+
+int f() { return b::mid::inner::read(s::inner::make()); }
