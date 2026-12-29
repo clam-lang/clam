@@ -1,0 +1,14 @@
+// A macro is the header's text, so a warning about it does not stop the build.
+module io = #include "<stdio.h>";
+module own = #include "own.h";
+
+int main() {
+    own::MIXED_SIGNS;
+    auto four = own::MIXED_SIGNS;
+    auto zero = own::MISSING_BRACES;
+    auto twice = own::SET_TWICE;
+    own::PLACE.z += 4;
+    io::printf(c"%u %d %d %d %d\n", four, zero.y, twice.inner.x, twice.y,
+        own::PLACE.z);
+    return 0;
+}

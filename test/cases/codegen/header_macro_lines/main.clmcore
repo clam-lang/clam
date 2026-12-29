@@ -1,0 +1,9 @@
+unsigned int f() {
+  unsigned int one;
+  unsigned int %1 = header::NEXT();
+  one = %1;
+  int* %2 = &header::CALLS;
+  *%2 = 3;
+  header::NEXT();
+  return one;
+}

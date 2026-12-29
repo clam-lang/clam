@@ -477,7 +477,16 @@ int f() {
 ```
 
 - The headers of what a module uses are included after `clam.h`. What they declare is called by its name, in parentheses, so that a macro with parameters and the same name is not used.
-- The two lines that start with `# ` make the C compiler take what is between them for system headers (`write_includes`). A warning in one does not stop the build then, as only the C that is made here is ours to fix.
+- The two lines that start with `# ` make the C compiler take what is between them for system headers (`Writer.header_lines`). A warning in one does not stop the build then, as only the C that is made here is ours to fix.
+- A macro is the header's text too, and the C compiler puts it in a line of ours. `#define MASK (id(3) + 1u)` has a conversion that we would not write. So a line that evaluates a macro, or takes the address of one, is marked in the same way. With `-g` it keeps its line of the module, here line 7:
+
+```c
+# 7 "main.clm" 3
+    unsigned int clam_0_tmp = (MASK);
+# 8 "main.clm"
+```
+
+`C_warnings` has no warning about such a line either: a `printf` in a macro with a wrong format is the header's to fix.
 
 ### A struct of a header has a second type
 

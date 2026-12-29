@@ -1,0 +1,9 @@
+module own = #include "own.h";
+
+unsigned f() {
+    auto one = own::NEXT;
+    own::CALLS = 3;
+
+    own::NEXT;
+    return one;
+}
