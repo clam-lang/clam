@@ -15,12 +15,20 @@ extern int clam_main_main();
 
 int clam_main_main()
 {
+# 1 "clam-headers" 1 3
     int* clam_0_tmp = (&(*((int*)(&(LEVEL)))));
+# 21 "" 2
     (*clam_0_tmp) = clam_add_int((*clam_0_tmp), 2, 4, 16);
+# 1 "clam-headers" 1 3
     (NEXT);
+# 25 "" 2
+# 1 "clam-headers" 1 3
     int* clam_1_tmp = (&(*((int*)(&(LEVEL)))));
+# 28 "" 2
     int clam_3_tmp = (*clam_1_tmp);
+# 1 "clam-headers" 1 3
     int clam_2_tmp = (NEXT);
+# 32 "" 2
     int clam_4_tmp = clam_add_int(clam_3_tmp, clam_2_tmp, 6, 23);
     int clam_5_tmp = clam_sub_int(clam_4_tmp, 4, 6, 35);
     return clam_5_tmp;

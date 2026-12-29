@@ -74,8 +74,16 @@ val line : t -> ('a, Format.formatter, unit, unit) format4 -> 'a
     [format]. It raises if the text has a newline in it, as the lines after it
     would then have wrong numbers. *)
 
-val next_line : t -> int
-(** [next_line w] is the number, from 1, of the line that is written next. *)
+val header_lines : t -> string list -> unit
+(** [header_lines w lines] writes whole lines as {!line} does, but the C
+    compiler takes them for lines of a system header, and has no warnings about
+    them. It is for what a header of the program says. For line 7 of `main.clm`:
+
+    {v
+    # 7 "main.clm" 3
+    unsigned int clam_0_tmp = (MASK);
+    # 8 "main.clm"
+    v} *)
 
 val text : t -> string
 (** [text w] is everything written so far, by [w] and by the others that write

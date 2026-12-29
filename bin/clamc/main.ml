@@ -217,8 +217,8 @@ let line_directives =
     value & flag
     & info [ "g" ]
         ~doc:
-          "Say in the C which line of FILE each line was made from, with \
-           `#line`. A debugger then shows FILE and not the C.")
+          "Say in the C which line of FILE each line was made from. A debugger \
+           then shows FILE and not the C.")
 
 let options =
   let make include_paths defines verify line_directives : Driver.options =

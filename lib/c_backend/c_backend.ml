@@ -612,10 +612,21 @@ let write_switch tags w value cases default =
   Writer.line (Writer.indented w) "default: goto %a;" pp_label default;
   Writer.line w "}"
 
+(* A line with the text of a macro in it, which is not ours: `(id(3) + 1u)` has a
+   conversion that we would not write. *)
+let write_macro_line w format =
+  Format.kasprintf (fun line -> Writer.header_lines w [ line ]) format
+
 let write_call tags w (result : local option) callee args =
   let value = called tags callee args in
+  let write_line format =
+    match callee with
+    | Constant (Function { global = Header_macro _; _ }) ->
+        write_macro_line w format
+    | Constant _ | Load _ -> Writer.line w format
+  in
   match (result, callee) with
-  | None, _ -> Writer.line w "%a;" C_print.pp_expr value
+  | None, _ -> write_line "%a;" C_print.pp_expr value
   | Some ({ slot = { ty; _ }; _ } as local), callee ->
       let value =
         match callee with
@@ -624,12 +635,20 @@ let write_call tags w (result : local option) callee args =
             convert_header_result tags ty value
         | Constant _ | Load _ -> value
       in
-      Writer.line w "%a = %a;" (pp_declaration tags) local C_print.pp_expr value
+      write_line "%a = %a;" (pp_declaration tags) local C_print.pp_expr value
 
 let rec write_stmt tags w ({ kind; span } : stmt) =
   let w = Writer.within w span in
   match kind with
   | Declare (local, None) -> Writer.line w "%a;" (pp_declaration tags) local
+  (* It can be a macro, whose address is always taken by itself. *)
+  | Declare
+      ( local,
+        Some
+          (Address_of { root = Global { global = Header_variable _; _ }; _ } as
+           e) ) ->
+      write_macro_line w "%a = %a;" (pp_declaration tags) local (pp_rvalue tags)
+        e
   | Declare (local, Some e) ->
       Writer.line w "%a = %a;" (pp_declaration tags) local (pp_rvalue tags) e
   | Assign (place, e) ->
@@ -758,16 +777,11 @@ let write_function tags w
   write_flat tags (Writer.indented w) body;
   Writer.line (Writer.within w closing_brace) "}"
 
-(* The compiler reports no warnings in a system header, which these line markers
-   have it take the program's headers for: only the C made here is ours to fix.
-   The second one goes back to this file, at the line after it. *)
+(* Only the C made here is ours to fix, so a warning in a header is not shown. *)
 let write_includes w text =
   match String.split_on_char '\n' (String.trim text) with
   | [ "" ] -> ()
-  | lines ->
-      Writer.line w {|# 1 "clam-headers" 1 3|};
-      List.iter (Writer.line w "%s") lines;
-      Writer.line w {|# %d "" 2|} (Writer.next_line w + 1)
+  | lines -> Writer.header_lines w lines
 
 (* `clang-format` does not know the usual text for generated code. *)
 let write_start w file =
