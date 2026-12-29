@@ -37,8 +37,14 @@
         module type In {             x::In, in which
             T* get();                  get returns an x::T*
         }
+        module type Wrap {           x::Wrap, in which
+            module type Again = In;    Again is x::In
+        }
     }
-    v} *)
+    v}
+
+    It is made once for each instance of the outermost module type, however many
+    names it has and wherever they are. *)
 
 type made = {
   instance : Module_contents.t;

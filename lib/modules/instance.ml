@@ -12,29 +12,14 @@ module Written = Map.Make (struct
   let compare = Stdlib.compare
 end)
 
-(* An alias sees only what is above it. So the declared modules are made in the
-   order in which they are written, and each alias finds its own in [becomes]. *)
+(* An alias sees only what is above it. So what is in a module type is made in the
+   order in which it is written, and each alias finds its own in [becomes] or in
+   [module_types]. *)
 type progress = {
   next_index : int;
   becomes : becomes;
   module_types : t Written.t;
 }
-
-let declared_in_order m =
-  let instance_of name =
-    match Names.find_opt name m.modules with
-    | Some (Known (Plain ({ bodies = Instance { instance; _ }; _ } as nested)))
-      ->
-        Some (instance, (name, nested))
-    | Some (Known (Plain { bodies = Of_file | Written_in _; _ })) ->
-        failwith "a declared module that is not an instance"
-    | Some (Known (Functor _)) -> failwith "a functor that has no body"
-    | Some (Unknown | Not_implemented _) | None -> None
-  in
-  String.Set.elements m.undefined_modules
-  |> List.filter_map instance_of
-  |> List.sort (fun (a, _) (b, _) -> Instance_id.compare a b)
-  |> List.map snd
 
 let follow_alias becomes = function
   | Known (Plain { bodies = Instance { instance; _ }; _ }) as entry ->
@@ -63,6 +48,43 @@ let add_becomes ~from ~into becomes =
 let is_made_in whole (made : t) =
   Module_id.equal made.id whole.id && made.next_index > whole.first_index
 
+type nested = Declared_module | Nested_module_type
+
+(* The modules and the module types in [base] that are made again, in the order in
+   which they are written: each starts with the first index that was free there.
+   One that declares nothing takes no index, and comes before what has the same
+   one. *)
+let nested_in_order whole base =
+  let module_ name =
+    match Names.find_opt name base.modules with
+    | Some (Known (Plain ({ bodies = Instance _; _ } as nested))) ->
+        Some (name, Declared_module, nested)
+    | Some (Known (Plain { bodies = Of_file | Written_in _; _ })) ->
+        failwith "a declared module that is not an instance"
+    | Some (Known (Functor _)) -> failwith "a functor that has no body"
+    | Some (Unknown | Not_implemented _) | None -> None
+  in
+  let module_type (name, entry) =
+    match entry with
+    | Known nested when is_made_in whole nested ->
+        Some (name, Nested_module_type, nested)
+    | Known _ | Unknown | Not_implemented _ -> None
+  in
+  let place (_, _, { first_index; bodies; _ }) =
+    match bodies with
+    | Written_in { span; _ } -> (first_index, span.start)
+    | Of_file | Instance _ -> (first_index, Int.max_int)
+  in
+  let compare a b =
+    let index, start = place a and other_index, other_start = place b in
+    match Int.compare index other_index with
+    | 0 -> Int.compare start other_start
+    | order -> order
+  in
+  List.filter_map module_ (String.Set.elements base.undefined_modules)
+  @ List.filter_map module_type (Names.bindings base.module_types)
+  |> List.sort compare
+
 let rec instantiate_from (made : progress) base ~whole ~id ~owner =
   let index = made.next_index in
   let instantiate_entity name entry (entities, index) =
@@ -72,32 +94,24 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner =
         (Names.add name (Known { entity with symbol }) entities, index + 1)
     | Unknown | Not_implemented _ -> (Names.add name entry entities, index)
   in
-  let instantiate_module (modules, made) (name, nested) =
-    let instance, made =
-      instantiate_from made nested ~whole ~id
-        ~owner:(Symbol.Owner.inside owner name)
-    in
-    (Names.add name (Known (Plain instance)) modules, made)
+  let instantiate_nested (modules, module_types, made) (name, kind, nested) =
+    match kind with
+    | Declared_module ->
+        let owner = Symbol.Owner.inside owner name in
+        let instance, made = instantiate_from made nested ~whole ~id ~owner in
+        (Names.add name (Known (Plain instance)) modules, module_types, made)
+    | Nested_module_type ->
+        let instance, made = module_type_from made nested ~whole ~id in
+        (modules, Names.add name (Known instance) module_types, made)
   in
   let entities, next_index =
     Names.fold instantiate_entity base.entities (Names.empty, index + 1)
   in
-  let modules, made =
-    declared_in_order base
+  let modules, module_types, made =
+    nested_in_order whole base
     |> List.fold
-         ~init:(base.modules, { made with next_index })
-         instantiate_module
-  in
-  let instantiate_module_type name entry (module_types, made) =
-    match entry with
-    | Known nested when is_made_in whole nested ->
-        let instance, made = module_type_from made nested ~whole ~id in
-        (Names.add name (Known instance) module_types, made)
-    | Known _ | Unknown | Not_implemented _ -> (module_types, made)
-  in
-  let module_types, made =
-    Names.fold instantiate_module_type base.module_types
-      (base.module_types, made)
+         ~init:(base.modules, base.module_types, { made with next_index })
+         instantiate_nested
   in
   let result =
     {
