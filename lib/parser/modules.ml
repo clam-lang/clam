@@ -297,7 +297,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     match nth st 0 with
     | k when argument_end k && position st > first -> ()
     | Token.LParen when position st > first ->
-        Undecided.application_as_argument st start ~first
+        Unnamed_application.as_argument st start ~first
     | _ -> other_argument st start ~first
 
   let module_arg_first k = expr_first k && k <> Token.LBrace
@@ -331,7 +331,7 @@ module Make (T : TYPES) (E : EXPR) (D : DECL) = struct
     if at st Token.LParen then (
       module_args st;
       finish st m C.MeApply;
-      if at st Token.ColonColon then Undecided.application_in_path st)
+      if at st Token.ColonColon then Unnamed_application.in_path st)
     else finish st m C.MePath
 
   let macro st =

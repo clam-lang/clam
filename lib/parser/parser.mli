@@ -42,7 +42,8 @@
     + [Lookahead] tells a declaration from an expression.
     + [Grammar_intf] lists the parts of the grammar and what each reads.
     + [Decl], [Types], [Stmt], [Expr] and [Modules] are those parts.
-    + [Attrs], [Directive] and [Undecided] are small things that they share. *)
+    + [Attrs], [Directive] and [Unnamed_application] are small things that they
+      share. *)
 
 exception Stuck of string
 (** The parser stopped making progress: a bug in the parser, whatever the input.

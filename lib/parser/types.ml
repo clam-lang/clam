@@ -610,7 +610,7 @@ module Make (E : EXPR) (D : DECL) = struct
   (* `f(a)::T` can only be a member of a functor application. *)
   and after_fn_suffix st =
     if at st Token.ColonColon then (
-      Undecided.application_in_path st;
+      Unnamed_application.in_path st;
       if at st Token.Lt then type_args st)
 
   and qualifiers_after_suffix st ~previous =

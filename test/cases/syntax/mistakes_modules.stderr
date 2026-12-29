@@ -32,7 +32,6 @@ error: a functor application cannot be used as an argument
     ┌─ mistakes_modules.clm:9:14
   9 │  module k = f(g(x));
     │               ^^^^ not allowed here
-    = note: the language has not decided this yet
     = help: bind the application first: `module m = f(a);`
 error: cannot declare a module inside a function
     ┌─ mistakes_modules.clm:10:12
