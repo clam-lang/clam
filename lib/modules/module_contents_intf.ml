@@ -384,6 +384,11 @@ module type Reading = sig
       in [m]: for `Ints` and the `Pair` of `Ord`, the `Pair` of `Ints`. It
       raises if [m] is not the [result] of a [Refined] or an [Ascribed]. *)
 
+  val instance_id : t -> Symbol.Instance_id.t option
+  (** [instance_id m] says which instance of a module type [m] is, as the `s` of
+      `module s : S = a;` or a parameter of a functor. It is [None] for a file
+      and for a module type that is written in braces. *)
+
   val next_index : t -> int
   (** [next_index m] is the first index that no symbol of the top level of [m]
       has. `Resolve` numbers the locals from there. *)

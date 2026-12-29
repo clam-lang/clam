@@ -39,19 +39,20 @@ let body keyword (types : Interface.t) id =
   in
   String.concat "\n" (((keyword ^ " {") :: members) @ [ "}" ])
 
-let type_ types name (slot : Ty.slot) =
-  let definition =
-    match slot.ty with
-    | Struct id -> body "struct" types id
-    | Union id -> body "union" types id
-    | Enum_union id -> body "enum union" types id
-    | Enum { underlying; _ } ->
-        Format.asprintf "enum : %a" Integer.pp underlying
-    | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-    | Abstract _ | Array _ | Slice _ | Function _ | Error ->
-        Format.asprintf "%a" Ty.pp_slot slot
-  in
-  Format.asprintf "type %s = %s;" name definition
+(* An abstract type is only declared: `type Key;`. *)
+let type_ types symbol name (slot : Ty.slot) =
+  let defined definition = Format.asprintf "type %s = %s;" name definition in
+  match slot.ty with
+  | Abstract abstract when Symbol.equal abstract symbol ->
+      Format.asprintf "type %s;" name
+  | Struct id -> defined (body "struct" types id)
+  | Union id -> defined (body "union" types id)
+  | Enum_union id -> defined (body "enum union" types id)
+  | Enum { underlying; _ } ->
+      defined (Format.asprintf "enum : %a" Integer.pp underlying)
+  | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | Abstract _ | Array _ | Slice _ | Function _ | Error ->
+      defined (Format.asprintf "%a" Ty.pp_slot slot)
 
 (* [None] for a local type or enumerator, whose meaning [Check] does not
    give. *)
@@ -62,7 +63,7 @@ let symbol (analysis : Driver.analysis) symbol =
     (Symbol.Map.find_opt symbol values, Symbol.Map.find_opt symbol types)
   with
   | Some v, _ -> Some (value name v)
-  | None, Some slot -> Some (type_ analysis.types name slot)
+  | None, Some slot -> Some (type_ analysis.types symbol name slot)
   | None, None ->
       Locals.types analysis.functions
       |> Symbol.Map.find_opt symbol

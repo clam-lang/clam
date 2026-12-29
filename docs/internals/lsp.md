@@ -98,6 +98,8 @@ In `module shape = #include "shape";` every word stands for the module. In `modu
 
 `Declarations` exists because a `Modules.t` has no positions. It goes through the syntax of a file and finds where the name of each symbol is.
 
+`Instances` exists for a module that has a module type, as `s` in `module s : Ord = a;` or a parameter of a functor. Its names have symbols of their own, which no declaration has. So `s` goes to where `s` is written, and `s::Key` to the `Key` of `Ord`.
+
 ## Going to a declaration or a definition
 
 ### A declaration is in the interface, a definition in the code
