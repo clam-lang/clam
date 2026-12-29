@@ -171,8 +171,32 @@ The table can lead back to where it started only if a `.clmi` declares a module 
 
 Two types become one, so there is less in the Core after `Mono` than before:
 
-- The structs `s::Point` and `t::Point` are left out. `shape::Point` is there already, as a module has every struct that it sees.
+- The structs `s::Point` and `t::Point` are left out, as nothing uses them any more.
 - Three imports become three times the one of `shape::sum`, and only the first is kept.
+
+## Only the structs that are used stay
+
+```c
+// shape.clm
+type Point = struct { int x; int y; };
+type Cache = struct { long hits; };
+int sum(Point p) {
+    return p.x + p.y;
+}
+```
+
+```c
+// main.clm
+module shape = #include "shape";
+
+int main() {
+    return shape::sum({ 1, 2 }) - 3;
+}
+```
+
+`Lower` gives the Core of `main` every struct that `main` sees, so also `Cache`. `Mono` goes through what `main` declares and does, and keeps `Point`, with the structs that are inside it (`used_adts`).
+
+If `Cache` stayed, then each change to it would change the C of `main`, and `cc` would compile `main` again for nothing ([build.md](build.md)).
 
 ## What a name stands for can be C's
 
@@ -259,7 +283,7 @@ int main() {
 ```
 
 - It is the driver that reads the file (`realized_by_implementation`), and only the declarations in it, not the bodies of the functions. It does so once for each module, and not at all if no name leads there. The file is then one that `main` depends on ([build.md](build.md)).
-- `main` had no `shape::Point` in its Core, as it does not see `shape`. The table has the members of every struct that was read (`adts`), and `Mono` adds those that are used now.
+- `main` had no `shape::Point` in its Core, as it does not see `shape`. The table has the members of every struct that was read (`adts`), and `Mono` takes from it what is used now.
 - An error in the declarations of `lib.clm` is reported for `main` too, as `main` cannot be compiled without them.
 
 ### A module can be made from itself

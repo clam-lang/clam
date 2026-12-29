@@ -40,11 +40,6 @@ val global : t -> Symbol.t -> Core.global * C_include.entity option
 val mapper : t -> Core_map.mapper
 (** [mapper t] puts what each type, struct and global is in its place. *)
 
-val is_replaced : t -> Symbol.Body_id.t -> bool
-(** [is_replaced t id] is whether [id] stands for another struct, as the one of
-    `s::Point` does for that of `shape::Point`. Nothing names it after
-    {!mapper}. *)
-
 val adt : t -> Symbol.Body_id.t -> Core.adt option
 (** [adt t id] is what is in the struct [id], as far as it has been read. It is
     [None] for a struct that its C header does not define. *)

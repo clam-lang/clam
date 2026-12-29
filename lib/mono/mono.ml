@@ -12,14 +12,14 @@ type t = {
       (** the structs that the types in the Core turned out to be *)
 }
 
-(* That of [lookup], which also notes each struct that it puts somewhere. What
-   [abstract] finds has its structs in it already, so it is only gone through for
-   them. *)
-let mapper t : Core_map.mapper =
+(* That of [lookup], which also calls [note] with each struct that it puts
+   somewhere. What [abstract] finds has its structs in it already, so it is only
+   gone through for them. *)
+let mapper_noting t note : Core_map.mapper =
   let real = Lookup.mapper t.lookup in
   let body id =
     let id = real.body id in
-    t.adts_used <- Body_id.Set.add id t.adts_used;
+    note id;
     id
   in
   let noted = { real with abstract = (fun symbol -> Abstract symbol); body } in
@@ -29,28 +29,44 @@ let mapper t : Core_map.mapper =
     body;
   }
 
-(* What stands for another one is left out, as nothing names it any more. *)
-let own_adts t adts =
-  adts
-  |> Body_id.Map.filter (fun id _ -> not (Lookup.is_replaced t.lookup id))
-  |> Body_id.Map.map (Core_map.adt (mapper t))
+let mapper t =
+  mapper_noting t (fun id -> t.adts_used <- Body_id.Set.add id t.adts_used)
 
-(* Adds the structs that the module uses now and did not see before, and then
-   those that are in them. If `lib.clmi` has `module s : Shape;`, whoever uses
-   `s::Point` gets `shape::Point` here. *)
-let rec with_used_adts t adts =
-  let missing =
-    Body_id.Set.elements t.adts_used
-    |> List.filter_map (fun id ->
-        if Body_id.Map.mem id adts then None else Lookup.adt t.lookup id)
+let adt_with_bodies t adt =
+  let bodies = ref Body_id.Set.empty in
+  let note id = bodies := Body_id.Set.add id !bodies in
+  let adt = Core_map.adt (mapper_noting t note) adt in
+  (adt, !bodies)
+
+(* The structs that the module uses, and those that are in them:
+
+     type Point = struct { int x; int y; };
+     type Line = struct { Point from; Point to; };
+     type Unused = struct { long z; };
+
+   A module with a `Line` in one of its functions gets `Line` and `Point`. If it
+   got `Unused` as well, it would be compiled again when that changes.
+
+   [seen] is what the module knew before this phase. If `lib.clmi` has
+   `module s : Shape;`, whoever uses `s::Point` gets `shape::Point` here, which
+   can be new to it. One that is not found is a struct that a C header only
+   declares. *)
+let used_adts t ~seen =
+  let find id =
+    match Body_id.Map.find_opt id seen with
+    | Some _ as adt -> adt
+    | None -> Lookup.adt t.lookup id
   in
-  match missing with
-  | [] -> adts
-  | _ :: _ ->
-      missing
-      |> List.fold ~init:adts (fun adts (missing : adt) ->
-          Body_id.Map.add missing.id (Core_map.adt (mapper t) missing) adts)
-      |> with_used_adts t
+  let rec add id adts =
+    if Body_id.Map.mem id adts then adts
+    else
+      match find id with
+      | None -> adts
+      | Some adt ->
+          let adt, inside = adt_with_bodies t adt in
+          Body_id.Map.add id adt adts |> Body_id.Set.fold add inside
+  in
+  Body_id.Set.fold add t.adts_used Body_id.Map.empty
 
 let global_of_import = function
   | Import_function (global, _) | Import_variable (global, _) -> global
@@ -102,19 +118,18 @@ let header t import =
    - In [main], [mapper] puts those two wherever the others are used.
    - The import becomes one of [shape::sum]. If there is one already, only one
      is kept.
-   - The struct [s::Point] is dropped, as nothing names it any more. That of
-     [shape::Point] is added if [main] did not have it.
+   - The struct [shape::Point] is kept, as [main] uses it now. [s::Point] is not,
+     as nothing names it any more, and neither is any other that is not used.
    - If [shape::sum] was a function of a C header, there would be no import, and
      the header would be added. *)
 let core t (core : Core.t) =
-  let adts = own_adts t core.adts in
   let imports = imports t core.imports in
   let headers = core.headers @ List.filter_map (header t) core.imports in
   let variables = List.map (Core_map.variable (mapper t)) core.variables in
   let functions = List.map (Core_map.fn (mapper t)) core.functions in
   {
     core with
-    adts = with_used_adts t adts;
+    adts = used_adts t ~seen:core.adts;
     imports;
     headers;
     variables;
