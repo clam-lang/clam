@@ -1,0 +1,7 @@
+module shape = #include "shape";
+module s : Node = shape;
+
+int two() {
+    shape::T last = { nullptr };
+    return shape::length(&last) + 1;
+}

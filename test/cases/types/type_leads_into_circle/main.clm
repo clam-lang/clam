@@ -1,0 +1,5 @@
+module lib = #include "lib";
+
+int size(lib::s::Q* q) { return 0; }
+
+int main() { return 0; }

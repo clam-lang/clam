@@ -6,6 +6,7 @@ module Ids = Set.Make (Module_id)
 
 type error =
   | Defined_as_itself of Module_id.t * string list
+  | Type_defined_as_itself of Symbol.t
   | Not_available of Module_id.t
 
 exception Failed of error
@@ -101,11 +102,17 @@ let mapped_global t = function
 (* [Core_map] does not go through what [abstract] gives it, so this does. Say
    `t::Item` is an `s::Item*`, and `s::Item` is an `int`:
 
-     t::Item   ->   s::Item*   ->   int* *)
+     t::Item   ->   s::Item*   ->   int*
+
+   If `s::Item` led back to `t::Item`, the type would be defined as itself. That
+   can be so without the modules being each other, so the error names the type. *)
 let rec mapper_from t ~seen : Core_map.mapper =
   let abstract symbol =
     match next_of_symbol t symbol (fun known -> known.type_of) with
-    | Some ty -> Core_map.ty (mapper_from t ~seen:(add_symbol symbol seen)) ty
+    | Some _ when Symbol.Set.mem symbol seen ->
+        raise (Failed (Type_defined_as_itself symbol))
+    | Some ty ->
+        Core_map.ty (mapper_from t ~seen:(Symbol.Set.add symbol seen)) ty
     | None -> Abstract symbol
   in
   { abstract; body = body t; global = mapped_global t }
@@ -113,12 +120,11 @@ let rec mapper_from t ~seen : Core_map.mapper =
 let mapper t = mapper_from t ~seen:Symbol.Set.empty
 let adt t id = Body_id.Map.find_opt id t.known.adts
 
+(* The types come last. In a circle of modules, all that is in them goes round,
+   and the error then names the module if it has more than types. *)
 let follow_all_of t module_id =
   let is_own symbol = Module_id.equal module_id (Symbol.module_id symbol) in
   let { type_of; body_of; global_of; _ } : Realized.t = t.known in
-  Symbols.iter
-    (fun symbol _ -> if is_own symbol then ignore ((mapper t).abstract symbol))
-    type_of;
   Body_id.Map.iter
     (fun id _ ->
       if Module_id.equal module_id (Body_id.module_id id) then
@@ -126,4 +132,7 @@ let follow_all_of t module_id =
     body_of;
   Symbols.iter
     (fun symbol _ -> if is_own symbol then ignore (global t symbol))
-    global_of
+    global_of;
+  Symbols.iter
+    (fun symbol _ -> if is_own symbol then ignore ((mapper t).abstract symbol))
+    type_of

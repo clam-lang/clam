@@ -1,0 +1,3 @@
+// `Q` and `R` are one circle, so one error.
+module shape = #include "shape";
+module s : Pointer = shape;

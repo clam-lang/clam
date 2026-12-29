@@ -1,0 +1,7 @@
+module type Node {
+    type T;
+    int length(T* first);
+}
+
+module s : Node;
+int two();

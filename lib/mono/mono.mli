@@ -110,6 +110,10 @@ type error = Lookup.error =
   | Defined_as_itself of Symbol.Module_id.t * string list
       (** The module at this path in the file is made from itself, as `a::s` is
           when it is `b::t` and `b::t` is `a::s`. *)
+  | Type_defined_as_itself of Symbol.t
+      (** This type of a module is made from itself, as `a::s::Q` is when it is
+          a `b::t::Q*` and `b::t::Q` is `a::s::Q`. It can be that the module is
+          made from itself too. *)
   | Not_available of Symbol.Module_id.t
       (** The `.clm` of this module is needed, and has errors or is not there.
       *)

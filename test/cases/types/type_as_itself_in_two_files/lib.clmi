@@ -1,0 +1,3 @@
+module type S { type Q; }
+
+module s : S;

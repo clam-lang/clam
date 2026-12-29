@@ -1,2 +1,2 @@
-error: module `b::t` is defined as itself
+error: module `main::s` is defined as itself
     = in main.clm

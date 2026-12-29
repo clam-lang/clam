@@ -1,0 +1,4 @@
+error: type is defined as itself
+    ┌─ lib.clm:3:12
+  3 │  module s = shape;
+    │             ^^^^^ its `Q` leads back to itself

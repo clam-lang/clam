@@ -1,0 +1,2 @@
+error: type `lib::s::Q` is defined as itself
+    = in main.clm

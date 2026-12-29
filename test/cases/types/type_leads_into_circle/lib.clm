@@ -1,0 +1,3 @@
+// `Into` is only defined by a type that leads back to itself. The error names that one.
+module shape = #include "shape";
+module s = shape;

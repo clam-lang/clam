@@ -178,6 +178,8 @@ error: type is defined as itself
 
 In `lib.clm`, `s::Q` stands for `shape::Q`, and `shape::Q` is what the interface of `shape` gives, with `lib::s::Q` in it. Both wait in the map as definitions do (`Stands_for` and `Given`), so coming back to one is found there too. Neither has a place in `lib.clm`, so the error is at the definition of `s` (`check_real_types`).
 
+With `module s : Pointer = shape;` the error is the same, but it is found later. This `s` keeps to itself what its `Q` is, so here `s::Q` stays an abstract type. Only the comparison of `s` with `shape` says that it is an `s::Q*` (`check_realized`).
+
 A module type and the file around it can need each other's types in the same way. So the file is first taken apart (`parts`): a scope for the file, one for each module type and each functor in it, and an instance for each `S<N = T>`, each `module m : S = a;` and each parameter of a functor. The definitions of all of them are in the one map. `Elaborate.inside` gives an elaborator that sees other names and shares what is known of the bodies.
 
 ### A name for a type is not a type of its own

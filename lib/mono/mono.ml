@@ -4,6 +4,7 @@ module Body_id = Symbol.Body_id
 
 type error = Lookup.error =
   | Defined_as_itself of Symbol.Module_id.t * string list
+  | Type_defined_as_itself of Symbol.t
   | Not_available of Symbol.Module_id.t
 
 type t = {
