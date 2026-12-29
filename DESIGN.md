@@ -1090,6 +1090,49 @@ reversed(int_ord)::Key key;                     // error: a functor application 
 
 The alternative was OCaml's, which allows `Sorted(Reversed(Int_ord))`. Then an application with no name would need one that the compiler makes up, and would have variables that nothing else can use. It can be allowed later, as no program that is valid now would change.
 
+#### An interface does not apply a functor
+
+An application makes variables and functions, so it is in a `.clm`. A `.clmi` or a module type declares the module by its module type.
+
+```c
+// coll.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    bool holds(Cell* c, Key k);
+}
+
+module cell(elem : Ord) {
+    type Key = elem::Key;
+    type Cell = struct { Key key; };
+    bool holds(Cell* c, Key k) { return elem::compare(c.key, k) == 0; }
+}
+```
+```c
+// int_ord.clm
+type Key = int;
+int compare(int a, int b) { return a - b; }
+```
+```c
+// lib.clmi
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+
+module a : coll::CellOf<Key = int>;     // fine
+module b = coll::cell(int_ord);         // error: functor application in an interface
+```
+```c
+// lib.clm
+module a = coll::cell(int_ord);
+```
+
+This is OCaml's rule: a signature can have `module A : S`, and `module A = F (X)` there is a syntax error. The alternative was to allow it, so that `b::Cell` is known to be the `Cell` of `cell(int_ord)`. Then each module that has a module type with an application in it would need variables of its own for that, which nothing in the module type shows.
+
 #### Aliases and files
 
 A module or a module type can be given another name. Like `type`, this is only an alias.

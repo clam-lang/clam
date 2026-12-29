@@ -629,9 +629,10 @@ let application decl node st =
           (Unknown, report (applied_to_module (path_text path) span) st)
       | Ok (Some (Functor applicable)), _ -> (
           match (st.place, st.owner) with
-          | (Interface | Module_type), _ ->
-              not_implemented
-                "functor applications in an interface or a module type are"
+          | Interface, _ ->
+              (Unknown, report (applied_in ~place:"an interface" ~name at) st)
+          | Module_type, _ ->
+              (Unknown, report (applied_in ~place:"a module type" ~name at) st)
           | Implementation, File -> apply_functor node ~at ~name applicable st
           | ( Implementation,
               (Functor _ | Parameter _ | Module _ | Module_type | Application _)

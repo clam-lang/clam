@@ -580,6 +580,20 @@ val wrong_number_of_arguments :
     error: functor `cell` takes 1 argument but 2 arguments were supplied
     v} *)
 
+val applied_in : place:string -> name:string -> Source.Span.t -> Diagnostic.t
+(** [applied_in ~place ~name span] is for an application in [place], an
+    interface or a module type, which would be bound to [name]. These only
+    declare things, and the module that a functor makes has code.
+
+    {v
+    // lib.clmi
+    module a = coll::cell(int_ord);
+
+    error: functor application in an interface
+        = help: declare the module by its module type, `module a : S;`, and
+          apply the functor where it is defined
+    v} *)
+
 val applied_in_own_body : string -> Source.Span.t -> Diagnostic.t
 (** [applied_in_own_body name span] is for the functor [name] in its own body.
 
