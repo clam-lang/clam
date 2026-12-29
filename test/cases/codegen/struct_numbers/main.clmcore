@@ -1,0 +1,27 @@
+type main::Pair@154 = struct { int; };
+type main::Pair@64 = struct { long; };
+type Other = struct { struct@87; };
+type struct@87 = struct { bool; };
+
+import Other other();
+
+int local() {
+  main::Pair@64 pair;
+  pair = (main::Pair@64){1};
+  int %1 = (int)pair.value;
+  return %1;
+}
+
+int f(main::Pair@154 pair) {
+  Other other%3;
+  Other %4 = other();
+  other%3 = %4;
+  int %6;
+  if (other%3.inner.flag) {
+    %6 = pair.value;
+  } else {
+    int %5 = local();
+    %6 = %5;
+  }
+  return %6;
+}

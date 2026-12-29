@@ -57,11 +57,12 @@ val make : Aggregates.t list -> imports:Core.import list -> t
     another one with the name             2_Pair
     structs with no name                  1, 2, ...
     C's struct point                      struct_point
+    a struct of C that only has a
+    typedef name, Size                    typedef_Size
     v}
 
-    They are counted in the order of their bodies in each module. Those in the
-    module's interface come first, so the module itself and every module that
-    includes it give them the same tags.
+    `Lower` has counted them ({!Core.adt}), so the module itself and every
+    module that includes it give them the same tags.
 
     [imports] is for {!extern_name}. *)
 

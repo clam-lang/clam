@@ -518,7 +518,7 @@ let pp_member_decl naming ppf = function
   | Padding { ty; width } ->
       Format.fprintf ppf "%a _ : %d" (pp_ty naming) ty width
 
-let pp_adt_definition naming ppf { id; body; packing = _ } =
+let pp_adt_definition naming ppf { id; body; number = _; packing = _ } =
   let pp_members pp ppf = List.iter (Format.fprintf ppf "%a; " pp) in
   match body with
   | Struct members ->

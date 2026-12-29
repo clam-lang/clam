@@ -395,7 +395,7 @@ and record import cursor : Ty.t =
   let definition = Clang.definition cursor |> Option.value ~default:cursor in
   let start = index import (record_key import definition) in
   let name = written_name definition in
-  let id = Body_id.make Symbol.Module_id.c Interface ~start ~name in
+  let id = Body_id.make Symbol.Module_id.c (Top_level Interface) ~start ~name in
   if not (Body_id.Set.mem id import.structs) then
     complete cursor
     |> Option.iter (fun members ->

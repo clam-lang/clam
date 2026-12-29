@@ -1,0 +1,3 @@
+Pair pair() { return { 1, { 2 } }; }
+
+Other other() { return { { true } }; }

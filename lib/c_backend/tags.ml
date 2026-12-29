@@ -10,25 +10,10 @@ type t = {
 
 let empty = { aggregates = Body_id.Map.empty; externs = String.Map.empty }
 
-(* The structs of one module that have one name, or that have none. *)
-module Alike = Map.Make (struct
-  type t = Symbol.Module_id.t * string option
-
-  let compare (a, name) (b, other) =
-    match Symbol.Module_id.compare a b with
-    | 0 -> Option.compare String.compare name other
-    | order -> order
-end)
-
 let kind_of : Core.body -> kind = function
   | Struct _ -> Struct
   | Union _ -> Union
   | Enum_union _ -> Enum_union
-
-let adt_of : Aggregates.t -> (Body_id.t * kind) option = function
-  | Adt { id; body; _ } -> Some (id, kind_of body)
-  | Incomplete (Core.Adt id) -> Some (id, Struct)
-  | Incomplete _ | Array _ | Slice _ -> None
 
 let numbered name number =
   match (name, number) with
@@ -36,21 +21,25 @@ let numbered name number =
   | Some name, _ -> Format.asprintf "%d_%s" number name
   | None, _ -> string_of_int number
 
-(* The aggregates are in the order that C needs, which depends on where they are
-   used. So they are put in a map, and counted in the order of their ids. *)
+(* In C, `struct size` and a typedef `struct_size` are two types. *)
+let text_of_name id name =
+  if
+    Symbol.Module_id.equal (Body_id.module_id id) Symbol.Module_id.c
+    && not (String.contains name ' ')
+  then "typedef_" ^ name
+  else C_name.replace_invalid_chars name
+
 let of_aggregates aggregates =
-  let add id kind (tags, counts) =
-    let name = Body_id.name id |> Option.map C_name.replace_invalid_chars in
-    let alike = (Body_id.module_id id, name) in
-    let number = 1 + (Alike.find_opt alike counts |> Option.value ~default:0) in
-    let tag = { kind; name = numbered name number } in
-    (Body_id.Map.add id tag tags, Alike.add alike number counts)
+  let tag kind id number =
+    let name = Body_id.name id |> Option.map (text_of_name id) in
+    Some (id, { kind; name = numbered name number })
   in
-  let adts =
-    List.filter_map adt_of aggregates |> List.to_seq |> Body_id.Map.of_seq
+  let tag_of : Aggregates.t -> (Body_id.t * tag) option = function
+    | Adt { id; body; number; packing = _ } -> tag (kind_of body) id number
+    | Incomplete (Core.Adt id) -> tag Struct id 1
+    | Incomplete _ | Array _ | Slice _ -> None
   in
-  let tags, _ = Body_id.Map.fold add adts (Body_id.Map.empty, Alike.empty) in
-  tags
+  List.filter_map tag_of aggregates |> List.to_seq |> Body_id.Map.of_seq
 
 let externs_of imports =
   let add externs (import : Core.import) =
