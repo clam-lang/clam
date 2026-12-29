@@ -79,7 +79,8 @@ val new_label : t -> Typed.label
 
 val structs : t -> Ty.structs
 (** [structs st] has the members of each struct, union and enum union: those of
-    the interface and those met in functions so far. *)
+    the interface and those met in functions so far. It is for looking one up
+    during the check. What the check found in all is in {!finish}. *)
 
 val enums : t -> Ty.enums
 (** [enums st] has the enumerators of each enum: those of the interface and
@@ -175,3 +176,19 @@ val reject : t -> Ast.expr -> (Source.Span.t -> Diagnostic.t) -> Typed.expr
     {[
     reject st e (fun span -> Errors.not_a_pointer span ty)
     ]} *)
+
+(** {1 The end} *)
+
+type found = {
+  structs : Ty.structs;
+      (** the members of each struct, union and enum union of the interface and
+          of every function *)
+  diagnostics : Source.Diagnostic.t list;
+}
+(** What the check leaves in [st], beside what its steps return. Both grow with
+    each step, so they are read once, when all the steps are done. *)
+
+val finish : t -> found
+(** [finish st] is what the check with [st] found. Call it after the last step:
+    a struct that a later step meets is not in it, and neither is what that step
+    reports. *)

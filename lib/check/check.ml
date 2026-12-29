@@ -215,7 +215,7 @@ let rec constant target use ~names e : Interface.Elaborate.evaluated =
           ~addressed:Symbol.Set.empty
       in
       let found = integer_constant st use e in
-      { found; diagnostics = diagnostics @ Diagnostics.to_list st.diagnostics }
+      { found; diagnostics = diagnostics @ (finish st).diagnostics }
 
 (* The variables and the functions among [decls], whose names are looked up in
    [module_]. *)
@@ -260,6 +260,7 @@ let run target module_ ~resolved ~interface file =
   let decls = File.decls file in
   let variables, functions = definitions st module_ decls in
   let in_functors = in_functors st module_ decls in
+  let { structs; diagnostics } = finish st in
   let typed : Typed.t =
     {
       module_id = Modules.id module_;
@@ -267,7 +268,7 @@ let run target module_ ~resolved ~interface file =
       functions;
       variables;
       in_functors;
-      structs = structs st;
+      structs;
     }
   in
-  (typed, Diagnostics.to_list st.diagnostics)
+  (typed, diagnostics)
