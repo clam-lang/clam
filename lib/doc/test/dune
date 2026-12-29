@@ -1,0 +1,8 @@
+(library
+ (name doc_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx doc)
+ (preprocess
+  (pps ppx_expect)))
