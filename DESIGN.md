@@ -876,6 +876,68 @@ module nest(elem : Ord) {
 
 Each application is compiled separately. Applying `nest` to a module whose `Key` is `int` would need one for `int*`, that one for `int**`, and so on without end. It is an error also if it goes through a second functor that applies `nest`. OCaml has no such rule because `nest` is not in scope in its own body there. In Clam the order of declarations does not matter, so it is in scope, and the rule has to be said.
 
+#### Each application has its own variables, and shares its types
+
+```c
+// int_ord.clm
+type Key = int;
+int compare(int a, int b) { return a - b; }
+```
+```c
+// coll.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+    int checks = 0;
+    bool holds(Cell* c, elem::Key k) { checks++; return elem::compare(c.key, k) == 0; }
+}
+```
+```c
+// main.clm
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+
+module a = coll::cell(int_ord);
+module b = coll::cell(int_ord);
+module c = a;                                  // an alias: `c` is `a`
+
+int main() {
+    a::Cell x = { 5 };
+    c::holds(&x, 5);                           // counts in `a::checks`
+    b::holds(&x, 5);                           // fine, and counts in `b::checks`
+    return a::checks + b::checks - 2;
+}
+```
+
+Each application is a module of its own. `a` and `b` each have a `checks` and a `holds`, as if the body were written out twice, so using one does not change the other. To share the variables, share the module: `c` is an alias, or one file has the application and others include that file.
+
+But `a::Cell` and `b::Cell` are one type, as the functor and its argument are the same. This is what makes OCaml's functors applicative, and the variables are separate there too. Suppose two libraries each apply `cell` to `int_ord`. Neither knows of the other, and a `Cell` from one can still be given to the other.
+
+The argument is the same if it is the same module, by whatever name. A module that is given a module type is another one, as it has types of its own, and so is each application:
+
+```c
+// other.clm
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module sealed : coll::Ord<Key = int> = int_ord;
+
+module a = coll::cell(int_ord);
+module d = coll::cell(sealed);
+
+bool five(a::Cell* x) { return d::holds(x, 5); }    // error: `a::Cell` is not `d::Cell`
+```
+
+The alternatives:
+
+- **One module for the same arguments.** `a::checks` and `b::checks` would be one variable. Two modules that know nothing of each other would then change each other's state.
+- **Other types too.** `b::holds(&x, 5)` would be an error. That is the simplest rule, but the two libraries above could not exchange a `Cell` unless they agreed on a third file to apply the functor in.
+
+Sometimes the types should differ, as when a functor hands out numbers that index its own table. OCaml has generative functors for this: `module Fresh (X : S) () = struct ... end`, applied as `Fresh (E) ()`, gives new types each time. Clam does not have them yet, and `module fresh(p : S)() { ... }` is a syntax error. They can be added later without changing what the other functors do.
+
 #### An application is given a name
 
 ```c
@@ -930,7 +992,7 @@ A file is always a plain module, never a functor. A functor is declared inside o
 
 If the function takes a pointer and `x` is a value, its address is taken automatically, as in Go: `s.push(1)` is `array_stack::push(&s, 1)`. `x` must be addressable.
 
-If `x` is already a pointer it is passed as it is, and extra pointer levels are dereferenced. The module is the one where the type's body is written, whatever name the type is used under, so an alias in another module adds no methods. Built-in arithmetic types have no methods.
+If `x` is already a pointer it is passed as it is, and extra pointer levels are dereferenced. The module is the one where the type's body is written, whatever name the type is used under, so an alias in another module adds no methods. For a type from a functor this does not say which application is meant, as several can share the type. That is not decided yet. Built-in arithmetic types have no methods.
 
 A member is found first: if `x` has a member `f`, `x.f(a)` calls the member, as in C, and the module function is written `m::f(x, a)`.
 
@@ -1155,7 +1217,7 @@ int main() {
 
 `const` says what can be done with a place. A value that is read from the place is only a value, so there is nothing for a type `const int` to say of it. Through a pointer it has to be in the type, as the pointer is all that `read` has.
 
-- Functors are applicative: applying the same functor to the same arguments gives the same types. Precisely, a generative type's identity is the position of its body in the source, plus the module arguments of any functors enclosing it and the type arguments of the definition it belongs to.
+- Functors are applicative, as in OCaml: applying the same functor to the same arguments gives the same types (see "Each application has its own variables, and shares its types"). Precisely, a generative type's identity is the position of its body in the source, plus the module arguments of any functors enclosing it and the type arguments of the definition it belongs to.
 - A body can be used without a name, `struct { int x; } p;`. Its type cannot be written anywhere else, so nothing else is assignable to it.
 - A type distinct from its representation is made by sealing a module with a signature that declares the type without a definition, as `type Stack;` does above. Such a type is used behind a pointer. For one held by value, a struct with one member does the job: `type Fd = struct { int raw; };`.
 - In C, a named struct corresponds to `typedef struct Point { int x; int y; } Point;`.
