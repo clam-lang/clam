@@ -1,0 +1,5 @@
+module type Shape { int area(int a); }
+
+module s : Shape;
+
+module type Bound { module inner = s; }

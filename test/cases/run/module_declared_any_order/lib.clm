@@ -1,0 +1,6 @@
+module shape = #include "shape";
+module user = #include "user";
+module b = user;
+module s = shape;
+
+int f(int a) { return b::inner::largest(a); }
