@@ -1,0 +1,4 @@
+module inner = #include "point";
+
+type Point = struct { int x; };
+type Place = Point;

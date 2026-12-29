@@ -124,11 +124,13 @@ let own_body st ty =
   Ty.body_id ty
   |> Option.and_then (fun id -> if is_of_result st id then Some id else None)
 
-let is_named_by id symbol =
-  Body_id.name id |> Option.exists (String.equal (Symbol.name symbol))
+(* The `Point` of a module inside has the name too, but another owner. *)
+let is_defined_as symbol id =
+  Body_id.owner id = Symbol.owner symbol
+  && Body_id.name id |> Option.exists (String.equal (Symbol.name symbol))
 
-(* A type with a body stands for the one of its name, whatever is compared
-   first. With another name for it,
+(* A type with a body stands for the one that it is defined as, whatever is
+   compared first. With another name for it,
 
      type Point = struct { int x; };
      type Place = Point;
@@ -140,7 +142,7 @@ let pair_named st (wanted : Symbol.t) found =
       Ty.body_id (st.known.found.type_of found).ty )
   with
   | Some body, Some found
-    when is_named_by body wanted || not (Body_id.Map.mem body st.bodies) ->
+    when is_defined_as wanted body || not (Body_id.Map.mem body st.bodies) ->
       st.bodies <- Body_id.Map.add body found st.bodies
   | _ -> ()
 
