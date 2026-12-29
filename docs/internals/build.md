@@ -216,7 +216,7 @@ error: mismatched types
     │                           ^^^^^ expected `int`, found `const char[]`
 ```
 
-An included module is a step of its own. With `--own-errors`, each step reports only the errors of its own module, so none is printed twice. An error that only this module has must then be in its own file. For a cycle of includes, each module in it reports its own part. If a step fails and nothing is printed, `clam` says so (`failed_in_silence`).
+An included module is a step of its own. With `--own-errors`, each step reports only the errors of its own module, so none is printed twice. An error that only this module has must then be in its own file. A cycle of includes is reported by each module that comes back to itself through what it includes. If a step fails and nothing is printed, `clam` says so (`failed_in_silence`).
 
 Ninja prints lines of its own about a step that failed, such as the whole command. `clam` leaves them out, except with `-v`.
 

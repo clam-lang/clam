@@ -81,7 +81,7 @@ bool main_a_holds(...)       // a comment at the top of coll.clm makes this line
 
 So a new comment in `coll.clm` changes the C of `holds`. In `main.c`, it would have `cc` compile all of `main` again, and every other module that applies `cell`. Now `cc` compiles only `main.functors.c`. `clamc` runs again for `main` in any case, as it reads the body of `cell`, but it writes the same `main.c`, and the build stops there.
 
-- There is one such file for a module, and not one for each application. `clam` lists all files for ninja before anything is compiled, when it has only looked at the includes. It can list `main.functors.c` then, but it does not know the applications.
+- There is one such file for a module, and not one for each application. `clam` lists all files for ninja before anything is compiled. It parses each module for its includes, so it sees whether `main.clm` has an application, and lists `main.functors.c` if so. It does not see those that the body of a functor adds, which can be in another file.
 - `coll.c` has nothing for `cell`. Two modules that apply `cell` to `int_ord` each have their own code, as each application has its own variables and functions.
 
 ## Types and functions need different ids
@@ -98,9 +98,25 @@ The id of an instance (`Instance_id`) is now a file and a number, which counts w
 
 ## A failed check has to name the file of the functor
 
-`checks++` stops the program if it overflows, and says where. The C has one name of a file for this (`clam_file`). `main.functors.c` can have code from several: `coll.clm`, and that of any other functor that `main` applies. The same goes for `#line`, which a debugger and the warnings of the C compiler use.
+`checks++` stops the program if it overflows, and says where. The C has one name of a file for this (`clam_file`). `main.functors.c` can have code from several: `coll.clm`, and that of any other functor that `main` applies. The same goes for `#line`, which a debugger uses, and for the `Source_map`, which finds the place in the module for a warning about the C.
 
-All the code of a function is from one file. So each function in Core gets its file, and a position in it stays a line and a column.
+All the code of a function is from one file, and so is the value of a variable, as that of `checks`. So each function and each variable in Core gets its file, and a position in it stays a line and a column.
+
+A warning about the body of `cell` would be in `main.warnings` once for each application. It is about `coll.clm`, and has to be shown once.
+
+## The C headers of a functor are included in the second file
+
+If `cell` calls `stdio::printf`, the C of `a::holds` needs `<stdio.h>`. So `main.functors.c` includes the headers of all functors that `main` applies, and `main.c` those that `main` uses itself.
+
+- Each C file has its own copy of what a header defines as `static` (`DESIGN.md`, "Importing C headers"). So the instances in `main` share one, and it is another than that of `main.c`.
+- Two functors can use headers that cannot be in one C file. Each is fine by itself, and `main` names neither header. The error then has to say which two applications bring them.
+
+## What else has two C files now
+
+- `DESIGN.md` says that `clamc` turns a module into one C file, and that a module has two steps. Both change with this.
+- The ninja rule for `clamc` names one output, and its depfile after that.
+- `clamc main.clm -o main.c` writes `main.functors.c` beside it. With no `-o`, both are printed, each after its name.
+- `coll.clm` is an input of `main`, also if `coll` has a `.clmi`, as `main` has the code of its functors.
 
 ## What it costs
 

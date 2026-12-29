@@ -294,7 +294,7 @@ module s : Shape = shape;
 `s` is an instance of `Shape`, made as for `S<N = T>`. So `s::area` has another symbol than `shape::area`, and a struct in `Shape` is another type in `s`. An alias, `module s = shape;`, would be `shape` itself.
 
 - What is in `s` has the owner `Module ["s"]`. Errors write `main::s::Point` with it, and `Lower` tells what is in a module from what is only in a module type.
-- `unmatched` checks that `shape` has every name in `Shape`, for the same kind of thing. If it does not, `s` is `Unknown`:
+- `Name_matching.mismatches` checks that `shape` has every name in `Shape`, for the same kind of thing. If it does not, `s` is `Unknown`:
 
 ```c
 module shape = #include "shape";
@@ -329,7 +329,8 @@ Whoever includes `lib` can use `lib::s`, and is not told that it is `shape`.
 
 - In the `.clmi`, `s` is an instance of `Shape`, as for `module s : Shape = shape;`. It is `Declared` in `written`, and one of the `undefined_modules`.
 - In the `.clm`, `module s = shape;` is what defines it. From there on `s` is an alias of `shape`, as any other: `s::area` is the symbol of `shape::area`. `written` has the instance and `shape` together (`Defined`), and `Interface` compares them.
-- Above its definition, `s` is not among the names of the `.clm`. It is one of the `awaited_modules`. So `module s = s;` is an error, and no module can be defined as itself inside one file.
+- Above its definition, `s` is not among the names of the `.clm`. It is one of the `awaited_modules`. So `module s = s;` is an error.
+- A file can include one that includes its interface: `module s = a::lib::s;` in `lib.clm`, where `a` includes `lib`. That names the `s` of `lib.clmi`, so `s` would be defined as itself, which is an error (`leads_back_to`).
 - The `.clmi` can have an alias too, `module again = s;`. It waits with `s`, and is `shape` with it (`define_module`).
 - `written` gets the two at the end of the file. A `module b = user;` above can have to have `s` as its `inner`, and `user` has `shape`. That is right only because of `module s = shape;` further down. So `define_module` compares what it can already tell, and `compare_with_definitions` does it again once all is defined. The same goes for `module m : S = a;`.
 - Any other `module s` in the `.clm` counts as the definition too, such as `module s { ... }`, which is not implemented yet. That is then the only error, and nobody hears that `s` has no definition or two.

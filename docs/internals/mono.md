@@ -297,6 +297,8 @@ error: module `b::t` is defined as itself
 
 The modules of the file that is compiled are all followed first. So this is an error also if nothing uses them.
 
+If all of the circle can be seen from the file that is compiled, `Modules` has reported it before ([modules.md](modules.md)).
+
 ## Finding, deciding and replacing are three modules
 
 `Lookup` follows a name through the table to what it really is. `Mono` decides what is left in the Core: which structs, imports and headers. Neither looks at a statement. `Core_map` goes through the Core and rebuilds it with other types, structs and globals in it. The two meet in a `mapper`, which is three functions:

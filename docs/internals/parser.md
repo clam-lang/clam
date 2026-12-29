@@ -635,7 +635,7 @@ const        a path: m::T                *   ?   [4]   []   [*]   (int a, U)
 - A type argument is a type or `auto`.
 - The parentheses hold parameters: attributes, a type, and a name or none. `...` can only be last.
 - `(` before a `*` ends the type, as it starts C's declarator of a function pointer.
-- `::` after the parentheses goes on with a path, `f(a)::T`. The parser reports it as not decided.
+- `::` after the parentheses goes on with a path, `f(a)::T`. The parser reports it, as an application has to be given a name first.
 - `??` is a second `?` after what can only be a type, as in `T*?? x;`. The parser reports it. `p ?? q` never starts a type.
 
 ### What a scan skips
@@ -1137,7 +1137,7 @@ In this order:
 4. `lib/parser/lookahead/lookahead.mli`: where a type ends, and whether a statement is a declaration.
 5. `lib/parser/grammar_intf.ml`: the parts of the grammar, and what each offers the others.
 6. `stmt.ml`, `decl.ml`, `types.ml`, `expr.ml` and `modules.ml`: those parts. They need each other, so each is a functor over the signatures of the others, and `parser.ml` ties them with `module rec`.
-7. `attrs.mli`, `directive.mli` and `undecided.mli`: plain modules for what several parts share.
+7. `attrs.mli`, `directive.mli` and `unnamed_application.mli`: plain modules for what several parts share.
 
 `machinery` and `lookahead` are libraries of their own. Around the parser:
 

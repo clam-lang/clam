@@ -181,7 +181,7 @@ and suffixes st ~depth ({ stop; shape } as scanned) =
   | _ -> Some scanned
 
 (* `f(a)::T` after a function suffix is a member of a functor application,
-   which only a type could be. The parser reports it as not decided. *)
+   which only a type could be. The parser reports it. *)
 and application_member st ~depth ({ stop; shape = _ } as params) =
   match (kind_at st stop, kind_at st (stop + 1)) with
   | Token.ColonColon, Token.Ident _ ->
