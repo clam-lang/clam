@@ -123,7 +123,8 @@ let has_body m id =
   | Of_file, _ -> true
   | Written_in { origin; span }, None ->
       let start = Body_id.start id in
-      Body_id.origin id = origin && span.start <= start && start < span.stop
+      Body_id.place id = Top_level origin
+      && span.start <= start && start < span.stop
   | Instance { instance; _ }, Some other -> Instance_id.equal instance other
   | Written_in _, Some _ | Instance _, None -> false
 

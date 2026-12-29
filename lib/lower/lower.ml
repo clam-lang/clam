@@ -38,7 +38,7 @@ module Body_id = Symbol.Body_id
          int count;                Whole
      };
    v} *)
-let adt id (body : Ty.body) : Core.adt =
+let adt ~number id (body : Ty.body) : Core.adt =
   let member_decl ({ name; slot = held; bits; is_unaligned = _ } : Ty.member) :
       Core.member_decl =
     match (bits, name) with
@@ -60,7 +60,7 @@ let adt id (body : Ty.body) : Core.adt =
         in
         (Enum_union { tag; payloads }, None)
   in
-  { id; body; packing }
+  { id; number; body; packing }
 
 (* No value has a type of a module type itself, only of a module of it. In the
    same way, none has a type of a functor before that is applied. *)
@@ -70,9 +70,13 @@ let has_no_values id =
   | File | Module _ -> false
 
 let adts structs =
-  structs
-  |> Body_id.Map.filter (fun id _ -> not (has_no_values id))
-  |> Body_id.Map.mapi adt
+  let structs =
+    Body_id.Map.filter (fun id _ -> not (has_no_values id)) structs
+  in
+  let numbers = Struct_numbers.of_structs structs in
+  Body_id.Map.mapi
+    (fun id body -> adt ~number:(Struct_numbers.find id numbers) id body)
+    structs
 
 let declaration symbol (value : Interface.value) : Core.import =
   let global = global_of symbol value in

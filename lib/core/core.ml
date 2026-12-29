@@ -573,6 +573,10 @@ type variable = {
 
 type adt = {
   id : Symbol.Body_id.t;
+  number : int;
+      (** 1 for the first struct of its module with this name, 2 for the next
+          one, and so on. Those with no name are counted together. It is the
+          same in every module that uses the struct. *)
   body : body;
   packing : int option;  (** the most bytes that a member is aligned to *)
 }

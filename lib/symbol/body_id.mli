@@ -40,19 +40,18 @@
     one module, and both can have a body at offset 13. *)
 type origin = Interface | Implementation
 
+(** Where the body is written. A function can only be in the `.clm`, so a
+    `struct` in one needs no file. *)
+type place = Top_level of origin | In_function
+
 type t
 
 val make :
-  ?owner:Owner.t ->
-  Module_id.t ->
-  origin ->
-  start:int ->
-  name:string option ->
-  t
-(** [make ?owner module_id origin ~start ~name] is the body whose first token,
-    such as `struct`, is at the offset [start] of that file of [module_id].
-    [name] is the one that a `type` gives it. [owner] is [Module_type] for a
-    body in a module type, and [File] if it is left out. *)
+  ?owner:Owner.t -> Module_id.t -> place -> start:int -> name:string option -> t
+(** [make ?owner module_id place ~start ~name] is the body whose first token,
+    such as `struct`, is at the offset [start] of the file of [module_id] that
+    [place] is in. [name] is the one that a `type` gives it. [owner] is
+    [Module_type] for a body in a module type, and [File] if it is left out. *)
 
 val instantiate : t -> Instance_id.t -> owner:Owner.t -> t
 (** [instantiate t instance ~owner] is the type that [instance] has for [t], a
@@ -65,8 +64,8 @@ val module_id : t -> Module_id.t
     instance, it is the module that made the instance, and the body can be
     written in another. *)
 
-val origin : t -> origin
-(** [origin t] is the file that the body is written in. *)
+val place : t -> place
+(** [place t] is where the body is written. *)
 
 val owner : t -> Owner.t
 (** [owner t] is what the type belongs to, inside its module. For `Pair` above
@@ -85,10 +84,14 @@ val name : t -> string option
     for `Matching`, which compares the types of two modules by name. *)
 
 val equal : t -> t -> bool
-(** [equal a b] is whether [a] and [b] are one type: whether their module, file,
-    offset and instance are the same. The name and the owner do not count. *)
+(** [equal a b] is whether [a] and [b] are one type: whether their module,
+    place, offset and instance are the same. The name and the owner do not
+    count. *)
 
 val compare : t -> t -> int
+(** [compare a b] orders the types of one module by their place, as the
+    constructors of {!place} are, and then by their offset. So what another
+    module can see comes before what only the module itself knows. *)
 
 module Map : Map.S with type key = t
 module Set : Set.S with type elt = t

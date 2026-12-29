@@ -89,7 +89,7 @@ type declared = { token : Token.t; enum : Ty.enum; value : Z.t }
 val create :
   Target.t ->
   Symbol.Module_id.t ->
-  Symbol.Body_id.origin ->
+  Symbol.Body_id.place ->
   diagnostics:Source.Diagnostics.t ->
   structs:Ty.structs ->
   enums:Ty.enums ->
@@ -98,8 +98,8 @@ val create :
   tag:(t -> Ast.ty_tag -> Ast.path -> Ty.slot) ->
   declare:(declared -> unit) ->
   t
-(** [create target module_id origin ~diagnostics ~structs ~enums ~constant ~name
-     ~tag ~declare] is for the types in the [origin] file of [module_id].
+(** [create target module_id place ~diagnostics ~structs ~enums ~constant ~name
+     ~tag ~declare] is for the types that are written at [place] in [module_id].
 
     - What is wrong is reported to [diagnostics].
     - [structs] and [enums] are the bodies that are known already, as those of

@@ -1,0 +1,14 @@
+module shape = #include "shape";
+
+int local() {
+    type Pair = struct { long value; };
+    Pair pair = { 1 };
+    return (int)pair.value;
+}
+
+type Pair = struct { int value; };
+
+int f(Pair pair) {
+    auto other = shape::other();
+    return other.inner.flag ? pair.value : local();
+}

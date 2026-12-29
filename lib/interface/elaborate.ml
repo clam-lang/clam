@@ -30,7 +30,7 @@ type instance = {
 type t = {
   target : Target.t;
   module_id : Symbol.Module_id.t;
-  origin : Body_id.origin;
+  place : Body_id.place;
   owner : Symbol.Owner.t;
   name : t -> path -> Ty.slot;
   tag : t -> ty_tag -> path -> Ty.slot;
@@ -59,12 +59,12 @@ and waiting = {
 }
 (** A body whose members have not been read. *)
 
-let create target module_id origin ~diagnostics ~structs ~enums ~constant ~name
+let create target module_id place ~diagnostics ~structs ~enums ~constant ~name
     ~tag ~declare =
   {
     target;
     module_id;
-    origin;
+    place;
     owner = File;
     name;
     tag;
@@ -337,7 +337,7 @@ let basic t node =
 
 let struct_ t ~name node : Ty.t =
   let body kind start =
-    let id = Body_id.make ~owner:t.owner t.module_id t.origin ~start ~name in
+    let id = Body_id.make ~owner:t.owner t.module_id t.place ~start ~name in
     let members = Ty_struct.members node in
     t.store.waiting <- { id; kind; members; within = t } :: t.store.waiting;
     id
@@ -358,7 +358,7 @@ let enum_union t fixed_type ~name node : Ty.t =
   in
   match (tag, span node) with
   | Some tag, Some { start; _ } ->
-      let id = Body_id.make ~owner:t.owner t.module_id t.origin ~start ~name in
+      let id = Body_id.make ~owner:t.owner t.module_id t.place ~start ~name in
       let members = Ty_enum_union.members node in
       let body = { id; kind = Enum_union_body { tag }; members; within = t } in
       t.store.waiting <- body :: t.store.waiting;
@@ -460,7 +460,7 @@ let enum t fixed_type ~name node : Ty.t =
   in
   match (underlying, span node) with
   | Some underlying, Some { start; _ } ->
-      let id = Body_id.make ~owner:t.owner t.module_id t.origin ~start ~name in
+      let id = Body_id.make ~owner:t.owner t.module_id t.place ~start ~name in
       let in_bits = type_in_bits ~fixed underlying found in
       let enum : Ty.enum = { id; underlying; in_bits } in
       define_enum t enum found;

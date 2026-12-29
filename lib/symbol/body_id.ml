@@ -1,16 +1,17 @@
 type origin = Interface | Implementation
+type place = Top_level of origin | In_function
 
 type t = {
   module_id : Module_id.t;
-  origin : origin;
+  place : place;
   start : int;
   name : string option;
   instance : Instance_id.t option;
   owner : Owner.t;
 }
 
-let make ?(owner = Owner.File) module_id origin ~start ~name =
-  { module_id; origin; start; name; instance = None; owner }
+let make ?(owner = Owner.File) module_id place ~start ~name =
+  { module_id; place; start; name; instance = None; owner }
 
 let instantiate t instance ~owner =
   {
@@ -21,17 +22,21 @@ let instantiate t instance ~owner =
   }
 
 let module_id t = t.module_id
-let origin t = t.origin
+let place t = t.place
 let owner t = t.owner
 let instance t = t.instance
 let start t = t.start
 let name t = t.name
-let origin_rank = function Interface -> 0 | Implementation -> 1
+
+let place_rank = function
+  | Top_level Interface -> 0
+  | Top_level Implementation -> 1
+  | In_function -> 2
 
 let compare a b =
   match Module_id.compare a.module_id b.module_id with
   | 0 -> (
-      match Int.compare (origin_rank a.origin) (origin_rank b.origin) with
+      match Int.compare (place_rank a.place) (place_rank b.place) with
       | 0 -> (
           match Int.compare a.start b.start with
           | 0 -> Option.compare Instance_id.compare a.instance b.instance

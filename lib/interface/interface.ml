@@ -962,7 +962,7 @@ let read target module_ origin ~declared ~included ~constant file =
     }
   in
   let elaborate =
-    Elaborate.create target (Modules.id module_) origin ~diagnostics
+    Elaborate.create target (Modules.id module_) (Top_level origin) ~diagnostics
       ~structs:known.structs ~enums:known.enums ~constant
       ~name:(named types module_) ~tag:(tagged types module_)
       ~declare:(enumerator types module_)
