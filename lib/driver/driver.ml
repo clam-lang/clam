@@ -49,6 +49,8 @@ type state = {
   mutable read : source list;  (** the last one first *)
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
   mutable trees : file list;  (** those of the modules read so far *)
+  mutable cycle_of_root : Module_id.t list option;
+      (** found below an `#include` of the root, and not yet reported there *)
   headers : C_headers.t;
 }
 
@@ -132,6 +134,23 @@ let cycle_to id including =
   in
   List.rev (id :: back including)
 
+(* [id] is one of [including], whose last is the root. *)
+let cycle st id including : Modules.t Modules.included =
+  let ids = cycle_to id including in
+  match List.rev including with
+  | root :: _ :: _ when Module_id.equal id root ->
+      st.cycle_of_root <- Some ids;
+      Leads_to_root
+  | _ -> Cycle ids
+
+(* For an include in the root, once everything below it has been read. *)
+let cycle_or_included st names : Modules.t Modules.included =
+  match st.cycle_of_root with
+  | None -> Included names
+  | Some ids ->
+      st.cycle_of_root <- None;
+      Cycle ids
+
 let directory_of path = Path.parent path |> Option.value ~default:Path.here
 
 (* The [.clm] of a module that a file includes, whether or not it is there. *)
@@ -210,7 +229,17 @@ let interface_file st implementation =
         +---- for each #include in it -----+
 
    [st.interfaces] ends this for a module that was read before, and [including]
-   for one that is still being read, which is a cycle. *)
+   for one that is still being read, which is a cycle.
+
+   A cycle is reported where it closes. If that is at the root, the module that
+   is compiled, it is reported in the root instead, at the include that led
+   there:
+
+     lib.clm      module a = #include "a";          here, for `clamc lib.clm`
+     a.clmi       module lib = #include "lib";      and here, for `clamc a.clm`
+
+   Each module is compiled by itself, and then only has its own errors. So an
+   error of `lib` that is in `a.clmi` would never be shown. *)
 let rec include_ st ~including ~from :
     Modules.file -> Modules.t Modules.included = function
   | Module name -> include_module st ~including ~from name
@@ -224,9 +253,13 @@ and include_module st ~including ~from name =
       let id = id_of path in
       match Ids.find_opt id st.interfaces with
       | _ when List.exists (Module_id.equal id) including ->
-          Modules.Cycle (cycle_to id including)
+          cycle st id including
       | Some interface -> Modules.Included interface.names
-      | None -> Modules.Included (read_interface st ~including id path).names)
+      | None -> (
+          let { names; _ } = read_interface st ~including id path in
+          match including with
+          | [ _ ] -> cycle_or_included st names
+          | [] | _ :: _ :: _ -> Modules.Included names))
 
 (* A module as others see it, from its {!interface_file}. *)
 and read_interface st ~including id path =
@@ -354,6 +387,7 @@ let with_state options ~open_files f =
       read = [];
       interfaces = Ids.empty;
       trees = [];
+      cycle_of_root = None;
       headers = C_headers.create ();
     }
   in

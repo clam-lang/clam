@@ -102,6 +102,8 @@ error: cannot find `hidden` in module `shape`
 
 This phase is pure. The driver passes it a function from the name in an `#include` to the module. That function also says when there is no such file, or when the include would close a cycle.
 
+A cycle through the module that is compiled is reported in that module, at the include that leads into it (`cycle` in `driver.ml`), and not in the file that closes it.
+
 A module with no `.clmi` shows what is in its `.clm`. The driver uses `of_implementation` for one that is included, and no error in its bodies is reported there.
 
 ## The definition keeps the symbol of the declaration

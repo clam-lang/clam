@@ -1,0 +1,4 @@
+module direct = #include "main";
+module a = #include "a";
+module again = #include "a";
+int main() { return a::f(); }

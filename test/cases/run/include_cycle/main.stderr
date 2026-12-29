@@ -1,0 +1,11 @@
+error: cycle detected when including a module
+    ┌─ lib.clm:1:12
+  1 │  module a = #include "a";
+    │             ^^^^^^^^^^^^ part of the cycle
+    = note: lib includes a includes lib
+error: cycle detected when including a module
+    ┌─ a.clmi:1:14
+  1 │  module lib = #include "lib";
+    │               ^^^^^^^^^^^^^^ part of the cycle
+    = note: a includes lib includes a
+exit status 2
