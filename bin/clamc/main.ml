@@ -220,12 +220,23 @@ let line_directives =
           "Say in the C which line of FILE each line was made from. A debugger \
            then shows FILE and not the C.")
 
+let project_root =
+  Arg.(
+    value & opt Flags.path Path.here
+    & info [ "project-root" ] ~docv:"DIR"
+        ~doc:
+          "Make the names in the C from the path of each module from DIR, \
+           which is the working directory if it is not given. All modules of a \
+           program have to be compiled with the same DIR.")
+
 let options =
-  let make include_paths defines verify line_directives : Driver.options =
-    { include_paths; defines; verify; line_directives }
+  let make project_root include_paths defines verify line_directives :
+      Driver.options =
+    { project_root; include_paths; defines; verify; line_directives }
   in
   Term.(
-    const make $ Flags.include_paths $ Flags.defines $ verify $ line_directives)
+    const make $ project_root $ Flags.include_paths $ Flags.defines $ verify
+    $ line_directives)
 
 let emitted =
   Arg.(

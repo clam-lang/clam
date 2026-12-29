@@ -144,16 +144,26 @@ let print_warnings plan =
 (* How far a program is built. *)
 type goal = Check | Executable
 
-(* Builds the program whose root is [file]. The result is the path of the
-   executable, if there are no errors. It is only made if that is the goal. *)
-let build goal tools { options; build_dir; jobs; detail } ~output ~name file =
+(* Builds the program whose root is [file], a file in [project_root]. The result
+   is the path of the executable, if there are no errors. It is only made if that
+   is the goal. *)
+let build goal tools { options; build_dir; jobs; detail } ~project_root ~output
+    ~name file =
   let build_dir =
     Option.value build_dir ~default:Path.(of_string "target" / name)
   in
   let output = Option.value output ~default:Path.(build_dir / name) in
   let root, others = scan file in
   let plan : Build_plan.t =
-    { compiler = tools.compiler; build_dir; options; root; others; output }
+    {
+      compiler = tools.compiler;
+      build_dir;
+      project_root;
+      options;
+      root;
+      others;
+      output;
+    }
   in
   Fs.make_directory build_dir;
   with_lock build_dir @@ fun () ->
@@ -168,9 +178,13 @@ let build goal tools { options; build_dir; jobs; detail } ~output ~name file =
   print_warnings plan;
   Result.map (fun () -> output) result
 
+(* The directory of the file is the project's root, so that the build is the same
+   from each directory that it is started in. *)
 let build_file goal settings ~output file =
+  let project_root = Path.parent file |> Option.value ~default:Path.here in
   match Path.file_stem file with
-  | Some name -> build goal (find_tools ()) settings ~output ~name file
+  | Some name ->
+      build goal (find_tools ()) settings ~project_root ~output ~name file
   | None -> raise (Failed (Format.asprintf "`%a` is not a file" Path.pp file))
 
 let or_fail pp_error = function
@@ -206,7 +220,7 @@ let build_package goal settings ~output (project : Project.t)
   Fs.in_directory project.root (fun () ->
       build goal tools
         (settings_from here settings)
-        ~output ~name
+        ~project_root:Path.here ~output ~name
         (Project.main_file package))
   |> Result.map (Path.join project.root)
 

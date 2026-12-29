@@ -91,6 +91,10 @@ type t = {
       (** the path of `clamc`. It is an input of each step that runs it, so a
           new compiler compiles everything again. *)
   build_dir : Path.t;  (** where every file that is made goes *)
+  project_root : Path.t;
+      (** what the names in the C are made from, as in {!Driver.options}. It is
+          on the command line of each step, so another one compiles everything
+          again. *)
   options : options;
   root : Driver.scanned;  (** the module with `main` *)
   others : Driver.scanned list;  (** all other modules of the program *)

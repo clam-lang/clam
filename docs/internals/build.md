@@ -155,6 +155,7 @@ This is why a comment in `counter.clmi` runs `clamc` twice and `cc` never.
 
 A module can read more than the ninja file says: C headers, and the interfaces that its interfaces include. So each step writes the files that it read to a "depfile". Ninja keeps the list for the next build.
 
+- `--project-root` is what the names in the C are made from: the root of the package, or the directory of the file in `clam run main.clm`. It is on the command line of each `clamc`, so another root compiles every module again. If it was the working directory, two builds from two directories into one `--build-dir` would have different names for one function.
 - `clamc --depfile` lists every file that it read, C headers too. A change to one compiles the module again.
 - `cc` lists the headers that the C includes. This is needed as well. If the body of a `static inline` function in a header changes, `clamc` makes the same C, but `cc` still has to run.
 

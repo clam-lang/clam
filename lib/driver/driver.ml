@@ -10,6 +10,7 @@ type source = {
 type 'a outcome = { sources : source list; output : 'a option }
 
 type options = {
+  project_root : Path.t;
   include_paths : Path.t list;
   defines : string list;
   verify : bool;
@@ -49,6 +50,7 @@ type interface = {
 
 type state = {
   options : options;
+  project_root : Path.t;  (** without symbolic links *)
   open_files : string Path.Map.t;  (** the text of each, by its path *)
   mutable read : source list;  (** the last one first *)
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
@@ -123,11 +125,11 @@ let file_of ({ path; text; file; _ } : parsed) names =
   { path; text; tree = file; origin = origin_of path; names }
 
 (* The module of a file, by the path without the extension. It is from the
-   directory that this runs in, which is the project's root in a build, so that
-   the C is the same wherever the project is. *)
-let id_of path =
+   project's root, so that the names in the C are the same wherever the project
+   is, and whichever directory this runs in. *)
+let id_of st path =
   Fs.canonicalize_file path
-  |> Path.relative_to ~directory:(Fs.working_directory ())
+  |> Path.relative_to ~directory:st.project_root
   |> Path.without_extension |> Module_id.of_path
 
 (* The modules that include each other in a circle, for the error. Say `main`
@@ -234,7 +236,7 @@ let extern_sources st ~(interface : interface option) ~own
   let included ({ name; at } : Modules.included_module) =
     included_module ~from:path name
     |> interface_file st
-    |> Option.and_then (fun file -> Ids.find_opt (id_of file) st.interfaces)
+    |> Option.and_then (fun file -> Ids.find_opt (id_of st file) st.interfaces)
     |> Option.map (fun ({ externs; _ } : interface) -> (at, externs))
   in
   {
@@ -281,9 +283,9 @@ and include_module st ~including ~from name =
   match interface_file st implementation with
   | None -> Modules.Not_found
   | Some path -> (
-      let id = id_of path in
+      let id = id_of st path in
       match Ids.find_opt id st.interfaces with
-      | _ when Module_id.equal id (id_of from) -> Modules.Cycle [ id; id ]
+      | _ when Module_id.equal id (id_of st from) -> Modules.Cycle [ id; id ]
       | _ when List.exists (Module_id.equal id) including ->
           cycle st id including
       | Some interface -> Modules.Included interface.names
@@ -391,7 +393,7 @@ let read_implementation st id path ~(interface : interface option) : declared =
    `.clmi` comes first, as the `.clm` must agree with it. *)
 let resolve_module st path =
   require_implementation path;
-  let id = id_of path in
+  let id = id_of st path in
   let interface = own_interface st id path in
   let { parsed; names; types; externs; diagnostics } =
     read_implementation st id path ~interface
@@ -435,9 +437,11 @@ let catching f =
       Error (Format.asprintf "%s: %s" file (Unix.error_message error))
 
 let with_state options ~open_files f =
+  catching @@ fun () ->
   let st =
     {
       options;
+      project_root = Fs.canonicalize options.project_root;
       open_files;
       read = [];
       interfaces = Ids.empty;
@@ -446,7 +450,7 @@ let with_state options ~open_files f =
       headers = C_headers.create ();
     }
   in
-  catching @@ fun () -> f st
+  f st
 
 let start options f =
   with_state options ~open_files:Path.Map.empty @@ fun st ->
@@ -485,7 +489,7 @@ let analyse_implementation st path =
   }
 
 let analyse_interface st path =
-  let id = id_of path in
+  let id = id_of st path in
   let ({ types; _ } : interface) = read_interface st ~including:[] id path in
   match st.trees with
   | [] -> failwith "an interface that was read has no tree"
@@ -767,13 +771,14 @@ let modules_of_program path =
       defines = [];
       verify = false;
       line_directives = false;
+      project_root = Path.here;
     }
     ~open_files:Path.Map.empty
   @@ fun st ->
   require_implementation path;
   let rec visit (seen, modules) implementation =
     require_code implementation;
-    let id = id_of implementation in
+    let id = id_of st implementation in
     if Ids.mem id seen then (seen, modules)
     else
       let module_, included = scan_module st implementation in
