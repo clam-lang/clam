@@ -18,6 +18,7 @@ type t =
   | Body of body
   | Not_extern
   | Only_a_value
+  | Only_extern_in_module
 
 type compared_with = Implementation | Given_type
 
@@ -86,6 +87,10 @@ let only_a_value ~name ~at =
     ~label:(Format.asprintf "`%s` is a macro that is only a value here" name)
     (Format.asprintf "`%s` is a variable in the module type" name)
 
+let only_extern_in_module ~name ~at =
+  Diagnostic.error at ~label:"`extern` in this module"
+    (Format.asprintf "`%s` is not `extern` in the module type" name)
+
 let diagnostic ~name ~compared_with ~at = function
   | Type { wanted; found } -> type_differs ~name ~at (slot_texts wanted found)
   | Signature { wanted; found } ->
@@ -94,3 +99,4 @@ let diagnostic ~name ~compared_with ~at = function
   | Body body -> body_differs ~name ~compared_with ~at body
   | Not_extern -> not_extern ~name ~at
   | Only_a_value -> only_a_value ~name ~at
+  | Only_extern_in_module -> only_extern_in_module ~name ~at

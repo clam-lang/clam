@@ -1,0 +1,45 @@
+module one = #include "one";
+type T = int;
+module type Same {
+    type P = struct { int x; };
+    type Q = P;
+    T* get(P* p, Q q);
+}
+module type Ord {
+    type K;
+    int cmp(K* a, K* b);
+}
+module type Again = Ord;
+module type Deep {
+    type U;
+    module type In { T* f(U* u); }
+    module j = one;
+}
+
+module type More {
+    int f();
+    int more();
+}
+module type Less {}
+module type Kind { type f; }
+module type Abstract { type K = int; }
+module type Defined { type K; }
+module type Result { long* get(); }
+module type Extern { extern int f(); }
+module type Native { int f(); }
+module type Members { type P = struct { long x; }; }
+module type Apart {
+    type P = struct { int x; };
+    type Q = struct { int x; };
+}
+module type Bound { module i = one; }
+module type Inside {
+    type U;
+    module type In { T* f(T* u); }
+}
+module type InsideMore {
+    module type In {
+        int f();
+        int more();
+    }
+}

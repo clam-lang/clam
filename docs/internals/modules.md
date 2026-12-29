@@ -381,6 +381,32 @@ error: `inner::f` does not have the type that the module type gives it
     │                     ^ expected `long()`, found `int()`
 ```
 
+## So is a module type in a module type
+
+```c
+// main.clm
+module a = #include "a";
+module type Ord { type Key; }
+module type Outer {
+    type T;
+    module type In { T* get(); }
+    module type Order = Ord;
+}
+module x : Outer = a;
+```
+
+```c
+// a.clm
+type T = int;
+module type In { int* get(); }
+module type Order { type Key; }
+```
+
+- `In` uses the `T` of `Outer`. So `x::In` is an instance of `In`, whose `get` returns an `x::T*`. `Outer` has `In` in its `own_module_types`.
+- `Order` is only a name for something from outside, which can't use `T`. `x::Order` is `Ord` itself. What `Outer` made has a higher index than what was there before it, and that tells the two apart (`is_made_in`).
+- To accept `a`, each of its module types is compared with the one in `Outer`. The names must be the same on both sides (`module_type_difference`). The types are for `Interface` ([check.md](check.md)).
+- `pair_with` leaves them out, as no module has a `get` because of `In`. `pair_module_types` gives them, a list for each.
+
 ## A functor is a scope of its own in the file
 
 ```c

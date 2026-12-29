@@ -81,10 +81,6 @@ error: `f` does not have the type that the module type gives it
     ┌─ main.clm:46:5
  46 │  } = a;
     │      ^ expected `int(Point)`, found `int(int)`
-error: module type `Inner` is not the one in the module type
-    ┌─ main.clm:50:5
- 50 │  } = a;
-    │      ^ has another one
 error: module `other` is not the one in the module type
     ┌─ main.clm:50:5
  50 │  } = a;

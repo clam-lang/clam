@@ -904,7 +904,8 @@ In a module type:
   - for an abstract type, a type with the same number of type parameters;
   - for a function or a variable, a definition with the same type. An `extern` one satisfies a declaration with or without `extern`, and any other only one without. For a `.clmi` and its `.clm`, `extern` must be on both or on neither;
   - for a functor, a functor with the same parameters whose result matches the declared module type;
-  - for a nested module with a module type, a module that matches it.
+  - for a nested module with a module type, a module that matches it;
+  - for a module type, one that is the same: it declares the same names, each with the same kind and type, abstract in both or in neither, and `extern` in both or in neither. A type that `S` declares around it is the one that `m` has for it.
 - What a module inherits is not checked. In `module m : S = ...;`, and for the argument of a functor, the module already exists, inherits nothing, and must have what `S` defines in full itself: the same type, a constant of the same type and value, and the same module. For a struct, union, enum or enum union body in `S`, it must have a type of the same kind whose members have the same names and types in the same order, or whose enumerators have the same names and values.
 - The order of declarations does not matter, and `m` may declare more than `S` lists.
 

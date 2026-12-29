@@ -1,0 +1,3 @@
+module number = #include "number";
+module m = number;
+module k = number;

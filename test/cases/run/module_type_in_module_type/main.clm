@@ -1,0 +1,23 @@
+module lib = #include "lib";
+module number = #include "number";
+module key = #include "key";
+module stdio = #include "<stdio.h>";
+
+module x : lib::Outer = number;
+module y : x::In = x;
+module type Ints = lib::Outer<T = int>;
+module i : Ints = number;
+module from_key : i::Is = key;
+module from_in : i::In = from_key;
+
+module both(o : lib::Outer, in : o::In) {
+    int go() { return o::read(in::get()); }
+    module type Local = o::In;
+}
+
+int main() {
+    stdio::printf(c"%d %d\n", x::read(y::get()), lib::m::read(lib::k::get()));
+    int* four = from_in::get();
+    stdio::printf(c"%d %d\n", *four, i::read(four));
+    return 0;
+}

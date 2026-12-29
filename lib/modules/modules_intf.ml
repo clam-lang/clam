@@ -313,6 +313,26 @@ module type S = sig
 
       It leaves out a module that [other] does not have. *)
 
+  val pair_module_types : paired list -> paired list list
+  (** [pair_module_types pairs] is a list for each module type that is declared
+      in one of [pairs], and that the two do not share. It pairs what the
+      [declared] module calls it with what the [other] does, as {!pair_with}.
+
+      {v
+      module type Outer {
+          type T;
+          module type In { T* get(); }
+      }
+      module x : Outer = a;
+
+      pairs                             []      Outer        a
+      the only one of its module types  [In]    Outer::In    a::In
+      v}
+
+      They are not in [pairs], as no module has what they declare. Two names in
+      [Outer] for one module type can also be two in [a], so each list only
+      makes sense by itself, with [pairs] around it. *)
+
   val symbol_in : t -> Symbol.t -> Symbol.t option
   (** [symbol_in m symbol] is what [m] declares with the name of [symbol]. *)
 

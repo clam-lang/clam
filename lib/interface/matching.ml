@@ -11,9 +11,16 @@ type known = {
   enums : Ty.enums;
 }
 
+(** Whether one has to have everything that the other has, or be the same. *)
+type strictness = At_least | Exactly
+
 type state = {
   known : known;
-  pairs : Modules.paired list;  (** of the result with the implementation *)
+  strictness : strictness;
+  compared : Modules.paired list;
+      (** the result with the implementation, or a module type in the one with
+          that in the other *)
+  pairs : Modules.paired list;  (** [compared], and what is around it *)
   mutable bodies : Body_id.t Body_id.Map.t;
       (** what each body of the result is in the implementation *)
 }
@@ -169,6 +176,9 @@ let match_value st wanted found : Mismatch.t option =
   | Some { linkage = C_symbol; _ }, Some { linkage; _ } when is_native linkage
     ->
       Some Not_extern
+  | Some { linkage; _ }, Some { linkage = C_symbol; _ }
+    when is_native linkage && st.strictness = Exactly ->
+      Some Only_extern_in_module
   | Some { kind = Function wanted; _ }, Some { kind = Function found; _ } ->
       if
         Ty.signatures_agree_with ~same_body:(same_body st)
@@ -192,62 +202,85 @@ let match_value st wanted found : Mismatch.t option =
       failwith "a value of another kind than `Modules` found"
   | Some { kind = Constant _ | Expression _; _ }, _ | None, _ | _, None -> None
 
-(* The name of [symbol] with the modules that it is inside in the module type:
-   `inner::Key`, for the `Key` of `module inner : T;`. *)
-let written_name symbol =
-  let inside =
-    match Symbol.owner symbol with
-    | Module (_ :: inside)
-    | Parameter (_ :: inside)
-    | Functor { path = _ :: inside; _ } ->
-        inside
-    | Module [] | Parameter [] | Functor { path = []; _ } | File | Module_type
-      ->
-        []
-  in
-  String.concat "::" (inside @ [ Symbol.name symbol ])
+type compared = {
+  name : string;  (** from the outermost module type: `inner::Key` *)
+  wanted : Symbol.t;
+  found : Symbol.t;
+}
+
+let written_name path symbol = String.concat "::" (path @ [ Symbol.name symbol ])
 
 (* Compares the two modules of each pair. It gives what was compared, and an error
    for each that differs. *)
 let match_pairs st ~at ~(compared_with : Mismatch.compared_with) =
   let types, values =
-    st.pairs
-    |> List.concat_map (fun ({ declared; _ } : Modules.paired) ->
-        Modules.entities declared)
-    |> List.filter_map (fun ({ symbol; kind; _ } : Modules.entity) ->
-        Modules.counterpart st.pairs symbol
-        |> Option.map (fun found -> (kind, (symbol, found))))
+    st.compared
+    |> List.concat_map (fun ({ path; declared; other } : Modules.paired) ->
+        Modules.entities declared
+        |> List.filter_map
+             (fun ({ symbol = wanted; kind; _ } : Modules.entity) ->
+               let name = written_name path wanted in
+               Modules.symbol_in other wanted
+               |> Option.map (fun found -> (kind, { name; wanted; found }))))
     |> List.partition_map (fun ((kind : Modules.entity_kind), pair) ->
         match kind with
         | Type -> Left pair
         | Function | Variable | Constant -> Right pair)
   in
   let mismatches match_ =
-    List.filter_map (fun (wanted, found) ->
+    List.filter_map (fun { name; wanted; found } ->
         match_ st wanted found
-        |> Option.map
-             (Mismatch.diagnostic ~name:(written_name wanted) ~compared_with ~at))
+        |> Option.map (Mismatch.diagnostic ~name ~compared_with ~at))
   in
-  List.iter (fun (wanted, found) -> pair_named st wanted found) types;
+  List.iter (fun { wanted; found; _ } -> pair_named st wanted found) types;
   (types, values, mismatches match_type types @ mismatches match_value values)
 
+(* Compares the module types inside those that [st] compares:
+
+     module type Outer {              module a, for x : Outer
+         type T;                          type T = int;
+         module type In {                 module type In {
+             type Item;                       type Item;
+             T* get(Item* item);              int* get(Item* item);
+         }                                }
+     }
+
+   Around `In`, `x::T` stands for `int`, so [pairs] keeps the outer ones. In it,
+   the two `Item`s are the same. That is only so for this comparison, so nothing
+   of it is kept. *)
+let rec match_module_types st ~at ~compared_with =
+  Modules.pair_module_types st.compared
+  |> List.concat_map (fun compared ->
+      let st =
+        { st with strictness = Exactly; compared; pairs = compared @ st.pairs }
+      in
+      let _, _, diagnostics = match_pairs st ~at ~compared_with in
+      diagnostics @ match_module_types st ~at ~compared_with)
+
+let start known pairs =
+  {
+    known;
+    strictness = At_least;
+    compared = pairs;
+    pairs;
+    bodies = Body_id.Map.empty;
+  }
+
 let run known ~at ~result ~implementation =
-  let pairs = Modules.pair_with result implementation in
-  let st = { known; pairs; bodies = Body_id.Map.empty } in
+  let st = start known (Modules.pair_with result implementation) in
   let types, values, diagnostics =
     match_pairs st ~at ~compared_with:Implementation
   in
-  let types =
-    List.map (fun (symbol, found) -> (symbol, known.found.type_of found)) types
-  in
+  let type_of { wanted; found; _ } = (wanted, known.found.type_of found) in
+  let symbol_of { wanted; found; _ } = (wanted, found) in
   ( {
-      type_of = Symbol.Map.of_list types;
-      symbol_of = Symbol.Map.of_list values;
+      type_of = List.map type_of types |> Symbol.Map.of_list;
+      symbol_of = List.map symbol_of values |> Symbol.Map.of_list;
       body_of = st.bodies;
     },
-    diagnostics )
+    diagnostics @ match_module_types st ~at ~compared_with:Implementation )
 
 let given_types known ~at pairs =
-  let st = { known; pairs; bodies = Body_id.Map.empty } in
+  let st = start known pairs in
   let _, _, diagnostics = match_pairs st ~at ~compared_with:Given_type in
   (st.bodies, diagnostics)

@@ -18,6 +18,9 @@ type t = {
   undefined_modules : String.Set.t;
       (** those that the interface declares by their module type *)
   module_types : t entry Names.t;
+  own_module_types : String.Set.t;
+      (** those that are made in it, and can use what it declares. The others
+          are names for one from outside. *)
   tags : tag Names.t;
   unusable_macros : unusable_macro Names.t;
   used : used;  (** by its own file, and not seen by other modules *)
@@ -76,6 +79,7 @@ let empty id =
     modules = Names.empty;
     undefined_modules = String.Set.empty;
     module_types = Names.empty;
+    own_module_types = String.Set.empty;
     tags = Names.empty;
     unusable_macros = Names.empty;
     used = nothing_used;
@@ -135,17 +139,29 @@ let entities m =
     | _, Known entity -> Some entity
     | _, (Unknown | Not_implemented _) -> None)
 
-let rec pairs path declared other =
+let rec nested_pairs path declared other =
   let nested name =
     match (find_module name declared, find_module name other) with
     | Some (Known (Plain declared)), Some (Known (Plain other)) ->
-        pairs (path @ [ name ]) declared other
+        nested_pairs (path @ [ name ]) declared other
     | _ -> []
   in
   { path; declared; other }
   :: List.concat_map nested (String.Set.elements declared.undefined_modules)
 
-let pair_with declared other = pairs [] declared other
+let pair_with declared other = nested_pairs [] declared other
+
+let pair_module_types pairs =
+  let module_type_of { path; other; _ } name wanted =
+    match (wanted, find_module_type name other) with
+    | Known wanted, Some (Known found) when wanted != found ->
+        Some (nested_pairs (path @ [ name ]) wanted found)
+    | _ -> None
+  in
+  pairs
+  |> List.concat_map (fun pair ->
+      Names.bindings pair.declared.module_types
+      |> List.filter_map (fun (name, wanted) -> module_type_of pair name wanted))
 
 let symbol_in m symbol =
   match find (Symbol.name symbol) m with
@@ -214,8 +230,28 @@ type awaited = {
 }
 (** A module that the interface only declares, until the file defines it. *)
 
+(** How a module type in a module differs from the one of its name in the module
+    type that the module is given. *)
+type difference =
+  | Not_in_module of string
+  | Only_in_module of string
+  | Kind of { name : string; wanted : entity_kind; found : entity_kind }
+  | Abstract_in_one of string
+  | Another_module of string
+
+(* The difference is in the module type [outer], so it is named from there. *)
+let inside_module_type outer =
+  let inside name = outer ^ "::" ^ name in
+  function
+  | Not_in_module name -> Not_in_module (inside name)
+  | Only_in_module name -> Only_in_module (inside name)
+  | Kind { name; wanted; found } -> Kind { name = inside name; wanted; found }
+  | Abstract_in_one name -> Abstract_in_one (inside name)
+  | Another_module name -> Another_module (inside name)
+
 type state = {
   module_ : t;
+  first_index : int;  (** of what is made in it *)
   place : place;
   origin : Body_id.origin;  (** of the file *)
   declared : declared Names.t;  (** by this file, so far *)
@@ -435,9 +471,27 @@ let kind_not_as_asked name span ~wanted ~found =
     ~label:(Format.asprintf "`%s` is %a here" name pp_kind found)
     (Format.asprintf "`%s` is %a in the module type" name pp_kind wanted)
 
-let not_the_same ~what name span =
+let not_the_same ?(notes = []) ~what name span =
   Diagnostic.error span ~label:"has another one"
+    ~notes:(List.map (fun note -> Diagnostic.Note note) notes)
     (Format.asprintf "%s `%s` is not the one in the module type" what name)
+
+let module_type_not_the_same name difference span =
+  let note =
+    match difference with
+    | Not_in_module name ->
+        Format.asprintf "`%s` is not in the one of the module" name
+    | Only_in_module name ->
+        Format.asprintf "`%s` is only in the one of the module" name
+    | Kind { name; wanted; found } ->
+        Format.asprintf "`%s` is %a in the module type, and %a in the module"
+          name pp_kind wanted pp_kind found
+    | Abstract_in_one name ->
+        Format.asprintf "the type `%s` is abstract in only one of them" name
+    | Another_module name ->
+        Format.asprintf "the module `%s` is not the same in both" name
+  in
+  not_the_same ~notes:[ note ] ~what:"module type" name span
 
 let functor_not_applied name span =
   Diagnostic.error span ~label:"functor, not a module"
@@ -1234,17 +1288,35 @@ let add_module token entry ~completeness st =
         declared_modules = Names.add name span st.declared_modules;
       })
 
+(* Whether a module type was made since the start of the one that is read. Each
+   takes numbers for what it declares, and one that takes none can use nothing.
+
+     module type Outer {
+         type T;
+         module type In { T* get(); }        made in `Outer`
+         module type Again = In;             the same one
+         module type Other = Ord;            not, it is from outside
+     } *)
+let is_made_in { module_; first_index; _ } = function
+  | Known (made : t) ->
+      Module_id.equal made.id module_.id && made.next_index > first_index
+  | Unknown | Not_implemented _ -> false
+
 let add_module_type token entry st =
-  let ({ module_types; used; _ } as module_) = st.module_ in
+  let ({ module_types; own_module_types; used; _ } as module_) = st.module_ in
   declaring token st
     ~can_declare:
       (can_declare ~declared:st.declared_module_types ~bound:module_types
          ~used:(fun name -> Names.find_opt name used.named_module_types))
     ~add:(fun name span ->
       let module_types = Names.add name entry module_types in
+      let own_module_types =
+        if is_made_in st entry then String.Set.add name own_module_types
+        else own_module_types
+      in
       {
         st with
-        module_ = { module_ with module_types };
+        module_ = { module_ with module_types; own_module_types };
         declared_module_types = Names.add name span st.declared_module_types;
       })
 
@@ -1469,6 +1541,16 @@ let either_named inner outer =
          module again = inner;        x::again   x::inner
      }
 
+   A module type that is made in [base] can use the types of [base], so each
+   instance has one of its own too:
+
+     module type Outer {              an instance x of Outer
+         type T;                      x::T
+         module type In {             x::In, in which
+             T* get();                  get returns an x::T*
+         }
+     }
+
    An alias sees only what is above it. So the declared modules are made in the
    order in which they are written, and each alias finds its own in [made]. *)
 type made = {
@@ -1529,10 +1611,25 @@ let rec instantiate_from made base ~id ~owner =
          ~init:(base.modules, { made with next_index })
          instantiate_module
   in
+  let instantiate_module_type name (module_types, made) =
+    match Names.find name module_types with
+    | Known nested ->
+        let instance, made =
+          instantiate_from made nested ~id ~owner:Module_type
+        in
+        (Names.add name (Known instance) module_types, made)
+    | Unknown | Not_implemented _ -> (module_types, made)
+  in
+  let module_types, made =
+    String.Set.fold instantiate_module_type base.own_module_types
+      (base.module_types, made)
+  in
   let result =
     {
       base with
       id;
+      next_index = made.next_index;
+      module_types;
       entities;
       modules = Names.map (follow_alias made.instances) modules;
       bodies = Instance { instance = Instance_id.make id ~index; owner };
@@ -1608,6 +1705,14 @@ let refined node st =
 
 type unmatched = { missing : string list; differing : Diagnostic.t list }
 
+type compared = {
+  pairs : paired list;
+  of_module_type : paired list;
+      (** what the module type declares, each with itself *)
+  defined_as : t Instance_id.Map.t;  (** the [definitions] of the state *)
+}
+(** The modules that a name can stand for on the two sides. *)
+
 let written_path path name = String.concat "::" (path @ [ name ])
 
 let match_entity span ~path implementation unmatched name entry =
@@ -1639,17 +1744,6 @@ let match_module span ~path implementation unmatched name _ =
       { unmatched with differing = diagnostic :: unmatched.differing }
   | Some (Known (Plain _) | Unknown | Not_implemented _) -> unmatched
 
-let match_nested find ~same ~what span ~path implementation unmatched name entry
-    =
-  let found = find name implementation in
-  let name = written_path path name in
-  match found with
-  | None -> { unmatched with missing = name :: unmatched.missing }
-  | Some found when same entry found -> unmatched
-  | Some _ ->
-      let diagnostic = not_the_same ~what name span in
-      { unmatched with differing = diagnostic :: unmatched.differing }
-
 (* What a module type binds with `=` has to be that same module, and an alias of
    one that it declares has to be what that one is matched with:
 
@@ -1660,9 +1754,9 @@ let match_nested find ~same ~what span ~path implementation unmatched name entry
 
    `again` in `a` is `shape`, which is right as `inner` is `shape` too. If `a`
    has no `inner`, then that is the error, and not `again`. *)
-let same_binding base pairs ~definitions wanted found =
+let same_binding { pairs; of_module_type; defined_as } wanted found =
   let same_module a b =
-    same_module (follow_alias definitions a) (follow_alias definitions b)
+    same_module (follow_alias defined_as a) (follow_alias defined_as b)
   in
   let matched_with wanted =
     pairs
@@ -1670,8 +1764,9 @@ let same_binding base pairs ~definitions wanted found =
         if declared == wanted then Some other else None)
   in
   let is_declared wanted =
-    pair_with base base
-    |> List.exists (fun ({ declared; _ } : paired) -> declared == wanted)
+    List.exists
+      (fun ({ declared; _ } : paired) -> declared == wanted)
+      of_module_type
   in
   match wanted with
   | Known (Plain wanted_module) -> (
@@ -1680,7 +1775,108 @@ let same_binding base pairs ~definitions wanted found =
       | None -> is_declared wanted_module || same_module wanted found)
   | Known (Functor _) | Unknown | Not_implemented _ -> same_module wanted found
 
-let match_names span ~same_binding { path; declared; other } unmatched =
+let match_binding compared span ~path implementation unmatched name wanted =
+  let found = find_module name implementation in
+  let name = written_path path name in
+  match found with
+  | None -> { unmatched with missing = name :: unmatched.missing }
+  | Some found when same_binding compared wanted found -> unmatched
+  | Some _ ->
+      let diagnostic = not_the_same ~what:"module" name span in
+      { unmatched with differing = diagnostic :: unmatched.differing }
+
+let name_difference path wanted found =
+  let only_in a b =
+    Names.bindings a
+    |> List.find_opt (fun (name, _) -> not (Names.mem name b))
+    |> Option.map (fun (name, _) -> written_path path name)
+  in
+  match (only_in wanted found, only_in found wanted) with
+  | Some name, _ -> Some (Not_in_module name)
+  | None, Some name -> Some (Only_in_module name)
+  | None, None -> None
+
+let entity_difference path name (wanted : entity entry) found =
+  let name = written_path path name in
+  match (wanted, found) with
+  | Known wanted, Known found when wanted.kind <> found.kind ->
+      Some (Kind { name; wanted = wanted.kind; found = found.kind })
+  | Known { kind = Type; completeness = wanted; _ }, Known { completeness; _ }
+    when wanted <> completeness ->
+      Some (Abstract_in_one name)
+  | (Known _ | Unknown | Not_implemented _), _ -> None
+
+(* The first of the names in both that [difference] finds something for. *)
+let first_difference difference wanted found =
+  Names.bindings wanted
+  |> List.find_map (fun (name, wanted) ->
+      Names.find_opt name found |> Option.and_then (difference name wanted))
+
+(* How two module types differ, by name. Each has to have all that the other has,
+   as in OCaml. For
+
+     module type In { int f(); }
+     module type In { int f(); int more(); }
+
+   a module with only an `f` is an `In` for the first, and not for the second. So
+   neither can stand for the other.
+
+   They can use what is declared around them, so [compared] has that too. *)
+let rec module_type_difference compared wanted found =
+  let pairs = pair_with wanted found in
+  let compared =
+    {
+      compared with
+      pairs = pairs @ compared.pairs;
+      of_module_type = pair_with wanted wanted @ compared.of_module_type;
+    }
+  in
+  List.find_map (fun pair -> pair_difference compared pair) pairs
+
+and pair_difference compared { path; declared = wanted; other = found } =
+  let is_declared module_ name =
+    String.Set.mem name module_.undefined_modules
+  in
+  let module_ name wanted_entry found_entry =
+    match (is_declared wanted name, is_declared found name) with
+    | true, true -> None
+    | false, false when same_binding compared wanted_entry found_entry -> None
+    | true, false | false, true | false, false ->
+        Some (Another_module (written_path path name))
+  in
+  let module_type name wanted found =
+    match (wanted, found) with
+    | Known a, Known b when a != b ->
+        module_type_difference compared a b
+        |> Option.map (inside_module_type (written_path path name))
+    | (Known _ | Unknown | Not_implemented _), _ -> None
+  in
+  [
+    (fun () -> name_difference path wanted.entities found.entities);
+    (fun () -> name_difference path wanted.modules found.modules);
+    (fun () -> name_difference path wanted.module_types found.module_types);
+    (fun () ->
+      first_difference (entity_difference path) wanted.entities found.entities);
+    (fun () -> first_difference module_ wanted.modules found.modules);
+    (fun () ->
+      first_difference module_type wanted.module_types found.module_types);
+  ]
+  |> List.find_map (fun difference -> difference ())
+
+let match_module_type compared span ~path implementation unmatched name wanted =
+  let found = find_module_type name implementation in
+  let name = written_path path name in
+  match (wanted, found) with
+  | _, None -> { unmatched with missing = name :: unmatched.missing }
+  | Known wanted, Some (Known found) when wanted != found -> (
+      match module_type_difference compared wanted found with
+      | None -> unmatched
+      | Some difference ->
+          let diagnostic = module_type_not_the_same name difference span in
+          { unmatched with differing = diagnostic :: unmatched.differing })
+  | (Known _ | Unknown | Not_implemented _), Some _ -> unmatched
+
+let match_names span compared { path; declared; other } unmatched =
   let each match_ names unmatched =
     Names.fold
       (fun name entry unmatched -> match_ span ~path other unmatched name entry)
@@ -1695,20 +1891,18 @@ let match_names span ~same_binding { path; declared; other } unmatched =
   unmatched
   |> each match_entity declared.entities
   |> each match_module by_type
-  |> each
-       (match_nested find_module ~same:same_binding ~what:"module")
-       by_binding
-  |> each
-       (match_nested find_module_type ~same:same_module_type ~what:"module type")
-       declared.module_types
+  |> each (match_binding compared) by_binding
+  |> each (match_module_type compared) declared.module_types
 
 let unmatched span ~definitions base implementation =
   let { missing; differing } =
     let pairs = pair_with base implementation in
-    let same_binding = same_binding base pairs ~definitions in
+    let compared =
+      { pairs; of_module_type = pair_with base base; defined_as = definitions }
+    in
     pairs
     |> List.fold ~init:{ missing = []; differing = [] } (fun unmatched pair ->
-        match_names span ~same_binding pair unmatched)
+        match_names span compared pair unmatched)
   in
   match List.rev missing with
   | [] -> differing
@@ -1812,6 +2006,7 @@ let add_or_define_module decl entry st =
 let start ~place ~owner ~origin ~first_named module_ =
   {
     module_;
+    first_index = module_.next_index;
     place;
     owner;
     origin;

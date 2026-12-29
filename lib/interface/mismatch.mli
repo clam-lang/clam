@@ -50,6 +50,10 @@ type t =
   | Only_a_value
       (** `int NEXT;`, where a C header has `#define NEXT (count + 1)`. A macro
           such as `errno`, which can be assigned to, is a variable. *)
+  | Only_extern_in_module
+      (** [module type In { int f(); }], where the module has
+          [module type In { extern int f(); }]. Two module types have to be the
+          same. *)
 
 (** What the module type was compared with. The errors say "in the module" for
     the first and "in the type given for it" for the other. *)

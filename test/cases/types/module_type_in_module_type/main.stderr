@@ -1,0 +1,65 @@
+error: module does not have everything that its module type declares
+    ┌─ main.clm:23:57
+ 23 │  module missing : { module type Missing { int f(); } } = a;
+    │                                                          ^ missing `Missing`
+error: module type `Bound` is not the one in the module type
+    ┌─ main.clm:24:60
+ 24 │  module bound : { module type Bound { module i : One; } } = a;
+    │                                                             ^ has another one
+    = note: the module `i` is not the same in both
+error: module type `More` is not the one in the module type
+    ┌─ main.clm:25:51
+ 25 │  module more : { module type More { int f(); } } = a;
+    │                                                    ^ has another one
+    = note: `more` is only in the one of the module
+error: module type `Less` is not the one in the module type
+    ┌─ main.clm:26:51
+ 26 │  module less : { module type Less { int f(); } } = a;
+    │                                                    ^ has another one
+    = note: `f` is not in the one of the module
+error: module type `Kind` is not the one in the module type
+    ┌─ main.clm:27:51
+ 27 │  module kind : { module type Kind { int f(); } } = a;
+    │                                                    ^ has another one
+    = note: `f` is a function in the module type, and a type in the module
+error: module type `Abstract` is not the one in the module type
+    ┌─ main.clm:28:58
+ 28 │  module abstract : { module type Abstract { type K; } } = a;
+    │                                                           ^ has another one
+    = note: the type `K` is abstract in only one of them
+error: module type `Defined` is not the one in the module type
+    ┌─ main.clm:29:62
+ 29 │  module defined : { module type Defined { type K = int; } } = a;
+    │                                                               ^ has another one
+    = note: the type `K` is abstract in only one of them
+error: module type `InsideMore` is not the one in the module type
+    ┌─ main.clm:32:5
+ 32 │  } = a;
+    │      ^ has another one
+    = note: `In::more` is only in the one of the module
+error: `Apart::Q` does not have the type that the module type gives it
+    ┌─ main.clm:48:5
+ 48 │  } = a;
+    │      ^ expected `P`, found `Q`
+error: `Extern::f` is not `extern` in the module type
+    ┌─ main.clm:48:5
+ 48 │  } = a;
+    │      ^ `extern` in this module
+error: `Inside::In::f` does not have the type that the module type gives it
+    ┌─ main.clm:48:5
+ 48 │  } = a;
+    │      ^ expected `T*(U*)`, found `int*(int*)`
+error: `Members::P` is not defined as in the module type
+    ┌─ main.clm:48:5
+ 48 │  } = a;
+    │      ^ has another definition
+    = note: `x` is `int` in the module type, and `long` in the module
+error: `Native::f` is `extern` in the module type
+    ┌─ main.clm:48:5
+ 48 │  } = a;
+    │      ^ not `extern` in this module
+    = help: leave `extern` out of the module type, which allows a C function
+error: `Result::get` does not have the type that the module type gives it
+    ┌─ main.clm:48:5
+ 48 │  } = a;
+    │      ^ expected `T*()`, found `long*()`

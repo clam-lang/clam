@@ -457,6 +457,8 @@ error: `first` does not have the type that the module type gives it
 - The types must agree exactly. Where an `int` is asked for, a `char` will not do, as nothing converts it when the program runs.
 - What each thing of `m` stands for is kept (`realized`), as a module that uses `m` needs it too. `Check` never looks at it. So to it `m::Item` is not an `int`, and `int* p = m::first();` is an error.
 
+- A module type inside `List` is compared in the same way, with one inside `ints`. It is a comparison of its own (`match_module_types`): around it, `m::Item` stands for `int`, and in it each abstract type stands for the one of the same name. The latter is forgotten afterwards, as `List` can have two names for one module type where `ints` has two module types.
+
 `Matching` finds the first difference as a value, a `Mismatch.t`, and `Mismatch` makes the message from it.
 
 ### A type that the module type defines can be given too
