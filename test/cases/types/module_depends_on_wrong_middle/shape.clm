@@ -1,0 +1,7 @@
+type T = int;
+
+int value = 3;
+
+T* make() { return &value; }
+
+int read(T* t) { return *t; }

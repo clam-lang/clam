@@ -23,8 +23,8 @@ type definitions = {
       (** what this file defines each module as that its interface only
           declares: both names are for one module *)
   awaited : Symbol.Instance_id.Set.t;
-      (** those that it has not defined so far. Nothing is known of them, so a
-          name that has to be one of them is never wrong. *)
+      (** those that it has no right definition of. Nothing is known of them, so
+          a name that has to be one of them is never wrong. *)
 }
 (** What a file knows so far of the modules that its interface declares. *)
 
@@ -33,8 +33,8 @@ val nothing_declared : definitions
 
 val await : Module_contents.t -> definitions -> definitions
 (** [await declared definitions] says that the interface declares [declared] by
-    its module type, and that the file has not defined it so far. That goes for
-    each module that is declared in it too. *)
+    its module type, and that the file has no definition of it, or none that is
+    right. That goes for each module that is declared in it too. *)
 
 val define :
   declared:Module_contents.t ->
@@ -54,3 +54,13 @@ val mismatches :
     with giving [module_type] to [implementation], which is written at [at]. It
     is empty if nothing is, so far as [definitions] can say. All that is missing
     is in one error. *)
+
+val depends_on_awaited :
+  at:Source.Span.t ->
+  definitions:definitions ->
+  module_type:Module_contents.t ->
+  implementation:Module_contents.t ->
+  bool
+(** [depends_on_awaited ~at ~definitions ~module_type ~implementation], for two
+    that have no {!mismatches}, is whether that is only so because a module is
+    still awaited. *)

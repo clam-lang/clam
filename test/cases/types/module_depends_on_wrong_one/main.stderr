@@ -1,0 +1,4 @@
+error: module does not have everything that its module type declares
+    ┌─ lib.clm:8:12
+  8 │  module s = empty;
+    │             ^^^^^ missing `T`, `make`, `read`

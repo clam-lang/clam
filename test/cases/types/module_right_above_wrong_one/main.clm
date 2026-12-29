@@ -1,0 +1,10 @@
+// `b` is not what `s` is here, but only because `s` is wrong. So `s` is the one to report.
+module shape = #include "shape";
+module users = #include "users";
+module usersok = #include "usersok";
+module userbok = #include "userbok";
+module b = userbok;
+module s = users;
+module t = shape;
+
+int main() { return b::mid::inner::read(s::inner::make()); }

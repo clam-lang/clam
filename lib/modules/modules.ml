@@ -699,40 +699,145 @@ let find_defined_as_itself definitions name ~declared ~implementation =
   |> Option.map (fun ({ path; _ } : paired) ->
       String.concat "::" (name :: path))
 
+let write_down_definition { module_type; implementation; at; defines } st =
+  match defines with
+  | None -> st
+  | Some { span; _ } ->
+      write_down_at span
+        (Defined { declared = module_type; implementation; at })
+        st
+
+type outcome =
+  | Right
+  | Wrong of Diagnostic.t list
+  | Defined_as_itself of Diagnostic.t
+  | Depends_on_awaited
+
+let compare_again_with definitions { module_type; implementation; at; defines }
+    =
+  let itself =
+    defines
+    |> Option.and_then (fun ({ name; _ } : definition) ->
+        find_defined_as_itself definitions name ~declared:module_type
+          ~implementation)
+  in
+  match itself with
+  | Some name -> Defined_as_itself (defined_as_itself name at)
+  | None -> (
+      match
+        Name_matching.mismatches ~at ~definitions ~module_type ~implementation
+      with
+      | _ :: _ as unmatched -> Wrong unmatched
+      | []
+        when Name_matching.depends_on_awaited ~at ~definitions ~module_type
+               ~implementation ->
+          Depends_on_awaited
+      | [] -> Right)
+
+(* The definition is no longer one: the module is what the interface declares. *)
+let take_back { module_type; defines; _ } st =
+  match defines with
+  | None -> st
+  | Some { name; awaited; _ } ->
+      let definitions = Name_matching.await module_type st.definitions in
+      bind_awaited name awaited { st with definitions }
+
+type suspect = {
+  comparison : comparison;
+  diagnostics : Diagnostic.t list;
+  in_circle : bool;  (** whether it is defined as itself *)
+}
+
+(* The one to report first of the [suspects], which are all those that are wrong
+   as the file is. One can be wrong only because of another:
+
+     lib.clmi    module t : Shape;
+                 module s : { module inner = t; };
+                 module b : { module mid = s; };
+     lib.clm     module b = good;        its `mid` has `shape` as its `inner`
+                 module s = bad;         its `inner` is not `shape`
+                 module t = shape;
+
+   `b` and `s` are suspects. If nothing was known of `s`, then `b` could be right.
+   But `s` is wrong also if nothing is known of `b`, so it is the culprit. *)
+let culprit definitions suspects =
+  let nothing_known =
+    List.fold ~init:definitions
+      (fun definitions { comparison = { module_type; _ }; _ } ->
+        Name_matching.await module_type definitions)
+      suspects
+  in
+  let is_wrong_alone { comparison; _ } =
+    let { module_type; implementation; _ } = comparison in
+    let definitions =
+      Name_matching.define ~declared:module_type ~implementation nothing_known
+    in
+    match compare_again_with definitions comparison with
+    | Wrong _ | Defined_as_itself _ -> true
+    | Right | Depends_on_awaited -> false
+  in
+  match List.find_opt is_wrong_alone suspects with
+  | Some _ as found -> found
+  | None -> (
+      match
+        (List.find_opt (fun { in_circle; _ } -> in_circle) suspects, suspects)
+      with
+      | (Some _ as found), _ -> found
+      | None, first :: _ -> Some first
+      | None, [] -> None)
+
 (* Makes each comparison again, now that the file has defined all that it will:
 
      lib.clmi    module s : Shape;
                  module b : { module inner = s; };
      lib.clm     module b = user;        its `inner` has to be `shape`
-                 module s = shape; *)
-let compare_with_definitions st =
-  let compare_one st { module_type; implementation; at; defines } =
-    let itself =
-      defines
-      |> Option.and_then (fun ({ name; _ } : definition) ->
-          find_defined_as_itself st.definitions name ~declared:module_type
-            ~implementation)
-    in
-    let unmatched =
-      match itself with
-      | Some name -> [ defined_as_itself name at ]
-      | None ->
-          Name_matching.mismatches ~at ~definitions:st.definitions ~module_type
-            ~implementation
-    in
-    match (unmatched, defines) with
-    | [], None -> st
-    | [], Some { span; _ } ->
-        write_down_at span
-          (Defined { declared = module_type; implementation; at })
-          st
-    | _ :: _, None -> List.fold ~init:st (Fun.flip report) unmatched
-    | _ :: _, Some { name; awaited; _ } ->
-        List.fold
-          ~init:(bind_awaited name awaited st)
-          (Fun.flip report) unmatched
+                 module s = shape;
+
+   If the definition of `s` is wrong or missing, nobody can say whether `b` is
+   right. That is the one error, and `b` stays what the interface declares, so
+   that its uses fit those of `s`. Another module can depend on `b` in turn. So
+   each round takes back one that is wrong, or else those that depend on what was
+   taken back, until all that are left are right. *)
+let rec compare_with_definitions st =
+  let compared =
+    List.map
+      (fun comparison ->
+        (comparison, compare_again_with st.definitions comparison))
+      st.comparisons
   in
-  List.fold ~init:st compare_one (List.rev st.comparisons)
+  let suspect (comparison, outcome) =
+    match outcome with
+    | Wrong diagnostics -> Some { comparison; diagnostics; in_circle = false }
+    | Defined_as_itself diagnostic ->
+        Some { comparison; diagnostics = [ diagnostic ]; in_circle = true }
+    | Right | Depends_on_awaited -> None
+  in
+  match
+    culprit st.definitions (List.rev (List.filter_map suspect compared))
+  with
+  | Some { comparison = wrong; diagnostics; _ } ->
+      let comparisons =
+        List.filter (fun comparison -> comparison != wrong) st.comparisons
+      in
+      List.fold ~init:{ st with comparisons } (Fun.flip report) diagnostics
+      |> take_back wrong |> compare_with_definitions
+  | None -> (
+      let depends, right =
+        List.partition_map
+          (fun (comparison, outcome) ->
+            match outcome with
+            | Depends_on_awaited -> Left comparison
+            | Right | Wrong _ | Defined_as_itself _ -> Right comparison)
+          compared
+      in
+      match depends with
+      | [] ->
+          List.fold ~init:st (Fun.flip write_down_definition) (List.rev right)
+      | _ :: _ ->
+          List.fold
+            ~init:{ st with comparisons = right }
+            (Fun.flip take_back) depends
+          |> compare_with_definitions)
 
 let completeness_of_module entry decl =
   match (entry, Module_decl.form decl) with
