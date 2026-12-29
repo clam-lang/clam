@@ -17,7 +17,7 @@ int clam_main_f(struct clam_shape_Point* clam_0_point)
     int clam_2_tmp = clam_shape_sum(clam_0_point);
     struct clam_shape_Point* clam_3_tmp = (&clam_1_own);
     int clam_4_tmp = clam_shape_sum(clam_3_tmp);
-    int clam_5_tmp = clam_add_int(clam_2_tmp, clam_4_tmp, 7, 26);
-    int clam_6_tmp = clam_add_int(clam_5_tmp, clam_shape_count, 7, 41);
+    int clam_5_tmp = clam_add_int(clam_2_tmp, clam_4_tmp, 14, 26);
+    int clam_6_tmp = clam_add_int(clam_5_tmp, clam_shape_count, 14, 41);
     return clam_6_tmp;
 }

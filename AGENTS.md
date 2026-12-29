@@ -42,6 +42,7 @@ Clam is a successor to C23 with an OCaml-style module system. The compiler is wr
 - Put code needed by more than one library in a shared library; don't copy it.
 - Don't search a list for each item of something that can grow: use a `Set` or a `Map`. `List.mem`, `List.assoc` and the like do not compile (`lib/stdx/list.mli`). Match on a few fixed values instead, and use `List.exists` for a list that is always short.
 - **No dead code.** Everything in the repository is used by the compiler or its tools now: no module, function, constructor, field, parameter or dependency that nothing uses, none kept for later, and no code that is commented out. A change that removes the last use of something removes the thing too. The compiler does not warn about an unused `val` in an `.mli`, so search for its uses.
+- Format Clam for people to read, everywhere: in tests, `examples/`, documents, comments and pull requests. Each declaration, member of a module type and statement has a line of its own. On one line are only a function with one short statement, a module type with one declaration, and a struct whose members all fit there: `type Point = struct { int x; int y; };`.
 - When you write Clam, in `examples/`, documents and pull requests, declare a local with `auto` wherever its initializer already has the type that you want: `auto entry = find(word);`. Write the type otherwise, as in `size_t i = 0;` and `Point p = { 1, 2 };`. A test can use either.
 
 ## Documentation

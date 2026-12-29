@@ -3,7 +3,11 @@ module type Shape {
     type Count;
     type Point = struct { int x; int y; };
     type Colour = enum { RED, GREEN = 5 };
-    type Line = struct { Point[2] ends; Line*? next; struct { Colour colour; } style; };
+    type Line = struct {
+        Point[2] ends;
+        Line*? next;
+        struct { Colour colour; } style;
+    };
     type Figure = enum union { Point dot; Line* line; void none; };
     int made;
     int sum(Point p);
@@ -15,4 +19,9 @@ module type Shape {
     int area(Figure figure);
 }
 module s : Shape = shape;
-module again : { type Count; int made; Count* count(); void add(Count* c, int more); } = s;
+module again : {
+    type Count;
+    int made;
+    Count* count();
+    void add(Count* c, int more);
+} = s;

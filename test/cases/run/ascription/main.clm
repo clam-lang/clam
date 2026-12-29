@@ -3,9 +3,16 @@ module user = #include "user";
 module shape = #include "shape";
 module stdio = #include "<stdio.h>";
 module s = seen::s;
-module io : { type FILE; int puts(const char*? text); extern int putchar(int c); } = stdio;
+module io : {
+    type FILE;
+    int puts(const char*? text);
+    extern int putchar(int c);
+} = stdio;
 module same : shape::Shapes<Point = shape::Point> = shape;
-module type WithModule { module inner = #include "shape"; int made; }
+module type WithModule {
+    module inner = #include "shape";
+    int made;
+}
 
 using s::Colour;
 using s::RED;
