@@ -135,6 +135,8 @@ Each operator between two operands has a level. A higher one binds tighter. The 
 | 2 | `?:` | right |
 | 1 | an assignment, which is reported in an expression | |
 
+The table is in [lib/infix](../../lib/infix/infix.mli), as the formatter needs it too.
+
 `Expr.expr_at st level` reads an operand, and then every operator after it whose level is `level` or higher. The right side of an operator that groups to the left is read one level higher. For `a + b * c - d`:
 
 ```
