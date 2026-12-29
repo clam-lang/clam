@@ -664,7 +664,21 @@ let result t node =
   without_enum t node;
   Ty.drop_outer_restrict (any t node ~name:None |> not_function t node).ty
 
-let definition t ~name node = any t node ~name:(Some name)
+(* The parser has reported a qualifier of the whole type, as in
+   `type Key = const int;`. It is left out, so that `Key` is an `int` and no use
+   of it is reported too. The qualifier of an array is that of its elements. *)
+let rec without_qualifiers = function
+  | Ty_qualified { ty; _ } -> without_qualifiers ty
+  | Ty_array ({ elem; _ } as array) ->
+      Ty_array { array with elem = without_qualifiers elem }
+  | (Ty_specifier _ | Ty_pointer _ | Ty_optional _ | Ty_slice _ | Ty_function _)
+    as ty ->
+      ty
+
+let definition t ~name node =
+  Type.structure node
+  |> Option.fold ~none:(Ty.mutable_ Error) ~some:(fun ty ->
+      structure t node ~name:(Some name) (without_qualifiers ty))
 
 let definition_of_abstract t ~name node =
   definition t ~name node |> object_ t node

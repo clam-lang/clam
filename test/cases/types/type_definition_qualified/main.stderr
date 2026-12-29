@@ -1,0 +1,10 @@
+error: a type definition cannot be `const`
+    ┌─ a.clm:1:10
+  1 │  type K = const int;
+    │           ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
+error: a type definition cannot be `const`
+    ┌─ main.clm:1:10
+  1 │  type K = const int;
+    │           ^^^^^ qualifies the type itself
+    = help: write `const` where the type is used instead
