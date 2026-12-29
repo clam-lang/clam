@@ -1,0 +1,8 @@
+error: `elem` is used before it is declared
+    ┌─ functor_name_below.clm:7:16
+  7 │      module x = elem;
+    │                 ^^^^ used before its declaration
+  8 │      module elem = other;
+    │             ---- `elem` declared here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the declaration of `elem` above this

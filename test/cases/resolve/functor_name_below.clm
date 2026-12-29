@@ -1,0 +1,10 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord, other : Ord) {
+    module x = elem;
+    module elem = other;
+    module again = elem;
+}

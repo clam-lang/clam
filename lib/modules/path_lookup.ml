@@ -241,9 +241,6 @@ let module_types =
 let has_name namespace name m =
   namespace.declared name m || namespace.named name m.used
 
-let rec is_name namespace name m =
-  has_name namespace name m || Option.exists (is_name namespace name) m.around
-
 (* A module that was reported could have had any name. *)
 let opens_name namespace name m =
   List.exists
@@ -273,7 +270,7 @@ let rec declared_below namespace (token : Token.t) name
     ~(first_named : First_named.t) m =
   match Names.find_opt name (namespace.first_named first_named) with
   | Some (declared : Source.Span.t) ->
-      if declared.start > token.span.start && not (is_name namespace name m)
+      if declared.start > token.span.start && not (has_name namespace name m)
       then Some (used_before_declared name token.span ~declared)
       else None
   | None when has_name namespace name m || opens_name namespace name m -> None
