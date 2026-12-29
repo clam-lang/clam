@@ -291,11 +291,13 @@ int main() {
 A path in one file sees only what is above it. But two files can each name a module of the other. Say `a.clm` has `module s = b::t;`, and `b.clm` has `module t = a::s;`. Neither file is wrong alone, and only `Lookup` sees both. It keeps the names that led to where it is, and stops when it comes to one of them again:
 
 ```
-error: module `b::t` is defined as itself
+error: module `a::s` is defined as itself
     = in a.clm
 ```
 
 The modules of the file that is compiled are all followed first. So this is an error also if nothing uses them.
+
+The types of modules can go round without the modules doing so, as when `a::s::Q` is a `b::t::Q*` and `b::t::Q` is `a::s::Q`. Then the error is about the type. In a circle of modules that only have types, it is about the type too, as `Lookup` can't tell the two apart.
 
 If all of the circle can be seen from the file that is compiled, `Modules` has reported it before ([modules.md](modules.md)).
 

@@ -574,14 +574,20 @@ let realized_by_implementation st id =
       if has_errors st then None else Some (Lower.realized types)
   | Some _ | None -> None
 
-let not_monomorphised st parsed : Mono.error -> unit = function
-  | Defined_as_itself (id, path) ->
-      let name = String.concat "::" (Module_id.name id :: path) in
-      add_diagnostics st parsed
-        [
-          Source.Diagnostic.file_error
-            (Format.asprintf "module `%s` is defined as itself" name);
-        ]
+let not_monomorphised st parsed : Mono.error -> unit =
+  let defined_as_itself what id path =
+    let name = String.concat "::" (Module_id.name id :: path) in
+    add_diagnostics st parsed
+      [
+        Source.Diagnostic.file_error
+          (Format.asprintf "%s `%s` is defined as itself" what name);
+      ]
+  in
+  function
+  | Defined_as_itself (id, path) -> defined_as_itself "module" id path
+  | Type_defined_as_itself symbol ->
+      defined_as_itself "type" (Symbol.module_id symbol)
+        (Symbol.Owner.path (Symbol.owner symbol) @ [ Symbol.name symbol ])
   | Not_available _ when has_errors st -> ()
   | Not_available id ->
       let name = Module_id.name id in

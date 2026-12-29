@@ -1,0 +1,11 @@
+// A struct can have a pointer to itself, also by the name that `lib` has for it.
+module lib = #include "lib";
+type T = struct { lib::s::T*? next; };
+
+int length(T* first) {
+    int count = 1;
+    if (first.next != nullptr) {
+        count = 2;
+    }
+    return count;
+}

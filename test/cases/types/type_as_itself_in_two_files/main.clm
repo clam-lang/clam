@@ -1,0 +1,5 @@
+module lib = #include "lib";
+int main() {
+    lib::s::Q*? q = nullptr;
+    return q == nullptr ? 0 : 1;
+}

@@ -1,0 +1,3 @@
+module type Pointer { type Q; }
+
+module s : Pointer;

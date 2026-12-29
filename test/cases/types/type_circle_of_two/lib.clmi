@@ -1,0 +1,7 @@
+module type Pointer {
+    type Q;
+    type R;
+    type Into;
+}
+
+module s : Pointer;

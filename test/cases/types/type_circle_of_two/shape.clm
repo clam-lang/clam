@@ -1,0 +1,4 @@
+module lib = #include "lib";
+type Q = lib::s::R*;
+type R = lib::s::Q*;
+type Into = lib::s::Q*;

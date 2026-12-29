@@ -19,6 +19,7 @@ type t
 
 type error =
   | Defined_as_itself of Symbol.Module_id.t * string list
+  | Type_defined_as_itself of Symbol.t
   | Not_available of Symbol.Module_id.t
 
 exception Failed of error

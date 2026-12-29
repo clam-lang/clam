@@ -106,6 +106,11 @@ let type_as_itself ~label span =
 
 let defined_as_itself = type_as_itself ~label:"refers to the type being defined"
 
+let leads_back_to_itself symbol =
+  type_as_itself
+    ~label:
+      (Format.asprintf "its `%s` leads back to itself" (Symbol.name symbol))
+
 (* Types *)
 
 (** What a definition is to the module's interface. *)
@@ -186,7 +191,8 @@ let declares names symbol =
   Modules.symbol_in names symbol |> Option.exists (Symbol.equal symbol)
 
 (* The type that [symbol] stands for, whose definition is read now if it is
-   [Waiting]. See {!progress}. [cyclic] is called if it is [Being_defined]. *)
+   [Waiting]. See {!progress}. If it is [Being_defined], [cyclic] is called with it.
+   It leads back to itself, which the type that was asked for first may not. *)
 let rec type_of types ~cyclic symbol =
   match Symbol.Map.find_opt symbol types.progress with
   | Some (Defined slot) -> slot
@@ -195,7 +201,7 @@ let rec type_of types ~cyclic symbol =
       let slot = define types ~cyclic symbol definition in
       set types symbol (Defined slot);
       slot
-  | Some Being_defined -> cyclic ()
+  | Some Being_defined -> cyclic symbol
   | None -> failwith "a type with no definition"
 
 (* Puts what this file defines in the types that its interface gave: an abstract
@@ -295,7 +301,7 @@ let type_found types path found =
       Diagnostics.report types.diagnostics diagnostic;
       unknown
   | Ok (Some ({ kind = Type; symbol; _ } : Modules.entity)), Some span ->
-      let cyclic () =
+      let cyclic _ =
         Diagnostics.report types.diagnostics (defined_as_itself span);
         unknown
       in
@@ -350,7 +356,7 @@ let give_up_undefined types =
       | (Defined _ | Waiting _ | Being_defined) as progress -> progress)
 
 (* For [~cyclic] when no definition is being read. *)
-let not_cyclic () = failwith "a definition that is still being read"
+let not_cyclic _ = failwith "a definition that is still being read"
 let settled types = type_of types ~cyclic:not_cyclic
 
 (* Reads the definitions that nothing has asked for. *)
@@ -650,17 +656,41 @@ let define_as_real types matched =
      lib.clm      module shape = #include "shape";
                   module s = shape;                 `s::Q` is an `s::Q*` *)
 let check_real_types (types : types) ({ at; _ } as matched) =
-  let check symbol =
-    let cyclic () =
-      let label =
-        Format.asprintf "its `%s` leads back to itself" (Symbol.name symbol)
-      in
-      Diagnostics.report types.diagnostics (type_as_itself ~label at);
-      Ty.mutable_ Error
-    in
-    ignore (type_of types ~cyclic symbol)
+  let cyclic symbol =
+    Diagnostics.report types.diagnostics (leads_back_to_itself symbol at);
+    Ty.mutable_ Error
   in
-  types_in matched |> List.iter (fun (symbol, _) -> check symbol)
+  types_in matched
+  |> List.iter (fun (symbol, _) -> ignore (type_of types ~cyclic symbol))
+
+(* A `module s : Pointer = shape;` keeps to itself what `s::Q` is, so a type that
+   leads back to itself through one is found only once the two are compared:
+
+     lib.clmi     module s : { type Q; };
+     shape.clm    type Q = lib::s::Q*;
+     lib.clm      module s : Pointer = shape;       `s::Q` is an `s::Q*`
+
+   A circle of several types, or through several modules, is one error. *)
+let check_realized (types : types) { type_of; _ } matched =
+  let reported = ref Symbol.Set.empty in
+  let rec follow ~first ~at ~seen symbol =
+    match Symbol.Map.find_opt symbol type_of with
+    | None -> Ty.mutable_ (Abstract symbol)
+    | Some _ when Symbol.Set.mem symbol seen ->
+        if Symbol.equal symbol first && not (Symbol.Set.mem first !reported)
+        then (
+          reported := Symbol.Set.union seen !reported;
+          Diagnostics.report types.diagnostics (leads_back_to_itself first at));
+        Ty.mutable_ Error
+    | Some slot ->
+        let abstract = follow ~first ~at ~seen:(Symbol.Set.add symbol seen) in
+        Ty.substitute { abstract; body = Fun.id } slot
+  in
+  matched
+  |> List.iter (fun ({ at; _ } as matched) ->
+      types_in matched
+      |> List.iter (fun (first, _) ->
+          ignore (follow ~first ~at ~seen:Symbol.Set.empty first)))
 
 let instance_of ?(given = []) ({ base; result; at } : Modules.instantiated)
     within =
@@ -946,6 +976,8 @@ let as_declared (types : types) declared (names : Matching.names) :
      check_shared              arrays in what is shared with C, which can be in
        |                       a member
      match_all                 each `module m : S = a;` is compared with `a`
+       |
+     check_realized            a type that is defined as itself through one
 
    What the interface has given is there from the start, as if it had been read
    by this. At the end only what belongs to the module is kept, and an abstract
@@ -1058,6 +1090,7 @@ let read target module_ origin ~declared ~included ~constant file =
     match_all types (known ()) (defined @ matched)
     |> union_realized (substitute_realized real declared.realized)
   in
+  check_realized types realized matched;
   let is_own = Symbol.Module_id.equal (Modules.id module_) in
   let types =
     types.progress
