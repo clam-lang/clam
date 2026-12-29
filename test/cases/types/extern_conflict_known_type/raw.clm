@@ -1,0 +1,2 @@
+extern long time(long* now);
+extern int first(int* n);

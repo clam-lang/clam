@@ -1,0 +1,5 @@
+(library
+ (name externs)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source symbol ty interface))

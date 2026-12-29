@@ -1211,6 +1211,76 @@ A module cannot include itself, as in OCaml. It has all of its names already.
 
 The alternative was that every circle of includes is an error. Then `Point` would have to move to a third file.
 
+#### Two modules can declare one C symbol, with one type
+
+C has one `abs` for the whole program. So a module that sees two `extern` declarations of it must find one type in them:
+
+```c
+// a.clm
+extern int abs(int n);
+```
+```c
+// b.clm
+extern long abs(long n);       // wrong, but nothing in this file says so
+```
+```c
+// main.clm
+module a = #include "a";
+module b = #include "b";       // error: `abs` is declared `extern` with different types
+
+int main() {
+    return 0;
+}
+```
+
+```
+error: `abs` is declared `extern` with different types
+  2 │  module b = #include "b";       // error: `abs` is declared `extern` with different types
+    │             ^^^^^^^^^^^^ `b` declares it as `long(long)`
+    = note: `a` declares it as `int(int)`
+```
+
+- It is an error also if `main` uses neither. One of the two is wrong, and a call of it is undefined behaviour in C.
+- A module sees what it declares itself, and what it can reach through its includes. If `main` includes `c`, which includes `a` and `b`, the error is in `c` only.
+- If `c.clm` includes `b` and `c.clmi` does not, `main` can include `a` and `c` with no error. Nothing that is compiled by itself sees both then.
+- Two structs of two modules are two types, also with the same members. An `extern` function that takes one has to be declared in one module, or with a struct that both include.
+
+A type that is abstract to the module can be any type, so a difference in one is no error:
+
+```c
+// lib.clmi
+type Time;
+Time* start();
+extern long time(Time* now);
+```
+```c
+// lib.clm
+type Time = long;
+Time kept = 0;
+
+Time* start() {
+    return &kept;
+}
+```
+```c
+// raw.clm
+extern long time(long* now);
+```
+```c
+// main.clm
+module lib = #include "lib";
+module raw = #include "raw";
+
+int main() {
+    long now = 0;
+    return lib::time(lib::start()) <= raw::time(&now) ? 0 : 1;
+}
+```
+
+`main` can't know that `Time` is a `long`. An error would tell it something about `lib` that `lib.clmi` hides. If `lib.clm` includes `raw`, it does know, and has the error if `Time` is an `int`.
+
+The alternative was to report only a use of both. Then a wrong declaration would stay hidden until some module uses the other one, and the error would be in that module.
+
 ### `using`
 
 `using` lets a module's names be written without their path:

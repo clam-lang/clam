@@ -29,9 +29,10 @@ let within pp part f =
   | exception Disagrees reason ->
       raise (Found (Format.asprintf "%s in `%a`" reason pp part))
 
-(* The first import of each. What is from a header has none: a variable has its
+(* The first import of each, and for a C symbol all of them: two modules can
+   declare it with types that only C sees a difference in. What is from a header has none: a variable has its
    slot with it, and a function its signature in the constant that points to it. *)
-type imports = { native : import Symbol.Map.t; c : import String.Map.t }
+type imports = { native : import Symbol.Map.t; c : import list String.Map.t }
 
 module Indices = Map.Make (Int)
 
@@ -211,39 +212,48 @@ let iter_pairs ~what f expected found =
 
 (* Globals *)
 
-(* From the right, so that the first import of a name replaces the others. *)
+(* From the right, so that the first import of a name replaces the others, or is
+   before them. *)
 let by_global imports =
   let add import ({ native; c } as others) =
-    match import with
-    | Import_function (global, _) | Import_variable (global, _) -> (
-        match global with
-        | Native symbol ->
-            { others with native = Symbol.Map.add symbol import native }
-        | C_symbol name -> { others with c = String.Map.add name import c }
-        | Header_function _ | Header_variable _ | Header_macro _ -> others)
+    match Core_type.imported import with
+    | Native symbol ->
+        { others with native = Symbol.Map.add symbol import native }
+    | C_symbol name ->
+        let add_first found = Some (import :: Option.value ~default:[] found) in
+        { others with c = String.Map.update name add_first c }
+    | Header_function _ | Header_variable _ | Header_macro _ -> others
   in
   List.fold_right add imports
     { native = Symbol.Map.empty; c = String.Map.empty }
 
-let import_of { imports = { native; c }; _ } = function
+(* The import that declares what is used as [used] says, or else another one of
+   the same function or variable. *)
+let import_of { imports = { native; c }; _ } used =
+  match Core_type.imported used with
   | Native symbol -> Symbol.Map.find_opt symbol native
-  | C_symbol name -> String.Map.find_opt name c
+  | C_symbol name -> (
+      let imports = String.Map.find_opt name c |> Option.value ~default:[] in
+      match (List.find_opt (( = ) used) imports, imports) with
+      | Some import, _ | None, import :: _ -> Some import
+      | None, [] -> None)
   | Header_function _ | Header_variable _ | Header_macro _ -> None
 
-let variable_slot env global =
+let expect_variable env global slot =
   match global with
-  | Header_variable { slot; _ } -> slot
+  | Header_variable { slot = declared; _ } -> expect_slot declared slot
   | Header_function _ -> disagrees "a function is not a variable"
   | Header_macro _ -> disagrees "a macro is not a variable"
   | Native _ | C_symbol _ -> (
-      match import_of env global with
-      | Some (Import_variable (_, slot)) -> slot
+      match import_of env (Import_variable (global, slot)) with
+      | Some (Import_variable (_, declared)) -> expect_slot declared slot
       | Some (Import_function _) | None ->
           disagrees "a variable that is not imported")
 
-let function_signature env global =
-  match import_of env global with
-  | Some (Import_function (_, signature)) -> signature
+let expect_function env global signature =
+  match import_of env (Import_function (global, signature)) with
+  | Some (Import_function (_, declared)) ->
+      expect (Function_pointer declared) (Function_pointer signature)
   | Some (Import_variable _) | None ->
       disagrees "a function that is not imported"
 
@@ -313,7 +323,7 @@ let projection env outer = function
 
 let root env = function
   | Local local -> expect_set env local
-  | Global { global; slot } -> expect_slot (variable_slot env global) slot
+  | Global { global; slot } -> expect_variable env global slot
 
 let projected env outer projections : slot =
   let step outer next =
@@ -349,9 +359,7 @@ let constant env = function
   | Integer_value _ | Floating_value _ | Bool_value _ | Text _ -> ()
   | Align_of ty -> expect_value ty
   | Function { global = (Native _ | C_symbol _) as global; signature } ->
-      expect
-        (Function_pointer (function_signature env global))
-        (Function_pointer signature)
+      expect_function env global signature
   | Function { global = Header_function { param_types_in_c; _ }; signature } ->
       expect_same_length ~what:"parameters" signature.params param_types_in_c
   | Function { global = Header_variable _; _ } ->
@@ -477,7 +485,7 @@ let rec static env (e : static) : ty =
 
 and static_root env = function
   | Variable { global; slot } ->
-      expect_slot (variable_slot env global) slot;
+      expect_variable env global slot;
       slot
   | Variable_at pointer ->
       let pointer = static env pointer in
@@ -745,7 +753,7 @@ and scope env body =
    other module calls it with those. *)
 let function_ env ({ symbol; params; result; body; _ } : fn) =
   let types = List.map parameter params in
-  (match import_of env (Native symbol) with
+  (match Symbol.Map.find_opt symbol env.imports.native with
   | Some (Import_function (_, signature)) ->
       arguments signature.params types ~extra:Not_allowed;
       expect signature.result result
@@ -754,7 +762,7 @@ let function_ env ({ symbol; params; result; body; _ } : fn) =
   ignore (stmts env body)
 
 let variable env ({ symbol; slot; value; _ } : variable) =
-  expect_slot (variable_slot env (Native symbol)) slot;
+  expect_variable env (Native symbol) slot;
   expect (Core_type.drop_outer_restrict slot.ty) (static env value)
 
 (* Puts the name of the function or variable in front of the error, as `f#0`. *)

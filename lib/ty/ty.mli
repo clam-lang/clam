@@ -417,6 +417,25 @@ val slots_agree_with :
 val signatures_agree_with :
   same_body:(Body_id.t -> Body_id.t -> bool) -> signature -> signature -> bool
 
+val slots_can_agree :
+  same_body:(Body_id.t -> Body_id.t -> bool) -> slot -> slot -> bool
+(** [slots_can_agree ~same_body a b] is whether [a] and [b] can be one type in
+    the whole program, as far as one module knows. An abstract type can be any
+    type, as only its own module knows its definition:
+
+    {v
+    a               b               agree     can agree
+    lib::Handle*    int*            false     true, if Handle is an int
+    lib::Handle*    long            false     false
+    v}
+
+    [same_body] is as for {!slots_agree_with}. *)
+
+val signatures_can_agree :
+  same_body:(Body_id.t -> Body_id.t -> bool) -> signature -> signature -> bool
+(** [signatures_can_agree ~same_body a b] is whether [a] and [b] can take and
+    return the same types, in the way of {!slots_can_agree}. *)
+
 val is_assignable : structs -> slot -> bool
 (** [is_assignable structs slot] is whether nothing in [slot] is `const`:
     neither the place, nor a member however deep in it.

@@ -1,0 +1,11 @@
+import lib::Time* start();
+import long extern::time(lib::Time*);
+import long extern::time(long*);
+
+long both(long* now) {
+  lib::Time* %1 = start();
+  long %2 = extern::time(%1);
+  long %3 = extern::time(now);
+  long %4 = %2 - %3;
+  return %4;
+}

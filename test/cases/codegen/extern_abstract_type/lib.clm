@@ -1,0 +1,4 @@
+type Time = long;
+Time kept = 0;
+
+Time* start() { return &kept; }

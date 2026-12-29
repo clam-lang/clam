@@ -1,0 +1,40 @@
+error: `atoi` is declared `extern` with different types
+    ┌─ reported.clm:2:12
+  2 │  module d = #include "d";
+    │             ^^^^^^^^^^^^ `d` declares it as `long(const char*)`
+    = note: `c` declares it as `int(const char*)`
+error: `abs` is declared `extern` with different types
+    ┌─ main.clm:2:12
+  2 │  module b = #include "b";
+    │             ^^^^^^^^^^^^ `b` declares it as `long(long)`
+    = note: `a` declares it as `int(int)`
+error: `limit` is declared `extern` with different types
+    ┌─ main.clm:2:12
+  2 │  module b = #include "b";
+    │             ^^^^^^^^^^^^ `b` declares it as `const int`
+    = note: `a` declares it as `int`
+error: `move` is declared `extern` with different types
+    ┌─ main.clm:2:12
+  2 │  module b = #include "b";
+    │             ^^^^^^^^^^^^ `b` declares it as `int(b::Point*)`
+    = note: `a` declares it as `int(a::Point*)`
+error: `shape` is declared `extern` with different types
+    ┌─ main.clm:2:12
+  2 │  module b = #include "b";
+    │             ^^^^^^^^^^^^ `b` declares it as `int(int)`
+    = note: `a` declares it as `int`
+error: `labs` is declared `extern` with different types
+    ┌─ main.clm:9:12
+  9 │  extern int labs(int n);
+    │             ^^^^ `main` declares it as `int(int)`
+    = note: `a` declares it as `long(long)`
+error: `abs` is declared `extern` with different types
+    ┌─ main.clm:20:21
+ 20 │      extern unsigned abs(unsigned n);
+    │                      ^^^ `main` declares it as `unsigned int(unsigned int)`
+    = note: `a` declares it as `int(int)`
+error: `same` is declared `extern` with different types
+    ┌─ main.clm:21:16
+ 21 │      extern int same(elem::Key* key);
+    │                 ^^^^ `main` declares it as `int(Key*)`
+    = note: `a` declares it as `int`

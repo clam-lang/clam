@@ -1,0 +1,19 @@
+module lib = #include "lib";
+module raw = #include "raw";
+
+module type Clock {
+    type Time;
+    Time* start();
+    long time(Time* now);
+}
+module clock : Clock = lib;
+
+int main() {
+    long now = 0;
+    auto chosen = &raw::time;
+    auto a = lib::time(lib::start());
+    auto b = raw::time(&now);
+    auto c = chosen(&now);
+    auto d = clock::time(clock::start());
+    return a > 0 && b >= a && c >= b && d >= c ? 0 : 1;
+}

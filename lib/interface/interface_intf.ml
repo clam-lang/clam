@@ -105,6 +105,9 @@ module Types = struct
     included : t;
         (** what the modules that it includes declare, with the file's own
             definitions in it *)
+    externs : (Symbol.t * Source.Span.t) list;
+        (** the names that the file itself declares `extern`, and where. Those
+            in a module type are left out, as they declare nothing of C's. *)
   }
   (** What {!S.read} finds. *)
 end

@@ -1,0 +1,6 @@
+module raw = #include "raw";
+
+// The interface does not say that these are not a `long` and an `int`.
+type Time;
+extern long time(Time* now);
+extern int second(Time* n);

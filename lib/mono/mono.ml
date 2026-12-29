@@ -68,9 +68,6 @@ let used_adts t ~seen =
   in
   Body_id.Set.fold add t.adts_used Body_id.Map.empty
 
-let global_of_import = function
-  | Import_function (global, _) | Import_variable (global, _) -> global
-
 (* The declarations that are still needed. Of `shape`, from which both `s` and
    `t` are made, and a `puts` of a header:
 
@@ -79,11 +76,12 @@ let global_of_import = function
      import shape::sum           shape::sum       there already
      import s::puts              header::puts     the header declares it
 
-   A [C_symbol] can be there twice, which C allows. Two modules that declare the
-   same `extern` function give that without [Mono] too. *)
+   A [C_symbol] can be there twice, and with two types if one of them has an
+   abstract type in it. Two modules that declare the same `extern` function give
+   that without [Mono] too, and the C backend names them. *)
 let imports t imports =
   let add (declared, imports) import =
-    match global_of_import import with
+    match Core_type.imported import with
     | Native symbol when Symbol.Set.mem symbol declared -> (declared, imports)
     | Native symbol -> (Symbol.Set.add symbol declared, import :: imports)
     | C_symbol _ -> (declared, import :: imports)
@@ -97,7 +95,7 @@ let imports t imports =
   List.rev imports
 
 let header t import =
-  match global_of_import import with
+  match Core_type.imported import with
   | Native symbol ->
       let _, header = Lookup.global t.lookup symbol in
       header

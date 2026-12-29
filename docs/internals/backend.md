@@ -144,6 +144,19 @@ in `names.clm` gives these names:
 - `a8998c31` is a hash of the path of the module's file, without its extension. It tells apart two modules whose files have one name. The path is from the directory that `clamc` runs in, which is the root of the project when `clam` runs it. So the C is the same in every checkout. All modules of a program have to be compiled from one directory, or the names of one are not those that another uses.
 - What the program declares `extern` is linked to its symbol by an `__asm__` label: `extern int clam_extern_abs(int) CLAM_SYMBOL("abs");`. It can't have the name `abs` in the C, as a header in the same file can declare that too.
 
+### A C symbol with two types has two names
+
+`lib.clmi` declares `extern long time(Time* now);` with an abstract `Time`, and `raw.clm` declares `extern long time(long* now);`. A module that includes both does not know whether they agree, so this is no error (`DESIGN.md`, "Two modules can declare one C symbol, with one type"). To C they are two types, which it does not accept for one name:
+
+```c
+extern long clam_extern_time(struct clam_lib_e8acc63b_Time*) CLAM_SYMBOL("time");
+extern long clam_extern_2_time(long*) CLAM_SYMBOL("time");
+```
+
+- Both are linked to `time`. The number counts the types in the order of the imports, and the first has none, so most programs never show it.
+- In Core both are `extern::time`. Each use has its type with it, and `Tags.extern_name` finds the name from that. `Core_check` finds the import in the same way.
+- The alternative was one declaration, and a cast of its address at each use. To call a function as one of another type is undefined behaviour in C.
+
 ### Two structs with one name have a number
 
 A function can declare a struct, so a module can have several with one name:

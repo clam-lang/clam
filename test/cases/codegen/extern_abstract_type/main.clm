@@ -1,0 +1,4 @@
+module lib = #include "lib";
+module raw = #include "raw";
+
+long both(long* now) { return lib::time(lib::start()) - raw::time(now); }

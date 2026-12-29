@@ -1,0 +1,24 @@
+module a = #include "a";
+module b = #include "b";
+
+// `atoi` differs too, which is an error in `reported` and not again here.
+module reported = #include "reported";
+module c = #include "c";
+module d = #include "d";
+
+extern int labs(int n);
+extern int same;
+
+module type Ord {
+    type Key;
+
+    // This declares nothing by itself.
+    extern bool same(Key* a, Key* b);
+}
+
+module sorted(elem : Ord) {
+    extern unsigned abs(unsigned n);
+    extern int same(elem::Key* key);
+}
+
+int main() { return 0; }
