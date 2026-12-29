@@ -1,0 +1,22 @@
+module agrees = #include "agrees";
+module differs = #include "differs";
+
+module type Outer {
+    type T;
+    int read(T* t);
+
+    module type In { T* get(); }
+
+    module type Wrap { module type Alias = In; }
+}
+
+module user(o : Outer, w : o::Wrap, d : w::Alias, i : o::In) {
+    int go() { return o::read(d::get()) + o::read(i::get()); }
+}
+
+module two(a : Outer, b : Outer, w : a::Wrap, d : w::Alias) {
+    int go() { return b::read(d::get()); }
+}
+
+module x : Outer = agrees;
+module y : Outer = differs;

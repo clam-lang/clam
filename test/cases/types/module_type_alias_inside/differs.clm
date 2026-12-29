@@ -1,0 +1,9 @@
+type T = int;
+
+int read(T* t) { return *t; }
+
+module type In { int* get(); }
+
+module type Other { long* get(); }
+
+module type Wrap { module type Alias = Other; }

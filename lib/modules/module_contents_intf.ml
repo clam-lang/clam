@@ -87,12 +87,12 @@ module Representation = struct
     undefined_modules : String.Set.t;
         (** those that the interface declares by their module type *)
     module_types : t entry Names.t;
-    own_module_types : String.Set.t;
-        (** those that are made in it, and can use what it declares. The others
-            are names for one from outside. *)
     tags : tag Names.t;
     unusable_macros : unusable_macro Names.t;
     used : used;  (** by its own file, and not seen by other modules *)
+    first_index : int;
+        (** What is made in it has the indices from here to [next_index], also
+            in a module type inside it. *)
     next_index : int;
     bodies : bodies;
     around : t option;  (** what a module type sees *)
