@@ -11,6 +11,17 @@
     [text] is ["(3 + 4)"] there. A probe with an error in it is an answer too:
     the macro cannot be used in that way. *)
 
+(** {1 What a name is} *)
+
+val value_name : int -> string
+(** [value_name i] is the name of the {!value_probe} with number [i]. *)
+
+val value_probe : int -> string -> string
+(** [value_probe i name] asks for the type and the value of [name], and whether
+    it is an expression at all:
+
+    {v void clam_value_0(void) { __auto_type clam_value = (LIMIT); } v} *)
+
 (** {1 What a macro expands to} *)
 
 val text_macros : string

@@ -1,0 +1,14 @@
+module b = #include "b.h";
+module a = #include("a.h", "<stdlib.h>");
+module c = #include "<string.h>";
+
+int main() {
+    struct a::node last = {};
+    struct a::node node = {};
+    node.next = &last;
+    a::puts(c"one");
+    b::puts(c"two");
+    if (a::length(&node) != 2) return 1;
+    if (a::abs(-2) + b::abs(-3) != 5) return 2;
+    return b::strlen(c"abc") == c::strlen(c"xyz") ? 0 : 3;
+}

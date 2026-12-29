@@ -63,10 +63,10 @@ It is read as if it were in the directory of `main.clm`, so that clang finds `po
 `LIMIT` is only a word that is replaced by a text, and has no type. So clang reads the header a second time, with some lines after it that use the macro. This is the first of them:
 
 ```c
-void clam_value_0(void) { __auto_type value = (LIMIT); }
+void clam_value_0(void) { __auto_type clam_value = (LIMIT); }
 ```
 
-Clang gives `value` the type `int` and works out that it is 7. "How a macro gets a type", below, has the other lines.
+Clang gives `clam_value` the type `int` and works out that it is 7. "How a macro gets a type", below, has the other lines.
 
 ### 4. Make the module
 
@@ -236,14 +236,14 @@ static int tick(void) { return ++ticks; }
 The first probe declares a variable whose type is that of its initializer:
 
 ```c
-void clam_value_0(void) { __auto_type value = (TICK); }
+void clam_value_0(void) { __auto_type clam_value = (TICK); }
 ```
 
-This is clang's tree for it. The statements around `value`, the conversions, the second pair of parentheses and the name below `CallExpr` are left out:
+This is clang's tree for it. The statements around `clam_value`, the conversions, the second pair of parentheses and the name below `CallExpr` are left out:
 
 ```
 FunctionDecl 'clam_value_0'
-  VarDecl 'value'  type 'int'
+  VarDecl 'clam_value'  type 'int'
     ParenExpr
       BinaryOperator ','
         CallExpr 'tick'  type 'int'
@@ -257,7 +257,7 @@ The value is not enough. Clang folds what it can, and to fold `a, b` it needs on
 The second probe asks whether C takes the macro for a constant, which the initializer of a `static` variable must be:
 
 ```c
-void clam_constant_0(void) { static __auto_type value = (TICK); }
+void clam_constant_0(void) { static __auto_type clam_value = (TICK); }
 ```
 
 ```
@@ -270,8 +270,8 @@ There is no such error for `SUM`. So `SUM` is the constant 3, and `TICK` is an e
 
 | Probe, for a macro `M` | What it tells |
 |---|---|
-| `void clam_value_0(void) { __auto_type value = (M); }` | valid: it is an expression. The type and the value are those of `value`. |
-| `void clam_constant_0(void) { static __auto_type value = (M); }` | valid: its value can be used in place of it |
+| `void clam_value_0(void) { __auto_type clam_value = (M); }` | valid: it is an expression. The type and the value are those of `clam_value`. |
+| `void clam_constant_0(void) { static __auto_type clam_value = (M); }` | valid: its value can be used in place of it |
 | `void clam_null_0(void) { _Generic(1 ? (M) : (int*)0, int*: 0); }` | valid, and it is a `void*` or a `nullptr_t`: it is a null pointer constant |
 | `typeof((M))* clam_place_0(void) { return &(M); }` | valid: it has an address, as `errno` does |
 | `typeof(((void)0, (M))) clam_result_0(void) { return (M); }` | valid: a function can return its value |
@@ -411,26 +411,42 @@ The checker has an `Expression` be a call, or for a place what the pointer from 
 - It takes the address of a place, a `Header_variable`, once. That can have an effect, as `where()` can above, so `can_write` in `core_build.ml` counts it as one.
 - A `_Thread_local` variable is an `Expression` too, since its address is not a constant.
 
-In the C, an `Expression` is written as the macro's name. Its expansion is kept only to compare it, and so is where the `static` functions and variables in it are defined (`C_include.meaning`).
+In the C, an `Expression` is written as the macro's name.
 
 ### Headers that are fine alone can conflict
 
 Each import is read alone, but a module becomes one C file, where all of them meet. When a module uses more than one import, `C_headers.check_compatible` reads their headers together. These are errors of the module:
 
 - an error that clang finds there
-- a `static` function or variable that is then defined in another place, or that then means something else
-- a macro that then has another expansion, or that uses such a `static`
+- a name that then means something else
 
-The second kind of `static` is one whose body has a macro that a header before it defines too. After `#define SIZE 7`, this is `return 7;` and not `return 4;`:
+For the second, `Header_conflicts` (`lib/c_headers/header_conflicts.ml`) also reads the headers of each import by themselves once more. Both times a value probe of each name that the module uses comes after them. Our C names what it uses in the same way, so what clang finds for the probe is what the C gets:
+
+```c
+void clam_value_0(void) { __auto_type clam_value = (fill); }
+```
+
+Then it compares the two probes, with all that they use. Take a `room.h` that comes after a header with `#define SIZE 7`:
 
 ```c
 #ifndef SIZE
 #define SIZE 4
 #endif
-static int room(void) { return SIZE; }
+struct room { int cells[SIZE]; };
+int fill(struct room* room);
+static int area(void) { return SIZE; }
+#define AREA (area() + 1)
 ```
 
-`Header_conflicts` (`lib/c_headers/header_conflicts.ml`) does this. To find the second kind, `changed` reads the headers of the import once more by themselves, and only if such a `static` is used. `same_definitions` compares the two definitions as clang prints them from its tree (`Clang.source`), where every macro is replaced. Then it compares each `static` and each type that they use. A struct that the header only declares is left out, as another header can complete it.
+| name | what is compared | alone | together |
+|---|---|---|---|
+| `fill` | its type, and the members of each struct in that | `int cells[4]` | `int cells[7]` |
+| `area` | the text of its body with every macro replaced (`Clang.source`), and what that uses | `return 4;` | `return 7;` |
+| `AREA` | the same, for the probe itself | uses the first `area` | uses the second |
+
+Without this, a module would make a `struct room` with 4 cells, and `fill` would write 7.
+
+Types are compared by their structure (`type_parts`) and not by their text, as two headers can declare one function with other names for the same types. A struct that the header only declares is left out, as another header can complete it.
 
 What a header defines as `static` is a symbol for each list of headers, as its meaning can differ from one list to the next.
 

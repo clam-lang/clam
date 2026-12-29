@@ -47,33 +47,18 @@ val include_all : root:Path.t -> t list -> string
     `/home/me/project` here. The macros are defined once, as every import of a
     program has the same ones. *)
 
+val equal : t -> t -> bool
+
 type entity = {
   headers : t;  (** what has to be included for it *)
   name : string;  (** of a function, a variable or a macro *)
   params : string list;
       (** the types of a function's parameters, as C writes them, and empty for
           anything else *)
-  meaning : meaning;
 }
 (** Something of a header that the C of a module names. *)
 
-(** What the name has to mean in the C file that uses it.
-
-    Each import is read alone, and a C file can include several. So this is what
-    {!C_headers.check_compatible} compares. *)
-and meaning =
-  | One_in_program
-      (** a function or variable that is not `static`. The linker sees to it
-          that there is only one. *)
-  | Static_at of place
-      (** a `static` one, which is defined there. Another header can have a
-          different one with the same name. *)
-  | Expands_to of { text : string; uses : (string * place) list }
-      (** a macro. [text] is what it expands to, with no macro left in it, as
-          `(tick(), 3)`. [uses] are the `static` functions and variables in it,
-          each with where it is defined. *)
-
-and place = { file : Path.t; offset : int }
+type place = { file : Path.t; offset : int }
 (** Where a header has something, with [offset] in bytes from its start. *)
 
 val imports : entity list -> t list

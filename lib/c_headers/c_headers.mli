@@ -87,7 +87,7 @@
 
     For `LIMIT`, the first of these lines is
 
-    {v void clam_value_0(void) { __auto_type value = (LIMIT); } v}
+    {v void clam_value_0(void) { __auto_type clam_value = (LIMIT); } v}
 
     where the variable gets the type `int` and the value 7. The other lines, and
     what each tells, are in `docs/internals/c_headers.md`. *)
@@ -166,8 +166,8 @@ val check_compatible :
     v}
 
     It is also an [Error] when one of [entities] would mean something else
-    there: a `static` function that is then defined in another place, or a macro
-    that then has another expansion.
+    there: a function that takes a struct with other members, a `static` one
+    with another body, or a macro with another expansion.
 
     [root] is the directory that the paths of the headers are from, as for
     {!C_include.include_all}. With fewer than two imports there is nothing to
