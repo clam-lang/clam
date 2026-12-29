@@ -1,0 +1,77 @@
+open Module_contents_intf.Types
+
+(** What other phases look up. *)
+module type Public = sig
+  type t
+
+  val lookup : Ast.path -> t -> (entity option, Source.Diagnostic.t) result
+  (** [lookup path m] is what [path] stands for at the top level of [m], with
+      the names that the `using`s of its file bring in. It is the error to
+      report if there is nothing of that name:
+
+      {v error: cannot find `hidden` in module `shape` v}
+
+      It is [Ok None] when what is wrong has been reported, as where the module
+      in the path was not found. *)
+
+  val modules_along : Ast.path -> t -> (Token.t * t) list
+  (** [modules_along path m] is each name in [path] that stands for a module,
+      with that module, looked up as [lookup] does. For `draw::shape::Point` it
+      is `draw` and `shape`. It stops at a name that is not found, and the last
+      name is never among them. The language server uses it for a name in the
+      middle of a path. *)
+
+  val lookup_tag :
+    Ast.ty_tag -> t -> (entity option, Source.Diagnostic.t) result
+  (** [lookup_tag node m] is what `struct m::name` stands for, as [lookup] is
+      for a path. The last name is looked for among the tags of the C header,
+      and the keyword must be the one that the header has. *)
+end
+
+module type S = sig
+  open Module_contents
+  include Public with type t := t
+
+  (** {1 The paths of modules}
+
+      The path in a `using`, an alias or a module type sees only what is above
+      it, so these take what the module has so far, and {!First_named} for the
+      error.
+
+      As above, the result is [Ok None] when what is wrong has been reported. *)
+
+  val module_of_path :
+    first_named:First_named.t ->
+    Token.t list ->
+    t ->
+    (module_ option, Source.Diagnostic.t) result
+  (** [module_of_path ~first_named segments m] is the module or functor that the
+      path [segments] stands for in [m]. *)
+
+  val plain_module :
+    Token.t ->
+    (module_ option, Source.Diagnostic.t) result ->
+    (t option, Source.Diagnostic.t) result
+  (** [plain_module last found] is [found], or the error for a functor, where
+      only a module can be. [last] is the last name of the path to it. *)
+
+  val module_type_of_path :
+    first_named:First_named.t ->
+    Token.t list ->
+    t ->
+    (t option, Source.Diagnostic.t) result
+  (** [module_type_of_path ~first_named segments m] is the module type that the
+      path [segments] stands for in [m]. *)
+
+  (** {1 A name in one module} *)
+
+  val explained :
+    otherwise:Source.Diagnostic.t ->
+    string ->
+    Token.t ->
+    t list ->
+    Source.Diagnostic.t
+  (** [explained ~otherwise name token modules] is what to say of [name],
+      written at [token], when none of [modules] has it. It is [otherwise], or
+      for a macro of a C header why that can't be used. *)
+end

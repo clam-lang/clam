@@ -364,7 +364,7 @@ type T = int;
 int f() { return 1; }
 ```
 
-`x` and `y` are two instances of `Outer`. So `x::inner` and `y::inner` are two instances of `Inner` (`instantiate_from`), and `x::inner::T` and `y::inner::T` are two types.
+`x` and `y` are two instances of `Outer`. So `x::inner` and `y::inner` are two instances of `Inner` (`Instance`), and `x::inner::T` and `y::inner::T` are two types.
 
 - In `Outer`, `inner` is one of the `undefined_modules`, as in a `.clmi`. If `Outer` had `module inner = #include "inner";`, that would be the same module in every instance.
 - An alias in a module type of a module that it declares goes along. With `module again = inner;` in `Outer`, `x::again` is `x::inner`, and not the `inner` of `Outer`, which no module has. `instantiate_from` makes the declared modules in the order in which they are written, and looks up in `made` what each alias stands for now.
@@ -408,7 +408,7 @@ module type Order { type Key; }
 
 - `In` uses the `T` of `Outer`. So `x::In` is an instance of `In`, whose `get` returns an `x::T*`. `Outer` has `In` in its `own_module_types`.
 - `Order` is only a name for something from outside, which can't use `T`. `x::Order` is `Ord` itself. What `Outer` made has a higher index than what was there before it, and that tells the two apart (`is_made_in`).
-- To accept `a`, each of its module types is compared with the one in `Outer`. The names must be the same on both sides (`module_type_difference`). The types are for `Interface` ([check.md](check.md)).
+- To accept `a`, each of its module types is compared with the one in `Outer`. The names must be the same on both sides (`Name_matching`). The types are for `Interface` ([check.md](check.md)).
 - `pair_with` leaves them out, as no module has a `get` because of `In`. `pair_module_types` gives them, a list for each.
 
 ## A functor is a scope of its own in the file
@@ -491,9 +491,11 @@ What is still to come ([architecture.md](architecture.md), "Order of work") is r
 ## Where to look
 
 1. `lib/symbol/symbol.mli`: what a symbol is, with `body_id.mli`, `instance_id.mli` and `owner.mli` beside it.
-2. `lib/modules/modules_intf.ml`: the result, and how a path is looked up. `modules.mli` only includes it.
-3. `declarations` in `lib/modules/modules.ml`: the two passes.
-4. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes.
-5. `module_of_path` and `declared_below`: the paths that see only what is above them.
-6. `functor_`: the scopes of a functor.
-7. `include_` in `lib/driver/driver.ml`: how the files are found.
+2. `lib/modules/modules_intf.ml`: what the other phases use, and how a path is looked up. `modules.mli` only includes it.
+3. `module_contents.mli`: what a module has, with an example.
+4. `declarations` in `modules.ml`: the two passes.
+5. `declare` there: what becomes of a declaration, whether it is new, completes one of the interface or clashes.
+6. `path_lookup.mli`: what a path stands for, with `first_named.mli` for the paths that see only what is above them, and `using_names.mli` for what a `using` brings in.
+7. `instance.mli` and `name_matching.mli`: how a module gets a module type.
+8. `functor_` in `modules.ml`: the scopes of a functor.
+9. `include_` in `lib/driver/driver.ml`: how the files are found.
