@@ -1,0 +1,16 @@
+type K = const int;
+
+module type S {
+    type K;
+}
+
+module a = #include "a";
+module m : S<K = int> = a;
+
+int main() {
+    K x = 1;
+    x = 2;
+    K* p = &x;
+    int* q = p;
+    return x;
+}
