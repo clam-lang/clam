@@ -1,0 +1,27 @@
+module differs = #include "differs";
+module lacks_inner = #include "lacks_inner";
+module lacks_again = #include "lacks_again";
+module agrees = #include "agrees";
+
+module type Outer {
+    module inner : {
+        type Point = struct { int x; int y; };
+        int sum(Point p);
+    };
+    module again = inner;
+}
+
+module a : Outer = differs;
+module b : Outer = lacks_inner;
+module c : Outer = lacks_again;
+module d : Outer = agrees;
+module e : Outer = agrees;
+
+module f(o : Outer) {
+    int fine(o::inner::Point p) { return o::again::sum(p); }
+}
+
+int main() {
+    d::inner::Point p = { 1, 2 };
+    return d::again::sum(p) + e::again::sum(p);
+}

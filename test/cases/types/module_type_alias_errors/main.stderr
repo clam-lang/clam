@@ -1,0 +1,16 @@
+error: module `again` is not the one in the module type
+    ┌─ main.clm:14:20
+ 14 │  module a : Outer = differs;
+    │                     ^^^^^^^ has another one
+error: module does not have everything that its module type declares
+    ┌─ main.clm:15:20
+ 15 │  module b : Outer = lacks_inner;
+    │                     ^^^^^^^^^^^ missing `inner`
+error: module does not have everything that its module type declares
+    ┌─ main.clm:16:20
+ 16 │  module c : Outer = lacks_again;
+    │                     ^^^^^^^^^^^ missing `again`
+error: mismatched types
+    ┌─ main.clm:26:45
+ 26 │      return d::again::sum(p) + e::again::sum(p);
+    │                                              ^ expected `main::e::inner::Point`, found `main::d::inner::Point`
