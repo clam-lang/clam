@@ -1,13 +1,14 @@
+// clam-fmt: off, as `(Word)-n` has to look like a cast.
 type Point = struct { int x; int y; };
 type Word = int;
 type Address = Point*;
 
 void rejected(int n, int* p, Point point, Address at, int[] xs) {
-    (Word) - n;
-    (Word) + n;
-    (Word) * p;
-    (uintptr_t) & n;
-    n * (Word) - n;
+    (Word)-n;
+    (Word)+n;
+    (Word)*p;
+    (uintptr_t)&n;
+    n * (Word)-n;
     (Word) == n;
     (Word)(point).x;
     (Address)(at).x;

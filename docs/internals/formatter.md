@@ -1,6 +1,6 @@
 # The formatter
 
-`clam-fmt` gives a file of Clam its one layout. It has no options. It uses the lexer and the parser and nothing after them, so a program with a wrong type can be formatted and one with a syntax error cannot.
+`clam-fmt` gives a file of Clam its one layout. It has no options, but a file can be left out. It uses the lexer and the parser and nothing after them, so a program with a wrong type can be formatted and one with a syntax error cannot.
 
 ```
 source  --Lexer, Parser-->  tree and comments  --Layout-->  Doc  --Doc.render-->  text
@@ -87,6 +87,22 @@ The layout only chooses white space. In `- -x` the space has to stay, as `--x` i
 
 `Formatter.format` compares the tokens and comments of the result with those of the source, and raises `Changed_program` if they are not the same. That is a bug in the formatter, and the file is not written.
 
+## A file is left out by a comment at its top
+
+```c
+// clam-fmt: off, as the columns line up
+const int[4] identity = {
+    1, 0,
+    0, 1,
+};
+```
+
+The comment has to be before the first token, and what is after `off` is for the reader. The file is not parsed, so it can also have syntax errors.
+
+There is no such comment for a part of a file. The formatter would then need to know where the part ends in the tree, and how far to indent what is around it.
+
+A comment that starts with `clam-fmt:` and does nothing, as it is misspelled or further down, is an error. Otherwise the file would be formatted without a word.
+
 ## The tests format every program there is
 
 `test/format/every_file.ml` takes each file of the test cases and the examples that has no syntax error. It checks that:
@@ -95,6 +111,8 @@ The layout only chooses white space. In `- -x` the space has to stay, as `--x` i
 - formatting the result again changes nothing
 - the result is the same with each token of the source on a line of its own, but for empty lines. This is only for files without comments.
 - the first two still hold with comments put between the tokens
+
+It also fails on a file that is not formatted. A case whose layout is what it tests is turned off with a comment. A file with a syntax error can be laid out in any way.
 
 ## Where to look
 

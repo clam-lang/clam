@@ -1,9 +1,16 @@
 let format source =
   match Formatter.format source with
-  | Ok formatted -> print_string formatted
-  | Error errors ->
+  | Formatted formatted -> print_string formatted
+  | Turned_off -> print_endline "turned off"
+  | Wrong_comment errors | Invalid errors ->
       errors
       |> List.iter (fun e -> print_endline (Source.Diagnostic.to_string e))
+
+let format_twice source =
+  format source;
+  match Formatter.format source with
+  | Formatted formatted -> format formatted
+  | Turned_off | Wrong_comment _ | Invalid _ -> ()
 
 let%expect_test "the lines of the source do not matter" =
   format {|int main(){int x=1;
@@ -360,10 +367,8 @@ let%expect_test "a comment after an else, and in a chain" =
     |}]
 
 let%expect_test "a comment of several lines does not break what it follows" =
-  let source = {|void f(int n) { if (n) return; /* a
- b */ }|} in
-  format source;
-  Formatter.format source |> Result.iter format;
+  format_twice {|void f(int n) { if (n) return; /* a
+ b */ }|};
   [%expect
     {|
     void f(int n) {
@@ -374,6 +379,39 @@ let%expect_test "a comment of several lines does not break what it follows" =
         if (n) return; /* a
      b */
     }
+    |}]
+
+let%expect_test "a file that is turned off" =
+  format {|// clam-fmt: off
+int  x;|};
+  format
+    {|// About the file.
+/* clam-fmt: off, as this is tested here */ int = ;|};
+  [%expect {|
+    turned off
+    turned off
+    |}]
+
+let%expect_test "a comment for clam-fmt that does nothing" =
+  format {|// clam-fmt: of
+int  x;|};
+  format {|// clam-fmt: offset
+int  x;|};
+  format {|int  x;
+// clam-fmt: off|};
+  [%expect
+    {|
+    error 0..15: unknown `clam-fmt` comment
+    error 0..19: unknown `clam-fmt` comment
+    error 8..24: `clam-fmt: off` after the start of the file
+    |}]
+
+let%expect_test "a comment that names clam-fmt" =
+  format {|// clam-fmt formats this.
+int  x;|};
+  [%expect {|
+    // clam-fmt formats this.
+    int x;
     |}]
 
 let%expect_test "a backslash at the end of the file does not join a line" =

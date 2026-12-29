@@ -13,15 +13,24 @@
     text                    the one that fits
     v}
 
-    There are no options: a file has one way to be formatted. *)
+    There are no options: a file has one way to be formatted, or is left as it
+    is if it says so with a {!Control_comment}. *)
+
+type outcome =
+  | Formatted of string
+  | Turned_off  (** the file starts with `// clam-fmt: off` *)
+  | Wrong_comment of Source.Diagnostic.t list
+      (** a comment starts with `clam-fmt:` and does nothing *)
+  | Invalid of Source.Diagnostic.t list
+      (** the errors of the lexer and the parser. A name that is not declared or
+          a wrong type is no such error. *)
 
 exception Changed_program
 (** The result would not have the tokens and comments of the source: a bug in
     the formatter, whatever the input. *)
 
-val format : string -> (string, Source.Diagnostic.t list) result
+val format : string -> outcome
 (** [format source] is [source] formatted, in lines of at most 80 columns. A
     line is longer only if it has no place to break it, as in a long string or
-    comment. The result is the errors of the lexer and the parser if there are
-    any, as a broken program is not formatted. A name that is not declared or a
-    wrong type is no such error. *)
+    comment. A file that is [Turned_off] is not parsed, so it can have errors.
+*)
