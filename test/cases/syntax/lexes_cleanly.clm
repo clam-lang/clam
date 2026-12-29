@@ -1,3 +1,4 @@
+// clam-fmt: off, as a line that ends in a backslash is one of the tests.
 // Every kind of token, with no mistake in it.
 /* A block
    comment. */
@@ -15,6 +16,7 @@ int main(int argc, char*[] argv) {
     int[] xs = v[0][1..2];
     int n = argc >> 1 >= 2 ? xs.len : -1;
     n >>= (int)n;
-    long line = 1 + 2;
+    long sum = 1 + \
+        2;
     return n;
 }

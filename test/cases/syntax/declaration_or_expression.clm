@@ -1,8 +1,9 @@
+// clam-fmt: off, as some declarations are spaced as expressions.
 void f() {
-    T* x;
-    foo(a, b)* c;
-    a<b> d;
-    T(x);
+    T * x; // declares x, a T*
+    foo(a, b) * c; // declares c, a pointer to a function
+    a < b > d; // declares d, an a<b>
+    T (x); // a call, and no declaration as in C
     x = 1;
     f(x);
     a * b + c;
@@ -14,14 +15,12 @@ void f() {
     a * g(1);
     a < b && c > e;
     a < b > c + 1;
-    Node * find(Key);
+    Node* find(Key);
     (a) ? b : e;
     if (T* p = h()) {}
     if (T n = h(); n > 0) {}
     if (a * b) {}
-    switch (T k = h()) {
-        default:
-    }
+    switch (T k = h()) { default: }
     for (T i = 0; i < n; i++) {}
     for (i = 0; i < n; i++) {}
 }

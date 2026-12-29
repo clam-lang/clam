@@ -14,7 +14,7 @@ Clam is a successor to C23 with an OCaml-style module system. The compiler is wr
 
 ## Build and test
 
-- `nix develop -c dune build @all`, `nix develop -c dune runtest`, then `dune promote` to accept new expect output, and `dune fmt`. Plain `dune build` builds the installed executables and the index below.
+- `nix develop -c dune build @all`, `nix develop -c dune runtest`, then `dune promote` to accept new expect output, and `dune fmt`. Format Clam with `clam-fmt FILE`: `dune runtest` fails on a file that is not formatted, unless its first line is `// clam-fmt: off, as` and the reason. Plain `dune build` builds the installed executables and the index below.
 - `nix develop -c dune build` also builds the index that `ocamllsp` needs to find references across files; `@all` doesn't. Add `--watch` to keep it up to date. Each worktree needs its own, and the editor there has to be started with `DUNE_ROOT` set to the worktree's path, or `ocamllsp` takes the main checkout for the root.
 - Keep `dune runtest` as fast as you can. It has no fixed limit, as it grows with the number of tests, but a change that makes it much slower than its new tests explain is a bug to find and fix. Run it with a timeout of a few minutes.
 - `test/sanitized.sh` runs the tests with the address and undefined behaviour sanitizers, on Linux only. It is how CI runs them.

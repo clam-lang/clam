@@ -4,6 +4,9 @@
      clam-fmt --check main.clm    only names it, if it is not formatted
      clam-fmt < main.clm          prints it formatted
 
+   A file that starts with `// clam-fmt: off` stays as it is, and counts as
+   formatted.
+
    It exits with 0, with 1 if `--check` found a file that is not formatted, and
    with 2 if a file has a syntax error or cannot be read or written. *)
 
@@ -21,14 +24,15 @@ let print_errors path text errors =
 
 let format_text mode path text =
   match (Formatter.format text, mode) with
-  | Error errors, _ ->
+  | (Wrong_comment errors | Invalid errors), _ ->
       print_errors path text errors;
       Failed
-  | Ok formatted, _ when formatted = text -> Formatted
-  | Ok formatted, Write ->
+  | Turned_off, _ -> Formatted
+  | Formatted formatted, _ when formatted = text -> Formatted
+  | Formatted formatted, Write ->
       Fs.replace path formatted;
       Formatted
-  | Ok _, Check ->
+  | Formatted _, Check ->
       Format.printf "%a@." Path.pp path;
       Not_formatted
 
@@ -52,13 +56,18 @@ let format_file mode path =
 let format_input mode =
   let text = In_channel.input_all stdin in
   match (Formatter.format text, mode) with
-  | Error errors, _ ->
+  | (Wrong_comment errors | Invalid errors), _ ->
       print_errors (Path.of_string "<stdin>") text errors;
       Failed
-  | Ok formatted, Write ->
+  | Turned_off, Write ->
+      print_string text;
+      Formatted
+  | Turned_off, Check -> Formatted
+  | Formatted formatted, Write ->
       print_string formatted;
       Formatted
-  | Ok formatted, Check -> if formatted = text then Formatted else Not_formatted
+  | Formatted formatted, Check ->
+      if formatted = text then Formatted else Not_formatted
 
 let run mode paths =
   (match paths with

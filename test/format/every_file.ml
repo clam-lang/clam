@@ -10,8 +10,13 @@
      hold as well
 
    That the comments stay is checked by [Formatter] itself. A file with a syntax
-   error is left out, as it is not formatted. It prints what is wrong, and exits
-   with 1 if there is anything. *)
+   error is left out, as it is not formatted.
+
+   Every file also has to be formatted already. One that starts with
+   `// clam-fmt: off` is left out. A comment for clam-fmt that is wrong is a
+   problem.
+
+   It prints what is wrong, and exits with 1 if there is anything. *)
 
 let rec files path =
   let name = Path.to_string path in
@@ -34,7 +39,7 @@ let problems source formatted =
   [
     ("the tree is another one", tree source <> tree formatted);
     ( "formatting it again changes it",
-      Formatter.format formatted <> Ok formatted );
+      Formatter.format formatted <> Formatted formatted );
     ( "a line ends in white space",
       String.split_on_char '\n' formatted |> List.exists ends_in_space );
   ]
@@ -62,8 +67,8 @@ let same_layout source formatted =
   (Lexer.run source).comments <> []
   ||
   match Formatter.format (respaced source (fun _ -> "\n")) with
-  | Ok other -> without_empty_lines other = without_empty_lines formatted
-  | Error _ -> false
+  | Formatted other -> without_empty_lines other = without_empty_lines formatted
+  | Turned_off | Wrong_comment _ | Invalid _ -> false
 
 let line_problems source formatted =
   if same_layout source formatted then []
@@ -85,17 +90,21 @@ let comment_problems source =
   |> List.concat_map (fun start ->
       let source = with_comments source ~start in
       match Formatter.format source with
-      | Ok formatted ->
+      | Formatted formatted ->
           problems source formatted
           |> List.map (Format.asprintf "with comments from %d: %s" start)
-      | Error _ -> [ "with comments it has an error" ])
+      | Turned_off | Wrong_comment _ | Invalid _ ->
+          [ "with comments it has an error" ])
 
 let check path =
   let source = Fs.read path in
   match Formatter.format source with
-  | Error _ -> []
-  | Ok formatted ->
-      problems source formatted
+  | Turned_off | Invalid _ -> []
+  | Wrong_comment _ -> [ "a wrong comment: run `clam-fmt` on it" ]
+  | Formatted formatted ->
+      (if source = formatted then []
+       else [ "not formatted: run `clam-fmt` on it" ])
+      @ problems source formatted
       @ line_problems source formatted
       @ comment_problems source
   | exception e -> [ Printexc.to_string e ]

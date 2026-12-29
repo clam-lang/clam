@@ -70,3 +70,12 @@ An error always names the file:
   $ clam-fmt kept
   clam-fmt: kept: Is a directory
   [2]
+
+A file can say that it is not to be formatted:
+
+  $ printf '// clam-fmt: off\nint  x;\n' > off.clm
+  $ clam-fmt off.clm
+  $ clam-fmt --check off.clm
+  $ clam-fmt < off.clm
+  // clam-fmt: off
+  int  x;

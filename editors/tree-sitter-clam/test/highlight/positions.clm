@@ -1,3 +1,4 @@
+// clam-fmt: off, as the comments point at columns of the line above.
 module stdio = #include "<stdio.h>";
 // <- keyword
 //     ^ module
