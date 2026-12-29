@@ -1,6 +1,6 @@
 # Compiling functors
 
-Status: proposed, not implemented.
+Status: step 1 is done.
 
 What a functor means is in [DESIGN.md](../../DESIGN.md), "Functors". This is how to compile one, and in which steps to build it.
 

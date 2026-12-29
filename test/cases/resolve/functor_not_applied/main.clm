@@ -1,0 +1,25 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    int count = 0;
+    module inside = cell;
+    int own() { return cell::count; }
+}
+module alias = cell;
+module s : Ord = cell;
+using module cell;
+using cell::count;
+using alias::{count};
+int f() { return cell::count + alias::count; }
+int g(cell::T* p) { return 0; }
+module cell = alias;
+
+module lib = #include "lib";
+using lib::pick;
+module chosen = pick;
+int h() { return lib::pick::count + pick::count + chosen::count; }
+module type Has { module pick : Ord; }
+module has : Has = lib;

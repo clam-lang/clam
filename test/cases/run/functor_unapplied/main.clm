@@ -1,0 +1,9 @@
+module coll = #include "coll";
+module type Ord = coll::Ord;
+
+module pair(elem : Ord) {
+    module util = #include "util";
+    int two() { return util::one() + util::one(); }
+}
+
+int main() { return coll::answer() - 42; }

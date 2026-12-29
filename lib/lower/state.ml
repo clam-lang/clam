@@ -57,8 +57,11 @@ let bind st symbol slot =
    is a [Native] symbol until then. *)
 let global_of symbol (value : Interface.value) : Core.global =
   match (value.linkage, Symbol.owner symbol) with
-  | Native, _ | C_symbol, Module _ -> Native symbol
-  | C_symbol, (File | Module_type) -> C_symbol (Symbol.name symbol)
+  | Native, _ | C_symbol, (Module _ | Parameter _ | Functor { path = _ :: _; _ })
+    ->
+      Native symbol
+  | C_symbol, (File | Module_type | Functor { path = []; _ }) ->
+      C_symbol (Symbol.name symbol)
   | C_header { name; params; _ }, _ -> (
       match value.kind with
       | Function _ -> Header_function { name; param_types_in_c = params }

@@ -383,6 +383,9 @@ type t = {
   next_index : int;  (** the first that no symbol of the module has *)
   functions : fn list;
   variables : variable list;
+  in_functors : fn list;
+      (** the functions in the bodies of functors. [Lower] leaves them out, as
+          there is no code for a functor that is not applied. *)
   structs : Ty.structs;
       (** every struct, union and enum union a type here can name *)
 }

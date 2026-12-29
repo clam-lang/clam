@@ -68,8 +68,8 @@ let of_type structs =
         { element with size = Z.mul element.size (Z.of_int length) }
     | Struct id | Union id | Enum_union id -> of_known_body id
     (* A case with no payload is [Void]. *)
-    | Void | Error -> nothing
-    | (Function _ | Abstract _) as ty ->
+    | Void | Error | Abstract _ -> nothing
+    | Function _ as ty ->
         Format.kasprintf invalid_arg "`%a` has no size" Ty.pp ty
   and of_known_body id =
     match Body_id.Map.find_opt id !known with

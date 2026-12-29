@@ -1,0 +1,16 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module zero(elem : Ord) {
+    type Pair = struct { elem::Key key; int count; };
+    Pair none() { return {}; }
+    elem::Key alone() { return {}; }
+    elem::Key of_one() { return { 1 }; }
+    elem::Key[2] numbers() { return { 1, 2 }; }
+    Pair without_braces(elem::Key k) {
+        Pair[1] pairs = { k, 1 };
+        return pairs[0];
+    }
+}

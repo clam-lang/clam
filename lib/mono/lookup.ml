@@ -37,14 +37,15 @@ let ask t module_id =
 
 (* The next step from something of [module_id], or [None] at the end. Every part
    of a module that was given a module type stands for something, which its
-   implementation says if its interface does not. *)
+   implementation says if its interface does not. A parameter of a functor stands
+   for nothing before the functor is applied. *)
 let rec next t module_id (owner : Symbol.Owner.t) find =
   match (find t.known, owner) with
   | Some next, _ -> Some next
-  | None, (File | Module_type) -> None
-  | None, Module _ when Ids.mem module_id t.asked ->
+  | None, (File | Module_type | Parameter _ | Functor { path = []; _ }) -> None
+  | None, (Module _ | Functor _) when Ids.mem module_id t.asked ->
       failwith "a part of a module that stands for nothing"
-  | None, Module _ ->
+  | None, (Module _ | Functor _) ->
       ask t module_id;
       next t module_id owner find
 
@@ -113,8 +114,9 @@ let mapper t = mapper_from t ~seen:Symbol.Set.empty
 
 let is_replaced t id =
   match Body_id.owner id with
-  | Module _ -> true
-  | File | Module_type -> Body_id.Map.mem id t.known.body_of
+  | Module _ | Functor { path = _ :: _; _ } -> true
+  | File | Module_type | Parameter _ | Functor { path = []; _ } ->
+      Body_id.Map.mem id t.known.body_of
 
 let adt t id = Body_id.Map.find_opt id t.known.adts
 

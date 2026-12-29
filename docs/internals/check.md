@@ -146,7 +146,7 @@ error: type is defined as itself
     │           ^ refers to the type being defined
 ```
 
-A module type and the file around it can need each other's types in the same way. So the file is first taken apart (`parts`): a scope for the file, one for each module type in it, and an instance for each `S<N = T>` and each `module m : S = a;`. The definitions of all of them are in the one map. `Elaborate.in_module_type` gives an elaborator that sees other names and shares what is known of the bodies.
+A module type and the file around it can need each other's types in the same way. So the file is first taken apart (`parts`): a scope for the file, one for each module type and each functor in it, and an instance for each `S<N = T>`, each `module m : S = a;` and each parameter of a functor. The definitions of all of them are in the one map. `Elaborate.inside` gives an elaborator that sees other names and shares what is known of the bodies.
 
 ### A name for a type is not a type of its own
 
@@ -450,12 +450,46 @@ error: `Point` is not defined as in the module type
 
 It also finds the structs and enums inside the two. An enum in a member has enumerators, and in `Same` they are those of `shape`.
 
+### The type of a functor's parameter has a size
+
+```c
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module search(elem : Ord) {
+    bool same(elem::Key a, elem::Key b) { return elem::compare(a, b) == 0; }
+    bool equal(elem::Key a, elem::Key b) { return a == b; }
+}
+```
+
+`elem::Key` is an abstract type, as `Key` is not given. But it can be held by value, as the code of `search` is made only when it is applied, and by then the type is known. So `Elaborate.incomplete` looks at the owner of an abstract type: one of a `Parameter` is complete.
+
+Nothing else is known of it. It is not a number, a pointer or a struct, so all that can be done with a value is to copy it, and to give it to a function that takes one:
+
+```
+error: cannot apply `==` to `Key`
+    ┌─ main.clm:7:51
+  7 │      bool equal(elem::Key a, elem::Key b) { return a == b; }
+    │                                                    ^^^^^^ expected numbers, `bool`s, or pointers
+```
+
+- `module hidden : Ord = elem;` in the body makes another type, `hidden::Key`, which is only behind a pointer.
+- The check that a type is not too large counts nothing for an `elem::Key`, so it finds only what is too large for every argument.
+- An `extern` function cannot take one by value. The type could turn out to be an array, which C does not pass.
+
 ### What the machine and the prelude give
 
 - `Target` has what the machine decides: the sign of `char`, which types `int64_t` and `wchar_t` are, and the format of a `long double`. The only target is the machine that the compiler was built for.
 - `Prelude` has the names that every module has without an include, such as `size_t`. `Modules.lookup` finds them where the module has no such name, and `Interface.prelude` has their types.
 
 ## Check
+
+### The body of a functor is checked where it is written
+
+`Check` goes through the functions of a functor as through those of the file, with the names that the body sees (`Modules.in_functor`). So a mistake is reported once, for whoever wrote the functor, and also if nothing applies it.
+
+The functions are kept apart in the result (`Typed.in_functors`). The language server uses them. `Lower` leaves them out, as there is no code for a functor by itself.
 
 ### A mistake is reported once
 

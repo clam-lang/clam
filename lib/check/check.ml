@@ -217,13 +217,9 @@ let rec constant target use ~names e : Interface.Elaborate.evaluated =
       let found = integer_constant st use e in
       { found; diagnostics = diagnostics @ Diagnostics.to_list st.diagnostics }
 
-let run target module_ ~resolved ~interface file =
-  let st =
-    create target (Modules.id module_) ~resolved ~interface
-      ~constant:(constant target)
-      ~addressed:(Uses.addressed resolved (syntax file))
-  in
-  let decls = File.decls file in
+(* The variables and the functions among [decls], whose names are looked up in
+   [module_]. *)
+let definitions st module_ decls =
   let variables =
     decls
     |> List.concat_map (function
@@ -240,12 +236,34 @@ let run target module_ ~resolved ~interface file =
   |> List.concat_map Failures.in_function
   |> List.iter (fun ({ at; undefined } : Failures.t) ->
       report st (Errors.always_fails at undefined));
+  (variables, functions)
+
+(* The body of a functor is checked where it is written, as a file of its own.
+   Nothing is made of its variables before it is applied. *)
+let in_functors st module_ decls =
+  decls
+  |> List.filter_map (function
+    | Decl_module decl -> Modules.in_functor decl module_
+    | _ -> None)
+  |> List.concat_map (fun ({ names; decls; _ } : Modules.functor_body) ->
+      let _, functions = definitions st names decls in
+      functions)
+
+let run target module_ ~resolved ~interface file =
+  let st =
+    create target (Modules.id module_) ~resolved ~interface
+      ~constant:(constant target)
+      ~addressed:(Uses.addressed resolved (syntax file))
+  in
+  let decls = File.decls file in
+  let variables, functions = definitions st module_ decls in
   let typed : Typed.t =
     {
       module_id = Modules.id module_;
       next_index = Resolve.next_index resolved;
       functions;
       variables;
+      in_functors = in_functors st module_ decls;
       structs = structs st;
     }
   in

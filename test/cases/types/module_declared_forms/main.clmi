@@ -11,5 +11,6 @@ module nowhere : Shape;
 module unknown : other::Shape;
 module unknown_file = #include "missing";
 module missing_type : Missing;
+module functor_ : Shape;
 module twice : Shape;
 module twice : Shape;

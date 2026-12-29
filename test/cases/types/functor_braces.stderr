@@ -1,0 +1,25 @@
+error: missing members in initializer of `Pair`
+    ┌─ functor_braces.clm:8:26
+  8 │      Pair none() { return {}; }
+    │                           ^^ missing `key` and `count`
+    = note: `{}` cannot make every member zero: `key` has type `Key`, which is not known to have a zero
+error: cannot initialize a `Key` with braces
+    ┌─ functor_braces.clm:9:32
+  9 │      elem::Key alone() { return {}; }
+    │                                 ^^ it is not known what is in a `Key`
+error: cannot initialize a `Key` with braces
+    ┌─ functor_braces.clm:10:33
+ 10 │      elem::Key of_one() { return { 1 }; }
+    │                                  ^^^^^ it is not known what is in a `Key`
+error: mismatched types
+    ┌─ functor_braces.clm:11:39
+ 11 │      elem::Key[2] numbers() { return { 1, 2 }; }
+    │                                        ^ expected `Key`, found `int`
+error: mismatched types
+    ┌─ functor_braces.clm:11:42
+ 11 │      elem::Key[2] numbers() { return { 1, 2 }; }
+    │                                           ^ expected `Key`, found `int`
+error: leaving out inner braces is not implemented yet
+    ┌─ functor_braces.clm:13:27
+ 13 │          Pair[1] pairs = { k, 1 };
+    │                            ^ 

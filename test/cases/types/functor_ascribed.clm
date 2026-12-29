@@ -1,0 +1,25 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Ints = Ord<Key = int>;
+
+module cell(elem : Ord, ints : Ints) {
+    module hidden : Ord = elem;
+    module shown : Ord<Key = elem::Key> = elem;
+    module same = elem;
+    int three() { return ints::compare(1, 2) + 3; }
+    int fine(shown::Key a, same::Key b) { return elem::compare(a, b); }
+    void unknown(hidden::Key* a, elem::Key* b) { *a = *a; }
+    hidden::Key* mix(elem::Key* k) { return k; }
+}
+
+module wrong(elem : Ord) {
+    module type Sized {
+        type Key;
+        long compare(Key a, Key b);
+    }
+    module sized : Sized = elem;
+    module ints : Ord<Key = int> = elem;
+}

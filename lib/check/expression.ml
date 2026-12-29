@@ -1293,8 +1293,12 @@ and braced st b ~(expected : Ty.t) =
   | Enum_union id, Some span -> braced_case st b span id
   | Slice { element; _ }, Some span ->
       braced_slice st b span expected (Ty.drop_outer_restrict element)
+  | Abstract _, Some span ->
+      values_alone st (Expr_braced.items b);
+      report st (Errors.braced_abstract span expected);
+      invalid span
   | ( ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
-      | Function _ | Enum _ | Abstract _ ),
+      | Function _ | Enum _ ),
       Some span ) ->
       values_alone st (Expr_braced.items b);
       report st (Errors.braced_scalar span expected);
@@ -1501,8 +1505,7 @@ and member_value st item (ty : Ty.t) =
   match (ty, Init_item.value item) with
   | _, None -> Some (invalid (node_span item))
   | _, Some e when can_be_braced e -> Some (expr st ~expected:ty e)
-  | ( (Function _ | Struct _ | Union _ | Enum_union _ | Abstract _ | Array _),
-      Some e ) -> (
+  | (Function _ | Struct _ | Union _ | Enum_union _ | Array _), Some e -> (
       let found = infer st e in
       match found.ty with
       | Struct _ | Union _ | Enum_union _ | Array _ | Slice _ | Error ->

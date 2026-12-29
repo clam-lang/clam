@@ -320,6 +320,11 @@ let braced_scalar span ty =
   Diagnostic.not_implemented span
     (Format.asprintf "a braced initializer for `%a` is" Ty.pp ty)
 
+let braced_abstract span ty =
+  Diagnostic.error span
+    ~label:(Format.asprintf "it is not known what is in a `%a`" Ty.pp ty)
+    (Format.asprintf "cannot initialize a `%a` with braces" Ty.pp ty)
+
 let braced_unknown span =
   Diagnostic.error span
     ~label:"cannot infer the type of this braced initializer"
@@ -336,11 +341,15 @@ let zero_note (without_zero : Ty.member option) : Diagnostic.note =
   | None -> Help "use `{}` to make every member zero"
   | Some { name = None; _ } -> failwith "an anonymous member with no zero"
   | Some { name = Some name; slot; _ } ->
+      let why =
+        match slot.ty with
+        | Abstract _ -> "is not known to have a zero"
+        | _ -> "has no zero"
+      in
       Note
         (Format.asprintf
-           "`{}` cannot make every member zero: `%s` has type `%a`, which has \
-            no zero"
-           name Ty.pp_slot slot)
+           "`{}` cannot make every member zero: `%s` has type `%a`, which %s"
+           name Ty.pp_slot slot why)
 
 type step = Member of string | Element of int
 

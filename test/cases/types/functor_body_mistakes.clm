@@ -1,0 +1,36 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module search(elem : Ord) {
+    bool same(elem::Key a, elem::Key b) { return elem::compare(a, b) == 0; }
+    bool equal(elem::Key a, elem::Key b) { return a == b; }
+    int hash(elem::Key a) { return elem::hash(a); }
+}
+
+module mistakes(elem : Ord, other : Ord) {
+    int to_int(elem::Key k) { return (int)k; }
+    int from_key(elem::Key k) { return k; }
+    elem::Key from_int(int n) { return n; }
+    int add(elem::Key k) { return k + 1; }
+    int member(elem::Key k) { return k.size; }
+    int condition(elem::Key k) {
+        if (k) return 1;
+        return 0;
+    }
+    elem::Key* mix(other::Key* k) { return k; }
+    elem::Key? optional(elem::Key* k) { return k; }
+    void assign(const elem::Key* k, elem::Key other) { *k = other; }
+    int choose(elem::Key k) { switch (k) { default: return 0; } }
+    type Bits = struct { elem::Key low : 3; };
+    type Small = enum : elem::Key { A };
+    int no_return() { }
+    int outside() {
+        int[3] xs = { 1, 2, 3 };
+        return xs[3];
+    }
+    int no_value;
+    int first = 0;
+    int second = first;
+}

@@ -456,6 +456,19 @@ val braced_scalar : Source.Span.t -> Ty.t -> Diagnostic.t
     error: a braced initializer for `int` is not implemented yet
     v} *)
 
+val braced_abstract : Source.Span.t -> Ty.t -> Diagnostic.t
+(** [braced_abstract span ty] is for braces where a type of a functor's
+    parameter is required:
+
+    {v
+    module type Ord { type Key; }
+    module first(elem : Ord) {
+        elem::Key none() { return {}; }
+    }
+
+    error: cannot initialize a `Key` with braces
+    v} *)
+
 val braced_unknown : Source.Span.t -> Diagnostic.t
 (** [braced_unknown span] is for braces where nothing says which type they are
     of:
