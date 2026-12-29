@@ -1,0 +1,4 @@
+module type S {
+    type Pair = struct { int a; };
+    int get(Pair* p);
+}

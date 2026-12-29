@@ -180,7 +180,7 @@ The first is `clam_tagnames_f73ef7e2_Pair` and the second `clam_tagnames_f73ef7e
 - `Lower` counts them (`Struct_numbers`), while it still knows every struct of each interface. `Mono` then leaves out those that the module does not use. So every module gives a struct the same tag.
 - Those of the interface are counted first, and those in functions last, as only the module itself sees them.
 - A struct in C has its tag, as `struct_point`. One that only has a typedef name has `typedef_` before it, as C can have a `struct point` and a typedef `struct_point`.
-- A struct with no name inside a struct of a C header has a number too, but not always the same one: a module only counts those of the headers that it includes.
+- A struct of a C header that has no tag can have another number in another module, as each counts only those of the headers that it includes. That is one with no name at all, or a second one with the same typedef name in another header.
 - The offset of a body is not in its tag. A comment in an interface would then change the C of other modules.
 - `Tags` keeps for each struct what kind it is, beside its name.
 

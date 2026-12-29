@@ -1,0 +1,14 @@
+type impl::Pair@12 = struct { int; };
+type main::Pair@121 = struct { long; };
+
+import int get(impl::Pair@12*);
+
+main::Pair@121 make() {
+  impl::Pair@12 p;
+  p = (impl::Pair@12){1};
+  impl::Pair@12* %1 = &p;
+  int %2 = get(%1);
+  long %3 = (long)%2;
+  main::Pair@121 %4 = (main::Pair@121){%3};
+  return %4;
+}

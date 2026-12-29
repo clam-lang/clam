@@ -1,0 +1,8 @@
+type struct_point = struct { long; };
+type struct point = struct { int; };
+
+long f(struct point* tagged, struct_point* named) {
+  long %2 = (long)tagged->x;
+  long %3 = %2 + named->y;
+  return %3;
+}
