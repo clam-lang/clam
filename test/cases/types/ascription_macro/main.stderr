@@ -1,0 +1,8 @@
+error: `next` is a variable in the module type
+    ┌─ main.clm:4:32
+  4 │  module value : { int next; } = own;
+    │                                 ^^^ `next` is a macro that is only a value here
+error: `limit` is a variable in the module type
+    ┌─ main.clm:5:36
+  5 │  module constant : { int limit; } = own;
+    │                                     ^^^ `limit` is a constant here

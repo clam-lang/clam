@@ -47,6 +47,9 @@ type t =
       (** `int f(long x);`, where `f` takes an `int` *)
   | Body of body
   | Not_extern  (** `extern int f(int x);`, where `f` is written in Clam *)
+  | Only_a_value
+      (** `int NEXT;`, where a C header has `#define NEXT (count + 1)`. A macro
+          such as `errno`, which can be assigned to, is a variable. *)
 
 (** What the module type was compared with. The errors say "in the module" for
     the first and "in the type given for it" for the other. *)
