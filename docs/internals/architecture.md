@@ -327,6 +327,7 @@ A construct that parses but is not implemented yet is an error that says so. Wha
 | `clamc` | turns one module into one C file | `cc -E -v`, and only for a module that has to do with C headers |
 | `clam` | finds the modules of a program, and has ninja run `clamc` and `cc` on each. It creates packages too. See [build.md](build.md). | ninja, git, and the program for `clam run` |
 | `clam-lsp` | answers an editor's questions. See [lsp.md](lsp.md). | the same as `clamc` |
+| `clam-fmt` | formats files. See [formatter.md](formatter.md). | nothing |
 
 ### `clamc` runs `cc` to find the C headers
 

@@ -7,7 +7,7 @@
    (TERM dumb))))
 
 (cram
- (deps %{bin:clam} %{bin:clamc}))
+ (deps %{bin:clam} %{bin:clamc} %{bin:clam-fmt}))
 
 (cram
  (applies_to examples)

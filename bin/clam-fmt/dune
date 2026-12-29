@@ -1,0 +1,7 @@
+(executable
+ (name main)
+ (public_name clam-fmt)
+ (package clam)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs cmdliner source report flags formatter))

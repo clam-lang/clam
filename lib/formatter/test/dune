@@ -1,0 +1,8 @@
+(library
+ (name formatter_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx source formatter)
+ (preprocess
+  (pps ppx_expect)))
