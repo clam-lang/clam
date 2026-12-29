@@ -1,0 +1,15 @@
+; Formats every program among the test cases and the examples.
+
+(executable
+ (name every_file)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs source token lexer cst parser formatter))
+
+(rule
+ (alias runtest)
+ (deps
+  (source_tree ../cases)
+  (source_tree ../../examples))
+ (action
+  (run ./every_file.exe ../cases ../../examples)))

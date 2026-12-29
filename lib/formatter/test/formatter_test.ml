@@ -1,0 +1,430 @@
+let format source =
+  match Formatter.format source with
+  | Ok formatted -> print_string formatted
+  | Error errors ->
+      errors
+      |> List.iter (fun e -> print_endline (Source.Diagnostic.to_string e))
+
+let%expect_test "the lines of the source do not matter" =
+  format {|int main(){int x=1;
+
+
+  int y
+=2; return x+y;}|};
+  [%expect
+    {|
+    int main() {
+        int x = 1;
+
+        int y = 2;
+        return x + y;
+    }
+    |}]
+
+let%expect_test "a call is on one line or has a line for each argument" =
+  format
+    {|void f() { print(c"%s\n", name); print(c"error: %s in the file %s\n", message_of(error), name_of(file)); }|};
+  [%expect
+    {|
+    void f() {
+        print(c"%s\n", name);
+        print(c"error: %s in the file %s\n", message_of(error), name_of(file));
+    }
+    |}]
+
+let%expect_test "a comma at the end gives each item a line" =
+  format
+    {|int[2] a = { 1, 2 };
+int[2] b = { 1, 2, };
+P p = { .x = 1, .y = { 1, }, };
+type E = enum { A, B, };|};
+  [%expect
+    {|
+    int[2] a = { 1, 2 };
+    int[2] b = {
+        1,
+        2,
+    };
+    P p = {
+        .x = 1,
+        .y = {
+            1,
+        },
+    };
+    type E = enum {
+        A,
+        B,
+    };
+    |}]
+
+let%expect_test "a chain of operators is broken at each or at none" =
+  format
+    {|void f() { x = a + b - c * d; x = first_operand_name * second_operand_name + third_operand_name - fourth_operand; x = first_operand_name ?? second_operand_name ?? third_operand_name ?? fourth_name; }|};
+  [%expect
+    {|
+    void f() {
+        x = a + b - c * d;
+        x = first_operand_name * second_operand_name
+            + third_operand_name
+            - fourth_operand;
+        x = first_operand_name
+            ?? second_operand_name
+            ?? third_operand_name
+            ?? fourth_name;
+    }
+    |}]
+
+let%expect_test "a condition that is too long" =
+  format
+    {|void f() { if (first_condition_is_long && second_condition_is_long || third_condition_is_long) return; while (first_condition_is_long && second_condition_is_long_too) step_to_next(); }|};
+  [%expect
+    {|
+    void f() {
+        if (
+            first_condition_is_long && second_condition_is_long
+            || third_condition_is_long
+        )
+            return;
+        while (first_condition_is_long && second_condition_is_long_too)
+            step_to_next();
+    }
+    |}]
+
+let%expect_test "a conditional expression" =
+  format
+    {|int f() { return a ? b : c; }
+int g() { return is_there_something_to_do ? do_the_thing_that_is_to_be_done() : zero_or_less(); }|};
+  [%expect
+    {|
+    int f() { return a ? b : c; }
+    int g() {
+        return is_there_something_to_do
+            ? do_the_thing_that_is_to_be_done()
+            : zero_or_less();
+    }
+    |}]
+
+let%expect_test "if, with and without else" =
+  format
+    {|void f() { if (a) return; if (a) { return; } if (a) x = 1; else x = 2; if (a) { g(); } else if (b) { h(); } else i(); if (a) if (b) return; }|};
+  [%expect
+    {|
+    void f() {
+        if (a) return;
+        if (a) {
+            return;
+        }
+        if (a)
+            x = 1;
+        else
+            x = 2;
+        if (a) {
+            g();
+        } else if (b) {
+            h();
+        } else
+            i();
+        if (a)
+            if (b) return;
+    }
+    |}]
+
+let%expect_test "loops" =
+  format
+    {|void f() { for (int i = 0; i < 3; i++) g(i); for (;;) {} while (a) { g(); } while (a) ; do { g(); } while (a); do g(); while (a); outer: loop { break outer; } }|};
+  [%expect
+    {|
+    void f() {
+        for (int i = 0; i < 3; i++) g(i);
+        for (;;) {}
+        while (a) {
+            g();
+        }
+        while (a) ;
+        do {
+            g();
+        } while (a);
+        do
+            g();
+        while (a);
+        outer: loop {
+            break outer;
+        }
+    }
+    |}]
+
+let%expect_test "switch" =
+  format
+    {|int f() { switch (a) { case 1: case 2: return 1; case 3: g(); break; case .word( *w): { h(); } case 4: case 5: default: g(); } }|};
+  [%expect
+    {|
+    int f() {
+        switch (a) {
+            case 1: case 2: return 1;
+            case 3:
+                g();
+                break;
+            case .word(*w): {
+                h();
+            }
+            case 4: case 5: default: g();
+        }
+    }
+    |}]
+
+let%expect_test "functions" =
+  format
+    {|int one() { return 1; }
+void nothing() { }
+void two() { a(); b(); }
+void block() { { } }
+int sum(int the_first_parameter, int the_second_parameter, int the_third_parameter) { return 0; }
+T id<T>(T x) { return x; }|};
+  [%expect
+    {|
+    int one() { return 1; }
+    void nothing() {}
+    void two() {
+        a();
+        b();
+    }
+    void block() {
+        {}
+    }
+    int sum(
+        int the_first_parameter,
+        int the_second_parameter,
+        int the_third_parameter
+    ) {
+        return 0;
+    }
+    T id<T>(T x) { return x; }
+    |}]
+
+let%expect_test "types" =
+  format
+    {|type P = struct { int x, y; };
+type T = enum union { int a; void b; };
+type F = int(int, char* c)*?;
+type A = Map<Vec<int>>[4]; const int* const p; int[*] q;
+type B = struct { unsigned a:3; int:0; };|};
+  [%expect
+    {|
+    type P = struct { int x, y; };
+    type T = enum union {
+        int a;
+        void b;
+    };
+    type F = int(int, char* c)*?;
+    type A = Map<Vec<int>>[4];
+    const int* const p;
+    int[*] q;
+    type B = struct { unsigned a : 3; int : 0; };
+    |}]
+
+let%expect_test "modules" =
+  format
+    {|module type S { type T; }
+module type R { type T; T f(T x); }
+module m:S<T=int>{ type T = int; }
+module f(p:S):S;
+module g = f(m);
+module os = switch (1) { case 1: #include "a"; default: #include "b"; };
+using module m; using m::{ A,B };|};
+  [%expect
+    {|
+    module type S { type T; }
+    module type R {
+        type T;
+        T f(T x);
+    }
+    module m : S<T = int> {
+        type T = int;
+    }
+    module f(p : S) : S;
+    module g = f(m);
+    module os = switch (1) {
+        case 1: #include "a";
+        default: #include "b";
+    };
+    using module m;
+    using m::{A, B};
+    |}]
+
+let%expect_test "signs that would become another keep their space" =
+  format
+    {|void f() { x = - -y; x = -(-y); x = & *p; x >>= 1; x = y >> 1; x = sizeof x + sizeof (int); }|};
+  [%expect
+    {|
+    void f() {
+        x = - -y;
+        x = -(-y);
+        x = &*p;
+        x >>= 1;
+        x = y >> 1;
+        x = sizeof x + sizeof(int);
+    }
+    |}]
+
+let%expect_test "one empty line is kept" =
+  format {|
+
+int a;
+int b;
+
+
+
+int c;
+void f() {
+
+    a();
+
+    b();
+
+}
+
+|};
+  [%expect
+    {|
+    int a;
+    int b;
+
+    int c;
+    void f() {
+        a();
+
+        b();
+    }
+    |}]
+
+let%expect_test "comments" =
+  format
+    {|// The first.   
+
+// Of a.
+int a; // after a
+/* in */ int b;
+void f(int x, // first
+  int y /* second */) {
+  // Before if.
+  if (x) return; // done
+  g(/* none */);
+  // last
+}
+void h() { // why
+}
+// end|};
+  [%expect
+    {|
+    // The first.
+
+    // Of a.
+    int a; // after a
+    /* in */ int b;
+    void f(
+        int x, // first
+        int y /* second */
+    ) {
+        // Before if.
+        if (x) return; // done
+        g(/* none */);
+        // last
+    }
+    void h() { // why
+    }
+    // end
+    |}]
+
+let%expect_test "a comment after an else, and in a chain" =
+  format
+    {|void f() {
+  if (a) { g(); }
+  // otherwise
+  else { h(); }
+  x = a // one
+    + b;
+}|};
+  [%expect
+    {|
+    void f() {
+        if (a) {
+            g();
+        }
+        // otherwise
+        else {
+            h();
+        }
+        x = a // one
+            + b;
+    }
+    |}]
+
+let%expect_test "a comment of several lines does not break what it follows" =
+  let source = {|void f(int n) { if (n) return; /* a
+ b */ }|} in
+  format source;
+  Formatter.format source |> Result.iter format;
+  [%expect
+    {|
+    void f(int n) {
+        if (n) return; /* a
+     b */
+    }
+    void f(int n) {
+        if (n) return; /* a
+     b */
+    }
+    |}]
+
+let%expect_test "a backslash at the end of the file does not join a line" =
+  format {|int x; // c \|};
+  [%expect {| int x; // c \ |}]
+
+let%expect_test "attributes" =
+  format
+    {|[[nodiscard,  a::b(c,  d)]] int f();
+void g() { switch (x) { case 1: h(); [[fallthrough]]; default: } }
+[[a]] [[b]] #check(1); [[a]] static_assert(1);
+void h() { [[a]] { g(); } [[a]] if (x) return; }|};
+  [%expect
+    {|
+    [[nodiscard, a::b(c, d)]] int f();
+    void g() {
+        switch (x) {
+            case 1:
+                h();
+                [[fallthrough]];
+            default:
+        }
+    }
+    [[a]] [[b]] #check(1);
+    [[a]] static_assert(1);
+    void h() {
+        [[a]] {
+            g();
+        }
+        [[a]] if (x) return;
+    }
+    |}]
+
+let%expect_test "an error is given back" =
+  format {|int main() { return 1 }|};
+  [%expect {| error 22..23: expected `;`, found `}` |}]
+
+let%expect_test "an empty file" =
+  format {|
+
+|};
+  [%expect]
+
+let%expect_test "a file of comments" =
+  format {|
+// one
+
+
+// two|};
+  [%expect {|
+    // one
+
+    // two
+    |}]
