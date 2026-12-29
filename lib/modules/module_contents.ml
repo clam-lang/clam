@@ -47,6 +47,11 @@ let find_module_type name m = Names.find_opt name m.module_types
 let within ~around m = { m with around = Some around }
 let next_index m = m.next_index
 
+let instance_id m =
+  match m.bodies with
+  | Instance { instance; _ } -> Some instance
+  | Of_file | Written_in _ -> None
+
 (* What was made of the declaration at [span], and that span. Each function
    below takes it for the one kind of declaration that it is for. *)
 let written_at span m =

@@ -22,25 +22,45 @@ let symbol names token : Symbol.t option =
   | Some (Known { symbol; _ }) -> Some symbol
   | Some (Unknown | Not_implemented _) | None -> None
 
-(* What [decls] declare, in a file or in the body of a functor, whose names are
-   [seen]. The functors are those of the file, so they are found in [file]. *)
+(* What [decls] declare, in a file, a module type or the body of a functor,
+   whose names are [seen]. What a module type or a functor made is asked of
+   [file], which they are written in. *)
 let rec declared file seen decls =
   let own =
     List.concat_map names decls
     |> List.filter_map (fun token ->
         symbol seen token |> Option.map (fun symbol -> (symbol, token)))
   in
-  let in_functor = function
-    | Decl_module decl ->
-        Modules.written_functor decl file
-        |> Option.fold ~none:[]
-             ~some:(fun ({ names; decls; _ } : Modules.functor_) ->
-               declared file names decls)
-    | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
-    | Decl_attr _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
-        []
+  own @ List.concat_map (inside file) decls
+
+and inside file = function
+  | Decl_module decl ->
+      let ascription =
+        Module_decl.ascription decl
+        |> Option.and_then Module_ascription.module_type
+      in
+      in_module_type file ascription @ in_functor file decl
+  | Decl_module_type decl ->
+      in_module_type file (Module_type_decl.module_type decl)
+  | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
+  | Decl_attr _ | Decl_using _ | Decl_error _ ->
+      []
+
+and in_module_type file = function
+  | Some (Mt_body body) ->
+      Modules.written_body body file
+      |> Option.fold ~none:[] ~some:(fun contents ->
+          declared file contents (Mt_body.decls body))
+  | Some (Mt_with _ | Mt_path _ | Mt_error _) | None -> []
+
+and in_functor file decl =
+  let in_parameter ({ syntax; _ } : Modules.parameter) =
+    in_module_type file (Functor_param.module_type syntax)
   in
-  own @ List.concat_map in_functor decls
+  match Modules.written_functor decl file with
+  | Some { parameters; names; decls; owner = _ } ->
+      List.concat_map in_parameter parameters @ declared file names decls
+  | None -> []
 
 let in_file (file : Driver.file) =
   declared file.names file.names (File.decls file.tree)

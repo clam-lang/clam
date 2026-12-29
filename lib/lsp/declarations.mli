@@ -4,8 +4,8 @@
 val in_file : Driver.file -> (Symbol.t * Token.t) list
 (** [in_file file] is each name that [file] declares at its top level, in order,
     with the token that is the name there. These are functions, variables, types
-    and enumerators, but not modules. After them come those that the body of
-    each functor declares.
+    and enumerators, but not modules. After each module type that is written in
+    braces, and each functor, come those that it declares.
 
     A function that is declared with `int twice(int n);` and defined further
     down is there twice, with one symbol. *)

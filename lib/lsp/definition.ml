@@ -85,12 +85,24 @@ let of_symbol goal doc (analysis : Driver.analysis) symbol =
   | None -> (
       match Symbol.Map.find_opt symbol analysis.header_places with
       | Some places -> in_header (header_place goal places)
-      | None -> in_files goal doc analysis (symbol_in symbol))
+      | None ->
+          let declared =
+            Instances.declared_as (Instances.in_file analysis.root) symbol
+          in
+          in_files goal doc analysis (symbol_in declared))
+
+(* A module that the root gives a module type, or a parameter of a functor
+   there, is declared where its name is. *)
+let of_instance (analysis : Driver.analysis) module_ =
+  Instances.name_of (Instances.in_file analysis.root) module_
+  |> Option.map (fun (name : Token.t) -> in_source analysis.root name.span)
 
 let of_module goal doc analysis module_ =
-  match Modules.header_files module_ with
-  | [] -> in_files goal doc analysis (module_in module_) |> Option.to_list
-  | files -> List.filter_map (fun file -> in_header { file; offset = 0 }) files
+  match (Modules.header_files module_, of_instance analysis module_) with
+  | [], Some target -> [ target ]
+  | [], None -> in_files goal doc analysis (module_in module_) |> Option.to_list
+  | files, _ ->
+      List.filter_map (fun file -> in_header { file; offset = 0 }) files
 
 let location (doc : Document.t) { path; text; span } =
   let positions = Text_pos.make (Text_pos.encoding doc.positions) text in

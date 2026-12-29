@@ -323,7 +323,7 @@ module pick(elem : Ord) {
     pick( -> nothing
     best; -> main.clm:8:19-8:23
     a; -> main.clm:7:32-7:33
-    compare(b -> nothing
+    compare(b -> main.clm:3:9-3:16
     pick( -> nothing
     |}]
 
@@ -383,22 +383,79 @@ int compare(int a, int b) { return a - b; }
         Key key;
     };
     copy::Key k -> module elem
-    Key k) -> type Key = Key;
+    Key k) -> type Key;
     copy = elem -> module elem
     checks++ -> int checks
     elem::compare(c -> module elem
     Cell c -> type Cell = int;
     elem::compare(1 -> module int_ord
-    elem::Key> -> main.clm:1:1-1:1
-    elem::Key key -> main.clm:1:1-1:1
+    elem::Key> -> main.clm:10:13-10:17
+    elem::Key key -> main.clm:10:13-10:17
     Cell* c -> main.clm:11:10-11:14
-    copy::Key k -> main.clm:1:1-1:1
-    Key k) -> nothing
-    copy = elem -> main.clm:1:1-1:1
+    copy::Key k -> main.clm:10:13-10:17
+    Key k) -> main.clm:2:10-2:13
+    copy = elem -> main.clm:10:13-10:17
     checks++ -> main.clm:12:9-12:15
-    elem::compare(c -> main.clm:1:1-1:1
+    elem::compare(c -> main.clm:10:13-10:17
     Cell c -> main.clm:7:6-7:10
     elem::compare(1 -> int_ord.clm:1:1-1:1
+    |}]
+
+let%expect_test "a module with a module type, and what is in it" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module int_ord = #include "int_ord";
+module s : Ord = int_ord;
+module ints : Ord<Key = int> = int_ord;
+
+int f(s::Key* k) { return ints::compare(1, 2); }
+
+module cell(elem : Ord) {
+    int g(elem::Key* k) { return 0; }
+}
+|}
+      );
+      ( "int_ord.clm",
+        {|type Key = int;
+int compare(int a, int b) { return a - b; }
+|} );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "s::Key";
+      place "main.clm" "Key* k) { return ints";
+      place "main.clm" "ints::compare";
+      place "main.clm" "compare(1";
+      place "main.clm" "elem::Key";
+      place "main.clm" "Key* k) { return 0";
+      place "main.clm" "Key;";
+    ]
+  in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    s::Key -> module s
+    Key* k) { return ints -> type Key;
+    ints::compare -> module ints
+    compare(1 -> int compare(int, int)
+    elem::Key -> module elem
+    Key* k) { return 0 -> type Key;
+    Key; -> type Key;
+    s::Key -> main.clm:7:8-7:9
+    Key* k) { return ints -> main.clm:2:10-2:13
+    ints::compare -> main.clm:8:8-8:12
+    compare(1 -> main.clm:3:9-3:16
+    elem::Key -> main.clm:12:13-12:17
+    Key* k) { return 0 -> main.clm:2:10-2:13
+    Key; -> main.clm:2:10-2:13
     |}]
 
 let%expect_test "in a file with errors" =
