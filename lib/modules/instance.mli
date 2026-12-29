@@ -1,0 +1,76 @@
+(** An instance of a module type: the same declarations, each with a symbol of
+    its own.
+
+    {v
+    module type Ord { type Key; int compare(Key a, Key b); }
+    module type Ints = Ord<Key = int>;
+
+    Ord    Key#0  compare#1
+    Ints   Key#3  compare#4      and 2 is the index of the instance
+    v}
+
+    The instance takes an index of the symbols, so that no two instances of a
+    module are equal. `Key` is still abstract in what {!make} gives, and the
+    caller completes it.
+
+    {1 What is in the module type}
+
+    A module that is only declared, as `module inner : T;`, has an instance of
+    its own in each instance of what it is in. One that is bound with `=` is the
+    same module in all of them, unless it is another name for one that is
+    declared:
+
+    {v
+    module type Outer {              an instance x of Outer
+        module inner : Inner;        x::inner   a new instance of Inner
+        module shape = shape;        x::shape   shape
+        module again = inner;        x::again   x::inner
+    }
+    v}
+
+    A module type that is made there can use the types beside it, so each
+    instance has one of its own too:
+
+    {v
+    module type Outer {              an instance x of Outer
+        type T;                      x::T
+        module type In {             x::In, in which
+            T* get();                  get returns an x::T*
+        }
+    }
+    v} *)
+
+type made = {
+  instance : Module_contents.t;
+  next_index : int;  (** the first that no symbol in [instance] has *)
+}
+
+val make :
+  Module_contents.t ->
+  id:Symbol.Module_id.t ->
+  owner:Symbol.Owner.t ->
+  next_index:int ->
+  made
+(** [make base ~id ~owner ~next_index] is an instance of the module type [base],
+    in the file of the module [id]. Its symbols belong to [owner], and are
+    numbered from [next_index]. *)
+
+(** {1 What a declared module is}
+
+    An alias stands for what it names. When that becomes another module, as in
+    an instance or in the `.clm` that defines it, the alias goes along. These
+    keep which module each has become, by its instance. *)
+
+type becomes = Module_contents.t Symbol.Instance_id.Map.t
+
+val add_becomes :
+  from:Module_contents.t -> into:Module_contents.t -> becomes -> becomes
+(** [add_becomes ~from ~into becomes] says that [from] is [into] now. It changes
+    nothing if [from] is a whole file, which stays what it is. *)
+
+val follow_alias :
+  becomes ->
+  Module_contents.module_ Module_contents.entry ->
+  Module_contents.module_ Module_contents.entry
+(** [follow_alias becomes entry] is what [entry] has become, or [entry] if it
+    stayed the same. *)
