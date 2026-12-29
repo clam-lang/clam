@@ -124,9 +124,18 @@ let own_body st ty =
   Ty.body_id ty
   |> Option.and_then (fun id -> if is_of_result st id then Some id else None)
 
-(* The `Point` of a module inside has the name too, but another owner. *)
-let is_defined_as symbol id =
-  Body_id.owner id = Symbol.owner symbol
+type compared = {
+  name : string;  (** from the outermost module type: `inner::Key` *)
+  declared : Modules.t;  (** the module type that [wanted] is in *)
+  wanted : Symbol.t;
+  found : Symbol.t;
+}
+
+(* Whether the type [symbol] of the module [declared] is defined with the body
+   [id]. A module inside can have a type of that name too, for a body that is not
+   its own. *)
+let is_defined_with declared symbol id =
+  Modules.has_body declared id
   && Body_id.name id |> Option.exists (String.equal (Symbol.name symbol))
 
 (* A type with a body stands for the one that it is defined as, whatever is
@@ -136,13 +145,14 @@ let is_defined_as symbol id =
      type Place = Point;
 
    `Point` decides, and `Place` then has to be the same type. *)
-let pair_named st (wanted : Symbol.t) found =
+let pair_named st { declared; wanted; found; _ } =
   match
     ( own_body st (st.known.wanted.type_of wanted).ty,
       Ty.body_id (st.known.found.type_of found).ty )
   with
   | Some body, Some found
-    when is_defined_as wanted body || not (Body_id.Map.mem body st.bodies) ->
+    when is_defined_with declared wanted body
+         || not (Body_id.Map.mem body st.bodies) ->
       st.bodies <- Body_id.Map.add body found st.bodies
   | _ -> ()
 
@@ -204,12 +214,6 @@ let match_value st wanted found : Mismatch.t option =
       failwith "a value of another kind than `Modules` found"
   | Some { kind = Constant _ | Expression _; _ }, _ | None, _ | _, None -> None
 
-type compared = {
-  name : string;  (** from the outermost module type: `inner::Key` *)
-  wanted : Symbol.t;
-  found : Symbol.t;
-}
-
 let written_name path symbol = String.concat "::" (path @ [ Symbol.name symbol ])
 
 (* Compares the two modules of each pair. It gives what was compared, and an error
@@ -223,18 +227,19 @@ let match_pairs st ~at ~(compared_with : Mismatch.compared_with) =
              (fun ({ symbol = wanted; kind; _ } : Modules.entity) ->
                let name = written_name path wanted in
                Modules.symbol_in other wanted
-               |> Option.map (fun found -> (kind, { name; wanted; found }))))
+               |> Option.map (fun found ->
+                   (kind, { name; declared; wanted; found }))))
     |> List.partition_map (fun ((kind : Modules.entity_kind), pair) ->
         match kind with
         | Type -> Left pair
         | Function | Variable | Constant -> Right pair)
   in
   let mismatches match_ =
-    List.filter_map (fun { name; wanted; found } ->
+    List.filter_map (fun { name; wanted; found; _ } ->
         match_ st wanted found
         |> Option.map (Mismatch.diagnostic ~name ~compared_with ~at))
   in
-  List.iter (fun { wanted; found; _ } -> pair_named st wanted found) types;
+  List.iter (pair_named st) types;
   (types, values, mismatches match_type types @ mismatches match_value values)
 
 (* Compares the module types inside those that [st] compares:

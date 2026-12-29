@@ -1,0 +1,12 @@
+// Only the `Point` of `inner` differs: here it has to be the one around it.
+module impl = #include "impl";
+
+module type Outer {
+    module type Shapes {
+        type Point = struct { int x; };
+        type Place = Point;
+        module inner : { type Point = Place; };
+    }
+}
+
+module x : Outer = impl;

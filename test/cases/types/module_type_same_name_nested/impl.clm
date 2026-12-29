@@ -1,0 +1,5 @@
+module type Shapes {
+    type Point = struct { int x; };
+    type Place = Point;
+    module inner : { type Point = struct { int x; }; };
+}
