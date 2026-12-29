@@ -1,0 +1,23 @@
+module shape = #include "shape";
+
+module type Inner { int f(); }
+
+module type BoundFirst {
+    module inner = #include "shape";
+    module inner : Inner;
+}
+
+module type DeclaredFirst {
+    module inner : Inner;
+    module inner = #include "shape";
+}
+
+module type Outer {
+    module bound : BoundFirst;
+    module declared : DeclaredFirst;
+}
+
+module f(bound : BoundFirst, declared : DeclaredFirst, outer : Outer) {}
+module type Again = BoundFirst;
+
+int main() { return 0; }
