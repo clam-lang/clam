@@ -1,0 +1,7 @@
+module own = #include "own.h";
+
+module fine : { int place; } = own;
+module value : { int next; } = own;
+module constant : { int limit; } = own;
+
+int main() { return fine::place; }

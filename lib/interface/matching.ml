@@ -156,9 +156,9 @@ let match_value st wanted found : Mismatch.t option =
         } ) ->
       if same_slot st wanted found then None else Some (Type { wanted; found })
   | ( Some { kind = Variable _; _ },
-      Some
-        { kind = Function _ | Constant _ | Expression { gives = Value; _ }; _ }
-    )
+      Some { kind = Expression { gives = Value; _ }; _ } ) ->
+      Some Only_a_value
+  | Some { kind = Variable _; _ }, Some { kind = Function _ | Constant _; _ }
   | ( Some { kind = Function _; _ },
       Some { kind = Variable _ | Constant _ | Expression _; _ } ) ->
       failwith "a value of another kind than `Modules` found"
