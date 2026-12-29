@@ -626,18 +626,11 @@ type part = Scope of scope | Instantiated of instantiated | Matched of matched
 
 (* The modules that the interface declares, where this file defines them. *)
 let defined_modules module_ decls =
-  let written (name : Token.t) =
-    Modules.written ~start:name.span.start module_
-  in
   let defined decl =
-    match Module_decl.name decl |> Option.and_then written with
-    | Some (Defined { declared; implementation; at }) ->
-        Some { result = declared; implementation; at }
-    | Some
-        ( Body _ | Refined _ | Ascribed _ | Declared _ | Parameter _
-        | Functor_body _ )
-    | None ->
-        None
+    Modules.written_definition decl module_
+    |> Option.map
+         (fun ({ declared; implementation; at } : Modules.defined_module) ->
+           { result = declared; implementation; at })
   in
   decls
   |> List.filter_map (function
@@ -683,19 +676,14 @@ let check_real_types (types : types) ({ at; _ } as matched) =
   in
   types_in matched |> List.iter (fun (symbol, _) -> check symbol)
 
-let written (types : types) node =
-  span node
-  |> Option.and_then (fun ({ start; _ } as span : Source.Span.t) ->
-      Modules.written ~start types.module_
-      |> Option.map (fun written -> (written, span)))
-
-let instance_of ?(given = []) base result ~used_at within =
+let instance_of ?(given = []) ({ base; result; at } : Modules.instantiated)
+    within =
   {
     pairs = Modules.pair_with base result;
     around = [];
     given;
     same_bodies = Symbol.Body_id.Map.empty;
-    used_at;
+    used_at = at;
     within;
   }
 
@@ -752,72 +740,53 @@ let rec parts (types : types) names elaborate decls =
 
 and parts_of_module_type types names elaborate = function
   | Mt_body body -> (
-      match written types body with
-      | Some (Body contents, _) ->
+      match Modules.written_body body types.module_ with
+      | Some contents ->
           let names = Modules.within ~around:names contents in
           let elaborate = elaborate_inside types names elaborate Module_type in
           parts types names elaborate (Mt_body.decls body)
-      | Some
-          ( ( Refined _ | Ascribed _ | Declared _ | Defined _ | Parameter _
-            | Functor_body _ ),
-            _ )
-      | None ->
-          [])
+      | None -> [])
   | Mt_with node -> (
-      match written types node with
-      | Some (Refined { base; result }, used_at) ->
+      match Modules.written_refinement node types.module_ with
+      | Some refined ->
           let bindings = Mt_with.bindings node in
-          let given = given_and_defined base bindings in
-          let instance = instance_of ~given base result ~used_at elaborate in
+          let given = given_and_defined refined.base bindings in
+          let instance = instance_of ~given refined elaborate in
           [ Instantiated { instance; bindings } ]
-      | Some
-          ( ( Body _ | Ascribed _ | Declared _ | Defined _ | Parameter _
-            | Functor_body _ ),
-            _ )
-      | None ->
-          [])
+      | None -> [])
   | Mt_path _ | Mt_error _ -> []
 
 and ascribed types elaborate decl =
-  match written types decl with
-  | Some (Ascribed { base; result; implementation; at }, _) ->
-      let instance = instance_of base result ~used_at:at elaborate in
+  match Modules.written_module_with_type decl types.module_ with
+  | Some (Ascribed { base; result; implementation; at }) ->
+      let instance = instance_of { base; result; at } elaborate in
       [
         Instantiated { instance; bindings = [] };
         Matched { result; implementation; at };
       ]
-  | Some (Declared { base; result }, used_at) ->
-      let instance = instance_of base result ~used_at elaborate in
-      [ Instantiated { instance; bindings = [] } ]
-  | Some ((Body _ | Refined _ | Defined _ | Parameter _ | Functor_body _), _)
-  | None ->
-      []
+  | Some (Declared declared) ->
+      [
+        Instantiated
+          { instance = instance_of declared elaborate; bindings = [] };
+      ]
+  | None -> []
 
 and in_functor types names elaborate decl =
-  match Modules.in_functor decl names with
+  match Modules.written_functor decl names with
   | None -> []
-  | Some { owner; names = seen; decls } ->
-      let parameters = Option.value (Module_decl.params decl) ~default:[] in
-      List.concat_map (parameter types names elaborate) parameters
+  | Some { owner; parameters; names = seen; decls } ->
+      List.concat_map (parameter types elaborate) parameters
       @ parts types seen (elaborate_inside types seen elaborate owner) decls
 
 (* The module type of a parameter sees the parameters before it. *)
-and parameter types names elaborate param =
-  match written types param with
-  | Some (Parameter { before; base; result }, used_at) ->
-      let names = Modules.within ~around:names before in
-      let elaborate = elaborate_inside types names elaborate (Parameter []) in
-      let instance = instance_of base result ~used_at elaborate in
-      Option.fold ~none:[]
-        ~some:(parts_of_module_type types names elaborate)
-        (Functor_param.module_type param)
-      @ [ Instantiated { instance; bindings = [] } ]
-  | Some
-      ( ( Body _ | Refined _ | Ascribed _ | Declared _ | Defined _
-        | Functor_body _ ),
-        _ )
-  | None ->
-      []
+and parameter types elaborate
+    ({ syntax; module_type; seen } : Modules.parameter) =
+  let elaborate = elaborate_inside types seen elaborate (Parameter []) in
+  let instance = instance_of module_type elaborate in
+  Option.fold ~none:[]
+    ~some:(parts_of_module_type types seen elaborate)
+    (Functor_param.module_type syntax)
+  @ [ Instantiated { instance; bindings = [] } ]
 
 let add_definitions (types : types) { names; elaborate; decls } =
   decls

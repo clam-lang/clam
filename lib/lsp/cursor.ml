@@ -22,32 +22,24 @@ let is_in node (token : Token.t) =
 (* The names that [token] sees in the functor [decl]: those of the body, or for
    the module type of a parameter, the parameters before it. *)
 let names_in_functor file decl token =
-  match Module_decl.form decl with
-  | Some (Functor_with_body { body; _ }) when is_in body token ->
-      Modules.in_functor decl file
-      |> Option.map (fun ({ names; _ } : Modules.functor_body) -> names)
-  | Some (Functor_with_body { params; _ }) -> (
-      let written param =
-        span param
-        |> Option.and_then (fun ({ start; _ } : Source.Span.t) ->
-            Modules.written ~start file)
-      in
-      match
-        List.find_opt (fun param -> is_in param token) params
-        |> Option.and_then written
-      with
-      | Some (Parameter { before; _ }) ->
-          Some (Modules.within ~around:file before)
-      | Some
-          ( Body _ | Refined _ | Ascribed _ | Declared _ | Defined _
-          | Functor_body _ )
-      | None ->
-          None)
-  | Some
-      ( Functor_declared _ | Module_with_body _ | Module_bound _
-      | Module_declared )
-  | None ->
-      None
+  Modules.written_functor decl file
+  |> Option.and_then
+       (fun ({ parameters; names; decls = _; owner = _ } : Modules.functor_) ->
+         let of_parameter ({ syntax; seen; _ } : Modules.parameter) =
+           if is_in syntax token then Some seen else None
+         in
+         match
+           (List.find_map of_parameter parameters, Module_decl.form decl)
+         with
+         | Some seen, _ -> Some seen
+         | None, Some (Functor_with_body { body; _ }) when is_in body token ->
+             Some names
+         | ( None,
+             ( Some
+                 ( Functor_with_body _ | Functor_declared _ | Module_with_body _
+                 | Module_bound _ | Module_declared )
+             | None ) ) ->
+             None)
 
 (* The names that the token sees: those of the file, or of the functor that it
    is written in.

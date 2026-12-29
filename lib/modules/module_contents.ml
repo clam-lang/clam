@@ -45,28 +45,88 @@ let find name m = Names.find_opt name m.entities
 let find_module name m = Names.find_opt name m.modules
 let find_module_type name m = Names.find_opt name m.module_types
 let within ~around m = { m with around = Some around }
-let written ~start m = Offsets.find_opt start m.written
 let next_index m = m.next_index
 
-type functor_body = { owner : Symbol.Owner.t; names : t; decls : decl list }
+(* What was made of the declaration at [span], and that span. Each function
+   below takes it for the one kind of declaration that it is for. *)
+let written_at span m =
+  span
+  |> Option.and_then (fun ({ start; _ } as at : Source.Span.t) ->
+      Offsets.find_opt start m.written
+      |> Option.map (fun written -> (written, at)))
 
-let in_functor decl m =
-  match (Module_decl.form decl, span decl) with
-  | Some (Functor_with_body { body; _ }), Some { start; _ } -> (
-      match written ~start m with
-      | Some (Functor_body { owner; parameters; contents }) ->
-          let around = within ~around:m parameters in
-          Some
-            {
-              owner;
-              names = within ~around contents;
-              decls = Module_body.decls body;
-            }
-      | Some
-          ( Body _ | Refined _ | Ascribed _ | Declared _ | Defined _
-          | Parameter _ )
-      | None ->
-          None)
+let written_body node m =
+  match written_at (span node) m with
+  | Some (Body contents, _) -> Some contents
+  | Some
+      ( ( Refined _ | Ascribed _ | Declared _ | Defined _ | Parameter _
+        | Functor_body _ ),
+        _ )
+  | None ->
+      None
+
+let written_refinement node m =
+  match written_at (span node) m with
+  | Some (Refined { base; result }, at) -> Some { base; result; at }
+  | Some
+      ( ( Body _ | Ascribed _ | Declared _ | Defined _ | Parameter _
+        | Functor_body _ ),
+        _ )
+  | None ->
+      None
+
+let written_module_with_type decl m : module_with_type option =
+  match written_at (span decl) m with
+  | Some (Ascribed { base; result; implementation; at }, _) ->
+      Some (Ascribed { base; result; implementation; at })
+  | Some (Declared { base; result }, at) -> Some (Declared { base; result; at })
+  | Some ((Body _ | Refined _ | Defined _ | Parameter _ | Functor_body _), _)
+  | None ->
+      None
+
+(* It is found by the name, as the declaration itself can be [Ascribed]. *)
+let written_definition decl m =
+  let name_span =
+    Module_decl.name decl |> Option.map (fun (name : Token.t) -> name.span)
+  in
+  match written_at name_span m with
+  | Some (Defined { declared; implementation; at }, _) ->
+      Some { declared; implementation; at }
+  | Some
+      ( ( Body _ | Refined _ | Ascribed _ | Declared _ | Parameter _
+        | Functor_body _ ),
+        _ )
+  | None ->
+      None
+
+let parameter m syntax =
+  match written_at (span syntax) m with
+  | Some (Parameter { before; base; result }, at) ->
+      Some
+        {
+          syntax;
+          module_type = { base; result; at };
+          seen = within ~around:m before;
+        }
+  | Some
+      ( ( Body _ | Refined _ | Ascribed _ | Declared _ | Defined _
+        | Functor_body _ ),
+        _ )
+  | None ->
+      None
+
+let written_functor decl m =
+  match (Module_decl.form decl, written_at (span decl) m) with
+  | ( Some (Functor_with_body { params; body }),
+      Some (Functor_body { owner; parameters; contents }, _) ) ->
+      let around = within ~around:m parameters in
+      Some
+        {
+          owner;
+          parameters = List.filter_map (parameter m) params;
+          names = within ~around contents;
+          decls = Module_body.decls body;
+        }
   | ( Some
         ( Functor_with_body _ | Functor_declared _ | Module_with_body _
         | Module_bound _ | Module_declared ),

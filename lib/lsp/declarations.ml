@@ -32,9 +32,9 @@ let rec declared file seen decls =
   in
   let in_functor = function
     | Decl_module decl ->
-        Modules.in_functor decl file
+        Modules.written_functor decl file
         |> Option.fold ~none:[]
-             ~some:(fun ({ names; decls; _ } : Modules.functor_body) ->
+             ~some:(fun ({ names; decls; _ } : Modules.functor_) ->
                declared file names decls)
     | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_static_assert _ | Decl_macro _
     | Decl_attr _ | Decl_module_type _ | Decl_using _ | Decl_error _ ->
