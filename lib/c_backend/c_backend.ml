@@ -21,9 +21,9 @@ open Core
 
    {v
    abs                 clam_extern_abs
-   Pair                struct clam_names_3db52073_Pair
+   Pair                struct clam_names_a8998c31_Pair
    its members a, b    clam_0, clam_1
-   limit               clam_names_3db52073_limit
+   limit               clam_names_a8998c31_limit
    int[2]              struct clam_array2_int
    const char[]        struct clam_slice_const_char
    p, name, count      clam_0_p, clam_1_name, clam_2_count
@@ -34,7 +34,7 @@ open Core
    types in every module. *)
 
 (* The module's path tells apart two modules whose files have one name:
-   `/a/m.clm` gives `m_e6f4e20d`, and `/b/m.clm` gives `m_75a66af8`. *)
+   `a/m.clm` gives `m_2f7768fd`, and `b/m.clm` gives `m_9c1a54d8`. *)
 let pp_module ppf id =
   let hash = Symbol.Module_id.text id |> Digest.string |> Digest.to_hex in
   Format.fprintf ppf "%s_%s"
@@ -526,7 +526,7 @@ let header_argument tags (param, e) =
    {v
    a function from a header    (abs)(clam_1_n)
    a macro from a header       (NEXT)
-   a function by its name      clam_m_2437b8c1_first(clam_0_p)
+   a function by its name      clam_m_6f8f5771_first(clam_0_p)
    v}
 
    A pointer to a function is a `clam_function`, whatever its type in Clam, so it

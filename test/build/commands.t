@@ -45,6 +45,13 @@ Each stage names a file as it was given:
   [2]
   $ rm -r dir
 
+The names in the C do not depend on where the project is:
+
+  $ mkdir -p one/lib two && echo 'module m = #include "lib/m"; int g() { return m::f(); }' > one/g.clm
+  $ cp f.clm one/lib/m.clm && cp -r one two/deep
+  $ (cd one && clamc g.clm) > one.c && (cd two/deep && clamc g.clm) > two.c && cmp one.c two.c
+  $ rm -r one two one.c two.c
+
 What it writes compiles with `clam.h` beside it:
 
   $ mkdir by_hand && clamc f.clm -o by_hand/f.c

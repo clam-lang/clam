@@ -33,6 +33,20 @@ val join : t -> t -> t
 val ( / ) : t -> string -> t
 (** [directory / text] is [join directory (of_string text)]. *)
 
+val relative_to : directory:t -> t -> t
+(** [relative_to ~directory path] is [path] as it is written from [directory],
+    with a [..] for each directory to go up:
+
+    {v
+    from /src/app     /src/app/lib/a     lib/a
+                      /src/std/io        ../std/io
+                      /src/app           .
+    v}
+
+    Both must be absolute and have no [..] in them, or it raises
+    [Invalid_argument]. If there are symbolic links in them, the result can lead
+    to another file. *)
+
 (** {1 The parts of a path}
 
     {v

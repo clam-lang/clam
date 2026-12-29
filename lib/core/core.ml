@@ -31,7 +31,7 @@
     left out):
 
     {v
-    int clam_add_93a5d71b_add(struct clam_slice_int clam_0_a, int clam_1_i)
+    int clam_add_34ec78fc_add(struct clam_slice_int clam_0_a, int clam_1_i)
     {
         unsigned long clam_2_tmp =
             clam_index_signed(clam_1_i, clam_0_a.clam_1, 2, 13);

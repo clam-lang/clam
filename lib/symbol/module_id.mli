@@ -5,7 +5,7 @@
     #include "shape"         in /home/me/app/main.clm
     #include "../shape"      in /home/me/app/ui/draw.clm
 
-    both are /home/me/app/shape
+    both are shape, when the compiler runs in /home/me/app
     v}
 
     A few modules have no file: the one that all C headers are in, the prelude,
@@ -15,8 +15,10 @@ type t
 
 val of_path : Path.t -> t
 (** [of_path path] is the module whose files are [path] with `.clm` and `.clmi`
-    after it. [path] must be absolute and have no symbolic links in it, or one
-    file would be two modules. *)
+    after it. [path] is from the directory that the compiler runs in, and must
+    be made from a path with no symbolic links in it, or one file would be two
+    modules. It is not absolute, as {!text} is a part of the names in the C, and
+    those must not depend on where a project is. *)
 
 val built_in : string -> t
 (** [built_in name] is the module with this name that has no file, as
