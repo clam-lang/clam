@@ -1,0 +1,49 @@
+(** Lines of C that come after some headers, to ask clang about their macros.
+
+    Each probe is a function on a line of its own. This one asks what `LIMIT`
+    expands to:
+
+    {v
+    #define LIMIT (3 + 4)
+    void clam_text_0(void) { __auto_type text = CLAM_TEXT_OF(LIMIT); }
+    v}
+
+    [text] is ["(3 + 4)"] there. A probe with an error in it is an answer too:
+    the macro cannot be used in that way. *)
+
+(** {1 What a macro expands to} *)
+
+val text_macros : string
+(** The definition of `CLAM_TEXT_OF`, which has to come before the probes that
+    {!expansion_probe} writes. *)
+
+val expansion_name : int -> string
+(** [expansion_name i] is the name of the {!expansion_probe} of the macro with
+    number [i]: `clam_text_0` above. *)
+
+val expansion_probe : string -> string -> string
+(** [expansion_probe probe name] is the line above, for a function [probe] and
+    the macro [name]. *)
+
+val expansion : string -> Clang.cursor String.Map.t -> string option
+(** [expansion probe valid] is what the macro of an {!expansion_probe} expands
+    to: `(3 + 4)` above. It is [None] if [probe] is not in [valid], which is
+    from {!valid_functions}. *)
+
+(** {1 Reading a probe} *)
+
+val valid_functions : path:Path.t -> Clang.unit_ -> Clang.cursor String.Map.t
+(** [valid_functions ~path unit_] is the functions of the file at [path] with no
+    error on their line, by name. *)
+
+val variable_inside : Clang.cursor -> Clang.cursor option
+(** [variable_inside cursor] is the first variable that is declared in a
+    function. *)
+
+val string_inside : Clang.cursor -> Clang.cursor option
+(** [string_inside cursor] is the string literal that an expression is, with
+    nothing around it but brackets and conversions. *)
+
+val units_written : string -> int list
+(** [units_written text] is the bytes of a string literal as clang writes it,
+    with its quotes. *)

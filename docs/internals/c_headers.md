@@ -430,7 +430,7 @@ The second kind of `static` is one whose body has a macro that a header before i
 static int room(void) { return SIZE; }
 ```
 
-To find it, `changed` reads the headers of the import once more by themselves, and only if such a `static` is used. `same_definitions` compares the two definitions as clang prints them from its tree (`Clang.source`), where every macro is replaced. Then it compares each `static` and each type that they use. A struct that the header only declares is left out, as another header can complete it.
+`Header_conflicts` (`lib/c_headers/header_conflicts.ml`) does this. To find the second kind, `changed` reads the headers of the import once more by themselves, and only if such a `static` is used. `same_definitions` compares the two definitions as clang prints them from its tree (`Clang.source`), where every macro is replaced. Then it compares each `static` and each type that they use. A struct that the header only declares is left out, as another header can complete it.
 
 What a header defines as `static` is a symbol for each list of headers, as its meaning can differ from one list to the next.
 
@@ -449,4 +449,5 @@ What a header defines as `static` is a symbol for each list of headers, as its m
 1. `lib/c_headers/c_headers.mli`: what an import gives, and the errors.
 2. `lib/clang/clang.mli`: the tree that clang gives.
 3. `lib/c_headers/c_headers.ml`: `read` does one import from start to end, `probes_of` writes the probes, and `macro` decides what a macro becomes.
-4. `lib/c_include/c_include.mli`: how the C includes the headers.
+4. `lib/c_headers/header_conflicts.ml`: `check` compares what the headers mean alone and together.
+5. `lib/c_include/c_include.mli`: how the C includes the headers.

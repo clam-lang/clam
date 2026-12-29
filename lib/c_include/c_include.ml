@@ -1,5 +1,11 @@
 type t = { directory : Path.t; names : string list; defines : string list }
 
+module Map = Map.Make (struct
+  type nonrec t = t
+
+  let compare = Stdlib.compare
+end)
+
 let is_bracketed = String.starts_with ~prefix:"<"
 
 let include_line name =

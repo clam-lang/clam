@@ -31,12 +31,6 @@ end
 
 module Keys = Map.Make (Key)
 
-module Includes = Map.Make (struct
-  type t = C_include.t
-
-  let compare = Stdlib.compare
-end)
-
 type places = { declared : C_include.place; defined : C_include.place option }
 
 type t = {
@@ -45,17 +39,20 @@ type t = {
   mutable interface : Interface.t;
   mutable files : Path.t list;
   mutable places : places Symbol.Map.t;
-  mutable imported : (Modules.t, string list) result Includes.t;
+  mutable imported : (Modules.t, string list) result C_include.Map.t;
       (** the result for each list of headers that was read *)
   mutable canonical : Path.t Path.Map.t;
       (** the canonical path of each file that a type with no tag is in *)
 }
 
-type configuration = {
+type configuration = Header_parse.configuration = {
   include_paths : Path.t list;
   system_paths : Path.t list;
   defines : string list;
 }
+
+let parse = Header_parse.parse
+let check_compatible = Header_conflicts.check
 
 let create () =
   {
@@ -64,7 +61,7 @@ let create () =
     interface = Interface.empty;
     files = [];
     places = Symbol.Map.empty;
-    imported = Includes.empty;
+    imported = C_include.Map.empty;
     canonical = Path.Map.empty;
   }
 
@@ -479,20 +476,19 @@ let add_value import symbol kind linkage =
       let values = Symbol.Map.add symbol value interface.values in
       import.shared.interface <- { interface with values }
 
-let place_of cursor : C_include.place option =
-  let { Clang.file; offset; _ } = Clang.place cursor in
-  Option.map (fun file : C_include.place -> { file; offset }) file
-
 (* The first declaration counts, and a definition from any import. *)
 let record_place import symbol cursor =
   let shared = import.shared in
-  let defined = Clang.definition cursor |> Option.and_then place_of in
+  let defined =
+    Clang.definition cursor |> Option.and_then Declaration.place_of
+  in
   let places =
     match Symbol.Map.find_opt symbol shared.places with
     | Some ({ defined = None; _ } as earlier) -> Some { earlier with defined }
     | Some { defined = Some _; _ } as earlier -> earlier
     | None ->
-        place_of cursor |> Option.map (fun declared -> { declared; defined })
+        Declaration.place_of cursor
+        |> Option.map (fun declared -> { declared; defined })
   in
   places
   |> Option.iter (fun places ->
@@ -500,31 +496,21 @@ let record_place import symbol cursor =
 
 (* Functions and variables. The C that uses one includes its headers. *)
 
-(* Whether each C file has its own. A `static` function can use a macro, so its
-   meaning can differ for each list of headers that it is read after. *)
-let is_internal cursor = Clang.linkage cursor = Internal
-
-let static_place cursor =
-  if is_internal cursor then
-    match place_of cursor with
-    | Some _ as place -> place
-    | None -> failwith "a static definition that is in no file"
-  else None
-
 let declared import cursor name ~params : C_include.entity =
   {
     headers = import.headers;
     name;
     params;
     meaning =
-      (match static_place cursor with
+      (match Declaration.static_place cursor with
       | Some place -> Static_at place
       | None -> One_in_program);
   }
 
 let from_header import cursor name ~params kind =
   let key : Key.t =
-    if is_internal cursor then Evaluated { name; headers = import.headers }
+    if Declaration.is_internal cursor then
+      Evaluated { name; headers = import.headers }
     else Linked name
   in
   let symbol = symbol import key name in
@@ -673,20 +659,8 @@ let constant_probe = Format.asprintf "clam_constant_%d"
 let null_probe = Format.asprintf "clam_null_%d"
 let place_probe = Format.asprintf "clam_place_%d"
 let result_probe = Format.asprintf "clam_result_%d"
-let text_probe = Format.asprintf "clam_text_%d"
 let outside_probe = Format.asprintf "clam_outside_%d"
 let elsewhere_probe = Format.asprintf "clam_elsewhere_%d"
-
-(* `CLAM_TEXT_OF(M)` is the expansion of `M` as a string literal. The arguments
-   of the first are expanded before the second makes them text: with only the
-   second, it would be the text "M". *)
-let text_macros =
-  {|#define CLAM_TEXT_OF(...) CLAM_TEXT(__VA_ARGS__)
-#define CLAM_TEXT(...) #__VA_ARGS__
-|}
-
-let probe_text =
-  Format.asprintf "void %s(void) { __auto_type text = CLAM_TEXT_OF(%s); }\n"
 
 (* The probes of a macro that can be an expression. Each is one line, so that
    the line of an error says which probe it is in. In order, they ask:
@@ -715,7 +689,7 @@ let probes_of i name =
       (place_probe i) name;
     Format.asprintf "typeof(((void)0, (%s))) %s(void) { return (%s); }\n" name
       (result_probe i) name;
-    probe_text (text_probe i) name;
+    Probe.expansion_probe (Probe.expansion_name i) name;
     Format.asprintf "void %s(typeof((%s))* value);\n" (outside_probe i) name;
   ]
 
@@ -723,7 +697,9 @@ let probes_of i name =
    `__LINE__` in it expands to another number here than in its text probe. *)
 let probes_elsewhere names =
   "#line 1 \"clam-elsewhere.c\"\n"
-  :: List.mapi (fun i name -> probe_text (elsewhere_probe i) name) names
+  :: List.mapi
+       (fun i name -> Probe.expansion_probe (elsewhere_probe i) name)
+       names
 
 (* Whether the headers leave a macro defined, and have no `#undef` of it. Its
    name is not replaced inside of another. *)
@@ -824,57 +800,14 @@ let rec name_it_stands_for cursor =
   | Wrapper, [ inner ] -> name_it_stands_for inner
   | _ -> None
 
-(* The first variable that is declared in a function. *)
-let rec variable_inside cursor =
-  match Clang.kind cursor with
-  | Variable -> Some cursor
-  | _ -> List.find_map variable_inside (Clang.children cursor)
-
-let rec string_inside cursor =
-  match (Clang.kind cursor, Clang.children cursor) with
-  | String_literal, _ -> Some cursor
-  | Wrapper, [ inner ] -> string_inside inner
-  | _ -> None
-
-let text_inside cursor =
-  variable_inside cursor
-  |> Option.and_then (fun variable ->
-      List.find_map string_inside (Clang.children variable))
-
-(* The bytes of a string literal as clang writes it, with its quotes. Each
-   escape there is a letter or three octal digits: ["\"a\\n\\001\""] gives
-   97, 10 and 1. *)
-let units_written text =
-  let digit c = Char.code c - Char.code '0' in
-  let rec units = function
-    | [] -> []
-    | '\\' :: ('0' .. '3' as a) :: b :: c :: rest ->
-        ((64 * digit a) + (8 * digit b) + digit c) :: units rest
-    | '\\' :: escaped :: rest ->
-        let unit_ =
-          match escaped with
-          | 'a' -> '\007'
-          | 'b' -> '\b'
-          | 'f' -> '\012'
-          | 'n' -> '\n'
-          | 'r' -> '\r'
-          | 't' -> '\t'
-          | 'v' -> '\011'
-          | '\\' | '"' -> escaped
-          | _ -> failwith "an escape that clang does not write"
-        in
-        Char.code unit_ :: units rest
-    | c :: rest -> Char.code c :: units rest
-  in
-  String.sub text 1 (String.length text - 2)
-  |> String.to_seq |> List.of_seq |> units
-
 let c_string cursor : Interface.constant option =
   match Clang.shape (Clang.type_ cursor) with
   | Array { element; _ } -> (
       match Clang.shape element with
       | Integer (Plain_char _ as element) ->
-          Some (C_string { element; units = units_written (Clang.name cursor) })
+          Some
+            (C_string
+               { element; units = Probe.units_written (Clang.name cursor) })
       | _ -> None)
   | _ -> None
 
@@ -900,7 +833,7 @@ let macro_constant import i probe : Interface.constant option =
   | Unknown_shape when is_null () -> Some Null
   | _ ->
       Clang.children probe
-      |> List.find_map string_inside
+      |> List.find_map Probe.string_inside
       |> Option.and_then c_string
 
 (* The type of the place that the macro is, as `int` for `#define COUNT ticks`.
@@ -914,14 +847,7 @@ let place_type import i =
           Some pointee
       | _ -> None)
 
-let text_of_probe probe valid =
-  String.Map.find_opt probe valid
-  |> Option.and_then text_inside
-  |> Option.map (fun literal ->
-      Clang.name literal |> units_written |> List.map Char.chr |> List.to_seq
-      |> String.of_seq)
-
-let expansion import i = text_of_probe (text_probe i) import.valid
+let expansion import i = Probe.expansion (Probe.expansion_name i) import.valid
 
 (* Why a macro cannot be evaluated here for the place that uses it: `__LINE__`
    is another number there, and `__func__` another name. *)
@@ -931,29 +857,19 @@ let depends_on_place import i =
   else if
     not
       (Option.equal String.equal (expansion import i)
-         (text_of_probe (elsewhere_probe i) import.valid))
+         (Probe.expansion (elsewhere_probe i) import.valid))
   then Some "whose value depends on where it is used"
   else None
-
-let is_function_or_variable cursor =
-  match Clang.kind cursor with Function | Variable -> true | _ -> false
-
-(* The declaration of each name in an expression, a body or a type. *)
-let rec references cursor =
-  let inside = List.concat_map references (Clang.children cursor) in
-  match Clang.kind cursor with
-  | Reference | Type_reference -> Clang.referenced cursor :: inside
-  | _ -> inside
 
 (* The `static` functions and variables that an expression names, each with
    where it is. For `(tick(), 3)` that is `tick`, if it is `static`.
    {!check_compatible} checks that they are still the same ones after other
    headers. *)
 let internal_uses cursor =
-  references cursor
-  |> List.filter is_function_or_variable
+  Declaration.references cursor
+  |> List.filter Declaration.is_function_or_variable
   |> List.filter_map (fun referenced ->
-      static_place referenced
+      Declaration.static_place referenced
       |> Option.map (fun place -> (Clang.name referenced, place)))
 
 (* The entry of a macro that is evaluated at each use: a place if it has an
@@ -996,7 +912,7 @@ let macro_expression import i cursor name probe =
    [declared] is what the headers declare that is not a macro, by name. *)
 let macro import declared i (name, cursor) =
   String.Map.find_opt (value_probe i) import.valid
-  |> Option.and_then variable_inside
+  |> Option.and_then Probe.variable_inside
   |> Option.map (fun probe ->
       let alias =
         Clang.children probe
@@ -1013,47 +929,6 @@ let macro import declared i (name, cursor) =
 
 (* Files *)
 
-(* An error for people, as `tools.h:2: "UNIT is already defined"`. One in the
-   file at [path], which we made up, has no place that means something to
-   them. *)
-let describe path ({ message; place } : Clang.error) =
-  match place.file with
-  | Some file when not (Path.equal file path) ->
-      Format.asprintf "%a:%d: %s" Path.pp file place.line message
-  | Some _ | None -> message
-
-let parse ?others { include_paths; system_paths; defines = _ } ~warnings ~path
-    text =
-  let each flag =
-    List.concat_map (fun directory -> [ flag; Path.to_string directory ])
-  in
-  let args =
-    C_include.dialect
-    @ [ "-xc"; "-nostdinc"; "-ferror-limit=0" ]
-    @ warnings @ each "-I" include_paths
-    @ each "-isystem" system_paths
-  in
-  Clang.parse ?others ~args ~path text
-
-(* The functions of the file at [path] with no error in them, by name. These are
-   the probes that are valid, as each is a function on a line of its own. *)
-module Lines = Set.Make (Int)
-
-let valid_functions ~path unit_ =
-  let wrong_lines =
-    Clang.errors unit_
-    |> List.filter_map (fun ({ place; _ } : Clang.error) ->
-        if place.file = Some path then Some place.line else None)
-    |> Lines.of_list
-  in
-  Clang.declarations unit_
-  |> List.filter (fun cursor ->
-      Clang.kind cursor = Clang.Function
-      && (Clang.place cursor).file = Some path
-      && not (Lines.mem (Clang.place cursor).line wrong_lines))
-  |> List.map (fun cursor -> (Clang.name cursor, cursor))
-  |> List.to_seq |> String.Map.of_seq
-
 (* The headers are read again with the probes after them. The result is the
    valid probes.
 
@@ -1068,15 +943,15 @@ let second_reading configuration ~path headers { readable; unreadable } =
     @ List.map probe_defined (names @ unreadable)
     @ probes_elsewhere names
   in
-  C_include.include_lines headers ^ text_macros ^ String.concat "" probes
-  |> parse configuration ~path
+  C_include.include_lines headers ^ Probe.text_macros ^ String.concat "" probes
+  |> Header_parse.parse configuration ~path
        ~warnings:
          [
            "-Wno-everything";
            "-Werror=return-stack-address";
            "-Werror=predefined-identifier-outside-function";
          ]
-  |> Option.fold ~none:String.Map.empty ~some:(valid_functions ~path)
+  |> Option.fold ~none:String.Map.empty ~some:(Probe.valid_functions ~path)
 
 let unusable_macros import { readable; unreadable } =
   let is_valid probe = String.Map.mem probe import.valid in
@@ -1112,14 +987,14 @@ let read shared configuration (headers : C_include.t) =
   let path = Path.(headers.directory / "clam-headers.c") in
   match
     C_include.include_lines headers
-    |> parse configuration ~path ~warnings:[ "-w" ]
+    |> Header_parse.parse configuration ~path ~warnings:[ "-w" ]
   with
   | None -> Error [ "clang could not read them" ]
   | Some unit_ -> (
       let is_header file = not (Path.equal file path) in
       shared.files <- List.filter is_header (Clang.files unit_) @ shared.files;
       match Clang.errors unit_ with
-      | _ :: _ as errors -> Error (List.map (describe path) errors)
+      | _ :: _ as errors -> Error (List.map (Header_parse.describe path) errors)
       | [] -> (
           let declarations =
             Clang.declarations unit_ |> List.filter is_from_file
@@ -1149,184 +1024,9 @@ let import shared configuration ~directory names =
   let headers : C_include.t =
     { directory; names; defines = configuration.defines }
   in
-  match Includes.find_opt headers shared.imported with
+  match C_include.Map.find_opt headers shared.imported with
   | Some result -> result
   | None ->
       let result = read shared configuration headers in
-      shared.imported <- Includes.add headers result shared.imported;
+      shared.imported <- C_include.Map.add headers result shared.imported;
       result
-
-(* Several imports in one C file *)
-
-let same_place ~root (own : C_include.place) (combined : C_include.place) =
-  own.offset = combined.offset
-  && (Path.equal own.file combined.file
-     || Path.equal (Path.join root own.file) combined.file)
-
-(* What the macros among them expand to after the headers of every import. *)
-let probe_expansions entities =
-  List.mapi
-    (fun i ({ name; meaning; _ } : C_include.entity) ->
-      match meaning with
-      | Expands_to _ -> probe_text (text_probe i) name
-      | One_in_program | Static_at _ -> "")
-    entities
-  |> String.concat ""
-
-let is_tag cursor =
-  match Clang.kind cursor with Struct | Union | Enum -> true | _ -> false
-
-(* The definitions that a body or a type uses and that can differ for each list
-   of headers. The value of an enumerator is in its enum, and a typedef is
-   printed without the members of a struct with no tag that it names. *)
-let internal_definitions cursor =
-  references cursor
-  |> List.concat_map (fun referenced ->
-      match Clang.kind referenced with
-      | (Function | Variable) when is_internal referenced -> [ referenced ]
-      | Enumerator -> [ Clang.parent referenced ]
-      | Struct | Union | Enum -> [ referenced ]
-      | Typedef -> referenced :: List.filter is_tag (Clang.children referenced)
-      | _ -> [])
-
-module Texts = Set.Make (String)
-
-let is_incomplete_type cursor =
-  is_tag cursor && Option.is_none (Clang.definition cursor)
-
-(* Whether each pair is written the same once its macros are replaced, and so is
-   all that it uses. [compared] is the text of the pairs before: a function can
-   call itself. A type that [a] is without can be completed by another header, but
-   nothing there can depend on it. *)
-let rec same_definitions ?(compared = Texts.empty) = function
-  | [] -> true
-  | (a, _) :: rest when is_incomplete_type a -> same_definitions ~compared rest
-  | (a, b) :: rest ->
-      let define cursor =
-        Clang.definition cursor |> Option.value ~default:cursor
-      in
-      let a = define a and b = define b in
-      let text = Clang.source a in
-      String.equal text (Clang.source b)
-      &&
-      if Texts.mem text compared then same_definitions ~compared rest
-      else
-        let used_by_a = internal_definitions a in
-        let used_by_b = internal_definitions b in
-        List.compare_lengths used_by_a used_by_b = 0
-        && same_definitions ~compared:(Texts.add text compared)
-             (List.combine used_by_a used_by_b @ rest)
-
-(* The functions and variables that some headers declare. *)
-let values_by_name unit_ =
-  Clang.declarations unit_
-  |> List.filter is_function_or_variable
-  |> List.fold ~init:String.Map.empty (fun found cursor ->
-      String.Map.add_to_list (Clang.name cursor) cursor found)
-
-let find_at ~root values (name, place) =
-  String.Map.find_opt name values
-  |> Option.value ~default:[]
-  |> List.find_opt (fun cursor ->
-      Option.exists (same_place ~root place) (place_of cursor))
-
-(* The `static` functions and variables that it needs. *)
-let statics_of ({ name; meaning; _ } : C_include.entity) =
-  match meaning with
-  | One_in_program -> []
-  | Static_at place -> [ (name, place) ]
-  | Expands_to { uses; _ } -> uses
-
-(* What each import with a `static` that is used declares by itself. It is read
-   from the root, as all of them together are, for `__FILE__` to be the same. *)
-let values_alone configuration ~root ~path entities =
-  List.filter (fun entity -> not (List.is_empty (statics_of entity))) entities
-  |> C_include.imports
-  |> List.filter_map (fun headers ->
-      C_include.include_all ~root [ headers ]
-      |> parse configuration ~path ~warnings:[ "-w" ]
-      |> Option.map (fun unit_ -> (headers, values_by_name unit_)))
-  |> List.to_seq |> Includes.of_seq
-
-(* What is not the same any more when the headers of all imports are in one
-   file. [unit_] is that file. Say two headers have the same guard by mistake:
-
-     // one.h                            // two.h
-     #ifndef AREA                        #ifndef AREA
-     #define AREA                        #define AREA
-     static int area(void) {             static int area(void) {
-         return 1;                           return 2;
-     }                                   }
-     #endif                              #endif
-
-   A module that includes both and calls the one of `two.h` would get the one of
-   `one.h`. So a `static` function has to be defined at the same place as when
-   its import was read alone.
-
-   It also has to mean the same there. After a header with `#define SIZE 7`,
-
-     #ifndef SIZE
-     #define SIZE 4
-     #endif
-     static int room(void) { return SIZE; }
-
-   is `return 7;`. [same_definitions] finds that.
-
-   A macro must have the same expansion, and each `static` function or variable
-   in that has to be at the same place too. *)
-let changed configuration ~root ~path unit_ (entities : C_include.entity list) =
-  let valid = valid_functions ~path unit_ in
-  let together = values_by_name unit_ in
-  let alone = values_alone configuration ~root ~path entities in
-  let is_same_static headers static =
-    let find values = find_at ~root values static in
-    match
-      (Includes.find_opt headers alone |> Option.and_then find, find together)
-    with
-    | Some own, Some combined -> same_definitions [ (own, combined) ]
-    | None, _ | _, None -> false
-  in
-  let is_same_expansion i ({ meaning; _ } : C_include.entity) =
-    match meaning with
-    | One_in_program | Static_at _ -> true
-    | Expands_to { text; _ } ->
-        text_of_probe (text_probe i) valid
-        |> Option.equal String.equal (Some text)
-  in
-  let is_changed i (entity : C_include.entity) =
-    not
-      (is_same_expansion i entity
-      && List.for_all (is_same_static entity.headers) (statics_of entity))
-  in
-  List.filteri is_changed entities
-  |> List.map (fun ({ name; _ } : C_include.entity) ->
-      Format.asprintf "`%s` is defined differently after the other headers" name)
-
-(* The error with the path of its file from [root], if it is below that. *)
-let from_root ~root ({ place; _ } as error : Clang.error) : Clang.error =
-  let shown file =
-    Path.strip_prefix ~prefix:root file |> Option.value ~default:file
-  in
-  { error with place = { place with file = Option.map shown place.file } }
-
-let check_compatible configuration ~root entities =
-  match C_include.imports entities with
-  | [] | [ _ ] -> Ok ()
-  | imports -> (
-      let name = Path.of_string "clam-headers.c" in
-      let path = Path.join root name in
-      match
-        C_include.include_all ~root imports
-        ^ text_macros ^ probe_expansions entities
-        |> parse configuration ~path ~warnings:[ "-w" ]
-      with
-      | None -> Error [ "clang could not read them" ]
-      | Some unit_ -> (
-          match Clang.errors unit_ with
-          | _ :: _ as errors ->
-              Error
-                (List.map (fun e -> from_root ~root e |> describe name) errors)
-          | [] -> (
-              match changed configuration ~root ~path unit_ entities with
-              | [] -> Ok ()
-              | changed -> Error changed)))

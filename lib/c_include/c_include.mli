@@ -14,6 +14,8 @@ type t = {
 (** The headers of one import, such as `module c = #include("shape.h",
     "<stdio.h>");`. *)
 
+module Map : Map.S with type key = t
+
 val include_lines : t -> string
 (** [include_lines headers] is C that includes [headers], for a file that is in
     their [directory]. With `-D DEBUG -D SIZE=4`, the import above gives
