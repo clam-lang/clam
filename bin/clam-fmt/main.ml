@@ -26,17 +26,27 @@ let format_text mode path text =
       Failed
   | Ok formatted, _ when formatted = text -> Formatted
   | Ok formatted, Write ->
-      Fs.write path formatted;
+      Fs.replace path formatted;
       Formatted
   | Ok _, Check ->
       Format.printf "%a@." Path.pp path;
       Not_formatted
 
+(* The message of a [Sys_error] has the path in it only for some errors. *)
+let report_failure path message =
+  let path = Path.to_string path in
+  if String.starts_with ~prefix:(path ^ ":") message then
+    Format.eprintf "clam-fmt: %s@." message
+  else Format.eprintf "clam-fmt: %s: %s@." path message
+
 let format_file mode path =
   match Fs.read path |> format_text mode path with
   | outcome -> outcome
   | exception Sys_error message ->
-      Format.eprintf "clam-fmt: %s@." message;
+      report_failure path message;
+      Failed
+  | exception Unix.Unix_error (error, _, _) ->
+      report_failure path (Unix.error_message error);
       Failed
 
 let format_input mode =

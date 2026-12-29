@@ -37,6 +37,29 @@ let write path text =
 
 let remove path = Sys.remove (Path.to_string path)
 
+let replace path text =
+  let target = Path.to_string (canonicalize path) in
+  Unix.access target [ W_OK ];
+  let temporary, channel =
+    Filename.open_temp_file ~mode:[ Open_binary ]
+      ~temp_dir:(Filename.dirname target)
+      ("." ^ Filename.basename target)
+      ".tmp"
+  in
+  match
+    Fun.protect
+      ~finally:(fun () -> Out_channel.close_noerr channel)
+      (fun () ->
+        Out_channel.output_string channel text;
+        Out_channel.close channel);
+    Unix.chmod temporary (Unix.stat target).st_perm;
+    Sys.rename temporary target
+  with
+  | () -> ()
+  | exception error ->
+      Sys.remove temporary;
+      raise error
+
 let rec make_directory path =
   if not (exists path) then (
     Option.iter make_directory (Path.parent path);

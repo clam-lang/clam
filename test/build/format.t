@@ -40,3 +40,33 @@ One that cannot be written is reported, and the others are formatted:
   $ cat locked.clm last.clm
   int  x;
   int z;
+
+A file keeps its permissions, and a link stays a link:
+
+  $ mkdir kept
+  $ echo 'int  x;' > kept/script.clm
+  $ chmod 755 kept/script.clm
+  $ ln -s script.clm kept/link.clm
+  $ clam-fmt kept/link.clm
+  $ cat kept/script.clm
+  int x;
+  $ test -x kept/script.clm && test -L kept/link.clm
+
+The new text is written beside the file first, and nothing else is left there:
+
+  $ ls -A kept
+  link.clm
+  script.clm
+  $ echo 'int  y;' > kept/script.clm
+  $ chmod 555 kept
+  $ clam-fmt kept/script.clm 2> /dev/null
+  [2]
+  $ cat kept/script.clm
+  int  y;
+  $ chmod 755 kept
+
+An error always names the file:
+
+  $ clam-fmt kept
+  clam-fmt: kept: Is a directory
+  [2]

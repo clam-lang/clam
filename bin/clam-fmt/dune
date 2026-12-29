@@ -4,4 +4,4 @@
  (package clam)
  (flags
   (:standard -open Stdx))
- (libraries stdx fs cmdliner source report flags formatter))
+ (libraries stdx unix fs cmdliner source report flags formatter))
