@@ -918,7 +918,7 @@ In a module type:
 - The body is checked once, where the functor is declared. Inside it, `p` is a module of type `S`, and the body can use only what `S` declares.
 - A type that `S` declares abstract is complete inside the body, as `p::Key`: a value of it can be declared, assigned, copied, passed and returned.
 - Nothing else is known of such a type. It has no operators, and `{}` cannot initialize it, as it may have no zero.
-- The body must not declare a function or a variable `extern`: each application has its own functions and variables, and a C symbol is only one. **Unspecified**: whether an `extern` function in a module type that the body declares can take or return a type of a parameter by value, as it can turn out to be an array.
+- The body must not declare a function or a variable `extern`: each application has its own functions and variables, and a C symbol is only one. An `extern` function in a module type can take or return an abstract type by value, also a type of a parameter: a module has that module type only if it declares the function `extern` itself, where the type is known and must be one that C passes.
 - A parameter is in scope in the body, and in the module types of the parameters after it. Two parameters must not have the same name. What the body declares hides a parameter.
 - A functor is not a module. It must not be named before `::`, in a `using module`, or where a module is given a module type. `module g = f;` gives it another name.
 - Nothing that must be a constant expression can depend on a type that `S` declares abstract: `sizeof(p::Key)` is a value in the body, but not in the length of an array, the value of an enumerator, a `case` or a `static_assert`.
@@ -1177,7 +1177,6 @@ Types:
 Modules:
 
 - Which application a method call uses, when the type of the value is from a functor.
-- Whether an `extern` function in a module type that a functor declares can take or return a type of a parameter by value.
 
 Generics:
 
