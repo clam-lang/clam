@@ -427,6 +427,7 @@ type state = {
   mutable shared : (Source.Span.t * Ty.t) list;
       (** the types written in `extern` declarations, to be checked when the
           members of every struct are known *)
+  mutable externs : (Symbol.t * Source.Span.t) list;
 }
 
 let report st = Diagnostics.report st.diagnostics
@@ -465,9 +466,21 @@ let add_symbol st symbol span value =
       report st (type_differs (Symbol.name symbol) span ~earlier:earlier.kind);
       set { earlier with kind = reconcile earlier.kind value.kind }
 
+let is_in_module_type symbol =
+  match Symbol.owner symbol with
+  | Module_type -> true
+  | File | Module _ | Parameter _ | Functor _ -> false
+
+let add_extern st symbol span = function
+  | { linkage = C_symbol; _ } when not (is_in_module_type symbol) ->
+      st.externs <- (symbol, span) :: st.externs
+  | { linkage = C_symbol | Native | C_header _; _ } -> ()
+
 let add st (token : Token.t option) value =
   match (token, declared_symbol st.module_ token) with
-  | Some token, Some ({ symbol; _ }, _) -> add_symbol st symbol token.span value
+  | Some token, Some ({ symbol; _ }, _) ->
+      add_symbol st symbol token.span value;
+      add_extern st symbol token.span value
   | _ -> ()
 
 let linkage ~extern = if extern then C_symbol else Native
@@ -992,7 +1005,14 @@ let read target module_ origin ~declared ~included ~constant file =
     List.map
       (fun { names; elaborate; decls } ->
         let st =
-          { module_ = names; diagnostics; elaborate; values; shared = [] }
+          {
+            module_ = names;
+            diagnostics;
+            elaborate;
+            values;
+            shared = [];
+            externs = [];
+          }
         in
         List.iter (declaration st) decls;
         st)
@@ -1040,4 +1060,5 @@ let read target module_ origin ~declared ~included ~constant file =
         is_own (Symbol.Body_id.module_id id))
   in
   let own = { values = !values; types; structs; enums; realized } in
-  ({ own; included }, Diagnostics.to_list diagnostics)
+  let externs = List.concat_map (fun st -> List.rev st.externs) states in
+  ({ own; included; externs }, Diagnostics.to_list diagnostics)

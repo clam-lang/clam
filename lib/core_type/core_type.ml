@@ -22,6 +22,9 @@ let rec aliasing : ty -> Qualifier.aliasing = function
 let qualifiers ({ ty; access } : slot) : Qualifier.qualifiers =
   { access; aliasing = aliasing ty }
 
+let imported = function
+  | Import_function (global, _) | Import_variable (global, _) -> global
+
 let pointer_to ({ ty; access } : slot) =
   Pointer { pointee = ty; access; aliasing = May_alias }
 

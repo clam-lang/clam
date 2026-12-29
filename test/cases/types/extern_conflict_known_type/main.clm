@@ -1,0 +1,3 @@
+module other = #include "other";
+
+type Time = int;

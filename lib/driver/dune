@@ -21,6 +21,7 @@
   c_headers
   resolve
   interface
+  externs
   typed
   check
   core

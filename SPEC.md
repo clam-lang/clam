@@ -358,6 +358,8 @@ Types, functions, variables, enumeration constants and type parameters share the
 
 A module must not declare a name with `extern` and also declare or define it without. A name that a module's `.clmi` declares must be `extern` in both files or in neither.
 
+Two `extern` declarations of one name that a module sees must have the same type, whether they are used or not. A module sees those in its own files, also in the body of a functor, and those that a module it includes shows, which are what that one sees. One in a module type declares nothing by itself and does not count. An abstract type, a type of a functor's parameter, or a struct, union or enum of a module that is given a module type is the same as any other here, unless the module knows its definition. The error is reported in the first module that sees both.
+
 ### Redeclaration
 
 A module must not declare a variable twice in one file: `int x; int x;`, which C23 allows as tentative definitions (6.9.3), is an error. A function may be declared again, with the same type, and is defined once.

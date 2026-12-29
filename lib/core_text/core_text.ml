@@ -472,9 +472,6 @@ and declared_by ({ kind; _ } : stmt) =
   | Loop { body; _ } | Labeled (_, body) | Block body -> declared body
   | Assign _ | Write_volatile _ | Break _ | Switch _ | Fail _ | Return _ -> []
 
-let imported = function
-  | Import_function (global, _) | Import_variable (global, _) -> global
-
 let native = function
   | Native symbol -> Some symbol
   | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ -> None
@@ -482,7 +479,7 @@ let native = function
 (* Every function and variable is among the imports, defined here or not. *)
 let global_names imports =
   imports
-  |> List.filter_map (fun import -> native (imported import))
+  |> List.filter_map (fun import -> native (Core_type.imported import))
   |> List.map Symbol.name
 
 let pp_import naming ppf = function
@@ -555,7 +552,7 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     |> Symbol.Set.of_list
   in
   let is_from_elsewhere import =
-    match imported import with
+    match Core_type.imported import with
     | Native symbol -> not (Symbol.Set.mem symbol defined)
     | C_symbol _ | Header_function _ | Header_variable _ | Header_macro _ ->
         true

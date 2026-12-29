@@ -2,9 +2,13 @@ module Body_id = Symbol.Body_id
 
 type kind = Struct | Union | Enum_union
 type tag = { kind : kind; name : string }
-type t = tag Body_id.Map.t
 
-let empty = Body_id.Map.empty
+type t = {
+  aggregates : tag Body_id.Map.t;
+  externs : Core.import list String.Map.t;  (** each once, the first one first *)
+}
+
+let empty = { aggregates = Body_id.Map.empty; externs = String.Map.empty }
 
 (* The structs of one module that have one name, or that have none. *)
 module Alike = Map.Make (struct
@@ -45,7 +49,28 @@ let of_aggregates aggregates =
   let adts =
     List.filter_map adt_of aggregates |> List.to_seq |> Body_id.Map.of_seq
   in
-  let tags, _ = Body_id.Map.fold add adts (empty, Alike.empty) in
+  let tags, _ = Body_id.Map.fold add adts (Body_id.Map.empty, Alike.empty) in
   tags
 
-let find = Body_id.Map.find
+let externs_of imports =
+  let add externs (import : Core.import) =
+    match import with
+    | Import_function (C_symbol name, _) | Import_variable (C_symbol name, _) ->
+        let others =
+          String.Map.find_opt name externs |> Option.value ~default:[]
+        in
+        if List.exists (( = ) import) others then externs
+        else String.Map.add name (others @ [ import ]) externs
+    | Import_function _ | Import_variable _ -> externs
+  in
+  List.fold ~init:String.Map.empty add imports
+
+let make aggregates ~imports =
+  { aggregates = of_aggregates aggregates; externs = externs_of imports }
+
+let find id { aggregates; _ } = Body_id.Map.find id aggregates
+
+let extern_name name import { externs; _ } =
+  match String.Map.find name externs |> List.find_index (( = ) import) with
+  | Some index -> numbered (Some name) (index + 1)
+  | None -> failwith "a C symbol that is not imported with this type"

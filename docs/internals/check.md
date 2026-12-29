@@ -411,6 +411,16 @@ error: a function type shared with C cannot take or return an array by value
     = help: use a pointer: `int[4]*`
 ```
 
+### Two declarations of one C symbol are compared where they meet
+
+`a.clm` has `extern int abs(int n);` and `b.clm` has `extern long abs(long n);`. Neither sees the other, so only a module that includes both can find the mistake. `Interface` reads one file, and is not told what each include brings. So [`Externs`](../../lib/externs/externs.mli) does this after it:
+
+1. `Interface.read` gives the `extern` declarations of the file, each with its place.
+2. The driver keeps for each module which ones it sees: `a::abs` for `a`, and `a::abs` and `b::abs` for a module that includes both.
+3. `Externs.check` puts those with one name together, and compares their types as the module knows them.
+
+A trap is that every module further up sees the two as well, and would report them again. So one that an included module has reported is left out. But a `.clm` can know more than what it includes: where `lib.clmi` has an abstract `Time`, `lib.clm` knows that it is a `long`. A difference that only shows then has not been reported by anyone. So the check asks whether the types differed as the others knew them, and not only whether another module saw both.
+
 ### The types of an instance are made from those of the module type
 
 ```c
@@ -1135,6 +1145,7 @@ For `Interface`:
 3. `lib/interface/elaborate.mli`: from a written type to a `Ty.t`.
 4. `read` in `lib/interface/interface.ml`: the order of the steps, with the reason for it.
 5. `lib/interface/matching.ml`: whether a module is what its module type says, with `mismatch.mli` for the errors.
+6. `lib/externs/externs.mli`: whether the `extern` declarations of several modules agree.
 
 For `Check`:
 

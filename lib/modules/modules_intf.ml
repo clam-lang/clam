@@ -102,10 +102,15 @@ module type S = sig
   (** [abstract_type_in_module span] is the error for a `type N;` that is
       neither in an interface nor in a module type. *)
 
-  val included_modules : Ast.decl -> string list
-  (** [included_modules decl] is the name in each `module m = #include "name";`
-      in [decl], also inside a module type. C headers are left out. `clam` finds
-      the files of a program with it. *)
+  type included_module = {
+    name : string;
+    at : Source.Span.t;  (** the `#include "name"` *)
+  }
+
+  val included_modules : Ast.decl -> included_module list
+  (** [included_modules decl] is each `module m = #include "name";` in [decl],
+      also inside a module type. C headers are left out. `clam` finds the files
+      of a program with it. *)
 
   (** {1 Reading a module} *)
 

@@ -396,12 +396,16 @@ let module_expr_span = function
   | Me_switch node -> span node
   | Me_error node -> span node
 
-let included_name = function
+type included_module = { name : string; at : Source.Span.t }
+
+let included_module = function
   | Me_macro macro when Include.is_include macro -> (
-      match Include.of_macro macro with
-      | Module name -> Some name
-      | C_headers _ | System_module | Source_extension _ | Several_modules
-      | Malformed ->
+      match (Include.of_macro macro, span macro) with
+      | Module name, Some at -> Some { name; at }
+      | Module _, None
+      | ( ( C_headers _ | System_module | Source_extension _ | Several_modules
+          | Malformed ),
+          _ ) ->
           None)
   | Me_macro _ | Me_path _ | Me_apply _ | Me_switch _ | Me_error _ -> None
 
@@ -414,7 +418,7 @@ let rec included_modules = function
       in
       match Module_decl.form decl with
       | Some (Module_bound expr) ->
-          by_module_type @ Option.to_list (included_name expr)
+          by_module_type @ Option.to_list (included_module expr)
       | Some (Functor_with_body { params; body }) ->
           List.concat_map
             (fun param ->

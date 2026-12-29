@@ -1,0 +1,1 @@
+extern long atoi(const char* text);

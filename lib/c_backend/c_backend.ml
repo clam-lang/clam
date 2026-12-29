@@ -188,14 +188,19 @@ let designated member init : C_ast.init_item =
    An array or a pointer has another type here than in the header, so a variable
    is seen as one of the type it has here: its address is cast to a pointer to
    that type, which is then followed. *)
-let global tags : global -> C_ast.expr = function
+let global tags import : C_ast.expr =
+  match Core_type.imported import with
   | Native symbol -> Name (Format.asprintf "%a" pp_native symbol)
-  | C_symbol name -> Name (Format.asprintf "clam_extern_%s" name)
+  | C_symbol name ->
+      Name
+        (Format.asprintf "clam_extern_%s" (Tags.extern_name name import tags))
   | Header_function { name; _ } | Header_macro name -> Header_name name
   | Header_variable { name; slot } ->
       Header_name name |> address |> cast (Pointer (c_slot tags slot)) |> deref
 
-let pp_global tags ppf name = C_print.pp_expr ppf (global tags name)
+let pp_global tags ppf import = C_print.pp_expr ppf (global tags import)
+let function_ tags f signature = global tags (Import_function (f, signature))
+let variable tags v slot = global tags (Import_variable (v, slot))
 
 let pp_symbol ppf = function
   | C_symbol name -> Format.fprintf ppf " CLAM_SYMBOL(\"%s\")" name
@@ -226,7 +231,8 @@ let constant tags : constant -> C_ast.expr = function
   | Integer_value { ty; value } -> Integer_literal (ty, value)
   | Floating_value { ty; value } -> Floating_literal (ty, value)
   | Null _ -> cast (Pointer Void) (int 0)
-  | Function { global = f; _ } -> cast c_function (global tags f)
+  | Function { global = f; signature } ->
+      cast c_function (function_ tags f signature)
   | Text { element; units } -> text element units
   | Zero ty -> Compound (c_ty tags ty, [])
   | Align_of ty -> Alignof (c_ty tags ty)
@@ -320,7 +326,7 @@ let local at : C_ast.expr = Name (Format.asprintf "%a" pp_local at)
 
 let root tags = function
   | Local at -> local at
-  | Global { global = variable; _ } -> global tags variable
+  | Global { global; slot } -> variable tags global slot
 
 let index : index -> C_ast.expr = function
   | Index_local at -> local at
@@ -404,7 +410,7 @@ let rec static tags : static -> C_ast.expr = function
   | Aggregate parts -> aggregate tags (static tags) parts
 
 and static_root tags = function
-  | Variable { global = variable; slot } -> { slot; e = global tags variable }
+  | Variable { global; slot } -> { slot; e = variable tags global slot }
   | Variable_at pointer ->
       let from =
         {
@@ -537,15 +543,16 @@ let called tags callee args : C_ast.expr =
       (Function
          {
            global = Header_function { param_types_in_c; _ } as f;
-           signature = { params; _ };
+           signature = { params; _ } as signature;
          }) ->
       let params = List.combine params param_types_in_c in
       Call
-        (global tags f, List.map (header_argument tags) (with_types params args))
-  | Constant (Function { global = Header_macro _ as macro; _ }) ->
-      global tags macro
-  | Constant (Function { global = f; _ }) ->
-      Call (global tags f, List.map (operand tags) args)
+        ( function_ tags f signature,
+          List.map (header_argument tags) (with_types params args) )
+  | Constant (Function { global = Header_macro _ as macro; signature }) ->
+      function_ tags macro signature
+  | Constant (Function { global = f; signature }) ->
+      Call (function_ tags f signature, List.map (operand tags) args)
   | Constant _ | Load _ ->
       let { params; result; is_variadic } =
         Core_type.signature (Core_type.of_operand callee)
@@ -696,13 +703,14 @@ and write_block tags w body =
 
 (* Declarations *)
 
-let write_import tags w = function
+let write_import tags w import =
+  match import with
   | Import_function (global, ({ result; _ } as signature)) ->
       Writer.line w "extern %a %a%a%a;" (pp_result tags) result (pp_global tags)
-        global (pp_params tags) signature pp_symbol global
+        import (pp_params tags) signature pp_symbol global
   | Import_variable (global, slot) ->
       Writer.line w "extern %a %a%a;" (pp_slot tags) slot (pp_global tags)
-        global pp_symbol global
+        import pp_symbol global
 
 let write_variable tags w ({ symbol; slot; value; span } : variable) =
   Writer.line (Writer.within w span) "%a %a = %a;" (pp_slot tags) slot pp_native
@@ -827,7 +835,7 @@ type emitted = { text : string; source_map : Source_map.t }
 let emit ?module_lines ?entry_point ~root
     ({ file; imports; variables; functions; headers; adts = _ } as core) =
   let types = Aggregates.in_definition_order core in
-  let tags = Tags.of_aggregates types in
+  let tags = Tags.make types ~imports in
   let w =
     Option.map
       (fun lines : Writer.line_directives -> { file; lines })

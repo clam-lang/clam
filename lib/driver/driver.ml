@@ -40,7 +40,11 @@ exception Failed of failure
 
 (* What one run of the driver has read so far. *)
 
-type interface = { names : Modules.t; types : Interface.t }
+type interface = {
+  names : Modules.t;
+  types : Interface.t;
+  externs : Externs.seen;
+}
 (** A module as those that include it see it. *)
 
 type state = {
@@ -223,6 +227,28 @@ let include_headers st ~from names =
 let interface_file st implementation =
   List.find_opt (exists st) [ interface_of implementation; implementation ]
 
+(* The `extern` declarations that a file sees. What it includes was read before,
+   but for what was not found, or is a cycle. *)
+let extern_sources st ~(interface : interface option) ~own
+    ({ path; file; _ } : parsed) : Externs.sources =
+  let included ({ name; at } : Modules.included_module) =
+    included_module ~from:path name
+    |> interface_file st
+    |> Option.and_then (fun file -> Ids.find_opt (id_of file) st.interfaces)
+    |> Option.map (fun ({ externs; _ } : interface) -> (at, externs))
+  in
+  {
+    interface =
+      Option.fold ~none:Symbol.Set.empty
+        ~some:(fun ({ externs; _ } : interface) -> externs)
+        interface;
+    own;
+    included =
+      Ast.File.decls file
+      |> List.concat_map Modules.included_modules
+      |> List.filter_map included;
+  }
+
 (* The module that an `#include` in the file [from] stands for. [including] is
    the modules that are being read, the innermost first.
 
@@ -277,14 +303,21 @@ and read_interface st ~including id path =
     | Implementation ->
         Modules.of_implementation id ~interface:None ~include_ parsed.file
   in
-  let { Interface.own = types; _ }, type_diagnostics =
+  let known_by_others = included_types st ~by:id in
+  let { Interface.own = types; included; externs }, type_diagnostics =
     Interface.read target names (origin_of path) ~declared:Interface.empty
-      ~included:(included_types st ~by:id) ~constant:(Check.constant target)
-      parsed.file
+      ~included:known_by_others ~constant:(Check.constant target) parsed.file
   in
-  record_diagnostics st parsed (name_diagnostics @ type_diagnostics);
+  let sources = extern_sources st ~interface:None ~own:externs parsed in
+  let extern_diagnostics =
+    Externs.check
+      ~known:(Interface.union types included)
+      ~known_by_others sources
+  in
+  record_diagnostics st parsed
+    (name_diagnostics @ type_diagnostics @ extern_diagnostics);
   st.trees <- file_of parsed names :: st.trees;
-  let interface = { names; types } in
+  let interface = { names; types; externs = Externs.seen sources } in
   st.interfaces <- Ids.add id interface st.interfaces;
   interface
 
@@ -314,6 +347,7 @@ type declared = {
   parsed : parsed;
   names : Modules.t;
   types : Interface.t;  (** its own and those of the modules read so far *)
+  externs : Externs.seen;
   diagnostics : Source.Diagnostic.t list;
 }
 
@@ -333,16 +367,24 @@ let read_implementation st id path ~(interface : interface option) : declared =
       ~some:(fun (i : interface) -> i.types)
       interface
   in
-  let { Interface.own; included }, type_diagnostics =
+  let known_by_others = included_types st ~by:id in
+  let { Interface.own; included; externs }, type_diagnostics =
     Interface.read target names Implementation ~declared
-      ~included:(included_types st ~by:id) ~constant:(Check.constant target)
-      parsed.file
+      ~included:known_by_others ~constant:(Check.constant target) parsed.file
+  in
+  let types = Interface.union own included in
+  let sources = extern_sources st ~interface ~own:externs parsed in
+  let extern_diagnostics =
+    Externs.check ~known:types
+      ~known_by_others:(Interface.union declared known_by_others)
+      sources
   in
   {
     parsed;
     names;
-    types = Interface.union own included;
-    diagnostics = name_diagnostics @ type_diagnostics;
+    types;
+    externs = Externs.seen sources;
+    diagnostics = name_diagnostics @ type_diagnostics @ extern_diagnostics;
   }
 
 (* Takes a `.clm` up to where each name in it stands for something. Its own
@@ -351,14 +393,14 @@ let resolve_module st path =
   require_implementation path;
   let id = id_of path in
   let interface = own_interface st id path in
-  let { parsed; names; types; diagnostics } =
+  let { parsed; names; types; externs; diagnostics } =
     read_implementation st id path ~interface
   in
   let uses, use_diagnostics = Resolve.run names parsed.file in
   (* Kept so that this file is not read again for a module that includes it, as
      what is found in its functions would be lost. *)
   if Option.is_none interface then
-    st.interfaces <- Ids.add id { names; types } st.interfaces;
+    st.interfaces <- Ids.add id { names; types; externs } st.interfaces;
   { parsed; names; uses; types; diagnostics = diagnostics @ use_diagnostics }
 
 type checked = { module_ : resolved; typed : Typed.t }
@@ -692,7 +734,8 @@ type scanned = { implementation : Path.t; interfaces : Path.t list }
 let included_by st path =
   Ast.File.decls (parse_file st path).file
   |> List.concat_map Modules.included_modules
-  |> List.map (included_module ~from:path)
+  |> List.map (fun ({ name; _ } : Modules.included_module) ->
+      included_module ~from:path name)
 
 let require_code implementation =
   let interface = interface_of implementation in

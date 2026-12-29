@@ -56,6 +56,9 @@ val qualifiers : Core.slot -> Qualifier.qualifiers
     `restrict` for `int* const restrict p`. Only the `const` is in the access of
     the slot, as the `restrict` is in the type of the pointer. *)
 
+val imported : Core.import -> Core.global
+(** [imported import] is the function or the variable that [import] declares. *)
+
 val pointer_to : Core.slot -> Core.ty
 (** [pointer_to slot] is the type of the address of such a place: `const int*`
     for a `const int`. *)

@@ -1,0 +1,14 @@
+error: `time` is declared `extern` with different types
+    = in main.clm
+    = note: `main` declares it as `long(int*)`
+    = note: `raw` declares it as `long(long*)`
+error: `first` is declared `extern` with different types
+    ┌─ main.clm:1:16
+  1 │  module other = #include "other";
+    │                 ^^^^^^^^^^^^^^^^ `other` declares it as `int(long*)`
+    = note: `raw` declares it as `int(int*)`
+error: `second` is declared `extern` with different types
+    ┌─ main.clm:1:16
+  1 │  module other = #include "other";
+    │                 ^^^^^^^^^^^^^^^^ `other` declares it as `int(long*)`
+    = note: `main` declares it as `int(int*)`

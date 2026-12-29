@@ -1,0 +1,7 @@
+type Point = struct { int x; };
+extern int abs(int n);
+extern long labs(long n);
+extern int limit;
+extern int same;
+extern int shape;
+extern int move(Point* p);
