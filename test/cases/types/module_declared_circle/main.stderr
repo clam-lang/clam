@@ -1,2 +1,16 @@
-error: module `main::first` is defined as itself
-    = in main.clm
+error: `second` is used before it is declared
+    ┌─ main.clm:1:16
+  1 │  module first = second;
+    │                 ^^^^^^ used before its declaration
+  2 │  module second = third;
+    │         ------ `second` declared here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the declaration of `second` above this
+error: `third` is used before it is declared
+    ┌─ main.clm:2:17
+  2 │  module second = third;
+    │                  ^^^^^ used before its declaration
+  3 │  module third = first;
+    │         ----- `third` declared here
+    = note: the path of a module or a module type in a declaration sees only what is above it
+    = help: move the declaration of `third` above this

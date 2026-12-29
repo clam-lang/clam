@@ -1,0 +1,4 @@
+type T = int;
+int kept = 4;
+T* make() { return &kept; }
+int get(T* t) { return *t; }

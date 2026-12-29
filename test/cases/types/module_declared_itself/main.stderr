@@ -1,2 +1,4 @@
-error: module `main::own` is defined as itself
-    = in main.clm
+error: cannot find module `own` in this scope
+    ┌─ main.clm:1:14
+  1 │  module own = own;
+    │               ^^^ not found in this scope

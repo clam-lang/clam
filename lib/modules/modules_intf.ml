@@ -196,7 +196,8 @@ module type S = sig
     | Defined of { declared : t; implementation : t; at : Source.Span.t }
         (** `module m = a;` in the `.clm`, for an `m` that the `.clmi` declares
             by its type. [declared] is the `m` of the `.clmi`, [implementation]
-            is `a`, and [at] is where `a` is written. *)
+            is `a`, and [at] is where `a` is written. In the `.clm`, the name
+            `m` finds [implementation]. *)
     | Parameter of { before : t; base : t; result : t }
         (** `elem : Ord` of a functor, where [base] is `Ord` and [result] is
             `elem`. [before] has the parameters before this one, which its

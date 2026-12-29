@@ -1,9 +1,12 @@
 open Interface_intf.Types
 module Body_id = Symbol.Body_id
 
+type names = { type_of : Symbol.t -> Ty.slot; value : Symbol.t -> value option }
+
 type known = {
-  type_of : Symbol.t -> Ty.slot;
-  value : Symbol.t -> value option;
+  wanted : names;
+  found : names;
+  body : Body_id.t -> Body_id.t;
   structs : Ty.structs;
   enums : Ty.enums;
 }
@@ -23,7 +26,17 @@ let is_of_result st id =
 let real_type st symbol =
   Modules.counterpart st.pairs symbol
   |> Option.value ~default:symbol
-  |> st.known.type_of
+  |> st.known.found.type_of
+
+(* A body of the result stays, so that [same_body] can say what it is. *)
+let of_wanted st : Ty.substitution =
+  {
+    abstract = real_type st;
+    body = (fun id -> if is_of_result st id then id else st.known.body id);
+  }
+
+let of_found st : Ty.substitution =
+  { abstract = st.known.found.type_of; body = st.known.body }
 
 let same_enumerator (a : Ty.enumerator) (b : Ty.enumerator) =
   String.equal a.name b.name && Z.equal a.value b.value
@@ -53,8 +66,8 @@ let rec same_body st wanted found =
 
 and same_slot st wanted found =
   Ty.slots_agree_with ~same_body:(same_body st)
-    (Ty.define (real_type st) wanted)
-    (Ty.define st.known.type_of found)
+    (Ty.substitute (of_wanted st) wanted)
+    (Ty.substitute (of_found st) found)
 
 and difference st wanted found : Mismatch.body option =
   let { structs; enums; _ } = st.known in
@@ -116,8 +129,8 @@ let is_named_by id symbol =
    `Point` decides, and `Place` then has to be the same type. *)
 let pair_named st (wanted : Symbol.t) found =
   match
-    ( own_body st (st.known.type_of wanted).ty,
-      Ty.body_id (st.known.type_of found).ty )
+    ( own_body st (st.known.wanted.type_of wanted).ty,
+      Ty.body_id (st.known.found.type_of found).ty )
   with
   | Some body, Some found
     when is_named_by body wanted || not (Body_id.Map.mem body st.bodies) ->
@@ -129,8 +142,8 @@ let stands_for_another st wanted found =
   |> Option.exists (fun body -> not (Body_id.equal body found))
 
 let match_type st (wanted : Symbol.t) found : Mismatch.t option =
-  let slot = st.known.type_of wanted in
-  let found = st.known.type_of found in
+  let slot = st.known.wanted.type_of wanted in
+  let found = st.known.found.type_of found in
   let is_abstract =
     Ty.abstract slot.ty |> Option.exists (Symbol.equal wanted)
   in
@@ -152,15 +165,15 @@ let match_type st (wanted : Symbol.t) found : Mismatch.t option =
 (* The enumerators of an enum are compared with it. *)
 let match_value st wanted found : Mismatch.t option =
   let is_native = function Native -> true | C_symbol | C_header _ -> false in
-  match (st.known.value wanted, st.known.value found) with
+  match (st.known.wanted.value wanted, st.known.found.value found) with
   | Some { linkage = C_symbol; _ }, Some { linkage; _ } when is_native linkage
     ->
       Some Not_extern
   | Some { kind = Function wanted; _ }, Some { kind = Function found; _ } ->
       if
         Ty.signatures_agree_with ~same_body:(same_body st)
-          (Ty.substitute_signature (Ty.definitions (real_type st)) wanted)
-          (Ty.substitute_signature (Ty.definitions st.known.type_of) found)
+          (Ty.substitute_signature (of_wanted st) wanted)
+          (Ty.substitute_signature (of_found st) found)
       then None
       else Some (Signature { wanted; found })
   | ( Some { kind = Variable wanted; _ },
@@ -225,7 +238,7 @@ let run known ~at ~result ~implementation =
     match_pairs st ~at ~compared_with:Implementation
   in
   let types =
-    List.map (fun (symbol, found) -> (symbol, known.type_of found)) types
+    List.map (fun (symbol, found) -> (symbol, known.found.type_of found)) types
   in
   ( {
       type_of = Symbol.Map.of_list types;

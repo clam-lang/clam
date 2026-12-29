@@ -295,9 +295,49 @@ int depth(Stack* stack) {
 | in a module that includes `stack` | an `Abstract` |
 | in `stack.clm` | the `Struct` |
 
-While a `.clm` is read, each type that its interface declares abstract gets its definition. `Ty.define` puts the definition in the types that the interface gave. Nothing after `Interface.read` meets one of the module's own abstract types.
+While a `.clm` is read, each type that its interface declares abstract gets its definition. A substitution (`real` in `interface.ml`) puts the definition in the types that the interface gave. Nothing after `Interface.read` meets one of the module's own abstract types.
 
 One that the `.clm` does not define has been reported by `Modules`, and becomes `Error`.
+
+### So is a module that the interface only declares
+
+```c
+// shape.clm
+type Point = struct { int x; int y; };
+int sum(Point p) {
+    return p.x + p.y;
+}
+```
+
+```c
+// lib.clmi
+module type Shape {
+    type Point = struct { int x; int y; };
+    int sum(Point p);
+}
+module s : Shape;
+int total(s::Point* p);
+```
+
+```c
+// lib.clm
+module shape = #include "shape";
+module s = shape;
+int total(shape::Point* p) {
+    return s::sum(*p);
+}
+```
+
+The interface was read first, and gave `total` a pointer to the `Point` of `lib::s`. In `lib.clm` that is the `Point` of `shape`. Two structs are the same if they have the same id, so the one has to be replaced by the other:
+
+| | from `lib.clmi` | in `lib.clm` |
+|---|---|---|
+| `s::Point` | the struct `lib::s::Point` | the struct `shape::Point` |
+| `total` | `int(lib::s::Point*)` | `int(shape::Point*)` |
+
+- `Defined_modules` knows which is which. It does not compare the members, and finds a struct by the name of its type. It is asked while the types of the file are still being read, as `type Row = s::Point[4];` in the `.clm` needs one.
+- Whether `shape` fits `Shape` is still for `Matching`. It is given the left column for `s` (`as_declared`). With the right one it would compare `shape` with itself.
+- Other modules go on with the left column.
 
 `Elaborate` rejects an abstract type where a size is needed. A parameter or a result can have one, since an interface may declare such a function. So `Check` rejects defining and calling such a function in another module:
 

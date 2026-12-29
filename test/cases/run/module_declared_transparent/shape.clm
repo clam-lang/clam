@@ -1,0 +1,7 @@
+type Point = struct { int x; int y; };
+type Colour = enum { RED, GREEN = 4 };
+type Corner = struct { int x; }*;
+int count = 1;
+int extra() { return 100; }
+int sum(Point p) { return p.x + p.y; }
+int first(Corner c) { return c.x; }

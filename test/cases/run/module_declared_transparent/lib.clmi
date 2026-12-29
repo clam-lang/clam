@@ -1,0 +1,44 @@
+module type Shape {
+    type Point = struct { int x; int y; };
+    type Colour = enum { RED, GREEN = 4 };
+    type Corner = struct { int x; }*;
+    int count;
+    int sum(Point p);
+    int first(Corner c);
+}
+module type Box {
+    type T;
+    T* make();
+    int get(T* t);
+}
+
+module s : Shape;
+module again = s;
+module t : Shape;
+module number : Box;
+
+module type Outer { module inner : Shape; }
+module o : Outer;
+module inside = o::inner;
+
+module type User {
+    int use(s::Point* p);
+    type Held = struct { s::Point p; };
+}
+module u : User;
+module type Of {
+    type P;
+    int use(P* p);
+}
+module v : Of<P = s::Point>;
+module type Bound { module inner = s; }
+
+type Pair = struct { s::Point first; s::Point[2] rest; s::Colour colour; };
+int total(s::Point* p, again::Point q, t::Point r);
+int pair(Pair* p, int(s::Point)* f);
+int corner(s::Corner c);
+int inner(inside::Point p);
+int numbers(number::T* n);
+int users(s::Point* p);
+s::Colour colour();
+s::Point origin;
