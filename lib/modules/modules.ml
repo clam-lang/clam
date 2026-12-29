@@ -392,7 +392,7 @@ let headers_failed errors span =
     "failed to read C headers"
 
 let include_cycle ids span =
-  Diagnostic.error span ~label:"closes the cycle"
+  Diagnostic.error span ~label:"part of the cycle"
     ~notes:
       [ Note (ids |> List.map Module_id.name |> String.concat " includes ") ]
     "cycle detected when including a module"
@@ -1322,7 +1322,8 @@ let add_module_type token entry st =
 
 let included_file include_ file name span =
   match include_ file with
-  | Included m -> Ok m
+  | Included m -> Ok (Some m)
+  | Leads_to_root -> Ok None
   | Not_found -> Error (module_not_found name span)
   | Cycle ids -> Error (include_cycle ids span)
   | Headers_failed errors -> Error (headers_failed errors span)
@@ -1343,7 +1344,8 @@ let known_or_report st = function
   | Ok None -> (Unknown, st)
   | Error diagnostic -> (Unknown, report diagnostic st)
 
-let plain (included : t) = Some (Plain included)
+let plain (included : t option) =
+  Option.map (fun included -> Plain included) included
 
 let included_entry include_ macro st =
   match span macro with

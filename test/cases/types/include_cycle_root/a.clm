@@ -1,0 +1,2 @@
+module b = #include "b";
+int f() { return b::g(); }

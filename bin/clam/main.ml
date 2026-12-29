@@ -69,16 +69,26 @@ type detail = Only_errors | Each_step
 
 (* What the line before says about the next one. *)
 type next = Any | Command
+type shown = Nothing | Something
+type output = { next : next; shown : shown }
 
-(* Prints a line from ninja, if it is to be shown. The result is what it says
-   about the line after it. *)
-let print_line detail next line =
+(* Prints a line from ninja, if it is to be shown. *)
+let print_line detail { next; shown } line =
   match (detail, next, classify line) with
   | Each_step, _, _ | Only_errors, Any, Printed ->
       prerr_endline line;
-      Any
-  | Only_errors, Any, Command_next -> Command
-  | Only_errors, Any, Of_ninja | Only_errors, Command, _ -> Any
+      { next = Any; shown = Something }
+  | Only_errors, Any, Command_next -> { next = Command; shown }
+  | Only_errors, Any, Of_ninja | Only_errors, Command, _ ->
+      { next = Any; shown }
+
+(* Each step only has the errors of its own module. If one that is needed by
+   another failed without any, that is a bug here, and the user has to hear of
+   it. *)
+let failed_in_silence () =
+  prerr_endline
+    "clam: the build failed and nothing says why, which is a bug in clam; run \
+     it again with `-v` to see the step"
 
 (* Runs ninja on the file [manifest] and waits for it. `-k 0` has it go on after
    an error, so that the errors of every module are reported. *)
@@ -90,9 +100,13 @@ let run_ninja ninja ~manifest ~targets ~jobs ~detail =
   let args =
     [ "-k"; "0"; "-f"; Path.to_string manifest ] @ quiet @ jobs @ targets
   in
-  match Process.fold_lines (At ninja) args ~init:Any ~f:(print_line detail) with
-  | (Any | Command), Exited 0 -> Ok ()
-  | (Any | Command), (Exited _ | Killed_by _) -> Error ()
+  let init = { next = Any; shown = Nothing } in
+  match Process.fold_lines (At ninja) args ~init ~f:(print_line detail) with
+  | { next = Any | Command; _ }, Exited 0 -> Ok ()
+  | { shown = Something; _ }, (Exited _ | Killed_by _) -> Error ()
+  | { shown = Nothing; _ }, (Exited _ | Killed_by _) ->
+      failed_in_silence ();
+      Error ()
 
 (* Files *)
 

@@ -59,6 +59,9 @@ module Types = struct
         (** The modules of the cycle, in the order they include each other,
             starting and ending with the same one: `a`, `b`, `a` if `a` includes
             `b` and `b` includes `a`. *)
+    | Leads_to_root
+        (** The module is the one that is compiled, so this is a cycle too. It
+            is reported at the `#include` in that module which led here. *)
     | Headers_failed of string list  (** what is wrong with them *)
 end
 

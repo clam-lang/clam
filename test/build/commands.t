@@ -94,6 +94,13 @@ The builder:
   $ clam run five.clm
   [5]
 
+A step that fails and says nothing, which would be a mistake in `clamc`:
+
+  $ mkdir silent && printf '#!/bin/sh\nexit 2\n' > silent/clamc && chmod +x silent/clamc
+  $ PATH=$PWD/silent:$PATH $(command -v clam) build five.clm
+  clam: the build failed and nothing says why, which is a bug in clam; run it again with `-v` to see the step
+  [2]
+
 What follows `--` is given to the program:
 
   $ cat > echo.clm <<EOF
