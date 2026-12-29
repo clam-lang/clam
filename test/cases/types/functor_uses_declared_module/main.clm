@@ -1,0 +1,9 @@
+module shape = #include "shape";
+module user = #include "user";
+module s = shape;
+
+module type Key { type T; }
+
+module cell(elem : Key) {
+    module mine : Bound = user;
+}

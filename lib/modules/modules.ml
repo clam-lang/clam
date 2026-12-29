@@ -28,6 +28,17 @@ type awaited = {
 }
 (** A module that the interface only declares, until the file defines it. *)
 
+type defined = {
+  name : string;
+  span : Source.Span.t;
+  awaited : awaited;
+  declared : t;
+  implementation : t;
+  at : Source.Span.t;  (** where the implementation is named *)
+}
+(** One that the file has defined as [implementation]. Whether it has all that
+    [declared] asks for can depend on a definition below it. *)
+
 type state = {
   module_ : t;
   place : place;
@@ -42,6 +53,7 @@ type state = {
   definitions : Instance.becomes;
       (** what this file defines each module of the interface as, and each
           module that is declared inside one *)
+  defined : defined list;  (** the last one first *)
   owner : Symbol.Owner.t;  (** of what is declared *)
   first_named : First_named.t;
   diagnostics : Diagnostic.t list;  (** the last one first *)
@@ -595,10 +607,7 @@ let bind_awaited name { declared_as; aliases } =
 
      lib.clmi    module s : Shape;
                  module again = s;
-     lib.clm     module s = shape;       `s` and `again` are `shape`
-
-   After a mistake they are what the interface declares, so that their uses are
-   not reported too. *)
+     lib.clm     module s = shape;       `s` and `again` are `shape` *)
 let define_module ~name ~(span : Source.Span.t) ~at ~awaited entry st =
   let st =
     {
@@ -608,30 +617,47 @@ let define_module ~name ~(span : Source.Span.t) ~at ~awaited entry st =
     }
   in
   match (awaited.declared_as, entry, at) with
-  | Known (Plain declared), Known implementation, Some at -> (
-      match
-        Name_matching.mismatches ~at ~defined_as:st.definitions
-          ~module_type:declared ~implementation
-      with
-      | [] ->
-          let definitions =
-            pair_with declared implementation
-            |> List.fold ~init:st.definitions
-                 (fun definitions ({ declared; other; _ } : paired) ->
-                   Instance.add_becomes ~from:declared ~into:other definitions)
-          in
-          let aliases =
-            Names.map (Instance.follow_alias definitions) awaited.aliases
-          in
-          { st with definitions }
-          |> bind_awaited name
-               { declared_as = Known (Plain implementation); aliases }
-          |> write_down_at span (Defined { declared; implementation; at })
-      | unmatched ->
-          List.fold
-            ~init:(bind_awaited name awaited st)
-            (Fun.flip report) unmatched)
+  | Known (Plain declared), Known implementation, Some at ->
+      let definitions =
+        pair_with declared implementation
+        |> List.fold ~init:st.definitions
+             (fun definitions ({ declared; other; _ } : paired) ->
+               Instance.add_becomes ~from:declared ~into:other definitions)
+      in
+      let aliases =
+        Names.map (Instance.follow_alias definitions) awaited.aliases
+      in
+      let defined =
+        { name; span; awaited; declared; implementation; at } :: st.defined
+      in
+      { st with definitions; defined }
+      |> bind_awaited name
+           { declared_as = Known (Plain implementation); aliases }
   | _ -> bind_awaited name awaited st
+
+(* Whether each module that the file defines has what the interface asks for.
+   All of them have to be known for that:
+
+     lib.clmi    module s : Shape;
+                 module b : { module inner = s; };
+     lib.clm     module b = user;        has to have `shape` as its `inner`
+                 module s = shape;
+
+   After a mistake the name is what the interface declares, so that its uses are
+   not reported too. *)
+let match_defined st =
+  let match_one st { name; span; awaited; declared; implementation; at } =
+    match
+      Name_matching.mismatches ~at ~defined_as:st.definitions
+        ~module_type:declared ~implementation
+    with
+    | [] -> write_down_at span (Defined { declared; implementation; at }) st
+    | unmatched ->
+        List.fold
+          ~init:(bind_awaited name awaited st)
+          (Fun.flip report) unmatched
+  in
+  List.fold ~init:st match_one (List.rev st.defined)
 
 let completeness_of entry decl =
   match (entry, Module_decl.form decl) with
@@ -660,7 +686,7 @@ let add_or_define_module decl entry st =
       let completeness = completeness_of entry decl in
       add_module (Module_decl.name decl) entry ~completeness st
 
-let start ~place ~owner ~origin ~first_named module_ =
+let start ~place ~owner ~origin ~first_named ~definitions module_ =
   {
     module_;
     place;
@@ -671,7 +697,8 @@ let start ~place ~owner ~origin ~first_named module_ =
     declared_module_types = Names.empty;
     interface_modules = Names.empty;
     awaited_modules = Names.empty;
-    definitions = Instance_id.Map.empty;
+    definitions;
+    defined = [];
     first_named;
     diagnostics = [];
   }
@@ -742,8 +769,9 @@ let definitions_owed st =
    in order, each with those above it. The rest has been read by then, as a
    [using] can clash with any of it. *)
 let rec declarations include_ ~place ~(owner : Symbol.Owner.t) ~origin
-    ~first_named module_ decls =
-  start ~place ~owner ~origin ~first_named module_ |> read include_ decls
+    ~first_named ~definitions module_ decls =
+  start ~place ~owner ~origin ~first_named ~definitions module_
+  |> read include_ decls
 
 and read include_ decls st =
   let st = List.fold ~init:st declaration decls in
@@ -835,7 +863,7 @@ and declarations_inside include_ ~place ~(owner : Symbol.Owner.t) span decls st
       ~outer:st.first_named
   in
   declarations include_ ~place ~owner ~origin:st.origin ~first_named
-    (inside span st) decls
+    ~definitions:st.definitions (inside span st) decls
 
 (* The parameters are a module of their own, between the file and the body:
 
@@ -850,7 +878,7 @@ and functor_ include_ decl ~name ~params ~body st =
       let parameters =
         inside whole st
         |> start ~place:Implementation ~owner:(Parameter []) ~origin:st.origin
-             ~first_named:st.first_named
+             ~first_named:st.first_named ~definitions:st.definitions
       in
       let parameters = List.fold ~init:parameters (parameter include_) params in
       let owner : Symbol.Owner.t = Functor { name; path = [] } in
@@ -900,7 +928,7 @@ let of_interface id ~include_ file =
   let decls = File.decls file in
   declarations include_ ~place:Interface ~owner:File ~origin:Interface
     ~first_named:(First_named.of_declarations decls)
-    (empty id) decls
+    ~definitions:Instance_id.Map.empty (empty id) decls
   |> result
 
 (* The modules that [interface] only declares, each with its aliases. *)
@@ -971,9 +999,9 @@ let of_implementation id ~interface ~include_ file =
   {
     (start ~place:Implementation ~owner:File ~origin:Implementation
        ~first_named:(First_named.of_declarations decls)
-       module_)
+       ~definitions:Instance_id.Map.empty module_)
     with
     interface_modules = interface.modules;
     awaited_modules;
   }
-  |> read include_ decls |> definitions_owed |> result
+  |> read include_ decls |> match_defined |> definitions_owed |> result
