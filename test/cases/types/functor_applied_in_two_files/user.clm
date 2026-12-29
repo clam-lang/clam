@@ -1,0 +1,9 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module list = coll::sorted(int_ord);
+
+list::Kind first() { return list::FIRST; }
+
+list::own::Key*? key() { return nullptr; }
+
+int read(list::List* l) { return l.items[1]; }

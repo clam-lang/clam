@@ -1,0 +1,38 @@
+module Diagnostic = Source.Diagnostic
+
+let rejected ~at ~name ty ~why ~can =
+  Diagnostic.error at
+    ~label:
+      (Format.asprintf "its `%s` is `%a`, %s" name Ty.pp_qualified
+         (Ty.mutable_ ty) why)
+    ~notes:[ Note (Format.asprintf "the body of the functor can %s" can) ]
+
+let holding = Format.asprintf "hold a `%s` by value"
+
+let size_not_known ~at ~name ty =
+  rejected ~at ~name ty ~why:"whose size is not known" ~can:(holding name)
+    (Format.asprintf "the size of `%s` in this argument is not known" name)
+
+let no_value ~at ~name ty =
+  rejected ~at ~name ty ~why:"which has no values" ~can:(holding name)
+    (Format.asprintf "`%s` in this argument is not a type of values" name)
+
+let not_assignable ~at ~name ty =
+  rejected ~at ~name ty ~why:"which has something `const` in it"
+    ~can:(Format.asprintf "assign to a `%s`" name)
+    (Format.asprintf "`%s` in this argument cannot be assigned" name)
+
+let without_size ~incomplete (ty : Ty.t) =
+  match ty with
+  | Void | Function _ -> Some no_value
+  | _ when Option.is_some (incomplete ty) -> Some size_not_known
+  | _ -> None
+
+let has_size ~incomplete ty = Option.is_none (without_size ~incomplete ty)
+
+let check structs ~incomplete ~at ~name ({ ty; _ } as slot : Ty.slot) =
+  match without_size ~incomplete ty with
+  | Some error -> Some (error ~at ~name ty)
+  | None when not (Ty.is_assignable structs slot) ->
+      Some (not_assignable ~at ~name ty)
+  | None -> None

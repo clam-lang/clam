@@ -1,0 +1,36 @@
+// `own` is made anew by each application, and `order` is the argument itself.
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+}
+
+module wrap(elem : Ord) {
+    module own : Ord<Key = elem::Key> = elem;
+    module same = own;
+    module order = elem;
+}
+
+module a = wrap(int_ord);
+module b = wrap(int_ord);
+
+module from_file = cell(int_ord);
+module from_order = cell(a::order);
+module from_a = cell(a::own);
+module from_a_again = cell(a::same);
+module from_b = cell(b::own);
+
+from_file::Cell* fine(from_order::Cell* c) { return c; }
+
+from_a::Cell* fine_too(from_a_again::Cell* c) { return c; }
+
+from_a::Cell* wrong(from_b::Cell* c) { return c; }
+
+from_file::Cell* wrong_too(from_a::Cell* c) { return c; }
+
+int main() { return 0; }

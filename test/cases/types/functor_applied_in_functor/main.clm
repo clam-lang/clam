@@ -1,0 +1,11 @@
+module type Ord { type Key; }
+
+module first(elem : Ord) {
+    module inner = second(elem);
+}
+
+module second(elem : Ord) {
+    module inner = first(elem);
+}
+
+int main() { return 0; }

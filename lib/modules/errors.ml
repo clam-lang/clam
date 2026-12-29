@@ -256,6 +256,32 @@ let functor_not_applied name span =
       ]
     (Format.asprintf "expected a module, found the functor `%s`" name)
 
+let applied_to_module name span =
+  Diagnostic.error span ~label:"not a functor"
+    (Format.asprintf "expected a functor, found the module `%s`" name)
+
+let wrong_number_of_arguments name span ~wanted ~found =
+  let count = function
+    | 1 -> "1 argument"
+    | n -> Format.asprintf "%d arguments" n
+  in
+  let supplied = if found = 1 then "was" else "were" in
+  Diagnostic.error span
+    ~label:(Format.asprintf "expected %s, found %d" (count wanted) found)
+    (Format.asprintf "functor `%s` takes %s but %s %s supplied" name
+       (count wanted) (count found) supplied)
+
+let applied_in_own_body name span =
+  Diagnostic.error span
+    ~label:(Format.asprintf "this is the body of `%s`" name)
+    ~notes:
+      [
+        Note
+          "each application is compiled separately, and these would never come \
+           to an end";
+      ]
+    (Format.asprintf "functor `%s` is applied in its own body" name)
+
 let not_all_declared names span =
   let names = List.map (Format.asprintf "`%s`") names in
   Diagnostic.error span

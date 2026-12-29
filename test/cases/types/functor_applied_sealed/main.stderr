@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ main.clm:7:41
+  7 │  bool five(a::Cell* x) { return d::holds(x, 5); }
+    │                                          ^ expected `coll::cell(main::sealed)::Cell*`, found `coll::cell(int_ord)::Cell*`

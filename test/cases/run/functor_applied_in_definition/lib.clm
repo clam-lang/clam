@@ -1,0 +1,2 @@
+module w = #include "w";
+module s = w::made;

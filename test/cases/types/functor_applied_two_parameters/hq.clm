@@ -1,0 +1,3 @@
+module q = #include "q";
+module inner = q;
+module other = #include "p";

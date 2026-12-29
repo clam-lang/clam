@@ -1,0 +1,16 @@
+module lib = #include "main";
+module coll = #include "coll";
+module a = coll::cell(lib::s);
+
+module seal(elem : coll::Ord) {
+    module m : coll::Ord = elem;
+    type M = m::Key*;
+}
+
+module h = seal(lib::s);
+
+a::Cell* cell() { return cell(); }
+
+a::Key key() { return 1; }
+
+h::M hidden() { return hidden(); }

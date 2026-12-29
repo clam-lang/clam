@@ -1,0 +1,3 @@
+type D = struct { int d; };
+type E = bool;
+int depth(D* d, E e) { return d.d; }

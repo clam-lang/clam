@@ -46,6 +46,8 @@ let rec next t module_id (owner : Symbol.Owner.t) find =
   | None, (File | Module_type | Parameter _ | Functor { path = []; _ }) -> None
   | None, (Module _ | Functor _) when Ids.mem module_id t.asked ->
       failwith "a part of a module that stands for nothing"
+  | None, Application _ ->
+      failwith "a type of an application, which there is no code for yet"
   | None, (Module _ | Functor _) ->
       ask t module_id;
       next t module_id owner find

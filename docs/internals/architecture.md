@@ -171,7 +171,7 @@ source -> lex -> parse -> CST/AST
 ```
 
 - `modules` comes before `resolve` because resolving `counts::Map` will need the contents of `coll::sorted_map(word_ord)`, and a module switch needs `target::os` evaluated.
-- The body of a functor is checked. `modules` reports an application, and a module switch, as not implemented.
+- The body of a functor and its applications are checked. The driver reports that there is no code for an application yet, and `modules` that a module switch is not implemented.
 - `mono` replaces ascribed modules. It does nothing for generics and functors so far.
 - The backend writes one C file for each module, and the files are compiled together.
 
@@ -314,7 +314,7 @@ A thin slice goes through every phase to a running program first. Features are t
 | 10 | Enums and enum unions | done |
 | 11 | Module aliases | done |
 | 12 | Module types and ascription | done |
-| 13 | Functors, with `mono`. Until step 15 an argument is a module in a file of its own, or an application. The steps are in [functors.md](../design/functors.md). | the body is checked |
+| 13 | Functors, with `mono`. Until step 15 an argument is a module in a file of its own, or an application. The steps are in [functors.md](../design/functors.md). | the body and the applications are checked |
 | 14 | Generics | |
 | 15 | Modules written inside a file, such as `module m { int x = 1; }` | |
 

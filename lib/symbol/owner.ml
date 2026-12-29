@@ -4,11 +4,13 @@ type t =
   | Module_type
   | Parameter of string list
   | Functor of { name : string; path : string list }
+  | Application of { application : Application.t; path : string list }
 
 let path = function
   | File | Module_type -> []
   | Module path | Parameter path -> path
   | Functor { name; path } -> name :: path
+  | Application { application; path } -> Application.text application :: path
 
 let inside t name =
   match t with
@@ -18,3 +20,16 @@ let inside t name =
   | Parameter path -> Parameter (path @ [ name ])
   | Functor { name = functor_; path } ->
       Functor { name = functor_; path = path @ [ name ] }
+  | Application { application; path } ->
+      Application { application; path = path @ [ name ] }
+
+let application = function
+  | Application { application; _ } -> Some application
+  | File | Module _ | Module_type | Parameter _ | Functor _ -> None
+
+let apply t application =
+  match t with
+  | Functor { path; _ } -> Application { application; path }
+  | Application { path; _ } -> Application { application; path }
+  | File | Module _ | Module_type | Parameter _ ->
+      failwith "a type that is not from the body of a functor"

@@ -1,0 +1,5 @@
+module int_ord = #include "int_ord";
+module coll = #include "coll";
+module a = coll::cell(int_ord);
+
+module type S { module b = coll::cell(int_ord); }

@@ -1,6 +1,6 @@
 # Compiling functors
 
-Status: step 1 is done.
+Status: step 1 is done. Of step 2, applications are checked, and there is no code for them yet.
 
 What a functor means is in [DESIGN.md](../../DESIGN.md), "Functors". This is how to compile one, and in which steps to build it.
 
@@ -94,7 +94,7 @@ If `other.clm` has `module b = coll::cell(int_ord);`, then `b::Cell` is `a::Cell
 | an abstract type, if `cell` has a module type | name, functor and arguments |
 | a function or a variable | application, as `a` in `main.clm` |
 
-The id of an instance (`Instance_id`) is now a file and a number, which counts what is declared there. It has to be able to be a functor with its arguments too. An argument is the same if it is the same module: a file, or what one declaration made. Its types are not compared.
+So a type keeps the id that it has in `cell`, and gets the functor with its arguments beside it (`Symbol.Application`). A function or a variable gets a new id in `main`. An argument is the same if it is the same module: a file, or what one declaration made. Its types are not compared.
 
 ## A failed check has to name the file of the functor
 
@@ -129,7 +129,7 @@ If `cell` calls `stdio::printf`, the C of `a::holds` needs `<stdio.h>`. So `main
 
 Each is a review that works on its own.
 
-1. **Check the body.** A functor can be declared, and mistakes in its body are reported. An application is still "not implemented".
+1. **Check the body.** A functor can be declared, and mistakes in its body are reported. An application was still "not implemented".
 2. **Apply a functor**, in the same file or another, with the ids above and the second C file.
 3. **A module type for what it makes**, `module cell(elem : Ord) : CellOf<Key = elem::Key> { ... }`, and a functor that a `.clmi` declares.
 4. **Functors inside others.** A body can apply another functor, but not its own, also not through another one. A module type can ask for a functor.

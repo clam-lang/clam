@@ -1,0 +1,8 @@
+error: functor applications in an interface or a module type are not implemented yet
+    ┌─ main.clmi:3:12
+  3 │  module a = coll::cell(int_ord);
+    │             ^^^^^^^^^^^^^^^^^^^ 
+error: functor applications in an interface or a module type are not implemented yet
+    ┌─ main.clmi:5:28
+  5 │  module type S { module b = coll::cell(int_ord); }
+    │                             ^^^^^^^^^^^^^^^^^^^ 

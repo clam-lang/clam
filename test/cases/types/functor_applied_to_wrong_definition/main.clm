@@ -1,0 +1,11 @@
+// The definitions of `s` and `t` are wrong, and `never` has none. Each is
+// reported once, and not where it is an argument.
+module user = #include "user";
+module s = missing;
+module t = coll;
+module a = coll::cell(s);
+module b = coll::cell(t);
+module c = coll::cell(user::lib::s);
+module d = coll::cell(user::lib::never);
+
+int main() { return 0; }

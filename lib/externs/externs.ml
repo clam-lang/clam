@@ -19,8 +19,13 @@ let seen { interface; own; included } =
    and neither is the `Point` of a functor's parameter. *)
 let stands_for_another id =
   match Symbol.Body_id.owner id with
-  | Module _ | Parameter _ | Functor { path = _ :: _; _ } -> true
-  | File | Module_type | Functor { path = []; _ } -> false
+  | Module _ | Parameter _
+  | Functor { path = _ :: _; _ }
+  | Application { path = _ :: _; _ } ->
+      true
+  | File | Module_type | Functor { path = []; _ } | Application { path = []; _ }
+    ->
+      false
 
 let same_body a b =
   Symbol.Body_id.equal a b || stands_for_another a || stands_for_another b

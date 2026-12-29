@@ -1,0 +1,10 @@
+error: missing definition of `never`, a module that the module's interface declares
+    = in main.clm
+error: cannot find module `missing` in this scope
+    ┌─ main.clm:4:12
+  4 │  module s = missing;
+    │             ^^^^^^^ not found in this scope
+error: module does not have everything that its module type declares
+    ┌─ main.clm:5:12
+  5 │  module t = coll;
+    │             ^^^^ missing `Key`, `compare`

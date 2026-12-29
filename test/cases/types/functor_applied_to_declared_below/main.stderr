@@ -1,0 +1,4 @@
+error: a module that is defined further down as an argument is not implemented yet
+    ┌─ main.clm:3:23
+  3 │  module a = coll::cell(b::lib::s);
+    │                        ^^^^^^^^^ 

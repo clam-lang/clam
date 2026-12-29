@@ -574,6 +574,59 @@ error: cannot apply `==` to `Key`
 - The check that a type is not too large counts nothing for an `elem::Key`, so it finds only what is too large for every argument.
 - The body cannot declare anything `extern` (`Modules` reports it). An `extern` function in a module type can take one by value. The type could turn out to be an array, which C does not pass, but the module that has the function declares it `extern` itself, and is checked there.
 
+### An application gets its types from the functor and the arguments
+
+```c
+// main.clm
+module int_ord = #include "int_ord";
+
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+
+    bool holds(Cell* c, elem::Key k) { return elem::compare(c.key, k) == 0; }
+}
+
+module a = cell(int_ord);
+```
+
+`Interface` replaces each symbol in the types of the body (`substitution`):
+
+| In `cell` | In `a` |
+|---|---|
+| `elem::Key` | `int`, the `Key` of `int_ord` |
+| `Cell` | the `Cell` of `cell(int_ord)`, with an `int key` |
+| `holds` | `bool(a::Cell*, int)` |
+
+- A module type can define a struct for the parameter. In the body that is a struct of its own, and in `a` it is the one of the argument. `body_of_argument` finds that by comparing the types of the two modules.
+- The interface of `main` has the types of `cell(int_ord)`, though `Cell` is written in the functor. A module that includes only `main` needs them.
+- If the `.clmi` declares `module s : Ord;` and the `.clm` defines it as `int_ord`, `cell(s)` is `cell(int_ord)` there. What other files made with `s` is added under both ids (`with_real_applications`).
+
+### An argument is compared with its parameter
+
+`Matching.arguments` does this in order, as the module type of a parameter can use those before it. In `module two(a : Ord, b : Ord<Key = a::Key>)`, the `Key` of `b` has to be an `int` once `a` is `int_ord`:
+
+```
+error: `Key` does not have the type that the module type gives it
+    ┌─ main.clm:46:26
+ 46 │  module b2 = two(int_ord, text_ord);
+    │                           ^^^^^^^^ expected `int`, found `const char*`
+```
+
+`Argument_type` then looks at each type that the module type leaves open. The body was checked without knowing it, and may hold and assign one by value. So its size has to be known, and nothing in it can be `const`. What the functor makes gets `Error` in the place of a type with no size, as a struct with a function in it could not be laid out (`substitution`). The error above is from `test/cases/types/functor_applied_mistakes`, as is this one:
+
+```
+error: `Key` in this argument cannot be assigned
+    ┌─ main.clm:43:18
+ 43 │  module a8 = cell(id_ord);
+    │                   ^^^^^^ its `Key` is `id_ord::Key`, which has something `const` in it
+    = note: the body of the functor can assign to a `Key`
+```
+
 ### What the machine and the prelude give
 
 - `Target` has what the machine decides: the sign of `char`, which types `int64_t` and `wchar_t` are, and the format of a `long double`. The only target is the machine that the compiler was built for.

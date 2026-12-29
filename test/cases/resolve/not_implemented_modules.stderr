@@ -21,10 +21,6 @@ error: a module type for what a functor makes is not implemented yet
  13 │ │  }
     │ ╰──^ 
  14 │    module applied = functor(nested);
-error: functor applications are not implemented yet
-    ┌─ not_implemented_modules.clm:14:1
- 14 │  module applied = functor(nested);
-    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
 error: module switches are not implemented yet
     ┌─ not_implemented_modules.clm:15:1
  14 │    module applied = functor(nested);

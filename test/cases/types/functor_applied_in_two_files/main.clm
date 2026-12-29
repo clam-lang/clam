@@ -1,0 +1,21 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module user = #include "user";
+module sort = coll::sorted;
+module numbers = int_ord;
+module ints = sort(numbers);
+module down = coll::reversed(int_ord);
+module list = coll::sorted(down);
+
+int main() {
+    ints::List i = { { 1, 2, 3, 4 } };
+    int same = user::read(&i);
+    ints::Kind kind = user::first();
+    ints::same::Key*? key = user::key();
+    int order = ints::order::compare(1, 2) + ints::cmp(3) + down::compare(1, 2);
+
+    list::List l = { { 1, 2, 3, 4 } };
+    int other = user::read(&l);
+    ints::own2::Key*? other_key = user::key();
+    return 0;
+}

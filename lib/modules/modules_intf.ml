@@ -102,6 +102,10 @@ module type S = sig
   (** [abstract_type_in_module span] is the error for a `type N;` that is
       neither in an interface nor in a module type. *)
 
+  val as_argument : t -> Symbol.Application.argument
+  (** [as_argument m] is the module [m] as the argument of a functor, which
+      `Interface` has to know where a `.clm` defines a module of its `.clmi`. *)
+
   type included_module = {
     name : string;
     at : Source.Span.t;  (** the `#include "name"` *)

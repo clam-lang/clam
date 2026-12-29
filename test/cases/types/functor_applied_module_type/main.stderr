@@ -1,0 +1,8 @@
+error: `T` does not have the type that the module type gives it
+    ┌─ main.clm:7:31
+  7 │  module e : lib::M<T = long> = x;
+    │                                ^ expected `long`, found `int`
+error: `get` does not have the type that the module type gives it
+    ┌─ main.clm:7:31
+  7 │  module e : lib::M<T = long> = x;
+    │                                ^ expected `long*(Opt)`, found `int*(Opt)`

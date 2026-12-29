@@ -1,0 +1,3 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module made = coll::reversed(int_ord);

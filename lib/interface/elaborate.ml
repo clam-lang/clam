@@ -275,7 +275,7 @@ let incomplete_in_module symbol =
           (Symbol.Module_id.name (Symbol.module_id symbol))
       in
       Some (abstract_type symbol ~note)
-  | Module path | Functor { path; _ } ->
+  | Module path | Functor { path; _ } | Application { path; _ } ->
       let note =
         Format.asprintf "the module type of `%s` does not say what it is"
           (String.concat "::" path)

@@ -34,10 +34,10 @@ error: module `again` is declared but not defined
     │         ^^^^^ missing a definition
     = help: say which module it is: `module again : S = a;`
     = note: only an interface can declare a module by its module type alone
-error: functor applications are not implemented yet
-    ┌─ main.clm:7:1
+error: cannot find module `f` in this scope
+    ┌─ main.clm:7:18
   7 │  module applied = f(shape);
-    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    │                   ^ not found in this scope
 error: module switches are not implemented yet
     ┌─ main.clm:8:1
   7 │    module applied = f(shape);

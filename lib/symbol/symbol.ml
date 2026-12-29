@@ -2,6 +2,7 @@ module Module_id = Module_id
 module Instance_id = Instance_id
 module Body_id = Body_id
 module Owner = Owner
+module Application = Application
 
 type t = {
   module_id : Module_id.t;
@@ -16,10 +17,18 @@ let make ?(owner = Owner.File) module_id ~index name =
 let module_id s = s.module_id
 let owner s = s.owner
 let name s = s.name
+let application s = Owner.application s.owner
+let apply s application = { s with owner = Owner.apply s.owner application }
 
 let compare a b =
   match Module_id.compare a.module_id b.module_id with
-  | 0 -> Int.compare a.index b.index
+  | 0 -> (
+      match Int.compare a.index b.index with
+      | 0 ->
+          Option.compare Application.compare
+            (Owner.application a.owner)
+            (Owner.application b.owner)
+      | order -> order)
   | order -> order
 
 let equal a b = compare a b = 0

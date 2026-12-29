@@ -106,11 +106,27 @@ module Representation = struct
     | Written_in of { origin : Symbol.Body_id.origin; span : Source.Span.t }
         (** a module type that is written, or the body of a functor: those that
             start in its span *)
-    | Instance of { instance : Symbol.Instance_id.t; owner : Symbol.Owner.t }
+    | Instance of {
+        instance : Symbol.Instance_id.t;
+        owner : Symbol.Owner.t;
+        applied : applied option;
+      }
         (** a `S<N = T>`, or the `m` of a `module m : S = a;`: those of that
-            instance, which belong to [owner] *)
+            instance, which belong to [owner]. With [applied], it is what an
+            application of a functor makes, or a module in that. *)
 
-  and module_ = Plain of t | Functor of t
+  and applied = { application : Symbol.Application.t; of_ : bodies }
+  (** Its bodies are those in the functor, [of_], with the application. *)
+
+  and module_ = Plain of t | Functor of applicable
+
+  and applicable = {
+    functor_ : Symbol.Application.functor_;
+    takes : taken list;
+    makes : t;
+  }
+
+  and taken = Module_of of { base : t; result : t } | Reported
 
   (** What was made of a declaration, for the phases that read it again. *)
   and written =
@@ -129,6 +145,14 @@ module Representation = struct
     | Functor_body of { owner : Symbol.Owner.t; parameters : t; contents : t }
         (** a functor: [parameters] has a module for each, and [contents] is
             what the body declares *)
+    | Applied_functor of {
+        arguments : argument list;
+        contents : t;  (** that of the functor *)
+        result : t;
+        at : Source.Span.t;
+      }  (** `cell(int_ord)` *)
+
+  and argument = { parameter : t; given : t; at : Source.Span.t }
 
   and used = {
     named_entities : entity named Names.t;
@@ -153,6 +177,14 @@ module Representation = struct
     | Declared of instantiated
 
   type defined_module = { declared : t; implementation : t; at : Source.Span.t }
+
+  type application = {
+    application_id : Symbol.Application.t;
+    arguments : argument list;
+    result : t;
+    pairs : paired list;
+    at : Source.Span.t;
+  }
 
   type parameter = {
     syntax : Ast.functor_param;
@@ -183,10 +215,24 @@ module type Reading = sig
   *)
   type module_ =
     | Plain of t  (** `module shape = #include "shape";` *)
-    | Functor of t
-        (** [module cell(elem : Ord) { type Cell = elem::Key*; }], with what its
-            body declares. A path cannot go through it: `cell::Cell` is an
-            error, as each application has a `Cell`. *)
+    | Functor of applicable
+        (** [module cell(elem : Ord) { type Cell = elem::Key*; }]. A path cannot
+            go through it: `cell::Cell` is an error, as each application has a
+            `Cell`. *)
+
+  and applicable = {
+    functor_ : Symbol.Application.functor_;  (** which one it is *)
+    takes : taken list;  (** one for each parameter, in order *)
+    makes : t;  (** what the body declares *)
+  }
+  (** What another file has to know of a functor to apply it. *)
+
+  (** A parameter, as an application sees it. *)
+  and taken =
+    | Module_of of { base : t; result : t }
+        (** for `elem : Ord`, the [base] is `Ord` and the [result] is the `elem`
+            that the body uses *)
+    | Reported  (** its module type or its name has a mistake *)
 
   type instantiated = { base : t; result : t; at : Source.Span.t }
   (** An instance of the module type [base], which what is written [at] makes.
@@ -244,6 +290,27 @@ module type Reading = sig
   (** A module type and a module that has it, or two such modules, one inside
       the other. [path] is where they are: [[]] for the outermost two, and
       [[ "inner" ]] for the `inner` in each. See {!pair_with}. *)
+
+  type argument = {
+    parameter : t;  (** the `elem` that the body of the functor uses *)
+    given : t;  (** `int_ord` *)
+    at : Source.Span.t;  (** where `int_ord` is written *)
+  }
+  (** An argument in `cell(int_ord)`. *)
+
+  type application = {
+    application_id : Symbol.Application.t;  (** which types it makes *)
+    arguments : argument list;  (** one for each parameter, in order *)
+    result : t;  (** the module that is made *)
+    pairs : paired list;
+        (** what the body of the functor declares with [result], and each module
+            in the body that has a module type with the one that [result] has
+            for it *)
+    at : Source.Span.t;  (** the whole of `cell(int_ord)` *)
+  }
+  (** What `module a = cell(int_ord);` makes. In [result], each function and
+      variable has a symbol of its own, and each type has that of the functor
+      with its arguments (see [Symbol.Application]). *)
 
   val empty : Symbol.Module_id.t -> t
   (** [empty id] is the module [id], with nothing declared in it. *)
@@ -327,6 +394,13 @@ module type Reading = sig
   (** [written_functor decl m] is the functor that [decl] declares with its
       body. *)
 
+  val written_application : Ast.me_apply -> t -> application option
+  (** [written_application node m] is what the application [node] makes. *)
+
+  val applications : t -> application list
+  (** [applications m] is every application that the file of [m] writes, in
+      order. *)
+
   val pair_with : t -> t -> paired list
   (** [pair_with declared other] is the module type [declared] with [other], a
       module that has it or an instance of it. After them come the modules that
@@ -402,6 +476,8 @@ module type S = sig
   include
     Reading
       with type t := t
+       and type taken := taken
+       and type applicable := applicable
        and type module_ := module_
        and type instantiated := instantiated
        and type module_with_type := module_with_type
@@ -409,6 +485,8 @@ module type S = sig
        and type parameter := parameter
        and type functor_ := functor_
        and type paired := paired
+       and type argument := argument
+       and type application := application
 
   val nothing_used : used
   (** What a file with no `using` brings in. *)
