@@ -10,7 +10,10 @@ int main() {
     bool c = false && xs[3] == 0;
     bool d = true || x / 0 == 0;
     if (1 > 2) x = xs[-1];
-    if (1 < 2) x = 6; else x = 1 / 0;
+    if (1 < 2)
+        x = 6;
+    else
+        x = 1 / 0;
     while (false) x %= 0;
     for (; false; x <<= 32) x = xs[4];
     int[] none = xs[3..3];
@@ -19,7 +22,16 @@ int main() {
     unsigned int f = 0u - 1u;
     Flags g = { 7, -8 };
     g.level = 7;
-    c::printf(c"%d %d %d %d %d %d %d\n", a, b, (int)c, (int)d, x, e, (int)(f == 4294967295u));
+    c::printf(
+        c"%d %d %d %d %d %d %d\n",
+        a,
+        b,
+        (int)c,
+        (int)d,
+        x,
+        e,
+        (int)(f == 4294967295u)
+    );
     c::printf(c"%zu %u %d\n", none.len, g.mode, g.level);
     return 0;
 }

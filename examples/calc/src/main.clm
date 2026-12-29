@@ -36,7 +36,10 @@ int precedence(char operator) {
 Result operand(Lexer* l) {
     switch (lexer::next(l)) {
         case .number(n): return { .value = n };
-        case .symbol(c): return c == '(' ? group(l) : (Result){ .error = c"expected a number" };
+        case .symbol(c):
+            return c == '('
+                ? group(l)
+                : (Result){ .error = c"expected a number" };
         case .end: return { .error = c"unexpected end" };
     }
 }

@@ -51,7 +51,9 @@ int main() {
     c::printf(c"%d %d\n", own::ticks - before, (int)once);
 
     switch (42) {
-        case own::NUMBER: c::printf(c"a constant\n"); break;
+        case own::NUMBER:
+            c::printf(c"a constant\n");
+            break;
         case own::SUM: break;
         default: break;
     }

@@ -2,14 +2,6 @@
 // Origin: git://git.simple-cc.org/scc tests/scc/execute/0103-voidparm.c
 // Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
 
-int
-foo()
-{
-	return 0;
-}
+int foo() { return 0; }
 
-int
-main()
-{
-	return foo();
-}
+int main() { return foo(); }

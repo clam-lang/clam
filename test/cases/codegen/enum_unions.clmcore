@@ -1,5 +1,5 @@
-type Shape = enum union : int { int; struct@38; void; };
-type struct@38 = struct { int; int; };
+type Shape = enum union : int { int; struct@46; void; };
+type struct@46 = struct { int; int; };
 
 int area(Shape s) {
   l1: {
@@ -24,7 +24,7 @@ int area(Shape s) {
         }
       }
       {
-        struct@38 r%7 = s.rect;
+        struct@46 r%7 = s.rect;
         int %8 = r%7.w * r%7.h;
         return %8;
       }
@@ -44,7 +44,7 @@ void grow(Shape* s) {
         }
       }
       {
-        struct@38* r = &%13->rect;
+        struct@46* r = &%13->rect;
         r->w = r->w + 1;
         break l12;
       }

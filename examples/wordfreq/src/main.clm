@@ -23,7 +23,11 @@ char[] read_word(char[] buffer) {
 
 int main() {
     char[64] buffer = {};
-    for (auto word = read_word(buffer); word.len > 0; word = read_word(buffer)) {
+    for (
+        auto word = read_word(buffer);
+        word.len > 0;
+        word = read_word(buffer)
+    ) {
         if (!table::add(word)) {
             stdio::fputs(c"too many words\n", stdio::stderr);
             return 1;

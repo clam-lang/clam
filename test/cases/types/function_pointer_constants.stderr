@@ -27,6 +27,6 @@ error: module-level variable without an initializer
   9 │  int[f] sized;
     │         ^^^^^ missing an initializer
 error: mismatched types
-    ┌─ function_pointer_constants.clm:10:35
- 10 │  void g(int n) { switch (n) { case f: } }
-    │                                    ^ expected `int`, found `int(int)*`
+    ┌─ function_pointer_constants.clm:12:14
+ 12 │          case f:
+    │               ^ expected `int`, found `int(int)*`

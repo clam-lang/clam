@@ -32,7 +32,9 @@ float half(float x) { return x / 2; }
 
 double multiply_and_add(double a, double b, double c) { return a * b + c; }
 
-const char* sign(double x) { return x < 0 ? c"negative" : x > 0 ? c"positive" : c"neither"; }
+const char* sign(double x) {
+    return x < 0 ? c"negative" : x > 0 ? c"positive" : c"neither";
+}
 
 int main() {
     show(c"third", third);
@@ -41,7 +43,12 @@ int main() {
     show(c"negative", negative);
     show(c"infinite", infinite);
     show(c"minus infinite", -infinite);
-    c::printf(c"%d %d %d\n", not_a_number == not_a_number, not_a_number != not_a_number, not_a_number < 1);
+    c::printf(
+        c"%d %d %d\n",
+        not_a_number == not_a_number,
+        not_a_number != not_a_number,
+        not_a_number < 1
+    );
     c::printf(c"%d %d\n", ordered, chosen);
     show(c"zeroes", (double)zeroes[2]);
     show(c"low", (double)samples[1].low);

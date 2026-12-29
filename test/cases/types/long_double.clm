@@ -29,7 +29,9 @@ void f1(long double x, double y, int n) {
     (int)1.5L;
     n = (int)x;
     #bitcast(long, x);
-    switch (x) { default: }
+    switch (x) {
+        default:
+    }
 
     x = 1;
     x = 0.1;

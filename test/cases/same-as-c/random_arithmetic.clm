@@ -11,15 +11,27 @@ void integer(unsigned long long n) {
 }
 
 void floating(double d) {
-    if (d != d) putchar('?');
-    else if (d == 0) putchar('0');
+    if (d != d)
+        putchar('?');
+    else if (d == 0)
+        putchar('0');
     else {
-        if (d < 0) { putchar('-'); d = -d; }
-        if (d > 1.7976931348623157e308) putchar('i');
+        if (d < 0) {
+            putchar('-');
+            d = -d;
+        }
+        if (d > 1.7976931348623157e308)
+            putchar('i');
         else {
             int halvings = 1100;
-            while (d >= 9007199254740992) { d /= 2; halvings++; }
-            while (d < 4503599627370496) { d *= 2; halvings--; }
+            while (d >= 9007199254740992) {
+                d /= 2;
+                halvings++;
+            }
+            while (d < 4503599627370496) {
+                d *= 2;
+                halvings--;
+            }
             digits(d);
             putchar('p');
             digits(halvings);
@@ -64,9 +76,7 @@ void f5() {
     integer(((!v0) << 16));
 }
 
-void f6() {
-    integer((~(116UL)));
-}
+void f6() { integer((~(116UL))); }
 
 void f7() {
     signed char v0 = 0;
@@ -84,9 +94,7 @@ void f9() {
     floating(v0);
 }
 
-void f10() {
-    integer((1073741823));
-}
+void f10() { integer((1073741823)); }
 
 void f11() {
     int v0 = 471001317;
@@ -108,9 +116,7 @@ void f13() {
     integer(v0);
 }
 
-void f14() {
-    integer('0');
-}
+void f14() { integer('0'); }
 
 void f15() {
     unsigned short v0 = 32767;
@@ -125,9 +131,7 @@ void f16() {
     floating(((v0 + v1) + ((4611686018427387903L) / v2)));
 }
 
-void f17() {
-    floating((1e10f));
-}
+void f17() { floating((1e10f)); }
 
 void f18() {
     long long v0 = -150LL;
@@ -148,9 +152,7 @@ void f20() {
     floating((v0 - v1));
 }
 
-void f21() {
-    integer(((757669457u) / (-2147483648)));
-}
+void f21() { integer(((757669457u) / (-2147483648))); }
 
 void f22() {
     unsigned short v0 = 0;
@@ -180,9 +182,7 @@ void f25() {
     floating(v0);
 }
 
-void f26() {
-    integer((2L));
-}
+void f26() { integer((2L)); }
 
 void f27() {
     unsigned short v0 = 32767;
@@ -192,18 +192,14 @@ void f27() {
     integer((v0 * v1));
 }
 
-void f28() {
-    floating((0.1));
-}
+void f28() { floating((0.1)); }
 
 void f29() {
     unsigned short v0 = 0;
     integer(((4611686018427387903L) + v0));
 }
 
-void f30() {
-    integer((6L));
-}
+void f30() { integer((6L)); }
 
 void f31() {
     unsigned long long v0 = 18446744073709551615ULL;
@@ -216,9 +212,7 @@ void f32() {
     integer(v0);
 }
 
-void f33() {
-    floating((1.0));
-}
+void f33() { floating((1.0)); }
 
 void f34() {
     signed char v0 = 0;
@@ -242,9 +236,7 @@ void f36() {
     floating((((((0UL) % (3u)) ^ v0) ^ v1) * (((123456.789f) + v2) * (0u))));
 }
 
-void f37() {
-    floating((0.1f));
-}
+void f37() { floating((0.1f)); }
 
 void f38() {
     bool v0 = true;
@@ -288,18 +280,14 @@ void f44() {
     integer(v0);
 }
 
-void f45() {
-    floating((+(16777217.0f)));
-}
+void f45() { floating((+(16777217.0f))); }
 
 void f46() {
     unsigned long v0 = 12732160990656629406UL;
     integer(v0);
 }
 
-void f47() {
-    floating((1e10f));
-}
+void f47() { floating((1e10f)); }
 
 void f48() {
     long v0 = -5148205238202864108L;
@@ -326,13 +314,9 @@ void f51() {
     integer((v0 | v1));
 }
 
-void f52() {
-    floating((0.1f));
-}
+void f52() { floating((0.1f)); }
 
-void f53() {
-    floating(((1u) - (1.0f)));
-}
+void f53() { floating(((1u) - (1.0f))); }
 
 void f54() {
     double v0 = 1e-3;
@@ -348,18 +332,14 @@ void f55() {
     integer((-((v0 & v1) >> 4)));
 }
 
-void f56() {
-    floating(((3.5) * (16777217.0f)));
-}
+void f56() { floating(((3.5) * (16777217.0f))); }
 
 void f57() {
     double v0 = 2.5e7;
     floating(v0);
 }
 
-void f58() {
-    integer((161UL));
-}
+void f58() { integer((161UL)); }
 
 void f59() {
     short v0 = -3;
@@ -381,9 +361,7 @@ void f61() {
     integer(v0);
 }
 
-void f62() {
-    integer((2u));
-}
+void f62() { integer((2u)); }
 
 void f63() {
     bool v0 = false;
@@ -392,9 +370,7 @@ void f63() {
     integer(((1e-3) <= v0));
 }
 
-void f64() {
-    floating(((2.5e7) - (1e-3)));
-}
+void f64() { floating(((2.5e7) - (1e-3))); }
 
 void f65() {
     long long v0 = 1LL;
@@ -407,9 +383,7 @@ void f66() {
     floating(v0);
 }
 
-void f67() {
-    floating((3.5));
-}
+void f67() { floating((3.5)); }
 
 void f68() {
     float v0 = 0.0f;
@@ -420,21 +394,13 @@ void f68() {
     floating((((v0 * (3.5)) - v1) * ((v2 * '0') * (v3 ? (2.5e7f) : v4))));
 }
 
-void f69() {
-    integer((18446744073709551615UL));
-}
+void f69() { integer((18446744073709551615UL)); }
 
-void f70() {
-    integer('Z');
-}
+void f70() { integer('Z'); }
 
-void f71() {
-    integer((4UL));
-}
+void f71() { integer((4UL)); }
 
-void f72() {
-    integer((2147483647));
-}
+void f72() { integer((2147483647)); }
 
 void f73() {
     unsigned long v0 = 6108317146288347701UL;
@@ -444,9 +410,7 @@ void f73() {
     integer((v0 | v1));
 }
 
-void f74() {
-    integer(((7UL) > (18446744073709551615UL)));
-}
+void f74() { integer(((7UL) > (18446744073709551615UL))); }
 
 void f75() {
     float v0 = 3.5f;
@@ -478,9 +442,7 @@ void f78() {
     integer((v0 << 10));
 }
 
-void f79() {
-    integer('a');
-}
+void f79() { integer('a'); }
 
 void f80() {
     short v0 = -32768;
@@ -489,9 +451,7 @@ void f80() {
     integer((v0 << 9));
 }
 
-void f81() {
-    integer((0));
-}
+void f81() { integer((0)); }
 
 void f82() {
     bool v0 = true;
@@ -499,9 +459,7 @@ void f82() {
     integer(v0);
 }
 
-void f83() {
-    integer((0));
-}
+void f83() { integer((0)); }
 
 void f84() {
     unsigned long v0 = 182UL;
@@ -509,22 +467,16 @@ void f84() {
     integer((v0 << v1));
 }
 
-void f85() {
-    integer((0u));
-}
+void f85() { integer((0u)); }
 
 void f86() {
     bool v0 = true;
     integer(v0);
 }
 
-void f87() {
-    integer((-(-(2820510705u))));
-}
+void f87() { integer((-(-(2820510705u)))); }
 
-void f88() {
-    integer((1UL));
-}
+void f88() { integer((1UL)); }
 
 void f89() {
     long long v0 = 0LL;
@@ -560,9 +512,7 @@ void f93() {
     integer((~v0));
 }
 
-void f94() {
-    integer((1UL));
-}
+void f94() { integer((1UL)); }
 
 void f95() {
     long long v0 = 4611686018427387903LL;
@@ -579,9 +529,7 @@ void f96() {
     integer((v0 >> 9));
 }
 
-void f97() {
-    integer((0u));
-}
+void f97() { integer((0u)); }
 
 void f98() {
     short v0 = -32768;
@@ -608,9 +556,7 @@ void f101() {
     integer(v0);
 }
 
-void f102() {
-    integer((-2147483648));
-}
+void f102() { integer((-2147483648)); }
 
 void f103() {
     double v0 = 0.1;
@@ -619,9 +565,7 @@ void f103() {
     integer((v0 || v1));
 }
 
-void f104() {
-    floating((-(1e-3f)));
-}
+void f104() { floating((-(1e-3f))); }
 
 void f105() {
     unsigned char v0 = 1;
@@ -713,9 +657,7 @@ void f117() {
     integer((v0 - (~v1)));
 }
 
-void f118() {
-    floating((0.0));
-}
+void f118() { floating((0.0)); }
 
 void f119() {
     short v0 = -205;
@@ -727,9 +669,7 @@ void f120() {
     integer(v0);
 }
 
-void f121() {
-    floating((+(1e-3)));
-}
+void f121() { floating((+(1e-3))); }
 
 void f122() {
     unsigned long v0 = 14844500196049189744UL;
@@ -757,9 +697,7 @@ void f125() {
     floating((v0 ? v1 : v2));
 }
 
-void f126() {
-    integer((-(5u)));
-}
+void f126() { integer((-(5u))); }
 
 void f127() {
     unsigned long long v0 = 9223372036854775807ULL;
@@ -821,9 +759,7 @@ void f136() {
     integer(((v0 & v1) < ('9' << 14)));
 }
 
-void f137() {
-    floating((0.1f));
-}
+void f137() { floating((0.1f)); }
 
 void f138() {
     int v0 = 0;
@@ -862,9 +798,7 @@ void f143() {
     integer((!v0));
 }
 
-void f144() {
-    integer(('9' ^ (1220141628608805619UL)));
-}
+void f144() { integer(('9' ^ (1220141628608805619UL))); }
 
 void f145() {
     short v0 = 8;

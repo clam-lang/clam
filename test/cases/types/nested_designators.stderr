@@ -1,131 +1,131 @@
 error: missing member in initializer of `L`
-    ┌─ nested_designators.clm:27:17
- 27 │  L one_missing = { .from.x = 1, .to = { 1, 2 }, .on = true };
+    ┌─ nested_designators.clm:37:17
+ 37 │  L one_missing = { .from.x = 1, .to = { 1, 2 }, .on = true };
     │                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `from.y`
     = help: use `{}` to make every member zero
 error: missing members in initializer of `L`
-    ┌─ nested_designators.clm:28:21
- 28 │  L several_missing = { .from.x = 1, .to.y = 1 };
+    ┌─ nested_designators.clm:38:21
+ 38 │  L several_missing = { .from.x = 1, .to.y = 1 };
     │                      ^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `from.y`, `to.x`, and `on`
     = help: use `{}` to make every member zero
 error: missing members in initializer of `A`
-    ┌─ nested_designators.clm:29:22
- 29 │  A elements_missing = { .xs[1] = 1 };
+    ┌─ nested_designators.clm:39:22
+ 39 │  A elements_missing = { .xs[1] = 1 };
     │                       ^^^^^^^^^^^^^^ missing `xs[0]`, `xs[2]`, and `n`
     = help: use `{}` to make every member zero
 error: missing members in initializer of `A`
-    ┌─ nested_designators.clm:30:19
- 30 │  A range_missing = { .n = 1, .xs[0] = 1 };
+    ┌─ nested_designators.clm:40:19
+ 40 │  A range_missing = { .n = 1, .xs[0] = 1 };
     │                    ^^^^^^^^^^^^^^^^^^^^^^ missing `xs[1]` to `xs[2]`
     = help: use `{}` to make every member zero
 error: missing members in initializer of `G`
-    ┌─ nested_designators.clm:31:18
- 31 │  G deep_missing = { .ps[1].y = 1, .grid[0][1] = 1 };
+    ┌─ nested_designators.clm:41:18
+ 41 │  G deep_missing = { .ps[1].y = 1, .grid[0][1] = 1 };
     │                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ missing `ps[0]`, `ps[1].x`, `grid[0][0]`, and `grid[1]`
     = help: use `{}` to make every member zero
 error: missing elements in initializer of `P[3]`
-    ┌─ nested_designators.clm:32:17
- 32 │  P[3] in_array = { [1].x = 1 };
+    ┌─ nested_designators.clm:42:17
+ 42 │  P[3] in_array = { [1].x = 1 };
     │                  ^^^^^^^^^^^^^ missing `[0]`, `[1].y`, and `[2]`
     = help: use `{}` to make every element zero
 error: missing elements in initializer of `P[]`
-    ┌─ nested_designators.clm:33:16
- 33 │  P[] in_slice = { [1].x = 1 };
+    ┌─ nested_designators.clm:43:16
+ 43 │  P[] in_slice = { [1].x = 1 };
     │                 ^^^^^^^^^^^^^ missing `[0]` and `[1].y`
 error: missing member in initializer of `H`
-    ┌─ nested_designators.clm:34:19
- 34 │  H union_missing = { .u.p.x = 1, .n = 1 };
+    ┌─ nested_designators.clm:44:19
+ 44 │  H union_missing = { .u.p.x = 1, .n = 1 };
     │                    ^^^^^^^^^^^^^^^^^^^^^^ missing `u.p.y`
     = help: use `{}` to make every member zero
 error: missing members in initializer of `M`
-    ┌─ nested_designators.clm:35:23
- 35 │  M anonymous_missing = { .p.x = 1, .a.n = 1 };
+    ┌─ nested_designators.clm:45:23
+ 45 │  M anonymous_missing = { .p.x = 1, .a.n = 1 };
     │                        ^^^^^^^^^^^^^^^^^^^^^^ missing `p.y`, one of (`one`, `two`), `l`, and `a.xs`
     = help: use `{}` to make every member zero
 error: missing elements in initializer of `P*[2][2]`
-    ┌─ nested_designators.clm:36:20
- 36 │  P*[2][2] no_zero = { [0][1] = &point };
+    ┌─ nested_designators.clm:46:20
+ 46 │  P*[2][2] no_zero = { [0][1] = &point };
     │                     ^^^^^^^^^^^^^^^^^^^ missing `[0][0]` and `[1]`
 error: giving a member a second value is not implemented yet
-    ┌─ nested_designators.clm:38:41
- 38 │  L whole_then_part = { .from = { 1, 2 }, .from.x = 1, .to = { 1, 2 }, .on = true };
-    │                                          ^^^^^^^^^^^ 
+    ┌─ nested_designators.clm:50:5
+ 50 │      .from.x = 1,
+    │      ^^^^^^^^^^^ 
 error: giving a member a second value is not implemented yet
-    ┌─ nested_designators.clm:39:36
- 39 │  L part_then_whole = { .from.x = 1, .from = { 1, 2 }, .to = { 1, 2 }, .on = true };
-    │                                     ^^^^^^^^^^^^^^^^ 
+    ┌─ nested_designators.clm:56:5
+ 56 │      .from = { 1, 2 },
+    │      ^^^^^^^^^^^^^^^^ 
 error: giving a member a second value is not implemented yet
-    ┌─ nested_designators.clm:40:31
- 40 │  L part_twice = { .from.x = 1, .from.x = 2 };
+    ┌─ nested_designators.clm:60:31
+ 60 │  L part_twice = { .from.x = 1, .from.x = 2 };
     │                                ^^^^^^^^^^^ 
 error: giving an element a second value is not implemented yet
-    ┌─ nested_designators.clm:41:33
- 41 │  A element_twice = { .xs[0] = 1, .xs[0] = 2 };
+    ┌─ nested_designators.clm:61:33
+ 61 │  A element_twice = { .xs[0] = 1, .xs[0] = 2 };
     │                                  ^^^^^^^^^^ 
 error: multiple members in initializer of union `U`
-    ┌─ nested_designators.clm:42:30
- 42 │  H two_of_union = { .u.i = 1, .u.p.x = 2 };
+    ┌─ nested_designators.clm:62:30
+ 62 │  H two_of_union = { .u.i = 1, .u.p.x = 2 };
     │                               ^^^^^^^^^^ second value
 error: too many values for `H`
-    ┌─ nested_designators.clm:43:32
- 43 │  H after_union = { .u.i = 1, 2, 3 };
+    ┌─ nested_designators.clm:63:32
+ 63 │  H after_union = { .u.i = 1, 2, 3 };
     │                                 ^ no member left for this value
 error: too many values for `L`
-    ┌─ nested_designators.clm:44:52
- 44 │  L too_many = { .from.x = 1, 2, .to.x = 1, 2, true, 3 };
+    ┌─ nested_designators.clm:64:52
+ 64 │  L too_many = { .from.x = 1, 2, .to.x = 1, 2, true, 3 };
     │                                                     ^ no member left for this value
 error: evaluation of the initializer of a module-level variable failed
-    ┌─ nested_designators.clm:45:14
- 45 │  B too_wide = { .bits.low = 8, .bits.high = 1 };
+    ┌─ nested_designators.clm:65:14
+ 65 │  B too_wide = { .bits.low = 8, .bits.high = 1 };
     │               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ this is not in the bit-field's range, 0 to 7
 error: no member `z` on type `P`
-    ┌─ nested_designators.clm:47:21
- 47 │  L unknown = { .from.z = 1 };
+    ┌─ nested_designators.clm:67:21
+ 67 │  L unknown = { .from.z = 1 };
     │                      ^ unknown member
 error: designator of a member in initializer of `int`
-    ┌─ nested_designators.clm:48:26
- 48 │  L through_int = { .from.x.y = 1 };
+    ┌─ nested_designators.clm:68:26
+ 68 │  L through_int = { .from.x.y = 1 };
     │                           ^^ not a struct or a union
 error: designator of an element in initializer of `P`
-    ┌─ nested_designators.clm:49:28
- 49 │  L index_of_struct = { .from[0] = 1 };
+    ┌─ nested_designators.clm:69:28
+ 69 │  L index_of_struct = { .from[0] = 1 };
     │                             ^^^ not an array
 error: designator of a member in initializer of `int[3]`
-    ┌─ nested_designators.clm:50:26
- 50 │  A member_of_array = { .xs.x = 1 };
+    ┌─ nested_designators.clm:70:26
+ 70 │  A member_of_array = { .xs.x = 1 };
     │                           ^^ not a struct or a union
 error: index out of bounds of `int[3]`
-    ┌─ nested_designators.clm:51:25
- 51 │  A out_of_bounds = { .xs[3] = 1 };
+    ┌─ nested_designators.clm:71:25
+ 71 │  A out_of_bounds = { .xs[3] = 1 };
     │                          ^ no such element
 error: designator of a member in initializer of `P*`
-    ┌─ nested_designators.clm:52:25
- 52 │  C through_pointer = { .p.x = 1 };
+    ┌─ nested_designators.clm:72:25
+ 72 │  C through_pointer = { .p.x = 1 };
     │                          ^^ not a struct or a union
 error: a designator for a part of a `E` is not supported
-    ┌─ nested_designators.clm:53:28
- 53 │  C through_enum_union = { .e.one = 1 };
+    ┌─ nested_designators.clm:73:28
+ 73 │  C through_enum_union = { .e.one = 1 };
     │                             ^^^^ 
     = note: the language has not decided this yet
 error: a designator for a part of a `int[]` is not supported
-    ┌─ nested_designators.clm:54:24
- 54 │  C through_slice = { .xs[0] = 1 };
+    ┌─ nested_designators.clm:74:24
+ 74 │  C through_slice = { .xs[0] = 1 };
     │                         ^^^ 
     = note: the language has not decided this yet
 error: initializer of enum union `E` gives more than one case
-    ┌─ nested_designators.clm:55:29
- 55 │  E case_part = { .two.x = 1, .two.y = 2 };
+    ┌─ nested_designators.clm:75:29
+ 75 │  E case_part = { .two.x = 1, .two.y = 2 };
     │                              ^^^^^^^^^^ second value
 error: a designator for a part of a `E` is not supported
-    ┌─ nested_designators.clm:56:23
- 56 │  E case_part_alone = { .two.x = 1 };
+    ┌─ nested_designators.clm:76:23
+ 76 │  E case_part_alone = { .two.x = 1 };
     │                        ^^^^^^^^^^ 
     = note: the language has not decided this yet
 error: counting elements after a nested designator is not implemented yet
-    ┌─ nested_designators.clm:57:33
- 57 │  P[*] not_counted = { [0].x = 1, 2 };
+    ┌─ nested_designators.clm:77:33
+ 77 │  P[*] not_counted = { [0].x = 1, 2 };
     │                                  ^ 
 error: leaving out inner braces is not implemented yet
-    ┌─ nested_designators.clm:58:39
- 58 │  L braces_left_out = { .from.x = 1, 2, 3, 4, true };
+    ┌─ nested_designators.clm:78:39
+ 78 │  L braces_left_out = { .from.x = 1, 2, 3, 4, true };
     │                                        ^ 

@@ -24,7 +24,7 @@ error: cannot assign to this expression
     │        ^ not assignable
 error: cannot assign to this expression
     ┌─ not_a_variable.clm:9:5
-  9 │      n++ ++;
+  9 │      n++++;
     │      ^^^ not assignable
 error: mismatched types
     ┌─ not_a_variable.clm:10:9

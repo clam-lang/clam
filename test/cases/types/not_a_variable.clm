@@ -6,7 +6,7 @@ int f(int n) {
     (n) = 3;
     f(1)++;
     ++1;
-    n++ ++;
+    n++++;
     n = f;
     return n;
 }

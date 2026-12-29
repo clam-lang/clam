@@ -35,5 +35,8 @@ void f(int n, P p, Q q, L l, P* r) {
 }
 P get() {}
 P no_value() { return; }
-int member() { get().x = 1; return get().x; }
+int member() {
+    get().x = 1;
+    return get().x;
+}
 P* address() { return &get(); }

@@ -35,7 +35,10 @@ int main() {
     }
     chosen: switch (n) {
         case 5:
-            while (true) { print(n); break chosen; }
+            while (true) {
+                print(n);
+                break chosen;
+            }
             print(-2);
     }
     return 0;

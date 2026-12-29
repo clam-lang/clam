@@ -26,15 +26,31 @@ int main() {
     enum paint::byte byte = paint::HIGH;
     enum paint::huge huge = paint::HUGE_ONE;
     huge += paint::ONE;
-    c::printf(c"%u %d %d %lld\n", paint::BIG, below, byte, (long long)(long)huge);
+    c::printf(
+        c"%u %d %d %lld\n",
+        paint::BIG,
+        below,
+        byte,
+        (long long)(long)huge
+    );
 
     struct paint::shape shape = {};
     shape.color = paint::BLUE;
     shape.byte = paint::HIGH;
     shape.inner = paint::INNER;
-    c::printf(c"%d %d %d %d\n", shape.color, shape.size, shape.byte, shape.inner);
+    c::printf(
+        c"%d %d %d %d\n",
+        shape.color,
+        shape.size,
+        shape.byte,
+        shape.inner
+    );
 
     paint::picker pick_one = pick;
-    c::printf(c"%d %d\n", pick_one!(both), (int)(#to_enum(Mode, paint::GREEN) == ON));
+    c::printf(
+        c"%d %d\n",
+        pick_one!(both),
+        (int)(#to_enum(Mode, paint::GREEN) == ON)
+    );
     return 0;
 }

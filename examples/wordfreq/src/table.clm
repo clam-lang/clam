@@ -39,7 +39,8 @@ int compare(const char[] a, const char[] b) {
 // Where the word is, or the free slot where it belongs.
 Entry* find(const char[] letters) {
     auto i = hash(letters) % SLOTS;
-    while (slots[i].count > 0 && compare(word(&slots[i]), letters) != 0) i = (i + 1) % SLOTS;
+    while (slots[i].count > 0 && compare(word(&slots[i]), letters) != 0)
+        i = (i + 1) % SLOTS;
     return &slots[i];
 }
 

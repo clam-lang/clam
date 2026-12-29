@@ -5,7 +5,11 @@ module type Shapes {
 
 type Point = struct { int x; int y; };
 type Colour = enum { RED, GREEN = 5 };
-type Figure = enum union { Point dot; Line* line; void none; };
+type Figure = enum union {
+    Point dot;
+    Line* line;
+    void none;
+};
 type Line = struct {
     Point[2] ends;
     Line*? next;

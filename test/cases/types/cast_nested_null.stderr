@@ -1,50 +1,50 @@
 error: casting `int*?*` to `int**` skips a null check
-    ┌─ cast_nested_null.clm:4:5
-  4 │      (int**)p;
+    ┌─ cast_nested_null.clm:11:5
+ 11 │      (int**)p;
     │      ^^^^^^^^ the pointer behind this one may be null
     = help: keep the `?` of the pointer behind this one
 error: casting `int*?*` to `int**?` skips a null check
-    ┌─ cast_nested_null.clm:5:5
-  5 │      (int**?)p;
+    ┌─ cast_nested_null.clm:12:5
+ 12 │      (int**?)p;
     │      ^^^^^^^^^ the pointer behind this one may be null
     = help: keep the `?` of the pointer behind this one
 error: casting `int*?*` to `char**` skips a null check
-    ┌─ cast_nested_null.clm:6:5
-  6 │      (char**)p;
+    ┌─ cast_nested_null.clm:13:5
+ 13 │      (char**)p;
     │      ^^^^^^^^^ the pointer behind this one may be null
     = help: keep the `?` of the pointer behind this one
 error: casting `int*?*?` to `int**?` skips a null check
-    ┌─ cast_nested_null.clm:7:5
-  7 │      (int**?)maybe;
+    ┌─ cast_nested_null.clm:14:5
+ 14 │      (int**?)maybe;
     │      ^^^^^^^^^^^^^ the pointer behind this one may be null
     = help: keep the `?` of the pointer behind this one
 error: casting `int*?**` to `int***` skips a null check
-    ┌─ cast_nested_null.clm:8:5
-  8 │      (int***)deep;
+    ┌─ cast_nested_null.clm:15:5
+ 15 │      (int***)deep;
     │      ^^^^^^^^^^^^ the pointer behind this one may be null
     = help: keep the `?` of the pointer behind this one
 error: casting `int*?[4]*` to `int*[4]*` skips a null check
-    ┌─ cast_nested_null.clm:9:5
-  9 │      (int*[4]*)array;
+    ┌─ cast_nested_null.clm:16:5
+ 16 │      (int*[4]*)array;
     │      ^^^^^^^^^^^^^^^ the pointer behind this one may be null
     = help: keep the `?` of the pointer behind this one
 error: casting `int*?[]*` to `int*[]*` skips a null check
-    ┌─ cast_nested_null.clm:10:5
- 10 │      (int*[]*)slices;
+    ┌─ cast_nested_null.clm:17:5
+ 17 │      (int*[]*)slices;
     │      ^^^^^^^^^^^^^^^ the pointer behind this one may be null
     = help: keep the `?` of the pointer behind this one
 error: casting `void*?*` to `char**` skips a null check
-    ┌─ cast_nested_null.clm:11:5
- 11 │      (char**)untyped;
+    ┌─ cast_nested_null.clm:18:5
+ 18 │      (char**)untyped;
     │      ^^^^^^^^^^^^^^^ the pointer behind this one may be null
     = help: keep the `?` of the pointer behind this one
 error: casting `const int*?*` to `int**` skips a null check
-    ┌─ cast_nested_null.clm:12:5
- 12 │      (int**)fixed;
+    ┌─ cast_nested_null.clm:19:5
+ 19 │      (int**)fixed;
     │      ^^^^^^^^^^^^ the pointer behind this one may be null
     = help: keep the `?` of the pointer behind this one
 error: casting `void(int)*?*` to `void(int)**` skips a null check
-    ┌─ cast_nested_null.clm:13:5
- 13 │      (void(int)**)handlers;
+    ┌─ cast_nested_null.clm:20:5
+ 20 │      (void(int)**)handlers;
     │      ^^^^^^^^^^^^^^^^^^^^^ the pointer behind this one may be null
     = help: keep the `?` of the pointer behind this one

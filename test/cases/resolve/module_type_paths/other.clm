@@ -1,2 +1,2 @@
-module type S { }
+module type S {}
 module inner = #include "inner";

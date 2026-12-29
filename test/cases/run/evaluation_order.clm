@@ -14,8 +14,14 @@ void print(int n) {
 
 int n = 0;
 
-int say(int x) { print(x); return x; }
-int change(int x) { n = x; return x; }
+int say(int x) {
+    print(x);
+    return x;
+}
+int change(int x) {
+    n = x;
+    return x;
+}
 int three(int a, int b, int c) { return a * 100 + b * 10 + c; }
 
 int main() {

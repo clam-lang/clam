@@ -9,7 +9,9 @@ void not_found(Node*? p, Node*? q, bool b) {
     if (p || q) need(p);
     if (p == q) need(p);
     if (!p) need(p);
-    if (b) { if (!p) return; }
+    if (b) {
+        if (!p) return;
+    }
     need(p);
 }
 
@@ -33,12 +35,18 @@ void assigned_after(Node*? p, int n) {
 }
 
 void left_early(Node*? p, bool b) {
-    while (!p) { if (b) break; p = global; }
+    while (!p) {
+        if (b) break;
+        p = global;
+    }
     need(p);
 }
 
 void addressed(Node*? p) {
-    if (p) { change(&p); need(p); }
+    if (p) {
+        change(&p);
+        need(p);
+    }
 }
 
 void other_places(Node* p) {
@@ -49,7 +57,11 @@ void other_places(Node* p) {
 void never_null(Node* p, Node*? q, int n) {
     p!;
     p ?? p;
-    if (q) { q!; q ?? p; if (q == nullptr) n = 1; }
+    if (q) {
+        q!;
+        q ?? p;
+        if (q == nullptr) n = 1;
+    }
     n!;
     int m = q ?? 0;
     q!.next.value;

@@ -25,7 +25,11 @@ int* where = &s::made;
 int main() {
     s::Line line = { { start, { 4, 6 } }, nullptr, { .colour = GREEN } };
     stdio::printf(c"%d %d\n", s::length(&line), s::apply(adder, start));
-    stdio::printf(c"%d %d\n", s::area({ .line = &line }), s::area({ .none = {} }));
+    stdio::printf(
+        c"%d %d\n",
+        s::area({ .line = &line }),
+        s::area({ .none = {} })
+    );
     s::Point* origin = s::origin();
     origin.x = 5;
     stdio::printf(c"%d %d %d\n", shape::zero.x, s::made, *where);

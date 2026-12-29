@@ -22,10 +22,14 @@ module mistakes(elem : Ord, other : Ord) {
     elem::Key* mix(other::Key* k) { return k; }
     elem::Key? optional(elem::Key* k) { return k; }
     void assign(const elem::Key* k, elem::Key other) { *k = other; }
-    int choose(elem::Key k) { switch (k) { default: return 0; } }
+    int choose(elem::Key k) {
+        switch (k) {
+            default: return 0;
+        }
+    }
     type Bits = struct { elem::Key low : 3; };
     type Small = enum : elem::Key { A };
-    int no_return() { }
+    int no_return() {}
     int outside() {
         int[3] xs = { 1, 2, 3 };
         return xs[3];

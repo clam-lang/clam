@@ -4,6 +4,11 @@ constexpr int limit = 16;
 int count;
 int compare(Key a, Key b);
 module tcp = #include "net/tcp";
-module type Ord { type T; int compare(T a, T b); }
+module type Ord {
+    type T;
+    int compare(T a, T b);
+}
 module sorted_set(elem : Ord) : SetOf<Key = elem::T>;
-module inner { int x; }
+module inner {
+    int x;
+}

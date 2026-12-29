@@ -7,6 +7,9 @@ void order(bool early) {
     done(0);
 }
 void block() {
-    { defer done(1); done(0); }
+    {
+        defer done(1);
+        done(0);
+    }
     done(2);
 }

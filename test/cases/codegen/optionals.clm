@@ -8,6 +8,9 @@ int narrowed(Node*? n) {
 }
 int length(Node*? n) {
     int count = 0;
-    while (n != nullptr) { count++; n = n.next; }
+    while (n != nullptr) {
+        count++;
+        n = n.next;
+    }
     return count;
 }

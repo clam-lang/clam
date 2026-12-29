@@ -2,7 +2,7 @@ error: `Later` is used before it is declared
     ┌─ main.clm:1:21
   1 │  module type Below = Later;
     │                      ^^^^^ used before its declaration
-  2 │  module type Later { }
+  2 │  module type Later {}
     │              ----- `Later` declared here
     = note: the path of a module or a module type in a declaration sees only what is above it
     = help: move the declaration of `Later` above this
@@ -42,7 +42,7 @@ error: `Inner` is used before it is declared
     ┌─ main.clm:14:25
  14 │      module type Early = Inner;
     │                          ^^^^^ used before its declaration
- 15 │      module type Inner { }
+ 15 │      module type Inner {}
     │                  ----- `Inner` declared here
     = note: the path of a module or a module type in a declaration sees only what is above it
     = help: move the declaration of `Inner` above this
@@ -51,7 +51,7 @@ error: `Last` is used before it is declared
  17 │      module type Outside = Last;
     │                            ^^^^ used before its declaration
     ·  
- 21 │  module type Last { }
+ 21 │  module type Last {}
     │              ---- `Last` declared here
     = note: the path of a module or a module type in a declaration sees only what is above it
     = help: move the declaration of `Last` above this

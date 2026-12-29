@@ -21,7 +21,7 @@ long clam_volatile_switch_copied(volatile struct clam_volatile_switch_Shape* cla
         default: goto clam_end_10;
     }
     clam_end_10:;
-    clam_fail(clam_file, 4, 12, "the `switch` has no case for the value of its enum");
+    clam_fail(clam_file, 8, 12, "the `switch` has no case for the value of its enum");
     clam_end_4:;
     {
         int clam_5_n = clam_3_tmp.clam_0;

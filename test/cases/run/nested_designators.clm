@@ -5,14 +5,26 @@ void number(int n) {
     putchar('0' + n % 10);
 }
 
-int say(int n) { number(n); putchar(' '); return n; }
+int say(int n) {
+    number(n);
+    putchar(' ');
+    return n;
+}
 
 type P = struct { int x; int y; };
 type L = struct { P from; P to; };
 type T = struct { P[2] ps; int[3] xs; union { int i; P both; }; };
 
-void point(P p) { number(p.x); putchar(','); number(p.y); putchar('\n'); }
-void line(L l) { point(l.from); point(l.to); }
+void point(P p) {
+    number(p.x);
+    putchar(',');
+    number(p.y);
+    putchar('\n');
+}
+void line(L l) {
+    point(l.from);
+    point(l.to);
+}
 
 L global = { .to.y = 4, .from.x = 1, 2, .to.x = 3 };
 P[*] counted = { [1].y = 4, [1].x = 3, [0] = { 1, 2 } };
@@ -21,12 +33,19 @@ int main() {
     line(global);
     point(counted[0]);
     point(counted[1]);
-    line({ .to.y = say(4), .from.y = say(2), .to.x = say(3), .from.x = say(1) });
+    line(
+        { .to.y = say(4), .from.y = say(2), .to.x = say(3), .from.x = say(1) }
+    );
 
     T t = {
-        .xs[1] = say(6), say(7), .xs[0] = say(5),
-        .both.y = say(9), .both.x = say(8),
-        .ps[1].x = say(3), say(4), .ps[0] = { say(1), say(2) },
+        .xs[1] = say(6),
+        say(7),
+        .xs[0] = say(5),
+        .both.y = say(9),
+        .both.x = say(8),
+        .ps[1].x = say(3),
+        say(4),
+        .ps[0] = { say(1), say(2) },
     };
     putchar('\n');
     point(t.ps[0]);

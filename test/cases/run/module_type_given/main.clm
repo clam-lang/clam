@@ -9,7 +9,8 @@ module type Same = types::Shape<
     Colour = shape::Colour,
     Value = shape::Value,
     Kind = shape::Kind,
-    Id = int>;
+    Id = int
+>;
 module type Again = Same<Point = shape::Point>;
 module type InPlace = {
     type Point = struct { int x; int y; Point*? next; };

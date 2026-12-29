@@ -55,7 +55,7 @@ error: values of type `void` are not implemented yet
     │                 ^^^^ 
 error: `Function` is declared as a type in the module's interface
     ┌─ main.clm:8:6
-  8 │  void Function() { }
+  8 │  void Function() {}
     │       ^^^^^^^^ expected a type
 error: a C function cannot take or return an array by value
     ┌─ main.clm:9:14
@@ -87,11 +87,11 @@ error: the size of `Hidden` is not known
     = note: only `o.clm` knows its definition
     = help: use it behind a pointer: `Hidden*`
 error: abstract type outside of an interface or a module type
-    ┌─ main.clm:16:36
- 16 │  Defined f(Missing* m, Defined d) { type Local; return d; }
-    │                                     ^^^^^^^^^^^ missing a definition
+    ┌─ main.clm:17:5
+ 17 │      type Local;
+    │      ^^^^^^^^^^^ missing a definition
     = help: define it with `type N = T;`
 error: cannot find `m` in this scope
-    ┌─ main.clm:17:23
- 17 │  int main() { return f(m, 1); }
+    ┌─ main.clm:20:23
+ 20 │  int main() { return f(m, 1); }
     │                        ^ not found in this scope

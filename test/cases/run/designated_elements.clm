@@ -5,10 +5,17 @@ void number(int n) {
     putchar('0' + n % 10);
 }
 
-int say(int n) { number(n); putchar('\n'); return n; }
+int say(int n) {
+    number(n);
+    putchar('\n');
+    return n;
+}
 
 void all(int[] xs) {
-    for (size_t i = 0; i < xs.len; i++) { number(xs[i]); putchar(' '); }
+    for (size_t i = 0; i < xs.len; i++) {
+        number(xs[i]);
+        putchar(' ');
+    }
     putchar('\n');
 }
 

@@ -1,30 +1,30 @@
 error: expected a value, found a type
     ┌─ cast_misread.clm:6:5
-  6 │      (Word)-n;
+  6 │      (Word) - n;
     │      ^^^^^^ not a value
     = help: put the operand of a cast in parentheses, as in `(T)(-x)`
 error: expected a value, found a type
     ┌─ cast_misread.clm:7:5
-  7 │      (Word)+n;
+  7 │      (Word) + n;
     │      ^^^^^^ not a value
     = help: put the operand of a cast in parentheses, as in `(T)(-x)`
 error: expected a value, found a type
     ┌─ cast_misread.clm:8:5
-  8 │      (Word)*p;
+  8 │      (Word) * p;
     │      ^^^^^^ not a value
     = help: put the operand of a cast in parentheses, as in `(T)(-x)`
 error: pointer arithmetic is not implemented yet
     ┌─ cast_misread.clm:8:5
-  8 │      (Word)*p;
-    │      ^^^^^^^^ 
+  8 │      (Word) * p;
+    │      ^^^^^^^^^^ 
 error: expected a value, found a type
     ┌─ cast_misread.clm:9:5
-  9 │      (uintptr_t)&n;
+  9 │      (uintptr_t) & n;
     │      ^^^^^^^^^^^ not a value
     = help: put the operand of a cast in parentheses, as in `(T)(-x)`
 error: expected a value, found a type
     ┌─ cast_misread.clm:10:9
- 10 │      n * (Word)-n;
+ 10 │      n * (Word) - n;
     │          ^^^^^^ not a value
     = help: put the operand of a cast in parentheses, as in `(T)(-x)`
 error: expected a value, found a type

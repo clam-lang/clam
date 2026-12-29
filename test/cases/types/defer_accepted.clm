@@ -1,11 +1,17 @@
-void use(int* p) { }
+void use(int* p) {}
 
 int every_path(int*? p, int k) {
     int n;
-    defer { if (n > 0 && p) use(p); }
+    defer {
+        if (n > 0 && p) use(p);
+    }
     switch (k) {
-        case 0: n = 0; return 1;
-        case 1: n = 1; break;
+        case 0:
+            n = 0;
+            return 1;
+        case 1:
+            n = 1;
+            break;
         default: n = 2;
     }
     return n;
@@ -25,7 +31,7 @@ int narrowed_again(int*? p, int*? q) {
     p = q;
     if (!p) p = &k;
     if (p) return 0;
-    while (true) { }
+    while (true) {}
 }
 
 int k = 1;

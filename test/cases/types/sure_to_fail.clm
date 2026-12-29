@@ -34,11 +34,22 @@ int f(int x, int[] slice, Flags* p) {
     p.level = x / 0;
     Flags made = { .mode = 7, .level = 100 };
     x = x > 0 ? 1 / 0 : 2;
-    if (x > 0) { return 1 / 0; }
-    while (x > 0) { x = 1 / 0; }
-    do { x = 1 / 0; } while (1 / 0 > x);
+    if (x > 0) {
+        return 1 / 0;
+    }
+    while (x > 0) {
+        x = 1 / 0;
+    }
+    do {
+        x = 1 / 0;
+    } while (1 / 0 > x);
     for (int i = 1 / 0; i < 1 / 0; i += 1 / 0) {}
-    switch (x) { case 1: x = 1 / 0; break; default: x = 1 % 0; }
+    switch (x) {
+        case 1:
+            x = 1 / 0;
+            break;
+        default: x = 1 % 0;
+    }
     f(1 / 0, { 1 / 0 }, p);
     x = (1 / 0) / 0;
     x = true ? 1 / 0 : 2;

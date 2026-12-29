@@ -1,9 +1,16 @@
 // Every form of statement, with no mistake in it.
 int f(int[] xs, Node*? head, Shape s) {
     ;
-    { int inner = 0; { } }
+    {
+        int inner = 0;
+        {}
+    }
     if (xs.len == 0) return 0;
-    if (xs[0] > 0) { g(); } else if (xs[0] < 0) h(); else { }
+    if (xs[0] > 0) {
+        g();
+    } else if (xs[0] < 0)
+        h();
+    else {}
     if (int n = count(xs); n > 0) return n;
     if (Node*? p = head) use(p);
     if (auto q = find(xs, 1)) use(q);
@@ -15,12 +22,20 @@ int f(int[] xs, Node*? head, Shape s) {
     while (i < 10) i++;
     while (int c = next(); c != end) use(c);
     while (Node*? p = pop(xs)) use(p);
-    while (auto q = find(xs, 1)) { use(q); }
-    scan: while (T* p = g(); p) { continue scan; }
-    do { i--; } while (i > 0);
-    do i++; while (i < 3);
+    while (auto q = find(xs, 1)) {
+        use(q);
+    }
+    scan: while (T* p = g(); p) {
+        continue scan;
+    }
+    do {
+        i--;
+    } while (i > 0);
+    do
+        i++;
+    while (i < 3);
     for (size_t j = 0; j < xs.len; j++) total += xs[j];
-    for (int a = 0, b = 1; a < b; a++) { }
+    for (int a = 0, b = 1; a < b; a++) {}
     for (i = 0; i < 3; i++) ;
     for (;;) break;
     for (Node*? n = head; n; n = n.next) continue;
@@ -34,10 +49,15 @@ int f(int[] xs, Node*? head, Shape s) {
         }
         break;
     }
-    again: do { continue again; } while (false);
+    again: do {
+        continue again;
+    } while (false);
 
     defer free(xs.ptr);
-    defer { close(fd); log(c"closed"); }
+    defer {
+        close(fd);
+        log(c"closed");
+    }
     defer if (fd >= 0) close(fd);
 
     [[maybe_unused]] int unused;

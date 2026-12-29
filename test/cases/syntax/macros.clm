@@ -11,5 +11,5 @@ long f(int i, unsigned bits, Point* p) {
     long n = #to_enum(long, i) + #to_enum(long, p.x) * 2;
     int[] xs = #make(int[], 4);
     auto y = #pick(Point, f(i), T*, { 1, 2 }, xs[0..2]);
-    return #to_enum(long, #line) + #table "data" [0] + #count(a, b).len;
+    return #to_enum(long, #line) + #table "data"[0] + #count(a, b).len;
 }

@@ -4,9 +4,4 @@
 
 int ADD(int X, int Y) { return (X + Y); }
 
-
-int
-main()
-{
-	return ADD(1, 2) - 3;
-}
+int main() { return ADD(1, 2) - 3; }

@@ -1,2 +1,2 @@
-divide.clm:3:9: check failed: division by zero
+divide.clm:1:33: check failed: division by zero
 exit status 134

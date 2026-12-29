@@ -10,36 +10,36 @@ warning: implicit fallthrough into a `switch` case
     = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
 warning: implicit fallthrough into a `switch` case
     ┌─ fallthrough.clm:8:9
-  8 │          case 4: if (n) break;
-    │          ^^^^^^^ reached from the previous case
-    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
-warning: implicit fallthrough into a `switch` case
-    ┌─ fallthrough.clm:9:9
-  9 │          case 5: if (n) { [[fallthrough]]; }
+  8 │          case 4:
     │          ^^^^^^^ reached from the previous case
     = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
 warning: implicit fallthrough into a `switch` case
     ┌─ fallthrough.clm:10:9
- 10 │          case 6: { g(6); }
-    │          ^^^^^^^ reached from the previous case
-    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
-warning: implicit fallthrough into a `switch` case
-    ┌─ fallthrough.clm:11:9
- 11 │          case 7: while (n) { break; }
-    │          ^^^^^^^ reached from the previous case
-    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
-warning: implicit fallthrough into a `switch` case
-    ┌─ fallthrough.clm:12:9
- 12 │          case 8: switch (n) { default: break; }
-    │          ^^^^^^^ reached from the previous case
-    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
-warning: implicit fallthrough into a `switch` case
-    ┌─ fallthrough.clm:13:9
- 13 │          case 9: ;
+ 10 │          case 5:
     │          ^^^^^^^ reached from the previous case
     = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
 warning: implicit fallthrough into a `switch` case
     ┌─ fallthrough.clm:14:9
- 14 │          case 10: g(10);
+ 14 │          case 6: {
+    │          ^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+warning: implicit fallthrough into a `switch` case
+    ┌─ fallthrough.clm:17:9
+ 17 │          case 7:
+    │          ^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+warning: implicit fallthrough into a `switch` case
+    ┌─ fallthrough.clm:21:9
+ 21 │          case 8:
+    │          ^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+warning: implicit fallthrough into a `switch` case
+    ┌─ fallthrough.clm:25:9
+ 25 │          case 9: ;
+    │          ^^^^^^^ reached from the previous case
+    = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended
+warning: implicit fallthrough into a `switch` case
+    ┌─ fallthrough.clm:26:9
+ 26 │          case 10: g(10);
     │          ^^^^^^^^ reached from the previous case
     = help: end the previous case with `break;`, or with `[[fallthrough]];` if this is intended

@@ -7,4 +7,8 @@ bool same = f == f;
 int called = f(1);
 int(int)*[2] both = { f };
 int[f] sized;
-void g(int n) { switch (n) { case f: } }
+void g(int n) {
+    switch (n) {
+        case f:
+    }
+}

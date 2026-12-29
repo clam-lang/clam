@@ -2,7 +2,10 @@ module stdio = #include "<stdio.h>";
 
 void say(const char* text) { stdio::printf(c"%s", text); }
 
-type Shape = enum union { int circle; void empty; };
+type Shape = enum union {
+    int circle;
+    void empty;
+};
 
 // Each case is a block, and is left before the next one starts.
 void cases(int n) {
@@ -40,8 +43,7 @@ void falls_from_branch(int n) {
                 break;
             }
         }
-        case 2:
-            say(c"two");
+        case 2: say(c"two");
     }
     say(c"\n");
 }

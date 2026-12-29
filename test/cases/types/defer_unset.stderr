@@ -18,24 +18,24 @@ error: used variable `n` is possibly uninitialized
     ┌─ defer_unset.clm:27:15
  27 │      defer use(n);
     │                ^ `n` used here but it is possibly uninitialized
- 28 │      if (b) { n = 1; return; }
- 29 │  }
+    ·  
+ 32 │  }
     │  - the deferred statement runs here
 error: used variable `n` is possibly uninitialized
-    ┌─ defer_unset.clm:34:19
- 34 │          defer use(n);
+    ┌─ defer_unset.clm:37:19
+ 37 │          defer use(n);
     │                    ^ `n` used here but it is possibly uninitialized
- 35 │          if (b) continue;
+ 38 │          if (b) continue;
     │                 --------- the deferred statement runs here
 error: used variable `n` is possibly uninitialized
-    ┌─ defer_unset.clm:44:12
- 44 │      return n;
+    ┌─ defer_unset.clm:49:12
+ 49 │      return n;
     │             ^ `n` used here but it is possibly uninitialized
 error: used variable `n` is possibly uninitialized
-    ┌─ defer_unset.clm:51:15
- 51 │      defer use(n);
+    ┌─ defer_unset.clm:56:15
+ 56 │      defer use(n);
     │                ^ `n` used here but it is possibly uninitialized
 error: used variable `n` is possibly uninitialized
-    ┌─ defer_unset.clm:56:23
- 56 │      defer { defer use(n); if (b) n = 1; }
-    │                        ^ `n` used here but it is possibly uninitialized
+    ┌─ defer_unset.clm:62:19
+ 62 │          defer use(n);
+    │                    ^ `n` used here but it is possibly uninitialized

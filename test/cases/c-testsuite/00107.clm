@@ -5,8 +5,4 @@
 type myint = int;
 myint x = (myint)1;
 
-int
-main()
-{
-	return x-1;
-}
+int main() { return x - 1; }

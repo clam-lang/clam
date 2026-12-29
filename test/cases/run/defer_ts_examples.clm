@@ -12,7 +12,9 @@ int not_reached() {
 
 int braces() {
     {
-        defer { say(c" meow\n"); }
+        defer {
+            say(c" meow\n");
+        }
         if (true)
             defer say(c"cat");
         say(c" says");
@@ -22,7 +24,9 @@ int braces() {
 
 int looped() {
     const char*[3] names = { c"cat", c"kitty", c"ferocious little baby" };
-    defer { say(c" meow\n"); }
+    defer {
+        say(c" meow\n");
+    }
     for (unsigned int i = 0; i < 3; ++i)
         defer stdio::printf(c"my %s,\n", names[i]);
     say(c"says");
@@ -47,7 +51,9 @@ int nested() {
 int before_the_value() {
     int r = 4;
     int* p = &r;
-    defer { *p = 5; }
+    defer {
+        *p = 5;
+    }
     return *p;
 }
 

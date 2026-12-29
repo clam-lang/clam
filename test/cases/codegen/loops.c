@@ -26,7 +26,7 @@ void clam_loops_while_(int clam_1_n)
         {
             goto clam_end_2;
         }
-        clam_1_n = clam_sub_int(clam_1_n, 1, 3, 37);
+        clam_1_n = clam_sub_int(clam_1_n, 1, 4, 20);
     }
     clam_end_2:;
 }
@@ -35,7 +35,7 @@ void clam_loops_do_(int clam_5_n)
 {
     while (true)
     {
-        clam_5_n = clam_sub_int(clam_5_n, 1, 4, 23);
+        clam_5_n = clam_sub_int(clam_5_n, 1, 8, 10);
         bool clam_8_tmp = (clam_5_n > 0);
         if (clam_8_tmp)
         {
@@ -74,7 +74,7 @@ void clam_loops_for_(int clam_9_n)
         }
         clam_loops_use(clam_10_i);
         clam_end_12:;
-        clam_10_i = clam_add_int(clam_10_i, 1, 6, 29);
+        clam_10_i = clam_add_int(clam_10_i, 1, 12, 29);
     }
     clam_end_11:;
 }

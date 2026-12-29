@@ -5,7 +5,11 @@ type Doubled = struct { Big[4] all; };
 type Holds = struct { Twice t; };
 type Either = union { Twice t; int n; };
 type Fits = union { Big a; Big b; Big c; Big d; };
-type Cases = enum union { int small; Fits large; void none; };
+type Cases = enum union {
+    int small;
+    Fits large;
+    void none;
+};
 type Wide = struct { char c; long[144115188075855871] n; };
 type S0 = struct { Big b; char c; };
 type S1 = struct { S0 a; S0 b; };

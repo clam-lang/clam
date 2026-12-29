@@ -17,7 +17,10 @@ type Flags = struct {
 };
 type Bytes = union { Flags flags; unsigned char[24] bytes; };
 type Either = union { unsigned int low : 4; unsigned int all; };
-type Inside = struct { struct { unsigned int a : 4; unsigned int b : 4; }; const int fixed : 3; };
+type Inside = struct {
+    struct { unsigned int a : 4; unsigned int b : 4; };
+    const int fixed : 3;
+};
 
 Flags global = { 1, 5, -8, true, WHITE, UNDER, 17, 6, 0xabcdef0123, 9 };
 
@@ -27,7 +30,15 @@ unsigned int trace(unsigned int n) {
 }
 
 void show(const Flags* f) {
-    c::printf(c"%u %u %d %d %d %d ", f.ready, f.mode, f.level, (int)f.on, (int)f.color, (int)f.below);
+    c::printf(
+        c"%u %u %d %d %d %d ",
+        f.ready,
+        f.mode,
+        f.level,
+        (int)f.on,
+        (int)f.color,
+        (int)f.below
+    );
     c::printf(c"%d %d %llx %d\n", f.small, f.other, f.wide, f.whole);
 }
 
@@ -52,7 +63,11 @@ int main() {
     f.on = f.color == BLUE;
     show(&f);
     switch (f.color) {
-        case RED: case GREEN: case WHITE: c::printf(c"other\n"); break;
+        case RED:
+        case GREEN:
+        case WHITE:
+            c::printf(c"other\n");
+            break;
         case BLUE: c::printf(c"blue\n");
     }
     unsigned int before = f.mode++;

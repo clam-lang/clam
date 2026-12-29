@@ -3,57 +3,58 @@ error: cannot `switch` on a value of type `void`
   4 │      switch (nothing()) {}
     │             ^^^^^^^^^^^ expected an integer, a `bool`, an enum, or an enum union
 error: duplicate `case` value
-    ┌─ switch.clm:6:34
-  6 │      switch (b) { case 2: case 1: case true: }
-    │                           ------- ^^^^^^^^^^ value already used
-    │                           │
-    │                           first used here
-error: attempt to use a non-constant value in a `case` label
-    ┌─ switch.clm:7:23
-  7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
-    │                        ^ non-constant value
-error: mismatched types
-    ┌─ switch.clm:7:31
-  7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
-    │                                ^^^^^^^ expected `int`, found `void`
-error: evaluation of a `case` label failed
-    ┌─ switch.clm:7:45
-  7 │      switch (n) { case n: case f(n, b): case 1 / 0: }
-    │                                              ^^^^^ this divides by zero
-error: duplicate `case` value
     ┌─ switch.clm:11:9
-  9 │          case 1:
+ 10 │          case 1:
     │          ------- first used here
- 10 │          case 2:
- 11 │          case 1:
+ 11 │          case true:
+    │          ^^^^^^^^^^ value already used
+error: attempt to use a non-constant value in a `case` label
+    ┌─ switch.clm:14:14
+ 14 │          case n:
+    │               ^ non-constant value
+error: mismatched types
+    ┌─ switch.clm:15:14
+ 15 │          case f(n, b):
+    │               ^^^^^^^ expected `int`, found `void`
+error: evaluation of a `case` label failed
+    ┌─ switch.clm:16:14
+ 16 │          case 1 / 0:
+    │               ^^^^^ this divides by zero
+error: duplicate `case` value
+    ┌─ switch.clm:21:9
+ 19 │          case 1:
+    │          ------- first used here
+ 20 │          case 2:
+ 21 │          case 1:
     │          ^^^^^^^ value already used
 error: duplicate `case` value
-    ┌─ switch.clm:13:9
- 10 │          case 2:
+    ┌─ switch.clm:23:9
+ 20 │          case 2:
     │          ------- first used here
     ·  
- 13 │          case 3 - 1:
+ 23 │          case 3 - 1:
     │          ^^^^^^^^^^^ value already used
 error: multiple `default` labels in one `switch`
-    ┌─ switch.clm:14:9
- 12 │          default:
+    ┌─ switch.clm:24:9
+ 22 │          default:
     │          -------- first `default` here
- 13 │          case 3 - 1:
- 14 │          default:
+ 23 │          case 3 - 1:
+ 24 │          default:
     │          ^^^^^^^^ second `default`
 error: cannot find `missing` in this scope
-    ┌─ switch.clm:16:23
- 16 │      switch (n) { case missing: }
-    │                        ^^^^^^^ not found in this scope
+    ┌─ switch.clm:27:14
+ 27 │          case missing:
+    │               ^^^^^^^ not found in this scope
 error: cannot use `x` from another case of the `switch`
-    ┌─ switch.clm:17:52
- 17 │      switch (n) { case 1: int x = 1; break; case 2: x = 2; }
-    │                               -                     ^ not in scope in this case
-    │                               │
-    │                               declared in this case
+    ┌─ switch.clm:33:17
+ 31 │              int x = 1;
+    │                  - declared in this case
+ 32 │              break;
+ 33 │          case 2: x = 2;
+    │                  ^ not in scope in this case
     = note: each case of a `switch` is its own scope
     = help: declare `x` before the `switch` to share it
 error: attributes are not implemented yet
-    ┌─ switch.clm:18:18
- 18 │      switch (n) { [[maybe_unused]] case 1: }
-    │                   ^^^^^^^^^^^^^^^^ 
+    ┌─ switch.clm:36:9
+ 36 │          [[maybe_unused]] case 1:
+    │          ^^^^^^^^^^^^^^^^ 

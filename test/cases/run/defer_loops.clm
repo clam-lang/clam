@@ -61,7 +61,7 @@ int leaves_all() {
 void inside() {
     for (int i = 0; i < 2; i++) {
         defer {
-            again: for (int j = 0; ; j++) {
+            again: for (int j = 0;; j++) {
                 switch (j) {
                     case 0: continue;
                     case 3: break again;

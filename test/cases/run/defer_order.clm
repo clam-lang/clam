@@ -50,20 +50,29 @@ void deferred_defer() {
 
 void empty() {
     defer ;
-    defer { }
+    defer {}
     _Defer say(c"spelled as in C");
 }
 
 void line() { say(c"\n"); }
 
 int main() {
-    at_end(); line();
-    by_block(); line();
-    for (int i = 0; i < 3; i++) { only_reached(i); say(c" "); }
+    at_end();
     line();
-    reads_late(); line();
-    shadowed(); line();
-    deferred_defer(); line();
-    empty(); line();
+    by_block();
+    line();
+    for (int i = 0; i < 3; i++) {
+        only_reached(i);
+        say(c" ");
+    }
+    line();
+    reads_late();
+    line();
+    shadowed();
+    line();
+    deferred_defer();
+    line();
+    empty();
+    line();
     return 0;
 }

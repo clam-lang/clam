@@ -1,7 +1,10 @@
 int first_over(int limit) {
     int n = 1;
     loop {
-        if (n == 7) { n++; continue; }
+        if (n == 7) {
+            n++;
+            continue;
+        }
         if (n > limit) break;
         n *= 2;
     }

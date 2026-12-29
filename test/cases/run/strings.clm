@@ -20,7 +20,10 @@ void number(size_t n) {
     putchar((int)"0123456789"[n % 10]);
 }
 
-void line(size_t n) { number(n); putchar('\n'); }
+void line(size_t n) {
+    number(n);
+    putchar('\n');
+}
 
 const char[] name(int n) { return n == 1 ? "one" : "many"; }
 

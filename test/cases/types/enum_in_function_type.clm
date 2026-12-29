@@ -8,7 +8,9 @@ enum { H }(int)*? result() { return nullptr; }
 
 int main() {
     auto d = D;
-    { enum { I }(int)*? none = nullptr; }
+    {
+        enum { I }(int)*? none = nullptr;
+    }
     auto i = I;
     return 0;
 }

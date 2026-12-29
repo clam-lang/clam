@@ -9,7 +9,10 @@ void number(int n) {
     if (n >= 10) number(n / 10);
     putchar(48 + n % 10);
 }
-void line(int n) { number(n); putchar('\n'); }
+void line(int n) {
+    number(n);
+    putchar('\n');
+}
 
 int main() {
     Handle s = stack::shared();

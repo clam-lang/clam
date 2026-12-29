@@ -5,9 +5,22 @@ int8_t low_bits = (int8_t)128;
 int whole = (int)3000000000;
 int*? nowhere = (int*?)nullptr;
 
-void f(int8_t small, int n, unsigned u, long l, bool b, int* p, void* v,
-       int*? q, Point point, double d, Color c, const int* fixed,
-       volatile int* device, void*? maybe) {
+void f(
+    int8_t small,
+    int n,
+    unsigned u,
+    long l,
+    bool b,
+    int* p,
+    void* v,
+    int*? q,
+    Point point,
+    double d,
+    Color c,
+    const int* fixed,
+    volatile int* device,
+    void*? maybe
+) {
     int from_long = (int)l;
     size_t from_small = (size_t)small;
     bool is_set = (bool)n;

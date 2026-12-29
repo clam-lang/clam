@@ -1,5 +1,5 @@
 module a = #include "a";
-module type Inner { }
+module type Inner {}
 
 module m1 : {
     int missing();
@@ -11,21 +11,15 @@ module m2 : {
     int Id;
     type f;
 } = a;
-module m3 : {
-    type Point = struct { int x; int y; };
-} = a;
-module m4 : {
-    type Fewer = struct { int x; int y; };
-} = a;
+module m3 : { type Point = struct { int x; int y; }; } = a;
+module m4 : { type Fewer = struct { int x; int y; }; } = a;
 module m5 : {
     type Point = struct { int x; long y; };
     type Same = struct { Point p; int[3] n; };
 } = a;
 module m6 : { type Colour = enum { RED, GREEN = 4 }; } = a;
 module m7 : { type Small = enum { TINY }; } = a;
-module m8 : {
-    type Untagged = struct { int i; float f; };
-} = a;
+module m8 : { type Untagged = struct { int i; float f; }; } = a;
 module m9 : { type Number = long; } = a;
 module n1 : {
     long count;
@@ -52,7 +46,7 @@ module n5 : {
 } = a;
 module n6 : {
     module other = #include "third";
-    module type Inner { }
+    module type Inner {}
 } = a;
 module n7 : Nope = a;
 module n8 : { int count; } = nope;

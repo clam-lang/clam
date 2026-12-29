@@ -2,14 +2,12 @@
 // Origin: git://git.simple-cc.org/scc tests/scc/execute/0014-assignidx.c
 // Translated to Clam from c-testsuite; original (c) the scc authors, ISC licence
 
-int
-main()
-{
-	int x;
-	int* p;
-	
-	x = 1;
-	p = &x;
-	p[0] = 0;
-	return x;
+int main() {
+    int x;
+    int* p;
+
+    x = 1;
+    p = &x;
+    p[0] = 0;
+    return x;
 }

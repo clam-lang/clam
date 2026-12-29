@@ -1,7 +1,17 @@
 type Point = struct { int x; int y; };
 
-void f(int8_t small, int n, unsigned u, long l, bool b, int* p, void* v,
-       int*? q, Point point, double d) {
+void f(
+    int8_t small,
+    int n,
+    unsigned u,
+    long l,
+    bool b,
+    int* p,
+    void* v,
+    int*? q,
+    Point point,
+    double d
+) {
     (int*)q;
     (int*)n;
     (int*)0;

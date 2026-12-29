@@ -1,12 +1,18 @@
 extern int putchar(int c);
 
 void number(int n) {
-    if (n < 0) { putchar('-'); n = -n; }
+    if (n < 0) {
+        putchar('-');
+        n = -n;
+    }
     if (n >= 10) number(n / 10);
     putchar('0' + n % 10);
 }
 
-void line(int n) { number(n); putchar('\n'); }
+void line(int n) {
+    number(n);
+    putchar('\n');
+}
 
 int[*] numbers = { 1, 2, 3, 4, 5 };
 int[] all = numbers;
@@ -27,7 +33,10 @@ void fill(int[] xs, int value) {
 
 int[] rest(int[] xs) { return xs[1..]; }
 int[] none() { return {}; }
-int trace(int n) { line(n); return n; }
+int trace(int n) {
+    line(n);
+    return n;
+}
 
 int main() {
     line(sum(all));

@@ -142,18 +142,18 @@ error: cannot apply `?:` to `int*` and `bool*`
     │      ^^^^^^^^^ the operands have different types
 error: cannot `switch` on a value of type `int*`
     ┌─ pointers.clm:51:12
- 51 │      switch (p) { case 1: }
+ 51 │      switch (p) {
     │             ^^^ expected an integer, a `bool`, an enum, or an enum union
 error: `return;` in a function that returns `int*`
-    ┌─ pointers.clm:57:19
- 57 │  int* no_value() { return; }
+    ┌─ pointers.clm:59:19
+ 59 │  int* no_value() { return; }
     │                    ^^^^^^^ missing a value
 error: missing `return` in a function that returns `int*?`
-    ┌─ pointers.clm:58:17
- 58 │  int*? no_end() {}
+    ┌─ pointers.clm:60:17
+ 60 │  int*? no_end() {}
     │                  ^ the end of the function can be reached
 error: mismatched types
-    ┌─ pointers.clm:59:23
- 59 │  int* wrong() { return nullptr; }
+    ┌─ pointers.clm:61:23
+ 61 │  int* wrong() { return nullptr; }
     │                        ^^^^^^^ expected `int*`, found `nullptr_t`
     = note: only a `T*?` can be null

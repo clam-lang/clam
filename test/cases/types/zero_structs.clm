@@ -1,5 +1,8 @@
 type Color = enum { RED = 1, GREEN };
-type Shape = enum union { int circle; void empty; };
+type Shape = enum union {
+    int circle;
+    void empty;
+};
 type Plain = struct { int x; int y; };
 type Pointer = struct { int x; int* p; };
 type Slice = struct { int[] xs; };

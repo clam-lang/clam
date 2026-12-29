@@ -70,7 +70,9 @@ void h(int(int)* p, int(int)*? q, void* v, int n, S s) {
     (long)p;
     (F)p;
     (F*)v;
-    switch (p) { case 1: }
+    switch (p) {
+        case 1:
+    }
     auto a = none;
     a = f;
     F local;

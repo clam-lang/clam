@@ -17,7 +17,11 @@ module scopes(elem : Ord) {
     }
     module copy = elem;
     int f(Key* k, copy::Key* c) {
-        return limit + outside() + g() + (compare(*k, *c) > 0 ? 1 : 0) + (int)Red;
+        return limit
+            + outside()
+            + g()
+            + (compare(*k, *c) > 0 ? 1 : 0)
+            + (int)Red;
     }
     int g();
     int g() { return 1; }

@@ -1,7 +1,13 @@
-void use(int n) { }
+void use(int n) {}
 
-void while_(int n) { while (n > 0) n--; }
-void do_(int n) { do n--; while (n > 0); }
+void while_(int n) {
+    while (n > 0) n--;
+}
+void do_(int n) {
+    do
+        n--;
+    while (n > 0);
+}
 void for_(int n) {
     for (int i = 0; i < n; i++) {
         if (i == 3) continue;

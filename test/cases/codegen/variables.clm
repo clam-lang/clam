@@ -1,6 +1,9 @@
 type P = struct { int x; int[2] ys; };
 type U = union { int i; float f; };
-type E = enum union { P p; void none; };
+type E = enum union {
+    P p;
+    void none;
+};
 type B = struct { unsigned low : 3; unsigned : 2; bool on : 1; };
 
 int f(int a) { return a; }

@@ -1,58 +1,58 @@
 error: non-exhaustive `switch`: `BLUE` not covered
-    ┌─ enum_switch.clm:23:12
- 23 │      switch (c) {
+    ┌─ enum_switch.clm:27:12
+ 27 │      switch (c) {
     │             ^^^ `BLUE` not covered
     = note: the operand has type `Color`
     = help: add the missing cases, or a `default` for all of the others
 error: missing `return` in a function that returns `int`
-    ┌─ enum_switch.clm:35:1
- 35 │  }
+    ┌─ enum_switch.clm:39:1
+ 39 │  }
     │  ^ the end of the function can be reached
 error: non-exhaustive `switch`: `RED`, `GREEN`, and `BLUE` not covered
-    ┌─ enum_switch.clm:40:12
- 40 │      switch (c) {}
+    ┌─ enum_switch.clm:44:12
+ 44 │      switch (c) {}
     │             ^^^ `RED`, `GREEN`, and `BLUE` not covered
     = note: the operand has type `Color`
     = help: add the missing cases, or a `default` for all of the others
 error: non-exhaustive `switch`: `GREEN` not covered
-    ┌─ enum_switch.clm:41:12
- 41 │      switch (c) { case RED: case BLUE: }
+    ┌─ enum_switch.clm:45:12
+ 45 │      switch (c) {
     │             ^^^ `GREEN` not covered
     = note: the operand has type `Color`
     = help: add the missing cases, or a `default` for all of the others
 error: non-exhaustive `switch`: `FIRST` not covered
-    ┌─ enum_switch.clm:42:12
- 42 │      switch (t) { case SECOND: }
+    ┌─ enum_switch.clm:49:12
+ 49 │      switch (t) {
     │             ^^^ `FIRST` not covered
     = note: the operand has type `Twice`
     = help: add the missing cases, or a `default` for all of the others
 error: duplicate `case` value
-    ┌─ enum_switch.clm:43:30
- 43 │      switch (t) { case FIRST: case ALSO_FIRST: case SECOND: }
-    │                   ----------- ^^^^^^^^^^^^^^^^ value already used
-    │                   │
-    │                   first used here
+    ┌─ enum_switch.clm:54:9
+ 53 │          case FIRST:
+    │          ----------- first used here
+ 54 │          case ALSO_FIRST:
+    │          ^^^^^^^^^^^^^^^^ value already used
 error: mismatched types
-    ┌─ enum_switch.clm:44:23
- 44 │      switch (c) { case 0: case GREEN: }
-    │                        ^ expected `Color`, found `int`
+    ┌─ enum_switch.clm:58:14
+ 58 │          case 0:
+    │               ^ expected `Color`, found `int`
     = help: use `#to_enum(Color, ...)`, which checks that an enumerator has the value
 error: mismatched types
-    ┌─ enum_switch.clm:45:23
- 45 │      switch (c) { case FIRST: default: }
-    │                        ^^^^^ expected `Color`, found `Twice`
+    ┌─ enum_switch.clm:62:14
+ 62 │          case FIRST:
+    │               ^^^^^ expected `Color`, found `Twice`
 error: attempt to use a non-constant value in a `case` label
-    ┌─ enum_switch.clm:46:23
- 46 │      switch (c) { case c: default: }
-    │                        ^ non-constant value
+    ┌─ enum_switch.clm:66:14
+ 66 │          case c:
+    │               ^ non-constant value
 error: mismatched types
-    ┌─ enum_switch.clm:47:28
- 47 │      switch ((int)c) { case RED: }
-    │                             ^^^ expected `int`, found `Color`
+    ┌─ enum_switch.clm:70:14
+ 70 │          case RED:
+    │               ^^^ expected `int`, found `Color`
     = help: write the conversion: `(int)(...)`
 error: duplicate `case` value
-    ┌─ enum_switch.clm:48:28
- 48 │      switch (c) { case RED: case RED: default: }
-    │                   --------- ^^^^^^^^^ value already used
-    │                   │
-    │                   first used here
+    ┌─ enum_switch.clm:74:9
+ 73 │          case RED:
+    │          --------- first used here
+ 74 │          case RED:
+    │          ^^^^^^^^^ value already used

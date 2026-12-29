@@ -15,7 +15,10 @@ type O = N;
 type N = int;
 O fine = 1;
 f wrong = 1;
-void f(E e) { e.f.n = 1; e.f.e.f.n = 1; }
+void f(E e) {
+    e.f.n = 1;
+    e.f.e.f.n = 1;
+}
 
 void g(int n) {
     type A = A*;
@@ -26,7 +29,9 @@ void g(int n) {
     n x;
     type n = int;
     g y;
-    { type P = int; }
+    {
+        type P = int;
+    }
     P z;
     struct { int a; } first = { 1 };
     struct { int a; } second = first;

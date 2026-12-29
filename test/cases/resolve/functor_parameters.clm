@@ -12,17 +12,21 @@ module type Table {
 module map(elem : Ord, table : Table<Key = elem::Key>) {
     int size(table::order::Key* key) { return table::size; }
 }
-module next(m : {
-    type T;
-    T* next(T* t);
-}) { m::T* twice(m::T* t) { return m::next(m::next(t)); } }
-module twice(a : Ord, a : Ord) { }
-module below(a : Ord<Key = b::Key>, b : Ord) { }
-module itself(a : Ord<Key = a::Key>) { }
+module next(
+    m : {
+        type T;
+        T* next(T* t);
+    }
+) {
+    m::T* twice(m::T* t) { return m::next(m::next(t)); }
+}
+module twice(a : Ord, a : Ord) {}
+module below(a : Ord<Key = b::Key>, b : Ord) {}
+module itself(a : Ord<Key = a::Key>) {}
 module missing(a : Nope) {
     a::T* f(a::T* t) { return t; }
 }
-module later(a : Later) { }
+module later(a : Later) {}
 module type Later { type T; }
-module outside(a : Ord) { }
+module outside(a : Ord) {}
 int f(a::Key* key) { return 0; }

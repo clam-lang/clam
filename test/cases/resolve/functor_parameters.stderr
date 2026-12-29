@@ -1,30 +1,30 @@
 error: the name `a` is declared multiple times
-    ┌─ functor_parameters.clm:19:23
- 19 │  module twice(a : Ord, a : Ord) { }
+    ┌─ functor_parameters.clm:23:23
+ 23 │  module twice(a : Ord, a : Ord) {}
     │               -        ^ `a` redeclared here
     │               │
     │               previous declaration of `a` here
 error: cannot find module `b` in this scope
-    ┌─ functor_parameters.clm:20:28
- 20 │  module below(a : Ord<Key = b::Key>, b : Ord) { }
+    ┌─ functor_parameters.clm:24:28
+ 24 │  module below(a : Ord<Key = b::Key>, b : Ord) {}
     │                             ^ not found in this scope
 error: cannot find module `a` in this scope
-    ┌─ functor_parameters.clm:21:29
- 21 │  module itself(a : Ord<Key = a::Key>) { }
+    ┌─ functor_parameters.clm:25:29
+ 25 │  module itself(a : Ord<Key = a::Key>) {}
     │                              ^ not found in this scope
 error: cannot find module type `Nope` in this scope
-    ┌─ functor_parameters.clm:22:20
- 22 │  module missing(a : Nope) {
+    ┌─ functor_parameters.clm:26:20
+ 26 │  module missing(a : Nope) {
     │                     ^^^^ not found in this scope
 error: `Later` is used before it is declared
-    ┌─ functor_parameters.clm:25:18
- 25 │  module later(a : Later) { }
+    ┌─ functor_parameters.clm:29:18
+ 29 │  module later(a : Later) {}
     │                   ^^^^^ used before its declaration
- 26 │  module type Later { type T; }
+ 30 │  module type Later { type T; }
     │              ----- `Later` declared here
     = note: the path of a module or a module type in a declaration sees only what is above it
     = help: move the declaration of `Later` above this
 error: cannot find module `a` in this scope
-    ┌─ functor_parameters.clm:28:7
- 28 │  int f(a::Key* key) { return 0; }
+    ┌─ functor_parameters.clm:32:7
+ 32 │  int f(a::Key* key) { return 0; }
     │        ^ not found in this scope

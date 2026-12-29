@@ -22,24 +22,25 @@ error: mismatched types
     ┌─ defer_null.clm:23:15
  23 │      defer use(p);
     │                ^ expected `int*`, found `int*?`
- 24 │      if (b) { p = q; return 2; }
-    │                      --------- the deferred statement runs here
+    ·  
+ 26 │          return 2;
+    │          --------- the deferred statement runs here
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ defer_null.clm:31:19
- 31 │          defer use(p);
+    ┌─ defer_null.clm:34:19
+ 34 │          defer use(p);
     │                    ^ expected `int*`, found `int*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ defer_null.clm:40:9
- 40 │      use(p);
+    ┌─ defer_null.clm:45:9
+ 45 │      use(p);
     │          ^ expected `int*`, found `int*?`
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: mismatched types
-    ┌─ defer_null.clm:45:15
- 45 │      defer use(p);
+    ┌─ defer_null.clm:50:15
+ 50 │      defer use(p);
     │                ^ expected `int*`, found `int*?`
- 46 │      defer p = nullptr;
- 47 │  }
+ 51 │      defer p = nullptr;
+ 52 │  }
     │  - the deferred statement runs here
     = help: check it first, as in `if (p)`, or use `p!` if it is never null

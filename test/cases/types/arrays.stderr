@@ -62,87 +62,87 @@ error: mismatched types
     │      ^ expected a number, a `bool`, or a pointer, found `int[3]`
 error: cannot `switch` on a value of type `int[3]`
     ┌─ arrays.clm:26:12
- 26 │      switch (a) { default: }
+ 26 │      switch (a) {
     │             ^^^ expected an integer, a `bool`, an enum, or an enum union
 error: mismatched types
-    ┌─ arrays.clm:27:9
- 27 │      p = a;
+    ┌─ arrays.clm:29:9
+ 29 │      p = a;
     │          ^ expected `int*`, found `int[3]`
 error: mismatched types
-    ┌─ arrays.clm:29:7
- 29 │      a[p];
+    ┌─ arrays.clm:31:7
+ 31 │      a[p];
     │        ^ expected an integer, found `int*`
 error: mismatched types
-    ┌─ arrays.clm:30:7
- 30 │      a[nullptr];
+    ┌─ arrays.clm:32:7
+ 32 │      a[nullptr];
     │        ^^^^^^^ expected an integer, found `nullptr_t`
 error: type `int[3]` has no members
-    ┌─ arrays.clm:32:5
- 32 │      a.len;
+    ┌─ arrays.clm:34:5
+ 34 │      a.len;
     │      ^ not a struct, a union, or a slice
 error: type `int[3]` has no members
-    ┌─ arrays.clm:33:5
- 33 │      a.x;
+    ┌─ arrays.clm:35:5
+ 35 │      a.x;
     │      ^ not a struct, a union, or a slice
 error: cannot index into a value of type `Pair`
-    ┌─ arrays.clm:34:5
- 34 │      s[0];
+    ┌─ arrays.clm:36:5
+ 36 │      s[0];
     │      ^ expected an array, a slice, or a pointer
 error: cannot dereference a pointer that may be null
-    ┌─ arrays.clm:35:5
- 35 │      q[0];
+    ┌─ arrays.clm:37:5
+ 37 │      q[0];
     │      ^ `int*?` may be null
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 error: cannot index or slice a `void*`
-    ┌─ arrays.clm:36:5
- 36 │      v[0];
+    ┌─ arrays.clm:38:5
+ 38 │      v[0];
     │      ^ has type `void*`
     = help: convert it to a `char*` first, to count in bytes
 error: cannot index into a value of type `int`
-    ┌─ arrays.clm:37:5
- 37 │      0[a];
+    ┌─ arrays.clm:39:5
+ 39 │      0[a];
     │      ^ expected an array, a slice, or a pointer
 error: mismatched types
-    ┌─ arrays.clm:37:7
- 37 │      0[a];
+    ┌─ arrays.clm:39:7
+ 39 │      0[a];
     │        ^ expected an integer, found `int[3]`
 error: cannot assign to this expression
-    ┌─ arrays.clm:38:5
- 38 │      make()[0] = 1;
+    ┌─ arrays.clm:40:5
+ 40 │      make()[0] = 1;
     │      ^^^^^^^^^ not assignable
 error: cannot take the address of this expression
-    ┌─ arrays.clm:39:6
- 39 │      &make()[0];
+    ┌─ arrays.clm:41:6
+ 41 │      &make()[0];
     │       ^^^^^^^^^ has no address
 error: expected a function, found `int[3]`
-    ┌─ arrays.clm:40:5
- 40 │      a();
+    ┌─ arrays.clm:42:5
+ 42 │      a();
     │      ^ not a function
 error: cannot do arithmetic on `int[3]`
-    ┌─ arrays.clm:41:5
- 41 │      a++;
+    ┌─ arrays.clm:43:5
+ 43 │      a++;
     │      ^ expected a number
 error: used variable `unset` is possibly uninitialized
-    ┌─ arrays.clm:43:5
- 43 │      unset[0] = 1;
+    ┌─ arrays.clm:45:5
+ 45 │      unset[0] = 1;
     │      ^^^^^ `unset` used here but it is possibly uninitialized
     = help: assign to the array as a whole, not to its elements
 error: type annotation needed
-    ┌─ arrays.clm:44:14
- 44 │      auto d = { 1, 2 };
+    ┌─ arrays.clm:46:14
+ 46 │      auto d = { 1, 2 };
     │               ^^^^^^^^ cannot infer the type of this braced initializer
     = help: write the type before it: `(T){ ... }`
 error: missing elements in initializer of `int[2]`
-    ┌─ arrays.clm:45:13
- 45 │      (int[2]){ 1 };
+    ┌─ arrays.clm:47:13
+ 47 │      (int[2]){ 1 };
     │              ^^^^^ expected 2 values, found 1
     = help: use `{}` to make every element zero
 error: cannot infer the length of this array
-    ┌─ arrays.clm:46:9
- 46 │      (int[*]){ 1 };
+    ┌─ arrays.clm:48:9
+ 48 │      (int[*]){ 1 };
     │          ^^^ no initializer to count
 error: missing elements in initializer of `int[3]`
-    ┌─ arrays.clm:47:9
- 47 │      a = { 1, 2 };
+    ┌─ arrays.clm:49:9
+ 49 │      a = { 1, 2 };
     │          ^^^^^^^^ expected 3 values, found 2
     = help: use `{}` to make every element zero

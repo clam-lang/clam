@@ -15,100 +15,100 @@ error: `Id` is a variable in the module type
  13 │  } = a;
     │      ^ `Id` is a type here
 error: `Point` is not defined as in the module type
-    ┌─ main.clm:16:5
- 16 │  } = a;
-    │      ^ has another definition
+    ┌─ main.clm:14:58
+ 14 │  module m3 : { type Point = struct { int x; int y; }; } = a;
+    │                                                           ^ has another definition
     = note: `y` is `int` in the module type, and `long` in the module
 error: `Fewer` is not defined as in the module type
+    ┌─ main.clm:15:58
+ 15 │  module m4 : { type Fewer = struct { int x; int y; }; } = a;
+    │                                                           ^ has another definition
+    = note: the module type has `x`, `y`, and the module has `x`
+error: `Same` is not defined as in the module type
     ┌─ main.clm:19:5
  19 │  } = a;
     │      ^ has another definition
-    = note: the module type has `x`, `y`, and the module has `x`
-error: `Same` is not defined as in the module type
-    ┌─ main.clm:23:5
- 23 │  } = a;
-    │      ^ has another definition
     = note: `n` is `int[3]` in the module type, and `int[2]` in the module
 error: `Colour` is not defined as in the module type
-    ┌─ main.clm:24:58
- 24 │  module m6 : { type Colour = enum { RED, GREEN = 4 }; } = a;
+    ┌─ main.clm:20:58
+ 20 │  module m6 : { type Colour = enum { RED, GREEN = 4 }; } = a;
     │                                                           ^ has another definition
     = note: the enumerators or their values are different
 error: `Small` is not defined as in the module type
-    ┌─ main.clm:25:47
- 25 │  module m7 : { type Small = enum { TINY }; } = a;
+    ┌─ main.clm:21:47
+ 21 │  module m7 : { type Small = enum { TINY }; } = a;
     │                                                ^ has another definition
     = note: its values are `int` in the module type, and `char` in the module
 error: `Untagged` is not defined as in the module type
-    ┌─ main.clm:28:5
- 28 │  } = a;
-    │      ^ has another definition
+    ┌─ main.clm:22:63
+ 22 │  module m8 : { type Untagged = struct { int i; float f; }; } = a;
+    │                                                                ^ has another definition
     = note: one is a `struct` and the other is not
 error: `Number` does not have the type that the module type gives it
-    ┌─ main.clm:29:39
- 29 │  module m9 : { type Number = long; } = a;
+    ┌─ main.clm:23:39
+ 23 │  module m9 : { type Number = long; } = a;
     │                                        ^ expected `long`, found `int`
 error: `count` does not have the type that the module type gives it
-    ┌─ main.clm:33:5
- 33 │  } = a;
+    ┌─ main.clm:27:5
+ 27 │  } = a;
     │      ^ expected `long`, found `int`
 error: `fixed` does not have the type that the module type gives it
-    ┌─ main.clm:33:5
- 33 │  } = a;
+    ┌─ main.clm:27:5
+ 27 │  } = a;
     │      ^ expected `int`, found `const int`
 error: `f` does not have the type that the module type gives it
-    ┌─ main.clm:38:5
- 38 │  } = a;
+    ┌─ main.clm:32:5
+ 32 │  } = a;
     │      ^ expected `int(long)`, found `int(int)`
 error: `g` does not have the type that the module type gives it
-    ┌─ main.clm:38:5
- 38 │  } = a;
+    ┌─ main.clm:32:5
+ 32 │  } = a;
     │      ^ expected `int(int)`, found `int(Point)`
 error: `twice` does not have the type that the module type gives it
-    ┌─ main.clm:38:5
- 38 │  } = a;
+    ┌─ main.clm:32:5
+ 32 │  } = a;
     │      ^ expected `void(int)`, found `int(int)`
 error: `twice` is `extern` in the module type
-    ┌─ main.clm:42:5
- 42 │  } = a;
+    ┌─ main.clm:36:5
+ 36 │  } = a;
     │      ^ not `extern` in this module
     = help: leave `extern` out of the module type, which allows a C function
 error: `twice` does not have the type that the module type gives it
-    ┌─ main.clm:47:5
- 47 │  } = a;
+    ┌─ main.clm:41:5
+ 41 │  } = a;
     │      ^ expected `int(Id*)`, found `int(int)`
 error: `f` does not have the type that the module type gives it
-    ┌─ main.clm:52:5
- 52 │  } = a;
+    ┌─ main.clm:46:5
+ 46 │  } = a;
     │      ^ expected `int(Point)`, found `int(int)`
 error: module type `Inner` is not the one in the module type
-    ┌─ main.clm:56:5
- 56 │  } = a;
+    ┌─ main.clm:50:5
+ 50 │  } = a;
     │      ^ has another one
 error: module `other` is not the one in the module type
-    ┌─ main.clm:56:5
- 56 │  } = a;
+    ┌─ main.clm:50:5
+ 50 │  } = a;
     │      ^ has another one
 error: cannot find module type `Nope` in this scope
-    ┌─ main.clm:57:13
- 57 │  module n7 : Nope = a;
+    ┌─ main.clm:51:13
+ 51 │  module n7 : Nope = a;
     │              ^^^^ not found in this scope
 error: cannot find module `nope` in this scope
-    ┌─ main.clm:58:30
- 58 │  module n8 : { int count; } = nope;
+    ┌─ main.clm:52:30
+ 52 │  module n8 : { int count; } = nope;
     │                               ^^^^ not found in this scope
 error: cannot find module `Point` in module `a`
-    ┌─ main.clm:59:33
- 59 │  module n9 : { int count; } = a::Point;
+    ┌─ main.clm:53:33
+ 53 │  module n9 : { int count; } = a::Point;
     │                                  ^^^^^ not found in `a`
 error: module does not have everything that its module type declares
-    ┌─ main.clm:62:33
- 62 │  module twice : { int fixed; } = fine;
+    ┌─ main.clm:56:33
+ 56 │  module twice : { int fixed; } = fine;
     │                                  ^^^^ missing `fixed`
 error: the name `fine` is declared multiple times
-    ┌─ main.clm:63:8
- 61 │  module fine : Counted = a;
+    ┌─ main.clm:57:8
+ 55 │  module fine : Counted = a;
     │         ---- previous declaration of `fine` here
- 62 │  module twice : { int fixed; } = fine;
- 63 │  module fine : Counted = a;
+ 56 │  module twice : { int fixed; } = fine;
+ 57 │  module fine : Counted = a;
     │         ^^^^ `fine` redeclared here

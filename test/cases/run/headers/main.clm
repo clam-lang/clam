@@ -1,17 +1,28 @@
-module c = #include("<stdio.h>", "<stdlib.h>", "<string.h>", "<errno.h>", "<limits.h>");
+module c = #include(
+    "<stdio.h>",
+    "<stdlib.h>",
+    "<string.h>",
+    "<errno.h>",
+    "<limits.h>"
+);
 module own = #include "own.h";
 module again = #include "own.h";
 module string = #include "<string.h>";
 
-void show(const char* name, int value) {
-    c::printf(c"%s %d\n", name, value);
-}
+void show(const char* name, int value) { c::printf(c"%s %d\n", name, value); }
 
 int main() {
     c::puts(c"hello");
     c::printf(c"no arguments\n");
     unsigned char small = 200;
-    c::printf(c"%d %c %s %d %llu\n", 42, 'x', c"text", small, 18446744073709551615ull);
+    c::printf(
+        c"%d %c %s %d %llu\n",
+        42,
+        'x',
+        c"text",
+        small,
+        18446744073709551615ull
+    );
     show(c"EOF", c::EOF);
     show(c"INT_MIN", c::INT_MIN);
     show(c"strlen", (int)c::strlen(c"four"));
@@ -45,7 +56,13 @@ int main() {
     own::count n = 5;
     show(c"count", (int)n);
     show(c"own strlen", (int)own::strlen(c"12345"));
-    switch (3) { case own::LIMIT: break; case own::GREEN + 1: c::puts(c"case"); break; default: }
+    switch (3) {
+        case own::LIMIT: break;
+        case own::GREEN + 1:
+            c::puts(c"case");
+            break;
+        default:
+    }
     c::fflush(c::stdout);
     return 0;
 }

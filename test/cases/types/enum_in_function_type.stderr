@@ -26,6 +26,6 @@ error: cannot find `D` in this scope
  10 │      auto d = D;
     │               ^ not found in this scope
 error: cannot find `I` in this scope
-    ┌─ enum_in_function_type.clm:12:14
- 12 │      auto i = I;
+    ┌─ enum_in_function_type.clm:14:14
+ 14 │      auto i = I;
     │               ^ not found in this scope

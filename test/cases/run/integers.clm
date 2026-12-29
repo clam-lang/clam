@@ -9,7 +9,8 @@ void print(int64_t n) {
     if (n < 0) {
         putchar('-');
         digits(0 - (uint64_t)n);
-    } else digits((uint64_t)n);
+    } else
+        digits((uint64_t)n);
     putchar(' ');
 }
 

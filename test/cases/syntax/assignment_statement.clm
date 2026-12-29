@@ -11,6 +11,9 @@ void f() {
     for (i = 0; i < n; i += 1) {}
     for (i = 0; i < n; i++) {}
     for (;; i = next(i)) {}
-    if (x) y = 1; else y = 2;
+    if (x)
+        y = 1;
+    else
+        y = 2;
     defer x = 0;
 }

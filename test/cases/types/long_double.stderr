@@ -40,5 +40,5 @@ error: this macro is not implemented yet
     │      ^^^^^^^^^^^^^^^^^ 
 error: cannot `switch` on a value of type `long double`
     ┌─ long_double.clm:32:12
- 32 │      switch (x) { default: }
+ 32 │      switch (x) {
     │             ^^^ expected an integer, a `bool`, an enum, or an enum union

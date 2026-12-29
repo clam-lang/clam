@@ -12,7 +12,10 @@ void print(int n) {
     putchar('\n');
 }
 
-bool say(int x, bool result) { print(x); return result; }
+bool say(int x, bool result) {
+    print(x);
+    return result;
+}
 
 int main() {
     if (say(1, false) && say(2, true)) print(100);

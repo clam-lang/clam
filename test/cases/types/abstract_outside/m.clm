@@ -3,5 +3,5 @@ type U = int;
 T value = 1;
 View view = { &value };
 T* make() { return &value; }
-void by_value(T t) { }
+void by_value(T t) {}
 T returned() { return 1; }

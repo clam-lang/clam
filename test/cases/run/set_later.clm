@@ -6,7 +6,10 @@ int main() {
     int digit;
     Point p;
     for (int i = 0; i < 4; i++) {
-        if (i % 2 == 0) digit = i; else digit = 9 - i;
+        if (i % 2 == 0)
+            digit = i;
+        else
+            digit = 9 - i;
         putchar('0' + digit);
     }
     p = { 5, 6 };

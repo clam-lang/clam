@@ -19,7 +19,9 @@ int main() {
     type T = struct { int v; T*? next; };
     T a = { 2, nullptr };
     T b = { 3, &a };
-    print(n); print(a.v); print(b.v);
+    print(n);
+    print(a.v);
+    print(b.v);
     if (b.next == &a) print(4);
     {
         type T = bool;

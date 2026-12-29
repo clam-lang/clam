@@ -2,7 +2,10 @@ module c = #include "<stdio.h>";
 
 type P = struct { int x; int y; };
 type W = struct { P p; int z; };
-type Shape = enum union { P corner; int side; };
+type Shape = enum union {
+    P corner;
+    int side;
+};
 
 W pick(bool first) {
     return { .p = first ? { 1, 2 } : { 3, 4 }, .z = first ? 5 : 6 };

@@ -1,3 +1,7 @@
-type Shape = enum union : unsigned char { int circle; struct { int w; int h; } rect; void empty; };
+type Shape = enum union : unsigned char {
+    int circle;
+    struct { int w; int h; } rect;
+    void empty;
+};
 Shape grown(Shape s);
 Shape nothing();

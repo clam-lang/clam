@@ -1,49 +1,60 @@
 error: nested modules are not implemented yet
     ┌─ not_implemented_modules.clm:1:1
-  1 │  module nested { int f(); }
-    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+  1 │ ╭  module nested {
+  2 │ │      int f();
+  3 │ │  }
+    │ ╰──^ 
+  4 │    module type S {
 error: functors without a body are not implemented yet
-    ┌─ not_implemented_modules.clm:4:5
-  4 │      module g(p : S) : S;
+    ┌─ not_implemented_modules.clm:6:5
+  6 │      module g(p : S) : S;
     │      ^^^^^^^^^^^^^^^^^^^^ 
 error: functors in a functor are not implemented yet
-    ┌─ not_implemented_modules.clm:6:25
-  6 │  module functor(p : S) { module inner(q : S) { } }
-    │                          ^^^^^^^^^^^^^^^^^^^^^^^ 
+    ┌─ not_implemented_modules.clm:9:5
+  9 │      module inner(q : S) {}
+    │      ^^^^^^^^^^^^^^^^^^^^^^ 
 error: a module type for what a functor makes is not implemented yet
-    ┌─ not_implemented_modules.clm:7:1
-  7 │  module typed(p : S) : S { int f() { return 1; } }
-    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    ┌─ not_implemented_modules.clm:11:1
+ 10 │    }
+ 11 │ ╭  module typed(p : S) : S {
+ 12 │ │      int f() { return 1; }
+ 13 │ │  }
+    │ ╰──^ 
+ 14 │    module applied = functor(nested);
 error: functor applications are not implemented yet
-    ┌─ not_implemented_modules.clm:8:1
-  8 │  module applied = functor(nested);
+    ┌─ not_implemented_modules.clm:14:1
+ 14 │  module applied = functor(nested);
     │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
 error: module switches are not implemented yet
-    ┌─ not_implemented_modules.clm:9:1
-  9 │  module chosen = switch (1) { default: nested; };
-    │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
+    ┌─ not_implemented_modules.clm:15:1
+ 14 │    module applied = functor(nested);
+ 15 │ ╭  module chosen = switch (1) {
+ 16 │ │      default: nested;
+ 17 │ │  };
+    │ ╰───^ 
+ 18 │    module failed = #error "no";
 error: this macro as a module is not implemented yet
-    ┌─ not_implemented_modules.clm:10:1
- 10 │  module failed = #error "no";
+    ┌─ not_implemented_modules.clm:18:1
+ 18 │  module failed = #error "no";
     │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
 error: generic types are not implemented yet
-    ┌─ not_implemented_modules.clm:11:8
- 11 │  type T<A> = A;
+    ┌─ not_implemented_modules.clm:19:8
+ 19 │  type T<A> = A;
     │         ^ 
 error: abstract type outside of an interface or a module type
-    ┌─ not_implemented_modules.clm:12:1
- 12 │  type U;
+    ┌─ not_implemented_modules.clm:20:1
+ 20 │  type U;
     │  ^^^^^^^ missing a definition
     = help: define it with `type N = T;`
 error: generic functions are not implemented yet
-    ┌─ not_implemented_modules.clm:13:11
- 13 │  void swap<A>(A* a, A* b) { }
+    ┌─ not_implemented_modules.clm:21:11
+ 21 │  void swap<A>(A* a, A* b) {}
     │            ^ 
 error: `static_assert` is not implemented yet
-    ┌─ not_implemented_modules.clm:14:1
- 14 │  static_assert(1);
+    ┌─ not_implemented_modules.clm:22:1
+ 22 │  static_assert(1);
     │  ^^^^^^^^^^^^^^^^^ 
 error: `constexpr` at module level is not implemented yet
-    ┌─ not_implemented_modules.clm:15:1
- 15 │  constexpr int limit = 3;
+    ┌─ not_implemented_modules.clm:23:1
+ 23 │  constexpr int limit = 3;
     │  ^^^^^^^^^ 

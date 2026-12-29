@@ -36,7 +36,10 @@ module sort(elem : Ord) {
 module value(elem : Ord) {
     type Pair = struct { elem::Key key; int count; };
     type Either = union { elem::Key key; int count; };
-    type Maybe = enum union { elem::Key some; void none; };
+    type Maybe = enum union {
+        elem::Key some;
+        void none;
+    };
     int made = 0;
     Pair pair(elem::Key key) {
         made++;

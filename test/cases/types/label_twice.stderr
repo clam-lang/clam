@@ -2,11 +2,11 @@ error: the label `a` is declared multiple times
     ┌─ label_twice.clm:3:5
   2 │      a: while (n) {}
     │      - previous declaration of `a` here
-  3 │      a: while (n) { b: for (;;) { b: do {} while (n); } }
+  3 │      a: while (n) {
     │      ^ `a` redeclared here
 error: the label `b` is declared multiple times
-    ┌─ label_twice.clm:3:34
-  3 │      a: while (n) { b: for (;;) { b: do {} while (n); } }
-    │                     -             ^ `b` redeclared here
-    │                     │
-    │                     previous declaration of `b` here
+    ┌─ label_twice.clm:5:13
+  4 │          b: for (;;) {
+    │          - previous declaration of `b` here
+  5 │              b: do {} while (n);
+    │              ^ `b` redeclared here

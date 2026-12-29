@@ -1,12 +1,12 @@
 error: the name `T` is declared multiple times
     ┌─ main.clm:3:13
-  2 │  module type T { }
+  2 │  module type T {}
     │              - previous declaration of `T` here
-  3 │  module type T { }
+  3 │  module type T {}
     │              ^ `T` redeclared here
 error: the name `S` is declared multiple times
     ┌─ main.clm:6:13
   5 │  using other::S;
     │               - previous declaration of `S` here
-  6 │  module type S { }
+  6 │  module type S {}
     │              ^ `S` redeclared here

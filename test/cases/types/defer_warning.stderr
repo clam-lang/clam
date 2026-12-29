@@ -1,45 +1,45 @@
 warning: unnecessary `??`
-    ┌─ defer_warning.clm:32:15
- 32 │      defer use(p ?? q);
+    ┌─ defer_warning.clm:34:15
+ 34 │      defer use(p ?? q);
     │                ^ cannot be null here
     = help: remove the `??` and what follows it
 warning: unnecessary `??`
-    ┌─ defer_warning.clm:38:15
- 38 │      defer use(p ?? q);
+    ┌─ defer_warning.clm:40:15
+ 40 │      defer use(p ?? q);
     │                ^ cannot be null here
     = help: remove the `??` and what follows it
 warning: unnecessary `??`
-    ┌─ defer_warning.clm:43:15
- 43 │      defer use(p ?? q);
+    ┌─ defer_warning.clm:45:15
+ 45 │      defer use(p ?? q);
     │                ^ cannot be null here
- 44 │      if (!p) for (;;) { }
- 45 │      if (*q == 1) return;
+    ·  
+ 48 │      if (*q == 1) return;
     │                   ------- the deferred statement runs here
     = help: remove the `??` and what follows it
 warning: unnecessary `??`
-    ┌─ defer_warning.clm:49:23
- 49 │      defer { defer use(p ?? q); }
-    │                        ^ cannot be null here
+    ┌─ defer_warning.clm:53:19
+ 53 │          defer use(p ?? q);
+    │                    ^ cannot be null here
     = help: remove the `??` and what follows it
 warning: unnecessary `??`
-    ┌─ defer_warning.clm:54:15
- 54 │      defer use(p ?? q);
+    ┌─ defer_warning.clm:59:15
+ 59 │      defer use(p ?? q);
     │                ^ cannot be null here
     = help: remove the `??` and what follows it
 error: mismatched types
-    ┌─ defer_warning.clm:61:15
- 61 │      defer use(p ?? q);
+    ┌─ defer_warning.clm:66:15
+ 66 │      defer use(p ?? q);
     │                ^^^^^^ expected `int*`, found `int*?`
- 62 │      if (p) return;
- 63 │  }
+ 67 │      if (p) return;
+ 68 │  }
     │  - the deferred statement runs here
     = help: check it first, as in `if (p)`, or use `p!` if it is never null
 warning: comparison is always true
-    ┌─ defer_warning.clm:78:17
- 78 │      defer { if (p != nullptr) use(p!); }
-    │                  ^ cannot be null here
+    ┌─ defer_warning.clm:86:13
+ 86 │          if (p != nullptr) use(p!);
+    │              ^ cannot be null here
 warning: unnecessary `!`
-    ┌─ defer_warning.clm:78:35
- 78 │      defer { if (p != nullptr) use(p!); }
-    │                                    ^ cannot be null here
+    ┌─ defer_warning.clm:86:31
+ 86 │          if (p != nullptr) use(p!);
+    │                                ^ cannot be null here
     = help: remove the `!`

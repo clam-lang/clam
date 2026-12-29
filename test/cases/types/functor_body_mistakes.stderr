@@ -43,30 +43,30 @@ error: cannot assign to a `const` value
  24 │      void assign(const elem::Key* k, elem::Key other) { *k = other; }
     │                                                         ^^ has type `const Key`
 error: cannot `switch` on a value of type `Key`
-    ┌─ functor_body_mistakes.clm:25:38
- 25 │      int choose(elem::Key k) { switch (k) { default: return 0; } }
-    │                                       ^^^ expected an integer, a `bool`, an enum, or an enum union
+    ┌─ functor_body_mistakes.clm:26:16
+ 26 │          switch (k) {
+    │                 ^^^ expected an integer, a `bool`, an enum, or an enum union
 error: a bit-field cannot have type `Key`
-    ┌─ functor_body_mistakes.clm:26:42
- 26 │      type Bits = struct { elem::Key low : 3; };
+    ┌─ functor_body_mistakes.clm:30:42
+ 30 │      type Bits = struct { elem::Key low : 3; };
     │                                           ^ expected an integer type, `bool`, or an enum
 error: invalid underlying type for an enum
-    ┌─ functor_body_mistakes.clm:27:25
- 27 │      type Small = enum : elem::Key { A };
+    ┌─ functor_body_mistakes.clm:31:25
+ 31 │      type Small = enum : elem::Key { A };
     │                          ^^^^^^^^^ expected an integer type, found `Key`
 error: missing `return` in a function that returns `int`
-    ┌─ functor_body_mistakes.clm:28:23
- 28 │      int no_return() { }
-    │                        ^ the end of the function can be reached
+    ┌─ functor_body_mistakes.clm:32:22
+ 32 │      int no_return() {}
+    │                       ^ the end of the function can be reached
 error: this operation will fail at run time
-    ┌─ functor_body_mistakes.clm:31:18
- 31 │          return xs[3];
+    ┌─ functor_body_mistakes.clm:35:18
+ 35 │          return xs[3];
     │                   ^ this is out of bounds
 error: module-level variable without an initializer
-    ┌─ functor_body_mistakes.clm:33:9
- 33 │      int no_value;
+    ┌─ functor_body_mistakes.clm:37:9
+ 37 │      int no_value;
     │          ^^^^^^^^ missing an initializer
 error: attempt to use a non-constant value in the initializer of a module-level variable
-    ┌─ functor_body_mistakes.clm:35:18
- 35 │      int second = first;
+    ┌─ functor_body_mistakes.clm:39:18
+ 39 │      int second = first;
     │                   ^^^^^ non-constant value

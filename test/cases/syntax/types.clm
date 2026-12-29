@@ -1,6 +1,14 @@
 type Node = struct { int value; Node*? next; };
-type Shape = enum union { double circle; struct { double w; double h; } rect; void none; };
-type Color = enum : unsigned char { red, green = 2, blue, };
+type Shape = enum union {
+    double circle;
+    struct { double w; double h; } rect;
+    void none;
+};
+type Color = enum : unsigned char {
+    red,
+    green = 2,
+    blue,
+};
 type Handler = void(Event* ev)*;
 type Flags = struct { unsigned ready : 1, error : 1; unsigned : 6; };
 Node*? head;

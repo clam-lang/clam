@@ -27,7 +27,8 @@ Grid step(const Grid* grid) {
     for (auto row = 0; row < SIZE; row++) {
         for (auto column = 0; column < SIZE; column++) {
             auto count = neighbours(grid, row, column);
-            next.cells[row][column] = count == 3 || (count == 2 && grid.cells[row][column]);
+            next.cells[row][column] = count == 3
+                || (count == 2 && grid.cells[row][column]);
         }
     }
     return next;

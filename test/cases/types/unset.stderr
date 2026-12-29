@@ -1,58 +1,58 @@
 error: used variable `n` is possibly uninitialized
-    ┌─ unset.clm:30:12
- 30 │      return n;
+    ┌─ unset.clm:43:12
+ 43 │      return n;
     │             ^ `n` used here but it is possibly uninitialized
 error: used variable `n` is possibly uninitialized
-    ┌─ unset.clm:36:5
- 36 │      n++;
+    ┌─ unset.clm:49:5
+ 49 │      n++;
     │      ^ `n` used here but it is possibly uninitialized
 error: used variable `m` is possibly uninitialized
-    ┌─ unset.clm:39:12
- 39 │      return m;
+    ┌─ unset.clm:55:12
+ 55 │      return m;
     │             ^ `m` used here but it is possibly uninitialized
 error: used variable `n` is possibly uninitialized
-    ┌─ unset.clm:45:12
- 45 │      return n;
+    ┌─ unset.clm:63:12
+ 63 │      return n;
     │             ^ `n` used here but it is possibly uninitialized
 error: used variable `n` is possibly uninitialized
-    ┌─ unset.clm:53:21
- 53 │      default: return n;
-    │                      ^ `n` used here but it is possibly uninitialized
+    ┌─ unset.clm:74:25
+ 74 │          default: return n;
+    │                          ^ `n` used here but it is possibly uninitialized
 error: used variable `a` is possibly uninitialized
-    ┌─ unset.clm:60:5
- 60 │      a += 1;
+    ┌─ unset.clm:81:5
+ 81 │      a += 1;
     │      ^ `a` used here but it is possibly uninitialized
 error: used variable `c` is possibly uninitialized
-    ┌─ unset.clm:62:10
- 62 │      get(&c);
+    ┌─ unset.clm:83:10
+ 83 │      get(&c);
     │           ^ `c` used here but it is possibly uninitialized
 error: used variable `d` is possibly uninitialized
-    ┌─ unset.clm:63:13
- 63 │      int d = d + 1;
+    ┌─ unset.clm:84:13
+ 84 │      int d = d + 1;
     │              ^ `d` used here but it is possibly uninitialized
 error: used variable `p` is possibly uninitialized
-    ┌─ unset.clm:65:5
- 65 │      p.x = 1;
+    ┌─ unset.clm:86:5
+ 86 │      p.x = 1;
     │      ^ `p` used here but it is possibly uninitialized
     = help: assign to the struct as a whole, not to its members
 error: used variable `q` is possibly uninitialized
-    ┌─ unset.clm:67:13
- 67 │      P*? r = q.next;
+    ┌─ unset.clm:88:13
+ 88 │      P*? r = q.next;
     │              ^ `q` used here but it is possibly uninitialized
     = help: assign to the struct as a whole, not to its members
 error: used variable `e` is possibly uninitialized
-    ┌─ unset.clm:69:10
- 69 │      b && e > 0;
+    ┌─ unset.clm:90:10
+ 90 │      b && e > 0;
     │           ^ `e` used here but it is possibly uninitialized
 error: used variable `f` is possibly uninitialized
-    ┌─ unset.clm:71:9
- 71 │      f = f;
+    ┌─ unset.clm:92:9
+ 92 │      f = f;
     │          ^ `f` used here but it is possibly uninitialized
 error: used variable `g` is possibly uninitialized
-    ┌─ unset.clm:73:16
- 73 │      return b ? g : 1;
+    ┌─ unset.clm:94:16
+ 94 │      return b ? g : 1;
     │                 ^ `g` used here but it is possibly uninitialized
 error: used variable `n` is possibly uninitialized
-    ┌─ unset.clm:79:13
- 79 │          if (n == 0) return n;
+    ┌─ unset.clm:100:13
+100 │          if (n == 0) return n;
     │              ^ `n` used here but it is possibly uninitialized

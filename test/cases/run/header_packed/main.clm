@@ -10,7 +10,9 @@ struct own::header longer(struct own::header h) {
 }
 
 int main() {
-    Bytes b = { .header = { 1, 0x01020304, 0x0506, { 'a', 'b', 'c', 'd', 'e' } } };
+    Bytes b = {
+        .header = { 1, 0x01020304, 0x0506, { 'a', 'b', 'c', 'd', 'e' } }
+    };
     for (int i = 0; i < 12; i++) c::printf(c"%02x", b.bytes[i]);
     c::printf(c"\n");
     b.header = longer(b.header);

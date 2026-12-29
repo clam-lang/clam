@@ -4,12 +4,10 @@
 
 // line comment
 
-int
-main()
-{
-	/*
+int main() {
+    /*
 		multiline
 		comment
 	*/
-	return 0;
+    return 0;
 }

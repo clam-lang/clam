@@ -17,7 +17,10 @@ int main(int argc, char*[] argv) {
     Pair<int, char*> p = { .first = n, .second = argv[0] };
     type Local = int[4];
     Local xs = { 1, 2, 3, 4 };
-    { int inner = xs[0]; inner += 1; }
+    {
+        int inner = xs[0];
+        inner += 1;
+    }
     ;
     return p.first >> 1 >= 2 ? xs[1] : -1;
 }

@@ -15,7 +15,6 @@ int main(int argc, char*[] argv) {
     int[] xs = v[0][1..2];
     int n = argc >> 1 >= 2 ? xs.len : -1;
     n >>= (int)n;
-    long line = 1 + \
-        2;
+    long line = 1 + 2;
     return n;
 }

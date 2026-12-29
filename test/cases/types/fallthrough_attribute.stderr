@@ -15,46 +15,46 @@ error: misplaced `[[fallthrough]]`
   5 │      [[fallthrough]] int x = 0;
     │        ^^^^^^^^^^^ not the last statement before another case
 error: misplaced `[[fallthrough]]`
-    ┌─ fallthrough_attribute.clm:8:19
-  8 │          case 2: [[fallthrough]]; n = 1; break;
+    ┌─ fallthrough_attribute.clm:10:15
+ 10 │              [[fallthrough]];
+    │                ^^^^^^^^^^^ not the last statement before another case
+error: misplaced `[[fallthrough]]`
+    ┌─ fallthrough_attribute.clm:27:19
+ 27 │                  [[fallthrough]];
     │                    ^^^^^^^^^^^ not the last statement before another case
 error: misplaced `[[fallthrough]]`
-    ┌─ fallthrough_attribute.clm:11:28
- 11 │          case 5: if (n) { [[fallthrough]]; } else { break; } ;
-    │                             ^^^^^^^^^^^ not the last statement before another case
+    ┌─ fallthrough_attribute.clm:34:19
+ 34 │                  [[fallthrough]];
+    │                    ^^^^^^^^^^^ not the last statement before another case
 error: misplaced `[[fallthrough]]`
-    ┌─ fallthrough_attribute.clm:12:21
- 12 │          case 6: { [[fallthrough]]; } n = 3; break;
-    │                      ^^^^^^^^^^^ not the last statement before another case
-error: misplaced `[[fallthrough]]`
-    ┌─ fallthrough_attribute.clm:13:11
- 13 │          [[fallthrough]] case 7: [[fallthrough]] n = 4; break;
+    ┌─ fallthrough_attribute.clm:38:11
+ 38 │          [[fallthrough]] case 7:
     │            ^^^^^^^^^^^ not the last statement before another case
 error: misplaced `[[fallthrough]]`
-    ┌─ fallthrough_attribute.clm:13:35
- 13 │          [[fallthrough]] case 7: [[fallthrough]] n = 4; break;
-    │                                    ^^^^^^^^^^^ not the last statement before another case
+    ┌─ fallthrough_attribute.clm:39:15
+ 39 │              [[fallthrough]] n = 4;
+    │                ^^^^^^^^^^^ not the last statement before another case
 error: `[[fallthrough]]` takes no arguments
-    ┌─ fallthrough_attribute.clm:14:19
- 14 │          case 8: [[fallthrough("why")]];
-    │                    ^^^^^^^^^^^^^^^^^^ unexpected arguments
+    ┌─ fallthrough_attribute.clm:42:15
+ 42 │              [[fallthrough("why")]];
+    │                ^^^^^^^^^^^^^^^^^^ unexpected arguments
 error: attributes are not implemented yet
-    ┌─ fallthrough_attribute.clm:15:17
- 15 │          case 9: [[fallthrough, likely]];
-    │                  ^^^^^^^^^^^^^^^^^^^^^^^ 
+    ┌─ fallthrough_attribute.clm:44:13
+ 44 │              [[fallthrough, likely]];
+    │              ^^^^^^^^^^^^^^^^^^^^^^^ 
 error: attributes are not implemented yet
-    ┌─ fallthrough_attribute.clm:16:18
- 16 │          case 10: [[gnu::fallthrough]]; break;
-    │                   ^^^^^^^^^^^^^^^^^^^^ 
+    ┌─ fallthrough_attribute.clm:46:13
+ 46 │              [[gnu::fallthrough]];
+    │              ^^^^^^^^^^^^^^^^^^^^ 
 error: misplaced `[[fallthrough]]`
-    ┌─ fallthrough_attribute.clm:17:32
- 17 │          case 11: while (n) { [[fallthrough]]; } break;
-    │                                 ^^^^^^^^^^^ not the last statement before another case
+    ┌─ fallthrough_attribute.clm:50:19
+ 50 │                  [[fallthrough]];
+    │                    ^^^^^^^^^^^ not the last statement before another case
 error: misplaced `[[fallthrough]]`
-    ┌─ fallthrough_attribute.clm:18:67
- 18 │          case 12: switch (n) { case 1: [[fallthrough]]; default: [[fallthrough]]; } break;
-    │                                                                    ^^^^^^^^^^^ not the last statement before another case
+    ┌─ fallthrough_attribute.clm:58:23
+ 58 │                      [[fallthrough]];
+    │                        ^^^^^^^^^^^ not the last statement before another case
 error: misplaced `[[fallthrough]]`
-    ┌─ fallthrough_attribute.clm:19:20
- 19 │          case 13: [[fallthrough]];
-    │                     ^^^^^^^^^^^ not the last statement before another case
+    ┌─ fallthrough_attribute.clm:62:15
+ 62 │              [[fallthrough]];
+    │                ^^^^^^^^^^^ not the last statement before another case

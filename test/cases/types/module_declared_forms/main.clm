@@ -1,9 +1,13 @@
 module shape = #include "shape";
 
-module body { int count = 0; }
+module body {
+    int count = 0;
+}
 module again : Shape;
 module applied = f(shape);
-module chosen = switch (1) { default: shape; };
+module chosen = switch (1) {
+    default: shape;
+};
 int variable = 1;
 type type_ = int;
 module inner = shape::Point;
@@ -11,7 +15,9 @@ module nowhere = #include "nowhere";
 module unknown = shape;
 module unknown_file = shape;
 module missing_type = shape;
-module functor_(p : Shape) { int count = 0; }
+module functor_(p : Shape) {
+    int count = 0;
+}
 module twice = shape;
 
 int main() { return 0; }
