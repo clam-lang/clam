@@ -364,24 +364,6 @@ val substitute_body : substitution -> body -> body
 (** [substitute_body substitution body] is [body] with [substitution] applied to
     the type of each member. *)
 
-val definitions : (Symbol.t -> slot) -> substitution
-(** [definitions definition] is the substitution that puts [definition symbol]
-    in the place of each abstract type, and leaves the bodies as they are. *)
-
-val define : (Symbol.t -> slot) -> slot -> slot
-(** [define definition slot] is [slot] with each abstract type in it replaced by
-    what [definition] gives for it. This is how a module sees its own abstract
-    types:
-
-    {v
-    stack.clmi    type Stack;
-                  int depth(Stack* stack);
-    stack.clm     type Stack = struct { int depth; };
-    v}
-
-    The interface gave `depth` a parameter of the type `Stack*`, to an
-    [Abstract]. In `stack.clm` the same parameter points to the [Struct]. *)
-
 (** {1 Comparing two types}
 
     There are three questions, from the strictest to the loosest:

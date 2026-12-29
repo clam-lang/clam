@@ -141,9 +141,6 @@ and substitute_signature substitution { params; result; is_variadic } =
   in
   { params = List.map passed params; result = passed result; is_variadic }
 
-let definitions definition = { abstract = definition; body = Fun.id }
-let define definition = substitute (definitions definition)
-
 let body_id = function
   | Struct id | Union id | Enum_union id | Enum { id; _ } -> Some id
   | Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr

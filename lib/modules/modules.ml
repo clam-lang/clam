@@ -659,7 +659,7 @@ let match_defined st =
   in
   List.fold ~init:st match_one (List.rev st.defined)
 
-let completeness_of entry decl =
+let completeness_of_module entry decl =
   match (entry, Module_decl.form decl) with
   | Known (Plain _), Some Module_declared -> Needs_definition
   | (Known (Plain _ | Functor _) | Unknown | Not_implemented _), _ -> Complete
@@ -683,7 +683,7 @@ let add_or_define_module decl entry st =
       | Known (Plain _), _ -> failwith "a module that is bound to nothing"
       | (Unknown | Not_implemented _), _ -> define ~at:None Unknown st)
   | None ->
-      let completeness = completeness_of entry decl in
+      let completeness = completeness_of_module entry decl in
       add_module (Module_decl.name decl) entry ~completeness st
 
 let start ~place ~owner ~origin ~first_named ~definitions module_ =
