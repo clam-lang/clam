@@ -1,6 +1,10 @@
 open Ast
 
-type subject = Symbol of Symbol.t | Module of Modules.t
+type subject =
+  | Symbol of Symbol.t
+  | Module of Modules.t
+  | Functor of Symbol.Application.functor_
+
 type t = { span : Source.Span.t; subject : subject }
 
 let known : _ Modules.entry option -> _ = function
@@ -107,15 +111,33 @@ let whole_path (analysis : Driver.analysis) names (path : Cst.Node.t) =
       |> Option.and_then Ast.specifier
       |> Option.and_then (type_at_top names)
 
-(* Every name in a path but the last is a module. *)
+(* Whether [path] names a module or a functor, as each of the three in
+   `module b = coll::cell(int_ord);` and `module c = b;` does. *)
+let is_of_module path =
+  match List.find_map Ast.module_expr (Cst.Node.ancestors path) with
+  | Some (Me_path _ | Me_apply _) -> true
+  | Some (Me_macro _ | Me_switch _ | Me_error _) | None -> false
+
+let subject_of_module : Modules.module_ -> subject = function
+  | Plain module_ -> Module module_
+  | Functor { functor_; _ } -> Functor functor_
+
+(* Every name in a path but the last is a module, and in a module expression the
+   last is one too. *)
 let in_path (analysis : Driver.analysis) (at : Cst.Node.token) path =
   let is_at_cursor ((name : Token.t), _) =
     Source.Span.equal name.span at.token.span
   in
   let names = names_at analysis at in
+  let is_last =
+    match List.rev (Path.segments path) with
+    | last :: _ -> Source.Span.equal last.span at.token.span
+    | [] -> false
+  in
   match Modules.modules_along path names |> List.find_opt is_at_cursor with
-  | Some (_, module_) -> Some (Module module_)
-  | None ->
+  | Some (_, module_) when (not is_last) || is_of_module at.owner ->
+      Some (subject_of_module module_)
+  | Some _ | None ->
       whole_path analysis names at.owner
       |> Option.map (fun symbol -> Symbol symbol)
 

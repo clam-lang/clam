@@ -1,5 +1,9 @@
 include Module_contents
-include (Path_lookup : Path_lookup_intf.Public with type t := t)
+
+include (
+  Path_lookup :
+    Path_lookup_intf.Public with type t := t and type module_ := module_)
+
 open Ast
 open Errors
 open Path_lookup

@@ -327,6 +327,126 @@ module pick(elem : Ord) {
     pick( -> nothing
     |}]
 
+let%expect_test "in what a functor makes" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Ord {
+    type Key;
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+    module own : Ord = elem;
+
+    int next(Cell* c) { return 1; }
+}
+
+module int_ord = #include "int_ord";
+module b = cell(int_ord);
+
+int f(b::Cell* c, b::own::Key* k) { return b::next(c) + c.key; }
+|}
+      );
+      ("int_ord.clm", "type Key = int;\n");
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "b::Cell";
+      place "main.clm" "Cell* c, b";
+      place "main.clm" "Key* k";
+      place "main.clm" "next(c)";
+    ]
+  in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    b::Cell -> module b
+    Cell* c, b -> type Cell = struct {
+        int key;
+    };
+    Key* k -> type Key;
+    next(c) -> int next(Cell*)
+    b::Cell -> main.clm:13:8-13:9
+    Cell* c, b -> main.clm:6:10-6:14
+    Key* k -> main.clm:2:10-2:13
+    next(c) -> main.clm:9:9-9:13
+    |}]
+
+let%expect_test "in what the functor of another file makes" =
+  let files =
+    [
+      ( "main.clm",
+        {|module coll = #include "coll";
+module int_ord = #include "int_ord";
+module b = coll::cell(int_ord);
+module other = coll::cell;
+module c = other(b::own);
+module again = b;
+
+int f(b::Cell* c, b::own::Key* k) { return b::own::compare(1, 2); }
+|}
+      );
+      ( "coll.clm",
+        {|module type Ord {
+    type Key;
+    int compare(int a, int b);
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+    module own : Ord = elem;
+}
+|}
+      );
+      ( "int_ord.clm",
+        "type Key = int;\n\nint compare(int a, int b) { return a - b; }\n" );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "coll::cell(";
+      place "main.clm" "cell(int_ord)";
+      place "main.clm" "int_ord);";
+      place "main.clm" "cell;";
+      place "main.clm" "other(";
+      place "main.clm" "own);";
+      place "main.clm" "b;";
+      place "main.clm" "Cell* c, b";
+      place "main.clm" "own::compare";
+      place "main.clm" "compare(1";
+    ]
+  in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    coll::cell( -> module coll
+    cell(int_ord) -> module cell(elem : Ord)
+    int_ord); -> module int_ord
+    cell; -> module cell(elem : Ord)
+    other( -> module cell(elem : Ord)
+    own); -> module b::own
+    b; -> module b
+    Cell* c, b -> type Cell = struct {
+        int key;
+    };
+    own::compare -> module b::own
+    compare(1 -> int compare(int, int)
+    coll::cell( -> coll.clm:1:1-1:1
+    cell(int_ord) -> coll.clm:6:8-6:12
+    int_ord); -> int_ord.clm:1:1-1:1
+    cell; -> coll.clm:6:8-6:12
+    other( -> coll.clm:6:8-6:12
+    own); -> coll.clm:8:12-8:15
+    b; -> main.clm:3:8-3:9
+    Cell* c, b -> coll.clm:7:10-7:14
+    own::compare -> coll.clm:8:12-8:15
+    compare(1 -> coll.clm:3:9-3:16
+    |}]
+
 let%expect_test "a name in a functor hides one of the file" =
   let files =
     [

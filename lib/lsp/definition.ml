@@ -87,15 +87,20 @@ let of_symbol goal doc (analysis : Driver.analysis) symbol =
       | Some places -> in_header (header_place goal places)
       | None ->
           let declared =
-            Instances.declared_as (Instances.in_file analysis.root) symbol
+            Instances.declared_as (Instances.in_files analysis.files) symbol
           in
           in_files goal doc analysis (symbol_in declared))
 
-(* A module that the root gives a module type, or a parameter of a functor
-   there, is declared where its name is. *)
+(* A module that is given a module type, or that a functor makes, is declared
+   where its name is, and so is the parameter of a functor. *)
 let of_instance (analysis : Driver.analysis) module_ =
-  Instances.name_of (Instances.in_file analysis.root) module_
-  |> Option.map (fun (name : Token.t) -> in_source analysis.root name.span)
+  Instances.place_of (Instances.in_files analysis.files) module_
+  |> Option.map (fun (file, (name : Token.t)) -> in_source file name.span)
+
+let of_functor (analysis : Driver.analysis) functor_ =
+  Functors.find analysis.files functor_
+  |> Option.map (fun ({ file; name; _ } : Functors.t) ->
+      in_source file name.span)
 
 let of_module goal doc analysis module_ =
   match (Modules.header_files module_, of_instance analysis module_) with
@@ -117,6 +122,7 @@ let at goal (doc : Document.t) position =
           match subject with
           | Symbol symbol ->
               of_symbol goal doc analysis symbol |> Option.to_list
-          | Module module_ -> of_module goal doc analysis module_))
+          | Module module_ -> of_module goal doc analysis module_
+          | Functor functor_ -> of_functor analysis functor_ |> Option.to_list))
   |> Option.value ~default:[]
   |> List.map (location doc)
