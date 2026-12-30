@@ -34,9 +34,27 @@ type functor_ = {
       (** the file with its declaration. For one that the `.clmi` declares, it
           is the `.clmi`, also where the `.clm` defines it. *)
   start : int;  (** the offset of its declaration in that file *)
-  name : string;  (** for messages *)
+  name : string;
+  written_in : written_in;
 }
 (** Which functor. `module g = cell;` is another name for the same one. *)
+
+(** What a functor is written in, as the two in
+
+    {v
+    module outer(elem : Ord) {
+        module inner(other : Ord) { ... }
+        module own = inner(elem);            inner        Body_of outer
+    }
+    module a = outer(int_ord);               outer        File_top
+    module p = a::inner(int_ord);            a::inner     Application, which is
+                                                          outer(int_ord)
+    v}
+
+    The types of `inner` are others for other arguments of `outer`, so each
+    application of `outer` has a functor `inner` of its own. Two applications
+    with the same arguments have the same types, and so the same `inner`. *)
+and written_in = File_top | Body_of of functor_ | Application of t
 
 (** Which module an argument is, by whatever name it is given:
 
@@ -50,13 +68,13 @@ type functor_ = {
         module keys = sorted(elem);                Parameter, also for a module
     }                                              in `elem`
     v} *)
-type identity =
+and identity =
   | File of Module_id.t
   | C_headers of Header_id.t list
   | Module of Instance_id.t
   | Parameter of Instance_id.t
 
-type t = { functor_ : functor_; arguments : argument list }
+and t = { functor_ : functor_; arguments : argument list }
 
 and argument = {
   identity : identity;
@@ -71,9 +89,20 @@ and segment =
   | Applied of t  (** `cell(int_ord)` *)
 
 val equal_functors : functor_ -> functor_ -> bool
+(** [equal_functors a b] is whether [a] and [b] are one declaration, as the
+    `inner` in the body of `outer` and `a::inner` are. *)
 
 val compare_functors : functor_ -> functor_ -> int
-(** [compare_functors a b] is an order for maps and sets. *)
+(** [compare_functors a b] is an order for maps and sets, where
+    {!equal_functors} are the same. *)
+
+val functors_around : functor_ -> functor_ list
+(** [functors_around functor_] is the functors whose bodies [functor_] is
+    written in, the innermost first: `outer` for `inner`. *)
+
+val path : functor_ -> string list
+(** [path functor_] is the names of the functors around [functor_] and its own,
+    as [[ "outer"; "inner" ]]. *)
 
 module Functor_map : Map.S with type key = functor_
 
@@ -90,17 +119,44 @@ val is_in_functor : t -> bool
 (** [is_in_functor t] is whether an argument of [t] is a parameter of a functor,
     as in the `sorted(elem)` above. Its types are only in the body of that
     functor: an application of `map` has those of another one, as
-    `sorted(int_ord)`. *)
+    `sorted(int_ord)`. It is also so for the `inner(int_ord)` in the body of the
+    functor that declares `inner`. *)
 
 val map_arguments : (argument -> argument) -> t -> t
 (** [map_arguments f t] is the functor of [t], applied to [f argument] for each
-    argument of [t]. *)
+    argument of [t]. In `outer(elem)::inner(int_ord)` that is for `elem` too. *)
+
+val of_functor : functor_ -> t -> t option
+(** [of_functor functor_ t] is [t], or the application around it, that applies
+    [functor_]. For `outer(int_ord)::inner(long_ord)` it is `outer(int_ord)` if
+    [functor_] is `outer`, and [None] if it is neither `outer` nor `inner`. *)
+
+val inside : t -> outer:t -> argument:(argument -> argument) -> t
+(** [inside t ~outer ~argument] is what [t], which the body of a functor names,
+    is in [outer], an application of that functor. [argument] says what each
+    argument is there.
+
+    {v
+    module outer(elem : Ord) {
+        module inner(other : Ord) { ... }
+        module own = inner(elem);          t
+    }
+    module a = outer(int_ord);             outer
+
+    a::own                                 outer(int_ord)::inner(int_ord)
+    v} *)
+
+val functor_inside :
+  functor_ -> outer:t -> argument:(argument -> argument) -> functor_
+(** [functor_inside functor_ ~outer ~argument] is what [functor_], which the
+    body of a functor names, is in [outer]: `outer(int_ord)::inner` for `inner`.
+    A functor that is not written in the one of [outer] stays the same. *)
 
 val arguments_text : t -> string
-(** [arguments_text t] is a text for the arguments of [t] that is another one
-    for other arguments. It has the paths of files in it and nothing that
-    depends on where something is written, so a new line in a file does not
-    change it. *)
+(** [arguments_text t] is a text for the arguments of [t], and for the functors
+    around that of [t] with theirs. It is another one for others. It has the
+    paths of files in it and nothing that depends on where something is written,
+    so a new line in a file does not change it. *)
 
 val argument_text : file_name:(Named_file.t -> string) -> argument -> string
 (** [argument_text ~file_name argument] is the argument for a message, as

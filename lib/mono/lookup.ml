@@ -332,7 +332,8 @@ and known_arguments_of t id =
 and application_in t ~outer inner =
   let outer_arguments = arguments_of t outer in
   let id =
-    Symbol.Application.map_arguments (argument_in t outer_arguments) inner
+    Symbol.Application.inside inner ~outer
+      ~argument:(argument_in t outer_arguments)
   in
   if not (Applications.mem id t.applications) then
     add_application t id

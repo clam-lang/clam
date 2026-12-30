@@ -1888,10 +1888,15 @@ let as_parameters_of_definition =
       { parameter = given; given = parameter; at })
 
 let functor_id st ~(whole : Source.Span.t) name : Symbol.Application.functor_ =
-  { module_id = st.module_.id; origin = st.origin; start = whole.start; name }
+  {
+    module_id = st.module_.id;
+    origin = st.origin;
+    start = whole.start;
+    name;
+    written_in = File_top;
+  }
 
-let owner_in_body ({ name; _ } : Symbol.Application.functor_) : Symbol.Owner.t =
-  Functor { name; path = [] }
+let owner_in_body functor_ : Symbol.Owner.t = Functor { functor_; path = [] }
 
 (* Goes through the declarations of a file, a module type or the body of a functor
    twice:

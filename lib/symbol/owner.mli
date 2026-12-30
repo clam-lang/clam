@@ -12,7 +12,7 @@
     module type Ints = Ord<Key = int>;   the compare of Ints        Module_type
     module s : Ord = shape;              the Key and compare of s   Module ["s"]
     module cell(elem : Ord) {            the Key of elem            Parameter ["elem"]
-        type Cell = struct {             Cell                       Functor, "cell"
+        type Cell = struct {             Cell                       Functor, `cell`
             elem::Key key;
         };
     }
@@ -44,9 +44,9 @@ type t =
   | Parameter of string list
       (** a parameter of a functor, by its name: [[ "elem" ]]. A module in it
           has a longer path, as [[ "elem"; "inner" ]] for `elem::inner`. *)
-  | Functor of { name : string; path : string list }
-      (** the body of the functor [name]. [path] is as for a [Module], and is
-          [[]] for what is in no module of the body. *)
+  | Functor of { functor_ : Application.functor_; path : string list }
+      (** the body of [functor_]. [path] is as for a [Module], and is [[]] for
+          what is in no module of the body. *)
   | Application of { application : Application.t; path : string list }
       (** what a type or an enumerator in the body of a functor is once that is
           applied, as the `Cell` of `module a = cell(int_ord);`. It belongs to
@@ -79,8 +79,21 @@ val application : t -> Application.t option
 
 val apply : t -> Application.t -> t
 (** [apply t application] is the owner of what [t], a [Functor], has in it, once
-    that is applied. For an [Application] it replaces the arguments. It raises
-    for any other. *)
+    that is applied. If [application] is of a functor inside that one, it is the
+    application around it:
+
+    {v
+    module outer(elem : Ord) {
+        type Id = enum { None };                     Functor, `outer`
+        module inner(other : Ord) { ... }
+    }
+    v}
+
+    With `outer(int_ord)::inner(long_ord)`, the owner of what `Id` has in it is
+    `outer(int_ord)`. If [application] is of another functor, the owner stays
+    [t], as for the names of `outer` when its own body applies `inner`.
+
+    For an [Application] it replaces the arguments. It raises for any other. *)
 
 val unapply : t -> (Application.t * t) option
 (** [unapply t] is the application of an [Application], with the [Functor] that
