@@ -89,6 +89,19 @@ let make_portable ~directory path =
   Out_channel.with_open_bin path (fun channel ->
       Out_channel.output_string channel (portable ~directory c))
 
+(* What is wrong with the C files that `clam` leaves in [build_dir], if they do not
+   agree. There are none if the program has an error. *)
+let c_disagreements build_dir =
+  if Sys.file_exists build_dir then
+    Sys.readdir build_dir |> Array.to_list
+    |> List.filter (fun name -> Filename.check_suffix name ".c")
+    |> List.map (fun name ->
+        In_channel.with_open_bin
+          (Filename.concat build_dir name)
+          In_channel.input_all)
+    |> C_agreement.disagreements
+  else []
+
 let remove_directory directory =
   if Sys.file_exists directory then (
     Sys.readdir directory
@@ -176,6 +189,13 @@ let () =
       (run_command ~stdout:nowhere ~stderr:nowhere (absolute program)
          (arguments_of args));
     Unix.close nowhere);
+  c_disagreements build_dir
+  |> List.iter (fun definition ->
+      let line =
+        without_hashes definition
+        |> Format.asprintf "a struct differs in two C files: %s\n"
+      in
+      ignore (Unix.write_substring e line 0 (String.length line)));
   remove_directory build_dir;
   Unix.close stdin;
   Sys.chdir cwd;
