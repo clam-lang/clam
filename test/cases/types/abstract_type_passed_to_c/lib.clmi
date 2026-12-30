@@ -1,0 +1,4 @@
+type Buffer;
+type Callback;
+type Count;
+type Node = struct { void(Buffer)* call; };

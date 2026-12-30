@@ -1,0 +1,43 @@
+error: the size of `Cell` is not known
+    ┌─ main.clmi:5:18
+  5 │  extern void fill(lib::s::Cell c, lib::s::Cell again);
+    │                   ^^^^^^^^^^^^ abstract type
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clmi:5:34
+  5 │  extern void fill(lib::s::Cell c, lib::s::Cell again);
+    │                                   ^^^^^^^^^^^^ abstract type
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clmi:7:16
+  7 │  extern void on(void(int, lib::s::Cell)* f);
+    │                 ^^^^^^^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Cell`
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clmi:8:8
+  8 │  extern struct { lib::s::Cell()* make; }* table;
+    │         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Cell`
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clmi:10:8
+ 10 │  extern lib::t::Cell small(lib::t::Cell c);
+    │         ^^^^^^^^^^^^ abstract type
+    = note: the module type of `t` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clmi:10:27
+ 10 │  extern lib::t::Cell small(lib::t::Cell c);
+    │                            ^^^^^^^^^^^^ abstract type
+    = note: the module type of `t` does not say what it is
+    = help: use it behind a pointer: `Cell*`
+error: the size of `Cell` is not known
+    ┌─ main.clm:10:13
+ 10 │  type Mine = a::Cell;
+    │              ^^^^^^^ abstract type
+    = note: `give` in `main.clmi` passes `Mine` to C
+    = note: the module type of `cell(other)` does not say what it is
+    = help: use it behind a pointer: `Cell*`

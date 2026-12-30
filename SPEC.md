@@ -899,7 +899,7 @@ In a module type:
 
 - Outside `m`, only what `S` declares can be named. Everything else in the module is hidden.
 - A type that `S` declares abstract is, outside `m`, a type different from every other type, including the type it is defined as inside `m`. This is how a type distinct from its representation is made.
-- Outside `m`, a type that `S` declares abstract is an incomplete type (C23 6.2.5). A pointer to it can be formed, copied and passed. It has no size, so it cannot be the type of a variable or member, the element type of an array or slice, a type argument, or the operand of `sizeof`, and a pointer to it cannot be dereferenced or used in pointer arithmetic. As in C23, a function may be declared with it as a parameter or return type, as `compare` is in `Ord`, but such a function cannot be defined or called where the type is incomplete. The same holds for a type that a `.clmi` declares abstract, outside its module, and in the `.clmi` itself.
+- Outside `m`, a type that `S` declares abstract is an incomplete type (C23 6.2.5). A pointer to it can be formed, copied and passed. It has no size, so it cannot be the type of a variable or member, the element type of an array or slice, a type argument, or the operand of `sizeof`, and a pointer to it cannot be dereferenced or used in pointer arithmetic. As in C23, a function may be declared with it as a parameter or return type, as `compare` is in `Ord`, but such a function cannot be defined, called or declared `extern` where the type is incomplete (section 9). The same holds for a type that a `.clmi` declares abstract, outside its module, and in the `.clmi` itself.
 - A module can define an abstract type as one that another module declares abstract, as in OCaml. It is then incomplete inside the module too.
 - As in OCaml, a `.clmi` or a module type must not declare a type twice, even when one of the declarations is abstract.
 - The check follows OCaml. For each declaration in `S`, `m` must provide an entity of the same name and kind:
@@ -1125,6 +1125,7 @@ Declarations in a header are imported after macro expansion. A macro definition 
 - A generic function and a functor cannot be exported. A function that uses one instance of them can.
 - Each type in the declaration of an exported function must have a specified layout.
 - An exported function cannot take or return an array by value, or a value of size 0. Neither can a function declared with `extern`, nor any function type in the type of what is declared with `extern`, behind a pointer or in a member: C passes a pointer there, so `int[3]*` is what to write.
+- Neither can they take or return a type by value that is incomplete where the declaration is, such as an abstract type of another module (section 6). In a `.clmi`, an abstract type of the module itself can be used so, also one of a module that the `.clmi` declares as `module m : S;`: the definition of the type in the `.clm` must then be one that C can pass. In a module type any abstract type can.
 - **Unspecified**: whether a variable may be exported.
 
 ### `main`

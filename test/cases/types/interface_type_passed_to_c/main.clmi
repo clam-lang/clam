@@ -1,0 +1,21 @@
+module other = #include "other";
+
+module type Has { type Key; }
+
+type Buffer;
+type Callback;
+type Hidden;
+type Handle;
+type Count;
+type Element;
+type Node = struct { void(Element)* call; };
+
+module s : Has;
+
+extern void fill(Buffer buffer);
+extern void on(Callback call);
+extern Hidden hidden();
+extern void handle(Handle* handle);
+extern void count(Count count);
+extern void add(Node* node);
+extern void key(s::Key key);

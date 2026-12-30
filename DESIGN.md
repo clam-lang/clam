@@ -2242,6 +2242,44 @@ void put(Flags* f, int n) {
 - A `type` cannot name what is itself `const` or `volatile`: `type T = const int;` is an error, and `type T = const char*;` is not. These belong to the declaration of a variable, a parameter or a member, or to what a pointer or a slice points to, and a name would hide them from whoever reads `T x`.
 - `static` is only for local variables, where it keeps C's meaning: the variable lives for the whole program and keeps its value between calls. It is not used for visibility. A declaration is private to its module when the module's `.clmi` leaves it out.
 - `extern` declares a C symbol that has no header, such as a function written in assembly: `extern void context_switch(void* from, void* to);`. It is not needed for anything that comes from an `#include`. It works for variables too, such as a symbol defined by a linker script: `extern char __bss_start;`.
+
+  An `extern` function cannot take or return a hidden type by value:
+
+  ```c
+  // lib.clmi
+  type Buffer;
+
+  extern void fill(Buffer buffer);               // fine, `lib.clm` knows what a `Buffer` is
+  ```
+
+  ```c
+  // lib.clm
+  type Buffer = struct { int[4] values; };
+  ```
+
+  ```c
+  // main.clm
+  module lib = #include "lib";
+
+  extern int first(lib::Buffer buffer);          // error: the size of `Buffer` is not known
+  extern void each(void(lib::Buffer)* visit);    // error: the size of `Buffer` is not known
+  extern int count(lib::Buffer* buffer);         // fine
+  ```
+
+  ```
+  error: the size of `Buffer` is not known
+      ┌─ main.clm:3:18
+    3 │  extern int first(lib::Buffer buffer);
+      │                   ^^^^^^^^^^^ abstract type
+      = note: only `lib.clm` knows its definition
+      = help: use it behind a pointer: `Buffer*`
+  ```
+
+  A hidden type cannot be held by value anywhere else, so `first` could not be called or defined in `main.clm`, whatever a `Buffer` is. It is an error where it is written, and nothing outside the file is read for it. The same goes for the types of a `module s : Has = impl;` and of an application of a functor, if the module type does not say what they are.
+
+  In a `.clmi` a type of the module itself is allowed, and in a module type every type is. The `.clm`, or the module that is given the module type, knows the type and is checked. If `lib.clm` had `type Buffer = int[4];`, the error would be there, as C passes no array by value.
+
+  The alternative was to accept `first` if a `Buffer` is something that C can pass, such as an `int`. To know that, the compiler has to follow the type through the files that define it, from one to the next and through functors, and to report one that leads back to itself. That took 1100 lines, for a function that nobody can call. It also made a program right or wrong by what `lib` hides, so `lib` could break its users by changing it.
 - The initialiser of a module-level variable must be a constant expression, as in C. No code runs before `main` to initialise globals.
 - `main` can take its arguments as a slice, `int main(char*[] args)`, or none. C's `argc` and `argv` are an error, since `argv` ends in a null pointer that its type would have to allow.
 - `main` is a special case: it is the program's entry point and is exported under that name without an attribute. The program's root module is the file given to the compiler to build, which for a package is `src/main.clm`.

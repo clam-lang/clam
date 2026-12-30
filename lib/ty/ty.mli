@@ -530,8 +530,8 @@ val passed_in : structs -> t -> t list
     int(Handler* handler)*      int, Handler*, void, int[4]
     v}
 
-    `Interface` looks for an array among them, as C can pass none. The members
-    of a C struct are left out, as a header has declared them. *)
+    `Passed_to_c` looks among them for what C cannot pass. The members of a C
+    struct are left out, as a header has declared them. *)
 
 val has_zero : structs -> enums -> t -> bool
 (** [has_zero structs enums t] is whether every part of a [t] can be zero,

@@ -1,0 +1,54 @@
+error: the size of `Buffer` is not known
+    ┌─ main.clm:6:18
+  6 │  extern void fill(lib::Buffer buffer);
+    │                   ^^^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Buffer*`
+error: the size of `Callback` is not known
+    ┌─ main.clm:7:16
+  7 │  extern void on(lib::Callback call);
+    │                 ^^^^^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Callback*`
+error: the size of `Count` is not known
+    ┌─ main.clm:8:8
+  8 │  extern lib::Count count(int before, Alias alias);
+    │         ^^^^^^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Count*`
+error: the size of `Buffer` is not known
+    ┌─ main.clm:8:37
+  8 │  extern lib::Count count(int before, Alias alias);
+    │                                      ^^^^^ abstract type
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Buffer*`
+error: the size of `Callback` is not known
+    ┌─ main.clm:9:21
+  9 │  extern void through(void(lib::Callback)* f, lib::Count()* g);
+    │                      ^^^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Callback`
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Callback*`
+error: the size of `Count` is not known
+    ┌─ main.clm:9:45
+  9 │  extern void through(void(lib::Callback)* f, lib::Count()* g);
+    │                                              ^^^^^^^^^^^^^ a function type in this takes or returns `Count`
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Count*`
+error: the size of `Buffer` is not known
+    ┌─ main.clm:10:17
+ 10 │  extern void add(lib::Node* node);
+    │                  ^^^^^^^^^^ a function type in this takes or returns `Buffer`
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Buffer*`
+error: the size of `Buffer` is not known
+    ┌─ main.clm:11:8
+ 11 │  extern lib::Buffer(int)* make;
+    │         ^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Buffer`
+    = note: only `lib.clm` knows its definition
+    = help: use it behind a pointer: `Buffer*`
+error: the size of `struct opaque` is not known
+    ┌─ main.clm:12:23
+ 12 │  extern void of_header(struct h::opaque value);
+    │                        ^^^^^^^^^^^^^^^^ size not known here
+    = note: its header does not say what is in it, or uses something that is not implemented yet
+    = help: use it behind a pointer: `struct opaque*`

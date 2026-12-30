@@ -177,13 +177,13 @@ error: mismatched types
     ┌─ array_types.clm:34:9
  34 │      a = b;
     │          ^ expected `int[1]`, found `int[2]`
-error: a C function cannot take or return an array by value
+error: C cannot take or return an array by value
     ┌─ array_types.clm:37:8
  37 │  extern int[2] by_value(int[3] xs);
     │         ^^^^^^ has type `int[2]`
     = note: C turns an array parameter into a pointer to its first element, but `int[2]` in Clam is the whole array, passed by value
     = help: use a pointer: `int[2]*`
-error: a C function cannot take or return an array by value
+error: C cannot take or return an array by value
     ┌─ array_types.clm:37:24
  37 │  extern int[2] by_value(int[3] xs);
     │                         ^^^^^^ has type `int[3]`

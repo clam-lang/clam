@@ -1,0 +1,41 @@
+error: C cannot take or return an array by value
+    ┌─ main.clm:1:15
+  1 │  type Buffer = int[4];
+    │                ^^^^^^ has type `int[4]`
+    = note: `fill` in `main.clmi` passes `Buffer` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:2:17
+  2 │  type Callback = void(int[4])*;
+    │                  ^^^^^^^^^^^^^ a function type in this takes or returns `int[4]`
+    = note: `on` in `main.clmi` passes `Callback` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`
+error: the size of `Hidden` is not known
+    ┌─ main.clm:3:15
+  3 │  type Hidden = other::Hidden;
+    │                ^^^^^^^^^^^^^ abstract type
+    = note: `hidden` in `main.clmi` passes `Hidden` to C
+    = note: only `other.clm` knows its definition
+    = help: use it behind a pointer: `Hidden*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:6:16
+  6 │  type Element = int[2];
+    │                 ^^^^^^ has type `int[2]`
+    = note: `add` in `main.clmi` passes `Element` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[2]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[2]*`
+error: the size of `Key` is not known
+    ┌─ main.clm:8:12
+  8 │  module s = other;
+    │             ^^^^^ abstract type
+    = note: `key` in `main.clmi` passes `s::Key` to C
+    = note: only `other.clm` knows its definition
+    = help: use it behind a pointer: `Key*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:10:18
+ 10 │  extern void fill(Buffer buffer);
+    │                   ^^^^^^ has type `int[4]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`

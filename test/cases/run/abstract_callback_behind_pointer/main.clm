@@ -1,0 +1,9 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+
+extern void keep(lib::Callback* handle);
+
+int main() {
+    c::printf(c"%d\n", lib::callback() == lib::callback() ? 1 : 0);
+    return 0;
+}

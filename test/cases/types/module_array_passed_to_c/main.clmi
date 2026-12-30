@@ -1,0 +1,10 @@
+module lib = #include "lib";
+
+type Mine;
+
+extern void fill(lib::s::Cell c, lib::s::Cell again);
+extern lib::s::Cell* fine(lib::s::Cell* c);
+extern void on(void(int, lib::s::Cell)* f);
+extern struct { lib::s::Cell()* make; }* table;
+extern Mine give();
+extern lib::t::Cell small(lib::t::Cell c);
