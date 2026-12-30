@@ -1,3 +1,5 @@
+// A functor sees only what is above it, so two of one file cannot lead to each
+// other, and neither can a functor and itself.
 module type Ord { type Key; }
 
 module first(elem : Ord) {
@@ -6,6 +8,10 @@ module first(elem : Ord) {
 
 module second(elem : Ord) {
     module inner = first(elem);
+}
+
+module itself(elem : Ord) {
+    module inner = itself(elem);
 }
 
 int main() { return 0; }

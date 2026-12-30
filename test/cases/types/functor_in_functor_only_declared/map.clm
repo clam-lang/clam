@@ -1,0 +1,13 @@
+module coll = #include "coll";
+
+module map(elem : sigs::Ord) {
+    module keys = coll::sorted(elem);
+    type Key = elem::Key;
+    type T = keys::Set;
+
+    T* make(Key k) { return keys::make(k); }
+
+    int first(T* t) { return keys::top(t); }
+
+    int count() { return keys::count() * 10; }
+}

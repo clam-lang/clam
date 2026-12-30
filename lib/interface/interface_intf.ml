@@ -86,7 +86,12 @@ module Types = struct
     application_id : Symbol.Application.t;
     owner : Symbol.Owner.t;  (** of what it declares: [Module [ "a" ]] *)
     at : Source.Span.t;  (** the whole of `cell(int_ord)` *)
+    in_body_of : Symbol.Application.functor_ option;
+        (** the functor whose body it is in, or [None] at the top of a file *)
     arguments : names;  (** what each name of a parameter is in the argument *)
+    argument_of : Symbol.Application.argument Symbol.Instance_id.Map.t;
+        (** the argument for a parameter, and what each module in the parameter
+            is in the argument *)
     made : Symbol.t Symbol.Map.t;
         (** the function or variable of `a` for each that the functor shows *)
     abstract_types : Symbol.t list;
@@ -167,7 +172,8 @@ module Types = struct
         (** what the modules that it includes declare, with the file's own
             definitions in it *)
     applications : application list;
-        (** those that the file writes, in order *)
+        (** those at the top of the file, in order. The ones in the bodies of
+            functors are only in {!realized}. *)
     externs : (Symbol.t * Source.Span.t) list;
         (** the names that the file itself declares `extern`, and where. Those
             in a module type are left out, as they declare nothing of C's. *)

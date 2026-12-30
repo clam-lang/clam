@@ -1,0 +1,6 @@
+module main = #include "main";
+
+module h(elem : sigs::Any) {
+    module inside = main::f(elem);
+    type T = inside::T;
+}

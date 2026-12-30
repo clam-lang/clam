@@ -1,0 +1,20 @@
+module c = #include "<stdio.h>";
+module sigs = #include "sigs";
+module mid = #include "mid";
+module sh = #include("<stdlib.h>", "<unistd.h>");
+module impl = #include "impl";
+
+module leads(by : sigs::Shared) : sigs::Steps {
+    module p = mid::passes_shared(by);
+    module q = mid::passes_shared(by);
+
+    int step() { return p::step() + q::step(); }
+}
+
+module x = leads(sh);
+module y = leads(impl);
+
+int main() {
+    c::printf(c"%d %d %d %d\n", x::step(), y::step(), impl::optind, sh::optind);
+    return 0;
+}

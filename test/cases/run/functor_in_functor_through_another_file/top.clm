@@ -1,0 +1,15 @@
+module coll = #include "coll";
+module mid = #include "mid";
+
+module table(elem : coll::Ord) {
+    module m = mid::map(elem);
+    module m2 = mid::map(elem);
+    module own = coll::sorted(elem);
+
+    int put(own::Set* set, elem::Key key) {
+        m::add(set, key);
+        m2::add(set, key);
+        m2::keys::insert(set, key);
+        return own::insert(set, key);
+    }
+}

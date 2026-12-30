@@ -1,0 +1,6 @@
+module other = #include "other";
+
+module nest(elem : Any) {
+    module inner = other::again(elem);
+    type Key = elem::Key;
+}

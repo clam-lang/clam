@@ -1,0 +1,27 @@
+// `a::keys`, `b::keys` and `direct` have one type `Set`, and each its own `inserted`.
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+
+module map(elem : coll::Ord) {
+    module keys = coll::sorted(elem);
+
+    void add(keys::Set* set, elem::Key key) { keys::insert(set, key); }
+}
+
+module a = map(int_ord);
+module b = map(int_ord);
+module direct = coll::sorted(int_ord);
+
+int main() {
+    direct::Set set = { 0 };
+    a::add(&set, 3);
+    a::keys::insert(&set, 5);
+    b::add(&set, 4);
+    if (set.top != 5) {
+        return 1;
+    }
+    return a::keys::inserted * 100
+        + b::keys::inserted * 10
+        + direct::inserted
+        - 210;
+}

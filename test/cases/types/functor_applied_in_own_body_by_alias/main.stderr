@@ -1,0 +1,5 @@
+error: functor `nest` is applied in its own body
+    ┌─ main.clm:4:20
+  4 │      module inner = other::again(elem);
+    │                     ^^^^^^^^^^^^ this is the body of `nest`
+    = note: each application is compiled separately, and these would never come to an end

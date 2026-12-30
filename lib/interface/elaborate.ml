@@ -1069,17 +1069,25 @@ let define_instance t id { of_; substitution; used_at; sizes } =
         origin = Instance_of { from = of_; sizes };
       }
 
-(* The written bodies come first, as an instance takes its members from another
-   body. That one can be an instance too: with [module type A = Ord<Key = int>;]
-   and [module type B = A<Item = bool>;], the [Pair] of [B] is made from the one
-   of [A]. The map gives that of [A] first, as both have the same place in the
-   source and the instance [A] was made first. *)
+(* [id], or the instance that has to be made before it. An instance takes its
+   members from another body, which can be an instance too:
+
+     module type A = Ord<Key = int>;         the `Pair` of `A` is one
+     module type B = A<Item = bool>;         that of `B` is made from it *)
+let rec first_to_define t id { of_; _ } =
+  match Body_id.Map.find_opt of_ t.store.instances with
+  | Some instance -> first_to_define t of_ instance
+  | None -> id
+
+(* The written bodies come first, as any instance can be made from one. *)
 let rec elaborate_waiting t done_ =
   match (t.store.waiting, Body_id.Map.min_binding_opt t.store.instances) with
   | body :: rest, _ ->
       t.store.waiting <- rest;
       elaborate_waiting t (elaborate_body t body :: done_)
   | [], Some (id, instance) ->
+      let id = first_to_define t id instance in
+      let instance = Body_id.Map.find id t.store.instances in
       t.store.instances <- Body_id.Map.remove id t.store.instances;
       elaborate_waiting t (define_instance t id instance :: done_)
   | [], None -> done_

@@ -1,0 +1,4 @@
+module sigs = #include "sigs";
+
+module map(elem : sigs::Ord) : sigs::MapOf<Key = elem::Key>;
+module pairs(k : sigs::Ord, v : sigs::Packed) : sigs::MapOf<Key = k::Key>;

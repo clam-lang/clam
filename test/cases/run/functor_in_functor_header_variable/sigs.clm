@@ -1,0 +1,8 @@
+module type Counts { int counter; }
+
+module type Shared {
+    int optind;
+    int abs(int v);
+}
+
+module type Steps { int step(); }

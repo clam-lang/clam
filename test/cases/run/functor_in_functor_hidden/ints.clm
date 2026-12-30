@@ -1,0 +1,7 @@
+type Key = int;
+
+int three = 3;
+
+Key* get_three() { return &three; }
+
+int compare(Key* a, Key* b) { return *a - *b; }

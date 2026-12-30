@@ -404,8 +404,9 @@ and substitution types ~cyclic
     with
     | Some { other; _ } ->
         let instantiated = Modules.instance_body other id in
-        Elaborate.instantiate within instantiated ~of_:id ~used_at
-          (substitution types ~cyclic instance);
+        if not (Symbol.Body_id.equal instantiated id) then
+          Elaborate.instantiate within instantiated ~of_:id ~used_at
+            (substitution types ~cyclic instance);
         instantiated
     | None ->
         body_of_argument types ~cyclic ~incomplete arguments id
@@ -764,12 +765,17 @@ type defined_functor = {
 }
 (** The definition of a functor that the interface declares. *)
 
+type written_application = {
+  application : Modules.application;
+  in_body_of : Symbol.Application.functor_ option;
+}
+
 type part =
   | Scope of scope
   | Instantiated of instantiated
   | Matched of matched
   | Defined_functor of defined_functor
-  | Applied of Modules.application
+  | Applied of written_application
 
 (* The modules that the interface declares, where this file defines them. *)
 let defined_modules module_ decls =
@@ -896,7 +902,7 @@ let elaborate_inside types names elaborate owner =
 
    A type in one scope can need one of another, so all the definitions are in
    the one map of [types]. Which names a scope sees is in its [elaborate]. *)
-let rec parts (types : types) names elaborate decls =
+let rec parts ?in_body_of (types : types) names elaborate decls =
   let of_module_type =
     Option.fold ~none:[] ~some:(parts_of_module_type types names elaborate)
   in
@@ -912,7 +918,7 @@ let rec parts (types : types) names elaborate decls =
         | Some functor_ -> in_functor types elaborate decl functor_
         | None ->
             of_module_type module_type
-            @ applied types elaborate decl
+            @ applied ?in_body_of types elaborate decl
             @ ascribed types elaborate decl)
     | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _ | Decl_static_assert _
     | Decl_macro _ | Decl_attr _ | Decl_error _ ->
@@ -954,7 +960,7 @@ and ascribed types elaborate decl =
       ]
   | None -> []
 
-and applied types elaborate decl =
+and applied ?in_body_of types elaborate decl =
   let application =
     match Module_decl.form decl with
     | Some (Module_bound (Me_apply node)) ->
@@ -982,7 +988,10 @@ and applied types elaborate decl =
           within = elaborate;
         }
       in
-      [ Instantiated { instance; bindings = [] }; Applied application ]
+      [
+        Instantiated { instance; bindings = [] };
+        Applied { application; in_body_of };
+      ]
 
 and in_functor types elaborate decl
     ({
@@ -1006,7 +1015,9 @@ and in_functor types elaborate decl
                  (Parameter [])))
   in
   let of_body ({ names; decls } : Modules.functor_body) =
-    parts types names (elaborate_inside types names elaborate owner) decls
+    parts ~in_body_of:functor_id types names
+      (elaborate_inside types names elaborate owner)
+      decls
   in
   let of_ascription =
     functor_ascription
@@ -1142,8 +1153,10 @@ let rec add_instance (types : types) { instance; bindings } =
       |> List.iter (fun ({ kind; symbol; _ } as entity : Modules.entity) ->
           match (kind, Modules.symbol_in other symbol) with
           | Type, Some instantiated ->
-              (* In a parameter with `module o = x; module again = o;`, a type of
-                 `again` is the one of `x`, which is defined there. *)
+              (* Some types are the same in an instance, as they are defined outside:
+                 those of `again` in a parameter with `module o = x; module again =
+                 o;`, and in an application of a functor those of a `module fixed =
+                 cell(int_ord);` in its body. *)
               let is_same = Symbol.equal symbol instantiated in
               if not (is_same || is_instantiated types instantiated) then
                 set types instantiated (Waiting (definition ~path entity))
@@ -1374,9 +1387,19 @@ let abstract_types types pairs =
   in
   List.concat_map in_pair pairs
 
+let argument_of_parameters arguments =
+  List.concat_map paired_argument arguments
+  |> List.filter_map (fun ({ declared; other; _ } : Modules.paired) ->
+      Modules.instance_id declared
+      |> Option.map (fun instance -> (instance, Modules.as_argument other)))
+  |> Symbol.Instance_id.Map.of_list
+
 let applied types known ~incomplete ~symbol_of
-    ({ application_id; result; pairs; at; _ } as application :
-      Modules.application) : application =
+    {
+      application =
+        { application_id; result; pairs; at; arguments; _ } as application;
+      in_body_of;
+    } : application =
   check_static_arguments types known ~symbol_of application;
   match Modules.instance_id result with
   | None -> failwith "an application that makes no instance"
@@ -1386,9 +1409,11 @@ let applied types known ~incomplete ~symbol_of
         application_id;
         owner = Modules.owner result;
         at;
+        in_body_of;
         arguments =
           check_arguments types known ~incomplete ~compared_with:Implementation
-            application.arguments;
+            arguments;
+        argument_of = argument_of_parameters arguments;
         made = made_values pairs;
         abstract_types = abstract_types types pairs;
       }
@@ -1750,7 +1775,13 @@ let read target module_ origin ~interface ~included ~constant file =
         |> List.map (fun instance -> (instance, None))
         |> List.to_seq |> Symbol.Instance_id.Map.of_seq
     | Implementation ->
-        Defined_modules.arguments defined_as
+        List.map
+          (fun { functor_ = { definition; _ }; _ } ->
+            argument_of_parameters definition.arguments)
+          defined_functors
+        |> List.fold
+             ~init:(Defined_modules.arguments defined_as)
+             (Symbol.Instance_id.Map.union first)
         |> Symbol.Instance_id.Map.map Option.some
   in
   let realized =
@@ -1769,10 +1800,13 @@ let read target module_ origin ~interface ~included ~constant file =
   in
   check_real_names types realized.names matched;
   let applied_here =
-    List.to_seq applications
-    |> Seq.map (fun ({ application_id; _ } : Modules.application) ->
-        application_id)
-    |> Symbol.Application.Set.of_seq
+    applications
+    |> List.concat_map (fun { application = { pairs; _ }; _ } ->
+        List.filter_map
+          (fun ({ other; _ } : Modules.paired) ->
+            Modules.made_by_application other)
+          pairs)
+    |> Symbol.Application.Set.of_list
   in
   let is_own module_id application =
     Symbol.Module_id.equal (Modules.id module_) module_id
@@ -1803,5 +1837,10 @@ let read target module_ origin ~interface ~included ~constant file =
   in
   let own = { values = !values; types; structs; enums; realized } in
   let externs = List.concat_map (fun st -> List.rev st.externs) states in
-  ( { own; included; applications = applied; externs },
+  let at_top =
+    List.filter
+      (fun ({ in_body_of; _ } : application) -> Option.is_none in_body_of)
+      applied
+  in
+  ( { own; included; applications = at_top; externs },
     Diagnostics.to_list diagnostics )

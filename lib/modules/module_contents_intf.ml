@@ -651,6 +651,15 @@ module type Reading = sig
       `module s : S = a;` or a parameter of a functor. It is [None] for a file
       and for a module type that is written in braces. *)
 
+  val made_by_application : t -> Symbol.Application.t option
+  (** [made_by_application m] is the application that makes [m] or the module
+      that [m] is in: `sorted(int_ord)` for `a::keys`, where
+
+      {v
+      module map(elem : Ord) { module keys = sorted(elem); }
+      module a = map(int_ord);
+      v} *)
+
   val next_index : t -> int
   (** [next_index m] is the first index that no symbol of the top level of [m]
       has. `Resolve` numbers the locals from there. *)

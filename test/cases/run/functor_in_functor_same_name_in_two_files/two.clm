@@ -1,0 +1,10 @@
+module one = #include "one";
+
+module f(elem : sigs::Any) {
+    type Key = elem::Key;
+}
+
+module uses_one(elem : sigs::Any) {
+    module inside = one::f(elem);
+    type Key = inside::Key;
+}

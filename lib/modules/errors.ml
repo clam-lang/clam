@@ -369,16 +369,9 @@ let applied_in ~place ~name span =
       ]
     (Format.asprintf "functor application in %s" place)
 
-let applied_in_own_body name span =
-  Diagnostic.error span
-    ~label:(Format.asprintf "this is the body of `%s`" name)
-    ~notes:
-      [
-        Note
-          "each application is compiled separately, and these would never come \
-           to an end";
-      ]
-    (Format.asprintf "functor `%s` is applied in its own body" name)
+let module_of_body_as_argument span =
+  Diagnostic.not_decided span
+    "a module of the functor's own body as an argument is"
 
 let not_all_declared ~asked_by names span =
   let names = List.map (Format.asprintf "`%s`") names in

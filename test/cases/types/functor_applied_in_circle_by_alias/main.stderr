@@ -1,0 +1,6 @@
+error: functor `f` is applied in its own body
+    ┌─ main.clm:10:21
+ 10 │      module inside = f(elem);
+    │                      ^^^^^^^ this leads back to `main::f`
+    = note: `main::f` applies `main::g`
+    = note: each application is compiled separately, and these would never come to an end

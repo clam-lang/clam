@@ -1,0 +1,24 @@
+module c = #include "<stdio.h>";
+module coll = #include "coll";
+module map = #include "map";
+module int_ord = #include "int_ord";
+module packed = coll::wraps(int_ord);
+module a = map::map(int_ord);
+module b = map::map(int_ord);
+module p = map::pairs(int_ord, packed);
+module direct = coll::sorted(int_ord);
+
+int main() {
+    a::keys::Set* s = b::keys::fresh();
+    b::shown::Set* t = a::shown::fresh();
+    p::keys::Set* u = p::keys::fresh();
+    c::printf(c"%d %d %d ", a::add(s, 1), b::add(s, 2), a::keys::put(s, 3));
+    c::printf(
+        c"%d %d %d ",
+        b::shown::put(t, 4),
+        p::add(u, 5),
+        p::shown::put(p::shown::fresh(), 6)
+    );
+    c::printf(c"%d\n", direct::put(direct::fresh(), 7));
+    return 0;
+}

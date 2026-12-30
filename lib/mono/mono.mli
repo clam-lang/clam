@@ -124,15 +124,43 @@ type error = Lookup.error =
   | Not_available of Symbol.Module_id.t
       (** The `.clm` of this module is needed, and has errors or is not there.
       *)
+  | Applied_in_own_body of {
+      at : Symbol.Instance_id.t;
+      circle : Symbol.Application.functor_ list;
+    }
+      (** Each functor of [circle] has an application of the next one in its
+          body, and the last one is the first again. [at] is the module that an
+          application in the file makes, the one that leads there. *)
+
+type made = {
+  written : Symbol.Instance_id.t;
+      (** the module of the application in the file that led to this one *)
+  application_id : Symbol.Application.t;
+  applied_in : Symbol.Application.functor_ list;
+      (** The functors whose bodies led to it, the innermost first. It is [[]]
+          for the application in the file itself. *)
+  instance : Instance.t;
+}
+(** The code of one application:
+
+    {v
+    module map(elem : Ord) { module keys = sorted(elem); }
+    module a = map(int_ord);
+
+    written    application_id     applied_in
+    a          map(int_ord)       []
+    a          sorted(int_ord)    [map]
+    v} *)
 
 type monomorphised = {
   program : Core.t;  (** what is written in the module *)
-  instances : Instance.t list;
-      (** what the applications in it make, as they were given *)
+  made : made list;
+      (** for each application that was given, its code, and after it that of
+          the ones inside it *)
   known_abstract_types : Symbol.Instance_id.t -> Instance.abstract_type list;
       (** the abstract types of an application in any module that was read, for
           the module that it makes. One is left out if a `.clm` says what it is
-          and nothing in [program] or [instances] needed that file. *)
+          and nothing in [program] or [made] needed that file. *)
 }
 
 val run :

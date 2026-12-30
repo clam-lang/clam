@@ -1,0 +1,12 @@
+module sigs = #include "sigs";
+
+module type Two {
+    type Key;
+    type Hidden;
+    module p : sigs::SetOf<Key = Key>;
+    module q : sigs::SetOf<Key = Key, Set = p::Set>;
+    Hidden* hidden();
+    int total(Hidden* set);
+}
+
+module two(pair : sigs::Holds) : Two<Key = pair::order::Key>;

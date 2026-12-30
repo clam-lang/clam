@@ -1,0 +1,17 @@
+// `f` cannot name `g`, which is further down, but another file has a name for it.
+module other = #include "other";
+
+module f(elem : Any) {
+    module inside = other::later(elem);
+    type Key = inside::Key;
+}
+
+module g(elem : Any) {
+    module inside = f(elem);
+    type Key = inside::Key;
+}
+
+module x = #include "x";
+module a = g(x);
+
+int main() { return 0; }

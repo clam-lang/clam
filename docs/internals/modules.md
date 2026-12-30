@@ -501,6 +501,40 @@ That the argument has the names that the module type asks for is checked here. T
 
 An argument that the `.clmi` declares, and that the `.clm` defines further down, is not known to be the module that defines it yet. The two would make different types, so it is an error by whatever path, also through another file (`definition_below`). If its definition is wrong or missing, only that is reported.
 
+### An application in a body has the arguments of the outer one put in it
+
+```c
+// int_ord.clm
+type Key = int;
+```
+
+```c
+// main.clm
+module int_ord = #include "int_ord";
+
+module type Any {
+    type Key;
+}
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+}
+
+module row(elem : Any) {
+    module first = cell(elem);
+    type Row = struct { first::Cell cell; };
+}
+
+module a = row(int_ord);
+module own = cell(int_ord);
+```
+
+In the body of `row`, `first` is made as `a` is, and its `Cell` has the application `cell(elem)`. In `a`, `first` is a module of the body like any other, so it is made again as an instance. Only its types are special: `cell(elem)` becomes `cell(int_ord)` (`application_with_arguments` in `instance.ml`), and not a `cell(elem)` in a `row(int_ord)`. So `a::first::Cell` is equal to `own::Cell`.
+
+- An argument that is a parameter is marked as one (`Symbol.Application.Parameter`), also a module in a parameter. That is what an outer application replaces. Another argument is the same in each.
+- An argument that the body itself makes is not decided (`DESIGN.md`, "A functor can apply another one"). `is_made_in_functor` in `modules.ml` finds it by the owner of the instance.
+- A functor that is applied in its own body is found here by its id, so that an alias from another file does not hide it (`own_functor`). A circle through the bodies of other files can't be seen from here. `Mono` reports it ([mono.md](mono.md), "The queue comes to an end").
+
 ## The body of a functor starts from its module type
 
 ```c
@@ -745,7 +779,7 @@ error: cannot find `gone.clmi` or `gone.clm`
 
 What is still to come ([architecture.md](architecture.md), "Order of work") is reported by `Diagnostic.not_implemented`. Attributes and `alignas` are not looked at, here or in `Resolve`: `Interface` and `Check` report them.
 
-An application in a functor is reported here, and so is `module max = impl::max;` for a functor that the `.clmi` declares. An application in a module type or in a `.clmi` is an error. `Mono` makes the code of all others ([mono.md](mono.md)).
+`module max = impl::max;` for a functor that the `.clmi` declares is reported here. An application in a module type or in a `.clmi` is an error. `Mono` makes the code of all others ([mono.md](mono.md)).
 
 ## Where to look
 

@@ -64,3 +64,35 @@ Some steps are quadratic and are left so for this reason:
 - taking a module's own types and structs out of those of all modules (`is_own` in `Interface.read`), which is about 0.2 s for 4000 modules
 - reading the `.clm` of a module that has a `.clmi`, which goes through the types of all modules that it reaches by its includes (`types_reached_from` in the driver). That is once for the module that is compiled, and once for each module whose `.clmi` declares a module or a functor by its module type and is used. It is quadratic only if each of those reaches most of the program
 - a long chain of structs, where each has the one before it in it by value: the check for a type with no end, and `Ty.is_assignable`, go through all that is inside, for each struct and for each argument of a functor
+
+## Functors that apply others
+
+Each application has code of its own, so a functor that applies the one before it twice doubles the code:
+
+```c
+module type Any { type Key; }
+
+module f0(e : Any) {
+    int count = 0;
+
+    int bump() { return ++count; }
+}
+
+module f1(e : Any) {
+    module a = f0(e);
+    module b = f0(e);
+
+    int bump() { return a::bump() + b::bump(); }
+}
+```
+
+With an `f2` that applies `f1` twice, and so on, one application of the last functor makes this much, on a machine that was also doing other work:
+
+| Levels | Applications made | `clamc` | `ocamlc` |
+| --- | --- | --- | --- |
+| 10 | 2,047 | 0.2 s | 0.3 s |
+| 12 | 8,191 | 1.2 s | 1.2 s |
+| 14 | 32,767 | 7 s | 5.5 s |
+| 16 | 131,071 | 30 s | 47 s |
+
+In a chain, where each functor applies the one before it once, 50 levels take less than 0.4 s, 100 take 0.6 s, 200 take 2.4 s (`ocamlc`: 5.5 s) and 400 take 20 s. The time grows faster than the chain, as the names of the last functor have a module in them for each level: `a::m::m::m`. No program that someone writes is that deep. Several applications beside each other cost the same each: 4,000 in one body take 0.2 s.

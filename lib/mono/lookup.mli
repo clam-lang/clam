@@ -41,6 +41,10 @@ type error =
   | Type_defined_as_itself of Symbol.t
   | Argument_defined_as_itself of Symbol.Application.argument
   | Not_available of Symbol.Module_id.t
+  | Applied_in_own_body of {
+      at : Symbol.Instance_id.t;
+      circle : Symbol.Application.functor_ list;
+    }
 
 exception Failed of error
 (** Raised by every function below that follows a name. *)
@@ -111,17 +115,74 @@ val global_in_functor : t -> Symbol.t -> in_functor
 (** [global_in_functor t symbol] is the function or variable that [symbol] is in
     the body of its functor: `elem::compare` for `order::compare`. *)
 
+val shown : t -> Realized.application -> Symbol.t Symbol.Map.t
+(** [shown t application] is the functions and variables that [application]
+    makes and that its functor shows, by what the body calls them. The result
+    has `a::holds` for the `holds` of `cell`. *)
+
+(** What a name in the body of a functor is in an application. *)
+type 'global in_application =
+  | Made_there of Symbol.t
+      (** The application makes it, as [checks]. This is its name in the body,
+          where [Defined_there] has it. *)
+  | Is of 'global
+
 val global_in_application :
-  t -> Realized.application -> Symbol.t -> global option
+  t -> Realized.application -> Symbol.t -> global in_application
 (** [global_in_application t application symbol] is what [symbol], which the
-    body of the functor names, is in [application]. It is [None] for one that
-    the application makes itself, as [checks]. *)
+    body of the functor names, is in [application]. *)
 
 val mapper_of_application :
   t -> Symbol.Application.t -> global:(Symbol.t -> global) -> Core_map.mapper
 (** [mapper_of_application t application_id ~global] is {!mapper} for Core that
     has the names of the body of a functor. [global] says what each function and
     variable is. *)
+
+(** {1 Applications in the body of a functor}
+
+    {v
+    module map(elem : Ord) {
+        module keys = sorted(elem);
+        void add(keys::Set* set, elem::Key key) { keys::insert(set, key); }
+    }
+    module a = map(int_ord);
+    v}
+
+    `map` has the application `sorted(elem)`. In `a` it is `sorted(int_ord)`,
+    and makes the functions of `a::keys`. *)
+
+val applications_in_body :
+  t ->
+  Symbol.Application.functor_ ->
+  (Symbol.Instance_id.t * Realized.application) list
+(** [applications_in_body t functor_] is what the body of [functor_] applies, in
+    the order in which it is written, each with the module that it makes there:
+    `sorted(elem)` with `keys`. It asks for the implementation of the module if
+    its interface only declares the functor. *)
+
+val inside_application :
+  t ->
+  name:(Symbol.t -> Symbol.t) ->
+  Realized.application ->
+  Realized.application ->
+  Realized.application
+(** [inside_application t ~name outer inner] is [inner], which the body of a
+    functor has, as it is in [outer], an application of that functor. For
+    `map(int_ord)` and `sorted(elem)` it is `sorted(int_ord)`, which makes the
+    functions of `a::keys`. [name] gives the symbol that a function or a
+    variable of the body has in [outer]. *)
+
+val check_functors_end : t -> Symbol.Module_id.t -> unit
+(** [check_functors_end t module_id] raises {!Failed} with [Applied_in_own_body]
+    if a functor of [module_id], or one that it applies, leads back to itself:
+
+    {v
+    one.clm    module f(elem : Any) { module inside = two::g(elem); }
+    two.clm    module g(elem : Any) { module inside = one::f(elem); }
+    v}
+
+    Without such a circle, the applications inside an application come to an
+    end. Each is of a functor further on, and there are only so many. *)
 
 val follow_all_of : t -> Symbol.Module_id.t -> unit
 (** [follow_all_of t module_id] follows every name of [module_id] to its end,

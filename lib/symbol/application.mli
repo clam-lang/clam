@@ -46,11 +46,15 @@ type functor_ = {
     module ids : Ord = int_ord;                    Module, and not int_ord
     module down = reversed(int_ord);               Module, another for each
                                                    application
+    module map(elem : Ord) {
+        module keys = sorted(elem);                Parameter, also for a module
+    }                                              in `elem`
     v} *)
 type identity =
   | File of Module_id.t
   | C_headers of Header_id.t list
   | Module of Instance_id.t
+  | Parameter of Instance_id.t
 
 type t = { functor_ : functor_; arguments : argument list }
 
@@ -81,6 +85,16 @@ val compare : t -> t -> int
 
 module Set : Set.S with type elt = t
 module Map : Map.S with type key = t
+
+val is_in_functor : t -> bool
+(** [is_in_functor t] is whether an argument of [t] is a parameter of a functor,
+    as in the `sorted(elem)` above. Its types are only in the body of that
+    functor: an application of `map` has those of another one, as
+    `sorted(int_ord)`. *)
+
+val map_arguments : (argument -> argument) -> t -> t
+(** [map_arguments f t] is the functor of [t], applied to [f argument] for each
+    argument of [t]. *)
 
 val arguments_text : t -> string
 (** [arguments_text t] is a text for the arguments of [t] that is another one

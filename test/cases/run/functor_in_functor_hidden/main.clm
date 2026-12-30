@@ -1,0 +1,15 @@
+// `sorted` has a hidden type, and `two` hides the module that it makes with it.
+// `p` and `q` are two names for one module.
+module map = #include "map";
+module pair = #include "pair";
+module user = #include "user";
+module a = map::two(pair);
+
+int five = 5;
+
+int main() {
+    a::Hidden* hidden = user::own::hidden();
+    a::q::insert(a::p::only(), &five);
+    a::q::insert(user::own::q::only(), &five);
+    return user::own::total(hidden) * 10 + a::p::size(a::q::only()) - 21;
+}

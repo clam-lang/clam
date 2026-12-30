@@ -1,0 +1,21 @@
+module sorted(elem : sigs::Ord) {
+    type Key = elem::Key;
+    type Set = struct { Key*? top; int size; };
+    Set[1] all = { { nullptr, 0 } };
+    char[] name = { 'a', 'b' };
+
+    Set* only() { return &all[0]; }
+
+    int grow(int size) { return size + 1; }
+
+    void insert(Set* set, Key* key) {
+        Key*? top = set.top;
+        if (top == nullptr || elem::compare(key, top) > 0) {
+            set.top = key;
+        }
+        set.size = grow(set.size);
+        name[0] = 'c';
+    }
+
+    int size(Set* set) { return set.size + (int)name.len - 2; }
+}

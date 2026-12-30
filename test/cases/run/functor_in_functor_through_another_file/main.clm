@@ -1,0 +1,29 @@
+module c = #include "<stdio.h>";
+module top = #include "top";
+module user = #include "user";
+module int_ord = #include "int_ord";
+module a = top::table(int_ord);
+module same = user::a::m2;
+
+int main() {
+    a::m::keys::Set set = { 0 };
+    user::touch(&set);
+    user::a::m::keys::insert(&set, 5);
+    same::add(&set, 6);
+    a::m2::keys::inserted = 40;
+    c::printf(
+        c"%d %d %d %d ",
+        user::a::m::keys::inserted,
+        user::a::m2::keys::inserted,
+        same::keys::inserted,
+        same::adds
+    );
+    c::printf(
+        c"%d %d %d %d\n",
+        a::m::keys::inserted,
+        a::m2::keys::inserted,
+        user::a::own::inserted,
+        set.top
+    );
+    return 0;
+}

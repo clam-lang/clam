@@ -1,16 +1,31 @@
 module Ordered = struct
-  type t = { module_id : Module_id.t; index : int }
+  type t =
+    | Written of { module_id : Module_id.t; index : int }
+    | In_application of { made : t; in_body : t }
 
-  let compare a b =
-    match Module_id.compare a.module_id b.module_id with
-    | 0 -> Int.compare a.index b.index
-    | order -> order
+  let rec compare a b =
+    match (a, b) with
+    | Written a, Written b -> (
+        match Module_id.compare a.module_id b.module_id with
+        | 0 -> Int.compare a.index b.index
+        | order -> order)
+    | In_application a, In_application b -> (
+        match compare a.made b.made with
+        | 0 -> compare a.in_body b.in_body
+        | order -> order)
+    | Written _, In_application _ -> -1
+    | In_application _, Written _ -> 1
 end
 
 include Ordered
 
-let make module_id ~index = { module_id; index }
-let module_id t = t.module_id
+let make module_id ~index = Written { module_id; index }
+let in_application ~made in_body = In_application { made; in_body }
+
+let rec module_id = function
+  | Written { module_id; _ } -> module_id
+  | In_application { made; _ } -> module_id made
+
 let equal a b = compare a b = 0
 
 module Set = Set.Make (Ordered)

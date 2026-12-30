@@ -1262,6 +1262,100 @@ void swap<T>(T* a, T* b) { T old = *a; *a = *b; *b = old; }
 
 `min` needs to know how two keys are ordered, and every function of one set must agree on it, so the module fixes it once. `swap` needs nothing of `T`, so an argument like `int_ord` would only be more to write.
 
+#### A functor can apply another one
+
+```c
+// int_ord.clm
+type Key = int;
+
+int compare(int a, int b) { return a - b; }
+```
+```c
+// coll.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+    int checks = 0;
+
+    bool holds(Cell* c, elem::Key k) {
+        checks++;
+        return elem::compare(c.key, k) == 0;
+    }
+}
+
+module pair(elem : Ord) {
+    module left = cell(elem);
+    module right = cell(elem);
+    type Pair = struct { left::Cell a; right::Cell b; };
+
+    bool holds(Pair* p, elem::Key k) {
+        return left::holds(&p.a, k) || right::holds(&p.b, k);
+    }
+}
+```
+```c
+// main.clm
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module ints = coll::pair(int_ord);
+module own = coll::cell(int_ord);
+
+int main() {
+    ints::Pair p = { { 5 }, { 6 } };
+    own::Cell* a = &p.a; // fine: also the `Cell` of `cell(int_ord)`
+    ints::holds(&p, 6);
+    own::holds(a, 5);
+    return ints::left::checks + ints::right::checks + own::checks - 3;
+}
+```
+
+`ints` has two modules of its own, `ints::left` and `ints::right`, each with a `checks`. They are as separate as two applications in a file are, and so are those of a second `coll::pair(int_ord)`. The types are shared as always: in `ints`, `cell(elem)` is `cell(int_ord)`, so `ints::left::Cell` and `own::Cell` are one type. All of this is as in OCaml.
+
+An argument there is a parameter, a module in one, or a module from outside the functor. What the body makes itself is not decided:
+
+```c
+// main.clm
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module reversed(elem : Ord) {
+    type Key = elem::Key;
+
+    int compare(Key a, Key b) { return elem::compare(b, a); }
+}
+
+module sorted(elem : Ord) {
+    type List = struct { elem::Key[] items; };
+}
+
+module both(elem : Ord) {
+    module up = sorted(elem);
+    module down = reversed(elem);
+    module falling = sorted(down);
+}
+```
+
+```
+error: a module of the functor's own body as an argument is not supported
+    ┌─ main.clm:19:29
+ 19 │      module falling = sorted(down);
+    │                              ^^^^
+    = note: the language has not decided this yet
+```
+
+Say `a` and `b` are both `both(int_ord)`. The question is whether `a::falling::List` and `b::falling::List` are one type:
+
+- `a::down` and `b::down` are two modules, each with its own functions. So these are two types by the rule for arguments (see "Each application has its own variables, and shares its types"), and in OCaml.
+- A `type Entry = struct { falling::List list; };` in the body is one type for `a` and `b`, also in OCaml. Its member `list` would then have two types. OCaml writes `e.A.list` or `e.B.list` for the one that is meant, and `e.list` in Clam does not say.
+
+Until this is decided, `both` can take `down` as a second parameter, `module both(elem : Ord, down : Ord<Key = elem::Key>)`, and whoever applies it makes the module.
+
 #### A functor is not applied in its own body
 
 ```c
@@ -1279,7 +1373,57 @@ module nest(elem : Ord) {
 }
 ```
 
-Each application is compiled separately. Applying `nest` to a module whose `Key` is `int` would need one for `int*`, that one for `int**`, and so on without end. It is an error also if it goes through a second functor that applies `nest`. OCaml needs no such rule, as `nest` is not in scope in its own body there, and `nest(deeper)` is an unknown name. A module in Clam sees only the modules above it too, but the compiler says what is really wrong.
+Each application is compiled separately. Applying `nest` to a module whose `Key` is `int` would need one for `int*`, that one for `int**`, and so on without end. OCaml needs no such rule, as `nest` is not in scope in its own body there, and `nest(deeper)` is an unknown name. A module in Clam sees only the modules above it too, but the compiler says what is really wrong.
+
+Two functors that apply each other are the same mistake. In one file the first can't name the second, as that is further down. In two files each sees the interface of the other:
+
+```c
+// sigs.clm
+module type Any { type Key; }
+```
+```c
+// one.clmi
+module sigs = #include "sigs";
+
+module f(elem : sigs::Any) : sigs::Any<Key = elem::Key>;
+```
+```c
+// one.clm
+module two = #include "two";
+
+module f(elem : sigs::Any) {
+    module inside = two::g(elem);
+    type Key = inside::Key;
+}
+```
+```c
+// two.clmi
+module sigs = #include "sigs";
+
+module g(elem : sigs::Any) : sigs::Any<Key = elem::Key>;
+```
+```c
+// two.clm
+module one = #include "one";
+
+module g(elem : sigs::Any) {
+    module inside = one::f(elem);
+    type Key = inside::Key;
+}
+```
+
+```
+error: functor `f` is applied in its own body
+    ┌─ one.clm:4:21
+  4 │      module inside = two::g(elem);
+    │                      ^^^^^^^^^^^^ this leads back to `one::f`
+    = note: `two::g` applies `one::f`
+    = note: each application is compiled separately, and these would never come to an end
+```
+
+Only `two.clm` says that `g` applies `f`, and not `two.clmi`. So a change to a body in one file can give another file this error. That can't be avoided: to put it into the interface, a `.clmi` would have to list what each body applies. A module that a `.clmi` declares has the same exception, if it is defined as itself. OCaml has no such case, as its files can't depend on each other in a circle.
+
+It is an error also if nothing applies `f`, as it could never be applied.
 
 #### Each application has its own variables, and shares its types
 

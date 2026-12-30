@@ -1,0 +1,3 @@
+module sigs = #include "sigs";
+
+module outer(elem : sigs::Ord) : sigs::MapOf<Key = elem::Key>;

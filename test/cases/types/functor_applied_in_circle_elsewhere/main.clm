@@ -1,0 +1,10 @@
+// The circle is in `one` and `two`, and this file only leads to it.
+module sigs = #include "sigs";
+module one = #include "one";
+
+module cell(elem : sigs::Any) {
+    module inside = one::f(elem);
+    type Cell = struct { inside::Key key; };
+}
+
+int main() { return 0; }

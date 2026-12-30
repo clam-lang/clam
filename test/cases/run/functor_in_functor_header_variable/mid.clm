@@ -1,0 +1,13 @@
+module low = #include "low";
+
+module passes(by : sigs::Counts) {
+    module b = low::bump(by);
+
+    int step() { return b::step(); }
+}
+
+module passes_shared(by : sigs::Shared) {
+    module b = low::reads(by);
+
+    int step() { return b::step(); }
+}

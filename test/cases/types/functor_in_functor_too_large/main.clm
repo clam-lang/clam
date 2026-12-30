@@ -1,0 +1,14 @@
+module type Any { type Key; }
+
+module many(elem : Any) {
+    type Many = struct { elem::Key[2000000000] all; };
+}
+
+module shows(elem : Any) {
+    module inside = many(elem);
+}
+
+module bytes = #include "bytes";
+module a = shows(bytes);
+
+int main() { return 0; }

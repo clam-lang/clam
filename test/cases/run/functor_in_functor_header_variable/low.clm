@@ -1,0 +1,15 @@
+module sigs = #include "sigs";
+
+module bump(by : sigs::Counts) : sigs::Steps {
+    int step() {
+        by::counter += 1;
+        return by::counter;
+    }
+}
+
+module reads(by : sigs::Shared) : sigs::Steps {
+    int step() {
+        by::optind += 1;
+        return by::abs(by::optind);
+    }
+}

@@ -8,6 +8,10 @@ type error = Lookup.error =
   | Type_defined_as_itself of Symbol.t
   | Argument_defined_as_itself of Symbol.Application.argument
   | Not_available of Symbol.Module_id.t
+  | Applied_in_own_body of {
+      at : Symbol.Instance_id.t;
+      circle : Symbol.Application.functor_ list;
+    }
 
 (* Say [main] has
 
@@ -41,31 +45,91 @@ let core lookup (core : Core.t) =
     { mapper; global = Lookup.global lookup; adt; definition = Fun.id }
     core
 
+type made = {
+  written : Symbol.Instance_id.t;
+  application_id : Symbol.Application.t;
+  applied_in : Symbol.Application.functor_ list;
+  instance : Instance.t;
+}
+
 type monomorphised = {
   program : Core.t;
-  instances : Instance.t list;
+  made : made list;
   known_abstract_types : Symbol.Instance_id.t -> Instance.abstract_type list;
 }
 
-let instance lookup ({ applications; _ } : Realized.t) ~body_of instance_id =
-  let application = Symbol.Instance_id.Map.find instance_id applications in
-  match body_of application.application_id.functor_ with
-  | Some body -> Instance.make lookup instance_id application body
-  | None ->
-      let { Symbol.Application.module_id; _ } =
-        application.application_id.functor_
+type waiting = {
+  written : Symbol.Instance_id.t;
+  instance_id : Symbol.Instance_id.t;
+  application : Realized.application;
+  applied_in : Symbol.Application.functor_ list;
+}
+
+(* Makes the code of [waiting], and of each application in the body of a functor
+   that is made there:
+
+     module map(elem : Ord) {
+         module keys = sorted(elem);
+         module again = sorted(elem);
+     }
+     module a = map(int_ord);
+     module b = map(int_ord);
+
+     waiting                                       made
+     a, b
+     a::keys, a::again, b                          a
+     a::again, b                                   a, a::keys
+
+   This ends, as [Lookup.check_functors_end] has seen that no functor leads back to
+   itself. If that is wrong, a functor is in its own [applied_in] here. *)
+let rec make_all lookup ~body_of made = function
+  | [] -> List.rev made
+  | { written; instance_id; application; applied_in } :: waiting ->
+      let ({ functor_; _ } as application_id : Symbol.Application.t) =
+        application.application_id
       in
-      raise (Lookup.Failed (Not_available module_id))
+      if List.exists (Symbol.Application.equal_functors functor_) applied_in
+      then failwith "a functor that is applied in its own body";
+      let body =
+        match body_of functor_ with
+        | Some body -> body
+        | None -> raise (Lookup.Failed (Not_available functor_.module_id))
+      in
+      let instance = Instance.make lookup instance_id application body in
+      let inside =
+        Instance.inside lookup instance_id application
+        |> List.map (fun (instance_id, application) ->
+            {
+              written;
+              instance_id;
+              application;
+              applied_in = functor_ :: applied_in;
+            })
+      in
+      make_all lookup ~body_of
+        ({ written; application_id; applied_in; instance } :: made)
+        (inside @ waiting)
 
 (* The names of [own] are followed first, so that a module which is defined as
    itself is an error also if nothing uses it. *)
-let run realized ~implementation ~own ~body_of ~applications program =
+let run (realized : Realized.t) ~implementation ~own ~body_of ~applications
+    program =
+  let waiting instance_id =
+    {
+      written = instance_id;
+      instance_id;
+      application =
+        Symbol.Instance_id.Map.find instance_id realized.applications;
+      applied_in = [];
+    }
+  in
   match
     let lookup = Lookup.create realized ~implementation ~own in
+    Lookup.check_functors_end lookup own;
     Lookup.follow_all_of lookup own;
     {
       program = core lookup program;
-      instances = List.map (instance lookup realized ~body_of) applications;
+      made = List.map waiting applications |> make_all lookup ~body_of [];
       known_abstract_types =
         (fun instance_id ->
           Lookup.application lookup instance_id

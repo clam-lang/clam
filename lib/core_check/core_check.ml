@@ -791,9 +791,14 @@ let definition pp name check =
 (* What a functor's body has of its own and of its parameters is in no module.
    After `module a = cell(int_ord);`, [Mono.Instance] has put something in the
    place of each `elem::Key` and `elem::compare`, and one that it forgot is found
-   here, wherever it is: also behind a pointer, where no size is needed. *)
+   here, wherever it is: also behind a pointer, where no size is needed. So it is
+   with what the body applies, as `sorted(elem)`. *)
 let expect_outside_functor pp name owner =
-  if is_in_functor owner then
+  let is_applied_there =
+    Symbol.Owner.application owner
+    |> Option.exists Symbol.Application.is_in_functor
+  in
+  if is_in_functor owner || is_applied_there then
     disagrees "`%a` is only in the body of a functor" pp name
 
 let expect_global_outside_functor = function

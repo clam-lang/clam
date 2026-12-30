@@ -716,15 +716,17 @@ val applied_in : place:string -> name:string -> Source.Span.t -> Diagnostic.t
           apply the functor where it is defined
     v} *)
 
-val applied_in_own_body : string -> Source.Span.t -> Diagnostic.t
-(** [applied_in_own_body name span] is for the functor [name] in its own body.
+val module_of_body_as_argument : Source.Span.t -> Diagnostic.t
+(** [module_of_body_as_argument span] is for a module that the body of a functor
+    makes, at [span], where it is an argument there.
 
     {v
-    module nest(elem : Ord) {
-        module inner = nest(elem);
+    module map(elem : Ord) {
+        module down = reversed(elem);
+        module keys = sorted(down);
     }
 
-    error: functor `nest` is applied in its own body
+    error: a module of the functor's own body as an argument is not supported
     v} *)
 
 val alias_of_parameter :

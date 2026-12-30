@@ -661,6 +661,7 @@ module a = cell(int_ord);
 
 - A module type can define a struct for the parameter. In the body that is a struct of its own, and in `a` it is the one of the argument. `body_of_argument` finds that by comparing the types of the two modules.
 - The interface of `main` has the types of `cell(int_ord)`, though `Cell` is written in the functor. A module that includes only `main` needs them.
+- An application in the body of another functor is one of the parameters, as `cell(elem)`, and of the arguments in each application of that. The second can need a type of the first, so the instances are defined with those that they need before them (`first_to_define` in `elaborate.ml`).
 - If the `.clmi` declares `module s : Ord;` and the `.clm` defines it as `int_ord`, `cell(s)` is `cell(int_ord)` there. What other files made with `s` is added under both ids (`with_real_applications`).
 
 ### A type that an application makes can be too large

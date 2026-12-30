@@ -89,6 +89,9 @@
     The path in a `using`, an alias or a module type sees only what is above it.
     Otherwise `module a = b;` and `module b = a;` would lead to each other. *)
 module type S = sig
+  module Applied_in_own_body = Applied_in_own_body
+  module Functor_steps = Functor_steps
+
   include module type of struct
     include Module_contents_intf.Types
   end
