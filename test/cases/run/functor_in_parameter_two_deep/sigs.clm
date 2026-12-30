@@ -1,0 +1,3 @@
+module type Marked { int value(); }
+
+module type Boxes { module box(elem : Marked) : { module mark : Marked; }; }

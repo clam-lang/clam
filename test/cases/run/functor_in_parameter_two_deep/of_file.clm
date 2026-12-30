@@ -1,0 +1,6 @@
+module sigs = #include "sigs";
+module marks = #include "marks";
+
+module box(elem : sigs::Marked) {
+    module mark = marks;
+}
