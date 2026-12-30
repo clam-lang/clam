@@ -1,0 +1,8 @@
+module type Any { type Key; }
+
+module type CellOf {
+    type Cell;
+    Cell* only();
+}
+
+module cell(elem : Any) : CellOf;

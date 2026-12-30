@@ -260,7 +260,7 @@ val instantiate :
     are known. What is wrong with a member then, such as a type that is too
     large, is reported at [used_at]. The size is not looked at if [sizes] is
     [Another_file]; it is [This_file] if it is left out. Only the first call for
-    an [id] counts. *)
+    an [id] counts, or the first with [This_file] if there is one. *)
 
 val check_instantiated :
   t -> Ty.substitution -> used_at:Source.Span.t -> Ty.t -> unit
