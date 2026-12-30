@@ -1,0 +1,23 @@
+module sigs = #include "sigs";
+
+module by_first(e : sigs::Any) {
+    int all = 0;
+
+    module pair(o : sigs::Any) {
+        type First = e::Key;
+        type Second = o::Key;
+        type Pair = struct { First*? first; Second*? second; };
+        Pair last = {};
+        int calls = 0;
+
+        Pair* put(First* first, Second* second) {
+            all += 10;
+            calls++;
+            last.first = first;
+            last.second = second;
+            return &last;
+        }
+
+        int count() { return all + calls; }
+    }
+}

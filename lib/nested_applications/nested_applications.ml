@@ -56,8 +56,10 @@ type 'written known =
 
 type 'written t = {
   mutable applications : 'written known Applications.t;
+      (** by the names that the arguments have where it is written *)
+  mutable by_real_arguments : 'written known Applications.t;
   mutable without_real_arguments : Application.t list;
-      (** those in [applications] that are only there as they are written *)
+      (** those in [applications] that are not in [by_real_arguments] yet *)
   mutable is_adding : bool;  (** whether [add_those_in_bodies] is running *)
   mutable in_bodies : Application.t list Functors.t;
       (** the applications in the body of each functor *)
@@ -66,6 +68,7 @@ type 'written t = {
 let create () =
   {
     applications = Applications.empty;
+    by_real_arguments = Applications.empty;
     without_real_arguments = [];
     is_adding = false;
     in_bodies = Functors.empty;
@@ -88,7 +91,17 @@ let add t ~in_body_of id written =
 let with_real_arguments language =
   Application.map_arguments language.real_argument
 
-(* Adds each application of [without_real_arguments] by its real arguments too. *)
+(* Adds each application of [without_real_arguments] by its real arguments too.
+
+   Two applications can have the same ones. After `module c : Collections = coll;`
+   these do, and a functor of the parameter is `coll::sorted` in the first and
+   `c::sorted` in the second:
+
+     module a = use(coll);
+     module b = use(c);
+
+   So this is another map, or one would take the place of the other. The types
+   that the two make are the same, and any of them will do for those. *)
 let rec add_with_real_arguments language t =
   match t.without_real_arguments with
   | [] -> ()
@@ -96,7 +109,7 @@ let rec add_with_real_arguments language t =
       let real = with_real_arguments language written in
       let known = Applications.find written t.applications in
       t.without_real_arguments <- rest;
-      t.applications <- Applications.add real known t.applications;
+      t.by_real_arguments <- Applications.add real known t.by_real_arguments;
       add_with_real_arguments language t
 
 let known_by_any_name language t id =
@@ -104,7 +117,9 @@ let known_by_any_name language t id =
   | Some _ as known -> known
   | None ->
       add_with_real_arguments language t;
-      Applications.find_opt (with_real_arguments language id) t.applications
+      Applications.find_opt
+        (with_real_arguments language id)
+        t.by_real_arguments
 
 (* The argument that [find] has in the application [outer] or in one around it, or
    else what [other_name] gives. *)
