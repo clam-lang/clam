@@ -919,6 +919,7 @@ In a module type:
 - A type that `S` declares abstract is complete inside the body, as `p::Key`: a value of it can be declared, assigned, copied, passed and returned.
 - Nothing else is known of such a type. It has no operators, and `{}` cannot initialize it, as it may have no zero.
 - The body must not declare a function or a variable `extern`: each application has its own functions and variables, and a C symbol is only one. An `extern` function in a module type can take or return an abstract type by value, also a type of a parameter: a module has that module type only if it declares the function `extern` itself, where the type is known and must be one that C passes.
+- **Unspecified**: what a functor does with a `static` variable of a C header, of which each C file has its own. It is an error to use one in the body, or to apply a functor to a module whose variable of that kind is asked for by the module type. If only the `.clm` of another module says that the variable is one of a header, that is an error only where the body uses it. A variable that is `const`, with everything in it, can be used, unless it points to one that is not. Its value is the same in each C file, and its address is not. **Unspecified** too: what a `static` function of a header does in a functor if it uses such a variable, or has a `static` one inside.
 - A parameter is in scope in the body, and in the module types of the parameters after it. Two parameters must not have the same name. What the body declares hides a parameter.
 - In the body, `module m = p;` declares a module of its own, and not an alias of the parameter `p`. `m` has what `S` declares and nothing else, also in an application. Each type of `m` is the one of `p`, and its functions and variables are those of `p`. As an argument of a functor, `m` is another module than `p`. The same holds for a module in a parameter, as in `module m = p::inner;`, unless `S` binds it to a module that is not of a parameter.
 - In a module type, `module m = p;` and `module m = p::inner;` are errors, also in the module type of a later parameter. The error names the replacement, `module m : S<Key = p::Key>;`.
@@ -1179,6 +1180,7 @@ Types:
 Modules:
 
 - Which application a method call uses, when the type of the value is from a functor.
+- What a functor does with a `static` variable of a C header, or with a `static` function that uses or has one.
 
 Generics:
 

@@ -51,7 +51,7 @@ struct stdio::tm* t;
 - The headers are preprocessed and parsed by a real C front end. The module contains everything the preprocessor saw, including what the headers themselves include.
 - All imports share one C world. A tag is identified by its name, a function or variable by its name, and an untagged type by where it is declared. `stdio::size_t` and `stdlib::size_t` are the same type. This differs from Zig, where each `@cImport` produces its own unrelated copies, so a value from one import cannot be passed to a function from another.
 - If two imports see the same tag with definitions that are not compatible under C's rules, it is an error. This can happen when a header's contents depend on what was included before it. In C the same situation is undefined behaviour.
-- The C that a module becomes includes the headers of what it uses, so a macro, or a function that a header defines, needs nothing in between. As in C, each module has its own copy of what a header defines as `static`, a variable too. If a module, or the functors that it applies, use things from two imports that cannot be included in one C file, or that change what the other means, it is an error. One of them can be moved into a module of its own.
+- The C that a module becomes includes the headers of what it uses, so a macro, or a function that a header defines, needs nothing in between. As in C, each module has its own copy of what a header defines as `static`, a variable too. What that means for a functor is not decided (see "Functors"). If a module, or the functors that it applies, use things from two imports that cannot be included in one C file, or that change what the other means, it is an error. One of them can be moved into a module of its own.
 - Declarations in the header are already macro-expanded by the time they are imported. Macro definitions are different: they are not declarations, so each one is imported by parsing its body as a C expression.
   - If the body is a constant expression, the macro becomes a `constexpr` constant: `EOF`, `O_RDONLY`.
   - If it is some other expression, the name stands for that expression, evaluated at each use: `stdout`, and `errno`, which can also be assigned to.
@@ -625,6 +625,60 @@ The same error is given for `take` and `shared`.
 - The body can use an `extern` of the file, which is declared once: move `puts` above `c`.
 - A module type can still declare a function `extern`, in the body or for a parameter, also one that takes a type of a parameter by value: `module type Sink { type Key; extern void put(Key key); }` and `module drain(sink : Sink) { void one(sink::Key key) { sink::put(key); } }`. The C function is that of the module that is given for `sink`. That module declares it `extern` itself, with the type that `Key` really is, and an array is rejected there.
 - Not taken: allowing those whose type does not depend on a parameter. The rule would then need a reason for each declaration, and such a declaration loses nothing by being outside.
+
+#### A `static` variable of a C header cannot be used, for now
+
+Not decided yet, so it is an error.
+
+```c
+// counter.h
+static int counter = 5;
+```
+
+```c
+// main.clm
+module c = #include "<stdio.h>";
+module h = #include "counter.h";
+
+module type Counts {
+    int counter;
+}
+
+module bump(by : Counts) {
+    int up() {
+        by::counter += 1;
+        return by::counter;
+    }
+}
+
+module a = bump(h);
+
+int main() {
+    auto up = a::up();
+    c::printf(c"%d %d\n", up, h::counter);
+    return 0;
+}
+```
+
+```
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:16:17
+ 16 │  module a = bump(h);
+    │                  ^ gives the functor `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+```
+
+- **What goes wrong.** In C, each file that includes `counter.h` has its own `counter`. The code of `a` is in another C file than that of `main`, so without the error this prints `6 5`: `a::up` adds to one `counter` and `main` reads another. Nothing in the program says that there are two.
+- **Also in the body.** `h::counter` in the body of `bump` itself is the same error, there. So is a macro that uses the variable, such as `#define NEXT (counter + 1)`, and a `static` pointer that starts as `&counter`.
+- **Only what is known of the argument counts.** `bump(h)` is an error whatever the body does with `by::counter`, as the interfaces show that `h` is a header. If `lib.clmi` has `module s : Counts;`, only `lib.clm` says what `s` is, and no check of types looks there. The code of `bump(lib::s)` is what shows it, so that is an error only if the body uses `by::counter`.
+- **Fine:** a `static` variable that is `const` all through. Its value is the same in each copy. Its address is not: `&h::limit` in a functor is another pointer than in `main`, as it is in two C files that include the header.
+- **Fine too:** `static` and `inline` functions, an `extern` variable, `sizeof(counter)` in a macro or an initializer of the header, as C does not read `counter` for it, and `h` as an argument whose module type does not name `counter`.
+- **Alternative: share the variable.** `main` would pass the address of its `counter` to the code of the functor. Then `up` changes what `main` reads. It costs a pointer that has to be there before anything runs, and it does not help a `static` function that uses `counter`, which still has the copy of its own file.
+- **Alternative: a copy for each file, as in C.** Nothing has to be done but to say so. But an application is written in `main.clm`, and the second C file is a choice of the compiler, which a program should not be able to see.
+
+A `static` function that changes `counter`, or that has a `static` variable inside, has the same fault. That is not reported.
 
 #### What the argument gives for it has nothing `const` by value
 

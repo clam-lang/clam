@@ -130,6 +130,8 @@ type kind =
   | Wrapper
   | Asm_label
   | String_literal
+  | Compound_literal
+  | Size
   | Other
 
 module Codes = Map.Make (Int)
@@ -151,6 +153,8 @@ let kinds =
       (T.unexposed_expr, Wrapper);
       (T.paren_expr, Wrapper);
       (T.string_literal, String_literal);
+      (T.compound_literal, Compound_literal);
+      (T.size_of, Size);
       (T.asm_label, Asm_label);
     ]
 

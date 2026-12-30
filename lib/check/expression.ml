@@ -137,6 +137,15 @@ let kind_of (st : State.t) symbol =
       Some Type_name
   | None, None, None -> None
 
+let report_static_in_functor (st : State.t) e symbol =
+  if State.is_in_functor st then
+    Symbols.find_opt symbol st.interface.values
+    |> Option.and_then Interface.static_state
+    |> Option.iter (fun static ->
+        report_expr st e
+          (Interface.Static_in_functor.in_body ~static
+             ~name:(Symbol.name symbol)))
+
 let without_parens = Uses.without_parens
 
 let takes ({ params; is_variadic; _ } : Ty.signature) args =
@@ -925,7 +934,9 @@ and locate_as_read st e =
      `*p` is allowed after `if (p != nullptr)`. *)
 and locate_name st e =
   let constant kind ty = Value (typed (expr_span e) kind ty) in
-  match named st e with
+  let found = named st e in
+  Option.iter (fun (symbol, _) -> report_static_in_functor st e symbol) found;
+  match found with
   | None -> Value (invalid (expr_span e))
   | Some (symbol, Local_or_global { ty; _ }) when Flow.is_unset st.flow symbol
     ->
@@ -1165,7 +1176,9 @@ and place_of st e located ~otherwise =
 and target st e =
   let found =
     match named st e with
-    | Some (symbol, Local_or_global slot) -> Some (Typed.Variable symbol, slot)
+    | Some (symbol, Local_or_global slot) ->
+        report_static_in_functor st e symbol;
+        Some (Typed.Variable symbol, slot)
     | Some (_, Function_name _) ->
         report_expr st e Errors.not_a_variable;
         None

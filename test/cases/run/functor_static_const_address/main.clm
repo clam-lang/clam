@@ -1,0 +1,32 @@
+// The code of a functor has its own copy of a `static const` variable. The value
+// is the same in each copy, and the address is not.
+
+module c = #include "<stdio.h>";
+module h = #include "limit.h";
+module bytes = #include "bytes";
+
+module type Any { type Key; }
+
+module type Limits { const int limit; }
+
+module body(elem : Any) {
+    const int* address() { return &h::limit; }
+
+    bool has_own_pointer() { return h::at == &h::limit; }
+}
+
+module argument(by : Limits) {
+    const int* address() { return &by::limit; }
+}
+
+module a = body(bytes);
+module b = argument(h);
+
+int main() {
+    auto in_body = a::address();
+    auto in_argument = b::address();
+    c::printf(c"%d %d %d\n", h::limit, *in_body, *in_argument);
+    bool same = in_body == &h::limit;
+    c::printf(c"%d %d\n", (int)same, (int)(in_argument == in_body));
+    return a::has_own_pointer() ? 0 : 1;
+}

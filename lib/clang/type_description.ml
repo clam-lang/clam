@@ -131,6 +131,8 @@ module Types (F : Ctypes.TYPE) = struct
   let unexposed_expr = int_constant "CXCursor_UnexposedExpr"
   let paren_expr = int_constant "CXCursor_ParenExpr"
   let string_literal = int_constant "CXCursor_StringLiteral"
+  let size_of = int_constant "CXCursor_UnaryExpr"
+  let compound_literal = int_constant "CXCursor_CompoundLiteralExpr"
 
   (* Kinds of types *)
 

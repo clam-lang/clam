@@ -180,6 +180,7 @@ module type S = sig
 
   module Elaborate = Elaborate
   module Annotation = Annotation
+  module Static_in_functor = Static_in_functor
 
   val empty : t
   (** Has nothing in it. *)
@@ -191,6 +192,13 @@ module type S = sig
   val c_string : Integer.t -> Ty.t
   (** [c_string element] is the type of [c"..."], `const char*`, where [element]
       is the type of `char` on the target. *)
+
+  val static_state : value -> string option
+  (** [static_state value] is the `static` variable of a C header that a use of
+      [value] reads or changes, if there is one that can change. After
+      [static int counter;] it is `counter` for the variable, and for a macro
+      `NEXT` that is `(counter + 1)`. Each C file has its own, which is why a
+      functor cannot use one ({!Static_in_functor}). *)
 
   val evaluating : Ty.slot -> gives -> Ty.signature
   (** [evaluating slot gives] is the type of the function that stands for an

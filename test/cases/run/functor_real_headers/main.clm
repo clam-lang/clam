@@ -1,0 +1,72 @@
+// What the headers of the system declare can be used in a functor. A `static`
+// variable that can change would be an error, and none of these leads to one.
+// The headers of macOS declare some of this in another way.
+
+module ctype = #include "<ctype.h>";
+module errno = #include "<errno.h>";
+module getopt = #include "<getopt.h>";
+module inet = #include "<netinet/in.h>";
+module limits = #include "<limits.h>";
+module locale = #include "<locale.h>";
+module math = #include "<math.h>";
+module mman = #include "<sys/mman.h>";
+module netdb = #include "<netdb.h>";
+module signal = #include "<signal.h>";
+module stdio = #include "<stdio.h>";
+module stdlib = #include "<stdlib.h>";
+module string = #include "<string.h>";
+module time = #include "<time.h>";
+
+module type Any { type Key; }
+
+module type Output { stdio::FILE*? stdout; }
+
+module type Zone {
+    long timezone;
+    int daylight;
+}
+
+module type Options {
+    int optind;
+    char*? optarg;
+}
+
+module greeting(out : Output) {
+    void hello() { stdio::fputs(c"hello\n", out::stdout); }
+}
+
+module zone(of : Zone) {
+    long offset() { return of::timezone + of::daylight; }
+}
+
+module options(given : Options) {
+    int next() { return given::optind; }
+}
+
+module body(elem : Any) {
+    bool run() {
+        errno::errno = 0;
+        auto in = stdio::stdin;
+        auto err = stdio::stderr;
+        auto any = inet::in6addr_any;
+        auto failed = mman::MAP_FAILED;
+        auto characters = stdlib::MB_CUR_MAX;
+        auto handler = signal::SIG_DFL;
+        double large = math::HUGE_VAL + math::INFINITY + math::M_PI;
+        int numbers = signal::SIGINT + locale::LC_ALL + limits::CHAR_BIT;
+        long variables = getopt::opterr + netdb::h_errno + time::timezone;
+        stdio::printf(c"%d %zu\n", errno::errno, string::strlen(c"abc"));
+        return ctype::isalpha('a') != 0;
+    }
+}
+
+module bytes = #include "bytes";
+module a = greeting(stdio);
+module b = zone(time);
+module c = options(getopt);
+module d = body(bytes);
+
+int main() {
+    a::hello();
+    return d::run() && b::offset() == 0 && c::next() == 1 ? 0 : 1;
+}

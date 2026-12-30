@@ -1,0 +1,29 @@
+module lib = #include "lib";
+module same = lib;
+
+module type Counter { int counter; }
+
+module type Sealed { module sealed : Counter; }
+
+module type Plain { module plain : Counter; }
+
+module bump(by : Counter) {
+    int up() {
+        by::counter += 1;
+        return by::counter;
+    }
+}
+
+module bump_sealed(by : Sealed) {
+    int up() { return by::sealed::counter; }
+}
+
+module bump_plain(by : Plain) {
+    int up() { return by::plain::counter; }
+}
+
+module a1 = bump(lib::sealed);
+module a2 = bump(lib::plain);
+module a3 = bump_sealed(lib);
+module a4 = bump_plain(same);
+module a5 : { int up(); } = bump(same::h);

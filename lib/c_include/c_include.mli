@@ -55,6 +55,10 @@ type entity = {
   params : string list;
       (** the types of a function's parameters, as C writes them, and empty for
           anything else *)
+  static_state : string option;
+      (** the `static` variable of the header that using this reads or changes,
+          if that can change. Each C file has its own. See
+          `lib/c_headers/static_state.mli`. *)
 }
 (** Something of a header that the C of a module names. *)
 

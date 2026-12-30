@@ -2,8 +2,11 @@ include Interface_intf.Types
 open Ast
 module Elaborate = Elaborate
 module Annotation = Annotation
+module Static_in_functor = Static_in_functor
 module Diagnostic = Source.Diagnostic
 module Diagnostics = Source.Diagnostics
+
+let static_state = Value.static_state
 
 let nothing_realized : realized =
   {
@@ -1188,11 +1191,42 @@ let check_arguments (types : types) (known : Matching.known) ~incomplete
     (diagnostics @ List.concat_map given_types arguments);
   realized
 
+(* Reports what the functor would have another copy of than this module, for each
+   variable of an argument that the module type names. [values] are those of the
+   arguments, and [symbol_of] says what the variable of a module like
+   `module s : Counts = h;` is. *)
+let check_static_arguments (types : types) (known : Matching.known) ~symbol_of
+    ({ arguments; _ } : Modules.application) =
+  let rec real ~seen symbol =
+    match Symbol.Map.find_opt symbol symbol_of with
+    | Some next when not (Symbol.Set.mem next seen) ->
+        real ~seen:(Symbol.Set.add next seen) next
+    | Some _ | None -> symbol
+  in
+  let check at other ({ kind; symbol; _ } : Modules.entity) =
+    match kind with
+    | Variable ->
+        Modules.symbol_in other symbol
+        |> Option.and_then (fun given ->
+            known.found.value (real ~seen:Symbol.Set.empty given))
+        |> Option.and_then Value.static_state
+        |> Option.iter (fun static ->
+            Static_in_functor.in_argument at ~static ~name:(Symbol.name symbol)
+            |> Diagnostics.report types.diagnostics)
+    | Type | Function | Constant -> ()
+  in
+  arguments
+  |> List.iter (fun ({ at; _ } as argument : Modules.argument) ->
+      paired_argument argument
+      |> List.iter (fun ({ declared; other; _ } : Modules.paired) ->
+          Modules.entities declared |> List.iter (check at other)))
+
 type applied = { application : Modules.application; becomes : realized }
 
-let applied types known ~incomplete application =
+let applied types known ~incomplete ~symbol_of application =
   let abstract symbol = stays_abstract symbol (settled types symbol) in
   let arguments = check_arguments types known ~incomplete application in
+  check_static_arguments types known ~symbol_of application;
   { application; becomes = Applied.becomes ~abstract ~arguments application }
 
 (* Each application is after those that its arguments are from, and does not need
@@ -1314,9 +1348,10 @@ let as_declared (types : types) declared (names : Matching.names) :
        |
      check_shared              arrays in what is shared with C, which can be in
        |                       a member
+     match_all                 each `module m : S = a;` is compared with `a`
+       |
      applied                   each argument of a functor is compared with the
        |                       module type of its parameter
-     match_all                 each `module m : S = a;` is compared with `a`
        |
      check_realized            a type that is defined as itself through one
 
@@ -1452,13 +1487,14 @@ let read target module_ origin ~declared ~included ~constant file =
   List.map given_bodies parts |> List.iter add_values;
   Elaborate.finish elaborate;
   List.iter check_shared states;
-  let applied =
-    let known = known () and incomplete = Elaborate.incomplete elaborate in
-    List.map (applied types known ~incomplete) applications
-  in
   let realized =
     match_all types (known ()) (defined @ matched)
     |> union_realized (substitute_realized real declared.realized)
+  in
+  let applied =
+    let known = known () and incomplete = Elaborate.incomplete elaborate in
+    let { symbol_of; _ } = union_realized realized included.realized in
+    List.map (applied types known ~incomplete ~symbol_of) applications
   in
   let realized =
     realized_applications (union_realized realized included.realized) applied

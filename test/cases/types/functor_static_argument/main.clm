@@ -1,0 +1,85 @@
+module h = #include "state.h";
+module same = h;
+module lib = #include "lib";
+
+module type Counter { int counter; }
+
+module bump(by : Counter) {
+    int up() {
+        by::counter += 1;
+        return by::counter;
+    }
+}
+
+// The body does not use what it asks for.
+module unused(by : Counter) {
+    int up() { return 1; }
+}
+
+module second(by : Counter) {
+    module other : Counter = by;
+
+    int up() { return other::counter; }
+}
+
+module colored(by : { enum h::color shade; }) {}
+module paired(by : { struct h::pair pair; }) {}
+module indexed(by : { int[3] table; }) {}
+module titled(by : { const char*? title; }) {}
+module pointed(by : { int*? const at; }) {}
+module pointed_twice(by : { int*? const*? const at_twice; }) {}
+module unnamed(by : { int*? const unnamed; }) {}
+module macro(
+    by : {
+        int COUNTER;
+        int SECOND;
+    }
+) {}
+
+module ascribed : Counter = h;
+module ascribed_twice : Counter = ascribed;
+
+module a1 = bump(h);
+module a2 = unused(h);
+module a3 = second(h);
+module a4 = bump(same);
+module a5 = bump(ascribed);
+module a6 = bump(ascribed_twice);
+module a7 = bump(lib::ascribed);
+module b1 = colored(h);
+module b2 = paired(h);
+module b3 = indexed(h);
+module b4 = titled(h);
+module b5 = pointed(h);
+module b6 = pointed_twice(h);
+module b7 = unnamed(h);
+module b8 = macro(h);
+
+// What does not change has the same value in each C file.
+module limited(
+    by : {
+        const int[2] limits;
+        const struct h::pair origin;
+        const char*? const name;
+    }
+) {}
+module fixed(
+    by : {
+        struct h::fixed fixed;
+        const int*? const unnamed_const;
+    }
+) {}
+module external(
+    by : {
+        int shared;
+        int*? const at_shared;
+    }
+) {}
+module functions(by : { int doubled(int n); }) {
+    int twice() { return by::doubled(2); }
+}
+
+module c1 = limited(h);
+module c2 = fixed(h);
+module c3 = external(h);
+module c4 = functions(h);

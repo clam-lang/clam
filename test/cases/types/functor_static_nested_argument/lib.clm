@@ -1,0 +1,6 @@
+module h = #include "state.h";
+
+module type Counter { int counter; }
+
+module sealed : Counter = h;
+module plain = h;

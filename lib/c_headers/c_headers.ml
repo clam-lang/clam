@@ -78,6 +78,7 @@ type import = {
       (** the functions of the second reading with no error in them *)
   mutable structs : Body_id.Set.t;  (** the ones this import has given *)
   mutable conflicts : string list;  (** the last one first *)
+  static_state : Static_state.t;
 }
 
 let index import key =
@@ -488,7 +489,7 @@ let record_place import symbol cursor =
 
 (* Functions and variables. The C that uses one includes its headers. *)
 
-let from_header import cursor name ~params kind =
+let from_header import cursor name ~params ~static_state kind =
   let key : Key.t =
     if Declaration.is_internal cursor then
       Evaluated { name; headers = import.headers }
@@ -496,7 +497,7 @@ let from_header import cursor name ~params kind =
   in
   let symbol = symbol import key name in
   add_value import symbol kind
-    (C_header { headers = import.headers; name; params });
+    (C_header { headers = import.headers; name; params; static_state });
   record_place import symbol cursor;
   symbol
 
@@ -507,7 +508,7 @@ let function_ import cursor name =
   | None ->
       let params = List.map Clang.text (Clang.signature ty).params in
       Function (signature import ty)
-      |> from_header import cursor name ~params
+      |> from_header import cursor name ~params ~static_state:None
       |> known Function
 
 (* A `_Thread_local` variable is an expression that is evaluated at each use, as
@@ -522,7 +523,9 @@ let variable import cursor name =
         if Clang.is_thread_local cursor then Expression { slot; gives = Place }
         else Variable slot
       in
-      from_header import cursor name ~params:[] kind |> known Variable
+      let static_state = Static_state.of_variable import.static_state cursor in
+      from_header import cursor name ~params:[] ~static_state kind
+      |> known Variable
 
 let type_entry import cursor name ty : entry =
   match unsupported Pointee ty with
@@ -583,7 +586,7 @@ let rec declaration import cursor =
   | Struct | Union ->
       Clang.children cursor |> List.concat_map (declaration import)
   | Enumerator | Field | Macro | Reference | Type_reference | Wrapper
-  | Asm_label | String_literal | Other ->
+  | Asm_label | String_literal | Compound_literal | Size | Other ->
       []
 
 (* Tags. The name of the entry is as C writes it, so that it is not a
@@ -604,7 +607,8 @@ let rec tags import cursor =
   | Union -> named Tag_union @ inside ()
   | Enum -> named Tag_enum
   | Function | Variable | Typedef | Enumerator | Field | Macro | Reference
-  | Type_reference | Wrapper | Asm_label | String_literal | Other ->
+  | Type_reference | Wrapper | Asm_label | String_literal | Compound_literal
+  | Size | Other ->
       []
 
 (* Macros
@@ -851,9 +855,11 @@ let macro_expression import i cursor name probe =
         let symbol =
           symbol import (Evaluated { name; headers = import.headers }) name
         in
+        let static_state = Static_state.of_macro import.static_state probe in
         Expression { slot = slot import ty; gives }
         |> Fun.flip (add_value import symbol)
-             (C_header { headers = import.headers; name; params = [] });
+             (C_header
+                { headers = import.headers; name; params = []; static_state });
         record_place import symbol cursor;
         known Variable symbol
   in
@@ -970,6 +976,7 @@ let read shared configuration (headers : C_include.t) =
               valid;
               structs = Body_id.Set.empty;
               conflicts = [];
+              static_state = Static_state.create ();
             }
           in
           let entries = declare import declarations macros.readable in
