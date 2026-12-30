@@ -11,13 +11,20 @@ The cost for one item must not grow with the number of items. Avoid it while wri
 | Searching a list for each item | Build a `Map` or a `Set` once |
 | `List.nth`, `List.length` or `Map.cardinal` in a loop | An array, or a counter in the fold |
 | `xs @ [ x ]` in a loop | `x :: xs`, and `List.rev` after the loop |
-| Making a list or a scope again for each item | Add the item to the one there is |
+| Making a list, a set or a scope again for each item | Add the item to the one there is, or make it once for all of them |
 | Scanning a whole table for each item | Go through the table once and collect a `Set` |
 | Going through the whole file for each diagnostic | Find the line starts once (`Source.Lines`) |
 | Combining two large sets that are mostly the same one | Compare with `==` first (`join` in `lib/check/flow.ml`) |
 | Doing the same slow work for each module that asks | Remember the result by its inputs (`C_headers.import`) |
 
-To check, generate a program with 2000, 4000 and 8000 of the thing and time `clamc -o /dev/null` on each. The time should double.
+To check, generate a program with 2000, 4000 and 8000 of the thing and time each of these on it. The time should double.
+
+```
+clamc main.clm > /dev/null
+clamc --emit-core main.clm > /dev/null
+```
+
+The first does not print Core, and the second makes no C.
 
 ## Benchmarks
 
@@ -29,7 +36,7 @@ nix develop -c dune exec --root . bench/bench.exe -- --only scaling/modules
 nix develop -c dune exec --root . bench/bench.exe -- --json results.json
 ```
 
-- `stages` takes one program with something of everything through the parser, the names, the check, Core and C. Each stage does the work of those before it too.
+- `stages` takes one program with something of everything through the parser, the names, the check, Core, the text of Core and C. Each stage does the work of those before it too, except that the one for C leaves out the text of Core.
 - `scaling` compiles three sizes of one construct, each twice the one before.
 
 Compare allocations first: they are nearly the same in every run, and times are not. But they miss slow work that allocates nothing, such as searching a list, and all that libclang does.
