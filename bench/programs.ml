@@ -180,6 +180,39 @@ module s : Ord;
 |});
   ]
 
+(* The interface of each module only declares its functor, and `main` applies each
+   once. So the body is read from the `.clm`. *)
+let functor_declaring_files i =
+  let types =
+    {|module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    int bump(Key key);
+}
+
+module reversed(elem : Ord) : CellOf<Key = elem::Key>;
+|}
+  in
+  let body =
+    {|module reversed(e : Ord) {
+    type Key = e::Key;
+    type Cell = struct { int count; };
+    int count = 0;
+
+    int bump(Key key) {
+        count++;
+        return count + e::compare(key, key);
+    }
+}
+|}
+  in
+  [ (Format.asprintf "m%d.clmi" i, types); (Format.asprintf "m%d.clm" i, body) ]
+
 let uses_of_declared n =
   repeat n @@ fun i ->
   Format.asprintf
@@ -254,6 +287,23 @@ let constructs =
           |> main
                ~others:
                  (argument_file :: List.concat (List.init n declaring_files))
+          |> compiles);
+    };
+    {
+      name = "functors-declared";
+      sizes = [ 50; 100; 200 ];
+      program =
+        (fun n ->
+          [
+            {|module key = #include "key";|};
+            includes n;
+            applications_of_others n;
+          ]
+          |> String.concat "\n\n"
+          |> main
+               ~others:
+                 (argument_file
+                 :: List.concat (List.init n functor_declaring_files))
           |> compiles);
     };
     {

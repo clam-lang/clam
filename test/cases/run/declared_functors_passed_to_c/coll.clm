@@ -1,0 +1,26 @@
+module type Less { type Key; }
+
+module type More {
+    type Key;
+    type Set = struct { int count; };
+    type Pass = void(Key)*;
+    Set* only();
+    int add(Set* set, Key key);
+    int size(Set* set);
+}
+
+module set(e : Less) : More<Key = e::Key> {
+    type Key = e::Key;
+
+    Set the_only = {};
+
+    Set* only() { return &the_only; }
+
+    int add(Set* set, Key key) {
+        Key copy = key;
+        set.count++;
+        return set.count;
+    }
+
+    int size(Set* set) { return set.count; }
+}

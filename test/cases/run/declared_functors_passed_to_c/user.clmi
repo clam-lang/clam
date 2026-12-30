@@ -1,0 +1,6 @@
+module types = #include "types";
+module rows = #include "rows";
+
+module mine : types::SetOf<Key = rows::Key>;
+
+int twice();

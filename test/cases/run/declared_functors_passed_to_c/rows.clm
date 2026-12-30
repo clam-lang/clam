@@ -1,0 +1,2 @@
+type Key = int[2];
+int compare(Key a, Key b) { return a[0] - b[0]; }

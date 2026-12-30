@@ -1,0 +1,9 @@
+module coll = #include "coll";
+
+module mine = coll::set(rows);
+
+int twice() {
+    rows::Key key = { 1, 2 };
+    mine::add(mine::only(), key);
+    return mine::add(mine::only(), key);
+}
