@@ -1,11 +1,7 @@
 module units = #include "<units.h>";
 
-module type S {
-    int f();
-}
+module type S { int f(); }
 
 module u(x : S) {
-    int g() {
-        return units::unit() + x::f();
-    }
+    int g() { return units::unit() + x::f(); }
 }
