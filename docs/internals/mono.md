@@ -424,7 +424,7 @@ bool a::holds(Cell* c, int k) {
 
 - The code of all the applications in `main.clm` is put together (`Mono.together`), and becomes a second C file, `main.functors.c` ([build.md](build.md)). `clamc --emit-core` prints it after the Core of `main`.
 - The body of a functor is lowered once, however many applications there are.
-- A variable that has no name in the source, as the array of `char[] name = { 'a', 'b' };`, gets a new symbol for each application (`Symbol.Supply`).
+- A variable that has no name in the source, as the array of `char[] name = { 'a', 'b' };`, gets a symbol for each application, as `checks` below does.
 - An application is code of the module that writes it, also if nothing uses it. Whoever uses `a::holds` through `main` has an import of it.
 - `Core_check` looks at the Core of steps 2 and 3. In step 2 it is told that this is a `Functor_body`, in which an `elem::Key` is a value. The other is a `Module`, and there it is an error if anything of a parameter or of the body of a functor is left, also behind a pointer.
 
@@ -478,7 +478,7 @@ bool is_five(a::Cell* c) { return a::holds(c, 5); }
 | `a::Cell`, abstract | the `Cell` of `CellOf` | a struct of the body | the struct, with `cell(int_ord)` |
 
 - `Lookup.global_in_functor` does the middle step, and `Lookup.global_in_application` goes on with the arguments. For a type it is `types_in_application`.
-- `checks` is not in `made`, as `CellOf` does not list it. `Instance.make` gives it a new symbol of `main`. Nothing outside the code of `a` can name it.
+- `checks` is not in `made`, as `CellOf` does not list it. `Instance.make` gives it a symbol of `main` that is known by two things: the `checks` of the body, and the module `a` (`Symbol.instantiate`). No other code can name it, as `a` does not show it.
 - The Core of `main` gets the struct too, though nothing in `main.clm` can look into it. So both C files write the same type for `a::holds`.
 - The other way is a table with an entry for each name of `a`. Whoever makes that has to read the body of `cell`, for each module that includes `main`, and most of them ask for a few names or none.
 

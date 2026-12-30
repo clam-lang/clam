@@ -1010,7 +1010,7 @@ let generate st path =
         match
           Mono.run (Lower.realized types)
             ~implementation:(realized_by_implementation st)
-            ~own:(Modules.id names) ~symbols ~applications:with_bodies core
+            ~own:(Modules.id names) ~applications:with_bodies core
         with
         | Error error ->
             not_monomorphised st parsed error;
