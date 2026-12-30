@@ -1,0 +1,26 @@
+// clam-fmt: off, as the file has syntax errors
+module type Ord {
+    type Key;
+}
+
+module type R {
+    int get();
+}
+
+module two_types(elem : Ord) : R R {
+    int get() { return 1; }
+}
+
+module no_colon(elem : Ord) R {
+    int get() { return 1; }
+}
+
+module two_colons(elem : Ord) :: R {
+    int get() { return 1; }
+}
+
+module no_parameters : R R {
+    int get() { return 1; }
+}
+
+module undefined : R;

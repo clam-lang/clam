@@ -27,14 +27,22 @@ module Module_decl = struct
   let body n = child Cst.ModuleBody n
   let bound n = n |> after Token.Eq |> first module_expr
 
+  (* Whether the `;` comes right after the name, the parameters and the module
+     type. It does not in `module f(p : S) : T R { ... }`, where the parser has
+     reported `R`. *)
+  let ends_after_header n =
+    Option.is_some (child_token (fun k -> k = Token.Semi) n)
+    && Option.is_none (first_child_view module_expr n)
+
   let form n =
     match (params n, body n, bound n, ascription n) with
     | None, Some body, _, _ -> Some (Module_with_body body)
     | Some params, Some body, _, _ -> Some (Functor_with_body { params; body })
     | (Some _ | None), None, Some e, _ -> Some (Module_bound e)
-    | Some params, None, None, _ -> Some (Functor_declared params)
-    | None, None, None, Some _ -> Some Module_declared
-    | None, None, None, None -> None
+    | Some params, None, None, _ when ends_after_header n ->
+        Some (Functor_declared params)
+    | None, None, None, Some _ when ends_after_header n -> Some Module_declared
+    | (Some _ | None), None, None, _ -> None
 end
 
 module Module_type_decl = struct

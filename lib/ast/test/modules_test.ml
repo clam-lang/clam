@@ -19,6 +19,20 @@ let%expect_test "a functor without its body" =
   show {xx|module f(p : S) : T;|xx};
   [%expect {| (module f (: T) (functor-declared (param p S))) |}]
 
+let%expect_test "something else after the module type" =
+  show {xx|module f(p : S) : T R;
+module m : T R;
+module n : T|xx};
+  [%expect
+    {|
+    t:1:21: error: expected `=`, found `R`
+    t:2:14: error: expected `=`, found `R`
+    t:3:13: error: expected `{` or `=`, found the end of the file
+    (module f (: T) ?)
+    (module m (: T) ?)
+    (module n (: T) ?)
+    |}]
+
 let%expect_test "module bindings" =
   show {xx|module a = b::c;
 module d : S = e;|xx};
