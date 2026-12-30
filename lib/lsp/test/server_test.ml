@@ -379,8 +379,8 @@ module outer(e : sigs::Any) {
     {|
     count(1 -> int count(int)
     count(2 -> int count(int)
-    count(1 -> sigs.clm:5:43-5:48
-    count(2 -> sigs.clm:5:43-5:48
+    count(1 -> coll.clm:5:13-5:18
+    count(2 -> coll.clm:5:13-5:18
     count(1 -> sigs.clm:5:43-5:48
     count(2 -> sigs.clm:5:43-5:48
     |}]
@@ -462,7 +462,7 @@ int f(b::Cell* c, b::own::Key* k) { return b::next(c) + c.key; }
     next(c) -> int next(Cell*)
     b::Cell -> main.clm:13:8-13:9
     Cell* c, b -> main.clm:6:10-6:14
-    Key* k -> main.clm:2:10-2:13
+    Key* k -> int_ord.clm:1:6-1:9
     next(c) -> main.clm:9:9-9:13
     |}]
 
@@ -537,8 +537,8 @@ b::Cell* f(b::Pair* pair, b::order::Key* k) { return b::first(pair); }
     Pair* two -> main.clm:8:10-8:14
     Cell* f(b -> main.clm:17:10-17:14
     Pair* pair, b -> main.clm:8:10-8:14
-    order::Key* k -> main.clm:19:12-19:17
-    Key* k) -> main.clm:2:10-2:13
+    order::Key* k -> int_ord.clm:1:1-1:1
+    Key* k) -> int_ord.clm:1:6-1:9
     first(pair) -> main.clm:23:11-23:16
     |}]
 
@@ -615,12 +615,12 @@ module cell(elem : Ord) {
     int_ord); -> int_ord.clm:1:1-1:1
     cell; -> coll.clm:6:8-6:12
     other( -> coll.clm:6:8-6:12
-    own); -> coll.clm:6:13-6:17
+    own); -> int_ord.clm:1:1-1:1
     b; -> main.clm:3:8-3:9
     Cell* c, b -> coll.clm:7:10-7:14
-    own::compare -> coll.clm:6:13-6:17
+    own::compare -> int_ord.clm:1:1-1:1
     compare(1 -> coll.clm:3:9-3:16
-    copy::Key k) -> coll.clm:9:12-9:16
+    copy::Key k) -> int_ord.clm:1:1-1:1
     Key k) -> coll.clm:2:10-2:13
     compare(k -> coll.clm:3:9-3:16
     |}]
@@ -832,8 +832,8 @@ module max(e : sigs::Ord) {
   [%expect
     {|
     max(int_ord) -> coll.clm:2:8-2:11
-    Held* -> sigs.clm:7:10-7:14
-    max(1 -> sigs.clm:8:9-8:12
+    Held* -> coll.clm:4:10-4:14
+    max(1 -> coll.clm:5:9-5:12
     elem::Key> -> sigs.clm:11:16-11:20
     Key>; -> sigs.clm:2:10-2:13
     |}]
@@ -914,10 +914,10 @@ module max(e : sigs::Ord) {
     max(int_ord) -> sigs.clm:11:12-11:15
     max; -> sigs.clm:11:12-11:15
     Held* same -> sigs.clm:7:10-7:14
-    pick(int_ord) -> sigs.clm:11:12-11:15
-    Held* h) -> sigs.clm:7:10-7:14
-    max(1 -> sigs.clm:8:9-8:12
-    max(3 -> sigs.clm:8:9-8:12
+    pick(int_ord) -> coll.clm:2:8-2:11
+    Held* h) -> coll.clm:4:10-4:14
+    max(1 -> coll.clm:5:9-5:12
+    max(3 -> coll.clm:5:9-5:12
     |}]
 
 let%expect_test "a functor that an interface declares" =
@@ -1096,9 +1096,9 @@ int compare(int a, int b) { return a - b; }
     elem::Key> -> main.clm:10:13-10:17
     elem::Key key -> main.clm:10:13-10:17
     Cell* c -> main.clm:11:10-11:14
-    copy::Key k -> main.clm:13:12-13:16
+    copy::Key k -> main.clm:10:13-10:17
     Key k) -> main.clm:2:10-2:13
-    copy = elem -> main.clm:13:12-13:16
+    copy = elem -> main.clm:10:13-10:17
     checks++ -> main.clm:12:9-12:15
     elem::compare(c -> main.clm:10:13-10:17
     Cell c -> main.clm:7:6-7:10
@@ -2012,6 +2012,236 @@ module m = a::m;
   [%expect {|
     m::get -> a.clmi:1:8-1:9
     get -> b.clmi:1:18-1:21
+    |}]
+
+let%expect_test "what a functor makes with a functor of its parameter" =
+  let files =
+    [
+      ( "sigs.clm",
+        {|module type Any { type Key; }
+
+module type CellOf {
+    type Cell;
+    Cell*? none();
+}
+
+module type Maker {
+    module make(elem : Any) : CellOf;
+    int limit();
+}
+|}
+      );
+      ( "lib.clmi",
+        {|module sigs = #include "sigs";
+
+module tools : sigs::Maker;
+
+module apply(m : sigs::Maker, elem : sigs::Any) : {
+    module made : sigs::CellOf;
+    module same : sigs::Maker;
+};
+|}
+      );
+      ( "lib.clm",
+        {|module tools {
+    module make(e : sigs::Any) {
+        type Cell = struct { e::Key key; };
+        Cell*? none() { return nullptr; }
+    }
+
+    int limit() { return 1; }
+}
+
+module apply(maker : sigs::Maker, e : sigs::Any) {
+    module made = maker::make(e);
+    module same = maker;
+}
+|}
+      );
+      ( "main.clm",
+        {|module sigs = #include "sigs";
+module lib = #include "lib";
+
+module keys { type Key = int; }
+
+module local : sigs::Maker {
+    module make(e : sigs::Any) {
+        type Cell = int;
+        Cell*? none() { return nullptr; }
+    }
+
+    int limit() { return 2; }
+}
+
+module direct = lib::tools::make(keys);
+module theirs = lib::apply(lib::tools, keys);
+module ours = lib::apply(local, keys);
+
+module twice(m : sigs::Maker) {
+    module once = lib::apply(m, keys);
+}
+
+module deep = twice(local);
+module again = lib::apply(theirs::same, keys);
+module four = again::same::make(keys);
+
+int main() {
+    direct::Cell*? a = direct::none();
+    theirs::made::Cell*? b = theirs::made::none();
+    ours::made::Cell*? c = ours::made::none();
+    deep::once::made::Cell*? d = deep::once::made::none();
+    again::made::Cell*? e = again::made::none();
+    four::Cell*? f = four::none();
+    return again::same::limit() + ours::same::limit() + deep::once::same::limit();
+}
+|}
+      );
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "Cell*? a";
+      place "main.clm" "Cell*? b";
+      place "main.clm" "Cell*? c";
+      place "main.clm" "Cell*? d";
+      place "main.clm" "Cell*? e";
+      place "main.clm" "Cell*? f";
+      place "main.clm" "none();";
+      place "main.clm" "none();" ~nth:1;
+      place "main.clm" "none();" ~nth:2;
+      place "main.clm" "none();" ~nth:3;
+      place "main.clm" "none();" ~nth:4;
+      place "main.clm" "none();" ~nth:5;
+      place "main.clm" "limit() + ours";
+      place "main.clm" "limit() + deep";
+      place "main.clm" "limit();";
+      place "main.clm" "same::limit() + ours";
+      place "main.clm" "same::limit() + deep";
+      place "main.clm" "same::limit();";
+      place "main.clm" "make(keys);";
+      place "main.clm" "make(keys);" ~nth:1;
+    ]
+  in
+  declaration files places;
+  [%expect
+    {|
+    Cell*? a -> sigs.clm:4:10-4:14
+    Cell*? b -> sigs.clm:4:10-4:14
+    Cell*? c -> sigs.clm:4:10-4:14
+    Cell*? d -> sigs.clm:4:10-4:14
+    Cell*? e -> sigs.clm:4:10-4:14
+    Cell*? f -> sigs.clm:4:10-4:14
+    none(); -> sigs.clm:5:12-5:16
+    none(); -> sigs.clm:5:12-5:16
+    none(); -> sigs.clm:5:12-5:16
+    none(); -> sigs.clm:5:12-5:16
+    none(); -> sigs.clm:5:12-5:16
+    none(); -> sigs.clm:5:12-5:16
+    limit() + ours -> sigs.clm:10:9-10:14
+    limit() + deep -> sigs.clm:10:9-10:14
+    limit(); -> sigs.clm:10:9-10:14
+    same::limit() + ours -> lib.clmi:7:12-7:16
+    same::limit() + deep -> lib.clmi:7:12-7:16
+    same::limit(); -> lib.clmi:7:12-7:16
+    make(keys); -> sigs.clm:9:12-9:16
+    make(keys); -> sigs.clm:9:12-9:16
+    |}];
+  definition files places;
+  [%expect
+    {|
+    Cell*? a -> lib.clm:3:14-3:18
+    Cell*? b -> lib.clm:3:14-3:18
+    Cell*? c -> main.clm:8:14-8:18
+    Cell*? d -> main.clm:8:14-8:18
+    Cell*? e -> lib.clm:3:14-3:18
+    Cell*? f -> lib.clm:3:14-3:18
+    none(); -> lib.clm:4:16-4:20
+    none(); -> lib.clm:4:16-4:20
+    none(); -> main.clm:9:16-9:20
+    none(); -> main.clm:9:16-9:20
+    none(); -> lib.clm:4:16-4:20
+    none(); -> lib.clm:4:16-4:20
+    limit() + ours -> lib.clm:7:9-7:14
+    limit() + deep -> main.clm:12:9-12:14
+    limit(); -> main.clm:12:9-12:14
+    same::limit() + ours -> lib.clm:1:8-1:13
+    same::limit() + deep -> main.clm:6:8-6:13
+    same::limit(); -> main.clm:6:8-6:13
+    make(keys); -> lib.clm:2:12-2:16
+    make(keys); -> lib.clm:2:12-2:16
+    |}]
+
+let%expect_test "functors that lead back to each other through a parameter" =
+  let files =
+    [
+      ( "sigs.clm",
+        {|module type Any { type Key; }
+
+module type Sized { int size(); }
+
+module type CellOf { module part : Sized; }
+
+module type Maker { module make(elem : Any) : CellOf; }
+|}
+      );
+      ( "lib.clmi",
+        {|module sigs = #include "sigs";
+
+module apply(m : sigs::Maker, e : sigs::Any) : sigs::CellOf;
+
+module first : sigs::Maker;
+
+module second : sigs::Maker;
+|}
+      );
+      ( "lib.clm",
+        {|module other = #include "other";
+
+module apply(m : sigs::Maker, e : sigs::Any) {
+    module made = m::make(e);
+    module part = made::part;
+}
+
+module first {
+    module make(e : sigs::Any) {
+        module again = apply(other::same, e);
+        module part = again::part;
+    }
+}
+
+module second = other::same;
+|}
+      );
+      ( "other.clmi",
+        {|module sigs = #include "sigs";
+
+module same : sigs::Maker;
+|} );
+      ("other.clm", {|module lib = #include "lib";
+module same = lib::first;
+|});
+      ( "main.clm",
+        {|module lib = #include "lib";
+
+module keys { type Key = int; }
+
+module start = lib::apply(lib::second, keys);
+
+int main() {
+    return start::part::size();
+}
+|}
+      );
+    ]
+  in
+  let places =
+    [ place "main.clm" "part::size();"; place "main.clm" "size();" ]
+  in
+  definition files places;
+  [%expect
+    {|
+    part::size(); -> sigs.clm:5:29-5:33
+    size(); -> sigs.clm:3:25-3:29
     |}]
 
 let%expect_test "in a file with errors" =

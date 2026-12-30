@@ -161,11 +161,49 @@ int main() { return one::next() - 1; }
 
 The declaration of `one::next` is line 2, and its definition is line 8. For `module two : Counter = one;` the definition of `two::next` is line 8 too, and that of `two` is `one`.
 
-`next` of `Counter`, of `one` for its users and in the braces are three symbols. `Instances.made_from` goes one step from a symbol towards the code, and `Definition` repeats that until there is no step left. What a functor with a module type makes goes to the body of the functor in this way. A parameter of a functor has no code, so `elem::compare` is defined in the module type.
+`next` of `Counter`, of `one` for its users and in the braces are three symbols. `Instances.made_from` goes one step from a symbol towards the code, and `Definition` repeats that until there is no step left. What a functor with a module type makes goes to the body of the functor in this way. In that body, a parameter has no code, so `elem::compare` is defined in the module type.
 
 A functor in a module type follows the rule too. After `module c : Collections = coll;` the declaration of `c::sorted` is the `sorted` of `Collections`, and its definition is that of `coll` (`Instances.functor_in_code`).
 
 The last step that has a place is the answer. A type that only the module type has is defined there.
+
+### A search that comes through an application knows what a parameter is
+
+```c
+module type Any { type Key; }
+
+module type CellOf { int size(); }
+
+module type Maker { module make(elem : Any) : CellOf; }
+
+module keys { type Key = int; }
+
+module tools : Maker {
+    module make(e : Any) {
+        int size() { return 1; }
+    }
+}
+
+module apply(m : Maker, elem : Any) {
+    module made = m::make(elem);
+}
+
+module a = apply(tools, keys);
+
+int main() { return a::made::size() - 1; }
+```
+
+With the cursor on `m::make` in `apply`, nobody knows what `m` is, and the answer is the `make` of `Maker`. For `a::made::size` it is `tools`, so the definition is the `size` in the braces of `tools`:
+
+| step | leads to | what is known there |
+|---|---|---|
+| `a` is made by `apply` | `made::size` in the body of `apply` | `m` is `tools`, `elem` is `keys` |
+| `made` is made by `m::make` | the `size` that `m::make` makes | the same |
+| `m` is `tools` | the `size` in the body of `tools::make` | `e` is `elem`, which is `keys` |
+
+So a step into a functor has bindings (`Instances.step`), and `Definition` keeps them with the search. Each binding also has the search as it was where the argument is written (`given.at`): the argument can be a parameter too, or a module of another file, and only there is it known what that is.
+
+A step from a parameter to its argument also goes back to the names that the search had followed there. The body of one functor can be entered twice with other arguments, and that is no circle.
 
 ### What a module of an interface has is defined where the `.clm` says
 

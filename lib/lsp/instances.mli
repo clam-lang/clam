@@ -21,6 +21,10 @@ type origin =
           has *)
   | In_braces  (** [module counter { ... }], whose names are declared there *)
 
+type binding = { parameter : Modules.t; given : Modules.t }
+(** What a parameter of a functor stands for: `elem` and `int_ord` for
+    `cell(int_ord)`. *)
+
 type t = {
   file : Driver.file;  (** where it is written *)
   name : Token.t option;
@@ -34,7 +38,30 @@ type t = {
           there. It is [None] if that is not in this file. *)
   functors : Modules.paired_functor list;
       (** each functor of the module type, with the one of the instance *)
+  bindings : binding list;
+      (** the parameters of the functor that makes it, and of the functors
+          around that one. It is empty for a module that no functor makes. *)
 }
+
+type 'a step = {
+  found : 'a;
+  bindings : binding list;
+      (** for a step into a functor, what its parameters stand for there *)
+  bindings_around : binding list;
+      (** For a step into a functor that an application makes, what that one
+          gives. If `elem` is `a`, and `a::make` is a functor in the body of
+          `outer`, the step from `elem::make` to it is one into `outer` too,
+          with the arguments in `module a = outer(int_ord);`. *)
+}
+(** One step closer to the code that defines something. In
+
+    {v
+    module cell(elem : Ord) : CellOf { module order = elem; }
+    module b = cell(int_ord);
+    v}
+
+    the step from `b::order` leads to the `order` of `cell`, where `elem` is
+    `int_ord`. *)
 
 val in_files : Driver.file list -> t list
 (** [in_files files] is each of these modules that [files] make: `module s : S =
@@ -56,7 +83,7 @@ val functor_declared_as :
     `Collections` for `c::sorted`, after `module c : Collections = coll;`. It is
     [functor_] itself if that is no such copy. *)
 
-val made_from : t list -> Symbol.t -> Symbol.t option
+val made_from : t list -> Symbol.t -> Symbol.t step option
 (** [made_from instances symbol] is one step from [symbol] to where it is
     defined. That is what the code of one of [instances] has for it, or else
     what the module type or the functor declares that the instance is made from:
@@ -70,18 +97,38 @@ val made_from : t list -> Symbol.t -> Symbol.t option
 
     It is [None] if [symbol] is not of an instance. *)
 
-val module_made_from : t list -> Modules.t -> Modules.t option
+val module_made_from : t list -> Modules.t -> Modules.t step option
 (** [module_made_from instances m] is one step from the module [m] to where it
     is defined: `int_ord` for the `s` of `module s : Ord = int_ord;`. A module
     in another goes to the one that the code has there, as in {!made_from}. *)
 
 val functor_copied_from :
-  t list -> Symbol.Application.functor_ -> Symbol.Application.functor_ option
+  t list ->
+  Symbol.Application.functor_ ->
+  Symbol.Application.functor_ step option
 (** [functor_copied_from instances functor_] is one step of
     {!functor_declared_as}, or [None] if [functor_] is no copy. *)
 
+val functor_in_body :
+  t list ->
+  Symbol.Application.functor_ ->
+  Symbol.Application.functor_ step option
+(** [functor_in_body instances functor_] is, for a functor in a module that an
+    application makes, the same one in the body of the functor that is applied:
+
+    {v
+    module outer(elem : Ord) { module inner(other : Ord) { ... } }
+    module a = outer(int_ord);
+    v}
+
+    The two are one declaration, so `a::inner` has the place of `inner`. But
+    only the step from `a::inner` says that `elem` is `int_ord` there. It is
+    [None] for any other functor. *)
+
 val functor_in_code :
-  t list -> Symbol.Application.functor_ -> Symbol.Application.functor_ option
+  t list ->
+  Symbol.Application.functor_ ->
+  Symbol.Application.functor_ step option
 (** [functor_in_code instances functor_] is what the code of one of [instances]
     has for a functor of its module type: the `sorted` of `coll` for
     `c::sorted`, after `module c : Collections = coll;`. It is [None] if none of
@@ -101,7 +148,7 @@ val place_of : t list -> Modules.t -> (Driver.file * Token.t) option
     module b = coll::cell(int_ord);        `b`
     v} *)
 
-val definition_of : Driver.file -> Symbol.t -> Symbol.t option
+val definition_of : Driver.file -> Symbol.t -> Symbol.t step option
 (** [definition_of file symbol] is what [file] defines [symbol] as, for a
     [symbol] of a module that its interface declares by a module type:
 
@@ -118,7 +165,7 @@ val definition_of : Driver.file -> Symbol.t -> Symbol.t option
     makes. It is [None] for any other symbol, and for what [file] does not
     define. *)
 
-val module_definition_of : Driver.file -> Modules.t -> Modules.t option
+val module_definition_of : Driver.file -> Modules.t -> Modules.t step option
 (** [module_definition_of file module_] is the module that [file] defines
     [module_] as, for one that its interface declares by a module type, or one
     inside that: the `counter` of `lib.clm` above for that of `lib.clmi`. *)
@@ -126,11 +173,35 @@ val module_definition_of : Driver.file -> Modules.t -> Modules.t option
 val functor_definition_of :
   Driver.file ->
   Symbol.Application.functor_ ->
-  Symbol.Application.functor_ option
+  Symbol.Application.functor_ step option
 (** [functor_definition_of file functor_] is the functor that [file] defines
     [functor_] as, for one in a module that its interface declares by a module
     type: the `sorted` in the braces for `lib::c::sorted`, with `module c :
     Collections;` in `lib.clmi` and
     [module c { module sorted(e : Ord) { ... } }] in `lib.clm`. It is [None] for
     a functor that the `.clmi` declares itself, which is the same one in [file].
+*)
+
+val given_for : binding -> Symbol.t -> Symbol.t step option
+(** [given_for binding symbol] is what the module that is given has for a
+    [symbol] of the parameter:
+
+    {v
+    module apply(m : Maker, e : Any) { module made = m::make(e); }
+    module a = apply(tools, keys);
+    v}
+
+    For `m` with `tools` it is the `limit` of `tools` for `m::limit`, and what
+    `tools::make` makes for what `m::make` makes. It is [None] if [symbol] is
+    not of that parameter. *)
+
+val module_given_for : binding -> Modules.t -> Modules.t step option
+(** [module_given_for binding module_] is `tools` above for `m`, and for a
+    module inside `m` the one that `tools` has. *)
+
+val functor_given_for :
+  binding ->
+  Symbol.Application.functor_ ->
+  Symbol.Application.functor_ step option
+(** [functor_given_for binding functor_] is `tools::make` above for `m::make`.
 *)
