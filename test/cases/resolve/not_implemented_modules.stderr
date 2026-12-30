@@ -13,44 +13,36 @@ error: functors in a functor are not implemented yet
     ┌─ not_implemented_modules.clm:9:5
   9 │      module inner(q : S) {}
     │      ^^^^^^^^^^^^^^^^^^^^^^ 
-error: a module type for what a functor makes is not implemented yet
-    ┌─ not_implemented_modules.clm:11:1
- 10 │    }
- 11 │ ╭  module typed(p : S) : S {
- 12 │ │      int f() { return 1; }
- 13 │ │  }
-    │ ╰──^ 
- 14 │    module applied = functor(nested);
 error: module switches are not implemented yet
-    ┌─ not_implemented_modules.clm:15:1
- 14 │    module applied = functor(nested);
- 15 │ ╭  module chosen = switch (1) {
- 16 │ │      default: nested;
- 17 │ │  };
+    ┌─ not_implemented_modules.clm:12:1
+ 11 │    module applied = functor(nested);
+ 12 │ ╭  module chosen = switch (1) {
+ 13 │ │      default: nested;
+ 14 │ │  };
     │ ╰───^ 
- 18 │    module failed = #error "no";
+ 15 │    module failed = #error "no";
 error: this macro as a module is not implemented yet
-    ┌─ not_implemented_modules.clm:18:1
- 18 │  module failed = #error "no";
+    ┌─ not_implemented_modules.clm:15:1
+ 15 │  module failed = #error "no";
     │  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ 
 error: generic types are not implemented yet
-    ┌─ not_implemented_modules.clm:19:8
- 19 │  type T<A> = A;
+    ┌─ not_implemented_modules.clm:16:8
+ 16 │  type T<A> = A;
     │         ^ 
 error: abstract type outside of an interface or a module type
-    ┌─ not_implemented_modules.clm:20:1
- 20 │  type U;
+    ┌─ not_implemented_modules.clm:17:1
+ 17 │  type U;
     │  ^^^^^^^ missing a definition
     = help: define it with `type N = T;`
 error: generic functions are not implemented yet
-    ┌─ not_implemented_modules.clm:21:11
- 21 │  void swap<A>(A* a, A* b) {}
+    ┌─ not_implemented_modules.clm:18:11
+ 18 │  void swap<A>(A* a, A* b) {}
     │            ^ 
 error: `static_assert` is not implemented yet
-    ┌─ not_implemented_modules.clm:22:1
- 22 │  static_assert(1);
+    ┌─ not_implemented_modules.clm:19:1
+ 19 │  static_assert(1);
     │  ^^^^^^^^^^^^^^^^^ 
 error: `constexpr` at module level is not implemented yet
-    ┌─ not_implemented_modules.clm:23:1
- 23 │  constexpr int limit = 3;
+    ┌─ not_implemented_modules.clm:20:1
+ 20 │  constexpr int limit = 3;
     │  ^^^^^^^^^ 

@@ -132,6 +132,10 @@ type instance = {
       *)
   arguments : Modules.paired list;
       (** for a module that a functor makes: each parameter with its argument *)
+  inherited_by : Modules.paired list option;
+      (** for what the body of a functor inherits from its module type: that
+          with what the body has, and each module in the one with that in the
+          other *)
   same_bodies : Symbol.Body_id.t Symbol.Body_id.Map.t;
       (** what bodies of the base are found to be in the result *)
   used_at : Source.Span.t;
@@ -304,8 +308,8 @@ and define types ~cyclic symbol = function
 
    [cyclic] is for a type that turns out to be defined as itself. *)
 and substitution types ~cyclic
-    ({ pairs; around; arguments; same_bodies; used_at; within; _ } as instance)
-    : Ty.substitution =
+    ({ pairs; around; arguments; inherited_by; same_bodies; used_at; within; _ }
+     as instance) : Ty.substitution =
   let pairs = pairs @ around in
   let incomplete = Elaborate.incomplete within in
   let of_argument symbol =
@@ -314,9 +318,10 @@ and substitution types ~cyclic
     else Ty.mutable_ Error
   in
   let abstract symbol =
-    match Modules.counterpart pairs symbol with
-    | Some instantiated -> type_of types ~cyclic instantiated
-    | None ->
+    match (Modules.counterpart pairs symbol, inherited_by) with
+    | Some instantiated, None -> type_of types ~cyclic instantiated
+    | Some _, Some body -> defined_by_body types ~cyclic body symbol
+    | None, _ ->
         Modules.counterpart arguments symbol
         |> Option.fold ~none:(Ty.mutable_ (Abstract symbol)) ~some:of_argument
   in
@@ -335,14 +340,33 @@ and substitution types ~cyclic
         body_of_argument types ~cyclic ~incomplete arguments id
         |> Option.value ~default:((real types ~cyclic).body id)
   in
-  let body id =
+  let modules_of_body =
+    List.filter
+      (fun ({ path; _ } : Modules.paired) -> path <> [])
+      (Option.value inherited_by ~default:[])
+  in
+  let same_body id =
     match Symbol.Body_id.Map.find_opt id same_bodies with
+    | Some _ as same -> same
+    | None -> body_of_argument types ~cyclic ~incomplete modules_of_body id
+  in
+  let body id =
+    match same_body id with
     | Some same -> same
     | None ->
         given_body types ~cyclic instance id
         |> Option.fold ~none:(own_instance id) ~some:Fun.id
   in
   { abstract; body }
+
+(* What the [body] of a functor defines the abstract type [symbol] of its module
+   type as. If it does not, or has a function of that name, that is reported, and
+   nothing is said of the type again. *)
+and defined_by_body types ~cyclic body symbol =
+  match Modules.counterpart body symbol with
+  | Some defined when Symbol.Map.mem defined types.progress ->
+      type_of types ~cyclic defined
+  | Some _ | None -> Ty.mutable_ Error
 
 (* The struct that is given for the struct [id], if [id] is of a type that the
    module type defines and something is given for all the same:
@@ -759,12 +783,13 @@ let check_realized (types : types) { type_of; _ } matched =
       |> List.iter (fun (first, _) ->
           ignore (follow ~first ~at ~seen:Symbol.Set.empty first)))
 
-let instance_of ?(given = []) ({ base; result; at } : Modules.instantiated)
-    within =
+let instance_of ?(given = []) ?inherited_by
+    ({ base; result; at } : Modules.instantiated) within =
   {
     pairs = Modules.pair_with base result;
     around = [];
     arguments = [];
+    inherited_by;
     given;
     same_bodies = Symbol.Body_id.Map.empty;
     used_at = at;
@@ -813,15 +838,17 @@ let rec parts (types : types) names elaborate decls =
   let inside = function
     | Decl_module_type decl ->
         of_module_type (Module_type_decl.module_type decl)
-    | Decl_module decl ->
+    | Decl_module decl -> (
         let module_type =
           Module_decl.ascription decl
           |> Option.and_then Module_ascription.module_type
         in
-        of_module_type module_type
-        @ applied types elaborate decl
-        @ ascribed types elaborate decl
-        @ in_functor types names elaborate decl
+        match Modules.written_functor decl names with
+        | Some functor_ -> in_functor types elaborate decl functor_
+        | None ->
+            of_module_type module_type
+            @ applied types elaborate decl
+            @ ascribed types elaborate decl)
     | Decl_fn _ | Decl_var _ | Decl_type _ | Decl_using _ | Decl_static_assert _
     | Decl_macro _ | Decl_attr _ | Decl_error _ ->
         []
@@ -882,6 +909,7 @@ and applied types elaborate decl =
           pairs;
           around = [];
           arguments = List.concat_map paired_argument arguments;
+          inherited_by = None;
           given = [];
           same_bodies = Symbol.Body_id.Map.empty;
           used_at = at;
@@ -890,12 +918,21 @@ and applied types elaborate decl =
       in
       [ Instantiated { instance; bindings = [] }; Applied application ]
 
-and in_functor types names elaborate decl =
-  match Modules.written_functor decl names with
-  | None -> []
-  | Some { owner; parameters; names = seen; decls; functor_id = _ } ->
-      List.concat_map (parameter types elaborate) parameters
-      @ parts types seen (elaborate_inside types seen elaborate owner) decls
+and in_functor types elaborate decl
+    ({
+       owner;
+       parameters;
+       ascription;
+       seen_by_ascription;
+       names;
+       decls;
+       functor_id = _;
+     } :
+      Modules.functor_) =
+  List.concat_map (parameter types elaborate) parameters
+  @ functor_ascription types seen_by_ascription elaborate decl ~body:names
+      ascription
+  @ parts types names (elaborate_inside types names elaborate owner) decls
 
 (* The module type of a parameter sees the parameters before it. *)
 and parameter types elaborate
@@ -906,6 +943,35 @@ and parameter types elaborate
     ~some:(parts_of_module_type types seen elaborate)
     (Functor_param.module_type syntax)
   @ [ Instantiated { instance; bindings = [] } ]
+
+(* For `module cell(elem : Ord) : CellOf<Key = elem::Key> { ... }`, there are two
+   instances of the module type: what the body inherits, and what a user of the
+   functor sees, which is compared with the [body]. *)
+and functor_ascription types names elaborate decl ~body ascription =
+  let elaborate = elaborate_inside types names elaborate (Parameter []) in
+  let of_module_type =
+    Module_decl.ascription decl
+    |> Option.and_then Module_ascription.module_type
+    |> Option.fold ~none:[] ~some:(parts_of_module_type types names elaborate)
+  in
+  let instantiated ?inherited_by base result at =
+    let instance = instance_of ?inherited_by { base; result; at } elaborate in
+    Instantiated { instance; bindings = [] }
+  in
+  match (ascription : Modules.functor_ascription option) with
+  | None -> of_module_type
+  | Some { base; inherited; result; at } ->
+      let inherited_by = Modules.pair_with base body in
+      let visible =
+        Option.fold ~none:[]
+          ~some:(fun result ->
+            [
+              instantiated base result at;
+              Matched { result; implementation = body; at };
+            ])
+          result
+      in
+      of_module_type @ (instantiated ~inherited_by base inherited at :: visible)
 
 let add_definitions (types : types) { names; elaborate; decls } =
   decls

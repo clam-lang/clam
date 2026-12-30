@@ -1,0 +1,43 @@
+module int_ord = #include "int_ord";
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+module reverse(elem : Ord) : Ord<Key = elem::Key> {
+    type Key = elem::Key;
+    int calls = 0;
+    int compare(Key a, Key b) {
+        calls++;
+        return elem::compare(b, a);
+    }
+}
+module type Pair {
+    type Key;
+    type Both = struct { Key* low; Key* high; };
+    Both sorted(Key* a, Key* b);
+}
+module pair(elem : Ord) : Pair<Key = elem::Key> {
+    type Key = elem::Key;
+    Both make(Key* a, Key* b) { return (Both){ a, b }; }
+    Both sorted(Key* a, Key* b) {
+        if (elem::compare(*a, *b) <= 0) return make(a, b);
+        return make(b, a);
+    }
+}
+module back = reverse(int_ord);
+module twice = reverse(back);
+module up = pair(twice);
+module down = pair(back);
+module s : Ord<Key = int> = back;
+module down_again = pair(s);
+int main() {
+    int three = 3;
+    int five = 5;
+    up::Both a = up::sorted(&five, &three);
+    down::Both b = down::sorted(&three, &five);
+    down_again::Both c = down_again::sorted(&three, &five);
+    if (*a.low != 3 || *a.high != 5) return 1;
+    if (*b.low != 5 || *b.high != 3) return 2;
+    if (*c.low != 5 || *c.high != 3) return 3;
+    return 0;
+}

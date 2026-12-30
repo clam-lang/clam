@@ -1,0 +1,21 @@
+module type Ord { type Key; }
+
+module type S {
+    type A;
+    type B = A*;
+    type P = struct { A* a; };
+}
+
+module itself(elem : Ord) : S {
+    type A = B;
+}
+
+module fine(elem : Ord) : S {
+    type A = P;
+    bool same(P* p) { return p.a == p; }
+}
+
+module holds(elem : Ord) : S {
+    type A = struct { P p; };
+    A* first(P* p) { return p.a; }
+}

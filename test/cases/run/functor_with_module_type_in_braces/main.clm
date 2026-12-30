@@ -1,0 +1,26 @@
+module types = #include "types";
+module int_ord = #include "int_ord";
+module cell(elem : types::Ord) : types::CellOf {
+    type Cell = struct { elem::Key*? key; };
+    int size(Cell* item) { return item.key ? 1 : 0; }
+    int count(Pair* pair) { return size(pair.first) + size(pair.second); }
+}
+module braces(elem : types::Ord) : {
+    type Key = elem::Key;
+    Key* same(Key* a);
+} {
+    Key* other(Key* a) { return a; }
+    Key* same(Key* a) { return other(a); }
+}
+module included(elem : types::Ord) : types::CellOf {
+    type Cell = int;
+    int count(Pair* pair) { return *pair.first; }
+}
+module a = cell(int_ord);
+module b = braces(int_ord);
+module c = included(int_ord);
+int main() {
+    int n = 0;
+    n = *b::same(&n);
+    return n;
+}

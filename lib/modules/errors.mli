@@ -135,9 +135,14 @@ val extern_with_initializer : Source.Span.t -> Diagnostic.t
 
 (** {1 The interface and its file} *)
 
-val supplied_by_interface : string -> Source.Span.t -> Diagnostic.t
-(** [supplied_by_interface name span] is for [name] at [span] in the `.clm`,
-    when the `.clmi` has defined it.
+(** What has the names that a file or the body of a functor has to define: the
+    `.clmi`, or the `CellOf` of `module cell(elem : Ord) : CellOf`. *)
+type declared_by = Interface | Module_type_of_functor
+
+val already_defined :
+  declared_by:declared_by -> string -> Source.Span.t -> Diagnostic.t
+(** [already_defined ~declared_by name span] is for [name] at [span], when
+    [declared_by] has defined it.
 
     {v
     // main.clmi
@@ -149,9 +154,13 @@ val supplied_by_interface : string -> Source.Span.t -> Diagnostic.t
     v} *)
 
 val kind_differs :
-  string -> Source.Span.t -> interface_kind:entity_kind -> Diagnostic.t
-(** [kind_differs name span ~interface_kind] is for [name] at [span] in the
-    `.clm`, when it is an [interface_kind] in the `.clmi`.
+  declared_by:declared_by ->
+  string ->
+  Source.Span.t ->
+  declared_kind:entity_kind ->
+  Diagnostic.t
+(** [kind_differs ~declared_by name span ~declared_kind] is for [name] at
+    [span], when it is a [declared_kind] in [declared_by].
 
     {v
     // main.clmi

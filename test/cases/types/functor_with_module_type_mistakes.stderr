@@ -1,0 +1,60 @@
+error: module does not have everything that its module type declares
+    ┌─ functor_with_module_type_mistakes.clm:11:29
+ 11 │  module misses(elem : Ord) : S {
+    │                              ^ missing `Key`, `count`, `two`
+error: `two` is a function in the module type
+    ┌─ functor_with_module_type_mistakes.clm:18:34
+ 18 │  module other_kinds(elem : Ord) : S {
+    │                                   ^ `two` is a variable here
+error: `one` is a function in the module type
+    ┌─ functor_with_module_type_mistakes.clm:18:34
+ 18 │  module other_kinds(elem : Ord) : S {
+    │                                   ^ `one` is a type here
+error: `count` is a variable in the module type
+    ┌─ functor_with_module_type_mistakes.clm:18:34
+ 18 │  module other_kinds(elem : Ord) : S {
+    │                                   ^ `count` is a function here
+error: `Key` is a type in the module type
+    ┌─ functor_with_module_type_mistakes.clm:18:34
+ 18 │  module other_kinds(elem : Ord) : S {
+    │                                   ^ `Key` is a function here
+error: `count` does not have the type that the module type gives it
+    ┌─ functor_with_module_type_mistakes.clm:25:34
+ 25 │  module other_types(elem : Ord) : S {
+    │                                   ^ expected `int`, found `long`
+error: `one` does not have the type that the module type gives it
+    ┌─ functor_with_module_type_mistakes.clm:25:34
+ 25 │  module other_types(elem : Ord) : S {
+    │                                   ^ expected `int(Pair*)`, found `long(Pair*)`
+error: `two` does not have the type that the module type gives it
+    ┌─ functor_with_module_type_mistakes.clm:25:34
+ 25 │  module other_types(elem : Ord) : S {
+    │                                   ^ expected `int(Key*)`, found `int(int*)`
+error: module does not have everything that its module type declares
+    ┌─ functor_with_module_type_mistakes.clm:32:36
+ 32 │  module given_missing(elem : Ord) : S<Key = elem::Key> {
+    │                                     ^^^^^^^^^^^^^^^^^^ missing `Key`
+error: `Key` does not have the type that the module type gives it
+    ┌─ functor_with_module_type_mistakes.clm:38:34
+ 38 │  module given_wrong(elem : Ord) : S<Key = elem::Key> {
+    │                                   ^^^^^^^^^^^^^^^^^^ expected `Key`, found `int`
+error: `two` does not have the type that the module type gives it
+    ┌─ functor_with_module_type_mistakes.clm:38:34
+ 38 │  module given_wrong(elem : Ord) : S<Key = elem::Key> {
+    │                                   ^^^^^^^^^^^^^^^^^^ expected `int(Key*)`, found `int(int*)`
+error: the name `Key` is declared multiple times
+    ┌─ functor_with_module_type_mistakes.clm:47:10
+ 46 │      type Key = int;
+    │           --- previous declaration of `Key` here
+ 47 │      type Key = long;
+    │           ^^^ `Key` redeclared here
+error: the name `two` is declared multiple times
+    ┌─ functor_with_module_type_mistakes.clm:51:9
+ 50 │      int two(Key* key) { return 2; }
+    │          --- previous declaration of `two` here
+ 51 │      int two(Key* key) { return 3; }
+    │          ^^^ `two` redeclared here
+error: cannot find module type `Unknown` in this scope
+    ┌─ functor_with_module_type_mistakes.clm:54:30
+ 54 │  module nothing(elem : Ord) : Unknown {
+    │                               ^^^^^^^ not found in this scope

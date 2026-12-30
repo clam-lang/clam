@@ -1,0 +1,26 @@
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = coll::cell(int_ord);
+module b = coll::cell(int_ord);
+module l = coll::cell(long_ord);
+
+int main() {
+    int five = 5;
+    a::Cell* first = a::only();
+    b::Cell* other = first;
+    a::put(first, &five);
+    if (!b::holds(other, 5)) return 1;
+    a::Pair pair = { &five, first };
+    b::Pair* same = &pair;
+    if (!b::both(same)) return 2;
+    if (b::both(same)) return 3;
+    if (!a::both(same)) return 4;
+    long six = 6L;
+    l::put(l::only(), &six);
+    if (!l::holds(l::only(), 6L)) return 5;
+    a::limit = 0;
+    if (a::holds(first, 5)) return 6;
+    if (b::holds(b::only(), 5)) return 7;
+    return 0;
+}

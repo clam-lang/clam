@@ -1,0 +1,11 @@
+module type Ord { type Key; }
+
+module type S { extern int abs(int a); }
+
+module declares(elem : Ord) : S {
+    extern int abs(int a);
+}
+
+module defines(elem : Ord) : S {
+    int abs(int a) { return a; }
+}

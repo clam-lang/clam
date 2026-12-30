@@ -13,7 +13,8 @@
 (** Where the module already has a name, of its own. *)
 type earlier =
   | Declared_at of Source.Span.t  (** in this file *)
-  | In_interface  (** in the `.clmi`, which has been read before *)
+  | Declared_in of Errors.declared_by
+      (** in what has been read before, such as the `.clmi` *)
 
 type taken = {
   entity : string -> earlier option;

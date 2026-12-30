@@ -1,0 +1,2 @@
+module withitf = #include "withitf";
+int main() { return withitf::total() - 3; }

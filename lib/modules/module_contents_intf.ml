@@ -89,6 +89,9 @@ module Representation = struct
             `.clm` is read, those that it does not define, or not rightly, which
             is reported. *)
     module_types : t entry Names.t;
+    given_types : String.Set.t;
+        (** `Key` for `S<Key = int>`: a body with this module type defines it
+            all the same *)
     tags : tag Names.t;
     unusable_macros : unusable_macro Names.t;
     used : used;  (** by its own file, and not seen by other modules *)
@@ -105,9 +108,14 @@ module Representation = struct
   (** Which bodies of structs and enums are its own, which [has_body] asks. *)
   and bodies =
     | Of_file  (** a file: all that have the id of the module *)
-    | Written_in of { origin : Symbol.Body_id.origin; span : Source.Span.t }
+    | Written_in of {
+        origin : Symbol.Body_id.origin;
+        span : Source.Span.t;
+        inherited : Symbol.Instance_id.t option;
+      }
         (** a module type that is written, or the body of a functor: those that
-            start in its span *)
+            start in its span. A functor with a module type also has those that
+            its body inherits, which are of the instance [inherited]. *)
     | Instance of {
         instance : Symbol.Instance_id.t;
         owner : Symbol.Owner.t;
@@ -134,6 +142,7 @@ module Representation = struct
     functor_ : Symbol.Application.functor_;
     takes : taken list;
     makes : t;
+    ascribed_body : t option;
   }
 
   and taken = Module_of of { base : t; result : t } | Reported
@@ -158,17 +167,29 @@ module Representation = struct
         functor_id : Symbol.Application.functor_;
         parameters : t;
         contents : t;
+        ascription : functor_ascription option;
       }
         (** a functor: [parameters] has a module for each, and [contents] is
             what the body declares *)
     | Applied_functor of {
         arguments : argument list;
-        contents : t;  (** that of the functor *)
+        contents : t;  (** what the functor makes *)
         result : t;
+        hidden : paired option;
+            (** all that the body declares, with what it is here, if the functor
+                has a module type *)
         at : Source.Span.t;
       }  (** `cell(int_ord)` *)
 
+  and functor_ascription = {
+    base : t;
+    inherited : t;
+    result : t option;
+    at : Source.Span.t;
+  }
+
   and argument = { parameter : t; given : t; at : Source.Span.t }
+  and paired = { path : string list; declared : t; other : t }
 
   and used = {
     named_entities : entity named Names.t;
@@ -180,7 +201,6 @@ module Representation = struct
   and opened = { path : string; contents : t option }
   (** [contents] is [None] when the module has been reported. *)
 
-  type paired = { path : string list; declared : t; other : t }
   type instantiated = { base : t; result : t; at : Source.Span.t }
 
   type module_with_type =
@@ -199,6 +219,7 @@ module Representation = struct
     application_id : Symbol.Application.t;
     arguments : argument list;
     result : t;
+    made : paired;
     pairs : paired list;
     named_parameters : paired list;
     at : Source.Span.t;
@@ -214,6 +235,8 @@ module Representation = struct
     functor_id : Symbol.Application.functor_;
     owner : Symbol.Owner.t;
     parameters : parameter list;
+    ascription : functor_ascription option;
+    seen_by_ascription : t;
     names : t;
     decls : Ast.decl list;
   }
@@ -242,7 +265,11 @@ module type Reading = sig
   and applicable = {
     functor_ : Symbol.Application.functor_;  (** which one it is *)
     takes : taken list;  (** one for each parameter, in order *)
-    makes : t;  (** what the body declares *)
+    makes : t;
+        (** what an application of it declares: what its module type lists, or
+            else all that its body declares *)
+    ascribed_body : t option;
+        (** all that the body declares, if the functor has a module type *)
   }
   (** What another file has to know of a functor to apply it. *)
 
@@ -295,10 +322,26 @@ module type Reading = sig
   }
   (** A parameter of a functor. *)
 
+  type functor_ascription = {
+    base : t;  (** `CellOf<Key = elem::Key>` *)
+    inherited : t;
+        (** the instance of [base] for the body. The body has the types,
+            constants, modules and module types of it that [base] defines. *)
+    result : t option;
+        (** the instance of [base] that users of the functor see. It is [None]
+            if the body has not all that [base] lists, which is reported. *)
+    at : Source.Span.t;  (** where the module type is written *)
+  }
+  (** The module type of `module cell(elem : Ord) : CellOf<Key = elem::Key>`. *)
+
   type functor_ = {
     functor_id : Symbol.Application.functor_;  (** which one it is *)
     owner : Symbol.Owner.t;  (** of what the body declares *)
     parameters : parameter list;  (** without those that were reported *)
+    ascription : functor_ascription option;
+    seen_by_ascription : t;
+        (** the names that its module type sees: the parameters, and around them
+            the file *)
     names : t;  (** that the body sees *)
     decls : Ast.decl list;  (** of the body *)
   }
@@ -326,10 +369,13 @@ module type Reading = sig
     application_id : Symbol.Application.t;  (** which types it makes *)
     arguments : argument list;  (** one for each parameter, in order *)
     result : t;  (** the module that is made *)
+    made : paired;
+        (** what the body of the functor declares, with what it is here. If the
+            functor has no module type, that is [result]. *)
     pairs : paired list;
-        (** what the body of the functor declares with [result], and each module
-            in the body that has a module type with the one that [result] has
-            for it *)
+        (** [made], and each module in the body that has a module type with the
+            one that the application has for it. If the functor has a module
+            type, it is also paired with [result]. *)
     named_parameters : paired list;
         (** each `module inner = elem;` in the body with the one that [result]
             has for it. They are not in [pairs], as their names are those of the
@@ -515,6 +561,7 @@ module type S = sig
        and type module_with_type := module_with_type
        and type defined_module := defined_module
        and type parameter := parameter
+       and type functor_ascription := functor_ascription
        and type functor_ := functor_
        and type paired := paired
        and type argument := argument

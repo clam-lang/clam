@@ -1,0 +1,36 @@
+error: `Pair` is already defined by the module type of the functor
+    ┌─ functor_with_module_type_defined_again.clm:12:10
+ 12 │      type Pair = struct { int a; };
+    │           ^^^^ defined again here
+error: `Level` is already defined by the module type of the functor
+    ┌─ functor_with_module_type_defined_again.clm:13:10
+ 13 │      type Level = enum { LOW };
+    │           ^^^^^ defined again here
+error: `LOW` is already defined by the module type of the functor
+    ┌─ functor_with_module_type_defined_again.clm:13:25
+ 13 │      type Level = enum { LOW };
+    │                          ^^^ defined again here
+error: `M` is already defined by the module type of the functor
+    ┌─ functor_with_module_type_defined_again.clm:14:17
+ 14 │      module type M { int f(); }
+    │                  ^ defined again here
+error: `same` is already defined by the module type of the functor
+    ┌─ functor_with_module_type_defined_again.clm:16:12
+ 16 │      module same = elem;
+    │             ^^^^ defined again here
+error: `Pair` is declared as a type in the module type of the functor
+    ┌─ functor_with_module_type_defined_again.clm:20:9
+ 20 │      int Pair() { return 1; }
+    │          ^^^^ expected a type
+error: `LOW` is declared as a constant in the module type of the functor
+    ┌─ functor_with_module_type_defined_again.clm:21:9
+ 21 │      int LOW = 1;
+    │          ^^^ expected a constant
+error: module does not have everything that its module type declares
+    ┌─ functor_with_module_type_defined_again.clm:25:32
+ 25 │  module undefined(elem : Ord) : S {}
+    │                                 ^ missing `order`
+error: module does not have everything that its module type declares
+    ┌─ functor_with_module_type_defined_again.clm:28:24
+ 28 │      module order : S = elem;
+    │                         ^^^^ missing `LOW`, `Level`, `Pair`, `order`, `same`, `M`

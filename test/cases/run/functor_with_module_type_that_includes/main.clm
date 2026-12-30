@@ -1,0 +1,13 @@
+module type Ord { type Key; }
+module cell(elem : Ord) : {
+    module numbers = #include "int_ord";
+    numbers::Key f(elem::Key* k);
+} {
+    int f(elem::Key* k) { return numbers::compare(3, 1); }
+}
+module int_ord = #include "int_ord";
+module a = cell(int_ord);
+int main() {
+    int k = 1;
+    return a::f(&k) - 2;
+}

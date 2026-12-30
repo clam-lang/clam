@@ -1,0 +1,16 @@
+module int_ord = #include "int_ord";
+module type Ord { type Key; }
+module type S {
+    type Key;
+    type Pair = struct { Key* first; };
+    int f(Pair* p);
+    int g();
+}
+module cell(elem : Ord) : S {
+    int f(Pair* p) {
+        auto k = *p.first;
+        return 1;
+    }
+}
+module a = cell(int_ord);
+int main() { return a::f() + a::nope(); }

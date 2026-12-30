@@ -1,0 +1,13 @@
+module int_ord = #include "int_ord";
+module type Ord { type Key; }
+module type S {
+    type T;
+    int f();
+}
+module cell(elem : Ord) : S {
+    type T = struct { elem::Key*? k; };
+    int g() { return 3; }
+    int f() { return g(); }
+}
+module a = cell(int_ord);
+int total() { return a::f(); }

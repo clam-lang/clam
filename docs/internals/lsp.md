@@ -100,7 +100,7 @@ In `module shape = #include "shape";` every word stands for the module. In `modu
 
 `Instances` exists for a module that has a module type, as `s` in `module s : Ord = a;` or a parameter of a functor. Its names have symbols of their own, which no declaration has. So `s` goes to where `s` is written, and `s::Key` to the `Key` of `Ord`.
 
-What a functor makes is one too. After `module a = cell(int_ord);`, `a::holds` goes to the `holds` in the body of `cell`. That can be in another file, so the instances of all files that were read are looked at.
+What a functor makes is one too. After `module a = cell(int_ord);`, `a::holds` goes to the `holds` in the body of `cell`. That can be in another file, so the instances of all files that were read are looked at. If `cell` has a module type, `a::holds` goes to the `holds` in there, as for any module with one.
 
 ## Going to a declaration or a definition
 

@@ -1,0 +1,46 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    type Pair = struct { Key* first; Cell* second; };
+    int limit;
+    Cell* only();
+    void put(Cell* c, Key* k);
+    bool holds(Cell* c, Key k);
+    bool both(Pair* pair);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key> {
+    type Key = elem::Key;
+    type Cell = struct { Key*? key; int count; };
+    Cell the_only = {};
+    int checks = 0;
+    int limit = 2;
+
+    Cell* only() { return &the_only; }
+
+    void put(Cell* c, Key* k) {
+        c.key = k;
+        c.count++;
+    }
+
+    bool same(Key a, Key b) {
+        checks++;
+        return elem::compare(a, b) == 0;
+    }
+
+    bool holds(Cell* c, Key k) {
+        Key*? key = c.key;
+        if (key) return same(*key, k) && checks <= limit;
+        return false;
+    }
+
+    bool both(Pair* pair) {
+        Pair own = *pair;
+        return holds(own.second, *own.first);
+    }
+}

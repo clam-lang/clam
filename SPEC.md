@@ -927,7 +927,7 @@ In a module type:
 - `f(a)` applies the functor. `a` is checked against `S`, and must provide a complete type for each type that `S` declares abstract. That type must have nothing `const` in it by value, such as a `const` member of a struct, as the body can assign to it. The result is a module of its own for each application, with its own functions and variables.
 - A functor must not be applied in its own body, directly or through the bodies of other functors.
 - Applying one functor to the same arguments gives the same types (section 2). Two arguments are the same if they are the same module, which an alias also names. A module with a module type, `module m : S = a;`, is another module than `a`, and each application is another module than any other.
-- A functor may have a *module-ascription*, which is the module type of every application. The functor's parameters are in scope in it: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`.
+- A functor may have a *module-ascription*, which is the module type of every application. The functor's parameters are in scope in it: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key> { ... }`. The body is checked against it, whether or not the functor is applied. As the body declares nothing `extern`, neither can the *module-ascription*.
 - In a module type, and so in a `.clmi`, a functor is declared without its body and must have a *module-ascription*: `module sorted_set(elem : Ord) : SetOf<Key = elem::Key>;`. The module defines it. The definition may leave the ascription out, in which case it is the one declared; if it is written, it must be the same module type.
 - The body of a functor must be available wherever it is applied, as source or in a compiled form.
 

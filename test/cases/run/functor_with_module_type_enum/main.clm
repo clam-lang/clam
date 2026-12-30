@@ -1,0 +1,20 @@
+module type Ord { type Key; }
+module type S {
+    type Level = enum { LOW, HIGH };
+    Level level();
+}
+module cell(elem : Ord) : S {
+    Level level() { return HIGH; }
+}
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = cell(int_ord);
+module b = cell(int_ord);
+module c = cell(long_ord);
+module s : S = a;
+int main() {
+    if (a::level() != b::HIGH) return 1;
+    if (c::level() != c::HIGH) return 2;
+    if (s::level() != s::HIGH) return 3;
+    return 0;
+}

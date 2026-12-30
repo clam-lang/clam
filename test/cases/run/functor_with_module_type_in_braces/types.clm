@@ -1,0 +1,10 @@
+module type Ord { type Key; }
+module type CellOf {
+    type Cell;
+    module type Sized {
+        type Item;
+        int size(Item* item);
+    }
+    type Pair = struct { Cell* first; Cell* second; };
+    int count(Pair* pair);
+}

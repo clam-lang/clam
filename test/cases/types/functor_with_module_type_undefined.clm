@@ -1,0 +1,104 @@
+module type Ord { type Key; }
+
+type Key = int;
+int length(int a) { return a; }
+int limit = 1;
+
+module type Types {
+    type T;
+    type U;
+    type Pair = struct { T* first; U* second; };
+    type Either = enum union {
+        T* Left;
+        U* Right;
+    };
+    type Change = T*(T*);
+    int both(Pair* pair, Either* either);
+    void change(T* t, U* u, Change* change);
+}
+
+module without_definition(elem : Ord) : Types {
+    type T;
+    type U;
+    int both(Pair* pair, Either* either) { return 1; }
+    void change(T* t, U* u, Change* change) {
+        T copy = *t;
+        Pair pair = { change(t), u };
+    }
+}
+
+module one_of_two(elem : Ord) : Types {
+    type T = U*;
+    type U;
+    int both(Pair* pair, Either* either) { return 1; }
+    void change(T* t, U* u, Change* change) {}
+}
+
+module no_module_type(elem : Ord) {
+    type T;
+    type Pair = struct { T* first; T second; };
+    T first(Pair* pair) { return *pair.first; }
+}
+
+module type Modules {
+    type Key;
+    module order : Ord;
+    module same = order;
+    type Pair = struct { order::Key* first; Key* second; };
+    int check(order::Key* a, Key* b, Pair* pair);
+}
+
+module parameter(order : Ord) : Modules<Key = order::Key> {
+    type Key = order::Key;
+}
+
+module two_parameters(order : Ord, elem : Ord<Key = order::Key>) : Modules<
+    Key = elem::Key
+> {
+    type Key = order::Key;
+    module type More = Ord<Key = order::Key>;
+    int check(same::Key* a, order::Key* b, Pair* pair) {
+        pair.first = b;
+        return 1;
+    }
+}
+
+module type Keyed {
+    type Key;
+    type Pair = struct { Key* first; };
+    void set(Pair* pair, Key* key);
+    int length(Key* key);
+    Key* limit();
+}
+
+module name_of_the_file(elem : Ord) : Keyed {
+    void set(Pair* pair, Key* key) {
+        pair.first = key;
+        Key* other = limit();
+        int n = length(key);
+    }
+}
+
+module type Compared {
+    type Key;
+    int compare(Key* a, Key* b);
+}
+
+module type Ordered {
+    type Key;
+    module order : Compared;
+    module same = order;
+    int check(order::Key* a, Key* b);
+}
+
+module no_such_order(order : Ord) : Ordered<Key = order::Key> {
+    module order = no_such_module;
+    type Key = order::Key;
+    int check(same::Key* a, Key* b) { return 1; }
+}
+
+module incomplete_order(order : Ord) : Ordered<Key = order::Key> {
+    module order = order;
+    type Key = order::Key;
+    int check(same::Key* a, Key* b) { return 1; }
+}

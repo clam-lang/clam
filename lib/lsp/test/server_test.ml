@@ -408,6 +408,82 @@ int f(b::Cell* c, b::own::Key* k) { return b::next(c) + c.key; }
     next(c) -> main.clm:9:9-9:13
     |}]
 
+let%expect_test "in a functor with a module type, and in what it makes" =
+  let files =
+    [
+      ( "main.clm",
+        {|module type Ord {
+    type Key;
+}
+
+module type CellOf {
+    type Key;
+    type Cell;
+    type Pair = struct { Cell* a; };
+
+    module order : Ord;
+
+    Cell* first(Pair* pair);
+}
+
+module cell(elem : Ord) : CellOf<Key = elem::Key> {
+    type Key = elem::Key;
+    type Cell = struct { Key*? key; };
+
+    module order = elem;
+
+    Cell* chosen(Pair* two) { return two.a; }
+
+    Cell* first(Pair* pair) { return chosen(pair); }
+}
+
+module int_ord = #include "int_ord";
+module b = cell(int_ord);
+
+b::Cell* f(b::Pair* pair, b::order::Key* k) { return b::first(pair); }
+|}
+      );
+      ("int_ord.clm", "type Key = int;\n");
+    ]
+  in
+  let places =
+    [
+      place "main.clm" "elem::Key>";
+      place "main.clm" "Key> {";
+      place "main.clm" "Pair* two";
+      place "main.clm" "Cell* f(b";
+      place "main.clm" "Pair* pair, b";
+      place "main.clm" "order::Key* k";
+      place "main.clm" "Key* k)";
+      place "main.clm" "first(pair)";
+    ]
+  in
+  hover files places;
+  definition files places;
+  [%expect
+    {|
+    elem::Key> -> module elem
+    Key> { -> type Key;
+    Pair* two -> type Pair = struct {
+        Cell* a;
+    };
+    Cell* f(b -> type Cell;
+    Pair* pair, b -> type Pair = struct {
+        Cell* a;
+    };
+    order::Key* k -> module b::order
+    Key* k) -> type Key;
+    first(pair) -> Cell* first(Pair*)
+    elem::Key> -> main.clm:15:13-15:17
+    Key> { -> main.clm:2:10-2:13
+    Pair* two -> main.clm:8:10-8:14
+    Cell* f(b -> main.clm:7:10-7:14
+    Pair* pair, b -> main.clm:8:10-8:14
+    order::Key* k -> main.clm:10:12-10:17
+    Key* k) -> main.clm:2:10-2:13
+    first(pair) -> main.clm:12:11-12:16
+    |}]
+
 let%expect_test "in what the functor of another file makes" =
   let files =
     [
