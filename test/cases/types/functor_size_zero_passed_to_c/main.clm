@@ -1,0 +1,15 @@
+module type Any { type Key; }
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+    type Visit = void(elem::Key key)*;
+}
+
+module empty = #include "empty";
+module number = #include "number";
+module a = cell(empty);
+module b = cell(number);
+
+extern void cell_of_empty(a::Cell cell);
+extern void visit_empty(a::Visit visit);
+extern void fine(b::Cell cell, b::Visit visit);

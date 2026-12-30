@@ -4,6 +4,7 @@ type Hidden = other::Hidden;
 type Handle = int[4];
 type Count = int;
 type Element = int[2];
+type Empty = struct {};
 
 module s = other;
 
