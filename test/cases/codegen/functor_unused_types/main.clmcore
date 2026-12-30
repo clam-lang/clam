@@ -1,0 +1,17 @@
+// main.clmcore
+import int a::first(int);
+
+int main() {
+  int %0 = a::first(1);
+  int %1 = %0 - 1;
+  return %1;
+}
+
+// main.functors.clmcore
+type Used = struct { int; };
+
+int a::first(int n) {
+  Used used;
+  used = (Used){n};
+  return used.n;
+}

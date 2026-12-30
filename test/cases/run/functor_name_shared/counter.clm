@@ -1,0 +1,3 @@
+int count = 100;
+
+int next() { return count++; }

@@ -1,0 +1,14 @@
+module type Any {
+    type Key;
+    int number(Key key);
+}
+
+module pair(elem : Any) {
+    type Key = struct { elem::Key first; elem::Key second; };
+
+    Key swapped(Key key) { return { key.second, key.first }; }
+
+    int number(Key key) {
+        return 10 * elem::number(key.first) + elem::number(key.second);
+    }
+}

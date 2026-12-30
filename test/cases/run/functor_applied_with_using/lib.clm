@@ -1,0 +1,13 @@
+module type Step { int step(); }
+
+module counter(by : Step) {
+    type Count = struct { int n; };
+    int total = 0;
+
+    int next() {
+        total += by::step();
+        return total;
+    }
+
+    Count up() { return { next() }; }
+}

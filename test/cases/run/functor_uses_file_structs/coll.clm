@@ -1,0 +1,49 @@
+module types = #include "types";
+module h = #include "h.h";
+
+module type Any {
+    type Key;
+    int number(Key key);
+}
+
+module uses(elem : Any) {
+    type Choice = enum union {
+        void none;
+        types::InCase in_case;
+    };
+    types::InSlice[] in_slice = { { 41 } };
+    types::InArray[2] in_array = { { 1 }, { 2 } };
+    types::Pointed*? pointed = nullptr;
+    int(types::Passed)* in_function = types::take;
+    Choice choice = { .in_case = { 30 } };
+
+    int all(elem::Key key, void* raw) {
+        types::Cast* cast = (types::Cast*)raw;
+        types::Outer outer = { { { 5 } } };
+        types::Flags flags = { 3, 2 };
+        types::Number number = { .whole = 7 };
+        h::Bits bits = { 5, -3 };
+        h::Outer c_outer = { { 9 } };
+        h::Packed packed = { 'a', 2 };
+        int from_case = 0;
+        switch (choice) {
+            case .none: break;
+            case .in_case(found): from_case = found.n;
+        }
+        return in_slice[0].n
+            + in_array[1].n
+            + cast.n
+            + ((types::Literal){ 6 }).n
+            + outer.middle.inner.n
+            + (int)flags.mode
+            + flags.level
+            + number.whole
+            + (int)bits.a
+            + bits.b
+            + c_outer.inner.n
+            + h::sum(packed)
+            + from_case
+            + (pointed == nullptr ? 1 : 0)
+            + in_function({ elem::number(key) });
+    }
+}

@@ -1,0 +1,34 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module store(elem : Ord) {
+    type Key = elem::Key;
+    type Entry = struct { Key key; Key* itself; };
+    type Store = enum union {
+        void none;
+        Entry some;
+    };
+    Store store = { .none = {} };
+
+    Entry*? kept() {
+        switch (store) {
+            case .none: return nullptr;
+            case .some(*entry): return entry;
+        }
+    }
+
+    Entry* keep(Key key) {
+        store = { .some = { key, &key } };
+        Entry* entry = kept()!;
+        entry.itself = &entry.key;
+        return entry;
+    }
+
+    int rank(Entry* entry, Key key) {
+        return elem::compare(*entry.itself, key);
+    }
+
+    int compare(Key a, Key b) { return elem::compare(b, a); }
+}

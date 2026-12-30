@@ -1,0 +1,7 @@
+// The C of the application has the structs that its code uses, and not those of
+// `types` that only another functor has.
+module lib = #include "lib";
+module ints = #include "ints";
+module a = lib::uses(ints);
+
+int main() { return a::first(1) - 1; }

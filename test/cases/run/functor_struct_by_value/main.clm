@@ -1,0 +1,32 @@
+// The struct of an application is passed, returned, put in arrays and slices,
+// and held by the struct of an application of an application.
+module lib = #include "lib";
+module ints = #include "ints";
+module a = lib::pair(ints);
+module b = lib::pair(a);
+
+a::Key[2] all = { { 1, 2 }, { 3, 4 } };
+
+int sum(a::Key[] keys) {
+    int sum = 0;
+    for (size_t i = 0; i < keys.len; i++) {
+        sum += a::number(a::swapped(keys[i]));
+    }
+    return sum;
+}
+
+int main() {
+    if (sum({ all[0], all[1], { 5, 6 } }) != 21 + 43 + 65) {
+        return 1;
+    }
+    b::Key key = { all[0], all[1] };
+    b::Key swapped = b::swapped(key);
+    if (swapped.first.first != 3 || swapped.second.second != 2) {
+        return 2;
+    }
+    key.first = a::swapped(key.first);
+    if (key.first.first != 2 || all[0].first != 1) {
+        return 3;
+    }
+    return b::number(swapped) - (10 * 34 + 12);
+}

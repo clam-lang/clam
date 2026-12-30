@@ -1,0 +1,32 @@
+// Each application has a function of its own, so the addresses differ. What the
+// argument has is one function, by each name for it.
+module ints = #include "ints";
+
+module type Any { int next(int n); }
+
+module keep(elem : Any) {
+    module inner = elem;
+
+    int same(int n) { return n; }
+
+    bool is_own(int(int)* f) { return f == same; }
+
+    bool is_next(int(int)* f) { return f == elem::next && f == inner::next; }
+}
+
+module a = keep(ints);
+module b = keep(ints);
+module c = a;
+
+int main() {
+    if (a::same == b::same || a::same != c::same) {
+        return 1;
+    }
+    if (!a::is_own(a::same) || a::is_own(b::same) || !a::is_own(c::same)) {
+        return 2;
+    }
+    if (a::inner::next != b::inner::next || a::inner::next != ints::next) {
+        return 3;
+    }
+    return a::is_next(ints::next) && b::is_next(a::inner::next) ? 0 : 4;
+}

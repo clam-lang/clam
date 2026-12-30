@@ -1,0 +1,2 @@
+type Used = struct { int n; };
+type Unused = struct { long n; };

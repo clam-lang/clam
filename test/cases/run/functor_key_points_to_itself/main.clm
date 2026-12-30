@@ -1,0 +1,27 @@
+// The struct of the application holds a pointer to a part of itself, and it is
+// stored in an enum union of the application.
+module store = #include "store";
+module ints = #include "ints";
+module color = #include "color.h";
+module a = store::store(ints);
+module sealed : store::Ord<Key = int> = a;
+module b = store::store(sealed);
+module c = store::store(color);
+
+int main() {
+    if (a::kept() != nullptr) {
+        return 1;
+    }
+    a::Entry* entry = a::keep(7);
+    if (*entry.itself != 7 || entry.itself != &entry.key) {
+        return 2;
+    }
+    entry.key = 9;
+    if (*a::kept()!.itself != 9 || a::rank(entry, 5) != 4) {
+        return 3;
+    }
+    if (b::rank(b::keep(7), 5) != -2) {
+        return 4;
+    }
+    return c::rank(c::keep(color::HIGH), color::LOW) - 5;
+}

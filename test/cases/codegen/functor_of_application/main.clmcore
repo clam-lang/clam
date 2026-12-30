@@ -1,0 +1,35 @@
+// main.clmcore
+type lib::Key@101<ints> = struct { int; int; };
+type lib::Key@101<main::a> = struct { lib::Key@101<ints>; lib::Key@101<ints>; };
+
+import int b::number(lib::Key@101<main::a>);
+
+int main() {
+  lib::Key@101<main::a> key;
+  lib::Key@101<ints> %1 = (lib::Key@101<ints>){1, 2};
+  lib::Key@101<ints> %2 = (lib::Key@101<ints>){3, 4};
+  key = (lib::Key@101<main::a>){%1, %2};
+  int %3 = b::number(key);
+  int %4 = %3 - 10;
+  return %4;
+}
+
+// main.functors.clmcore
+type lib::Key@101<ints> = struct { int; int; };
+type lib::Key@101<main::a> = struct { lib::Key@101<ints>; lib::Key@101<ints>; };
+
+import int number(int);
+
+int a::number(lib::Key@101<ints> key) {
+  int %1 = number(key.first);
+  int %2 = number(key.second);
+  int %3 = %1 + %2;
+  return %3;
+}
+
+int b::number(lib::Key@101<main::a> key) {
+  int %1 = a::number(key.first);
+  int %2 = a::number(key.second);
+  int %3 = %1 + %2;
+  return %3;
+}

@@ -1,0 +1,17 @@
+// A function of one application is given to another, and to one of itself.
+module lib = #include "lib";
+module ints = #include "ints";
+module a = lib::apply(ints);
+module b = lib::apply(ints);
+
+int add_one(int n) { return n + 1; }
+
+int main() {
+    if (a::twice(add_one, 1) != 3 || a::calls != 2) {
+        return 1;
+    }
+    if (b::twice(a::count, 1) != 1 || a::calls != 4 || b::calls != 2) {
+        return 2;
+    }
+    return a::twice(a::count, 5) + a::calls - 5 - 8;
+}
