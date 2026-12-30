@@ -1,0 +1,11 @@
+// clam-fmt: off, as the file has a syntax error
+module int_ord = #include "int_ord";
+module only_key = #include "only_key";
+
+module header : Ord Ord = int_ord;
+module unknown = no_such_module;
+module incomplete = only_key;
+
+module of_header = int_ord;
+module of_unknown = int_ord;
+module of_incomplete = int_ord;

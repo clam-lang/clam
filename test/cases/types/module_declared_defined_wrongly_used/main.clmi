@@ -1,0 +1,12 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module header : Ord;
+module unknown : Ord;
+module incomplete : Ord;
+
+module of_header : Ord<Key = header::Key>;
+module of_unknown : Ord<Key = unknown::Key>;
+module of_incomplete : Ord<Key = incomplete::Key>;

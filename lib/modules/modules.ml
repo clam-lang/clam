@@ -883,6 +883,13 @@ let bind_modules entries st =
 let bind_awaited name { declared_as; aliases } =
   bind_modules (Names.add name declared_as aliases)
 
+(* For a module that the file does not define, or not rightly, which is reported. It
+   is there as the interface declares it, and which types it has is not known. *)
+let leave_undefined name awaited st =
+  let undefined_modules = String.Set.add name st.module_.undefined_modules in
+  { st with module_ = { st.module_ with undefined_modules } }
+  |> bind_awaited name awaited
+
 (* In the `.clm`, the name is the module that it is defined as, and an alias of it
    in the interface is too:
 
@@ -928,9 +935,9 @@ let define_module ({ name; span; awaited } as definition) ~at entry st =
                }
       | unmatched ->
           List.fold
-            ~init:(bind_awaited name awaited st)
+            ~init:(leave_undefined name awaited st)
             (Fun.flip report) unmatched)
-  | _ -> bind_awaited name awaited st
+  | _ -> leave_undefined name awaited st
 
 (* Whether [implementation] leads back to [declared], as each does in
 
@@ -1006,7 +1013,7 @@ let take_back { module_type; defines; _ } st =
   | None -> st
   | Some { name; awaited; _ } ->
       let definitions = Name_matching.await module_type st.definitions in
-      bind_awaited name awaited { st with definitions }
+      leave_undefined name awaited { st with definitions }
 
 type suspect = {
   comparison : comparison;
@@ -1188,7 +1195,7 @@ let definitions_owed st =
   let st =
     Names.fold
       (fun name awaited st ->
-        report (module_not_defined name) st |> bind_awaited name awaited)
+        report (module_not_defined name) st |> leave_undefined name awaited)
       st.awaited_modules st
   in
   Names.fold

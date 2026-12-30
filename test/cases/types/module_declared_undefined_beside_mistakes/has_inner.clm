@@ -1,0 +1,1 @@
+module inner = #include "int_ord";

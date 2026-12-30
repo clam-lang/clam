@@ -1,0 +1,38 @@
+error: missing definition of `missing`, a module that the module's interface declares
+    = in main.clm
+error: `Key` does not have the type that the module type gives it
+    ┌─ main.clm:10:19
+ 10 │  module of_inner = long_ord;
+    │                    ^^^^^^^^ expected `Key`, found `long`
+error: `compare` does not have the type that the module type gives it
+    ┌─ main.clm:10:19
+ 10 │  module of_inner = long_ord;
+    │                    ^^^^^^^^ expected `int(Key, Key)`, found `int(long, long)`
+error: `Key` does not have the type that the module type gives it
+    ┌─ main.clm:11:18
+ 11 │  module of_type = long_ord;
+    │                   ^^^^^^^^ expected `T`, found `long`
+error: `compare` does not have the type that the module type gives it
+    ┌─ main.clm:11:18
+ 11 │  module of_type = long_ord;
+    │                   ^^^^^^^^ expected `int(T, T)`, found `int(long, long)`
+error: `redeclared` redeclared with a different type
+    ┌─ main.clm:14:5
+ 14 │  int redeclared(int* key, T* t, int* u) { return 0; }
+    │      ^^^^^^^^^^ previously declared as `int(_*, int*, long*)`
+error: mismatched types
+    ┌─ main.clm:17:18
+ 17 │      int* wrong = u;
+    │                   ^ expected `int*`, found `long*`
+error: mismatched types
+    ┌─ main.clm:18:27
+ 18 │      sealed::Key* hidden = wrong;
+    │                            ^^^^^ expected `Key*`, found `int*`
+error: cannot find `nothing` in this scope
+    ┌─ main.clm:19:19
+ 19 │      int unknown = nothing + missing::compare(*key, *key);
+    │                    ^^^^^^^ not found in this scope
+error: cannot find `nope` in module `missing`
+    ┌─ main.clm:20:21
+ 20 │      return missing::nope();
+    │                      ^^^^ not found in `missing`

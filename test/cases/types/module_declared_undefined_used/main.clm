@@ -1,0 +1,4 @@
+module int_ord = #include "int_ord";
+module of_module = int_ord;
+module of_inner = int_ord;
+module of_type = int_ord;

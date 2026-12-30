@@ -1,0 +1,11 @@
+module type Ord { type Key; }
+
+module type Outer { module inner : Ord; }
+
+type T;
+
+module order : Ord;
+module outer : Outer;
+module of_module : Ord<Key = order::Key>;
+module of_inner : Ord<Key = outer::inner::Key>;
+module of_type : Ord<Key = T>;
