@@ -1,0 +1,85 @@
+module sigs = #include "sigs";
+module last = #include "last";
+module int_key = #include "int_key";
+module long_key = #include "long_key";
+
+module report(s : sigs::Stores, elem : sigs::Any) {
+    module items = s::store(elem);
+    module names = items::view(int_key);
+    module more = items::view(elem);
+
+    names::Pair* of(elem::Key* item, int* name) {
+        items::add(item);
+        more::join(item);
+        return names::join(name);
+    }
+}
+
+module a = report(last, long_key);
+module b = report(last, long_key);
+module d = report(last, int_key);
+module again = a::items::view(int_key);
+module direct = last::store(long_key);
+module pairs = direct::view(int_key);
+module sealed : sigs::Stores = last;
+module kept = sealed::store(long_key);
+module others = kept::view(int_key);
+module through = report(sealed, long_key);
+
+again::Pair* pair_1(a::names::Pair* x) { return x; }
+
+b::names::Pair* pair_2(a::names::Pair* x) { return x; }
+
+pairs::Pair* pair_3(a::names::Pair* x) { return x; }
+
+d::names::Pair* pair_4(a::names::Pair* x) { return x; }
+
+a::more::Pair* pair_5(a::names::Pair* x) { return x; }
+
+others::Pair* pair_6(a::names::Pair* x) { return x; }
+
+through::names::Pair* pair_7(a::names::Pair* x) { return x; }
+
+b::names::Pair* pair_8(again::Pair* x) { return x; }
+
+pairs::Pair* pair_9(again::Pair* x) { return x; }
+
+d::names::Pair* pair_10(again::Pair* x) { return x; }
+
+a::more::Pair* pair_11(again::Pair* x) { return x; }
+
+others::Pair* pair_12(again::Pair* x) { return x; }
+
+through::names::Pair* pair_13(again::Pair* x) { return x; }
+
+pairs::Pair* pair_14(b::names::Pair* x) { return x; }
+
+d::names::Pair* pair_15(b::names::Pair* x) { return x; }
+
+a::more::Pair* pair_16(b::names::Pair* x) { return x; }
+
+others::Pair* pair_17(b::names::Pair* x) { return x; }
+
+through::names::Pair* pair_18(b::names::Pair* x) { return x; }
+
+d::names::Pair* pair_19(pairs::Pair* x) { return x; }
+
+a::more::Pair* pair_20(pairs::Pair* x) { return x; }
+
+others::Pair* pair_21(pairs::Pair* x) { return x; }
+
+through::names::Pair* pair_22(pairs::Pair* x) { return x; }
+
+a::more::Pair* pair_23(d::names::Pair* x) { return x; }
+
+others::Pair* pair_24(d::names::Pair* x) { return x; }
+
+through::names::Pair* pair_25(d::names::Pair* x) { return x; }
+
+others::Pair* pair_26(a::more::Pair* x) { return x; }
+
+through::names::Pair* pair_27(a::more::Pair* x) { return x; }
+
+through::names::Pair* pair_28(others::Pair* x) { return x; }
+
+int main() { return 0; }

@@ -1,0 +1,10 @@
+module c = #include "<stdio.h>";
+module x = #include "x";
+module one = #include "one";
+
+module a = one::f(x);
+
+int main() {
+    c::printf(c"%d\n", a::depth());
+    return 0;
+}

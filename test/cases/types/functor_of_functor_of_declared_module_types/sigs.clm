@@ -1,0 +1,13 @@
+module type Any { type Key; }
+
+module type Collections {
+    module sorted(elem : Any) : {
+        type Set;
+        Set* single(elem::Key* key);
+
+        module view(other : Any) : {
+            type V;
+            V* view(other::Key* key);
+        };
+    };
+}

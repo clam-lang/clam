@@ -1,0 +1,11 @@
+module type Any { type Key; }
+
+module type Counts { int header_count; }
+
+module type Deep {
+    module outer(e : Any) : {
+        module inner(by : Counts) : { int up(); };
+
+        module wide(o : Any) : { type Key; };
+    };
+}

@@ -1,0 +1,84 @@
+error: mismatched types
+    ┌─ main.clm:35:52
+ 35 │  d::names::Pair* pair_4(a::names::Pair* x) { return x; }
+    │                                                     ^ expected `last::store(int_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:37:51
+ 37 │  a::more::Pair* pair_5(a::names::Pair* x) { return x; }
+    │                                                    ^ expected `last::store(long_key)::view(long_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:39:50
+ 39 │  others::Pair* pair_6(a::names::Pair* x) { return x; }
+    │                                                   ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:41:58
+ 41 │  through::names::Pair* pair_7(a::names::Pair* x) { return x; }
+    │                                                           ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:47:50
+ 47 │  d::names::Pair* pair_10(again::Pair* x) { return x; }
+    │                                                   ^ expected `last::store(int_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:49:49
+ 49 │  a::more::Pair* pair_11(again::Pair* x) { return x; }
+    │                                                  ^ expected `last::store(long_key)::view(long_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:51:48
+ 51 │  others::Pair* pair_12(again::Pair* x) { return x; }
+    │                                                 ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:53:56
+ 53 │  through::names::Pair* pair_13(again::Pair* x) { return x; }
+    │                                                         ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:57:53
+ 57 │  d::names::Pair* pair_15(b::names::Pair* x) { return x; }
+    │                                                      ^ expected `last::store(int_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:59:52
+ 59 │  a::more::Pair* pair_16(b::names::Pair* x) { return x; }
+    │                                                     ^ expected `last::store(long_key)::view(long_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:61:51
+ 61 │  others::Pair* pair_17(b::names::Pair* x) { return x; }
+    │                                                    ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:63:59
+ 63 │  through::names::Pair* pair_18(b::names::Pair* x) { return x; }
+    │                                                            ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:65:50
+ 65 │  d::names::Pair* pair_19(pairs::Pair* x) { return x; }
+    │                                                   ^ expected `last::store(int_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:67:49
+ 67 │  a::more::Pair* pair_20(pairs::Pair* x) { return x; }
+    │                                                  ^ expected `last::store(long_key)::view(long_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:69:48
+ 69 │  others::Pair* pair_21(pairs::Pair* x) { return x; }
+    │                                                 ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:71:56
+ 71 │  through::names::Pair* pair_22(pairs::Pair* x) { return x; }
+    │                                                         ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:73:52
+ 73 │  a::more::Pair* pair_23(d::names::Pair* x) { return x; }
+    │                                                     ^ expected `last::store(long_key)::view(long_key)::Pair*`, found `last::store(int_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:75:51
+ 75 │  others::Pair* pair_24(d::names::Pair* x) { return x; }
+    │                                                    ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(int_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:77:59
+ 77 │  through::names::Pair* pair_25(d::names::Pair* x) { return x; }
+    │                                                            ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(int_key)::view(int_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:79:50
+ 79 │  others::Pair* pair_26(a::more::Pair* x) { return x; }
+    │                                                   ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(long_key)::Pair*`
+error: mismatched types
+    ┌─ main.clm:81:58
+ 81 │  through::names::Pair* pair_27(a::more::Pair* x) { return x; }
+    │                                                           ^ expected `main::sealed::store(long_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(long_key)::Pair*`

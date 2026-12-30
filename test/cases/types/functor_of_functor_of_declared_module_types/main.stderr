@@ -1,0 +1,48 @@
+error: mismatched types
+    ┌─ main.clm:14:44
+ 14 │  in_c::Set* pair_1(direct::Set* x) { return x; }
+    │                                             ^ expected `main::c::sorted(int_key)::Set*`, found `coll::sorted(int_key)::Set*`
+error: mismatched types
+    ┌─ main.clm:18:48
+ 18 │  user::uc::Set* pair_3(direct::Set* x) { return x; }
+    │                                                 ^ expected `main::c::sorted(int_key)::Set*`, found `coll::sorted(int_key)::Set*`
+error: mismatched types
+    ┌─ main.clm:24:42
+ 24 │  in_o::Set* pair_6(in_c::Set* x) { return x; }
+    │                                           ^ expected `coll::sorted(int_key)::Set*`, found `main::c::sorted(int_key)::Set*`
+error: mismatched types
+    ┌─ main.clm:28:46
+ 28 │  user::uo::Set* pair_8(in_c::Set* x) { return x; }
+    │                                               ^ expected `coll::sorted(int_key)::Set*`, found `main::c::sorted(int_key)::Set*`
+error: mismatched types
+    ┌─ main.clm:30:46
+ 30 │  user::ud::Set* pair_9(in_c::Set* x) { return x; }
+    │                                               ^ expected `coll::sorted(int_key)::Set*`, found `main::c::sorted(int_key)::Set*`
+error: mismatched types
+    ┌─ main.clm:32:47
+ 32 │  user::uc::Set* pair_10(in_o::Set* x) { return x; }
+    │                                                ^ expected `main::c::sorted(int_key)::Set*`, found `coll::sorted(int_key)::Set*`
+error: mismatched types
+    ┌─ main.clm:38:51
+ 38 │  user::uo::Set* pair_13(user::uc::Set* x) { return x; }
+    │                                                    ^ expected `coll::sorted(int_key)::Set*`, found `main::c::sorted(int_key)::Set*`
+error: mismatched types
+    ┌─ main.clm:40:51
+ 40 │  user::ud::Set* pair_14(user::uc::Set* x) { return x; }
+    │                                                    ^ expected `coll::sorted(int_key)::Set*`, found `main::c::sorted(int_key)::Set*`
+error: mismatched types
+    ┌─ main.clm:44:35
+ 44 │  cv::V* pair_16(dv::V* x) { return x; }
+    │                                    ^ expected `main::c::sorted(int_key)::view(int_key)::V*`, found `coll::sorted(int_key)::view(int_key)::V*`
+error: mismatched types
+    ┌─ main.clm:46:42
+ 46 │  user::ucv::V* pair_17(dv::V* x) { return x; }
+    │                                           ^ expected `main::c::sorted(int_key)::view(int_key)::V*`, found `coll::sorted(int_key)::view(int_key)::V*`
+error: mismatched types
+    ┌─ main.clm:52:42
+ 52 │  user::uov::V* pair_20(cv::V* x) { return x; }
+    │                                           ^ expected `coll::sorted(int_key)::view(int_key)::V*`, found `main::c::sorted(int_key)::view(int_key)::V*`
+error: mismatched types
+    ┌─ main.clm:54:49
+ 54 │  user::uov::V* pair_21(user::ucv::V* x) { return x; }
+    │                                                  ^ expected `coll::sorted(int_key)::view(int_key)::V*`, found `main::c::sorted(int_key)::view(int_key)::V*`

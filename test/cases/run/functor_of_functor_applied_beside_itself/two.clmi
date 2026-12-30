@@ -1,0 +1,3 @@
+module sigs = #include "sigs";
+
+module outer(e : sigs::Any) : { module inner(o : sigs::Any) : sigs::Res; };

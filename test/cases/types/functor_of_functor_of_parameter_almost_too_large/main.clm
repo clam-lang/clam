@@ -1,0 +1,18 @@
+module sigs = #include "sigs";
+module impl = #include "impl";
+module bytes = #include "bytes";
+
+module step(s : sigs::Deep, e : sigs::Any) {
+    module m = s::outer(e);
+    module w = m::wide(e);
+
+    type Key = w::Key;
+}
+
+module t1 = step(impl, bytes);
+module t2 = step(impl, t1);
+module t3 = step(impl, t2);
+module t4 = step(impl, t3);
+module t5 = step(impl, t4);
+
+int main() { return 0; }

@@ -1,0 +1,4 @@
+module sigs = #include "sigs";
+
+module c : sigs::Collections;
+module o : sigs::Collections;

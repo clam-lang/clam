@@ -1,0 +1,12 @@
+module user = #include "user";
+module coll = #include "coll";
+module int_key = #include "int_key";
+
+module c : sigs::Collections = coll;
+module o = coll;
+
+module direct = coll::sorted(int_key);
+module dv = direct::view(int_key);
+module in_c = c::sorted(int_key);
+module in_o = o::sorted(int_key);
+module cv = in_c::view(int_key);

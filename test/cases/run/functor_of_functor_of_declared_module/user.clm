@@ -1,0 +1,9 @@
+module lib = #include "lib";
+module coll = #include "coll";
+module int_key = #include "int_key";
+
+module uc = lib::c::sorted(int_key);
+module uo = lib::o::sorted(int_key);
+module ucv = uc::view(int_key);
+module uov = uo::view(int_key);
+module ud = coll::sorted(int_key);

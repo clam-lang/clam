@@ -1,0 +1,23 @@
+module user = #include "user";
+module last = #include "last";
+module int_key = #include "int_key";
+
+module store = last::store;
+
+module here = store(int_key);
+module seen = here::view(int_key);
+module direct = last::store(int_key);
+module dv = direct::view(int_key);
+
+int inside() {
+    int key = 4;
+    here::add(&key);
+    seen::Pair* pair = seen::join(&key);
+    dv::Pair* same = pair;
+    user::names::Pair* back = user::names::join(&key);
+    same = back;
+    return here::secret
+        + seen::joins * 10
+        + here::total * 100
+        + (same.with == &key ? 1000 : 0);
+}

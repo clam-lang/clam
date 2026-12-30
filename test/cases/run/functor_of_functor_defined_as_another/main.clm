@@ -1,0 +1,21 @@
+module c = #include "<stdio.h>";
+module lib = #include "lib";
+module user = #include "user";
+module int_key = #include "int_key";
+
+module items = lib::store(int_key);
+module names = items::view(int_key);
+
+int main() {
+    int key = 1;
+    items::add(&key);
+    user::names::Pair* pair = names::join(&key);
+    c::printf(
+        c"%d %d %d %d\n",
+        lib::inside(),
+        items::count(),
+        names::joined(),
+        user::names::joined()
+    );
+    return 0;
+}
