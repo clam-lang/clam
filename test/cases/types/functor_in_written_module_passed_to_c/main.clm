@@ -1,0 +1,5 @@
+module lib = #include "lib";
+module ints = #include "ints";
+module b = lib::m::box(ints);
+extern void bad(b::Cell cell);
+int main() { return 0; }

@@ -1,0 +1,59 @@
+module sigs = #include "sigs";
+module ints = #include "ints";
+module other {
+    module box(a : sigs::Any, b : sigs::Any) {
+        type Key = a::Key;
+        type Cell = int;
+    }
+    module less(a : sigs::Any) {
+        type Key = a::Key;
+    }
+    module more(a : sigs::Box) {
+        type Key = a::Key;
+        type Cell = int;
+    }
+    module wrong(a : sigs::Any) {
+        type Key = int;
+        type Cell = int;
+    }
+}
+module m : sigs::Boxes {
+    module box = other::box;
+}
+module n : sigs::Boxes {
+    module box = other::less;
+}
+module o : sigs::Boxes {
+    module box = other::more;
+}
+module p : sigs::Boxes {
+    module box = other::wrong;
+}
+module q : sigs::Boxes {
+    module box(a : sigs::Any) : sigs::Any {
+        type Key = a::Key;
+    }
+}
+module r : sigs::Boxes {
+    module box(a : sigs::Any) {
+        type Key = a::Key;
+    }
+}
+module t : sigs::Boxes {
+    module box(
+        a : {
+            type Key;
+            int x;
+        }
+    ) {
+        type Key = a::Key;
+        type Cell = int;
+    }
+}
+module u : sigs::Boxes {
+    module box(a : sigs::Any) {
+        type Key = int;
+        type Cell = int;
+    }
+}
+int main() { return 0; }

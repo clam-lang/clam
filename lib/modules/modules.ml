@@ -1425,6 +1425,25 @@ let define_module ({ name; awaited; span = _ } as definition) ~asked_by ~at
               |> compare_again comparison
           | unmatched -> leave_wrong unmatched))
 
+(* What declares the functor or the module that is defined in [st]. At the top of a
+   file it is the interface. In the body of a module it is the module type of that,
+   also if the module is declared in the interface. *)
+let where_declared ~interface ~module_type ({ owner; _ } : state) : asked_by =
+  match owner with
+  | In_file [] -> interface
+  | In_file (_ :: _)
+  | Module _ | Module_type | Parameter _ | Functor _ | Application _ ->
+      module_type
+
+(* For a definition with no module type of its own, and then for one with it. *)
+let functor_asked_by =
+  where_declared ~interface:Functor_in_interface
+    ~module_type:Functor_in_module_type
+
+let module_type_asked_by =
+  where_declared ~interface:Module_in_interface
+    ~module_type:Module_in_module_type
+
 type compared_parameters = {
   arguments : argument list;
       (** the parameters that are right, as far as names can say. The [given] of
@@ -1442,7 +1461,7 @@ type compared_parameters = {
 
    The `ord` of the interface is an argument that is right for `o`. [around] is
    the application around the functor, if that is in a module that one makes. *)
-let compare_parameter ?around ~name ~at ~declared ~taken
+let compare_parameter ?around ~asked_by ~name ~at ~declared ~taken
     { arguments; has_mismatch } st =
   let definitions =
     Name_matching.with_modules_around around st.definitions
@@ -1452,8 +1471,7 @@ let compare_parameter ?around ~name ~at ~declared ~taken
   | Some difference ->
       ( { arguments; has_mismatch = true },
         report
-          (parameter_asks_for_more ~declared_in:Functor_in_interface name
-             difference at)
+          (parameter_asks_for_more ~declared_in:asked_by name difference at)
           st )
   | None ->
       let comparison =
@@ -1461,7 +1479,7 @@ let compare_parameter ?around ~name ~at ~declared ~taken
           module_type = taken;
           implementation = declared;
           at;
-          asked_by = Functor_in_interface;
+          asked_by;
           defines = None;
           before = arguments;
           around;
@@ -1473,7 +1491,7 @@ let compare_parameter ?around ~name ~at ~declared ~taken
 
 (* [declared] are the parameters in the interface, and [taken] what the [params]
    of the definition are. *)
-let compare_parameters ~name ~span params ~declared ~taken st =
+let compare_parameters ~asked_by ~name ~span params ~declared ~taken st =
   let wanted = List.length declared and found = List.length params in
   if wanted = found then
     List.combine declared taken
@@ -1492,7 +1510,8 @@ let compare_parameters ~name ~span params ~declared ~taken st =
                Module_of { result = taken; _ },
                Some (name, _),
                Some at ) ->
-               compare_parameter ~name ~at ~declared ~taken compared st
+               compare_parameter ~asked_by ~name ~at ~declared ~taken compared
+                 st
            | _ -> ({ compared with has_mismatch = true }, st))
   else
     ( { arguments = []; has_mismatch = true },
@@ -1500,19 +1519,19 @@ let compare_parameters ~name ~span params ~declared ~taken st =
       if found = 0 then st
       else
         report
-          (wrong_number_of_parameters ~declared_in:Functor_in_interface name
-             span ~declared:wanted ~found)
+          (wrong_number_of_parameters ~declared_in:asked_by name span
+             ~declared:wanted ~found)
           st )
 
 (* Compares the parameters of the functor [found] with those of [declared], which
    it defines. *)
-let compare_parameters_of ~name ~(declared : applicable) ~(found : applicable)
-    ~at st =
+let compare_parameters_of ~asked_by ~name ~(declared : applicable)
+    ~(found : applicable) ~at st =
   let wanted = List.length declared.takes and given = List.length found.takes in
   if wanted <> given then
     ( { arguments = []; has_mismatch = true },
       report
-        (wrong_number_of_parameters ~declared_in:Functor_in_interface name at
+        (wrong_number_of_parameters ~declared_in:asked_by name at
            ~declared:wanted ~found:given)
         st )
   else
@@ -1522,7 +1541,7 @@ let compare_parameters_of ~name ~(declared : applicable) ~(found : applicable)
          (fun (compared, st) -> function
            | Module_of { result = declared; _ }, Module_of { result = taken; _ }
              ->
-               compare_parameter ?around:found.around
+               compare_parameter ?around:found.around ~asked_by
                  ~name:(parameter_name taken) ~at ~declared ~taken compared st
            | Reported, _ | _, Reported ->
                ({ compared with has_mismatch = true }, st))
@@ -1545,7 +1564,8 @@ let define_functor_of_interface ~name ~(declared : applicable)
       found.functor_
   then (false, report (functor_defined_as_itself name at) st)
   else
-    match compare_parameters_of ~name ~declared ~found ~at st with
+    let asked_by = functor_asked_by st in
+    match compare_parameters_of ~asked_by ~name ~declared ~found ~at st with
     | { has_mismatch = true; _ }, st -> (false, st)
     | { arguments; has_mismatch = false }, st ->
         let ({ definition = { shown; _ }; _ } as defined), st =
@@ -1554,8 +1574,7 @@ let define_functor_of_interface ~name ~(declared : applicable)
             ~is_sealed:false ~within:None ~at arguments st
         in
         let has_all, st =
-          has_all_of declared.makes ~asked_by:Functor_in_interface ~before:[]
-            ~at shown st
+          has_all_of declared.makes ~asked_by ~before:[] ~at shown st
         in
         ( has_all,
           if has_all then
@@ -1911,10 +1930,9 @@ let ascription_span decl =
 let define_awaited_module ({ name; span; _ } as definition) decl entry st =
   let own_module_type = ascription_span decl in
   let asked_by =
-    match (own_module_type, st.owner) with
-    | None, _ -> Given_module_type
-    | Some _, In_file [] -> Module_in_interface
-    | Some _, _ -> Module_in_module_type
+    match own_module_type with
+    | None -> Given_module_type
+    | Some _ -> module_type_asked_by st
   in
   let define = define_module definition ~asked_by in
   match (entry, Module_decl.form decl) with
@@ -2529,8 +2547,8 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
   | Some whole, Some span ->
       let parameters, takes = parameters include_ ~whole st params in
       let { arguments; has_mismatch }, parameters =
-        compare_parameters ~name ~span:name_span params
-          ~declared:declared_parameters ~taken:takes parameters
+        compare_parameters ~asked_by:(functor_asked_by st) ~name ~span:name_span
+          params ~declared:declared_parameters ~taken:takes parameters
       in
       let owner = owner_in_functor functor_ in
       let made, inner =
@@ -2542,8 +2560,8 @@ and functor_of_interface include_ decl { name; span = name_span; _ }
       in
       let at, asked_by =
         match ascription_span decl with
-        | Some at -> (at, Module_in_interface)
-        | None -> (name_span, Functor_in_interface)
+        | Some at -> (at, module_type_asked_by st)
+        | None -> (name_span, functor_asked_by st)
       in
       let shown, inner =
         match made.shown with

@@ -268,7 +268,8 @@ let no_type_to_define name span =
 let asked_by_text = function
   | Given_module_type -> "the module type"
   | Functor_in_interface | Module_in_interface -> "the interface"
-  | Module_in_module_type -> "the module type of the module around it"
+  | Functor_in_module_type | Module_in_module_type ->
+      "the module type of the module around it"
 
 let pp_asked_by ppf asked_by =
   Format.pp_print_string ppf (asked_by_text asked_by)
@@ -455,8 +456,9 @@ let not_all_declared ~asked_by names span =
     (match asked_by with
     | Given_module_type ->
         "module does not have everything that its module type declares"
-    | Functor_in_interface ->
-        "functor does not have everything that the interface declares"
+    | Functor_in_interface | Functor_in_module_type ->
+        Format.asprintf "functor does not have everything that %a declares"
+          pp_asked_by asked_by
     | Module_in_interface | Module_in_module_type ->
         Format.asprintf "module type does not have everything that %a declares"
           pp_asked_by asked_by)

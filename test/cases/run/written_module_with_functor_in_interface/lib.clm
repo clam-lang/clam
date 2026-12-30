@@ -1,0 +1,16 @@
+module c {
+    int hidden = 7;
+    module sorted(e : sigs::Ord) {
+        type Key = e::Key;
+        type Set = struct { Key*? last; int n; };
+        Set the = {};
+        int total = 0;
+        Set* only() { return &the; }
+        int add(Set* set, Key key) {
+            total += e::compare(key, key);
+            set.last = nullptr;
+            set.n++;
+            return set.n + total;
+        }
+    }
+}

@@ -1,0 +1,6 @@
+module type Any { type Key; }
+module type Box {
+    type Key;
+    type Cell;
+}
+module type Boxes { module box(elem : Any) : Box<Key = elem::Key>; }

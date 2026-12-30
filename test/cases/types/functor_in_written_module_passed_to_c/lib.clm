@@ -1,0 +1,6 @@
+module m {
+    module box(a : sigs::Any) {
+        type Key = a::Key;
+        type Cell = int[2];
+    }
+}
