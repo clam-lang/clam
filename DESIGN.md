@@ -1604,6 +1604,44 @@ int main() { return 0; }
 
 This is OCaml's rule: the signature of a functor's parameter has no aliases of what is in it, and `Again` becomes `sig type key = Order.key ... end`. The alternative was to ask the argument for one module, so that `e::again` is `e::order` in the body too. Then `use(h)` is an error, and the second program is not. It was not taken, as a module that fits a functor in OCaml should fit it here.
 
+#### An argument is defined above the application
+
+```c
+// lib.clmi
+module coll = #include "coll";
+module s : coll::Ord;
+```
+```c
+// lib.clm
+module users = #include "users";
+module int_ord = #include "int_ord";
+module a = coll::cell(users::lib::s);    // error: `s` is used before it is defined
+module s = int_ord;
+module b = coll::cell(users::lib::s);    // fine
+
+int main() { return 0; }
+```
+```c
+// coll.clm
+module type Ord { type Key = int; }
+
+module cell(elem : Ord) {
+    type Cell = struct { elem::Key key; };
+}
+```
+```c
+// int_ord.clm
+type Key = int;
+```
+```c
+// users.clm
+module lib = #include "lib";
+```
+
+`users::lib::s` is the `s` that this file defines further down. At `a` it is not known yet which module that is, so it is not known which types `a` has. `cell(s)` in the same place is the same error.
+
+OCaml rejects this too, for any path. The alternative was to read the file again with what is found further down. Then a program would be valid that is an error when it says `s` directly.
+
 #### An application is given a name
 
 ```c

@@ -1,2 +1,3 @@
 module coll = #include "coll";
 module s : coll::Ord<Key = int>;
+module h : { module order : coll::Ord<Key = int>; };

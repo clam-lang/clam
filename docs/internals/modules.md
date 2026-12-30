@@ -499,7 +499,7 @@ module b = cell(int_ord);
 
 That the argument has the names that the module type asks for is checked here. The types are compared in `Interface`, for which `written_application` keeps the parameters with their arguments.
 
-An argument that the `.clmi` declares, and that the `.clm` defines further down, is not known to be the module that defines it yet. The two would make different types, so this is not implemented. If its definition is wrong or missing, only that is reported.
+An argument that the `.clmi` declares, and that the `.clm` defines further down, is not known to be the module that defines it yet. The two would make different types, so it is an error by whatever path, also through another file (`definition_below`). If its definition is wrong or missing, only that is reported.
 
 ## The body of a functor starts from its module type
 
