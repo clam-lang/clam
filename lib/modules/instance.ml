@@ -5,24 +5,21 @@ module Module_id = Symbol.Module_id
 type made = { instance : t; next_index : int }
 type becomes = t Instance_id.Map.t
 
-(* By where a module type is written, or which instance it is. *)
-module Written = Map.Make (struct
-  type t = bodies
-
-  let compare = Stdlib.compare
-end)
-
 (* An alias sees only what is above it. So what is in a module type is made in the
    order in which it is written, and each alias finds its own in [becomes] or in
    [module_types]. *)
 type progress = {
   next_index : int;
   becomes : becomes;
-  module_types : t Written.t;
+  module_types : t Module_types.t;
 }
 
 let nothing_made ~next_index =
-  { next_index; becomes = Instance_id.Map.empty; module_types = Written.empty }
+  {
+    next_index;
+    becomes = Instance_id.Map.empty;
+    module_types = Module_types.empty;
+  }
 
 (* Which symbols the names of an instance have. In what an application makes, a
    name of a parameter is the one that is [given] for it in the argument. *)
@@ -125,7 +122,7 @@ let nested_in_order (made : progress) whole base =
     match entry with
     | Known nested
       when is_made_in whole nested
-           || Written.mem nested.bodies made.module_types ->
+           || Module_types.mem nested.bodies made.module_types ->
         Some (name, Nested_module_type, nested)
     | Known _ | Unknown | Not_implemented _ -> None
   in
@@ -191,7 +188,8 @@ let shares_modules module_ =
 let rec add_made ~from ~into made =
   let module_type name entry module_types =
     match (entry, find_module_type name into) with
-    | Known from, Some (Known into) -> Written.add from.bodies into module_types
+    | Known from, Some (Known into) ->
+        Module_types.add from.bodies into module_types
     | (Known _ | Unknown | Not_implemented _), _ -> module_types
   in
   let module_ name entry made =
@@ -383,7 +381,7 @@ let rec instantiate_from (made : progress) base ~whole ~id ~owner ~symbols
 (* The instance of a module type inside [whole]. If it was made already, by
    another name for the module type, it is that one. *)
 and module_type_from made base ~whole ~id ~symbols =
-  match Written.find_opt base.bodies made.module_types with
+  match Module_types.find_opt base.bodies made.module_types with
   | Some instance -> (instance, made)
   | None ->
       let instance, made =
@@ -394,7 +392,9 @@ and module_type_from made base ~whole ~id ~symbols =
             | New | Kept | Kept_for_types | Applied _ -> New)
           ~aliases:Another_name
       in
-      let module_types = Written.add base.bodies instance made.module_types in
+      let module_types =
+        Module_types.add base.bodies instance made.module_types
+      in
       (instance, { made with module_types })
 
 (* The module that an alias is in the instance, and the next free index.
@@ -435,9 +435,9 @@ let with_arguments pairs ~next_index =
   in
   let module_types =
     pair_module_types pairs
-    |> List.fold ~init:Written.empty (fun module_types -> function
+    |> List.fold ~init:Module_types.empty (fun module_types -> function
       | ({ declared; other; _ } : paired) :: _ ->
-          Written.add declared.bodies other module_types
+          Module_types.add declared.bodies other module_types
       | [] -> module_types)
   in
   { next_index; becomes; module_types }
@@ -472,8 +472,8 @@ let module_types_of base =
 let of_parameter parameter ~id ~owner ~next_index =
   let module_types =
     module_types_of parameter
-    |> List.fold ~init:Written.empty (fun made (module_type : t) ->
-        Written.add module_type.bodies module_type made)
+    |> List.fold ~init:Module_types.empty (fun made (module_type : t) ->
+        Module_types.add module_type.bodies module_type made)
   in
   let instance, { next_index; _ } =
     instantiate_from

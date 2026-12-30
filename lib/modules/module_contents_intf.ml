@@ -83,6 +83,44 @@ module Representation = struct
         (** as in the `s` of `module s = #include "missing";`, which the
             interface declares. It could have any name. *)
 
+  (** Which bodies of structs and enums are its own, which [has_body] asks. *)
+  type bodies =
+    | Of_file  (** a file: all that have the id of the module *)
+    | Written_in of {
+        origin : Symbol.Body_id.origin;
+        span : Source.Span.t;
+        inherited : Symbol.Instance_id.t option;
+      }
+        (** a module type that is written, or the body of a functor: those that
+            start in its span. A functor with a module type also has those that
+            its body inherits, which are of the instance [inherited]. *)
+    | Instance of {
+        instance : Symbol.Instance_id.t;
+        owner : Symbol.Owner.t;
+        names : names;
+        applied : applied option;
+      }
+        (** a `S<N = T>`, or the `m` of a `module m : S = a;`: those of that
+            instance, which belong to [owner]. With [applied], it is what an
+            application of a functor makes, or a module in that. *)
+
+  and names =
+    | Own
+    | Of_parameter
+        (** `module inner = elem;` in the body of a functor, and what an
+            application has for it. It is a module of its own, whose names have
+            the symbols of `elem`, or of the argument. *)
+
+  and applied = { application : Symbol.Application.t; of_ : bodies }
+  (** Its bodies are those in the functor, [of_], with the application. *)
+
+  (** By where a module type is written, or which instance it is. *)
+  module Module_types = Map.Make (struct
+    type t = bodies
+
+    let compare = Stdlib.compare
+  end)
+
   type t = {
     id : Symbol.Module_id.t;
     header_files : Symbol.Header_id.t list;
@@ -121,37 +159,6 @@ module Representation = struct
             if it has the `o`. *)
   }
   (** What an alias in a module type stands for. *)
-
-  (** Which bodies of structs and enums are its own, which [has_body] asks. *)
-  and bodies =
-    | Of_file  (** a file: all that have the id of the module *)
-    | Written_in of {
-        origin : Symbol.Body_id.origin;
-        span : Source.Span.t;
-        inherited : Symbol.Instance_id.t option;
-      }
-        (** a module type that is written, or the body of a functor: those that
-            start in its span. A functor with a module type also has those that
-            its body inherits, which are of the instance [inherited]. *)
-    | Instance of {
-        instance : Symbol.Instance_id.t;
-        owner : Symbol.Owner.t;
-        names : names;
-        applied : applied option;
-      }
-        (** a `S<N = T>`, or the `m` of a `module m : S = a;`: those of that
-            instance, which belong to [owner]. With [applied], it is what an
-            application of a functor makes, or a module in that. *)
-
-  and names =
-    | Own
-    | Of_parameter
-        (** `module inner = elem;` in the body of a functor, and what an
-            application has for it. It is a module of its own, whose names have
-            the symbols of `elem`, or of the argument. *)
-
-  and applied = { application : Symbol.Application.t; of_ : bodies }
-  (** Its bodies are those in the functor, [of_], with the application. *)
 
   and module_ = Plain of t | Functor of applicable
 
