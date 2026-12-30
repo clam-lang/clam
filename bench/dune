@@ -1,0 +1,13 @@
+; Not part of `dune runtest`, but for `--check`: run with
+; `dune exec --root . bench/bench.exe`.
+
+(executable
+ (name bench)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs source driver bechamel cmdliner yojson))
+
+(rule
+ (alias runtest)
+ (action
+  (run ./bench.exe --check)))

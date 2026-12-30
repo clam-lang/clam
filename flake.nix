@@ -25,6 +25,17 @@
     in
     {
       packages = forAllSystems (pkgs: {
+        # nixpkgs does not have it.
+        bechamel = pkgs.ocamlPackages.buildDunePackage rec {
+          pname = "bechamel";
+          version = "0.5.0";
+          src = pkgs.fetchurl {
+            url = "https://github.com/mirage/bechamel/releases/download/v${version}/bechamel-${version}.tbz";
+            hash = "sha256-L5qlRDlfpi6gZzUngpiL+U2XcWLU0+5uMh5JopxeyGg=";
+          };
+          propagatedBuildInputs = [ pkgs.ocamlPackages.fmt ];
+        };
+
         default = pkgs.ocamlPackages.buildDunePackage {
           pname = "clam";
           version = "0.1.0";
@@ -40,6 +51,7 @@
             pkgs.ocamlPackages.ctypes-foreign
             pkgs.llvmPackages.libclang
           ];
+          checkInputs = [ self.packages.${pkgs.stdenv.hostPlatform.system}.bechamel ];
           nativeCheckInputs = [
             pkgs.ninja
             pkgs.git

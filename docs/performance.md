@@ -19,6 +19,23 @@ The cost for one item must not grow with the number of items. Avoid it while wri
 
 To check, generate a program with 2000, 4000 and 8000 of the thing and time `clamc -o /dev/null` on each. The time should double.
 
+## Benchmarks
+
+`bench/` measures time and allocation with [bechamel](https://github.com/mirage/bechamel):
+
+```
+nix develop -c dune exec --root . bench/bench.exe
+nix develop -c dune exec --root . bench/bench.exe -- --only scaling/modules
+nix develop -c dune exec --root . bench/bench.exe -- --json results.json
+```
+
+- `stages` compiles one program with something of everything, as far as each function of `Driver` goes. Each stage does the work of those before it too.
+- `scaling` compiles three sizes of one construct, each twice the one before.
+
+Compare allocations first: they are nearly the same in every run, and times are not. But they miss slow work that allocates nothing, such as searching a list, and all that libclang does.
+
+A new construct goes into `bench/programs.ml`. `dune runtest` compiles each program once, to see that it still compiles, and measures nothing.
+
 ## When not to fix it
 
 Simple code comes first. A fix that adds a data structure, a cache or a second form of a function has to save time that someone would notice, on a program that someone would write. Measure that too, not only 8000 of one thing: a struct of 100 members, a sum of 20 terms, 200 errors, SQLite.
