@@ -36,6 +36,20 @@ let define ~declared ~implementation definitions =
            awaited;
          })
 
+let follow { defined_as; _ } module_ =
+  let rec from ~seen module_ =
+    let id = instance_id module_ in
+    match
+      (id, Option.and_then (Fun.flip Instance_id.Map.find_opt defined_as) id)
+    with
+    | None, _ | _, None -> module_
+    | Some _, Some next when next == module_ -> module_
+    | Some id, Some _ when Instance_id.Set.mem id seen ->
+        failwith "a module that is defined as itself"
+    | Some id, Some next -> from ~seen:(Instance_id.Set.add id seen) next
+  in
+  from ~seen:Instance_id.Set.empty module_
+
 type unmatched = { missing : string list; differing : Diagnostic.t list }
 
 (** Whether one has to have everything that the other has, or be the same. *)
@@ -92,17 +106,18 @@ let match_module span ~path implementation unmatched name _ =
    `again` in `a` is `shape`, which is right as `inner` is `shape` too. If `a`
    has no `inner`, then that is the error, and not `again`. One that this file has
    still to define can be any module. *)
-let same_binding
-    { pairs; of_module_type; definitions = { defined_as; awaited } } wanted
-    found =
+let same_binding { pairs; of_module_type; definitions } wanted found =
   let is_awaited = function
     | Known (Plain { bodies = Instance { instance; _ }; _ }) ->
-        Instance_id.Set.mem instance awaited
+        Instance_id.Set.mem instance definitions.awaited
     | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> false
   in
+  let followed = function
+    | Known (Plain module_) -> Known (Plain (follow definitions module_))
+    | (Known (Functor _) | Unknown | Not_implemented _) as entry -> entry
+  in
   let same_module a b =
-    let a = Instance.follow_alias defined_as a in
-    let b = Instance.follow_alias defined_as b in
+    let a = followed a and b = followed b in
     is_awaited a || is_awaited b || same_module a b
   in
   let matched_with wanted =

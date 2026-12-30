@@ -1,0 +1,23 @@
+// Only `q` is wrong, whose `inner` is `one` and has to be `u`. With `q` as it is
+// declared, `t` is `u`, and so `s = q` is right, here and in the functor.
+module users = #include "users";
+module two = #include "two";
+
+module type R {
+    module t : Shape;
+    module u : Shape;
+    module s : { module inner = t; };
+    module q : { module inner = u; };
+}
+
+module q = users;
+module u = two;
+module t = q::inner;
+module s = q;
+
+module f(e : Shape) : R {
+    module q = users;
+    module u = two;
+    module t = q::inner;
+    module s = q;
+}

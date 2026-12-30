@@ -192,4 +192,4 @@ let%expect_test "each program is right or wrong, and none raises" =
   in
   let right, wrong = List.fold ~init:(0, 0) count (List.init 2000 Fun.id) in
   Format.printf "%d right, %d wrong@." right wrong;
-  [%expect {| 427 right, 1573 wrong |}]
+  [%expect {| 438 right, 1562 wrong |}]
