@@ -21,10 +21,10 @@ val analyse : Text_pos.encoding -> open_files:open_file list -> open_file -> t
     This does not raise when the compiler has a mistake in it: the exception is
     logged and becomes the failure of this file, so that the server goes on. *)
 
-val implementation : t -> Driver.file -> Driver.file option
-(** [implementation doc interface] is the [.clm] beside [interface], which is a
-    [.clmi] that the file of [doc] includes. It is read and checked when this is
-    called, and [None] if there is none. *)
+val implementation : t -> Driver.file -> Driver.analysis option
+(** [implementation doc interface] is what a check finds in the [.clm] beside
+    [interface], which is a [.clmi] that the file of [doc] includes. It is read
+    and checked when this is called, and [None] if there is none. *)
 
 val uri_of : t -> Path.t -> Linol.Lsp.Types.DocumentUri.t
 (** [uri_of doc path] is the URI to send for the file at [path]. For an open

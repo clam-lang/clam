@@ -12,10 +12,15 @@
     checked when a definition in it is asked for. *)
 
 type goal =
-  | Declaration  (** in the [.clmi] of a module that has one *)
+  | Declaration
+      (** in the [.clmi] of a module that has one, and in the module type of a
+          module that is given one *)
   | Definition
       (** in the [.clm] if it is there. What the [.clm] does not have, such as a
-          type with a body in the [.clmi], is defined in the [.clmi]. *)
+          type with a body in the [.clmi], is defined in the [.clmi]. What a
+          module type gives a module is defined in the code behind it:
+          `s::compare` in `int_ord` for `module s : Ord = int_ord;`, and in the
+          braces for [module s : Ord { ... }]. *)
 
 val at :
   goal ->

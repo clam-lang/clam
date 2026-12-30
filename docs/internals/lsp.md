@@ -126,7 +126,7 @@ It also exists for a module that has a module type, as `s` in `module s : Ord = 
 
 A module type is found by what it declares (`Module_types`), as another name for it has the same. One that is inside an instance, such as `one::Step`, is found in the module type that the instance is made from.
 
-What a functor makes is one too. After `module a = cell(int_ord);`, `a::holds` goes to the `holds` in the body of `cell`. That can be in another file, so the instances of all files that were read are looked at. If `cell` has a module type, `a::holds` goes to the `holds` in there, as for any module with one.
+What a functor makes is one too. After `module a = cell(int_ord);`, `a::holds` goes to the `holds` in the body of `cell`. That can be in another file, so the instances of all files that were read are looked at. If `cell` has a module type, the declaration of `a::holds` is the `holds` in there, as for any module with one.
 
 ## Going to a declaration or a definition
 
@@ -137,6 +137,56 @@ A declaration is looked for in the interfaces first, and a definition in the `.c
 To check `main.clm`, only the interfaces of other modules are read. So the `.clm` of one is read and checked when a definition in it is asked for (`Document.implementation`). The symbols of a module get the same numbers each time it is read, so `sum` is found there by its id.
 
 The `.clm` does not have everything. `Point` above has its body in `shape.clmi`, so that is where it is defined.
+
+### A module type declares, and the code behind it defines
+
+An interface is the module type of a file, so a module type in a file follows the same rule:
+
+```c
+module type Counter {
+    int next();
+}
+
+module one : Counter {
+    int count = 0;
+
+    int next() {
+        count += 1;
+        return count;
+    }
+}
+
+int main() { return one::next() - 1; }
+```
+
+The declaration of `one::next` is line 2, and its definition is line 8. For `module two : Counter = one;` the definition of `two::next` is line 8 too, and that of `two` is `one`.
+
+`next` of `Counter`, of `one` for its users and in the braces are three symbols. `Instances.made_from` goes one step from a symbol towards the code, and `Definition` repeats that until there is no step left. What a functor with a module type makes goes to the body of the functor in this way. A parameter of a functor has no code, so `elem::compare` is defined in the module type.
+
+The last step that has a place is the answer. A type that only the module type has is defined there.
+
+### What a module of an interface has is defined where the `.clm` says
+
+A `.clmi` can give a module only its module type:
+
+```c
+// lib.clmi
+module counter : { int add(int n); };
+```
+
+```c
+// lib.clm
+module counter {
+    int count = 0;
+
+    int add(int n) {
+        count += n;
+        return count;
+    }
+}
+```
+
+For a user of `lib`, `lib::counter::add` is a name of the `.clmi`, and the function has another symbol. So `defined_beside_interface` checks `lib.clm` and asks it what it defines `counter` as. The search goes on from there, also if that is a module of another file. It does the same for what a functor of a `.clmi` makes. It remembers where it has been, as two files with a mistake can define a module as each other.
 
 ### A C name goes to its header
 
@@ -157,7 +207,6 @@ The compiler counts bytes. An editor counts bytes if it offers UTF-8, and otherw
 - Noticing a change on disk to a C header with an extension other than `.h`.
 - Members and cases: `x` in `copy.x` stands for nothing.
 - Hover for a type or an enumerator that is declared in a function.
-- The definition in the `.clm` of what is in a module that the `.clmi` declares by its module type. From another file, `lib::counter::add` goes to the `.clmi` for both the declaration and the definition.
 - The place of a C name that is not implemented.
 - Options such as `-I` and `-D`.
 
