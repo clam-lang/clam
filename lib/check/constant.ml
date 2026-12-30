@@ -417,6 +417,11 @@ and condition e =
   let* value = eval e in
   Ok (Bool_value (truth value))
 
+let is_null_constant (e : expr) =
+  match (e.ty, eval e) with
+  | Integer _, Ok value -> not (truth value)
+  | _, (Ok _ | Error _) -> false
+
 let is_true condition =
   match eval condition with
   | Ok value -> truth value

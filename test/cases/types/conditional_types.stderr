@@ -17,4 +17,3 @@ error: cannot apply `?:` to `int*` and `int`
     ┌─ conditional_types.clm:10:13
  10 │      int k = c ? p : 1;
     │              ^^^^^^^^^ the operands have different types
-    = help: write the null pointer as `nullptr`

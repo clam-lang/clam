@@ -109,7 +109,6 @@ error: mismatched types
     ┌─ function_pointers.clm:23:20
  23 │  int(int)* called = f(1);
     │                     ^^^^ expected `int(int)*`, found `int`
-    = help: write the null pointer as `nullptr`
 error: mismatched types
     ┌─ function_pointers.clm:26:9
  26 │      p = g;
@@ -129,6 +128,7 @@ error: mismatched types
  29 │      p = 0;
     │          ^ expected `int(int)*`, found `int`
     = help: write the null pointer as `nullptr`
+    = note: only a `T*?` can be null
 error: mismatched types
     ┌─ function_pointers.clm:30:9
  30 │      p = v;
@@ -157,7 +157,6 @@ error: mismatched types
     ┌─ function_pointers.clm:35:9
  35 │      p = f(1);
     │          ^^^^ expected `int(int)*`, found `int`
-    = help: write the null pointer as `nullptr`
 error: mismatched types
     ┌─ function_pointers.clm:36:9
  36 │      q = none;

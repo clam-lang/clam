@@ -403,7 +403,8 @@ let require st e ~expected (found : Typed.expr) =
     coerce st e found ~into:expected
   else
     reject st e (fun span ->
-        Errors.mismatch span ~expected ~found:(source found))
+        Errors.mismatch span ~expected ~found:(source found)
+          ~is_null_constant:(Constant.is_null_constant found))
 
 (* As [require], for a bit-field that has the values in [range]. An integer is
    checked as it is, and then converted. For `unsigned char level : 3`:
@@ -1874,7 +1875,9 @@ and common_type st e ~operator (lhs : Typed.expr) (rhs : Typed.expr) ~at =
   | _ ->
       report_expr st e (fun span ->
           Errors.operands_differ span ~operator ~lhs:(source lhs)
-            ~rhs:(source rhs));
+            ~rhs:(source rhs)
+            ~has_null_constant:
+              (Constant.is_null_constant lhs || Constant.is_null_constant rhs));
       (lhs, rhs, Error)
 
 and conditional st e c =

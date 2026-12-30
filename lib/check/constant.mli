@@ -121,6 +121,11 @@ val truth : Typed.constant -> bool
     not zero, or a pointer is not null. It raises for a struct, an array or a
     slice, which cannot be conditions. *)
 
+val is_null_constant : Typed.expr -> bool
+(** [is_null_constant e] is whether C takes the integer [e] for a null pointer:
+    if it is a constant that is zero, as `0`, `0L` and `1 - 1` are. A call or a
+    variable is not, whatever its value. *)
+
 val is_true : Typed.expr -> bool
 (** [is_true condition] is whether [condition] is a constant that is true, so
     that the end of a loop on it is only reached by a `break`.
