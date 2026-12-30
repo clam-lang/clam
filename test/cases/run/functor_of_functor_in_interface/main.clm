@@ -1,0 +1,40 @@
+module stdio = #include "<stdio.h>";
+module sigs = #include "sigs";
+module coll = #include "coll";
+module lib = #include "lib";
+module int_ord = #include "int_ord";
+module long_ord = #include "long_ord";
+module a = lib::outer(int_ord);
+module b = a::inner(long_ord);
+module a2 = lib::outer(int_ord);
+module b2 = a2::inner(long_ord);
+
+b::Pair* same(b2::Pair* p) { return p; }
+module d = lib::as_another(int_ord);
+module e = d::inner(long_ord);
+module f = lib::c::outer(long_ord);
+module g = f::inner(int_ord);
+module h = lib::holds(coll);
+module i = h::inner(long_ord);
+module j = h::again::outer(int_ord);
+module k = j::inner(int_ord);
+module l = lib::holds(lib::c);
+module m = lib::holds(lib);
+
+int main() {
+    int three = 3;
+    long four = 4;
+    a::id(&three);
+    b::Pair* p = b::pair(&three, &four);
+    p = same(b2::pair(&three, &four));
+    stdio::printf(c"%d %d %d %d\n", b::count(), b2::count(), a::made, a2::made);
+    e::pair(&three, &four);
+    g::pair(&four, &three);
+    stdio::printf(c"%d %d\n", e::count(), g::count());
+    i::pair(&four, &four);
+    k::pair(&three, &three);
+    stdio::printf(c"%d %d\n", i::count(), k::count());
+    stdio::printf(c"%d %d %d\n", h::go(&three), l::go(&three), m::go(&three));
+    stdio::printf(c"%d\n", lib::own());
+    return 0;
+}

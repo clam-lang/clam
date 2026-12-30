@@ -168,6 +168,10 @@ val path : functor_ -> string list
     functors around it: [[ "cell" ]], [[ "outer"; "inner" ]] or
     [[ "c"; "sorted" ]]. *)
 
+val own_path : functor_ -> string list
+(** [own_path functor_] is where [functor_] is in its file, or in the module
+    that the functor around it makes: [[ "inner" ]] for `inner` in `outer`. *)
+
 module Functor_map : Map.S with type key = functor_
 module Functor_set : Set.S with type elt = functor_
 

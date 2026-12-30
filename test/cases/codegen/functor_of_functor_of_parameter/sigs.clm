@@ -1,0 +1,10 @@
+module type Any { type Key; }
+
+module type Counts {
+    module by(elem : Any) : {
+        module also(other : Any) : {
+            type Pair;
+            int count(Pair*? last);
+        };
+    };
+}

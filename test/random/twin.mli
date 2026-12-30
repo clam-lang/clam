@@ -66,8 +66,16 @@ type declaration =
       (** A function that takes an `a::T*` and returns it as a `b::T*`, so it is
           an error unless the two types are the same. *)
 
+type file = {
+  name : string;
+  interface : specification list option;
+  body : declaration list;
+}
+(** A module in a file of its own. With an [interface], which is its `.clmi`,
+    others only know of it what that declares. *)
+
 type program = {
-  files : (string * declaration list) list;
+  files : file list;
       (** Modules in files of their own, each of which can use those before it.
       *)
   main : declaration list;  (** This can use all of them. *)

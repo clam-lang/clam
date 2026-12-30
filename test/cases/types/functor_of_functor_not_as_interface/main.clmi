@@ -1,0 +1,30 @@
+module sigs = #include "sigs";
+
+module without_a_function(elem : sigs::Ord) : {
+    module inner(other : sigs::Ord) : {
+        int count();
+        int missing();
+    };
+};
+
+module swapped(elem : sigs::Ord) : {
+    module inner(other : sigs::Ord) : {
+        type T;
+        T* get(elem::Key* a, other::Key* b);
+    };
+};
+
+module another_struct(elem : sigs::Ord) : {
+    module inner(other : sigs::Ord) : {
+        type T = struct { elem::Key*? a; };
+        T* get();
+    };
+};
+
+module asks_for_more(elem : sigs::Ord) : {
+    module inner(other : sigs::Any) : { int count(); };
+};
+
+module as_another(elem : sigs::Ord) : {
+    module inner(other : sigs::Ord) : { int count(); };
+};

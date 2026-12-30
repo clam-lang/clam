@@ -27,38 +27,30 @@ error: cannot find module type `NoSuch` in this scope
     ┌─ main.clm:14:47
  14 │      module unknown_result(elem : sigs::Any) : NoSuch;
     │                                                ^^^^^^ not found in this scope
-error: functors in a functor are not implemented yet
-    ┌─ main.clm:16:46
- 16 │      module makes_functor(elem : sigs::Any) : sigs::Same;
-    │                                               ^^^^^^^^^^ 
 error: expected a module, found the functor `keep`
-    ┌─ main.clm:21:5
- 21 │      keep::Key* key();
+    ┌─ main.clm:20:5
+ 20 │      keep::Key* key();
     │      ^^^^ functor, not a module
     = note: `keep` makes a module when it is applied to its arguments
 error: expected a module, found the functor `keep`
-    ┌─ main.clm:23:21
- 23 │      module inside = keep::order;
+    ┌─ main.clm:22:21
+ 22 │      module inside = keep::order;
     │                      ^^^^ functor, not a module
     = note: `keep` makes a module when it is applied to its arguments
 error: functor `keep` takes 1 argument but 2 arguments were supplied
-    ┌─ main.clm:28:19
- 28 │  module too_many = c::keep(int_key, int_key);
+    ┌─ main.clm:27:19
+ 27 │  module too_many = c::keep(int_key, int_key);
     │                    ^^^^^^^^^^^^^^^^^^^^^^^^^ expected 1 argument, found 2
 error: module does not have everything that its module type declares
-    ┌─ main.clm:29:28
- 29 │  module not_a_key = c::keep(c);
+    ┌─ main.clm:28:28
+ 28 │  module not_a_key = c::keep(c);
     │                             ^ missing `Key`
 error: expected a module, found the functor `keep`
-    ┌─ main.clm:31:10
- 31 │  int f(c::keep::Key key) { return 0; }
+    ┌─ main.clm:30:10
+ 30 │  int f(c::keep::Key key) { return 0; }
     │           ^^^^ functor, not a module
     = note: `keep` makes a module when it is applied to its arguments
-error: functors in a functor are not implemented yet
-    ┌─ main.clm:34:29
- 34 │      module d : sigs::Same = same;
-    │                              ^^^^ 
-error: functors in a functor are not implemented yet
-    ┌─ main.clm:39:34
- 39 │  module makes(elem : sigs::Any) : sigs::Same {}
-    │                                   ^^^^^^^^^^ 
+error: module does not have everything that its module type declares
+    ┌─ main.clm:34:34
+ 34 │  module makes(elem : sigs::Any) : sigs::Same {}
+    │                                   ^^^^^^^^^^ missing `keep`

@@ -1,0 +1,3 @@
+module sigs = #include "sigs";
+
+module g(a : sigs::Ord) : { module h(b : sigs::Ord) : { int go(); }; };

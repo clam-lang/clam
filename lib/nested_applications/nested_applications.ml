@@ -117,6 +117,11 @@ let given_in_or_around ~arguments_of ~(outer : Application.t) ~other_name find =
   in
   search outer
 
+(* What [find] has for a functor or a parameter in the arguments of [outer], or in
+   those of an application around it. *)
+let given_in ~arguments_of outer find =
+  given_in_or_around ~arguments_of ~outer ~other_name:(fun () -> None) find
+
 (* Whether the body that has [outer] is that of a functor which is not applied, as
    for the `inner(elem)` of the example in the interface. *)
 let rec is_in_body ({ functor_; _ } : Application.t) =
@@ -167,7 +172,7 @@ and argument_for :
             language.no_argument ~what:"a parameter that has no argument";
           parameter)
   | In_given { inner; place = around } -> (
-      match Option.and_then find (arguments_of inner) with
+      match given_in ~arguments_of inner find with
       | Some argument -> step around ~unknown argument
       | None ->
           argument_for language t around ~unknown:Stays ~parameter ~step ~find
@@ -223,7 +228,7 @@ and functor_given_in language t place functor_ =
       in
       given_in_or_around ~arguments_of ~outer ~other_name find
   | In_given { inner; place = around } -> (
-      match Option.and_then find (arguments_of inner) with
+      match given_in ~arguments_of inner find with
       | Some given -> Some (given_in_place language t around given)
       | None -> functor_given_in language t around functor_)
 
@@ -239,25 +244,35 @@ and argument_in_place language t place ~unknown argument =
 (* If [inner] applies a functor of a parameter, it is what the one that is given
    for it applies, which has the parameters of both:
 
-     c::sorted(int_ord)   --->   coll::sorted(elem)   --->   coll::sorted(int_ord) *)
+     c::sorted(int_ord)   --->   coll::sorted(elem)   --->   coll::sorted(int_ord)
+
+   A type can have the application with the functor of the parameter, but with the
+   arguments of [place]. So that one is known too:
+
+     module use(c : Collections) {
+         module keys(elem : Ord) {
+             module set = c::sorted(elem);
+             type Set = set::Set;             c::sorted(elem)::Set
+         }
+         module ints = keys(int_ord);         ints::Set, c::sorted(int_ord)::Set
+     } *)
 and application_in_place language t place ~unknown inner =
+  let argument = argument_in_place language t place ~unknown in
+  let id =
+    match place with
+    | In outer -> Application.inside inner ~outer ~argument
+    | In_given _ -> Application.map_arguments argument inner
+  in
+  if not (Applications.mem id t.applications) then
+    arguments_of language t inner
+    |> Option.iter (fun inner ->
+        add_known t id (Inside { inner; place; unknown }));
   match functor_given_in language t place inner.functor_ with
+  | None -> id
   | Some { applied; _ } ->
       application_in_place language t
         (In_given { inner; place })
         ~unknown applied
-  | None ->
-      let argument = argument_in_place language t place ~unknown in
-      let id =
-        match place with
-        | In outer -> Application.inside inner ~outer ~argument
-        | In_given _ -> Application.map_arguments argument inner
-      in
-      if not (Applications.mem id t.applications) then
-        arguments_of language t inner
-        |> Option.iter (fun inner ->
-            add_known t id (Inside { inner; place; unknown }));
-      id
 
 and type_in_place language t place ~unknown =
   language.substitute (step language t place ~unknown)

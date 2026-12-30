@@ -1,0 +1,77 @@
+module type Ord {
+    type Key;
+    int compare(Key a, Key b);
+}
+
+module type Any { type Key; }
+
+module type Pairs {
+    type First;
+    type Second;
+    type Pair;
+    Pair* pair(First* a, Second* b);
+    int count();
+}
+
+module type Makes {
+    module outer(elem : Ord) : {
+        type Id;
+        Id* id(elem::Key* key);
+        module inner(other : Ord) : Pairs<
+            First = elem::Key,
+            Second = other::Key
+        >;
+    };
+}
+
+module type Less {
+    module outer(elem : Ord) : {
+        module inner(other : Ord) : { int count(); };
+    };
+}
+
+module type MoreNeeded {
+    module outer(elem : Any) : {
+        module inner(other : Any) : { int count(); };
+    };
+}
+
+module type InnerNeeded {
+    module outer(elem : Ord) : {
+        module inner(other : Any) : { int count(); };
+    };
+}
+
+module type Swapped {
+    module outer(elem : Ord) : {
+        module inner(other : Ord) : Pairs<
+            First = other::Key,
+            Second = elem::Key
+        >;
+    };
+}
+
+module type Missing {
+    module outer(elem : Ord) : {
+        module inner(other : Ord) : {
+            int count();
+            int missing();
+        };
+    };
+}
+
+module type TwoParams {
+    module outer(elem : Ord) : {
+        module inner(a : Ord, b : Ord) : { int count(); };
+    };
+}
+
+module type NotFunctor {
+    module outer(elem : Ord) : { module inner : { int count(); }; };
+}
+
+module type Three {
+    module outer(elem : Ord) : {
+        module inner(a : Ord) : { module third(b : Ord) : { int count(); }; };
+    };
+}

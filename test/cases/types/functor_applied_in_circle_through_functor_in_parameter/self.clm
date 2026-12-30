@@ -1,0 +1,10 @@
+module use = #include "use";
+module back = #include "back";
+
+module g(a : sigs::Ord) {
+    module h(b : sigs::Ord) {
+        module again = use::use(back, b);
+
+        int go() { return again::go(); }
+    }
+}

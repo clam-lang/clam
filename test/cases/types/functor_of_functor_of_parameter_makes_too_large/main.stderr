@@ -1,0 +1,6 @@
+error: type is too large
+    ┌─ main.clm:5:12
+  5 │  module u = use::use(coll, big);
+    │             ^^^^^^^^^^^^^^^^^^^ makes `big::Key[4]`, which has too many elements
+    = note: an element has 500000000000000000 bytes
+    = note: a type must be smaller than 2^60 bytes, as some C compilers accept nothing larger

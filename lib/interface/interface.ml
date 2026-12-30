@@ -1007,32 +1007,31 @@ let argument_of_parameters arguments =
   |> Symbol.Instance_id.Map.of_list
 
 (* The arguments of the applications around the functor that is applied. *)
-let arguments_around application =
-  Modules.applications_around application
+let arguments_around around =
+  Modules.applications_around around
   |> List.concat_map (fun ({ arguments; _ } : Modules.application_around) ->
       arguments)
 
-let outer_of ({ application_id; _ } as application : Modules.application) =
-  match application_id.functor_.written_in with
-  | File_top | Body_of _ -> None
-  | Application outer ->
-      let argument_of = argument_of_parameters (arguments_around application) in
-      Some { application = outer; argument_of }
+let outer_of around =
+  match Modules.applications_around around with
+  | [] -> None
+  | { application_id; _ } :: _ ->
+      let argument_of = argument_of_parameters (arguments_around around) in
+      Some { application = application_id; argument_of }
 
 (* What an application makes, in which [pairs] become the names of the result. *)
 let instance_of_application pairs within
-    ({ application_id; arguments; by_functors_of_parameters; at; _ } as
-     application :
+    ({ application_id; arguments; around; by_functors_of_parameters; at; _ } :
       Modules.application) =
   {
     pairs;
     around = [];
     arguments =
-      List.concat_map paired_argument (arguments @ arguments_around application);
+      List.concat_map paired_argument (arguments @ arguments_around around);
     by_functors_of_parameters;
     parameters = Of_this_file;
     application = Some application_id;
-    outer = outer_of application;
+    outer = outer_of around;
     inherited_by = None;
     given = [];
     same_bodies = Symbol.Body_id.Map.empty;
@@ -1065,10 +1064,12 @@ let elaborate_inside types names elaborate owner =
 let rec made_by application within =
   let { pairs; applied_again; _ } : Modules.application = application in
   let instance = instance_of_application pairs within application in
+  let shown = { instance with pairs = []; around = instance.pairs } in
   List.concat_map (fun application -> made_by application within) applied_again
   @ made_by_given (Modules.given_functors application) within
   @ Instantiated { instance; bindings = [] }
-    :: List.concat_map (shown_functor instance)
+    :: List.concat_map
+         (shown_functor shown ~in_module:None)
          (Modules.shown_functors application)
 
 and made_by_given functors within =
@@ -1078,29 +1079,72 @@ and made_by_given functors within =
     functors
 
 (* `u::pick`, for a `module pick = c::sorted;` in the body, takes what `c::sorted`
-   does and makes what `coll::sorted` does. *)
-and shown_functor instance
-    ({ of_parameter; in_result; made_by = application } : Modules.shown_functor)
-    =
+   does and makes what `coll::sorted` does. [instance] is for the types that it can
+   use: those of the body, and those that are around it in `c`.
+
+   If the body names it in a module, as `a::inner`, its parameters are made in two
+   steps: `m::outer::inner` is as in the module type, `a::inner` as in the body, and
+   `u::a::inner` as in the application. [in_module] is for the first. *)
+and shown_functor instance ~in_module
+    ({
+       of_parameter;
+       in_module = named;
+       in_result;
+       made_by = application;
+       inside;
+     } :
+      Modules.shown_functor) =
   let path = [ in_result.functor_.name ] in
-  let parameters =
-    Modules.pair_parameters { path; declared = of_parameter; other = in_result }
+  let parameters declared (other : Modules.applicable) =
+    Modules.pair_parameters { path; declared; other }
   in
-  let instance =
-    { instance with pairs = parameters; around = instance.pairs }
+  let in_module, of_body, instances =
+    match named with
+    | None -> (None, of_parameter, [])
+    | Some { takes; around } ->
+        let of_body = { of_parameter with takes } in
+        let instance =
+          Option.value in_module
+            ~default:
+              {
+                instance with
+                around = [];
+                arguments =
+                  List.concat_map paired_argument
+                    (arguments_around (Some around));
+                by_functors_of_parameters = [];
+                application = None;
+                outer = outer_of (Some around);
+              }
+        in
+        let pairs = parameters of_parameter of_body in
+        ( Some { instance with around = pairs @ instance.around },
+          of_body,
+          [ { instance with pairs } ] )
   in
-  Instantiated { instance; bindings = [] }
-  :: made_by application instance.within
-  @ [
-      Applied
-        {
-          application;
-          applied_by = Some (Definition_of in_result.functor_);
-          elaborate = instance.within;
-          path;
-          within = None;
-        };
-    ]
+  let pairs = parameters of_body in_result in
+  let within =
+    {
+      instance with
+      around =
+        pairs
+        @ Modules.pair_with of_parameter.makes in_result.makes
+        @ instance.around;
+    }
+  in
+  List.map
+    (fun instance -> Instantiated { instance; bindings = [] })
+    (instances @ [ { instance with pairs } ])
+  @ made_by application instance.within
+  @ Applied
+      {
+        application;
+        applied_by = Some (Definition_of in_result.functor_);
+        elaborate = instance.within;
+        path;
+        within = None;
+      }
+    :: List.concat_map (shown_functor within ~in_module) inside
 
 (* `module max = impl::max;` for a functor of the interface: what it declares is
    compared with what `impl::max` makes of its parameters. *)
@@ -1341,12 +1385,19 @@ let given_types bindings =
      module x : Outer = a;
 
    `x::In` is an instance of the `In` of `Outer`, with the `T` of `x`. So are the
-   parameters and the result of `x::f`, for a functor `f` that `Outer` declares. *)
+   parameters and the result of `x::f`, for a functor `f` that `Outer` declares.
+
+   An application makes no functor of its own. The `a::inner` of a `module a =
+   x::outer(int_ord);` is the `inner` that `x::outer` declares. *)
 let module_types_of ({ pairs; around; _ } as instance) =
   let around = pairs @ around in
+  let is_another ({ declared; other; _ } : Modules.paired_functor) =
+    not (Symbol.Application.equal_functors declared.functor_ other.functor_)
+  in
   Modules.pair_module_types pairs
-  @ List.map Modules.pair_functor
-      (List.concat_map Modules.paired_functors pairs)
+  @ (List.concat_map Modules.paired_functors pairs
+    |> List.filter is_another
+    |> List.map Modules.pair_functor)
   |> List.map (fun pairs -> { instance with pairs; around })
 
 (* Two applications of a functor to the same argument make the same types. What
@@ -1518,6 +1569,13 @@ let known_within within { known; inside } =
   |> Option.and_then (fun id -> Symbol.Instance_id.Map.find_opt id inside)
   |> Option.value ~default:known
 
+(* [known], with what is known of the types in [module_]. *)
+let know_inside module_ known_there ({ inside; _ } as known) =
+  match Modules.instance_id module_ with
+  | Some id ->
+      { known with inside = Symbol.Instance_id.Map.add id known_there inside }
+  | None -> known
+
 (* That each module is what its module type says, and what of it is which. Where a
    module type declares a functor,
 
@@ -1533,20 +1591,15 @@ let match_all (types : types) known matched =
   matched
   |> List.fold
        ~init:(no_names, { known; inside = Symbol.Instance_id.Map.empty })
-       (fun (names, { known; inside }) { result; implementation; at } ->
+       (fun (names, ({ known; _ } as all_known))
+            { result; implementation; at }
+          ->
          let found, diagnostics =
            Matching.run known ~at ~result ~implementation
          in
          Diagnostics.report_all types.diagnostics diagnostics;
-         let inside =
-           match Modules.instance_id result with
-           | Some id ->
-               Symbol.Instance_id.Map.add id
-                 (Matching.known_with found known)
-                 inside
-           | None -> inside
-         in
-         (union_names found names, { known; inside }))
+         ( union_names found names,
+           know_inside result (Matching.known_with found known) all_known ))
 
 (* The arguments of an application. An abstract type in the module type of a
    parameter is one that the body of the functor holds and assigns by value. With
@@ -1589,15 +1642,18 @@ let check_arguments (types : types) (known : Matching.known) ~incomplete
 
    `elem` has to be right as an argument for `e`, and what the functor makes of it
    has to be a `CellOf<Key = elem::Key>`. It gives what each name of the interface
-   is in the definition, and what each of `e` is in `elem`. *)
-let check_functor (types : types) known ~incomplete
+   is in the definition, and what each of `e` is in `elem`.
+
+   A functor that `cell` declares in what it makes is compared after it, with what
+   is known now. *)
+let check_functor (types : types) all_known ~incomplete
     {
       functor_ = { definition; functor_id = _; given_functors = _ };
       inherited;
       path;
       within;
     } =
-  let known : Matching.known = known_within within known in
+  let known : Matching.known = known_within within all_known in
   let parameters =
     check_arguments types known ~incomplete
       ~compared_with:(Parameter_declared_in Interface) ~path
@@ -1625,7 +1681,10 @@ let check_functor (types : types) known ~incomplete
       inherited
   in
   Diagnostics.report_all types.diagnostics (diagnostics @ not_inherited);
-  union_names names parameters
+  let names = union_names names parameters in
+  ( names,
+    know_inside definition.declared (Matching.known_with names known) all_known
+  )
 
 (* Reports what the functor would have another copy of than this module, for each
    variable of an argument that the module type names. [values] are those of the
@@ -1686,8 +1745,8 @@ let abstract_types types pairs =
 (* The module types of the parameters can have types of the functors around this
    one. *)
 let with_types_around types ({ wanted; _ } as known : Matching.known) within
-    application : Matching.known =
-  match outer_of application with
+    (application : Modules.application) : Matching.known =
+  match outer_of application.around with
   | None -> known
   | Some _ ->
       let around =
@@ -1788,7 +1847,7 @@ let rec applied types known ?in_parameters ~incomplete ~symbol_of
         at;
         applied_by;
         functor_in =
-          (match Modules.applications_around application with
+          (match Modules.applications_around application.around with
           | { made; _ } :: _ -> Some made
           | [] -> None);
         arguments;
@@ -1800,28 +1859,46 @@ let rec applied types known ?in_parameters ~incomplete ~symbol_of
 
 and functors_given types known ~in_parameters ~incomplete ~symbol_of ~elaborate
     functors =
-  functors
-  |> List.map
-       (fun ({ functor_id; _ } as definition : Modules.defined_by_another) ->
-         ( functor_id,
-           given_functor types known ~in_parameters ~incomplete ~symbol_of
-             ~elaborate definition ))
-  |> Symbol.Application.Functor_map.of_list
+  let only known = { known; inside = Symbol.Instance_id.Map.empty } in
+  let given, _, _ =
+    List.fold
+      ~init:
+        (Symbol.Application.Functor_map.empty, only known, only in_parameters)
+      (fun (given, known, in_parameters)
+           ({ functor_id; _ } as definition : Modules.defined_by_another) ->
+        let functor_, known, in_parameters =
+          given_functor types known ~in_parameters ~incomplete ~symbol_of
+            ~elaborate definition
+        in
+        ( Symbol.Application.Functor_map.add functor_id functor_ given,
+          known,
+          in_parameters ))
+      functors
+  in
+  given
 
-and given_functor types known ~in_parameters ~incomplete ~symbol_of ~elaborate
-    ({ functor_id; path; definition; application; within = _ } :
+(* It also gives [known] and [in_parameters] with what a functor can use that is in
+   what this one makes. *)
+and given_functor types all_known ~in_parameters ~incomplete ~symbol_of
+    ~elaborate
+    ({ functor_id; path; definition; application; within } :
       Modules.defined_by_another) =
+  let known = known_within within all_known
+  and known_in_parameters = known_within within in_parameters in
   let compare_made known =
     Matching.functor_definition ~compared_with:Implementation ~path known
       ~parameters:no_names definition
   in
-  let _, wrong = compare_made known in
+  let found, wrong = compare_made known in
   Diagnostics.report_all types.diagnostics wrong;
-  let makes, _ = compare_made in_parameters in
+  let makes, _ = compare_made known_in_parameters in
+  let know names known =
+    know_inside definition.declared (Matching.known_with names known)
+  in
   let application =
     applied types
       { known; inside = Symbol.Instance_id.Map.empty }
-      ~in_parameters ~incomplete ~symbol_of
+      ~in_parameters:known_in_parameters ~incomplete ~symbol_of
       {
         application;
         applied_by = Some (Definition_of functor_id);
@@ -1830,7 +1907,9 @@ and given_functor types known ~in_parameters ~incomplete ~symbol_of ~elaborate
         within = None;
       }
   in
-  { makes; application }
+  ( { makes; application },
+    know found known all_known,
+    know makes known_in_parameters in_parameters )
 
 (* Adds what the types that another file made with a module of this file's interface
    are here:
@@ -2196,10 +2275,10 @@ let read target module_ origin ~interface ~included ~constant file =
   let names, known =
     let known = known () and incomplete = Elaborate.incomplete elaborate in
     let names, inside = match_all types known (defined @ matched) in
-    ( defined_functors
-      |> List.fold ~init:names (fun names functor_ ->
-          union_names (check_functor types inside ~incomplete functor_) names),
-      inside )
+    defined_functors
+    |> List.fold ~init:(names, inside) (fun (names, inside) functor_ ->
+        let found, inside = check_functor types inside ~incomplete functor_ in
+        (union_names found names, inside))
   in
   let applied, functors =
     let incomplete = Elaborate.incomplete elaborate in

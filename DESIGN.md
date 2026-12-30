@@ -1790,6 +1790,136 @@ error: the size of `Set` is not known
 
 This is provisional. An `elem::Key` can be held by value, as every argument has to give a type with a size for it. If the same were asked for `Set`, a library whose `.clmi` hides its `Set` could not be given to `index`.
 
+#### What a declared functor makes can have a functor
+
+```c
+// sigs.clm
+module type Any { type Key; }
+
+module type Stores {
+    module store(elem : Any) : {
+        void add(elem::Key* item);
+
+        module view(other : Any) : {
+            type Pair;
+            Pair* join(other::Key* with);
+            int size();
+        };
+    };
+}
+```
+```c
+// last.clm
+module sigs = #include "sigs";
+
+module store(e : sigs::Any) {
+    e::Key*? item = nullptr;
+    int count = 0;
+
+    void add(e::Key* added) {
+        item = added;
+        count += 1;
+    }
+
+    module view(o : sigs::Any) {
+        type Pair = struct { e::Key*? item; o::Key*? with; };
+        Pair pair = {};
+
+        Pair* join(o::Key* with) {
+            pair.item = item;
+            pair.with = with;
+            return &pair;
+        }
+
+        int size() { return count; }
+    }
+}
+```
+```c
+// int_key.clm
+type Key = int;
+```
+```c
+// long_key.clm
+type Key = long;
+```
+```c
+// main.clm
+module sigs = #include "sigs";
+module last = #include "last";
+module int_key = #include "int_key";
+module long_key = #include "long_key";
+
+module report(s : sigs::Stores, elem : sigs::Any) {
+    module items = s::store(elem);
+    module names = items::view(int_key);
+
+    names::Pair* of(elem::Key* item, int* name) {
+        items::add(item);
+        return names::join(name);
+    }
+}
+
+module a = report(last, long_key);
+module again = a::items::view(int_key);
+module direct = last::store(long_key);
+module pairs = direct::view(int_key);
+
+int main() {
+    long item = 5;
+    int name = 1;
+    pairs::Pair* pair = a::of(&item, &name);
+    a::items::add(&item);
+    int same = again::size(); // 2, in the `count` of `a::items`
+    int other = pairs::size(); // 0, in the `count` of `direct`
+    return pair.item == &item && same == 2 && other == 0 ? 0 : 1;
+}
+```
+
+`report` works with any library of stores, and it can use a `view` of a store that it made itself. `Stores` says so once, for both functors: `other` and `Pair` belong to the inner one, and `elem` is that of the functor around it.
+
+Everything that holds for a functor which a module type declares holds for the inner one too, at any depth. It is as in OCaml:
+
+- In `report`, only what `Stores` says of `view` is known. In `a`, the types are those of `last`: `names::Pair` is the `Pair` of `last::store(long_key)::view(int_key)`, and so `main` can use it as a `pairs::Pair`.
+- `a::items::view` uses the variables of `a::items`, as in "A functor in a functor uses the module that it is from". `again` counts what `a::items` got, and `pairs` what `direct` got.
+- The body can give the inner functor another name, `module look = items::view;`. Then `a::look(int_key)` is the same as `a::items::view(int_key)`.
+
+The names stay those of `Stores` at each depth. With `int count() { return a::items::count; }` at the end of `main.clm`:
+
+```
+error: cannot find `count` in module `items`
+    ┌─ main.clm:31:32
+ 31 │  int count() { return a::items::count; }
+    │                                 ^^^^^ not found in `items`
+```
+
+A module with the module type `Stores` has functors of its own, and so has what they make. With these lines at the end of `main.clm`, `others` and `pairs` have two types:
+
+```c
+module c : sigs::Stores = last;
+module sealed = c::store(long_key);
+module others = sealed::view(int_key);
+
+others::Pair* same(pairs::Pair* pair) { return pair; }
+```
+```
+error: mismatched types
+    ┌─ main.clm:35:48
+ 35 │  others::Pair* same(pairs::Pair* pair) { return pair; }
+    │                                                 ^^^^ expected `main::c::store(long_key)::view(int_key)::Pair*`, found `last::store(long_key)::view(int_key)::Pair*`
+```
+
+`last` can ask for less than `Stores` says and have more, for each of the two functors. If its `view` has no `size`, the error says where it is missing:
+
+```
+error: module does not have everything that its module type declares
+    ┌─ main.clm:16:19
+ 16 │  module a = report(last, long_key);
+    │                    ^^^^ missing `store::view::size`
+```
+
+A `.clmi` can declare such functors too. There the `.clm` defines the outer one, and what that makes has to have the inner one.
+
 #### A functor is not applied in its own body
 
 ```c

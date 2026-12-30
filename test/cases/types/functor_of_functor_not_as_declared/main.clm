@@ -1,0 +1,38 @@
+module sigs = #include "sigs";
+module coll = #include "coll";
+module int_ord = #include "int_ord";
+
+module less : sigs::Less = coll;
+module more_needed : sigs::MoreNeeded = coll;
+module more_needed_inside : sigs::InnerNeeded = coll;
+module swapped : sigs::Swapped = coll;
+module missing : sigs::Missing = coll;
+module two_parameters : sigs::TwoParams = coll;
+module not_a_functor : sigs::NotFunctor = coll;
+module three_deep : sigs::Three = coll;
+module makes : sigs::Makes = coll;
+module less_again : sigs::Less = makes;
+module hidden_before : sigs::Makes = less_again;
+
+module use(m : sigs::Makes) {
+    module less : sigs::Less = m;
+    module missing : sigs::Missing = m;
+}
+
+module u = use(coll);
+module v = use(less);
+module x = u::less::outer(int_ord);
+module y = x::inner(int_ord);
+
+int count() { return y::count(); }
+void hidden_function(int* p) { y::pair(p, p); }
+int hidden_variables() { return x::made + y::calls; }
+module not_an_order = x::inner(coll);
+module too_many = x::inner(int_ord, int_ord);
+module no_functor = x::nothing(int_ord);
+
+module type NoFit {
+    module outer(elem : sigs::Ord) : {
+        module inner(other : sigs::Ord) : { type T = other::Nope; };
+    };
+}

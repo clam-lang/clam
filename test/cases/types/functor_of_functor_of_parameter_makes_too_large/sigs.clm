@@ -1,0 +1,10 @@
+module type Any { type Key; }
+
+module type M {
+    module outer(e : Any) : {
+        module inner(o : Any) : {
+            type T;
+            T* get();
+        };
+    };
+}

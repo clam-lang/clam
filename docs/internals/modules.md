@@ -923,6 +923,76 @@ module a = use(impl);
 
 The alternative was to give `a::ints` the types of `c::boxed(int_key)` with `c` replaced, and to have each later phase look up what they are. Then `a::ints::Box` and `impl::boxed(int_key)::Box` would be two types, and OCaml has one.
 
+### A functor in what it makes is that of the argument's module
+
+```c
+// sigs.clm
+module type Any { type Key; }
+
+module type Makes {
+    module outer(elem : Any) : {
+        module inner(other : Any) : {
+            type Pair;
+            int count(Pair* pair);
+        };
+    };
+}
+```
+```c
+// impl.clm
+module sigs = #include "sigs";
+
+module outer(e : sigs::Any) {
+    int calls = 0;
+
+    module inner(o : sigs::Any) {
+        type Pair = struct { e::Key first; o::Key second; };
+        int count(Pair* pair) { return ++calls; }
+    }
+}
+```
+```c
+// int_key.clm
+type Key = int;
+```
+```c
+// main.clm
+module sigs = #include "sigs";
+module impl = #include "impl";
+module int_key = #include "int_key";
+
+module use(m : sigs::Makes, k : sigs::Any) {
+    module a = m::outer(k);
+    module b = a::inner(int_key);
+    module again = a::inner;
+    int twice(b::Pair* pair) { return b::count(pair) + b::count(pair); }
+}
+
+module u = use(impl, int_key);
+```
+
+In `use`, `a::inner` is the functor that `m::outer` declares in what it makes, seen from the module `a`. What is given for it depends on that module, so `m::outer` and `a::inner` are looked up in two ways (`functor_given`):
+
+| In the body | What is given in `u` | Where it is found |
+|---|---|---|
+| `m::outer` | `impl::outer` | among the functors that are given for those of `m` |
+| `a::inner` | the `inner` of `impl::outer(int_key)` | by its name in what `a` has become, with all that it hides |
+
+- The body keeps for each module that a functor makes which module that functor is in, and its arguments (`applied_as`). So `apply_again` can apply the `inner` of `u::a`, and not one of `use`.
+- In the body of a functor, a module has two ids. `module_` is the one that it has among all that is made there, and `made` is the one that `Mono` knows it by.
+- `u::again` is a functor of its own, as `u::a::inner` is one. Both are in `shown_functors`, by the functor and the module that it is in: with a second `module a2 = m::outer(k);`, `a::inner` and `a2::inner` are two.
+- If `m::outer` itself gets a name, as `module wide = m::outer;`, then `u::wide` makes modules with an `inner`. That one is made with `u::wide` and kept in it (`inside`), as each application of `u::wide` has to find it.
+- The types of a parameter of `a::inner` can use `elem`, as in `module inner(other : Any<Key = elem::Key>) : Any;`. There, `elem` is `k`. So `in_module` has the parameters as the body sees them, between those of `Makes` and those of `u::again`.
+
+A `module c : sigs::Makes = impl;` defines both functors, each by an application (`functors_defined_as`):
+
+```
+c::outer              impl::outer(elem)
+c::outer::inner       impl::outer(elem)::inner(other)
+```
+
+The outer one comes first, as `other` and `Pair` can use what is known of it. `Interface` compares them in the same order, and keeps what is known inside each (`know_inside`).
+
 ## A mistake is reported once
 
 A name whose declaration was reported, such as a module whose file is not found, is bound to `Unknown`. Using it is not a second error.

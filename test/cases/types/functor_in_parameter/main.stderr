@@ -33,7 +33,3 @@ error: `sorted::put` does not have the type that the module type gives it
     ┌─ main.clm:30:37
  30 │  module has_another_type = two(coll, wrong);
     │                                      ^^^^^ expected `void(Set*, Key)`, found `void(Set*, Key*)`
-error: functors in a functor are not implemented yet
-    ┌─ main.clm:34:30
- 34 │      module applied = inside::pick(int_ord);
-    │                               ^^^^ 

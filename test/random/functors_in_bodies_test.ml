@@ -92,12 +92,15 @@ let make random =
   let files = 1 + below random 3 in
   let functors = functors random ~files count in
   let in_file i =
-    let file = Format.asprintf "lib%d" i in
-    ( file,
+    let name = Format.asprintf "lib%d" i in
+    let body =
       List.filter_map
-        (fun (of_, declaration, _) ->
-          if of_ = file then Some (declaration_in file declaration) else None)
-        functors )
+        (fun (file, declaration, _) ->
+          if String.equal file name then Some (declaration_in name declaration)
+          else None)
+        functors
+    in
+    { name; interface = None; body }
   in
   let applications =
     List.init

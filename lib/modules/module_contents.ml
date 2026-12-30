@@ -34,7 +34,7 @@ let empty id =
     alias_of = None;
     written = Offsets.empty;
     defined_by_others = Functor_map.empty;
-    applied_to = [];
+    applied_as = None;
     whole = None;
     given_functors = [];
     shown_functors = [];
@@ -445,12 +445,12 @@ let defined_by_others m =
   Functor_map.bindings m.defined_by_others
   |> List.map (fun (_, defined) -> defined)
 
-let applications_around ({ around; _ } : application) =
-  let rec from : around option -> application_around list = function
-    | None -> []
-    | Some { made; arguments; outer; _ } -> { made; arguments } :: from outer
-  in
-  from around
+let rec applications_around : around option -> application_around list =
+  function
+  | None -> []
+  | Some { application; made; arguments; outer; _ } ->
+      { application_id = application; made; arguments }
+      :: applications_around outer
 
 let symbol_in m symbol =
   match find (Symbol.name symbol) m with

@@ -1,0 +1,22 @@
+module sigs = #include "sigs";
+
+module outer(e : sigs::Any) {
+    type Cell = struct { e::Key*? key; };
+    Cell last = {};
+
+    Cell* cell(e::Key* key) {
+        last.key = key;
+        return &last;
+    }
+
+    module inner(h : sigs::HashOf<Key = e::Key>) {
+        type Key = Cell*;
+
+        size_t hash_of(Key key, e::Key* expected) {
+            if (key.key! == expected) {
+                return h::hash(expected);
+            }
+            return 0;
+        }
+    }
+}
