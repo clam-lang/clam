@@ -1,0 +1,10 @@
+// The mistake is in `bad.clm`, and nothing more is said of what is made from it.
+module bad = #include "bad";
+
+module over(elem : { module inner : { type T; }; }) {
+    module inner = elem::inner;
+}
+
+module made = over(bad);
+
+made::inner::T* none() { return nullptr; }

@@ -572,6 +572,18 @@ let argument_module path st =
               )
           | Some _ -> (Unknown, st)))
 
+(* Whether something is not known of [given] that its parameter, a [wanted], has as
+   a module, as after `module inner = no_such_module;` in a file that is given for
+   `{ module inner : Shape; }`. The mistake is reported there. *)
+let rec has_unknown_module ~(wanted : t) given =
+  wanted.undefined_modules
+  |> String.Set.exists (fun name ->
+      match (find_module name wanted, find_module name given) with
+      | Some (Known (Plain wanted)), Some (Known (Plain given)) ->
+          has_unknown_module ~wanted given
+      | Some (Known (Plain _)), Some (Unknown | Not_implemented _) -> true
+      | _, _ -> false)
+
 (* Compares the arguments with the module types of the parameters, one after the
    other, as in
 
@@ -596,6 +608,7 @@ let matched_arguments takes paths st =
         with
         | _ :: _ as unmatched ->
             (None, List.fold ~init:st (Fun.flip report) unmatched)
+        | [] when has_unknown_module ~wanted:parameter given -> (None, st)
         | [] ->
             let argument = { parameter; given; at } in
             let comparison =
