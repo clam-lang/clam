@@ -524,18 +524,16 @@ let pp_variable naming ppf ({ symbol; slot; value; _ } : variable) =
   Format.fprintf ppf "%a %a = %a;" (pp_slot naming) slot (pp_symbol naming)
     symbol (pp_static naming) value
 
-(* A global is in the list of names once, however many globals have the name. So
-   a local `x` gets a number if there is a global `x`. *)
-let pp_function module_ globals ppf ({ symbol; params; result; body; _ } : fn) =
-  let locals = params @ declared body in
-  let names = List.filter_map local_name locals in
-  let naming =
-    Repeated
-      {
-        module_ with
-        locals = repeated (names @ List.sort_uniq String.compare globals);
-      }
+(* A local `x` gets a number if there is another one, or a global `x`. [globals]
+   is made once for the module, as it can have a name for each function. *)
+let pp_function module_ ~globals ppf ({ symbol; params; result; body; _ } : fn)
+    =
+  let names = List.filter_map local_name (params @ declared body) in
+  let is_global name = Names.mem name globals in
+  let locals =
+    List.filter is_global names |> Names.of_list |> Names.union (repeated names)
   in
+  let naming = Repeated { module_ with locals } in
   Format.fprintf ppf "%a %a(%a) %a" (pp_ty naming) result (pp_symbol naming)
     symbol
     (pp_commas (pp_declared naming))
@@ -576,6 +574,7 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     { types = repeated types; globals = repeated globals; locals = Names.empty }
   in
   let naming = Repeated module_ in
+  let global_names = Names.of_list globals in
   let defined =
     List.map (fun ({ symbol; _ } : variable) -> symbol) variables
     @ List.map (fun ({ symbol; _ } : fn) -> symbol) functions
@@ -596,7 +595,9 @@ let pp ppf { adts; imports; variables; functions; file = _; headers = _ } =
     lines (pp_adt_definition naming) adts
     @ lines (pp_import naming) imports
     @ lines (pp_variable naming) variables
-    @ List.map (fun f ppf -> pp_function module_ globals ppf f) functions
+    @ List.map
+        (fun f ppf -> pp_function module_ ~globals:global_names ppf f)
+        functions
   in
   let pp_sep ppf () = Format.fprintf ppf "@,@," in
   Format.fprintf ppf "@[<v>%a@]"
