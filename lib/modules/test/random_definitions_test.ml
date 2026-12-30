@@ -79,8 +79,9 @@ let shuffled random items =
 (* `Shape`, or `{ module inner = t; }` for the `t` of the interface. *)
 type kind = Shape | Holder
 
-(* What a definition can name, which is mostly what is defined above it. Some
-   programs have [mistakes] of other kinds too. *)
+(* What a definition can name: mostly what is defined above it, or what `a` gives,
+   which includes the interface. Some programs have [mistakes] of other kinds
+   too. *)
 let definition random ~mistakes ~above kind =
   let of_kind wanted =
     List.filter_map
@@ -91,11 +92,11 @@ let definition random ~mistakes ~above kind =
     ("one" :: of_kind Shape)
     @ List.map (Format.asprintf "%s::inner") (of_kind Holder)
   in
-  let from_interface = if mistakes then [ "a::t"; "a::u" ] else [] in
   let choices =
     match kind with
     | Shape ->
-        (if mistakes then [ "two" ] else []) @ from_interface @ shapes @ shapes
+        (if mistakes then [ "two" ] else [])
+        @ [ "a::t"; "a::u" ] @ shapes @ shapes
     | Holder ->
         (if mistakes then [ {|#include "missing"|}; "bad"; "a::s" ] else [])
         @ [ "users"; Format.asprintf "wrap(%s)" (one_of random shapes) ]
@@ -192,4 +193,4 @@ let%expect_test "each program is right or wrong, and none raises" =
   in
   let right, wrong = List.fold ~init:(0, 0) count (List.init 2000 Fun.id) in
   Format.printf "%d right, %d wrong@." right wrong;
-  [%expect {| 438 right, 1562 wrong |}]
+  [%expect {| 312 right, 1688 wrong |}]

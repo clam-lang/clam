@@ -1332,9 +1332,12 @@ let compare_with_definitions st =
    This ends, as each reading after the first has more [Confirmed] definitions than
    the one before it, and none is ever taken out again:
 
-   - A definition only names what is above it. What is above the first of those
-     that were [Found_once] is read as it was before, so that one is the same
-     module again and is confirmed.
+   - What a definition names is found by what is above it. A path sees only that,
+     and in `a::lib::t`, through a file that includes the interface, `t` is what
+     the interface declares, whether the file defines it above, below or not at
+     all. So it is one module in all readings.
+   - What is above the first of those that were [Found_once] is read as it was
+     before, so that one is the same module again and is confirmed.
    - There are only as many as the interface declares.
 
    So the number of readings follows how many depend on each other in a row, and
