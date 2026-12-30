@@ -1,0 +1,56 @@
+error: C cannot take or return an array by value
+    ┌─ main.clm:1:17
+  1 │  type InMember = int[1];
+    │                  ^^^^^^ has type `int[1]`
+    = note: `handle` in `main.clmi` passes `InMember` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[1]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[1]*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:2:17
+  2 │  type InNested = int[2];
+    │                  ^^^^^^ has type `int[2]`
+    = note: `nested` in `main.clmi` passes `InNested` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[2]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[2]*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:3:19
+  3 │  type InReturned = int[3];
+    │                    ^^^^^^ has type `int[3]`
+    = note: `returned` in `main.clmi` passes `InReturned` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[3]*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:4:19
+  4 │  type InVariable = int[4];
+    │                    ^^^^^^ has type `int[4]`
+    = note: `variable` in `main.clmi` passes `InVariable` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:6:21
+  6 │  type WithCallback = struct { void(int[6])* call; };
+    │                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ leads to the member `call` of `WithCallback`, whose type is `void(int[6])*`
+    = note: `with_callback` in `main.clmi` passes `WithCallback` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[6]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[6]*)*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:7:16
+  7 │  type InArray = int[7];
+    │                 ^^^^^^ has type `int[7]`
+    = note: `in_array` in `main.clmi` passes `InArray` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[7]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[7]*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:9:12
+  9 │  module s = #include "impl";
+    │             ^^^^^^^^^^^^^^^ has type `int[4]`
+    = note: `of_module` in `main.clmi` passes `s::T` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`
+error: C cannot take or return a value of size 0
+    ┌─ main.clm:9:12
+  9 │  module s = #include "impl";
+    │             ^^^^^^^^^^^^^^^ has size 0
+    = note: `of_module_too` in `main.clmi` passes `s::U` to C
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `U*`

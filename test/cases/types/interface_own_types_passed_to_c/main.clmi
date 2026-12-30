@@ -1,0 +1,23 @@
+module other = #include "other";
+
+type Fine;
+type Buffer;
+type Empty;
+type Alias;
+type Wrapped;
+type InMember;
+type OnlyPointer;
+type Variable;
+type InResult;
+type Pair = struct { InMember*? member; void(InMember)* call; };
+
+extern void fine(Fine fine);
+extern void buffer(Buffer buffer);
+extern void empty(int before, Empty empty);
+extern void alias(Alias alias);
+extern void wrapped(Wrapped wrapped);
+extern void pair(Pair* pair);
+extern void only_pointer(OnlyPointer* pointer);
+extern Variable variable;
+extern InResult in_result();
+extern void other_hidden(other::Hidden hidden);

@@ -1,0 +1,4 @@
+module type Has {
+    type T;
+    type U;
+}

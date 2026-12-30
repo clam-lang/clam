@@ -1,0 +1,17 @@
+module lib = #include "lib";
+module again = lib::s;
+
+type Alias = lib::s::Buffer;
+type AliasOfAlias = Alias;
+type Slots = struct { void(lib::s::Buffer)* take; lib::s::Fine(int)* give; };
+
+extern void through_alias(AliasOfAlias value);
+extern void through_module(again::Fine value);
+extern lib::s::Nothing nothing();
+extern void(lib::s::Buffer)* on_buffer;
+extern void install(Slots* slots);
+extern Slots the_slots;
+
+extern void pointers(lib::s::Buffer* a, lib::s::Nothing* b, again::Fine** c);
+
+int main() { return 0; }

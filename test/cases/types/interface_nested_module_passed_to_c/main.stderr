@@ -1,0 +1,14 @@
+error: C cannot take or return a value of size 0
+    ┌─ main.clm:1:12
+  1 │  module s = #include "impl";
+    │             ^^^^^^^^^^^^^^^ has size 0
+    = note: `both` in `main.clmi` passes `s::U` to C
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `U*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:1:12
+  1 │  module s = #include "impl";
+    │             ^^^^^^^^^^^^^^^ has type `int[4]`
+    = note: `both` in `main.clmi` passes `s::inner::T` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`

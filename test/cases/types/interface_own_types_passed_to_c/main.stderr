@@ -1,0 +1,53 @@
+error: the size of `Variable` is not known
+    ┌─ main.clmi:21:8
+ 21 │  extern Variable variable;
+    │         ^^^^^^^^ abstract type
+    = note: only `main.clm` knows its definition
+    = help: use it behind a pointer: `Variable*`
+error: the size of `Hidden` is not known
+    ┌─ main.clmi:23:26
+ 23 │  extern void other_hidden(other::Hidden hidden);
+    │                           ^^^^^^^^^^^^^ abstract type
+    = note: only `other.clm` knows its definition
+    = help: use it behind a pointer: `Hidden*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:2:15
+  2 │  type Buffer = int[4];
+    │                ^^^^^^ has type `int[4]`
+    = note: `buffer` in `main.clmi` passes `Buffer` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[4]*`
+error: C cannot take or return a value of size 0
+    ┌─ main.clm:3:14
+  3 │  type Empty = struct { struct {} a; };
+    │               ^^^^^^^^^^^^^^^^^^^^^^^ has size 0
+    = note: `empty` in `main.clmi` passes `Empty` to C
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: the size of `Hidden` is not known
+    ┌─ main.clm:4:14
+  4 │  type Alias = other::Hidden;
+    │               ^^^^^^^^^^^^^ abstract type
+    = note: `alias` in `main.clmi` passes `Alias` to C
+    = note: only `other.clm` knows its definition
+    = help: use it behind a pointer: `Hidden*`
+error: the size of `Hidden` is not known
+    ┌─ main.clm:5:25
+  5 │  type Wrapped = struct { other::Hidden hidden; };
+    │                          ^^^^^^^^^^^^^ abstract type
+    = note: only `other.clm` knows its definition
+    = help: use it behind a pointer: `Hidden*`
+error: C cannot take or return an array by value
+    ┌─ main.clm:6:17
+  6 │  type InMember = int[2];
+    │                  ^^^^^^ has type `int[2]`
+    = note: `pair` in `main.clmi` passes `InMember` to C
+    = note: C turns an array parameter into a pointer to its first element, but `int[2]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int[2]*`
+error: C cannot take or return a value of size 0
+    ┌─ main.clm:9:17
+  9 │  type InResult = union { struct {} a; struct {}[2] b; };
+    │                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ has size 0
+    = note: `in_result` in `main.clmi` passes `InResult` to C
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `InResult*`

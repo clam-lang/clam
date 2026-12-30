@@ -1,0 +1,9 @@
+type InMember = int[1];
+type InNested = int[2];
+type InReturned = int[3];
+type InVariable = int[4];
+type ByPointer = int[5];
+type WithCallback = struct { void(int[6])* call; };
+type InArray = int[7];
+
+module s = #include "impl";

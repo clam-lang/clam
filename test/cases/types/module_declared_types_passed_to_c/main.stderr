@@ -1,0 +1,36 @@
+error: the size of `Buffer` is not known
+    ┌─ main.clm:8:27
+  8 │  extern void through_alias(AliasOfAlias value);
+    │                            ^^^^^^^^^^^^ abstract type
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Buffer*`
+error: the size of `Fine` is not known
+    ┌─ main.clm:9:28
+  9 │  extern void through_module(again::Fine value);
+    │                             ^^^^^^^^^^^ abstract type
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Fine*`
+error: the size of `Nothing` is not known
+    ┌─ main.clm:10:8
+ 10 │  extern lib::s::Nothing nothing();
+    │         ^^^^^^^^^^^^^^^ abstract type
+    = note: the module type of `s` does not say what it is
+    = help: use it behind a pointer: `Nothing*`
+error: the size of `Buffer` is not known
+    ┌─ main.clm:11:8
+ 11 │  extern void(lib::s::Buffer)* on_buffer;
+    │         ^^^^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Buffer`
+    = note: the module type of `s` does not say what it is
+    = help: use a pointer: `void(Buffer*)*`
+error: the size of `Buffer` is not known
+    ┌─ main.clm:12:21
+ 12 │  extern void install(Slots* slots);
+    │                      ^^^^^^ leads to the member `take` of `Slots`, whose type is `void(Buffer)*`
+    = note: the module type of `s` does not say what it is
+    = help: use a pointer: `void(Buffer*)*`
+error: the size of `Fine` is not known
+    ┌─ main.clm:12:21
+ 12 │  extern void install(Slots* slots);
+    │                      ^^^^^^ leads to the member `give` of `Slots`, whose type is `Fine(int)*`
+    = note: the module type of `s` does not say what it is
+    = help: use a pointer: `Fine*(int)*`

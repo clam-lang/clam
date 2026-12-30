@@ -1,0 +1,3 @@
+module two = #include "two";
+
+type T = two::U;

@@ -1,0 +1,8 @@
+type T = struct h::point;
+type U = enum union {
+    void none;
+    int some;
+};
+type V = union h::both;
+type W = enum h::colour;
+type Opaque = struct h::opaque;
