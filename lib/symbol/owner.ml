@@ -6,11 +6,16 @@ type t =
   | Functor of { name : string; path : string list }
   | Application of { application : Application.t; path : string list }
 
-let path = function
+let segments t : Application.segment list =
+  let names = List.map (fun name -> Application.Name name) in
+  match t with
   | File | Module_type -> []
-  | Module path | Parameter path -> path
-  | Functor { name; path } -> name :: path
-  | Application { application; path } -> Application.text application :: path
+  | Module path | Parameter path -> names path
+  | Functor { name; path } -> names (name :: path)
+  | Application { application; path } -> Applied application :: names path
+
+let path t =
+  segments t |> List.map (Application.segment_text ~file_name:Named_file.name)
 
 let inside t name =
   match t with

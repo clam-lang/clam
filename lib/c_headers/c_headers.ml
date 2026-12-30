@@ -951,6 +951,8 @@ let declare import declarations macros =
 (* Reads the headers as one file that does not exist, with only the `#include`
    lines in it. It is in the directory of the file with the import, so that
    clang finds a header there. *)
+let header_id path = Symbol.Header_id.make ~path ~file:(Fs.canonicalize path)
+
 let read shared configuration (headers : C_include.t) =
   let path = Path.(headers.directory / "clam-headers.c") in
   match
@@ -984,7 +986,9 @@ let read shared configuration (headers : C_include.t) =
           match List.rev import.conflicts with
           | [] ->
               Ok
-                (Modules.of_headers ~files:(Clang.included unit_) ~tags
+                (Modules.of_headers
+                   ~files:(List.map header_id (Clang.included unit_))
+                   ~tags
                    ~unusable_macros:(unusable_macros import macros)
                    entries)
           | conflicts -> Error conflicts))

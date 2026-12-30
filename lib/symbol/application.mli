@@ -46,11 +46,22 @@ type functor_ = {
     v} *)
 type identity =
   | File of Module_id.t
-  | C_headers of Path.t list
+  | C_headers of Header_id.t list
   | Module of Instance_id.t
 
-type argument = { identity : identity; name : string  (** for messages *) }
 type t = { functor_ : functor_; arguments : argument list }
+
+and argument = {
+  identity : identity;
+  inside : segment list;
+      (** where it is in its file, for messages. For `sealed` of `main.clm` it
+          is [[ Name "sealed" ]], and for a file it is [[]]. *)
+}
+
+(** A part of a path to what is in a file. *)
+and segment =
+  | Name of string  (** `sealed` *)
+  | Applied of t  (** `cell(int_ord)` *)
 
 val compare_functors : functor_ -> functor_ -> int
 val equal_functors : functor_ -> functor_ -> bool
@@ -69,5 +80,15 @@ val arguments_text : t -> string
     depends on where something is written, so a new line in a file does not
     change it. *)
 
-val text : t -> string
-(** [text t] is the application for a message, as `cell(int_ord)`. *)
+val argument_text : file_name:(Named_file.t -> string) -> argument -> string
+(** [argument_text ~file_name argument] is the argument for a message, as
+    `int_ord`, `main::sealed` or `<stdio.h>`. [file_name] says how a file is
+    written, as {!Named_file.name} does. *)
+
+val segment_text : file_name:(Named_file.t -> string) -> segment -> string
+(** [segment_text ~file_name segment] is the segment for a message, as `sealed`
+    or `cell(int_ord)`. *)
+
+val named_files : segment list -> Named_file.t list
+(** [named_files segments] is the files that the text of [segments] names, which
+    are those of the arguments. *)

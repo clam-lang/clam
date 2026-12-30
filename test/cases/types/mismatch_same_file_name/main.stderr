@@ -1,0 +1,30 @@
+error: cycle detected when including a module
+    ┌─ ui/again.clm:1:15
+  1 │  module node = #include "../again";
+    │                ^^^^^^^^^^^^^^^^^^^ part of the cycle
+    = note: again includes ui/again includes again
+error: `shared` is declared `extern` with different types
+    ┌─ main.clm:2:15
+  2 │  module text = #include "text/node";
+    │                ^^^^^^^^^^^^^^^^^^^^ `text/node` declares it as `int(text/node::Node*)`
+    = note: `ui/node` declares it as `int(ui/node::Node*)`
+error: mismatched types
+    ┌─ main.clm:18:27
+ 18 │      ui_cell::Cell* same = cell;
+    │                            ^^^^ expected `main::cell(ui/node)::Cell*`, found `main::cell(text/node)::Cell*`
+error: mismatched types
+    ┌─ main.clm:26:26
+ 26 │      text::Node*? wrong = &node;
+    │                           ^^^^^ expected `text/node::Node*?`, found `ui/node::Node*`
+error: mismatched types
+    ┌─ main.clm:27:26
+ 27 │      deep::Node* deeper = &node;
+    │                           ^^^^^ expected `deep/ui/node::Node*`, found `ui/node::Node*`
+error: mismatched types
+    ┌─ main.clm:28:45
+ 28 │      int(ui::Node*, deep::Node*)* function = &node;
+    │                                              ^^^^^ expected `int(ui/node::Node*, deep/ui/node::Node*)*`, found `ui/node::Node*`
+error: mismatched types
+    ┌─ main.clm:31:30
+ 31 │      other::Node* different = &node;
+    │                               ^^^^^ expected `other::Node*`, found `node::Node*`

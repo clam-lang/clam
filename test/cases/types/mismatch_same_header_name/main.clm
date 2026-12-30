@@ -1,0 +1,19 @@
+// Two headers are called `item.h`. A message that has both says which is which.
+module ui = #include "ui/item.h";
+module text = #include "text/item.h";
+module other = #include "other.h";
+
+module type HasItem { type Item; }
+
+module holds(elem : HasItem) {
+    type Held = struct { elem::Item* item; };
+}
+
+module from_ui = holds(ui);
+module from_text = holds(text);
+module from_other = holds(other);
+
+void f(from_ui::Held* a, from_text::Held* b, from_other::Held* c) {
+    from_ui::Held* two_headers = b;
+    from_ui::Held* one_header = c;
+}

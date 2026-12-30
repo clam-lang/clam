@@ -81,7 +81,7 @@ module Representation = struct
 
   type t = {
     id : Symbol.Module_id.t;
-    header_files : Path.t list;
+    header_files : Symbol.Header_id.t list;
     entities : entity entry Names.t;
     modules : module_ entry Names.t;
     undefined_modules : String.Set.t;
@@ -402,7 +402,7 @@ module type Reading = sig
   val pp_name : Format.formatter -> t -> unit
   (** Its file's name, or its own for one that is in a file, for people. *)
 
-  val header_files : t -> Path.t list
+  val header_files : t -> Symbol.Header_id.t list
   (** [header_files m] is the headers that [m] was made from if it is a module
       of C's, and none for any other. *)
 

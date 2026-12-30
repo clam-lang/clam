@@ -1,20 +1,28 @@
-type t = File of Path.t | Built_in of string
+type t =
+  | File of {
+      path : Path.t;  (** from the root of the project *)
+      file : Path.t;
+    }
+  | Built_in of string
 
-let of_path path = File path
+let of_file ~project_root file =
+  File { path = Path.relative_to ~directory:project_root file; file }
+
+let file = function File { file; _ } -> Some file | Built_in _ -> None
 let built_in name = Built_in name
 let c = built_in "<C>"
 
 let text = function
-  | File path -> Path.to_string path
+  | File { path; _ } -> Path.to_string path
   | Built_in name -> "/" ^ name
 
 let name = function
-  | File path -> Path.file_name path |> Option.value ~default:""
+  | File { path; _ } -> Path.file_name path |> Option.value ~default:""
   | Built_in name -> name
 
 let compare a b =
   match (a, b) with
-  | File a, File b -> Path.compare a b
+  | File { path = a; _ }, File { path = b; _ } -> Path.compare a b
   | Built_in a, Built_in b -> String.compare a b
   | File _, Built_in _ -> -1
   | Built_in _, File _ -> 1

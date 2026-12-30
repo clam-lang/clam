@@ -1,0 +1,33 @@
+module ui = #include "ui/node";
+module text = #include "text/node";
+module deep = #include "deep/ui/node";
+module other = #include "other";
+module cycle = #include "again";
+
+module type Keyed { type Key; }
+
+module cell(elem : Keyed) {
+    type Cell = struct { elem::Key* key; };
+}
+
+module ui_cell = cell(ui);
+module text_cell = cell(text);
+
+void functors(text_cell::Cell* cell) {
+    // The arguments of a functor are files too.
+    ui_cell::Cell* same = cell;
+}
+
+int main() {
+    ui::Node node = { 1 };
+    other::Node other = { 1 };
+
+    // Two files are called `node`.
+    text::Node*? wrong = &node;
+    deep::Node* deeper = &node;
+    int(ui::Node*, deep::Node*)* function = &node;
+
+    // Only one of these is.
+    other::Node* different = &node;
+    return 0;
+}

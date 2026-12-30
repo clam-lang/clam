@@ -1,0 +1,8 @@
+error: mismatched types
+    ┌─ main.clm:17:34
+ 17 │      from_ui::Held* two_headers = b;
+    │                                   ^ expected `main::holds(<ui/item.h>)::Held*`, found `main::holds(<text/item.h>)::Held*`
+error: mismatched types
+    ┌─ main.clm:18:33
+ 18 │      from_ui::Held* one_header = c;
+    │                                  ^ expected `main::holds(<item.h>)::Held*`, found `main::holds(<other.h>)::Held*`

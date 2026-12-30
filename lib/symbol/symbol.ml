@@ -2,6 +2,8 @@ module Module_id = Module_id
 module Instance_id = Instance_id
 module Body_id = Body_id
 module Owner = Owner
+module Header_id = Header_id
+module Named_file = Named_file
 module Application = Application
 
 type t = {

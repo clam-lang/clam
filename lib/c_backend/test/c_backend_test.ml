@@ -138,7 +138,8 @@ let%expect_test "modules of one name in two places have different symbols" =
   let show path parameters =
     let main =
       Symbol.make
-        (Symbol.Module_id.of_path (Path.of_string path))
+        (Symbol.Module_id.of_file ~project_root:(Path.of_string "/")
+           (Path.of_string path))
         ~index:0 "main"
     in
     print_string (emit "" ~entry_point:{ main; parameters }).text
@@ -154,7 +155,7 @@ let%expect_test "modules of one name in two places have different symbols" =
 
     int main(void)
     {
-        return clam_m_e6f4e20d_main();
+        return clam_m_2f7768fd_main();
     }
     |}];
   show "/b/m" No_parameters;
@@ -168,7 +169,7 @@ let%expect_test "modules of one name in two places have different symbols" =
 
     int main(void)
     {
-        return clam_m_75a66af8_main();
+        return clam_m_9c1a54d8_main();
     }
     |}];
   show "/b/m" Arguments;
@@ -182,7 +183,7 @@ let%expect_test "modules of one name in two places have different symbols" =
 
     int main(int argc, char** argv)
     {
-        return clam_m_75a66af8_main((struct clam_slice_to_char){argv, (unsigned long)argc});
+        return clam_m_9c1a54d8_main((struct clam_slice_to_char){argv, (unsigned long)argc});
     }
     |}]
 

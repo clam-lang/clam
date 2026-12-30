@@ -1,7 +1,7 @@
 (** A module as the argument of a functor, in the {!Symbol.Application}. *)
 
 val of_module : Module_contents.t -> Symbol.Application.argument
-(** [of_module m] is which module [m] is, and its name for messages. Neither
+(** [of_module m] is which module [m] is, and where, for messages. Neither
     depends on the alias that is written:
 
     {v

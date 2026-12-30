@@ -107,7 +107,10 @@ let of_module goal doc analysis module_ =
   | [], Some target -> [ target ]
   | [], None -> in_files goal doc analysis (module_in module_) |> Option.to_list
   | files, _ ->
-      List.filter_map (fun file -> in_header { file; offset = 0 }) files
+      List.filter_map
+        (fun header ->
+          in_header { file = Symbol.Header_id.path header; offset = 0 })
+        files
 
 let location (doc : Document.t) { path; text; span } =
   let positions = Text_pos.make (Text_pos.encoding doc.positions) text in

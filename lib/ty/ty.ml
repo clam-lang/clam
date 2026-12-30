@@ -490,10 +490,22 @@ let named_abstract symbol =
 
 let pp_short ppf { short; _ } = Format.pp_print_string ppf short
 
-let pp_with_module ppf { module_id; owner; short } =
-  Symbol.Module_id.name module_id :: Symbol.Owner.path owner
+let pp_with_module ~file_name ppf { module_id; owner; short } =
+  let inside =
+    Symbol.Owner.segments owner
+    |> List.map (Symbol.Application.segment_text ~file_name)
+  in
+  file_name (Symbol.Named_file.Module module_id) :: inside
   |> List.iter (Format.fprintf ppf "%s::");
   Format.pp_print_string ppf short
+
+(* How a message about these types writes their modules. *)
+let file_names named =
+  named
+  |> List.concat_map (fun { module_id; owner; _ } ->
+      Symbol.Named_file.Module module_id
+      :: Symbol.Application.named_files (Symbol.Owner.segments owner))
+  |> Symbol.Named_file.distinguishing_names
 
 (* The three printers are made together, as each needs the others. [pp_named] is
    what makes [pp_qualified] differ from [pp_slot]. A qualifier goes after a type
@@ -582,7 +594,6 @@ let rec member_without_zero structs enums id =
       | { name = Some _ | None; _ } -> member)
 
 let { pp; pp_slot; pp_signature } = pp_with pp_short
-let { pp_slot = pp_qualified; _ } = pp_with pp_with_module
 
 let rec named_in = function
   | Struct id -> [ named_struct id ]
@@ -598,11 +609,21 @@ let rec named_in = function
   | Function { params; result; _ } -> List.concat_map named_in (result :: params)
   | Integer _ | Floating _ | Bool | Void | Nullptr | Error -> []
 
+let pp_qualified ppf (slot : slot) =
+  let file_name = file_names (named_in slot.ty) in
+  let { pp_slot; _ } = pp_with (pp_with_module ~file_name) in
+  pp_slot ppf slot
+
 (* The names that stand for more than one type in [named], as `Node` for
-   `one::Node` and `two::Node`. *)
+   `one::Node` and `two::Node`. The whole path of a module tells it from any
+   other. *)
 let ambiguous_names named =
   let add names ({ short; _ } as named) =
-    let with_module = Format.asprintf "%a" pp_with_module named in
+    let with_module =
+      Format.asprintf "%a"
+        (pp_with_module ~file_name:Symbol.Named_file.text)
+        named
+    in
     String.Map.update short
       (fun others ->
         Option.value others ~default:String.Set.empty
@@ -613,10 +634,13 @@ let ambiguous_names named =
   |> String.Map.filter (fun _ types -> String.Set.cardinal types > 1)
 
 let distinguishing_texts (a : slot) (b : slot) =
-  let ambiguous = ambiguous_names (named_in a.ty @ named_in b.ty) in
+  let named = named_in a.ty @ named_in b.ty in
+  let ambiguous = ambiguous_names named in
+  let is_ambiguous { short; _ } = String.Map.mem short ambiguous in
+  let file_name = file_names (List.filter is_ambiguous named) in
   let { pp_slot; _ } =
     pp_with (fun ppf named ->
-        if String.Map.mem named.short ambiguous then pp_with_module ppf named
+        if is_ambiguous named then pp_with_module ~file_name ppf named
         else pp_short ppf named)
   in
   (Format.asprintf "%a" pp_slot a, Format.asprintf "%a" pp_slot b)

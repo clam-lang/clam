@@ -2,11 +2,12 @@ type functor_ = { module_id : Module_id.t; start : int; name : string }
 
 type identity =
   | File of Module_id.t
-  | C_headers of Path.t list
+  | C_headers of Header_id.t list
   | Module of Instance_id.t
 
-type argument = { identity : identity; name : string }
 type t = { functor_ : functor_; arguments : argument list }
+and argument = { identity : identity; inside : segment list }
+and segment = Name of string | Applied of t
 
 let compare_functors a b =
   match Module_id.compare a.module_id b.module_id with
@@ -18,7 +19,7 @@ let equal_functors a b = compare_functors a b = 0
 let compare_identities a b =
   match (a, b) with
   | File a, File b -> Module_id.compare a b
-  | C_headers a, C_headers b -> List.compare Path.compare a b
+  | C_headers a, C_headers b -> List.compare Header_id.compare a b
   | Module a, Module b -> Instance_id.compare a b
   | File _, (C_headers _ | Module _) | C_headers _, Module _ -> -1
   | C_headers _, File _ | Module _, (File _ | C_headers _) -> 1
@@ -39,21 +40,47 @@ module Set = Set.Make (struct
   let compare = compare
 end)
 
-let identity_text { identity; name } =
+let files_of { identity; _ } =
+  match identity with
+  | File module_id -> [ Named_file.Module module_id ]
+  | Module instance -> [ Module (Instance_id.module_id instance) ]
+  | C_headers headers ->
+      List.map (fun header -> Named_file.Header header) headers
+
+let rec text ~file_name { functor_; arguments } =
+  Format.asprintf "%s(%s)" functor_.name
+    (List.map (argument_text ~file_name) arguments |> String.concat ", ")
+
+and argument_text ~file_name ({ inside; _ } as argument) =
+  let files = files_of argument |> List.map file_name |> String.concat ", " in
+  files :: List.map (segment_text ~file_name) inside |> String.concat "::"
+
+and segment_text ~file_name = function
+  | Name name -> name
+  | Applied application -> text ~file_name application
+
+let rec named_files segments =
+  let in_argument ({ inside; _ } as argument) =
+    files_of argument @ named_files inside
+  in
+  List.concat_map
+    (function
+      | Name _ -> []
+      | Applied { arguments; _ } -> List.concat_map in_argument arguments)
+    segments
+
+let identity_text ({ identity; _ } as argument) =
   match identity with
   | File module_id -> Format.asprintf "file %s" (Module_id.text module_id)
-  | C_headers paths ->
-      List.map Path.to_string paths
+  | C_headers headers ->
+      List.map (fun header -> Header_id.path header |> Path.to_string) headers
       |> String.concat "\n"
       |> Format.asprintf "headers %s"
   | Module instance ->
       Instance_id.module_id instance
       |> Module_id.text
-      |> Format.asprintf "module %s in %s" name
+      |> Format.asprintf "module %s in %s"
+           (argument_text ~file_name:Named_file.name argument)
 
 let arguments_text { arguments; _ } =
   List.map identity_text arguments |> String.concat "\n"
-
-let text { functor_; arguments } =
-  Format.asprintf "%s(%s)" functor_.name
-    (String.concat ", " (List.map (fun { name; _ } -> name) arguments))

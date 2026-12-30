@@ -124,7 +124,7 @@ module type S = sig
   (** {1 Reading a module} *)
 
   val of_headers :
-    files:Path.t list ->
+    files:Symbol.Header_id.t list ->
     tags:(string * tag) list ->
     unusable_macros:(string * unusable_macro) list ->
     (string * entity entry) list ->

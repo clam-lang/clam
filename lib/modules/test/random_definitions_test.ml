@@ -21,7 +21,9 @@ let parse src =
   | [], Some file -> file
   | _ :: _, _ | [], None -> failwith "a program that does not parse"
 
-let module_id name = Symbol.Module_id.of_path (Path.of_string name)
+let module_id name =
+  let file = Path.of_string (Format.asprintf "/%s" name) in
+  Symbol.Module_id.of_file ~project_root:(Path.of_string "/") file
 
 (* The modules that the programs include. Two of them have a mistake of their own:
    one is missing, and one has a module in it that is not known. *)
