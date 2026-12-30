@@ -131,9 +131,22 @@ A `C_headers.t` has what the imports of one compiled module share. It gives each
 - A function, a variable or a struct with a tag that two imports declare differently is an error in the second.
 - A typedef, an enum or a constant that differs is no error. Each import has its own, so with `typedef int num;` in one header and `typedef long num;` in another, `a::num` is an `int` and `b::num` a `long`.
 
-### The same headers are not read twice
+### A header is one file, however it is written
 
-A `C_headers.t` keeps the module of each import. One with the same names and the same directory as an earlier one gets that module. So a module that includes many others, each with the same headers, reads them once.
+```c
+module h = #include "inc/item.h";
+module again = #include "./inc/../inc/item.h";
+```
+
+These are one module, and so is a third one through a symbolic link, as for a `.clm` file. As an argument of a functor they are one argument (`Symbol.Header_id`), also if another module writes the second path.
+
+- A `C_headers.t` keeps the module of each import. The same names from the same directory are not read again.
+- If other names lead to the same files, only the first of the two readings is made, to find that out (`read`). The result is the module of the earlier import. So a `static` variable is one symbol, and the C includes the header once.
+- The C of a module includes the header by the path that the module itself wrote, and not by the one of a module that was read before (`as_compiled_module_wrote`). So it does not change when another module writes the path in another way. If it wrote two, that is the first.
+- Two files with the same text are two headers.
+- The quotes in a header look in the directory of the path that it is found by. A symbolic link can therefore include other files than the header that it leads to. Then the second import is an error, as one header would have two meanings.
+
+The text of a header is hashed into the names of what a functor makes. For a header in the project it is the path from the root of that, and for `<stdio.h>` the absolute path. For `"../lib/item.h"` outside of the project it is the path from the root too, as such a header moves with the project. So the names are the same in every checkout.
 
 ### One import can complete the struct of another
 

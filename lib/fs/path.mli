@@ -27,6 +27,10 @@ val compare : t -> t -> int
 module Map : Map.S with type key = t
 module Set : Set.S with type elt = t
 
+val is_absolute : t -> bool
+(** [is_absolute path] is whether [path] is from [/], and not from a directory
+    that has to be known. *)
+
 val join : t -> t -> t
 (** [join directory path] is [path], taken from [directory]: [lib/a.clm] from
     [/src] is [/src/lib/a.clm]. An absolute [path] stays as it is. *)

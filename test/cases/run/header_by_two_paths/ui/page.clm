@@ -1,0 +1,5 @@
+module functors = #include "../holds";
+module counter = #include "../inc/counter.h";
+module held = functors::holds(counter);
+
+int read(held::Held* held) { return held.item.value; }

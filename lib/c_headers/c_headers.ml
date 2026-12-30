@@ -33,16 +33,42 @@ module Keys = Map.Make (Key)
 
 type places = { declared : C_include.place; defined : C_include.place option }
 
+(* What one reading found on the disk. *)
+type files_read = {
+  included : Symbol.Header_id.t list;  (** by the import itself, in order *)
+  all : Path.t list;
+      (** with those that these include in turn, without symbolic links *)
+}
+
+module Header_lists = Map.Make (struct
+  type t = Symbol.Header_id.t list
+
+  let compare = List.compare Symbol.Header_id.compare
+end)
+
+type imported = {
+  headers : C_include.t;
+      (** as the first import of these files wrote them, which the names of the
+          module have as theirs *)
+  result : (Modules.t, string list) result;
+}
+
 type t = {
+  project_root : Path.t;
   mutable indexes : int Keys.t;  (** of the symbol with each key *)
   mutable next_index : int;
   mutable interface : Interface.t;
   mutable files : Path.t list;
   mutable places : places Symbol.Map.t;
-  mutable imported : (Modules.t, string list) result C_include.Map.t;
-      (** the result for each list of headers that was read *)
+  mutable imported : imported C_include.Map.t;
+      (** for each list of headers, as they were written *)
+  mutable modules : (Path.t list * imported) Header_lists.t;
+      (** for each list of files, with all that was read for it *)
+  mutable compiled_wrote : C_include.t C_include.Map.t;
+      (** how the module that is compiled wrote the [headers] of an [imported]
+      *)
   mutable canonical : Path.t Path.Map.t;
-      (** the canonical path of each file that a type with no tag is in *)
+      (** the path without symbolic links of each file that was looked at *)
 }
 
 type configuration = Header_parse.configuration = {
@@ -54,14 +80,17 @@ type configuration = Header_parse.configuration = {
 let parse = Header_parse.parse
 let check_compatible = Header_conflicts.check
 
-let create () =
+let create ~project_root =
   {
+    project_root;
     indexes = Keys.empty;
     next_index = 0;
     interface = Interface.empty;
     files = [];
     places = Symbol.Map.empty;
     imported = C_include.Map.empty;
+    modules = Header_lists.empty;
+    compiled_wrote = C_include.Map.empty;
     canonical = Path.Map.empty;
   }
 
@@ -280,7 +309,7 @@ let has_tag cursor =
   written_name cursor |> Option.exists (fun name -> String.contains name ' ')
 
 (* A header can be read by several paths. One of our own is in no file. *)
-let same_for_every_path { shared; _ } file =
+let same_for_every_path shared file =
   match Path.Map.find_opt file shared.canonical with
   | Some canonical -> canonical
   | None ->
@@ -308,7 +337,7 @@ let rec record_key import cursor : Key.t =
       Inside { parent = record_key import parent; index }
   | _ ->
       let { Clang.file; offset; _ } = Clang.place cursor in
-      let file = Option.map (same_for_every_path import) file in
+      let file = Option.map (same_for_every_path import.shared) file in
       Untagged { file; offset; name = written_name cursor }
 
 let same_bits (a : Ty.bits) (b : Ty.bits) =
@@ -948,58 +977,134 @@ let declare import declarations macros =
   in
   declared @ List.filter replaces macros
 
+(* Whether the header at [path] was found from the directory of the file that has
+   the import. Clang writes such a path as that directory and the name:
+
+     #include("../lib/item.h", "<stdio.h>")     in /home/me/app/main.clm
+
+     /home/me/app/../lib/item.h                 found from the directory
+     /usr/include/stdio.h                       not *)
+let found { C_include.directory; names; _ } path : Symbol.Header_id.found =
+  let is_named name =
+    let name = Path.of_string name in
+    (not (Path.is_absolute name)) && Path.equal path (Path.join directory name)
+  in
+  if (not (Path.is_absolute path)) || List.exists is_named names then
+    From_directory
+  else At_fixed_place
+
+(* All but the one at [path], which we made up. *)
+let header_files unit_ ~path =
+  Clang.files unit_ |> List.filter (fun file -> not (Path.equal file path))
+
+let files_read shared (headers : C_include.t) unit_ ~path =
+  let header_id path =
+    same_for_every_path shared path
+    |> Symbol.Header_id.make ~project_root:shared.project_root
+         ~found:(found headers path)
+  in
+  {
+    included = List.map header_id (Clang.included unit_);
+    all = header_files unit_ ~path |> List.map (same_for_every_path shared);
+  }
+
+(* The module that [unit_] is, the first reading of the headers. *)
+let module_of shared configuration ~path headers ~included unit_ =
+  let declarations = Clang.declarations unit_ |> List.filter is_from_file in
+  let macros = macros_of unit_ declarations in
+  let valid = second_reading configuration ~path headers macros in
+  let import =
+    {
+      shared;
+      headers;
+      valid;
+      structs = Body_id.Set.empty;
+      conflicts = [];
+      static_state = Static_state.create ();
+    }
+  in
+  let entries = declare import declarations macros.readable in
+  let tags = List.concat_map (tags import) declarations in
+  match List.rev import.conflicts with
+  | [] ->
+      Ok
+        (Modules.of_headers ~files:included ~tags
+           ~unusable_macros:(unusable_macros import macros)
+           entries)
+  | conflicts -> Error conflicts
+
+(* The quotes in a header look in the directory of the path that it was found by.
+   So a symbolic link to it can include other headers than it does:
+
+     inc/item.h                  #include "size.h"      inc/size.h
+     ui/item.h -> ../inc/item.h                         ui/size.h, if it is there
+
+   That would be one header with two meanings. *)
+let includes_other_files included =
+  Format.asprintf
+    "%s includes other files here than by the path of an earlier `#include`"
+    (List.map
+       (fun header -> Format.asprintf "`%s`" (Symbol.Header_id.text header))
+       included
+    |> String.concat ", ")
+
 (* Reads the headers as one file that does not exist, with only the `#include`
    lines in it. It is in the directory of the file with the import, so that
-   clang finds a header there. *)
-let header_id path = Symbol.Header_id.make ~path ~file:(Fs.canonicalize path)
+   clang finds a header there.
 
+   An earlier import can have the same files by other names. Then this one is the
+   same module. So a `static` variable of a header is one symbol, and the C of a
+   module includes the header once. *)
 let read shared configuration (headers : C_include.t) =
+  let failed errors = { headers; result = Error errors } in
   let path = Path.(headers.directory / "clam-headers.c") in
   match
     C_include.include_lines headers
     |> Header_parse.parse configuration ~path ~warnings:[ "-w" ]
   with
-  | None -> Error [ "clang could not read them" ]
+  | None -> failed [ "clang could not read them" ]
   | Some unit_ -> (
-      let is_header file = not (Path.equal file path) in
-      shared.files <- List.filter is_header (Clang.files unit_) @ shared.files;
+      shared.files <- header_files unit_ ~path @ shared.files;
       match Clang.errors unit_ with
-      | _ :: _ as errors -> Error (List.map (Header_parse.describe path) errors)
+      | _ :: _ as errors ->
+          failed (List.map (Header_parse.describe path) errors)
       | [] -> (
-          let declarations =
-            Clang.declarations unit_ |> List.filter is_from_file
-          in
-          let macros = macros_of unit_ declarations in
-          let valid = second_reading configuration ~path headers macros in
-          let import =
-            {
-              shared;
-              headers;
-              valid;
-              structs = Body_id.Set.empty;
-              conflicts = [];
-              static_state = Static_state.create ();
-            }
-          in
-          let entries = declare import declarations macros.readable in
-          let tags = List.concat_map (tags import) declarations in
-          match List.rev import.conflicts with
-          | [] ->
-              Ok
-                (Modules.of_headers
-                   ~files:(List.map header_id (Clang.included unit_))
-                   ~tags
-                   ~unusable_macros:(unusable_macros import macros)
-                   entries)
-          | conflicts -> Error conflicts))
+          let { included; all } = files_read shared headers unit_ ~path in
+          match Header_lists.find_opt included shared.modules with
+          | Some (earlier, imported) when List.equal Path.equal earlier all ->
+              imported
+          | Some _ -> failed [ includes_other_files included ]
+          | None ->
+              let result =
+                module_of shared configuration ~path headers ~included unit_
+              in
+              let imported = { headers; result } in
+              shared.modules <-
+                Header_lists.add included (all, imported) shared.modules;
+              imported))
 
-let import shared configuration ~directory names =
+let imported shared configuration headers =
+  match C_include.Map.find_opt headers shared.imported with
+  | Some imported -> imported
+  | None ->
+      let imported = read shared configuration headers in
+      shared.imported <- C_include.Map.add headers imported shared.imported;
+      imported
+
+type importer = Compiled_module | Other_module
+
+let import shared configuration importer ~directory names =
   let headers : C_include.t =
     { directory; names; defines = configuration.defines }
   in
-  match C_include.Map.find_opt headers shared.imported with
-  | Some result -> result
-  | None ->
-      let result = read shared configuration headers in
-      shared.imported <- C_include.Map.add headers result shared.imported;
-      result
+  let { headers = first; result } = imported shared configuration headers in
+  (match importer with
+  | Compiled_module when not (C_include.Map.mem first shared.compiled_wrote) ->
+      shared.compiled_wrote <-
+        C_include.Map.add first headers shared.compiled_wrote
+  | Compiled_module | Other_module -> ());
+  result
+
+let as_compiled_module_wrote shared (entity : C_include.entity) =
+  C_include.Map.find_opt entity.headers shared.compiled_wrote
+  |> Option.fold ~none:entity ~some:(fun headers -> { entity with headers })

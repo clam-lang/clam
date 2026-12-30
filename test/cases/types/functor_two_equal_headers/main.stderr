@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ main.clm:19:27
+ 19 │      from_b::Held* other = held;
+    │                            ^^^^ expected `main::holds(<b/item.h>)::Held*`, found `main::holds(<a/item.h>)::Held*`

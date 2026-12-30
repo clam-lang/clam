@@ -52,6 +52,7 @@ type state = {
   options : options;
   project_root : Path.t;  (** without symbolic links *)
   open_files : string Path.Map.t;  (** the text of each, by its path *)
+  compiled : Path.t;  (** the `.clm` or `.clmi` that the driver was given *)
   mutable read : source list;  (** the last one first *)
   mutable interfaces : interface Ids.t;  (** of the modules read so far *)
   mutable trees : file list;  (** those of the modules read so far *)
@@ -215,9 +216,13 @@ let header_configuration st : C_headers.configuration =
   let { include_paths; defines; _ } = st.options in
   { include_paths; system_paths = Lazy.force header_directories; defines }
 
+let importer st path : C_headers.importer =
+  if Module_id.equal (id_of st path) (id_of st st.compiled) then Compiled_module
+  else Other_module
+
 let include_headers st ~from names =
   match
-    C_headers.import st.headers (header_configuration st)
+    C_headers.import st.headers (header_configuration st) (importer st from)
       ~directory:(directory_of from) names
   with
   | Ok module_ -> Modules.Included module_
@@ -446,34 +451,36 @@ let catching f =
   | exception Unix.Unix_error (error, _, file) ->
       Error (Format.asprintf "%s: %s" file (Unix.error_message error))
 
-let with_state options ~open_files f =
+let with_state (options : options) ~open_files ~compiled f =
   catching @@ fun () ->
+  let project_root = Fs.canonicalize options.project_root in
   let st =
     {
       options;
-      project_root = Fs.canonicalize options.project_root;
+      project_root;
       open_files;
+      compiled;
       read = [];
       interfaces = Ids.empty;
       trees = [];
       cycle_of_root = None;
-      headers = C_headers.create ();
+      headers = C_headers.create ~project_root;
     }
   in
   f st
 
-let start options f =
-  with_state options ~open_files:Path.Map.empty @@ fun st ->
+let start options ~compiled f =
+  with_state options ~open_files:Path.Map.empty ~compiled @@ fun st ->
   let output = f st in
   outcome st output
 
 let parse options path =
-  start options @@ fun st ->
+  start options ~compiled:path @@ fun st ->
   record_diagnostics st (parse_file st path) [];
   Some ()
 
 let resolve options path =
-  start options @@ fun st ->
+  start options ~compiled:path @@ fun st ->
   let ({ parsed; diagnostics; _ } : resolved) = resolve_module st path in
   record_diagnostics st parsed diagnostics;
   Some ()
@@ -523,7 +530,7 @@ let analyse options ~open_files path =
         Fs.canonicalize_file_opt path |> Option.map (fun path -> (path, text)))
     |> Path.Map.of_seq
   in
-  with_state options ~open_files @@ fun st ->
+  with_state options ~open_files ~compiled:path @@ fun st ->
   match origin_of path with
   | Interface -> analyse_interface st path
   | Implementation -> analyse_implementation st path
@@ -547,6 +554,12 @@ let add_diagnostics st ({ path; _ } : parsed) diagnostics =
 let file_error ?notes st parsed message =
   add_diagnostics st parsed [ Source.Diagnostic.file_error ?notes message ];
   None
+
+let with_headers_as_written st (core : Core.t) =
+  let headers =
+    List.map (C_headers.as_compiled_module_wrote st.headers) core.headers
+  in
+  { core with headers }
 
 (* A module becomes one C file, which includes all the headers that it uses. *)
 let checked_headers st { module_; _ } (core : Core.t) =
@@ -869,8 +882,11 @@ let generate st path =
             not_monomorphised st parsed error;
             None
         | Ok { program; instances } ->
-            let program = checked_core st Module program in
-            let instances = List.map (checked_core st Module) instances in
+            let made core =
+              checked_core st Module core |> with_headers_as_written st
+            in
+            let program = made program in
+            let instances = List.map made instances in
             let applied = List.combine applications instances in
             check_headers_of_instances st parsed applied;
             check_static_state_of_instances st parsed applied;
@@ -886,7 +902,8 @@ let generate st path =
                   Some { checked; program; instances }))
 
 let check options path =
-  start options @@ fun st -> generate st path |> Option.map ignore
+  start options ~compiled:path @@ fun st ->
+  generate st path |> Option.map ignore
 
 (* What a `main` with these parameters takes: nothing, for `int main()`, or the
    command line, for `int main(char*[] args)`. [None] for any other. *)
@@ -956,7 +973,7 @@ let entry_point_of_role st checked = function
   | Root -> entry_point st checked |> Option.map Option.some
 
 let lower options path =
-  start options @@ fun st ->
+  start options ~compiled:path @@ fun st ->
   generate st path
   |> Option.map (fun { program; instances; checked = _ } : lowered ->
       { core = program; functors = instances; files = files_read st })
@@ -1007,7 +1024,7 @@ let warnings_in_functors st { path = own; _ } { warnings; _ } =
       | Some _ | None -> None)
 
 let compile options role path =
-  start options @@ fun st ->
+  start options ~compiled:path @@ fun st ->
   generate st path
   |> Option.and_then (fun { checked; program; instances } ->
       entry_point_of_role st checked role
@@ -1083,7 +1100,7 @@ let modules_of_program path =
       line_directives = false;
       project_root = Path.here;
     }
-    ~open_files:Path.Map.empty
+    ~open_files:Path.Map.empty ~compiled:path
   @@ fun st ->
   require_implementation path;
   let rec visit (seen, modules) implementation =

@@ -1,0 +1,20 @@
+// The two headers have the same text, but they are two files. So they are two
+// arguments, and make two types.
+module a = #include "a/item.h";
+module b = #include "b/item.h";
+module again = #include "./a/item.h";
+
+module type HasItem { type Item; }
+
+module holds(elem : HasItem) {
+    type Held = struct { elem::Item* item; };
+}
+
+module from_a = holds(a);
+module from_b = holds(b);
+module from_again = holds(again);
+
+void f(from_a::Held* held) {
+    from_again::Held* same = held;
+    from_b::Held* other = held;
+}

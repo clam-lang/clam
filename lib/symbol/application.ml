@@ -73,7 +73,7 @@ let identity_text ({ identity; _ } as argument) =
   match identity with
   | File module_id -> Format.asprintf "file %s" (Module_id.text module_id)
   | C_headers headers ->
-      List.map (fun header -> Header_id.path header |> Path.to_string) headers
+      List.map Header_id.text headers
       |> String.concat "\n"
       |> Format.asprintf "headers %s"
   | Module instance ->

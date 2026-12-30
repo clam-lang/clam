@@ -9,12 +9,12 @@ let in_brackets = Format.asprintf "<%s>"
 let name = function
   | Module module_id -> Module_id.name module_id
   | Header header ->
-      Header_id.path header |> Path.file_name
+      Header_id.file header |> Path.file_name
       |> Option.fold ~none:"" ~some:in_brackets
 
 let text = function
   | Module module_id -> Module_id.text module_id
-  | Header header -> Header_id.path header |> Path.to_string |> in_brackets
+  | Header header -> Header_id.text header |> in_brackets
 
 (* The innermost directory that has all of [files] in it, from [directory] up. *)
 let rec common_directory files directory =

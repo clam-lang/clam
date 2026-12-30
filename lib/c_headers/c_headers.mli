@@ -100,8 +100,9 @@ type t
     There is one [t] for each module that is compiled, and [import] adds to it.
 *)
 
-val create : unit -> t
-(** [create ()] has read no headers. *)
+val create : project_root:Path.t -> t
+(** [create ~project_root] has read no headers. [project_root] is absolute and
+    without symbolic links, as for {!Symbol.Header_id.make}. *)
 
 type configuration = {
   include_paths : Path.t list;  (** as `-I` gives them, looked in first *)
@@ -124,16 +125,22 @@ val parse :
     The [defines] of [configuration] are not used: [text] has to have them as
     `#define` lines, as {!C_include.include_lines} writes them. *)
 
+(** Which module has an `#include`: the one that is compiled, in its `.clm` or
+    its `.clmi`, or another one that was read for it. *)
+type importer = Compiled_module | Other_module
+
 val import :
   t ->
   configuration ->
+  importer ->
   directory:Path.t ->
   string list ->
   (Modules.t, string list) result
-(** [import t configuration ~directory names] is the module of the headers
-    [names], read together in that order. `"point.h"` is named [point.h], and
-    `"<stdio.h>"` is named [<stdio.h>], with its brackets. One with no brackets
-    is looked up in [directory] first.
+(** [import t configuration importer ~directory names] is the module of the
+    headers [names], read together in that order. `"point.h"` is named
+    [point.h], and `"<stdio.h>"` is named [<stdio.h>], with its brackets. One
+    with no brackets is looked up in [directory] first. What the [importer] is
+    only matters for {!as_compiled_module_wrote}.
 
     The result is an [Error] if clang cannot read a header, or if one declares a
     name in another way than the headers of an earlier import. Its strings say
@@ -144,8 +151,25 @@ val import :
       = note: `struct pair` is declared differently by the headers before it
     v}
 
-    Headers that were read before, from the same directory and in the same
-    order, are not read again: the result is the one from then. *)
+    Headers that were read before, in the same order, are the module from then,
+    also if another path leads to the same files. That is an [Error] if a header
+    includes other files by the new path. *)
+
+val as_compiled_module_wrote : t -> C_include.entity -> C_include.entity
+(** [as_compiled_module_wrote t entity] is [entity] with its headers as the
+    module that is compiled wrote them. If it includes them by two paths, that
+    is the first. If it does not include them, they stay as they are, which is
+    as the first module that was read with them wrote them.
+
+    {v
+    page.clm    module item = #include "ui/link.h";       a link to inc/item.h
+    main.clm    module page = #include "page";
+                module item = #include "inc/item.h";
+    v}
+
+    In `main`, a function of `item` has the headers of the import in `page`,
+    which was read first. But the C of `main` includes `inc/item.h`, and does
+    not change with what `page` writes. *)
 
 val check_compatible :
   configuration ->

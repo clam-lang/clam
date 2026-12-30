@@ -1,0 +1,5 @@
+module type HasItem { type Item; }
+
+module holds(elem : HasItem) {
+    type Held = struct { elem::Item item; };
+}
