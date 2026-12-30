@@ -1,0 +1,15 @@
+error: C cannot take or return a value of size 0
+    ┌─ main.clm:15:24
+ 15 │  extern void of_empties(e::Call call);
+    │                         ^^^^^^^ leads to the member `call` of `makers::open(empties)::Call`, whose type is `void(empties::Key)*`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+error: C cannot take or return an array by value
+    ┌─ main.clm:16:23
+ 16 │  extern void of_arrays(a::Call* call);
+    │                        ^^^^^^^^ leads to the member `call` of `makers::open(arrays)::Call`, whose type is `void(int[4])*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+error: C cannot take or return an array by value
+    ┌─ main.clm:18:20
+ 18 │  extern void of_own(here::Call* call);
+    │                     ^^^^^^^^^^^ leads to the member `call` of `main::own(arrays)::Call`, whose type is `void(int, int[4])*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value

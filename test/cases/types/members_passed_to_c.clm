@@ -1,0 +1,23 @@
+type Empty = struct {};
+type Inner = struct { void(Empty)* inner_call; };
+
+type Node = struct {
+    int id;
+    void(int[4])* call;
+    Empty(int)* give;
+    struct { void(int[2], Empty)* deep; } nested;
+    union { int(int[3])* in_union; int other; };
+    Inner inner;
+    Inner*? again;
+    Node*? next;
+    void(void(int[5])*)* callback_of_callback;
+};
+
+extern Node* make();
+extern void add(Node* node, Inner inner);
+extern void remove(Node node);
+extern Inner only_inner;
+extern void direct(void(int[4])* first, void(int[4])* second);
+extern void direct_again(void(int[4])* first);
+
+int main() { return 0; }

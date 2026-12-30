@@ -2307,6 +2307,56 @@ void put(Flags* f, int n) {
 
   In the body of a functor, a `struct { elem::Key key; }` has size 0 for some arguments only. Then the error is at the application. The alternative was to reject every such struct in the body, but for most arguments it is one that C takes.
 
+  C can also call a function that it gets a pointer to, however it gets there. So a function type counts too, behind a pointer or in a member:
+
+  ```c
+  type Node = struct { int id; void(int[4])* call; };
+
+  extern void add(Node* node);       // error: leads to the member `call` of `Node`
+  extern void remove(Node* node);    // the same mistake, which is reported once
+  ```
+
+  ```
+  error: C cannot take or return an array by value
+      ┌─ main.clm:3:17
+    3 │  extern void add(Node* node);
+      │                  ^^^^^ leads to the member `call` of `Node`, whose type is `void(int[4])*`
+      = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+      = help: use a pointer: `void(int[4]*)*`
+  ```
+
+  The struct can be from another file, with a function that takes a type which that file hides:
+
+  ```c
+  // lib.clmi
+  type Hidden;
+  type Handle = struct { void(Hidden)* use; };
+
+  extern void add(Handle* handle);               // fine, `lib.clm` knows what a `Hidden` is
+  ```
+
+  ```c
+  // lib.clm
+  type Hidden = int;
+  ```
+
+  ```c
+  // main.clm
+  module lib = #include "lib";
+
+  extern void keep(lib::Handle* handle);         // error: the size of `Hidden` is not known
+  ```
+
+  ```
+  error: the size of `Hidden` is not known
+      ┌─ main.clm:3:18
+    3 │  extern void keep(lib::Handle* handle);
+      │                   ^^^^^^^^^^^^ leads to the member `use` of `lib::Handle`, whose type is `void(lib::Hidden)*`
+      = note: only `lib.clm` knows its definition
+  ```
+
+  Here a `Hidden` is an `int`, so `keep` could work. But `main.clm` cannot know that it is no `int[4]`, which would go wrong in silence, and it would have to look into `lib.clm` to find out. There is no help, as `main.clm` cannot change `Handle`. A function that takes a `Handle*` can be declared in `lib.clmi`, as `add` is.
+
   What counts is the size, not how the type is written: a struct with only empty members is an error too. The alternative was to leave out such a parameter in the C, as Clang does. Then `take` would be declared with two parameters, which is not what it says.
 
   The alternative to the rule for hidden types was to accept `first` if a `Buffer` is something that C can pass, such as an `int`. To know that, the compiler has to follow the type through the files that define it, from one to the next and through functors, and to report one that leads back to itself. That took 1100 lines, for a function that nobody can call. It also made a program right or wrong by what `lib` hides, so `lib` could break its users by changing it.

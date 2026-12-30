@@ -423,32 +423,6 @@ let has_size_zero structs ty =
   is_only_structs ty
   && held_by_value structs ty |> Body_id.Set.for_all body_has_none
 
-(* [seen] is the structs whose members have been looked at, so that a struct
-   with a pointer to itself does not go on forever. [passed] is in reverse. *)
-let passed_in structs ty =
-  let rec add (seen, passed) ty =
-    match ty with
-    | Pointer { pointee = ty; _ } | Slice { element = ty; _ } ->
-        add (seen, passed) ty
-    | Optional ty | Array { element = ty; _ } -> add (seen, passed) ty
-    | Function { params; result; _ } ->
-        let by_value = result :: params in
-        List.fold ~init:(seen, List.rev_append by_value passed) add by_value
-    | (Struct id | Union id | Enum_union id)
-      when not
-             (Body_id.Set.mem id seen
-             || Symbol.Module_id.equal (Body_id.module_id id) Symbol.Module_id.c
-             ) ->
-        all_members structs id
-        |> List.map (fun { slot; _ } -> slot.ty)
-        |> List.fold ~init:(Body_id.Set.add id seen, passed) add
-    | Struct _ | Union _ | Enum_union _ | Integer _ | Floating _ | Bool | Void
-    | Nullptr | Enum _ | Abstract _ | Error ->
-        (seen, passed)
-  in
-  let _, passed = add (Body_id.Set.empty, []) ty in
-  List.rev passed
-
 (* [holds] is asked of the value, and of each member of what it has in it. For a
    [Line] with `type Point = struct { int x; int y; };` and
    `type Line = struct { Point[2] ends; };` that is the [Line], the [Point[2]],

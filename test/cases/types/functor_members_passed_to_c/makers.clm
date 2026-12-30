@@ -1,0 +1,12 @@
+module type Any { type Key; }
+
+module open(elem : Any) {
+    type Same = elem::Key;
+    type Cell = struct { elem::Key key; };
+    type Deep = struct { Cell cell; Same[2] same; };
+    type Call = struct { void(elem::Key)* call; };
+    type Tagged = enum union {
+        void none;
+        elem::Key some;
+    };
+}

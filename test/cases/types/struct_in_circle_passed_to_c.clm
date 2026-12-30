@@ -1,0 +1,29 @@
+type Node = struct { Edge* edge; void(int[4])* call; };
+type Edge = struct { Node* node; };
+type Graph = struct { Edge* first; };
+
+extern void add(Node* node);
+extern void join(Edge* edge);
+extern void draw(Graph* graph);
+
+type List = struct { Item* first; List*? next; };
+type Item = struct { List* list; void(Item*)* visit; };
+
+extern void append(List* list, Item* item);
+
+type Empty = struct {};
+type Window = struct {
+    union { Empty()* give; int id; } either;
+    void(void(int[2], Empty)* inner)*[4] all;
+    int(int[3], Empty)* both;
+};
+type Event = enum union {
+    void none;
+    void(int[5])*? handle;
+};
+
+extern Window* window;
+extern void send(Window*[] windows, Event* event);
+extern void again(void(int[4])* call, Node* node);
+
+int main() { return 0; }

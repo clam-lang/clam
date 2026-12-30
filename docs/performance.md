@@ -16,6 +16,7 @@ The cost for one item must not grow with the number of items. Avoid it while wri
 | Going through the whole file for each diagnostic | Find the line starts once (`Source.Lines`) |
 | Combining two large sets that are mostly the same one | Compare with `==` first (`join` in `lib/check/flow.ml`) |
 | Going through all types that are known for each file (`Interface.t` of everything that was read) | Look up what the file uses (`progress_of` in `lib/interface/interface.ml`) |
+| Going through all that a type leads to, for each declaration that has it | Keep one set of the structs that were seen, for the whole file (`Passed_to_c.check`) |
 | Doing the same slow work for each module that asks | Remember the result by its inputs (`C_headers.import`) |
 
 To check, generate a program with 2000, 4000 and 8000 of the thing and time each of these on it. The time should double.

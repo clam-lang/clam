@@ -1,0 +1,36 @@
+error: C cannot take or return an array by value
+    ┌─ struct_in_circle_passed_to_c.clm:5:17
+  5 │  extern void add(Node* node);
+    │                  ^^^^^ leads to the member `call` of `Node`, whose type is `void(int[4])*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[4]*)*`
+error: C cannot take or return a value of size 0
+    ┌─ struct_in_circle_passed_to_c.clm:25:8
+ 25 │  extern Window* window;
+    │         ^^^^^^^ leads to the member `give` of `union { ... }`, whose type is `Empty()*`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*()*`
+error: C cannot take or return an array by value
+    ┌─ struct_in_circle_passed_to_c.clm:25:8
+ 25 │  extern Window* window;
+    │         ^^^^^^^ leads to the member `all` of `Window`, whose type is `void(void(int[2], Empty)*)*[4]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[2]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(void(int[2]*, Empty*)*)*[4]`
+error: C cannot take or return an array by value
+    ┌─ struct_in_circle_passed_to_c.clm:25:8
+ 25 │  extern Window* window;
+    │         ^^^^^^^ leads to the member `both` of `Window`, whose type is `int(int[3], Empty)*`
+    = note: C turns an array parameter into a pointer to its first element, but `int[3]` in Clam is the whole array, passed by value
+    = help: use a pointer: `int(int[3]*, Empty*)*`
+error: C cannot take or return an array by value
+    ┌─ struct_in_circle_passed_to_c.clm:26:37
+ 26 │  extern void send(Window*[] windows, Event* event);
+    │                                      ^^^^^^ leads to the member `handle` of `Event`, whose type is `void(int[5])*?`
+    = note: C turns an array parameter into a pointer to its first element, but `int[5]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[5]*)*?`
+error: C cannot take or return an array by value
+    ┌─ struct_in_circle_passed_to_c.clm:27:19
+ 27 │  extern void again(void(int[4])* call, Node* node);
+    │                    ^^^^^^^^^^^^^ a function type in this takes or returns `int[4]`
+    = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `void(int[4]*)*`

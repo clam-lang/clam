@@ -1,0 +1,20 @@
+module makers = #include "makers";
+module empties = #include "empties";
+module arrays = #include "arrays";
+module ints = #include "ints";
+
+module own(elem : makers::Any) {
+    type Call = struct { void(int, elem::Key)* call; };
+}
+
+module e = makers::open(empties);
+module a = makers::open(arrays);
+module i = makers::open(ints);
+module here = own(arrays);
+
+extern void of_empties(e::Call call);
+extern void of_arrays(a::Call* call);
+extern void of_ints(i::Call* call);
+extern void of_own(here::Call* call);
+
+int main() { return 0; }

@@ -1,0 +1,6 @@
+type Node = struct { void(int[4])* call; };
+type Hidden;
+type Handle = struct { Hidden* hidden; void(Hidden)* use; };
+
+extern void add(Node* node);
+extern void handle(Handle* handle);

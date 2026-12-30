@@ -16,7 +16,7 @@ error: C cannot take or return an array by value
   7 │  extern int(int[2])* from_c(void(int) f);
     │         ^^^^^^^^^^^^ a function type in this takes or returns `int[2]`
     = note: C turns an array parameter into a pointer to its first element, but `int[2]` in Clam is the whole array, passed by value
-    = help: use a pointer: `int[2]*`
+    = help: use a pointer: `int(int[2]*)*`
 error: cannot use a function type by value
     ┌─ function_in_interface.clm:7:28
   7 │  extern int(int[2])* from_c(void(int) f);
