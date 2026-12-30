@@ -1,0 +1,35 @@
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:25:18
+ 25 │  module a1 = bump(lib::sealed);
+    │                   ^^^^^^^^^^^ gives the functor `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:26:18
+ 26 │  module a2 = bump(lib::plain);
+    │                   ^^^^^^^^^^ gives the functor `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:27:25
+ 27 │  module a3 = bump_sealed(lib);
+    │                          ^^^ gives the functor `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:28:24
+ 28 │  module a4 = bump_plain(same);
+    │                         ^^^^ gives the functor `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:29:34
+ 29 │  module a5 : { int up(); } = bump(same::h);
+    │                                   ^^^^^^^ gives the functor `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file

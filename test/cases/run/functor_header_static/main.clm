@@ -1,0 +1,32 @@
+// The code of a functor has its own copy of what a header declares `static`.
+// What cannot change has the same value in each, and a function does the same. The
+// module type does not name `counter`, which can change.
+module h = #include "h.h";
+
+module type Fixed {
+    const int limit;
+    const struct h::point origin;
+    int doubled(int n);
+}
+
+module sums(by : Fixed) {
+    int all() { return by::limit + by::origin.y + by::doubled(3) + h::BEFORE; }
+
+    char second() {
+        auto name = h::names[1];
+        return name == nullptr ? '?' : name[1];
+    }
+}
+
+module a = sums(h);
+
+int main() {
+    h::counter += 1;
+    if (h::counter != 6) {
+        return 1;
+    }
+    if (a::all() != 9 + 2 + 6 + 8) {
+        return 2;
+    }
+    return a::second() == 'c' ? 0 : 3;
+}

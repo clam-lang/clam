@@ -1,0 +1,5 @@
+module h = #include "state.h";
+module nested_in = #include "nested_in";
+
+module s = h;
+module nested = nested_in;

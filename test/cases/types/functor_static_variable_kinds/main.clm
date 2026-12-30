@@ -1,0 +1,22 @@
+module h = #include "state.h";
+
+module type Any { type Key; }
+
+module body(elem : Any) {
+    void run() {
+        auto x1 = h::counter;
+        auto x2 = h::tentative;
+        auto x3 = h::declared_extern;
+        auto x4 = h::vol;
+        auto x5 = h::per_thread;
+        auto x6 = h::handler;
+        auto x7 = h::partly.a;
+        auto x8 = h::holds;
+        auto x9 = h::far;
+        auto x10 = h::table[1];
+        auto x11 = h::address;
+        auto x12 = h::unnamed;
+        auto x13 = h::FAR;
+        auto x14 = h::LENGTH;
+    }
+}

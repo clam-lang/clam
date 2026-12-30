@@ -705,6 +705,8 @@ error: `Key` in this argument cannot be assigned
     = note: the body of the functor can assign to a `Key`
 ```
 
+A variable of a C header that is `static` and can change cannot be given to a functor (`check_static_arguments`). [c_headers.md](c_headers.md) says why, under "A `static` variable has a copy in each C file".
+
 ### What the machine and the prelude give
 
 - `Target` has what the machine decides: the sign of `char`, which types `int64_t` and `wchar_t` are, and the format of a `long double`. The only target is the machine that the compiler was built for.

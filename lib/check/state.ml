@@ -90,6 +90,11 @@ let owned_by st owner f =
   st.elaborate <- Elaborate.owned_by outside owner;
   Fun.protect f ~finally:(fun () -> st.elaborate <- outside)
 
+let is_in_functor st =
+  match Elaborate.owner st.elaborate with
+  | Functor _ -> true
+  | File | Module _ | Module_type | Parameter _ | Application _ -> false
+
 let elaborated st f =
   let result = f st.elaborate in
   Elaborate.finish st.elaborate;

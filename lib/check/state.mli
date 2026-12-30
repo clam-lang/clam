@@ -55,6 +55,10 @@ val create :
     the length of an array and the value of an enumerator, as for
     [Interface.Elaborate.create]. *)
 
+val is_in_functor : t -> bool
+(** [is_in_functor st] is whether the body of a functor is being checked, as
+    {!owned_by} says. *)
+
 val owned_by : t -> Symbol.Owner.t -> (unit -> 'a) -> 'a
 (** [owned_by st owner f] is [f ()], for checking the body of a functor. A
     struct or an enum that is written in a function while [f] runs belongs to

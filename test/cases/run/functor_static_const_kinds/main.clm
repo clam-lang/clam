@@ -1,0 +1,26 @@
+module c = #include "<stdio.h>";
+module h = #include "state.h";
+module bytes = #include "bytes";
+
+module type Any { type Key; }
+
+module body(elem : Any) {
+    void show() {
+        c::printf(c"%d %d %d\n", h::number, h::row[2], h::either.a);
+        c::printf(c"%d %d\n", h::const_volatile, h::limit);
+        auto literal = h::literal!;
+        c::printf(c"%d %s\n", *literal, h::text);
+        c::printf(c"%d %d\n", *h::to_limit!, *h::to_external!);
+        c::printf(c"%d\n", h::no_function == nullptr ? 0 : 1);
+        c::printf(c"%d %d\n", h::size, h::typed);
+        c::printf(c"%lu %s\n", h::sized.bytes, h::sized.name);
+        c::printf(c"%d %d\n", h::SIZE, h::SIZE_AND_LIMIT);
+    }
+}
+
+module a = body(bytes);
+
+int main() {
+    a::show();
+    return 0;
+}

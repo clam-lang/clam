@@ -138,6 +138,10 @@ type kind =
   | String_literal
       (** Its name is its text, in quotes and with the escapes of C. Literals
           side by side are one: `"ab" "c"` has the name ["\"abc\""]. *)
+  | Compound_literal
+      (** a variable with no name, as `(int[]){ 1, 2 }`. Outside of a function
+          it lasts as long as the program. *)
+  | Size  (** `sizeof(x)`, `sizeof x` or `alignof(T)` *)
   | Other
 
 val declarations : unit_ -> cursor list

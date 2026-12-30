@@ -1,0 +1,105 @@
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:7:16
+  7 │      int* at = &h::counter;
+    │                 ^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:9:25
+  9 │      int read() { return h::counter; }
+    │                          ^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:11:20
+ 11 │      void write() { h::counter += 1; }
+    │                     ^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:13:26
+ 13 │      int alias() { return same::counter; }
+    │                           ^^^^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:15:27
+ 15 │      int macros() { return h::COUNTER + h::NEXT; }
+    │                            ^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:15:40
+ 15 │      int macros() { return h::COUNTER + h::NEXT; }
+    │                                         ^^^^^^^ `NEXT`, which uses `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:18:9
+ 18 │          h::counter++;
+    │          ^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:19:11
+ 19 │          --h::counter;
+    │            ^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:20:9
+ 20 │          h::counter = 0;
+    │          ^^^^^^^^^^ `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:21:9
+ 21 │          h::SECOND = 1;
+    │          ^^^^^^^^^ `SECOND`, which uses `table`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `table` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:22:9
+ 22 │          h::table[0] = 1;
+    │          ^^^^^^^^ `table`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `table` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:23:9
+ 23 │          h::pair.x = h::pair.x;
+    │          ^^^^^^^ `pair`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `pair` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:23:21
+ 23 │          h::pair.x = h::pair.x;
+    │                      ^^^^^^^ `pair`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `pair` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:26:26
+ 26 │      int shown() { return h::at == nullptr ? 0 : 1; }
+    │                           ^^^^^ `at`, which uses `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file
+error: a functor that uses a `static` variable of a C header is not supported
+    ┌─ main.clm:32:25
+ 32 │      int read() { return counter; }
+    │                          ^^^^^^^ `counter`, of which each C file has its own
+    = note: the language has not decided this yet
+    = note: the code of a functor is in another C file than the module that applies it
+    = help: declare `counter` as `extern` in the header, and define it in one C file

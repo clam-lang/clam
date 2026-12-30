@@ -462,6 +462,41 @@ Types are compared by their structure (`type_parts`) and not by their text, as t
 
 What a header defines as `static` is a symbol for each list of headers, as its meaning can differ from one list to the next.
 
+### A `static` variable has a copy in each C file
+
+```c
+// counter.h
+static int counter = 5;
+static int* const at = &counter;
+static const int limit = 9;
+static const int size = sizeof(counter);
+#define NEXT (counter + 1)
+```
+
+The code of functors is in a second C file, and both files include `counter.h`. So `counter` there is another variable than in the first. That is not decided for the language, and is an error ([DESIGN.md](../../DESIGN.md), "A `static` variable of a C header cannot be used, for now").
+
+`Static_state` finds what a use of each name leads to, from the tree of the header:
+
+| name | `static_state` | why |
+|---|---|---|
+| `counter` | `counter` | it can be assigned to |
+| `at` | `counter` | its initializer has the address of `counter` |
+| `limit` | none | the value of each copy is 9 |
+| `size` | none | the operand of `sizeof` is not evaluated |
+| `NEXT` | `counter` | the value probe of the macro names it |
+
+It is a part of the `C_include.entity`, so it goes with the name through every phase. Three places look at it (`static_in_functor.mli`):
+
+1. `Interface.check_static_arguments`: what the module type of a parameter asks for, also through `module s : Counts = h;`.
+2. `Check`: a name in the body of a functor.
+3. `check_static_state_of_instances` in the driver: what the code of an application uses once `Mono` is done. If `lib.clmi` has `module s : Counts;`, only `Mono` finds out that `lib::s::counter` is one of a header. A functor that uses the variable is reported once, at its first application.
+
+The first is an error also if the body does not use the variable, and the third is not. To make them the same, `Mono` would have to read `lib.clm` for each variable of an argument, also for those that no code needs.
+
+The copies of `limit` have one value and two addresses, so `&h::limit` in a functor is not `&h::limit` in the module. C has that between two files too, and it is accepted.
+
+A function is not looked into. One that has such a variable inside, or uses one of the header, has the same fault, and what to do about it is not decided.
+
 ## For the language server
 
 `C_headers.places` has where each symbol is first declared, and where it is defined if the headers have that (`record_place`). A macro that is only another name goes to what it names, so `stdout` goes to `__stdoutp` on macOS.

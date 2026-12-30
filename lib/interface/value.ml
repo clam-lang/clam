@@ -22,3 +22,8 @@ let ty { kind; _ } : Ty.t option =
   | Function signature -> Some (Function signature)
   | Variable { ty; _ } | Expression { slot = { ty; _ }; _ } -> Some ty
   | Constant _ -> None
+
+let static_state { linkage; _ } =
+  match linkage with
+  | C_header { static_state; _ } -> static_state
+  | Native | C_symbol -> None

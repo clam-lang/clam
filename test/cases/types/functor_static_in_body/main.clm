@@ -1,0 +1,39 @@
+module h = #include "state.h";
+module same = h;
+
+module type Any { type Key; }
+
+module direct(elem : Any) {
+    int* at = &h::counter;
+
+    int read() { return h::counter; }
+
+    void write() { h::counter += 1; }
+
+    int alias() { return same::counter; }
+
+    int macros() { return h::COUNTER + h::NEXT; }
+
+    void changed() {
+        h::counter++;
+        --h::counter;
+        h::counter = 0;
+        h::SECOND = 1;
+        h::table[0] = 1;
+        h::pair.x = h::pair.x;
+    }
+
+    int shown() { return h::at == nullptr ? 0 : 1; }
+}
+
+module opened(elem : Any) {
+    using module h;
+
+    int read() { return counter; }
+}
+
+module accepted(elem : Any) {
+    int read() { return h::limit + h::BEFORE + h::doubled(2); }
+}
+
+int read() { return h::counter + h::NEXT; }
