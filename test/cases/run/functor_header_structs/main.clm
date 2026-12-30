@@ -1,0 +1,21 @@
+// The module type gives the struct and the union, and a C header has the same
+// ones. `square` has them in Clam.
+module draw = #include "draw";
+module h = #include "h.h";
+module square = #include "square";
+module a = draw::draw(h);
+module b = draw::draw(square);
+
+int main() {
+    a::Shape shape = { { 1, 2 }, { .whole = 3 } };
+    b::Shape other = { { 1, 2 }, { .whole = 3 } };
+    h::Point* point = &shape.point;
+    h::Number* number = &shape.number;
+    square::Point* other_point = &other.point;
+    point.x = 5;
+    other_point.x = 6;
+    if (a::sum(&shape) != 5 + 2 + 3 || b::sum(&other) != 6 + 2 + 3) {
+        return 1;
+    }
+    return number.whole - 3;
+}
