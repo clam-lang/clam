@@ -1,0 +1,4 @@
+error: cannot find module `no_such_module` in this scope
+    ┌─ bad.clm:1:16
+  1 │  module inner = no_such_module;
+    │                 ^^^^^^^^^^^^^^ not found in this scope
