@@ -111,16 +111,18 @@ type configuration = {
 }
 (** Where headers are found, and the macros that are defined before them. *)
 
-val parse :
+val with_unit :
   ?others:(Path.t * string) list ->
   configuration ->
   warnings:string list ->
   path:Path.t ->
   string ->
-  Clang.unit_ option
-(** [parse ?others configuration ~warnings ~path text] is {!Clang.parse} with
-    the options that let [text] include the headers. [warnings] are more
-    options, which say what clang warns about, such as [-Wformat].
+  ('unit. 'unit Clang.unit_ -> 'a) ->
+  'a option
+(** [with_unit ?others configuration ~warnings ~path text read] is
+    {!Clang.with_unit} with the options that let [text] include the headers.
+    [warnings] are more options, which say what clang warns about, such as
+    [-Wformat].
 
     The [defines] of [configuration] are not used: [text] has to have them as
     `#define` lines, as {!C_include.include_lines} writes them. *)

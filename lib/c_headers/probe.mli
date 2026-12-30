@@ -36,22 +36,23 @@ val expansion_probe : string -> string -> string
 (** [expansion_probe probe name] is the line above, for a function [probe] and
     the macro [name]. *)
 
-val expansion : string -> Clang.cursor String.Map.t -> string option
+val expansion : string -> 'unit Clang.cursor String.Map.t -> string option
 (** [expansion probe valid] is what the macro of an {!expansion_probe} expands
     to: `(3 + 4)` above. It is [None] if [probe] is not in [valid], which is
     from {!valid_functions}. *)
 
 (** {1 Reading a probe} *)
 
-val valid_functions : path:Path.t -> Clang.unit_ -> Clang.cursor String.Map.t
+val valid_functions :
+  path:Path.t -> 'unit Clang.unit_ -> 'unit Clang.cursor String.Map.t
 (** [valid_functions ~path unit_] is the functions of the file at [path] with no
     error on their line, by name. *)
 
-val variable_inside : Clang.cursor -> Clang.cursor option
+val variable_inside : 'unit Clang.cursor -> 'unit Clang.cursor option
 (** [variable_inside cursor] is the first variable that is declared in a
     function. *)
 
-val string_inside : Clang.cursor -> Clang.cursor option
+val string_inside : 'unit Clang.cursor -> 'unit Clang.cursor option
 (** [string_inside cursor] is the string literal that an expression is, with
     nothing around it but brackets and conversions. *)
 

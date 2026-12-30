@@ -29,11 +29,11 @@ type t
 
 val create : unit -> t
 
-val of_variable : t -> Clang.cursor -> string option
+val of_variable : t -> 'unit Clang.cursor -> string option
 (** [of_variable t variable] is the variable that each C file has its own of, if
     a use of [variable] reaches one that can change: [variable] itself, or one
     that its initializer has the address of. *)
 
-val of_macro : t -> Clang.cursor -> string option
+val of_macro : t -> 'unit Clang.cursor -> string option
 (** [of_macro t probe] is the same for a macro that is evaluated where it is
     used. [probe] is a variable that has the macro as its initializer. *)

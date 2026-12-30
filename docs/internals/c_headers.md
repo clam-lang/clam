@@ -232,7 +232,7 @@ headers + probes -- second reading --> which probes have no error,
 ```
 
 1. The first reading is of the headers alone. The declarations come from this one, and the names of the macros without parameters (`macros_of`).
-2. The second is of the headers with the probes after them, one set for each macro (`second_reading`, `probes_of`). Each probe is a function on a line of its own, so the line of an error says which probe it is in.
+2. The second is of the headers with the probes after them, one set for each macro (`with_probes`, `probes_of`). Each probe is a function on a line of its own, so the line of an error says which probe it is in.
 
 Some probes have a tree to look at, for a type or a value. For most, all that matters is whether the line has an error. `valid_functions` keeps the probes that have none, as `import.valid`.
 
@@ -333,7 +333,7 @@ So it never hides a function of the same name, or makes a name ambiguous. A macr
 
 | To | `Clang` | libclang |
 |---|---|---|
-| read C from memory, as a file that need not exist | `parse` | `clang_parseTranslationUnit` with a `CXUnsavedFile`. `CXTranslationUnit_DetailedPreprocessingRecord` has the tree list the definitions of macros. |
+| read C from memory, as a file that need not exist | `with_unit` | `clang_parseTranslationUnit` with a `CXUnsavedFile`, and `clang_disposeTranslationUnit` once it was read. `CXTranslationUnit_DetailedPreprocessingRecord` has the tree list the definitions of macros. |
 | list the errors | `errors` | `clang_getNumDiagnostics`, `clang_getDiagnostic`, `clang_getDiagnosticSeverity`, `clang_getDiagnosticSpelling` |
 | find the line of an error or a probe | `place` | `clang_getDiagnosticLocation` or `clang_getCursorLocation`, then `clang_getExpansionLocation`. This is the line of the probe and not of the `#define`, and a `#line` does not change it. |
 | walk the tree | `declarations`, `children` | `clang_getTranslationUnitCursor`, `clang_visitChildren` |
@@ -522,6 +522,26 @@ A function is not looked into. One that has such a variable inside, or uses one 
 `Clang` (`lib/clang`) is the only library that knows of libclang. It is written with `ctypes`, which generates C, so the C compiler checks each function against clang's header.
 
 **Trap:** it does not check the callback of `clang_visitChildren`, which is given structs by value. Every field of `CXCursor` must be described, even if it is not read.
+
+### What clang keeps for the headers is freed once they are read
+
+What clang keeps for a file is a translation unit, which `Clang` calls a `unit_`. That of `<stdio.h>` is some megabytes, and the language server reads the headers again for each edit. So `Clang.with_unit` parses a file, passes the unit to a function, and frees it when that returns or raises:
+
+```ocaml
+with_unit ~args ~path "struct point { int x; int y; };" (fun unit_ ->
+    List.map name (declarations unit_))
+```
+
+A cursor or a type of a unit that was freed would point to memory that is something else by now. The types rule that out. A cursor is a `'unit cursor`, and the function has to be a `'unit. 'unit unit_ -> 'a`, which works for any unit and so cannot have `'unit` in its result. Without the `List.map name` above, the program does not compile. The types also keep the cursors of two units apart, as where `Header_conflicts` compares them. Only a function or a lazy value could still carry a cursor out unseen, and nothing here returns one.
+
+So each import ends with nothing of clang's: `C_headers.t` has symbols, types, places and texts. The two readings of an import are nested, as a macro needs the cursor of its definition from the first and that of its probe from the second:
+
+```
+first reading  ------------------------------------->  freed
+      macros of it   second reading  ---->  freed
+```
+
+`test/clang_units` counts the units that are parsed and freed, for programs that are accepted and rejected, and in the language server.
 
 ## Where to look
 

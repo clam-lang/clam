@@ -1,0 +1,11 @@
+; An executable and not an inline test: its C has functions with the names of two
+; of libclang's, and those have to be found first.
+
+(test
+ (name clang_units)
+ (flags
+  (:standard -open Stdx))
+ (foreign_stubs
+  (language c)
+  (names counted))
+ (libraries stdx fs clang driver clam_lsp yojson))
