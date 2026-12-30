@@ -134,7 +134,7 @@ Each is a review that works on its own.
 3. **A module type for what it makes**, `module cell(elem : Ord) : CellOf<Key = elem::Key> { ... }`, and a functor that a `.clmi` declares.
 4. **Functors inside others.** A body can apply another functor, but not its own, also not through another one. A module type can ask for a functor. `module max = impl::max;` defines a functor of the `.clmi`: its body applies `impl::max` to the parameters. What a functor makes can have one too.
 
-An argument is a module from a file or an application, until modules can be written inside a file.
+An argument is a module from a file, one that is written in a file, or an application.
 
 ## Rejected
 

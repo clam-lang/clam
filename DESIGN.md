@@ -495,6 +495,23 @@ int wrong() { return count; }                  // error: cannot find `count` in 
 
 This is how a block works in C: it sees what is around it, an inner name hides an outer one, and nothing comes out of it by itself. OCaml has the same rule. In Rust a nested module sees nothing of the one around it, and would write `super::limit`. That was not taken, as a nested module is a part of the file that it is in.
 
+One thing differs from OCaml. A function sees all of its module, so a name that comes further down hides one outside:
+
+```c
+// main.clm
+int step() { return 1; }
+
+module counter {
+    int next() { return step() + 1; }          // the `step` below, so 11
+
+    int step() { return 10; }
+}
+
+int main() { return counter::next() - 11; }
+```
+
+In OCaml, `next` would call the first `step`, as nothing sees what is below it. A file works like this in Clam already, and a module in it is no different.
+
 A file that is included is not nested, and sees nothing of the module that includes it:
 
 ```c
