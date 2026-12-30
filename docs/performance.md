@@ -34,7 +34,7 @@ nix develop -c dune exec --root . bench/bench.exe -- --json results.json
 
 Compare allocations first: they are nearly the same in every run, and times are not. But they miss slow work that allocates nothing, such as searching a list, and all that libclang does.
 
-Compare only runs with the same `--only` and the same `TMPDIR`. A time depends a little on what ran before in the process, and an allocation on the length of the paths.
+Compare only runs with the same `--only` and the same `TMPDIR`. What ran before in the process can change a time by 20% or more, and longer paths allocate a little more.
 
 A new construct goes into `bench/programs.ml`. `dune runtest` compiles each program once, to see that it still compiles, and measures nothing.
 

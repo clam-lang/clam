@@ -77,7 +77,7 @@ let render_outcome ({ sources; output } : _ Driver.outcome) =
 let compile () = Driver.compile options Module main |> Result.map render_outcome
 
 (* The check with nothing after it. [Driver.check] makes Core too, as that can
-   find errors. *)
+   find errors. Whether there would be an output is not known here. *)
 let analyse () =
   Driver.analyse options ~open_files:[] main
   |> Result.map (fun ({ diagnostics; _ } : Driver.analysis) ->
@@ -251,6 +251,7 @@ let run only_check only quota json =
   match run_benchmarks only_check only quota json with
   | () -> Ok ()
   | exception (Failure message | Sys_error message) -> Error message
+  | exception Sys.Break -> Error "interrupted"
 
 let only_check =
   Arg.(
