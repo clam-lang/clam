@@ -1,0 +1,4 @@
+error: cannot find module `missing` in this scope
+    ┌─ two.clm:3:37
+  3 │  module type BadInner { module g(x : missing::Any) : sigs::Any; }
+    │                                      ^^^^^^^ not found in this scope

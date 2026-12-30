@@ -1,0 +1,36 @@
+module c = #include "<stdio.h>";
+module sigs = #include "sigs";
+module coll = #include "coll";
+module lib = #include "lib";
+module ints = #include "ints";
+module rows = #include "rows";
+module empty = #include "empty";
+
+module here(m : sigs::Maker, e : sigs::Any) {
+    module made = m::make(e);
+}
+
+module a = here(coll, ints);
+module b = here(lib::c, rows);
+module d = lib::user(coll, ints);
+module f = lib::user(lib::c, empty);
+module direct = lib::c::make(rows);
+
+extern void right(
+    a::made::Cell* cell,
+    a::made::Call* call,
+    d::made::Cell* other,
+    d::made::Call* more
+);
+extern void right_pointers(
+    b::made::Cell* cell,
+    f::made::Cell* none,
+    direct::Call* call
+);
+
+int main() {
+    auto none = a::made::none();
+    auto other = f::made::none();
+    c::printf(c"%d %d\n", none == nullptr ? 1 : 0, other == nullptr ? 1 : 0);
+    return 0;
+}

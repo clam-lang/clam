@@ -1,0 +1,4 @@
+error: module does not have everything that its module type declares
+    ┌─ three.clm:4:24
+  4 │      module made = m::g(m);
+    │                         ^ missing `Key`

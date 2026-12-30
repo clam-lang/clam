@@ -1,0 +1,6 @@
+module sigs = #include "sigs";
+
+module f(m : sigs::Inner) {
+    module made = m::g(m);
+    int get() { return 1; }
+}

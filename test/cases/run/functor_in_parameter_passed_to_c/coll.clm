@@ -1,0 +1,7 @@
+module sigs = #include "sigs";
+
+module make(e : sigs::Any) {
+    type Cell = e::Key;
+    type Call = void(e::Key)*;
+    Cell*? none() { return nullptr; }
+}
