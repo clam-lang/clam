@@ -1,0 +1,8 @@
+error: cannot find `missing.clmi` or `missing.clm`
+    ┌─ main.clm:7:12
+  7 │  module q = #include "missing";
+    │             ^^^^^^^^^^^^^^^^^^ module not found
+error: cannot find `missing_too.clmi` or `missing_too.clm`
+    ┌─ main.clm:8:12
+  8 │  module s = #include "missing_too";
+    │             ^^^^^^^^^^^^^^^^^^^^^^ module not found

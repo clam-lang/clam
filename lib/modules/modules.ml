@@ -520,14 +520,24 @@ let path_text path =
   Path.segments path |> List.filter_map Token.name |> String.concat "::"
 
 (* What the module that is given as an argument is really, if this file defines
-   it: `shape` for the `s` of the interface, below `module s = shape;`. *)
-let rec defined_as definitions module_ =
-  match
-    Instance.follow_alias definitions.Name_matching.defined_as
-      (Known (Plain module_))
-  with
-  | Known (Plain other) when other != module_ -> defined_as definitions other
-  | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> module_
+   it: `shape` for the `s` of the interface, below `module s = shape;`.
+
+   Each step goes to another instance, as [define_module] keeps every definition
+   out that would lead back to where it starts. *)
+let defined_as definitions module_ =
+  let rec follow ~seen module_ =
+    match
+      Instance.follow_alias definitions.Name_matching.defined_as
+        (Known (Plain module_))
+    with
+    | Known (Plain other) when other != module_ -> (
+        match instance_id module_ with
+        | Some id when not (Instance_id.Set.mem id seen) ->
+            follow ~seen:(Instance_id.Set.add id seen) other
+        | Some _ | None -> failwith "a module that is defined as itself")
+    | Known (Plain _ | Functor _) | Unknown | Not_implemented _ -> module_
+  in
+  follow ~seen:Instance_id.Set.empty module_
 
 (* The instance that [module_] is, if the file has no definition of it yet. *)
 let awaited_instance ({ awaited; _ } : Name_matching.definitions) module_ =
@@ -549,6 +559,30 @@ let is_defined_below { awaited_modules; first_named; _ } id =
   awaited_modules
   |> Names.exists (fun name { declared_as; _ } ->
       Names.mem name first_named.for_modules && is_or_has declared_as)
+
+(* Whether the instance [id] is in a module that the file does not define rightly:
+
+     lib.clmi    module t : Shape;
+                 module s : { module inner = t; };
+     lib.clm     module s = users;           its `inner` is not `shape`
+                 module a = cell(s::inner);
+                 module t = shape;
+
+   `s::inner` is `t` only because `s` is what the interface declares after the
+   mistake. *)
+let is_in_undefined_module { module_ = { modules; undefined_modules; _ }; _ } id
+    =
+  let rec is_or_has = function
+    | Known (Plain ({ bodies = Instance { instance; _ }; _ } as declared)) ->
+        Instance_id.equal instance id
+        || Names.exists (fun _ -> is_or_has) declared.modules
+    | Known (Plain { bodies = Of_file | Written_in _; _ } | Functor _)
+    | Unknown | Not_implemented _ ->
+        false
+  in
+  undefined_modules
+  |> String.Set.exists (fun name ->
+      Names.find_opt name modules |> Option.exists is_or_has)
 
 (* The module that [path] names as an argument. *)
 let argument_module path st =
@@ -950,55 +984,6 @@ let leave_undefined name ({ aliases; _ } as awaited) st =
       { st with module_ = { st.module_ with undefined_modules } }
       |> bind_awaited name awaited
 
-(* In the `.clm`, the name is the module that it is defined as, and an alias of it
-   in the interface is too:
-
-     lib.clmi    module s : Shape;
-                 module again = s;
-     lib.clm     module s = shape;       `s` and `again` are `shape`
-
-   After a mistake they stay what the interface declares, so that their uses are
-   not reported too. *)
-let define_module ({ name; span; awaited } as definition) ~at entry st =
-  let st =
-    {
-      st with
-      awaited_modules = Names.remove name st.awaited_modules;
-      declared_modules = Names.add name span st.declared_modules;
-    }
-  in
-  match (awaited.declared_as, entry, at) with
-  | Known (Plain declared), Known implementation, Some at -> (
-      let definitions =
-        Name_matching.define ~declared ~implementation st.definitions
-      in
-      match
-        Name_matching.mismatches ~at ~definitions ~module_type:declared
-          ~implementation
-      with
-      | [] ->
-          let aliases =
-            Names.map
-              (Instance.follow_alias definitions.defined_as)
-              awaited.aliases
-          in
-          { st with definitions }
-          |> bind_awaited name
-               { declared_as = Known (Plain implementation); aliases }
-          |> compare_again
-               {
-                 module_type = declared;
-                 implementation;
-                 at;
-                 defines = Some definition;
-                 before = [];
-               }
-      | unmatched ->
-          List.fold
-            ~init:(leave_undefined name awaited st)
-            (Fun.flip report) unmatched)
-  | _ -> leave_undefined name awaited st
-
 (* Whether [implementation] leads back to [declared], as each does in
 
      lib.clmi    module s : Shape;
@@ -1028,8 +1013,64 @@ let find_defined_as_itself definitions name ~declared ~implementation =
   pair_with declared implementation
   |> List.find_opt (fun ({ declared; other; _ } : paired) ->
       leads_back_to definitions ~declared ~implementation:other)
-  |> Option.map (fun ({ path; _ } : paired) ->
-      String.concat "::" (name :: path))
+  |> Option.map (fun ({ path; declared; _ } : paired) ->
+      (String.concat "::" (name :: path), declared))
+
+(* In the `.clm`, the name is the module that it is defined as, and an alias of it
+   in the interface is too:
+
+     lib.clmi    module s : Shape;
+                 module again = s;
+     lib.clm     module s = shape;       `s` and `again` are `shape`
+
+   After a mistake they stay what the interface declares, so that their uses are
+   not reported too. *)
+let define_module ({ name; span; awaited } as definition) ~at entry st =
+  let st =
+    {
+      st with
+      awaited_modules = Names.remove name st.awaited_modules;
+      declared_modules = Names.add name span st.declared_modules;
+    }
+  in
+  match (awaited.declared_as, entry, at) with
+  | Known (Plain declared), Known implementation, Some at -> (
+      let definitions =
+        Name_matching.define ~declared ~implementation st.definitions
+      in
+      match
+        ( find_defined_as_itself definitions name ~declared ~implementation,
+          Name_matching.mismatches ~at ~definitions ~module_type:declared
+            ~implementation )
+      with
+      | Some (itself, declared), _ ->
+          let is_by_mistake =
+            instance_id declared |> Option.exists (is_in_undefined_module st)
+          in
+          let st = leave_undefined name awaited st in
+          if is_by_mistake then st else report (defined_as_itself itself at) st
+      | None, [] ->
+          let aliases =
+            Names.map
+              (Instance.follow_alias definitions.defined_as)
+              awaited.aliases
+          in
+          { st with definitions }
+          |> bind_awaited name
+               { declared_as = Known (Plain implementation); aliases }
+          |> compare_again
+               {
+                 module_type = declared;
+                 implementation;
+                 at;
+                 defines = Some definition;
+                 before = [];
+               }
+      | None, unmatched ->
+          List.fold
+            ~init:(leave_undefined name awaited st)
+            (Fun.flip report) unmatched)
+  | _ -> leave_undefined name awaited st
 
 let write_down_definition { module_type; implementation; at; defines; _ } st =
   match defines with
@@ -1039,33 +1080,20 @@ let write_down_definition { module_type; implementation; at; defines; _ } st =
         (Defined { declared = module_type; implementation; at })
         st
 
-type outcome =
-  | Right
-  | Wrong of Diagnostic.t list
-  | Defined_as_itself of Diagnostic.t
-  | Depends_on_awaited
+type outcome = Right | Wrong of Diagnostic.t list | Depends_on_awaited
 
 let compare_again_with definitions
-    { module_type; implementation; at; defines; before } =
+    { module_type; implementation; at; defines = _; before } =
   let definitions = with_arguments before definitions in
-  let itself =
-    defines
-    |> Option.and_then (fun ({ name; _ } : definition) ->
-        find_defined_as_itself definitions name ~declared:module_type
-          ~implementation)
-  in
-  match itself with
-  | Some name -> Defined_as_itself (defined_as_itself name at)
-  | None -> (
-      match
-        Name_matching.mismatches ~at ~definitions ~module_type ~implementation
-      with
-      | _ :: _ as unmatched -> Wrong unmatched
-      | []
-        when Name_matching.depends_on_awaited ~at ~definitions ~module_type
-               ~implementation ->
-          Depends_on_awaited
-      | [] -> Right)
+  match
+    Name_matching.mismatches ~at ~definitions ~module_type ~implementation
+  with
+  | _ :: _ as unmatched -> Wrong unmatched
+  | []
+    when Name_matching.depends_on_awaited ~at ~definitions ~module_type
+           ~implementation ->
+      Depends_on_awaited
+  | [] -> Right
 
 (* The definition is no longer one: the module is what the interface declares. *)
 let take_back { module_type; defines; _ } st =
@@ -1075,11 +1103,7 @@ let take_back { module_type; defines; _ } st =
       let definitions = Name_matching.await module_type st.definitions in
       leave_undefined name awaited { st with definitions }
 
-type suspect = {
-  comparison : comparison;
-  diagnostics : Diagnostic.t list;
-  in_circle : bool;  (** whether it is defined as itself *)
-}
+type suspect = { comparison : comparison; diagnostics : Diagnostic.t list }
 
 (* The one to report first of the [suspects], which are all those that are wrong
    as the file is. One can be wrong only because of another:
@@ -1106,18 +1130,12 @@ let culprit definitions suspects =
       Name_matching.define ~declared:module_type ~implementation nothing_known
     in
     match compare_again_with definitions comparison with
-    | Wrong _ | Defined_as_itself _ -> true
+    | Wrong _ -> true
     | Right | Depends_on_awaited -> false
   in
   match List.find_opt is_wrong_alone suspects with
   | Some _ as found -> found
-  | None -> (
-      match
-        (List.find_opt (fun { in_circle; _ } -> in_circle) suspects, suspects)
-      with
-      | (Some _ as found), _ -> found
-      | None, first :: _ -> Some first
-      | None, [] -> None)
+  | None -> List.nth_opt suspects 0
 
 (* Makes each comparison again, now that the file has defined all that it will:
 
@@ -1140,9 +1158,7 @@ let rec compare_with_definitions st =
   in
   let suspect (comparison, outcome) =
     match outcome with
-    | Wrong diagnostics -> Some { comparison; diagnostics; in_circle = false }
-    | Defined_as_itself diagnostic ->
-        Some { comparison; diagnostics = [ diagnostic ]; in_circle = true }
+    | Wrong diagnostics -> Some { comparison; diagnostics }
     | Right | Depends_on_awaited -> None
   in
   match
@@ -1160,7 +1176,7 @@ let rec compare_with_definitions st =
           (fun (comparison, outcome) ->
             match outcome with
             | Depends_on_awaited -> Left comparison
-            | Right | Wrong _ | Defined_as_itself _ -> Right comparison)
+            | Right | Wrong _ -> Right comparison)
           compared
       in
       match depends with

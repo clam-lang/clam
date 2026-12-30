@@ -2,7 +2,7 @@ error: module `s` is defined as itself
     ┌─ main.clm:3:12
   3 │  module s = a::main::s;
     │             ^^^^^^^^^^ leads back to the module being defined
-error: module `first` is defined as itself
-    ┌─ main.clm:4:16
-  4 │  module first = a::main::second;
-    │                 ^^^^^^^^^^^^^^^ leads back to the module being defined
+error: module `second` is defined as itself
+    ┌─ main.clm:5:17
+  5 │  module second = a::main::first;
+    │                  ^^^^^^^^^^^^^^ leads back to the module being defined

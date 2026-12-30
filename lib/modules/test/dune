@@ -1,0 +1,8 @@
+(library
+ (name modules_test)
+ (inline_tests)
+ (flags
+  (:standard -open Stdx))
+ (libraries stdx fs source lexer cst parser ast symbol modules)
+ (preprocess
+  (pps ppx_expect)))
