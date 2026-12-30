@@ -163,9 +163,9 @@ let stands_for_another st wanted found =
 
 (* A module type can only have a pointer to an abstract type, which would be a
    function pointer if the type was one of functions. *)
-let match_abstract (found : Ty.slot) : Mismatch.t option =
+let match_abstract abstract (found : Ty.slot) : Mismatch.t option =
   match found.ty with
-  | Function signature -> Some (Function_for_abstract signature)
+  | Function signature -> Some (Function_for_abstract { abstract; signature })
   | _ -> None
 
 let match_type st (wanted : Symbol.t) found : Mismatch.t option =
@@ -175,7 +175,7 @@ let match_type st (wanted : Symbol.t) found : Mismatch.t option =
     Ty.abstract slot.ty |> Option.exists (Symbol.equal wanted)
   in
   match (own_body st slot.ty, Ty.body_id found.ty) with
-  | _ when is_abstract -> match_abstract found
+  | _ when is_abstract -> match_abstract wanted found
   | Some wanted, Some found_body when stands_for_another st wanted found_body ->
       Some (Type { wanted = slot; found })
   | Some wanted_body, Some found_body when slot.access = found.access ->

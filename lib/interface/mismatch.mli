@@ -45,8 +45,9 @@ type t =
       (** `long count;`, where `count` is an `int`. For a `type` too. *)
   | Signature of { wanted : Ty.signature; found : Ty.signature }
       (** `int f(long x);`, where `f` takes an `int` *)
-  | Function_for_abstract of Ty.signature
-      (** `type Fn;`, where the module has `type Fn = int(int);` *)
+  | Function_for_abstract of { abstract : Symbol.t; signature : Ty.signature }
+      (** `type Fn;`, the [abstract] one, where the module has `type Fn =
+          int(int);` *)
   | Body of body
   | Not_extern  (** `extern int f(int x);`, where `f` is written in Clam *)
   | Only_a_value

@@ -1,4 +1,5 @@
 module x = #include "x";
+module holds_x = #include "holds_x";
 
 module type Any {
     type Fn;
@@ -24,3 +25,7 @@ int main() {
     int n = 4;
     return fine::get()(&n) + a::give()(&n);
 }
+
+module type Outer { module inner : Any; }
+
+module nested : Outer = holds_x;
