@@ -34,6 +34,10 @@ let options : Driver.options =
     line_directives = false;
   }
 
+let rejected errors =
+  let messages, reports = List.split errors in
+  Rejected { messages; report = String.concat "\n" reports }
+
 let check files =
   let errors_of file =
     match Driver.check options (Path.of_string file) with
@@ -42,10 +46,17 @@ let check files =
   in
   match List.concat_map errors_of files with
   | [] -> Accepted
-  | errors ->
-      let messages, reports = List.split errors in
-      Rejected { messages; report = String.concat "\n" reports }
+  | errors -> rejected errors
   | exception e -> Raised (Printexc.to_string e)
+
+let lower file =
+  match Driver.lower options (Path.of_string file) with
+  | Ok { output = Some { core; functors; _ }; sources = _ } ->
+      Ok (core :: Option.to_list functors)
+  | Ok { output = None; sources } ->
+      Error (rejected (List.concat_map errors_in sources))
+  | Error failure -> failwith failure
+  | exception e -> Error (Raised (Printexc.to_string e))
 
 (* The names of the C files that [file] is compiled to. *)
 let c_of role file =

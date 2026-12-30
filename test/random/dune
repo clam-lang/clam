@@ -3,6 +3,17 @@
  (inline_tests)
  (flags
   (:standard -open Stdx))
- (libraries stdx unix fs process source report driver c_backend)
+ (libraries
+  stdx
+  unix
+  fs
+  process
+  source
+  report
+  symbol
+  core
+  core_map
+  driver
+  c_backend)
  (preprocess
   (pps ppx_expect)))

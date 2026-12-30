@@ -366,10 +366,8 @@ module Rules = struct
 end
 
 module Random_program = struct
-  let one_of random choices =
-    List.nth choices (Random.State.int random (List.length choices))
+  open Choice
 
-  let happens random ~percent = Random.State.int random 100 < percent
   let first name : ty = Of_parameter { parameter = First; name }
   let second name : ty = Of_parameter { parameter = Second; name }
 
@@ -524,7 +522,7 @@ module Random_program = struct
       if happens random ~percent:40 then Value_of (of_parameter ())
       else Pointer_to (of_parameter ())
     in
-    let struct_ () = Struct (List.init (Random.State.int random 3) member) in
+    let struct_ () = Struct (List.init (below random 3) member) in
     let definition name =
       match name with
       | "Key" ->
@@ -601,7 +599,7 @@ module Random_program = struct
 
   let use random ~of_parameters =
     let ty () = some_type random ~of_parameters types in
-    match Random.State.int random 4 with
+    match below random 4 with
     | 0 | 1 -> Converts { from = ty (); into = ty () }
     | 2 -> Calls { function_ = one_of random names; argument = ty () }
     | _ -> Reads_member (one_of random types)
@@ -914,113 +912,59 @@ let inner = {|type T = bool;
 int size(T* a) { return 0; }
 |}
 
-(** What the compiler says, or what the rules do. *)
-type verdict = Right | Wrong of { messages : string list }
-
-let agrees a b =
-  match (a, b) with
-  | Right, Right | Wrong _, Wrong _ -> true
-  | Right, Wrong _ | Wrong _, Right -> false
-
-let of_rules is_right = if is_right then Right else Wrong { messages = [] }
-
-let pp_verdict ppf = function
-  | Right -> Format.pp_print_string ppf "right"
-  | Wrong { messages } ->
-      Format.fprintf ppf "wrong %s" (String.concat ", " messages)
-
-(* Goes as far as the code that `Mono` makes, and checks it. *)
-let compile directory file =
-  let options : Driver.options =
-    {
-      project_root = directory;
-      include_paths = [];
-      defines = [];
-      verify = true;
-      line_directives = false;
-    }
-  in
-  match Driver.lower options Path.(directory / file) with
-  | Error failure -> failwith failure
-  | Ok { output = Some _; _ } -> Right
-  | Ok { sources; output = None } ->
-      let messages =
-        List.concat_map
-          (fun ({ diagnostics; _ } : Driver.source) -> diagnostics)
-          sources
-        |> List.filter Source.Diagnostic.is_error
-        |> List.map (fun ({ message; _ } : Source.Diagnostic.t) -> message)
-      in
-      Wrong { messages }
-
 type counts = { right : int; wrong_definition : int; wrong_use : int }
 
 (* A mistake in `coll.clm` is one of `main.clm` too, as that needs the code of
    the functor, so `main.clm` is only compiled if there is none. *)
-let check directory counts seed =
+let check counts seed =
   let program = Random_program.make seed in
   let { Text.interface; definition; elsewhere; user } =
     Text.of_program program
   in
-  let expect file rules =
-    let expected = of_rules rules in
-    let found =
-      match compile directory file with
-      | verdict -> Ok verdict
-      | exception e -> Error (Printexc.to_string e)
-    in
-    match found with
-    | Ok found when agrees expected found -> ()
-    | Ok _ | Error _ ->
-        Format.printf
-          {|program %d: %s should be %a, and is %a
+  let expect file ~is_right =
+    let differs said =
+      Format.printf
+        {|program %d: %s should be %s, but the compiler %s
 --- coll.clmi
 %s--- coll.clm
 %s--- main.clm
 %s@.|}
-          seed file pp_verdict expected
-          (Format.pp_print_result ~ok:pp_verdict ~error:Format.pp_print_string)
-          found interface definition elsewhere
+        seed file
+        (if is_right then "right" else "wrong")
+        said interface definition elsewhere
+    in
+    match (Checked.lower file, is_right) with
+    | Ok _, true | Error (Rejected _), false -> ()
+    | Ok _, false | Error Accepted, _ -> differs "accepts it"
+    | Error (Rejected { report; messages = _ }), true ->
+        differs ("says\n" ^ report)
+    | Error (Raised exception_), _ -> differs ("raises " ^ exception_)
   in
-  Fs.write Path.(directory / "coll.clmi") interface;
-  Fs.write Path.(directory / "coll.clm") definition;
-  Fs.write Path.(directory / "main.clm") elsewhere;
-  Fs.write Path.(directory / "user.clm") user;
+  Checked.write "coll.clmi" interface;
+  Checked.write "coll.clm" definition;
+  Checked.write "main.clm" elsewhere;
+  Checked.write "user.clm" user;
   let definition_is_right = Rules.definition program in
-  expect "coll.clm" definition_is_right;
+  expect "coll.clm" ~is_right:definition_is_right;
   if not definition_is_right then
     { counts with wrong_definition = counts.wrong_definition + 1 }
   else
     let main_is_right = Rules.elsewhere program in
-    expect "main.clm" main_is_right;
+    expect "main.clm" ~is_right:main_is_right;
     if main_is_right then { counts with right = counts.right + 1 }
     else { counts with wrong_use = counts.wrong_use + 1 }
 
 let%expect_test "the definition of a declared functor is right by the rules" =
-  let directory =
-    Fs.canonicalize (Path.of_string (Filename.temp_dir "clam" ""))
-  in
-  let write name text = Fs.write Path.(directory / name) text in
-  write "ints.clm" (argument ~key:"int" ~extra:"bool");
-  write "bools.clm" (argument ~key:"bool" ~extra:"int");
-  write "inner.clm" inner;
   let { right; wrong_definition; wrong_use } =
-    List.init 800 Fun.id
-    |> List.fold
-         ~init:{ right = 0; wrong_definition = 0; wrong_use = 0 }
-         (check directory)
+    Checked.in_new_directory (fun () ->
+        Checked.write "ints.clm" (argument ~key:"int" ~extra:"bool");
+        Checked.write "bools.clm" (argument ~key:"bool" ~extra:"int");
+        Checked.write "inner.clm" inner;
+        List.init 800 Fun.id
+        |> List.fold
+             ~init:{ right = 0; wrong_definition = 0; wrong_use = 0 }
+             check)
   in
-  [
-    "ints.clm";
-    "bools.clm";
-    "inner.clm";
-    "user.clm";
-    "coll.clmi";
-    "coll.clm";
-    "main.clm";
-  ]
-  |> List.iter (fun name -> Fs.remove Path.(directory / name));
-  Sys.rmdir (Path.to_string directory);
   Format.printf "%d right, %d wrong definitions, %d wrong uses@." right
     wrong_definition wrong_use;
   [%expect {| 289 right, 441 wrong definitions, 70 wrong uses |}]
