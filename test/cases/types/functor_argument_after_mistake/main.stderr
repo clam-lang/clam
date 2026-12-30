@@ -1,0 +1,4 @@
+error: module `deep` is defined as itself
+    ┌─ main.clm:10:15
+ 10 │  module deep = a::main::deep;
+    │                ^^^^^^^^^^^^^ leads back to the module being defined

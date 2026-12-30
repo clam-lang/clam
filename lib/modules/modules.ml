@@ -592,12 +592,15 @@ let argument_module path st =
       in
       match found with
       | Unknown | Not_implemented _ -> (Unknown, st)
-      | Known module_ -> (
-          let module_ = Name_matching.follow st.definitions module_ in
+      | Known named -> (
+          let module_ = Name_matching.follow st.definitions named in
+          let is_by_mistake id =
+            is_in_undefined_module st id
+            || instance_id named |> Option.exists (is_in_undefined_module st)
+          in
           match awaited_instance st.definitions module_ with
           | None -> (Known module_, st)
-          | Some id
-            when is_defined_below st id && not (is_in_undefined_module st id) ->
+          | Some id when is_defined_below st id && not (is_by_mistake id) ->
               ( Unknown,
                 not_implemented_node path
                   "a module that is defined further down as an argument is" st
