@@ -1,0 +1,28 @@
+error: invalid type binding
+    ┌─ module_type_given_without_type.clm:7:40
+  7 │  module type WithoutEquals = Shape<Node int>;
+    │                                         ^^^ no `=`
+    = help: write a type binding as `name = type`
+error: expected a type, found `,`
+    ┌─ module_type_given_without_type.clm:8:40
+  8 │  module type WithoutType = Shape<Node = , Kind = >;
+    │                                         ^ expected a type
+error: expected a type, found `>`
+    ┌─ module_type_given_without_type.clm:8:49
+  8 │  module type WithoutType = Shape<Node = , Kind = >;
+    │                                                  ^ expected a type
+error: invalid type binding
+    ┌─ module_type_given_without_type.clm:9:31
+  9 │  module type Twice = Shape<Node, Node = struct { Item* item; }, Item = int>;
+    │                                ^ no `=`
+    = help: write a type binding as `name = type`
+error: the name `Node` is declared multiple times
+    ┌─ module_type_given_without_type.clm:9:33
+  9 │  module type Twice = Shape<Node, Node = struct { Item* item; }, Item = int>;
+    │                            ----  ^^^^ `Node` redeclared here
+    │                            │
+    │                            previous declaration of `Node` here
+error: cannot find `Item` in this scope
+    ┌─ module_type_given_without_type.clm:9:49
+  9 │  module type Twice = Shape<Node, Node = struct { Item* item; }, Item = int>;
+    │                                                  ^^^^ not found in this scope

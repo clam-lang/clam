@@ -1,0 +1,11 @@
+module type Shape {
+    type Item;
+    type Node = struct { Item* item; };
+    type Kind = enum { ROUND };
+}
+
+module type WithoutEquals = Shape<Node int>;
+module type WithoutType = Shape<Node = , Kind = >;
+module type Twice = Shape<Node, Node = struct { Item* item; }, Item = int>;
+
+int main() { return 0; }
