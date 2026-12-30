@@ -36,10 +36,13 @@ let array ty span =
     "C cannot take or return an array by value"
 
 (* What is wrong with a [ty] that C takes or returns by value. *)
-let unpassable ~incomplete : Ty.t -> (Source.Span.t -> Diagnostic.t) option =
-  function
+let unpassable structs ~incomplete :
+    Ty.t -> (Source.Span.t -> Diagnostic.t) option = function
+  | Void -> None
   | Array _ as ty -> Some (array ty)
-  | ( Integer _ | Floating _ | Bool | Void | Pointer _ | Optional _ | Nullptr
+  | ty when Ty.has_size_zero structs ty ->
+      Some (Size_errors.zero_passed_to_c Ty.pp ty)
+  | ( Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Nullptr
     | Function _ | Enum _ | Struct _ | Union _ | Enum_union _ | Abstract _
     | Slice _ | Error ) as ty ->
       incomplete ty
@@ -57,7 +60,7 @@ let with_reason passed_by (error : Diagnostic.t) =
 let check structs declared =
   let check { at; ty; use; incomplete; passed_by } =
     let unpassable ty =
-      unpassable ~incomplete ty
+      unpassable structs ~incomplete ty
       |> Option.map (fun error -> error at |> with_reason passed_by)
     in
     let itself =

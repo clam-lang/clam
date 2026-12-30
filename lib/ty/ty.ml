@@ -400,6 +400,29 @@ let held_by_value structs ty =
 let holds_by_value structs target ty =
   held_by_value structs ty |> Body_id.Set.mem target
 
+(* Whether a [ty] has no byte that is not in one of the structs in it. *)
+let rec is_only_structs = function
+  | Struct _ | Union _ | Void -> true
+  | Array { element; _ } -> is_only_structs element
+  | Integer _ | Floating _ | Bool | Pointer _ | Optional _ | Slice _ | Nullptr
+  | Function _ | Enum _ | Enum_union _ | Abstract _ | Error ->
+      false
+
+(* Each struct is looked at once, however many of it there are. *)
+let has_size_zero structs ty =
+  let member_has_none { slot; bits; _ } =
+    match bits with
+    | Some { width; _ } -> width = 0
+    | None -> is_only_structs slot.ty
+  in
+  let body_has_none id =
+    match Body_id.Map.find_opt id structs with
+    | Some body -> members_of body |> List.for_all member_has_none
+    | None -> false
+  in
+  is_only_structs ty
+  && held_by_value structs ty |> Body_id.Set.for_all body_has_none
+
 (* [seen] is the structs whose members have been looked at, so that a struct
    with a pointer to itself does not go on forever. [passed] is in reverse. *)
 let passed_in structs ty =

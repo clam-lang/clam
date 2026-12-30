@@ -26,16 +26,23 @@ error: C cannot take or return an array by value
     = note: `add` in `main.clmi` passes `Element` to C
     = note: C turns an array parameter into a pointer to its first element, but `int[2]` in Clam is the whole array, passed by value
     = help: use a pointer: `int[2]*`
+error: C cannot take or return a value of size 0
+    ┌─ main.clm:7:14
+  7 │  type Empty = struct {};
+    │               ^^^^^^^^^ has size 0
+    = note: `empty` in `main.clmi` passes `Empty` to C
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
 error: the size of `Key` is not known
-    ┌─ main.clm:8:12
-  8 │  module s = other;
+    ┌─ main.clm:9:12
+  9 │  module s = other;
     │             ^^^^^ abstract type
     = note: `key` in `main.clmi` passes `s::Key` to C
     = note: only `other.clm` knows its definition
     = help: use it behind a pointer: `Key*`
 error: C cannot take or return an array by value
-    ┌─ main.clm:10:18
- 10 │  extern void fill(Buffer buffer);
+    ┌─ main.clm:11:18
+ 11 │  extern void fill(Buffer buffer);
     │                   ^^^^^^ has type `int[4]`
     = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
     = help: use a pointer: `int[4]*`

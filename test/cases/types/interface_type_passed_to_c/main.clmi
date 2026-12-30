@@ -8,6 +8,7 @@ type Hidden;
 type Handle;
 type Count;
 type Element;
+type Empty;
 type Node = struct { void(Element)* call; };
 
 module s : Has;
@@ -15,6 +16,7 @@ module s : Has;
 extern void fill(Buffer buffer);
 extern void on(Callback call);
 extern Hidden hidden();
+extern Empty empty();
 extern void handle(Handle* handle);
 extern void count(Count count);
 extern void add(Node* node);

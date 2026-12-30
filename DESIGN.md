@@ -2279,7 +2279,23 @@ void put(Flags* f, int n) {
 
   In a `.clmi` a type of the module itself is allowed, and in a module type every type is. The `.clm`, or the module that is given the module type, knows the type and is checked. If `lib.clm` had `type Buffer = int[4];`, the error would be there, as C passes no array by value.
 
-  The alternative was to accept `first` if a `Buffer` is something that C can pass, such as an `int`. To know that, the compiler has to follow the type through the files that define it, from one to the next and through functors, and to report one that leads back to itself. That took 1100 lines, for a function that nobody can call. It also made a program right or wrong by what `lib` hides, so `lib` could break its users by changing it.
+  A value of size 0 cannot be passed either, as C has none:
+
+  ```c
+  type Empty = struct {};
+  type Point = struct { int x; Empty mark; int y; };
+
+  extern int take(int before, Empty empty, int after);    // error: has size 0
+  extern void on(void(Empty)* call);                      // error: takes an `Empty`
+  extern int show(Point point);                           // fine: 8 bytes, as in C
+  extern void stop();                                     // fine: a result of `void` is C's own
+  ```
+
+  Standard C has no struct without members. Clang and GCC allow one and pass nothing for it, but in C++ it has size 1. If `take` is written in C++ and compiled for arm64 Linux, `empty` has a register of its own and `after` is in the next one. Clam would put `after` in the register of `empty`, so `take(1, {}, 2)` would get a wrong `after`. Nothing would report that. The value says nothing either, so no C function needs it.
+
+  What counts is the size, not how the type is written: a struct with only empty members is an error too. The alternative was to leave out such a parameter in the C, as Clang does. Then `take` would be declared with two parameters, which is not what it says.
+
+  The alternative to the rule for hidden types was to accept `first` if a `Buffer` is something that C can pass, such as an `int`. To know that, the compiler has to follow the type through the files that define it, from one to the next and through functors, and to report one that leads back to itself. That took 1100 lines, for a function that nobody can call. It also made a program right or wrong by what `lib` hides, so `lib` could break its users by changing it.
 - The initialiser of a module-level variable must be a constant expression, as in C. No code runs before `main` to initialise globals.
 - `main` can take its arguments as a slice, `int main(char*[] args)`, or none. C's `argc` and `argv` are an error, since `argv` ends in a null pointer that its type would have to allow.
 - `main` is a special case: it is the program's entry point and is exported under that name without an attribute. The program's root module is the file given to the compiler to build, which for a package is `src/main.clm`.

@@ -1,0 +1,12 @@
+error: C cannot take or return a value of size 0
+    ┌─ main.clm:13:27
+ 13 │  extern void cell_of_empty(a::Cell cell);
+    │                            ^^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Cell*`
+error: C cannot take or return a value of size 0
+    ┌─ main.clm:14:25
+ 14 │  extern void visit_empty(a::Visit visit);
+    │                          ^^^^^^^^ a function type in this takes or returns `Key`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Key*`

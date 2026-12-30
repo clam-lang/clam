@@ -1,0 +1,24 @@
+extern int putchar(int c);
+
+void show(long offset) {
+    putchar('0' + (int)offset);
+    putchar('\n');
+}
+
+int main() {
+    struct {
+        char first;
+        struct {} mark;
+        int second;
+        union { struct {} e; struct {} f; } both;
+        char third;
+        struct {} last;
+    } r = { 1, {}, 2, { {} }, 3, {} };
+    long start = (long)&r;
+    show((long)&r.mark - start);
+    show((long)&r.second - start);
+    show((long)&r.both - start);
+    show((long)&r.third - start);
+    show((long)&r.last - start);
+    return 0;
+}

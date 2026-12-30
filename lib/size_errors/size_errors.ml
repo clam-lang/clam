@@ -54,3 +54,14 @@ let made_by_application ?only_in_code_of pp ty reason =
   error
     ~label:(Format.asprintf "makes `%a`, %s" pp ty why)
     ~notes:(part_size :: where)
+
+let zero_passed_to_c pp ty span =
+  Diagnostic.error span ~label:"has size 0"
+    ~notes:
+      [
+        Note
+          "standard C has no type of size 0, and an empty struct has size 1 in \
+           C++";
+        Help (Format.asprintf "use a pointer: `%a*`" pp ty);
+      ]
+    "C cannot take or return a value of size 0"

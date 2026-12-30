@@ -421,7 +421,7 @@ error: the size of `Key` is not known
     = help: use it behind a pointer: `Key*`
 ```
 
-### C passes no array by value
+### C passes no array by value, and nothing of size 0
 
 Clam does, so what is shared with C needs a check. It comes in two steps:
 
@@ -448,6 +448,24 @@ error: C cannot take or return an array by value
     = note: C turns an array parameter into a pointer to its first element, but `int[4]` in Clam is the whole array, passed by value
     = help: use a pointer: `int[4]*`
 ```
+
+The same for a value of size 0:
+
+```c
+type Empty = struct {};
+extern int take(int before, Empty empty, int after);
+```
+
+```
+error: C cannot take or return a value of size 0
+    ┌─ main.clm:2:29
+  2 │  extern int take(int before, Empty empty, int after);
+    │                              ^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+```
+
+This has to wait for the members, as an `Empty` has size 0 only if nothing in it takes space (`Ty.has_size_zero`).
 
 A type that is hidden here is rejected in the same places, with the error that every other use by value gets (`Elaborate.incomplete`). There are two exceptions, where another file knows the type (`has_unknown_size`):
 
@@ -606,7 +624,7 @@ error: cannot apply `==` to `Key`
 
 - `module hidden : Ord = elem;` in the body makes another type, `hidden::Key`, which is only behind a pointer.
 - The check that a type is not too large counts nothing for an `elem::Key`, so it finds only what is too large for every argument. The rest is checked at each application, below.
-- The body cannot declare anything `extern` (`Modules` reports it). An `extern` function in a module type can take one by value. The type could turn out to be an array, which C does not pass, but the module that has the function declares it `extern` itself, and is checked there.
+- The body cannot declare anything `extern` (`Modules` reports it). An `extern` function in a module type can take one by value. The type could turn out to be an array or to have size 0, which C does not pass, but the module that has the function declares it `extern` itself, and is checked there.
 
 ### An application gets its types from the functor and the arguments
 

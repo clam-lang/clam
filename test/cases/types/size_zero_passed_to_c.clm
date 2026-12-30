@@ -1,0 +1,50 @@
+type Empty = struct {};
+type Nested = struct { Empty a; struct { Empty b; } c; };
+type Overlay = union { Empty a; Empty[2] b; };
+type Unit = void;
+
+extern int take(int before, Empty empty, int after);
+extern Empty give();
+extern void nested(Nested nested);
+extern void overlay(Overlay overlay);
+extern void unnamed(struct {} empty);
+extern void padding(struct { unsigned int : 0; } padding);
+extern void array(Empty[4] all);
+extern void on(void(int, Empty)* call);
+extern Nested()* callback();
+
+type Handler = struct { void(Empty)* call; };
+extern void install(Handler* handler);
+extern Handler handler;
+
+type Returns = Empty(int)*;
+type AliasOfAlias = Alias;
+type Alias = Empty;
+type Deep = struct { Handler*? handler; };
+extern void alias(AliasOfAlias alias);
+extern Returns returns();
+extern void deep(Deep* deep);
+extern void inner(void(void(Empty)*)* call);
+extern void pointer_to_array(Handler[2]* handlers);
+extern void in_unnamed(struct { Handler** all; }* holder);
+
+type Node = struct { Node*? next; void(Node)* visit; };
+extern void node(Node node);
+type Point = struct { int x; Empty mark; int y; };
+type Maybe = enum union {
+    void none;
+    Empty some;
+};
+extern void point(Point point);
+extern void maybe(Maybe maybe);
+extern void bits(struct { unsigned int : 3; unsigned int : 0; } bits);
+extern void pointers(Empty* one, Empty*? two, Empty[] all, Empty[4]* four);
+extern Unit unit();
+extern void visit(void()* call, Unit()* other);
+
+Empty native(Empty empty) { return empty; }
+
+int main() {
+    native({});
+    return take(1, {}, 2);
+}

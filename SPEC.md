@@ -201,7 +201,7 @@ parameter-type:
 - `struct {}` is valid. It has size 0 and exactly one value, written `{}`.
 - `void` denotes one empty struct type, as if every module contained `type void = struct {};`. It is a complete object type of size 0, but `sizeof(void)` is an error, as is `sizeof` of an expression of that type. A variable, member or parameter may have type `void`.
 - A member of size 0 takes no space in its struct or union.
-- A value of size 0 cannot be passed to or returned from a C function by value.
+- A value of size 0 cannot be passed to or returned from a C function by value (section 9). A result of `void` is C's own.
 
 ### Enums
 
@@ -1124,7 +1124,7 @@ Declarations in a header are imported after macro expansion. A macro definition 
 - Every other native function and variable has a symbol chosen by the implementation, which C code cannot rely on.
 - A generic function and a functor cannot be exported. A function that uses one instance of them can.
 - Each type in the declaration of an exported function must have a specified layout.
-- An exported function cannot take or return an array by value, or a value of size 0. Neither can a function declared with `extern`, nor any function type in the type of what is declared with `extern`, behind a pointer or in a member: C passes a pointer there, so `int[3]*` is what to write.
+- An exported function cannot take or return an array by value, or a value of size 0. The result can be `void`. Neither can a function declared with `extern`, nor any function type in the type of what is declared with `extern`, behind a pointer or in a member: C passes a pointer there, so `int[3]*` is what to write. A value has size 0 if it has nothing in it that takes space, as one of `struct {}` or `struct { struct {} a; }`.
 - Neither can they take or return a type by value that is incomplete where the declaration is, such as an abstract type of another module (section 6). In a `.clmi`, an abstract type of the module itself can be used so, also one of a module that the `.clmi` declares as `module m : S;`: the definition of the type in the `.clm` must then be one that C can pass. In a module type any abstract type can.
 - **Unspecified**: whether a variable may be exported.
 

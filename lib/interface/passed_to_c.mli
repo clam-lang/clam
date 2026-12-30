@@ -3,9 +3,11 @@
 
     {v
     type Node = struct { void(int[4], int)* call; };
+    type Empty = struct {};
 
     extern int first(int[4] all);            C has no array by value
-    extern int second(lib::Buffer buffer);   nobody knows how to pass a type
+    extern int second(Empty empty);          and no value of size 0
+    extern int third(lib::Buffer buffer);    nobody knows how to pass a type
                                              that `lib.clmi` hides
     extern void add(Node* node);             C can call `call`, which takes one
                                              of these

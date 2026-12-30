@@ -1,4 +1,5 @@
-(** The error for a type that is too large, wherever that is found.
+(** The errors for a type that is too large, and for one of size 0 that is
+    passed to C, wherever that is found.
 
     {v
     type Big = struct { char[1000000000] all; };
@@ -84,3 +85,25 @@ val used_by_file :
     [in_struct] is the struct with that member. It is left out if there is none,
     as for `extern char all[1152921504606846976];`, or if the member only points
     to the type. *)
+
+(** {1 Size 0}
+
+    Standard C has no type of size 0, and in C++ an empty struct has size 1. So
+    a C++ function finds the arguments after one in other places than Clam puts
+    them. *)
+
+val zero_passed_to_c :
+  (Format.formatter -> 'ty -> unit) ->
+  'ty ->
+  Source.Span.t ->
+  Source.Diagnostic.t
+(** [zero_passed_to_c pp ty span] is the error for a [ty] of size 0, written at
+    [span], that a C function takes or returns by value:
+
+    {v
+    error: C cannot take or return a value of size 0
+     2 │  extern int take(int before, Empty empty, int after);
+       │                              ^^^^^ has size 0
+       = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+       = help: use a pointer: `Empty*`
+    v} *)

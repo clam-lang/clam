@@ -1,0 +1,102 @@
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:6:29
+  6 │  extern int take(int before, Empty empty, int after);
+    │                              ^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:7:8
+  7 │  extern Empty give();
+    │         ^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:8:20
+  8 │  extern void nested(Nested nested);
+    │                     ^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Nested*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:9:21
+  9 │  extern void overlay(Overlay overlay);
+    │                      ^^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Overlay*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:10:21
+ 10 │  extern void unnamed(struct {} empty);
+    │                      ^^^^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `struct { ... }*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:11:21
+ 11 │  extern void padding(struct { unsigned int : 0; } padding);
+    │                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `struct { ... }*`
+error: C cannot take or return an array by value
+    ┌─ size_zero_passed_to_c.clm:12:19
+ 12 │  extern void array(Empty[4] all);
+    │                    ^^^^^^^^ has type `Empty[4]`
+    = note: C turns an array parameter into a pointer to its first element, but `Empty[4]` in Clam is the whole array, passed by value
+    = help: use a pointer: `Empty[4]*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:13:16
+ 13 │  extern void on(void(int, Empty)* call);
+    │                 ^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Empty`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:14:8
+ 14 │  extern Nested()* callback();
+    │         ^^^^^^^^^ a function type in this takes or returns `Nested`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Nested*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:17:21
+ 17 │  extern void install(Handler* handler);
+    │                      ^^^^^^^^ a function type in this takes or returns `Empty`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:18:8
+ 18 │  extern Handler handler;
+    │         ^^^^^^^ a function type in this takes or returns `Empty`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:24:19
+ 24 │  extern void alias(AliasOfAlias alias);
+    │                    ^^^^^^^^^^^^ has size 0
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:25:8
+ 25 │  extern Returns returns();
+    │         ^^^^^^^ a function type in this takes or returns `Empty`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:26:18
+ 26 │  extern void deep(Deep* deep);
+    │                   ^^^^^ a function type in this takes or returns `Empty`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:27:19
+ 27 │  extern void inner(void(void(Empty)*)* call);
+    │                    ^^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Empty`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:28:30
+ 28 │  extern void pointer_to_array(Handler[2]* handlers);
+    │                               ^^^^^^^^^^^ a function type in this takes or returns `Empty`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`
+error: C cannot take or return a value of size 0
+    ┌─ size_zero_passed_to_c.clm:29:24
+ 29 │  extern void in_unnamed(struct { Handler** all; }* holder);
+    │                         ^^^^^^^^^^^^^^^^^^^^^^^^^^ a function type in this takes or returns `Empty`
+    = note: standard C has no type of size 0, and an empty struct has size 1 in C++
+    = help: use a pointer: `Empty*`

@@ -518,6 +518,21 @@ val holds_by_value : structs -> Body_id.t -> t -> bool
 
     A struct that [structs] does not have yet counts as empty. *)
 
+val has_size_zero : structs -> t -> bool
+(** [has_size_zero structs t] is whether a value of [t] takes no room:
+
+    {v
+    struct {}                              yes
+    struct { struct {} a; struct {} b; }   yes
+    union { struct {} a; }                 yes
+    struct {}[4]                           yes
+    struct { unsigned int : 0; }           yes, the bit-field has no bits
+    struct { struct {} a; int b; }         no
+    enum union { void a; }                 no, it has a tag
+    v}
+
+    It is [false] for an abstract type, whose size is not known. *)
+
 val passed_in : structs -> t -> t list
 (** [passed_in structs t] is every type that a function type in [t] takes or
     returns by value, the result before the parameters. It looks behind pointers
