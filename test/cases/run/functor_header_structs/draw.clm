@@ -1,0 +1,12 @@
+module type Kinds {
+    type Point = struct { int x; int y; };
+    type Number = union { int whole; long large; };
+}
+
+module draw(kinds : Kinds) {
+    type Shape = struct { kinds::Point point; kinds::Number number; };
+
+    int sum(Shape* shape) {
+        return shape.point.x + shape.point.y + shape.number.whole;
+    }
+}
