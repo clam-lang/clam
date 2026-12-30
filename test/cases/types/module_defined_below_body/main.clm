@@ -1,0 +1,40 @@
+module other = #include "other";
+
+module type Any { type Key; }
+
+module cell(elem : Any) {
+    int count = 0;
+}
+
+module in_functor(elem : Any) {
+    module a = cell(other::main::s);
+}
+
+module in_functor_twice(elem : Any) {
+    module inner(more : Any) {
+        module a = cell(other::main::s);
+    }
+}
+
+module in_module {
+    module a = cell(other::main::s);
+
+    module inner {
+        module a = cell(other::main::s);
+    }
+}
+
+module at_top = cell(other::main::s);
+
+module ints {
+    type Key = int;
+}
+
+module s = ints;
+
+module t = no_such_module;
+
+module after_mistake {
+    module a = cell(other::main::t::inner);
+    module b = cell(other::main::s);
+}

@@ -88,6 +88,9 @@ type state = {
       (** that earlier readings of the file have found *)
   owner : Symbol.Owner.t;  (** of what is declared *)
   first_named : First_named.t;
+  outer : state option;
+      (** what has been read of the file or the body around this, up to the body
+          in braces or the parameters that this is *)
   diagnostics : Diagnostic.t list;  (** the last one first *)
 }
 (** What has been read so far. Each function below that takes a declaration
@@ -571,9 +574,10 @@ let awaited_instance ({ awaited; _ } : Name_matching.definitions) module_ =
   | Some _ | None -> None
 
 (* The definition further down in the file of the module of the instance [id], or
-   of one that it is in. If there is none, the
-   definition has a mistake or is missing, which is reported there. *)
-let definition_below { awaited_modules; first_named; _ } id =
+   of one that it is in. In a body in braces, it can be below in the file around
+   that. If there is none, the definition has a mistake or is missing, which is
+   reported there. *)
+let rec definition_below { awaited_modules; first_named; outer; _ } id =
   let is_it ({ other; _ } : paired) =
     instance_id other |> Option.exists (Instance_id.equal id)
   in
@@ -586,6 +590,9 @@ let definition_below { awaited_modules; first_named; _ } id =
       match Names.find_opt name first_named.for_modules with
       | Some _ as given when is_or_has declared_as -> given
       | Some _ | None -> None)
+  |> function
+  | Some _ as found -> found
+  | None -> Option.and_then (fun outer -> definition_below outer id) outer
 
 (* Whether the instance [id] is in a module that the file does not define rightly:
 
@@ -1930,7 +1937,7 @@ let add_or_define_module decl entry st =
       let completeness = completeness_of_module entry decl in
       add_module (Module_decl.name decl) entry ~completeness st
 
-let start ~place ~owner ~origin ~first_named ~definitions module_ =
+let start ?outer ~place ~owner ~origin ~first_named ~definitions module_ =
   {
     module_;
     place;
@@ -1945,6 +1952,7 @@ let start ~place ~owner ~origin ~first_named ~definitions module_ =
     comparisons = [];
     wrong_definitions = Names.empty;
     first_named;
+    outer;
     diagnostics = [];
   }
 
@@ -2590,8 +2598,8 @@ and body_declarations include_ ~owner ~span ~first body around =
       (First_named.of_declarations decls)
   in
   inside_body ~owner span around
-  |> start ~place:Implementation ~owner ~origin:around.origin ~first_named
-       ~definitions:around.definitions
+  |> start ~outer:around ~place:Implementation ~owner ~origin:around.origin
+       ~first_named ~definitions:around.definitions
   |> first |> read include_ decls
 
 (* What the body declares, and what of that is seen from outside. With a module
@@ -2652,7 +2660,8 @@ and read_body include_ ~owner ~ascription ~span body around =
 and parameters include_ ~(whole : Source.Span.t) st params =
   let scope =
     inside whole st
-    |> start ~place:Implementation ~owner:(Parameter []) ~origin:st.origin
+    |> start ~outer:st ~place:Implementation ~owner:(Parameter [])
+         ~origin:st.origin
          ~first_named:
            (First_named.within ~around:st.first_named First_named.empty)
          ~definitions:st.definitions
