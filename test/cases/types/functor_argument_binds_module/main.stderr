@@ -1,0 +1,8 @@
+error: module `again` is not the one in the module type
+    ┌─ main.clm:22:19
+ 22 │  module b = nested(like);
+    │                    ^^^^ has another one
+error: module `again` is not the one in the module type
+    ┌─ main.clm:23:19
+ 23 │  module c = nested(unlike);
+    │                    ^^^^^^ has another one

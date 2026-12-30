@@ -1,0 +1,28 @@
+// The name for a parameter is the argument of the next application, three
+// times. In the end it is `x` that is called and changed.
+module lib = #include "lib";
+module x = #include "x";
+module a = lib::keep(x);
+module b = lib::keep(a::inner);
+module c = lib::keep(b::inner);
+module both = lib::two(x, c::inner);
+
+int main() {
+    a::Both first = { { 5 }, 6L, a::inner::BLUE, a::inner::read };
+    c::Both second = { { 5 }, 6L, c::inner::BLUE, x::read };
+    if (a::run(&first) != 5 + 5 + 6 + 6 + 9 + 2 * 1000 + 2 * 100000) {
+        return 1;
+    }
+    if (c::run(&second) != 31 + 4 * 1000 + 4 * 100000) {
+        return 2;
+    }
+    if (both::run(&first.key) != 5 * 10 + 5 || x::calls != 6) {
+        return 3;
+    }
+    if (a::total != 31 || b::total != 0 || c::total != 31) {
+        return 4;
+    }
+    c::inner::calls = 0;
+    x::deep::seen = 1;
+    return a::inner::calls + c::deep::seen - 1;
+}

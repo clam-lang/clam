@@ -1,0 +1,34 @@
+// main.clmcore
+import int next(int);
+import int a::run(int);
+
+int main() {
+  int %0 = a::run(1);
+  int %1 = next(1);
+  int %2 = %0 + %1;
+  int %3 = %2 - 4;
+  int %4 = %3 - 2;
+  return %4;
+}
+
+// main.functors.clmcore
+import int count;
+import int next(int);
+
+int a::run(int key) {
+  count = 0;
+  int %1 = next(key);
+  int %2 = next(key);
+  int %3 = %1 + %2;
+  int %4 = %3 + count;
+  return %4;
+}
+
+int b::run(int key) {
+  count = 0;
+  int %1 = next(key);
+  int %2 = next(key);
+  int %3 = %1 + %2;
+  int %4 = %3 + count;
+  return %4;
+}

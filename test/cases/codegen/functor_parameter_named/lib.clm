@@ -1,0 +1,16 @@
+module type Any {
+    type Key;
+    int count;
+    int next(Key key);
+}
+
+module keep(elem : Any) {
+    module inner = elem;
+    module again = inner;
+    module sealed : Any<Key = elem::Key> = again;
+
+    int run(elem::Key key) {
+        again::count = 0;
+        return elem::next(key) + sealed::next(key) + inner::count;
+    }
+}

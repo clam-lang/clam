@@ -1,0 +1,4 @@
+error: mismatched types
+    ┌─ main.clm:22:60
+ 22 │  of_first::Cell* other_cell(of_second::Cell* cell) { return cell; }
+    │                                                             ^^^^ expected `main::cell(main::both::first)::Cell*`, found `main::cell(main::both::second)::Cell*`

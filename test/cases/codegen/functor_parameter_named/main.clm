@@ -1,0 +1,8 @@
+// Every name for the parameter is gone in the C: the body calls `ints` itself,
+// also in `b`, whose argument is a name of `a`. A sealed name is no different.
+module lib = #include "lib";
+module ints = #include "ints";
+module a = lib::keep(ints);
+module b = lib::keep(a::inner);
+
+int main() { return a::run(1) + b::inner::next(1) - 4 - 2; }

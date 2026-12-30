@@ -1,0 +1,35 @@
+// Every way to name a parameter and what is in it, in one program: chains of
+// applications, two parameters, sealed names, structs, enums and module types.
+module c = #include "<stdio.h>";
+module keep = #include "keep";
+module x = #include "x";
+module a = keep::keep(x);
+module b = keep::keep(a::inner);
+module last = keep::keep(b::inner);
+module two = keep::two(b::inner, x);
+module again = keep::two(last::inner, a::inner);
+module sealed : keep::Holds<Key = long> = last::inner;
+module sealed_deep : keep::Inner = two::first_deep;
+
+int main() {
+    long key = 2L;
+    last::Mine mine = {
+        { &key, { 1 } },
+        { &key, { 3 } },
+        { 4 },
+        { 5 },
+        last::other_deep::TWO
+    };
+    a::Mine same = { mine.pair, mine.same, mine.t, mine.u, a::deep::TWO };
+    x::Pair* pair = &mine.pair;
+    b::inner::Pair* renamed = pair;
+    x::deep::T t = { 6 };
+    c::printf(c"%d\n", last::run(&mine));
+    c::printf(c"%d\n", a::run(&same));
+    c::printf(c"%d\n", two::run(renamed, pair, &t, &mine.t));
+    c::printf(c"%d\n", again::run(renamed, pair, &t, &mine.t));
+    c::printf(c"%d %d\n", x::count, x::deep::seen);
+    c::printf(c"%d %d\n", sealed::count, sealed_deep::seen);
+    c::printf(c"%d %d\n", (int)again::second_deep::TWO, (int)sealed::BLUE);
+    return 0;
+}

@@ -1,0 +1,4 @@
+type Key = int;
+int count = 0;
+
+int next(Key key) { return key + 1; }

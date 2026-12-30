@@ -1,0 +1,69 @@
+module type Inner {
+    type T;
+    type E = enum : int { ONE = 1, TWO };
+    int seen;
+    int read(T* t, E e);
+}
+
+module type Holds {
+    type Key;
+    type Pair = struct { Key* first; struct { int depth; } at; };
+    type Color = enum : int { RED, BLUE = 5 };
+    int count;
+    int read(Pair* pair, Color color);
+    module deep : Inner;
+    module again = deep;
+    module type Reads { int read(Pair* pair, Color color); }
+}
+
+module keep(elem : Holds) {
+    module inner = elem;
+    module deep = inner::deep;
+    module other_deep = elem::again;
+    module sealed : Holds = inner;
+    module reads : inner::Reads = elem;
+    module also_reads : elem::Reads = inner;
+    type Mine = struct {
+        inner::Pair pair;
+        elem::Pair same;
+        deep::T t;
+        other_deep::T u;
+        other_deep::E e;
+    };
+
+    int run(Mine* mine) {
+        inner::Pair* same = &mine.same;
+        switch (mine.e) {
+            case deep::ONE: return -1;
+            case other_deep::TWO: break;
+        }
+        int sum = inner::read(&mine.pair, inner::BLUE);
+        sum += reads::read(same, elem::RED) * 100;
+        sum += also_reads::read(same, inner::RED) * 1000;
+        sum += deep::read(&mine.t, mine.e) * 10000;
+        sum += other_deep::read(&mine.u, deep::ONE) * 1000000;
+        return sum + sealed::count + other_deep::seen;
+    }
+}
+
+module two(a : Holds, b : Holds<Key = a::Key>) {
+    module first = a;
+    module second = b;
+    module first_deep = first::deep;
+    module second_deep = b::again;
+    using module first;
+    using module a;
+
+    int run(
+        first::Pair* pair,
+        second::Pair* other,
+        first_deep::T* t,
+        second_deep::T* u
+    ) {
+        int sum = second::read(other, second::BLUE);
+        sum += first::read(pair, RED) * 10;
+        sum += first_deep::read(t, first_deep::TWO) * 100;
+        sum += second_deep::read(u, second_deep::ONE) * 1000;
+        return sum + count;
+    }
+}

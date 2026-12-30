@@ -1,0 +1,24 @@
+// `first` and `second` are both `ints`, and still two modules: the functor could
+// have been given two. Their types are the same.
+module ints = #include "ints";
+
+module type Any { type Key; }
+
+module two(a : Any, b : Any<Key = a::Key>) {
+    module first = a;
+    module second = b;
+}
+
+module cell(elem : Any) {
+    type Cell = struct { elem::Key key; };
+}
+
+module both = two(ints, ints);
+module of_first = cell(both::first);
+module of_second = cell(both::second);
+
+both::first::Key* same_key(both::second::Key* key) { return key; }
+
+of_first::Cell* other_cell(of_second::Cell* cell) { return cell; }
+
+int main() { return 0; }

@@ -1,0 +1,9 @@
+module deep = #include "deep";
+type Key = struct { int n; };
+type Color = enum : int { RED = 3, BLUE = 9 };
+int calls = 0;
+
+int read(Key* key) {
+    calls++;
+    return key.n;
+}
